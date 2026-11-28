@@ -95,8 +95,4 @@ Rules that Oxlint cannot express run as unit tests in `tools/sourceRules.test.ts
 
 ## Project workflow
 
-- Before creating a PR, run an independent review of the full branch diff with the model and reasoning effort the global model policy requires unless Nicolas explicitly requests otherwise, following the repo's review-agent guidance if it has one, and address the findings first. Skip this only for super small changes (typo- or few-line-level).
-- Always call out in the PR description:
-  - What the review agent found and how each finding was addressed, or why it was not.
-  - Any product or high-level engineering decisions made in the branch, and whether each was made by "human" or "agent".
-- Always web-search for the latest information when doing any sort of research — package versions, docs, tooling, APIs, industry practices, etc. Never rely on model training knowledge for facts about the outside world that may have changed.
+- Before opening a PR (skip only for typo-level changes), run an independent review of the full branch diff following `.github/agents/review-agent.md` using the global model policy in `AGENTS.global.md`, and address findings first.

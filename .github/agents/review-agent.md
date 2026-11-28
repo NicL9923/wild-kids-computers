@@ -1,7 +1,6 @@
 ---
 name: ReviewAgent
 description: High-signal pre-merge review of Wild Kids - Computers changes for the hard rules, child safety, correctness, and tests that can fail.
-model: gpt-6.2-sol
 reasoning_effort: high
 context_tier: long_context
 ---
