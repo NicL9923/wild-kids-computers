@@ -1,11 +1,27 @@
 import {
   BridgeError,
+  comparePictureSummaries,
   type PictureFile,
   type PictureSummary,
   type PlatformBridge,
   type SavePictureInput,
 } from '../../../core/platform/bridge.ts';
-import { isDocumentName, type DocumentName, type PicturePlace } from '../../../core/platform/names.ts';
+import {
+  isDocumentName,
+  profileDocumentPrefix,
+  type DocumentName,
+  type PicturePlace,
+} from '../../../core/platform/names.ts';
+import {
+  assertStoredDocumentText,
+  assertStoredPng,
+  requireDocumentName,
+  requireDocumentText,
+  requirePictureFile,
+  requirePicturePlace,
+  requireSafeId,
+  requireSavePictureInput,
+} from '../../../core/platform/validation.ts';
 import type { TestInfo } from '../../../core/platform/testInfo.ts';
 
 /**
@@ -58,6 +74,11 @@ export interface FakeBridgeOptions {
   isElectron?: boolean;
   /** The clock pictures use for `updatedAt`. */
   now?: () => number;
+  /**
+   * Enforce strict PNG signature, byte caps, and input shape checks on pictures (matches real
+   * bridges). Defaults to false so session/UI unit tests can pass minimal byte fixtures.
+   */
+  strictPng?: boolean;
 }
 
 interface StoredPicture {
@@ -135,29 +156,34 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
       });
     },
     documents: {
-      read: (name) => {
+      read: async (name) => {
         calls.push(`documents.read ${name}`);
-        const error = takeFailure('read', name);
-        if (error !== undefined) return Promise.reject(error);
-        return Promise.resolve(documents.get(name) ?? null);
+        const key = requireDocumentName(name);
+        const error = takeFailure('read', key);
+        if (error !== undefined) throw error;
+        const stored = documents.get(key);
+        if (stored === undefined) return null;
+        return assertStoredDocumentText(key, stored);
       },
-      write: (name, text) => {
+      write: async (name, text) => {
         calls.push(`documents.write ${name}`);
-        const error = takeFailure('write', name);
-        if (error !== undefined) return Promise.reject(error);
+        const key = requireDocumentName(name);
+        const checked = requireDocumentText(key, text);
+        const error = takeFailure('write', key);
+        if (error !== undefined) throw error;
         if (!holding) {
-          documents.set(name, text);
-          return Promise.resolve();
+          documents.set(key, checked);
+          return;
         }
         let settled = false;
-        return new Promise<void>((resolve, reject) => {
+        await new Promise<void>((resolve, reject) => {
           heldWrites.push({
-            name,
-            text,
+            name: key,
+            text: checked,
             release: () => {
               if (settled) return;
               settled = true;
-              documents.set(name, text);
+              documents.set(key, checked);
               resolve();
             },
             fail: (reason) => {
@@ -172,71 +198,92 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
           }
         });
       },
-      setAside: (name) => {
+      setAside: async (name) => {
         calls.push(`documents.setAside ${name}`);
-        const existed = documents.delete(name);
-        if (existed) setAside.push(name);
-        return Promise.resolve(existed);
+        const key = requireDocumentName(name);
+        const existed = documents.delete(key);
+        if (existed) setAside.push(key);
+        return existed;
       },
-      removeProfile: (profileId) => {
+      removeProfile: async (profileId) => {
         calls.push(`documents.removeProfile ${profileId}`);
-        const error = takeFailure('removeProfile', profileId);
-        if (error !== undefined) return Promise.reject(error);
+        const pid = requireSafeId(profileId, 'profileId');
+        const error = takeFailure('removeProfile', pid);
+        if (error !== undefined) throw error;
+        const prefix = profileDocumentPrefix(pid);
         for (const name of documents.keys()) {
-          if (name.startsWith(`profile/${profileId}/`)) documents.delete(name);
+          if (name.startsWith(prefix)) documents.delete(name);
         }
-        pictures.delete(`${profileId}/gallery`);
-        pictures.delete(`${profileId}/trash`);
-        return Promise.resolve();
+        pictures.delete(`${pid}/gallery`);
+        pictures.delete(`${pid}/trash`);
       },
     },
     pictures: {
-      save: (profileId, input: SavePictureInput) => {
+      save: async (profileId, input: SavePictureInput) => {
         calls.push(`pictures.save ${profileId}`);
-        if (input.id !== undefined && place(profileId, 'trash').has(input.id)) {
-          return Promise.reject(new BridgeError('not-found', `Picture ${input.id} is in the trash.`));
+        const pid = requireSafeId(profileId, 'profileId');
+        const checked = options.strictPng === true ? requireSavePictureInput(input) : input;
+        const id = checked.id === undefined ? `picture-${nextPictureId++}` : requireSafeId(checked.id, 'id');
+        if (checked.id !== undefined && place(pid, 'trash').has(id)) {
+          throw new BridgeError('not-found', `Picture ${id} is in the trash.`);
         }
-        const id = input.id ?? `picture-${nextPictureId++}`;
-        const picture = { png: input.png, thumbnail: input.thumbnail, updatedAt: now() };
-        place(profileId, 'gallery').set(id, picture);
-        return Promise.resolve(summary(id, picture));
+        const picture = { png: checked.png.slice(), thumbnail: checked.thumbnail.slice(), updatedAt: now() };
+        place(pid, 'gallery').set(id, picture);
+        return summary(id, picture);
       },
-      list: (profileId, where) => {
+      list: async (profileId, where) => {
         calls.push(`pictures.list ${profileId}`);
-        const found = [...place(profileId, where)].map(([id, picture]) => summary(id, picture));
-        return Promise.resolve(found.toSorted((a, b) => b.updatedAt - a.updatedAt));
+        const pid = requireSafeId(profileId, 'profileId');
+        const validPlace = requirePicturePlace(where);
+        const found = [...place(pid, validPlace)].map(([id, picture]) => summary(id, picture));
+        return found.toSorted(comparePictureSummaries);
       },
       read: async (profileId, id, file: PictureFile) => {
         calls.push(`pictures.read ${profileId}`);
-        const gallery = place(profileId, 'gallery').get(id);
-        const picture = gallery ?? take(profileId, 'trash', id);
-        return file === 'picture' ? picture.png : picture.thumbnail;
+        const pid = requireSafeId(profileId, 'profileId');
+        const picId = requireSafeId(id, 'id');
+        const kind = requirePictureFile(file);
+        const gallery = place(pid, 'gallery').get(picId);
+        const picture = gallery ?? take(pid, 'trash', picId);
+        const bytes = kind === 'picture' ? picture.png : picture.thumbnail;
+        return (options.strictPng === true ? assertStoredPng(bytes, kind, picId) : bytes).slice();
       },
       copy: async (profileId, id) => {
         calls.push(`pictures.copy ${profileId}`);
-        const source = take(profileId, 'gallery', id);
+        const pid = requireSafeId(profileId, 'profileId');
+        const picId = requireSafeId(id, 'id');
+        const source = take(pid, 'gallery', picId);
+        const png = options.strictPng === true ? assertStoredPng(source.png, 'picture', picId) : source.png;
+        const thumbnail =
+          options.strictPng === true ? assertStoredPng(source.thumbnail, 'thumbnail', picId) : source.thumbnail;
         const copyId = `picture-${nextPictureId++}`;
-        const copy = { ...source, updatedAt: now() };
-        place(profileId, 'gallery').set(copyId, copy);
+        const copy = { png: png.slice(), thumbnail: thumbnail.slice(), updatedAt: now() };
+        place(pid, 'gallery').set(copyId, copy);
         return summary(copyId, copy);
       },
       trash: async (profileId, id) => {
         calls.push(`pictures.trash ${profileId}`);
-        const picture = take(profileId, 'gallery', id);
-        place(profileId, 'gallery').delete(id);
-        place(profileId, 'trash').set(id, picture);
+        const pid = requireSafeId(profileId, 'profileId');
+        const picId = requireSafeId(id, 'id');
+        const picture = take(pid, 'gallery', picId);
+        place(pid, 'gallery').delete(picId);
+        place(pid, 'trash').set(picId, picture);
       },
       restore: async (profileId, id) => {
         calls.push(`pictures.restore ${profileId}`);
-        const picture = take(profileId, 'trash', id);
-        place(profileId, 'trash').delete(id);
-        place(profileId, 'gallery').set(id, picture);
-        return summary(id, picture);
+        const pid = requireSafeId(profileId, 'profileId');
+        const picId = requireSafeId(id, 'id');
+        const picture = take(pid, 'trash', picId);
+        place(pid, 'trash').delete(picId);
+        place(pid, 'gallery').set(picId, picture);
+        return summary(picId, picture);
       },
       purge: async (profileId, id) => {
         calls.push(`pictures.purge ${profileId}`);
-        take(profileId, 'trash', id);
-        place(profileId, 'trash').delete(id);
+        const pid = requireSafeId(profileId, 'profileId');
+        const picId = requireSafeId(id, 'id');
+        take(pid, 'trash', picId);
+        place(pid, 'trash').delete(picId);
       },
     },
     window,

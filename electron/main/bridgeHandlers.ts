@@ -1,7 +1,15 @@
 import { z } from 'zod';
 import { BridgeError, type PlatformBridge } from '../../src/core/platform/bridge.ts';
 import { BRIDGE_METHODS, type BridgeMethod, type IpcResult } from '../../src/core/platform/ipc.ts';
-import { isDocumentName, isExportFileStem, isSafeId } from '../../src/core/platform/names.ts';
+import {
+  bytesSchema,
+  documentNameSchema,
+  exportFileStemSchema,
+  pictureFileSchema,
+  picturePlaceSchema,
+  safeIdSchema,
+  savePictureInputSchema,
+} from '../../src/core/platform/validation.ts';
 import { errorCode } from './atomicWrite.ts';
 
 const STORAGE_FULL_CODES = new Set(['ENOSPC', 'EDQUOT']);
@@ -10,11 +18,6 @@ const STORAGE_FULL_CODES = new Set(['ENOSPC', 'EDQUOT']);
 export type BridgeImplementation = Omit<PlatformBridge, 'window'> & {
   window: Omit<PlatformBridge['window'], 'onCloseRequest' | 'onMenuCommand'>;
 };
-
-const documentName = z.string().refine(isDocumentName, 'not a known document name');
-const safeId = z.string().refine(isSafeId, 'not a safe id');
-const bytes = z.instanceof(Uint8Array, { message: 'expected bytes' });
-const place = z.enum(['gallery', 'trash']);
 
 type Handler = (bridge: BridgeImplementation, args: unknown[]) => Promise<IpcResult<unknown>>;
 
@@ -51,39 +54,41 @@ function describeIssues(error: z.ZodError): string {
 
 const HANDLERS: Record<BridgeMethod, Handler> = {
   info: handler('info', z.tuple([]), (bridge) => bridge.info()),
-  'documents.read': handler('documents.read', z.tuple([documentName]), (bridge, [name]) => bridge.documents.read(name)),
-  'documents.write': handler('documents.write', z.tuple([documentName, z.string()]), (bridge, [name, text]) =>
+  'documents.read': handler('documents.read', z.tuple([documentNameSchema]), (bridge, [name]) =>
+    bridge.documents.read(name),
+  ),
+  'documents.write': handler('documents.write', z.tuple([documentNameSchema, z.string()]), (bridge, [name, text]) =>
     bridge.documents.write(name, text),
   ),
-  'documents.setAside': handler('documents.setAside', z.tuple([documentName]), (bridge, [name]) =>
+  'documents.setAside': handler('documents.setAside', z.tuple([documentNameSchema]), (bridge, [name]) =>
     bridge.documents.setAside(name),
   ),
-  'documents.removeProfile': handler('documents.removeProfile', z.tuple([safeId]), (bridge, [profileId]) =>
+  'documents.removeProfile': handler('documents.removeProfile', z.tuple([safeIdSchema]), (bridge, [profileId]) =>
     bridge.documents.removeProfile(profileId),
   ),
   'pictures.save': handler(
     'pictures.save',
-    z.tuple([safeId, z.object({ id: safeId.optional(), png: bytes, thumbnail: bytes }).strict()]),
+    z.tuple([safeIdSchema, savePictureInputSchema]),
     (bridge, [profileId, input]) => bridge.pictures.save(profileId, input),
   ),
-  'pictures.list': handler('pictures.list', z.tuple([safeId, place]), (bridge, [profileId, where]) =>
+  'pictures.list': handler('pictures.list', z.tuple([safeIdSchema, picturePlaceSchema]), (bridge, [profileId, where]) =>
     bridge.pictures.list(profileId, where),
   ),
   'pictures.read': handler(
     'pictures.read',
-    z.tuple([safeId, safeId, z.enum(['picture', 'thumbnail'])]),
+    z.tuple([safeIdSchema, safeIdSchema, pictureFileSchema]),
     (bridge, [profileId, id, file]) => bridge.pictures.read(profileId, id, file),
   ),
-  'pictures.copy': handler('pictures.copy', z.tuple([safeId, safeId]), (bridge, [profileId, id]) =>
+  'pictures.copy': handler('pictures.copy', z.tuple([safeIdSchema, safeIdSchema]), (bridge, [profileId, id]) =>
     bridge.pictures.copy(profileId, id),
   ),
-  'pictures.trash': handler('pictures.trash', z.tuple([safeId, safeId]), (bridge, [profileId, id]) =>
+  'pictures.trash': handler('pictures.trash', z.tuple([safeIdSchema, safeIdSchema]), (bridge, [profileId, id]) =>
     bridge.pictures.trash(profileId, id),
   ),
-  'pictures.restore': handler('pictures.restore', z.tuple([safeId, safeId]), (bridge, [profileId, id]) =>
+  'pictures.restore': handler('pictures.restore', z.tuple([safeIdSchema, safeIdSchema]), (bridge, [profileId, id]) =>
     bridge.pictures.restore(profileId, id),
   ),
-  'pictures.purge': handler('pictures.purge', z.tuple([safeId, safeId]), (bridge, [profileId, id]) =>
+  'pictures.purge': handler('pictures.purge', z.tuple([safeIdSchema, safeIdSchema]), (bridge, [profileId, id]) =>
     bridge.pictures.purge(profileId, id),
   ),
   'window.getState': handler('window.getState', z.tuple([]), (bridge) => bridge.window.getState()),
@@ -99,10 +104,10 @@ const HANDLERS: Record<BridgeMethod, Handler> = {
   'window.quit': handler('window.quit', z.tuple([]), (bridge) => bridge.window.quit()),
   'output.exportPicture': handler(
     'output.exportPicture',
-    z.tuple([bytes, z.string().refine(isExportFileStem, 'not an allowed file name')]),
+    z.tuple([bytesSchema, exportFileStemSchema]),
     (bridge, [png, fileStem]) => bridge.output.exportPicture(png, fileStem),
   ),
-  'output.printPicture': handler('output.printPicture', z.tuple([bytes]), (bridge, [png]) =>
+  'output.printPicture': handler('output.printPicture', z.tuple([bytesSchema]), (bridge, [png]) =>
     bridge.output.printPicture(png),
   ),
 };

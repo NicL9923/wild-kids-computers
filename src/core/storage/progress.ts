@@ -1,4 +1,8 @@
+import { z } from 'zod';
+import { isSafeId } from '../platform/names.ts';
 import { activityProgressSchema, type ActivityProgress, type ProgressDocument } from './schemas.ts';
+
+const reachedStepSchema = z.object({ furthestStep: z.int().min(0) });
 
 /** The child's local calendar date, YYYY-MM-DD. Practice days follow the child's clock. */
 export function localDateKey(date: Date): string {
@@ -9,6 +13,12 @@ export function localDateKey(date: Date): string {
 
 function emptyActivityProgress(): ActivityProgress {
   return { recentRounds: [], daysPracticed: [] };
+}
+
+function currentActivityProgress(progress: ProgressDocument, activityId: string): ActivityProgress {
+  return Object.hasOwn(progress.activities, activityId)
+    ? (progress.activities[activityId] ?? emptyActivityProgress())
+    : emptyActivityProgress();
 }
 
 /**
@@ -25,7 +35,7 @@ export function recordRound(
   finishedAt: Date,
   difficulty?: number,
 ): ProgressDocument {
-  const current = progress.activities[activityId] ?? emptyActivityProgress();
+  const current = currentActivityProgress(progress, activityId);
   return withActivity(progress, activityId, {
     ...current,
     ...(difficulty === undefined ? {} : { difficulty }),
@@ -44,15 +54,17 @@ export function recordStep(
   reachedStep: number,
   finishedAt: Date,
 ): ProgressDocument {
-  const current = progress.activities[activityId] ?? emptyActivityProgress();
+  const step = reachedStepSchema.parse({ furthestStep: reachedStep }).furthestStep;
+  const current = currentActivityProgress(progress, activityId);
   return withActivity(progress, activityId, {
     ...current,
-    furthestStep: Math.max(current.furthestStep ?? reachedStep, reachedStep),
+    furthestStep: Math.max(current.furthestStep ?? step, step),
     daysPracticed: [...current.daysPracticed, localDateKey(finishedAt)],
   });
 }
 
-/** Validates one activity's new progress, which also trims its lists, and puts it in a new document. */
+/** Validates the activity id and new progress, trimming its lists, and puts it in a new document. */
 function withActivity(progress: ProgressDocument, activityId: string, next: unknown): ProgressDocument {
+  if (!isSafeId(activityId)) throw new RangeError(`activityId must be a safe id: ${JSON.stringify(activityId)}`);
   return { ...progress, activities: { ...progress.activities, [activityId]: activityProgressSchema.parse(next) } };
 }

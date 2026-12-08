@@ -122,4 +122,33 @@ describe('recordStep', () => {
   it('rejects a negative step instead of saving it', () => {
     expect(() => recordStep(progressDocument.defaults(), 'typing-course', -1, finishedAt)).toThrow(/furthestStep/);
   });
+
+  it.each([
+    ['negative step', -1],
+    ['fractional step', 2.5],
+  ])('rejects a %s even when a furthest step is already saved', (_label, badStep) => {
+    const ahead = recordStep(progressDocument.defaults(), 'typing-course', 5, finishedAt);
+    expect(() => recordStep(ahead, 'typing-course', badStep, finishedAt)).toThrow(/furthestStep/);
+  });
+
+  it.each(['Bad_Id', '../escape', ''])('rejects unsafe activity id %j in recordRound and recordStep', (badId) => {
+    expect(() => recordRound(progressDocument.defaults(), badId, { mistakes: 0, hintsUsed: 0 }, finishedAt)).toThrow(
+      /activityId/,
+    );
+    expect(() => recordStep(progressDocument.defaults(), badId, 1, finishedAt)).toThrow(/activityId/);
+  });
+
+  it('handles prototype property names that are valid safe ids without colliding with Object.prototype', () => {
+    const round = recordRound(progressDocument.defaults(), 'constructor', { mistakes: 0, hintsUsed: 0 }, finishedAt);
+    expect(round.activities.constructor).toEqual({
+      recentRounds: [{ mistakes: 0, hintsUsed: 0, at: finishedAt.getTime() }],
+      daysPracticed: ['2026-11-13'],
+    });
+    const step = recordStep(progressDocument.defaults(), 'constructor', 2, finishedAt);
+    expect(step.activities.constructor).toEqual({
+      recentRounds: [],
+      daysPracticed: ['2026-11-13'],
+      furthestStep: 2,
+    });
+  });
 });

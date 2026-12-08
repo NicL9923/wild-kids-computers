@@ -1,7 +1,7 @@
 import os from 'node:os';
 import path from 'node:path';
 import { BridgeError, type PrintResult } from '../../src/core/platform/bridge.ts';
-import { hasPngSignature, MAX_PICTURE_BYTES } from '../../src/core/platform/limits.ts';
+import { requireInputPng } from '../../src/core/platform/validation.ts';
 
 /**
  * Picks a sensible default folder for the save dialog. Minimal Linux installs without
@@ -20,9 +20,7 @@ export function resolvePicturesDir(getPath: (name: 'pictures' | 'documents' | 'h
 }
 
 export function checkOutputPng(png: Uint8Array): void {
-  if (png.length > MAX_PICTURE_BYTES)
-    throw new BridgeError('too-large', `The picture is over ${MAX_PICTURE_BYTES} bytes.`);
-  if (!hasPngSignature(png)) throw new BridgeError('invalid-argument', 'The picture is not a PNG file.');
+  requireInputPng(png, 'picture');
 }
 
 /** The chosen path, with `.png` added when the adult typed a name without it. */

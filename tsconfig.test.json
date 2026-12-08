@@ -21,6 +21,7 @@
     "tools/voice/spokenList.ts",
     "electron/main/shortcuts.ts",
     "electron/main/fileStore.ts",
-    "electron/main/atomicWrite.ts"
+    "electron/main/atomicWrite.ts",
+    "electron/main/bridgeHandlers.ts"
   ]
 }

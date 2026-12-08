@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { hashParentPin, isValidPin, PIN_ITERATIONS, verifyParentPin } from './parentPin.ts';
 import { parentPinSchema } from './schemas.ts';
 
@@ -51,7 +51,15 @@ describe('parent PIN hashing', () => {
 
   it('rejects a malformed PIN without deriving anything', async () => {
     const record = await hashParentPin('1234', FAST);
+    const deriveSpy = vi.spyOn(globalThis.crypto.subtle, 'deriveBits');
     expect(await verifyParentPin('12', record)).toBe(false);
+    expect(deriveSpy).not.toHaveBeenCalled();
+  });
+
+  it('rejects an unsupported algorithm so the gate can fall back to the word gate', async () => {
+    const record = await hashParentPin('1234', FAST);
+    const badAlgorithm = Reflect.apply(Object.assign, undefined, [{}, record, { algorithm: 'MD5' }]);
+    await expect(verifyParentPin('1234', badAlgorithm)).rejects.toThrow(/algorithm/i);
   });
 
   it('rejects a record whose hash has extra bytes after a matching prefix', async () => {

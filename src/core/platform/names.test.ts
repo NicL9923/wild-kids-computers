@@ -3,9 +3,11 @@ import {
   documentFileSegments,
   documentNames,
   isExportFileStem,
+  isPicturePlace,
   isSafeId,
   parseDocumentName,
   pictureDirSegments,
+  profileDocumentPrefix,
   setAsideFileName,
 } from './names.ts';
 
@@ -109,6 +111,29 @@ describe('pictureDirSegments', () => {
 
   it('throws on an unsafe profile id', () => {
     expect(() => pictureDirSegments('..', 'gallery')).toThrow(TypeError);
+  });
+
+  it('throws on an unknown picture place instead of mapping it to trash', () => {
+    expect(() => Reflect.apply(pictureDirSegments, undefined, ['p1', 'recycle'])).toThrow(
+      new TypeError('Not a picture place: "recycle"'),
+    );
+  });
+});
+
+describe('isPicturePlace and profileDocumentPrefix', () => {
+  it('recognizes only gallery and trash', () => {
+    expect(isPicturePlace('gallery')).toBe(true);
+    expect(isPicturePlace('trash')).toBe(true);
+    expect(isPicturePlace('recycle')).toBe(false);
+    expect(isPicturePlace(null)).toBe(false);
+  });
+
+  it('builds the prefix matching every profile document name and rejects unsafe ids', () => {
+    expect(profileDocumentPrefix('p1')).toBe('profile/p1/');
+    expect(documentNames.settings('p1').startsWith(profileDocumentPrefix('p1'))).toBe(true);
+    expect(documentNames.progress('p1').startsWith(profileDocumentPrefix('p1'))).toBe(true);
+    expect(documentNames.activity('p1', 'find-the-key').startsWith(profileDocumentPrefix('p1'))).toBe(true);
+    expect(() => profileDocumentPrefix('../p1')).toThrow(new TypeError('Not a safe id: "../p1"'));
   });
 });
 
