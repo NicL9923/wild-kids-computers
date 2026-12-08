@@ -73,19 +73,23 @@ class ActivityLoadError extends Error {
  * render React repeats after an error, until the child tries again and `forgetComponent` drops it.
  */
 const components = new WeakMap<ActivityDefinition, LoadedComponent>();
+const failedLoads = new WeakSet<ActivityDefinition>();
+const mountedLoaders = new WeakMap<ActivityDefinition, number>();
 
 function componentOf(definition: ActivityDefinition): LoadedComponent {
   const known = components.get(definition);
   if (known !== undefined) return known;
-  const loading = withDeadline(
-    definition.load(),
-    ACTIVITY_LOAD_DEADLINE_MS,
-    systemScheduler(),
-    `Loading activity ${definition.id}`,
-  ).catch((error: unknown) => {
-    throw new ActivityLoadError(definition.id, error);
-  });
-  const made = lazy(() => loading.then((module) => ({ default: asComponent(module.default) })));
+  const made: LoadedComponent = lazy(() =>
+    withDeadline(definition.load(), ACTIVITY_LOAD_DEADLINE_MS, systemScheduler(), `Loading activity ${definition.id}`)
+      .then((module) => ({ default: asComponent(module.default) }))
+      .catch((error: unknown) => {
+        if (components.get(definition) === made) {
+          if ((mountedLoaders.get(definition) ?? 0) === 0) components.delete(definition);
+          else failedLoads.add(definition);
+        }
+        throw new ActivityLoadError(definition.id, error);
+      }),
+  );
   components.set(definition, made);
   return made;
 }
@@ -93,6 +97,7 @@ function componentOf(definition: ActivityDefinition): LoadedComponent {
 /** Drops a failed load, so the next render loads the component afresh. */
 function forgetComponent(definition: ActivityDefinition): void {
   components.delete(definition);
+  failedLoads.delete(definition);
 }
 
 /**
@@ -110,9 +115,18 @@ class LoadBoundary extends Component<
     return { failed: true };
   }
 
+  override componentDidMount(): void {
+    const { definition } = this.props;
+    mountedLoaders.set(definition, (mountedLoaders.get(definition) ?? 0) + 1);
+  }
+
   override componentWillUnmount(): void {
-    // Leaving a failed activity via Exit drops the rejected lazy loader so re-entering tries again.
-    if (this.state.failed) forgetComponent(this.props.definition);
+    const { definition } = this.props;
+    const remaining = (mountedLoaders.get(definition) ?? 0) - 1;
+    if (remaining <= 0) mountedLoaders.delete(definition);
+    else mountedLoaders.set(definition, remaining);
+    // Leaving an activity whose load failed drops the rejected lazy loader so re-entering tries again.
+    if (remaining <= 0 && (this.state.failed || failedLoads.has(definition))) forgetComponent(definition);
   }
 
   override render() {
@@ -289,7 +303,11 @@ function ActivityRunWithState({
   if (definition.kind === 'rounds') runner = <RoundsRun definition={definition} band={band} player={player} />;
   else if (definition.kind === 'sequence') runner = <SequenceRun definition={definition} band={band} player={player} />;
   else runner = <FreeRun definition={definition} band={band} player={player} />;
-  return <LoadBoundary definition={definition}>{runner}</LoadBoundary>;
+  return (
+    <LoadBoundary key={definition.id} definition={definition}>
+      {runner}
+    </LoadBoundary>
+  );
 }
 
 function spotCenter(spot: FeedbackOptions['at'], stage: DOMRect | undefined): { x: number; y: number } {

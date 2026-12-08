@@ -343,8 +343,6 @@ type CellPhase = 'loading' | 'unreadable' | 'loaded';
 class Cell<T> {
   value: T;
   private phase: CellPhase = 'loading';
-  /** Monotonic read attempt counter so a stale or timed-out read never mutates a newer state. */
-  private readGeneration = 0;
   writeQueued = false;
   /** Reads and writes of this cell queued or running, including a write past its deadline. */
   tasks = 0;
@@ -381,25 +379,18 @@ class Cell<T> {
     return this.phase === 'unreadable';
   }
 
-  /** Starts a read attempt and returns its token, or null if the cell is already loaded. */
-  beginRead(): number | null {
-    if (this.phase === 'loaded') return null;
-    this.readGeneration += 1;
-    return this.readGeneration;
-  }
-
-  /** Commits a successful read for `attempt`. Ignores stale reads or reads after load. */
-  finishLoad(attempt: number, value: T): boolean {
-    if (this.phase === 'loaded' || attempt !== this.readGeneration) return false;
+  /** Commits a successful read. No-op if the cell is already loaded. */
+  finishLoad(value: T): boolean {
+    if (this.phase === 'loaded') return false;
     this.value = value;
     this.phase = 'loaded';
     this.markReady();
     return true;
   }
 
-  /** Records a failed read for `attempt`. Ignores stale failures or failures after load. */
-  failLoad(attempt: number): boolean {
-    if (this.phase === 'loaded' || attempt !== this.readGeneration) return false;
+  /** Records a failed read. No-op if the cell is already loaded. */
+  failLoad(): boolean {
+    if (this.phase === 'loaded') return false;
     this.phase = 'unreadable';
     // Ends the load of a cell that is not required without a value, so updates waiting for it drop.
     if (!this.required) this.markReady();
@@ -578,8 +569,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
    * waiting for this very read, so a queued read would wait for them forever.
    */
   async function readInto<T>(cell: Cell<T>, queued = true): Promise<void> {
-    const attempt = cell.beginRead();
-    if (attempt === null) return;
+    if (cell.loaded) return;
     const read = () => loadDocument(bridge.documents, cell.name, cell.spec);
     let result: LoadResult<T>;
     try {
@@ -591,7 +581,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     // Defaults never stand in for a document that could not be read: the next write would put
     // them over the saved file. Only a read that answered "nothing saved" or "set aside" gives them.
     if (result.status === 'unreadable') {
-      if (!cell.failLoad(attempt)) return;
+      if (!cell.failLoad()) return;
       if (!cell.required) {
         if (busyCells.get(cell.name) === cell) busyCells.delete(cell.name);
         leaveUnopened(cell);
@@ -599,7 +589,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       emit();
       return;
     }
-    if (!cell.finishLoad(attempt, result.value)) return;
+    if (!cell.finishLoad(result.value)) return;
     if (result.status === 'reset') {
       loadProblems = [...loadProblems, { document: cell.name, status: result.status, problem: result.problem ?? '' }];
     }

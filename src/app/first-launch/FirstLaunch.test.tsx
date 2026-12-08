@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { appDocument, profilesDocument } from '../../core/storage/schemas.ts';
 import { strings as homeStrings } from '../home/strings.ts';
@@ -149,10 +149,13 @@ describe('first launch', () => {
     next();
     await heading(strings.bandHeading.text);
 
-    // Second attempt is slow: Back is disabled while saving, and a rapid second click creates only one profile.
+    // Second attempt is slow: Back is disabled while saving, and two synchronous clicks before
+    // React disables Next still create only one profile.
     harness.fake.holdWrites();
-    next();
-    next();
+    act(() => {
+      next();
+      next();
+    });
     await harness.fake.heldWritesReach(1);
     expect(screen.getByRole<HTMLButtonElement>('button', { name: strings.back.text }).disabled).toBe(true);
 

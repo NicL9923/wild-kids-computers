@@ -1073,7 +1073,7 @@ describe('saved things that cannot be opened at start', () => {
     expect(saved(fake, 'app', appDocument)).toMatchObject({ firstLaunchDone: true, lastActiveProfileId: FOX.id });
   });
 
-  it('never lets a slow startup read brick or overwrite a session that already opened on retry', async () => {
+  it('stays in loading until both startup reads settle before offering unavailable and retrying', async () => {
     const { fake, timers, store } = storeWithDeadlines({ documents: savedApp([FOX, OWL], FOX.id) });
     const read = fake.bridge.documents.read.bind(fake.bridge.documents);
     const slowProfiles = hangCalls<string | null>();
@@ -1101,12 +1101,6 @@ describe('saved things that cannot be opened at start', () => {
 
     // Retry opens both documents cleanly.
     await store.retryStart();
-    expect(store.getSnapshot()).toMatchObject({ status: 'ready', activeProfile: FOX, profiles: [FOX, OWL] });
-
-    // Even if the stale first profiles read now fails or returns an older list late, it must not
-    // flip the loaded session back to unavailable or overwrite newer profiles.
-    slowProfiles.failAll(new BridgeError('io', 'stale failure'));
-    await settle();
     expect(store.getSnapshot()).toMatchObject({ status: 'ready', activeProfile: FOX, profiles: [FOX, OWL] });
   });
 

@@ -896,4 +896,19 @@ describe('an activity whose component does not load', () => {
     expect((await level()).textContent).toBe(`seed ${String(roundSeed(SEED, 0))} at 3`);
     expect(slow.calls()).toBe(2);
   });
+
+  it('forgets a load that fails after the child already left while it was still pending', async () => {
+    const slow = slowToLoad('run-reenter-after-pending-fail');
+    const firstVisit = await run(slow.definition);
+    // Child leaves before the chunk finishes or fails.
+    firstVisit.unmount();
+    await act(async () => {
+      slow.first.fail(new Error('chunk missing'));
+      await Promise.resolve();
+    });
+
+    await run(slow.definition);
+    expect((await level()).textContent).toBe(`seed ${String(roundSeed(SEED, 0))} at 3`);
+    expect(slow.calls()).toBe(2);
+  });
 });
