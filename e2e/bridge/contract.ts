@@ -282,19 +282,29 @@ export function defineBridgeContract(target: BridgeTarget): void {
         expect(await call(page, 'pictures.list', 'nobody', 'gallery')).toEqual({ ok: true, value: [] });
       });
 
-      test('refuses a stored thumbnail that is not a PNG', async () => {
+      test('refuses to read or copy a stored thumbnail that is not a PNG', async () => {
         const saved = await savePicture(page);
         await target.damageThumbnail(session, 'p1', saved.id, [1, 2, 3, 4]);
         expect(await call(page, 'pictures.read', 'p1', saved.id, 'thumbnail')).toEqual(failure('io'));
+        expect(await call(page, 'pictures.copy', 'p1', saved.id)).toEqual(failure('io'));
+        expect(await pictureIds(page, 'gallery')).toEqual([saved.id]);
         expect(await call(page, 'pictures.read', 'p1', saved.id, 'picture')).toEqual({ ok: true, value: PICTURE });
       });
 
-      test('rejects bytes that are not a PNG and ids that are not safe', async () => {
+      test('rejects bytes that are not a PNG, malformed save inputs, and ids that are not safe', async () => {
         expect(await call(page, 'pictures.save', 'p1', { png: bytes([1, 2, 3]), thumbnail: bytes(THUMBNAIL) })).toEqual(
           failure('invalid-argument'),
         );
+        expect(await call(page, 'pictures.save', 'p1', { png: bytes(PICTURE), thumbnail: bytes([1, 2, 3]) })).toEqual(
+          failure('invalid-argument'),
+        );
+        expect(await call(page, 'pictures.save', 'p1', null)).toEqual(failure('invalid-argument'));
+        expect(
+          await call(page, 'pictures.save', 'p1', { png: bytes(PICTURE), thumbnail: bytes(THUMBNAIL), path: '/etc/x' }),
+        ).toEqual(failure('invalid-argument'));
         expect(await call(page, 'pictures.list', '../p1', 'gallery')).toEqual(failure('invalid-argument'));
         expect(await call(page, 'pictures.read', 'p1', '../../app', 'picture')).toEqual(failure('invalid-argument'));
+        expect(await call(page, 'pictures.read', 'p1', 'pic-1', 'original')).toEqual(failure('invalid-argument'));
         expect(
           await call(page, 'pictures.save', 'p1', { id: '../app', png: bytes(PICTURE), thumbnail: bytes(THUMBNAIL) }),
         ).toEqual(failure('invalid-argument'));

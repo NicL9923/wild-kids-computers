@@ -74,13 +74,24 @@ export function profileDirSegments(profileId: string): string[] {
   return ['profile', requireId(profileId)];
 }
 
+/** Prefix of every document name belonging to one profile, matching `documentNames`. */
+export function profileDocumentPrefix(profileId: string): string {
+  return `profile/${requireId(profileId)}/`;
+}
+
+export const PICTURE_PLACES = ['gallery', 'trash'] as const;
+export type PicturePlace = (typeof PICTURE_PLACES)[number];
+
+export function isPicturePlace(value: unknown): value is PicturePlace {
+  return value === 'gallery' || value === 'trash';
+}
+
 /** Path segments of a profile's gallery or trash directory. */
 export function pictureDirSegments(profileId: string, place: PicturePlace): string[] {
+  if (!isPicturePlace(place)) throw new TypeError(`Not a picture place: ${JSON.stringify(place)}`);
   const gallery = [...profileDirSegments(profileId), 'pictures'];
   return place === 'gallery' ? gallery : [...gallery, 'trash'];
 }
-
-export type PicturePlace = 'gallery' | 'trash';
 
 /** The file a document is set aside to. The stamp has no characters Windows forbids. */
 export function setAsideFileName(fileName: string, now: number, attempt = 0): string {

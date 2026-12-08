@@ -4,29 +4,34 @@ import { lstat, mkdir, open, readdir as readdirUnchecked, realpath, rm as rmUnch
 import path from 'node:path';
 import {
   BridgeError,
+  comparePictureSummaries,
   type DocumentStore,
   type PictureFile,
   type PictureStore,
   type PictureSummary,
   type SavePictureInput,
 } from '../../src/core/platform/bridge.ts';
-import {
-  hasPngSignature,
-  MAX_DOCUMENT_BYTES,
-  MAX_PICTURE_BYTES,
-  MAX_THUMBNAIL_BYTES,
-  utf8ByteLength,
-} from '../../src/core/platform/limits.ts';
+import { MAX_DOCUMENT_BYTES } from '../../src/core/platform/limits.ts';
 import {
   documentFileSegments,
   isSafeId,
   parseDocumentName,
+  PICTURE_PLACES,
   pictureDirSegments,
   profileDirSegments,
   setAsideFileName,
   type DocumentName,
   type PicturePlace,
 } from '../../src/core/platform/names.ts';
+import {
+  assertStoredPng,
+  pictureByteLimit,
+  requireDocumentText,
+  requirePictureFile,
+  requirePicturePlace,
+  requireSafeId,
+  requireSavePictureInput,
+} from '../../src/core/platform/validation.ts';
 import { errorCode, KeyedQueue, renameWithRetry, writeFileAtomic, type PathCheck } from './atomicWrite.ts';
 
 export interface FileStoreOptions {
@@ -146,7 +151,7 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
   }
 
   function pictureDirName(profileId: string, place: PicturePlace): string {
-    return inside(pictureDirSegments(requireId(profileId, 'profileId'), place));
+    return inside(pictureDirSegments(requireSafeId(profileId, 'profileId'), requirePicturePlace(place)));
   }
 
   async function pictureFiles(
@@ -155,7 +160,7 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
     id: string,
   ): Promise<Record<PictureFile, string>> {
     const dir = pictureDirName(profileId, place);
-    requireId(id, 'id');
+    requireSafeId(id, 'id');
     const files = {
       picture: path.join(dir, `${id}${PICTURE_SUFFIX}`),
       thumbnail: path.join(dir, `${id}${THUMBNAIL_SUFFIX}`),
@@ -257,10 +262,8 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
 
     async write(name, text) {
       const file = documentPath(name);
-      if (utf8ByteLength(text) > MAX_DOCUMENT_BYTES) {
-        throw new BridgeError('too-large', `The ${name} document is over ${MAX_DOCUMENT_BYTES} bytes.`);
-      }
-      await queue.run(file, async () => io.write(await unlinked(file), text));
+      const checked = requireDocumentText(name, text);
+      await queue.run(file, async () => io.write(await unlinked(file), checked));
     },
 
     async setAside(name) {
@@ -280,31 +283,37 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
     },
 
     async removeProfile(profileId) {
-      const dir = inside(profileDirSegments(requireId(profileId, 'profileId')));
-      await queue.run(dir, async () => io.remove(await unlinked(dir), { recursive: true }));
+      const pid = requireSafeId(profileId, 'profileId');
+      const dir = inside(profileDirSegments(pid));
+      await queue.run(dir, async () => {
+        await io.remove(await unlinked(dir), { recursive: true });
+        recovered.delete(pid);
+      });
     },
   };
 
   const pictures: PictureStore = {
     async save(profileId, input: SavePictureInput) {
-      checkPng(input.png, MAX_PICTURE_BYTES, 'picture');
-      checkPng(input.thumbnail, MAX_THUMBNAIL_BYTES, 'thumbnail');
-      return inPictureQueue(profileId, async () => {
-        const id = input.id ?? newId();
+      const pid = requireSafeId(profileId, 'profileId');
+      const checked = requireSavePictureInput(input);
+      return inPictureQueue(pid, async () => {
+        const id = checked.id ?? newId();
         // A save under a known id creates or overwrites that picture, so a retry after an answer
         // that came too late replaces the first save instead of adding a second picture.
-        if (input.id !== undefined && (await fileInfo((await pictureFiles(profileId, 'trash', id)).picture)) !== null) {
+        if (checked.id !== undefined && (await fileInfo((await pictureFiles(pid, 'trash', id)).picture)) !== null) {
           throw new BridgeError('not-found', `Picture ${id} is in the trash.`);
         }
-        const files = await pictureFiles(profileId, 'gallery', id);
-        await commitPair(io, files, input.png, input.thumbnail);
+        const files = await pictureFiles(pid, 'gallery', id);
+        await commitPair(io, files, checked.png, checked.thumbnail);
         return summary(files.picture, id);
       });
     },
 
-    list(profileId, place) {
-      return inPictureQueue(profileId, async () => {
-        const dir = await unlinked(pictureDirName(profileId, place));
+    async list(profileId, place) {
+      const pid = requireSafeId(profileId, 'profileId');
+      const where = requirePicturePlace(place);
+      return inPictureQueue(pid, async () => {
+        const dir = await unlinked(pictureDirName(pid, where));
         let names: string[];
         try {
           names = await io.list(dir);
@@ -317,47 +326,49 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
           .map((name) => name.slice(0, -PICTURE_SUFFIX.length))
           .filter((id) => isSafeId(id));
         const summaries = await Promise.all(ids.map((id) => listed(path.join(dir, `${id}${PICTURE_SUFFIX}`), id)));
-        return summaries
-          .filter((item) => item !== null)
-          .toSorted((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id));
+        return summaries.filter((item) => item !== null).toSorted(comparePictureSummaries);
       });
     },
 
-    read(profileId, id, file) {
-      return inPictureQueue(profileId, async () => {
-        for (const place of ['gallery', 'trash'] as const) {
-          const target = (await pictureFiles(profileId, place, id))[file];
+    async read(profileId, id, file) {
+      const pid = requireSafeId(profileId, 'profileId');
+      const picId = requireSafeId(id, 'id');
+      const kind = requirePictureFile(file);
+      return inPictureQueue(pid, async () => {
+        for (const place of PICTURE_PLACES) {
+          const target = (await pictureFiles(pid, place, picId))[kind];
           let bytes: Uint8Array;
           try {
-            bytes = await io.read(
-              target,
-              file === 'picture' ? MAX_PICTURE_BYTES : MAX_THUMBNAIL_BYTES,
-              `saved ${file}`,
-            );
+            bytes = await io.read(target, pictureByteLimit(kind), `saved ${kind}`);
           } catch (error) {
             if (errorCode(error) === 'ENOENT') continue;
             throw error;
           }
-          if (!hasPngSignature(bytes))
-            throw new BridgeError('io', `The saved ${file} for picture ${id} is not a PNG file.`);
-          return bytes;
+          return assertStoredPng(bytes, kind, picId);
         }
-        throw new BridgeError('not-found', `No ${file} for picture ${id}.`);
+        throw new BridgeError('not-found', `No ${kind} for picture ${picId}.`);
       });
     },
 
     async copy(profileId, id) {
-      return inPictureQueue(profileId, async () => {
-        const source = await requirePicture(profileId, 'gallery', id);
-        const png = await io.read(source.picture, MAX_PICTURE_BYTES, 'saved picture');
-        const thumbnail = await io
-          .read(source.thumbnail, MAX_THUMBNAIL_BYTES, 'saved thumbnail')
+      const pid = requireSafeId(profileId, 'profileId');
+      const picId = requireSafeId(id, 'id');
+      return inPictureQueue(pid, async () => {
+        const source = await requirePicture(pid, 'gallery', picId);
+        const png = assertStoredPng(
+          await io.read(source.picture, pictureByteLimit('picture'), 'saved picture'),
+          'picture',
+          picId,
+        );
+        const rawThumbnail = await io
+          .read(source.thumbnail, pictureByteLimit('thumbnail'), 'saved thumbnail')
           .catch((error: unknown) => {
             if (errorCode(error) === 'ENOENT') return null;
             throw error;
           });
+        const thumbnail = rawThumbnail === null ? null : assertStoredPng(rawThumbnail, 'thumbnail', picId);
         const copyId = newId();
-        const target = await pictureFiles(profileId, 'gallery', copyId);
+        const target = await pictureFiles(pid, 'gallery', copyId);
         await commitPair(io, target, png, thumbnail);
         return summary(target.picture, copyId);
       });
@@ -394,11 +405,6 @@ interface CheckedIo {
   remove(file: string, options?: { recursive?: boolean }): Promise<void>;
   list(dir: string): Promise<string[]>;
   read(file: string, max: number, label: string): Promise<Uint8Array>;
-}
-
-function requireId(value: string, label: string): string {
-  if (!isSafeId(value)) throw new BridgeError('invalid-argument', `${label} is not a safe id.`);
-  return value;
 }
 
 /**
@@ -526,9 +532,4 @@ async function readCappedUnchecked(file: string, max: number, label: string): Pr
   } finally {
     await handle.close();
   }
-}
-
-function checkPng(bytes: Uint8Array, max: number, label: string): void {
-  if (bytes.length > max) throw new BridgeError('too-large', `The ${label} is over ${max} bytes.`);
-  if (!hasPngSignature(bytes)) throw new BridgeError('invalid-argument', `The ${label} is not a PNG file.`);
 }

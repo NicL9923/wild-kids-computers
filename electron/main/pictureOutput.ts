@@ -3,7 +3,7 @@ import { access } from 'node:fs/promises';
 import path from 'node:path';
 import { BrowserWindow, dialog } from 'electron';
 import { BridgeError, type ExportResult, type PrintResult } from '../../src/core/platform/bridge.ts';
-import { isExportFileStem } from '../../src/core/platform/names.ts';
+import { requireExportFileStem } from '../../src/core/platform/validation.ts';
 import { NO_PATH_CHECK, writeFileAtomic } from './atomicWrite.ts';
 import { BUNDLE_SCHEME, PRINT_PATH_PREFIX, type PrintStore } from './bundleProtocol.ts';
 import { checkOutputPng, exportTarget, printOutcome } from './outputChecks.ts';
@@ -28,10 +28,10 @@ export async function exportPicture(
   picturesDir: string,
 ): Promise<ExportResult> {
   checkOutputPng(png);
-  if (!isExportFileStem(fileStem)) throw new BridgeError('invalid-argument', 'The file name is not allowed.');
+  const stem = requireExportFileStem(fileStem);
   if (owner.isDestroyed()) return 'cancelled';
   const result = await dialog.showSaveDialog(owner, {
-    defaultPath: path.join(picturesDir, `${fileStem}.png`),
+    defaultPath: path.join(picturesDir, `${stem}.png`),
     filters: [{ name: 'PNG', extensions: ['png'] }],
     properties: ['createDirectory', 'showOverwriteConfirmation'],
   });

@@ -43,8 +43,13 @@ export async function hashParentPin(pin: string, iterations = PIN_ITERATIONS): P
  * back to the word gate.
  */
 export async function verifyParentPin(pin: string, record: ParentPinRecord): Promise<boolean> {
+  if (record.algorithm !== PIN_ALGORITHM) {
+    throw new Error(`Unsupported parent PIN algorithm: ${String(record.algorithm)}`);
+  }
   const expected = fromBase64(record.hash);
-  const actual = await derive(pin, fromBase64(record.salt), record.iterations);
+  const salt = fromBase64(record.salt);
+  if (!isValidPin(pin)) return false;
+  const actual = await derive(pin, salt, record.iterations);
   if (actual.length !== expected.length) return false;
   let difference = 0;
   for (const [index, byte] of actual.entries()) difference |= byte ^ (expected[index] ?? 0);

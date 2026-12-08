@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { BridgeError, isBridgeError, toCloseRequest } from './bridge.ts';
+import {
+  BridgeError,
+  comparePictureSummaries,
+  isBridgeError,
+  isMenuCommand,
+  isPictureFile,
+  toCloseRequest,
+} from './bridge.ts';
 
 describe('BridgeError', () => {
   it('names itself, so a logged error says where it came from', () => {
@@ -28,5 +35,31 @@ describe('toCloseRequest', () => {
     ['a field that is not a boolean', { kioskLock: 0 }, true],
   ] as const)('reads %s', (_label, message, kioskLock) => {
     expect(toCloseRequest(message)).toEqual({ kioskLock });
+  });
+});
+
+describe('isPictureFile and isMenuCommand', () => {
+  it('accepts only the declared values', () => {
+    expect(isPictureFile('picture')).toBe(true);
+    expect(isPictureFile('thumbnail')).toBe(true);
+    expect(isPictureFile('original')).toBe(false);
+    expect(isMenuCommand('undo')).toBe(true);
+    expect(isMenuCommand('redo')).toBe(true);
+    expect(isMenuCommand('copy')).toBe(false);
+  });
+});
+
+describe('comparePictureSummaries', () => {
+  it('orders newest first and breaks ties by id ascending', () => {
+    const items = [
+      { id: 'b-pic', updatedAt: 2_000 },
+      { id: 'c-pic', updatedAt: 1_000 },
+      { id: 'a-pic', updatedAt: 2_000 },
+    ];
+    expect(items.toSorted(comparePictureSummaries)).toEqual([
+      { id: 'a-pic', updatedAt: 2_000 },
+      { id: 'b-pic', updatedAt: 2_000 },
+      { id: 'c-pic', updatedAt: 1_000 },
+    ]);
   });
 });

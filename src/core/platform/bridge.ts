@@ -47,6 +47,11 @@ export interface PictureSummary {
   updatedAt: number;
 }
 
+/** Canonical gallery/trash listing order: newest first, breaking ties by id ascending. */
+export function comparePictureSummaries(a: PictureSummary, b: PictureSummary): number {
+  return b.updatedAt - a.updatedAt || a.id.localeCompare(b.id);
+}
+
 export interface SavePictureInput {
   /**
    * Saves under this id: overwrites the gallery picture with it, or creates it. A retry of a save
@@ -58,7 +63,12 @@ export interface SavePictureInput {
   thumbnail: Uint8Array;
 }
 
-export type PictureFile = 'picture' | 'thumbnail';
+export const PICTURE_FILES = ['picture', 'thumbnail'] as const;
+export type PictureFile = (typeof PICTURE_FILES)[number];
+
+export function isPictureFile(value: unknown): value is PictureFile {
+  return value === 'picture' || value === 'thumbnail';
+}
 
 export interface PictureStore {
   save(profileId: string, input: SavePictureInput): Promise<PictureSummary>;

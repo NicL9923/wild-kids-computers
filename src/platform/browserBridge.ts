@@ -1,26 +1,26 @@
 import {
   BridgeError,
+  comparePictureSummaries,
   type OsFamily,
   type PictureFile,
   type PictureSummary,
   type PlatformBridge,
   type WindowState,
 } from '../core/platform/bridge.ts';
+import { isPicturePlace, profileDocumentPrefix, setAsideFileName, type PicturePlace } from '../core/platform/names.ts';
 import {
-  hasPngSignature,
-  MAX_DOCUMENT_BYTES,
-  MAX_PICTURE_BYTES,
-  MAX_THUMBNAIL_BYTES,
-  utf8ByteLength,
-} from '../core/platform/limits.ts';
-import {
-  isDocumentName,
-  isExportFileStem,
-  isSafeId,
-  setAsideFileName,
-  type DocumentName,
-  type PicturePlace,
-} from '../core/platform/names.ts';
+  assertStoredDocumentText,
+  assertStoredPng,
+  requireBoolean,
+  requireDocumentName,
+  requireDocumentText,
+  requireExportFileStem,
+  requireInputPng,
+  requirePictureFile,
+  requirePicturePlace,
+  requireSafeId,
+  requireSavePictureInput,
+} from '../core/platform/validation.ts';
 
 const DATABASE_NAME = 'wild-kids-computers';
 const DATABASE_VERSION = 2;
@@ -50,7 +50,7 @@ function isLegacyPictureRecord(value: unknown): value is LegacyPictureRecord {
     value !== null &&
     typeof Reflect.get(value, 'profileId') === 'string' &&
     typeof Reflect.get(value, 'id') === 'string' &&
-    (Reflect.get(value, 'place') === 'gallery' || Reflect.get(value, 'place') === 'trash') &&
+    isPicturePlace(Reflect.get(value, 'place')) &&
     Reflect.get(value, 'png') instanceof Uint8Array &&
     Reflect.get(value, 'thumbnail') instanceof Uint8Array &&
     typeof Reflect.get(value, 'updatedAt') === 'number'
@@ -182,35 +182,6 @@ function openDatabase(factory: IDBFactory, onReset: () => void): Promise<IDBData
   });
 }
 
-function requireDocumentName(name: unknown): DocumentName {
-  if (!isDocumentName(name))
-    throw new BridgeError('invalid-argument', `Unknown document name ${JSON.stringify(name)}.`);
-  return name;
-}
-
-function requireId(value: unknown, label: string): string {
-  if (!isSafeId(value)) throw new BridgeError('invalid-argument', `${label} is not a safe id.`);
-  return value;
-}
-
-function requirePlace(value: unknown): PicturePlace {
-  if (value !== 'gallery' && value !== 'trash')
-    throw new BridgeError('invalid-argument', 'place must be gallery or trash.');
-  return value;
-}
-
-function requireBoolean(value: unknown, label: string): boolean {
-  if (typeof value !== 'boolean') throw new BridgeError('invalid-argument', `${label} must be true or false.`);
-  return value;
-}
-
-function requirePng(bytes: unknown, max: number, label: string): Uint8Array {
-  if (!(bytes instanceof Uint8Array)) throw new BridgeError('invalid-argument', `The ${label} must be bytes.`);
-  if (bytes.length > max) throw new BridgeError('too-large', `The ${label} is over ${max} bytes.`);
-  if (!hasPngSignature(bytes)) throw new BridgeError('invalid-argument', `The ${label} is not a PNG file.`);
-  return bytes;
-}
-
 function osFamilyFromPlatform(platform: string): OsFamily {
   if (/mac|iphone|ipad/i.test(platform)) return 'mac';
   if (/win/i.test(platform)) return 'windows';
@@ -283,20 +254,14 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
         const tx = await transaction([DOCUMENTS], 'readonly');
         const record = await request<DocumentRecord | undefined>(tx.objectStore(DOCUMENTS).get(key));
         if (record === undefined) return null;
-        if (utf8ByteLength(record.text) > MAX_DOCUMENT_BYTES) {
-          throw new BridgeError('too-large', `The saved ${key} document is over ${MAX_DOCUMENT_BYTES} bytes.`);
-        }
-        return record.text;
+        return assertStoredDocumentText(key, record.text);
       },
 
       async write(name, text) {
         const key = requireDocumentName(name);
-        if (typeof text !== 'string') throw new BridgeError('invalid-argument', 'A document is text.');
-        if (utf8ByteLength(text) > MAX_DOCUMENT_BYTES) {
-          throw new BridgeError('too-large', `The ${key} document is over ${MAX_DOCUMENT_BYTES} bytes.`);
-        }
+        const checked = requireDocumentText(key, text);
         const tx = await transaction([DOCUMENTS], 'readwrite');
-        tx.objectStore(DOCUMENTS).put({ text } satisfies DocumentRecord, key);
+        tx.objectStore(DOCUMENTS).put({ text: checked } satisfies DocumentRecord, key);
         await done(tx);
       },
 
@@ -316,10 +281,10 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
       },
 
       async removeProfile(profileId) {
-        const id = requireId(profileId, 'profileId');
-        const prefix = `profile/${id}/`;
+        const id = requireSafeId(profileId, 'profileId');
+        const prefix = profileDocumentPrefix(id);
         const tx = await transaction([DOCUMENTS, PICTURE_META, PICTURE_BLOBS], 'readwrite');
-        tx.objectStore(DOCUMENTS).delete(IDBKeyRange.bound(prefix, `${prefix}￿`));
+        tx.objectStore(DOCUMENTS).delete(IDBKeyRange.bound(prefix, `${prefix}\uFFFF`));
         const meta = tx.objectStore(PICTURE_META);
         const metaKeys = await request(meta.index(BY_PROFILE).getAllKeys(id));
         for (const key of metaKeys) meta.delete(key);
@@ -332,80 +297,71 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
 
     pictures: {
       async save(profileId, input) {
-        requireId(profileId, 'profileId');
-        const png = requirePng(input.png, MAX_PICTURE_BYTES, 'picture');
-        const thumbnail = requirePng(input.thumbnail, MAX_THUMBNAIL_BYTES, 'thumbnail');
-        const pictureId = input.id === undefined ? newId() : requireId(input.id, 'id');
+        const pid = requireSafeId(profileId, 'profileId');
+        const checked = requireSavePictureInput(input);
+        const pictureId = requireSafeId(checked.id ?? newId(), 'id');
         // Check and write in one readwrite transaction so a concurrent trash cannot race with save.
         const tx = await transaction([PICTURE_META, PICTURE_BLOBS], 'readwrite');
         const metaStore = tx.objectStore(PICTURE_META);
-        if (input.id !== undefined) {
-          const existing = await request<PictureMetaRecord | undefined>(metaStore.get([profileId, pictureId]));
+        if (checked.id !== undefined) {
+          const existing = await request<PictureMetaRecord | undefined>(metaStore.get([pid, pictureId]));
           if (existing?.place === 'trash') {
             tx.abort();
             throw new BridgeError('not-found', `Picture ${pictureId} is in the trash.`);
           }
         }
-        const meta: PictureMetaRecord = { profileId, id: pictureId, place: 'gallery', updatedAt: now() };
+        const meta: PictureMetaRecord = { profileId: pid, id: pictureId, place: 'gallery', updatedAt: now() };
         metaStore.put(meta);
         const blobStore = tx.objectStore(PICTURE_BLOBS);
         blobStore.put({
-          profileId,
+          profileId: pid,
           id: pictureId,
           file: 'picture',
-          bytes: png.slice(),
+          bytes: checked.png.slice(),
         } satisfies PictureBlobRecord);
         blobStore.put({
-          profileId,
+          profileId: pid,
           id: pictureId,
           file: 'thumbnail',
-          bytes: thumbnail.slice(),
+          bytes: checked.thumbnail.slice(),
         } satisfies PictureBlobRecord);
         await done(tx);
         return toSummary(meta);
       },
 
       async list(profileId, place) {
-        const id = requireId(profileId, 'profileId');
-        const where = requirePlace(place);
+        const id = requireSafeId(profileId, 'profileId');
+        const where = requirePicturePlace(place);
         const tx = await transaction([PICTURE_META], 'readonly');
         const records = await request<PictureMetaRecord[]>(tx.objectStore(PICTURE_META).index(BY_PROFILE).getAll(id));
         return records
           .filter((record) => record.place === where)
           .map(toSummary)
-          .toSorted((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id));
+          .toSorted(comparePictureSummaries);
       },
 
       async read(profileId, id, file: PictureFile) {
-        if (file !== 'picture' && file !== 'thumbnail') {
-          throw new BridgeError('invalid-argument', 'file must be picture or thumbnail.');
-        }
-        const pid = requireId(profileId, 'profileId');
-        const picId = requireId(id, 'id');
+        const kind = requirePictureFile(file);
+        const pid = requireSafeId(profileId, 'profileId');
+        const picId = requireSafeId(id, 'id');
         const tx = await transaction([PICTURE_BLOBS], 'readonly');
         const record = await request<PictureBlobRecord | undefined>(
-          tx.objectStore(PICTURE_BLOBS).get([pid, picId, file]),
+          tx.objectStore(PICTURE_BLOBS).get([pid, picId, kind]),
         );
-        if (record === undefined) throw new BridgeError('not-found', `No ${file} for picture ${id}.`);
-        const bytes = record.bytes;
-        // The same caps as a save, so both builds refuse a damaged record the same way.
-        const max = file === 'picture' ? MAX_PICTURE_BYTES : MAX_THUMBNAIL_BYTES;
-        if (bytes.length > max) throw new BridgeError('too-large', `The saved ${file} is over ${max} bytes.`);
-        if (!hasPngSignature(bytes))
-          throw new BridgeError('io', `The saved ${file} for picture ${id} is not a PNG file.`);
-        return bytes.slice();
+        if (record === undefined) throw new BridgeError('not-found', `No ${kind} for picture ${picId}.`);
+        return assertStoredPng(record.bytes, kind, picId).slice();
       },
 
       async copy(profileId, id) {
-        const pid = requireId(profileId, 'profileId');
-        const picId = requireId(id, 'id');
+        const pid = requireSafeId(profileId, 'profileId');
+        const picId = requireSafeId(id, 'id');
         const tx = await transaction([PICTURE_META, PICTURE_BLOBS], 'readwrite');
         const metaStore = tx.objectStore(PICTURE_META);
         const blobStore = tx.objectStore(PICTURE_BLOBS);
         const source = await request<PictureMetaRecord | undefined>(metaStore.get([pid, picId]));
         if (source?.place !== 'gallery') {
           tx.abort();
-          throw new BridgeError('not-found', `No picture ${id} in the gallery.`);
+          throw new BridgeError('not-found', `No picture ${picId} in the gallery.`);
         }
         const [pngRecord, thumbRecord] = await Promise.all([
           request<PictureBlobRecord | undefined>(blobStore.get([pid, picId, 'picture'])),
@@ -413,23 +369,33 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
         ]);
         if (pngRecord === undefined) {
           tx.abort();
-          throw new BridgeError('not-found', `No picture ${id} in the gallery.`);
+          throw new BridgeError('not-found', `No picture ${picId} in the gallery.`);
         }
-        const copyId = newId();
+        let png: Uint8Array;
+        let thumb: Uint8Array | null;
+        let copyId: string;
+        try {
+          png = assertStoredPng(pngRecord.bytes, 'picture', picId);
+          thumb = thumbRecord === undefined ? null : assertStoredPng(thumbRecord.bytes, 'thumbnail', picId);
+          copyId = requireSafeId(newId(), 'id');
+        } catch (error) {
+          tx.abort();
+          throw error;
+        }
         const meta: PictureMetaRecord = { profileId: pid, id: copyId, place: 'gallery', updatedAt: now() };
         metaStore.put(meta);
         blobStore.put({
           profileId: pid,
           id: copyId,
           file: 'picture',
-          bytes: pngRecord.bytes.slice(),
+          bytes: png.slice(),
         } satisfies PictureBlobRecord);
-        if (thumbRecord !== undefined) {
+        if (thumb !== null) {
           blobStore.put({
             profileId: pid,
             id: copyId,
             file: 'thumbnail',
-            bytes: thumbRecord.bytes.slice(),
+            bytes: thumb.slice(),
           } satisfies PictureBlobRecord);
         }
         await done(tx);
@@ -437,28 +403,28 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
       },
 
       async trash(profileId, id) {
-        const pid = requireId(profileId, 'profileId');
-        const picId = requireId(id, 'id');
+        const pid = requireSafeId(profileId, 'profileId');
+        const picId = requireSafeId(id, 'id');
         const tx = await transaction([PICTURE_META], 'readwrite');
         const metaStore = tx.objectStore(PICTURE_META);
         const record = await request<PictureMetaRecord | undefined>(metaStore.get([pid, picId]));
         if (record?.place !== 'gallery') {
           tx.abort();
-          throw new BridgeError('not-found', `No picture ${id} in the gallery.`);
+          throw new BridgeError('not-found', `No picture ${picId} in the gallery.`);
         }
         metaStore.put({ ...record, place: 'trash' } satisfies PictureMetaRecord);
         await done(tx);
       },
 
       async restore(profileId, id) {
-        const pid = requireId(profileId, 'profileId');
-        const picId = requireId(id, 'id');
+        const pid = requireSafeId(profileId, 'profileId');
+        const picId = requireSafeId(id, 'id');
         const tx = await transaction([PICTURE_META], 'readwrite');
         const metaStore = tx.objectStore(PICTURE_META);
         const record = await request<PictureMetaRecord | undefined>(metaStore.get([pid, picId]));
         if (record?.place !== 'trash') {
           tx.abort();
-          throw new BridgeError('not-found', `No picture ${id} in the trash.`);
+          throw new BridgeError('not-found', `No picture ${picId} in the trash.`);
         }
         const restored: PictureMetaRecord = { ...record, place: 'gallery' };
         metaStore.put(restored);
@@ -467,14 +433,14 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
       },
 
       async purge(profileId, id) {
-        const pid = requireId(profileId, 'profileId');
-        const picId = requireId(id, 'id');
+        const pid = requireSafeId(profileId, 'profileId');
+        const picId = requireSafeId(id, 'id');
         const tx = await transaction([PICTURE_META, PICTURE_BLOBS], 'readwrite');
         const metaStore = tx.objectStore(PICTURE_META);
         const record = await request<PictureMetaRecord | undefined>(metaStore.get([pid, picId]));
         if (record?.place !== 'trash') {
           tx.abort();
-          throw new BridgeError('not-found', `No picture ${id} in the trash.`);
+          throw new BridgeError('not-found', `No picture ${picId} in the trash.`);
         }
         metaStore.delete([pid, picId]);
         const blobStore = tx.objectStore(PICTURE_BLOBS);
@@ -506,12 +472,12 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
 
     output: {
       async exportPicture(png, fileStem) {
-        const bytes = requirePng(png, MAX_PICTURE_BYTES, 'picture');
-        if (!isExportFileStem(fileStem)) throw new BridgeError('invalid-argument', 'The file name is not allowed.');
+        const bytes = requireInputPng(png, 'picture');
+        const stem = requireExportFileStem(fileStem);
         const url = URL.createObjectURL(new Blob([bytes.slice()], { type: 'image/png' }));
         const link = page.document.createElement('a');
         link.href = url;
-        link.download = `${fileStem}.png`;
+        link.download = `${stem}.png`;
         page.document.body.append(link);
         link.click();
         link.remove();
@@ -521,7 +487,7 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
       },
 
       async printPicture(png) {
-        const bytes = requirePng(png, MAX_PICTURE_BYTES, 'picture');
+        const bytes = requireInputPng(png, 'picture');
         const doc = page.document;
         const url = URL.createObjectURL(new Blob([bytes.slice()], { type: 'image/png' }));
         const sheet = doc.createElement('div');

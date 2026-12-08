@@ -295,6 +295,38 @@ describe('pictures', () => {
     await writeFile(path.join(root, 'profile', 'p1', 'pictures', name), bytes);
     expect(await rejection(pictures.read('p1', 'pic-a', file))).toMatchObject({ code });
   });
+
+  it.each([
+    ['a picture that is not a PNG', 'pic-a.png'],
+    ['a thumbnail that is not a PNG', 'pic-a.thumb.png'],
+  ] as const)('refuses to copy %s from disk and adds no gallery entry', async (_label, name) => {
+    const { pictures } = store();
+    await pictures.save('p1', { png: png(1), thumbnail: png(2) });
+    await writeFile(path.join(root, 'profile', 'p1', 'pictures', name), Uint8Array.from([1, 2, 3, 4]));
+    expect(await rejection(pictures.copy('p1', 'pic-a'))).toMatchObject({ code: 'io' });
+    expect((await pictures.list('p1', 'gallery')).map((item) => item.id)).toEqual(['pic-a']);
+  });
+
+  it('rejects an invalid place or picture file even when called directly without IPC', async () => {
+    const { pictures } = store();
+    await pictures.save('p1', { png: png(1), thumbnail: png(2) });
+    // Reflect.get + Reflect.apply stand in for untyped runtime callers that bypass union types.
+    const call = (method: string, args: unknown[]): Promise<unknown> => {
+      const fn: unknown = Reflect.get(pictures, method);
+      if (typeof fn !== 'function') throw new Error(`Missing method ${method}`);
+      return Promise.resolve().then(() => Reflect.apply(fn, pictures, args));
+    };
+    expect(await rejection(call('list', ['p1', 'recycle']))).toMatchObject({ code: 'invalid-argument' });
+    expect(await rejection(call('read', ['p1', 'pic-a', 'original']))).toMatchObject({ code: 'invalid-argument' });
+  });
+
+  it('rejects non-string document text even when called directly without IPC', async () => {
+    const { documents } = store();
+    const fn: unknown = Reflect.get(documents, 'write');
+    if (typeof fn !== 'function') throw new Error('Missing documents.write');
+    const badWrite = Promise.resolve().then(() => Reflect.apply(fn, documents, ['app', null]));
+    expect(await rejection(badWrite)).toMatchObject({ code: 'invalid-argument' });
+  });
 });
 
 // The renderer cannot make a link through the bridge, but another program or a restored backup
