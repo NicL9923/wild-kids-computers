@@ -312,6 +312,28 @@ describe('useCarry with drop targets', () => {
     expect(log.drops).toEqual([]);
   });
 
+  it('puts a dragged item back when a new press arrives after a lost release, instead of placing it', () => {
+    const { log, apple } = renderPicnic();
+    down(apple, { x: 50, y: 50 });
+    move({ x: 450, y: 50 });
+    // The release happened outside the window with no pointermove on return; a fresh press arrives over the basket.
+    down(document.body, { x: 450, y: 50 });
+    expect(apple.dataset.carried).toBe('false');
+    up({ x: 450, y: 50 });
+    expect(log.drops).toEqual([]);
+  });
+
+  it('ignores keyboard arrow and drop keys while an item is carried by pointer', () => {
+    const { log, apple } = renderPicnic();
+    down(apple, { x: 50, y: 50 });
+    up({ x: 50, y: 50 });
+    expect(apple.dataset.carried).toBe('true');
+    key(apple, 'ArrowRight');
+    key(apple, 'Enter');
+    expect(apple.dataset.carried).toBe('true');
+    expect(log.drops).toEqual([]);
+  });
+
   it('treats a wobble under the drag threshold as a click, not a drag', () => {
     const { log, apple } = renderPicnic();
     down(apple, { x: 50, y: 50 });

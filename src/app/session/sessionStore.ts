@@ -336,19 +336,16 @@ interface EarlyUpdate<T> {
   apply(current: T): T;
 }
 
+/** Lifecycle of one saved document cell: never both loaded and unreadable. */
+type CellPhase = 'loading' | 'unreadable' | 'loaded';
+
 /** One saved document held in memory. */
 class Cell<T> {
   value: T;
-  loaded = false;
+  private phase: CellPhase = 'loading';
   writeQueued = false;
   /** Reads and writes of this cell queued or running, including a write past its deadline. */
   tasks = 0;
-  /**
-   * Set when the read failed or passed its deadline. The cell then stays unloaded with its value
-   * untouched, so nothing writes defaults over the saved file. A required cell is read again in
-   * place by `retryStart`; any other cell is never written and a fresh cell reads the file again.
-   */
-  unreadable = false;
   /** Updates made before the load finished, oldest first. They apply in one queued task. */
   readonly early: EarlyUpdate<T>[] = [];
   readonly ready: Promise<void>;
@@ -369,15 +366,35 @@ class Cell<T> {
     });
   }
 
-  finishLoad(): void {
-    this.loaded = true;
-    this.markReady();
+  get loaded(): boolean {
+    return this.phase === 'loaded';
   }
 
-  /** Ends the load of a cell that is not required without a value, so updates waiting for it are dropped. */
-  giveUp(): void {
-    this.unreadable = true;
+  /**
+   * True when the last read failed or passed its deadline. The cell then stays unloaded with its
+   * value untouched, so nothing writes defaults over the saved file. A required cell is read again
+   * in place by `retryStart`; any other cell is never written and a fresh cell reads the file again.
+   */
+  get unreadable(): boolean {
+    return this.phase === 'unreadable';
+  }
+
+  /** Commits a successful read. No-op if the cell is already loaded. */
+  finishLoad(value: T): boolean {
+    if (this.phase === 'loaded') return false;
+    this.value = value;
+    this.phase = 'loaded';
     this.markReady();
+    return true;
+  }
+
+  /** Records a failed read. No-op if the cell is already loaded. */
+  failLoad(): boolean {
+    if (this.phase === 'loaded') return false;
+    this.phase = 'unreadable';
+    // Ends the load of a cell that is not required without a value, so updates waiting for it drop.
+    if (!this.required) this.markReady();
+    return true;
   }
 }
 
@@ -390,6 +407,19 @@ interface ActiveProfile {
   /** Extra play time a grown-up gave from the closing screen, added to the limit. */
   grantedMs: number;
 }
+
+/** Mutually exclusive profile selection state: active, failed-to-open, or none. */
+type ProfileSlot =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'active'; readonly profile: ActiveProfile }
+  | { readonly kind: 'unopened'; readonly profileId: string };
+
+/** Explicit startup lifecycle: initial open never races retryStart, and finalization runs once. */
+type StartupState =
+  | { readonly kind: 'idle' }
+  | { readonly kind: 'starting' }
+  | { readonly kind: 'unavailable'; readonly retrying: Promise<void> | null }
+  | { readonly kind: 'open' };
 
 function isCellOf<T, S extends T>(cell: Cell<T>, spec: DocumentSpec<S>): cell is Cell<S> {
   return cell.spec === spec;
@@ -429,26 +459,34 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   const profiles = new Cell(documentNames.profiles, profilesDocument, true);
   /** Profiles removed from the list this session. Their pictures take no more changes. */
   const removed = new Set<string>();
-  /** The profile that was chosen but whose settings or progress could not be read. It is not active. */
-  let unopened: string | null = null;
   /**
    * Documents with a read or write still queued or running, by name. Choosing a profile again, or
    * opening an activity's state again, takes the cell from here instead of reading the file, which
    * may not have the newest value yet. A cell leaves once its queue is empty.
    */
   const busyCells = new Map<DocumentName, Cell<unknown>>();
-  let active: ActiveProfile | null = null;
+  let startup: StartupState = { kind: 'idle' };
+  let profileSlot: ProfileSlot = { kind: 'none' };
   let testInfo: TestInfo | null = null;
   let saveProblem: SaveProblem | null = null;
   let loadProblems: LoadProblem[] = [];
   let snapshot = buildSnapshot();
   let appliedVolume: VolumeSettings | null = null;
 
+  function activeProfile(): ActiveProfile | null {
+    return profileSlot.kind === 'active' ? profileSlot.profile : null;
+  }
+
+  function unopenedProfileId(): string | null {
+    return profileSlot.kind === 'unopened' ? profileSlot.profileId : null;
+  }
+
   function buildSnapshot(): SessionSnapshot {
-    const activeProfile =
-      active === null ? null : (profiles.value.profiles.find((p) => p.id === active?.profileId) ?? null);
+    const active = activeProfile();
+    const currentProfile =
+      active === null ? null : (profiles.value.profiles.find((p) => p.id === active.profileId) ?? null);
     const settings = active?.settings.value ?? DEFAULT_SETTINGS;
-    const band: Band = activeProfile?.band ?? DEFAULT_BAND;
+    const band: Band = currentProfile?.band ?? DEFAULT_BAND;
     const activityStates: Record<string, ActivityStateEntry> = {};
     for (const [activityId, cell] of active?.activityStates ?? []) {
       activityStates[activityId] = {
@@ -462,8 +500,8 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       status: statusOf(),
       app: app.value,
       profiles: profiles.value.profiles,
-      activeProfile,
-      profileNotOpened: unopened,
+      activeProfile: currentProfile,
+      profileNotOpened: unopenedProfileId(),
       settings,
       progress: active?.progress.value ?? EMPTY_PROGRESS,
       theme: {
@@ -480,11 +518,11 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   }
 
   function statusOf(): SessionStatus {
-    if (app.unreadable || profiles.unreadable) return 'unavailable';
-    if (!app.loaded || !profiles.loaded) return 'loading';
+    if (startup.kind === 'idle' || startup.kind === 'starting') return 'loading';
+    if (startup.kind === 'unavailable') return 'unavailable';
     if (!app.value.firstLaunchDone || profiles.value.profiles.length === 0) return 'needs-first-launch';
-    if (active === null) return 'needs-profile';
-    if (!active.settings.loaded || !active.progress.loaded) return 'loading';
+    if (profileSlot.kind !== 'active') return 'needs-profile';
+    if (!profileSlot.profile.settings.loaded || !profileSlot.profile.progress.loaded) return 'loading';
     return 'ready';
   }
 
@@ -507,6 +545,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
 
   /** Saves a volume or mute change made on the engine, such as the mute control. */
   function onEngineVolume(volume: VolumeSettings): void {
+    const active = activeProfile();
     if (active === null || !active.settings.loaded) return;
     if (sameVolume(volume, volumeOf(active.settings.value))) return;
     appliedVolume = volume;
@@ -530,6 +569,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
    * waiting for this very read, so a queued read would wait for them forever.
    */
   async function readInto<T>(cell: Cell<T>, queued = true): Promise<void> {
+    if (cell.loaded) return;
     const read = () => loadDocument(bridge.documents, cell.name, cell.spec);
     let result: LoadResult<T>;
     try {
@@ -540,20 +580,19 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     }
     // Defaults never stand in for a document that could not be read: the next write would put
     // them over the saved file. Only a read that answered "nothing saved" or "set aside" gives them.
-    cell.unreadable = result.status === 'unreadable';
-    if (cell.unreadable) {
+    if (result.status === 'unreadable') {
+      if (!cell.failLoad()) return;
       if (!cell.required) {
-        cell.giveUp();
+        if (busyCells.get(cell.name) === cell) busyCells.delete(cell.name);
         leaveUnopened(cell);
       }
       emit();
       return;
     }
+    if (!cell.finishLoad(result.value)) return;
     if (result.status === 'reset') {
       loadProblems = [...loadProblems, { document: cell.name, status: result.status, problem: result.problem ?? '' }];
     }
-    cell.value = result.value;
-    cell.finishLoad();
     if (result.status === 'migrated') queueWrite(cell);
     emit();
   }
@@ -563,15 +602,15 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
    * reads, shows, or writes defaults in their place. The other profiles can still be chosen.
    */
   function leaveUnopened(cell: Cell<unknown>): void {
+    const active = activeProfile();
     if (active === null || (active.settings !== cell && active.progress !== cell)) return;
-    unopened = active.profileId;
-    active = null;
+    profileSlot = { kind: 'unopened', profileId: active.profileId };
   }
 
   /** Runs a read or write of the cell in its document's queue, and keeps the cell findable meanwhile. */
   function runFor<T, R>(cell: Cell<T>, task: () => Promise<R>): Promise<R> {
     cell.tasks += 1;
-    busyCells.set(cell.name, cell);
+    if (!cell.unreadable || cell.required) busyCells.set(cell.name, cell);
     const result = queues.run(cell.name, task);
     void result
       .finally(() => {
@@ -584,11 +623,12 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
 
   /**
    * The cell of a profile document. While an earlier cell of the same document still has work
-   * queued, that cell is the truth, so it is used again; otherwise a new cell reads the file.
+   * queued and has not failed to read, that cell is the truth, so it is used again; otherwise a
+   * new cell reads the file.
    */
   function openCell<T>(name: DocumentName, spec: DocumentSpec<T>): Cell<T> {
     const busy = busyCells.get(name);
-    if (busy !== undefined && isCellOf(busy, spec)) return busy;
+    if (busy !== undefined && !busy.unreadable && isCellOf(busy, spec)) return busy;
     const cell = new Cell(name, spec);
     load(cell);
     return cell;
@@ -642,6 +682,9 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   }
 
   function change<T>(cell: Cell<T>, update: Update<T>): void {
+    // A non-required cell whose read failed is never written; drop updates immediately without
+    // enqueueing work on the dead cell.
+    if (!cell.required && cell.unreadable) return;
     if (cell.loaded && cell.early.length === 0) {
       // Parsing first throws on a bad value before anything changes, and applies the schema's trims.
       cell.value = cell.spec.schema.parse(applyUpdate(cell.value, update));
@@ -692,23 +735,25 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   // ---- profiles ---------------------------------------------------------------------------
 
   function activate(profileId: string | null): void {
-    unopened = null;
     if (profileId === null) {
-      active = null;
+      profileSlot = { kind: 'none' };
       return;
     }
-    active = {
-      profileId,
-      settings: openCell(documentNames.settings(profileId), settingsDocument),
-      progress: openCell(documentNames.progress(profileId), progressDocument),
-      activityStates: new Map(),
-      startedAt: clock.monotonic(),
-      grantedMs: 0,
+    profileSlot = {
+      kind: 'active',
+      profile: {
+        profileId,
+        settings: openCell(documentNames.settings(profileId), settingsDocument),
+        progress: openCell(documentNames.progress(profileId), progressDocument),
+        activityStates: new Map(),
+        startedAt: clock.monotonic(),
+        grantedMs: 0,
+      },
     };
   }
 
   function chooseProfile(profileId: string | null): void {
-    if (unopened === null && (active?.profileId ?? null) === profileId) return;
+    if (profileSlot.kind !== 'unopened' && (activeProfile()?.profileId ?? null) === profileId) return;
     if (profileId !== null && !profiles.value.profiles.some((p) => p.id === profileId)) {
       throw new Error(`No profile with id ${profileId}.`);
     }
@@ -718,6 +763,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   }
 
   function requireActive(what: string): ActiveProfile {
+    const active = activeProfile();
     if (active === null) throw new Error(`${what} needs an active profile.`);
     return active;
   }
@@ -785,8 +831,8 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       if (!written.ok) return written;
       profiles.value = without(profiles.value);
       removed.add(profileId);
-      if (active?.profileId === profileId) chooseProfile(null);
-      if (unopened === profileId) unopened = null;
+      if (activeProfile()?.profileId === profileId) chooseProfile(null);
+      if (profileSlot.kind === 'unopened' && profileSlot.profileId === profileId) profileSlot = { kind: 'none' };
       if (app.value.lastActiveProfileId === profileId) change(app, { lastActiveProfileId: null });
       emit();
       deleteFiles(profileId);
@@ -898,17 +944,21 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       profiles.loaded ? undefined : readInto(profiles, queued),
       before,
     ]);
-    if (!app.loaded || !profiles.loaded) return;
+    if (!app.loaded || !profiles.loaded) {
+      startup = { kind: 'unavailable', retrying: null };
+      emit();
+      return;
+    }
+    startup = { kind: 'open' };
     const last = app.value.lastActiveProfileId;
     if (last !== null && profiles.value.profiles.some((p) => p.id === last)) activate(last);
     if (app.value.kioskLock) void setKioskLock(true);
     emit();
+    const active = activeProfile();
     await Promise.all([active?.settings.ready, active?.progress.ready]);
   }
 
   audio?.onVolumeChange(onEngineVolume);
-  let started = false;
-  let retrying: Promise<void> | null = null;
 
   return {
     subscribe(listener) {
@@ -918,8 +968,8 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     getSnapshot: () => snapshot,
 
     async start() {
-      if (started) throw new Error('The session already started.');
-      started = true;
+      if (startup.kind !== 'idle') throw new Error('The session already started.');
+      startup = { kind: 'starting' };
       const info = (async () => {
         try {
           testInfo = (await bridge.info()).test ?? null;
@@ -931,12 +981,14 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     },
 
     retryStart() {
-      if (!started) throw new Error('The session has not started.');
-      if (statusOf() !== 'unavailable') return Promise.resolve();
-      retrying ??= open(false).finally(() => {
-        retrying = null;
+      if (startup.kind === 'idle') throw new Error('The session has not started.');
+      if (startup.kind !== 'unavailable') return Promise.resolve();
+      if (startup.retrying !== null) return startup.retrying;
+      const promise = open(false).finally(() => {
+        if (startup.kind === 'unavailable') startup = { kind: 'unavailable', retrying: null };
       });
-      return retrying;
+      startup = { kind: 'unavailable', retrying: promise };
+      return promise;
     },
 
     flush: () => queues.settled(),
@@ -980,7 +1032,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     },
 
     openActivityState(activityId, spec) {
-      const before = active?.activityStates.get(activityId);
+      const before = activeProfile()?.activityStates.get(activityId);
       if (activityCell(activityId, spec, true) !== before) emit();
     },
 
@@ -990,9 +1042,13 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
 
     pictures: () => picturesFor(requireActive('pictures').profileId),
 
-    playedMs: () => (active === null ? 0 : clock.monotonic() - active.startedAt),
+    playedMs() {
+      const active = activeProfile();
+      return active === null ? 0 : clock.monotonic() - active.startedAt;
+    },
 
     isSessionLimitReached() {
+      const active = activeProfile();
       if (active === null) return false;
       const played = clock.monotonic() - active.startedAt;
       return isSessionLimitReached(played - active.grantedMs, active.settings.value.sessionLengthMinutes);
@@ -1000,6 +1056,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
 
     grantPlayTime(ms) {
       if (!Number.isFinite(ms) || ms <= 0) throw new RangeError('Granted play time must be a positive number of ms.');
+      const active = activeProfile();
       if (active !== null) active.grantedMs += ms;
     },
   };

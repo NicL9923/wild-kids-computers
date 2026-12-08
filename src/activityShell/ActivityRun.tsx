@@ -7,7 +7,6 @@ import {
   Suspense,
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -74,19 +73,23 @@ class ActivityLoadError extends Error {
  * render React repeats after an error, until the child tries again and `forgetComponent` drops it.
  */
 const components = new WeakMap<ActivityDefinition, LoadedComponent>();
+const failedLoads = new WeakSet<ActivityDefinition>();
+const mountedLoaders = new WeakMap<ActivityDefinition, number>();
 
 function componentOf(definition: ActivityDefinition): LoadedComponent {
   const known = components.get(definition);
   if (known !== undefined) return known;
-  const loading = withDeadline(
-    definition.load(),
-    ACTIVITY_LOAD_DEADLINE_MS,
-    systemScheduler(),
-    `Loading activity ${definition.id}`,
-  ).catch((error: unknown) => {
-    throw new ActivityLoadError(definition.id, error);
-  });
-  const made = lazy(() => loading.then((module) => ({ default: asComponent(module.default) })));
+  const made: LoadedComponent = lazy(() =>
+    withDeadline(definition.load(), ACTIVITY_LOAD_DEADLINE_MS, systemScheduler(), `Loading activity ${definition.id}`)
+      .then((module) => ({ default: asComponent(module.default) }))
+      .catch((error: unknown) => {
+        if (components.get(definition) === made) {
+          if ((mountedLoaders.get(definition) ?? 0) === 0) components.delete(definition);
+          else failedLoads.add(definition);
+        }
+        throw new ActivityLoadError(definition.id, error);
+      }),
+  );
   components.set(definition, made);
   return made;
 }
@@ -94,6 +97,7 @@ function componentOf(definition: ActivityDefinition): LoadedComponent {
 /** Drops a failed load, so the next render loads the component afresh. */
 function forgetComponent(definition: ActivityDefinition): void {
   components.delete(definition);
+  failedLoads.delete(definition);
 }
 
 /**
@@ -109,6 +113,20 @@ class LoadBoundary extends Component<
   static getDerivedStateFromError(error: unknown): { failed: boolean } | null {
     if (!(error instanceof ActivityLoadError)) throw error;
     return { failed: true };
+  }
+
+  override componentDidMount(): void {
+    const { definition } = this.props;
+    mountedLoaders.set(definition, (mountedLoaders.get(definition) ?? 0) + 1);
+  }
+
+  override componentWillUnmount(): void {
+    const { definition } = this.props;
+    const remaining = (mountedLoaders.get(definition) ?? 0) - 1;
+    if (remaining <= 0) mountedLoaders.delete(definition);
+    else mountedLoaders.set(definition, remaining);
+    // Leaving an activity whose load failed drops the rejected lazy loader so re-entering tries again.
+    if (remaining <= 0 && (this.state.failed || failedLoads.has(definition))) forgetComponent(definition);
   }
 
   override render() {
@@ -197,11 +215,13 @@ function ActivityRunWithState({
     stage.current = element;
   }, []);
   const nextMarkId = useRef(1);
-  // The newest instruction, for the replay control's handler.
+  // Updated synchronously alongside setInstruction so replay always reads the newest instruction
+  // even before React commits the re-render.
   const live = useRef(instruction);
-  useLayoutEffect(() => {
-    live.current = instruction;
-  });
+  const updateInstruction = useCallback((next: Instruction) => {
+    live.current = next;
+    setInstruction(next);
+  }, []);
 
   const host = useMemo<KitHost>(() => {
     const showMark = (kind: FeedbackMark['kind'], options: FeedbackOptions) => {
@@ -217,7 +237,7 @@ function ActivityRunWithState({
       clock: kitScheduler,
       activityId: definition.id,
       onInstruction(handles, speak, shown) {
-        setInstruction({ spoken: handles, shown });
+        updateInstruction({ spoken: handles, shown });
         if (speak) void audio.speakSequence(handles);
       },
       onFeedback(kind, options) {
@@ -226,15 +246,15 @@ function ActivityRunWithState({
         showMark(kind, options);
       },
     };
-  }, [audio, definition.id, visit]);
+  }, [audio, definition.id, updateInstruction, visit]);
 
   // All stay the same for the whole visit, so a round's effect never restarts the round.
   const replay = useCallback(() => void audio.speakSequence(live.current.spoken), [audio]);
   const speakMainInstruction = useCallback(() => void audio.speakSequence([mainInstruction]), [audio, mainInstruction]);
   const startInstruction = useCallback(() => {
-    setInstruction({ spoken: [mainInstruction], shown: [mainInstruction] });
+    updateInstruction({ spoken: [mainInstruction], shown: [mainInstruction] });
     void audio.speakSequence([mainInstruction]);
-  }, [audio, mainInstruction]);
+  }, [audio, mainInstruction, updateInstruction]);
   const afterRest = useCallback(
     (next: () => void) => {
       const goOn = async (): Promise<void> => {
@@ -283,7 +303,11 @@ function ActivityRunWithState({
   if (definition.kind === 'rounds') runner = <RoundsRun definition={definition} band={band} player={player} />;
   else if (definition.kind === 'sequence') runner = <SequenceRun definition={definition} band={band} player={player} />;
   else runner = <FreeRun definition={definition} band={band} player={player} />;
-  return <LoadBoundary definition={definition}>{runner}</LoadBoundary>;
+  return (
+    <LoadBoundary key={definition.id} definition={definition}>
+      {runner}
+    </LoadBoundary>
+  );
 }
 
 function spotCenter(spot: FeedbackOptions['at'], stage: DOMRect | undefined): { x: number; y: number } {
@@ -528,12 +552,12 @@ function useLimitOrContinue(): (next: () => void) => void {
 }
 
 type RoundsPhase =
+  | { readonly kind: 'playing'; readonly round: number; readonly difficulty: number }
   | {
-      readonly kind: 'playing';
+      readonly kind: 'resting';
       readonly round: number;
       readonly difficulty: number;
-      /** Set when the round ends; the stage rests until the next round. */
-      readonly outcome: { mistakes: number; hintsUsed: number } | null;
+      readonly outcome: { readonly mistakes: number; readonly hintsUsed: number };
     }
   | { readonly kind: 'finished'; readonly round: number; readonly difficulty: number };
 
@@ -559,7 +583,6 @@ function RoundsRun({
       testInfo?.difficulty === undefined
         ? startingDifficulty(progress.progressOf(definition.id), range)
         : clampDifficulty(testInfo.difficulty, range),
-    outcome: null,
   }));
 
   const level = useMemo(
@@ -569,12 +592,16 @@ function RoundsRun({
 
   // Stable, so the round's kit is made once. The effect below does the work.
   const onRoundComplete = useCallback((outcome: { mistakes: number; hintsUsed: number }) => {
-    setPhase((current) => (current.kind === 'playing' && current.outcome === null ? { ...current, outcome } : current));
+    setPhase((current) =>
+      current.kind === 'playing'
+        ? { kind: 'resting', round: current.round, difficulty: current.difficulty, outcome }
+        : current,
+    );
   }, []);
 
-  const ended = phase.kind === 'playing' ? phase.outcome : null;
+  const ended = phase.kind === 'resting' ? phase.outcome : null;
   useEffect(() => {
-    if (phase.kind !== 'playing' || ended === null) return;
+    if (phase.kind !== 'resting' || ended === null) return;
     const played = phase.difficulty;
     const history = progress.progressOf(definition.id)?.recentRounds ?? [];
     const next = nextDifficulty(played, [...history, { ...ended, level: played }], range);
@@ -585,23 +612,21 @@ function RoundsRun({
         if (roundsDone % definition.roundsPerSession === 0) {
           setPhase({ kind: 'finished', round: roundsDone, difficulty: next });
         } else {
-          setPhase({ kind: 'playing', round: roundsDone, difficulty: next, outcome: null });
+          setPhase({ kind: 'playing', round: roundsDone, difficulty: next });
         }
       });
     });
-    // Runs once per finished round: `ended` changes only when a round ends.
+    // Runs once per finished round: `ended` changes only when a round enters `resting`.
     // oxlint-disable-next-line react/exhaustive-deps
   }, [ended]);
 
   if (phase.kind === 'finished') {
     const playAgain = () =>
-      continueOrClose(() =>
-        setPhase({ kind: 'playing', round: phase.round, difficulty: phase.difficulty, outcome: null }),
-      );
+      continueOrClose(() => setPhase({ kind: 'playing', round: phase.round, difficulty: phase.difficulty }));
     return <FinishScreen area={definition.area} onPlayAgain={playAgain} />;
   }
   return (
-    <Frame definition={definition} player={player} resting={phase.outcome !== null}>
+    <Frame definition={definition} player={player} resting={phase.kind === 'resting'}>
       <Round
         key={phase.round}
         definition={definition}
@@ -616,7 +641,8 @@ function RoundsRun({
 
 type SequencePhase =
   | { readonly kind: 'picking' }
-  | { readonly kind: 'playing'; readonly step: number; readonly visit: number; readonly ended: boolean };
+  | { readonly kind: 'playing'; readonly step: number; readonly visit: number }
+  | { readonly kind: 'resting'; readonly step: number; readonly visit: number };
 
 function SequenceRun({
   definition,
@@ -628,57 +654,60 @@ function SequenceRun({
   player: Player;
 }) {
   const testInfo = useTestInfo();
-  const progress = useProgress();
+  const { progressOf, recordStep } = useProgress();
   const continueOrClose = useLimitOrContinue();
   const lastStep = definition.steps.length - 1;
-  const furthest = Math.min(progress.progressOf(definition.id)?.furthestStep ?? 0, lastStep);
+  const furthest = Math.min(progressOf(definition.id)?.furthestStep ?? 0, lastStep);
   const [sessionSeed] = useState(() => testInfo?.seed ?? freshSeed());
   // A child who has only reached the first step goes straight in. Otherwise they pick.
   const [phase, setPhase] = useState<SequencePhase>(() =>
-    furthest === 0 ? { kind: 'playing', step: 0, visit: 0, ended: false } : { kind: 'picking' },
+    furthest === 0 ? { kind: 'playing', step: 0, visit: 0 } : { kind: 'picking' },
   );
 
-  const step = phase.kind === 'playing' ? phase.step : null;
+  const step = phase.kind === 'picking' ? null : phase.step;
   const level = useMemo(
     () => (step === null ? null : definition.generateLevel(roundSeed(sessionSeed, step), step, band)),
     [definition, sessionSeed, step, band],
   );
 
   const onRoundComplete = useCallback(() => {
-    setPhase((current) => (current.kind === 'playing' && !current.ended ? { ...current, ended: true } : current));
+    setPhase((current) =>
+      current.kind === 'playing' ? { kind: 'resting', step: current.step, visit: current.visit } : current,
+    );
   }, []);
   // Solving opens the next step at once; the record never moves back, so solving an earlier step
-  // again changes nothing.
+  // again changes nothing. Depends on the stable `recordStep` so recording progress never rebuilds
+  // the round's kit mid-step.
   const onStepSolved = useCallback(() => {
-    if (step !== null) progress.recordStep(definition.id, Math.min(step + 1, lastStep));
-  }, [definition.id, lastStep, progress, step]);
+    if (step !== null) recordStep(definition.id, Math.min(step + 1, lastStep));
+  }, [definition.id, lastStep, recordStep, step]);
 
-  const ended = phase.kind === 'playing' && phase.ended;
+  const resting = phase.kind === 'resting';
   useEffect(() => {
-    if (phase.kind !== 'playing' || !phase.ended) return;
+    if (phase.kind !== 'resting') return;
     const next = Math.min(phase.step + 1, lastStep);
-    progress.recordStep(definition.id, next);
+    recordStep(definition.id, next);
     player.afterRest(() => {
       continueOrClose(() => {
         if (phase.step === lastStep) setPhase({ kind: 'picking' });
-        else setPhase({ kind: 'playing', step: next, visit: phase.visit + 1, ended: false });
+        else setPhase({ kind: 'playing', step: next, visit: phase.visit + 1 });
       });
     });
-    // Runs once per finished step: `ended` turns true only when a step ends.
+    // Runs once per finished step: `resting` turns true only when a step enters `resting`.
     // oxlint-disable-next-line react/exhaustive-deps
-  }, [ended]);
+  }, [resting]);
 
   if (phase.kind === 'picking') {
     return (
       <StepPicker
         definition={definition}
         reachable={furthest + 1}
-        onPick={(picked) => setPhase({ kind: 'playing', step: picked, visit: 0, ended: false })}
+        onPick={(picked) => setPhase({ kind: 'playing', step: picked, visit: 0 })}
       />
     );
   }
   return (
-    <Frame definition={definition} player={player} resting={phase.ended}>
+    <Frame definition={definition} player={player} resting={resting}>
       <Round
         key={`${String(phase.step)}-${String(phase.visit)}`}
         definition={definition}
@@ -771,6 +800,7 @@ function useFreeSession(player: Player): { session: FreeSession; closing: boolea
     let cancel = (): void => undefined;
     const wait = (): void => {
       cancel();
+      if (gate.current.closing) return;
       cancel = visit.setTimeout(() => {
         checkpoint();
         wait();
