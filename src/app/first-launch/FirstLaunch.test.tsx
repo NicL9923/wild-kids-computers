@@ -129,4 +129,36 @@ describe('first launch', () => {
     expect(profilesDocument.schema.parse(savedJson(harness, 'profiles')).profiles).toEqual([fox]);
     expect(harness.windowCalls).not.toContain('kiosk true');
   });
+
+  it('disables Back while saving the profile, ignores a rapid second Next, and clears a save error on Back', async () => {
+    const harness = await renderShell('/');
+    await heading(strings.animalHeading.text);
+    fireEvent.click(screen.getByRole('radio', { name: profileStrings['avatar-fox'].text }));
+    next();
+    fireEvent.click(await screen.findByRole('radio', { name: profileStrings['color-sky'].text }));
+    next();
+    fireEvent.click(await screen.findByRole('radio', { name: new RegExp(profileStrings['band-band-3-5'].text) }));
+
+    // First attempt fails: going back must clear the stale error message.
+    harness.fake.failNext('write', 'profiles', new Error('disk full'));
+    next();
+    await screen.findByText(strings.saveProblem.text);
+    fireEvent.click(screen.getByRole('button', { name: strings.back.text }));
+    await heading(strings.colorHeading.text);
+    expect(screen.queryByText(strings.saveProblem.text)).toBeNull();
+    next();
+    await heading(strings.bandHeading.text);
+
+    // Second attempt is slow: Back is disabled while saving, and a rapid second click creates only one profile.
+    harness.fake.holdWrites();
+    next();
+    next();
+    await harness.fake.heldWritesReach(1);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: strings.back.text }).disabled).toBe(true);
+
+    harness.fake.resumeWrites();
+    await heading(strings.soundHeading.text);
+    await harness.store.flush();
+    expect(profilesDocument.schema.parse(savedJson(harness, 'profiles')).profiles).toHaveLength(1);
+  });
 });

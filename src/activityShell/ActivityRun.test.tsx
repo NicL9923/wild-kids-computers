@@ -719,6 +719,55 @@ describe('the kit across renders', () => {
     click(shellStrings.replay.text);
     expect(h.spoken()).toEqual([strings.other.id, strings.other.id]);
   });
+
+  it('replays a changed instruction even when replay is pressed in the same tick before React commits', async () => {
+    const h = await run(rounds);
+    await level();
+    act(() => {
+      click('change');
+      click(shellStrings.replay.text);
+    });
+    expect(h.spoken().slice(-2)).toEqual([strings.other.id, strings.other.id]);
+  });
+
+  it('keeps the same kit object when stepSolved records progress in a sequence activity', async () => {
+    const kits = new Set<unknown>();
+    let instructionEffectRuns = 0;
+    function SequenceKitFixture({ kit }: ActivityProps<string>) {
+      kits.add(kit);
+      useEffect(() => {
+        instructionEffectRuns += 1;
+        kit.setInstruction(strings.other);
+      }, [kit]);
+      return (
+        <button type='button' onClick={() => kit.stepSolved()}>
+          solve step
+        </button>
+      );
+    }
+    const definition = defineActivity<string>({
+      id: 'run-sequence-stable-kit',
+      area: 'robot-painter',
+      order: 1,
+      bands: ['band-3-5'],
+      goal: strings.goal,
+      title: strings.title,
+      icon: { emoji: 'flower' },
+      inputs: ['click'],
+      spoken: [strings.say],
+      load: () => Promise.resolve({ default: SequenceKitFixture }),
+      kind: 'sequence',
+      steps: [{ id: 'a' }, { id: 'b' }],
+      stepsDirectory: null,
+      generateLevel: (_seed, step) => `step ${String(step)}`,
+    });
+    await run(definition);
+    const solveButton = await screen.findByRole('button', { name: 'solve step' });
+    const runsBefore = instructionEffectRuns;
+    fireEvent.click(solveButton);
+    expect(kits.size).toBe(1);
+    expect(instructionEffectRuns).toBe(runsBefore);
+  });
 });
 
 describe('an activity with saved state', () => {
@@ -831,5 +880,20 @@ describe('an activity whose component does not load', () => {
     spy.mockRestore();
     expect(screen.queryByRole('heading', { name: shellStrings.notOpened.text })).toBeNull();
     expect(shown.some((entry) => String(entry).includes('a bug in the activity'))).toBe(true);
+  });
+
+  it('forgets a failed load when leaving the activity so returning tries loading again', async () => {
+    const slow = slowToLoad('run-reenter');
+    const firstVisit = await run(slow.definition);
+    await act(async () => {
+      slow.first.fail(new Error('chunk missing'));
+    });
+    await screen.findByRole('heading', { name: shellStrings.notOpened.text });
+    // Child leaves via exit without clicking "Try again".
+    firstVisit.unmount();
+
+    await run(slow.definition);
+    expect((await level()).textContent).toBe(`seed ${String(roundSeed(SEED, 0))} at 3`);
+    expect(slow.calls()).toBe(2);
   });
 });

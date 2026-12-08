@@ -1072,6 +1072,71 @@ describe('saved things that cannot be opened at start', () => {
     await store.flush();
     expect(saved(fake, 'app', appDocument)).toMatchObject({ firstLaunchDone: true, lastActiveProfileId: FOX.id });
   });
+
+  it('never lets a slow startup read brick or overwrite a session that already opened on retry', async () => {
+    const { fake, timers, store } = storeWithDeadlines({ documents: savedApp([FOX, OWL], FOX.id) });
+    const read = fake.bridge.documents.read.bind(fake.bridge.documents);
+    const slowProfiles = hangCalls<string | null>();
+    let profilesReads = 0;
+    fake.bridge.documents.read = (name) => {
+      if (name === 'profiles') {
+        profilesReads += 1;
+        if (profilesReads === 1) return slowProfiles.call(name);
+      }
+      return read(name);
+    };
+    // app fails immediately while profiles is still reading.
+    fake.failNext('read', 'app', new BridgeError('io', 'disk asleep'));
+    const starting = store.start();
+    await settle();
+    expect(slowProfiles.count()).toBe(1);
+    // While profiles is still reading during initial startup, the store must not prematurely flip
+    // to unavailable and allow a concurrent retry to race the in-flight startup read.
+    expect(store.getSnapshot().status).toBe('loading');
+
+    // Now let the first profiles read time out so startup settles as unavailable.
+    timers.advance(SESSION_CALL_DEADLINE_MS);
+    await starting;
+    expect(store.getSnapshot().status).toBe('unavailable');
+
+    // Retry opens both documents cleanly.
+    await store.retryStart();
+    expect(store.getSnapshot()).toMatchObject({ status: 'ready', activeProfile: FOX, profiles: [FOX, OWL] });
+
+    // Even if the stale first profiles read now fails or returns an older list late, it must not
+    // flip the loaded session back to unavailable or overwrite newer profiles.
+    slowProfiles.failAll(new BridgeError('io', 'stale failure'));
+    await settle();
+    expect(store.getSnapshot()).toMatchObject({ status: 'ready', activeProfile: FOX, profiles: [FOX, OWL] });
+  });
+
+  it('reuses an in-flight retryStart without starting duplicate reads', async () => {
+    const { fake, store } = storeWithDeadlines({ documents: savedApp([FOX], FOX.id) });
+    const read = fake.bridge.documents.read.bind(fake.bridge.documents);
+    const retryHold = hangCalls<string | null>();
+    let profilesReads = 0;
+    fake.bridge.documents.read = (name) => {
+      if (name === 'profiles') {
+        profilesReads += 1;
+        if (profilesReads === 1) return Promise.reject(new BridgeError('io', 'disk asleep'));
+        if (profilesReads === 2) return retryHold.call(name);
+      }
+      return read(name);
+    };
+
+    await store.start();
+    expect(store.getSnapshot().status).toBe('unavailable');
+
+    const first = store.retryStart();
+    const second = store.retryStart();
+    expect(second).toBe(first);
+    await settle();
+    expect(profilesReads).toBe(2);
+
+    retryHold.answerAll(json({ version: 1, profiles: [FOX] }));
+    await first;
+    expect(store.getSnapshot()).toMatchObject({ status: 'ready', activeProfile: FOX });
+  });
 });
 
 describe('documents that could not be read', () => {
@@ -1142,6 +1207,57 @@ describe('documents that could not be read', () => {
     expect(store.getSnapshot()).toMatchObject({ status: 'needs-profile', profileNotOpened: null, profiles: [OWL] });
     await store.flush();
     expect(saved(fake, 'app', appDocument).lastActiveProfileId).toBeNull();
+  });
+
+  it('re-reads a profile immediately when chosen again inside the failure notification while an early update was queued', async () => {
+    const { fake, store } = storeWithDeadlines({ documents: savedApp([FOX, OWL], OWL.id) });
+    await store.start();
+    const settingsName = documentNames.settings(FOX.id);
+    fake.failNext('read', settingsName, new BridgeError('io', 'disk busy'));
+
+    let retried = false;
+    const stop = store.subscribe(() => {
+      const snap = store.getSnapshot();
+      if (!retried && snap.status === 'needs-profile' && snap.profileNotOpened === FOX.id) {
+        retried = true;
+        // Re-choosing synchronously inside the listener while the failed cell still has its early
+        // update task in the queue must start a fresh read instead of reusing the dead cell.
+        store.chooseProfile(FOX.id);
+      }
+    });
+
+    store.chooseProfile(FOX.id);
+    store.updateSettings({ muted: true });
+    await settle();
+    await settle();
+    stop();
+
+    expect(retried).toBe(true);
+    expect(store.getSnapshot()).toMatchObject({ status: 'ready', activeProfile: FOX, profileNotOpened: null });
+  });
+
+  it('drops updates to an unreadable activity state immediately so a synchronous reopen starts a fresh read', async () => {
+    const documents = savedApp([FOX], FOX.id);
+    const name = documentNames.activity(FOX.id, 'typing-course');
+    documents[name] = json({ version: 1, state: { furthestLesson: 5 } });
+    const { fake, store } = storeWithDeadlines({ documents });
+    await store.start();
+    fake.failNext('read', name, new BridgeError('io', 'disk busy'));
+
+    store.openActivityState('typing-course', lessonState);
+    await until(store, () => store.getSnapshot().activityStates['typing-course']?.unreadable === true);
+
+    // An update on an already-unreadable cell must not re-mark the dead cell busy and block reopen.
+    store.updateActivityState('typing-course', lessonState, () => ({ furthestLesson: 0 }));
+    store.openActivityState('typing-course', lessonState);
+    await until(store, () => store.getSnapshot().activityStates['typing-course']?.loaded === true);
+
+    expect(store.getSnapshot().activityStates['typing-course']).toMatchObject({
+      loaded: true,
+      unreadable: false,
+      state: { furthestLesson: 5 },
+    });
+    expect(fake.calls).not.toContain(`documents.write ${name}`);
   });
 
   it('never writes a document without a successful read of it, through random reads that fail, pass their deadline, or answer late', async () => {

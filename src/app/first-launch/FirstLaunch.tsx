@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useAudio } from '../../audio/AudioProvider.tsx';
 import { Button } from '../../components/ui/Button.tsx';
 import { InterfaceIcon } from '../../components/ui/InterfaceIcon.tsx';
@@ -47,6 +47,13 @@ const MISSING: Record<'animal' | 'color' | 'band', SpokenHandle> = {
 
 type Hearing = 'not-tried' | 'played' | 'not-heard';
 
+type StepStatus =
+  | { readonly kind: 'idle' }
+  | { readonly kind: 'missing'; readonly handle: SpokenHandle }
+  | { readonly kind: 'saving' }
+  | { readonly kind: 'save-failed' }
+  | { readonly kind: 'finishing' };
+
 function focusOnMount(element: HTMLElement | null): void {
   element?.focus();
 }
@@ -65,19 +72,19 @@ export default function FirstLaunch() {
   const [index, setIndex] = useState(0);
   const [draft, setDraft] = useState<ProfileDraft>(EMPTY_DRAFT);
   const [profileId, setProfileId] = useState<string | null>(null);
-  const [missing, setMissing] = useState<SpokenHandle | null>(null);
   const [hearing, setHearing] = useState<Hearing>('not-tried');
   const [kiosk, setKiosk] = useState(false);
-  const [finishing, setFinishing] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [saveFailed, setSaveFailed] = useState(false);
+  const [status, setStatus] = useState<StepStatus>({ kind: 'idle' });
+  const busyRef = useRef(false);
+  const busy = status.kind === 'saving' || status.kind === 'finishing';
   const step = steps[index] ?? 'kiosk';
   const isLast = index === steps.length - 1;
   useSpeakOnShow(INSTRUCTION[step]);
 
   const change = (update: Partial<ProfileDraft>, spoken: readonly (SpokenHandle | null)[] = []) => {
+    if (busyRef.current) return;
     setDraft((current) => ({ ...current, ...update }));
-    setMissing(null);
+    setStatus({ kind: 'idle' });
     const say = spoken.filter((handle): handle is SpokenHandle => handle !== null);
     if (say.length > 0) void audio.speakSequence(say);
   };
@@ -91,35 +98,46 @@ export default function FirstLaunch() {
       updateProfile(profileId, () => profile);
       return true;
     }
-    setSaving(true);
-    setSaveFailed(false);
-    const created = await createProfile(profile);
-    setSaving(false);
-    if (!created.ok) {
-      setSaveFailed(true);
-      return false;
+    busyRef.current = true;
+    setStatus({ kind: 'saving' });
+    try {
+      const created = await createProfile(profile);
+      if (!created.ok) {
+        setStatus({ kind: 'save-failed' });
+        return false;
+      }
+      setProfileId(created.value.id);
+      chooseProfile(created.value.id);
+      setStatus({ kind: 'idle' });
+      return true;
+    } finally {
+      busyRef.current = false;
     }
-    setProfileId(created.value.id);
-    chooseProfile(created.value.id);
-    return true;
   };
 
   const next = async () => {
+    if (busyRef.current) return;
     const lacking = missingChoice(step, draft);
     if (lacking !== null) {
-      setMissing(MISSING[lacking]);
+      setStatus({ kind: 'missing', handle: MISSING[lacking] });
       void audio.speak(MISSING[lacking]);
       return;
     }
     if (step === 'band' && !(await saveProfile())) return;
     if (!isLast) {
-      setIndex(index + 1);
+      setStatus({ kind: 'idle' });
+      setIndex((current) => current + 1);
       return;
     }
-    setFinishing(true);
-    // Kiosk lock is best effort; the flow finishes even if the window refuses it.
-    if (kiosk) await setKioskLock(true);
-    updateApp({ firstLaunchDone: true });
+    busyRef.current = true;
+    setStatus({ kind: 'finishing' });
+    try {
+      // Kiosk lock is best effort; the flow finishes even if the window refuses it.
+      if (kiosk) await setKioskLock(true);
+      updateApp({ firstLaunchDone: true });
+    } finally {
+      busyRef.current = false;
+    }
   };
 
   const playSound = (spoken: readonly SpokenHandle[]) => {
@@ -237,9 +255,11 @@ export default function FirstLaunch() {
         <div>
           {index > 0 && (
             <Button
+              disabled={busy}
               onClick={() => {
-                setMissing(null);
-                setIndex(index - 1);
+                if (busyRef.current) return;
+                setStatus({ kind: 'idle' });
+                setIndex((current) => Math.max(0, current - 1));
               }}
             >
               {t(strings.back)}
@@ -253,9 +273,9 @@ export default function FirstLaunch() {
         </ol>
         <div className='wk-setup-next'>
           <output className='wk-setup-missing'>
-            {missing !== null ? t(missing) : saveFailed ? t(strings.saveProblem) : ''}
+            {status.kind === 'missing' ? t(status.handle) : status.kind === 'save-failed' ? t(strings.saveProblem) : ''}
           </output>
-          <Button variant='primary' disabled={finishing || saving} onClick={() => void next()}>
+          <Button variant='primary' disabled={busy} onClick={() => void next()}>
             {t(isLast ? strings.finish : strings.next)}
           </Button>
         </div>
