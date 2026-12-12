@@ -7,7 +7,7 @@ import { Avatar } from './Avatar.tsx';
 import { AVATAR_IDS } from './avatars.ts';
 import { CalmPanel } from './CalmPanel.tsx';
 import { HomeMap, type HomeMapPlace } from './HomeMap.tsx';
-import { HOME_PLACE_IDS, HOME_PLACES, type HomePlaceId } from './homePlaces.ts';
+import { HOME_PLACE_IDS, HOME_PLACE_WIDTH, HOME_PLACES, type HomePlaceId } from './homePlaces.ts';
 import { INTERFACE_ICON_NAMES } from './interfaceIcons.ts';
 import { PROFILE_COLOR_IDS, PROFILE_COLORS } from './profileColors.ts';
 import { ProfileColorMark } from './ProfileColorMark.tsx';
@@ -22,6 +22,7 @@ const placesWith = (onSelect: (id: HomePlaceId) => void): Record<HomePlaceId, Ho
     'early-learning': place('early-learning'),
     'toy-desktop': place('toy-desktop'),
     'computer-skills': place('computer-skills'),
+    'my-body': place('my-body'),
     'robot-painter': place('robot-painter'),
   };
 };
@@ -59,7 +60,7 @@ describe('HomeMap', () => {
   });
 
   it('keeps every place inside the layout area, so no window shape cuts one off', () => {
-    const width = 0.2125; // .wk-home-place width as a fraction of the layout area
+    const width = HOME_PLACE_WIDTH; // .wk-home-place width as a fraction of the layout area
     for (const { left, top } of Object.values(HOME_PLACES)) {
       expect(left).toBeGreaterThanOrEqual(0);
       expect(left + width).toBeLessThanOrEqual(1);

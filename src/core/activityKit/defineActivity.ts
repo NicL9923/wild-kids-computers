@@ -16,7 +16,7 @@ import { assertDifficultyRange, type DifficultyRange } from './difficulty.ts';
  */
 
 /** @public */
-export const AREAS = ['computer-skills', 'toy-desktop', 'early-learning', 'robot-painter'] as const;
+export const AREAS = ['computer-skills', 'toy-desktop', 'early-learning', 'robot-painter', 'my-body'] as const;
 export type AreaId = (typeof AREAS)[number];
 
 export function isArea(value: unknown): value is AreaId {

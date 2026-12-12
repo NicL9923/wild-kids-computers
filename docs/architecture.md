@@ -90,6 +90,7 @@ src/
     computer-skills/activities/<activity-id>/
     toy-desktop/        desktop simulator, toy apps, lessons/<activity-id>/
     early-learning/activities/<activity-id>/
+    my-body/activities/<activity-id>/
     robot-painter/
   styles/               Tailwind entry, design tokens, band themes
 assets/                 fonts, emoji, voice, art. Every file has a license entry.
@@ -258,7 +259,7 @@ e2e/activities/<activity-id>.spec.ts
 | Field              | Meaning                                                                                                                                                   |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`               | Kebab-case, unique                                                                                                                                        |
-| `area`             | `computer-skills`, `toy-desktop`, `early-learning`, or `robot-painter`                                                                                    |
+| `area`             | `computer-skills`, `toy-desktop`, `early-learning`, `robot-painter`, or `my-body`                                                                         |
 | `order`            | Position within the area                                                                                                                                  |
 | `bands`            | The bands it serves                                                                                                                                       |
 | `goal`             | A string handle for the one learning goal, in plain words a parent can read                                                                               |

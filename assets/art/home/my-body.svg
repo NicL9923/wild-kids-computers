@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+  <ellipse cx="200" cy="352" rx="168" ry="32" fill="#6fae58"/>
+  <!-- a clothed child, standing, for the My body place -->
+  <path d="M146 250c8 46 14 78 10 96h28l6-58 8 58h28c-2-20 4-52 14-96" fill="#3f8a4c"/>
+  <path d="M168 342h28c2 16 8 28 16 32h-48c4-10 6-20 4-32z" fill="#5c4636"/>
+  <path d="M214 342h28c-2 12 0 22 4 32h-48c8-4 14-16 16-32z" fill="#5c4636"/>
+  <path d="M150 168c-4 28-2 62 8 86h84c10-24 12-58 8-86-8 10-24 16-50 16s-42-6-50-16z" fill="#3d7ec9"/>
+  <path d="M118 176c-18 8-28 28-24 48 4 16 16 22 28 16" fill="none" stroke="#e8b48a" stroke-width="22" stroke-linecap="round"/>
+  <path d="M282 176c18 8 28 28 24 48-4 16-16 22-28 16" fill="none" stroke="#e8b48a" stroke-width="22" stroke-linecap="round"/>
+  <circle cx="108" cy="232" r="16" fill="#e8b48a" stroke="#1d3124" stroke-width="4"/>
+  <circle cx="292" cy="232" r="16" fill="#e8b48a" stroke="#1d3124" stroke-width="4"/>
+  <circle cx="200" cy="118" r="52" fill="#e8b48a" stroke="#1d3124" stroke-width="4"/>
+  <path d="M150 112c2-40 22-62 50-62s48 22 50 62c-12-16-28-24-50-24s-38 8-50 24z" fill="#3d2b24"/>
+  <circle cx="182" cy="118" r="6" fill="#1d3124"/>
+  <circle cx="218" cy="118" r="6" fill="#1d3124"/>
+  <path d="M184 140c6 8 26 8 32 0" fill="none" stroke="#1d3124" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="248" cy="300" r="10" fill="#f5c542"/>
+  <circle cx="248" cy="300" r="4" fill="#8a5a3b"/>
+</svg>

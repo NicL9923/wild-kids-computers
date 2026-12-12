@@ -1,0 +1,163 @@
+/*
+ * Picture choices for My body. Buttons stay at least the band's smallest target, and grow until
+ * the row fills the stage. A cue picture, when there is one, sits above the row.
+ */
+
+.mb-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-container);
+  padding: var(--wk-space-container);
+  container-type: size;
+}
+
+.mb-cue {
+  width: var(--wk-target-large);
+  height: var(--wk-target-large);
+}
+
+.mb-cue .mb-picture {
+  width: 100%;
+  height: 100%;
+}
+
+.mb-choices {
+  --mb-choice: max(
+    var(--wk-target-min),
+    min(
+      34cqh,
+      calc(
+        (100cqw - 2 * var(--wk-space-screen-edge) - (var(--mb-count) - 1) * var(--wk-space-container)) / var(--mb-count)
+      )
+    )
+  );
+  margin: 0;
+  padding: 0 0 var(--wk-press-depth);
+  border: 0;
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: var(--wk-space-container);
+  max-width: 100%;
+}
+
+.mb-choice {
+  display: grid;
+  place-items: center;
+  width: var(--mb-choice);
+  height: var(--mb-choice);
+  padding: 0;
+  border: var(--wk-border-width) solid var(--wk-color-primary-base);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface);
+  box-shadow: 0 var(--wk-press-depth) 0 var(--wk-color-primary-base);
+  color: var(--wk-color-text);
+  cursor: pointer;
+}
+
+.mb-choice .mb-picture {
+  width: 74%;
+  height: 74%;
+}
+
+.mb-choice:hover:not(:disabled) {
+  background: var(--wk-color-selected);
+}
+
+.mb-choice[data-tried='true'] {
+  border-style: dashed;
+  box-shadow: none;
+  cursor: default;
+  opacity: 0.45;
+}
+
+.mb-choice[data-hint='true'] {
+  border-width: calc(var(--wk-border-width) * 3);
+  border-color: var(--wk-color-primary);
+  background: var(--wk-color-selected);
+}
+
+.mb-choice[data-answer='true'] {
+  border-color: var(--wk-color-success);
+  border-width: calc(var(--wk-border-width) * 3);
+  background: var(--wk-color-surface);
+}
+
+.mb-choice:disabled:not([data-tried='true'], [data-answer='true']) {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.mb-picture {
+  display: block;
+  color: var(--wk-color-text);
+}
+
+/* Build a body: a board of places and loose parts. Sizes follow the board's width. */
+
+.bb-stage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  container-type: size;
+}
+
+.bb-board {
+  position: relative;
+  width: min(100cqw, calc(100cqh * 10 / 7));
+  aspect-ratio: 10 / 7;
+  container-type: inline-size;
+  border: var(--wk-border-width) solid var(--wk-color-divider);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface-sunken);
+}
+
+.bb-slot,
+.bb-piece {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  min-width: var(--wk-target-min);
+  min-height: var(--wk-target-min);
+  padding: 0;
+  border-radius: var(--wk-radius-card);
+  color: var(--wk-color-text);
+}
+
+.bb-slot {
+  border: var(--wk-border-width) dashed var(--wk-color-primary);
+  background: color-mix(in srgb, var(--wk-color-surface) 72%, transparent);
+}
+
+.bb-slot[data-filled='true'] {
+  border-style: solid;
+  background: var(--wk-color-surface);
+}
+
+.bb-slot[data-hint='true'] {
+  border-width: calc(var(--wk-border-width) * 3);
+  border-style: solid;
+  background: var(--wk-color-selected);
+}
+
+.bb-ghost {
+  opacity: 0.4;
+}
+
+.bb-piece {
+  border: var(--wk-border-width) solid var(--wk-color-primary-base);
+  background: var(--wk-color-surface);
+  box-shadow: 0 var(--wk-press-depth) 0 var(--wk-color-primary-base);
+  cursor: pointer;
+}
+
+.bb-slot .mb-picture,
+.bb-piece .mb-picture {
+  width: 78%;
+  height: 78%;
+}

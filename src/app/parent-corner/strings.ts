@@ -124,6 +124,7 @@ export const strings = defineStrings('parent-corner', {
   'area-toy-desktop': { text: 'Toy desktop', silent: 'parent' },
   'area-early-learning': { text: 'Early learning', silent: 'parent' },
   'area-robot-painter': { text: 'Robot painter', silent: 'parent' },
+  'area-my-body': { text: 'My body', silent: 'parent' },
   'area-other': { text: 'Other activities', silent: 'parent' },
 
   childPictures: { text: 'Saved pictures', silent: 'parent' },

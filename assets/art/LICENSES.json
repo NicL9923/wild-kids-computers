@@ -1,7 +1,7 @@
 [
   {
     "files": "home/*.svg",
-    "source": "Original SVG drawn for this repository: the home map meadow and its five places",
+    "source": "Original SVG drawn for this repository: the home map meadow and its six places",
     "author": "Wild Flowers Tech",
     "license": "MIT"
   },
@@ -38,6 +38,12 @@
   {
     "files": "activities/catch-the-fireflies/*.svg",
     "source": "Original SVG drawn for this repository: the firefly for Catch the fireflies",
+    "author": "Wild Flowers Tech",
+    "license": "MIT"
+  },
+  {
+    "files": "activities/**/icon.svg",
+    "source": "Original SVG drawn for this repository: the picture on each My body activity tile",
     "author": "Wild Flowers Tech",
     "license": "MIT"
   }

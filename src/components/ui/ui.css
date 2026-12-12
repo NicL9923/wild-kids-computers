@@ -545,7 +545,8 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    width: 21.25%;
+    /* Keep in step with HOME_PLACE_WIDTH in homePlaces.ts. */
+    width: 18.75%;
     padding: 0;
     border: 0;
     border-radius: var(--wk-radius-card);

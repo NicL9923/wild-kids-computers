@@ -34,6 +34,7 @@ const PLACES: Record<HomePlaceId, HomeMapPlace> = {
   'early-learning': place('early-learning'),
   'toy-desktop': place('toy-desktop'),
   'computer-skills': place('computer-skills'),
+  'my-body': place('my-body'),
   'robot-painter': place('robot-painter'),
 };
 

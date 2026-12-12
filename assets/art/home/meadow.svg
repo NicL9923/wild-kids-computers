@@ -19,9 +19,9 @@
   <path d="M-1200 330C-700 260-300 300 0 290s320-70 560-40 380 60 620 30 300-60 420-40 600 30 1000 20v1500h-3800z" fill="#c3e0a9"/>
   <path d="M-1200 380C-500 340-160 330 120 330s400 40 700 20 420-50 660-30 600 40 1320 20v1400h-4000z" fill="url(#grass)"/>
   <path d="M-1200 560C-400 520 200 540 600 560s700 10 1000-10 700-20 1200 10v1200h-4000z" fill="#93c879" opacity="0.6"/>
-  <!-- the footpath that joins the five places -->
-  <path d="M800 1400C790 1100 830 980 800 860S780 700 800 620M800 830C700 840 600 870 500 880M800 810C900 830 1000 870 1100 880M790 570C650 520 480 520 340 500M810 570C950 520 1120 520 1260 500" fill="none" stroke="#efe2bd" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M800 1400C790 1100 830 980 800 860S780 700 800 620M800 830C700 840 600 870 500 880M800 810C900 830 1000 870 1100 880M790 570C650 520 480 520 340 500M810 570C950 520 1120 520 1260 500" fill="none" stroke="#f6edd2" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- the footpath that joins the six places, two rows of three -->
+  <path d="M800 1400C800 1180 800 1040 800 960M800 960C620 970 450 940 325 880M800 960C980 970 1150 940 1275 880M800 960C800 860 800 760 800 640M800 640C620 620 450 560 325 500M800 640L800 500M800 640C980 620 1150 560 1275 500" fill="none" stroke="#efe2bd" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M800 1400C800 1180 800 1040 800 960M800 960C620 970 450 940 325 880M800 960C980 970 1150 940 1275 880M800 960C800 860 800 760 800 640M800 640C620 620 450 560 325 500M800 640L800 500M800 640C980 620 1150 560 1275 500" fill="none" stroke="#f6edd2" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
   <!-- distant trees on the horizon -->
   <g fill="#8fbf7a">
     <circle cx="640" cy="300" r="26"/><circle cx="672" cy="292" r="32"/><circle cx="704" cy="304" r="22"/>
