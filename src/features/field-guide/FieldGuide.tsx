@@ -92,6 +92,7 @@ export function FieldGuide({ profile, exit, closeIfLimitReached }: Props) {
     else if (view.kind === 'topic' || view.kind === 'notes') go({ kind: 'shelf' });
     else go({ kind: 'topic', topic: view.topic });
   };
+  const hovered = useRef<EventTarget | null>(null);
   const swipe = useRef<number | null>(null);
   const ask = async () => {
     if (await gate('field-guide')) go({ kind: 'notes' });
@@ -109,8 +110,18 @@ export function FieldGuide({ profile, exit, closeIfLimitReached }: Props) {
     return (
       <Button
         className='fg-tile'
-        onPointerEnter={(event) => {
-          if (event.pointerType === 'mouse') speak(label);
+        onPointerMove={(event) => {
+          if (
+            event.pointerType === 'mouse' &&
+            hovered.current !== event.currentTarget &&
+            (event.movementX || event.movementY)
+          ) {
+            hovered.current = event.currentTarget;
+            speak(label);
+          }
+        }}
+        onPointerLeave={() => {
+          hovered.current = null;
         }}
         onFocus={() => speak(label)}
         onClick={onClick}
@@ -164,13 +175,23 @@ export function FieldGuide({ profile, exit, closeIfLimitReached }: Props) {
         );
       }
       case 'lab':
-        return <Lab band={band} topic={view.topic.id} speak={speak} muted={muted} effects={audio.volume.effects} />;
+        return (
+          <Lab
+            band={band}
+            topic={view.topic.id}
+            speak={speak}
+            muted={muted}
+            effects={audio.volume.effects}
+            checkpoint={closeIfLimitReached}
+          />
+        );
       case 'paint': {
         const key = view.topic.id;
         return (
           <ColorPage
             topic={key}
             page={state.pages[key]}
+            checkpoint={closeIfLimitReached}
             save={(page) => update((prev) => ({ ...prev, pages: { ...prev.pages, [key]: page } }))}
           />
         );

@@ -43,6 +43,8 @@ The labs are open practice. Only a lesson check records completion. A project ch
 
 Both entries import the same source package, without a second npm install. The package uses the repository's band, profile and spoken string types. The catalog schema validates IDs, bands, pictures, checks and answers. The voice registry resolves each spoken handle to a bundled clip. Keep catalog IDs and the region order in `outlines.ts` stable. The shared player in `src/features/field-guide` consumes those assets. The iOS build and test instructions are in [ios.md](ios.md).
 
+To color a shape, tap it or use Tab and Enter. Drag for a freehand stroke. The brush button also lets you click once to begin a line, move the mouse and click again to finish. Undo steps back through the current visit, then removes saved lines in reverse order. Use the zoom buttons or pinch with two fingers.
+
 The session saves a versioned `field-guide` activity document for each child through the existing bridge. The 16 vector pages store fill colors and brush lines, with up to 256 strokes and 4,800 sampled positions per page to stay inside the document budget. These drawings travel in the guide snapshot. The separate desktop paint studio's PNG gallery stays local.
 
 The parent action **Test local sync** creates a temporary replica for that guide visit. The same exchange runs on reconnect until the guide closes. The profile and journal persist independently on the device. The replica never contacts another device. The tests exercise two independent clients with a common adapter.

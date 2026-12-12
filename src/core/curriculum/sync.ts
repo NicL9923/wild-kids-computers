@@ -1,8 +1,15 @@
 import { z } from 'zod';
+import { modules } from './catalog/index.ts';
+import { outlines } from './outlines.ts';
 import { isSafeId } from '../platform/names.ts';
 import { activityStateDocument, profileSchema } from '../storage/schemas.ts';
 
 const id = z.string().refine(isSafeId);
+const lessons = new Set(modules.flatMap((topic) => topic.lessons.map((lesson) => lesson.id)));
+const lessonIds = z
+  .array(id.refine((key) => lessons.has(key), 'Unknown lesson'))
+  .max(1024)
+  .transform((values) => [...new Set(values)]);
 const revision = z.int().nonnegative();
 export const ink = z.enum(['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'white']);
 const coordinate = z.int().min(0).max(800);
@@ -25,9 +32,12 @@ const pageSchema = z
 export type Page = z.infer<typeof pageSchema>;
 const progressSchema = z
   .strictObject({
-    completed: z.array(id).max(1024),
-    confirmed: z.array(id).max(1024),
-    pages: z.record(id, pageSchema).refine((pages) => Object.keys(pages).length <= 16),
+    completed: lessonIds,
+    confirmed: lessonIds,
+    pages: z.record(
+      id.refine((key) => Object.hasOwn(outlines, key), 'Unknown coloring page'),
+      pageSchema,
+    ),
   })
   .refine((p) => p.confirmed.every((key) => p.completed.includes(key)), 'Only completed lessons can be signed off');
 export type Journal = z.infer<typeof progressSchema>;

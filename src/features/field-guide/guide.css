@@ -184,3 +184,7 @@
 .fg-bar > .wk-button:last-child {
   margin-inline-start: auto;
 }
+.fg-sheet path:focus-visible {
+  stroke: var(--wk-color-focus);
+  stroke-width: 12;
+}

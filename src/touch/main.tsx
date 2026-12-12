@@ -45,7 +45,8 @@ function Players() {
   const status = useSessionStatus();
   const { profiles, chooseProfile, createProfile, notOpened } = useProfiles();
   const { updateApp } = useAppDocument();
-  const [adding, setAdding] = useState(profiles.length === 0);
+  const [canAdd, setCanAdd] = useState(false);
+  const adding = canAdd || (status === 'needs-first-launch' && profiles.length === 0);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [muted, toggle] = useMute();
@@ -56,7 +57,7 @@ function Players() {
   useSpeakOnShow(handles);
   const avatarId = AVATAR_IDS.find((id) => !profiles.some((p) => p.avatarId === id));
   async function add(band: Band) {
-    if (!avatarId || busy) return;
+    if (!adding || !avatarId || busy) return;
     setBusy(true);
     try {
       const created = await createProfile({ avatarId, band, colorId: 'sun' });
@@ -64,6 +65,7 @@ function Players() {
         setFailed(true);
         return;
       }
+      setCanAdd(false);
       updateApp({ firstLaunchDone: true });
       chooseProfile(created.value.id);
     } finally {
@@ -75,7 +77,7 @@ function Players() {
       <div className='fg-body fg-stack'>
         <header className='fg-bar'>
           {adding && profiles.length > 0 && (
-            <Button aria-label={t(strings.back)} onClick={() => setAdding(false)}>
+            <Button aria-label={t(strings.back)} onClick={() => setCanAdd(false)}>
               <ArrowLeft />
             </Button>
           )}
@@ -118,7 +120,7 @@ function Players() {
               <Button
                 onClick={() =>
                   void gate('field-guide').then((ok) => {
-                    if (ok) setAdding(true);
+                    if (ok) setCanAdd(true);
                     return;
                   })
                 }

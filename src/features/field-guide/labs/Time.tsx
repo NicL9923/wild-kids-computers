@@ -107,7 +107,7 @@ export function Time(props: LabProps) {
   }
 
   return (
-    <LabFrame {...props} prompt={matched ? strings.clockMatch : prompt}>
+    <LabFrame {...props} finished={matched} prompt={matched ? strings.clockMatch : prompt}>
       <div className='wk-lab-pair'>
         <div className='wk-lab-stack'>
           <Face quarters={time} />

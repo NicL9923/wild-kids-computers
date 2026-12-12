@@ -113,7 +113,7 @@ export function Coding(props: LabProps) {
   );
 
   return (
-    <LabFrame {...props} prompt={prompt}>
+    <LabFrame {...props} finished={finished} running={running} prompt={prompt}>
       <div className='wk-lab-pair'>
         <div className='wk-lab-garden' style={{ gridTemplateColumns: `repeat(${width}, 1fr)` }}>
           {Array.from({ length: width * height }, (_, cell) => (

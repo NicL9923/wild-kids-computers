@@ -66,6 +66,7 @@ export function Music(props: LabProps) {
     cancel.current = [];
     silence.current?.();
     setCursor(null);
+    props.checkpoint?.();
   }
 
   function play(values: number[]) {
@@ -115,7 +116,7 @@ export function Music(props: LabProps) {
   }
 
   return (
-    <LabFrame {...props} prompt={rhythm ? strings.rhythmPrompt : strings.melodyPrompt}>
+    <LabFrame {...props} running={cursor !== null} prompt={rhythm ? strings.rhythmPrompt : strings.melodyPrompt}>
       <div className='wk-lab-row'>
         {(['rhythm', 'melody'] as const).map((mode) => (
           <button

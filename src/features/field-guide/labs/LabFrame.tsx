@@ -3,14 +3,21 @@ import { useEffect, useEffectEvent, type ReactNode } from 'react';
 import { useScope } from '../../../activityShell/useScope.ts';
 import { t, type SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import type { LabProps } from './Lab.tsx';
+import { useCheckpoint } from '../useCheckpoint.ts';
 import { strings } from './strings.ts';
 
 interface FrameProps extends LabProps {
   readonly prompt: SpokenHandle;
+  readonly finished?: boolean;
+  readonly running?: boolean;
   readonly children: ReactNode;
 }
 
-export function LabFrame({ band, prompt, children, muted, speak }: FrameProps) {
+export function LabFrame({ band, prompt, children, muted, speak, checkpoint, finished, running }: FrameProps) {
+  useCheckpoint(checkpoint, running === true);
+  useEffect(() => {
+    if (finished) checkpoint?.();
+  }, [checkpoint, finished]);
   // The host can pass a fresh callback when its navigation or progress changes.
   const scope = useScope();
   const announce = useEffectEvent(speak);

@@ -11,6 +11,7 @@ export interface LabProps {
   readonly speak: (handle: SpokenHandle) => void;
   readonly muted: boolean;
   readonly effects?: number;
+  readonly checkpoint?: () => boolean;
 }
 
 export function Lab({ topic, motionInput, ...props }: LabProps & { topic: string; motionInput?: MotionInput }) {

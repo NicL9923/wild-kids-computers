@@ -118,7 +118,7 @@ export function Motion({ input, ...props }: LabProps & { input?: MotionInput }) 
   }, [input, scope]);
 
   return (
-    <LabFrame {...props} prompt={prompt}>
+    <LabFrame {...props} finished={finished} prompt={prompt}>
       <div className='wk-lab-pair'>
         <div className='wk-lab-stage'>
           {current ? <Guide move={current} /> : <Check className='wk-lab-done' aria-hidden />}
