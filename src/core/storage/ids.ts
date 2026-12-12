@@ -1,6 +1,6 @@
-/** A new profile id. UUIDs pass isSafeId, so they are safe as a path segment. */
+/** A custom WebKit scheme may expose getRandomValues without the secure-context UUID helper. */
 export function newProfileId(): string {
-  return globalThis.crypto.randomUUID();
+  return globalThis.crypto.randomUUID?.() ?? newPictureId();
 }
 
 /**

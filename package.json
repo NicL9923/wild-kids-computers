@@ -20,6 +20,7 @@
   "scripts": {
     "dev": "node tools/dev.ts",
     "build": "npm run check:licenses && npm run build:renderer && npm run check:build-assets && npm run build:electron",
+    "build:touch": "vite build --mode touch",
     "build:renderer": "vite build",
     "build:electron": "node tools/buildElectron.ts",
     "lint": "oxlint",
@@ -39,7 +40,7 @@
     "check:strings": "vitest run --coverage.enabled=false src/registry/strings.test.ts src/core/strings tools/originalWork.test.ts",
     "check:build-assets": "node tools/checkBuildAssets.ts",
     "e2e": "npm run build && playwright test --project=electron",
-    "e2e:browser": "npm run build && playwright test --project=browser",
+    "e2e:browser": "npm run build && npm run build:touch && playwright test --project=browser",
     "mutation": "WKC_MUTATION=1 stryker run",
     "perf": "node tools/paintPerf.ts && npm run build && node e2e/paint/studioPerf.ts",
     "paint:goldens": "node tools/paintGoldens.ts",

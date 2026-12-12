@@ -6,6 +6,8 @@ The app has no accounts, ads, purchases, telemetry, or network requests.
 
 ## Status
 
+The source tree includes the [Field guide](docs/curriculum.md) and an [iPhone and iPad app scaffold](docs/ios.md). Both share 82 lessons and projects, 16 coloring pages, four interactive labs and a parent view. Progress stays on the device. The sync adapter is a local test double. See [credits](CREDITS.md).
+
 Milestone 1 is complete. Installers for Linux, macOS, and Windows are on the [releases page](https://github.com/NicL9923/wild-kids-computers/releases).
 
 ## Install

@@ -1,0 +1,167 @@
+import { describe, expect, it } from 'vitest';
+import { BANDS, type Band } from '../../bands.ts';
+import { t } from '../../strings/defineStrings.ts';
+import { modules } from './index.ts';
+import { catalogSchema } from './schema.ts';
+import { strings, topics } from './strings.ts';
+
+const topicIds = [
+  'anatomy',
+  'careers',
+  'drawing',
+  'coding',
+  'geography',
+  'money',
+  'music',
+  'time',
+  'health',
+  'practical-life',
+  'home-economics',
+  'soft-skills',
+  'motion',
+  'milestones',
+  'capstones',
+  'life-skills',
+];
+
+const milestones: Record<Band, string[]> = {
+  'band-3-5': ['shape-hunt', 'taste-journal', 'bedtime-checklist'],
+  'band-6-8': ['birdhouse', 'garden', 'sewn-pouch', 'cooking', 'neighborhood-map'],
+  'band-9-12': ['allowance-budget', 'repair', 'coded-game', 'sewn-plush', 'family-tree', 'career-day'],
+};
+
+const capstones = ['tiny-business', 'family-event', 'garden-to-table', 'permanent-build', 'big-creative-project'];
+
+describe('field guide catalog', () => {
+  it.each(BANDS)('offers the full guide and the right projects for %s', (band) => {
+    const available = modules.map(({ id, lessons }) => ({
+      id,
+      lessons: lessons.filter((lesson) => lesson.band === band).map((lesson) => lesson.id),
+    }));
+    expect(available.filter(({ lessons }) => lessons.length > 0).map(({ id }) => id)).toEqual(topicIds);
+    expect(available.find(({ id }) => id === 'milestones')?.lessons).toEqual(
+      milestones[band].map((id) => `${id}-${band}`),
+    );
+    expect(available.find(({ id }) => id === 'capstones')?.lessons).toEqual(capstones.map((id) => `${id}-${band}`));
+  });
+
+  it('registers every prompt and spoken choice in the single discovered catalog', () => {
+    const handles = modules.flatMap((topic) => [
+      topic.title,
+      ...topic.lessons.flatMap((lesson) => [
+        lesson.title,
+        lesson.demo,
+        lesson.question,
+        ...lesson.choices.map(({ label }) => label),
+        lesson.practice,
+      ]),
+    ]);
+    expect(new Set(handles)).toEqual(new Set(Object.values(strings)));
+    expect(handles.filter((handle) => handle.kind !== 'spoken' || !handle.speech.trim())).toEqual([]);
+  });
+
+  it('pairs every picture with its own words and preserves the authored answer through voice lookup', () => {
+    const displayed = modules.map(({ id, title, icon, lessons }) => ({
+      id,
+      icon,
+      title: t(title),
+      lessons: lessons.map((lesson) => ({
+        id: lesson.id,
+        band: lesson.band,
+        title: t(lesson.title),
+        demo: t(lesson.demo),
+        question: t(lesson.question),
+        choices: lesson.choices.map(({ icon: picture, label }) => [picture, t(label)]),
+        answer: lesson.answer,
+        practice: t(lesson.practice),
+      })),
+    }));
+    expect(displayed).toEqual(topics);
+  });
+});
+
+describe('authoring errors', () => {
+  const example = {
+    id: 'example',
+    title: 'Example',
+    icon: '🗺️',
+    lessons: BANDS.map((band) => ({
+      id: `lesson-${band}`,
+      band,
+      title: 'Animals',
+      demo: 'A duck quacks.',
+      question: 'Who quacks?',
+      choices: [
+        ['🐶', 'Dog'],
+        ['🦆', 'Duck'],
+      ],
+      answer: 1,
+      practice: 'Draw a duck.',
+    })),
+  };
+
+  it.each([
+    ['missing catalog', null, [], 'invalid_type'],
+    ['empty catalog', [], [], 'too_small'],
+    ['bad topic ID', [{ ...example, id: 'Bad ID' }], [0, 'id'], 'custom'],
+    ['two pictures', [{ ...example, icon: '🐶🦆' }], [0, 'icon'], 'invalid_format'],
+    ['plain text for a picture', [{ ...example, icon: 'd' }], [0, 'icon'], 'invalid_format'],
+    ['missing age band', [{ ...example, lessons: example.lessons.slice(1) }], [0, 'lessons'], 'custom'],
+    ['duplicate topic', [example, example], [1, 'id'], 'custom'],
+    ['reused lesson in another topic', [example, { ...example, id: 'other' }], [1, 'lessons', 0, 'id'], 'custom'],
+  ] as const)('rejects %s', (_case, input, path, code) => {
+    const result = catalogSchema.safeParse(input);
+    expect(result.error?.issues ?? []).toContainEqual(expect.objectContaining({ path, code }));
+  });
+
+  it.each([
+    ['bad lesson ID', { id: 'Bad ID-band-3-5' }, ['id'], 'custom'],
+    ['conflicting band in lesson ID', { id: 'different-band-9-12' }, ['id'], 'custom'],
+    ['unknown age band', { band: 'band-0-2' }, ['band'], 'invalid_value'],
+    ['blank demo', { demo: ' ' }, ['demo'], 'too_small'],
+    ['missing practice', { practice: undefined }, ['practice'], 'invalid_type'],
+    [
+      'blank label',
+      {
+        choices: [
+          ['🦆', ' '],
+          ['🐶', 'Dog'],
+        ],
+      },
+      ['choices', 0, 1],
+      'too_small',
+    ],
+    ['one choice', { choices: [['🦆', 'Duck']], answer: 0 }, ['choices'], 'too_small'],
+    [
+      'same picture',
+      {
+        choices: [
+          ['🐶', 'Dog'],
+          ['🐶', 'Puppy'],
+        ],
+      },
+      ['choices'],
+      'custom',
+    ],
+    [
+      'same spoken label',
+      {
+        choices: [
+          ['🦆', 'Duck'],
+          ['🐶', ' duck '],
+        ],
+      },
+      ['choices'],
+      'custom',
+    ],
+    ['negative answer', { answer: -1 }, ['answer'], 'too_small'],
+    ['fractional answer', { answer: 0.5 }, ['answer'], 'invalid_type'],
+    ['answer past the last choice', { answer: 2 }, ['answer'], 'custom'],
+  ] as const)('rejects %s', (_case, change, path, code) => {
+    const lessons = [{ ...example.lessons[0], ...change }, ...example.lessons.slice(1)];
+    const result = catalogSchema.safeParse([{ ...example, lessons }]);
+    expect(result.error?.issues ?? []).toContainEqual(
+      expect.objectContaining({ path: [0, 'lessons', 0, ...path], code }),
+    );
+  });
+});

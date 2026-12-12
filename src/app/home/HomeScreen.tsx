@@ -1,3 +1,7 @@
+import { BookOpen } from 'lucide-react';
+import { Button } from '../../components/ui/Button.tsx';
+import { GUIDE_PATH } from '../../features/field-guide/paths.ts';
+import { strings as guide } from '../../features/field-guide/strings.ts';
 import { Navigate, useNavigate } from '@tanstack/react-router';
 import { useRef, type FocusEvent, type PointerEvent } from 'react';
 import { useAudio, useMute } from '../../audio/AudioProvider.tsx';
@@ -104,6 +108,15 @@ function Meadow() {
       >
         <HomeMap label={t(strings.title)} places={places} />
       </div>
+      <Button
+        className='wk-guide-launch'
+        icon={<BookOpen aria-hidden='true' />}
+        onClick={() => go(GUIDE_PATH)}
+        onFocus={() => void audio.speak(guide.title)}
+        onPointerEnter={() => void audio.speak(guide.title)}
+      >
+        {t(guide.title)}
+      </Button>
       <div className='wk-corner-control'>
         <IconButton
           label={t(shellStrings.grownUps)}
