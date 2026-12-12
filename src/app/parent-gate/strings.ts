@@ -5,6 +5,7 @@ import { defineStrings } from '../../core/strings/defineStrings.ts';
  * read never hears the answer.
  */
 export const strings = defineStrings('parent-gate', {
+  'title-field-guide': { text: 'Field guide for grown-ups', silent: 'parent' },
   'title-parent-corner': { text: 'Open the parent corner', silent: 'parent' },
   'title-export': { text: 'Save a picture to the computer', silent: 'parent' },
   'title-print': { text: 'Print a picture', silent: 'parent' },

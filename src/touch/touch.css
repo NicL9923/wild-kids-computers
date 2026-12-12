@@ -1,0 +1,15 @@
+html .wk-gate {
+  --wk-target-min: 60px;
+  --wk-space-container: var(--wk-space-item);
+  --wk-space-screen-edge: var(--wk-space-item);
+}
+.wk-gate .wk-dialog-actions {
+  flex-wrap: wrap;
+}
+html {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+}
+input {
+  -webkit-user-select: text;
+}

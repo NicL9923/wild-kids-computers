@@ -426,3 +426,11 @@
     font-size: var(--wk-text-display);
   }
 }
+
+@layer components {
+  .wk-guide-launch {
+    position: fixed;
+    left: var(--wk-space-screen-edge);
+    bottom: var(--wk-space-screen-edge);
+  }
+}

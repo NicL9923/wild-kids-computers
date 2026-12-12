@@ -74,7 +74,7 @@ export const appDocument = defineDocument<AppDocument>({
 export const MAX_PROFILES = 24;
 const MAX_PROFILE_NAME_LENGTH = 40;
 
-const profileSchema = z.object({
+export const profileSchema = z.object({
   id: safeId,
   avatarId: safeId,
   colorId: safeId,

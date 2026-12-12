@@ -1,0 +1,146 @@
+import SwiftUI
+import WebKit
+
+@main
+struct WildKidsApp: App {
+    var body: some Scene {
+        WindowGroup {
+            GuideView()
+                .statusBarHidden()
+                .persistentSystemOverlays(.hidden)
+        }
+    }
+}
+
+private struct GuideView: View {
+    @State private var rules: WKContentRuleList?
+    @State private var failed = false
+
+    var body: some View {
+        if failed {
+            Button {
+                rules = nil
+                failed = false
+            } label: {
+                Image(systemName: "arrow.clockwise.circle.fill")
+                    .font(.largeTitle)
+                    .frame(minWidth: 64, minHeight: 64)
+            }
+        } else if let rules {
+            GuideWebView(rules: rules, failed: $failed)
+        } else {
+            // Never start the renderer without the network block in place.
+            ProgressView().task {
+                do {
+                    rules = try await WKContentRuleListStore.default().compileContentRuleList(
+                        forIdentifier: "offline",
+                        encodedContentRuleList: """
+                        [
+                            {"trigger":{"url-filter":"^https?:"},"action":{"type":"block"}},
+                            {"trigger":{"url-filter":"^wss?:"},"action":{"type":"block"}},
+                            {"trigger":{"url-filter":"^ftp:"},"action":{"type":"block"}},
+                            {"trigger":{"url-filter":"^file:"},"action":{"type":"block"}}
+                        ]
+                        """
+                    )
+                    failed = rules == nil
+                } catch {
+                    failed = true
+                }
+            }
+        }
+    }
+}
+
+private struct GuideWebView: UIViewRepresentable {
+    let rules: WKContentRuleList
+    @Binding var failed: Bool
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(failed: $failed)
+    }
+
+    func makeUIView(context: Context) -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .default()
+        config.setURLSchemeHandler(BundleHandler(), forURLScheme: TouchBundle.scheme)
+        config.userContentController.add(rules)
+        // Peer connections can use transports outside the CSP fetch directives.
+        // Older iOS versions have no geolocation permission delegate.
+        config.userContentController.addUserScript(WKUserScript(source: """
+            for (const key of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'Notification',
+                               'SpeechRecognition', 'webkitSpeechRecognition']) {
+                Reflect.defineProperty(window, key, {value: undefined, configurable: false, writable: false});
+            }
+            for (const key of ['geolocation', 'clipboard', 'share', 'canShare']) {
+                Reflect.defineProperty(Navigator.prototype, key, {value: undefined, configurable: false, writable: false});
+            }
+            """, injectionTime: .atDocumentStart, forMainFrameOnly: false))
+        config.preferences.javaScriptCanOpenWindowsAutomatically = false
+        config.preferences.isFraudulentWebsiteWarningEnabled = false
+        config.allowsAirPlayForMediaPlayback = false
+        config.allowsPictureInPictureMediaPlayback = false
+        config.allowsInlineMediaPlayback = true
+        config.mediaTypesRequiringUserActionForPlayback = .video
+        config.writingToolsBehavior = .none
+
+        let webView = WKWebView(frame: .zero, configuration: config)
+        webView.navigationDelegate = context.coordinator
+        webView.uiDelegate = context.coordinator
+        webView.allowsLinkPreview = false
+        webView.allowsBackForwardNavigationGestures = false
+        webView.isMultipleTouchEnabled = true
+        webView.scrollView.contentInsetAdjustmentBehavior = .never
+        webView.scrollView.bounces = false
+        webView.scrollView.pinchGestureRecognizer?.isEnabled = false
+        webView.load(URLRequest(url: TouchBundle.entry))
+        return webView
+    }
+
+    // Preserve the live page, lesson and audio through SwiftUI layout changes.
+    func updateUIView(_ webView: WKWebView, context: Context) {}
+
+    @MainActor
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
+        let failed: Binding<Bool>
+
+        init(failed: Binding<Bool>) {
+            self.failed = failed
+        }
+
+        func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+            guard action.targetFrame?.isMainFrame == true, !action.shouldPerformDownload,
+                  action.request.httpMethod == "GET", let url = action.request.url,
+                  TouchBundle.canNavigate(to: url) else { return .cancel }
+            return .allow
+        }
+
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            webView.load(URLRequest(url: TouchBundle.entry))
+        }
+
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            if (error as? URLError)?.code != .cancelled { failed.wrappedValue = true }
+        }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            if (error as? URLError)?.code != .cancelled { failed.wrappedValue = true }
+        }
+
+        func webView(_ webView: WKWebView, decideMediaCapturePermissionsFor origin: WKSecurityOrigin,
+                     initiatedBy frame: WKFrameInfo, type: WKMediaCaptureType) async -> WKPermissionDecision { .deny }
+
+        func webView(_ webView: WKWebView, requestDeviceOrientationAndMotionPermissionFor origin: WKSecurityOrigin,
+                     initiatedBy frame: WKFrameInfo) async -> WKPermissionDecision { .deny }
+
+        @available(iOS 27.0, *)
+        func webView(_ webView: WKWebView, requestGeolocationPermissionFor origin: WKSecurityOrigin,
+                     initiatedBy frame: WKFrameInfo) async -> WKPermissionDecision { .deny }
+
+        func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
+                     initiatedByFrame frame: WKFrameInfo) async -> [URL]? { nil }
+
+        func webView(_ webView: WKWebView, contextMenuConfigurationFor elementInfo: WKContextMenuElementInfo)
+            async -> UIContextMenuConfiguration? { nil }
+    }
+}

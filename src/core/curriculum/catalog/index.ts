@@ -1,0 +1,47 @@
+import type { Band } from '../../bands.ts';
+import type { SpokenHandle } from '../../strings/defineStrings.ts';
+import { strings, topics } from './strings.ts';
+
+export interface Lesson {
+  readonly id: string;
+  readonly band: Band;
+  readonly title: SpokenHandle;
+  readonly demo: SpokenHandle;
+  readonly question: SpokenHandle;
+  readonly choices: readonly { readonly label: SpokenHandle; readonly icon: string }[];
+  /** Zero-based index into choices. */
+  readonly answer: number;
+  readonly practice: SpokenHandle;
+}
+
+export interface Topic {
+  readonly id: string;
+  readonly title: SpokenHandle;
+  readonly icon: string;
+  readonly lessons: readonly Lesson[];
+}
+
+function spoken(key: string): SpokenHandle {
+  const handle = strings[key];
+  if (handle === undefined) throw new Error(`Missing curriculum string "${key}".`);
+  return handle;
+}
+
+export const modules: readonly Topic[] = topics.map(({ id, icon, lessons }) => ({
+  id,
+  icon,
+  title: spoken(id),
+  lessons: lessons.map((lesson) => ({
+    id: lesson.id,
+    band: lesson.band,
+    title: spoken(lesson.id),
+    demo: spoken(`${lesson.id}_demo`),
+    question: spoken(`${lesson.id}_question`),
+    choices: lesson.choices.map(([picture], index) => ({
+      icon: picture,
+      label: spoken(`${lesson.id}_${index}`),
+    })),
+    answer: lesson.answer,
+    practice: spoken(`${lesson.id}_practice`),
+  })),
+}));

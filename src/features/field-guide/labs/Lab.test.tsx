@@ -1,0 +1,239 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { useEffect } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { kitScheduler } from '../../../activityShell/kitTime.ts';
+import { FakeAudioContext } from '../../../audio/testing/fakeAudioContext.ts';
+import type { SpokenHandle } from '../../../core/strings/defineStrings.ts';
+import { Lab, type LabProps } from './Lab.tsx';
+import type { MotionInput } from './Motion.tsx';
+import { strings } from './strings.ts';
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+function open(topic: string, band: LabProps['band'] = 'band-3-5', motionInput?: MotionInput) {
+  const speak = vi.fn<(handle: SpokenHandle) => void>();
+  const clock = kitScheduler.pin(0);
+  const props = { topic, band, muted: false, speak, motionInput };
+  const view = render(<Lab {...props} />);
+  act(() => clock.advance(0));
+  return { ...view, props, speak, clock, advance: (ms: number) => act(() => clock.advance(ms)) };
+}
+
+const bee = () => screen.getByRole('img', { name: strings.bee.text }).parentElement;
+const time = () => screen.getByRole('status').textContent;
+const flushSpeech = () =>
+  act(() => {
+    kitScheduler.manual?.advance(0);
+  });
+const button = (name: SpokenHandle) => screen.getByRole('button', { name: name.text });
+const click = (name: SpokenHandle) => fireEvent.click(button(name));
+
+describe('field guide labs', () => {
+  it('starts after the host clears the previous lesson speech and cancels on rapid exit', () => {
+    const clock = kitScheduler.pin(0);
+    const speech: SpokenHandle[] = [];
+    function Host() {
+      useEffect(() => {
+        speech.length = 0;
+      }, []);
+      return <Lab band='band-3-5' topic='coding' speak={(handle) => speech.push(handle)} muted={false} />;
+    }
+    const view = render(<Host />);
+    act(() => clock.advance(0));
+    expect(speech).toEqual([strings.coding]);
+    view.unmount();
+    render(<Host />).unmount();
+    act(() => clock.advance(0));
+    expect(speech).toEqual([]);
+  });
+
+  it('speaks once per instruction, can replay, and respects mute and a changed host callback', () => {
+    const { props, speak, rerender } = open('coding');
+    expect(speak).toHaveBeenCalledWith(strings.coding);
+    const replacement = vi.fn<LabProps['speak']>();
+    rerender(<Lab {...props} speak={replacement} />);
+    flushSpeech();
+    expect(replacement).not.toHaveBeenCalled();
+    click(strings.replay);
+    expect(replacement).toHaveBeenCalledWith(strings.coding);
+    rerender(<Lab {...props} topic='time' muted />);
+    click(strings.replay);
+    expect(speak).toHaveBeenCalledTimes(1);
+    rerender(<Lab {...props} topic='time' />);
+    flushSpeech();
+    expect(speak).toHaveBeenLastCalledWith(strings.twelveHalf);
+  });
+
+  it('snaps clicks, keyboard presses and a drag into the same runnable program, then edits it', () => {
+    const { advance, speak, unmount, clock } = open('coding');
+    const box = screen.getByRole('group', { name: strings.steps.text });
+    vi.spyOn(box, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 100, 300, 100));
+    const right = button(strings.right);
+    fireEvent.pointerDown(right, { button: 0, buttons: 1, clientX: 10, clientY: 10 });
+    fireEvent.pointerUp(window, { clientX: 10, clientY: 10 });
+    fireEvent.keyDown(right, { key: 'Enter' });
+    fireEvent.pointerDown(button(strings.up), { button: 0, buttons: 1, clientX: 100, clientY: 10 });
+    fireEvent.pointerMove(window, { buttons: 1, clientX: 100, clientY: 120 });
+    fireEvent.pointerUp(window, { clientX: 100, clientY: 120 });
+    expect(within(box).getAllByRole('button')).toHaveLength(3);
+    click(strings.run);
+    const start = bee();
+    advance(600);
+    expect(bee()).not.toBe(start);
+    advance(600);
+    advance(600);
+    flushSpeech();
+    expect(speak).toHaveBeenLastCalledWith(strings.reached);
+    expect(bee()).toBe(screen.getByLabelText(strings.flower.text).parentElement);
+    fireEvent.click(within(box).getByRole('button', { name: `${strings.remove.text} 3 ${strings.up.text}` }));
+    expect(bee()).toBe(start);
+    click(strings.run);
+    advance(600);
+    advance(600);
+    flushSpeech();
+    expect(speak).toHaveBeenLastCalledWith(strings.short);
+    click(strings.run);
+    unmount();
+    expect(clock.pending()).toBe(0);
+  });
+
+  it.each([
+    ['band-3-5', [strings.up, strings.up]],
+    ['band-6-8', [strings.right, strings.up]],
+    ['band-9-12', [strings.right]],
+  ] as const)('stops before a border or a rock in %s', (band, moves) => {
+    const { advance, speak } = open('coding', band);
+    for (const move of moves) click(move);
+    click(strings.run);
+    moves.forEach(() => advance(600));
+    flushSpeech();
+    expect(speak).toHaveBeenLastCalledWith(strings.blocked);
+    click(strings.clear);
+    expect(within(screen.getByRole('group')).queryAllByRole('button')).toHaveLength(0);
+  });
+
+  it('keeps the gesture after a miss, accepts the same match from an adapter and unsubscribes', () => {
+    const listeners = new Set<Parameters<MotionInput['subscribe']>[0]>();
+    const input: MotionInput = {
+      subscribe(match) {
+        listeners.add(match);
+        return () => listeners.delete(match);
+      },
+    };
+    const { speak, unmount } = open('motion', 'band-3-5', input);
+    click(strings.pointUp);
+    flushSpeech();
+    expect(speak).toHaveBeenLastCalledWith(strings.watch);
+    click(strings.clap);
+    flushSpeech();
+    expect(speak).toHaveBeenLastCalledWith(strings.copyUp);
+    act(() => listeners.forEach((match) => match('pointUp')));
+    flushSpeech();
+    expect(speak).toHaveBeenLastCalledWith(strings.matched);
+    click(strings.newPattern);
+    flushSpeech();
+    expect(speak).toHaveBeenLastCalledWith(strings.copyUp);
+    unmount();
+    expect(listeners.size).toBe(0);
+  });
+
+  it('schedules beats around rests, keeps edits by instrument, and cuts off sound on mute and exit', () => {
+    const audio = new FakeAudioContext();
+    vi.stubGlobal('AudioContext', function () {
+      return audio.asAudioContext();
+    });
+    const { props, rerender, advance, unmount, clock } = open('music');
+    click(strings.play);
+    const sounds = () => audio.oscillators.map((osc) => osc.frequency.events[0]);
+    expect(sounds()).toEqual([
+      ['set', 175, 0],
+      ['set', 175, 1.36],
+      ['set', 890, 2.04],
+    ]);
+    advance(680);
+    expect(screen.getByRole('button', { current: 'step' }).ariaLabel).toContain(strings.rest.text);
+    click(strings.stop);
+    expect(clock.pending()).toBe(0);
+    expect(audio.gains[0]?.output).toBeUndefined();
+    click(strings.melody);
+    const beat = `${strings.beat.text} 1 ${strings.note.text}`;
+    fireEvent.click(screen.getByRole('button', { name: `${beat} 1` }));
+    click(strings.rhythm);
+    click(strings.melody);
+    click(strings.play);
+    expect(sounds().slice(-4)).toEqual([
+      ['set', 293.66, 0],
+      ['set', 293.66, 0.68],
+      ['set', 329.63, 1.36],
+      ['set', 261.63, 2.04],
+    ]);
+    const bus = audio.oscillators.at(-1)?.output?.output;
+    expect(bus?.output).toBe(audio.destination);
+    rerender(<Lab {...props} muted />);
+    expect(bus?.output).toBeUndefined();
+    advance(2720);
+    const before = sounds();
+    click(strings.play);
+    expect(sounds()).toEqual(before);
+    unmount();
+    expect(audio.closed).toBe(true);
+    expect(clock.pending()).toBe(0);
+  });
+
+  it('still plays the visual rhythm if the device cannot create an audio context', () => {
+    vi.stubGlobal('AudioContext', function () {
+      throw new Error('No device');
+    });
+    const { advance } = open('music', 'band-9-12');
+    click(strings.play);
+    advance(480 * 7);
+    expect(screen.getByRole('button', { current: 'step' }).ariaLabel).toContain(strings.rest.text);
+    advance(480);
+    expect(screen.queryByRole('button', { current: 'step' })).toBeNull();
+  });
+
+  it('cannot skip to a new clock challenge after the parent limit', () => {
+    const { props, rerender } = open('time');
+    rerender(<Lab {...props} checkpoint={() => true} />);
+    click(strings.nextTime);
+    expect(time()).toBe('12:00');
+  });
+
+  it('moves by half hours for young children and sets both hands between hour marks', () => {
+    const { speak } = open('time');
+    click(strings.half);
+    expect(screen.getByRole('status').textContent).toBe('12:30');
+    flushSpeech();
+    expect(speak).toHaveBeenLastCalledWith(strings.clockMatch);
+    const face = screen.getByRole('img');
+    expect(face.querySelector('path[transform="rotate(15)"]')).not.toBeNull();
+    click(strings.nextTime);
+    click(strings.half);
+    expect(screen.getByRole('status').textContent).toBe('1:00');
+    click(strings.reset);
+    expect(screen.getByRole('status').textContent).toBe('12:30');
+  });
+
+  it('crosses twelve both ways, including a quarter to and a quarter past', () => {
+    const { speak } = open('time', 'band-9-12');
+    click(strings.half);
+    expect(time()).toBe('11:45');
+    flushSpeech();
+    expect(speak).toHaveBeenLastCalledWith(strings.clockMatch);
+    click(strings.nextTime);
+    click(strings.quarter);
+    expect(time()).toBe('12:00');
+    click(strings.back);
+    expect(time()).toBe('11:45');
+    click(strings.half);
+    expect(time()).toBe('12:15');
+    flushSpeech();
+    expect(speak).toHaveBeenLastCalledWith(strings.clockMatch);
+    click(strings.hour);
+    expect(time()).toBe('1:15');
+  });
+});

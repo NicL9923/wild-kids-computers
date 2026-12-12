@@ -1,0 +1,190 @@
+.fg {
+  --fg-target: max(var(--wk-target-min), 60px);
+  --fg-max: calc(52 * var(--wk-space-container));
+  --fg-gutter: clamp(var(--wk-space-item), 3vw, var(--wk-space-section));
+  height: 100dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: linear-gradient(var(--wk-color-meadow-sky), var(--wk-color-page) 40%);
+  color: var(--wk-color-text);
+  padding: var(--fg-gutter);
+  overflow-wrap: anywhere;
+}
+.fg-body {
+  max-width: var(--fg-max);
+  margin: auto;
+  padding-bottom: var(--wk-space-section);
+}
+.fg .wk-button {
+  min-width: var(--fg-target);
+  min-height: var(--fg-target);
+  white-space: normal;
+  padding: var(--wk-space-item);
+  text-align: center;
+}
+.fg .wk-button[aria-label] {
+  padding: 0;
+}
+.fg-bar,
+.fg-row,
+.fg-guide,
+.fg-center {
+  display: flex;
+  align-items: center;
+  gap: var(--wk-space-item);
+}
+.fg-bar {
+  flex-wrap: wrap;
+  margin-bottom: var(--wk-space-container);
+}
+.fg h1,
+.fg h2 {
+  font-size: var(--wk-text-title);
+  font-weight: var(--wk-font-weight-bold);
+  line-height: var(--wk-line-height-tight);
+  flex: 1;
+}
+.fg h1:focus {
+  outline: none;
+}
+.fg-stack,
+.fg-split,
+.fg-notes,
+.fg-notes article,
+.fg-paint {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--wk-space-container);
+}
+.fg-guide,
+.fg-notes,
+.fg-center {
+  background: var(--wk-color-surface);
+  padding: var(--wk-space-container);
+  border-radius: var(--wk-radius-card);
+  box-shadow: var(--wk-shadow-raised);
+}
+.fg-guide {
+  align-self: start;
+}
+.fg-guide p {
+  flex: 1;
+}
+.fg-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(10 * var(--wk-space-container))), 1fr));
+  gap: var(--wk-space-container);
+  align-items: stretch;
+}
+.fg .fg-tile {
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  font-size: var(--wk-text-body);
+  padding: var(--wk-space-container) var(--wk-space-item);
+  border-radius: var(--wk-radius-card);
+}
+.fg-tile > svg,
+.fg-tile > span:not(.wk-avatar) {
+  height: calc(var(--fg-target) * 1.5);
+  max-width: 100%;
+  font-size: var(--wk-icon-size);
+  display: grid;
+  place-content: center;
+}
+.fg-tile > svg:not([viewBox='0 0 800 500']) {
+  width: var(--fg-target);
+  color: var(--wk-color-primary);
+}
+.fg-center {
+  justify-content: center;
+  flex-direction: column;
+}
+.fg-example {
+  font-size: calc(var(--fg-target) * 2);
+  width: calc(var(--fg-target) * 3);
+  text-align: center;
+  color: var(--wk-color-success);
+}
+.fg-row {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.fg-swatch {
+  display: grid;
+  place-items: center;
+  width: var(--wk-icon-size);
+  height: var(--wk-icon-size);
+  border: var(--wk-border-width) solid var(--wk-color-text);
+  border-radius: var(--wk-radius-round);
+}
+.fg-sheet {
+  width: min(100%, calc(36 * var(--wk-space-container)));
+  margin: auto;
+  background: var(--wk-color-surface);
+  border-radius: var(--wk-radius-card);
+  box-shadow: var(--wk-shadow-raised);
+  max-height: 70dvh;
+  overflow: auto;
+}
+.fg-sheet svg {
+  max-width: none;
+  user-select: none;
+  touch-action: none;
+}
+.fg-notes article {
+  border-top: var(--wk-border-width) solid var(--wk-color-divider);
+  padding-block: var(--wk-space-container);
+}
+@media (min-width: 700px) {
+  .fg-split {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+  .fg-split .fg-guide {
+    flex-direction: column;
+    align-items: start;
+  }
+}
+@media (max-width: 600px) {
+  .fg-guide {
+    flex-wrap: wrap;
+    padding: var(--wk-space-item);
+  }
+  .fg-guide p {
+    flex-basis: 100%;
+    order: 1;
+  }
+  .fg-guide .wk-button {
+    margin-left: auto;
+  }
+  .fg h1 {
+    flex-basis: 100%;
+    order: 1;
+  }
+  .fg-tiles {
+    gap: var(--wk-space-item);
+  }
+  .fg [data-topic] .fg-tile {
+    flex-direction: row;
+    justify-content: flex-start;
+    padding: var(--wk-space-item);
+  }
+  .fg [data-topic] svg {
+    width: calc(1.5 * var(--fg-target));
+    height: var(--fg-target);
+    flex: none;
+  }
+}
+.fg-guide p span {
+  display: block;
+}
+.fg-guide p span + span {
+  margin-top: var(--wk-space-item);
+}
+.fg-bar > .wk-button:last-child {
+  margin-inline-start: auto;
+}
+.fg-sheet path:focus-visible {
+  stroke: var(--wk-color-focus);
+  stroke-width: 12;
+}
