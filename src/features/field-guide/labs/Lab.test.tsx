@@ -196,6 +196,13 @@ describe('field guide labs', () => {
     expect(screen.queryByRole('button', { current: 'step' })).toBeNull();
   });
 
+  it('cannot skip to a new clock challenge after the parent limit', () => {
+    const { props, rerender } = open('time');
+    rerender(<Lab {...props} checkpoint={() => true} />);
+    click(strings.nextTime);
+    expect(time()).toBe('12:00');
+  });
+
   it('moves by half hours for young children and sets both hands between hour marks', () => {
     const { speak } = open('time');
     click(strings.half);

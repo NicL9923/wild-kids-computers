@@ -77,17 +77,17 @@ describe('field guide sync', () => {
       await expect(pending).rejects.toThrow('mismatch');
     }
   });
-  it.each([
-    null,
-    { confirmed: ['count-dollars-band-3-5'] },
-    { completed: ['unknown'] },
-    { pages: { a: { modified: 0, fills: ['url'], lines: [] } } },
-    { completed: ['../escape'] },
-  ])('rejects a corrupt journal %j', (journal) => {
-    expect(() =>
-      mergeSnapshots(device(), { ...device(), journal: journal === null ? null : { ...device().journal, ...journal } }),
-    ).toThrow(/journal/);
-  });
+  it.each([null, { confirmed: ['count-dollars-band-3-5'] }, { completed: ['unknown'] }, { completed: ['../escape'] }])(
+    'rejects a corrupt journal %j',
+    (journal) => {
+      expect(() =>
+        mergeSnapshots(device(), {
+          ...device(),
+          journal: journal === null ? null : { ...device().journal, ...journal },
+        }),
+      ).toThrow(/journal/);
+    },
+  );
 });
 
 it('rejects unknown pages both on disk and from another client before they consume drawing capacity', () => {
@@ -95,4 +95,12 @@ it('rejects unknown pages both on disk and from another client before they consu
   const extra = { ...local.journal, pages: { foreign: { modified: 0, fills: [], lines: [] } } };
   expect(journalDocument.schema.safeParse({ version: 1, state: extra }).success).toBe(false);
   expect(() => mergeSnapshots(local, { ...local, journal: extra })).toThrow(/pages/);
+});
+
+it('rejects a non-palette fill inside a known page', () => {
+  const local = device();
+  const journal = { ...local.journal, pages: { anatomy: { modified: 0, fills: ['url'], lines: [] } } };
+  const result = journalDocument.schema.safeParse({ version: 1, state: journal });
+  expect(result.error?.issues[0]?.path).toEqual(['state', 'pages', 'anatomy', 'fills', 0]);
+  expect(() => mergeSnapshots(local, { ...local, journal })).toThrow(/fills/);
 });

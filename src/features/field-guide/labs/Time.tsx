@@ -101,6 +101,7 @@ export function Time(props: LabProps) {
   const count = props.band === 'band-3-5' ? 1 : props.band === 'band-6-8' ? 2 : 4;
 
   function next() {
+    if (props.checkpoint?.()) return;
     const i = (index + 1) % challenges.length;
     setIndex(i);
     setTime((challenges[i] ?? challenges[0])[0]);

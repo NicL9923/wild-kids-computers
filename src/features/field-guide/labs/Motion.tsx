@@ -136,6 +136,7 @@ export function Motion({ input, ...props }: LabProps & { input?: MotionInput }) 
               type='button'
               className='wk-lab-main'
               onClick={() => {
+                if (props.checkpoint?.()) return;
                 setStep(0);
                 setRound((round + 1) % available.length);
               }}
