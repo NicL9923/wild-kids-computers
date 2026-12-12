@@ -18,4 +18,5 @@ export const strings = defineStrings('activity-shell', {
   'toy-desktop': { text: 'Toy desktop' },
   'early-learning': { text: 'Early learning' },
   'robot-painter': { text: 'Robot painter' },
+  'my-body': { text: 'My body' },
 });

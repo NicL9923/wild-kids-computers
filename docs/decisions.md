@@ -214,3 +214,4 @@ Facts checked 2026-11-14 against Omarchy v4.5.0, Electron 45.3.2, electron-build
 
 - **The single pull request opens as a draft once the foundation exists**, so the macOS and Windows installer jobs run early.
 - **The coordinator generates voice clips on the integration branch.** Feature branches do not run the speech model.
+- **My body is its own place on the meadow.** Body learning is not letters or numbers, and a 3-year-old reaches it in two clicks from the map. The six places sit in two rows of three, each 300 layout units wide, still at least twice the youngest target on a 1024 by 640 window. The content stays external parts, five senses, six inside jobs, and everyday habits. Taste uses the mouth and touch uses the hands, because those are the parts a young child can find; the research note records the fuller account (tongue and skin). No reproductive anatomy, and no blood, cuts, or illness. Organ pictures are symbols. Details are in [Anatomy](anatomy.md).

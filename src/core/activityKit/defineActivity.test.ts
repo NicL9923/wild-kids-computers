@@ -186,6 +186,7 @@ describe('isArea', () => {
   it.each([
     ['computer-skills', true],
     ['robot-painter', true],
+    ['my-body', true],
     ['paint-studio', false],
     [undefined, false],
   ])('%s is an area: %s', (value, expected) => {

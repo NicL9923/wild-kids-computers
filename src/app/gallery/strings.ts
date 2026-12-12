@@ -42,6 +42,7 @@ export const strings = defineStrings('component-gallery', {
   'place-toy-desktop': { text: 'Toy computer', silent: 'parent' },
   'place-early-learning': { text: 'Letters and numbers', silent: 'parent' },
   'place-robot-painter': { text: 'Robot painter', silent: 'parent' },
+  'place-my-body': { text: 'My body', silent: 'parent' },
   homeMap: { text: 'Home map', silent: 'parent' },
   meadow: { text: 'The meadow', silent: 'parent' },
   avatars: { text: 'Avatars', silent: 'parent' },

@@ -127,6 +127,20 @@ About 30 activities. Each one scales its difficulty within the bands it serves.
 - **Memory and logic.** Memory pairs, what comes next, odd one out, jigsaw puzzles that can use gallery pictures, picture sudoku, sliding puzzle, mazes.
 - **World.** Tell the time, days and months, animal homes.
 
+### My body
+
+Picture activities about the body for the youngest children, reached from the meadow. External parts, the five senses, simple jobs of a few inside parts, everyday healthy habits, and putting parts on a body. No reproductive anatomy, and no blood, injury, or illness. The pictures are original. The research and the wording choices are in [Anatomy](anatomy.md).
+
+| Activity         | The child                                                                                      | Bands          |
+| ---------------- | ---------------------------------------------------------------------------------------------- | -------------- |
+| Find the part    | Taps the body part the voice names                                                             | 3-5, 6-8, 9-12 |
+| Five senses      | Matches seeing, hearing, smelling, tasting, and touching to eyes, ears, nose, mouth, and hands | 3-5, 6-8, 9-12 |
+| Inside your body | Matches a job to the heart, lungs, brain, stomach, bones, or muscles                           | 3-5, 6-8, 9-12 |
+| Help your body   | Picks washing, brushing teeth, drinking, sleeping, moving, or eating for a simple situation    | 3-5, 6-8, 9-12 |
+| Build a body     | Puts the head, tummy, hands, and feet in place, by dragging or by click and click              | 3-5, 6-8, 9-12 |
+
+Ages 3 to 5 see two or three large pictures in the choice games and hear the whole instruction. The same activities stay available for older bands, with more pictures in the row. Build a body starts with the head and the tummy, then adds the hands and the feet.
+
 ### Robot painter
 
 Coding puzzles where blocks drive a small robot that draws on a canvas. About 30 puzzles and a free mode.
