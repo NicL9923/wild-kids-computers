@@ -92,7 +92,8 @@ for (const band of BANDS) {
 
       await openGallery(page, band, 'map');
       const places = page.getByRole('navigation', { name: galleryStrings.meadow.text }).getByRole('button');
-      await expect(places).toHaveCount(5);
+      // One button per place in HOME_PLACE_IDS. This file cannot import that module: it loads SVG.
+      await expect(places).toHaveCount(6);
       for (const place of await places.all()) await expect(place).toBeInViewport({ ratio: 1 });
       await expectAccessible(page);
       await page.screenshot({ path: path.join(screensDir, band, `home-map-${label}.png`) });
