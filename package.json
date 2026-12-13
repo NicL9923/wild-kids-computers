@@ -99,7 +99,7 @@
   },
   "lint-staged": {
     "*.{ts,tsx,mts,cts,js,mjs,cjs,css,json,md,yml}": [
-      "oxfmt --write"
+      "oxfmt --write --no-error-on-unmatched-pattern"
     ]
   }
 }

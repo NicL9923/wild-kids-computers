@@ -328,7 +328,12 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
     if (runner === null) return undefined;
     let cancelled = false;
     async function open(activeScope: Scope, activeRunner: EffectRunner): Promise<void> {
-      const next = pictureId === null ? new StudioDocument() : await openGalleryPicture(pictures, pictureId);
+      // Yield a microtask for blank/starting opens too, so React StrictMode's discarded first mount
+      // cancels before consuming a starting picture, creating an autosaver, or speaking.
+      const next =
+        pictureId === null
+          ? await Promise.resolve(new StudioDocument())
+          : await openGalleryPicture(pictures, pictureId);
       if (cancelled) return;
       if (next === null) {
         setOpenState('failed');

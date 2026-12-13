@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { act, configure, render } from '@testing-library/react';
 import { createAudioEngine, type AudioEngine } from '../../audio/audioEngine.ts';
@@ -58,6 +59,8 @@ export function savedProfiles(
 export interface ShellOptions extends FakeBridgeOptions {
   /** Runs on the fake bridge before the session starts, such as to make a read fail. */
   beforeStart?: (fake: FakeBridge) => void;
+  /** Wraps the app tree in React StrictMode, matching src/main.tsx in development. */
+  strictMode?: boolean;
 }
 
 export async function renderShell(path: string, options: ShellOptions = {}): Promise<ShellHarness> {
@@ -101,15 +104,16 @@ export async function renderShell(path: string, options: ShellOptions = {}): Pro
     clock: { now: () => clock.wall, monotonic: () => clock.mono },
   });
   const router = createAppRouter(createMemoryHistory({ initialEntries: [path] }));
-  render(
+  const app = (
     <SessionProvider store={store}>
       <AudioProvider engine={audio}>
         <ShellPlatformProvider platform={fake.bridge}>
           <RouterProvider router={router} />
         </ShellPlatformProvider>
       </AudioProvider>
-    </SessionProvider>,
+    </SessionProvider>
   );
+  render(options.strictMode === true ? <StrictMode>{app}</StrictMode> : app);
   await act(() => store.start());
   return {
     fake,
