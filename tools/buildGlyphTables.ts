@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import type { Font, PathCommand } from 'opentype.js';
-import { format } from 'prettier';
+import { format } from 'oxfmt';
 import { GLYPH_TABLE_FORMAT, parseGlyphTable, type GlyphTable } from '../src/core/paint/glyphs.ts';
 
 /**
@@ -101,8 +101,12 @@ if (import.meta.main) {
     const table = buildTable(font, face.family, CHARACTERS);
     // Prove the engine accepts what was written before writing it.
     parseGlyphTable(JSON.parse(JSON.stringify(table)));
-    const text = await format(JSON.stringify(table), { parser: 'json', printWidth: 120 });
-    writeFileSync(path.join(FONT_DIR, `${face.id}.glyphs.json`), text);
+    const fileName = `${face.id}.glyphs.json`;
+    const formatted = await format(fileName, JSON.stringify(table), { printWidth: 120, tabWidth: 2 });
+    if (formatted.errors.length > 0) {
+      throw new Error(`Failed to format ${fileName}: ${formatted.errors.map((e) => e.message).join('; ')}`);
+    }
+    writeFileSync(path.join(FONT_DIR, fileName), formatted.code);
     console.log(
       `${face.id}: ${Object.keys(table.glyphs).length} glyphs, ${Object.keys(table.kerning).length} kerning pairs.`,
     );

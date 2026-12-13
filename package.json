@@ -15,7 +15,7 @@
   "type": "module",
   "main": "dist/electron/main.cjs",
   "engines": {
-    "node": "24.22.2"
+    "node": "26.13.0"
   },
   "scripts": {
     "dev": "node tools/dev.ts",
@@ -26,8 +26,8 @@
     "lint": "oxlint",
     "knip": "knip",
     "typecheck": "tsrs -b",
-    "format": "oxfmt --write \"**/*.{ts,tsx,mts,cts,js,mjs,cjs}\" && prettier --write --log-level warn \"**/*.{css,json,md,yml}\"",
-    "format:check": "oxfmt --check \"**/*.{ts,tsx,mts,cts,js,mjs,cjs}\" && prettier --check --log-level warn \"**/*.{css,json,md,yml}\"",
+    "format": "oxfmt --write \"**/*.{ts,tsx,mts,cts,js,mjs,cjs,css,json,md,yml}\"",
+    "format:check": "oxfmt --check \"**/*.{ts,tsx,mts,cts,js,mjs,cjs,css,json,md,yml}\"",
     "test": "vitest run --coverage",
     "test:tz": "vitest run --mode tz-east",
     "check": "npm run check:dependencies && npm run check:node-version && npm run check:licenses && npm run check:voice && npm run check:strings && npm run check:notices",
@@ -62,7 +62,7 @@
     "@tailwindcss/vite": "4.3.5",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
-    "@types/node": "24.19.2",
+    "@types/node": "26.6.12",
     "@types/pngjs": "6.0.5",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
@@ -76,12 +76,11 @@
     "knip": "6.45.1",
     "lint-staged": "17.6.0",
     "opentype.js": "2.0.2",
-    "oxfmt": "0.78.0",
-    "oxlint": "1.94.0",
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
     "pngjs": "7.0.0",
-    "prettier": "3.10.1",
     "tailwindcss": "4.3.5",
-    "tsrs": "0.25.0-ts7.1.0-beta",
+    "tsrs": "7.1.0-rc.4",
     "typescript": "7.0.2",
     "vite": "8.3.8",
     "vitest": "5.1.0"
@@ -99,11 +98,8 @@
     "electron-winstaller@5.4.0": true
   },
   "lint-staged": {
-    "*.{ts,tsx,mts,cts,js,mjs,cjs}": [
+    "*.{ts,tsx,mts,cts,js,mjs,cjs,css,json,md,yml}": [
       "oxfmt --write"
-    ],
-    "*.{css,json,md,yml}": [
-      "prettier --write"
     ]
   }
 }

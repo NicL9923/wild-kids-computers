@@ -14,17 +14,29 @@ const packageJsonSchema = z.object({
   devDependencies: z.record(z.string(), z.string()).optional(),
 });
 
-export function findNodePinProblems(input: { nodeVersionFile: string; packageJson: unknown }): string[] {
+export function findNodePinProblems(input: {
+  nodeVersionFile: string;
+  packageJson: unknown;
+  subPackages?: ReadonlyArray<{ path: string; packageJson: unknown }>;
+}): string[] {
   const pkg = packageJsonSchema.parse(input.packageJson);
   const problems: string[] = [];
   const pinned = input.nodeVersionFile.trim();
   if (!/^\d+\.\d+\.\d+$/.test(pinned)) {
-    problems.push(`.node-version must hold one exact version such as 24.22.2, found "${pinned}".`);
+    problems.push(`.node-version must hold one exact version such as 26.13.0, found "${pinned}".`);
   }
 
   const engine = pkg.engines?.node;
   if (engine !== pinned) {
     problems.push(`package.json engines.node is "${String(engine)}" but .node-version is "${pinned}".`);
+  }
+
+  for (const subPackage of input.subPackages ?? []) {
+    const subPkg = packageJsonSchema.parse(subPackage.packageJson);
+    const subEngine = subPkg.engines?.node;
+    if (subEngine !== pinned) {
+      problems.push(`${subPackage.path} engines.node is "${String(subEngine)}" but .node-version is "${pinned}".`);
+    }
   }
 
   const pinnedMajor = pinned.split('.')[0];
@@ -37,11 +49,17 @@ export function findNodePinProblems(input: { nodeVersionFile: string; packageJso
   return problems;
 }
 
+const SUB_PACKAGE_PATHS = ['tools/emoji/package.json', 'tools/voice/package.json'] as const;
+
 if (import.meta.main) {
   const root = process.cwd();
   const problems = findNodePinProblems({
     nodeVersionFile: readFileSync(path.join(root, '.node-version'), 'utf8'),
     packageJson: JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')),
+    subPackages: SUB_PACKAGE_PATHS.map((relPath) => ({
+      path: relPath,
+      packageJson: JSON.parse(readFileSync(path.join(root, relPath), 'utf8')),
+    })),
   });
   if (problems.length > 0) {
     console.error('check:node-version failed.');

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useActivityKeys } from '../../../../activityShell/activityKeys.ts';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
@@ -49,6 +49,8 @@ export default function ZoomExplorerActivity({ level, kit }: ActivityProps<ZoomL
   const anchor = useRef<Anchor | null>(null);
   const wheel = useRef(0);
   const live = useRef(zoomStep);
+  const doneRef = useRef(false);
+  const allFoundRef = useRef(false);
   const targets = level.things.filter((thing) => thing.isTarget);
   const allFound = targets.every((thing) => found.has(thing.id));
 
@@ -61,17 +63,30 @@ export default function ZoomExplorerActivity({ level, kit }: ActivityProps<ZoomL
     kit.setInstruction([strings.findTiny, emojiNames[level.target]]);
   }, [kit, level.target]);
 
+  // Once every thing is found, the round ends when the picture is all the way out again.
+  const finishRound = useCallback(() => {
+    if (doneRef.current) return;
+    doneRef.current = true;
+    setDone(true);
+    kit.feedback.correct({ say: feedback.allDone });
+    kit.scope.setTimeout(() => kit.roundComplete(), ZOOMED_OUT_MS);
+  }, [kit]);
+
   /** Changes the zoom by `delta` steps, keeping the point `at` (viewport pixels) still. */
-  function zoomBy(delta: number, at?: { x: number; y: number }): void {
-    const from = live.current;
-    const to = Math.min(ZOOM_STEPS.length - 1, Math.max(0, from + delta));
-    const box = viewport.current?.getBoundingClientRect();
-    if (to === from || box === undefined) return;
-    anchor.current = { x: at?.x ?? box.width / 2, y: at?.y ?? box.height / 2, from };
-    live.current = to;
-    setZoomStep(to);
-    kit.play(delta > 0 ? 'open' : 'close');
-  }
+  const zoomBy = useCallback(
+    (delta: number, at?: { x: number; y: number }): void => {
+      const from = live.current;
+      const to = Math.min(ZOOM_STEPS.length - 1, Math.max(0, from + delta));
+      const box = viewport.current?.getBoundingClientRect();
+      if (to === from || box === undefined) return;
+      anchor.current = { x: at?.x ?? box.width / 2, y: at?.y ?? box.height / 2, from };
+      live.current = to;
+      setZoomStep(to);
+      kit.play(delta > 0 ? 'open' : 'close');
+      if (to === 0 && allFoundRef.current) finishRound();
+    },
+    [finishRound, kit],
+  );
 
   // After a zoom, scrolls so the anchored point stays under the pointer or in the middle.
   useLayoutEffect(() => {
@@ -103,9 +118,7 @@ export default function ZoomExplorerActivity({ level, kit }: ActivityProps<ZoomL
       },
       { passive: false },
     );
-    // zoomBy reads only refs, so the listener stays for the round.
-    // oxlint-disable-next-line react/exhaustive-deps
-  }, [kit.scope]);
+  }, [kit.scope, zoomBy]);
 
   useActivityKeys(kit, (event) => {
     const delta = event.key === '+' || event.key === '=' ? 1 : event.key === '-' || event.key === '_' ? -1 : 0;
@@ -121,14 +134,6 @@ export default function ZoomExplorerActivity({ level, kit }: ActivityProps<ZoomL
     }
     zoomBy(delta);
   });
-
-  // Once every thing is found, the round ends when the picture is all the way out again.
-  useEffect(() => {
-    if (!allFound || zoomStep !== 0 || done) return;
-    setDone(true);
-    kit.feedback.correct({ say: feedback.allDone });
-    kit.scope.setTimeout(() => kit.roundComplete(), ZOOMED_OUT_MS);
-  }, [allFound, zoomStep, done, kit]);
 
   function choose(thing: Thing, element: HTMLElement): void {
     if (found.has(thing.id) || allFound) return;
@@ -146,7 +151,11 @@ export default function ZoomExplorerActivity({ level, kit }: ActivityProps<ZoomL
     const next = new Set(found).add(thing.id);
     setFound(next);
     kit.feedback.correct({ at: element });
-    if (targets.every((item) => next.has(item.id))) kit.setInstruction(strings.zoomOut);
+    if (targets.every((item) => next.has(item.id))) {
+      allFoundRef.current = true;
+      if (live.current === 0) finishRound();
+      else kit.setInstruction(strings.zoomOut);
+    }
   }
 
   const zoom = ZOOM_STEPS[zoomStep] ?? 1;

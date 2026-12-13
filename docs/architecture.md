@@ -380,7 +380,7 @@ Each page has an entry, `src/features/paint-studio/coloringPages/<pageId>.ts`, f
 | Command                | What it runs                                                                                                 |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `npm run lint`         | Oxlint with type-aware rules                                                                                 |
-| `npm run format:check` | Oxfmt for TypeScript, Prettier for CSS, JSON, and Markdown                                                   |
+| `npm run format:check` | Oxfmt over TypeScript, JavaScript, CSS, JSON, Markdown, and YAML                                             |
 | `npm run typecheck`    | The type checker over `src`, `electron`, `e2e`, and `tools`                                                  |
 | `npm test`             | Vitest unit tests, including paint goldens and the registry test                                             |
 | `npm run test:tz`      | The unit tests again under a timezone east of UTC                                                            |
