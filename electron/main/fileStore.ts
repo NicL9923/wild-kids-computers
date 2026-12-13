@@ -26,6 +26,7 @@ import {
 import {
   assertStoredPng,
   pictureByteLimit,
+  requireCopyId,
   requireDocumentText,
   requirePictureFile,
   requirePicturePlace,
@@ -350,10 +351,17 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
       });
     },
 
-    async copy(profileId, id) {
+    async copy(profileId, id, destinationId = newId()) {
       const pid = requireSafeId(profileId, 'profileId');
       const picId = requireSafeId(id, 'id');
+      const copyId = requireCopyId(picId, destinationId);
       return inPictureQueue(pid, async () => {
+        const target = await pictureFiles(pid, 'gallery', copyId);
+        const existing = await listed(target.picture, copyId);
+        if (existing !== null) return existing;
+        if ((await fileInfo((await pictureFiles(pid, 'trash', copyId)).picture)) !== null) {
+          throw new BridgeError('not-found', `Picture ${copyId} is in the trash.`);
+        }
         const source = await requirePicture(pid, 'gallery', picId);
         const png = assertStoredPng(
           await io.read(source.picture, pictureByteLimit('picture'), 'saved picture'),
@@ -367,8 +375,6 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
             throw error;
           });
         const thumbnail = rawThumbnail === null ? null : assertStoredPng(rawThumbnail, 'thumbnail', picId);
-        const copyId = newId();
-        const target = await pictureFiles(pid, 'gallery', copyId);
         await commitPair(io, target, png, thumbnail);
         return summary(target.picture, copyId);
       });

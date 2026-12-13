@@ -109,7 +109,7 @@ forEachBand(activity.bands, (band) => {
 });
 
 test.describe('band-6-8', () => {
-  test('click to place: moves the up arrow first, and the robot draws the other corner', async () => {
+  test('@click-to-place moves the up arrow first, and the robot draws the other corner', async () => {
     const band = 'band-6-8';
     const mode = generateLevel(0, band);
     launched = await openRobot({ activity: activity.id, band });

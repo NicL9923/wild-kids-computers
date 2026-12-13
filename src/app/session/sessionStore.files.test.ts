@@ -270,6 +270,8 @@ describe('a profile document that could not be read', () => {
 
     store.chooseProfile(KID.id);
     await untilReady(store);
+    // The profile can be ready before chooseProfile finishes writing the selection.
+    await store.flush();
     expect(store.getSnapshot()).toMatchObject({ activeProfile: KID, profileNotOpened: null });
     expect(store.getSnapshot().settings).toMatchObject({ voiceVolume: 0.2, sessionLengthMinutes: 15 });
     expect(store.progressOf('old')).toMatchObject({ furthestStep: 7 });

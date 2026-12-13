@@ -41,7 +41,7 @@ function instructionOf(level: FilesFoldersLevel, step: number): SpokenHandle {
 const item = (explorer: Locator, name: string) => explorer.locator(`[data-item="${name}"]`);
 
 forEachBand(activity.bands, (band) => {
-  test('click to place: puts the file in its folder, opens the folder, and makes and names a new one', async () => {
+  test('@click-to-place puts the file in its folder, opens the folder, and makes and names a new one', async () => {
     const { min } = lessonRange(activity, band);
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: min });
     const { page } = launched;

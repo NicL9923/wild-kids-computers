@@ -79,8 +79,10 @@ const HANDLERS: Record<BridgeMethod, Handler> = {
     z.tuple([safeIdSchema, safeIdSchema, pictureFileSchema]),
     (bridge, [profileId, id, file]) => bridge.pictures.read(profileId, id, file),
   ),
-  'pictures.copy': handler('pictures.copy', z.tuple([safeIdSchema, safeIdSchema]), (bridge, [profileId, id]) =>
-    bridge.pictures.copy(profileId, id),
+  'pictures.copy': handler(
+    'pictures.copy',
+    z.tuple([safeIdSchema, safeIdSchema, safeIdSchema.optional()]),
+    (bridge, [profileId, id, destinationId]) => bridge.pictures.copy(profileId, id, destinationId),
   ),
   'pictures.trash': handler('pictures.trash', z.tuple([safeIdSchema, safeIdSchema]), (bridge, [profileId, id]) =>
     bridge.pictures.trash(profileId, id),

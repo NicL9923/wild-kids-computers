@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { appDocument, profilesDocument } from '../../core/storage/schemas.ts';
+import { appDocument, MAX_PROFILE_NAME_LENGTH, profilesDocument } from '../../core/storage/schemas.ts';
 import { strings as homeStrings } from '../home/strings.ts';
 import { strings as profileStrings } from '../profiles/strings.ts';
 import { json, renderShell } from '../testing/shellHarness.tsx';
@@ -29,7 +29,9 @@ describe('first launch', () => {
 
     await heading(strings.colorHeading.text);
     fireEvent.click(screen.getByRole('radio', { name: profileStrings['color-fern'].text }));
-    fireEvent.change(screen.getByLabelText(strings.nameLabel.text), { target: { value: '  Ada ' } });
+    const name = screen.getByLabelText(strings.nameLabel.text);
+    expect(name).toHaveProperty('maxLength', MAX_PROFILE_NAME_LENGTH);
+    fireEvent.change(name, { target: { value: '  Ada ' } });
     next();
 
     await heading(strings.bandHeading.text);

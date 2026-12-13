@@ -191,7 +191,7 @@ for (const band of ['band-6-8', 'band-9-12'] as const) {
       await expect(windowOf(page, 'notepad').locator('textarea')).toHaveValue('A fox in a box!');
     });
 
-    test('click to place: picks a window up by its title bar and puts it down somewhere else', async () => {
+    test('@click-to-place picks a window up by its title bar and puts it down somewhere else', async () => {
       launched = await openActivity({ activity: activity.id, band, seed: SEED });
       const { page } = launched;
       await clickCenter(page, desktopIcon(page, 'app:calculator'));

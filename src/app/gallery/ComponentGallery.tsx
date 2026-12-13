@@ -22,6 +22,7 @@ import { TextField } from '../../components/ui/TextField.tsx';
 import { Tile } from '../../components/ui/Tile.tsx';
 import { VisuallyHidden } from '../../components/ui/VisuallyHidden.tsx';
 import { BANDS, type Band } from '../../core/bands.ts';
+import { MAX_PROFILE_NAME_LENGTH } from '../../core/storage/schemas.ts';
 import { t } from '../../core/strings/defineStrings.ts';
 import { DEFAULT_THEME, ThemeRoot } from '../theme/ThemeRoot.tsx';
 import { strings } from './strings.ts';
@@ -233,6 +234,7 @@ function FieldsDemo() {
       <TextField
         label={t(strings.nameLabel)}
         hint={t(strings.nameHint)}
+        maxLength={MAX_PROFILE_NAME_LENGTH}
         value={name}
         autoComplete='off'
         onChange={(event) => setName(event.currentTarget.value)}

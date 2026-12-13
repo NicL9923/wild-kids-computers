@@ -115,7 +115,7 @@ The parent corner holds profiles, sound, text, session length, kiosk lock, and t
 
 ## Develop
 
-Use Node 24.22.2. The version is pinned in `.node-version`, and npm refuses to install on any other version.
+Use the Node version pinned in [`.node-version`](.node-version). npm refuses other versions.
 
 ```sh
 npm ci              # install exact dependency versions

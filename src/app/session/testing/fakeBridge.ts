@@ -15,6 +15,7 @@ import {
 import {
   assertStoredDocumentText,
   assertStoredPng,
+  requireCopyId,
   requireDocumentName,
   requireDocumentText,
   requirePictureFile,
@@ -248,15 +249,20 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
         const bytes = kind === 'picture' ? picture.png : picture.thumbnail;
         return (options.strictPng === true ? assertStoredPng(bytes, kind, picId) : bytes).slice();
       },
-      copy: async (profileId, id) => {
+      copy: async (profileId, id, destinationId = `picture-${nextPictureId++}`) => {
         calls.push(`pictures.copy ${profileId}`);
         const pid = requireSafeId(profileId, 'profileId');
         const picId = requireSafeId(id, 'id');
+        const copyId = requireCopyId(picId, destinationId);
+        const existing = place(pid, 'gallery').get(copyId);
+        if (existing !== undefined) return summary(copyId, existing);
+        if (place(pid, 'trash').has(copyId)) {
+          throw new BridgeError('not-found', `Picture ${copyId} is in the trash.`);
+        }
         const source = take(pid, 'gallery', picId);
         const png = options.strictPng === true ? assertStoredPng(source.png, 'picture', picId) : source.png;
         const thumbnail =
           options.strictPng === true ? assertStoredPng(source.thumbnail, 'thumbnail', picId) : source.thumbnail;
-        const copyId = `picture-${nextPictureId++}`;
         const copy = { png: png.slice(), thumbnail: thumbnail.slice(), updatedAt: now() };
         place(pid, 'gallery').set(copyId, copy);
         return summary(copyId, copy);

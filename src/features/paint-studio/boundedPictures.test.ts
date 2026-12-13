@@ -28,9 +28,6 @@ describe('boundedPictures', () => {
     ['list', (p: ProfilePictures) => p.list('gallery')],
     ['read', (p: ProfilePictures) => p.read('p1', 'picture')],
     ['save', (p: ProfilePictures) => p.save({ png: new Uint8Array(), thumbnail: new Uint8Array() })],
-    ['copy', (p: ProfilePictures) => p.copy('p1')],
-    ['trash', (p: ProfilePictures) => p.trash('p1')],
-    ['restore', (p: ProfilePictures) => p.restore('p1')],
     ['purge', (p: ProfilePictures) => p.purge('p1')],
   ] as const)('ends a %s call that never answers as an io failure naming the call', async (name, call) => {
     const timers = createManualScheduler({ wall: 0 });
@@ -48,6 +45,27 @@ describe('boundedPictures', () => {
     expect(failed.error.code).toBe('io');
     expect(failed.error.message).toBe(`The picture call ${name} did not finish within ${PICTURE_CALL_DEADLINE_MS} ms.`);
   });
+
+  it.each(['copy', 'trash', 'restore'] as const)(
+    'returns the real %s result after the slow UI appears',
+    async (name) => {
+      const timers = createManualScheduler({ wall: 0 });
+      const gate = Promise.withResolvers<void>();
+      const delayed =
+        <T>(value: T) =>
+        async () => {
+          await gate.promise;
+          return { ok: true, value } as const;
+        };
+      const result = boundedPictures(
+        pictures({ copy: delayed(summary), trash: delayed(undefined), restore: delayed(summary) }),
+        timers,
+      )[name]('p1');
+      timers.advance(PICTURE_CALL_DEADLINE_MS + 1);
+      gate.resolve();
+      await expect(result).resolves.toEqual({ ok: true, value: name === 'trash' ? undefined : summary });
+    },
+  );
 
   it('passes on an answer in time, a failure included, and keeps the profile', async () => {
     const timers = createManualScheduler({ wall: 0 });

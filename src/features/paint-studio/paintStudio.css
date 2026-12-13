@@ -629,6 +629,8 @@
 
   .wk-paint-card-open {
     display: block;
+    width: 100%;
+    aspect-ratio: 16 / 10;
     padding: 0;
     overflow: hidden;
     border: var(--wk-border-width) solid var(--wk-color-border);
@@ -640,7 +642,7 @@
   .wk-paint-card-open img {
     display: block;
     width: 100%;
-    aspect-ratio: 16 / 10;
+    height: 100%;
     object-fit: contain;
   }
 

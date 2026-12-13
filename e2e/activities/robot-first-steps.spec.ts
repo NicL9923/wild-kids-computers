@@ -159,7 +159,7 @@ forEachBand(activity.bands, (band) => {
 });
 
 test.describe('band-6-8', () => {
-  test('click to place: picks up a placed arrow and puts it first, which draws the picture', async () => {
+  test('@click-to-place picks up a placed arrow and puts it first, which draws the picture', async () => {
     const band = 'band-6-8';
     const step = puzzle(5);
     launched = await openRobot({ activity: activity.id, band, step: 5 });

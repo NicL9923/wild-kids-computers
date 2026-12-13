@@ -24,3 +24,8 @@ export const PROFILE_COLORS: Record<ProfileColorId, ProfileColorShape> = {
 export function isProfileColorId(value: string): value is ProfileColorId {
   return Object.hasOwn(PROFILE_COLORS, value);
 }
+
+/** A saved id from a newer build still needs a picture and a matching spoken name. */
+export function displayedColorId(id: string): ProfileColorId {
+  return isProfileColorId(id) ? id : PROFILE_COLOR_IDS[0];
+}

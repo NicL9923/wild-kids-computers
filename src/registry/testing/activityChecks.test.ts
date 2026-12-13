@@ -45,6 +45,15 @@ function definition(change: Partial<Record<string, unknown>> = {}): ActivityDefi
   return defineActivity(Reflect.apply(Object.assign, undefined, [{}, input, change]));
 }
 
+const HOOK_IMPORT = "import { useCarry } from '../../../../activityShell/carry/useCarry.ts';";
+const LISTED = {
+  file: 'e2e/activities/pack-it.spec.ts',
+  line: 1,
+  column: 1,
+  tags: ['click-to-place'],
+  tests: [{ expectedStatus: 'passed' as const }],
+};
+
 function facts(change: Partial<ActivityFacts> = {}): ActivityFacts {
   return {
     modulePath: MODULE,
@@ -52,10 +61,16 @@ function facts(change: Partial<ActivityFacts> = {}): ActivityFacts {
     sources: [
       { path: `${DIR}/activity.ts`, text: "import { strings } from './strings.ts';" },
       { path: `${DIR}/level.ts`, text: "import { createRandom } from '../../../../core/activityKit/random.ts';" },
-      { path: `${DIR}/PackItActivity.tsx`, text: 'const carry = useCarry(kit, { kind: "targets" });' },
+      {
+        path: `${DIR}/PackItActivity.tsx`,
+        text: `${HOOK_IMPORT} const carry = useCarry<string>(kit, { kind: "targets" });`,
+      },
     ],
     hasLevelTest: true,
-    e2eSpec: "test('click to place: picks up and places the apple', async () => {});",
+    readSource: () => null,
+    listedSpecs: [LISTED],
+    e2eSpec:
+      "test('@click-to-place puts the apple in the basket', async () => { await expect(apple).toBeVisible(); });",
     stepFiles: null,
     artExists: () => true,
     ...change,
@@ -103,11 +118,7 @@ describe('checkActivity', () => {
       { sources: [{ path: `${DIR}/PackItActivity.tsx`, text: '<div onPointerMove={move} />' }] },
       /must move things with useCarry/,
     ],
-    [
-      'a drag without a "click to place" test',
-      { e2eSpec: "test('drags the apple to the basket', async () => {});" },
-      /needs an end-to-end test named "click to place"/,
-    ],
+    ['a drag without a "click to place" test', { listedSpecs: [] }, /needs a runnable "click to place"/],
     [
       'missing icon art',
       { definition: definition({ icon: { art: 'pack-it/basket' } }), artExists: () => false },
@@ -135,13 +146,79 @@ describe('checkActivity', () => {
     ]);
   });
 
-  it('finds useCarry in a shared component the activity imports', () => {
-    const sources = [{ path: `${DIR}/PackItActivity.tsx`, text: "import { Desk } from '../../desk/Desk.tsx';" }];
-    const imported = [{ path: 'src/features/computer-skills/desk/Desk.tsx', text: 'useCarry(kit, x)' }];
-    expect(checkActivity(facts({ sources, imported }))).toEqual([]);
+  it.each([
+    '// useCarry(kit, x)',
+    '/* useCarry<string>(kit, x) */',
+    'const example = "useCarry(kit, x)";',
+    'const example = `useCarry<string>(kit, x)`;',
+    'function example() { function useCarry() {} }',
+    'const example = fake.useCarry(kit, x);',
+  ])('rejects a component with no hook call: %s', (text) => {
+    const sources = [{ path: `${DIR}/PackItActivity.tsx`, text: `${HOOK_IMPORT}\n${text}` }];
     expect(checkActivity(facts({ sources }))).toEqual([
       'pack-it: an activity with drag in inputs must move things with useCarry.',
     ]);
+  });
+
+  it.each([
+    '',
+    "// test('click to place @click-to-place', async () => { expect(box).toBeVisible(); });",
+    `const text = "test('click to place @click-to-place', () => {})";`,
+    "test('click to place @click-to-place', async () => {});",
+    "test.skip('click to place @click-to-place', async () => { expect(box).toBeVisible(); });",
+    "test('click to place @click-to-place', async () => { await box.click(); });",
+    "test('click to place @click-to-place', async () => { const text = 'expect(box).toBeVisible()'; });",
+    "test('click to place @click-to-place', async () => { /* expect(box).toBeVisible(); */ });",
+    "test('click to place @click-to-place', async () => { test.skip(); expect(box).toBeVisible(); });",
+    "test('click to place @click-to-place', async () => { test.fixme(); expect(box).toBeVisible(); });",
+  ])('rejects a missing, empty or disabled placement test: %s', (e2eSpec) => {
+    expect(checkActivity(facts({ e2eSpec }))).toEqual([expect.stringContaining('click to place')]);
+  });
+
+  it.each<[string, ActivityFacts['listedSpecs'][number]]>([
+    ['a disabled suite', { ...LISTED, tests: [{ expectedStatus: 'skipped' }] }],
+    ['a test marked as failing', { ...LISTED, tests: [{ expectedStatus: 'failed' }] }],
+    ['another activity', { ...LISTED, file: 'e2e/activities/other.spec.ts' }],
+    ['a different tag', { ...LISTED, tags: ['click-to-place-extra'] }],
+    ['a different line', { ...LISTED, line: 2 }],
+    ['a different column', { ...LISTED, column: 2 }],
+  ])('rejects a listing from %s', (_reason, listed) => {
+    expect(checkActivity(facts({ listedSpecs: [listed] }))).toEqual([expect.stringContaining('@click-to-place')]);
+  });
+
+  it('accepts a placement assertion that the carried piece is no longer visible', () => {
+    const e2eSpec = "test('@click-to-place', async () => { await expect(piece).not.toBeVisible(); });";
+    expect(checkActivity(facts({ e2eSpec }))).toEqual([]);
+  });
+
+  it('does not borrow an assertion from a different test', () => {
+    const e2eSpec = `test('@click-to-place', async () => {});\n${facts().e2eSpec}`;
+    expect(checkActivity(facts({ e2eSpec }))).toEqual([expect.stringContaining('@click-to-place')]);
+  });
+
+  it('rejects a lookalike hook imported from another module', () => {
+    const text = "import { useCarry } from './other.ts'; useCarry(kit, x);";
+    const sources = [{ path: `${DIR}/PackItActivity.tsx`, text }];
+    expect(checkActivity(facts({ sources }))).toEqual([expect.stringContaining('must move things with useCarry')]);
+  });
+
+  it('follows value imports to the shared implementation of useCarry', () => {
+    const shared = {
+      path: 'src/features/computer-skills/desk/Desk.tsx',
+      text: "import { useCarry as move } from '../../../activityShell/carry/useCarry.ts'; const carry = move(kit, x);",
+    };
+    const readSource = (path: string) => (path === shared.path ? shared : null);
+    const check = (text: string) =>
+      checkActivity(facts({ sources: [{ path: `${DIR}/PackItActivity.tsx`, text }], readSource }));
+    const statement = "import { Desk } from '../../desk/Desk.tsx';";
+    expect(check(statement)).toEqual([]);
+    for (const text of [
+      `// ${statement}`,
+      `const text = "${statement}";`,
+      "import type { Desk } from '../../desk/Desk.tsx';",
+    ]) {
+      expect(check(text)).toEqual(['pack-it: an activity with drag in inputs must move things with useCarry.']);
+    }
   });
 
   it('follows relative imports at any depth, once each, and skips packages and missing files', () => {

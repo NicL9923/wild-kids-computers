@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { centerOfLocator } from './toyDesktop.ts';
+import { settledCenter } from './geometry.ts';
 
 /**
  * More helpers for toy desktop lesson specs: the desktop's scale, so a spec can turn the level's
@@ -30,7 +30,7 @@ export async function windowCorner(page: Page, window: Locator): Promise<{ x: nu
  * second click: the click alternative to a drag.
  */
 export async function carryByClicks(page: Page, item: Locator, by: { x: number; y: number }): Promise<void> {
-  const grab = await centerOfLocator(item);
+  const grab = await settledCenter(item);
   await page.mouse.click(grab.x, grab.y);
   await expect(item).toHaveAttribute('data-carried', 'true');
   await page.mouse.move(grab.x + by.x / 2, grab.y + by.y / 2, { steps: 4 });
@@ -40,7 +40,7 @@ export async function carryByClicks(page: Page, item: Locator, by: { x: number; 
 
 /** Presses, drags by `by` CSS pixels, and releases. */
 export async function dragBy(page: Page, item: Locator, by: { x: number; y: number }): Promise<void> {
-  const grab = await centerOfLocator(item);
+  const grab = await settledCenter(item);
   await page.mouse.move(grab.x, grab.y);
   await page.mouse.down();
   await page.mouse.move(grab.x + by.x / 2, grab.y + by.y / 2, { steps: 6 });

@@ -5,10 +5,10 @@ import { Avatar } from '../../components/ui/Avatar.tsx';
 import { IconButton } from '../../components/ui/IconButton.tsx';
 import { InterfaceIcon } from '../../components/ui/InterfaceIcon.tsx';
 import { ProfileColorMark } from '../../components/ui/ProfileColorMark.tsx';
-import { t } from '../../core/strings/defineStrings.ts';
+import { t, type SpokenHandle } from '../../core/strings/defineStrings.ts';
 import type { Profile } from '../../core/storage/schemas.ts';
 import { HOME_PATH, PARENT_CORNER_PATH } from '../paths.ts';
-import { avatarName, colorName } from '../profiles/profileChoices.tsx';
+import { profileCues } from '../profiles/profileIdentity.ts';
 import { useProfiles } from '../session/sessionHooks.ts';
 import { ReplayButton, useSpeakOnShow } from '../shell/Instruction.tsx';
 import { strings as shellStrings } from '../shell/strings.ts';
@@ -22,7 +22,7 @@ const NOT_OPENED = [startStrings.unavailable, strings.heading];
 /**
  * "Who is playing?" Each child is a big button with their animal, their color mark, and their
  * name when they have one, so a child who cannot read finds theirs by picture. The question is
- * spoken, and each animal says its name when the pointer or the keyboard reaches it.
+ * spoken. Shared animals also speak their marks on hover or keyboard focus.
  *
  * When the saved things of the child chosen last could not be opened, it says so first, and the
  * grown-ups control leads to the parent corner, where an adult can delete that profile. Choosing
@@ -36,11 +36,10 @@ export default function ProfileChoice() {
   const instruction = notOpened === null ? QUESTION : NOT_OPENED;
   useSpeakOnShow(instruction);
 
-  const sayName = (profile: Profile) => {
+  const sayName = (profile: Profile, speech: readonly SpokenHandle[]) => {
     if (spoken.current === profile.id) return;
     spoken.current = profile.id;
-    const name = avatarName(profile.avatarId);
-    if (name !== null) void audio.speak(name);
+    void audio.speakSequence(speech);
   };
 
   const choose = (profile: Profile) => {
@@ -58,31 +57,28 @@ export default function ProfileChoice() {
       {notOpened !== null && <p className='wk-choose-problem'>{t(startStrings.unavailable)}</p>}
       <ul className='wk-choose-list'>
         {profiles.map((profile) => {
-          const animal = avatarName(profile.avatarId);
-          const color = colorName(profile.colorId);
+          const { label, number, speech } = profileCues(profile, profiles);
           return (
             <li key={profile.id}>
               <button
                 type='button'
                 className='wk-choose-profile'
+                aria-label={label}
                 data-profile={profile.id}
                 onClick={() => choose(profile)}
-                onFocus={() => sayName(profile)}
+                onFocus={() => sayName(profile, speech)}
                 onBlur={() => {
                   spoken.current = null;
                 }}
-                onPointerEnter={() => sayName(profile)}
+                onPointerEnter={() => sayName(profile, speech)}
                 onPointerLeave={() => {
                   spoken.current = null;
                 }}
               >
-                <Avatar
-                  avatarId={profile.avatarId}
-                  label={animal === null ? undefined : t(animal)}
-                  size='calc(var(--wk-target-large) * 1.25)'
-                />
+                <Avatar avatarId={profile.avatarId} size='calc(var(--wk-target-large) * 1.25)' />
                 <span className='wk-choose-name'>
-                  <ProfileColorMark colorId={profile.colorId} label={color === null ? undefined : t(color)} />
+                  <ProfileColorMark colorId={profile.colorId} />
+                  {number !== null && <span>{t(number)}</span>}
                   {profile.name !== undefined && <span>{profile.name}</span>}
                 </span>
               </button>

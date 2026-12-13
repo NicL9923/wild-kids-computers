@@ -69,7 +69,7 @@ export const strings = defineStrings('component-gallery', {
   'color-night': { text: 'Night, moon', silent: 'parent' },
   fields: { text: 'Settings controls', silent: 'parent' },
   nameLabel: { text: 'Name', silent: 'parent' },
-  nameHint: { text: 'Optional. Up to 40 letters.', silent: 'parent' },
+  nameHint: { text: 'Optional. You can leave this blank.', silent: 'parent' },
   pinLabel: { text: 'New PIN', silent: 'parent' },
   pinError: { text: 'Use 4 to 8 digits.', silent: 'parent' },
   volume: { text: 'Voice volume', silent: 'parent' },

@@ -670,7 +670,142 @@ describe('activity state', () => {
   });
 });
 
+function holdPictureSave(fake: FakeBridge) {
+  const gate = Promise.withResolvers<void>();
+  const disk = fake.bridge.pictures;
+  const save = disk.save.bind(disk);
+  disk.save = async (...args) => {
+    await gate.promise;
+    return save(...args);
+  };
+  return gate.resolve;
+}
+
 describe('pictures', () => {
+  const art = { id: 'drawing', png: new Uint8Array([1]), thumbnail: new Uint8Array([2]) };
+
+  it('a confirmed delete can still be undone when the reply arrives after the deadline', async () => {
+    const { fake, timers, store } = storeWithDeadlines({ documents: savedApp([FOX], FOX.id) });
+    await store.start();
+    const pictures = store.pictures();
+    await pictures.save(art);
+    const reply = Promise.withResolvers<void>();
+    const disk = fake.bridge.pictures;
+    const trash = disk.trash.bind(disk);
+    disk.trash = async (...args) => {
+      await trash(...args);
+      await reply.promise;
+    };
+    const deleting = pictures.trash(art.id);
+    await settle();
+    expect(fake.pictureIds(FOX.id, 'trash')).toEqual([art.id]);
+    const onReturn = store.pictures().list('trash');
+    timers.advance(SESSION_CALL_DEADLINE_MS + 1);
+    expect(await hasSettled(deleting)).toBe(false);
+    expect(await hasSettled(onReturn)).toBe(false);
+    expect(fake.calls).not.toContain(`pictures.list ${FOX.id}`);
+    reply.resolve();
+    expect(await deleting).toEqual({ ok: true, value: undefined });
+    expect(await onReturn).toMatchObject({ ok: true, value: [{ id: art.id }] });
+    expect(await pictures.restore(art.id)).toMatchObject({ ok: true, value: { id: art.id } });
+    expect(await pictures.read(art.id, 'picture')).toEqual({ ok: true, value: art.png });
+  });
+
+  it('reports the actual late restore failure and leaves the picture recoverable', async () => {
+    const { fake, timers, store } = storeWithDeadlines({ documents: savedApp([FOX], FOX.id) });
+    await store.start();
+    const pictures = store.pictures();
+    await pictures.save(art);
+    await pictures.trash(art.id);
+    const reply = hangCalls<{ id: string; updatedAt: number }>();
+    fake.bridge.pictures.restore = reply.call;
+    const restoring = pictures.restore(art.id);
+    await settle();
+    timers.advance(SESSION_CALL_DEADLINE_MS);
+    const error = new BridgeError('storage-full', 'full');
+    reply.failAll(error);
+    expect(await restoring).toEqual({ ok: false, error });
+    expect(store.getSnapshot().saveProblem).toMatchObject({ operation: 'restore-picture', code: error.code });
+    expect(await pictures.list('trash')).toMatchObject({ ok: true, value: [{ id: art.id }] });
+  });
+
+  it('orders copy retries behind a late response and uses one destination per intent', async () => {
+    const { fake, timers, store } = storeWithDeadlines({ documents: savedApp([FOX], FOX.id) });
+    await store.start();
+    const pictures = store.pictures();
+    await pictures.save(art);
+    const reply = Promise.withResolvers<void>();
+    const disk = fake.bridge.pictures;
+    const copy = disk.copy.bind(disk);
+    disk.copy = async (...args) => {
+      const copied = await copy(...args);
+      await reply.promise;
+      return copied;
+    };
+    const first = pictures.copy(art.id, 'first');
+    await settle();
+    timers.advance(SESSION_CALL_DEADLINE_MS + 1);
+    const retries = [pictures.copy(art.id, 'first'), store.pictures().copy(art.id, 'first')];
+    expect(await hasSettled(first)).toBe(false);
+    expect(fake.pictureIds(FOX.id, 'gallery').toSorted()).toEqual([art.id, 'first']);
+    reply.resolve();
+    const confirmed = await first;
+    expect(confirmed).toMatchObject({ ok: true, value: { id: 'first' } });
+    expect(await Promise.all(retries)).toEqual([confirmed, confirmed]);
+    await pictures.copy(art.id, 'second');
+    expect(fake.pictureIds(FOX.id, 'gallery').toSorted()).toEqual([art.id, 'first', 'second']);
+  });
+
+  it('keeps reads and removal independent for kid and kid-two, even past a save deadline', async () => {
+    const kid = { ...FOX, id: 'kid' };
+    const sibling = { ...OWL, id: 'kid-two' };
+    const { fake, timers, store } = storeWithDeadlines({ documents: savedApp([kid, sibling], sibling.id) });
+    await store.start();
+    const pictures = store.pictures();
+    const release = holdPictureSave(fake);
+    const saving = pictures.save(art);
+    store.chooseProfile(kid.id);
+    await settle();
+    const otherList = store.pictures().list('gallery');
+    expect(await hasSettled(otherList)).toBe(true);
+    expect(await otherList).toEqual({ ok: true, value: [] });
+    await store.deleteProfile(kid.id);
+    await settle();
+    expect(fake.calls).toContain('documents.removeProfile kid');
+    timers.advance(SESSION_CALL_DEADLINE_MS - 1);
+    expect(await hasSettled(saving)).toBe(false);
+    timers.advance(1);
+    expect(await saving).toMatchObject({
+      ok: false,
+      error: { code: 'io', message: expect.stringMatching(/did not finish within/) },
+    });
+    expect(store.getSnapshot().saveProblem).toMatchObject({ operation: 'save-picture', target: 'pictures/kid-two' });
+    const read = pictures.read(art.id, 'picture');
+    expect(await hasSettled(read)).toBe(false);
+    expect(await hasSettled(store.flush())).toBe(false);
+    release();
+    expect(await read).toEqual({ ok: true, value: art.png });
+    await store.flush();
+    expect(store.getSnapshot().saveProblem).toBeNull();
+  });
+
+  it('waits for a late save before removing that profile so files cannot reappear', async () => {
+    const { fake, timers, store } = storeWithDeadlines({ documents: savedApp([FOX], FOX.id) });
+    await store.start();
+    const release = holdPictureSave(fake);
+    const saving = store.pictures().save(art);
+    await settle();
+    timers.advance(SESSION_CALL_DEADLINE_MS);
+    expect(await saving).toMatchObject({ ok: false, error: { code: 'io' } });
+    expect(await store.deleteProfile(FOX.id)).toMatchObject({ ok: true });
+    await settle();
+    expect(fake.calls).not.toContain(`documents.removeProfile ${FOX.id}`);
+    release();
+    await store.flush();
+    expect(fake.calls).toContain(`documents.removeProfile ${FOX.id}`);
+    expect(fake.pictureIds(FOX.id, 'gallery')).toEqual([]);
+  });
+
   it('saves, lists, trashes, and restores the active profile pictures', async () => {
     const { store } = await startSession({ documents: savedApp([FOX], FOX.id) });
     const pictures = store.pictures();
@@ -997,16 +1132,11 @@ describe('bridge calls that never answer', () => {
   });
 
   it.each([
-    [
-      'a picture save',
-      (store: SessionStore) => store.pictures().save({ png: new Uint8Array(), thumbnail: new Uint8Array() }),
-    ],
     ['a picture list', (store: SessionStore) => store.pictures().list('gallery')],
     ['a kiosk lock change', (store: SessionStore) => store.setKioskLock(true)],
   ] as const)('ends %s that never answers as an io failure, so the queue moves on', async (_name, act) => {
     const { fake, timers, store } = storeWithDeadlines({ documents: savedApp([FOX], FOX.id) });
     await store.start();
-    fake.bridge.pictures.save = never;
     fake.bridge.pictures.list = never;
     fake.bridge.documents.removeProfile = never;
     fake.bridge.window.setKioskLock = never;

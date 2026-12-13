@@ -43,6 +43,8 @@ export interface DocumentStore {
 
 export interface PictureSummary {
   id: string;
+  /** Only browser trash needs to distinguish concurrent Undo offers in different tabs. */
+  deletionId?: string;
   /** Milliseconds since the epoch of the last save. */
   updatedAt: number;
 }
@@ -76,14 +78,18 @@ export interface PictureStore {
   list(profileId: string, place: PicturePlace): Promise<PictureSummary[]>;
   /** Reads a picture from the gallery or the trash. */
   read(profileId: string, id: string, file: PictureFile): Promise<Uint8Array>;
-  /** Duplicates a gallery picture under a new id. */
-  copy(profileId: string, id: string): Promise<PictureSummary>;
+  /**
+   * Copies a gallery picture. Pick a fresh destination per intent and reuse it on retries.
+   * An existing destination returns its current summary without overwriting any edits.
+   * A trashed destination stays trashed and fails with not-found. Omit to allocate a new id.
+   */
+  copy(profileId: string, id: string, destinationId?: string): Promise<PictureSummary>;
   /** Moves a gallery picture to the trash. Restore undoes it. */
-  trash(profileId: string, id: string): Promise<void>;
+  trash(profileId: string, id: string, deletionId?: string): Promise<void>;
   /** Moves a trashed picture back to the gallery. */
   restore(profileId: string, id: string): Promise<PictureSummary>;
-  /** Deletes a trashed picture for good. A gallery picture must be trashed first. */
-  purge(profileId: string, id: string): Promise<void>;
+  /** A browser Undo timer may purge only the deletion it offered, including legacy untagged trash. */
+  purge(profileId: string, id: string, deletionId?: string): Promise<void>;
 }
 
 /** A command from the application menu that the page runs itself. */

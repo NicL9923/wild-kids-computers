@@ -67,6 +67,12 @@ export function requireSafeId(value: unknown, label: string): string {
   return value;
 }
 
+export function requireCopyId(sourceId: string, destinationId: unknown): string {
+  const id = requireSafeId(destinationId, 'destinationId');
+  if (id === sourceId) throw new BridgeError('invalid-argument', 'A copy needs a different id.');
+  return id;
+}
+
 export function requirePicturePlace(value: unknown): PicturePlace {
   if (!isPicturePlace(value)) throw new BridgeError('invalid-argument', 'place must be gallery or trash.');
   return value;

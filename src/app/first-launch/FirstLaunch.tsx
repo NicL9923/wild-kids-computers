@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/Button.tsx';
 import { InterfaceIcon } from '../../components/ui/InterfaceIcon.tsx';
 import { Switch } from '../../components/ui/Switch.tsx';
 import { TextField } from '../../components/ui/TextField.tsx';
+import { MAX_PROFILE_NAME_LENGTH } from '../../core/storage/schemas.ts';
 import { t, type SpokenHandle } from '../../core/strings/defineStrings.ts';
 import { ChoiceGroup } from '../profiles/ChoiceGroup.tsx';
 import {
@@ -27,9 +28,6 @@ import {
 } from './steps.ts';
 import { strings } from './strings.ts';
 import '../shell/shell.css';
-
-/** The longest name the profile schema accepts. */
-const MAX_NAME_LENGTH = 40;
 
 const INSTRUCTION: Record<FirstLaunchStep, readonly SpokenHandle[]> = {
   animal: [strings.animalHeading],
@@ -185,7 +183,7 @@ export default function FirstLaunch() {
               label={t(strings.nameLabel)}
               hint={t(strings.nameHint)}
               value={draft.name}
-              maxLength={MAX_NAME_LENGTH}
+              maxLength={MAX_PROFILE_NAME_LENGTH}
               autoComplete='off'
               spellCheck={false}
               onChange={(event) => change({ name: event.currentTarget.value })}

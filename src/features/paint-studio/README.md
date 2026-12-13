@@ -43,7 +43,7 @@ While the profile's settings say export and print need the gate (`outputNeedsPar
 | `studio/studioOptions.ts`                                          | What each band sees: tools, effects, sizes, colors, fill styles                                                      |
 | `studio/previews.ts`                                               | Picker previews painted by the engine: tips, shapes, fills, and effects on the child's own picture or a sample scene |
 | `worker/`                                                          | The Web Worker for effects and PNG encoding. The runner gives each request a deadline and falls back to this thread  |
-| `boundedPictures.ts`                                               | The profile's picture calls with a deadline, so a stuck bridge call ends as a failed save, open, copy, or trash      |
+| `boundedPictures.ts`                                               | Deadlines for reads and saves. Gallery changes keep their result even when the progress indicator appears            |
 | Timers                                                             | The studio and the gallery use the activity kit's scope on `kitScheduler`, disposed when the screen closes           |
 | `stamps/<categoryId>.ts`, `coloringPages/<pageId>.ts`              | Stamp categories and coloring pages, found by `src/registry/stampCategories.ts` and `src/registry/coloringPages.ts`  |
 | `effects/strings.ts`                                               | The spoken name of every effect and effect group                                                                     |
@@ -53,7 +53,7 @@ While the profile's settings say export and print need the gate (`outputNeedsPar
 - **Keyboard.** Every control is a button. On the picture, the arrow keys move a paint cursor (Shift moves farther), and Enter or Space acts there: fill, a stamp, or a whole-picture effect, or pen down and up for brushes. Ctrl or Cmd with Z undoes, and with Y or Shift and Z redoes.
 - **Saving.** The picture saves 1.5 seconds after painting pauses and when the child leaves the studio. Every step a save, an effect, or an open waits for has a deadline in real time: the worker's in `worker/effectRunner.ts`, the bridge's in `boundedPictures.ts`, and decoding in `studio/PaintStudioScreen.tsx`. A worker that misses one is stopped, the work runs on this thread, and the next request starts a fresh worker. If this thread fails too, the save fails the usual way: the picture stays, input comes back, and the child hears it is not saved yet. An untouched coloring page is not saved. Opening a page or new paper keeps the current picture in the gallery and starts a new one. Saved pictures are flattened PNGs, so any screen can show them.
 - **Session length.** When the session layer says the limit is reached, the studio waits for the pen to lift, saves, and goes to `/closing`.
-- **Trash.** A deleted picture stays in the bridge's trash; the gallery shows "bring it back" for 12 seconds. Nothing purges the trash yet.
+- **Trash.** The gallery offers "Bring it back" for 12 seconds once the button appears. Expiry, a replacement delete, or leaving the gallery permanently removes the picture on offer. A restore pauses removal and a failed restore gets a fresh offer. On entry, the gallery offers any pictures still in trash one at a time, including deletes that finished after the gallery closed or the app restarted.
 
 ## Tests
 

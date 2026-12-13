@@ -1,18 +1,16 @@
+import { execFile } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { promisify } from 'node:util';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { AREAS, defineActivity } from '../core/activityKit/defineActivity.ts';
 import { BANDS } from '../core/bands.ts';
 import { defineStrings } from '../core/strings/defineStrings.ts';
 import { activitiesFor, activityById, allActivityModules, collectActivities } from './activities.ts';
 import { activityArtIds } from './activityArt.ts';
-import {
-  checkActivity,
-  findTaughtPointerHandlers,
-  importedSources,
-  orphanSpecs,
-  type SourceText,
-} from './testing/activityChecks.ts';
+import { checkActivity, findTaughtPointerHandlers, orphanSpecs, type SourceText } from './testing/activityChecks.ts';
+import { collectSpecs, type ListedSpec } from './testing/clickToPlace.ts';
 
 /**
  * The registry test: every activity passes the hard rule checks in testing/activityChecks.ts.
@@ -39,6 +37,24 @@ function readTree(dir: string): SourceText[] {
 }
 
 describe('every activity', () => {
+  let listedSpecs: ListedSpec[];
+  beforeAll(async () => {
+    const cli = createRequire(import.meta.url).resolve('@playwright/test/cli');
+    const { stdout } = await promisify(execFile)(process.execPath, [
+      cli,
+      'test',
+      '--list',
+      '--project=electron',
+      ...allActivityModules
+        .filter(({ definition }) => definition.inputs.includes('drag'))
+        .map(({ definition }) => `e2e/activities/${definition.id}.spec.ts`),
+      '--pass-with-no-tests',
+      '--grep=@click-to-place',
+      '--reporter=json',
+    ]);
+    listedSpecs = collectSpecs(JSON.parse(stdout));
+  });
+
   it('is found', () => {
     expect(allActivityModules.map((module) => module.definition.id)).toEqual(
       expect.arrayContaining(['pop-the-seed-pods', 'count-the-flowers']),
@@ -61,7 +77,8 @@ describe('every activity', () => {
         modulePath: module.path,
         definition,
         sources,
-        imported: importedSources(sources, readSource),
+        readSource,
+        listedSpecs,
         hasLevelTest: files.some((file) => file.path === `${directory}/level.test.ts`),
         e2eSpec: existsSync(specPath) ? readFileSync(specPath, 'utf8') : null,
         stepFiles:

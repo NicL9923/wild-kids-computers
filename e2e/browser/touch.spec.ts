@@ -1,5 +1,7 @@
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
+import { appDocument } from '../../src/core/storage/schemas.ts';
+import { parseDocument } from '../../src/core/storage/document.ts';
 import { strings as profiles } from '../../src/app/profiles/strings.ts';
 import { strings } from '../../src/features/field-guide/strings.ts';
 import { expectAccessible } from '../support/accessibility.ts';
@@ -47,6 +49,33 @@ test('a failed profile read cannot grant permission to create a sibling', async 
   await page.locator('[data-topic="anatomy"]').waitFor();
   await page.getByRole('button', { name: strings.back.text }).tap();
   await expect(page.getByText(strings.newPlayer.text)).toBeVisible();
+  // Back renders the picker before its write commits. Reloading earlier can reopen the
+  // previous player instead of exercising the sibling gate after recovery.
+  await expect
+    .poll(async () => {
+      const text = await page.evaluate(async () => {
+        // The request helper must run inside the page.
+        // oxlint-disable-next-line unicorn/consistent-function-scoping
+        function read<T>(request: IDBRequest<T>) {
+          return new Promise<T>((resolve, reject) => {
+            request.addEventListener('success', () => resolve(request.result));
+            request.addEventListener('error', () => reject(request.error ?? new Error('IndexedDB read failed.')));
+          });
+        }
+        const db = await read(indexedDB.open('wild-kids-computers'));
+        try {
+          const record: unknown = await read(db.transaction('documents').objectStore('documents').get('app'));
+          return record && typeof record === 'object' && 'text' in record && typeof record.text === 'string'
+            ? record.text
+            : '';
+        } finally {
+          db.close();
+        }
+      });
+      const saved = parseDocument(text, appDocument);
+      return saved.ok && saved.value.firstLaunchDone && saved.value.lastActiveProfileId === null;
+    })
+    .toBe(true);
   await page.addInitScript(() => {
     // Preserve the browser's receiver below and restore the method before retry.
     // oxlint-disable-next-line typescript/unbound-method

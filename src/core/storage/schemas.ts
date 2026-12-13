@@ -72,7 +72,7 @@ export const appDocument = defineDocument<AppDocument>({
 // ---- profiles -----------------------------------------------------------------------------
 
 export const MAX_PROFILES = 24;
-const MAX_PROFILE_NAME_LENGTH = 40;
+export const MAX_PROFILE_NAME_LENGTH = 40;
 
 export const profileSchema = z.object({
   id: safeId,

@@ -1,6 +1,6 @@
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { strings as activityShellStrings } from '../../src/activityShell/strings.ts';
 import { ACTIVITY_PATH } from '../../src/activityShell/paths.ts';
 import { ACTIVITY_LOAD_DEADLINE_MS } from '../../src/activityShell/timing.ts';
@@ -10,7 +10,7 @@ import { strings as choiceStrings } from '../../src/app/profile-choice/strings.t
 import { SCREEN_LOAD_DEADLINE_MS } from '../../src/app/lazyScreen.ts';
 import { strings as shellStrings } from '../../src/app/shell/strings.ts';
 import { strings as startStrings } from '../../src/app/start/strings.ts';
-import { BANDS, type Band } from '../../src/core/bands.ts';
+import { BANDS, DEFAULT_BAND, type Band } from '../../src/core/bands.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import { readAudioLog } from '../support/audioLog.ts';
 import { FIXTURE_PROFILE, launchApp, type LaunchedApp } from '../support/launchApp.ts';
@@ -26,37 +26,62 @@ test.afterEach(async () => {
   await launched.close();
 });
 
+type Failure = 'deadline' | 'rejection';
+
 /**
- * Holds back the stylesheets whose address contains `fragment`, as a disk that stopped answering
- * would, until `release` lets them load. The bundle's loader waits for them before it runs the
- * screen's code, so the screen's load hangs. It touches only the page's edge where files are read.
+ * Vite waits for a chunk's stylesheet before it imports the module. Hold just that file at
+ * the DOM boundary so the rest of the app, including the loader and its deadline, runs normally.
  */
-async function holdStylesheets(page: Page, fragment: string): Promise<{ release: () => Promise<void> }> {
-  await page.evaluate((held) => {
+async function holdStylesheet(page: Page, fragment: string, band: Band, failure: Failure) {
+  const advanceClock = failure === 'deadline' && band !== DEFAULT_BAND;
+  if (advanceClock) await page.clock.install();
+
+  const held = await page.evaluateHandle((match) => {
     const head = document.head;
-    const waiting: Node[] = [];
     const appendNow = head.appendChild.bind(head);
-    Reflect.set(window, 'wkcReleaseStylesheets', () => {
-      Reflect.deleteProperty(head, 'appendChild');
-      for (const node of waiting.splice(0)) appendNow(node);
-    });
+    let stylesheet: HTMLLinkElement | undefined;
     Object.defineProperty(head, 'appendChild', {
       configurable: true,
       value: (node: Node): Node => {
-        if (node instanceof HTMLLinkElement && node.href.includes(held)) {
-          waiting.push(node);
+        if (node instanceof HTMLLinkElement && node.rel === 'stylesheet' && node.href.includes(match)) {
+          stylesheet = node;
+          Reflect.deleteProperty(head, 'appendChild');
           return node;
         }
         return appendNow(node);
       },
     });
+    return () => stylesheet;
   }, fragment);
+
   return {
-    release: () =>
-      page.evaluate(() => {
-        const release: unknown = Reflect.get(window, 'wkcReleaseStylesheets');
-        if (typeof release === 'function') release();
-      }),
+    async expectFailure(heading: Locator, deadline: number) {
+      // Navigation starts asynchronously. Only advance time after this particular import began.
+      await page.waitForFunction((read) => !!read(), held, { timeout: 5_000 });
+      await expect(heading).toBeHidden();
+      if (failure === 'rejection') {
+        await held.evaluate((read) => read()?.dispatchEvent(new Event('error')));
+      } else if (advanceClock) {
+        await page.clock.fastForward(deadline);
+      } else {
+        // Exercise each loader's real deadline once, in the youngest band.
+        await expect(heading).toBeVisible({ timeout: deadline + 5_000 });
+        return;
+      }
+      await expect(heading).toBeVisible();
+    },
+    async release() {
+      await held.evaluate(async (read) => {
+        const link = read();
+        if (!link) throw new Error('No stylesheet was held.');
+        await new Promise<void>((resolve, reject) => {
+          link.addEventListener('load', () => resolve(), { once: true });
+          link.addEventListener('error', () => reject(new Error(`Failed to load ${link.href}`)), { once: true });
+          document.head.appendChild(link);
+        });
+      });
+      await held.dispose();
+    },
   };
 }
 
@@ -82,63 +107,70 @@ async function openHash(page: Page, hash: string): Promise<void> {
 }
 
 for (const band of BANDS) {
-  test(`at ${band}, a game whose code does not load gets a calm try-again screen, and plays on try again`, async () => {
-    launched = await launchApp({ band });
-    const { page } = launched;
-    await waitForHome(page);
-    const held = await holdStylesheets(page, 'MemoryPairsActivity-');
-    await openHash(page, `#${ACTIVITY_PATH('memory-pairs')}`);
+  for (const failure of ['deadline', 'rejection'] as const) {
+    test(`at ${band}, a game opens on try again after a load ${failure}`, async () => {
+      launched = await launchApp({ band });
+      const { page } = launched;
+      await waitForHome(page);
+      const held = await holdStylesheet(page, 'MemoryPairsActivity-', band, failure);
+      await openHash(page, `#${ACTIVITY_PATH('memory-pairs')}`);
 
-    const heading = page.getByRole('heading', { level: 1, name: activityShellStrings.notOpened.text });
-    await expect(heading).toBeVisible({ timeout: ACTIVITY_LOAD_DEADLINE_MS + 5_000 });
-    await expectSpoken(page, activityShellStrings.notOpened.id);
-    await expect(page.getByRole('button', { name: activityShellStrings.exitToArea.text })).toBeVisible();
-    await expect(page.getByRole('button', { name: activityShellStrings.soundOff.text })).toBeVisible();
-    await expectTargets(page, band);
-    await expectAccessible(page);
-    for (const size of WINDOW_SIZES) {
-      await resizeWindow(launched, size);
-      await saveScreen(page, band, 'shell-activity-not-opened');
-    }
+      const heading = page.getByRole('heading', { level: 1, name: activityShellStrings.notOpened.text });
+      await held.expectFailure(heading, ACTIVITY_LOAD_DEADLINE_MS);
+      await expectSpoken(page, activityShellStrings.notOpened.id);
+      await expect(page.getByRole('button', { name: activityShellStrings.exitToArea.text })).toBeVisible();
+      await expect(page.getByRole('button', { name: activityShellStrings.soundOff.text })).toBeVisible();
+      await expectTargets(page, band);
+      await expectAccessible(page);
+      if (failure === 'deadline') {
+        for (const size of WINDOW_SIZES) {
+          await resizeWindow(launched, size);
+          await saveScreen(page, band, 'shell-activity-not-opened');
+        }
+      }
 
-    // The load that answers after the deadline does not replace the screen.
-    await held.release();
-    await expect(heading).toBeVisible();
-    await page.getByRole('button', { name: shellStrings.tryAgain.text }).click();
-    await expect(heading).toBeHidden();
-    await expect(
-      page
-        .locator(
-          '[data-activity="memory-pairs"] [data-carry-item], [data-activity="memory-pairs"] .wk-activity-stage button',
-        )
-        .first(),
-    ).toBeVisible();
-  });
+      // A late response must leave the choice to retry with the child.
+      await held.release();
+      await expect(heading).toBeVisible();
+      await page.getByRole('button', { name: shellStrings.tryAgain.text }).click();
+      await expect(heading).toBeHidden();
+      await expect(
+        page
+          .locator(
+            '[data-activity="memory-pairs"] [data-carry-item], [data-activity="memory-pairs"] .wk-activity-stage button',
+          )
+          .first(),
+      ).toBeVisible();
+    });
 
-  test(`at ${band}, a place whose code does not load gets a calm try-again screen with the way back`, async () => {
-    launched = await launchApp({ band });
-    const { page } = launched;
-    await waitForHome(page);
-    const held = await holdStylesheets(page, 'paintStudio-');
-    await page.getByRole('button', { name: homeStrings['place-paint-studio'].text }).click();
+    test(`at ${band}, a place opens on try again after a load ${failure}`, async () => {
+      launched = await launchApp({ band });
+      const { page } = launched;
+      await waitForHome(page);
+      const held = await holdStylesheet(page, 'paintStudio-', band, failure);
+      await page.getByRole('button', { name: homeStrings['place-paint-studio'].text }).click();
 
-    const heading = page.getByRole('heading', { level: 1, name: shellStrings.notOpened.text });
-    await expect(heading).toBeVisible({ timeout: SCREEN_LOAD_DEADLINE_MS + 5_000 });
-    await expectSpoken(page, shellStrings.notOpened.id);
-    await expectTargets(page, band);
-    await expectAccessible(page);
-    for (const size of WINDOW_SIZES) {
-      await resizeWindow(launched, size);
-      await saveScreen(page, band, 'shell-place-not-opened');
-    }
+      const heading = page.getByRole('heading', { level: 1, name: shellStrings.notOpened.text });
+      await held.expectFailure(heading, SCREEN_LOAD_DEADLINE_MS);
+      await expectSpoken(page, shellStrings.notOpened.id);
+      await expect(page.getByRole('button', { name: shellStrings.backToMeadow.text })).toBeVisible();
+      await expectTargets(page, band);
+      await expectAccessible(page);
+      if (failure === 'deadline') {
+        for (const size of WINDOW_SIZES) {
+          await resizeWindow(launched, size);
+          await saveScreen(page, band, 'shell-place-not-opened');
+        }
+      }
 
-    // The load that answers after the deadline does not replace the screen.
-    await held.release();
-    await expect(heading).toBeVisible();
-    await page.getByRole('button', { name: shellStrings.tryAgain.text }).click();
-    await expect(heading).toBeHidden();
-    await expect(page.locator('.wk-paint-screen canvas').first()).toBeVisible();
-  });
+      // A late response must leave the choice to retry with the child.
+      await held.release();
+      await expect(heading).toBeVisible();
+      await page.getByRole('button', { name: shellStrings.tryAgain.text }).click();
+      await expect(heading).toBeHidden();
+      await expect(page.locator('.wk-paint-screen canvas').first()).toBeVisible();
+    });
+  }
 }
 
 const profilesFile = (dataDir: string) => path.join(dataDir, 'profiles.json');
