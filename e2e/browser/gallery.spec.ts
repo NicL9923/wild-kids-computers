@@ -5,6 +5,7 @@ import { call, waitForBridge } from '../bridge/contract.ts';
 import { solidPng } from '../bridge/png.ts';
 import { galleryIds, openRoute } from '../paint/studioSupport.ts';
 import { homeMap, savedProfiles } from '../shell/shellSupport.ts';
+import { expectAccessible } from '../support/accessibility.ts';
 import { kitTime } from '../support/activity.ts';
 import { FIXTURE_PROFILE } from '../support/launchApp.ts';
 
@@ -32,6 +33,7 @@ test.beforeEach(async ({ page }) => {
   await remove(page).press('Enter');
   // Keyboard focus moves only once the gallery acknowledges a usable Undo and starts its timer.
   await expect(undo(page)).toBeFocused();
+  await expectAccessible(page);
 });
 
 async function expireUndo(page: Page): Promise<void> {
