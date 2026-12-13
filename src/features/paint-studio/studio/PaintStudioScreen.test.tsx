@@ -219,7 +219,7 @@ describe('opening a saved picture', () => {
       const canvas = await screen.findByRole('application', { name: strings.canvas.text });
       await waitFor(() => expect(canvas.getAttribute('aria-busy')).toBe('false'));
       expect(read).toHaveBeenLastCalledWith(fox.id, pictureId, 'picture');
-      expect(firstPaintPixel(canvas)).toEqual(pixel);
+      await waitFor(() => expect(firstPaintPixel(canvas)).toEqual(pixel));
       expect(mask).toHaveBeenCalledTimes(failure === 'mask' ? 2 : 0);
       expect(shell.spoken()).toContain(strings.instruction.id);
       expect(shell.fake.calls.filter((call) => call.startsWith('pictures.save'))).toHaveLength(1);
@@ -251,7 +251,7 @@ describe('opening a saved picture', () => {
     fireEvent.click(open);
     const canvas = await screen.findByRole('application', { name: strings.canvas.text });
     expect(shell.router.state.location.search).toEqual({ picture: pictureId });
-    expect(firstPaintPixel(canvas)).toEqual(pixel);
+    await waitFor(() => expect(firstPaintPixel(canvas)).toEqual(pixel));
     expect(await shell.fake.bridge.pictures.read(fox.id, pictureId, 'picture')).toEqual(png);
 
     fireEvent.keyDown(canvas, { key: 'Enter' });
@@ -290,7 +290,7 @@ describe('opening a saved picture', () => {
     const shell = await renderShell(startPath, { documents: savedProfiles([fox], fox.id), strictMode: true });
     const canvas = await screen.findByRole('application', { name: strings.canvas.text });
     await waitFor(() => expect(canvas.getAttribute('aria-busy')).toBe('false'));
-    expect(firstPaintPixel(canvas)).toEqual([16, 42, 88, 255]);
+    await waitFor(() => expect(firstPaintPixel(canvas)).toEqual([16, 42, 88, 255]));
     expect(shell.fake.pictureIds(fox.id, 'gallery')).toEqual([]);
     expect(shell.fake.calls.filter((call) => call.startsWith('pictures.save'))).toEqual([]);
     expect(shell.spoken().filter((id) => id === strings.instruction.id)).toHaveLength(1);
