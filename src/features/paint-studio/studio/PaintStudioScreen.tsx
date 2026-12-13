@@ -1,5 +1,5 @@
 import { useBlocker, useNavigate } from '@tanstack/react-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { TryAgainScreen } from '../../../activityShell/TryAgainScreen.tsx';
 import { useSpokenLabel } from '../../../activityShell/useSpokenLabel.ts';
 import { strings as startStrings } from '../../../app/start/strings.ts';
@@ -29,11 +29,12 @@ import { CLOSING_PATH, HOME_PATH } from '../../../app/paths.ts';
 import { PAINT_GALLERY_PATH, PAINT_STUDIO_PATH } from '../paths.ts';
 import { clearStartingPicture, paintLines, peekStartingPicture, type StartingPicture } from '../startingPicture.ts';
 import { strings } from '../strings.ts';
-import { createScope, type OwnedScope, type Scope } from '../../../core/activityKit/scope.ts';
+import type { Scope } from '../../../core/activityKit/scope.ts';
 import { withDeadline } from '../../../core/activityKit/deadline.ts';
 import { systemScheduler } from '../../../core/activityKit/scheduler.ts';
 import { useBoundedPictures } from '../boundedPictures.ts';
 import { kitScheduler } from '../../../activityShell/kitTime.ts';
+import { createScopeLifetime } from '../../../activityShell/useScope.ts';
 import { createEffectRunner, startEffectWorker, type EffectRunner } from '../worker/effectRunner.ts';
 import { Autosaver, type KeptPicture } from './autosave.ts';
 import { decodePngUrl, fitOnPaper, rasterizeSvg } from './browserPixels.ts';
@@ -89,9 +90,43 @@ const NOT_OPENED = [startStrings.unavailable] as const;
 
 type Panel = 'stamps' | 'effects' | 'pages' | 'tips' | 'shapes';
 
-interface StudioRuntime {
-  readonly scope: OwnedScope;
-  readonly runner: EffectRunner;
+/** Mutable per-stroke state kept off React state so pointer moves never trigger re-renders. */
+class StrokeSession {
+  private seed: number;
+  private sound: ContinuousSound | null = null;
+  private lastMove: { point: ToolPoint; time: number } | null = null;
+
+  constructor(initialSeed: number) {
+    this.seed = initialSeed;
+  }
+
+  nextSeed(): number {
+    this.seed = nextSeed(this.seed);
+    return this.seed;
+  }
+
+  begin(at: ToolPoint, startSound: (() => ContinuousSound) | null): void {
+    this.lastMove = { point: at, time: performance.now() };
+    if (startSound !== null) {
+      this.sound?.stop();
+      this.sound = startSound();
+    }
+  }
+
+  move(point: ToolPoint): void {
+    const previous = this.lastMove;
+    if (previous === null) return;
+    const now = performance.now();
+    const distance = Math.sqrt((point.x - previous.point.x) ** 2 + (point.y - previous.point.y) ** 2);
+    const speed = distance / Math.max(1, now - previous.time);
+    this.sound?.set(Math.min(1, speed / LOUDEST_SPEED));
+    this.lastMove = { point, time: now };
+  }
+
+  end(): void {
+    this.sound?.stop();
+    this.sound = null;
+  }
 }
 
 const TOOL_PICTURES: Readonly<Record<StudioToolId, React.ReactNode>> = {
@@ -157,7 +192,9 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
   const navigate = useNavigate();
   const youngest = isYoungest(band);
 
-  const [runtime, setRuntime] = useState<StudioRuntime | null>(null);
+  const [scopeLifetime] = useState(() => createScopeLifetime(kitScheduler));
+  const scope = scopeLifetime.scope;
+  const runnerRef = useRef<EffectRunner | null>(null);
   const [warm, setWarm] = useState(false);
   const [studio, setStudio] = useState(() => new StudioDocument());
   const [openState, setOpenState] = useState<'opening' | 'opened' | 'new' | 'failed'>('opening');
@@ -165,11 +202,10 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
   const saverRef = useRef<Autosaver | null>(null);
   const canvasRef = useRef<StudioCanvasHandle | null>(null);
   const studioRef = useRef(studio);
-  studioRef.current = studio;
+  useLayoutEffect(() => {
+    studioRef.current = studio;
+  }, [studio]);
 
-  const tools = toolsFor(band);
-  const sizes = sizesFor(band);
-  const effects = effectsFor(band);
   const [tool, setTool] = useState<StudioToolId>('brush');
   const [color, setColor] = useState<Color>(() => paletteFor(band)[0]?.color ?? PAPER);
   const [sizeIndex, setSizeIndex] = useState(() => defaultSizeIndex(band));
@@ -183,7 +219,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
     rotation: 0,
   });
   const [stampBitmap, setStampBitmap] = useState<{ id: EmojiId; key: string; surface: Surface } | null>(null);
-  const [effectId, setEffectId] = useState<string>(effects[0]?.id ?? 'confetti');
+  const [effectId, setEffectId] = useState<string>(() => effectsFor(band)[0]?.id ?? 'confetti');
   const [panel, setPanel] = useState<Panel | null>(null);
   const [busy, setBusy] = useState(false);
   /** The studio is saving the picture before it lets go of it. Input waits. */
@@ -193,15 +229,19 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
   const [penIsDown, setPenIsDown] = useState(false);
   const [text, setText] = useState<{ at: ToolPoint; content: string } | null>(null);
   const [font, setFont] = useState<GlyphTable | null>(null);
-  const seedRef = useRef(Date.now() >>> 0);
-  const sound = useRef<ContinuousSound | null>(null);
-  const lastMove = useRef<{ point: ToolPoint; time: number } | null>(null);
+  const strokeSessionRef = useRef<StrokeSession | null>(null);
   const textInput = useRef<HTMLInputElement>(null);
+
+  const tools = toolsFor(band);
+  const sizes = useMemo(() => sizesFor(band), [band]);
+  const effects = effectsFor(band);
 
   const say = useCallback((handle: SpokenHandle) => void audio.speak(handle), [audio]);
   const locked = busy || leaving;
   const lockedRef = useRef(locked);
-  lockedRef.current = locked;
+  useLayoutEffect(() => {
+    lockedRef.current = locked;
+  }, [locked]);
   const effect = effects.find((item) => item.id === effectId);
   const tip = brushTips.find((item) => item.id === tipId) ?? brushTips[0];
   const sizeChoice = sizes[Math.min(sizeIndex, sizes.length - 1)] ?? sizes[0];
@@ -211,19 +251,24 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
   // picture is saved one last time, in case the screen closed without a route change, such as
   // when the profile stopped being ready. Every route change has saved it already; see below.
   useEffect(() => {
-    const scope = createScope(kitScheduler);
+    scopeLifetime.open();
+    const strokeSession = new StrokeSession(Date.now() >>> 0);
+    strokeSessionRef.current = strokeSession;
     const runner = createEffectRunner(startEffectWorker, encodePicture, realTime);
+    runnerRef.current = runner;
     let live = true;
     void (async () => {
       await runner.warm();
       if (live) setWarm(true);
     })();
-    setRuntime({ scope, runner });
     return () => {
       live = false;
+      strokeSession.end();
+      if (strokeSessionRef.current === strokeSession) strokeSessionRef.current = null;
+      if (runnerRef.current === runner) runnerRef.current = null;
       const saver = saverRef.current;
       saverRef.current = null;
-      scope.dispose();
+      scopeLifetime.close();
       void (async () => {
         try {
           await saver?.keep();
@@ -233,7 +278,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
         }
       })();
     };
-  }, []);
+  }, [scopeLifetime]);
 
   /** Saving fails or works again. The child and the adult hear and see it the first time it fails. */
   const onFailingChange = useCallback(
@@ -278,10 +323,17 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
 
   // Open the starting picture, the gallery picture, or blank paper.
   useEffect(() => {
-    if (runtime === null || openState !== 'opening') return undefined;
+    if (openState !== 'opening') return undefined;
+    const runner = runnerRef.current;
+    if (runner === null) return undefined;
     let cancelled = false;
-    async function open(scope: Scope, runner: EffectRunner): Promise<void> {
-      const next = pictureId === null ? new StudioDocument() : await openGalleryPicture(pictures, pictureId);
+    async function open(activeScope: Scope, activeRunner: EffectRunner): Promise<void> {
+      // Yield a microtask for blank/starting opens too, so React StrictMode's discarded first mount
+      // cancels before consuming a starting picture, creating an autosaver, or speaking.
+      const next =
+        pictureId === null
+          ? await Promise.resolve(new StudioDocument())
+          : await openGalleryPicture(pictures, pictureId);
       if (cancelled) return;
       if (next === null) {
         setOpenState('failed');
@@ -295,9 +347,9 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
       // A starting picture is new work, so it saves. An opened picture saves only after a change.
       saverRef.current = new Autosaver(
         {
-          scope,
+          scope: activeScope,
           delayMs: AUTOSAVE_DELAY_MS,
-          encode: (owner) => runner.encode(owner.doc, owner.pageId),
+          encode: (owner) => activeRunner.encode(owner.doc, owner.pageId),
           save: pictures.save,
           onFailingChange,
         },
@@ -307,11 +359,11 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
       setOpenState(pictureId === null ? 'new' : 'opened');
       say(strings.instruction);
     }
-    void open(runtime.scope, runtime.runner);
+    void open(scope, runner);
     return () => {
       cancelled = true;
     };
-  }, [runtime, openState, pictureId, pictures, onFailingChange, say]);
+  }, [scope, openState, pictureId, pictures, onFailingChange, say]);
 
   // Re-render when the picture changes, so undo and redo stay current. The saver saves on its own.
   useEffect(() => studio.subscribe(() => setRenderCount((count) => count + 1)), [studio]);
@@ -384,14 +436,14 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
         repeatNotSaved(wasFailing);
       } else {
         // The screen closes next. If something stopped that route change, input comes back.
-        runtime?.scope.setTimeout(() => {
+        scope.setTimeout(() => {
           lockedRef.current = false;
           setLeaving(false);
         }, STALLED_LEAVE_MS);
       }
     }
     return kept;
-  }, [settle, repeatNotSaved, runtime]);
+  }, [settle, repeatNotSaved, scope]);
 
   // Every way out of the studio is a route change: the exit and gallery controls, browser history,
   // the session limit, another feature's link. Each one waits here until the picture is saved,
@@ -419,18 +471,18 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
 
   // When the parent's session length is used up, wait for the pen to lift, save, and close calmly.
   useEffect(() => {
-    if (runtime === null) return undefined;
-    return runtime.scope.setInterval(() => {
+    return scope.setInterval(() => {
       if (canvasRef.current?.penDown === true || lockedRef.current || studioRef.current.stroking) return;
       // A picture that cannot be saved keeps the child here; the screen already says so.
       if (saverRef.current?.failing === true) return;
       if (isLimitReached()) leave(CLOSING_PATH);
     }, SESSION_CHECK_MS);
-  }, [runtime, isLimitReached, leave]);
+  }, [scope, isLimitReached, leave]);
 
   const runWholePicture = useCallback(
     async (chosen: PictureEffect) => {
-      if (runtime === null || lockedRef.current) return;
+      const runner = runnerRef.current;
+      if (runner === null || lockedRef.current) return;
       settle();
       const target = studioRef.current;
       const version = target.version;
@@ -440,10 +492,10 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
       lockedRef.current = true;
       audio.play('sparkle');
       try {
-        const pixels = await runtime.runner.run(chosen, source);
+        const pixels = await runner.run(chosen, source);
         // A result for a picture that changed meanwhile is dropped. On a coloring page, bake the
         // flattened result and clear the mask in one undoable step so undo restores both.
-        if (studioRef.current === target && !runtime.scope.disposed) {
+        if (studioRef.current === target && !scope.disposed) {
           if (hadMask) {
             target.replaceFrom(version, wrapSurface(target.doc.width, target.doc.height, pixels), null, null);
           } else {
@@ -452,10 +504,10 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
         }
       } finally {
         lockedRef.current = false;
-        if (!runtime.scope.disposed) setBusy(false);
+        if (!scope.disposed) setBusy(false);
       }
     },
-    [audio, runtime, settle],
+    [audio, scope, settle],
   );
 
   // Letters follow the typing as a preview, and land when the child puts them on.
@@ -498,28 +550,28 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
   };
 
   const stampReady = stampBitmap !== null && stampBitmap.id === stamp.id;
-  const settings = (): ToolSettings => {
-    seedRef.current = nextSeed(seedRef.current);
-    const base: ToolSettings = {
-      color,
-      size: sizeChoice?.brush ?? 32,
-      tip: tip ?? toolTipFallback(),
-      seed: seedRef.current,
-      shape,
-      fill: fillStyle(fillStyleId, color),
-    };
-    if (tool === 'stamp' && stampReady) {
-      return {
-        ...base,
-        size: stampSize,
-        stamp: { bitmap: stampBitmap.surface, rotation: stamp.rotation, flipX: stamp.flipX, flipY: false },
-      };
-    }
-    return base;
-  };
-
+  const brushSize = sizeChoice?.brush ?? 32;
   const driver: ToolDriver = useMemo(() => {
     const behavior = penBehavior(tool, effect);
+    const makeSettings = (): ToolSettings => {
+      const seed = strokeSessionRef.current?.nextSeed() ?? 1;
+      const base: ToolSettings = {
+        color,
+        size: brushSize,
+        tip: tip ?? toolTipFallback(),
+        seed,
+        shape,
+        fill: fillStyle(fillStyleId, color),
+      };
+      if (tool === 'stamp' && stampReady) {
+        return {
+          ...base,
+          size: stampSize,
+          stamp: { bitmap: stampBitmap.surface, rotation: stamp.rotation, flipX: stamp.flipX, flipY: false },
+        };
+      }
+      return base;
+    };
     const paintWith = (
       painterId: string | StrokePainter,
       onEnd?: (changed: boolean) => void,
@@ -530,32 +582,24 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
       return {
         behavior,
         coalesce,
-        ringSize: tool === 'fill' ? 0 : (sizeChoice?.brush ?? 32),
+        ringSize: tool === 'fill' ? 0 : brushSize,
         begin(at) {
           versionBefore = studioRef.current.version;
           const painter = typeof painterId === 'string' ? toolById(painterId) : painterId;
-          studioRef.current.begin(painter, settings(), at);
-          lastMove.current = { point: at, time: performance.now() };
-          if (continuous !== undefined) {
-            sound.current?.stop();
-            sound.current = audio.startContinuous(continuous);
-          }
+          studioRef.current.begin(painter, makeSettings(), at);
+          strokeSessionRef.current?.begin(
+            at,
+            continuous === undefined ? null : () => audio.startContinuous(continuous),
+          );
         },
         move(points) {
           studioRef.current.move(points);
           const last = points.at(-1);
-          const previous = lastMove.current;
-          if (last === undefined || previous === null) return;
-          const now = performance.now();
-          const distance = Math.sqrt((last.x - previous.point.x) ** 2 + (last.y - previous.point.y) ** 2);
-          const speed = distance / Math.max(1, now - previous.time);
-          sound.current?.set(Math.min(1, speed / LOUDEST_SPEED));
-          lastMove.current = { point: last, time: now };
+          if (last !== undefined) strokeSessionRef.current?.move(last);
         },
         end() {
           studioRef.current.end();
-          sound.current?.stop();
-          sound.current = null;
+          strokeSessionRef.current?.end();
           onEnd?.(studioRef.current.version !== versionBefore);
         },
       };
@@ -612,18 +656,19 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
         }
         return paintWith(effect, undefined, 'brush');
     }
-    // settings() reads the latest choices through these dependencies.
-    // oxlint-disable-next-line react/exhaustive-deps
   }, [
     tool,
     effect,
-    sizeChoice,
+    brushSize,
     color,
     tip,
     shape,
     fillStyleId,
-    stamp,
+    stamp.id,
+    stamp.rotation,
+    stamp.flipX,
     stampBitmap,
+    stampReady,
     stampSize,
     font,
     audio,
@@ -673,7 +718,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
   }
 
   async function openPage(page: ColoringPage): Promise<void> {
-    if (lockedRef.current || runtime === null) return;
+    if (lockedRef.current || scope.disposed) return;
     lockedRef.current = true;
     setPanel(null);
     settle();
@@ -686,7 +731,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
       lockedRef.current = false;
       return;
     }
-    if (runtime.scope.disposed) {
+    if (scope.disposed) {
       lockedRef.current = false;
       return;
     }
@@ -702,8 +747,10 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
   // Undo and redo from the keyboard, except while typing letters. Attached once via refs.
   const undoRef = useRef(undo);
   const redoRef = useRef(redo);
-  undoRef.current = undo;
-  redoRef.current = redo;
+  useLayoutEffect(() => {
+    undoRef.current = undo;
+    redoRef.current = redo;
+  });
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (!(event.ctrlKey || event.metaKey) || event.target instanceof HTMLInputElement) return;
@@ -747,7 +794,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
       </Screen>
     );
   }
-  const ready = warm && runtime !== null;
+  const ready = warm;
   const canUndo = !locked && studio.canUndo;
   const canRedo = !locked && studio.canRedo;
 
@@ -1019,43 +1066,41 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
           </div>
           <div className='wk-paint-center'>
             <div className='wk-paint-stage'>
-              {runtime !== null && (
-                <StudioCanvas
-                  studio={studio}
-                  driver={driver}
-                  scope={runtime.scope}
-                  busy={locked || !ready}
-                  onPenChange={setPenIsDown}
-                  handleRef={canvasRef}
-                  overlay={
-                    <>
-                      {text !== null && (
-                        <span
-                          className='wk-paint-text-caret'
-                          aria-hidden='true'
-                          style={{
-                            left: `${(text.at.x / DOCUMENT_WIDTH) * 100}%`,
-                            top: `${(text.at.y / DOCUMENT_HEIGHT) * 100}%`,
-                            height: `${((sizeChoice?.letters ?? 70) / DOCUMENT_HEIGHT) * 100}%`,
-                          }}
-                        />
-                      )}
-                      {penIsDown && (
-                        <output className='wk-paint-pen-badge'>
-                          <EmojiPicture id='paintbrush' />
-                          <span className='wk-reading-text'>{t(strings.penDown)}</span>
-                        </output>
-                      )}
-                      {busy && (
-                        <output className='wk-paint-busy' data-testid='effect-busy'>
-                          <EmojiPicture id='sparkles' />
-                          <span className='wk-reading-text'>{t(strings.effectWorking)}</span>
-                        </output>
-                      )}
-                    </>
-                  }
-                />
-              )}
+              <StudioCanvas
+                studio={studio}
+                driver={driver}
+                scope={scope}
+                busy={locked || !ready}
+                onPenChange={setPenIsDown}
+                handleRef={canvasRef}
+                overlay={
+                  <>
+                    {text !== null && (
+                      <span
+                        className='wk-paint-text-caret'
+                        aria-hidden='true'
+                        style={{
+                          left: `${(text.at.x / DOCUMENT_WIDTH) * 100}%`,
+                          top: `${(text.at.y / DOCUMENT_HEIGHT) * 100}%`,
+                          height: `${((sizeChoice?.letters ?? 70) / DOCUMENT_HEIGHT) * 100}%`,
+                        }}
+                      />
+                    )}
+                    {penIsDown && (
+                      <output className='wk-paint-pen-badge'>
+                        <EmojiPicture id='paintbrush' />
+                        <span className='wk-reading-text'>{t(strings.penDown)}</span>
+                      </output>
+                    )}
+                    {busy && (
+                      <output className='wk-paint-busy' data-testid='effect-busy'>
+                        <EmojiPicture id='sparkles' />
+                        <span className='wk-reading-text'>{t(strings.effectWorking)}</span>
+                      </output>
+                    )}
+                  </>
+                }
+              />
               {panel === 'stamps' && (
                 <StampPanel
                   chosen={stamp.id}

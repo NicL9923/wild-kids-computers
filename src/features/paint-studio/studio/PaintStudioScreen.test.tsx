@@ -8,6 +8,7 @@ import { strings as startStrings } from '../../../app/start/strings.ts';
 import { DOCUMENT_HEIGHT, DOCUMENT_WIDTH } from '../../../core/paint/document.ts';
 import { BridgeError, type PictureStore } from '../../../core/platform/bridge.ts';
 import { PAINT_GALLERY_PATH, PAINT_STUDIO_PATH } from '../paths.ts';
+import { openPaintStudioWith } from '../startingPicture.ts';
 import { strings } from '../strings.ts';
 import { withTextChunk } from './pngText.ts';
 import { WORKER_DEADLINES } from '../worker/effectRunner.ts';
@@ -218,7 +219,7 @@ describe('opening a saved picture', () => {
       const canvas = await screen.findByRole('application', { name: strings.canvas.text });
       await waitFor(() => expect(canvas.getAttribute('aria-busy')).toBe('false'));
       expect(read).toHaveBeenLastCalledWith(fox.id, pictureId, 'picture');
-      expect(firstPaintPixel(canvas)).toEqual(pixel);
+      await waitFor(() => expect(firstPaintPixel(canvas)).toEqual(pixel));
       expect(mask).toHaveBeenCalledTimes(failure === 'mask' ? 2 : 0);
       expect(shell.spoken()).toContain(strings.instruction.id);
       expect(shell.fake.calls.filter((call) => call.startsWith('pictures.save'))).toHaveLength(1);
@@ -250,7 +251,7 @@ describe('opening a saved picture', () => {
     fireEvent.click(open);
     const canvas = await screen.findByRole('application', { name: strings.canvas.text });
     expect(shell.router.state.location.search).toEqual({ picture: pictureId });
-    expect(firstPaintPixel(canvas)).toEqual(pixel);
+    await waitFor(() => expect(firstPaintPixel(canvas)).toEqual(pixel));
     expect(await shell.fake.bridge.pictures.read(fox.id, pictureId, 'picture')).toEqual(png);
 
     fireEvent.keyDown(canvas, { key: 'Enter' });
@@ -277,5 +278,21 @@ describe('opening a saved picture', () => {
     await waitFor(() => expect(shell.router.state.location.pathname).toBe(PAINT_GALLERY_PATH));
     expect(shell.fake.pictureIds(fox.id, 'gallery')).toEqual([]);
     expect(SilentWorker.encodes).toBe(0);
+  });
+
+  it('keeps a starting picture on screen without phantom saves or double speech under StrictMode', async () => {
+    const startPath = openPaintStudioWith({
+      kind: 'lines',
+      width: DOCUMENT_WIDTH,
+      height: DOCUMENT_HEIGHT,
+      lines: [{ from: { x: 0, y: 0 }, to: { x: 40, y: 0 }, color: { r: 16, g: 42, b: 88, a: 255 }, width: 40 }],
+    });
+    const shell = await renderShell(startPath, { documents: savedProfiles([fox], fox.id), strictMode: true });
+    const canvas = await screen.findByRole('application', { name: strings.canvas.text });
+    await waitFor(() => expect(canvas.getAttribute('aria-busy')).toBe('false'));
+    await waitFor(() => expect(firstPaintPixel(canvas)).toEqual([16, 42, 88, 255]));
+    expect(shell.fake.pictureIds(fox.id, 'gallery')).toEqual([]);
+    expect(shell.fake.calls.filter((call) => call.startsWith('pictures.save'))).toEqual([]);
+    expect(shell.spoken().filter((id) => id === strings.instruction.id)).toHaveLength(1);
   });
 });

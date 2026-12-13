@@ -7,6 +7,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -599,13 +600,12 @@ function RoundsRun({
     );
   }, []);
 
-  const ended = phase.kind === 'resting' ? phase.outcome : null;
-  useEffect(() => {
-    if (phase.kind !== 'resting' || ended === null) return;
+  const onRoundEnded = useEffectEvent((outcome: { readonly mistakes: number; readonly hintsUsed: number }) => {
+    if (phase.kind !== 'resting') return;
     const played = phase.difficulty;
     const history = progress.progressOf(definition.id)?.recentRounds ?? [];
-    const next = nextDifficulty(played, [...history, { ...ended, level: played }], range);
-    progress.recordRound(definition.id, { ...ended, level: played }, next);
+    const next = nextDifficulty(played, [...history, { ...outcome, level: played }], range);
+    progress.recordRound(definition.id, { ...outcome, level: played }, next);
     const roundsDone = phase.round + 1;
     player.afterRest(() => {
       continueOrClose(() => {
@@ -616,8 +616,11 @@ function RoundsRun({
         }
       });
     });
-    // Runs once per finished round: `ended` changes only when a round enters `resting`.
-    // oxlint-disable-next-line react/exhaustive-deps
+  });
+
+  const ended = phase.kind === 'resting' ? phase.outcome : null;
+  useEffect(() => {
+    if (ended !== null) onRoundEnded(ended);
   }, [ended]);
 
   if (phase.kind === 'finished') {
@@ -682,8 +685,7 @@ function SequenceRun({
     if (step !== null) recordStep(definition.id, Math.min(step + 1, lastStep));
   }, [definition.id, lastStep, recordStep, step]);
 
-  const resting = phase.kind === 'resting';
-  useEffect(() => {
+  const onStepRest = useEffectEvent(() => {
     if (phase.kind !== 'resting') return;
     const next = Math.min(phase.step + 1, lastStep);
     recordStep(definition.id, next);
@@ -693,8 +695,11 @@ function SequenceRun({
         else setPhase({ kind: 'playing', step: next, visit: phase.visit + 1 });
       });
     });
-    // Runs once per finished step: `resting` turns true only when a step enters `resting`.
-    // oxlint-disable-next-line react/exhaustive-deps
+  });
+
+  const resting = phase.kind === 'resting';
+  useEffect(() => {
+    if (resting) onStepRest();
   }, [resting]);
 
   if (phase.kind === 'picking') {

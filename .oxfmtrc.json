@@ -4,6 +4,17 @@
   "jsxSingleQuote": true,
   "printWidth": 120,
   "tabWidth": 2,
+  "proseWrap": "preserve",
   "sortPackageJson": false,
-  "ignorePatterns": ["dist", "release", "coverage", "node_modules", "reports", ".stryker-tmp"]
+  "ignorePatterns": [
+    "dist",
+    "release",
+    "coverage",
+    "node_modules",
+    "reports",
+    ".stryker-tmp",
+    "test-results",
+    "playwright-report",
+    "package-lock.json"
+  ]
 }

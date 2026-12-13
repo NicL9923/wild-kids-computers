@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useActivityKeys } from '../../../../activityShell/activityKeys.ts';
 import { toyClipboard } from '../../../../app/inputGuards.ts';
 import type { ActivityKit, ActivityProps } from '../../../../activityShell/kit.ts';
@@ -74,22 +74,25 @@ function WorkshopStepView({
   // A shortcut pressed while focus is elsewhere, such as on the replay control, still reaches the note.
   useActivityKeys(kit, (event) => editorField.current?.takeKey(event));
 
-  function check(current: TextEditorState, saved: string | null): void {
-    if (latest.current.done) return;
-    const state = {
-      text: current.text,
-      anchor: current.anchor,
-      caret: current.caret,
-      clipboard: toyClipboard.read()?.text ?? null,
-      saved: saved === current.text,
-      undone: current.redo.length,
-    };
-    if (!step.done(state)) return;
-    latest.current = { ...latest.current, done: true };
-    setDone(true);
-    kit.feedback.correct({ at: note.current ?? undefined, say: feedback.youDidIt });
-    attempt.setTimeout(() => kit.roundComplete(), STEP_DONE_PAUSE_MS);
-  }
+  const check = useCallback(
+    (current: TextEditorState, saved: string | null): void => {
+      if (latest.current.done) return;
+      const state = {
+        text: current.text,
+        anchor: current.anchor,
+        caret: current.caret,
+        clipboard: toyClipboard.read()?.text ?? null,
+        saved: saved === current.text,
+        undone: current.redo.length,
+      };
+      if (!step.done(state)) return;
+      latest.current = { ...latest.current, done: true };
+      setDone(true);
+      kit.feedback.correct({ at: note.current ?? undefined, say: feedback.youDidIt });
+      attempt.setTimeout(() => kit.roundComplete(), STEP_DONE_PAUSE_MS);
+    },
+    [attempt, kit, step],
+  );
 
   // Each step starts with its own clipboard, so an earlier copy cannot finish it.
   useLayoutEffect(() => {
@@ -100,9 +103,7 @@ function WorkshopStepView({
   // A copy can also arrive from the app's clipboard guard, such as from the Edit menu on a Mac.
   useEffect(
     () => attempt.own(toyClipboard.subscribe(() => check(latest.current.editor, latest.current.savedText))),
-    // The check reads the latest state through the ref.
-    // oxlint-disable-next-line react/exhaustive-deps
-    [attempt],
+    [attempt, check],
   );
 
   function onEdit(result: TextOpResult): void {

@@ -59,8 +59,8 @@ Route by status in the shell:
 ```tsx
 const status = useSessionStatus();
 if (status === 'loading') return null;
-if (status === 'needs-first-launch') return <Navigate to="/first-launch" />;
-if (status === 'needs-profile') return <Navigate to="/profiles" />;
+if (status === 'needs-first-launch') return <Navigate to='/first-launch' />;
+if (status === 'needs-profile') return <Navigate to='/profiles' />;
 ```
 
 Create a profile during first launch, then finish:
