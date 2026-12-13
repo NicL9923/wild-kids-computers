@@ -3,6 +3,7 @@ import type { Scope } from '../../../core/activityKit/scope.ts';
 
 export interface TrashOffer {
   readonly id: string;
+  readonly deletionId: string | undefined;
   readonly focus: boolean;
   readonly restoring: boolean;
 }
@@ -10,7 +11,7 @@ export interface TrashOffer {
 interface TrashUndoOptions {
   readonly scope: Scope;
   readonly undoMs: number;
-  readonly purge: (id: string) => void;
+  readonly purge: (id: string, deletionId: string | undefined) => void;
   readonly restore: (id: string) => Promise<boolean>;
   readonly onChange: (offer: TrashOffer | null) => void;
 }
@@ -30,9 +31,9 @@ export class TrashUndo {
     this.options = options;
   }
 
-  trashed(id: string, focus = false): void {
+  trashed(id: string, focus = false, deletionId?: string): void {
     if (this.closed) return;
-    const offer = { id, focus, restoring: false };
+    const offer = { id, deletionId, focus, restoring: false };
     // A new deletion replacing a visible offer takes priority over the rest of a recovery
     // batch. An unseen offer or a restore in flight still owns the control.
     if (this.expiry !== null) this.pending.unshift(offer);
@@ -68,7 +69,7 @@ export class TrashUndo {
     if (this.expiry !== null && this.current !== null) {
       this.expiry();
       this.expiry = null;
-      this.options.purge(this.current.id);
+      this.options.purge(this.current.id, this.current.deletionId);
     }
     this.current = this.pending.shift() ?? null;
     if (!this.closed) this.options.onChange(this.current);

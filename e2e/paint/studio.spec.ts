@@ -364,6 +364,8 @@ test('an unacknowledged delete survives a restart with its original bytes', asyn
 
   launched = await restartApp(launched, { band });
   await openRoute(launched.page, `#${PAINT_GALLERY_PATH}`);
+  await expect(button(launched.page, strings.bringBack.text)).toBeVisible();
+  await expectAccessible(launched.page);
   await button(launched.page, strings.bringBack.text).click();
   await expect.poll(() => galleryIds(launched.page)).toEqual([id]);
   expect(await galleryIds(launched.page, 'trash')).toEqual([]);

@@ -149,9 +149,9 @@ export interface ProfilePictures {
   readonly read: (id: string, file: PictureFile) => Promise<BridgeResult<Uint8Array>>;
   readonly save: (input: SavePictureInput) => Promise<BridgeResult<PictureSummary>>;
   readonly copy: (id: string, destinationId?: string) => Promise<BridgeResult<PictureSummary>>;
-  readonly trash: (id: string) => Promise<BridgeResult<void>>;
+  readonly trash: (id: string, deletionId?: string) => Promise<BridgeResult<void>>;
   readonly restore: (id: string) => Promise<BridgeResult<PictureSummary>>;
-  readonly purge: (id: string) => Promise<BridgeResult<void>>;
+  readonly purge: (id: string, deletionId?: string) => Promise<BridgeResult<void>>;
 }
 
 /** The part of the audio engine the session drives. */
@@ -921,9 +921,9 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       read: (id, file) => read('read', () => store.read(profileId, id, file)),
       save: (input) => write('save-picture', () => store.save(profileId, input)),
       copy: (id, destinationId) => write('copy-picture', () => store.copy(profileId, id, destinationId)),
-      trash: (id) => write('trash-picture', () => store.trash(profileId, id)),
+      trash: (id, deletionId) => write('trash-picture', () => store.trash(profileId, id, deletionId)),
       restore: (id) => write('restore-picture', () => store.restore(profileId, id)),
-      purge: (id) => write('purge-picture', () => store.purge(profileId, id)),
+      purge: (id, deletionId) => write('purge-picture', () => store.purge(profileId, id, deletionId)),
     };
   }
 

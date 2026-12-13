@@ -83,7 +83,7 @@ function GalleryScreen() {
     const trashUndo = new TrashUndo({
       scope,
       undoMs: UNDO_DELETE_MS,
-      purge: (id) => void pictures.purge(id),
+      purge: (id, deletionId) => void pictures.purge(id, deletionId),
       onChange: setOffer,
       restore: async (id) => {
         setOutputFailed(false);
@@ -110,7 +110,7 @@ function GalleryScreen() {
       if (scope.disposed) return;
       setLoadFailed(!gallery.ok || !trash.ok);
       setItems(gallery.ok ? gallery.value : []);
-      if (trash.ok) for (const entry of trash.value) trashUndo.trashed(entry.id);
+      if (trash.ok) for (const entry of trash.value) trashUndo.trashed(entry.id, false, entry.deletionId);
     })();
     return () => {
       mounted.current = false;
@@ -182,13 +182,14 @@ function GalleryScreen() {
           return;
         }
       } else {
-        const result = await pictures.trash(id);
+        const deletionId = newPictureId();
+        const result = await pictures.trash(id, deletionId);
         if (!mounted.current) return;
-        const deleted = result.ok || (await findPicture(pictures, 'trash', id));
+        const deleted = result.ok ? { deletionId } : await findPicture(pictures, 'trash', id);
         if (!mounted.current) return;
-        if (deleted) {
+        if (deleted && (deleted.deletionId === undefined || deleted.deletionId === deletionId)) {
           audio.play('whoosh');
-          undo.current?.trashed(id, focus);
+          undo.current?.trashed(id, focus, deleted.deletionId);
           setItems((current) => current?.filter((item) => item.id !== id) ?? null);
           return;
         }

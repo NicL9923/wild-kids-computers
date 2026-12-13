@@ -59,6 +59,7 @@ function isLegacyPictureRecord(value: unknown): value is LegacyPictureRecord {
 }
 
 interface PictureMetaRecord {
+  deletionId?: string;
   profileId: string;
   id: string;
   place: PicturePlace;
@@ -190,7 +191,9 @@ function osFamilyFromPlatform(platform: string): OsFamily {
 }
 
 function toSummary(record: PictureMetaRecord): PictureSummary {
-  return { id: record.id, updatedAt: record.updatedAt };
+  const summary: PictureSummary = { id: record.id, updatedAt: record.updatedAt };
+  if (record.deletionId !== undefined) summary.deletionId = record.deletionId;
+  return summary;
 }
 
 /**
@@ -409,7 +412,8 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
         return toSummary(meta);
       },
 
-      async trash(profileId, id) {
+      async trash(profileId, id, deletionId) {
+        if (deletionId !== undefined) requireSafeId(deletionId, 'deletionId');
         const pid = requireSafeId(profileId, 'profileId');
         const picId = requireSafeId(id, 'id');
         const tx = await transaction([PICTURE_META], 'readwrite');
@@ -419,7 +423,9 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
           tx.abort();
           throw new BridgeError('not-found', `No picture ${picId} in the gallery.`);
         }
-        metaStore.put({ ...record, place: 'trash' } satisfies PictureMetaRecord);
+        record.place = 'trash';
+        if (deletionId !== undefined) record.deletionId = deletionId;
+        metaStore.put(record);
         await done(tx);
       },
 
@@ -433,13 +439,19 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
           tx.abort();
           throw new BridgeError('not-found', `No picture ${picId} in the trash.`);
         }
-        const restored: PictureMetaRecord = { ...record, place: 'gallery' };
+        const restored: PictureMetaRecord = {
+          profileId: pid,
+          id: picId,
+          updatedAt: record.updatedAt,
+          place: 'gallery',
+        };
         metaStore.put(restored);
         await done(tx);
         return toSummary(restored);
       },
 
-      async purge(profileId, id) {
+      async purge(profileId, id, deletionId) {
+        if (deletionId !== undefined) requireSafeId(deletionId, 'deletionId');
         const pid = requireSafeId(profileId, 'profileId');
         const picId = requireSafeId(id, 'id');
         const tx = await transaction([PICTURE_META, PICTURE_BLOBS], 'readwrite');
@@ -449,6 +461,9 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
           tx.abort();
           throw new BridgeError('not-found', `No picture ${picId} in the trash.`);
         }
+        // Another tab can restore and delete the same picture before this offer expires.
+        // Compare inside the write transaction. An untagged offer matches only untagged trash.
+        if (record.deletionId !== deletionId) return;
         metaStore.delete([pid, picId]);
         const blobStore = tx.objectStore(PICTURE_BLOBS);
         blobStore.delete([pid, picId, 'picture']);

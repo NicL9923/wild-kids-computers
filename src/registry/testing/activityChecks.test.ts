@@ -186,6 +186,11 @@ describe('checkActivity', () => {
     expect(checkActivity(facts({ listedSpecs: [listed] }))).toEqual([expect.stringContaining('@click-to-place')]);
   });
 
+  it('accepts a placement assertion that the carried piece is no longer visible', () => {
+    const e2eSpec = "test('@click-to-place', async () => { await expect(piece).not.toBeVisible(); });";
+    expect(checkActivity(facts({ e2eSpec }))).toEqual([]);
+  });
+
   it('does not borrow an assertion from a different test', () => {
     const e2eSpec = `test('@click-to-place', async () => {});\n${facts().e2eSpec}`;
     expect(checkActivity(facts({ e2eSpec }))).toEqual([expect.stringContaining('@click-to-place')]);

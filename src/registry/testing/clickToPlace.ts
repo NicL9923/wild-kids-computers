@@ -22,13 +22,19 @@ export function collectSpecs(report: unknown): ListedSpec[] {
 }
 
 function isAssertion({ callee }: ESTree.CallExpression): boolean {
+  if (
+    callee.type !== 'MemberExpression' ||
+    callee.property.type !== 'Identifier' ||
+    !callee.property.name.startsWith('to')
+  )
+    return false;
+  const receiver = callee.object;
+  const assertion =
+    receiver.type === 'MemberExpression' && receiver.property.type === 'Identifier' && receiver.property.name === 'not'
+      ? receiver.object
+      : receiver;
   return (
-    callee.type === 'MemberExpression' &&
-    callee.property.type === 'Identifier' &&
-    callee.property.name.startsWith('to') &&
-    callee.object.type === 'CallExpression' &&
-    callee.object.callee.type === 'Identifier' &&
-    callee.object.callee.name === 'expect'
+    assertion.type === 'CallExpression' && assertion.callee.type === 'Identifier' && assertion.callee.name === 'expect'
   );
 }
 
