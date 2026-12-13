@@ -43,13 +43,9 @@ import { isSessionLimitReached, type SessionClock } from './sessionLength.ts';
  * the fewest writes that still end with the newest value. A read that started before an update
  * never replaces the updated value. A failed write becomes `saveProblem`, never a rejection.
  *
- * Every bridge call has a deadline, so one call that never answers cannot hold its caller, or the
- * start of the app. A deadline changes what the child and the adult are told, never the order of
- * operations: a document write past its deadline shows as a save problem, but its document's
- * queue waits until the write really ends, and the document in memory stays the truth until then.
- * Creating and removing a profile have no deadline: each waits for the real outcome of its write
- * of the profile list, because a reported outcome that the disk later contradicts loses a child's
- * work.
+ * Deadlines bound startup and reads. A slow save reports a problem, but the queue waits for
+ * the actual outcome before running the next write. Profile creation and removal, gallery
+ * copies, deletes and restores always return their real outcome, however late.
  */
 
 export type SessionStatus =
@@ -143,13 +139,16 @@ export type BridgeResult<T> =
 
 type PictureWrite = 'save-picture' | 'copy-picture' | 'trash-picture' | 'restore-picture' | 'purge-picture';
 
-/** The active profile's pictures. Every call resolves to a result and never rejects. */
+/**
+ * The active profile's pictures. Calls never reject. Copy, trash and restore report the real
+ * outcome even after the UI indicates a slow operation. Reuse the same destination on a retry.
+ */
 export interface ProfilePictures {
   readonly profileId: string;
   readonly list: (place: PicturePlace) => Promise<BridgeResult<PictureSummary[]>>;
   readonly read: (id: string, file: PictureFile) => Promise<BridgeResult<Uint8Array>>;
   readonly save: (input: SavePictureInput) => Promise<BridgeResult<PictureSummary>>;
-  readonly copy: (id: string) => Promise<BridgeResult<PictureSummary>>;
+  readonly copy: (id: string, destinationId?: string) => Promise<BridgeResult<PictureSummary>>;
   readonly trash: (id: string) => Promise<BridgeResult<void>>;
   readonly restore: (id: string) => Promise<BridgeResult<PictureSummary>>;
   readonly purge: (id: string) => Promise<BridgeResult<void>>;
@@ -275,10 +274,8 @@ interface SessionBridge {
 }
 
 /**
- * The bridge with a deadline on every call the session makes. A call that does not answer in time
- * rejects with an `io` BridgeError, the same failure a broken disk gives, so the session handles it
- * the way it already handles that. A late answer is dropped. The store keeps only this object, and
- * the types list every method of a store, so a new call cannot skip the deadline.
+ * Bounds startup, document operations and window calls. Pictures have their own deadlines in
+ * picturesFor, where the wait for earlier writes can be included.
  */
 function boundedBridge(bridge: PlatformBridge, timers: Pick<Scheduler, 'setTimeout'>, ms: number): SessionBridge {
   function held<A extends unknown[], T>(what: string, call: (...args: A) => Promise<T>): (...args: A) => HeldCall<T> {
@@ -313,15 +310,7 @@ function boundedBridge(bridge: PlatformBridge, timers: Pick<Scheduler, 'setTimeo
       setAside: bound('documents.setAside', (name) => documents.setAside(name)),
       removeProfile: bound('documents.removeProfile', (profileId) => documents.removeProfile(profileId)),
     },
-    pictures: {
-      save: bound('pictures.save', (profileId, input) => pictures.save(profileId, input)),
-      list: bound('pictures.list', (profileId, place) => pictures.list(profileId, place)),
-      read: bound('pictures.read', (profileId, id, file) => pictures.read(profileId, id, file)),
-      copy: bound('pictures.copy', (profileId, id) => pictures.copy(profileId, id)),
-      trash: bound('pictures.trash', (profileId, id) => pictures.trash(profileId, id)),
-      restore: bound('pictures.restore', (profileId, id) => pictures.restore(profileId, id)),
-      purge: bound('pictures.purge', (profileId, id) => pictures.purge(profileId, id)),
-    },
+    pictures,
     window: { setKioskLock: bound('window.setKioskLock', (on) => window.setKioskLock(on)) },
   };
 }
@@ -849,7 +838,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
    */
   function deleteFiles(profileId: string): void {
     void queues.run(`removed/${profileId}`, async () => {
-      await Promise.all([queues.settled(`profile/${profileId}/`), queues.settled(`pictures/${profileId}`)]);
+      await Promise.all([queues.settled(`profile/${profileId}/`), queues.settledKey(`pictures/${profileId}`)]);
       try {
         await bridge.documents.removeProfile(profileId);
       } catch {
@@ -891,11 +880,13 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   function picturesFor(profileId: string): ProfilePictures {
     const key = `pictures/${profileId}`;
 
-    async function read<T>(task: () => Promise<T>): Promise<BridgeResult<T>> {
-      // Reads wait for earlier changes, so a list after a save shows the new picture.
-      await queues.settled(key);
+    async function read<T>(name: 'list' | 'read', task: () => Promise<T>): Promise<BridgeResult<T>> {
+      // A gallery reopened during a delete must see its outcome, even after the UI deadline.
+      // Time the read itself only once all earlier writes to this profile have landed.
+      await queues.settledKey(key);
       try {
-        return { ok: true, value: await task() };
+        const value = await withDeadline(task(), SESSION_CALL_DEADLINE_MS, timers, `The bridge call pictures.${name}`);
+        return { ok: true, value };
       } catch (error) {
         return { ok: false, error: toBridgeError(error) };
       }
@@ -906,7 +897,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
         const error = new BridgeError('not-found', 'The profile was removed.');
         return Promise.resolve({ ok: false, error: reportProblem(key, operation, error) });
       }
-      return queues.run(key, async (): Promise<BridgeResult<T>> => {
+      const landed = queues.run(key, async (): Promise<BridgeResult<T>> => {
         try {
           const value = await task();
           clearProblem(key);
@@ -915,15 +906,21 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
           return { ok: false, error: reportProblem(key, operation, error) };
         }
       });
+      // Only the caller's wait may expire. Keep the real mutation in the queue so a list,
+      // retry or profile removal cannot pass it. Gallery actions need the result for Undo.
+      if (operation !== 'save-picture' && operation !== 'purge-picture') return landed;
+      return withDeadline(landed, SESSION_CALL_DEADLINE_MS, timers, `The picture call ${operation}`).catch(
+        (error: unknown): BridgeResult<T> => ({ ok: false, error: reportProblem(key, operation, error) }),
+      );
     }
 
     const store = bridge.pictures;
     return {
       profileId,
-      list: (place) => read(() => store.list(profileId, place)),
-      read: (id, file) => read(() => store.read(profileId, id, file)),
+      list: (place) => read('list', () => store.list(profileId, place)),
+      read: (id, file) => read('read', () => store.read(profileId, id, file)),
       save: (input) => write('save-picture', () => store.save(profileId, input)),
-      copy: (id) => write('copy-picture', () => store.copy(profileId, id)),
+      copy: (id, destinationId) => write('copy-picture', () => store.copy(profileId, id, destinationId)),
       trash: (id) => write('trash-picture', () => store.trash(profileId, id)),
       restore: (id) => write('restore-picture', () => store.restore(profileId, id)),
       purge: (id) => write('purge-picture', () => store.purge(profileId, id)),

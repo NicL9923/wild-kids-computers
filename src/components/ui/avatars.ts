@@ -51,3 +51,8 @@ export const AVATARS: Record<AvatarId, string> = {
 export function isAvatarId(value: string): value is AvatarId {
   return Object.hasOwn(AVATARS, value);
 }
+
+/** A saved id from a newer build still needs a picture and a matching spoken name. */
+export function displayedAvatarId(id: string): AvatarId {
+  return isAvatarId(id) ? id : AVATAR_IDS[0];
+}

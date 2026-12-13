@@ -57,7 +57,7 @@ forEachBand(activity.bands, (band) => {
     await expectAccessible(page);
   });
 
-  test('click to place: carries forward into a repeat, then sets the values that close the square', async () => {
+  test('@click-to-place carries forward into a repeat, then sets the values that close the square', async () => {
     const { puzzle } = stepOf('turtleSquare');
     const [loop] = toDraft(puzzle.solution).blocks;
     if (loop?.kind !== 'repeat') throw new Error('Turtle square is one repeat');

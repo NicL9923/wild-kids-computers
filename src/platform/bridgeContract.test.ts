@@ -158,6 +158,22 @@ describe.each([
     expect(await pictures.read('p1', saved.id, 'picture')).toEqual(png(7));
   });
 
+  it('replays a copy without overwriting subsequent edits or reviving a trashed destination', async () => {
+    const { pictures } = harness.bridge;
+    await pictures.save('p1', { id: 'source', png: png(1), thumbnail: png(2) });
+    const first = await pictures.copy('p1', 'source', 'clone');
+    expect(first.id).toBe('clone');
+    expect(await pictures.read('p1', 'clone', 'picture')).toEqual(png(1));
+    const edited = await pictures.save('p1', { id: 'clone', png: png(3), thumbnail: png(4) });
+    expect(await pictures.copy('p1', 'source', 'clone')).toEqual(edited);
+    expect(await pictures.read('p1', 'clone', 'picture')).toEqual(png(3));
+    expect(await pictures.read('p1', 'clone', 'thumbnail')).toEqual(png(4));
+    await pictures.trash('p1', 'clone');
+    expect(await rejection(pictures.copy('p1', 'source', 'clone'))).toMatchObject({ code: 'not-found' });
+    expect(await pictures.list('p1', 'trash')).toEqual([edited]);
+    expect((await pictures.list('p1', 'gallery')).map((item) => item.id)).toEqual(['source']);
+  });
+
   it('rejects bad place/file/id arguments and breaks picture list ties by id ascending', async () => {
     const { pictures } = harness.bridge;
     await pictures.save('p1', { id: 'z-pic', png: png(1), thumbnail: png(2) });
@@ -171,6 +187,8 @@ describe.each([
     expect(await rejection(callRaw(pictures, 'read', 'p1', 'a-pic', 'original'))).toMatchObject({
       code: 'invalid-argument',
     });
+    expect(await rejection(pictures.copy('p1', 'a-pic', '../clone'))).toMatchObject({ code: 'invalid-argument' });
+    expect(await rejection(pictures.copy('p1', 'a-pic', 'a-pic'))).toMatchObject({ code: 'invalid-argument' });
     expect(await rejection(pictures.copy('p1', '../a-pic'))).toMatchObject({ code: 'invalid-argument' });
   });
 });

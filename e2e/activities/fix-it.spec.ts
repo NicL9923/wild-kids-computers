@@ -87,7 +87,7 @@ forEachBand(activity.bands, (band) => {
     await saveReviewScreenshot(page, band, `${activity.id}-fixed`);
   });
 
-  test('click to place: moves a window back onto the screen by its title bar', async () => {
+  test('@click-to-place moves a window back onto the screen by its title bar', async () => {
     const difficulty = 4;
     const seed = seedFor(band, difficulty, 'window-off-side');
     launched = await openActivity({ activity: activity.id, band, seed, difficulty });

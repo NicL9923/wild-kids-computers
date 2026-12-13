@@ -45,7 +45,7 @@ async function tabTo(page: Page, target: Locator, key: 'Tab' | 'Shift+Tab' = 'Ta
 }
 
 forEachBand(activity.bands, (band) => {
-  test('click to place: puts the picture in the trash, opens the trash, and restores it', async () => {
+  test('@click-to-place puts the picture in the trash, opens the trash, and restores it', async () => {
     const { min } = lessonRange(activity, band);
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: min });
     const { page } = launched;

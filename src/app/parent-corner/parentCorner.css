@@ -185,6 +185,15 @@
     font-weight: var(--wk-font-weight-bold);
   }
 
+  .wk-parent .wk-choice {
+    max-width: 100%;
+  }
+
+  .wk-parent .wk-choice-text {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
   .wk-parent-badge-name {
     overflow-wrap: anywhere;
   }

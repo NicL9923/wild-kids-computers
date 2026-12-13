@@ -1,5 +1,8 @@
 import { useBlocker, useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { TryAgainScreen } from '../../../activityShell/TryAgainScreen.tsx';
+import { useSpokenLabel } from '../../../activityShell/useSpokenLabel.ts';
+import { strings as startStrings } from '../../../app/start/strings.ts';
 import { quitWork } from '../../../app/kiosk/quitWork.ts';
 import { useBand, useSessionLength } from '../../../app/session/sessionHooks.ts';
 import type { ProfilePictures } from '../../../app/session/sessionStore.ts';
@@ -23,7 +26,7 @@ import { emojiUrl } from '../../../registry/emoji.ts';
 import { brushTips, paintFonts, paintTools } from '../../../registry/paint.ts';
 import type { ColoringPage } from '../coloringPage.ts';
 import { CLOSING_PATH, HOME_PATH } from '../../../app/paths.ts';
-import { PAINT_GALLERY_PATH } from '../paths.ts';
+import { PAINT_GALLERY_PATH, PAINT_STUDIO_PATH } from '../paths.ts';
 import { clearStartingPicture, paintLines, peekStartingPicture, type StartingPicture } from '../startingPicture.ts';
 import { strings } from '../strings.ts';
 import { createScope, type OwnedScope, type Scope } from '../../../core/activityKit/scope.ts';
@@ -81,6 +84,8 @@ const FONT_DEADLINE_MS = 10_000;
 const realTime = systemScheduler();
 /** Brush speed, in document pixels per millisecond, that makes the brush sound loudest. */
 const LOUDEST_SPEED = 3;
+
+const NOT_OPENED = [startStrings.unavailable] as const;
 
 type Panel = 'stamps' | 'effects' | 'pages' | 'tips' | 'shapes';
 
@@ -155,7 +160,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
   const [runtime, setRuntime] = useState<StudioRuntime | null>(null);
   const [warm, setWarm] = useState(false);
   const [studio, setStudio] = useState(() => new StudioDocument());
-  const [loaded, setLoaded] = useState(false);
+  const [openState, setOpenState] = useState<'opening' | 'opened' | 'new' | 'failed'>('opening');
   const [, setRenderCount] = useState(0);
   const saverRef = useRef<Autosaver | null>(null);
   const canvasRef = useRef<StudioCanvasHandle | null>(null);
@@ -273,23 +278,20 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
 
   // Open the starting picture, the gallery picture, or blank paper.
   useEffect(() => {
-    if (runtime === null) return undefined;
+    if (runtime === null || openState !== 'opening') return undefined;
     let cancelled = false;
     async function open(scope: Scope, runner: EffectRunner): Promise<void> {
-      const start = peekStartingPicture();
-      let next = new StudioDocument();
-      let id: string | null = null;
+      const next = pictureId === null ? new StudioDocument() : await openGalleryPicture(pictures, pictureId);
+      if (cancelled) return;
+      if (next === null) {
+        setOpenState('failed');
+        return;
+      }
+      const start = pictureId === null ? peekStartingPicture() : null;
       if (start !== null) {
         next.replace(pictureFromStart(start), null, null);
-      } else if (pictureId !== null) {
-        const opened = await openGalleryPicture(pictures, pictureId);
-        if (opened !== null) {
-          next = opened;
-          id = pictureId;
-        }
+        clearStartingPicture(start);
       }
-      if (cancelled) return;
-      if (start !== null) clearStartingPicture(start);
       // A starting picture is new work, so it saves. An opened picture saves only after a change.
       saverRef.current = new Autosaver(
         {
@@ -299,19 +301,17 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
           save: pictures.save,
           onFailingChange,
         },
-        { studio: next, id, savedVersion: start === null ? next.version : 0 },
+        { studio: next, id: pictureId, savedVersion: start === null ? next.version : 0 },
       );
       setStudio(next);
-      setLoaded(true);
+      setOpenState(pictureId === null ? 'new' : 'opened');
       say(strings.instruction);
     }
     void open(runtime.scope, runtime.runner);
     return () => {
       cancelled = true;
     };
-    // Opens once per screen; the key on this component changes for another picture.
-    // oxlint-disable-next-line react/exhaustive-deps
-  }, [runtime]);
+  }, [runtime, openState, pictureId, pictures, onFailingChange, say]);
 
   // Re-render when the picture changes, so undo and redo stay current. The saver saves on its own.
   useEffect(() => studio.subscribe(() => setRenderCount((count) => count + 1)), [studio]);
@@ -737,7 +737,17 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
     [color],
   );
 
-  const ready = loaded && warm && runtime !== null;
+  if (openState === 'failed') {
+    return <TryAgainScreen message={NOT_OPENED} exit={<PictureExit />} onTryAgain={() => setOpenState('opening')} />;
+  }
+  if (openState === 'opening') {
+    return (
+      <Screen exit={<PictureExit />}>
+        <output className='wk-paint-empty'>{t(strings.loading)}</output>
+      </Screen>
+    );
+  }
+  const ready = warm && runtime !== null;
   const canUndo = !locked && studio.canUndo;
   const canRedo = !locked && studio.canRedo;
 
@@ -1120,6 +1130,29 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
         </div>
       </Screen>
     </div>
+  );
+}
+
+/** Leaving before an open succeeds never starts or saves a painting. */
+function PictureExit() {
+  const navigate = useNavigate();
+  const gallery = useSpokenLabel(strings.gallery);
+  const paper = useSpokenLabel(strings.newPicture);
+  return (
+    <>
+      <IconButton
+        label={t(strings.gallery)}
+        icon={<EmojiPicture id='picture' />}
+        onClick={() => void navigate({ to: PAINT_GALLERY_PATH })}
+        {...gallery}
+      />
+      <IconButton
+        label={t(strings.newPicture)}
+        icon={<Glyph name='paper' />}
+        onClick={() => void navigate({ to: PAINT_STUDIO_PATH, search: {} })}
+        {...paper}
+      />
+    </>
   );
 }
 

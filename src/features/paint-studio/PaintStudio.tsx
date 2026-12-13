@@ -1,5 +1,5 @@
 import { Navigate, useSearch } from '@tanstack/react-router';
-import { useSessionStatus } from '../../app/session/sessionHooks.ts';
+import { useActiveProfile, useSessionStatus } from '../../app/session/sessionHooks.ts';
 import { parseStudioSearch } from './paths.ts';
 import { PaintStudioScreen } from './studio/PaintStudioScreen.tsx';
 import './paintStudio.css';
@@ -10,8 +10,9 @@ import './paintStudio.css';
  */
 export default function PaintStudio() {
   const status = useSessionStatus();
+  const profile = useActiveProfile();
   const search = parseStudioSearch(useSearch({ strict: false }));
   if (status === 'loading') return null;
-  if (status !== 'ready') return <Navigate to='/' replace />;
-  return <PaintStudioScreen key={search.picture ?? 'new'} pictureId={search.picture ?? null} />;
+  if (status !== 'ready' || profile === null) return <Navigate to='/' replace />;
+  return <PaintStudioScreen key={`${profile.id}/${search.picture ?? ''}`} pictureId={search.picture ?? null} />;
 }

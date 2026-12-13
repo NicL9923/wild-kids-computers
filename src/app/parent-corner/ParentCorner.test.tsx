@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AVATAR_IDS } from '../../components/ui/avatars.ts';
+import { PROFILE_COLOR_IDS } from '../../components/ui/profileColors.ts';
 import { documentNames } from '../../core/platform/names.ts';
 import { verifyParentPin } from '../../core/storage/parentPin.ts';
 import { strings as seedPodStrings } from '../../features/computer-skills/activities/pop-the-seed-pods/strings.ts';
-import { appDocument, settingsDocument } from '../../core/storage/schemas.ts';
+import { appDocument, MAX_PROFILE_NAME_LENGTH, settingsDocument } from '../../core/storage/schemas.ts';
 import { strings as gateStrings } from '../parent-gate/strings.ts';
 import { strings as profileStrings } from '../profiles/strings.ts';
 import { json, renderShell, savedProfiles, wordGateAnswer, type ShellHarness } from '../testing/shellHarness.tsx';
@@ -14,6 +16,9 @@ afterEach(cleanup);
 
 const FOX = { id: 'fox-kid', avatarId: 'fox', colorId: 'sky', band: 'band-3-5' } as const;
 const OWL = { id: 'owl-kid', avatarId: 'owl', colorId: 'fern', band: 'band-6-8', name: 'Ada' } as const;
+
+const OWL_CHOICE = [profileStrings['avatar-owl'].text, profileStrings['color-fern'].text, OWL.name].join(' ');
+const FOX_CHOICE = [profileStrings['avatar-fox'].text, profileStrings['color-sky'].text].join(' ');
 
 async function openCorner(documents = savedProfiles([FOX, OWL], FOX.id)): Promise<ShellHarness> {
   const harness = await renderShell('/parent', { documents });
@@ -52,7 +57,7 @@ describe('parent corner', () => {
       ),
     );
 
-    fireEvent.click(screen.getByRole('radio', { name: OWL.name }));
+    fireEvent.click(screen.getByRole('radio', { name: OWL_CHOICE }));
     await waitFor(() => expect(harness.store.getSnapshot().activeProfile?.id).toBe(OWL.id));
     await waitFor(() =>
       expect(
@@ -84,7 +89,9 @@ describe('parent corner', () => {
       'checked',
       true,
     );
-    fireEvent.change(within(dialog).getByLabelText(strings.nameLabel.text), { target: { value: 'Bo' } });
+    const name = within(dialog).getByLabelText(strings.nameLabel.text);
+    expect(name).toHaveProperty('maxLength', MAX_PROFILE_NAME_LENGTH);
+    fireEvent.change(name, { target: { value: 'Bo' } });
     fireEvent.click(within(dialog).getByRole('button', { name: strings.save.text }));
     await waitFor(() =>
       expect(harness.store.getSnapshot().profiles.map((p) => p.name)).toEqual([undefined, 'Ada', 'Bo']),
@@ -97,6 +104,64 @@ describe('parent corner', () => {
     fireEvent.click(within(edit).getByRole('button', { name: strings.save.text }));
     await waitFor(() => expect(harness.store.getSnapshot().profiles[1]).toEqual({ ...OWL, name: undefined }));
     expect('name' in (harness.store.getSnapshot().profiles[1] ?? {})).toBe(false);
+  });
+
+  it('suggests an unused pair when every animal and color already appears', async () => {
+    const profiles = AVATAR_IDS.map((avatarId, index) => ({
+      ...FOX,
+      id: avatarId,
+      avatarId,
+      colorId: PROFILE_COLOR_IDS[index % PROFILE_COLOR_IDS.length] ?? 'sun',
+    }));
+    const harness = await openCorner(savedProfiles(profiles, 'fox'));
+    fireEvent.click(screen.getByRole('button', { name: strings.addChild.text }));
+    const dialog = within(await screen.findByRole('dialog', { name: strings.addTitle.text }));
+    fireEvent.click(dialog.getByRole('button', { name: strings.save.text }));
+    await waitFor(() => expect(harness.store.getSnapshot().profiles).toHaveLength(profiles.length + 1));
+    const pairs = harness.store.getSnapshot().profiles.map((p) => [p.avatarId, p.colorId].join('/'));
+    expect(new Set(pairs).size).toBe(profiles.length + 1);
+  });
+
+  it.each(['add', 'edit'])('warns about matching choices on %s until the pair is distinct', async (mode) => {
+    const harness = await openCorner();
+    fireEvent.click(
+      mode === 'add'
+        ? screen.getByRole('button', { name: strings.addChild.text })
+        : within(rowOf(OWL.id)).getByRole('button', { name: strings.edit.text }),
+    );
+    const dialog = within(await screen.findByRole('dialog'));
+    fireEvent.click(dialog.getByRole('radio', { name: profileStrings['avatar-fox'].text }));
+    fireEvent.click(dialog.getByRole('radio', { name: profileStrings['color-sky'].text }));
+    const save = dialog.getByRole('button', { name: strings.save.text });
+    expect(save).toHaveProperty('disabled', true);
+    expect(dialog.getByRole('alert').textContent).toContain(strings.duplicatePair.text);
+    fireEvent.click(dialog.getByRole('radio', { name: profileStrings['color-night'].text }));
+    expect(dialog.queryByText(strings.duplicatePair.text)).toBeNull();
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(harness.store.getSnapshot().profiles.at(-1)).toMatchObject({ avatarId: 'fox', colorId: 'night' }),
+    );
+    const choice = screen.getByRole('radio', { name: new RegExp(profileStrings['color-night'].text) });
+    fireEvent.click(choice);
+    await waitFor(() => expect(harness.store.getSnapshot().activeProfile?.colorId).toBe('night'));
+  });
+
+  it('keeps existing matching profiles editable and numbers the same child in settings and the list', async () => {
+    const twin = { ...FOX, id: 'second-fox' };
+    const harness = await openCorner(savedProfiles([twin, FOX], FOX.id));
+    const settings = within(screen.getByRole('group', { name: strings.settingsChild.text }));
+    const marks = settings.getAllByRole('img', { name: new RegExp(profileStrings['color-sky'].text) });
+    expect(marks.map((mark) => mark.dataset.shape)).toEqual(['triangle', 'triangle']);
+    fireEvent.click(settings.getByRole('radio', { name: /2/ }));
+    await waitFor(() => expect(harness.store.getSnapshot().activeProfile?.id).toBe(twin.id));
+    const row = within(rowOf(twin.id));
+    expect(rowOf(twin.id).textContent).toContain('2');
+    fireEvent.click(row.getByRole('button', { name: strings.edit.text }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByRole('alert').textContent).toContain(strings.duplicatePair.text);
+    fireEvent.change(dialog.getByLabelText(strings.nameLabel.text), { target: { value: 'Bo' } });
+    fireEvent.click(dialog.getByRole('button', { name: strings.save.text }));
+    await waitFor(() => expect(harness.store.getSnapshot().profiles).toEqual([{ ...twin, name: 'Bo' }, FOX]));
   });
 
   it('keeps the new child dialog open and says so when the child could not be added, and adds them on try again', async () => {
@@ -213,7 +278,7 @@ describe('parent corner', () => {
       expect(within(skills).getByText(strings.firstPracticed.text)).toBeTruthy();
       expect(within(skills).queryByText(/%|\bscore\b|\blevel\b/i)).toBeNull();
 
-      fireEvent.click(screen.getByRole('radio', { name: OWL.name }));
+      fireEvent.click(screen.getByRole('radio', { name: OWL_CHOICE }));
       await within(skills).findByText(strings.skillsEmpty.text);
     },
   );
@@ -248,7 +313,7 @@ describe('parent corner', () => {
     }
   });
 
-  it('shows saved pictures and lets the grown-up export or print directly', async () => {
+  it('lets the grown-up export and print while the thumbnail is still loading', async () => {
     const exported: string[] = [];
     const printed: string[] = [];
     const harness = await openCorner();
@@ -265,10 +330,14 @@ describe('parent corner', () => {
       return 'printed';
     };
 
+    const thumbnail = Promise.withResolvers<Uint8Array>();
+    const read = harness.fake.bridge.pictures.read.bind(harness.fake.bridge.pictures);
+    harness.fake.bridge.pictures.read = (profileId, id, file) =>
+      file === 'thumbnail' ? thumbnail.promise : read(profileId, id, file);
     // Switch to OWL and back to FOX so PicturesSection reloads after saving.
-    fireEvent.click(screen.getByRole('radio', { name: OWL.name }));
+    fireEvent.click(screen.getByRole('radio', { name: OWL_CHOICE }));
     await waitFor(() => expect(harness.store.getSnapshot().activeProfile?.id).toBe(OWL.id));
-    fireEvent.click(screen.getByRole('radio', { name: profileStrings['avatar-fox'].text }));
+    fireEvent.click(screen.getByRole('radio', { name: FOX_CHOICE }));
     await waitFor(() => expect(harness.store.getSnapshot().activeProfile?.id).toBe(FOX.id));
 
     const picturesSection = screen.getByRole('region', { name: strings.childPictures.text });
@@ -285,6 +354,7 @@ describe('parent corner', () => {
     fireEvent.click(printBtn);
     await within(picturesSection).findByText(strings.picturePrinted.text);
     expect(printed).toHaveLength(1);
+    thumbnail.resolve(new Uint8Array([4, 5, 6]));
   });
 });
 

@@ -21,7 +21,7 @@ test.afterEach(async () => {
 });
 
 forEachBand(activity.bands, (band) => {
-  test('click to place: moves the window into the box, resizes it to fit, and the round ends', async () => {
+  test('@click-to-place moves the window into the box, resizes it to fit, and the round ends', async () => {
     const { min } = rangeOf(activity, band);
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: min });
     const { page } = launched;

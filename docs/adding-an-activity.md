@@ -106,7 +106,7 @@ const carry = useCarry<FoodId, PlaceId>(kit, {
 <div {...carry.target('basket')}>...</div>
 ```
 
-The other kinds are `{ kind: 'free', area: ref, position, onPlace, keyStep? }` for a free position, such as a window, and `{ kind: 'axis', axis: 'x', track: ref, min, max, step, value, onChange, onDrop? }` for a slider or a resize handle. The hook sets `data-carried` and `aria-pressed` on the item and `data-carry-valid` and `data-carry-over` on targets; the shell's CSS draws them. `draggable`, `onDrag*`, and `setPointerCapture` are banned outside the kit and the paint studio. An activity with `drag` in `inputs` must use `useCarry`, and its spec must have a test named "click to place".
+The other kinds are `{ kind: 'free', area: ref, position, onPlace, keyStep? }` for a free position, such as a window, and `{ kind: 'axis', axis: 'x', track: ref, min, max, step, value, onChange, onDrop? }` for a slider or a resize handle. The hook sets `data-carried` and `aria-pressed` on the item and `data-carry-valid` and `data-carry-over` on targets; the shell's CSS draws them. `draggable`, `onDrag*`, and `setPointerCapture` are banned outside the kit and the paint studio. For `drag` inputs, tag a Playwright test `@click-to-place`. Assert the visible result of placing the item in the test body.
 
 ## Saved state
 
@@ -125,14 +125,18 @@ test.afterEach(async () => {
 });
 
 forEachBand(activity.bands, (band) => {
-  test('click to place: picks up the apple and puts it in the basket', async () => {
-    launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: 1 });
+  test('@click-to-place packs every piece of food in the basket', async () => {
+    launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: 3 });
     const { page } = launched;
-    const level = generateLevel(roundSeed(SEED, 0), 1, band); // round n uses roundSeed(SEED, n)
+    const level = generateLevel(roundSeed(SEED, 0), 3, band); // round n uses roundSeed(SEED, n)
     await expectInstructionSpoken(page, strings.instruction);
     await saveBandScreenshot(page, band, activity.id); // reports/screens/<band>/<id>.png
     await expectAccessible(page);
-    // Real input: page.mouse, page.keyboard, or locator.click(). Then assert what a child would notice.
+    for (const [index, piece] of level.pieces.entries()) {
+      await page.locator(`[data-piece="${piece.id}"]`).click();
+      await page.locator('[data-place="basket"]').click();
+      await expect(page.locator('.picnic-load')).toHaveCount(index + 1);
+    }
   });
 });
 ```
@@ -141,7 +145,7 @@ forEachBand(activity.bands, (band) => {
 
 ## What the registry test checks
 
-`src/registry/activities.test.ts` fails when an activity's id is not its directory, it sits under another area, its spec, component, or `level.test.ts` is missing, a drag activity lacks `useCarry` or a "click to place" test, `activity.ts`, `level.ts`, or `strings.ts` imports something Playwright cannot load, its icon art is missing, a step file is not listed, or `generateLevel` gives two levels for one seed. Double-click and right-click handlers fail anywhere outside `knock-knock` and `two-buttons`. `npm run check:strings` scans every string for reward, pressure, and scolding words, and `npm run check:voice` fails until the coordinator generates the clips.
+`src/registry/activities.test.ts` fails when an activity's id is not its directory, it sits under another area, its spec, component, or `level.test.ts` is missing, a drag activity lacks `useCarry` or a runnable `@click-to-place` test, `activity.ts`, `level.ts`, or `strings.ts` imports something Playwright cannot load, its icon art is missing, a step file is not listed, or `generateLevel` gives two levels for one seed. Double-click and right-click handlers fail anywhere outside `knock-knock` and `two-buttons`. `npm run check:strings` scans every string for reward, pressure, and scolding words, and `npm run check:voice` fails until the coordinator generates the clips.
 
 ## Definition of done
 
@@ -149,7 +153,7 @@ forEachBand(activity.bands, (band) => {
 - [ ] Every instruction is a spoken string; replay works. Missing clips are listed by `check:voice` for the coordinator.
 - [ ] Nothing from hard rule 4: no stars, points, badges, streaks, leaderboards, countdowns, or prompts to keep playing.
 - [ ] Timers, listeners, and sounds go through `kit.scope`; leaving cancels them.
-- [ ] Every drag uses `useCarry` and has a "click to place" test. Everything except pointer teaching works with the keyboard alone.
+- [ ] Every drag uses `useCarry` and has a runnable `@click-to-place` test. Everything except pointer teaching works with the keyboard alone.
 - [ ] `level.test.ts` covers the lowest and highest difficulty of every band; `npm run mutation` leaves no unexplained survivor in `level.ts`.
 - [ ] The spec completes a round with real input, asserts something a child would notice, runs `expectAccessible`, and saves a screenshot per band.
 - [ ] You looked at the screenshot of every band at 1920 by 1080 and 1280 by 800, and fixed clipped art, small targets, crowding, low contrast, and text a 3-year-old must read.

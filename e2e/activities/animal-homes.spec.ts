@@ -71,7 +71,7 @@ forEachBand(activity.bands, (band) => {
     await expectRoundShows(page, generateLevel(roundSeed(SEED, 1), min, band));
   });
 
-  test('click to place: clicks an animal to pick it up and clicks its home to put it down', async () => {
+  test('@click-to-place clicks an animal to pick it up and clicks its home to put it down', async () => {
     const { min } = rangeOf(activity, band);
     launched = await openActivity({ activity: activity.id, band, seed: SEED + 2, difficulty: min });
     const { page } = launched;

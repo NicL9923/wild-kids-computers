@@ -100,7 +100,7 @@ forEachBand(activity.bands, (band) => {
     await saveBandScreenshot(page, band, `${activity.id}-ordered`);
   });
 
-  test('click to place: clicks a name to pick it up and clicks its box to put it down', async () => {
+  test('@click-to-place clicks a name to pick it up and clicks its box to put it down', async () => {
     const { seed, level } = orderSeed(4);
     launched = await openActivity({ activity: activity.id, band, seed, difficulty: 4 });
     const { page } = launched;

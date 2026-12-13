@@ -1,4 +1,7 @@
+import { posix } from 'node:path';
+import { parseSync, Visitor } from 'vite';
 import type { ActivityDefinition } from '../../core/activityKit/defineActivity.ts';
+import { hasPlacementTest, type ListedSpec } from './clickToPlace.ts';
 
 /**
  * The hard rule checks the registry test runs over every activity. Each check is a pure function
@@ -19,11 +22,10 @@ export interface ActivityFacts {
   readonly definition: ActivityDefinition;
   /** Every non-test source file in the activity's directory. */
   readonly sources: readonly SourceText[];
-  /**
-   * Source files outside the directory that its files import by relative path, at any depth. A
-   * drag may live in a shared component, such as the toy desktop every toy desktop lesson renders.
-   */
-  readonly imported?: readonly SourceText[];
+  /** Reads shared components imported by the activity, by path from the repository root. */
+  readonly readSource: (path: string) => SourceText | null;
+  /** One Playwright discovery pass shared by all drag activities. */
+  readonly listedSpecs: readonly ListedSpec[];
   /** Whether level.test.ts sits next to level.ts. */
   readonly hasLevelTest: boolean;
   /** The text of `e2e/activities/<id>.spec.ts`, or null when it does not exist. */
@@ -49,10 +51,40 @@ const FORBIDDEN_IN_PLAIN_FILES: readonly { pattern: RegExp; what: string }[] = [
   { pattern: /\.tsx$/, what: 'a component' },
 ];
 
-const IMPORT = /\b(?:import|export)\s[^;'"]*?\bfrom\s*['"]([^'"]+)['"]|\bimport\s+['"]([^'"]+)['"]/g;
+function importSpecifiers(file: SourceText, runtimeOnly = false): string[] {
+  const { staticImports, staticExports } = parseSync(file.path, file.text).module;
+  return [
+    ...staticImports
+      .filter(({ entries }) => !runtimeOnly || entries.length === 0 || entries.some((entry) => !entry.isType))
+      .map(({ moduleRequest }) => moduleRequest.value),
+    ...staticExports.flatMap(({ entries }) =>
+      entries.flatMap(({ isType, moduleRequest }) =>
+        moduleRequest && !(runtimeOnly && isType) ? [moduleRequest.value] : [],
+      ),
+    ),
+  ];
+}
 
-function staticImports(text: string): string[] {
-  return [...text.matchAll(IMPORT)].map((match) => match[1] ?? match[2] ?? '').filter(Boolean);
+function callsUseCarry(file: SourceText): boolean {
+  const parsed = parseSync(file.path, file.text);
+  const names = parsed.module.staticImports
+    .filter(
+      ({ moduleRequest }) =>
+        posix.join(posix.dirname(file.path), moduleRequest.value) === 'src/activityShell/carry/useCarry.ts',
+    )
+    .flatMap(({ entries }) =>
+      entries
+        .filter((entry) => !entry.isType && entry.importName.name === 'useCarry')
+        .map((entry) => entry.localName.value),
+    );
+  if (names.length === 0) return false;
+  let called = false;
+  new Visitor({
+    CallExpression({ callee }) {
+      if (callee.type === 'Identifier' && names.includes(callee.name)) called = true;
+    },
+  }).visit(parsed.program);
+  return called;
 }
 
 /**
@@ -65,10 +97,10 @@ export function importedSources(start: readonly SourceText[], read: (path: strin
   const found: SourceText[] = [];
   const queue = [...start];
   for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
-    const from = file.path.slice(0, file.path.lastIndexOf('/'));
-    for (const specifier of staticImports(file.text)) {
+    const from = posix.dirname(file.path);
+    for (const specifier of importSpecifiers(file, true)) {
       if (!specifier.startsWith('.')) continue;
-      const target = posixJoin(from, specifier);
+      const target = posix.join(from, specifier);
       if (seen.has(target)) continue;
       seen.add(target);
       const next = read(target);
@@ -78,23 +110,6 @@ export function importedSources(start: readonly SourceText[], read: (path: strin
     }
   }
   return found;
-}
-
-/** Joins a relative import to the folder of the importing file, resolving `.` and `..`. */
-function posixJoin(folder: string, specifier: string): string {
-  const parts = folder.split('/');
-  for (const part of specifier.split('/')) {
-    if (part === '..') parts.pop();
-    else if (part !== '.') parts.push(part);
-  }
-  return parts.join('/');
-}
-
-/** A Playwright test whose title contains "click to place". */
-const CLICK_TO_PLACE_TEST = /\btest\(\s*(['"`])[^'"`]*click to place[^'"`]*\1/;
-
-function directoryOf(modulePath: string): string {
-  return modulePath.slice(0, modulePath.lastIndexOf('/'));
 }
 
 /** Compares a sequence's explicit step ids with the step files on disk. */
@@ -135,32 +150,38 @@ export function checkActivity(facts: ActivityFacts): string[] {
   const { definition } = facts;
   const id = definition.id;
   const problems: string[] = [];
-  const directory = directoryOf(facts.modulePath);
+  const directory = posix.dirname(facts.modulePath);
 
-  if (directory.slice(directory.lastIndexOf('/') + 1) !== id) {
+  if (posix.basename(directory) !== id) {
     problems.push(`${id}: the id must match its directory name, ${directory}.`);
   }
   if (!facts.modulePath.includes(`/src/features/${definition.area}/`)) {
     problems.push(`${id}: an activity of area ${definition.area} lives under src/features/${definition.area}/.`);
   }
   if (facts.e2eSpec === null) problems.push(`${id}: e2e/activities/${id}.spec.ts is missing.`);
-  if (!facts.sources.some((file) => file.path.endsWith('Activity.tsx'))) {
+  const components = facts.sources.filter((file) => file.path.endsWith('Activity.tsx'));
+  if (components.length === 0) {
     problems.push(`${id}: the component file <Name>Activity.tsx is missing.`);
   }
   if (!facts.hasLevelTest) problems.push(`${id}: level.test.ts is missing.`);
   if (definition.inputs.includes('drag')) {
-    const reachable = [...facts.sources, ...(facts.imported ?? [])];
-    if (!reachable.some((file) => /\buseCarry\s*[<(]/.test(file.text))) {
+    if (
+      components.length > 0 &&
+      !components.some(callsUseCarry) &&
+      !importedSources(components, facts.readSource).some(callsUseCarry)
+    ) {
       problems.push(`${id}: an activity with drag in inputs must move things with useCarry.`);
     }
-    if (facts.e2eSpec !== null && !CLICK_TO_PLACE_TEST.test(facts.e2eSpec)) {
-      problems.push(`${id}: an activity with drag in inputs needs an end-to-end test named "click to place".`);
+    if (facts.e2eSpec !== null && !hasPlacementTest(id, facts.e2eSpec, facts.listedSpecs)) {
+      problems.push(
+        `${id}: an activity with drag in inputs needs a runnable "click to place" test tagged @click-to-place with an assertion.`,
+      );
     }
   }
   for (const file of facts.sources) {
-    const name = file.path.slice(file.path.lastIndexOf('/') + 1);
+    const name = posix.basename(file.path);
     if (!['activity.ts', 'level.ts', 'strings.ts'].includes(name)) continue;
-    for (const specifier of staticImports(file.text)) {
+    for (const specifier of importSpecifiers(file)) {
       const forbidden = FORBIDDEN_IN_PLAIN_FILES.find((rule) => rule.pattern.test(specifier));
       if (forbidden !== undefined) problems.push(`${id}: ${name} imports ${forbidden.what} ("${specifier}").`);
     }

@@ -1,7 +1,6 @@
 import { Music, Volume2 } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
 import { useAudio } from '../../audio/AudioProvider.tsx';
-import { Avatar } from '../../components/ui/Avatar.tsx';
 import { Button } from '../../components/ui/Button.tsx';
 import { SegmentedChoice } from '../../components/ui/SegmentedChoice.tsx';
 import { Slider } from '../../components/ui/Slider.tsx';
@@ -10,7 +9,7 @@ import { t } from '../../core/strings/defineStrings.ts';
 import type { Settings } from '../../core/storage/schemas.ts';
 import { ChoiceGroup } from '../profiles/ChoiceGroup.tsx';
 import { useActiveProfile, useProfiles, useSettings } from '../session/sessionHooks.ts';
-import { ProfileBadge, profileLabel } from './ProfilesSection.tsx';
+import { ProfileBadge, profileOption } from './ProfilesSection.tsx';
 import { strings } from './strings.ts';
 
 const TEXT_SIZES = ['standard', 'large', 'larger'] as const satisfies readonly Settings['textSize'][];
@@ -51,11 +50,7 @@ export function ChildSettings() {
             legend={t(strings.settingsChild)}
             layout='pictures'
             labels='always'
-            options={profiles.map((choice) => ({
-              value: choice.id,
-              label: profileLabel(choice),
-              picture: <Avatar avatarId={choice.avatarId} size='calc(var(--wk-target-min) * 1.5)' />,
-            }))}
+            options={profiles.map((choice) => profileOption(choice, profiles))}
             value={profile.id}
             onValueChange={chooseProfile}
           />

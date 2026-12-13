@@ -4,15 +4,12 @@ import { Button } from '../../components/ui/Button.tsx';
 import type { PictureSummary } from '../../core/platform/bridge.ts';
 import type { Profile } from '../../core/storage/schemas.ts';
 import { t } from '../../core/strings/defineStrings.ts';
-import { useActiveProfile, usePictures } from '../session/sessionHooks.ts';
+import { useBoundedPictures } from '../../features/paint-studio/boundedPictures.ts';
+import { PictureThumbnail } from '../../features/paint-studio/gallery/PictureThumbnail.tsx';
+import { useActiveProfile } from '../session/sessionHooks.ts';
 import { useShellPlatform } from '../shell/shellPlatform.tsx';
 import { ProfileBadge } from './ProfilesSection.tsx';
 import { strings } from './strings.ts';
-
-interface LoadedPicture {
-  readonly summary: PictureSummary;
-  readonly url: string | null;
-}
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
@@ -32,10 +29,10 @@ export function PicturesSection() {
 }
 
 function ProfilePicturesSection({ profile }: { profile: Profile }) {
-  const pictures = usePictures();
+  const pictures = useBoundedPictures();
   const platform = useShellPlatform();
   const headingId = useId();
-  const [items, setItems] = useState<readonly LoadedPicture[] | null>(null);
+  const [items, setItems] = useState<readonly PictureSummary[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string>('');
@@ -44,37 +41,14 @@ function ProfilePicturesSection({ profile }: { profile: Profile }) {
 
   useEffect(() => {
     let live = true;
-    const urls: string[] = [];
-
     void (async () => {
       const listed = await pictures.list('gallery');
       if (!live) return;
-      if (!listed.ok) {
-        setLoadFailed(true);
-        setItems([]);
-        return;
-      }
-      const loaded = await Promise.all(
-        listed.value.map(async (summary): Promise<LoadedPicture> => {
-          const thumb = await pictures.read(summary.id, 'thumbnail');
-          if (!live || !thumb.ok) return { summary, url: null };
-          const copy = new Uint8Array(thumb.value.byteLength);
-          copy.set(thumb.value);
-          const url = URL.createObjectURL(new Blob([copy], { type: 'image/png' }));
-          urls.push(url);
-          return { summary, url };
-        }),
-      );
-      if (live) {
-        setItems(loaded);
-      } else {
-        for (const url of urls) URL.revokeObjectURL(url);
-      }
+      setLoadFailed(!listed.ok);
+      if (listed.ok) setItems(listed.value);
     })();
-
     return () => {
       live = false;
-      for (const url of urls) URL.revokeObjectURL(url);
     };
   }, [pictures]);
 
@@ -131,15 +105,12 @@ function ProfilePicturesSection({ profile }: { profile: Profile }) {
     let saved = 0;
     try {
       for (const item of items) {
-        const read = await pictures.read(item.summary.id, 'picture');
+        const read = await pictures.read(item.id, 'picture');
         if (!read.ok) {
           setProblemMessage(t(strings.pictureSaveProblem));
           break;
         }
-        const result = await platform.output.exportPicture(
-          read.value,
-          `Wild Kids picture ${item.summary.id.slice(0, 8)}`,
-        );
+        const result = await platform.output.exportPicture(read.value, `Wild Kids picture ${item.id.slice(0, 8)}`);
         if (result === 'cancelled') break;
         saved += 1;
       }
@@ -182,7 +153,7 @@ function ProfilePicturesSection({ profile }: { profile: Profile }) {
           </p>
           <ul className='wk-parent-pictures'>
             {items.map((item, index) => {
-              const savedDate = formatSavedDate(item.summary.updatedAt);
+              const savedDate = formatSavedDate(item.updatedAt);
               const label =
                 savedDate === ''
                   ? `${t(strings.pictureItem)} ${String(index + 1)}`
@@ -190,9 +161,14 @@ function ProfilePicturesSection({ profile }: { profile: Profile }) {
               const saveLabel = `${t(strings.savePicture)}: ${label}`;
               const printLabel = `${t(strings.printPicture)}: ${label}`;
               return (
-                <li key={item.summary.id} className='wk-parent-picture'>
+                <li key={item.id} className='wk-parent-picture'>
                   <div className='wk-parent-picture-frame'>
-                    {item.url !== null && <img src={item.url} alt={label} className='wk-parent-picture-img' />}
+                    <PictureThumbnail
+                      pictures={pictures}
+                      summary={item}
+                      alt={label}
+                      className='wk-parent-picture-img'
+                    />
                   </div>
                   <p className='wk-parent-picture-date'>{savedDate}</p>
                   <div className='wk-parent-row'>
@@ -200,7 +176,7 @@ function ProfilePicturesSection({ profile }: { profile: Profile }) {
                       icon={<Download className='wk-lucide' aria-hidden='true' />}
                       disabled={busy}
                       aria-label={saveLabel}
-                      onClick={() => void exportOne(item.summary.id)}
+                      onClick={() => void exportOne(item.id)}
                     >
                       {t(strings.savePicture)}
                     </Button>
@@ -208,7 +184,7 @@ function ProfilePicturesSection({ profile }: { profile: Profile }) {
                       icon={<Printer className='wk-lucide' aria-hidden='true' />}
                       disabled={busy}
                       aria-label={printLabel}
-                      onClick={() => void printOne(item.summary.id)}
+                      onClick={() => void printOne(item.id)}
                     >
                       {t(strings.printPicture)}
                     </Button>

@@ -304,7 +304,8 @@ test('a picture put in the trash comes back with one click', async () => {
   await expect(page.locator('.wk-paint-screen[data-ready="true"]')).toBeVisible();
   const cards = page.getByRole('list', { name: strings.galleryTitle.text }).getByRole('listitem');
   await expect(cards).toHaveCount(1);
-  await cards.first().getByRole('button', { name: strings.deletePicture.text }).click();
+  await cards.first().getByRole('button', { name: strings.deletePicture.text }).press('Enter');
+  await expect(button(page, strings.bringBack.text)).toBeFocused();
   await expect(cards).toHaveCount(0);
   expect(await galleryIds(page)).toEqual([]);
   // No question to answer: the picture is in the trash, and the way back is right there.
@@ -315,6 +316,58 @@ test('a picture put in the trash comes back with one click', async () => {
   await button(page, strings.bringBack.text).click();
   await expect(cards).toHaveCount(1);
   expect(await galleryIds(page)).toHaveLength(1);
+});
+
+async function pictureDigest(page: Page, pictureId: string): Promise<number[]> {
+  return page.evaluate(
+    async ({ profileId, id }) => {
+      const pictures = window.wkcTest?.bridge.pictures;
+      if (!pictures) throw new Error('Missing test bridge.');
+      const png = await pictures.read(profileId, id, 'picture');
+      return [...new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(png)))];
+    },
+    { profileId: FIXTURE_PROFILE.id, id: pictureId },
+  );
+}
+
+test('an unacknowledged delete survives a restart with its original bytes', async () => {
+  const band = 'band-6-8';
+  const page = await start(band);
+  await chooseTool(page, strings['tool-fill'].text);
+  const at = await screenPoint(page, 800, 500);
+  await page.mouse.click(at.x, at.y);
+  await button(page, strings.gallery.text).click();
+  const remove = button(page, strings.deletePicture.text);
+  await expect(remove).toBeVisible();
+  const [id] = await galleryIds(page);
+  if (!id) throw new Error('Missing saved picture.');
+  const original = await pictureDigest(page, id);
+
+  // Let the real file store complete the move but hold its reply until the gallery closes.
+  const release = await page.evaluateHandle(() => {
+    const pictures = window.wkcTest?.bridge.pictures;
+    if (!pictures) throw new Error('Missing test bridge.');
+    const trash = pictures.trash.bind(pictures);
+    const held = Promise.withResolvers<void>();
+    pictures.trash = async (...args) => {
+      await trash(...args);
+      await held.promise;
+    };
+    return held.resolve;
+  });
+  await remove.click();
+  await expect.poll(() => galleryIds(page, 'trash')).toEqual([id]);
+  await expect(button(page, strings.bringBack.text)).toHaveCount(0);
+  await page.getByRole('banner').getByRole('button', { name: strings.backToPainting.text }).click();
+  await expect(page.locator('canvas[data-layer="paint"]')).toBeVisible();
+  await release.evaluate((resolve) => resolve());
+
+  launched = await restartApp(launched, { band });
+  await openRoute(launched.page, `#${PAINT_GALLERY_PATH}`);
+  await button(launched.page, strings.bringBack.text).click();
+  await expect.poll(() => galleryIds(launched.page)).toEqual([id]);
+  expect(await galleryIds(launched.page, 'trash')).toEqual([]);
+  expect(await pictureDigest(launched.page, id)).toEqual(original);
 });
 
 test('a picture left in the trash is gone for good once the gallery closes', async () => {
@@ -328,6 +381,7 @@ test('a picture left in the trash is gone for good once the gallery closes', asy
   const cards = page.getByRole('list', { name: strings.galleryTitle.text }).getByRole('listitem');
   await cards.first().getByRole('button', { name: strings.deletePicture.text }).click();
   await expect(cards).toHaveCount(0);
+  await expect(button(page, strings.bringBack.text)).toBeInViewport();
   expect(await galleryIds(page, 'trash')).toHaveLength(1);
 
   await page.getByRole('banner').getByRole('button', { name: strings.backToPainting.text }).click();

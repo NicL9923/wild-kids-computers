@@ -1,4 +1,4 @@
-import { isProfileColorId, PROFILE_COLORS, type ProfileColorShape } from './profileColors.ts';
+import { displayedColorId, PROFILE_COLORS, type ProfileColorShape } from './profileColors.ts';
 
 /** Each shape fits a 24 by 24 box centered on (24, 24) in a 48 by 48 view. */
 const SHAPES: Record<ProfileColorShape, string> = {
@@ -24,7 +24,7 @@ export interface ProfileColorMarkProps {
 
 /** A round swatch of a profile color with that color's shape on it. */
 export function ProfileColorMark({ colorId, label, size }: ProfileColorMarkProps) {
-  const id = isProfileColorId(colorId) ? colorId : 'sun';
+  const id = displayedColorId(colorId);
   const shape = PROFILE_COLORS[id];
   const style = size === undefined ? undefined : { '--wk-swatch-size': size };
   return (

@@ -11,37 +11,42 @@ import { TextField } from '../../components/ui/TextField.tsx';
 import { useReturnFocus } from '../../components/ui/useReturnFocus.ts';
 import { DEFAULT_BAND, type Band } from '../../core/bands.ts';
 import { t } from '../../core/strings/defineStrings.ts';
-import { MAX_PROFILES, type Profile } from '../../core/storage/schemas.ts';
-import { ChoiceGroup } from '../profiles/ChoiceGroup.tsx';
-import {
-  avatarName,
-  avatarOptions,
-  bandName,
-  bandOptions,
-  colorName,
-  colorOptions,
-} from '../profiles/profileChoices.tsx';
+import { MAX_PROFILE_NAME_LENGTH, MAX_PROFILES, type Profile } from '../../core/storage/schemas.ts';
+import { ChoiceGroup, type ChoiceOption } from '../profiles/ChoiceGroup.tsx';
+import { avatarOptions, bandName, bandOptions, colorOptions } from '../profiles/profileChoices.tsx';
+import { profileCues, samePair, suggestedPair } from '../profiles/profileIdentity.ts';
 import { useProfiles, useSessionStore } from '../session/sessionHooks.ts';
 import type { NewProfile } from '../session/sessionStore.ts';
 import { strings } from './strings.ts';
 
-const MAX_NAME_LENGTH = 40;
-
-/** The name a profile goes by in the parent corner: the child's name, or else their animal. */
-export function profileLabel(profile: Profile): string {
-  if (profile.name !== undefined) return profile.name;
-  const animal = avatarName(profile.avatarId);
-  return animal === null ? '' : t(animal);
+/** Use the same picture and accessible name here and on the child's selection screen. */
+export function profileOption(profile: Profile, profiles: readonly Profile[]): ChoiceOption<string> {
+  const { animal, markLabel, number, label } = profileCues(profile, profiles);
+  return {
+    value: profile.id,
+    label: profile.name ?? t(animal),
+    accessibleLabel: label,
+    picture: (
+      <span className='wk-parent-badge'>
+        <Avatar
+          avatarId={profile.avatarId}
+          label={profile.name === undefined ? undefined : t(animal)}
+          size='calc(var(--wk-target-min) * 1.5)'
+        />
+        <ProfileColorMark colorId={profile.colorId} label={markLabel} />
+        {number !== null && <span>{t(number)}</span>}
+      </span>
+    ),
+  };
 }
 
-/** A profile's animal, color mark, and name, as one row of the parent corner shows it. */
 export function ProfileBadge({ profile }: { profile: Profile }) {
-  const color = colorName(profile.colorId);
+  const { profiles } = useProfiles();
+  const { picture, label } = profileOption(profile, profiles);
   return (
     <span className='wk-parent-badge'>
-      <Avatar avatarId={profile.avatarId} size='calc(var(--wk-target-min) * 1.5)' />
-      <ProfileColorMark colorId={profile.colorId} label={color === null ? undefined : t(color)} />
-      <span className='wk-parent-badge-name'>{profileLabel(profile)}</span>
+      {picture}
+      <span className='wk-parent-badge-name'>{label}</span>
     </span>
   );
 }
@@ -101,11 +106,6 @@ export function ProfilesSection() {
   );
 }
 
-/** The first of `ids` that no other profile uses, so a new child starts with a choice of their own. */
-function firstUnused<T extends string>(ids: readonly T[], used: readonly string[]): T | undefined {
-  return ids.find((id) => !used.includes(id)) ?? ids[0];
-}
-
 /** The id among `ids` equal to a saved value, or null for an id this build does not know. */
 function known<T extends string>(ids: readonly T[], value: string): T | null {
   return ids.find((id) => id === value) ?? null;
@@ -113,25 +113,14 @@ function known<T extends string>(ids: readonly T[], value: string): T | null {
 
 function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: () => void }) {
   const { profiles, createProfile, updateProfile } = useProfiles();
-  const start =
-    editing.kind === 'edit'
-      ? editing.profile
-      : {
-          avatarId: firstUnused(
-            AVATAR_IDS,
-            profiles.map((p) => p.avatarId),
-          ),
-          colorId: firstUnused(
-            PROFILE_COLOR_IDS,
-            profiles.map((p) => p.colorId),
-          ),
-          band: DEFAULT_BAND,
-          name: undefined,
-        };
-  const [avatarId, setAvatarId] = useState<string>(start.avatarId ?? AVATAR_IDS[0]);
-  const [colorId, setColorId] = useState<string>(start.colorId ?? PROFILE_COLOR_IDS[0]);
-  const [band, setBand] = useState<Band>(start.band);
-  const [name, setName] = useState(start.name ?? '');
+  const original = editing.kind === 'edit' ? editing.profile : undefined;
+  const [pair, setPair] = useState<Pick<Profile, 'avatarId' | 'colorId'>>(() => original ?? suggestedPair(profiles));
+  const { avatarId, colorId } = pair;
+  const [band, setBand] = useState<Band>(original?.band ?? DEFAULT_BAND);
+  const [name, setName] = useState(original?.name ?? '');
+  const duplicate = profiles.some((p) => p.id !== original?.id && samePair(p, pair));
+  // An older pair can already match. Keep name and age edits available without forcing a change.
+  const newDuplicate = duplicate && (original === undefined || !samePair(original, pair));
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -167,18 +156,18 @@ function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: () => vo
       closeLabel={t(strings.close)}
       actions={
         <>
+          <p role='alert' className='wk-parent-problem-text'>
+            {duplicate ? t(strings.duplicatePair) : failed ? t(strings.addProblem) : ''}
+          </p>
           <Button disabled={busy} onClick={onDone}>
             {t(strings.cancel)}
           </Button>
-          <Button variant='primary' disabled={busy} onClick={() => void save()}>
+          <Button variant='primary' disabled={busy || newDuplicate} onClick={() => void save()}>
             {t(strings.save)}
           </Button>
         </>
       }
     >
-      <p role='alert' className='wk-parent-problem-text'>
-        {failed ? t(strings.addProblem) : ''}
-      </p>
       <div className='wk-parent-editor'>
         <ChoiceGroup
           legend={t(strings.avatarLabel)}
@@ -186,7 +175,7 @@ function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: () => vo
           labels='always'
           options={avatarOptions('calc(var(--wk-target-min) * 1.5)')}
           value={known(AVATAR_IDS, avatarId)}
-          onValueChange={setAvatarId}
+          onValueChange={(id) => setPair({ avatarId: id, colorId })}
         />
         <ChoiceGroup
           legend={t(strings.colorLabel)}
@@ -194,13 +183,13 @@ function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: () => vo
           labels='always'
           options={colorOptions()}
           value={known(PROFILE_COLOR_IDS, colorId)}
-          onValueChange={setColorId}
+          onValueChange={(id) => setPair({ avatarId, colorId: id })}
         />
         <TextField
           label={t(strings.nameLabel)}
           hint={t(strings.nameHint)}
           value={name}
-          maxLength={MAX_NAME_LENGTH}
+          maxLength={MAX_PROFILE_NAME_LENGTH}
           autoComplete='off'
           spellCheck={false}
           onChange={(event) => setName(event.currentTarget.value)}

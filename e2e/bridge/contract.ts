@@ -254,6 +254,32 @@ export function defineBridgeContract(target: BridgeTarget): void {
         expect(await call(page, 'pictures.read', 'p1', copy.id, 'picture')).toEqual({ ok: true, value: PICTURE });
       });
 
+      test('copy retries preserve edits and never revive a trashed copy', async () => {
+        const saved = await savePicture(page);
+        const copy = (id: string) => call(page, 'pictures.copy', 'p1', saved.id, id);
+        const copies = await Promise.all([copy('first'), copy('first'), copy('first')]);
+        const first = pictureSummary.parse(unwrap(copies[0]));
+        expect(first.id).toBe('first');
+        for (const reply of copies) expect(unwrap(reply)).toEqual(first);
+        expect(unwrap(await copy('second'))).toMatchObject({ id: 'second' });
+        expect((await pictureIds(page, 'gallery')).toSorted()).toEqual([saved.id, 'first', 'second'].toSorted());
+        const edited = unwrap(
+          await call(page, 'pictures.save', 'p1', {
+            id: 'first',
+            png: bytes(OTHER_PICTURE),
+            thumbnail: bytes(THUMBNAIL),
+          }),
+        );
+        expect(unwrap(await copy('first'))).toEqual(edited);
+        unwrap(await call(page, 'pictures.trash', 'p1', 'first'));
+        expect(await copy('first')).toEqual(failure('not-found'));
+        expect(await pictureIds(page, 'trash')).toEqual(['first']);
+        unwrap(await call(page, 'pictures.restore', 'p1', 'first'));
+        expect(await call(page, 'pictures.read', 'p1', 'first', 'picture')).toEqual({ ok: true, value: OTHER_PICTURE });
+        expect(await copy('../bad')).toEqual(failure('invalid-argument'));
+        expect(await copy(saved.id)).toEqual(failure('invalid-argument'));
+      });
+
       test('trash then restore puts a picture back, and a second restore fails', async () => {
         const saved = await savePicture(page);
         unwrap(await call(page, 'pictures.trash', 'p1', saved.id));
@@ -263,6 +289,7 @@ export function defineBridgeContract(target: BridgeTarget): void {
         expect(unwrap(await call(page, 'pictures.restore', 'p1', saved.id))).toMatchObject({ id: saved.id });
         expect(await pictureIds(page, 'gallery')).toEqual([saved.id]);
         expect(await pictureIds(page, 'trash')).toEqual([]);
+        expect(await call(page, 'pictures.read', 'p1', saved.id, 'picture')).toEqual({ ok: true, value: PICTURE });
         expect(await call(page, 'pictures.restore', 'p1', saved.id)).toEqual(failure('not-found'));
       });
 

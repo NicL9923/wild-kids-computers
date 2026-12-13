@@ -6,6 +6,8 @@
 export interface SerialQueues {
   /** Runs `task` after the earlier tasks on `key`. The returned promise settles like `task`. */
   run<T>(key: string, task: () => Promise<T>): Promise<T>;
+  /** Waits for tasks already queued on exactly this key. Later tasks do not extend the wait. */
+  settledKey(key: string): Promise<void>;
   /** Resolves once every task queued so far on keys that start with `prefix` has settled. */
   settled(prefix?: string): Promise<void>;
   /** Whether a task on a key that starts with `prefix` is queued or running. */
@@ -27,6 +29,9 @@ export function createSerialQueues(): SerialQueues {
       tail = result.then(clear, clear);
       tails.set(key, tail);
       return result;
+    },
+    settledKey(key) {
+      return tails.get(key) ?? Promise.resolve();
     },
     busy(prefix = '') {
       return [...tails.keys()].some((key) => key.startsWith(prefix));

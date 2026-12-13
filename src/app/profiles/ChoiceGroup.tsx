@@ -5,6 +5,8 @@ export interface ChoiceOption<T extends string> {
   readonly value: T;
   /** The name. Always read by screen readers; shown according to `labels`. */
   readonly label: string;
+  /** Include the picture in the accessible name when two choices may have the same visible label. */
+  readonly accessibleLabel?: string;
   readonly picture?: ReactNode;
   /** A sentence under the label, for choices an adult reads, such as an age band. */
   readonly description?: string;
@@ -54,6 +56,7 @@ export function ChoiceGroup<T extends string>({
               <input
                 type='radio'
                 name={name}
+                aria-label={option.accessibleLabel}
                 value={option.value}
                 checked={checked}
                 onChange={() => onValueChange(option.value)}

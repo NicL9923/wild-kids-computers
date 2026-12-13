@@ -1,8 +1,15 @@
 // @vitest-environment jsdom
+import { PNG } from 'pngjs';
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderShell, savedProfiles, type ShellHarness } from '../../../app/testing/shellHarness.tsx';
+import { strings as shellStrings } from '../../../app/shell/strings.ts';
+import { strings as startStrings } from '../../../app/start/strings.ts';
+import { DOCUMENT_HEIGHT, DOCUMENT_WIDTH } from '../../../core/paint/document.ts';
+import { BridgeError, type PictureStore } from '../../../core/platform/bridge.ts';
+import { PAINT_GALLERY_PATH, PAINT_STUDIO_PATH } from '../paths.ts';
 import { strings } from '../strings.ts';
+import { withTextChunk } from './pngText.ts';
 import { WORKER_DEADLINES } from '../worker/effectRunner.ts';
 import type { EffectRequest } from '../worker/protocol.ts';
 
@@ -17,6 +24,8 @@ const fox = { id: 'fox-kid', avatarId: 'fox', colorId: 'sky', band: 'band-6-8' }
 /** What this thread's encoder does: answer with a tiny file, or never answer. */
 let encodeHere: 'works' | 'hangs' = 'works';
 
+const firstPixels = new WeakMap<HTMLCanvasElement, number[]>();
+
 class StubOffscreenCanvas {
   readonly width: number;
   readonly height: number;
@@ -25,11 +34,14 @@ class StubOffscreenCanvas {
     this.height = height;
   }
   getContext() {
+    const data = new Uint8ClampedArray(this.width * this.height * 4);
     return {
       canvas: this,
       putImageData: () => undefined,
-      drawImage: () => undefined,
-      getImageData: () => ({ data: new Uint8ClampedArray(this.width * this.height * 4) }),
+      drawImage: (image: { pixel?: number[] }) => {
+        if (image.pixel !== undefined) data.set(image.pixel);
+      },
+      getImageData: () => ({ data }),
     };
   }
   convertToBlob() {
@@ -74,11 +86,15 @@ beforeEach(() => {
   vi.stubGlobal('ImageData', StubImageData);
   vi.stubGlobal('OffscreenCanvas', StubOffscreenCanvas);
   vi.stubGlobal('Worker', SilentWorker);
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {
+    const context = {
+      putImageData: (image: ImageData) => firstPixels.set(this, Array.from(image.data.subarray(0, 4))),
+      clearRect: () => firstPixels.delete(this),
+    };
     // jsdom has no 2D canvas. The studio only puts pixels and clears.
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-    () => ({ putImageData: () => undefined, clearRect: () => undefined }) as unknown as CanvasRenderingContext2D,
-  );
+    return context as unknown as CanvasRenderingContext2D;
+  });
   vi.stubGlobal(
     'Image',
     class extends EventTarget {
@@ -143,5 +159,123 @@ describe('leaving the studio while its worker never answers', { timeout: 20_000 
     expect(screen.getByText(strings.pictureNotSaved.text)).toBeDefined();
     expect(shell.spoken()).toContain(strings.pictureNotSaved.id);
     expect(shell.fake.pictureIds(fox.id, 'gallery')).toEqual([]);
+  });
+});
+
+const pictureId = 'saved-painting';
+const savedPath = `${PAINT_STUDIO_PATH}?picture=${pictureId}`;
+const bitmap = (pixel: number[]) => ({ width: DOCUMENT_WIDTH, height: DOCUMENT_HEIGHT, pixel, close: () => undefined });
+function firstPaintPixel(canvas: HTMLElement) {
+  const layer = canvas.querySelector('canvas[data-layer="paint"]');
+  if (!(layer instanceof HTMLCanvasElement)) throw new Error('Missing paint layer');
+  return firstPixels.get(layer);
+}
+
+describe('opening a saved picture', () => {
+  it.each(['read', 'decode', 'mask'] as const)(
+    'offers spoken recovery after a failed %s and retries the original',
+    async (failure) => {
+      const pixel = [16, 42, 88, 255];
+      const file = new PNG({ width: 1, height: 1 });
+      file.data.set(pixel);
+      const png = new Uint8Array(PNG.sync.write(file));
+      const decode = vi.fn<() => Promise<ReturnType<typeof bitmap>>>().mockResolvedValue(bitmap(pixel));
+      if (failure === 'decode') decode.mockRejectedValueOnce(new Error('Failed to decode'));
+      vi.stubGlobal('createImageBitmap', decode);
+      const mask = vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(new Response(null, { status: 404 }))
+        .mockResolvedValueOnce(new Response(png));
+      if (failure === 'mask') {
+        vi.stubGlobal('fetch', mask);
+        decode
+          .mockResolvedValueOnce(bitmap(pixel))
+          .mockResolvedValueOnce(bitmap(pixel))
+          .mockResolvedValueOnce(bitmap([0, 0, 0, 0]));
+      }
+      const read = vi.fn<PictureStore['read']>();
+      const shell = await renderShell(savedPath, {
+        documents: savedProfiles([fox], fox.id),
+        beforeStart(fake) {
+          void fake.bridge.pictures.save(fox.id, {
+            id: pictureId,
+            png: failure === 'mask' ? withTextChunk(png, 'wkc-coloring-page', 'bee') : png,
+            thumbnail: png,
+          });
+          read.mockImplementation(fake.bridge.pictures.read.bind(fake.bridge.pictures));
+          fake.bridge.pictures.read = read;
+          if (failure === 'read') read.mockRejectedValueOnce(new Error('Read failed'));
+        },
+      });
+      await screen.findByRole('heading', { name: startStrings.unavailable.text });
+      expect(screen.queryByRole('application', { name: strings.canvas.text })).toBeNull();
+      expect(shell.spoken()).not.toContain(strings.instruction.id);
+      expect(shell.spoken()).toContain(startStrings.unavailable.id);
+      const previous = shell.spoken().length;
+      fireEvent.click(screen.getByRole('button', { name: shellStrings.replay.text }));
+      expect(shell.spoken().slice(previous)).toContain(startStrings.unavailable.id);
+      fireEvent.click(screen.getByRole('button', { name: shellStrings.tryAgain.text }));
+      const canvas = await screen.findByRole('application', { name: strings.canvas.text });
+      await waitFor(() => expect(canvas.getAttribute('aria-busy')).toBe('false'));
+      expect(read).toHaveBeenLastCalledWith(fox.id, pictureId, 'picture');
+      expect(firstPaintPixel(canvas)).toEqual(pixel);
+      expect(mask).toHaveBeenCalledTimes(failure === 'mask' ? 2 : 0);
+      expect(shell.spoken()).toContain(strings.instruction.id);
+      expect(shell.fake.calls.filter((call) => call.startsWith('pictures.save'))).toHaveLength(1);
+    },
+  );
+
+  it('opens the original from its only card even when the thumbnail is missing', async () => {
+    const pixel = [20, 24, 32, 255];
+    vi.stubGlobal('Worker', undefined);
+    vi.stubGlobal('createImageBitmap', async () => bitmap(pixel));
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:original');
+    vi.spyOn(URL, 'revokeObjectURL').mockReturnValue(undefined);
+    const png = new Uint8Array(pixel);
+    const shell = await renderShell(PAINT_GALLERY_PATH, {
+      documents: savedProfiles([fox], fox.id),
+      beforeStart(fake) {
+        const pictures = fake.bridge.pictures;
+        void pictures.save(fox.id, { id: pictureId, png, thumbnail: new Uint8Array() });
+        const read = pictures.read.bind(pictures);
+        pictures.read = async (profileId, id, file) => {
+          if (file === 'thumbnail') throw new BridgeError('not-found', 'Missing thumbnail');
+          return read(profileId, id, file);
+        };
+      },
+    });
+    const open = await screen.findByRole('button', { name: `${strings.openPicture.text} 1` });
+    await waitFor(() => expect(open.querySelector('img')?.getAttribute('src')).toBe('blob:original'));
+    expect(screen.queryByText(strings.noPictures.text)).toBeNull();
+    fireEvent.click(open);
+    const canvas = await screen.findByRole('application', { name: strings.canvas.text });
+    expect(shell.router.state.location.search).toEqual({ picture: pictureId });
+    expect(firstPaintPixel(canvas)).toEqual(pixel);
+    expect(await shell.fake.bridge.pictures.read(fox.id, pictureId, 'picture')).toEqual(png);
+
+    fireEvent.keyDown(canvas, { key: 'Enter' });
+    fireEvent.keyDown(canvas, { key: 'ArrowRight' });
+    await act(() => shell.router.navigate({ to: PAINT_GALLERY_PATH }));
+    expect(shell.fake.pictureIds(fox.id, 'gallery')).toEqual([pictureId]);
+    expect(await shell.fake.bridge.pictures.read(fox.id, pictureId, 'picture')).not.toEqual(png);
+  });
+
+  it('starts a different sheet only when the child chooses new paper, even for a picture named new', async () => {
+    const shell = await renderShell(`${PAINT_STUDIO_PATH}?picture=new`, { documents: savedProfiles([fox], fox.id) });
+    await screen.findByRole('button', { name: shellStrings.tryAgain.text });
+    fireEvent.click(screen.getByRole('button', { name: strings.newPicture.text }));
+    await waitFor(() => expect(shell.router.state.location.search).toEqual({}));
+    await screen.findByRole('application', { name: strings.canvas.text });
+    expect(shell.spoken()).toContain(strings.instruction.id);
+    expect(shell.fake.pictureIds(fox.id, 'gallery')).toEqual([]);
+  });
+
+  it('can return to the gallery without creating a painting', async () => {
+    const shell = await renderShell(savedPath, { documents: savedProfiles([fox], fox.id) });
+    await screen.findByRole('button', { name: shellStrings.tryAgain.text });
+    fireEvent.click(screen.getByRole('button', { name: strings.gallery.text }));
+    await waitFor(() => expect(shell.router.state.location.pathname).toBe(PAINT_GALLERY_PATH));
+    expect(shell.fake.pictureIds(fox.id, 'gallery')).toEqual([]);
+    expect(SilentWorker.encodes).toBe(0);
   });
 });

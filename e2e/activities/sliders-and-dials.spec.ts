@@ -12,6 +12,7 @@ import {
   saveBandScreenshot,
   spokenIds,
 } from '../support/activity.ts';
+import { settledCenter } from '../support/geometry.ts';
 import { expectFocused, tabTo } from '../support/keyboard.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
 
@@ -37,31 +38,8 @@ async function pointFor(page: Page, control: Control, value: number): Promise<{ 
   return { x: track.x + (value / (control.stops - 1)) * track.width, y: track.y + track.height / 2 };
 }
 
-/**
- * The center of a knob once it has stopped moving. A knob glides to its new stop, so a box read
- * right after a put-down can be partway there, and a click on it would miss.
- */
-async function centerOf(page: Page, control: Control) {
-  const knob = knobOf(page, control);
-  const read = async () => {
-    const box = await knob.boundingBox();
-    if (box === null) throw new Error(`${control.id} has no knob`);
-    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-  };
-  let before = await read();
-  await expect
-    .poll(async () => {
-      const now = await read();
-      const still = Math.abs(now.x - before.x) < 0.5 && Math.abs(now.y - before.y) < 0.5;
-      before = now;
-      return still;
-    })
-    .toBe(true);
-  return before;
-}
-
 forEachBand(activity.bands, (band) => {
-  test('click to place: picks up the slider knob and puts it down at the flag', async () => {
+  test('@click-to-place picks up the slider knob and puts it down at the flag', async () => {
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: 1 });
     const { page } = launched;
     const [slider] = generateLevel(roundSeed(SEED, 0), 1, band).controls;
@@ -71,7 +49,7 @@ forEachBand(activity.bands, (band) => {
     await saveBandScreenshot(page, band, activity.id);
     await expectAccessible(page);
 
-    const knob = await centerOf(page, slider);
+    const knob = await settledCenter(knobOf(page, slider), 0.5);
     await page.mouse.click(knob.x, knob.y);
     await expect(knobOf(page, slider)).toHaveAttribute('data-carried', 'true');
     const flag = await pointFor(page, slider, slider.target);
@@ -130,7 +108,7 @@ forEachBand(activity.bands, (band) => {
     // One stop short of the flag, then back where it started: both miss it.
     const near = slider.target + (slider.start > slider.target ? 1 : -1);
     for (const value of [near, slider.start]) {
-      const knob = await centerOf(page, slider);
+      const knob = await settledCenter(knobOf(page, slider), 0.5);
       await page.mouse.click(knob.x, knob.y);
       const spot = await pointFor(page, slider, value);
       await page.mouse.move(spot.x, spot.y, { steps: 4 });

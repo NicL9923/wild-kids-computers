@@ -1,9 +1,12 @@
 import { Navigate, useNavigate } from '@tanstack/react-router';
 import { Download, Printer } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useBand, useSessionStatus } from '../../../app/session/sessionHooks.ts';
-import { useBoundedPictures } from '../boundedPictures.ts';
+import { useEffect, useRef, useState } from 'react';
+import { useActiveProfile, useBand, usePictures, useSessionStatus } from '../../../app/session/sessionHooks.ts';
 import type { ProfilePictures } from '../../../app/session/sessionStore.ts';
+import { PICTURE_CALL_DEADLINE_MS, useBoundedPictures } from '../boundedPictures.ts';
+import { strings as shellStrings } from '../../../app/shell/strings.ts';
+import { comparePictureSummaries, type PictureSummary } from '../../../core/platform/bridge.ts';
+import { newPictureId } from '../../../core/storage/ids.ts';
 import { useAudio, useMute } from '../../../audio/AudioProvider.tsx';
 import { IconButton } from '../../../components/ui/IconButton.tsx';
 import { InterfaceIcon } from '../../../components/ui/InterfaceIcon.tsx';
@@ -16,193 +19,186 @@ import { strings } from '../strings.ts';
 import { createScope } from '../../../core/activityKit/scope.ts';
 import { kitScheduler } from '../../../activityShell/kitTime.ts';
 import { EmojiPicture } from '../studio/controls.tsx';
-import { TrashUndo } from './trashUndo.ts';
+import { PictureThumbnail } from './PictureThumbnail.tsx';
+import { TrashUndo, type TrashOffer } from './trashUndo.ts';
 import '../paintStudio.css';
 
-interface GalleryItem {
-  readonly id: string;
-  readonly updatedAt: number;
-  /** An object URL of the thumbnail, revoked when the list changes or the screen closes. */
-  readonly url: string;
-}
-
-/** How long the "bring it back" control stays after a picture goes in the trash. */
 const UNDO_DELETE_MS = 12_000;
 
-interface GalleryLoadResult {
-  readonly ok: boolean;
-  readonly items: GalleryItem[];
+// A failed response can follow a successful move or copy. Check its destination first.
+async function findPicture(pictures: ProfilePictures, place: 'gallery' | 'trash', id: string) {
+  const result = await pictures.list(place);
+  return result.ok ? result.value.find((item) => item.id === id) : undefined;
 }
 
-/** Reads one picture's thumbnail into an object URL, or null when unreadable. */
-async function readGalleryItem(pictures: ProfilePictures, id: string, updatedAt: number): Promise<GalleryItem | null> {
-  const thumbnail = await pictures.read(id, 'thumbnail');
-  if (!thumbnail.ok) return null;
-  const url = URL.createObjectURL(new Blob([new Uint8Array(thumbnail.value)], { type: 'image/png' }));
-  return { id, updatedAt, url };
-}
-
-/** The gallery's pictures, newest first, each with its thumbnail ready to show. */
-async function loadGallery(pictures: ProfilePictures): Promise<GalleryLoadResult> {
-  const listed = await pictures.list('gallery');
-  if (!listed.ok) return { ok: false, items: [] };
-  const results = await Promise.all(
-    listed.value.map((summary) => readGalleryItem(pictures, summary.id, summary.updatedAt)),
-  );
-  return { ok: true, items: results.filter((item): item is GalleryItem => item !== null) };
+function includePicture(current: readonly PictureSummary[] | null, added: PictureSummary) {
+  return [...(current ?? []).filter(({ id }) => id !== added.id), added].toSorted(comparePictureSummaries);
 }
 
 /** The active profile's pictures. Pictures belong to a profile, so without one it goes to the start. */
 export default function PaintGallery() {
   const status = useSessionStatus();
+  const active = useActiveProfile();
   if (status === 'loading') return null;
   if (status !== 'ready') return <Navigate to='/' replace />;
-  return <GalleryScreen />;
+  return <GalleryScreen key={active?.id} />;
+}
+
+function SlowProgress() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const scope = createScope(kitScheduler);
+    scope.setTimeout(() => setSlow(true), PICTURE_CALL_DEADLINE_MS);
+    return () => scope.dispose();
+  }, []);
+  return slow ? <progress aria-label={t(strings.galleryTitle)} /> : null;
 }
 
 function GalleryScreen() {
+  const { list } = usePictures();
   const pictures = useBoundedPictures();
   const band = useBand();
   const audio = useAudio();
   const [muted, toggleMute] = useMute();
   const navigate = useNavigate();
   const requestParentGate = useRequestParentGate();
-  const [items, setItems] = useState<readonly GalleryItem[] | null>(null);
+  const [items, setItems] = useState<readonly PictureSummary[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [trashed, setTrashed] = useState<string | null>(null);
+  const [offer, setOffer] = useState<TrashOffer | null>(null);
   const [outputFailed, setOutputFailed] = useState(false);
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
+  const pending = useRef(new Set<string>());
+  const destinations = useRef(new Map<string, string>());
   const undo = useRef<TrashUndo | null>(null);
-  const urls = useRef<Set<string>>(new Set());
+  const undoButton = useRef<HTMLButtonElement>(null);
   const mounted = useRef(true);
-  const loadGen = useRef(0);
   const outputBusy = useRef(false);
 
-  const revokeAll = useCallback(() => {
-    for (const url of urls.current) URL.revokeObjectURL(url);
-    urls.current.clear();
-  }, []);
-
-  const show = useCallback(
-    (loaded: readonly GalleryItem[]) => {
-      revokeAll();
-      for (const item of loaded) urls.current.add(item.url);
-      setItems(loaded);
-    },
-    [revokeAll],
-  );
-
-  const refresh = useCallback(async () => {
-    const gen = ++loadGen.current;
-    const result = await loadGallery(pictures);
-    if (!mounted.current || gen !== loadGen.current) {
-      for (const item of result.items) URL.revokeObjectURL(item.url);
-      return;
-    }
-    setLoadFailed(!result.ok);
-    show(result.items);
-  }, [pictures, show]);
+  // Give slow writes feedback without abandoning their eventual answer.
+  const waiting = items === null || busy.size > 0 || offer?.restoring === true;
 
   useEffect(() => {
     mounted.current = true;
-    const created = createScope(kitScheduler);
+    const scope = createScope(kitScheduler);
     const trashUndo = new TrashUndo({
-      scope: created,
+      scope,
       undoMs: UNDO_DELETE_MS,
       purge: (id) => void pictures.purge(id),
-      onChange: setTrashed,
+      onChange: setOffer,
+      restore: async (id) => {
+        setOutputFailed(false);
+        const result = await pictures.restore(id);
+        if (scope.disposed) return false;
+        const restored = result.ok ? result.value : await findPicture(pictures, 'gallery', id);
+        if (scope.disposed) return false;
+        if (!restored) {
+          setOutputFailed(true);
+          void audio.speak(shellStrings.tryAgain);
+          return false;
+        }
+        setItems((current) => includePicture(current, restored));
+        audio.play('pop');
+        void audio.speak(strings.bringBack);
+        return true;
+      },
     });
     undo.current = trashUndo;
-    const gen = ++loadGen.current;
     void (async () => {
-      // A picture left in the trash by an earlier visit that never closed, such as a crash, has
-      // no way back on screen, so it goes now.
-      const leftOver = await pictures.list('trash');
-      if (leftOver.ok) for (const picture of leftOver.value) void pictures.purge(picture.id);
-      const result = await loadGallery(pictures);
-      if (mounted.current && gen === loadGen.current) {
-        setLoadFailed(!result.ok);
-        show(result.items);
-      } else {
-        for (const item of result.items) URL.revokeObjectURL(item.url);
-      }
+      // Session reads wait for this profile's writes before starting their deadline. A
+      // previous visit's late delete must land before we check for unacknowledged trash.
+      const [gallery, trash] = await Promise.all([list('gallery'), list('trash')]);
+      if (scope.disposed) return;
+      setLoadFailed(!gallery.ok || !trash.ok);
+      setItems(gallery.ok ? gallery.value : []);
+      if (trash.ok) for (const entry of trash.value) trashUndo.trashed(entry.id);
     })();
     return () => {
       mounted.current = false;
       trashUndo.close();
-      created.dispose();
-      revokeAll();
+      scope.dispose();
     };
-  }, [pictures, show, revokeAll]);
+  }, [list, pictures, audio]);
+
+  useEffect(() => {
+    const button = undoButton.current;
+    if (!offer || offer.restoring || !button) return undefined;
+    const scope = createScope(kitScheduler);
+    // A committed button may still be outside the viewport, under the parent gate, or in
+    // a background tab. Until it can actually be used, closing must leave the picture alone.
+    let onScreen = typeof IntersectionObserver === 'undefined';
+    const acknowledge = () => {
+      if (!onScreen || scope.disposed || document.hidden) return;
+      const covered = button.closest('[aria-hidden="true"], [inert]');
+      if (covered) {
+        const observer = new MutationObserver(() => {
+          observer.disconnect();
+          acknowledge();
+        });
+        observer.observe(covered, { attributes: true, attributeFilter: ['aria-hidden', 'inert'] });
+        scope.own(() => observer.disconnect());
+        return;
+      }
+      undo.current?.visible(offer);
+      if (offer.focus) button.focus();
+      void audio.speak(strings.pictureGone);
+      scope.dispose();
+    };
+    scope.listen(document, 'visibilitychange', acknowledge);
+    if (onScreen) acknowledge();
+    else {
+      const observer = new IntersectionObserver(([entry]) => {
+        onScreen = entry?.isIntersecting === true;
+        acknowledge();
+      });
+      observer.observe(button);
+      scope.own(() => observer.disconnect());
+    }
+    return () => scope.dispose();
+  }, [offer, audio]);
 
   const open = (id: string): void => {
     audio.play('open');
     void navigate({ to: PAINT_STUDIO_PATH, search: { picture: id } });
   };
 
-  const copy = async (id: string): Promise<void> => {
-    const result = await pictures.copy(id);
-    if (!result.ok || !mounted.current) return;
-    audio.play('snap');
-    void audio.speak(strings.copyPicture);
-    const added = await readGalleryItem(pictures, result.value.id, result.value.updatedAt);
-    if (!mounted.current) {
-      if (added !== null) URL.revokeObjectURL(added.url);
-      return;
-    }
-    if (added === null) {
-      await refresh();
-      return;
-    }
-    urls.current.add(added.url);
-    setItems((current) => (current === null ? [added] : [added, ...current]));
-  };
-
-  const trash = async (id: string): Promise<void> => {
-    const result = await pictures.trash(id);
-    if (!result.ok || !mounted.current) return;
-    audio.play('whoosh');
-    void audio.speak(strings.pictureGone);
-    undo.current?.trashed(id);
-    setItems((current) => {
-      if (current === null) return current;
-      const removed = current.find((item) => item.id === id);
-      if (removed !== undefined) {
-        URL.revokeObjectURL(removed.url);
-        urls.current.delete(removed.url);
+  const change = async (id: string, action: 'copy' | 'trash', focus = false): Promise<void> => {
+    if (pending.current.has(id)) return;
+    pending.current.add(id);
+    setBusy(new Set(pending.current));
+    setOutputFailed(false);
+    try {
+      if (action === 'copy') {
+        const destination = destinations.current.get(id) ?? newPictureId();
+        destinations.current.set(id, destination);
+        const result = await pictures.copy(id, destination);
+        if (!mounted.current) return;
+        const added = result.ok ? result.value : await findPicture(pictures, 'gallery', destination);
+        if (!mounted.current) return;
+        if (added) {
+          destinations.current.delete(id);
+          setItems((current) => includePicture(current, added));
+          audio.play('snap');
+          void audio.speak(strings.copyPicture);
+          return;
+        }
+      } else {
+        const result = await pictures.trash(id);
+        if (!mounted.current) return;
+        const deleted = result.ok || (await findPicture(pictures, 'trash', id));
+        if (!mounted.current) return;
+        if (deleted) {
+          audio.play('whoosh');
+          undo.current?.trashed(id, focus);
+          setItems((current) => current?.filter((item) => item.id !== id) ?? null);
+          return;
+        }
       }
-      return current.filter((item) => item.id !== id);
-    });
-  };
-
-  const bringBack = async (): Promise<void> => {
-    const id = undo.current?.beginBringBack() ?? null;
-    if (id === null) return;
-    const result = await pictures.restore(id);
-    if (!result.ok) {
-      undo.current?.cancelBringBack(id);
-      return;
+      setOutputFailed(true);
+      void audio.speak(shellStrings.tryAgain);
+    } finally {
+      pending.current.delete(id);
+      if (mounted.current) setBusy(new Set(pending.current));
     }
-    undo.current?.finishBringBack(id);
-    if (!mounted.current) return;
-    audio.play('pop');
-    void audio.speak(strings.bringBack);
-    const restored = await readGalleryItem(pictures, result.value.id, result.value.updatedAt);
-    if (!mounted.current) {
-      if (restored !== null) URL.revokeObjectURL(restored.url);
-      return;
-    }
-    if (restored === null) {
-      await refresh();
-      return;
-    }
-    urls.current.add(restored.url);
-    setItems((current) =>
-      current === null
-        ? [restored]
-        : [restored, ...current.filter((item) => item.id !== restored.id)].toSorted(
-            (a, b) => b.updatedAt - a.updatedAt,
-          ),
-    );
   };
 
   const output = async (id: string, reason: ParentGateReason): Promise<void> => {
@@ -252,15 +248,23 @@ function GalleryScreen() {
         }
       >
         <div className='wk-paint-gallery' data-band={band}>
-          {trashed !== null && (
+          {offer !== null && (
             <output className='wk-paint-undo-delete'>
               <span className='wk-reading-text'>{t(strings.pictureGone)}</span>
-              <button type='button' className='wk-button' data-variant='primary' onClick={() => void bringBack()}>
+              <button
+                type='button'
+                className='wk-button'
+                data-variant='primary'
+                ref={undoButton}
+                disabled={offer.restoring}
+                onClick={() => void undo.current?.bringBack(offer)}
+              >
                 <InterfaceIcon name='undo' />
                 <span className='wk-reading-text'>{t(strings.bringBack)}</span>
               </button>
             </output>
           )}
+          {waiting && <SlowProgress />}
           {outputFailed && <output className='wk-paint-problem'>{t(strings.outputFailed)}</output>}
           {loadFailed && <output className='wk-paint-problem'>{t(strings.galleryLoadFailed)}</output>}
           {!loadFailed && items !== null && items.length === 0 && (
@@ -288,20 +292,23 @@ function GalleryScreen() {
                       type='button'
                       className='wk-paint-card-open'
                       aria-label={openLabel}
+                      disabled={busy.has(item.id)}
                       onClick={() => open(item.id)}
                     >
-                      <img src={item.url} alt='' draggable={false} />
+                      <PictureThumbnail pictures={pictures} summary={item} />
                     </button>
                     <div className='wk-paint-card-actions'>
                       <IconButton
                         label={t(strings.copyPicture)}
                         icon={<EmojiPicture id='clipboard' />}
-                        onClick={() => void copy(item.id)}
+                        disabled={busy.has(item.id)}
+                        onClick={() => void change(item.id, 'copy')}
                       />
                       <IconButton
                         label={t(strings.deletePicture)}
                         icon={<EmojiPicture id='trash-can' />}
-                        onClick={() => void trash(item.id)}
+                        disabled={busy.has(item.id)}
+                        onClick={(event) => void change(item.id, 'trash', event.detail === 0)}
                       />
                       <span className='wk-paint-card-adult'>
                         <IconButton

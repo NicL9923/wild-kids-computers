@@ -60,7 +60,7 @@ async function drag(page: Page, pieceId: string, placeId: string): Promise<void>
 }
 
 forEachBand(activity.bands, (band) => {
-  test('click to place: picks up each food with a click and puts it in the basket with another', async () => {
+  test('@click-to-place picks up each food with a click and puts it in the basket with another', async () => {
     const { min } = range(band);
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: min });
     const { page } = launched;

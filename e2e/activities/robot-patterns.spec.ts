@@ -67,7 +67,7 @@ forEachBand(activity.bands, (band) => {
     await expect(screen(page)).toHaveAttribute('data-puzzle', stepOf('longLine').puzzle.id);
   });
 
-  test('click to place: finds the wrong arrow in the slide, takes it out, and places the right one', async () => {
+  test('@click-to-place finds the wrong arrow in the slide, takes it out, and places the right one', async () => {
     const { index, puzzle } = stepOf('fixTheSlide');
     const start = puzzle.startingProgram;
     if (start === undefined) throw new Error('A fix puzzle starts with a program');

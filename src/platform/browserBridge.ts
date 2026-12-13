@@ -12,6 +12,7 @@ import {
   assertStoredDocumentText,
   assertStoredPng,
   requireBoolean,
+  requireCopyId,
   requireDocumentName,
   requireDocumentText,
   requireExportFileStem,
@@ -352,12 +353,20 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
         return assertStoredPng(record.bytes, kind, picId).slice();
       },
 
-      async copy(profileId, id) {
+      async copy(profileId, id, destinationId = newId()) {
         const pid = requireSafeId(profileId, 'profileId');
         const picId = requireSafeId(id, 'id');
+        const copyId = requireCopyId(picId, destinationId);
+        // Check and create in the same transaction, even for concurrent retries from other tabs.
         const tx = await transaction([PICTURE_META, PICTURE_BLOBS], 'readwrite');
         const metaStore = tx.objectStore(PICTURE_META);
         const blobStore = tx.objectStore(PICTURE_BLOBS);
+        const existing = await request<PictureMetaRecord | undefined>(metaStore.get([pid, copyId]));
+        if (existing?.place === 'gallery') return toSummary(existing);
+        if (existing !== undefined) {
+          tx.abort();
+          throw new BridgeError('not-found', `Picture ${copyId} is in the trash.`);
+        }
         const source = await request<PictureMetaRecord | undefined>(metaStore.get([pid, picId]));
         if (source?.place !== 'gallery') {
           tx.abort();
@@ -373,11 +382,9 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
         }
         let png: Uint8Array;
         let thumb: Uint8Array | null;
-        let copyId: string;
         try {
           png = assertStoredPng(pngRecord.bytes, 'picture', picId);
           thumb = thumbRecord === undefined ? null : assertStoredPng(thumbRecord.bytes, 'thumbnail', picId);
-          copyId = requireSafeId(newId(), 'id');
         } catch (error) {
           tx.abort();
           throw error;
