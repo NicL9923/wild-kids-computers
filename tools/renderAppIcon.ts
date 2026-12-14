@@ -29,20 +29,21 @@ import {
 
 export const BUILD_DIR = 'build';
 export const SOURCE_HASH_FILE = path.join(BUILD_DIR, 'icon-source.sha256');
+export const IOS_ICON_FILE = path.join('ios', 'WildKids', 'Assets.xcassets', 'AppIcon.appiconset', 'AppIcon.png');
 
-async function draw(page: Page, svg: string, size: number, artworkScale: number): Promise<Buffer> {
+async function draw(page: Page, svg: string, size: number, artworkScale: number, opaque = false): Promise<Buffer> {
   const artwork = Math.round(size * artworkScale);
   const inset = (size - artwork) / 2;
   await page.setViewportSize({ width: size, height: size });
   await page.setContent(
-    `<!doctype html><html><body style="margin:0;background:transparent">
+    `<!doctype html><html><body style="margin:0;background:${opaque ? '#9fd2ea' : 'transparent'}">
       <img style="position:absolute;left:${inset}px;top:${inset}px;width:${artwork}px;height:${artwork}px"
         src="data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}">
     </body></html>`,
   );
   // The tools project has no DOM types, so the page code is a string.
   await page.waitForFunction('document.images[0]?.complete === true');
-  return page.screenshot({ omitBackground: true, clip: { x: 0, y: 0, width: size, height: size } });
+  return page.screenshot({ omitBackground: !opaque, clip: { x: 0, y: 0, width: size, height: size } });
 }
 
 if (import.meta.main) {
@@ -75,9 +76,16 @@ if (import.meta.main) {
     const mac = new Map<number, Uint8Array>();
     for (const size of MAC_SIZES) mac.set(size, await draw(page, sources.full, size, MAC_ARTWORK_SCALE));
     writeFileSync(path.join(BUILD_DIR, 'icon.icns'), encodeIcns(mac));
+
+    // iOS applies its own mask and rejects alpha channels in AppIcon PNGs.
+    const iosSvg = sources.full.replace(' clip-path="url(#tile)"', '');
+    if (iosSvg === sources.full) throw new Error('Expected clip-path="url(#tile)" in icon.svg');
+    const iosRgba = PNG.sync.read(await draw(page, iosSvg, 1024, 1, true));
+    mkdirSync(path.dirname(IOS_ICON_FILE), { recursive: true });
+    writeFileSync(IOS_ICON_FILE, PNG.sync.write(iosRgba, { colorType: 2 }));
   } finally {
     await browser.close();
   }
   writeFileSync(SOURCE_HASH_FILE, `${iconSourceHash(sources)}\n`);
-  console.log(`Wrote the app icon to ${BUILD_DIR}/.`);
+  console.log(`Wrote the app icon to ${BUILD_DIR}/ and ${IOS_ICON_FILE}.`);
 }

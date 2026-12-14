@@ -163,4 +163,11 @@ describe('the drawn icon in build/', () => {
     const sizes = Array.from({ length: count }, (_, index) => ico[6 + index * 16] || 256);
     expect(sizes).toEqual([...WINDOWS_SIZES]);
   });
+
+  it('has an opaque 1024 px iOS AppIcon PNG without an alpha channel', () => {
+    const iosIcon = readFileSync('ios/WildKids/Assets.xcassets/AppIcon.appiconset/AppIcon.png');
+    expect(pngSize(iosIcon)).toEqual({ width: 1024, height: 1024 });
+    // PNG IHDR byte 25 is colorType: 2 is RGB (no alpha channel, required by App Store Connect).
+    expect(iosIcon[25]).toBe(2);
+  });
 });

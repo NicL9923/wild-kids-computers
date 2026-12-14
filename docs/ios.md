@@ -35,7 +35,7 @@ derived="$HOME/scratch/WildKids-$(basename "$PWD")"
 diff -qr dist/touch "$derived/Build/Products/Debug-iphonesimulator/WildKids.app/touch"
 ```
 
-For a device or distribution build, use a signing team and a provisioned app ID on the signing Mac. The project defaults to `tech.wildflowers.wildkids.computers`. It has no distribution icon catalog or signing identity configured. Keep simulator signing overrides out of archives.
+For a device or distribution build, use a signing team and a provisioned app ID on the signing Mac. The project defaults to `tech.wildflowers.wildkids.computers`. It has no signing identity configured. Keep simulator signing overrides out of archives.
 
 ## Web contract
 
