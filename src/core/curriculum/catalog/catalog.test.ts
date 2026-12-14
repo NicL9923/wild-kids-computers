@@ -11,6 +11,8 @@ const topicIds = [
   'drawing',
   'coding',
   'geography',
+  'space',
+  'government',
   'money',
   'music',
   'time',
@@ -65,16 +67,28 @@ describe('field guide catalog', () => {
       id,
       icon,
       title: t(title),
-      lessons: lessons.map((lesson) => ({
-        id: lesson.id,
-        band: lesson.band,
-        title: t(lesson.title),
-        demo: t(lesson.demo),
-        question: t(lesson.question),
-        choices: lesson.choices.map(({ icon: picture, label }) => [picture, t(label)]),
-        answer: lesson.answer,
-        practice: t(lesson.practice),
-      })),
+      lessons: lessons.map((lesson) => {
+        const allow: Record<string, unknown> = {};
+        if (lesson.title.allow.length) allow.title = [...lesson.title.allow];
+        if (lesson.demo.allow.length) allow.demo = [...lesson.demo.allow];
+        if (lesson.question.allow.length) allow.question = [...lesson.question.allow];
+        if (lesson.practice.allow.length) allow.practice = [...lesson.practice.allow];
+        const choiceAllows = Object.fromEntries(
+          lesson.choices.flatMap(({ label }, index) => (label.allow.length ? [[String(index), [...label.allow]]] : [])),
+        );
+        if (Object.keys(choiceAllows).length) allow.choices = choiceAllows;
+        return {
+          id: lesson.id,
+          band: lesson.band,
+          title: t(lesson.title),
+          demo: t(lesson.demo),
+          question: t(lesson.question),
+          choices: lesson.choices.map(({ icon: picture, label }) => [picture, t(label)]),
+          answer: lesson.answer,
+          practice: t(lesson.practice),
+          ...(Object.keys(allow).length ? { allow } : {}),
+        };
+      }),
     }));
     expect(displayed).toEqual(topics);
   });
@@ -157,6 +171,23 @@ describe('authoring errors', () => {
     ['negative answer', { answer: -1 }, ['answer'], 'too_small'],
     ['fractional answer', { answer: 0.5 }, ['answer'], 'invalid_type'],
     ['answer past the last choice', { answer: 2 }, ['answer'], 'custom'],
+    ['empty allow map', { allow: {} }, ['allow'], 'custom'],
+    [
+      'empty allow choices alongside another allow field',
+      { allow: { demo: ['star'], choices: {} } },
+      ['allow', 'choices'],
+      'custom',
+    ],
+    ['empty allow list', { allow: { demo: [] } }, ['allow', 'demo'], 'too_small'],
+    ['unknown content rule', { allow: { demo: ['not-a-rule'] } }, ['allow', 'demo', 0], 'custom'],
+    ['duplicate content rule', { allow: { demo: ['star', 'star'] } }, ['allow', 'demo'], 'custom'],
+    ['allow choice index past last choice', { allow: { choices: { '2': ['star'] } } }, ['allow', 'choices'], 'custom'],
+    [
+      'non-numeric allow choice key',
+      { allow: { choices: { first: ['star'] } } },
+      ['allow', 'choices', 'first'],
+      'invalid_key',
+    ],
   ] as const)('rejects %s', (_case, change, path, code) => {
     const lessons = [{ ...example.lessons[0], ...change }, ...example.lessons.slice(1)];
     const result = catalogSchema.safeParse([{ ...example, lessons }]);

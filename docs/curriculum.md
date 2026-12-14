@@ -22,9 +22,11 @@ Open **Field guide** at the lower left of the desktop meadow. On a phone or tabl
 | ---------------- | ------------------------------------------------------------------------------------------------------------ |
 | Anatomy          | Hear with your ears, then explore the skeleton, muscles and organs in older bands.                           |
 | Careers          | Follow the path from animal helper to vet to large animal vet, or join a bakery team.                        |
-| Drawing          | Find an outline and explore shade. Each of the 16 topics has its own coloring page.                          |
+| Drawing          | Find an outline and explore shade. Each of the 18 topics has its own coloring page.                          |
 | Coding           | Tap or drag arrows into a program. Run it, edit a step and take the bee around rocks.                        |
-| Geography        | Read picture maps, directions and scale.                                                                     |
+| Geography        | Read maps, keys and scale, then explore continents, oceans, landforms, climate and borders.                  |
+| Space            | Explore day and night, the Moon, our solar system, gravity, galaxies and space exploration.                  |
+| Government       | Learn shared rules, voting, town services, elections, branches of government and compromise.                 |
 | Money            | Count, set money aside and choose what fits a budget.                                                        |
 | Music            | Edit a sequence of sounds, silences or notes, then hear it back.                                             |
 | Time             | Move both hands of an analog clock in linked steps, including half and quarter hours.                        |
@@ -45,7 +47,7 @@ Both entries import the same source package, without a second npm install. The p
 
 To color a shape, tap it or use Tab and Enter. Drag for a freehand stroke. The brush button also lets you click once to begin a line, move the mouse and click again to finish. Undo steps back through the current visit, then removes saved lines in reverse order. Use the zoom buttons or pinch with two fingers.
 
-The session saves a versioned `field-guide` activity document for each child through the existing bridge. The 16 vector pages store fill colors and brush lines, with up to 256 strokes and 4,800 sampled positions per page to stay inside the document budget. These drawings travel in the guide snapshot. The separate desktop paint studio's PNG gallery stays local.
+The session saves a versioned `field-guide` activity document for each child through the existing bridge. The 18 vector pages store fill colors and brush lines, with up to 256 strokes and 4,800 sampled positions per page to stay inside the document budget. These drawings travel in the guide snapshot. The separate desktop paint studio's PNG gallery stays local.
 
 The parent action **Test local sync** creates a temporary replica for that guide visit. The same exchange runs on reconnect until the guide closes. The profile and journal persist independently on the device. The replica never contacts another device. The tests exercise two independent clients with a common adapter.
 

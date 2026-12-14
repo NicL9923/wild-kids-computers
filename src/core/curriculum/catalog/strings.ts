@@ -1,5 +1,6 @@
 import type { z } from 'zod';
-import { defineStrings } from '../../strings/defineStrings.ts';
+import type { ContentRuleId } from '../../strings/contentRules.ts';
+import { defineStrings, type StringSpec } from '../../strings/defineStrings.ts';
 import { catalogSchema } from './schema.ts';
 
 // IDs belong to saved progress. Keep them stable when editing a lesson or changing its order.
@@ -283,6 +284,268 @@ export const topics = catalogSchema.parse([
         ],
         answer: 1,
         practice: 'Make a map where each square is ten steps. Mark two landmarks and estimate the walk between them.',
+      },
+      {
+        id: 'land-and-water-band-3-5',
+        band: 'band-3-5',
+        title: 'Land and water',
+        demo: 'Earth has big areas of land and huge oceans of water. On a globe, blue shows water and green or brown shows land.',
+        question: 'What does blue show on a globe?',
+        choices: [
+          ['🌳', 'Land'],
+          ['🌊', 'Water'],
+        ],
+        answer: 1,
+        practice: 'Look at a globe or a world map with a grown-up. Touch an ocean and touch a piece of land.',
+      },
+      {
+        id: 'warm-and-snowy-places-band-3-5',
+        band: 'band-3-5',
+        title: 'Warm and snowy places',
+        demo: 'Some parts of the world stay snowy and icy all year. Other parts stay warm and sunny with leafy trees.',
+        question: 'Which place stays icy and snowy?',
+        choices: [
+          ['🐧', 'An icy pole'],
+          ['🌴', 'A warm beach'],
+        ],
+        answer: 0,
+        practice: 'With a grown-up, draw a snowy place on one side of a page and a warm sunny place on the other.',
+      },
+      {
+        id: 'continents-and-oceans-band-6-8',
+        band: 'band-6-8',
+        title: 'Continents and oceans',
+        demo: 'Earth has seven huge areas of land called continents, such as Africa and Asia. Five giant oceans connect all around them.',
+        question: 'What is a huge area of land like Africa called?',
+        choices: [
+          ['🌊', 'An ocean'],
+          ['🌍', 'A continent'],
+        ],
+        answer: 1,
+        practice:
+          'Trace a world map with a grown-up. Count the seven continents together and find the one where you live.',
+      },
+      {
+        id: 'landforms-band-6-8',
+        band: 'band-6-8',
+        title: 'Mountains, rivers and islands',
+        demo: 'Land takes different shapes around the world. A river is fresh water flowing toward the sea, and an island is land surrounded by water.',
+        question: 'Which landform has water all the way around it?',
+        choices: [
+          ['🏝️', 'An island'],
+          ['⛰️', 'A mountain'],
+        ],
+        answer: 0,
+        practice: 'Shape an island, a mountain and a river out of clay, sand or paper. Name each landform for someone.',
+      },
+      {
+        id: 'equator-and-climate-band-9-12',
+        band: 'band-9-12',
+        title: 'Equator and climate',
+        demo: 'The equator is an imaginary line around the middle of Earth. Places near the equator receive direct sunlight and stay warm, while places near the poles stay much colder.',
+        question: 'Which region receives more direct sunlight during the year?',
+        choices: [
+          ['❄️', 'Near the poles'],
+          ['☀️', 'Near the equator'],
+        ],
+        answer: 1,
+        practice:
+          'Find the equator on a world map or globe. Name two countries it passes through and compare them with a country near a pole.',
+      },
+      {
+        id: 'countries-and-borders-band-9-12',
+        band: 'band-9-12',
+        title: 'Countries and borders',
+        demo: 'World maps show nearly two hundred countries separated by borders. Some borders follow rivers or mountain ranges, while others are lines agreed on by treaties.',
+        question: 'What natural feature often forms a border between two countries?',
+        choices: [
+          ['🏞️', 'A river'],
+          ['☁️', 'A cloud'],
+        ],
+        answer: 0,
+        practice:
+          'Pick a country on a world map. List its neighbors, its capital city and any oceans or mountains it touches.',
+      },
+    ],
+  },
+  {
+    id: 'space',
+    title: 'Space',
+    icon: '🪐',
+    lessons: [
+      {
+        id: 'day-and-night-band-3-5',
+        band: 'band-3-5',
+        title: 'Day and night',
+        demo: 'Earth spins slowly around and around. The side facing the Sun has daytime. The side turned away has nighttime.',
+        question: 'What shines on Earth to make daytime?',
+        choices: [
+          ['☀️', 'The Sun'],
+          ['🌙', 'The Moon'],
+        ],
+        answer: 0,
+        practice:
+          'In a dim room with a grown-up, shine a flashlight on a ball and slowly turn the ball to see day and night.',
+      },
+      {
+        id: 'earth-and-moon-band-3-5',
+        band: 'band-3-5',
+        title: 'Our Moon',
+        demo: 'The Moon travels in a big circle around Earth. It does not make its own light. Sunlight bounces off the Moon so we can see it in the sky.',
+        question: 'What travels around Earth?',
+        choices: [
+          ['🏔️', 'A mountain'],
+          ['🌕', 'The Moon'],
+        ],
+        answer: 1,
+        practice: 'Look at the Moon with a grown-up on a clear evening. Draw the shape you see.',
+      },
+      {
+        id: 'solar-system-band-6-8',
+        band: 'band-6-8',
+        title: 'Our solar system',
+        demo: 'Our Sun is a star at the center of the solar system. Eight planets orbit the Sun, including rocky worlds like Earth and Mars and giant gas worlds like Jupiter and Saturn.',
+        question: 'Which object sits at the center of our solar system?',
+        choices: [
+          ['☀️', 'The Sun'],
+          ['🪐', 'Saturn'],
+        ],
+        answer: 0,
+        practice: 'Draw the Sun and all eight planets in order from Mercury to Neptune. Mark where Earth sits.',
+        allow: { demo: ['star'] },
+      },
+      {
+        id: 'gravity-and-orbits-band-6-8',
+        band: 'band-6-8',
+        title: 'Gravity and orbits',
+        demo: 'Gravity is an invisible pull between objects with mass. Earth pulls us gently toward the ground, and the Sun pulls on the planets to keep them moving in curved paths called orbits.',
+        question: 'What invisible pull keeps planets orbiting the Sun?',
+        choices: [
+          ['💨', 'Wind'],
+          ['⬇️', 'Gravity'],
+        ],
+        answer: 1,
+        practice:
+          'Drop a crumpled paper ball and a flat sheet from the same height with a grown-up. Talk about gravity and air.',
+      },
+      {
+        id: 'stars-and-galaxies-band-9-12',
+        band: 'band-9-12',
+        title: 'Stars and galaxies',
+        demo: 'Stars are giant glowing spheres of hot gas. Billions of stars gather in huge systems called galaxies, and our solar system orbits inside the Milky Way galaxy.',
+        question: 'What is a giant system of billions of stars called?',
+        choices: [
+          ['🪐', 'A planet'],
+          ['🌌', 'A galaxy'],
+        ],
+        answer: 1,
+        practice:
+          'Sketch a spiral galaxy and mark a spot far from the center for our solar system. Write two questions you have about deep space.',
+        allow: { title: ['star'], demo: ['star'], question: ['star'] },
+      },
+      {
+        id: 'exploring-space-band-9-12',
+        band: 'band-9-12',
+        title: 'Exploring space',
+        demo: 'Astronomers study distant worlds with telescopes that gather light. Closer to home, robotic rovers and probes travel to planets like Mars to test rocks and radio data back to Earth.',
+        question: 'Which tool lands on Mars to test rocks up close?',
+        choices: [
+          ['🤖', 'A robotic rover'],
+          ['🔭', 'A telescope on Earth'],
+        ],
+        answer: 0,
+        practice:
+          'Design a rover for a rocky planet or icy moon. Draw its wheels, power source and one science instrument.',
+      },
+    ],
+  },
+  {
+    id: 'government',
+    title: 'Government',
+    icon: '🏛️',
+    lessons: [
+      {
+        id: 'shared-rules-band-3-5',
+        band: 'band-3-5',
+        title: 'Rules keep us safe',
+        demo: 'A group makes rules so everyone can stay safe and fair. Cars stop at a red light so people can cross the street.',
+        question: 'Why do cars stop at a red light?',
+        choices: [
+          ['🚶', 'So people can cross safely'],
+          ['🎈', 'To blow up balloons'],
+        ],
+        answer: 0,
+        practice: 'Talk with a grown-up about one rule in your home or park and how it helps everyone.',
+      },
+      {
+        id: 'voting-together-band-3-5',
+        band: 'band-3-5',
+        title: 'Voting together',
+        demo: 'Our group wants to pick one story. Each person raises a hand to vote. The choice with the most votes is picked.',
+        question: 'How does each person share their choice in a vote?',
+        choices: [
+          ['🙈', 'By hiding'],
+          ['✋', 'By raising a hand'],
+        ],
+        answer: 1,
+        practice: 'Hold a pretend family vote between two snacks or games. Count every vote together.',
+      },
+      {
+        id: 'community-services-band-6-8',
+        band: 'band-6-8',
+        title: 'How a town works',
+        demo: 'A local government cares for shared places like parks, roads, libraries and fire stations. Grown-ups pay taxes together to help fund these services.',
+        question: 'Which place is cared for by a town for everyone to share?',
+        choices: [
+          ['📚', 'A public library'],
+          ['🧸', 'One private toy box'],
+        ],
+        answer: 0,
+        practice:
+          'On a walk or from memory, draw three shared places in your community, such as a park, road or library.',
+      },
+      {
+        id: 'choosing-leaders-band-6-8',
+        band: 'band-6-8',
+        title: 'Elections and leaders',
+        demo: 'In a democracy, citizens vote in elections to choose leaders called representatives. Those leaders listen to their community and help make fair laws.',
+        question: 'How do citizens choose representatives in a democracy?',
+        choices: [
+          ['🎲', 'By rolling dice'],
+          ['🗳️', 'By voting in an election'],
+        ],
+        answer: 1,
+        practice:
+          'Write one idea that would improve your school or neighborhood. Practice sharing it clearly with a grown-up.',
+      },
+      {
+        id: 'branches-of-government-band-9-12',
+        band: 'band-9-12',
+        title: 'Branches of government',
+        demo: 'Many constitutional governments split power into three branches so no single group controls everything. Lawmakers write laws, leaders carry them out, and courts decide whether laws are followed fairly.',
+        question: 'Which branch decides whether a law was followed fairly in a dispute?',
+        choices: [
+          ['⚖️', 'The courts'],
+          ['📜', 'The lawmakers'],
+        ],
+        answer: 0,
+        practice:
+          'Draw three columns for lawmakers, leaders and courts. Write one job under each and explain why sharing power matters.',
+      },
+      {
+        id: 'debate-and-compromise-band-9-12',
+        band: 'band-9-12',
+        title: 'Politics and compromise',
+        demo: "Politics is how people with different views decide what a community should do. Citizens debate ideas, petition leaders and look for compromises that protect every person's basic rights.",
+        question:
+          'One group wants a quiet garden and another wants a playground in the same park. Which step is a compromise?',
+        choices: [
+          ['🚫', 'Close the whole park'],
+          ['🤝', 'Build both in separate areas'],
+        ],
+        answer: 1,
+        practice:
+          'Pick a shared space like a park or classroom. List two different views people might have and design a fair compromise.',
       },
     ],
   },
@@ -1202,16 +1465,20 @@ export const topics = catalogSchema.parse([
 ] satisfies z.input<typeof catalogSchema>);
 
 // Flatten the lesson copy for the voice registry. Equal speech shares a single clip.
-const specs: Record<string, { text: string }> = {};
+function spec(text: string, allow?: readonly ContentRuleId[]): StringSpec {
+  return allow ? { text, allow } : { text };
+}
+
+const specs: Record<string, StringSpec> = {};
 for (const topic of topics) {
   specs[topic.id] = { text: topic.title };
   for (const lesson of topic.lessons) {
-    specs[lesson.id] = { text: lesson.title };
-    specs[`${lesson.id}_demo`] = { text: lesson.demo };
-    specs[`${lesson.id}_question`] = { text: lesson.question };
-    specs[`${lesson.id}_practice`] = { text: lesson.practice };
+    specs[lesson.id] = spec(lesson.title, lesson.allow?.title);
+    specs[`${lesson.id}_demo`] = spec(lesson.demo, lesson.allow?.demo);
+    specs[`${lesson.id}_question`] = spec(lesson.question, lesson.allow?.question);
+    specs[`${lesson.id}_practice`] = spec(lesson.practice, lesson.allow?.practice);
     lesson.choices.forEach(([, text], index) => {
-      specs[`${lesson.id}_${index}`] = { text };
+      specs[`${lesson.id}_${index}`] = spec(text, lesson.allow?.choices?.[String(index)]);
     });
   }
 }
