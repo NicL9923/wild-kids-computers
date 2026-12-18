@@ -43,13 +43,16 @@ export type ProgramIssue =
   | { readonly reason: 'recursion'; readonly cycle: readonly DefinitionName[] }
   | { readonly reason: 'too-many-blocks'; readonly limit: number };
 
+declare const validProgramBrand: unique symbol;
+
 /**
  * A program that passed validateProgram, frozen so it cannot change afterwards. The interpreter
  * takes only this type, so it never meets an unknown block, a call to a missing definition, or
- * recursion. The private constructor means validation is the only way to make one.
+ * recursion. The private constructor and module-private brand mean validation is the only way
+ * to make one.
  */
 export class ValidProgram implements Program {
-  declare private readonly validated: true;
+  declare readonly [validProgramBrand]: true;
   readonly blocks: readonly Block[];
   readonly definitions: readonly Definition[];
 
