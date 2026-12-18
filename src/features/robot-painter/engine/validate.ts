@@ -52,7 +52,7 @@ declare const validProgramBrand: unique symbol;
  * to make one.
  */
 export class ValidProgram implements Program {
-  declare readonly [validProgramBrand]: true;
+  declare private readonly [validProgramBrand]: true;
   readonly blocks: readonly Block[];
   readonly definitions: readonly Definition[];
 
