@@ -23,7 +23,7 @@ export function findNodePinProblems(input: {
   const problems: string[] = [];
   const pinned = input.nodeVersionFile.trim();
   if (!/^\d+\.\d+\.\d+$/.test(pinned)) {
-    problems.push(`.node-version must hold one exact version such as 26.13.0, found "${pinned}".`);
+    problems.push(`.node-version must hold one exact version such as 26.15.1, found "${pinned}".`);
   }
 
   const engine = pkg.engines?.node;

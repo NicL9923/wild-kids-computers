@@ -11,14 +11,14 @@ function input(
 ) {
   const typesNode = 'typesNode' in change ? change.typesNode : '26.6.12';
   return {
-    nodeVersionFile: change.nodeVersionFile ?? '26.13.0\n',
+    nodeVersionFile: change.nodeVersionFile ?? '26.15.1\n',
     packageJson: {
-      engines: 'engines' in change ? change.engines : { node: '26.13.0' },
+      engines: 'engines' in change ? change.engines : { node: '26.15.1' },
       devDependencies: typesNode === undefined ? {} : { '@types/node': typesNode },
     },
     subPackages: change.subPackages ?? [
-      { path: 'tools/emoji/package.json', packageJson: { engines: { node: '26.13.0' } } },
-      { path: 'tools/voice/package.json', packageJson: { engines: { node: '26.13.0' } } },
+      { path: 'tools/emoji/package.json', packageJson: { engines: { node: '26.15.1' } } },
+      { path: 'tools/voice/package.json', packageJson: { engines: { node: '26.15.1' } } },
     ],
   };
 }
@@ -45,6 +45,6 @@ describe('findNodePinProblems', () => {
   });
 
   it('rejects a package.json whose engines field is not an object', () => {
-    expect(() => findNodePinProblems(input({ engines: '26.13.0' }))).toThrow(/engines/);
+    expect(() => findNodePinProblems(input({ engines: '26.15.1' }))).toThrow(/engines/);
   });
 });
