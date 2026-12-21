@@ -13,6 +13,7 @@ import { documentNames, type DocumentName } from '../../core/platform/names.ts';
 import type { FakeBridge } from '../session/testing/fakeBridge.ts';
 import { strings as gateStrings } from '../parent-gate/strings.ts';
 import { strings as cornerStrings } from '../parent-corner/strings.ts';
+import { strings as guideStrings } from '../../features/field-guide/strings.ts';
 
 afterEach(cleanup);
 
@@ -165,5 +166,29 @@ describe('home map', () => {
     fireEvent.click(mute);
     expect(mute.getAttribute('aria-pressed')).toBe('true');
     expect(harness.store.getSnapshot().settings.muted).toBe(true);
+  });
+
+  it('exposes a main landmark containing the map and a header landmark for the top bar', async () => {
+    await renderShell('/home', { documents: savedProfiles([FOX], FOX.id) });
+    const map = await screen.findByRole('navigation', { name: homeStrings.title.text });
+    const main = screen.getByRole('main');
+    expect(main.contains(map)).toBe(true);
+    const header = screen.getByRole('banner');
+    expect(header.contains(screen.getByRole('button', { name: shellStrings.mute.text }))).toBe(true);
+  });
+
+  it('speaks the Field Guide label once across hover and focus and scales its icon', async () => {
+    const harness = await renderShell('/home', { documents: savedProfiles([FOX], FOX.id) });
+    const guide = await screen.findByRole('button', { name: guideStrings.title.text });
+    expect(guide.querySelector('svg')?.classList.contains('wk-lucide')).toBe(true);
+
+    fireEvent.pointerEnter(guide);
+    fireEvent.focus(guide);
+    expect(harness.spoken().filter((id) => id === guideStrings.title.id)).toHaveLength(1);
+
+    fireEvent.pointerLeave(guide);
+    fireEvent.blur(guide);
+    fireEvent.pointerEnter(guide);
+    expect(harness.spoken().filter((id) => id === guideStrings.title.id)).toHaveLength(2);
   });
 });

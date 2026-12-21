@@ -98,4 +98,84 @@ describe('the jigsaw picture', () => {
     expect(result.current).toMatchObject({ status: 'ready', from: 'scene' });
     expect(madeUrls).not.toHaveBeenCalled();
   });
+
+  it.each([0, 0.5])(
+    'picks the fit painting when the gallery has one blank and one fit painting (pick=%s)',
+    async (pick) => {
+      const timers = createManualScheduler({ wall: 0 });
+      const blank = new Uint8ClampedArray(THUMB.width * THUMB.height * 4).fill(255);
+      const fitBytes = new Uint8Array([9, 8, 7]);
+      const blankBytes = new Uint8Array([1, 2, 3]);
+      vi.stubGlobal(
+        'OffscreenCanvas',
+        class {
+          readonly width: number;
+          readonly height: number;
+          private isFit = false;
+          constructor(width: number, height: number) {
+            this.width = width;
+            this.height = height;
+          }
+          getContext() {
+            return {
+              drawImage: (bitmap: { id?: string }) => {
+                this.isFit = bitmap.id === 'fit';
+              },
+              getImageData: () => ({ data: this.isFit ? noise() : blank }),
+            };
+          }
+        },
+      );
+      let lastThumbId = 'blank';
+      vi.stubGlobal('createImageBitmap', () => Promise.resolve({ ...THUMB, id: lastThumbId, close: () => undefined }));
+      const readFull: string[] = [];
+      const pictures = {
+        list: () =>
+          Promise.resolve<BridgeResult<PictureSummary[]>>({
+            ok: true,
+            value: [
+              { id: 'blank', updatedAt: 1 },
+              { id: 'fit', updatedAt: 2 },
+            ],
+          }),
+        read: (id: string, kind: 'thumbnail' | 'picture') => {
+          if (kind === 'thumbnail') lastThumbId = id;
+          if (kind === 'picture') readFull.push(id);
+          return Promise.resolve<BridgeResult<Uint8Array>>({ ok: true, value: id === 'fit' ? fitBytes : blankBytes });
+        },
+      };
+      const pickLevel: JigsawLevel = { ...level, gallery: pick };
+      const { result } = renderHook(() => useJigsawPicture({ pictures }, pickLevel, timers));
+      await flush();
+      expect(result.current).toMatchObject({ status: 'ready', from: 'gallery' });
+      expect(readFull).toEqual(['fit']);
+    },
+  );
+
+  it('closes the decoded bitmap even when the canvas has no 2D context', async () => {
+    const timers = createManualScheduler({ wall: 0 });
+    const close = vi.fn<() => void>();
+    vi.stubGlobal('createImageBitmap', () => Promise.resolve({ ...THUMB, close }));
+    vi.stubGlobal(
+      'OffscreenCanvas',
+      class {
+        readonly width: number;
+        readonly height: number;
+        constructor(width: number, height: number) {
+          this.width = width;
+          this.height = height;
+        }
+        getContext() {
+          return null;
+        }
+      },
+    );
+    const gallery = slowGallery();
+    const { result } = renderHook(() => useJigsawPicture({ pictures: gallery.pictures }, level, timers));
+    await flush();
+    gallery.answer(listed);
+    await flush();
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(result.current).toMatchObject({ status: 'ready', from: 'scene' });
+  });
 });

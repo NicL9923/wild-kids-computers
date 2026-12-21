@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BANDS, type Band } from '../../bands.ts';
 import { t } from '../../strings/defineStrings.ts';
+import { FIELD_GUIDE_GLYPHS, isCatalogIconId, isEmojiId } from './icons.ts';
 import { modules } from './index.ts';
 import { catalogSchema } from './schema.ts';
 import { strings, topics } from './strings.ts';
@@ -92,13 +93,25 @@ describe('field guide catalog', () => {
     }));
     expect(displayed).toEqual(topics);
   });
+  it('keeps glyph IDs disjoint from bundled emoji IDs and uses only valid catalog icons', () => {
+    const overlapping = FIELD_GUIDE_GLYPHS.filter((glyph) => isEmojiId(glyph));
+    expect(overlapping).toEqual([]);
+    for (const topic of modules) {
+      expect(isCatalogIconId(topic.icon)).toBe(true);
+      for (const lesson of topic.lessons) {
+        for (const choice of lesson.choices) {
+          expect(isCatalogIconId(choice.icon)).toBe(true);
+        }
+      }
+    }
+  });
 });
 
 describe('authoring errors', () => {
   const example = {
     id: 'example',
     title: 'Example',
-    icon: '🗺️',
+    icon: 'map',
     lessons: BANDS.map((band) => ({
       id: `lesson-${band}`,
       band,
@@ -106,8 +119,8 @@ describe('authoring errors', () => {
       demo: 'A duck quacks.',
       question: 'Who quacks?',
       choices: [
-        ['🐶', 'Dog'],
-        ['🦆', 'Duck'],
+        ['dog', 'Dog'],
+        ['duck', 'Duck'],
       ],
       answer: 1,
       practice: 'Draw a duck.',
@@ -118,8 +131,10 @@ describe('authoring errors', () => {
     ['missing catalog', null, [], 'invalid_type'],
     ['empty catalog', [], [], 'too_small'],
     ['bad topic ID', [{ ...example, id: 'Bad ID' }], [0, 'id'], 'custom'],
-    ['two pictures', [{ ...example, icon: '🐶🦆' }], [0, 'icon'], 'invalid_format'],
-    ['plain text for a picture', [{ ...example, icon: 'd' }], [0, 'icon'], 'invalid_format'],
+    ['raw unicode emoji', [{ ...example, icon: '🗺️' }], [0, 'icon'], 'custom'],
+    ['two pictures', [{ ...example, icon: '🐶🦆' }], [0, 'icon'], 'custom'],
+    ['unknown icon ID', [{ ...example, icon: 'not-a-bundled-icon' }], [0, 'icon'], 'custom'],
+    ['plain text for a picture', [{ ...example, icon: 'd' }], [0, 'icon'], 'custom'],
     ['missing age band', [{ ...example, lessons: example.lessons.slice(1) }], [0, 'lessons'], 'custom'],
     ['duplicate topic', [example, example], [1, 'id'], 'custom'],
     ['reused lesson in another topic', [example, { ...example, id: 'other' }], [1, 'lessons', 0, 'id'], 'custom'],
@@ -138,20 +153,42 @@ describe('authoring errors', () => {
       'blank label',
       {
         choices: [
-          ['🦆', ' '],
-          ['🐶', 'Dog'],
+          ['duck', ' '],
+          ['dog', 'Dog'],
         ],
       },
       ['choices', 0, 1],
       'too_small',
     ],
-    ['one choice', { choices: [['🦆', 'Duck']], answer: 0 }, ['choices'], 'too_small'],
+    [
+      'raw unicode choice icon',
+      {
+        choices: [
+          ['🦆', 'Duck'],
+          ['dog', 'Dog'],
+        ],
+      },
+      ['choices', 0, 0],
+      'custom',
+    ],
+    [
+      'unknown choice icon',
+      {
+        choices: [
+          ['unknown-icon', 'Duck'],
+          ['dog', 'Dog'],
+        ],
+      },
+      ['choices', 0, 0],
+      'custom',
+    ],
+    ['one choice', { choices: [['duck', 'Duck']], answer: 0 }, ['choices'], 'too_small'],
     [
       'same picture',
       {
         choices: [
-          ['🐶', 'Dog'],
-          ['🐶', 'Puppy'],
+          ['dog', 'Dog'],
+          ['dog', 'Puppy'],
         ],
       },
       ['choices'],
@@ -161,8 +198,8 @@ describe('authoring errors', () => {
       'same spoken label',
       {
         choices: [
-          ['🦆', 'Duck'],
-          ['🐶', ' duck '],
+          ['duck', 'Duck'],
+          ['dog', ' duck '],
         ],
       },
       ['choices'],

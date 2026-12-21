@@ -236,4 +236,89 @@ describe('field guide labs', () => {
     click(strings.hour);
     expect(time()).toBe('1:15');
   });
+
+  it('speaks Time controls on focus and deduplicates pointermove followed by focus', () => {
+    const { speak } = open('time', 'band-9-12');
+    speak.mockClear();
+    const half = button(strings.half);
+    fireEvent.pointerMove(half, { pointerType: 'mouse' });
+    fireEvent.focus(half);
+    expect(speak).toHaveBeenCalledTimes(1);
+    expect(speak).toHaveBeenLastCalledWith(strings.half);
+
+    fireEvent.focus(button(strings.quarter));
+    expect(speak).toHaveBeenLastCalledWith(strings.quarter);
+    fireEvent.focus(button(strings.hour));
+    expect(speak).toHaveBeenLastCalledWith(strings.hour);
+    fireEvent.focus(button(strings.back));
+    expect(speak).toHaveBeenLastCalledWith(strings.back);
+    fireEvent.focus(button(strings.nextTime));
+    expect(speak).toHaveBeenLastCalledWith(strings.nextTime);
+    click(strings.half);
+    fireEvent.focus(button(strings.reset));
+    expect(speak).toHaveBeenLastCalledWith(strings.reset);
+  });
+
+  it('speaks Coding controls on focus/hover and keeps keyboard carry blur working', () => {
+    const { speak } = open('coding', 'band-6-8');
+    speak.mockClear();
+    const right = button(strings.right);
+    fireEvent.pointerMove(right, { pointerType: 'mouse' });
+    fireEvent.focus(right);
+    expect(speak).toHaveBeenCalledTimes(1);
+    expect(speak).toHaveBeenLastCalledWith(strings.right);
+
+    fireEvent.focus(button(strings.left));
+    expect(speak).toHaveBeenLastCalledWith(strings.left);
+    fireEvent.focus(button(strings.up));
+    expect(speak).toHaveBeenLastCalledWith(strings.up);
+    fireEvent.focus(button(strings.down));
+    expect(speak).toHaveBeenLastCalledWith(strings.down);
+
+    click(strings.right);
+    fireEvent.focus(button(strings.run));
+    expect(speak).toHaveBeenLastCalledWith(strings.run);
+    fireEvent.focus(button(strings.clear));
+    expect(speak).toHaveBeenLastCalledWith(strings.clear);
+    fireEvent.focus(screen.getByRole('button', { name: `${strings.remove.text} 1 ${strings.right.text}` }));
+    expect(speak).toHaveBeenLastCalledWith(strings.remove);
+  });
+
+  it('speaks Motion and Music controls on focus/hover and stays silent when muted', () => {
+    const motion = open('motion', 'band-9-12');
+    motion.speak.mockClear();
+    const clap = button(strings.clap);
+    fireEvent.pointerMove(clap, { pointerType: 'mouse' });
+    fireEvent.focus(clap);
+    expect(motion.speak).toHaveBeenCalledTimes(1);
+    expect(motion.speak).toHaveBeenLastCalledWith(strings.clap);
+    fireEvent.focus(button(strings.pointLeft));
+    expect(motion.speak).toHaveBeenLastCalledWith(strings.pointLeft);
+    fireEvent.focus(button(strings.pointRight));
+    expect(motion.speak).toHaveBeenLastCalledWith(strings.pointRight);
+    fireEvent.focus(button(strings.pointUp));
+    expect(motion.speak).toHaveBeenLastCalledWith(strings.pointUp);
+    motion.unmount();
+
+    const music = open('music', 'band-3-5');
+    music.speak.mockClear();
+    const rhythm = button(strings.rhythm);
+    fireEvent.pointerMove(rhythm, { pointerType: 'mouse' });
+    fireEvent.focus(rhythm);
+    expect(music.speak).toHaveBeenCalledTimes(1);
+    expect(music.speak).toHaveBeenLastCalledWith(strings.rhythm);
+    fireEvent.focus(button(strings.melody));
+    expect(music.speak).toHaveBeenLastCalledWith(strings.melody);
+    fireEvent.focus(button(strings.play));
+    expect(music.speak).toHaveBeenLastCalledWith(strings.play);
+    fireEvent.focus(screen.getByRole('button', { name: `${strings.beat.text} 1 ${strings.drum.text}` }));
+    expect(music.speak).toHaveBeenLastCalledWith(strings.drum);
+    fireEvent.focus(screen.getByRole('button', { name: `${strings.beat.text} 2 ${strings.rest.text}` }));
+    expect(music.speak).toHaveBeenLastCalledWith(strings.rest);
+
+    music.rerender(<Lab {...music.props} muted />);
+    music.speak.mockClear();
+    fireEvent.focus(button(strings.melody));
+    expect(music.speak).not.toHaveBeenCalled();
+  });
 });

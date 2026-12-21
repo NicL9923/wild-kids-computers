@@ -15,6 +15,7 @@ export default defineTip({
     const radius = dab.size / 2;
     const { r, g, b, a } = dab.color;
     forEachInDisc(dab.x, dab.y, radius, (x, y, distance) => {
+      if (distance >= radius + 0.5 || canvas.coverageAt(x, y) === 255) return;
       const grain = valueNoise(x, y, 3, 11) * 0.65 + hash2(x, y, 12) * 0.35;
       const amount = clamp((grain - 0.3) * 2.2, 0, 1);
       if (amount === 0) return;

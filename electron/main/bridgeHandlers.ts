@@ -84,14 +84,18 @@ const HANDLERS: Record<BridgeMethod, Handler> = {
     z.tuple([safeIdSchema, safeIdSchema, safeIdSchema.optional()]),
     (bridge, [profileId, id, destinationId]) => bridge.pictures.copy(profileId, id, destinationId),
   ),
-  'pictures.trash': handler('pictures.trash', z.tuple([safeIdSchema, safeIdSchema]), (bridge, [profileId, id]) =>
-    bridge.pictures.trash(profileId, id),
+  'pictures.trash': handler(
+    'pictures.trash',
+    z.tuple([safeIdSchema, safeIdSchema, safeIdSchema.optional()]),
+    (bridge, [profileId, id, deletionId]) => bridge.pictures.trash(profileId, id, deletionId),
   ),
   'pictures.restore': handler('pictures.restore', z.tuple([safeIdSchema, safeIdSchema]), (bridge, [profileId, id]) =>
     bridge.pictures.restore(profileId, id),
   ),
-  'pictures.purge': handler('pictures.purge', z.tuple([safeIdSchema, safeIdSchema]), (bridge, [profileId, id]) =>
-    bridge.pictures.purge(profileId, id),
+  'pictures.purge': handler(
+    'pictures.purge',
+    z.tuple([safeIdSchema, safeIdSchema, safeIdSchema.optional()]),
+    (bridge, [profileId, id, deletionId]) => bridge.pictures.purge(profileId, id, deletionId),
   ),
   'window.getState': handler('window.getState', z.tuple([]), (bridge) => bridge.window.getState()),
   'window.setFullscreen': handler('window.setFullscreen', z.tuple([z.boolean()]), (bridge, [on]) =>

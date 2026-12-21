@@ -51,7 +51,7 @@ function readTree(root: string): BuildFile[] {
 }
 
 if (import.meta.main) {
-  const buildDir = 'dist/renderer';
+  const buildDir = process.argv[2] ?? 'dist/renderer';
   if (!existsSync(buildDir)) {
     console.error(`check:build-assets failed: ${buildDir} does not exist. Run the renderer build first.`);
     process.exit(1);
@@ -62,5 +62,5 @@ if (import.meta.main) {
     for (const file of foreign) console.error(`  ${buildDir}/${file}`);
     process.exit(1);
   }
-  console.log('check:build-assets passed: every non-code file in the renderer build came from assets/.');
+  console.log(`check:build-assets passed: every non-code file in ${buildDir} came from assets/.`);
 }

@@ -35,7 +35,7 @@ import { systemScheduler } from '../../../core/activityKit/scheduler.ts';
 import { useBoundedPictures } from '../boundedPictures.ts';
 import { kitScheduler } from '../../../activityShell/kitTime.ts';
 import { createScopeLifetime } from '../../../activityShell/useScope.ts';
-import { createEffectRunner, startEffectWorker, type EffectRunner } from '../worker/effectRunner.ts';
+import { DisposedError, createEffectRunner, startEffectWorker, type EffectRunner } from '../worker/effectRunner.ts';
 import { Autosaver, type KeptPicture } from './autosave.ts';
 import { decodePngUrl, fitOnPaper, rasterizeSvg } from './browserPixels.ts';
 import { EmojiPicture, Glyph, SizeDot, StudioButton } from './controls.tsx';
@@ -88,7 +88,8 @@ const LOUDEST_SPEED = 3;
 
 const NOT_OPENED = [startStrings.unavailable] as const;
 
-type Panel = 'stamps' | 'effects' | 'pages' | 'tips' | 'shapes';
+type Panel = 'stamps' | 'effects' | 'pages' | 'tips' | 'shapes' | 'color-mixer';
+type LockReason = 'effect' | 'leaving' | 'opening-page';
 
 /** Mutable per-stroke state kept off React state so pointer moves never trigger re-renders. */
 class StrokeSession {
@@ -221,9 +222,9 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
   const [stampBitmap, setStampBitmap] = useState<{ id: EmojiId; key: string; surface: Surface } | null>(null);
   const [effectId, setEffectId] = useState<string>(() => effectsFor(band)[0]?.id ?? 'confetti');
   const [panel, setPanel] = useState<Panel | null>(null);
-  const [busy, setBusy] = useState(false);
-  /** The studio is saving the picture before it lets go of it. Input waits. */
-  const [leaving, setLeaving] = useState(false);
+  const locksRef = useRef<Map<LockReason, number>>(new Map());
+  const [locks, setLocks] = useState<ReadonlySet<LockReason>>(() => new Set());
+  const effectPromiseRef = useRef<Promise<void> | null>(null);
   /** The newest save failed. The picture stays, and the screen says so. */
   const [saveFailed, setSaveFailed] = useState(false);
   const [penIsDown, setPenIsDown] = useState(false);
@@ -234,14 +235,31 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
 
   const tools = toolsFor(band);
   const sizes = useMemo(() => sizesFor(band), [band]);
-  const effects = effectsFor(band);
+  const effects = useMemo(() => effectsFor(band), [band]);
 
   const say = useCallback((handle: SpokenHandle) => void audio.speak(handle), [audio]);
-  const locked = busy || leaving;
-  const lockedRef = useRef(locked);
-  useLayoutEffect(() => {
-    lockedRef.current = locked;
-  }, [locked]);
+  const acquireLock = useCallback(
+    (reason: LockReason): (() => void) => {
+      const counts = locksRef.current;
+      counts.set(reason, (counts.get(reason) ?? 0) + 1);
+      if (!scope.disposed) setLocks(new Set(counts.keys()));
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        const next = (counts.get(reason) ?? 1) - 1;
+        if (next <= 0) counts.delete(reason);
+        else counts.set(reason, next);
+        if (!scope.disposed) setLocks(new Set(counts.keys()));
+      };
+    },
+    [scope],
+  );
+  const isLocked = useCallback((): boolean => locksRef.current.size > 0, []);
+  const busy = locks.has('effect');
+  /** The studio is saving the picture before it lets go of it. Input waits. */
+  const leaving = locks.has('leaving');
+  const locked = locks.size > 0;
   const effect = effects.find((item) => item.id === effectId);
   const tip = brushTips.find((item) => item.id === tipId) ?? brushTips[0];
   const sizeChoice = sizes[Math.min(sizeIndex, sizes.length - 1)] ?? sizes[0];
@@ -297,28 +315,34 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
     [say],
   );
 
+  /** Puts down any letters being typed and lifts the pen. */
+  const settle = useCallback(() => {
+    canvasRef.current?.lift();
+    studioRef.current.end();
+    setText(null);
+  }, []);
+
   /**
    * Shows another picture. The saver saves the old one first and lets go of it only when that
    * landed. Resolves to whether it switched; on false the old picture stays, and the child heard why.
    */
   const switchPicture = useCallback(
     async (next: KeptPicture): Promise<boolean> => {
-      const saver = saverRef.current;
-      if (saver === null) return false;
-      const wasFailing = saver.failing;
-      lockedRef.current = true;
-      setLeaving(true);
+      const release = acquireLock('leaving');
       try {
+        const saver = saverRef.current;
+        if (saver === null) return false;
+        settle();
+        const wasFailing = saver.failing;
         const switched = await saver.switchTo(next);
         if (switched) setStudio(next.studio);
         else repeatNotSaved(wasFailing);
         return switched;
       } finally {
-        lockedRef.current = false;
-        setLeaving(false);
+        release();
       }
     },
-    [repeatNotSaved],
+    [acquireLock, repeatNotSaved, settle],
   );
 
   // Open the starting picture, the gallery picture, or blank paper.
@@ -407,13 +431,6 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
     return saver !== null && (saver.pictureId !== null || saver.hasUnsavedChanges);
   };
 
-  /** Puts down any letters being typed and lifts the pen. */
-  const settle = useCallback(() => {
-    canvasRef.current?.lift();
-    studioRef.current.end();
-    setText(null);
-  }, []);
-
   /**
    * Saves everything, the stroke in progress too, before the studio lets go of the picture.
    * Input waits meanwhile, so nothing new lands after the save. Resolves to whether the picture
@@ -422,28 +439,25 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
   const keepPicture = useCallback(async (): Promise<boolean> => {
     const saver = saverRef.current;
     if (saver === null) return true;
-    settle();
-    const wasFailing = saver.failing;
-    lockedRef.current = true;
-    setLeaving(true);
+    const release = acquireLock('leaving');
     let kept = false;
     try {
+      const activeEffect = effectPromiseRef.current;
+      if (activeEffect !== null) await activeEffect.catch(() => undefined);
+      settle();
+      const wasFailing = saver.failing;
       kept = await saver.keep();
+      if (!kept) repeatNotSaved(wasFailing);
     } finally {
       if (!kept) {
-        lockedRef.current = false;
-        setLeaving(false);
-        repeatNotSaved(wasFailing);
+        release();
       } else {
         // The screen closes next. If something stopped that route change, input comes back.
-        scope.setTimeout(() => {
-          lockedRef.current = false;
-          setLeaving(false);
-        }, STALLED_LEAVE_MS);
+        scope.setTimeout(release, STALLED_LEAVE_MS);
       }
     }
     return kept;
-  }, [settle, repeatNotSaved, scope]);
+  }, [acquireLock, settle, repeatNotSaved, scope]);
 
   // Every way out of the studio is a route change: the exit and gallery controls, browser history,
   // the session limit, another feature's link. Each one waits here until the picture is saved,
@@ -472,42 +486,49 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
   // When the parent's session length is used up, wait for the pen to lift, save, and close calmly.
   useEffect(() => {
     return scope.setInterval(() => {
-      if (canvasRef.current?.penDown === true || lockedRef.current || studioRef.current.stroking) return;
+      if (canvasRef.current?.penDown === true || isLocked() || studioRef.current.stroking) return;
       // A picture that cannot be saved keeps the child here; the screen already says so.
       if (saverRef.current?.failing === true) return;
       if (isLimitReached()) leave(CLOSING_PATH);
     }, SESSION_CHECK_MS);
-  }, [scope, isLimitReached, leave]);
+  }, [scope, isLimitReached, isLocked, leave]);
 
   const runWholePicture = useCallback(
     async (chosen: PictureEffect) => {
       const runner = runnerRef.current;
-      if (runner === null || lockedRef.current) return;
+      if (runner === null || isLocked()) return;
       settle();
       const target = studioRef.current;
       const version = target.version;
       const hadMask = target.doc.mask !== null;
       const source = hadMask ? flattenDocument(target.doc) : target.doc.paint;
-      setBusy(true);
-      lockedRef.current = true;
+      const release = acquireLock('effect');
       audio.play('sparkle');
-      try {
-        const pixels = await runner.run(chosen, source);
-        // A result for a picture that changed meanwhile is dropped. On a coloring page, bake the
-        // flattened result and clear the mask in one undoable step so undo restores both.
-        if (studioRef.current === target && !scope.disposed) {
-          if (hadMask) {
-            target.replaceFrom(version, wrapSurface(target.doc.width, target.doc.height, pixels), null, null);
-          } else {
-            target.replacePaintFrom(version, pixels);
+      const work = (async () => {
+        try {
+          const pixels = await runner.run(chosen, source);
+          // A result for a picture that changed meanwhile is dropped. On a coloring page, bake the
+          // flattened result and clear the mask in one undoable step so undo restores both.
+          if (studioRef.current === target && !scope.disposed) {
+            if (hadMask) {
+              target.replaceFrom(version, wrapSurface(target.doc.width, target.doc.height, pixels), null, null);
+            } else {
+              target.replacePaintFrom(version, pixels);
+            }
           }
+        } catch (error) {
+          if (!(error instanceof DisposedError)) throw error;
         }
+      })();
+      effectPromiseRef.current = work;
+      try {
+        await work;
       } finally {
-        lockedRef.current = false;
-        if (!scope.disposed) setBusy(false);
+        if (effectPromiseRef.current === work) effectPromiseRef.current = null;
+        release();
       }
     },
-    [audio, scope, settle],
+    [acquireLock, audio, isLocked, scope, settle],
   );
 
   // Letters follow the typing as a preview, and land when the child puts them on.
@@ -617,9 +638,14 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
         return paintWith('fill', () => audio.play('fill'));
       case 'stamp':
         return {
-          ...paintWith('stamp', (changed) => {
-            if (changed) audio.play('stamp');
-          }),
+          ...paintWith(
+            'stamp',
+            (changed) => {
+              if (changed) audio.play('stamp');
+            },
+            undefined,
+            false,
+          ),
           ringSize: 0,
           ghost: {
             url: emojiUrl(stamp.id),
@@ -683,7 +709,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
   }
 
   function undo(): void {
-    if (lockedRef.current) return;
+    if (isLocked()) return;
     settle();
     if (!studioRef.current.canUndo) return;
     studioRef.current.undo();
@@ -692,7 +718,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
   }
 
   function redo(): void {
-    if (lockedRef.current) return;
+    if (isLocked()) return;
     settle();
     if (!studioRef.current.canRedo) return;
     studioRef.current.redo();
@@ -701,7 +727,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
   }
 
   function startOver(): void {
-    if (lockedRef.current) return;
+    if (isLocked()) return;
     settle();
     studioRef.current.startOver();
     audio.play('whoosh');
@@ -709,7 +735,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
   }
 
   function newPaper(): void {
-    if (lockedRef.current) return;
+    if (isLocked()) return;
     settle();
     say(strings.newPicture);
     audio.play('page-turn');
@@ -718,30 +744,30 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
   }
 
   async function openPage(page: ColoringPage): Promise<void> {
-    if (lockedRef.current || scope.disposed) return;
-    lockedRef.current = true;
+    if (isLocked() || scope.disposed) return;
+    const release = acquireLock('opening-page');
     setPanel(null);
     settle();
     say(page.title);
-    let mask: Surface;
     try {
-      mask = await withDeadline(decodePngUrl(page.mask), DECODE_DEADLINE_MS, realTime, 'Decoding the page');
-    } catch {
-      // The page could not be read, so the picture on screen stays.
-      lockedRef.current = false;
-      return;
+      let mask: Surface;
+      try {
+        mask = await withDeadline(decodePngUrl(page.mask), DECODE_DEADLINE_MS, realTime, 'Decoding the page');
+      } catch {
+        // The page could not be read, so the picture on screen stays.
+        return;
+      }
+      if (scope.disposed) return;
+      const blank = createSurface(DOCUMENT_WIDTH, DOCUMENT_HEIGHT, PAPER);
+      audio.play('page-turn');
+      // The picture so far stays in the gallery, and the page starts a new one that undo takes off.
+      // An untouched page is not a picture yet: it saves once the child paints on it.
+      const next = new StudioDocument();
+      next.replace(blank, mask, page.id);
+      await switchPicture({ studio: next, id: null, savedVersion: next.version });
+    } finally {
+      release();
     }
-    if (scope.disposed) {
-      lockedRef.current = false;
-      return;
-    }
-    const blank = createSurface(DOCUMENT_WIDTH, DOCUMENT_HEIGHT, PAPER);
-    audio.play('page-turn');
-    // The picture so far stays in the gallery, and the page starts a new one that undo takes off.
-    // An untouched page is not a picture yet: it saves once the child paints on it.
-    const next = new StudioDocument();
-    next.replace(blank, mask, page.id);
-    await switchPicture({ studio: next, id: null, savedVersion: next.version });
   }
 
   // Undo and redo from the keyboard, except while typing letters. Attached once via refs.
@@ -993,20 +1019,32 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
       <Screen
         exit={
           <>
-            <IconButton label={t(strings.exit)} icon={<InterfaceIcon name='exit' />} onClick={() => leave(HOME_PATH)} />
+            <IconButton
+              label={t(strings.exit)}
+              icon={<InterfaceIcon name='exit' />}
+              disabled={leaving}
+              onClick={() => leave(HOME_PATH)}
+            />
             <IconButton
               label={t(strings.gallery)}
               icon={<EmojiPicture id='picture' />}
+              disabled={leaving}
               onClick={() => {
                 say(strings.gallery);
                 leave(PAINT_GALLERY_PATH);
               }}
             />
-            <IconButton label={t(strings.newPicture)} icon={<Glyph name='paper' />} onClick={newPaper} />
+            <IconButton
+              label={t(strings.newPicture)}
+              icon={<Glyph name='paper' />}
+              disabled={leaving}
+              onClick={newPaper}
+            />
             <IconButton
               label={t(strings.coloringPages)}
               icon={<EmojiPicture id='crayon' />}
               aria-expanded={panel === 'pages'}
+              disabled={leaving}
               onClick={() => {
                 setPanel(panel === 'pages' ? null : 'pages');
                 say(strings.coloringPages);
@@ -1117,7 +1155,9 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
                 <EffectPanel
                   band={band}
                   effects={effects}
-                  picture={studio.doc.paint}
+                  doc={studio.doc}
+                  version={studio.version}
+                  scope={scope}
                   color={color}
                   chosen={effectId}
                   onPick={(chosen) => {
@@ -1167,6 +1207,10 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
           <Palette
             band={band}
             color={color}
+            mixing={panel === 'color-mixer'}
+            onMixingChange={(open) =>
+              setPanel((current) => (open ? 'color-mixer' : current === 'color-mixer' ? null : current))
+            }
             onPick={(next, name) => {
               setColor(next);
               if (name !== undefined) say(name);

@@ -108,6 +108,7 @@ export function StudioCanvas({ studio, driver, scope, busy, onPenChange, handleR
   const maskRef = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const cursorElRef = useRef<HTMLDivElement>(null);
+  const rectRef = useRef<DOMRect | null>(null);
   const penRef = useRef<PenState>(PEN_UP);
   const activePointerId = useRef<number | null>(null);
   const pointerPosRef = useRef<ToolPoint | null>(null);
@@ -116,6 +117,7 @@ export function StudioCanvas({ studio, driver, scope, busy, onPenChange, handleR
   const busyRef = useRef(busy);
   const leaveTimer = useRef<() => void>(() => undefined);
   const [cursor, setCursor] = useState<ToolPoint>({ x: DOCUMENT_WIDTH / 2, y: DOCUMENT_HEIGHT / 2 });
+  const cursorRef = useRef<ToolPoint>(cursor);
   const [keyboardActive, setKeyboardActive] = useState(false);
   const keyboardActiveRef = useRef(keyboardActive);
   const [down, setDown] = useState(false);
@@ -134,6 +136,18 @@ export function StudioCanvas({ studio, driver, scope, busy, onPenChange, handleR
     downRef.current = down;
   }, [driver, busy, scope, keyboardActive, down]);
 
+  const measureRect = useCallback((): DOMRect | undefined => {
+    const box = paintRef.current?.getBoundingClientRect() ?? null;
+    rectRef.current = box;
+    return box ?? undefined;
+  }, []);
+
+  const cachedRect = useCallback((): DOMRect | undefined => {
+    const box = rectRef.current;
+    if (box !== null && box.width > 0 && box.height > 0) return box;
+    return measureRect();
+  }, [measureRect]);
+
   const syncCursorElement = useCallback((point: ToolPoint | null): void => {
     const el = cursorElRef.current;
     if (el === null) return;
@@ -142,9 +156,33 @@ export function StudioCanvas({ studio, driver, scope, busy, onPenChange, handleR
       return;
     }
     el.hidden = false;
-    el.style.left = `${(point.x / DOCUMENT_WIDTH) * 100}%`;
-    el.style.top = `${(point.y / DOCUMENT_HEIGHT) * 100}%`;
+    const box = rectRef.current;
+    if (box !== null && box.width > 0 && box.height > 0) {
+      const px = (point.x / DOCUMENT_WIDTH) * box.width;
+      const py = (point.y / DOCUMENT_HEIGHT) * box.height;
+      el.style.transform = `translate3d(${px}px, ${py}px, 0)`;
+    } else {
+      el.style.transform = 'translate3d(0px, 0px, 0)';
+    }
   }, []);
+
+  useLayoutEffect(() => {
+    const update = (): void => {
+      measureRect();
+      syncCursorElement(keyboardActiveRef.current ? cursorRef.current : pointerPosRef.current);
+    };
+    update();
+    const paintEl = paintRef.current;
+    const observer = typeof ResizeObserver === 'undefined' || paintEl === null ? null : new ResizeObserver(update);
+    if (observer !== null && paintEl !== null) observer.observe(paintEl);
+    window.addEventListener('resize', update);
+    window.addEventListener('scroll', update, { passive: true, capture: true });
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', update);
+      window.removeEventListener('scroll', update, { capture: true });
+    };
+  }, [measureRect, syncCursorElement]);
 
   useEffect(() => {
     syncCursorElement(keyboardActive ? cursor : pointerPosRef.current);
@@ -184,7 +222,7 @@ export function StudioCanvas({ studio, driver, scope, busy, onPenChange, handleR
   }, [studio]);
 
   function toDocument(clientX: number, clientY: number): ToolPoint {
-    return mapClient(clientX, clientY, paintRef.current?.getBoundingClientRect());
+    return mapClient(clientX, clientY, cachedRect());
   }
 
   /** Runs the pen's actions on the tool, mapping screen points to document points. */
@@ -237,6 +275,9 @@ export function StudioCanvas({ studio, driver, scope, busy, onPenChange, handleR
     if (busyRef.current || event.button !== 0) return;
     if (activePointerId.current !== null && activePointerId.current !== event.pointerId) return;
     pointerFocusing.current = true;
+    queueMicrotask(() => {
+      pointerFocusing.current = false;
+    });
     event.preventDefault();
     leaveTimer.current();
     setKeyboardActive(false);
@@ -246,7 +287,7 @@ export function StudioCanvas({ studio, driver, scope, busy, onPenChange, handleR
     } catch {
       // Some synthetic or touch environments do not allow capture.
     }
-    const box = paintRef.current?.getBoundingClientRect();
+    const box = measureRect();
     const at = mapClient(event.clientX, event.clientY, box);
     pointerPosRef.current = at;
     syncCursorElement(at);
@@ -255,7 +296,7 @@ export function StudioCanvas({ studio, driver, scope, busy, onPenChange, handleR
 
   function onPointerMove(event: ReactPointerEvent<HTMLDivElement>): void {
     if (activePointerId.current !== null && event.pointerId !== activePointerId.current) return;
-    const box = paintRef.current?.getBoundingClientRect();
+    const box = cachedRect();
     const at = mapClient(event.clientX, event.clientY, box);
     pointerPosRef.current = at;
     if (!keyboardActiveRef.current) syncCursorElement(at);
@@ -320,19 +361,24 @@ export function StudioCanvas({ studio, driver, scope, busy, onPenChange, handleR
     const move = moves[event.key];
     if (move !== undefined) {
       event.preventDefault();
+      keyboardActiveRef.current = true;
       setKeyboardActive(true);
+      const current = cursorRef.current;
       const next = {
-        x: Math.min(DOCUMENT_WIDTH - 1, Math.max(0, cursor.x + move[0])),
-        y: Math.min(DOCUMENT_HEIGHT - 1, Math.max(0, cursor.y + move[1])),
+        x: Math.min(DOCUMENT_WIDTH - 1, Math.max(0, current.x + move[0])),
+        y: Math.min(DOCUMENT_HEIGHT - 1, Math.max(0, current.y + move[1])),
       };
+      cursorRef.current = next;
       setCursor(next);
+      syncCursorElement(next);
       apply(penMove(penRef.current, next), identity);
       return;
     }
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
+      keyboardActiveRef.current = true;
       setKeyboardActive(true);
-      apply(penKey(penRef.current, cursor, driverRef.current.behavior), identity);
+      apply(penKey(penRef.current, cursorRef.current, driverRef.current.behavior), identity);
       return;
     }
     if (event.key === 'Escape' && isPenDown(penRef.current)) {
@@ -423,6 +469,7 @@ export function StudioCanvas({ studio, driver, scope, busy, onPenChange, handleR
         ref={cursorElRef}
         hidden
         className='wk-paint-cursor'
+        style={{ left: 0, top: 0 }}
         data-keyboard={keyboardActive ? 'true' : undefined}
         aria-hidden='true'
       >

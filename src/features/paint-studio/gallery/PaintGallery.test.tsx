@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HOME_PATH } from '../../../app/paths.ts';
+import { strings as gateStrings } from '../../../app/parent-gate/strings.ts';
 import { renderShell, savedProfiles } from '../../../app/testing/shellHarness.tsx';
 import { PICTURE_CALL_DEADLINE_MS } from '../boundedPictures.ts';
 import { PAINT_GALLERY_PATH } from '../paths.ts';
@@ -36,7 +37,7 @@ async function gallery(ids: string[], trash: string[] = []) {
   const navigate = (to: string) => act(() => shell.router.navigate({ to }));
   await navigate(PAINT_GALLERY_PATH);
   await waitFor(() => expect(document.querySelector('[data-ready="true"]')).not.toBeNull());
-  return { pictures, navigate };
+  return { pictures, output: shell.fake.bridge.output, navigate };
 }
 
 const cards = () => screen.queryAllByRole('listitem').map((card) => card.getAttribute('data-picture'));
@@ -239,7 +240,97 @@ describe('the gallery through the session and picture store', { timeout: 15_000 
     expect(cards()).toEqual((await pictures.list(child.id, 'gallery')).map(({ id }) => id));
     expect(await pictures.list(child.id, 'trash')).toEqual([]);
   });
+
+  it('does not export after unmounting while the parent gate is pending', async () => {
+    const { output, navigate } = await gallery(['a']);
+    const exportSpy = vi.spyOn(output, 'exportPicture');
+    fireEvent.click(button(strings.exportPicture.text));
+    const words = await screen.findByTestId('gate-words');
+    const answer = readGateDigits(words.textContent ?? '');
+    expect(
+      screen.getByRole('button', { name: strings.exportPicture.text, hidden: true }).hasAttribute('disabled'),
+    ).toBe(true);
+    expect(screen.getByRole('button', { name: strings.printPicture.text, hidden: true }).hasAttribute('disabled')).toBe(
+      true,
+    );
+
+    // Unmount the gallery while the parent gate dialog remains open, then pass the gate.
+    await navigate(HOME_PATH);
+    fireEvent.change(screen.getByLabelText(gateStrings.wordLabel.text), { target: { value: answer } });
+    fireEvent.click(screen.getByRole('button', { name: gateStrings.continue.text }));
+    await waitFor(() => expect(screen.queryByTestId('gate-words')).toBeNull());
+    expect(exportSpy).not.toHaveBeenCalled();
+  });
+
+  it('does not export after unmounting while reading the picture bytes', async () => {
+    const { pictures, output, navigate } = await gallery(['a']);
+    const heldRead = Promise.withResolvers<void>();
+    const read = pictures.read.bind(pictures);
+    vi.spyOn(pictures, 'read').mockImplementation(async (profileId, id, file) => {
+      const bytes = await read(profileId, id, file);
+      if (file === 'picture') await heldRead.promise;
+      return bytes;
+    });
+    const exportSpy = vi.spyOn(output, 'exportPicture');
+    fireEvent.click(button(strings.exportPicture.text));
+    const words = await screen.findByTestId('gate-words');
+    fireEvent.change(screen.getByLabelText(gateStrings.wordLabel.text), {
+      target: { value: readGateDigits(words.textContent ?? '') },
+    });
+    fireEvent.click(screen.getByRole('button', { name: gateStrings.continue.text }));
+    await waitFor(() => expect(screen.queryByTestId('gate-words')).toBeNull());
+
+    await navigate(HOME_PATH);
+    await act(async () => heldRead.resolve());
+    expect(exportSpy).not.toHaveBeenCalled();
+  });
+
+  it('disables export and print buttons while an item write is in flight', async () => {
+    const { pictures } = await gallery(['a']);
+    const held = Promise.withResolvers<void>();
+    const copy = pictures.copy.bind(pictures);
+    vi.spyOn(pictures, 'copy').mockImplementation(async (...args) => {
+      const result = await copy(...args);
+      await held.promise;
+      return result;
+    });
+    fireEvent.click(button(strings.copyPicture.text));
+    expect(
+      screen.getByRole('button', { name: strings.exportPicture.text, hidden: true }).hasAttribute('disabled'),
+    ).toBe(true);
+    expect(screen.getByRole('button', { name: strings.printPicture.text, hidden: true }).hasAttribute('disabled')).toBe(
+      true,
+    );
+    await act(async () => held.resolve());
+    await waitFor(() => expect(cards()).toHaveLength(2));
+    expect(screen.getAllByRole('button', { name: strings.exportPicture.text })[0]?.hasAttribute('disabled')).toBe(
+      false,
+    );
+  });
 });
+
+function readGateDigits(text: string): string {
+  const digitWords = [
+    gateStrings['digit-0'].text,
+    gateStrings['digit-1'].text,
+    gateStrings['digit-2'].text,
+    gateStrings['digit-3'].text,
+    gateStrings['digit-4'].text,
+    gateStrings['digit-5'].text,
+    gateStrings['digit-6'].text,
+    gateStrings['digit-7'].text,
+    gateStrings['digit-8'].text,
+    gateStrings['digit-9'].text,
+  ];
+  return text
+    .trim()
+    .split(/\s+/)
+    .map((word) => {
+      const digit = digitWords.indexOf(word);
+      return digit === -1 ? '' : String(digit);
+    })
+    .join('');
+}
 
 function secondCard() {
   const second = screen.getAllByRole('listitem')[1];

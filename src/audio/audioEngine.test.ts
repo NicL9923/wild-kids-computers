@@ -3,6 +3,7 @@ import { defineStrings } from '../core/strings/defineStrings.ts';
 import { voiceClipName } from '../core/strings/voice.ts';
 import {
   CLIP_LOAD_DEADLINE_MS,
+  RESUME_DEADLINE_MS,
   createAudioEngine,
   type AudioEnvironment,
   type SfxLibrary,
@@ -58,6 +59,16 @@ function playingClips(context: FakeAudioContext): string[] {
 function finish(source: FakeBufferSource | undefined): void {
   if (source === undefined) throw new Error('No source to finish.');
   source.end();
+}
+
+/** Sets a Web Audio context state value not present in FakeAudioContext's narrow union, such as 'interrupted'. */
+function setContextState(context: FakeAudioContext, state: string): void {
+  Object.defineProperty(context, 'state', {
+    value: state,
+    writable: true,
+    enumerable: true,
+    configurable: true,
+  });
 }
 
 describe('speak', () => {
@@ -184,6 +195,37 @@ describe('speak', () => {
     void engine.speak(strings.find);
     await settle();
     expect(context.state).toBe('running');
+  });
+
+  it('recovers an interrupted context via resume before speaking', async () => {
+    const { context, environment } = harness();
+    const resumeGate = Promise.withResolvers<void>();
+    setContextState(context, 'interrupted');
+    context.resume = async () => {
+      await resumeGate.promise;
+      context.state = 'running';
+    };
+    const engine = createAudioEngine({ environment, sfx, testLog: false });
+    const done = engine.speak(strings.find);
+    await settle();
+    expect(playingClips(context)).toEqual([]);
+    resumeGate.resolve();
+    await settle();
+    expect(context.state).toBe('running');
+    expect(playingClips(context)).toEqual([`app://bundle/assets/${voiceClipName('Find the letter.')}`]);
+    finish(context.sources[0]);
+    await expect(done).resolves.toBeUndefined();
+  });
+
+  it('does not call resume on a closed context when speaking', async () => {
+    const { context, environment } = harness();
+    const resume = vi.fn<() => Promise<void>>(() => Promise.resolve());
+    context.state = 'closed';
+    context.resume = resume;
+    const engine = createAudioEngine({ environment, sfx, testLog: false });
+    await expect(engine.speak(strings.find)).resolves.toBeUndefined();
+    expect(resume).not.toHaveBeenCalled();
+    expect(context.sources).toEqual([]);
   });
 
   it('waits briefly for an async resume on a cached clip instead of dropping it', async () => {
@@ -330,14 +372,166 @@ describe('effects', () => {
     expect(engine.testLog).toEqual([{ kind: 'sfx', name: 'chime', at: 10 }]);
   });
 
-  it('does not schedule one-shot oscillators while the context stays suspended', () => {
+  it('does not schedule one-shot oscillators while the context stays suspended', async () => {
     const { context, environment } = harness();
     context.state = 'suspended';
     context.resume = () => Promise.resolve();
     const engine = createAudioEngine({ environment, sfx, testLog: true });
     engine.play('chime');
     expect(context.oscillators).toEqual([]);
+    await settle();
+    expect(context.oscillators).toEqual([]);
     expect(engine.testLog).toEqual([{ kind: 'sfx', name: 'chime', at: 10 }]);
+  });
+
+  it.each(['suspended', 'interrupted'] as const)(
+    'plays a first-gesture effect once an async resume resolves within the deadline from %s',
+    async (initialState) => {
+      vi.useFakeTimers();
+      try {
+        const { context, environment } = harness();
+        const resumeGate = Promise.withResolvers<void>();
+        setContextState(context, initialState);
+        context.resume = async () => {
+          await resumeGate.promise;
+          context.state = 'running';
+        };
+        const engine = createAudioEngine({ environment, sfx, testLog: true });
+        engine.play('chime');
+        expect(context.oscillators).toEqual([]);
+        await vi.advanceTimersByTimeAsync(RESUME_DEADLINE_MS - 1);
+        resumeGate.resolve();
+        await settle();
+        expect(context.state).toBe('running');
+        expect(context.oscillators.length).toBeGreaterThan(0);
+        expect(engine.testLog).toEqual([{ kind: 'sfx', name: 'chime', at: 10 }]);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it('drops a one-shot effect whose async resume finishes after the deadline', async () => {
+    vi.useFakeTimers();
+    try {
+      const { context, environment } = harness();
+      const resumeGate = Promise.withResolvers<void>();
+      context.state = 'suspended';
+      context.resume = async () => {
+        await resumeGate.promise;
+        context.state = 'running';
+      };
+      const engine = createAudioEngine({ environment, sfx, testLog: false });
+      engine.play('chime');
+      await vi.advanceTimersByTimeAsync(RESUME_DEADLINE_MS);
+      resumeGate.resolve();
+      await settle();
+      expect(context.state).toBe('running');
+      expect(context.oscillators).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    { label: 'muted', change: (engine: ReturnType<typeof createAudioEngine>) => engine.setVolume({ muted: true }) },
+    {
+      label: 'muted then unmuted',
+      change: (engine: ReturnType<typeof createAudioEngine>) => {
+        engine.setVolume({ muted: true });
+        engine.setVolume({ muted: false });
+      },
+    },
+    {
+      label: 'effects set to zero',
+      change: (engine: ReturnType<typeof createAudioEngine>) => engine.setVolume({ effects: 0 }),
+    },
+    { label: 'disposed', change: (engine: ReturnType<typeof createAudioEngine>) => void engine.dispose() },
+  ])('drops a pending first-gesture effect when the engine is $label before resume resolves', async ({ change }) => {
+    const { context, environment } = harness();
+    const resumeGate = Promise.withResolvers<void>();
+    context.state = 'suspended';
+    context.resume = async () => {
+      await resumeGate.promise;
+      context.state = 'running';
+    };
+    const engine = createAudioEngine({ environment, sfx, testLog: false });
+    engine.play('chime');
+    change(engine);
+    resumeGate.resolve();
+    await settle();
+    expect(context.oscillators).toEqual([]);
+  });
+
+  it('does not call resume on a closed context when playing an effect', () => {
+    const { context, environment } = harness();
+    const resume = vi.fn<() => Promise<void>>(() => Promise.resolve());
+    context.state = 'closed';
+    context.resume = resume;
+    const engine = createAudioEngine({ environment, sfx, testLog: false });
+    engine.play('chime');
+    expect(resume).not.toHaveBeenCalled();
+    expect(context.oscillators).toEqual([]);
+  });
+
+  it.each([
+    { voice: 1, effects: 0.6, muted: true },
+    { voice: 1, effects: 0, muted: false },
+    { voice: 1, effects: -1, muted: false },
+    { voice: 1, effects: Number.NaN, muted: false },
+  ])('allocates no synth nodes when volume is %j', (volume) => {
+    const { context, environment } = harness();
+    const engine = createAudioEngine({ environment, sfx, testLog: true, volume });
+    engine.play('chime');
+    engine.play('pop');
+    engine.play('whoosh');
+    const brush = engine.startContinuous('brush');
+    brush.set(0.8);
+    brush.stop();
+    expect(context.oscillators).toEqual([]);
+    expect(context.sources).toEqual([]);
+    expect(context.filters).toEqual([]);
+    expect(context.gains).toEqual([]);
+    expect(engine.testLog?.map((entry) => entry.name)).toEqual(['chime', 'pop', 'whoosh', 'brush']);
+  });
+
+  it.each(['suspended', 'interrupted'] as const)(
+    'returns a silent handle for continuous sound while %s and triggers resume for later strokes',
+    async (initialState) => {
+      const { context, environment } = harness();
+      setContextState(context, initialState);
+      const engine = createAudioEngine({ environment, sfx, testLog: true });
+      const first = engine.startContinuous('brush');
+      first.set(0.7);
+      first.stop();
+      expect(context.sources).toEqual([]);
+      expect(context.filters).toEqual([]);
+      await settle();
+      expect(context.state).toBe('running');
+
+      const second = engine.startContinuous('brush');
+      expect(context.sources).toHaveLength(1);
+      expect(context.sources[0]?.started).toBe(true);
+      second.stop();
+      expect(engine.testLog?.map((entry) => entry.name)).toEqual(['brush', 'brush']);
+    },
+  );
+
+  it('disconnects source, filter, and gain when a continuous sound ends', () => {
+    const { context, environment } = harness();
+    const engine = createAudioEngine({ environment, sfx, testLog: false });
+    const brush = engine.startContinuous('brush');
+    const source = context.sources.at(-1);
+    const filter = context.filters.at(-1);
+    const gain = context.gains.at(-1);
+    expect(source?.output).toBe(filter);
+    expect(filter?.output).toBe(gain);
+    expect(gain?.output).toBe(context.gains[2]);
+    brush.stop();
+    finish(source);
+    expect(source?.output).toBeUndefined();
+    expect(filter?.output).toBeUndefined();
+    expect(gain?.output).toBeUndefined();
   });
 
   it('keeps working when an effect fails to build', () => {

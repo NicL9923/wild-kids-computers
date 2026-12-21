@@ -868,6 +868,31 @@ describe('audio settings', () => {
     await until(store, () => store.getSnapshot().status === 'ready');
     expect(audio.volume).toEqual({ voice: 0.7, effects: 0.6, muted: false });
   });
+
+  it('replaces a mute made with no profile when a profile with default volume settings loads', async () => {
+    const { store, audio } = await startSession({ documents: savedApp([FOX], null) });
+    expect(audio.volume).toEqual({ voice: 1, effects: 0.6, muted: false });
+    audio.setVolume({ muted: true });
+    store.updateApp({ kioskLock: false });
+    expect(audio.volume.muted).toBe(true);
+
+    store.chooseProfile(FOX.id);
+    await until(store, () => store.getSnapshot().status === 'ready');
+    expect(audio.volume).toEqual({ voice: 1, effects: 0.6, muted: false });
+  });
+
+  it('replaces a mute made with no profile when re-selecting a profile whose settings stayed cached', async () => {
+    const { fake, store, audio } = await startSession({ documents: savedApp([FOX], FOX.id) });
+    fake.holdWrites();
+    store.updateSettings({ reducedMotion: 'on' });
+    store.chooseProfile(null);
+    audio.setVolume({ muted: true });
+    expect(audio.volume.muted).toBe(true);
+
+    store.chooseProfile(FOX.id);
+    await until(store, () => store.getSnapshot().status === 'ready');
+    expect(audio.volume).toEqual({ voice: 1, effects: 0.6, muted: false });
+  });
 });
 
 describe('session length', () => {
@@ -919,6 +944,43 @@ describe('session length', () => {
     store.chooseProfile(FOX.id);
     await until(store, () => store.getSnapshot().status === 'ready');
     clock.mono += 5 * 60_000;
+    expect(store.isSessionLimitReached()).toBe(true);
+  });
+
+  it.each([5, 20])(
+    'grants a full block of play time when granted %i minutes past the limit',
+    async (overtimeMinutes) => {
+      const moreTimeMs = 10 * 60_000;
+      const { store, clock } = await startSession({
+        documents: savedApp([FOX], FOX.id, { sessionLengthMinutes: 5 }),
+      });
+      const playedAtGrant = (5 + overtimeMinutes) * 60_000;
+      clock.mono += playedAtGrant;
+      expect(store.isSessionLimitReached()).toBe(true);
+
+      store.grantPlayTime(moreTimeMs);
+      expect(store.isSessionLimitReached()).toBe(false);
+      expect(store.playedMs()).toBe(playedAtGrant);
+
+      clock.mono += moreTimeMs - 1;
+      expect(store.isSessionLimitReached()).toBe(false);
+      clock.mono += 1;
+      expect(store.isSessionLimitReached()).toBe(true);
+    },
+  );
+
+  it('extends the remaining time when granted before the limit is reached', async () => {
+    const moreTimeMs = 10 * 60_000;
+    const { store, clock } = await startSession({
+      documents: savedApp([FOX], FOX.id, { sessionLengthMinutes: 5 }),
+    });
+    clock.mono += 2 * 60_000;
+    expect(store.isSessionLimitReached()).toBe(false);
+
+    store.grantPlayTime(moreTimeMs);
+    clock.mono += 3 * 60_000 + moreTimeMs - 1;
+    expect(store.isSessionLimitReached()).toBe(false);
+    clock.mono += 1;
     expect(store.isSessionLimitReached()).toBe(true);
   });
 

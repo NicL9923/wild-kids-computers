@@ -23,11 +23,13 @@ import { journalDocument } from '../../core/curriculum/sync.ts';
 import type { Profile } from '../../core/storage/schemas.ts';
 import { t, type SpokenHandle } from '../../core/strings/defineStrings.ts';
 import { useGuideSync } from './useGuideSync.ts';
+import { CatalogIcon } from './CatalogIcon.tsx';
 import { ColorPage } from './ColorPage.tsx';
 import { GuideArt } from './GuideArt.tsx';
 import { Lab } from './labs/Lab.tsx';
 import { ParentNotes } from './ParentNotes.tsx';
 import { strings } from './strings.ts';
+import { useSpeakControl } from './useSpeakControl.ts';
 import './guide.css';
 
 type View =
@@ -92,8 +94,8 @@ export function FieldGuide({ profile, exit, closeIfLimitReached }: Props) {
     else if (view.kind === 'topic' || view.kind === 'notes') go({ kind: 'shelf' });
     else go({ kind: 'topic', topic: view.topic });
   };
-  const hovered = useRef<EventTarget | null>(null);
   const swipe = useRef<number | null>(null);
+  const sayControl = useSpeakControl(speak, muted);
   const ask = async () => {
     if (await gate('field-guide')) go({ kind: 'notes' });
   };
@@ -108,24 +110,7 @@ export function FieldGuide({ profile, exit, closeIfLimitReached }: Props) {
 
   function tile(label: SpokenHandle, picture: ReactNode, onClick: () => void) {
     return (
-      <Button
-        className='fg-tile'
-        onPointerMove={(event) => {
-          if (
-            event.pointerType === 'mouse' &&
-            hovered.current !== event.currentTarget &&
-            (event.movementX || event.movementY)
-          ) {
-            hovered.current = event.currentTarget;
-            speak(label);
-          }
-        }}
-        onPointerLeave={() => {
-          hovered.current = null;
-        }}
-        onFocus={() => speak(label)}
-        onClick={onClick}
-      >
+      <Button className='fg-tile' {...sayControl(label)} onClick={onClick}>
         {picture}
         {t(label)}
       </Button>
@@ -163,7 +148,11 @@ export function FieldGuide({ profile, exit, closeIfLimitReached }: Props) {
                 <div key={lesson.id} data-lesson={lesson.id}>
                   {tile(
                     lesson.title,
-                    <span aria-hidden='true'>{lesson.choices.map((c) => c.icon).join(' ')}</span>,
+                    <span className='fg-icon-row' aria-hidden='true'>
+                      {lesson.choices.map((c) => (
+                        <CatalogIcon key={c.label.id} id={c.icon} />
+                      ))}
+                    </span>,
                     () => go({ kind: 'demo', topic, lesson }),
                   )}
                 </div>
@@ -196,18 +185,20 @@ export function FieldGuide({ profile, exit, closeIfLimitReached }: Props) {
           />
         );
       }
-      case 'demo':
+      case 'demo': {
+        const answer = view.lesson.choices[view.lesson.answer];
         return (
           <div className='fg-center'>
             <div className='fg-example' aria-hidden='true'>
-              {view.lesson.choices[view.lesson.answer]?.icon}
+              {answer && <CatalogIcon id={answer.icon} />}
             </div>
-            <Button variant='primary' onClick={() => go({ ...view, kind: 'check' })}>
+            <Button variant='primary' {...sayControl(strings.check)} onClick={() => go({ ...view, kind: 'check' })}>
               {t(strings.check)}
               <ArrowRight />
             </Button>
           </div>
         );
+      }
       case 'check': {
         const { lesson } = view;
         return (
@@ -215,7 +206,7 @@ export function FieldGuide({ profile, exit, closeIfLimitReached }: Props) {
             <div className='fg-tiles'>
               {lesson.choices.map(({ label, icon }, i) => (
                 <div key={label.id}>
-                  {tile(label, <span aria-hidden='true'>{icon}</span>, () => {
+                  {tile(label, <CatalogIcon id={icon} />, () => {
                     if (lesson.answer !== i) {
                       setRetry(true);
                       void audio.speakSequence([strings.retry, lesson.demo, lesson.question]);
@@ -239,11 +230,11 @@ export function FieldGuide({ profile, exit, closeIfLimitReached }: Props) {
         return (
           <div className='fg-center'>
             <HandHeart className='fg-example' aria-hidden='true' />
-            <Button variant='primary' onClick={back}>
+            <Button variant='primary' {...sayControl(view.topic.title)} onClick={back}>
               <BookOpen />
               {t(view.topic.title)}
             </Button>
-            <Button onClick={() => void ask()}>
+            <Button {...sayControl(strings.parents)} onClick={() => void ask()}>
               <Users />
               {t(strings.parents)}
             </Button>

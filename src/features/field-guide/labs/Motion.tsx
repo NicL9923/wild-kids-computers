@@ -2,6 +2,7 @@ import { Check, Hand, Pointer, Shuffle } from 'lucide-react';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { useScope } from '../../../activityShell/useScope.ts';
 import { t } from '../../../core/strings/defineStrings.ts';
+import { useSpeakControl } from '../useSpeakControl.ts';
 import type { LabProps } from './Lab.tsx';
 import { LabFrame } from './LabFrame.tsx';
 import { strings } from './strings.ts';
@@ -91,6 +92,7 @@ function Guide({ move }: { move: Move }) {
 
 export function Motion({ input, ...props }: LabProps & { input?: MotionInput }) {
   const scope = useScope();
+  const sayControl = useSpeakControl(props.speak, props.muted);
   const available = choices[props.band];
   const [round, setRound] = useState(0);
   const [step, setStep] = useState(0);
@@ -135,6 +137,7 @@ export function Motion({ input, ...props }: LabProps & { input?: MotionInput }) 
             <button
               type='button'
               className='wk-lab-main'
+              {...sayControl(strings.newPattern)}
               onClick={() => {
                 if (props.checkpoint?.()) return;
                 setStep(0);
@@ -151,6 +154,7 @@ export function Motion({ input, ...props }: LabProps & { input?: MotionInput }) 
                 key={move}
                 className='wk-lab-gesture'
                 data-miss={miss === move}
+                {...sayControl(strings[move])}
                 onClick={() => match(move)}
               >
                 <Gesture move={move} />

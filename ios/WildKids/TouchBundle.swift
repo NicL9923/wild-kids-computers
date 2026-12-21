@@ -37,6 +37,20 @@ struct TouchBundle: Sendable {
         hasLocalOrigin(url) && url.path(percentEncoded: true) == entry.path && url.query == nil
     }
 
+    static func shouldShowLoadFailure(errorDomain: String, errorCode: Int, hasLoadedPage: Bool) -> Bool {
+        if hasLoadedPage { return false }
+        // NSURLErrorCancelled (-999), WebKitErrorFrameLoadInterruptedByPolicyChange (102),
+        // and WebKitErrorContentBlockerBlocked (104) come from intentional cancellations and blocks.
+        if errorDomain == "NSURLErrorDomain" && errorCode == -999 { return false }
+        if errorDomain == "WebKitErrorDomain" && (errorCode == 102 || errorCode == 104) { return false }
+        return true
+    }
+
+    static func shouldShowLoadFailure(_ error: Error, hasLoadedPage: Bool) -> Bool {
+        let nsError = error as NSError
+        return shouldShowLoadFailure(errorDomain: nsError.domain, errorCode: nsError.code, hasLoadedPage: hasLoadedPage)
+    }
+
     func read(_ url: URL) throws -> Resource {
         guard Self.hasLocalOrigin(url) else { throw Failure.foreignOrigin }
         let path = url.path(percentEncoded: true)

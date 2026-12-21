@@ -2,14 +2,16 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
-import { feedback } from '../../../../core/strings/shared/index.ts';
+import { t } from '../../../../core/strings/defineStrings.ts';
+import { feedback, numberHandle } from '../../../../core/strings/shared/index.ts';
 import JigsawActivity from './JigsawActivity.tsx';
 import { generateLevel, type JigsawLevel } from './level.ts';
+import { strings } from './strings.ts';
 
 afterEach(cleanup);
 
-/** Four pieces cut from the bundled scene, so no gallery is read. */
-const LEVEL: JigsawLevel = { ...generateLevel(2, 2, 'band-3-5'), gallery: null };
+/** Four pieces cut from the bundled scene, in a mixed tray order, so no gallery is read. */
+const LEVEL: JigsawLevel = { ...generateLevel(2, 2, 'band-3-5'), gallery: null, tray: [2, 0, 3, 1] };
 
 /**
  * The jigsaw with every kit timer held, so nothing a timer would do has happened when the next
@@ -24,8 +26,9 @@ function show() {
     return found;
   };
   const place = (index: number) => view.container.querySelector<HTMLElement>(`[data-place="${String(index)}"]`);
+  const trayButtons = () => [...view.container.querySelectorAll<HTMLElement>('.jg-piece')];
   const sounds = () => fake.calls.flatMap((call) => (call.call === 'play' ? [call.name] : []));
-  return { fake, piece, place, sounds };
+  return { fake, piece, place, trayButtons, sounds };
 }
 
 /** Enter picks the piece up, the arrows choose its place among the empty ones, and Enter puts it there. */
@@ -72,5 +75,25 @@ describe('the jigsaw with the keyboard', () => {
     expect(fake.calls.filter((call) => call.call === 'wrong')).toHaveLength(2);
     expect(fake.calls.filter((call) => call.call === 'hint')).toEqual([{ call: 'hint', say: feedback.hereItIs.id }]);
     expect(piece(0).dataset.hint).toBe('true');
+  });
+
+  it('labels pieces by tray position rather than solution index', () => {
+    const { trayButtons } = show();
+    const labels = trayButtons().map((button) => button.getAttribute('aria-label'));
+    expect(labels).toEqual([1, 2, 3, 4].map((position) => [t(strings.piece), t(numberHandle(position))].join(' ')));
+  });
+
+  it('labels board places and speaks them when keyboard arrows step across the board', () => {
+    const { fake, piece, place } = show();
+    expect([0, 1, 2, 3].map((index) => place(index)?.getAttribute('aria-label'))).toEqual(
+      [1, 2, 3, 4].map((position) => [t(strings.board), t(numberHandle(position))].join(' ')),
+    );
+    const first = piece(2);
+    act(() => {
+      fireEvent.keyDown(first, { key: 'Enter' });
+      fireEvent.keyDown(first, { key: 'ArrowRight' });
+    });
+    const spoken = fake.calls.flatMap((call) => (call.call === 'say' ? [call.ids] : []));
+    expect(spoken).toEqual([[numberHandle(1).id], [numberHandle(2).id]]);
   });
 });

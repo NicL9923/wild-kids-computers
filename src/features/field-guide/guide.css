@@ -96,15 +96,41 @@
   width: var(--fg-target);
   color: var(--wk-color-primary);
 }
+.fg-tile > .fg-icon {
+  width: calc(var(--fg-target) * 1.1);
+  height: calc(var(--fg-target) * 1.1);
+  object-fit: contain;
+  color: var(--wk-color-primary);
+}
+.fg-icon-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-item);
+  height: calc(var(--fg-target) * 1.5);
+}
+.fg-icon-row .fg-icon {
+  width: calc(var(--fg-target) * 0.85);
+  height: calc(var(--fg-target) * 0.85);
+  object-fit: contain;
+  color: var(--wk-color-primary);
+}
 .fg-center {
   justify-content: center;
   flex-direction: column;
 }
 .fg-example {
-  font-size: calc(var(--fg-target) * 2);
+  display: grid;
+  place-items: center;
   width: calc(var(--fg-target) * 3);
-  text-align: center;
+  height: calc(var(--fg-target) * 2.2);
   color: var(--wk-color-success);
+}
+.fg-example .fg-icon {
+  width: calc(var(--fg-target) * 2);
+  height: calc(var(--fg-target) * 2);
+  object-fit: contain;
+  color: var(--wk-color-primary);
 }
 .fg-row {
   flex-wrap: wrap;

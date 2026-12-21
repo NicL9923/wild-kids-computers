@@ -43,18 +43,23 @@ export function createScope(scheduler: Scheduler): OwnedScope {
   const cleanups = new Set<() => void>();
   let disposed = false;
 
-  /** Tracks a cancel function until it runs once. */
-  const track = (cancel: Cancel): (() => void) => {
+  /** Tracks a cancel function until it runs once or a one-shot callback finishes. */
+  const trackEntry = (cancel: Cancel): { readonly cancel: Cancel; readonly finish: () => void } => {
     let done = false;
-    const once = () => {
-      if (done) return;
+    const finish = () => {
       done = true;
       cleanups.delete(once);
+    };
+    const once = () => {
+      if (done) return;
+      finish();
       cancel();
     };
     cleanups.add(once);
-    return once;
+    return { cancel: once, finish };
   };
+
+  const track = (cancel: Cancel): Cancel => trackEntry(cancel).cancel;
 
   const scope: OwnedScope = {
     get disposed() {
@@ -62,33 +67,51 @@ export function createScope(scheduler: Scheduler): OwnedScope {
     },
     setTimeout(callback, ms) {
       if (disposed) return NOTHING;
-      let finish: Cancel = NOTHING;
+      let fired = false;
+      let finish: () => void = () => {
+        fired = true;
+      };
       const cancel = scheduler.setTimeout(() => {
         // A timeout that ran needs no cancelling.
-        cleanups.delete(finish);
+        finish();
+        if (disposed) return;
         callback();
       }, ms);
-      finish = track(cancel);
-      return finish;
+      if (fired) return NOTHING;
+      const entry = trackEntry(cancel);
+      finish = entry.finish;
+      return entry.cancel;
     },
     setInterval(callback, ms) {
       if (disposed) return NOTHING;
-      return track(scheduler.setInterval(callback, ms));
+      return track(
+        scheduler.setInterval(() => {
+          if (disposed) return;
+          callback();
+        }, ms),
+      );
     },
     requestFrame(callback) {
       if (disposed) return NOTHING;
-      let finish: Cancel = NOTHING;
+      let fired = false;
+      let finish: () => void = () => {
+        fired = true;
+      };
       const cancel = scheduler.requestFrame((time) => {
-        cleanups.delete(finish);
+        finish();
+        if (disposed) return;
         callback(time);
       });
-      finish = track(cancel);
-      return finish;
+      if (fired) return NOTHING;
+      const entry = trackEntry(cancel);
+      finish = entry.finish;
+      return entry.cancel;
     },
     listen(target, type, listener, options) {
       if (disposed) return NOTHING;
       // The caller typed its listener for the event it expects; the target hands it that event.
       const handler = (event: Event) => {
+        if (disposed) return;
         Reflect.apply(listener, undefined, [event]);
       };
       target.addEventListener(type, handler, options);

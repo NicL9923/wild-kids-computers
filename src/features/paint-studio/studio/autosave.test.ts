@@ -11,7 +11,14 @@ import { BridgeError } from '../../../core/platform/bridge.ts';
 import { appDocument } from '../../../core/storage/schemas.ts';
 import { PICTURE_CALL_DEADLINE_MS, boundedPictures } from '../boundedPictures.ts';
 import { WORKER_DEADLINES, createEffectRunner, type WorkerLike } from '../worker/effectRunner.ts';
-import { Autosaver, type AutosaveOptions, type EncodedPicture, type KeptPicture } from './autosave.ts';
+import type { EffectRequest } from '../worker/protocol.ts';
+import {
+  Autosaver,
+  EncodeSnapshotLostError,
+  type AutosaveOptions,
+  type EncodedPicture,
+  type KeptPicture,
+} from './autosave.ts';
 import { StudioDocument } from './studioDocument.ts';
 
 const PROFILE = { id: 'fox-kid', avatarId: 'fox', colorId: 'sky', band: 'band-3-5' } as const;
@@ -393,4 +400,120 @@ describe('a save whose worker or main process never answers', () => {
       expect(saver.hasUnsavedChanges).toBe(true);
     },
   );
+
+  it('never pairs a stale coloring page id with a maskless document after a transfer timeout and retries consistently', async () => {
+    const fake = createFakeBridge({
+      documents: {
+        app: JSON.stringify({ ...appDocument.defaults(), firstLaunchDone: true, lastActiveProfileId: PROFILE.id }),
+        profiles: JSON.stringify({ version: 1, profiles: [PROFILE] }),
+      },
+    });
+    const store = createSessionStore({ bridge: fake.bridge });
+    await store.start();
+    const realTime = createManualScheduler({ wall: 0 });
+    const pictures = boundedPictures(store.pictures(), realTime);
+
+    const workers: Array<{ postMessage: WorkerLike['postMessage']; listeners: Array<(e: MessageEvent) => void> }> = [];
+    const makeWorker = (): WorkerLike => {
+      const listeners: Array<(e: MessageEvent) => void> = [];
+      const entry = {
+        listeners,
+        postMessage(message: EffectRequest, transfer: Transferable[]) {
+          const cloned = structuredClone(message, { transfer });
+          // The first worker stalls; the second answers with what it received.
+          if (workers.length === 2 && cloned.kind === 'encode') {
+            queueMicrotask(() => {
+              const marker = [cloned.paint[0] ?? 0, cloned.mask === null ? 0 : 1, cloned.pageId === null ? 0 : 1];
+              for (const listener of listeners) {
+                listener(
+                  new MessageEvent('message', {
+                    data: {
+                      kind: 'encoded',
+                      id: cloned.id,
+                      png: new Uint8Array(marker),
+                      thumbnail: new Uint8Array([1]),
+                    },
+                  }),
+                );
+              }
+            });
+          }
+        },
+      };
+      workers.push(entry);
+      return {
+        postMessage: (message, transfer) => entry.postMessage(message, transfer),
+        addEventListener(type, listener) {
+          if (type === 'message') listeners.push(listener);
+        },
+        terminate: noop,
+      };
+    };
+
+    const encodeHereCalls: Array<{ hasMask: boolean; pageId: string | null }> = [];
+    const runner = createEffectRunner(
+      makeWorker,
+      (doc, pageId) => {
+        encodeHereCalls.push({ hasMask: doc.mask !== null, pageId });
+        return Promise.resolve({ png: new Uint8Array([99]), thumbnail: new Uint8Array([99]) });
+      },
+      realTime,
+    );
+
+    const studio = new StudioDocument(SIZE, SIZE);
+    studio.replace(createSurface(SIZE, SIZE, rgba(12, 0, 0)), createSurface(SIZE, SIZE, rgba(0, 0, 0, 0)), 'bee');
+    const failing: boolean[] = [];
+    const saver = new Autosaver(
+      {
+        scope: createScope(createManualScheduler({ wall: 0 })),
+        delayMs: 1500,
+        encode: (owner) => runner.encode(owner.doc, owner.pageId),
+        save: pictures.save,
+        onFailingChange: (now) => failing.push(now),
+      },
+      { studio, id: null, savedVersion: 0 },
+    );
+
+    const kept = saver.keep();
+    await settle();
+    // Clear the mask while the first worker holds the transferred buffers.
+    studio.replace(createSurface(SIZE, SIZE, rgba(55, 0, 0)), null, null);
+    await settle();
+    realTime.advance(WORKER_DEADLINES.encode);
+    expect(await kept).toBe(true);
+    expect(failing).toEqual([]);
+    expect(encodeHereCalls).toEqual([]);
+    const listed = await pictures.list('gallery');
+    if (!listed.ok) throw listed.error;
+    const saved = await pictures.read(listed.value[0]?.id ?? '', 'picture');
+    expect(saved.ok && [...saved.value]).toEqual([55, 0, 0]);
+  });
+
+  it('defers lost-snapshot retry while a stroke is open and saves cleanly after it ends', async () => {
+    const picture = blank();
+    let attempts = 0;
+    const { saver, timers, gallery, failing } = await setup(picture, {
+      encode: (studio) => {
+        attempts += 1;
+        if (attempts === 1) {
+          openStroke(studio);
+          return Promise.reject(new EncodeSnapshotLostError());
+        }
+        return fakeEncode(studio);
+      },
+    });
+    paintAll(picture.studio, 21);
+    timers.advance(1500);
+    await settle();
+    expect(attempts).toBe(1);
+    expect(failing).toEqual([]);
+    expect(await gallery()).toEqual([]);
+
+    // Once the stroke ends, the next autosave pass encodes the committed stroke (red 10 at pixel 0).
+    picture.studio.end();
+    timers.advance(1500);
+    await settle();
+    expect(attempts).toBe(2);
+    expect(await gallery()).toEqual([{ id: saver.pictureId, red: 10 }]);
+  });
 });

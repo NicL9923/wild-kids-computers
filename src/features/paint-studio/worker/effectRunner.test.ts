@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { rgba } from '../../../core/paint/color.ts';
+import type { PaintDocument } from '../../../core/paint/document.ts';
 import { createSurface, surfaceFromData } from '../../../core/paint/surface.ts';
 import type { PictureEffect } from '../../../core/paint/types.ts';
 import { paintEffects } from '../../../registry/paint.ts';
 import { DeadlineError } from '../../../core/activityKit/deadline.ts';
 import { createManualScheduler } from '../../../core/activityKit/scheduler.ts';
+import { EncodeSnapshotLostError } from '../studio/autosave.ts';
 import {
+  DisposedError,
   WORKER_DEADLINES,
   createEffectRunner as createRunner,
   startEffectWorker,
@@ -238,6 +241,39 @@ function heldWorker(autoWarm = true) {
   };
 }
 
+/** A worker that actually transfers (detaches) buffers the way a browser Worker does. */
+function transferringWorker() {
+  const received: EffectRequest[] = [];
+  const listeners: { message: ((event: MessageEvent<EffectResponse>) => void)[]; error: ((event: Event) => void)[] } = {
+    message: [],
+    error: [],
+  };
+  let terminated = false;
+  const worker: WorkerLike = {
+    postMessage(message, transfer) {
+      if (terminated) throw new Error('Posted to a stopped worker.');
+      received.push(structuredClone(message, { transfer }));
+    },
+    addEventListener(type: 'message' | 'error', listener: never) {
+      listeners[type].push(listener);
+    },
+    terminate() {
+      terminated = true;
+    },
+  };
+  return {
+    worker,
+    received,
+    answer: (response: EffectResponse) => {
+      for (const listener of listeners.message) listener(new MessageEvent('message', { data: response }));
+    },
+    crash: () => {
+      for (const listener of listeners.error) listener(new Event('error'));
+    },
+    terminated: () => terminated,
+  };
+}
+
 /** Lets settled promises run their callbacks. */
 async function flush(): Promise<void> {
   for (let i = 0; i < 10; i++) await Promise.resolve();
@@ -411,5 +447,132 @@ describe('a worker that does not answer in time', () => {
     // A crashed worker is not started again.
     await runner.encode({ ...page, paint: picture(), mask: null }, null);
     expect(started).toBe(1);
+  });
+
+  it('rejects with EncodeSnapshotLostError instead of encoding a mutated live document with a stale page id', async () => {
+    const timers = createManualScheduler({ wall: 0 });
+    const held = transferringWorker();
+    const fallbackCalls: Array<{ hasMask: boolean; pageId: string | null }> = [];
+    const runner = createRunner(
+      () => held.worker,
+      (doc, pageId) => {
+        fallbackCalls.push({ hasMask: doc.mask !== null, pageId });
+        return encodeHere();
+      },
+      timers,
+    );
+    const doc: PaintDocument = { ...page, paint: picture(), mask: createSurface(4, 2, rgba(0, 0, 0, 0)) };
+    const encoding = runner.encode(doc, 'bee');
+    // Simulate a whole-picture effect clearing the coloring page mask while the worker is stuck.
+    doc.mask = null;
+    timers.advance(WORKER_DEADLINES.encode);
+    await expect(encoding).rejects.toBeInstanceOf(EncodeSnapshotLostError);
+    expect(fallbackCalls).toEqual([]);
+  });
+
+  it('rejects on crash after transfer without stale fallback, and encodes the fresh snapshot on retry', async () => {
+    const timers = createManualScheduler({ wall: 0 });
+    const held = transferringWorker();
+    const fallbackCalls: Array<{ red: number | undefined; hasMask: boolean; pageId: string | null }> = [];
+    const runner = createRunner(
+      () => held.worker,
+      (doc, pageId) => {
+        fallbackCalls.push({ red: doc.paint.data[0], hasMask: doc.mask !== null, pageId });
+        return encodeHere();
+      },
+      timers,
+    );
+    const doc: PaintDocument = { ...page, paint: picture(), mask: createSurface(4, 2, rgba(0, 0, 0, 0)) };
+    const first = runner.encode(doc, 'bee');
+    doc.paint.data[0] = 42;
+    doc.mask = null;
+    held.crash();
+    await expect(first).rejects.toBeInstanceOf(EncodeSnapshotLostError);
+    expect(fallbackCalls).toEqual([]);
+
+    // The worker is now marked broken, so the retry keeps its intact snapshot copy and encodes here.
+    await runner.encode(doc, null);
+    expect(fallbackCalls).toEqual([{ red: 42, hasMask: false, pageId: null }]);
+  });
+
+  it('cancels in-flight and queued work with DisposedError on dispose without running main-thread fallback', async () => {
+    const timers = createManualScheduler({ wall: 0 });
+    const held = heldWorker();
+    let fallbackEncodes = 0;
+    const runner = createRunner(
+      () => held.worker,
+      () => {
+        fallbackEncodes += 1;
+        return encodeHere();
+      },
+      timers,
+    );
+    const running = runner.run(flip, picture());
+    const encoding = runner.encode({ ...page, paint: picture(), mask: null }, null);
+    runner.dispose();
+    await expect(running).rejects.toBeInstanceOf(DisposedError);
+    await expect(encoding).rejects.toBeInstanceOf(DisposedError);
+    expect(fallbackEncodes).toBe(0);
+    expect(held.terminated()).toBe(true);
+  });
+
+  it('does not let a slow in-flight encode consume a queued apply deadline', async () => {
+    const timers = createManualScheduler({ wall: 0 });
+    const held = heldWorker();
+    const runner = createRunner(() => held.worker, encodeHere, timers);
+    const encoding = runner.encode({ ...page, paint: picture(), mask: null }, null);
+    const running = runner.run(flip, picture());
+    const runState = track(running);
+    // Only encode is dispatched so far.
+    expect(held.received.map((req) => req.kind)).toEqual(['encode']);
+
+    // Advance past the apply deadline while encode is still working within its 10 s deadline.
+    timers.advance(WORKER_DEADLINES.apply + 2_000);
+    await flush();
+    expect(held.terminated()).toBe(false);
+    expect(runState.settled).toBe(false);
+
+    const encodeReq = held.received[0];
+    if (encodeReq?.kind !== 'encode') throw new Error('Expected encode request.');
+    held.answer({ kind: 'encoded', id: encodeReq.id, png: new Uint8Array([1]), thumbnail: new Uint8Array([2]) });
+    await encoding;
+    await flush();
+
+    // Now apply is dispatched and gets its own full deadline.
+    const applyReq = held.received[1];
+    if (applyReq?.kind !== 'apply') throw new Error('Expected apply request.');
+    timers.advance(WORKER_DEADLINES.apply - 1);
+    await flush();
+    expect(held.terminated()).toBe(false);
+    expect(runState.settled).toBe(false);
+
+    held.answer({ kind: 'result', id: applyReq.id, pixels: new Uint8ClampedArray(32).fill(5) });
+    expect([...(await running).subarray(0, 4)]).toEqual([5, 5, 5, 5]);
+  });
+
+  it('runs a queued apply ahead of a queued encode once the active request finishes', async () => {
+    const timers = createManualScheduler({ wall: 0 });
+    const held = heldWorker();
+    const runner = createRunner(() => held.worker, encodeHere, timers);
+    const first = runner.encode({ ...page, paint: picture(), mask: null }, null);
+    const second = runner.encode({ ...page, paint: picture(), mask: null }, null);
+    const effect = runner.run(flip, picture());
+
+    const req0 = held.received[0];
+    if (req0?.kind !== 'encode') throw new Error('Expected first encode.');
+    held.answer({ kind: 'encoded', id: req0.id, png: new Uint8Array([1]), thumbnail: new Uint8Array([1]) });
+    await first;
+    await flush();
+
+    const req1 = held.received[1];
+    if (req1?.kind !== 'apply') throw new Error('Expected apply ahead of queued encode.');
+    held.answer({ kind: 'result', id: req1.id, pixels: new Uint8ClampedArray(32).fill(4) });
+    expect([...(await effect).subarray(0, 4)]).toEqual([4, 4, 4, 4]);
+    await flush();
+
+    const req2 = held.received[2];
+    if (req2?.kind !== 'encode') throw new Error('Expected second encode last.');
+    held.answer({ kind: 'encoded', id: req2.id, png: new Uint8Array([2]), thumbnail: new Uint8Array([2]) });
+    await second;
   });
 });

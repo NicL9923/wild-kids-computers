@@ -1,6 +1,6 @@
 import type { ActivityKit, ActivityProps } from '../../../../activityShell/kit.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
-import { feedback } from '../../../../core/strings/shared/index.ts';
+import { feedback, numberHandle } from '../../../../core/strings/shared/index.ts';
 import { ChoiceRow } from '../../reading/ChoiceRow.tsx';
 import { useChoiceRound } from '../../reading/useChoiceRound.ts';
 import { useRoundInstruction } from '../../reading/useRoundInstruction.ts';
@@ -82,6 +82,7 @@ function PutInOrder({ level, kit }: { level: OrderRound; kit: ActivityKit }) {
     onPlaced: said,
     onDone: [...level.run.map((index) => nameOf(level.cycle, index)), feedback.allDone],
     onMiss: said,
+    targetName: (index) => numberHandle(index + 1),
   });
   const placed = new Set(filled);
   return (

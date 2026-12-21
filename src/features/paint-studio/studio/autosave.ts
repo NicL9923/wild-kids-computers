@@ -23,6 +23,19 @@ export interface EncodedPicture {
   readonly thumbnail: Uint8Array;
 }
 
+/**
+ * Thrown when an encoder transferred a picture snapshot to a worker that stopped before returning
+ * it. Callers retry from a fresh consistent document snapshot once no stroke is open.
+ */
+export class EncodeSnapshotLostError extends Error {
+  override readonly name = 'EncodeSnapshotLostError';
+  constructor() {
+    super('The picture snapshot was transferred to the worker before it finished.');
+  }
+}
+
+type SaveOutcome = 'saved' | 'failed' | 'lost';
+
 /** A picture in the studio and where it stands with the gallery. */
 export interface KeptPicture {
   readonly studio: StudioDocument;
@@ -148,20 +161,30 @@ export class Autosaver {
 
   /** Saves now if any committed change is unsaved. Resolves to whether every save landed. */
   async flush(): Promise<boolean> {
+    return this.flushPass(false);
+  }
+
+  private async flushPass(retriedLost: boolean): Promise<boolean> {
     this.cancelTimer();
     while (this.running !== null) await this.running;
     if (!this.hasUnsavedCommits) return true;
     const run = this.saveLatest();
     this.running = run.then(() => undefined);
-    let landed: boolean;
+    let outcome: SaveOutcome;
     try {
-      landed = await run;
+      outcome = await run;
     } finally {
       this.running = null;
     }
+    if (outcome === 'lost') {
+      // Wait for an active stroke to end rather than re-encoding mid-stroke preview pixels.
+      if (this.picture.stroking) return false;
+      if (!retriedLost) return this.flushPass(true);
+    }
+    const landed = outcome === 'saved';
     this.setFailing(!landed);
     // A change made while that save ran gets its own save. A failed save stops here.
-    if (landed && this.hasUnsavedCommits) return this.flush();
+    if (landed && this.hasUnsavedCommits) return this.flushPass(false);
     return landed;
   }
 
@@ -173,7 +196,7 @@ export class Autosaver {
   /** Saves once painting pauses for the delay. */
   private schedule(): void {
     this.cancelTimer();
-    if (!this.hasUnsavedCommits) return;
+    if (!this.hasUnsavedCommits || this.picture.stroking) return;
     this.cancelTimer = this.options.scope.setTimeout(() => void this.flush(), this.options.delayMs);
   }
 
@@ -183,28 +206,29 @@ export class Autosaver {
     this.options.onFailingChange?.(failing);
   }
 
-  /** Saves the newest version. Resolves to whether the save landed. */
-  private async saveLatest(): Promise<boolean> {
+  /** Saves the newest version. Distinguishes a lost worker snapshot so `flush` can retry cleanly. */
+  private async saveLatest(): Promise<SaveOutcome> {
     const picture = this.picture;
     const version = picture.version;
     let files: EncodedPicture;
     try {
       files = await this.options.encode(picture);
-    } catch {
+    } catch (error) {
+      if (error instanceof EncodeSnapshotLostError) return 'lost';
       // The picture could not be turned into files. It stays unsaved, and leaving tries again.
-      return false;
+      return 'failed';
     }
     let result: BridgeResult<PictureSummary>;
     try {
       result = await this.options.save({ id: this.id, ...files });
     } catch {
       // A save that throws instead of reporting failed the same way.
-      return false;
+      return 'failed';
     }
-    if (!result.ok) return false;
+    if (!result.ok) return 'failed';
     // Only `switchTo` changes the picture, and it waits for this save, so it is still the one held.
     this.inGallery = true;
     this.saved = version;
-    return true;
+    return 'saved';
   }
 }

@@ -168,8 +168,14 @@ function openDatabase(factory: IDBFactory, onReset: () => void): Promise<IDBData
     }
   });
   return new Promise<IDBDatabase>((resolve, reject) => {
+    let settled = false;
     opening.addEventListener('success', () => {
       const db = opening.result;
+      if (settled) {
+        db.close();
+        return;
+      }
+      settled = true;
       db.addEventListener('close', onReset);
       db.addEventListener('versionchange', () => {
         onReset();
@@ -177,10 +183,16 @@ function openDatabase(factory: IDBFactory, onReset: () => void): Promise<IDBData
       });
       resolve(db);
     });
-    opening.addEventListener('error', () => reject(idbError(opening.error, 'IndexedDB failed to open.')));
-    opening.addEventListener('blocked', () =>
-      reject(new BridgeError('io', 'IndexedDB upgrade is blocked by another open tab.')),
-    );
+    opening.addEventListener('error', () => {
+      if (settled) return;
+      settled = true;
+      reject(idbError(opening.error, 'IndexedDB failed to open.'));
+    });
+    opening.addEventListener('blocked', () => {
+      if (settled) return;
+      settled = true;
+      reject(new BridgeError('io', 'IndexedDB upgrade is blocked by another open tab.'));
+    });
   });
 }
 
@@ -196,6 +208,24 @@ function toSummary(record: PictureMetaRecord): PictureSummary {
   return summary;
 }
 
+function generateId(crypto: Crypto): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function isInvalidStateError(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && Reflect.get(error, 'name') === 'InvalidStateError';
+}
+
+function errorMessage(error: unknown, fallback: string): string {
+  if (typeof error === 'object' && error !== null) {
+    const message: unknown = Reflect.get(error, 'message');
+    if (typeof message === 'string' && message.length > 0) return message;
+  }
+  return fallback;
+}
+
 /**
  * The PlatformBridge over IndexedDB, for the static browser build. It enforces the same names,
  * caps, and signatures as the Electron build, so the contract suite passes against both.
@@ -203,7 +233,7 @@ function toSummary(record: PictureMetaRecord): PictureSummary {
 export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBridge {
   const page = options.window;
   const now = options.now ?? Date.now;
-  const newId = options.newId ?? (() => page.crypto.randomUUID());
+  const newId = options.newId ?? (() => generateId(page.crypto));
   let database: Promise<IDBDatabase> | undefined;
   let persistenceRequested = false;
   let kioskLock = false;
@@ -212,23 +242,32 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
     if (expected === undefined || database === expected) database = undefined;
   }
 
-  async function transaction(stores: string[], mode: IDBTransactionMode): Promise<IDBTransaction> {
-    if (!persistenceRequested) {
-      persistenceRequested = true;
-      void page.navigator?.storage?.persist?.().catch(() => undefined);
-    }
+  function getDatabase(): Promise<IDBDatabase> {
     if (database === undefined) {
       const opening = openDatabase(options.indexedDB, () => clearDatabase(opening));
       opening.catch(() => clearDatabase(opening));
       database = opening;
     }
-    const db = await database;
-    try {
-      return db.transaction(stores, mode);
-    } catch (error) {
-      clearDatabase();
-      throw new BridgeError('io', error instanceof Error ? error.message : 'IndexedDB transaction could not start.');
+    return database;
+  }
+
+  async function transaction(stores: string[], mode: IDBTransactionMode): Promise<IDBTransaction> {
+    if (!persistenceRequested) {
+      persistenceRequested = true;
+      void page.navigator?.storage?.persist?.().catch(() => undefined);
     }
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const opening = getDatabase();
+      const db = await opening;
+      try {
+        return db.transaction(stores, mode);
+      } catch (error) {
+        clearDatabase(opening);
+        if (attempt === 0 && isInvalidStateError(error)) continue;
+        throw new BridgeError('io', errorMessage(error, 'IndexedDB transaction could not start.'));
+      }
+    }
+    throw new BridgeError('io', 'IndexedDB transaction could not start.');
   }
 
   function windowState(): WindowState {
@@ -525,7 +564,11 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
         sheet.append(style, image);
         doc.body.append(sheet);
         try {
-          await image.decode();
+          try {
+            await image.decode();
+          } catch (error) {
+            throw new BridgeError('io', errorMessage(error, 'Picture could not be decoded.'));
+          }
           // window.print blocks until the dialog closes. A browser cannot report cancel.
           page.print();
           return 'printed';

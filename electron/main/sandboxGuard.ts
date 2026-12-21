@@ -11,6 +11,9 @@ const SANDBOX_OFF_SWITCHES = [
   // The GPU process without its sandbox, and GPU work moved into the unsandboxed browser process.
   'disable-gpu-sandbox',
   'in-process-gpu',
+  // Single-process drops renderer process isolation; disabling web security removes origin isolation.
+  'single-process',
+  'disable-web-security',
 ] as const;
 
 /** The install section of the README. A unit test keeps it in step with package.json. */

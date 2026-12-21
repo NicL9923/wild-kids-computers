@@ -17,8 +17,8 @@ export interface NetworkPolicy {
 }
 
 /**
- * Layer 1. The renderer may load its own bundle, DevTools, and blob: or data: URLs the page
- * created. An unpackaged dev run may also reach the dev server and its hot-reload socket.
+ * Layer 1. The renderer may load its own bundle and blob: or data: URLs the page created.
+ * An unpackaged dev run may also reach DevTools, the dev server, and its hot-reload socket.
  */
 export function isAllowedRequestUrl(requestUrl: string, policy: NetworkPolicy): boolean {
   let url: URL;
@@ -31,6 +31,7 @@ export function isAllowedRequestUrl(requestUrl: string, policy: NetworkPolicy): 
     case 'app:':
       return url.host === 'bundle';
     case 'devtools:':
+      return policy.devServer !== undefined;
     case 'data:':
       return true;
     case 'blob:':

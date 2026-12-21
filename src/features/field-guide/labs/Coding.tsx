@@ -15,6 +15,7 @@ import { useEffect, useState } from 'react';
 import { useCarry } from '../../../activityShell/carry/useCarry.ts';
 import { useScope } from '../../../activityShell/useScope.ts';
 import { t } from '../../../core/strings/defineStrings.ts';
+import { useSpeakControl } from '../useSpeakControl.ts';
 import type { LabProps } from './Lab.tsx';
 import { LabFrame } from './LabFrame.tsx';
 import { strings } from './strings.ts';
@@ -74,6 +75,7 @@ export function Coding(props: LabProps) {
   const garden = gardens[props.band];
   const { width, height, rocks, limit } = garden;
   const scope = useScope();
+  const sayControl = useSpeakControl(props.speak, props.muted);
   const [program, setProgram] = useState<readonly Move[]>([]);
   const [step, setStep] = useState<number | null>(null);
   const path = trace(garden, program);
@@ -128,11 +130,18 @@ export function Coding(props: LabProps) {
           <div className='wk-lab-row'>
             {garden.moves.map((move) => {
               const Icon = arrows[move];
+              const itemProps = carry.item(move);
+              const speechProps = sayControl(strings[move]);
               return (
                 <button
                   type='button'
                   key={move}
-                  {...carry.item(move)}
+                  {...itemProps}
+                  {...speechProps}
+                  onBlur={(event) => {
+                    itemProps.onBlur();
+                    speechProps.onBlur(event);
+                  }}
                   disabled={full || running}
                   aria-label={t(strings[move])}
                   onClick={(event) => {
@@ -155,6 +164,7 @@ export function Coding(props: LabProps) {
                   aria-current={running && index === step ? 'step' : undefined}
                   data-blocked={finished && blocked && index === end - 1}
                   aria-label={[t(strings.remove), index + 1, t(strings[move])].join(' ')}
+                  {...sayControl(strings.remove)}
                   onClick={() => edit(program.filter((_, i) => i !== index))}
                 >
                   <Icon aria-hidden />
@@ -173,12 +183,18 @@ export function Coding(props: LabProps) {
               type='button'
               className='wk-lab-main'
               disabled={!program.length}
+              {...sayControl(running ? strings.stop : strings.run)}
               onClick={() => setStep(running ? null : 0)}
             >
               {running ? <Square aria-hidden /> : <Play aria-hidden />}
               {t(running ? strings.stop : strings.run)}
             </button>
-            <button type='button' disabled={running || !program.length} onClick={() => edit([])}>
+            <button
+              type='button'
+              disabled={running || !program.length}
+              {...sayControl(strings.clear)}
+              onClick={() => edit([])}
+            >
               <Eraser aria-hidden />
               {t(strings.clear)}
             </button>

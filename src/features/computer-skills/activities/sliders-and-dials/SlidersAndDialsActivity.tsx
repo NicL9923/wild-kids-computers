@@ -1,5 +1,5 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { useCarry } from '../../../../activityShell/carry/useCarry.ts';
+import { useCarry, type Point } from '../../../../activityShell/carry/useCarry.ts';
 import type { ActivityKit, ActivityProps } from '../../../../activityShell/kit.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { colors, feedback, numberHandle } from '../../../../core/strings/shared/index.ts';
@@ -107,7 +107,10 @@ interface ControlProps {
  * The knob's move: useCarry along x over `track`, plus arrow keys on the focused knob when it is
  * not picked up, which move one stop and count only when they reach the flag.
  */
-function useKnob({ control, kit, current, locked, onChange, onSettle }: ControlProps) {
+function useKnob(
+  { control, kit, current, locked, onChange, onSettle }: ControlProps,
+  valueAt?: (point: Point, track: DOMRect) => number,
+) {
   const track = useRef<HTMLDivElement>(null);
   const knob = useRef<HTMLButtonElement | null>(null);
   const max = control.stops - 1;
@@ -119,6 +122,7 @@ function useKnob({ control, kit, current, locked, onChange, onSettle }: ControlP
     max,
     step: 1,
     value: current,
+    valueAt,
     onChange: (_id, next) => {
       if (!locked) onChange(next);
     },
@@ -220,19 +224,36 @@ function Slider(props: ControlProps) {
   );
 }
 
-/** The center of the dial and the length of its arm, in the dial picture's units. */
+/** The dial picture's viewBox dimensions, and the center and radii inside it. */
+const DIAL_VIEW = { width: 200, height: 118 } as const;
 const DIAL = { cx: 100, cy: 104, arm: 74, ticksIn: 82, ticksOut: 94 } as const;
 
 /** The dial points left at 0 and right at the last stop, through straight up. */
-function dialPoint(value: number, max: number, radius: number): { x: number; y: number } {
+function dialPoint(value: number, max: number, radius: number): Point {
   const angle = Math.PI * (1 - value / max);
   return { x: DIAL.cx + radius * Math.cos(angle), y: DIAL.cy - radius * Math.sin(angle) };
 }
 
+/** Maps a pointer point on the dial face to its un-snapped angular stop in [0, max]. */
+function dialValueAt(point: Point, rect: DOMRect, max: number): number {
+  if (rect.width <= 0 || rect.height <= 0 || max <= 0) return 0;
+  // Match SVG preserveAspectRatio="xMidYMid meet" for the dial viewBox.
+  const scale = Math.min(rect.width / DIAL_VIEW.width, rect.height / DIAL_VIEW.height);
+  const offsetX = (rect.width - DIAL_VIEW.width * scale) / 2;
+  const offsetY = (rect.height - DIAL_VIEW.height * scale) / 2;
+  const hubX = rect.left + offsetX + DIAL.cx * scale;
+  const hubY = rect.top + offsetY + DIAL.cy * scale;
+  const dx = point.x - hubX;
+  const dy = hubY - point.y;
+  // Below the hub, clamp to the nearer end instead of wrapping atan2 across -PI/+PI.
+  if (dy < 0) return dx < 0 ? 0 : max;
+  return (1 - Math.atan2(dy, dx) / Math.PI) * max;
+}
+
 function Dial(props: ControlProps) {
   const { control, value, helped } = props;
-  const { track, button, carried } = useKnob(props);
   const max = control.stops - 1;
+  const { track, button, carried } = useKnob(props, (point, rect) => dialValueAt(point, rect, max));
   const matched = value === control.target;
   const tip = dialPoint(value, max, DIAL.arm);
   const flag = dialPoint(control.target, max, DIAL.ticksOut + 4);

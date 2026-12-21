@@ -59,7 +59,33 @@ for path in [
 try expectRefusal(origin + "/settings.plist", .unsupportedType)
 try expectRefusal(origin + "/missing.js", .missingFile)
 precondition(!TouchBundle.canNavigate(to: URL(string: "\(origin)/index.html?next=other")!))
-print("Bundle delivery, navigation and rejection checks passed.")
+
+// Navigation failure filtering keeps the live web view intact on intentional cancellations,
+// policy/content-blocker interruptions, and post-load failures.
+for (domain, code) in [
+    ("NSURLErrorDomain", -999),
+    ("WebKitErrorDomain", 102),
+    ("WebKitErrorDomain", 104)
+] {
+    precondition(!TouchBundle.shouldShowLoadFailure(errorDomain: domain, errorCode: code, hasLoadedPage: false))
+    precondition(!TouchBundle.shouldShowLoadFailure(errorDomain: domain, errorCode: code, hasLoadedPage: true))
+    let error = NSError(domain: domain, code: code, userInfo: nil)
+    precondition(!TouchBundle.shouldShowLoadFailure(error, hasLoadedPage: false))
+    precondition(!TouchBundle.shouldShowLoadFailure(error, hasLoadedPage: true))
+}
+for (domain, code) in [
+    ("NSURLErrorDomain", -1100),
+    ("NSURLErrorDomain", -1002),
+    ("WebKitErrorDomain", 101),
+    ("NSCocoaErrorDomain", 260)
+] {
+    precondition(TouchBundle.shouldShowLoadFailure(errorDomain: domain, errorCode: code, hasLoadedPage: false))
+    precondition(!TouchBundle.shouldShowLoadFailure(errorDomain: domain, errorCode: code, hasLoadedPage: true))
+    let error = NSError(domain: domain, code: code, userInfo: nil)
+    precondition(TouchBundle.shouldShowLoadFailure(error, hasLoadedPage: false))
+    precondition(!TouchBundle.shouldShowLoadFailure(error, hasLoadedPage: true))
+}
+print("Bundle delivery, navigation, failure filtering and rejection checks passed.")
 
 // Optionally exercise every file Vite actually emitted through the same loader.
 if let directory = CommandLine.arguments.dropFirst().first {

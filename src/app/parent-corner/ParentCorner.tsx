@@ -6,12 +6,12 @@ import type { OsFamily } from '../../core/platform/bridge.ts';
 import { t } from '../../core/strings/defineStrings.ts';
 import { strings as gateStrings } from '../parent-gate/strings.ts';
 import { HOME_PATH } from '../paths.ts';
-import { useStorageProblems } from '../session/sessionHooks.ts';
+import { useProfiles, useStorageProblems } from '../session/sessionHooks.ts';
 import { useShellPlatform } from '../shell/shellPlatform.tsx';
 import { AppSettings } from './AppSettings.tsx';
 import { ChildSettings } from './ChildSettings.tsx';
 import { PicturesSection } from './PicturesSection.tsx';
-import { ProfilesSection } from './ProfilesSection.tsx';
+import { ProfileBadge, ProfilesSection } from './ProfilesSection.tsx';
 import { SkillsPracticed } from './SkillsPracticed.tsx';
 import { ThirdPartyNotices } from './ThirdPartyNotices.tsx';
 import { strings } from './strings.ts';
@@ -21,8 +21,10 @@ export function ParentCorner() {
   const navigate = useNavigate();
   const platform = useShellPlatform();
   const { saveProblem, loadProblems } = useStorageProblems();
+  const { profiles, notOpened } = useProfiles();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [place, setPlace] = useState<{ os: OsFamily; isElectron: boolean } | null>(null);
+  const unopenedProfile = notOpened === null ? undefined : profiles.find((choice) => choice.id === notOpened);
 
   useEffect(() => {
     headingRef.current?.focus();
@@ -61,6 +63,12 @@ export function ParentCorner() {
       </header>
       <main className='wk-parent-main'>
         <div role='alert' className='wk-parent-alerts'>
+          {notOpened !== null && (
+            <div className='wk-parent-problem-detail'>
+              <Problem text={t(strings.profileNotOpened)} />
+              {unopenedProfile !== undefined && <ProfileBadge profile={unopenedProfile} />}
+            </div>
+          )}
           {saveProblem !== null && (
             <Problem text={t(saveProblem.code === 'storage-full' ? strings.saveProblemFull : strings.saveProblem)} />
           )}

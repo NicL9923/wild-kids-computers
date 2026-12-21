@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { createScope, type OwnedScope, type Scope } from '../core/activityKit/scope.ts';
 import type { KitClock, Scheduler } from '../core/activityKit/scheduler.ts';
 import { kitScheduler } from './kitTime.ts';
@@ -42,7 +42,7 @@ export function createScopeLifetime(scheduler: Scheduler): ScopeLifetime {
  */
 export function useScope(): Scope {
   const [lifetime] = useState(() => createScopeLifetime(kitScheduler));
-  useEffect(() => {
+  useLayoutEffect(() => {
     lifetime.open();
     return () => lifetime.close();
   }, [lifetime]);
@@ -66,9 +66,17 @@ export function useChildScope(parent: { readonly scope: Scope; readonly clock: K
       requestFrame: (callback) => scope.requestFrame(callback),
     }),
   );
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (scope.disposed) {
+      lifetime.close();
+      return undefined;
+    }
     lifetime.open();
-    return () => lifetime.close();
-  }, [lifetime]);
+    const unlink = scope.own(() => lifetime.close());
+    return () => {
+      unlink();
+      lifetime.close();
+    };
+  }, [lifetime, scope]);
   return lifetime.scope;
 }

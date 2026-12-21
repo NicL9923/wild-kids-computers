@@ -6,6 +6,7 @@ import type { SfxName } from '../../audio/sfx/sfxNames.ts';
 import { createRandom, type Random } from '../../core/activityKit/random.ts';
 import { createManualScheduler } from '../../core/activityKit/scheduler.ts';
 import { createScope, type OwnedScope } from '../../core/activityKit/scope.ts';
+import { createKit, createRestGate, createTally } from '../kit.ts';
 import { useCarry, type Point } from './useCarry.ts';
 
 afterEach(cleanup);
@@ -103,8 +104,8 @@ const move = (point: Point, pointerId = MOUSE) =>
 /** A move with no button held, as when a picked-up item follows the pointer. */
 const hover = (point: Point, pointerId = MOUSE) =>
   fireEvent.pointerMove(window, { clientX: point.x, clientY: point.y, buttons: 0, pointerId });
-const up = (point: Point, pointerId = MOUSE) =>
-  fireEvent.pointerUp(window, { clientX: point.x, clientY: point.y, buttons: 0, pointerId });
+const up = (point: Point, pointerId = MOUSE, button = 0) =>
+  fireEvent.pointerUp(window, { clientX: point.x, clientY: point.y, button, buttons: 0, pointerId });
 const cancel = (pointerId = MOUSE) => fireEvent.pointerCancel(window, { pointerId });
 const blur = () => fireEvent.blur(window);
 const key = (element: Element, name: string) => fireEvent.keyDown(element, { key: name });
@@ -533,6 +534,76 @@ describe('useCarry with drop targets', () => {
     up({ x: 450, y: 50 });
     expect(log.drops).toEqual([]);
   });
+
+  it('cancels an active carry and blocks new carries when the kit enters resting', () => {
+    const sounds: SfxName[] = [];
+    const scope = createScope(createManualScheduler({ wall: 0 }));
+    const rest = createRestGate();
+    const realKit = createKit({
+      scope,
+      tally: createTally(),
+      rest,
+      state: null,
+      reducedMotion: false,
+      pictures: {
+        list: () => Promise.reject(new Error('not used')),
+        read: () => Promise.reject(new Error('not used')),
+      },
+      onRoundComplete: () => undefined,
+      onStepSolved: () => undefined,
+      onCheckpoint: () => undefined,
+      onHoldCheckpoint: () => () => undefined,
+      host: {
+        clock: { now: () => 0, monotonic: () => 0 },
+        activityId: 'carry-rest-test',
+        audio: {
+          speak: () => Promise.resolve(),
+          speakSequence: () => Promise.resolve(),
+          cancelSpeech: () => undefined,
+          play: (name) => sounds.push(name),
+          startContinuous: () => ({ set: () => undefined, stop: () => undefined }),
+        },
+        onInstruction: () => undefined,
+        onFeedback: () => undefined,
+      },
+    });
+    const log: Log = { drops: [] };
+    function RestPicnic() {
+      const carry = useCarry<Fruit, Place>(realKit, {
+        kind: 'targets',
+        onDrop: (item, target) => log.drops.push(`${item} -> ${target}`),
+      });
+      return (
+        <div>
+          <button type='button' {...carry.item('apple')}>
+            apple
+          </button>
+          <div {...carry.target('basket')}>basket</div>
+        </div>
+      );
+    }
+    render(<RestPicnic />);
+    const apple = screen.getByText('apple');
+    placeAt(apple, 0, 0, 100, 100);
+    placeAt(screen.getByText('basket'), 400, 0, 200, 200);
+
+    down(apple, { x: 50, y: 50 });
+    move({ x: 450, y: 50 });
+    expect(apple.dataset.carried).toBe('true');
+
+    act(() => rest.beginRest());
+    expect(apple.dataset.carried).toBe('false');
+    up({ x: 450, y: 50 });
+    expect(log.drops).toEqual([]);
+    expect(sounds).toEqual(['pick-up']);
+
+    // Starting a new carry while resting is ignored.
+    down(apple, { x: 50, y: 50 });
+    expect(apple.dataset.carried).toBe('false');
+    key(apple, 'Enter');
+    expect(apple.dataset.carried).toBe('false');
+    expect(sounds).toEqual(['pick-up']);
+  });
 });
 
 function Desk({
@@ -586,6 +657,29 @@ describe('useCarry when input comes faster than the screen draws', () => {
     expect(log.drops).toEqual(['pear -> plate']);
   });
 
+  it('commits a rapid batched axis sequence using synchronous currentValue', () => {
+    const { log, knob } = renderDial();
+    act(() => {
+      key(knob(), 'Enter');
+      key(knob(), 'ArrowRight');
+      key(knob(), 'ArrowRight');
+      key(knob(), 'Enter');
+    });
+    expect(log).toEqual(['change 50', 'change 60', 'drop 60']);
+    expect(knob().textContent).toBe('knob 60');
+  });
+
+  it('reverts a rapid batched axis sequence on Escape before React commits', () => {
+    const { log, knob } = renderDial();
+    act(() => {
+      key(knob(), 'Enter');
+      key(knob(), 'ArrowRight');
+      key(knob(), 'Escape');
+    });
+    expect(log).toEqual(['change 50', 'change 40']);
+    expect(knob().textContent).toBe('knob 40');
+  });
+
   it('drops a quick drag whose release lands before the move is drawn', () => {
     const { kit, log, apple } = renderPicnic();
     down(apple, { x: 50, y: 50 });
@@ -595,6 +689,243 @@ describe('useCarry when input comes faster than the screen draws', () => {
     });
     expect(log.drops).toEqual(['apple -> basket']);
     expect(kit.sounds).toEqual(['pick-up', 'put-down']);
+  });
+
+  it('handles a fast tap and fast drag inside a single act without flushing effects', () => {
+    const { log, apple } = renderPicnic();
+    // Fast tap (pointerDown + pointerUp) with pointerId 1 transitions to clicked mode.
+    act(() => {
+      down(apple, { x: 50, y: 50 }, 0, 1);
+      up({ x: 50, y: 50 }, 1);
+    });
+    expect(apple.dataset.carried).toBe('true');
+    // Placing click completes cleanly.
+    up({ x: 450, y: 50 }, 1);
+    expect(log.drops).toEqual(['apple -> basket']);
+    expect(apple.dataset.carried).toBe('false');
+
+    // A subsequent touch with a new pointerId works for a fast drag (pointerDown + pointerMove + pointerUp).
+    act(() => {
+      down(apple, { x: 50, y: 50 }, 0, 2);
+      move({ x: 450, y: 50 }, 2);
+      up({ x: 450, y: 50 }, 2);
+    });
+    expect(log.drops).toEqual(['apple -> basket', 'apple -> basket']);
+    expect(apple.dataset.carried).toBe('false');
+  });
+
+  it('handles a fast tap on an onClick item inside a single act without deadlocking later touches', () => {
+    const { log, pear, apple } = renderToolbox();
+    act(() => {
+      down(pear, { x: 50, y: 250 }, 0, 1);
+      up({ x: 50, y: 250 }, 1);
+    });
+    expect(log.clicks).toEqual(['pear']);
+    expect(pear.dataset.carried).toBe('false');
+
+    // Subsequent touch with a new pointerId is not blocked.
+    act(() => {
+      down(apple, { x: 50, y: 50 }, 0, 2);
+      move({ x: 450, y: 50 }, 2);
+      up({ x: 450, y: 50 }, 2);
+    });
+    expect(log.drops).toEqual(['apple -> basket']);
+    expect(apple.dataset.carried).toBe('false');
+  });
+});
+
+describe('useCarry input integrity', () => {
+  it.each([
+    ['pointermove with buttons === 0', () => hover({ x: 55, y: 250 })],
+    [
+      'second pointerdown of the same pointer',
+      (pear: Element) => down(pear.parentElement ?? document.body, { x: 50, y: 250 }),
+    ],
+  ])('runs onClick instead of trapping in clicked mode on lost release via %s', (_how, recover) => {
+    const { log, pear } = renderToolbox();
+    down(pear, { x: 50, y: 250 });
+    recover(pear);
+    expect(log.clicks).toEqual(['pear']);
+    expect(pear.dataset.carried).toBe('false');
+    // Subsequent release does nothing.
+    up({ x: 450, y: 50 });
+    expect(log.drops).toEqual([]);
+  });
+
+  it.each([
+    ['right-click', 2],
+    ['middle-click', 1],
+  ])('ignores %s release during clicked mode', (_label, button) => {
+    const { log, apple } = renderPicnic();
+    down(apple, { x: 50, y: 50 });
+    up({ x: 50, y: 50 });
+    expect(apple.dataset.carried).toBe('true');
+    up({ x: 450, y: 50 }, MOUSE, button);
+    expect(apple.dataset.carried).toBe('true');
+    expect(log.drops).toEqual([]);
+  });
+
+  it('ignores non-primary pointerdown during pressing recovery', () => {
+    const { log, apple } = renderPicnic();
+    down(apple, { x: 50, y: 50 });
+    down(document.body, { x: 450, y: 50 }, 2);
+    up({ x: 450, y: 50 }, MOUSE, 2);
+    expect(apple.dataset.carried).toBe('true');
+    expect(log.drops).toEqual([]);
+    // Primary release still acts normally.
+    up({ x: 50, y: 50 });
+    expect(apple.dataset.carried).toBe('true');
+  });
+
+  it.each(['exit', 'mute', 'replay'] as const)(
+    'cancels free click-carry when placing click hits shell control %s',
+    (control) => {
+      const kit = fakeKit();
+      const placed: Point[] = [];
+      function DeskWithShell() {
+        const area = useRef<HTMLDivElement | null>(null);
+        const [at] = useState<Point>({ x: 100, y: 100 });
+        const carry = useCarry<'window'>(kit, {
+          kind: 'free',
+          area,
+          position: () => at,
+          onPlace: (_item, point) => placed.push(point),
+        });
+        return (
+          <div>
+            <button type='button' data-control={control}>
+              <span>{control}</span>
+            </button>
+            <div ref={area} data-testid='area'>
+              <button type='button' {...carry.item('window')}>
+                window
+              </button>
+            </div>
+          </div>
+        );
+      }
+      render(<DeskWithShell />);
+      placeAt(screen.getByTestId('area'), 0, 0, 800, 600);
+      const item = screen.getByText('window');
+      placeAt(item, 100, 100, 200, 150);
+      down(item, { x: 150, y: 120 });
+      up({ x: 150, y: 120 });
+      expect(item.dataset.carried).toBe('true');
+      fireEvent.pointerUp(screen.getByText(control), {
+        clientX: 20,
+        clientY: 20,
+        button: 0,
+        buttons: 0,
+        pointerId: MOUSE,
+      });
+      expect(item.dataset.carried).toBe('false');
+      expect(placed).toEqual([]);
+    },
+  );
+
+  it('cancels axis click-carry when placing click hits a shell control, but not an activity data-control', () => {
+    const kit = fakeKit();
+    const log: string[] = [];
+    function DialWithControls() {
+      const track = useRef<HTMLDivElement | null>(null);
+      const [value, setValue] = useState(40);
+      const carry = useCarry<'knob'>(kit, {
+        kind: 'axis',
+        axis: 'x',
+        track,
+        min: 0,
+        max: 100,
+        step: 10,
+        value: () => value,
+        onChange: (_item, next) => {
+          log.push(`change ${String(next)}`);
+          setValue(next);
+        },
+        onDrop: (_item, final) => log.push(`drop ${String(final)}`),
+      });
+      return (
+        <div>
+          <button type='button' data-control='replay'>
+            replay
+          </button>
+          <div ref={track} data-control='slider-1' data-testid='track'>
+            <button type='button' {...carry.item('knob')}>
+              {`knob ${String(value)}`}
+            </button>
+          </div>
+        </div>
+      );
+    }
+    render(<DialWithControls />);
+    placeAt(screen.getByTestId('track'), 100, 0, 500, 50);
+
+    // Click-carrying and clicking a non-shell [data-control="slider-1"] places normally.
+    down(screen.getByRole('button', { name: /knob/ }), { x: 300, y: 25 });
+    up({ x: 300, y: 25 });
+    hover({ x: 400, y: 25 });
+    fireEvent.pointerUp(screen.getByTestId('track'), {
+      clientX: 400,
+      clientY: 25,
+      button: 0,
+      buttons: 0,
+      pointerId: MOUSE,
+    });
+    expect(log).toEqual(['change 60', 'drop 60']);
+
+    // Click-carrying and clicking shell [data-control="replay"] cancels and reverts.
+    log.length = 0;
+    down(screen.getByRole('button', { name: /knob/ }), { x: 400, y: 25 });
+    up({ x: 400, y: 25 });
+    hover({ x: 500, y: 25 });
+    fireEvent.pointerUp(screen.getByRole('button', { name: 'replay' }), {
+      clientX: 20,
+      clientY: 20,
+      button: 0,
+      buttons: 0,
+      pointerId: MOUSE,
+    });
+    const knobAfter = screen.getByRole('button', { name: /knob/ });
+    expect(knobAfter.dataset.carried).toBe('false');
+    expect(knobAfter.textContent).toBe('knob 60');
+    expect(log).toEqual(['change 80', 'change 60']);
+  });
+
+  it('visits dynamically mounted targets in DOM order during keyboard navigation', () => {
+    const kit = fakeKit();
+    function DynamicTargets() {
+      const [showFirst, setShowFirst] = useState(false);
+      const carry = useCarry<'chip', 'first' | 'second' | 'third'>(kit, {
+        kind: 'targets',
+        onDrop: () => undefined,
+      });
+      return (
+        <div>
+          <button type='button' onClick={() => setShowFirst(true)}>
+            mount-first
+          </button>
+          <button type='button' {...carry.item('chip')}>
+            chip
+          </button>
+          {showFirst && <div {...carry.target('first')}>first</div>}
+          <div {...carry.target('second')}>second</div>
+          <div {...carry.target('third')}>third</div>
+        </div>
+      );
+    }
+    render(<DynamicTargets />);
+    // Mount `first` after `second` and `third` have already been registered in Map insertion order.
+    fireEvent.click(screen.getByText('mount-first'));
+    const chip = screen.getByText('chip');
+    key(chip, 'Enter');
+    const visited: string[] = [];
+    const initial = document.querySelector('[data-carry-over="true"]')?.getAttribute('data-carry-target');
+    if (initial !== null && initial !== undefined) visited.push(initial);
+    for (let step = 0; step < 2; step += 1) {
+      key(chip, 'ArrowDown');
+      const current = document.querySelector('[data-carry-over="true"]')?.getAttribute('data-carry-target');
+      if (current !== null && current !== undefined) visited.push(current);
+    }
+    expect(visited).toEqual(['first', 'second', 'third']);
   });
 });
 
@@ -762,6 +1093,73 @@ describe('useCarry along an axis', () => {
     key(knob(), 'Escape');
     expect(knob().textContent).toBe('knob 40');
     expect(log).toEqual(['change 50', 'change 40']);
+  });
+
+  it('uses valueAt when provided, snapping and clamping its result while keeping keyboard stepping', () => {
+    const kit = fakeKit();
+    const log: string[] = [];
+    const seenRects: DOMRect[] = [];
+    function MappedDial() {
+      const track = useRef<HTMLDivElement | null>(null);
+      const [value, setValue] = useState(40);
+      const carry = useCarry<'knob'>(kit, {
+        kind: 'axis',
+        axis: 'x',
+        track,
+        min: 0,
+        max: 100,
+        step: 10,
+        value: () => value,
+        valueAt: (point, rect) => {
+          seenRects.push(rect);
+          return point.x - rect.left;
+        },
+        onChange: (_item, next) => {
+          log.push(`change ${String(next)}`);
+          setValue(next);
+        },
+        onDrop: (_item, final) => log.push(`drop ${String(final)}`),
+      });
+      return (
+        <div ref={track} data-testid='track'>
+          <button type='button' {...carry.item('knob')}>
+            {`knob ${String(value)}`}
+          </button>
+        </div>
+      );
+    }
+    render(<MappedDial />);
+    placeAt(screen.getByTestId('track'), 100, 0, 500, 50);
+    const knob = screen.getByRole('button');
+
+    // Drag uses valueAt (176 - 100 = 76 -> snaps to 80, not linear 76/500*100 = 15.2).
+    down(knob, { x: 140, y: 25 });
+    move({ x: 176, y: 25 });
+    expect(knob.textContent).toBe('knob 80');
+    // Clamps above max and below min.
+    move({ x: 400, y: 25 });
+    expect(knob.textContent).toBe('knob 100');
+    up({ x: 50, y: 25 });
+    expect(knob.textContent).toBe('knob 0');
+    expect(log).toEqual(['change 80', 'change 100', 'change 0', 'drop 0']);
+    expect(seenRects[0]?.left).toBe(100);
+    expect(seenRects[0]?.width).toBe(500);
+
+    // Click-to-place also uses valueAt.
+    log.length = 0;
+    down(knob, { x: 100, y: 25 });
+    up({ x: 100, y: 25 });
+    up({ x: 133, y: 25 });
+    expect(knob.textContent).toBe('knob 30');
+    expect(log).toEqual(['change 30', 'drop 30']);
+
+    // Keyboard stepping ignores valueAt and steps by `step`.
+    log.length = 0;
+    key(knob, 'Enter');
+    key(knob, 'ArrowRight');
+    key(knob, 'Enter');
+    expect(knob.textContent).toBe('knob 40');
+    expect(log).toEqual(['change 40', 'drop 40']);
   });
 });
 

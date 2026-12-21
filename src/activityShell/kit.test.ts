@@ -3,7 +3,15 @@ import type { ContinuousSound } from '../audio/audioEngine.ts';
 import { createManualScheduler } from '../core/activityKit/scheduler.ts';
 import { createScope } from '../core/activityKit/scope.ts';
 import { defineStrings, type SpokenHandle } from '../core/strings/defineStrings.ts';
-import { createKit, createTally, type FeedbackOptions, type KitParts } from './kit.ts';
+import {
+  createKit,
+  createRestGate,
+  createTally,
+  isKitResting,
+  onKitRest,
+  type FeedbackOptions,
+  type KitParts,
+} from './kit.ts';
 
 const strings = defineStrings('kit-test', { a: { text: 'A.' }, b: { text: 'B.' } });
 
@@ -12,11 +20,16 @@ function setup(state: KitParts<{ n: number }>['state'] = null) {
   const calls: string[] = [];
   const outcomes: { mistakes: number; hintsUsed: number }[] = [];
   const scope = createScope(createManualScheduler({ wall: 0 }));
-  const sound: ContinuousSound = { set: () => undefined, stop: () => calls.push('sound stopped') };
+  const sound: ContinuousSound = {
+    set: (intensity) => calls.push(`sound set ${String(intensity)}`),
+    stop: () => calls.push('sound stopped'),
+  };
   const tally = createTally();
+  const rest = createRestGate();
   const parts: KitParts<{ n: number }> = {
     scope,
     tally,
+    rest,
     state,
     reducedMotion: false,
     pictures: {
@@ -57,7 +70,7 @@ function setup(state: KitParts<{ n: number }>['state'] = null) {
         calls.push(`feedback ${kind}${options.say === undefined ? '' : ` ${options.say.id}`}`),
     },
   };
-  return { kit: createKit(parts), parts, calls, outcomes, scope, tally };
+  return { kit: createKit(parts), parts, calls, outcomes, scope, tally, rest };
 }
 
 describe('createKit', () => {
@@ -98,6 +111,41 @@ describe('createKit', () => {
     expect(outcomes).toEqual([{ mistakes: 0, hintsUsed: 0 }]);
     expect(calls).toEqual([]);
   });
+
+  it.each([
+    ['roundComplete', (h: ReturnType<typeof setup>) => h.kit.roundComplete()],
+    ['beginRest', (h: ReturnType<typeof setup>) => h.rest.beginRest()],
+  ])(
+    'gates new speech, sound, feedback, and instruction calls after %s without cancelling speech',
+    async (_how, enterRest) => {
+      const h = setup();
+      const restEvents: string[] = [];
+      const unsubscribeRemoved = onKitRest(h.kit, () => restEvents.push('removed'));
+      unsubscribeRemoved();
+      onKitRest(h.kit, () => restEvents.push('rested'));
+
+      expect(isKitResting(h.kit)).toBe(false);
+      enterRest(h);
+      h.rest.beginRest();
+      expect(isKitResting(h.kit)).toBe(true);
+      expect(restEvents).toEqual(['rested']);
+
+      await h.kit.speak(strings.a);
+      await h.kit.speakSequence([strings.a, strings.b]);
+      h.kit.setInstruction(strings.a);
+      h.kit.play('pop');
+      const sound = h.kit.startSound('brush');
+      sound.set(0.5);
+      sound.stop();
+      h.kit.feedback.correct({ say: strings.a });
+      h.kit.feedback.wrong({ say: strings.a });
+      h.kit.hint(strings.b);
+
+      expect(h.calls).toEqual([]);
+      expect(h.tally.mistakes).toBe(0);
+      expect(h.tally.hintsUsed).toBe(0);
+    },
+  );
 
   it('keeps the round counts in the tally, so a kit rebuilt mid-round goes on counting', () => {
     const first = setup();
@@ -150,8 +198,12 @@ describe('createKit', () => {
     kit.stepSolved();
     kit.checkpoint();
     kit.holdCheckpoint()();
+    const sound = kit.startSound('brush');
+    sound.set(0.5);
+    sound.stop();
     expect(calls).toEqual([]);
     expect(outcomes).toEqual([]);
+    expect(scope.pending()).toBe(0);
   });
 
   it('lets go of a session hold when the round ends, once, even if the activity lets go later', () => {
@@ -162,12 +214,28 @@ describe('createKit', () => {
     expect(calls).toEqual(['hold', 'release']);
   });
 
-  it('stops a continuous sound when the round ends', () => {
+  it('stops a continuous sound when the round ends and ignores later updates', () => {
     const { kit, calls, scope } = setup();
-    kit.startSound('brush');
-    expect(calls).toEqual(['start brush']);
+    const sound = kit.startSound('brush');
+    sound.set(0.5);
+    expect(calls).toEqual(['start brush', 'sound set 0.5']);
     scope.dispose();
-    expect(calls).toEqual(['start brush', 'sound stopped']);
+    sound.set(0.8);
+    sound.stop();
+    expect(calls).toEqual(['start brush', 'sound set 0.5', 'sound stopped']);
+  });
+
+  it('removes a stopped continuous sound from the scope immediately', () => {
+    const { kit, calls, scope } = setup();
+    const sound = kit.startSound('brush');
+    expect(scope.pending()).toBe(1);
+    sound.set(0.4);
+    sound.stop();
+    expect(scope.pending()).toBe(0);
+    sound.set(0.9);
+    sound.stop();
+    scope.dispose();
+    expect(calls).toEqual(['start brush', 'sound set 0.4', 'sound stopped']);
   });
 
   it('gives the saved state, and names the activity when it declares none', () => {

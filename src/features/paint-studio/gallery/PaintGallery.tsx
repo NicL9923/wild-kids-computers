@@ -72,7 +72,8 @@ function GalleryScreen() {
   const undo = useRef<TrashUndo | null>(null);
   const undoButton = useRef<HTMLButtonElement>(null);
   const mounted = useRef(true);
-  const outputBusy = useRef(false);
+  const outputBusyRef = useRef(false);
+  const [outputBusy, setOutputBusy] = useState(false);
 
   // Give slow writes feedback without abandoning their eventual answer.
   const waiting = items === null || busy.size > 0 || offer?.restoring === true;
@@ -203,14 +204,17 @@ function GalleryScreen() {
   };
 
   const output = async (id: string, reason: ParentGateReason): Promise<void> => {
-    if (outputBusy.current) return;
-    outputBusy.current = true;
+    if (outputBusyRef.current || pending.current.has(id)) return;
+    outputBusyRef.current = true;
+    setOutputBusy(true);
     setOutputFailed(false);
     try {
       if (!(await requestParentGate(reason))) return;
+      if (!mounted.current) return;
       const read = await pictures.read(id, 'picture');
+      if (!mounted.current) return;
       if (!read.ok) {
-        if (mounted.current) setOutputFailed(true);
+        setOutputFailed(true);
         return;
       }
       const bridge = getBridge();
@@ -219,7 +223,8 @@ function GalleryScreen() {
     } catch {
       if (mounted.current) setOutputFailed(true);
     } finally {
-      outputBusy.current = false;
+      outputBusyRef.current = false;
+      if (mounted.current) setOutputBusy(false);
     }
   };
 
@@ -315,11 +320,13 @@ function GalleryScreen() {
                         <IconButton
                           label={t(strings.exportPicture)}
                           icon={<Download aria-hidden='true' className='wk-lucide' />}
+                          disabled={busy.has(item.id) || outputBusy}
                           onClick={() => void output(item.id, 'export')}
                         />
                         <IconButton
                           label={t(strings.printPicture)}
                           icon={<Printer aria-hidden='true' className='wk-lucide' />}
+                          disabled={busy.has(item.id) || outputBusy}
                           onClick={() => void output(item.id, 'print')}
                         />
                       </span>

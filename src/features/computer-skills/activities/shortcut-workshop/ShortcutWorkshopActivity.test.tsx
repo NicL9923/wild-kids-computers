@@ -42,4 +42,18 @@ describe('ShortcutWorkshopActivity', () => {
     act(() => fake.scheduler.advance(STEP_DONE_PAUSE_MS));
     expect(completions()).toBe(1);
   });
+
+  it('does not finish the select-all step when the child deletes all text', () => {
+    const { fake, completions } = setup();
+    const textbox = screen.getByRole('textbox');
+    const [step] = STEPS;
+    if (step === undefined) throw new Error('The workshop has steps');
+    for (let index = 0; index < step.text.length; index += 1) {
+      fireEvent.keyDown(textbox, { key: 'Backspace' });
+    }
+    expect(textbox.textContent).toBe('');
+    expect(document.querySelector('.sw-stage')?.getAttribute('data-done')).toBe('false');
+    act(() => fake.scheduler.advance(STEP_DONE_PAUSE_MS * 2));
+    expect(completions()).toBe(0);
+  });
 });

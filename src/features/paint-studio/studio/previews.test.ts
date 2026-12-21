@@ -1,13 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { rgba } from '../../../core/paint/color.ts';
 import { createDocument } from '../../../core/paint/document.ts';
+import { createSurface } from '../../../core/paint/surface.ts';
 import { paintSpectrum } from '../../../core/paint/testing/pictures.ts';
 import { SHAPE_KINDS } from '../../../core/paint/types.ts';
 import { brushTips, paintEffects } from '../../../registry/paint.ts';
-import { effectPreview, effectPreviewBase, fillPreview, sampleScene, shapePreview, tipPreview } from './previews.ts';
+import {
+  effectPreview,
+  effectPreviewBase,
+  effectUsesColor,
+  fillPreview,
+  sampleScene,
+  shapePreview,
+  tipPreview,
+} from './previews.ts';
 import { FILL_STYLE_IDS, fillStyle } from './studioOptions.ts';
 
 const RED = rgba(220, 38, 38);
+const BLUE = rgba(37, 84, 199);
 
 const key = (surface: { data: Uint8ClampedArray }): string => Buffer.from(surface.data).toString('base64');
 
@@ -56,6 +66,34 @@ describe('picker previews', () => {
     const source = effectPreviewBase(doc.paint);
     for (const effect of paintEffects) {
       expect(key(effectPreview(effect, source)), effect.id).not.toBe(key(source));
+    }
+  });
+
+  it('includes coloring-page mask lines even when coverage is below the blank threshold', () => {
+    const doc = createDocument(128, 80);
+    const mask = createSurface(128, 80, rgba(0, 0, 0, 0));
+    // A thin 2-pixel vertical black stripe covers ~1.6% of the canvas.
+    for (let y = 0; y < 80; y++) {
+      for (let x = 20; x < 22; x++) mask.data.set([0, 0, 0, 255], (y * 128 + x) * 4);
+    }
+    const base = effectPreviewBase(doc.paint, 128, 80, mask);
+    expect(key(base)).not.toBe(key(sampleScene(128, 80)));
+    expect(Array.from(base.data.subarray((40 * 128 + 20) * 4, (40 * 128 + 20) * 4 + 4))).toEqual([0, 0, 0, 255]);
+  });
+
+  it('falls back to the sample scene when the coloring-page mask is completely transparent', () => {
+    const doc = createDocument(128, 80);
+    const emptyMask = createSurface(128, 80, rgba(0, 0, 0, 0));
+    expect(key(effectPreviewBase(doc.paint, 128, 80, emptyMask))).toBe(key(sampleScene(128, 80)));
+  });
+
+  it('classifies every registered effect accurately for color dependence', () => {
+    const doc = createDocument(320, 200);
+    paintSpectrum(doc);
+    const source = effectPreviewBase(doc.paint);
+    for (const effect of paintEffects) {
+      const changed = key(effectPreview(effect, source, RED)) !== key(effectPreview(effect, source, BLUE));
+      expect(changed, effect.id).toBe(effectUsesColor(effect));
     }
   });
 });

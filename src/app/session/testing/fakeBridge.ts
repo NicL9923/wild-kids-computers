@@ -267,10 +267,11 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
         place(pid, 'gallery').set(copyId, copy);
         return summary(copyId, copy);
       },
-      trash: async (profileId, id) => {
+      trash: async (profileId, id, deletionId) => {
         calls.push(`pictures.trash ${profileId}`);
         const pid = requireSafeId(profileId, 'profileId');
         const picId = requireSafeId(id, 'id');
+        if (deletionId !== undefined) requireSafeId(deletionId, 'deletionId');
         const picture = take(pid, 'gallery', picId);
         place(pid, 'gallery').delete(picId);
         place(pid, 'trash').set(picId, picture);
@@ -284,10 +285,11 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
         place(pid, 'gallery').set(picId, picture);
         return summary(picId, picture);
       },
-      purge: async (profileId, id) => {
+      purge: async (profileId, id, deletionId) => {
         calls.push(`pictures.purge ${profileId}`);
         const pid = requireSafeId(profileId, 'profileId');
         const picId = requireSafeId(id, 'id');
+        if (deletionId !== undefined) requireSafeId(deletionId, 'deletionId');
         take(pid, 'trash', picId);
         place(pid, 'trash').delete(picId);
       },

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type KeyboardEvent, type SyntheticEvent } from 'react';
-import type { TextFieldId } from '../model/fields.ts';
+import { activeField, type TextFieldId } from '../model/fields.ts';
 import type { CaretMove, TextEditOp, TextEditorState } from '../model/textEditor.ts';
 import { useDesktopContext } from './desktopContext.ts';
 import { textEdit } from './textDiff.ts';
@@ -116,10 +116,12 @@ export function ToyTextField({
     send(op);
   }
 
-  /** A selection made with the pointer, or by the browser. */
-  function onSelect(event: SyntheticEvent<TextControl>): void {
-    const element = event.currentTarget;
-    if (composing.current) return;
+  function isActiveField(): boolean {
+    const owner = desktop.current().windows.find((window) => window.id === windowId);
+    return owner !== undefined && activeField(owner.app) === field;
+  }
+
+  function syncSelection(element: TextControl): void {
     const start = element.selectionStart ?? 0;
     const end = element.selectionEnd ?? start;
     const backward = element.selectionDirection === 'backward';
@@ -128,12 +130,54 @@ export function ToyTextField({
     if (anchor !== editor.anchor || caret !== editor.caret) send({ type: 'select', anchor, caret });
   }
 
-  /** An edit the model did not make, such as a paste routed by the clipboard guard. */
+  /** A selection made with the pointer, or by the browser. */
+  function onSelect(event: SyntheticEvent<TextControl>): void {
+    if (composing.current) return;
+    syncSelection(event.currentTarget);
+  }
+
+  /**
+   * Copy from the macOS Edit menu or context menu. `inputGuards` already wrote `toyClipboard` in
+   * the capture phase; dispatching the command lets lessons see the `copied` event too.
+   */
+  function onCopy(event: SyntheticEvent<TextControl>): void {
+    const element = event.currentTarget;
+    if (composing.current || element.closest('[data-no-copy]') !== null || !isActiveField()) return;
+    syncSelection(element);
+    if ((element.selectionStart ?? 0) === (element.selectionEnd ?? 0)) return;
+    desktop.dispatch({ type: 'command', windowId, command: 'copy' });
+  }
+
+  /** An edit the model did not make, such as an input method or the clipboard guard. */
   function reconcile(element: TextControl): void {
     const edit = textEdit(editor.text, element.value);
     if (edit === null) return;
     send({ type: 'select', anchor: edit.start, caret: edit.end });
     send(edit.insert === '' ? { type: 'delete' } : { type: 'insert', text: edit.insert });
+  }
+
+  /**
+   * `inputGuards` routes DOM cut and paste into `replaceSelection`, which fires an `input` event
+   * synchronously before bubble-phase `onCut`/`onPaste`. Route those through the desktop command
+   * instead of `reconcile` so reducer events fire once without double-inserting text.
+   */
+  function onChange(event: SyntheticEvent<TextControl>): void {
+    if (composing.current) return;
+    const element = event.currentTarget;
+    const native = event.nativeEvent;
+    const inputType = 'inputType' in native && typeof native.inputType === 'string' ? native.inputType : '';
+    if (inputType === 'deleteByCut' && isActiveField()) {
+      if (element.closest('[data-no-copy]') !== null) return;
+      const result = desktop.dispatch({ type: 'command', windowId, command: 'cut' });
+      if (result.events.some((ev) => ev.type === 'rejected')) reconcile(element);
+      return;
+    }
+    if (inputType === 'insertFromPaste' && isActiveField()) {
+      const result = desktop.dispatch({ type: 'command', windowId, command: 'paste' });
+      if (result.events.some((ev) => ev.type === 'rejected')) reconcile(element);
+      return;
+    }
+    reconcile(element);
   }
 
   const shared = {
@@ -145,9 +189,8 @@ export function ToyTextField({
     autoCapitalize: 'off',
     onKeyDown,
     onSelect,
-    onChange: (event: SyntheticEvent<TextControl>) => {
-      if (!composing.current) reconcile(event.currentTarget);
-    },
+    onCopy,
+    onChange,
     onCompositionStart: () => {
       composing.current = true;
     },

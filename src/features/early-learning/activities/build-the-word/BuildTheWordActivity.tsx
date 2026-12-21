@@ -2,6 +2,7 @@ import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts';
+import { numberHandle } from '../../../../core/strings/shared/index.ts';
 import { isLetter, letterSound, type Letter } from '../../reading/alphabet.ts';
 import { useRoundInstruction } from '../../reading/useRoundInstruction.ts';
 import { slotId, useSlotRound } from '../../reading/useSlotRound.ts';
@@ -26,6 +27,7 @@ export default function BuildTheWordActivity({ level, kit }: ActivityProps<Build
     onPlaced: soundsOf,
     onDone: [...level.letters.map((letter: Letter) => letterSound(letter)), word],
     onMiss: soundsOf,
+    targetName: (index) => numberHandle(index + 1),
   });
   const placed = new Set(filled);
 

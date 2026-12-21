@@ -75,6 +75,22 @@ function finite(source: Record<string, unknown>, key: string): number {
   return value;
 }
 
+const tableCommands = new WeakMap<GlyphTable, Map<string, readonly Command[]>>();
+
+function commandsFor(table: GlyphTable, key: string, d: string): readonly Command[] {
+  let cache = tableCommands.get(table);
+  if (cache === undefined) {
+    cache = new Map();
+    tableCommands.set(table, cache);
+  }
+  let commands = cache.get(key);
+  if (commands === undefined) {
+    commands = parseGlyphPath(d);
+    cache.set(key, commands);
+  }
+  return commands;
+}
+
 /** Checks a parsed JSON value and returns it as a glyph table. Throws with the reason on bad input. */
 export function parseGlyphTable(value: unknown): GlyphTable {
   if (!isRecord(value)) throw new TypeError('A glyph table must be an object.');
@@ -91,11 +107,12 @@ export function parseGlyphTable(value: unknown): GlyphTable {
   const descender = finite(value, 'descender');
   if (!isRecord(value.glyphs)) throw new TypeError('Glyph table field "glyphs" must be an object.');
   const glyphs: Record<string, Glyph> = {};
+  const cache = new Map<string, readonly Command[]>();
   for (const [character, glyph] of Object.entries(value.glyphs)) {
     if (!/^.$/su.test(character)) throw new TypeError(`Glyph key "${character}" must be one character.`);
     if (!isRecord(glyph) || typeof glyph.d !== 'string') throw new TypeError(`Glyph "${character}" needs path data.`);
     const advance = finite(glyph, 'advance');
-    parseGlyphPath(glyph.d);
+    cache.set(character, parseGlyphPath(glyph.d));
     glyphs[character] = { advance, d: glyph.d };
   }
   if (!isRecord(value.kerning)) throw new TypeError('Glyph table field "kerning" must be an object.');
@@ -106,7 +123,7 @@ export function parseGlyphTable(value: unknown): GlyphTable {
     }
     kerning[pair] = amount;
   }
-  return {
+  const table: GlyphTable = {
     format: GLYPH_TABLE_FORMAT,
     family: value.family,
     unitsPerEm,
@@ -116,6 +133,8 @@ export function parseGlyphTable(value: unknown): GlyphTable {
     glyphs,
     kerning,
   };
+  tableCommands.set(table, cache);
+  return table;
 }
 
 /** The character drawn in place of one the table lacks. */
@@ -134,10 +153,11 @@ export function textPath(table: GlyphTable, text: string, size: number, x: numbe
     let penX = x;
     let previous = '';
     for (const character of line) {
-      const glyph = table.glyphs[character] ?? table.glyphs[REPLACEMENT];
+      const key = table.glyphs[character] !== undefined ? character : REPLACEMENT;
+      const glyph = table.glyphs[key];
       if (glyph === undefined) continue;
       penX += (table.kerning[previous + character] ?? 0) * scale;
-      addGlyph(path, glyph.d, penX, baseline, scale);
+      addGlyph(path, commandsFor(table, key, glyph.d), penX, baseline, scale);
       penX += glyph.advance * scale;
       previous = character;
     }
@@ -146,10 +166,10 @@ export function textPath(table: GlyphTable, text: string, size: number, x: numbe
   return path;
 }
 
-function addGlyph(path: Path, d: string, originX: number, baseline: number, scale: number): void {
+function addGlyph(path: Path, commands: readonly Command[], originX: number, baseline: number, scale: number): void {
   const px = (u: number): number => originX + u * scale;
   const py = (v: number): number => baseline - v * scale;
-  for (const command of parseGlyphPath(d)) {
+  for (const command of commands) {
     switch (command.op) {
       case 'M':
         path.moveTo(px(command.x), py(command.y));

@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -7,6 +8,115 @@ function layerStatement(css: string): string[] {
   const match = /@layer\s+([\w\s,-]+);/.exec(css);
   return match?.[1]?.split(',').map((name) => name.trim()) ?? [];
 }
+
+function cssFiles(dir: string): string[] {
+  const entries = readdirSync(dir, { withFileTypes: true });
+  const files: string[] = [];
+  for (const entry of entries) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) files.push(...cssFiles(full));
+    else if (entry.name.endsWith('.css')) files.push(full);
+  }
+  return files;
+}
+
+function stripComments(css: string): string {
+  return css.replace(/\/\*[\s\S]*?\*\//g, '');
+}
+
+interface StyleRule {
+  selector: string;
+  body: string;
+}
+
+function extractRules(block: string): StyleRule[] {
+  const rules: StyleRule[] = [];
+  let cursor = 0;
+  while (cursor < block.length) {
+    const open = block.indexOf('{', cursor);
+    if (open === -1) break;
+    const header = block.slice(cursor, open).trim();
+    let depth = 1;
+    let close = open + 1;
+    while (close < block.length && depth > 0) {
+      if (block[close] === '{') depth += 1;
+      else if (block[close] === '}') depth -= 1;
+      close += 1;
+    }
+    const content = block.slice(open + 1, close - 1);
+    if (header.startsWith('@')) {
+      rules.push(...extractRules(content));
+    } else if (header !== '') {
+      rules.push({ selector: header, body: content });
+    }
+    cursor = close;
+  }
+  return rules;
+}
+
+function componentRules(css: string): StyleRule[] {
+  const clean = stripComments(css);
+  const rules: StyleRule[] = [];
+  const layerPattern = /@layer\s+components\s*\{/g;
+  let match: RegExpExecArray | null;
+  while ((match = layerPattern.exec(clean)) !== null) {
+    const start = match.index + match[0].length;
+    let depth = 1;
+    let end = start;
+    while (end < clean.length && depth > 0) {
+      if (clean[end] === '{') depth += 1;
+      else if (clean[end] === '}') depth -= 1;
+      end += 1;
+    }
+    rules.push(...extractRules(clean.slice(start, end - 1)));
+  }
+  return rules;
+}
+
+function splitSelectors(selectorList: string): string[] {
+  const parts: string[] = [];
+  let current = '';
+  let parenDepth = 0;
+  for (const ch of selectorList) {
+    if (ch === '(') parenDepth += 1;
+    else if (ch === ')') parenDepth -= 1;
+    if (ch === ',' && parenDepth === 0) {
+      parts.push(current.trim());
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  if (current.trim() !== '') parts.push(current.trim());
+  return parts;
+}
+
+function selectorBase(selector: string): string {
+  const match = /^[.#]?[\w-]+/.exec(selector);
+  return match?.[0] ?? selector;
+}
+
+const OUTLINE_DECL = /(?:^|[;\s])outline(?:-style|-width|-color)?\s*:/;
+
+/**
+ * Existing @layer components selectors that intentionally style outline without a sibling
+ * :focus-visible rule. Non-focus component states (like selected tiles) must use box-shadow or
+ * border instead so @layer base's :focus-visible ring stays visible.
+ */
+const ALLOWED_COMPONENT_OUTLINES = new Map<string, ReadonlySet<string>>([
+  // Programmatically focused route headings (tabIndex={-1}).
+  ['app/shell/shell.css', new Set(['.wk-setup-heading:focus'])],
+  ['app/parent-corner/parentCorner.css', new Set(['.wk-parent-title:focus'])],
+  // Transient drag/carry feedback rendered only while carrying an item.
+  [
+    'activityShell/activityShell.css',
+    new Set([
+      "[data-carry-item][data-carried='true']",
+      "[data-carry-target][data-carry-valid='true']",
+      "[data-carry-target][data-carry-over='true']",
+    ]),
+  ],
+]);
 
 describe('cascade layer order', () => {
   // A CSS chunk linked before the Tailwind entry would otherwise declare its layer first and lose
@@ -18,5 +128,37 @@ describe('cascade layer order', () => {
     expect(tailwind.length).toBeGreaterThan(2);
     expect(declared.filter((name) => tailwind.includes(name))).toEqual(tailwind);
     expect(html.indexOf('@layer')).toBeLessThan(html.search(/<link|<script/));
+  });
+
+  it('keeps @layer components from shadowing the global :focus-visible outline', () => {
+    const srcDir = new URL('../', import.meta.url).pathname;
+    const violations: string[] = [];
+
+    for (const file of cssFiles(srcDir)) {
+      const relative = file.slice(srcDir.length).replace(/\\/g, '/');
+      const rules = componentRules(readFileSync(file, 'utf8'));
+      if (rules.length === 0) continue;
+
+      const focusVisibleBases = new Set<string>();
+      for (const rule of rules) {
+        if (!OUTLINE_DECL.test(rule.body)) continue;
+        for (const selector of splitSelectors(rule.selector)) {
+          if (selector.includes(':focus-visible')) focusVisibleBases.add(selectorBase(selector));
+        }
+      }
+
+      const allowed = ALLOWED_COMPONENT_OUTLINES.get(relative);
+      for (const rule of rules) {
+        if (!OUTLINE_DECL.test(rule.body)) continue;
+        for (const selector of splitSelectors(rule.selector)) {
+          if (selector.includes(':focus-visible')) continue;
+          if (allowed?.has(selector)) continue;
+          if (focusVisibleBases.has(selectorBase(selector))) continue;
+          violations.push(`${relative}: ${selector}`);
+        }
+      }
+    }
+
+    expect(violations).toEqual([]);
   });
 });

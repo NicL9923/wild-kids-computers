@@ -121,29 +121,38 @@ function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: () => vo
   const duplicate = profiles.some((p) => p.id !== original?.id && samePair(p, pair));
   // An older pair can already match. Keep name and age edits available without forcing a change.
   const newDuplicate = duplicate && (original === undefined || !samePair(original, pair));
+  const busyRef = useRef(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
   /** A new child is added only once the list that names them is saved, so the dialog waits for it. */
   const save = async () => {
+    if (busyRef.current) return;
     const trimmed = name.trim();
     const profile: NewProfile =
       trimmed === '' ? { avatarId, colorId, band } : { avatarId, colorId, band, name: trimmed };
-    if (editing.kind === 'edit') {
-      // A function replaces the whole profile, so clearing the name removes it.
-      updateProfile(editing.profile.id, () => profile);
-      onDone();
-      return;
-    }
+    busyRef.current = true;
     setBusy(true);
     setFailed(false);
-    const created = await createProfile(profile);
-    setBusy(false);
-    if (!created.ok) {
+    try {
+      if (editing.kind === 'edit') {
+        // A function replaces the whole profile, so clearing the name removes it.
+        updateProfile(editing.profile.id, () => profile);
+        onDone();
+        return;
+      }
+      const created = await createProfile(profile);
+      if (!created.ok) {
+        setFailed(true);
+        return;
+      }
+      onDone();
+    } catch {
       setFailed(true);
-      return;
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
     }
-    onDone();
   };
 
   return (

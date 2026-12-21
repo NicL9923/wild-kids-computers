@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { renderHook } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, render, renderHook } from '@testing-library/react';
+import { StrictMode, useEffect } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createManualScheduler } from '../core/activityKit/scheduler.ts';
-import { createScope } from '../core/activityKit/scope.ts';
-import { createScopeLifetime, useChildScope } from './useScope.ts';
+import { createScope, type Scope } from '../core/activityKit/scope.ts';
+import { createScopeLifetime, useChildScope, useScope } from './useScope.ts';
 
 describe('createScopeLifetime', () => {
   it('cancels everything on close, and opens a fresh scope after, as on a second mount', () => {
@@ -62,11 +63,96 @@ describe('useChildScope', () => {
 
   it('stops with the parent, as when the child leaves the activity', () => {
     const { clock, parent, child } = setup();
+    const target = new EventTarget();
     const ran: string[] = [];
     child.setTimeout(() => ran.push('child'), 10);
     child.requestFrame(() => ran.push('frame'));
+    child.listen(target, 'ping', () => ran.push('listener'));
+    child.own(() => ran.push('cleanup'));
     parent.dispose();
+    target.dispatchEvent(new Event('ping'));
     clock.advance(30);
-    expect(ran).toEqual([]);
+    expect(child.disposed).toBe(true);
+    expect(ran).toEqual(['cleanup']);
+  });
+
+  it('starts disposed when the parent scope is already disposed', () => {
+    const clock = createManualScheduler({ wall: 0 });
+    const parent = createScope(clock);
+    parent.dispose();
+    const { result } = renderHook(() => useChildScope({ scope: parent, clock }));
+    const ran: string[] = [];
+    result.current.own(() => ran.push('late'));
+    expect(result.current.disposed).toBe(true);
+    expect(ran).toEqual(['late']);
+  });
+
+  it('unlinks from the parent when unmounted early', () => {
+    const { parent, hook, child } = setup();
+    const ran: string[] = [];
+    child.own(() => ran.push('cleanup'));
+    expect(parent.pending()).toBe(1);
+    hook.unmount();
+    expect(parent.pending()).toBe(0);
+    parent.dispose();
+    expect(ran).toEqual(['cleanup']);
+  });
+});
+
+interface StrictChildProps {
+  readonly scope: Scope;
+  readonly target: EventTarget;
+  readonly events: string[];
+  readonly onScope: (scope: Scope) => void;
+}
+
+function StrictChild({ scope, target, events, onScope }: StrictChildProps) {
+  useEffect(() => {
+    onScope(scope);
+    scope.setTimeout(() => events.push('timer'), 10);
+    scope.listen(target, 'ping', () => events.push('listener'));
+    const stopOwn = scope.own(() => events.push('own'));
+    return () => stopOwn();
+  }, [scope, target, events, onScope]);
+  return null;
+}
+
+function StrictParent(props: Omit<StrictChildProps, 'scope'>) {
+  const scope = useScope();
+  return <StrictChild scope={scope} {...props} />;
+}
+
+describe('useScope under StrictMode', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('opens the parent scope before child effects run on remount', () => {
+    vi.useFakeTimers();
+    const target = new EventTarget();
+    const events: string[] = [];
+    let latestScope: Scope | undefined;
+    const onScope = (scope: Scope) => {
+      latestScope = scope;
+    };
+
+    const view = render(
+      <StrictMode>
+        <StrictParent target={target} events={events} onScope={onScope} />
+      </StrictMode>,
+    );
+
+    expect(latestScope?.disposed).toBe(false);
+    events.length = 0;
+
+    act(() => {
+      target.dispatchEvent(new Event('ping'));
+      vi.advanceTimersByTime(10);
+    });
+    expect(events).toEqual(['listener', 'timer']);
+
+    view.unmount();
+    expect(events).toEqual(['listener', 'timer', 'own']);
+    expect(latestScope?.disposed).toBe(true);
   });
 });

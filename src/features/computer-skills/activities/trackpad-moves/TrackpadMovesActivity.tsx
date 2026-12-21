@@ -25,6 +25,16 @@ function shareInside(inner: DOMRect, outer: DOMRect): number {
   return area === 0 ? 0 : (width * height) / area;
 }
 
+/** Direction from the viewport center to the target center along the dominant axis, or null before layout. */
+function directionTo(inner: DOMRect, outer: DOMRect): Direction | null {
+  if (outer.width === 0 || outer.height === 0 || inner.width === 0 || inner.height === 0) return null;
+  const dx = inner.left + inner.width / 2 - (outer.left + outer.width / 2);
+  const dy = inner.top + inner.height / 2 - (outer.top + outer.height / 2);
+  if (dx === 0 && dy === 0) return null;
+  if (Math.abs(dx) >= Math.abs(dy)) return dx > 0 ? 'right' : 'left';
+  return dy > 0 ? 'down' : 'up';
+}
+
 /**
  * A window onto a scene several screens big. The window scrolls the usual ways: two fingers on a
  * trackpad, the mouse wheel (with Shift for sideways), its scroll bars, or the arrow keys when
@@ -37,6 +47,7 @@ function shareInside(inner: DOMRect, outer: DOMRect): number {
 export default function TrackpadMovesActivity({ level, kit }: ActivityProps<TrackpadLevel>) {
   const [index, setIndex] = useState(0);
   const [seen, setSeen] = useState(false);
+  const [direction, setDirection] = useState<Direction | null>(null);
   const [tapped, setTapped] = useState<ReadonlySet<string>>(new Set());
   const viewport = useRef<HTMLElement>(null);
   const thing = useRef<HTMLButtonElement>(null);
@@ -63,11 +74,14 @@ export default function TrackpadMovesActivity({ level, kit }: ActivityProps<Trac
     const outer = viewport.current?.getBoundingClientRect();
     const inner = thing.current?.getBoundingClientRect();
     if (outer === undefined || inner === undefined || live.current.seen) return;
-    if (shareInside(inner, outer) < SEEN_SHARE) return;
-    live.current = { seen: true };
-    setSeen(true);
-    kit.play('sparkle');
-    kit.setInstruction(strings.tapIt);
+    if (shareInside(inner, outer) >= SEEN_SHARE) {
+      live.current = { seen: true };
+      setSeen(true);
+      kit.play('sparkle');
+      kit.setInstruction(strings.tapIt);
+      return;
+    }
+    setDirection(directionTo(inner, outer));
   }, [kit]);
 
   // A find may already be in view when it is named, after a short scroll past the last one.
@@ -87,6 +101,7 @@ export default function TrackpadMovesActivity({ level, kit }: ActivityProps<Trac
     live.current = { seen: false };
     setIndex(index + 1);
     setSeen(false);
+    setDirection(null);
   }
 
   const sceneWidth = level.columns * SCREEN.width;
@@ -96,7 +111,8 @@ export default function TrackpadMovesActivity({ level, kit }: ActivityProps<Trac
     top: `${String((y / sceneHeight) * 100)}%`,
     width: `${String((size / sceneWidth) * 100)}%`,
   });
-  const gesture = find === undefined || seen || finished ? 'tap' : find.direction;
+  const liveDirection = find === undefined ? undefined : (direction ?? find.direction);
+  const gesture = liveDirection === undefined || seen || finished ? 'tap' : liveDirection;
 
   return (
     <div className='trackpad-stage' data-find={index} data-seen={seen} data-finished={finished}>

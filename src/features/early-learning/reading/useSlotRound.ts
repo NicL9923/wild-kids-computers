@@ -8,6 +8,7 @@ import { ANSWER_PAUSE_MS, HINT_AFTER_TRIES } from './useChoiceRound.ts';
 export type SlotId = `slot-${number}`;
 
 export const slotId = (index: number): SlotId => `slot-${index}`;
+const slotIndexOf = (slot: SlotId): number => Number(slot.slice('slot-'.length));
 
 interface SlotTile<T extends string> {
   readonly id: T;
@@ -25,6 +26,8 @@ export interface SlotRoundOptions<T extends string> {
   readonly onDone: readonly SpokenHandle[];
   /** What to say before "Try another one." when a tile does not fit. */
   readonly onMiss: (value: string) => readonly SpokenHandle[];
+  /** Optional spoken name of a slot, spoken when arrow keys move a carried tile onto it. */
+  readonly targetName?: (slotIndex: number) => SpokenHandle | readonly SpokenHandle[];
 }
 
 export interface SlotRound<T extends string> {
@@ -54,6 +57,7 @@ export function useSlotRound<T extends string>(kit: RoundKit, options: SlotRound
   const { tiles, answers } = options;
   const [filled, setFilled] = useState<readonly (T | null)[]>(() => answers.map(() => null));
   const [misses, setMisses] = useState(0);
+  const live = useRef({ filled, misses });
   const done = filled.every((tile) => tile !== null);
   const tileRow = useRef<HTMLFieldSetElement | null>(null);
   const placedCount = filled.filter((tile) => tile !== null).length;
@@ -72,21 +76,31 @@ export function useSlotRound<T extends string>(kit: RoundKit, options: SlotRound
 
   const carry = useCarry<T, SlotId>(kit, {
     kind: 'targets',
-    accepts: (_tile, slot) => filled[Number(slot.slice('slot-'.length))] === null,
+    accepts: (_tile, slot) => live.current.filled[slotIndexOf(slot)] === null,
+    onOverChange(target, how) {
+      if (how === 'keyboard' && target !== null && options.targetName !== undefined) {
+        const name = options.targetName(slotIndexOf(target));
+        if ('id' in name) void kit.speak(name);
+        else void kit.speakSequence(name);
+      }
+    },
     onDrop(tileId, slot) {
-      const index = Number(slot.slice('slot-'.length));
+      const index = slotIndexOf(slot);
+      const { filled: nowFilled, misses: nowMisses } = live.current;
       const tile = tiles.find((each) => each.id === tileId);
-      if (tile === undefined || filled[index] !== null) return;
+      if (tile === undefined || nowFilled[index] !== null) return;
       const at = document.querySelector(`[data-carry-target="${slot}"]`) ?? undefined;
       if (tile.value !== answers[index]) {
-        const nextMisses = misses + 1;
+        const nextMisses = nowMisses + 1;
+        live.current = { ...live.current, misses: nextMisses };
         setMisses(nextMisses);
         kit.feedback.wrong({ at });
         if (nextMisses === HINT_AFTER_TRIES) kit.hint(feedback.hereItIs);
         else void kit.speakSequence([...options.onMiss(tile.value), feedback.tryAnother]);
         return;
       }
-      const next = filled.map((each, place) => (place === index ? tile.id : each));
+      const next = nowFilled.map((each, place) => (place === index ? tile.id : each));
+      live.current = { filled: next, misses: 0 };
       setFilled(next);
       setMisses(0);
       if (next.every((each) => each !== null)) {

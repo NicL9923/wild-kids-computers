@@ -114,7 +114,7 @@ function ProfilePicturesSection({ profile }: { profile: Profile }) {
         if (result === 'cancelled') break;
         saved += 1;
       }
-      if (saved > 0) setStatusMessage(t(strings.picturesAllSaved));
+      if (saved === items.length) setStatusMessage(t(strings.picturesAllSaved));
     } catch {
       setProblemMessage(t(strings.pictureSaveProblem));
     } finally {

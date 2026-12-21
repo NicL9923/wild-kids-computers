@@ -30,9 +30,10 @@ const TRASH_TOOLS: readonly { command: CommandId; glyph?: Glyph; emoji?: 'folder
 ];
 
 /**
- * Folders and files. One click opens a folder here or a file in its app. Focus picks an item for
- * the tools above. An item moves with its grip: carry it onto a folder, Home, or the Trash, by
- * dragging or by a click to pick up and a click to place.
+ * Folders and files. One click opens a folder here or a file in its app. Each item has a select
+ * button beside it for Rename and Delete, and keyboard focus picks it too. An item moves with its
+ * grip: carry it onto a folder, Home, or the Trash, by dragging or by a click to pick up and a
+ * click to place.
  */
 export function FileExplorerApp({ windowId, app }: { readonly windowId: string; readonly app: FileExplorerState }) {
   const { desktop, kit, sayName, highlight, open, parts } = useDesktopContext();
@@ -134,6 +135,20 @@ export function FileExplorerApp({ windowId, app }: { readonly windowId: string; 
                 style={{ translate: gripStyle.translate, pointerEvents: gripStyle.pointerEvents }}
                 {...(node.kind === 'folder' ? carry.target(node.id) : {})}
               >
+                {!inTrash && renaming === null && (
+                  <button
+                    type='button'
+                    className='td-item-select'
+                    data-item-select={node.id}
+                    aria-pressed={selected}
+                    aria-labelledby={`${windowId}-${node.id}-name ${windowId}-${node.id}-kind`}
+                    onClick={unlessPlacing(() => send({ type: 'select', nodeId: selected ? null : node.id }))}
+                  >
+                    <span className='td-item-select-box' aria-hidden='true'>
+                      {selected && <ControlGlyph glyph='check' className='td-item-select-glyph' />}
+                    </span>
+                  </button>
+                )}
                 {renaming === null ? (
                   <button
                     type='button'
@@ -153,8 +168,10 @@ export function FileExplorerApp({ windowId, app }: { readonly windowId: string; 
                     <span className='td-item-name' id={`${windowId}-${node.id}-name`}>
                       {node.name}
                     </span>
-                    <span className='wk-visually-hidden'>{t(nodeKindName(node))}</span>
-                    {selected && <ControlGlyph glyph='check' className='td-item-check' />}
+                    <span className='wk-visually-hidden' id={`${windowId}-${node.id}-kind`}>
+                      {t(nodeKindName(node))}
+                    </span>
+                    {inTrash && selected && <ControlGlyph glyph='check' className='td-item-check' />}
                   </button>
                 ) : (
                   <div className='td-item-open' data-renaming>

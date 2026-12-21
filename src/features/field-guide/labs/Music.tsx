@@ -4,6 +4,7 @@ import { useScope } from '../../../activityShell/useScope.ts';
 import { tone } from '../../../audio/sfx/synth.ts';
 import type { Cancel } from '../../../core/activityKit/scheduler.ts';
 import { t } from '../../../core/strings/defineStrings.ts';
+import { useSpeakControl } from '../useSpeakControl.ts';
 import type { LabProps } from './Lab.tsx';
 import { LabFrame } from './LabFrame.tsx';
 import { strings } from './strings.ts';
@@ -15,6 +16,12 @@ const settings = {
 };
 type Instrument = 'rhythm' | 'melody';
 const pitches = [261.63, 293.66, 329.63, 392, 440];
+
+function soundHandle(instrument: Instrument, value: number) {
+  if (!value) return strings.rest;
+  if (instrument === 'rhythm') return value === 1 ? strings.drum : strings.bell;
+  return strings.note;
+}
 
 function label(instrument: Instrument, value: number) {
   if (!value) return t(strings.rest);
@@ -45,6 +52,7 @@ function sound(context: AudioContext, instrument: Instrument, pattern: number[],
 export function Music(props: LabProps) {
   const { beats, notes, interval } = settings[props.band];
   const scope = useScope();
+  const sayControl = useSpeakControl(props.speak, props.muted);
   const audio = useRef<AudioContext | null>(null);
   const silence = useRef<Cancel | null>(null);
   const cancel = useRef<Cancel[]>([]);
@@ -123,6 +131,7 @@ export function Music(props: LabProps) {
             key={mode}
             type='button'
             aria-pressed={instrument === mode}
+            {...sayControl(strings[mode])}
             onClick={() => {
               stop();
               setInstrument(mode);
@@ -142,6 +151,7 @@ export function Music(props: LabProps) {
               key={index}
               aria-current={index === cursor ? 'step' : undefined}
               aria-label={[t(strings.beat), index + 1, label(instrument, value)].join(' ')}
+              {...sayControl(soundHandle(instrument, value))}
               onClick={() => edit(index, value)}
             >
               <span
@@ -157,7 +167,12 @@ export function Music(props: LabProps) {
         })}
       </div>
       <div className='wk-lab-row'>
-        <button className='wk-lab-main' type='button' onClick={perform}>
+        <button
+          className='wk-lab-main'
+          type='button'
+          {...sayControl(cursor === null ? strings.play : strings.stop)}
+          onClick={perform}
+        >
           {cursor === null ? <Play aria-hidden /> : <Square aria-hidden />}
           {t(cursor === null ? strings.play : strings.stop)}
         </button>

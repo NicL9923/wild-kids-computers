@@ -138,3 +138,85 @@ describe('the file explorer after a drop', () => {
     expect(foxIsShown(explorer)).toBe(true);
   });
 });
+
+function showWithFolder() {
+  const fake = fakeLessonKit();
+  const withFolder = buildDesktop({
+    files: { Photos: { Fox: picture('fox') } },
+    windows: [{ app: 'file-explorer', folder: '' }],
+  });
+  const view = render(
+    <LessonDesktop level={{ desktop: withFolder }} band='band-6-8' kit={fake.kit} steps={[{ done: () => false }]} />,
+  );
+  const get = (selector: string) => {
+    const found = view.container.querySelector<HTMLElement>(selector);
+    if (found === null) throw new Error(`nothing matches ${selector}`);
+    return found;
+  };
+  const getButton = (selector: string) => {
+    const found = view.container.querySelector<HTMLButtonElement>(selector);
+    if (found === null) throw new Error(`nothing matches ${selector}`);
+    return found;
+  };
+  return { container: view.container, get, getButton };
+}
+
+describe('the file explorer folder select button', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe = () => undefined;
+        disconnect = () => undefined;
+      },
+    );
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it('selects a folder without opening it, toggles selection off, and lets mouse users rename and delete', () => {
+    const { container, get, getButton } = showWithFolder();
+    const selectButton = getButton('[data-item="Photos"] .td-item-select');
+    const renameTool = getButton('[data-explorer-command="rename"]');
+    const deleteTool = getButton('[data-explorer-command="delete"]');
+
+    expect(selectButton.getAttribute('aria-pressed')).toBe('false');
+    expect(renameTool.disabled).toBe(true);
+    expect(deleteTool.disabled).toBe(true);
+
+    // Selecting with a click picks the folder without opening it.
+    fireEvent.click(selectButton, POINTER_CLICK);
+    expect(get('[data-item="Photos"]').dataset.selected).toBe('true');
+    expect(selectButton.getAttribute('aria-pressed')).toBe('true');
+    expect(get('[data-place="home"]').getAttribute('aria-current')).toBe('page');
+    expect(container.querySelector('[data-item="Fox"]')).toBeNull();
+    expect(renameTool.disabled).toBe(false);
+    expect(deleteTool.disabled).toBe(false);
+
+    // Clicking again toggles selection off.
+    fireEvent.click(selectButton, POINTER_CLICK);
+    expect(get('[data-item="Photos"]').dataset.selected).toBe('false');
+    expect(selectButton.getAttribute('aria-pressed')).toBe('false');
+    expect(renameTool.disabled).toBe(true);
+    expect(deleteTool.disabled).toBe(true);
+
+    // Select again, rename via toolbar, and commit with Enter.
+    fireEvent.click(selectButton, POINTER_CLICK);
+    fireEvent.click(renameTool, POINTER_CLICK);
+    const renameInput = get('input[data-text-field="rename"]');
+    fireEvent.keyDown(renameInput, { key: 'a', ctrlKey: true });
+    fireEvent.change(renameInput, { target: { value: 'Trips' } });
+    fireEvent.keyDown(renameInput, { key: 'Enter' });
+    expect(container.querySelector('[data-item="Photos"]')).toBeNull();
+    expect(get('[data-item="Trips"]').dataset.selected).toBe('true');
+
+    // Delete the renamed folder via toolbar without keyboard Tab.
+    fireEvent.click(deleteTool, POINTER_CLICK);
+    expect(container.querySelector('[data-item="Trips"]')).toBeNull();
+    fireEvent.click(get('[data-place="trash"]'), POINTER_CLICK);
+    expect(get('[data-item="Trips"]')).not.toBeNull();
+  });
+});

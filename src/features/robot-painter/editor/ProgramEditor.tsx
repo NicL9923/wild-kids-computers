@@ -112,9 +112,14 @@ export function ProgramEditor(props: ProgramEditorProps) {
       if (target === 'remove') return item.startsWith('block:');
       const slot = parseSlot(target);
       if (slot === null) return false;
-      if (item.startsWith('tool:')) return true;
+      if (item.startsWith('tool:')) {
+        const entry = live.current.palette.find((each) => `tool:${each.key}` === item);
+        if (entry?.kind !== 'block') return false;
+        if (entry.draft.kind !== 'call') return true;
+        return insertBlock(live.current.editor.program, slot, entry.draft, Number.POSITIVE_INFINITY).ok;
+      }
       const moved = moveBlock(live.current.editor.program, item.slice('block:'.length), slot, Number.POSITIVE_INFINITY);
-      return moved.ok || moved.reason !== 'into-itself';
+      return moved.ok;
     },
     onDrop: (item, target) => {
       const program = live.current.editor.program;

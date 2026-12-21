@@ -1061,6 +1061,11 @@ button.td-resize[data-carry-item] {
 
 .td-item {
   position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'select . grip'
+    'open open open';
   border: var(--wk-border-width) solid transparent;
   border-radius: var(--td-radius);
 }
@@ -1078,6 +1083,7 @@ button.td-resize[data-carry-item] {
 }
 
 .td-item-open {
+  grid-area: open;
   display: grid;
   justify-items: center;
   gap: var(--wk-space-unit);
@@ -1092,6 +1098,50 @@ button.td-resize[data-carry-item] {
   font: inherit;
   font-size: var(--wk-text-small);
   cursor: pointer;
+}
+
+.td-item:has(.td-item-select) .td-item-open {
+  min-height: var(--wk-target-min);
+  padding-top: var(--wk-space-unit);
+}
+
+.td-item-select {
+  grid-area: select;
+  display: grid;
+  place-items: center;
+  width: var(--wk-target-min);
+  height: var(--wk-target-min);
+  padding: 0;
+  border: 0;
+  border-radius: var(--td-radius);
+  background: transparent;
+  color: var(--wk-color-on-primary);
+  cursor: pointer;
+}
+
+.td-item-select-box {
+  display: grid;
+  place-items: center;
+  width: calc(var(--wk-target-min) * 0.5);
+  height: calc(var(--wk-target-min) * 0.5);
+  box-sizing: border-box;
+  border: var(--wk-border-width) solid var(--td-edge);
+  border-radius: var(--wk-radius-round);
+  background: var(--td-chrome);
+}
+
+.td-item-select:hover .td-item-select-box {
+  border-color: var(--wk-color-primary);
+}
+
+.td-item-select[aria-pressed='true'] .td-item-select-box {
+  border-color: var(--wk-color-primary);
+  background: var(--wk-color-primary);
+}
+
+.td-item-select-glyph {
+  width: calc(var(--wk-target-min) * 0.34);
+  height: calc(var(--wk-target-min) * 0.34);
 }
 
 .td-item-picture {
@@ -1121,13 +1171,15 @@ button.td-resize[data-carry-item] {
 }
 
 .td-item-grip {
-  position: absolute;
-  top: 0;
-  right: 0;
+  position: relative;
+  grid-area: grip;
+  justify-self: end;
+  align-self: center;
   display: grid;
   place-items: center;
   width: calc(var(--wk-target-min) * 0.75);
   height: calc(var(--wk-target-min) * 0.75);
+  margin: calc(var(--wk-target-min) * 0.125);
   border: var(--wk-border-width) solid var(--td-edge);
   border-radius: var(--td-radius);
   background: var(--td-chrome);
@@ -1143,7 +1195,7 @@ button.td-resize[data-carry-item] {
 }
 
 .td-item-grip[data-carried='true'] {
-  position: absolute;
+  position: relative;
   scale: none;
   outline: none;
   box-shadow: none;

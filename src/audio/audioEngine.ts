@@ -111,11 +111,11 @@ export interface AudioEngine {
 const END_MARGIN_SECONDS = 1;
 
 /**
- * How long to wait for a suspended AudioContext to resume before skipping a clip. Short enough
- * that a browser blocking autoplay before the first gesture never stalls a sequence, and long
- * enough for Electron's asynchronous resume IPC to finish on a cached clip.
+ * How long to wait for a suspended or interrupted AudioContext to resume before skipping a sound.
+ * Short enough that a browser blocking autoplay before the first gesture never stalls a sequence,
+ * and long enough for Electron's asynchronous resume IPC to finish on a cached clip or first tap.
  */
-const RESUME_DEADLINE_MS = 250;
+export const RESUME_DEADLINE_MS = 250;
 
 /** Short fade when stopping a voice clip mid-speech, so cutting a clip never clicks. */
 const VOICE_STOP_FADE_SECONDS = 0.006;
@@ -139,6 +139,11 @@ const SILENT_CONTINUOUS: ContinuousSound = Object.freeze({ set: () => undefined,
 function clamp01(value: number): number {
   if (Number.isNaN(value)) return 0;
   return Math.min(1, Math.max(0, value));
+}
+
+/** True when a context is neither active nor permanently closed (suspended or interrupted). */
+function needsResume(context: AudioContext): boolean {
+  return context.state !== 'running' && context.state !== 'closed';
 }
 
 interface Graph {
@@ -168,6 +173,8 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
   const running = new Set<ContinuousSound>();
   // Bumped by every speak and cancel, so a sequence or a slow decode knows it was superseded.
   let speechGeneration = 0;
+  // Bumped when muting or turning effects to zero, so a pending first-gesture SFX never plays late.
+  let effectsGeneration = 0;
   /** Ends the newest sequence's wait at once, whatever its clip is doing. */
   let abortSpeech: () => void = NOTHING;
   /** The newest sequence while it runs, so speechSettled can wait for it. */
@@ -217,13 +224,32 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
   }
 
   function resume(target: Graph): Promise<void> {
-    // Chromium may start a context suspended until the first user gesture. Returning the promise
-    // lets speakOne wait briefly for an async resume on cached clips. A rejected resume leaves the
-    // sound silent, not broken.
-    if (target.context.state === 'suspended') {
+    // Chromium may start a context suspended until the first user gesture, and macOS/iOS/Chromium
+    // may leave it interrupted after sleep or an audio-device change. Returning the promise lets
+    // callers wait briefly for an async resume. A rejected resume leaves the sound silent, not broken.
+    if (needsResume(target.context)) {
       return target.context.resume().catch(() => undefined);
     }
     return Promise.resolve();
+  }
+
+  function playOneShot(target: Graph, name: SfxName): void {
+    try {
+      sfx.oneShots[name](target.context, target.effects);
+    } catch {
+      // An effect that fails to build must never break the activity.
+    }
+  }
+
+  async function playAfterResume(target: Graph, name: SfxName, generation: number): Promise<void> {
+    try {
+      await withDeadline(resume(target), RESUME_DEADLINE_MS, realTime, 'Resuming audio');
+    } catch {
+      return;
+    }
+    if (generation !== effectsGeneration || graph !== target || volume.muted || clamp01(volume.effects) <= 0) return;
+    if (target.context.state !== 'running') return;
+    playOneShot(target, name);
   }
 
   function decode(target: Graph, clip: string, url: string): Promise<AudioBuffer | null> {
@@ -280,14 +306,14 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
     const resuming = resume(target);
     const buffer = await decode(target, clip, url);
     if (buffer === null || generation !== speechGeneration) return;
-    if (target.context.state === 'suspended') {
+    if (needsResume(target.context)) {
       await Promise.race([
         withDeadline(resuming, RESUME_DEADLINE_MS, realTime, 'Resuming audio').catch(() => undefined),
         aborted,
       ]);
     }
-    // A context the browser keeps suspended, such as before the first click in the browser build,
-    // would hold the clip forever. Skip it so a sequence never stalls.
+    // A context the browser keeps suspended or interrupted, such as before the first click in the
+    // browser build, would hold the clip forever. Skip it so a sequence never stalls.
     if (generation !== speechGeneration || target.context.state !== 'running') return;
 
     await new Promise<void>((resolve) => {
@@ -375,24 +401,30 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
 
     play(name) {
       record({ kind: 'sfx', name });
+      if (volume.muted || clamp01(volume.effects) <= 0) return;
       const target = ensureGraph();
       if (target === null) return;
-      void resume(target);
-      // Do not schedule one-shot oscillators on a suspended context: Chromium holds them at t=0
-      // and plays them all in a burst once the first gesture resumes the context.
-      if (target.context.state !== 'running') return;
-      try {
-        sfx.oneShots[name](target.context, target.effects);
-      } catch {
-        // An effect that fails to build must never break the activity.
+      if (target.context.state === 'running') {
+        playOneShot(target, name);
+        return;
       }
+      if (!needsResume(target.context)) return;
+      // Wait briefly for an async resume so the first gesture's sound plays instead of being
+      // dropped, without scheduling stale oscillators on a suspended context or bursting later.
+      void playAfterResume(target, name, effectsGeneration);
     },
 
     startContinuous(name) {
       record({ kind: 'sfx', name });
+      if (volume.muted || clamp01(volume.effects) <= 0) return SILENT_CONTINUOUS;
       const target = ensureGraph();
       if (target === null) return SILENT_CONTINUOUS;
-      void resume(target);
+      // Do not start a looping noise source while the context is suspended or interrupted: it
+      // would hold a phantom node and burst when audio resumes. Trigger resume for the next stroke.
+      if (target.context.state !== 'running') {
+        void resume(target);
+        return SILENT_CONTINUOUS;
+      }
       let sound: ContinuousSound;
       try {
         sound = sfx.continuous[name](target.context, target.effects);
@@ -413,6 +445,7 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
       volume = { ...volume, ...change };
       // Muting ends speech in progress. Speech asked for while muted plays nothing; see speakOne.
       if (volume.muted) silence();
+      if (volume.muted || clamp01(volume.effects) <= 0) effectsGeneration += 1;
       if (graph) applyVolume(graph);
       for (const listener of listeners) listener(volume);
     },

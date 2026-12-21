@@ -1,5 +1,6 @@
-import { useMemo } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
+import { toyClipboard } from '../../../../app/inputGuards.ts';
 import { usePlatformOs } from '../../desktop/usePlatformOs.ts';
 import { LessonDesktop } from '../harness/LessonDesktop.tsx';
 import type { CopyPasteLevel } from './level.ts';
@@ -10,5 +11,12 @@ export default function CopyAndPasteActivity({ level, band, kit }: ActivityProps
   // Shortcut steps name the modifier key of the child's own computer.
   const os = usePlatformOs();
   const steps = useMemo(() => copyPasteSteps(level, os), [level, os]);
+  // Clear stale text from an earlier round or activity so Paste starts empty.
+  const clearedFor = useRef<CopyPasteLevel | null>(null);
+  useLayoutEffect(() => {
+    if (clearedFor.current === level) return;
+    clearedFor.current = level;
+    toyClipboard.clear();
+  });
   return <LessonDesktop level={level} band={band} kit={kit} steps={steps} />;
 }

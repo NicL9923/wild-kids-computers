@@ -50,7 +50,15 @@ function noiseSweep(options: SweepOptions): ContinuousSfxFactory {
         const now = context.currentTime;
         gain.gain.setTargetAtTime(0, now, SMOOTHING);
         source.stop(now + SMOOTHING * 5);
-        source.addEventListener('ended', () => gain.disconnect(), { once: true });
+        source.addEventListener(
+          'ended',
+          () => {
+            source.disconnect();
+            filter.disconnect();
+            gain.disconnect();
+          },
+          { once: true },
+        );
       },
     };
   };

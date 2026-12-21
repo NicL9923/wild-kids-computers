@@ -167,6 +167,19 @@ describe('createManualScheduler', () => {
     expect(ran).toBe(false);
   });
 
+  it('skips a frame callback cancelled by an earlier callback in the same frame', () => {
+    const scheduler = createManualScheduler({ wall: 0 });
+    const ran: string[] = [];
+    let cancelB: (() => void) | undefined;
+    scheduler.requestFrame(() => {
+      ran.push('a');
+      cancelB?.();
+    });
+    cancelB = scheduler.requestFrame(() => ran.push('b'));
+    scheduler.stepFrames(1);
+    expect(ran).toEqual(['a']);
+  });
+
   it('runs a timer that falls before a frame first, and a timer on the frame time before the frame', () => {
     const scheduler = createManualScheduler({ wall: 0 });
     const order: string[] = [];

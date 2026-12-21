@@ -63,12 +63,18 @@ export function useSortRound<I extends string, T extends string>(
 ): SortRound<I, T> {
   const [placed, setPlaced] = useState<ReadonlyMap<I, T>>(() => new Map());
   const [misses, setMisses] = useState<{ count: number; hint: Hint<I, T> | null }>({ count: 0, hint: null });
+  const live = useRef({ placed, misses });
   const done = options.required.every((item) => placed.has(item));
   const tray = useRef<HTMLElement | null>(null);
   const attachTray = useCallback((element: HTMLElement | null) => {
     tray.current = element;
   }, []);
-  const taken = new Set(placed.values());
+  const isTaken = (nowPlaced: ReadonlyMap<I, T>, target: T) => {
+    for (const used of nowPlaced.values()) {
+      if (used === target) return true;
+    }
+    return false;
+  };
 
   // A placed item leaves the tray. When it had focus, focus moves to the first item left, so a
   // keyboard player carries on from there.
@@ -79,12 +85,14 @@ export function useSortRound<I extends string, T extends string>(
     }
   }, [placed, done]);
 
-  const freeTargetFor = (item: I) =>
-    options.targets.find((target) => options.fits(item, target) && (options.holds === 'many' || !taken.has(target)));
+  const freeTargetFor = (item: I, nowPlaced: ReadonlyMap<I, T>) =>
+    options.targets.find(
+      (target) => options.fits(item, target) && (options.holds === 'many' || !isTaken(nowPlaced, target)),
+    );
   /** The item that missed and where it goes, or for an item that goes nowhere, the next required one. */
-  const hintFor = (missed: I): Hint<I, T> | null => {
-    for (const item of [missed, ...options.required.filter((each) => each !== missed && !placed.has(each))]) {
-      const target = freeTargetFor(item);
+  const hintFor = (missed: I, nowPlaced: ReadonlyMap<I, T>): Hint<I, T> | null => {
+    for (const item of [missed, ...options.required.filter((each) => each !== missed && !nowPlaced.has(each))]) {
+      const target = freeTargetFor(item, nowPlaced);
       if (target !== undefined) return { item, target };
     }
     return null;
@@ -92,28 +100,35 @@ export function useSortRound<I extends string, T extends string>(
 
   const carry = useCarry<I, T>(kit, {
     kind: 'targets',
-    accepts: (item, target) => !placed.has(item) && (options.holds === 'many' || !taken.has(target)),
+    accepts: (item, target) =>
+      !live.current.placed.has(item) && (options.holds === 'many' || !isTaken(live.current.placed, target)),
     onOverChange(target, how) {
       if (how === 'keyboard' && target !== null && options.targetName !== undefined) {
         void kit.speak(options.targetName(target));
       }
     },
     onDrop(item, target) {
-      if (placed.has(item) || done) return;
+      const { placed: nowPlaced, misses: nowMisses } = live.current;
+      const nowDone = options.required.every((each) => nowPlaced.has(each));
+      if (nowPlaced.has(item) || nowDone) return;
       const at = document.querySelector(`[data-carry-target="${target}"]`) ?? undefined;
       if (!options.fits(item, target)) {
-        const count = misses.count + 1;
+        const count = nowMisses.count + 1;
         // The hint is chosen here, so "Here it is" and the counted hint always come with it on screen.
-        const hint = count >= HINT_AFTER_TRIES ? hintFor(item) : null;
-        setMisses({ count, hint });
+        const hint = count >= HINT_AFTER_TRIES ? hintFor(item, nowPlaced) : null;
+        const nextMisses = { count, hint };
+        live.current = { ...live.current, misses: nextMisses };
+        setMisses(nextMisses);
         kit.feedback.wrong({ at });
         if (count === HINT_AFTER_TRIES && hint !== null) kit.hint(feedback.hereItIs);
         else void kit.speakSequence([...options.onMiss(item), feedback.tryAnother]);
         return;
       }
-      const next = new Map(placed).set(item, target);
+      const next = new Map(nowPlaced).set(item, target);
+      const nextMisses = { count: 0, hint: null };
+      live.current = { placed: next, misses: nextMisses };
       setPlaced(next);
-      setMisses({ count: 0, hint: null });
+      setMisses(nextMisses);
       if (options.required.every((each) => next.has(each))) {
         kit.feedback.correct({ at });
         void kit.speakSequence(options.onDone(item, target));

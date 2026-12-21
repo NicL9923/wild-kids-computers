@@ -30,12 +30,14 @@ import { FeedbackLayer, defaultFeedbackText, type FeedbackMark } from './Feedbac
 import { FinishScreen } from './FinishScreen.tsx';
 import {
   createKit,
+  createRestGate,
   createTally,
   type ActivityKit,
   type FeedbackOptions,
   type KitHost,
   type KitParts,
   type KitState,
+  type RestGate,
   type RoundCompleteHandler,
 } from './kit.ts';
 import { kitScheduler } from './kitTime.ts';
@@ -439,6 +441,7 @@ function Round({
   onRoundComplete,
   onStepSolved,
   session,
+  rest: providedRest,
 }: {
   definition: ActivityDefinition;
   band: Band;
@@ -448,9 +451,13 @@ function Round({
   onStepSolved?: () => void;
   /** Free play's session checkpoint and hold. Other kinds check between rounds. */
   session?: FreeSession;
+  /** Free play's resting gate so closing flips the kit resting synchronously. */
+  rest?: RestGate;
 }) {
   const scope = useScope();
   const [tally] = useState(createTally);
+  const [defaultRest] = useState(createRestGate);
+  const rest = providedRest ?? defaultRest;
   const { host, startInstruction, speakMainInstruction, state, reducedMotion, pictures } = player;
   const [liveValues] = useState(() => createLiveKitValues({ state, reducedMotion, pictures }));
   liveValues.sync({ state, reducedMotion, pictures });
@@ -478,6 +485,7 @@ function Round({
           scope,
           host: roundHost,
           tally,
+          rest,
           onRoundComplete,
           onStepSolved: stepSolved,
           onCheckpoint: checkpoint,
@@ -485,7 +493,7 @@ function Round({
         },
         liveValues.read,
       ),
-    [scope, roundHost, tally, onRoundComplete, stepSolved, checkpoint, hold, liveValues.read],
+    [scope, roundHost, tally, rest, onRoundComplete, stepSolved, checkpoint, hold, liveValues.read],
   );
 
   useEffect(() => {
@@ -707,7 +715,7 @@ function SequenceRun({
       <StepPicker
         definition={definition}
         reachable={furthest + 1}
-        onPick={(picked) => setPhase({ kind: 'playing', step: picked, visit: 0 })}
+        onPick={(picked) => continueOrClose(() => setPhase({ kind: 'playing', step: picked, visit: 0 }))}
       />
     );
   }
@@ -741,7 +749,7 @@ function FreeRun({
   const onRoundComplete = useCallback(() => {
     throw new Error(`Activity ${definition.id} is free play, which has no rounds to complete.`);
   }, [definition.id]);
-  const { session, closing } = useFreeSession(player);
+  const { session, closing, rest } = useFreeSession(player);
   return (
     <Frame definition={definition} player={player} resting={closing}>
       <Round
@@ -751,6 +759,7 @@ function FreeRun({
         player={player}
         onRoundComplete={onRoundComplete}
         session={session}
+        rest={rest}
       />
     </Frame>
   );
@@ -766,11 +775,12 @@ const INPUT_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel'] as const
  * check wait until the last hold lets go. When the limit is reached the stage rests, as between
  * rounds, and the closing screen follows. Leaving unmounts the activity, which saves its state.
  */
-function useFreeSession(player: Player): { session: FreeSession; closing: boolean } {
+function useFreeSession(player: Player): { session: FreeSession; closing: boolean; rest: RestGate } {
   const navigate = useNavigate();
   const { isLimitReached } = useSessionLength();
   const { visit, afterRest } = player;
   const [closing, setClosing] = useState(false);
+  const [rest] = useState(createRestGate);
   const gate = useRef({ holds: 0, waiting: false, closing: false });
 
   const checkpoint = useCallback(() => {
@@ -783,9 +793,10 @@ function useFreeSession(player: Player): { session: FreeSession; closing: boolea
     now.waiting = false;
     if (!isLimitReached()) return;
     now.closing = true;
+    rest.beginRest();
     setClosing(true);
     afterRest(() => void navigate({ to: CLOSING_PATH }));
-  }, [afterRest, isLimitReached, navigate, visit]);
+  }, [afterRest, isLimitReached, navigate, rest, visit]);
 
   const hold = useCallback(() => {
     gate.current.holds += 1;
@@ -820,5 +831,5 @@ function useFreeSession(player: Player): { session: FreeSession; closing: boolea
   }, [checkpoint, visit]);
 
   const session = useMemo(() => ({ checkpoint, hold }), [checkpoint, hold]);
-  return { session, closing };
+  return { session, closing, rest };
 }

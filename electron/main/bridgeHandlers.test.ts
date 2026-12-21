@@ -55,6 +55,35 @@ describe('handleBridgeCall', () => {
     expect(write).toHaveBeenCalledWith('profile/p1/settings', '{"version":1}');
   });
 
+  it('accepts optional deletionId on pictures.trash and pictures.purge and forwards it', async () => {
+    const { bridge } = fakeBridge();
+    const trash = vi.fn<BridgeImplementation['pictures']['trash']>(async () => undefined);
+    const purge = vi.fn<BridgeImplementation['pictures']['purge']>(async () => undefined);
+    bridge.pictures.trash = trash;
+    bridge.pictures.purge = purge;
+
+    expect(await handleBridgeCall(bridge, 'pictures.trash', ['p1', 'pic-a'])).toEqual({ ok: true, value: undefined });
+    expect(await handleBridgeCall(bridge, 'pictures.trash', ['p1', 'pic-a', 'del-1'])).toEqual({
+      ok: true,
+      value: undefined,
+    });
+    expect(await handleBridgeCall(bridge, 'pictures.purge', ['p1', 'pic-a'])).toEqual({ ok: true, value: undefined });
+    expect(await handleBridgeCall(bridge, 'pictures.purge', ['p1', 'pic-a', undefined])).toEqual({
+      ok: true,
+      value: undefined,
+    });
+    expect(await handleBridgeCall(bridge, 'pictures.purge', ['p1', 'pic-a', 'del-1'])).toEqual({
+      ok: true,
+      value: undefined,
+    });
+
+    expect(trash).toHaveBeenNthCalledWith(1, 'p1', 'pic-a', undefined);
+    expect(trash).toHaveBeenNthCalledWith(2, 'p1', 'pic-a', 'del-1');
+    expect(purge).toHaveBeenNthCalledWith(1, 'p1', 'pic-a', undefined);
+    expect(purge).toHaveBeenNthCalledWith(2, 'p1', 'pic-a', undefined);
+    expect(purge).toHaveBeenNthCalledWith(3, 'p1', 'pic-a', 'del-1');
+  });
+
   it('passes picture bytes through unchanged', async () => {
     const { bridge } = fakeBridge();
     const save = vi.fn<BridgeImplementation['pictures']['save']>(async () => ({ id: 'x', updatedAt: 1 }));
@@ -91,8 +120,12 @@ describe('handleBridgeCall', () => {
     ['an unknown picture file', 'pictures.read', ['p1', 'x', 'original'], 'argument 2'],
     ['an unsafe picture id', 'pictures.copy', ['p1', 'a/b'], 'argument 1: not a safe id'],
     ['an unsafe picture id to trash', 'pictures.trash', ['p1', '..'], 'argument 1'],
+    ['an unsafe deletionId to trash', 'pictures.trash', ['p1', 'pic-a', '../bad'], 'argument 2: not a safe id'],
+    ['a non-string deletionId to trash', 'pictures.trash', ['p1', 'pic-a', 123], 'argument 2'],
     ['an unsafe picture id to restore', 'pictures.restore', ['p1', ''], 'argument 1'],
     ['an unsafe picture id to purge', 'pictures.purge', ['p1', 'X'], 'argument 1'],
+    ['an unsafe deletionId to purge', 'pictures.purge', ['p1', 'pic-a', 'UPPER'], 'argument 2: not a safe id'],
+    ['a non-string deletionId to purge', 'pictures.purge', ['p1', 'pic-a', 123], 'argument 2'],
     ['a fullscreen string', 'window.setFullscreen', ['yes'], 'argument 0'],
     ['a kiosk lock number', 'window.setKioskLock', [1], 'argument 0'],
     ['an argument to quit', 'window.quit', [true], 'argument (all)'],

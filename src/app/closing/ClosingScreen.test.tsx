@@ -58,6 +58,27 @@ describe('closing screen', () => {
     await screen.findByRole('heading', { level: 1, name: strings.heading.text });
   });
 
+  it('stays on home after granting more time when 20 minutes past the limit on closing', async () => {
+    const harness = await atLimit();
+    await act(() => harness.router.navigate({ to: '/closing' }));
+    await screen.findByRole('heading', { level: 1, name: strings.heading.text });
+    harness.clock.mono += 20 * 60_000;
+
+    fireEvent.click(screen.getByRole('button', { name: shellStrings.grownUps.text }));
+    await screen.findByRole('dialog', { name: gateStrings['title-closing'].text });
+    passGate();
+    fireEvent.click(await screen.findByRole('button', { name: strings.moreTime.text }));
+    await screen.findByRole('navigation', { name: homeStrings.title.text });
+    expect(harness.router.state.location.pathname).toBe('/home');
+
+    harness.clock.mono += MORE_TIME_MS - 1;
+    fireEvent.click(screen.getByRole('button', { name: homeStrings['place-robot-painter'].text }));
+    await waitFor(() => expect(harness.router.state.location.pathname).toBe('/area/robot-painter'));
+    harness.clock.mono += 1;
+    await act(() => harness.router.navigate({ to: '/home' }));
+    await screen.findByRole('heading', { level: 1, name: strings.heading.text });
+  });
+
   it('closes the app after saving when the grown-up chooses to', async () => {
     const harness = await atLimit();
     await act(() => harness.router.navigate({ to: '/closing' }));

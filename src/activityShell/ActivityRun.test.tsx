@@ -28,6 +28,7 @@ import { documentNames } from '../core/platform/names.ts';
 import { appDocument, progressDocument, settingsDocument } from '../core/storage/schemas.ts';
 import { defineStrings } from '../core/strings/defineStrings.ts';
 import { ActivityRun } from './ActivityRun.tsx';
+import { useActivityKeys } from './activityKeys.ts';
 import type { ActivityProps } from './kit.ts';
 import { kitScheduler } from './kitTime.ts';
 import { strings as appShellStrings } from '../app/shell/strings.ts';
@@ -503,6 +504,130 @@ describe('a sequence activity', () => {
     expect(h.store.getSnapshot().progress.activities[sequence.id]?.furthestStep).toBe(2);
     await advance(BETWEEN_ROUNDS_MS);
     expect(await screen.findByRole('button', { name: '3' })).toBeTruthy();
+  });
+
+  it('routes to the closing screen when picking a step after the session limit is reached', async () => {
+    const h = await run(sequence, { furthestStep: 2, sessionMinutes: 5 });
+    const stepButton = await screen.findByRole('button', { name: '2' });
+    h.clock.mono = 6 * 60_000;
+    fireEvent.click(stepButton);
+    await screen.findByText('landed');
+    expect(h.path()).toBe('/closing');
+  });
+});
+
+describe('the resting and closing input gate', () => {
+  it('ignores window key presses and new kit speech during resting while letting completion speech finish', async () => {
+    const keyCalls: string[] = [];
+    function KeyRoundsFixture({ level: roundLevel, kit }: ActivityProps<string>) {
+      useActivityKeys(kit, (event) => {
+        keyCalls.push(event.key);
+        void kit.speak(strings.other);
+      });
+      return (
+        <div>
+          <p data-testid='level'>{roundLevel}</p>
+          <button
+            type='button'
+            onClick={() => {
+              kit.feedback.correct({ say: strings.other });
+              kit.roundComplete();
+              void kit.speak(strings.say);
+            }}
+          >
+            finish
+          </button>
+        </div>
+      );
+    }
+    const keyRounds = defineActivity<string>({
+      ...roundsFields('run-key-resting'),
+      load: () => Promise.resolve({ default: KeyRoundsFixture }),
+    });
+    const voice = new FakeAudioContext();
+    const h = await run(keyRounds, { voice });
+    await level();
+    const spokenBeforeFinish = h.spoken().length;
+
+    click('finish');
+    expect(document.querySelector('.wk-activity-stage')?.getAttribute('data-resting')).toBe('true');
+    // Completion speech started right before roundComplete is allowed to play; speech started after is gated.
+    expect(h.spoken().slice(spokenBeforeFinish)).toEqual([strings.other.id]);
+
+    // Window keydown while resting must not invoke the activity handler or start new speech.
+    fireEvent.keyDown(window, { key: 'a' });
+    fireEvent.keyDown(window, { key: 'b' });
+    expect(keyCalls).toEqual([]);
+    expect(h.spoken().slice(spokenBeforeFinish)).toEqual([strings.other.id]);
+
+    // Still waiting for the in-progress completion clip at BETWEEN_ROUNDS_MS.
+    await advance(BETWEEN_ROUNDS_MS);
+    expect((await level()).textContent).toBe(`seed ${String(roundSeed(SEED, 0))} at 3`);
+
+    // Ending the already-playing clips advances on schedule to round 1.
+    await act(async () => {
+      for (const source of voice.sources) if (source.started && !source.stopped) source.end();
+      await Promise.resolve();
+    });
+    expect((await level()).textContent).toBe(`seed ${String(roundSeed(SEED, 1))} at 3`);
+  });
+
+  it('ignores window key presses and new kit speech during free-play closing so closing does not stall', async () => {
+    const keyCalls: string[] = [];
+    function KeyFreeFixture({ kit }: ActivityProps<string>) {
+      useActivityKeys(kit, (event) => {
+        keyCalls.push(event.key);
+        void kit.speak(strings.other);
+      });
+      return (
+        <div>
+          <button type='button' onClick={() => kit.checkpoint()}>
+            checkpoint
+          </button>
+          <button type='button' onClick={() => kit.scope.setTimeout(() => void kit.speak(strings.other), 100)}>
+            delayed speak
+          </button>
+        </div>
+      );
+    }
+    const keyFree = defineActivity<string>({
+      id: 'run-free-key-closing',
+      area: 'toy-desktop',
+      order: 1,
+      bands: ['band-3-5'],
+      goal: strings.goal,
+      title: strings.title,
+      icon: { emoji: 'flower' },
+      inputs: ['click'],
+      spoken: [strings.say],
+      load: () => Promise.resolve({ default: KeyFreeFixture }),
+      kind: 'free',
+      generateLevel: () => 'free',
+    });
+    const voice = new FakeAudioContext();
+    const h = await run(keyFree, { sessionMinutes: 5, voice });
+    const checkpointButton = await screen.findByRole('button', { name: 'checkpoint' });
+    const spokenBefore = h.spoken().length;
+
+    // Schedule a delayed kit.speak that will fire during the closing rest window.
+    click('delayed speak');
+    // End the initial instruction clip so nothing is playing when closing starts.
+    await act(async () => {
+      for (const source of voice.sources) if (source.started && !source.stopped) source.end();
+      await Promise.resolve();
+    });
+    h.clock.mono = 5 * 60_000;
+    fireEvent.click(checkpointButton);
+    expect(document.querySelector('.wk-activity-stage')?.getAttribute('data-resting')).toBe('true');
+
+    fireEvent.keyDown(window, { key: 'z' });
+    await advance(100);
+    expect(keyCalls).toEqual([]);
+    expect(h.spoken().slice(spokenBefore)).toEqual([]);
+
+    await advance(BETWEEN_ROUNDS_MS - 100);
+    await screen.findByText('landed');
+    expect(h.path()).toBe('/closing');
   });
 });
 

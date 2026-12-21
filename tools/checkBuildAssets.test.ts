@@ -1,7 +1,22 @@
-import { describe, expect, it } from 'vitest';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
 import { findForeignBuildFiles } from './checkBuildAssets.ts';
 
 const bytes = (text: string) => new TextEncoder().encode(text);
+const tempDirs: string[] = [];
+
+afterEach(() => {
+  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+function makeTempBuildDir(): string {
+  const dir = mkdtempSync(path.join(tmpdir(), 'wkc-build-assets-'));
+  tempDirs.push(dir);
+  return dir;
+}
 
 describe('findForeignBuildFiles', () => {
   const assets = [{ path: 'emoji/fox.svg', bytes: bytes('<svg>fox</svg>') }];
@@ -32,5 +47,20 @@ describe('findForeignBuildFiles', () => {
 
   it('treats an upper-case code extension as code', () => {
     expect(findForeignBuildFiles([{ path: 'X.JS', bytes: bytes('x') }], assets)).toEqual([]);
+  });
+});
+
+describe('checkBuildAssets CLI', () => {
+  it('checks a custom build directory passed as an argument', () => {
+    const dir = makeTempBuildDir();
+    writeFileSync(path.join(dir, 'index.html'), '<html></html>');
+    writeFileSync(path.join(dir, 'third-party-notices.txt'), 'notices');
+    const stdout = execFileSync(process.execPath, ['tools/checkBuildAssets.ts', dir], { encoding: 'utf8' });
+    expect(stdout).toContain(`every non-code file in ${dir} came from assets/`);
+
+    writeFileSync(path.join(dir, 'stray.png'), 'not-an-asset');
+    const result = spawnSync(process.execPath, ['tools/checkBuildAssets.ts', dir], { encoding: 'utf8' });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(`${dir}/stray.png`);
   });
 });

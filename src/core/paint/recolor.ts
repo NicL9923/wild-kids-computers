@@ -20,7 +20,7 @@ const SPACING = 0.1;
  * transparent pixels stay as they are.
  */
 export function recolorStroke(ctx: StrokeContext, map: PixelMap): ToolStroke {
-  const canvas = new DabCanvas(ctx.doc, ctx.change);
+  const canvas = new DabCanvas(ctx.doc, ctx.change, false);
   const pixel = [0, 0, 0, 0];
   let previousX = Number.NaN;
   let previousY = Number.NaN;
@@ -41,6 +41,7 @@ export function recolorStroke(ctx: StrokeContext, map: PixelMap): ToolStroke {
         const firstColumn = Math.max(0, Math.floor(dab.x - half));
         const lastColumn = Math.min(canvas.width - 1, Math.ceil(dab.x + half));
         for (let x = firstColumn; x <= lastColumn; x++) {
+          if (canvas.coverageAt(x, y) === 255) continue;
           const dx = x + 0.5 - dab.x;
           const coverage = discCoverage(radius, Math.sqrt(dx * dx + dy * dy));
           if (coverage <= 0) continue;

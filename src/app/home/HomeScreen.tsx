@@ -41,6 +41,7 @@ function Meadow() {
   const profile = useActiveProfile();
   const { closeIfLimitReached } = useSessionLimit();
   const spokenPlace = useRef<HomePlaceId | null>(null);
+  const spokenGuide = useRef(false);
   useSpeakOnShow(INSTRUCTION);
 
   const go = (to: string) => {
@@ -72,12 +73,20 @@ function Meadow() {
     const next = event.relatedTarget instanceof Element ? event.relatedTarget.closest('[data-place]') : null;
     if (next === null) spokenPlace.current = null;
   };
+  const speakGuide = () => {
+    if (spokenGuide.current) return;
+    spokenGuide.current = true;
+    void audio.speak(guide.title);
+  };
+  const forgetGuide = () => {
+    spokenGuide.current = false;
+  };
 
   return (
     <div className='wk-home'>
       <h1 className='wk-visually-hidden'>{t(strings.title)}</h1>
       {/* The top bar comes first so Tab reaches it first, as the eye does; CSS lays it over the map. */}
-      <div className='wk-screen-bar wk-home-bar'>
+      <header className='wk-screen-bar wk-home-bar'>
         <div className='wk-screen-slot' data-slot='exit'>
           {profiles.length > 1 && profile !== null && (
             <IconButton
@@ -98,22 +107,26 @@ function Meadow() {
             onClick={toggleMute}
           />
         </div>
-      </div>
-      <div
-        className='wk-home-map-frame'
-        onPointerOver={(event) => speakPlace(event.target)}
-        onFocus={(event) => speakPlace(event.target)}
-        onPointerOut={forgetPlace}
-        onBlur={forgetPlace}
-      >
-        <HomeMap label={t(strings.title)} places={places} />
-      </div>
+      </header>
+      <main>
+        <div
+          className='wk-home-map-frame'
+          onPointerOver={(event) => speakPlace(event.target)}
+          onFocus={(event) => speakPlace(event.target)}
+          onPointerOut={forgetPlace}
+          onBlur={forgetPlace}
+        >
+          <HomeMap label={t(strings.title)} places={places} />
+        </div>
+      </main>
       <Button
         className='wk-guide-launch'
-        icon={<BookOpen aria-hidden='true' />}
+        icon={<BookOpen className='wk-lucide' aria-hidden='true' />}
         onClick={() => go(GUIDE_PATH)}
-        onFocus={() => void audio.speak(guide.title)}
-        onPointerEnter={() => void audio.speak(guide.title)}
+        onFocus={speakGuide}
+        onBlur={forgetGuide}
+        onPointerEnter={speakGuide}
+        onPointerLeave={forgetGuide}
       >
         {t(guide.title)}
       </Button>

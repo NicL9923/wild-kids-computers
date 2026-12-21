@@ -9,14 +9,15 @@ import { openPaintStudioWith } from '../../paint-studio/startingPicture.ts';
 import { hintSpeech } from '../blocks/speech.ts';
 import { toPaintPicture } from '../engine/drawing.ts';
 import type { FreeMode } from '../engine/freeMode.ts';
-import type { RunResult } from '../engine/interpreter.ts';
+import type { Segment } from '../engine/geometry.ts';
+import { stepProgram, type RobotState, type RunResult, type World } from '../engine/interpreter.ts';
 import { MOVE_DIRECTIONS, PEN_COLORS, type BlockDraft, type Program } from '../engine/program.ts';
 import { checkRun, DIRECT_PRESS_LIMIT, type Hint, type Puzzle } from '../engine/puzzle.ts';
 import { validateProgram } from '../engine/validate.ts';
 import { clearProgram, commit, startEditor, undo, type EditorState } from '../editor/editorState.ts';
 import { ProgramEditor } from '../editor/ProgramEditor.tsx';
 import { appendBlock, EMPTY_PROGRAM, MAIN, removeBlock, type EditRefusal } from '../editor/programEdit.ts';
-import { RobotStage } from '../stage/RobotStage.tsx';
+import { RobotStage, type StageBump } from '../stage/RobotStage.tsx';
 import { useRobotRun } from '../stage/useRobotRun.ts';
 import { strings } from '../strings.ts';
 import { RESULT_PAUSE_MS, VISUAL_HINT_AFTER } from '../timing.ts';
@@ -72,6 +73,17 @@ function checked(program: Program) {
   return result.ok ? result.program : null;
 }
 
+interface DirectState {
+  readonly robot: RobotState;
+  readonly drawing: readonly Segment[];
+  readonly bump: StageBump | null;
+  readonly bumps: number;
+}
+
+function startDirect(world: World): DirectState {
+  return { robot: world.start, drawing: [], bump: null, bumps: 0 };
+}
+
 export interface RobotPainterProps {
   readonly mode: RobotMode;
   readonly band: Band;
@@ -89,6 +101,7 @@ export function RobotPainter({ mode, band, kit }: RobotPainterProps) {
   const navigate = useNavigate();
   const runner = useRobotRun(kit, world, band);
   const [editor, setEditor] = useState<EditorState>(() => startEditor(puzzle?.startingProgram ?? EMPTY_PROGRAM));
+  const [direct, setDirect] = useState<DirectState>(() => startDirect(world));
   const [solved, setSolved] = useState(false);
   const [visualHints, setVisualHints] = useState<readonly Hint[] | null>(null);
   const failures = useRef(0);
@@ -115,6 +128,10 @@ export function RobotPainter({ mode, band, kit }: RobotPainterProps) {
   // Free play ends at the parent's session length only at a calm moment: after a direct move or a
   // finished program, never part way through a run, even one paused by "one step".
   const free = puzzle === null;
+  const directFree = free && layout === 'direct';
+  const stageRobot = directFree ? direct.robot : runner.view.robot;
+  const stageDrawing = directFree ? direct.drawing : runner.view.drawing;
+  const stageBump = directFree ? direct.bump : runner.view.bump;
   const midRun = runner.status === 'running' || runner.status === 'paused';
   useEffect(() => (free && midRun ? kit.holdCheckpoint() : undefined), [free, midRun, kit]);
 
@@ -196,6 +213,30 @@ export function RobotPainter({ mode, band, kit }: RobotPainterProps) {
   const press = (draft: BlockDraft) => {
     if (solved) return;
     stopResultPause();
+    if (directFree) {
+      const single = appendBlock(EMPTY_PROGRAM, MAIN, draft, 1);
+      if (!single.ok) {
+        refused(single.reason);
+        return;
+      }
+      const program = checked(single.program);
+      if (program === null) return;
+      const step = stepProgram(program, { canvas: world.canvas, start: direct.robot }).next();
+      if (step.done === true) return;
+      const event = step.value.event;
+      const bumps = event.kind === 'bumped' ? direct.bumps + 1 : direct.bumps;
+      const bump: StageBump | null =
+        event.kind === 'bumped'
+          ? { key: bumps, at: { x: step.value.robot.x, y: step.value.robot.y }, blocked: event.blocked }
+          : null;
+      const drawing =
+        event.kind === 'moved' && event.segment !== null ? [...direct.drawing, event.segment] : direct.drawing;
+      setDirect({ robot: step.value.robot, drawing, bump, bumps });
+      kit.play('tap');
+      if (event.kind === 'bumped') kit.play('nudge');
+      kit.checkpoint();
+      return;
+    }
     // A child who wandered far on a direct puzzle starts over, so the press log stays small.
     const base = puzzle !== null && editor.program.blocks.length >= DIRECT_PRESS_LIMIT ? EMPTY_PROGRAM : editor.program;
     const result = appendBlock(base, MAIN, draft, limit);
@@ -225,18 +266,21 @@ export function RobotPainter({ mode, band, kit }: RobotPainterProps) {
   };
 
   const paintIt = () => {
-    const drawing = runner.view.drawing;
-    if (drawing.length === 0) {
-      void kit.speak(strings.hintNothingDrawn);
+    if (stageDrawing.length === 0) {
+      void kit.speak(layout === 'direct' ? strings.doFreeDirect : strings.hintNothingDrawn);
       return;
     }
-    void navigate({ to: openPaintStudioWith({ kind: 'lines', ...toPaintPicture(drawing, world.canvas) }) });
+    void navigate({ to: openPaintStudioWith({ kind: 'lines', ...toPaintPicture(stageDrawing, world.canvas) }) });
   };
 
   const startOver = () => {
     stopResultPause();
     setVisualHints(null);
-    setEditor(clearProgram(editor));
+    if (directFree) {
+      setDirect(startDirect(world));
+    } else {
+      setEditor(clearProgram(editor, puzzle?.startingProgram ?? EMPTY_PROGRAM));
+    }
     runner.reset();
   };
 
@@ -266,12 +310,12 @@ export function RobotPainter({ mode, band, kit }: RobotPainterProps) {
       <figure className='rp-stage-area' ref={paper} aria-label={t(strings.drawing)}>
         <RobotStage
           canvas={world.canvas}
-          robot={runner.view.robot}
-          drawing={runner.view.drawing}
+          robot={stageRobot}
+          drawing={stageDrawing}
           target={puzzle?.target ?? null}
           finish={puzzle !== null && (puzzle.goal.kind === 'reach' || puzzle.goal.end !== null) ? puzzle.finish : null}
           hints={visualHints}
-          bump={runner.view.bump}
+          bump={stageBump}
           tweenMs={kit.reducedMotion ? 0 : Math.round(runner.pause * 0.85)}
           scope={kit.scope}
           clock={kit.clock}
@@ -359,7 +403,7 @@ export function RobotPainter({ mode, band, kit }: RobotPainterProps) {
               disabled={solved || running}
               onClick={startOver}
             />
-            {mode.kind === 'free' && <PaintItButton kit={kit} onClick={paintIt} />}
+            {mode.kind === 'free' && <PaintItButton kit={kit} disabled={running} onClick={paintIt} />}
           </>
         ) : (
           <>
@@ -375,7 +419,7 @@ export function RobotPainter({ mode, band, kit }: RobotPainterProps) {
                 <ColorChoices
                   kit={kit}
                   colors={penColors}
-                  current={runner.view.robot.color}
+                  current={stageRobot.color}
                   onColor={(color) => press({ kind: 'color', color })}
                 />
                 <div className='rp-free-actions'>
@@ -401,10 +445,12 @@ export function RobotPainter({ mode, band, kit }: RobotPainterProps) {
 function PaintItButton({
   kit,
   onClick,
+  disabled = false,
   showLabel = true,
 }: {
   kit: ActivityKit;
   onClick: () => void;
+  disabled?: boolean;
   showLabel?: boolean;
 }) {
   return (
@@ -414,6 +460,7 @@ function PaintItButton({
       picture={<Emoji id='paintbrush' decorative className='rp-picture' />}
       showLabel={showLabel}
       data-control='paint-it'
+      disabled={disabled}
       onClick={onClick}
     />
   );

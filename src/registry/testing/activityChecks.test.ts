@@ -7,6 +7,7 @@ import {
 import { defineStrings } from '../../core/strings/defineStrings.ts';
 import {
   checkActivity,
+  checkActivityLoad,
   findTaughtPointerHandlers,
   importedSources,
   orphanSpecs,
@@ -146,6 +147,26 @@ describe('checkActivity', () => {
     ]);
   });
 
+  it('fails when level.ts transitively imports a forbidden module through a local helper', () => {
+    const helper = {
+      path: `${DIR}/helper.ts`,
+      text: "import { shared } from '../../shared/bad.ts'; export const v = shared;",
+    };
+    const bad = {
+      path: 'src/features/computer-skills/shared/bad.ts',
+      text: "import { puzzles } from '../../../registry/robotPuzzles.ts'; export const shared = puzzles;",
+    };
+    const sources = [
+      ...facts().sources.filter((file) => !file.path.endsWith('level.ts')),
+      { path: `${DIR}/level.ts`, text: "import { v } from './helper.ts'; export const x = v;" },
+      helper,
+    ];
+    const readSource = (filePath: string) => (filePath === bad.path ? bad : null);
+    expect(checkActivity(facts({ sources, readSource }))).toEqual([
+      `pack-it: ${bad.path} imports a registry ("../../../registry/robotPuzzles.ts").`,
+    ]);
+  });
+
   it.each([
     '// useCarry(kit, x)',
     '/* useCarry<string>(kit, x) */',
@@ -276,6 +297,37 @@ describe('checkActivity', () => {
         'pack-it: steps with no file in ../../steps: gone.',
       ]);
     });
+  });
+});
+
+describe('checkActivityLoad', () => {
+  it('passes when load() dynamically imports a file with a default export', () => {
+    const activityFile = {
+      path: `${DIR}/activity.ts`,
+      text: "export default defineActivity({ load: () => import('./PackItActivity.tsx') });",
+    };
+    const component = {
+      path: `${DIR}/PackItActivity.tsx`,
+      text: 'export default function PackItActivity() { return null; }',
+    };
+    expect(checkActivityLoad('pack-it', activityFile, (p) => (p === component.path ? component : null))).toEqual([]);
+  });
+
+  it('fails when load() has no dynamic import, points to a missing file, or lacks a default export', () => {
+    expect(
+      checkActivityLoad('pack-it', { path: `${DIR}/activity.ts`, text: 'export default {};' }, () => null),
+    ).toEqual(['pack-it: activity.ts load() must dynamically import its component.']);
+    const activityFile = {
+      path: `${DIR}/activity.ts`,
+      text: "export default defineActivity({ load: () => import('./Missing.tsx') });",
+    };
+    expect(checkActivityLoad('pack-it', activityFile, () => null)).toEqual([
+      'pack-it: activity.ts load() target "./Missing.tsx" does not exist.',
+    ]);
+    const noDefault = { path: `${DIR}/Missing.tsx`, text: 'export function PackItActivity() { return null; }' };
+    expect(checkActivityLoad('pack-it', activityFile, (p) => (p === noDefault.path ? noDefault : null))).toEqual([
+      'pack-it: activity.ts load() target "./Missing.tsx" has no default export.',
+    ]);
   });
 });
 

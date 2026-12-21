@@ -3,6 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AVATAR_IDS } from '../../components/ui/avatars.ts';
 import { PROFILE_COLOR_IDS } from '../../components/ui/profileColors.ts';
+import { BridgeError } from '../../core/platform/bridge.ts';
 import { documentNames } from '../../core/platform/names.ts';
 import { verifyParentPin } from '../../core/storage/parentPin.ts';
 import { strings as seedPodStrings } from '../../features/computer-skills/activities/pop-the-seed-pods/strings.ts';
@@ -177,6 +178,23 @@ describe('parent corner', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: strings.save.text }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: strings.addTitle.text })).toBeNull());
     expect(harness.store.getSnapshot().profiles.map((p) => p.name)).toEqual([undefined, 'Ada', 'Bo']);
+  });
+
+  it('recovers when creating a child throws synchronously instead of wedging the dialog', async () => {
+    const harness = await openCorner();
+    fireEvent.click(screen.getByRole('button', { name: strings.addChild.text }));
+    const dialog = await screen.findByRole('dialog', { name: strings.addTitle.text });
+    fireEvent.change(within(dialog).getByLabelText(strings.nameLabel.text), {
+      target: { value: 'a'.repeat(MAX_PROFILE_NAME_LENGTH + 1) },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: strings.save.text }));
+    await within(dialog).findByText(strings.addProblem.text);
+    expect(within(dialog).getByRole('button', { name: strings.save.text })).toHaveProperty('disabled', false);
+    const cancel = within(dialog).getByRole('button', { name: strings.cancel.text });
+    expect(cancel).toHaveProperty('disabled', false);
+    expect(harness.store.getSnapshot().profiles.map((p) => p.id)).toEqual([FOX.id, OWL.id]);
+    fireEvent.click(cancel);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: strings.addTitle.text })).toBeNull());
   });
 
   it('deletes a profile only after a confirmation that names what is lost, and keeps it on cancel', async () => {
@@ -355,6 +373,82 @@ describe('parent corner', () => {
     await within(picturesSection).findByText(strings.picturePrinted.text);
     expect(printed).toHaveLength(1);
     thumbnail.resolve(new Uint8Array([4, 5, 6]));
+  });
+
+  it('keeps the child switcher visible and alerts when the active profile could not be opened', async () => {
+    const harness = await renderShell('/parent', {
+      documents: savedProfiles([FOX, OWL], FOX.id),
+      beforeStart: (fake) => {
+        const read = fake.bridge.documents.read.bind(fake.bridge.documents);
+        fake.bridge.documents.read = (asked) =>
+          asked === documentNames.settings(FOX.id)
+            ? Promise.reject(new BridgeError('io', 'permission denied'))
+            : read(asked);
+      },
+    });
+    await screen.findByRole('dialog', { name: gateStrings['title-parent-corner'].text });
+    fireEvent.change(screen.getByLabelText(gateStrings.wordLabel.text), { target: { value: wordGateAnswer() } });
+    fireEvent.click(screen.getByRole('button', { name: gateStrings.continue.text }));
+    await screen.findByRole('heading', { level: 1, name: strings.title.text });
+
+    expect(harness.store.getSnapshot().activeProfile).toBeNull();
+    expect(
+      screen.getAllByRole('alert').some((alert) => alert.textContent?.includes(strings.profileNotOpened.text)),
+    ).toBe(true);
+
+    const switcher = within(screen.getByRole('group', { name: strings.settingsChild.text }));
+    expect(switcher.getByRole('radio', { name: FOX_CHOICE })).toHaveProperty('checked', false);
+    const owlRadio = switcher.getByRole('radio', { name: OWL_CHOICE });
+    expect(owlRadio).toHaveProperty('checked', false);
+
+    fireEvent.click(owlRadio);
+    await waitFor(() => expect(harness.store.getSnapshot().activeProfile?.id).toBe(OWL.id));
+    await waitFor(() => expect(screen.queryByText(strings.profileNotOpened.text)).toBeNull());
+    expect(screen.getByRole('group', { name: strings.sessionLength.text })).toBeTruthy();
+  });
+
+  it('reports all pictures saved only when every picture actually saves', async () => {
+    const harness = await openCorner();
+    await harness.fake.bridge.pictures.save(FOX.id, {
+      png: new Uint8Array([1, 2, 3]),
+      thumbnail: new Uint8Array([4, 5, 6]),
+    });
+    await harness.fake.bridge.pictures.save(FOX.id, {
+      png: new Uint8Array([7, 8, 9]),
+      thumbnail: new Uint8Array([10, 11, 12]),
+    });
+
+    // Reload PicturesSection so both saved pictures are listed.
+    fireEvent.click(screen.getByRole('radio', { name: OWL_CHOICE }));
+    await waitFor(() => expect(harness.store.getSnapshot().activeProfile?.id).toBe(OWL.id));
+    fireEvent.click(screen.getByRole('radio', { name: FOX_CHOICE }));
+    await waitFor(() => expect(harness.store.getSnapshot().activeProfile?.id).toBe(FOX.id));
+
+    const picturesSection = screen.getByRole('region', { name: strings.childPictures.text });
+    const saveAll = await within(picturesSection).findByRole('button', { name: strings.saveAllPictures.text });
+
+    // Partial cancel: first saves, second cancels -> must NOT claim all pictures saved.
+    const results: ('saved' | 'cancelled')[] = ['saved', 'cancelled'];
+    let calls = 0;
+    harness.fake.bridge.output.exportPicture = async () => {
+      const outcome = results[calls] ?? 'cancelled';
+      calls += 1;
+      return outcome;
+    };
+    fireEvent.click(saveAll);
+    await waitFor(() => expect(calls).toBe(2));
+    await waitFor(() => expect(saveAll).toHaveProperty('disabled', false));
+    expect(within(picturesSection).queryByText(strings.picturesAllSaved.text)).toBeNull();
+
+    // All save: both save -> confirms saved.
+    calls = 0;
+    harness.fake.bridge.output.exportPicture = async () => {
+      calls += 1;
+      return 'saved';
+    };
+    fireEvent.click(saveAll);
+    await within(picturesSection).findByText(strings.picturesAllSaved.text);
+    expect(calls).toBe(2);
   });
 });
 

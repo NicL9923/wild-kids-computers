@@ -1,10 +1,92 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
-import { PickerPanel } from './panels.tsx';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Scheduler } from '../../../core/activityKit/scheduler.ts';
+import { createScope } from '../../../core/activityKit/scope.ts';
+import { rgba } from '../../../core/paint/color.ts';
+import { createDocument } from '../../../core/paint/document.ts';
+import { createSurface } from '../../../core/paint/surface.ts';
+import { paintEffects } from '../../../registry/paint.ts';
+import { EFFECT_PREVIEW_BATCH_SIZE, EffectPanel, PickerPanel } from './panels.tsx';
+import * as previews from './previews.ts';
 
-afterEach(cleanup);
+const RED = rgba(220, 38, 38);
+const BLUE = rgba(37, 84, 199);
+
+class StubImageData {
+  readonly data: Uint8ClampedArray;
+  readonly width: number;
+  readonly height: number;
+  constructor(data: Uint8ClampedArray, width: number, height: number) {
+    this.data = data;
+    this.width = width;
+    this.height = height;
+  }
+}
+
+function createFakeFrames() {
+  let nextId = 1;
+  const pending = new Map<number, (time: number) => void>();
+  const scheduler: Scheduler = {
+    now: () => 0,
+    monotonic: () => 0,
+    setTimeout: () => () => undefined,
+    setInterval: () => () => undefined,
+    requestFrame(callback) {
+      const id = nextId++;
+      pending.set(id, callback);
+      return () => {
+        pending.delete(id);
+      };
+    },
+  };
+  return {
+    scheduler,
+    pendingCount: () => pending.size,
+    flushOne() {
+      const entry = pending.entries().next();
+      if (entry.done) return false;
+      const [id, callback] = entry.value;
+      pending.delete(id);
+      callback(0);
+      return true;
+    },
+    flushAll() {
+      while (pending.size > 0) this.flushOne();
+    },
+  };
+}
+
+function effectButton(id: string): HTMLButtonElement {
+  const button = document.querySelector<HTMLButtonElement>(`button[data-effect="${id}"]`);
+  if (button === null) throw new Error(`Missing effect button ${id}.`);
+  return button;
+}
+
+const canvasPixels = new WeakMap<HTMLCanvasElement, Uint8ClampedArray>();
+
+function renderedPreview(id: string): Uint8ClampedArray | undefined {
+  const canvas = effectButton(id).querySelector('canvas');
+  return canvas === null ? undefined : canvasPixels.get(canvas);
+}
+
+beforeEach(() => {
+  vi.stubGlobal('ImageData', StubImageData);
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {
+    const context = {
+      putImageData: (image: ImageData) => canvasPixels.set(this, new Uint8ClampedArray(image.data)),
+    };
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    return context as unknown as CanvasRenderingContext2D;
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 function PickerHarness() {
   const [open, setOpen] = useState(false);
@@ -53,5 +135,185 @@ describe('PickerPanel focus restoration', () => {
     fireEvent.click(outside);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(outside);
+  });
+});
+
+describe('EffectPanel progressive and cached previews', () => {
+  it('fills non-color previews progressively via scope.requestFrame and cancels on unmount', () => {
+    const frames = createFakeFrames();
+    const scope = createScope(frames.scheduler);
+    const doc = createDocument(128, 80);
+    const staticCount = paintEffects.filter((effect) => !previews.effectUsesColor(effect)).length;
+    const { unmount } = render(
+      <EffectPanel
+        band='band-6-8'
+        effects={paintEffects}
+        doc={doc}
+        version={0}
+        scope={scope}
+        color={RED}
+        chosen={null}
+        onPick={() => undefined}
+        onClose={() => undefined}
+      />,
+    );
+
+    const renderedStatic = () =>
+      paintEffects.filter((effect) => !previews.effectUsesColor(effect) && renderedPreview(effect.id) !== undefined)
+        .length;
+
+    // Frame 0 renders the panel immediately without blocking on preview work.
+    expect(renderedPreview('colorGlass')).toBeUndefined();
+    expect(renderedStatic()).toBe(0);
+    expect(frames.pendingCount()).toBe(1);
+
+    // Frame 1 computes the shared base and shows color-dependent previews immediately.
+    act(() => {
+      frames.flushOne();
+    });
+    expect(renderedPreview('colorGlass')).toBeDefined();
+    expect(renderedStatic()).toBe(0);
+    expect(frames.pendingCount()).toBe(1);
+
+    // Frame 2 computes the first batch of static effect previews.
+    act(() => {
+      frames.flushOne();
+    });
+    expect(renderedStatic()).toBe(Math.min(EFFECT_PREVIEW_BATCH_SIZE, staticCount));
+    expect(frames.pendingCount()).toBe(1);
+
+    // Unmounting mid-way cancels the pending frame instead of leaking work.
+    unmount();
+    expect(frames.pendingCount()).toBe(0);
+    expect(scope.pending()).toBe(0);
+  });
+
+  it('does not recompute the base or non-color previews when color changes, while updating colorGlass', () => {
+    const frames = createFakeFrames();
+    const scope = createScope(frames.scheduler);
+    const doc = createDocument(128, 80);
+    const baseSpy = vi.spyOn(previews, 'effectPreviewBase');
+    const previewSpy = vi.spyOn(previews, 'effectPreview');
+
+    const { rerender } = render(
+      <EffectPanel
+        band='band-6-8'
+        effects={paintEffects}
+        doc={doc}
+        version={0}
+        scope={scope}
+        color={RED}
+        chosen={null}
+        onPick={() => undefined}
+        onClose={() => undefined}
+      />,
+    );
+    act(() => {
+      frames.flushAll();
+    });
+    const redGlass = renderedPreview('colorGlass');
+    expect(redGlass).toBeDefined();
+    expect(baseSpy).toHaveBeenCalledTimes(1);
+    const staticCallsBefore = previewSpy.mock.calls.filter(([effect]) => !previews.effectUsesColor(effect)).length;
+    expect(staticCallsBefore).toBe(paintEffects.filter((effect) => !previews.effectUsesColor(effect)).length);
+
+    baseSpy.mockClear();
+    previewSpy.mockClear();
+
+    rerender(
+      <EffectPanel
+        band='band-6-8'
+        effects={paintEffects}
+        doc={doc}
+        version={0}
+        scope={scope}
+        color={BLUE}
+        chosen={null}
+        onPick={() => undefined}
+        onClose={() => undefined}
+      />,
+    );
+
+    expect(baseSpy).not.toHaveBeenCalled();
+    expect(previewSpy.mock.calls.map(([effect]) => effect.id)).toEqual(['colorGlass']);
+    const blueGlass = renderedPreview('colorGlass');
+    expect(blueGlass).toBeDefined();
+    expect(Array.from(blueGlass ?? [])).not.toEqual(Array.from(redGlass ?? []));
+    expect(frames.pendingCount()).toBe(0);
+  });
+
+  it('shows coloring-page mask lines and refreshes previews when version increments', () => {
+    const frames = createFakeFrames();
+    const scope = createScope(frames.scheduler);
+    const doc = createDocument(128, 80);
+    const mask = createSurface(128, 80, rgba(0, 0, 0, 0));
+    // Solid dark band on the left side; flipping sideways moves it to the right.
+    for (let y = 0; y < 80; y++) {
+      for (let x = 0; x < 16; x++) mask.data.set([0, 0, 0, 255], (y * 128 + x) * 4);
+    }
+    doc.mask = mask;
+    const baseSpy = vi.spyOn(previews, 'effectPreviewBase');
+
+    const { rerender } = render(
+      <EffectPanel
+        band='band-6-8'
+        effects={paintEffects}
+        doc={doc}
+        version={1}
+        scope={scope}
+        color={RED}
+        chosen={null}
+        onPick={() => undefined}
+        onClose={() => undefined}
+      />,
+    );
+    act(() => {
+      frames.flushAll();
+    });
+
+    const flippedWithMask = renderedPreview('flipSideways');
+    expect(flippedWithMask).toBeDefined();
+    // Pixel at (120, 40) mirrors from (7, 40), which is the black mask line.
+    const mirroredOffset = (40 * 128 + 120) * 4;
+    expect(
+      Array.from((flippedWithMask ?? new Uint8ClampedArray()).subarray(mirroredOffset, mirroredOffset + 4)),
+    ).toEqual([0, 0, 0, 255]);
+
+    // Mutate the paint layer in place (as History does on stroke/undo/startOver) and bump version.
+    for (let i = 0; i < doc.paint.data.length; i += 4) doc.paint.data.set([20, 180, 90, 255], i);
+    baseSpy.mockClear();
+
+    rerender(
+      <EffectPanel
+        band='band-6-8'
+        effects={paintEffects}
+        doc={doc}
+        version={2}
+        scope={scope}
+        color={RED}
+        chosen={null}
+        onPick={() => undefined}
+        onClose={() => undefined}
+      />,
+    );
+
+    // Stale static previews are cleared immediately until the new frames finish.
+    expect(renderedPreview('flipSideways')).toBeUndefined();
+    expect(baseSpy).not.toHaveBeenCalled();
+
+    act(() => {
+      frames.flushAll();
+    });
+    expect(baseSpy).toHaveBeenCalledTimes(1);
+    const refreshed = renderedPreview('flipSideways');
+    expect(refreshed).toBeDefined();
+    // The mask line stays black at (120, 40), while open paper at (40, 40) shows the new green paint.
+    expect(Array.from((refreshed ?? new Uint8ClampedArray()).subarray(mirroredOffset, mirroredOffset + 4))).toEqual([
+      0, 0, 0, 255,
+    ]);
+    const greenOffset = (40 * 128 + 40) * 4;
+    expect(Array.from((refreshed ?? new Uint8ClampedArray()).subarray(greenOffset, greenOffset + 4))).toEqual([
+      20, 180, 90, 255,
+    ]);
   });
 });
