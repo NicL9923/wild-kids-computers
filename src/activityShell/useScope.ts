@@ -66,18 +66,19 @@ export function useChildScope(parent: { readonly scope: Scope; readonly clock: K
       requestFrame: (callback) => scope.requestFrame(callback),
     }),
   );
-  // Passive effect runs after any parent `useScope` layout effect has reopened under StrictMode.
+  // Layout effect opens each child lifetime so deeper nested `useChildScope` callers never see it disposed;
+  // passive effect links parent disposal after every parent `useScope` / `useChildScope` layout effect has run.
+  useLayoutEffect(() => {
+    lifetime.open();
+    return () => lifetime.close();
+  }, [lifetime]);
   useEffect(() => {
     if (scope.disposed) {
       lifetime.close();
       return undefined;
     }
     lifetime.open();
-    const unlink = scope.own(() => lifetime.close());
-    return () => {
-      unlink();
-      lifetime.close();
-    };
+    return scope.own(() => lifetime.close());
   }, [lifetime, scope]);
   return lifetime.scope;
 }

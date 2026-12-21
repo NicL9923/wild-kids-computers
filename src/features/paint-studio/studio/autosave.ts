@@ -173,6 +173,8 @@ export class Autosaver {
     this.cancelTimer();
     while (this.running !== null) await this.running;
     if (!this.hasUnsavedCommits) return true;
+    // A stroke or text preview may have started while waiting for the prior save to finish.
+    if (this.picture.stroking) return false;
     const run = this.saveLatest(retriedLost);
     this.running = run.then(() => undefined);
     let outcome: SaveOutcome;
