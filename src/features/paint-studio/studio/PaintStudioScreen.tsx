@@ -373,7 +373,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
         {
           scope: activeScope,
           delayMs: AUTOSAVE_DELAY_MS,
-          encode: (owner) => activeRunner.encode(owner.doc, owner.pageId),
+          encode: (owner, encodeOptions) => activeRunner.encode(owner.doc, owner.pageId, encodeOptions),
           save: pictures.save,
           onFailingChange,
         },

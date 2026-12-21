@@ -51,7 +51,10 @@ export default function TrackpadMovesActivity({ level, kit }: ActivityProps<Trac
   const [tapped, setTapped] = useState<ReadonlySet<string>>(new Set());
   const viewport = useRef<HTMLElement>(null);
   const thing = useRef<HTMLButtonElement>(null);
-  const live = useRef({ seen });
+  const live = useRef<{ seen: boolean; direction: Direction | null }>({
+    seen,
+    direction: level.finds[0]?.direction ?? null,
+  });
   const find = level.finds[index];
   const finished = tapped.size === level.finds.length;
 
@@ -67,6 +70,7 @@ export default function TrackpadMovesActivity({ level, kit }: ActivityProps<Trac
   // the shell still speaks the main instruction, unless the find is already in view below.
   useEffect(() => {
     if (find === undefined) return;
+    live.current = { ...live.current, direction: find.direction };
     kit.setInstruction([SAY_SCROLL[find.direction], emojiNames[find.kind]], { speak: index > 0 });
   }, [kit, find, index]);
 
@@ -75,14 +79,19 @@ export default function TrackpadMovesActivity({ level, kit }: ActivityProps<Trac
     const inner = thing.current?.getBoundingClientRect();
     if (outer === undefined || inner === undefined || live.current.seen) return;
     if (shareInside(inner, outer) >= SEEN_SHARE) {
-      live.current = { seen: true };
+      live.current = { ...live.current, seen: true };
       setSeen(true);
       kit.play('sparkle');
       kit.setInstruction(strings.tapIt);
       return;
     }
-    setDirection(directionTo(inner, outer));
-  }, [kit]);
+    const nextDirection = directionTo(inner, outer);
+    setDirection(nextDirection);
+    if (find !== undefined && nextDirection !== null && nextDirection !== live.current.direction) {
+      live.current = { ...live.current, direction: nextDirection };
+      kit.setInstruction([SAY_SCROLL[nextDirection], emojiNames[find.kind]], { speak: false });
+    }
+  }, [find, kit]);
 
   // A find may already be in view when it is named, after a short scroll past the last one.
   useEffect(() => {
@@ -98,7 +107,8 @@ export default function TrackpadMovesActivity({ level, kit }: ActivityProps<Trac
       kit.scope.setTimeout(() => kit.roundComplete(), LAST_TAP_MS);
       return;
     }
-    live.current = { seen: false };
+    const nextFind = level.finds[index + 1];
+    live.current = { seen: false, direction: nextFind?.direction ?? null };
     setIndex(index + 1);
     setSeen(false);
     setDirection(null);

@@ -45,12 +45,17 @@ export interface KeptPicture {
   readonly savedVersion: number;
 }
 
+export interface EncodeOptions {
+  /** Skip the worker and encode the fresh snapshot directly on the main thread. */
+  readonly onThisThread?: boolean;
+}
+
 export interface AutosaveOptions {
   readonly scope: Scope;
   /** How long painting must pause before a save, in milliseconds. */
   readonly delayMs: number;
   /** The picture as gallery files. Take the pixels before the first await. Must end, as the effect runner's does. */
-  readonly encode: (studio: StudioDocument) => Promise<EncodedPicture>;
+  readonly encode: (studio: StudioDocument, options?: EncodeOptions) => Promise<EncodedPicture>;
   /** Must end: give it a deadline, as `boundedPictures` does. */
   readonly save: (input: SavePictureInput) => Promise<BridgeResult<PictureSummary>>;
   /** Hears when saving starts failing, and when a save lands again after that. */
@@ -168,7 +173,7 @@ export class Autosaver {
     this.cancelTimer();
     while (this.running !== null) await this.running;
     if (!this.hasUnsavedCommits) return true;
-    const run = this.saveLatest();
+    const run = this.saveLatest(retriedLost);
     this.running = run.then(() => undefined);
     let outcome: SaveOutcome;
     try {
@@ -207,12 +212,12 @@ export class Autosaver {
   }
 
   /** Saves the newest version. Distinguishes a lost worker snapshot so `flush` can retry cleanly. */
-  private async saveLatest(): Promise<SaveOutcome> {
+  private async saveLatest(onThisThread: boolean): Promise<SaveOutcome> {
     const picture = this.picture;
     const version = picture.version;
     let files: EncodedPicture;
     try {
-      files = await this.options.encode(picture);
+      files = await this.options.encode(picture, onThisThread ? { onThisThread: true } : undefined);
     } catch (error) {
       if (error instanceof EncodeSnapshotLostError) return 'lost';
       // The picture could not be turned into files. It stays unsaved, and leaving tries again.

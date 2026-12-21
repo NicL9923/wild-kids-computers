@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { textPath } from '../../glyphs.ts';
+import { fillPath } from '../../raster.ts';
 import { startStroke } from '../../session.ts';
 import { drawStroke, expectGolden, loadFont, newPicture, ORANGE, testSettings } from '../../testing/golden.ts';
 import text from './index.ts';
@@ -45,5 +47,16 @@ describe('text tool', () => {
     expect(stroke.begin({ x: 10, y: 10 }).width).toBe(0);
     stroke.end();
     expect(history.canUndo).toBe(false);
+  });
+
+  it('keeps exact pixel rounding at fractional coordinates', () => {
+    const black = { r: 0, g: 0, b: 0, a: 255 };
+    const { doc, history } = newPicture(1600, 1000);
+    drawStroke(history, text, testSettings({ size: 28, color: black, text: { content: 'Hello', font } }), [
+      { x: 800, y: 101.5 },
+    ]);
+    const expected = newPicture(1600, 1000);
+    fillPath(expected.doc.paint, textPath(font, 'Hello', 28, 800, 101.5 - 14), black);
+    expect(doc.paint.data).toEqual(expected.doc.paint.data);
   });
 });

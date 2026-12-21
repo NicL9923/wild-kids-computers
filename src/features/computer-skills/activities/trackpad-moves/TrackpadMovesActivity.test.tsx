@@ -101,4 +101,36 @@ describe('trackpad moves live scroll direction guidance', () => {
     expect(view.container.querySelector('.trackpad-edge-arrow')?.getAttribute('data-direction')).toBe('left');
     expect(view.container.querySelector('.trackpad-gesture')?.getAttribute('data-gesture')).toBe('left');
   });
+
+  it('updates the replay instruction silently when scrolling flips direction, and keeps tapIt once seen', () => {
+    const level = generateLevel(1, 2, 'band-6-8');
+    const first = level.finds[0];
+    if (first === undefined) throw new Error('Expected first find');
+    expect(first.direction).toBe('down');
+    const fake = createFakeKit();
+    const view = render(<TrackpadMovesActivity level={level} band='band-6-8' kit={fake.kit} />);
+    const scene = view.container.querySelector('.trackpad-window');
+    const target = view.container.querySelector(`[data-thing="${first.id}"]`);
+    if (scene === null || target === null) throw new Error('Expected scene and target');
+
+    const instructions = () => fake.calls.filter((call) => call.call === 'instruction');
+
+    placeAt(scene, 0, 0, 1000, 600);
+    // Overshoot past the middle-row target so it now sits above the viewport.
+    placeAt(target, 435, -350, 130, 130);
+    fireEvent.scroll(scene);
+    expect(view.container.querySelector('.trackpad-edge-arrow')?.getAttribute('data-direction')).toBe('up');
+    const lastAfterFlip = instructions().at(-1);
+    expect(lastAfterFlip?.ids[0]).toBe(strings.scrollUp.id);
+    expect(lastAfterFlip?.speak).toBe(false);
+
+    // Bring target into view -> switches to tapIt and keeps it on further scroll.
+    placeAt(target, 435, 235, 130, 130);
+    fireEvent.scroll(scene);
+    expect(instructions().at(-1)?.ids).toEqual([strings.tapIt.id]);
+    const countAfterSeen = instructions().length;
+    placeAt(target, 435, 900, 130, 130);
+    fireEvent.scroll(scene);
+    expect(instructions()).toHaveLength(countAfterSeen);
+  });
 });

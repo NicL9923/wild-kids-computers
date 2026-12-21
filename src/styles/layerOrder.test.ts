@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -131,11 +132,11 @@ describe('cascade layer order', () => {
   });
 
   it('keeps @layer components from shadowing the global :focus-visible outline', () => {
-    const srcDir = new URL('../', import.meta.url).pathname;
+    const srcDir = fileURLToPath(new URL('../', import.meta.url));
     const violations: string[] = [];
 
     for (const file of cssFiles(srcDir)) {
-      const relative = file.slice(srcDir.length).replace(/\\/g, '/');
+      const relativePath = relative(srcDir, file).replace(/\\/g, '/');
       const rules = componentRules(readFileSync(file, 'utf8'));
       if (rules.length === 0) continue;
 
@@ -147,14 +148,14 @@ describe('cascade layer order', () => {
         }
       }
 
-      const allowed = ALLOWED_COMPONENT_OUTLINES.get(relative);
+      const allowed = ALLOWED_COMPONENT_OUTLINES.get(relativePath);
       for (const rule of rules) {
         if (!OUTLINE_DECL.test(rule.body)) continue;
         for (const selector of splitSelectors(rule.selector)) {
           if (selector.includes(':focus-visible')) continue;
           if (allowed?.has(selector)) continue;
           if (focusVisibleBases.has(selectorBase(selector))) continue;
-          violations.push(`${relative}: ${selector}`);
+          violations.push(`${relativePath}: ${selector}`);
         }
       }
     }

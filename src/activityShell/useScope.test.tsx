@@ -122,6 +122,38 @@ function StrictParent(props: Omit<StrictChildProps, 'scope'>) {
   return <StrictChild scope={scope} {...props} />;
 }
 
+function StrictNestedChild({
+  parentScope,
+  events,
+  onChildScope,
+}: {
+  readonly parentScope: Scope;
+  readonly events: string[];
+  readonly onChildScope: (scope: Scope) => void;
+}) {
+  const child = useChildScope({
+    scope: parentScope,
+    clock: { now: () => Date.now(), monotonic: () => performance.now() },
+  });
+  useEffect(() => {
+    onChildScope(child);
+    child.setTimeout(() => events.push('child-timer'), 10);
+    return child.own(() => events.push('child-own'));
+  }, [child, events, onChildScope]);
+  return null;
+}
+
+function StrictNestedParent({
+  events,
+  onChildScope,
+}: {
+  readonly events: string[];
+  readonly onChildScope: (scope: Scope) => void;
+}) {
+  const scope = useScope();
+  return <StrictNestedChild parentScope={scope} events={events} onChildScope={onChildScope} />;
+}
+
 describe('useScope under StrictMode', () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -154,5 +186,32 @@ describe('useScope under StrictMode', () => {
     view.unmount();
     expect(events).toEqual(['listener', 'timer', 'own']);
     expect(latestScope?.disposed).toBe(true);
+  });
+
+  it('keeps nested useChildScope open when mounted with parent useScope under StrictMode', () => {
+    vi.useFakeTimers();
+    const events: string[] = [];
+    let childScope: Scope | undefined;
+    const onChildScope = (scope: Scope) => {
+      childScope = scope;
+    };
+
+    const view = render(
+      <StrictMode>
+        <StrictNestedParent events={events} onChildScope={onChildScope} />
+      </StrictMode>,
+    );
+
+    expect(childScope?.disposed).toBe(false);
+    events.length = 0;
+
+    act(() => {
+      vi.advanceTimersByTime(10);
+    });
+    expect(events).toEqual(['child-timer']);
+
+    view.unmount();
+    expect(events).toEqual(['child-timer', 'child-own']);
+    expect(childScope?.disposed).toBe(true);
   });
 });

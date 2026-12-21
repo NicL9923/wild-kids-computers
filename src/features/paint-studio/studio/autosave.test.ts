@@ -340,7 +340,7 @@ async function chain(options: { worker: 'silent' | 'none'; encodeHere: 'works' |
     {
       scope: createScope(createManualScheduler({ wall: 0 })),
       delayMs: 1500,
-      encode: (owner) => runner.encode(owner.doc, owner.pageId),
+      encode: (owner, encodeOptions) => runner.encode(owner.doc, owner.pageId, encodeOptions),
       save: pictures.save,
       onFailingChange: (now) => failing.push(now),
     },
@@ -450,12 +450,15 @@ describe('a save whose worker or main process never answers', () => {
       };
     };
 
-    const encodeHereCalls: Array<{ hasMask: boolean; pageId: string | null }> = [];
+    const encodeHereCalls: Array<{ red: number; hasMask: boolean; pageId: string | null }> = [];
     const runner = createEffectRunner(
       makeWorker,
       (doc, pageId) => {
-        encodeHereCalls.push({ hasMask: doc.mask !== null, pageId });
-        return Promise.resolve({ png: new Uint8Array([99]), thumbnail: new Uint8Array([99]) });
+        encodeHereCalls.push({ red: doc.paint.data[0] ?? 0, hasMask: doc.mask !== null, pageId });
+        return Promise.resolve({
+          png: new Uint8Array([doc.paint.data[0] ?? 0, doc.mask === null ? 0 : 1, pageId === null ? 0 : 1]),
+          thumbnail: new Uint8Array([1]),
+        });
       },
       realTime,
     );
@@ -467,7 +470,7 @@ describe('a save whose worker or main process never answers', () => {
       {
         scope: createScope(createManualScheduler({ wall: 0 })),
         delayMs: 1500,
-        encode: (owner) => runner.encode(owner.doc, owner.pageId),
+        encode: (owner, encodeOptions) => runner.encode(owner.doc, owner.pageId, encodeOptions),
         save: pictures.save,
         onFailingChange: (now) => failing.push(now),
       },
@@ -482,11 +485,82 @@ describe('a save whose worker or main process never answers', () => {
     realTime.advance(WORKER_DEADLINES.encode);
     expect(await kept).toBe(true);
     expect(failing).toEqual([]);
-    expect(encodeHereCalls).toEqual([]);
+    expect(encodeHereCalls).toEqual([{ red: 55, hasMask: false, pageId: null }]);
     const listed = await pictures.list('gallery');
     if (!listed.ok) throw listed.error;
     const saved = await pictures.read(listed.value[0]?.id ?? '', 'picture');
     expect(saved.ok && [...saved.value]).toEqual([55, 0, 0]);
+  });
+
+  it('falls back to main-thread encoding when a worker detaches transferred pixels and returns an error', async () => {
+    const fake = createFakeBridge({
+      documents: {
+        app: JSON.stringify({ ...appDocument.defaults(), firstLaunchDone: true, lastActiveProfileId: PROFILE.id }),
+        profiles: JSON.stringify({ version: 1, profiles: [PROFILE] }),
+      },
+    });
+    const store = createSessionStore({ bridge: fake.bridge });
+    await store.start();
+    const realTime = createManualScheduler({ wall: 0 });
+    const pictures = boundedPictures(store.pictures(), realTime);
+
+    let workerCalls = 0;
+    const makeWorker = (): WorkerLike => {
+      const listeners: Array<(e: MessageEvent) => void> = [];
+      return {
+        postMessage(message: EffectRequest, transfer: Transferable[]) {
+          workerCalls += 1;
+          const cloned = structuredClone(message, { transfer });
+          queueMicrotask(() => {
+            for (const listener of listeners) {
+              listener(
+                new MessageEvent('message', {
+                  data: { kind: 'error', id: cloned.id, message: 'worker encode failed' },
+                }),
+              );
+            }
+          });
+        },
+        addEventListener(type, listener) {
+          if (type === 'message') listeners.push(listener);
+        },
+        terminate: noop,
+      };
+    };
+
+    const encodeHereCalls: Array<{ red: number; pageId: string | null }> = [];
+    const runner = createEffectRunner(
+      makeWorker,
+      (doc, pageId) => {
+        encodeHereCalls.push({ red: doc.paint.data[0] ?? 0, pageId });
+        return Promise.resolve({ png: new Uint8Array([doc.paint.data[0] ?? 0]), thumbnail: new Uint8Array([1]) });
+      },
+      realTime,
+    );
+
+    const studio = new StudioDocument(SIZE, SIZE);
+    paintAll(studio, 77);
+    const failing: boolean[] = [];
+    const saver = new Autosaver(
+      {
+        scope: createScope(createManualScheduler({ wall: 0 })),
+        delayMs: 1500,
+        encode: (owner, encodeOptions) => runner.encode(owner.doc, owner.pageId, encodeOptions),
+        save: pictures.save,
+        onFailingChange: (now) => failing.push(now),
+      },
+      { studio, id: null, savedVersion: 0 },
+    );
+
+    expect(await saver.keep()).toBe(true);
+    expect(workerCalls).toBe(1);
+    expect(encodeHereCalls).toEqual([{ red: 77, pageId: null }]);
+    expect(failing).toEqual([]);
+    expect(saver.hasUnsavedChanges).toBe(false);
+    const listed = await pictures.list('gallery');
+    if (!listed.ok) throw listed.error;
+    const saved = await pictures.read(listed.value[0]?.id ?? '', 'picture');
+    expect(saved.ok && [...saved.value]).toEqual([77]);
   });
 
   it('defers lost-snapshot retry while a stroke is open and saves cleanly after it ends', async () => {

@@ -3,7 +3,7 @@ import { cloneSurface, surfaceFromData, type Surface } from '../../../core/paint
 import type { PictureEffect } from '../../../core/paint/types.ts';
 import { DeadlineError, withDeadline } from '../../../core/activityKit/deadline.ts';
 import type { Scheduler } from '../../../core/activityKit/scheduler.ts';
-import { EncodeSnapshotLostError, type EncodedPicture } from '../studio/autosave.ts';
+import { EncodeSnapshotLostError, type EncodedPicture, type EncodeOptions } from '../studio/autosave.ts';
 import type { EffectRequest, EffectResponse } from './protocol.ts';
 
 /** Thrown for in-flight or queued requests cancelled because the effect runner was disposed. */
@@ -31,7 +31,7 @@ export interface EffectRunner {
    * The gallery files for a picture. The pixels are copied before it returns, so the child can
    * paint on while the worker encodes.
    */
-  encode(doc: PaintDocument, pageId: string | null): Promise<EncodedPicture>;
+  encode(doc: PaintDocument, pageId: string | null, options?: EncodeOptions): Promise<EncodedPicture>;
   dispose(): void;
 }
 
@@ -225,21 +225,23 @@ export function createEffectRunner(
       }
       return applyHere(effect, source);
     },
-    async encode(doc, pageId) {
+    async encode(doc, pageId, options) {
       const { width, height } = doc;
       const paint = doc.paint.data.slice();
       const mask = doc.mask === null ? null : doc.mask.data.slice();
-      try {
-        const request = { kind: 'encode', id: nextId++, width, height, paint, mask, pageId } as const;
-        const response = await send(
-          request,
-          mask === null ? [paint.buffer] : [paint.buffer, mask.buffer],
-          deadlines.encode,
-        );
-        if (response.kind === 'encoded') return { png: response.png, thumbnail: response.thumbnail };
-      } catch (error) {
-        if (error instanceof DisposedError) throw error;
-        // Fall through to this thread.
+      if (options?.onThisThread !== true) {
+        try {
+          const request = { kind: 'encode', id: nextId++, width, height, paint, mask, pageId } as const;
+          const response = await send(
+            request,
+            mask === null ? [paint.buffer] : [paint.buffer, mask.buffer],
+            deadlines.encode,
+          );
+          if (response.kind === 'encoded') return { png: response.png, thumbnail: response.thumbnail };
+        } catch (error) {
+          if (error instanceof DisposedError) throw error;
+          // Fall through to this thread.
+        }
       }
       // A copy the worker never received is still intact. One it did receive was detached on
       // transfer, so never encode the live mutated document with a possibly stale page id.

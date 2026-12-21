@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { createScope, type OwnedScope, type Scope } from '../core/activityKit/scope.ts';
 import type { KitClock, Scheduler } from '../core/activityKit/scheduler.ts';
 import { kitScheduler } from './kitTime.ts';
@@ -66,7 +66,8 @@ export function useChildScope(parent: { readonly scope: Scope; readonly clock: K
       requestFrame: (callback) => scope.requestFrame(callback),
     }),
   );
-  useLayoutEffect(() => {
+  // Passive effect runs after any parent `useScope` layout effect has reopened under StrictMode.
+  useEffect(() => {
     if (scope.disposed) {
       lifetime.close();
       return undefined;
