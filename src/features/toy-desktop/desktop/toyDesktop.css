@@ -1061,11 +1061,6 @@ button.td-resize[data-carry-item] {
 
 .td-item {
   position: relative;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas:
-    'select . grip'
-    'open open open';
   border: var(--wk-border-width) solid transparent;
   border-radius: var(--td-radius);
 }
@@ -1083,7 +1078,6 @@ button.td-resize[data-carry-item] {
 }
 
 .td-item-open {
-  grid-area: open;
   display: grid;
   justify-items: center;
   gap: var(--wk-space-unit);
@@ -1100,23 +1094,28 @@ button.td-resize[data-carry-item] {
   cursor: pointer;
 }
 
-.td-item:has(.td-item-select) .td-item-open {
-  min-height: var(--wk-target-min);
-  padding-top: var(--wk-space-unit);
-}
-
 .td-item-select {
-  grid-area: select;
+  position: absolute;
+  top: 0;
+  left: 0;
   display: grid;
   place-items: center;
-  width: var(--wk-target-min);
-  height: var(--wk-target-min);
+  width: calc(var(--wk-target-min) * 0.75);
+  height: calc(var(--wk-target-min) * 0.75);
   padding: 0;
   border: 0;
   border-radius: var(--td-radius);
   background: transparent;
   color: var(--wk-color-on-primary);
   cursor: pointer;
+}
+
+/* Keeps the picture clear while offering a full target hit area without spilling into a neighbor's grip. */
+.td-item-select::before {
+  position: absolute;
+  inset: 0 calc(var(--wk-target-min) * -0.25) calc(var(--wk-target-min) * -0.25) 0;
+  border-radius: inherit;
+  content: '';
 }
 
 .td-item-select-box {
@@ -1171,15 +1170,13 @@ button.td-resize[data-carry-item] {
 }
 
 .td-item-grip {
-  position: relative;
-  grid-area: grip;
-  justify-self: end;
-  align-self: center;
+  position: absolute;
+  top: 0;
+  right: 0;
   display: grid;
   place-items: center;
   width: calc(var(--wk-target-min) * 0.75);
   height: calc(var(--wk-target-min) * 0.75);
-  margin: calc(var(--wk-target-min) * 0.125);
   border: var(--wk-border-width) solid var(--td-edge);
   border-radius: var(--td-radius);
   background: var(--td-chrome);
@@ -1195,7 +1192,7 @@ button.td-resize[data-carry-item] {
 }
 
 .td-item-grip[data-carried='true'] {
-  position: relative;
+  position: absolute;
   scale: none;
   outline: none;
   box-shadow: none;
