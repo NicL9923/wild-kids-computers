@@ -186,7 +186,54 @@ describe.each(['error', 'crash'] as const)('a picture save stopped by a %s at an
         const { pictures } = store();
         const items = [...(await shown(from, pictures)), ...(await shown(to, pictures))];
         expect(items).toEqual([{ id: 'pic-a', picture: 5, thumbnail: 5 }]);
+        const galleryDir = path.join(root, 'profile', 'p1', 'pictures');
+        const trashDir = path.join(galleryDir, 'trash');
+        const galleryEntries = (await readdir(galleryDir)).toSorted();
+        const trashEntries = (await readdir(trashDir)).toSorted();
+        const inGallery = galleryEntries.includes('pic-a.png');
+        expect({ galleryEntries, trashEntries }).toEqual(
+          inGallery
+            ? { galleryEntries: ['pic-a.png', 'pic-a.thumb.png', 'trash'], trashEntries: [] }
+            : { galleryEntries: ['trash'], trashEntries: ['pic-a.png', 'pic-a.thumb.png'] },
+        );
+        const followUp = inGallery
+          ? await pictures.copy('p1', 'pic-a').then(async (copied) => ({
+              copiedId: copied.id,
+              items: (await shown('gallery', pictures))
+                .toSorted((a, b) => a.id.localeCompare(b.id))
+                .map((item) => [item.id, item.picture, item.thumbnail]),
+            }))
+          : await pictures.purge('p1', 'pic-a').then(async () => ({
+              gallery: await readdir(galleryDir),
+              trash: await readdir(trashDir),
+            }));
+        expect(followUp).toEqual(
+          inGallery
+            ? {
+                copiedId: 'pic-b',
+                items: [
+                  ['pic-a', 5, 5],
+                  ['pic-b', 5, 5],
+                ],
+              }
+            : { gallery: ['trash'], trash: [] },
+        );
       },
     );
   });
+});
+
+it('rolls back the moved thumbnail immediately when renaming the picture fails', async () => {
+  const { pictures } = store();
+  await pictures.save('p1', pair(9));
+  fault.steps = 0;
+  fault.at = 2;
+  fault.mode = 'error';
+  await expect(pictures.trash('p1', 'pic-a')).rejects.toThrow('ENOSPC');
+  fault.at = 0;
+  const galleryDir = path.join(root, 'profile', 'p1', 'pictures');
+  const trashDir = path.join(galleryDir, 'trash');
+  // Checked directly on disk before any recovery call runs.
+  expect((await readdir(galleryDir)).toSorted()).toEqual(['pic-a.png', 'pic-a.thumb.png', 'trash']);
+  expect(await readdir(trashDir)).toEqual([]);
 });

@@ -2,14 +2,17 @@
 import { PNG } from 'pngjs';
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HOME_PATH } from '../../../app/paths.ts';
 import { renderShell, savedProfiles, type ShellHarness } from '../../../app/testing/shellHarness.tsx';
 import { strings as shellStrings } from '../../../app/shell/strings.ts';
 import { strings as startStrings } from '../../../app/start/strings.ts';
+import { strings as colorNames } from '../../../core/strings/shared/colors.ts';
 import { DOCUMENT_HEIGHT, DOCUMENT_WIDTH } from '../../../core/paint/document.ts';
 import { BridgeError, type PictureStore } from '../../../core/platform/bridge.ts';
 import { PAINT_GALLERY_PATH, PAINT_STUDIO_PATH } from '../paths.ts';
 import { openPaintStudioWith } from '../startingPicture.ts';
 import { strings } from '../strings.ts';
+import { effectsFor } from './studioOptions.ts';
 import { withTextChunk } from './pngText.ts';
 import { WORKER_DEADLINES } from '../worker/effectRunner.ts';
 import type { EffectRequest } from '../worker/protocol.ts';
@@ -294,5 +297,216 @@ describe('opening a saved picture', () => {
     expect(shell.fake.pictureIds(fox.id, 'gallery')).toEqual([]);
     expect(shell.fake.calls.filter((call) => call.startsWith('pictures.save'))).toEqual([]);
     expect(shell.spoken().filter((id) => id === strings.instruction.id)).toHaveLength(1);
+  });
+});
+
+describe('studio locking across concurrent transitions', { timeout: 20_000 }, () => {
+  it('blocks canvas input immediately while decoding a coloring page mask in openPage', async () => {
+    const heldMask = Promise.withResolvers<Response>();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(() => heldMask.promise),
+    );
+    await openStudioAndPaint();
+    const canvas = screen.getByRole('application', { name: strings.canvas.text });
+    fireEvent.click(screen.getByRole('button', { name: strings.coloringPages.text }));
+    const firstPage = document.querySelector<HTMLButtonElement>('button[data-page]');
+    if (firstPage === null) throw new Error('Expected a coloring page button.');
+    fireEvent.click(firstPage);
+
+    expect(canvas.getAttribute('aria-busy')).toBe('true');
+    expect(screen.getByRole('button', { name: strings.undo.text }).hasAttribute('disabled')).toBe(true);
+    // Input attempts while the mask is still decoding must be ignored.
+    fireEvent.pointerDown(canvas, { button: 0, clientX: 50, clientY: 50, pointerId: 1 });
+    fireEvent.keyDown(canvas, { key: 'Enter' });
+
+    heldMask.resolve(new Response(null, { status: 404 }));
+    await waitFor(() => expect(canvas.getAttribute('aria-busy')).toBe('false'));
+  });
+
+  it('keeps Exit enabled while switching paper so leaving mid-switch still saves and navigates home', async () => {
+    const saveReply = Promise.withResolvers<void>();
+    class FastWorker extends EventTarget {
+      postMessage(request: EffectRequest): void {
+        if (request.kind === 'warm') {
+          queueMicrotask(() =>
+            this.dispatchEvent(new MessageEvent('message', { data: { kind: 'ready', id: request.id } })),
+          );
+        } else if (request.kind === 'encode') {
+          queueMicrotask(() =>
+            this.dispatchEvent(
+              new MessageEvent('message', {
+                data: {
+                  kind: 'encoded',
+                  id: request.id,
+                  png: new Uint8Array([1, 2, 3]),
+                  thumbnail: new Uint8Array([4]),
+                },
+              }),
+            ),
+          );
+        }
+      }
+      terminate(): void {}
+    }
+    vi.stubGlobal('Worker', FastWorker);
+
+    const shell = await renderShell(PAINT_STUDIO_PATH, {
+      documents: savedProfiles([fox], fox.id),
+      beforeStart(fake) {
+        const realSave = fake.bridge.pictures.save.bind(fake.bridge.pictures);
+        fake.bridge.pictures.save = async (...args) => {
+          await saveReply.promise;
+          return realSave(...args);
+        };
+      },
+    });
+    await waitFor(() => expect(document.querySelector('[data-ready="true"]')).not.toBeNull());
+    const canvas = screen.getByRole('application', { name: strings.canvas.text });
+    fireEvent.keyDown(canvas, { key: 'Enter' });
+    fireEvent.keyDown(canvas, { key: 'ArrowRight' });
+
+    const exitButton = screen.getByRole('button', { name: strings.exit.text });
+    const newButton = screen.getByRole('button', { name: strings.newPicture.text });
+    fireEvent.click(newButton);
+
+    // Switching locks canvas and paper controls, but Exit stays clickable instead of dropping clicks.
+    await waitFor(() => expect(newButton.hasAttribute('disabled')).toBe(true));
+    expect(canvas.getAttribute('aria-busy')).toBe('true');
+    expect(exitButton.hasAttribute('disabled')).toBe(false);
+
+    fireEvent.click(exitButton);
+    await waitFor(() => expect(exitButton.hasAttribute('disabled')).toBe(true));
+
+    await act(async () => saveReply.resolve());
+    await waitFor(() => expect(shell.router.state.location.pathname).toBe(HOME_PATH));
+    expect(shell.fake.pictureIds(fox.id, 'gallery')).toHaveLength(1);
+  });
+
+  it('waits for an in-flight whole-picture effect when leaving and stays locked until the save finishes', async () => {
+    const effectReply = Promise.withResolvers<void>();
+    const saveReply = Promise.withResolvers<void>();
+    class ControlledWorker extends EventTarget {
+      postMessage(request: EffectRequest): void {
+        if (request.kind === 'warm') {
+          queueMicrotask(() =>
+            this.dispatchEvent(new MessageEvent('message', { data: { kind: 'ready', id: request.id } })),
+          );
+        } else if (request.kind === 'apply') {
+          void effectReply.promise.then(() =>
+            this.dispatchEvent(
+              new MessageEvent('message', {
+                data: { kind: 'result', id: request.id, pixels: new Uint8ClampedArray(request.pixels.length).fill(80) },
+              }),
+            ),
+          );
+        } else if (request.kind === 'encode') {
+          queueMicrotask(() =>
+            this.dispatchEvent(
+              new MessageEvent('message', {
+                data: {
+                  kind: 'encoded',
+                  id: request.id,
+                  png: new Uint8Array([1, 2, 3]),
+                  thumbnail: new Uint8Array([4]),
+                },
+              }),
+            ),
+          );
+        }
+      }
+      terminate(): void {}
+    }
+    vi.stubGlobal('Worker', ControlledWorker);
+    const wholeEffect = effectsFor(fox.band).find((item) => item.group === 'whole-picture');
+    if (wholeEffect === undefined) throw new Error('Expected a whole-picture effect for band-6-8.');
+
+    const shell = await renderShell(PAINT_STUDIO_PATH, {
+      documents: savedProfiles([fox], fox.id),
+      beforeStart(fake) {
+        const realSave = fake.bridge.pictures.save.bind(fake.bridge.pictures);
+        fake.bridge.pictures.save = async (...args) => {
+          await saveReply.promise;
+          return realSave(...args);
+        };
+      },
+    });
+    await waitFor(() => expect(document.querySelector('[data-ready="true"]')).not.toBeNull());
+    const canvas = screen.getByRole('application', { name: strings.canvas.text });
+    // Paint a stroke first so the picture is unsaved.
+    fireEvent.keyDown(canvas, { key: 'Enter' });
+    fireEvent.keyDown(canvas, { key: 'ArrowRight' });
+
+    // Trigger a whole-picture effect from the Effects panel.
+    fireEvent.click(screen.getByRole('button', { name: 'Effects' }));
+    const effectButton = document.querySelector<HTMLButtonElement>(`button[data-effect="${wholeEffect.id}"]`);
+    if (effectButton === null) throw new Error(`Missing effect button ${wholeEffect.id}.`);
+    fireEvent.click(effectButton);
+    await waitFor(() => expect(screen.getByTestId('effect-busy')).toBeDefined());
+    expect(canvas.getAttribute('aria-busy')).toBe('true');
+
+    // Click Gallery while the effect is still running.
+    const exitButton = screen.getByRole('button', { name: strings.exit.text });
+    const galleryButton = screen.getByRole('button', { name: strings.gallery.text });
+    const newButton = screen.getByRole('button', { name: strings.newPicture.text });
+    const pagesButton = screen.getByRole('button', { name: strings.coloringPages.text });
+    fireEvent.click(galleryButton);
+
+    await waitFor(() => expect(galleryButton.hasAttribute('disabled')).toBe(true));
+    expect(exitButton.hasAttribute('disabled')).toBe(true);
+    expect(newButton.hasAttribute('disabled')).toBe(true);
+    expect(pagesButton.hasAttribute('disabled')).toBe(true);
+    expect(shell.router.state.location.pathname).toBe('/paint');
+
+    // Finish the effect while the save is still held: busy overlay clears, but leaving keeps canvas locked.
+    await act(async () => effectReply.resolve());
+    await waitFor(() => expect(screen.queryByTestId('effect-busy')).toBeNull());
+    expect(canvas.getAttribute('aria-busy')).toBe('true');
+    expect(galleryButton.hasAttribute('disabled')).toBe(true);
+    expect(shell.router.state.location.pathname).toBe('/paint');
+
+    // Release the save and confirm navigation completes with the picture stored.
+    await act(async () => saveReply.resolve());
+    await waitFor(() => expect(shell.router.state.location.pathname).toBe(PAINT_GALLERY_PATH));
+    expect(shell.fake.pictureIds(fox.id, 'gallery')).toHaveLength(1);
+  });
+});
+
+describe('single open panel including the color mixer', { timeout: 20_000 }, () => {
+  it('closes any open stage panel when opening the color mixer, and closes the mixer when opening a stage panel', async () => {
+    await openStudioAndPaint();
+    const mixButton = screen.getByRole('button', { name: strings.mixColor.text });
+
+    // Open Effects, then open Color Mixer: Effects closes and only Color Mixer stays open.
+    fireEvent.click(screen.getByRole('button', { name: strings['tool-effects'].text }));
+    expect(screen.getByRole('dialog', { name: strings.chooseEffect.text })).toBeDefined();
+    expect(screen.queryByRole('dialog', { name: strings.mixColor.text })).toBeNull();
+
+    fireEvent.click(mixButton);
+    expect(screen.queryByRole('dialog', { name: strings.chooseEffect.text })).toBeNull();
+    expect(screen.getByRole('dialog', { name: strings.mixColor.text })).toBeDefined();
+    expect(mixButton.getAttribute('aria-expanded')).toBe('true');
+
+    // Open Coloring Pages while Color Mixer is open: Color Mixer closes.
+    fireEvent.click(screen.getByRole('button', { name: strings.coloringPages.text }));
+    expect(screen.queryByRole('dialog', { name: strings.mixColor.text })).toBeNull();
+    expect(mixButton.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByRole('dialog', { name: strings.coloringPages.text })).toBeDefined();
+
+    // Open Color Mixer, then open Stamps: Color Mixer closes.
+    fireEvent.click(mixButton);
+    expect(screen.getByRole('dialog', { name: strings.mixColor.text })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: strings['tool-stamp'].text }));
+    expect(screen.queryByRole('dialog', { name: strings.mixColor.text })).toBeNull();
+    expect(screen.getByRole('dialog', { name: strings.chooseStamp.text })).toBeDefined();
+  });
+
+  it('keeps the effects panel open when picking a preset color swatch', async () => {
+    await openStudioAndPaint();
+    fireEvent.click(screen.getByRole('button', { name: strings['tool-effects'].text }));
+    expect(screen.getByRole('dialog', { name: strings.chooseEffect.text })).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: colorNames.blue.text }));
+    expect(screen.getByRole('dialog', { name: strings.chooseEffect.text })).toBeDefined();
   });
 });

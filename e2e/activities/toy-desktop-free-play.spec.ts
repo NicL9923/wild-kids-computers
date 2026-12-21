@@ -28,6 +28,7 @@ import {
   windowControl,
   windowOf,
 } from '../support/toyDesktop.ts';
+import { desktopScale } from '../support/toyDesktopLessons.ts';
 
 const SEED = 7_301;
 /** The wall time the kit clock is pinned at, where a test steps it. */
@@ -201,13 +202,15 @@ for (const band of ['band-6-8', 'band-9-12'] as const) {
       expect(after.y - before.y).toBeCloseTo(90, -1);
 
       // The keyboard moves it too: Enter picks it up, arrows move it, Enter puts it down.
+      const scale = await desktopScale(page);
+      const step = Math.max(4, Math.round(16 * scale));
       await titleBar(calculator).focus();
       await page.keyboard.press('Enter');
       await page.keyboard.press('ArrowLeft');
       await page.keyboard.press('ArrowLeft');
       await page.keyboard.press('Enter');
       const moved = await calculator.boundingBox();
-      expect(moved?.x).toBeCloseTo(after.x - 48, -1);
+      expect(moved?.x).toBeCloseTo(after.x - step * 2, -1);
 
       // The calculator works by keyboard while its window is in front.
       await page.keyboard.type('12+30=');

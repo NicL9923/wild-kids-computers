@@ -23,14 +23,19 @@ const unexpected = (name: string) => () => {
   throw new Error(`The sort round should not call kit.${name}`);
 };
 
-function fakeKit(): { kit: ActivityKit; calls: KitCall[] } {
+function fakeKit(config: { allowSpeak?: boolean } = {}): { kit: ActivityKit; calls: KitCall[] } {
   const calls: KitCall[] = [];
   const scheduler = createManualScheduler({ wall: 0 });
   const kit: ActivityKit = {
     scope: createScope(scheduler),
     clock: scheduler,
     reducedMotion: false,
-    speak: unexpected('speak'),
+    speak: config.allowSpeak
+      ? (handle: SpokenHandle) => {
+          calls.push({ call: 'say', ids: [handle.id] });
+          return Promise.resolve();
+        }
+      : unexpected('speak'),
     speakSequence: (handles: readonly SpokenHandle[]) => {
       calls.push({ call: 'say', ids: handles.map((handle) => handle.id) });
       return Promise.resolve();
@@ -62,7 +67,15 @@ const HOLES: readonly Hole[] = ['hole-one', 'hole-two'];
 const named: Record<Piece, SpokenHandle> = { one: numberHandle(1), two: numberHandle(2), spare: numberHandle(3) };
 
 /** Two pieces with a hole each, and a spare that fits nowhere, like shape builder's extra shape. */
-function Board({ kit, onRound }: { kit: ActivityKit; onRound: (round: SortRound<Piece, Hole>) => void }) {
+function Board({
+  kit,
+  onRound,
+  targetName,
+}: {
+  kit: ActivityKit;
+  onRound: (round: SortRound<Piece, Hole>) => void;
+  targetName?: (hole: Hole) => SpokenHandle;
+}) {
   const round = useSortRound<Piece, Hole>(kit, {
     required: ['one', 'two'],
     targets: HOLES,
@@ -71,6 +84,7 @@ function Board({ kit, onRound }: { kit: ActivityKit; onRound: (round: SortRound<
     onPlaced: (piece) => [named[piece]],
     onDone: () => [feedback.youDidIt],
     onMiss: (piece) => [named[piece]],
+    targetName,
   });
   onRound(round);
   return (
@@ -119,18 +133,31 @@ function put(piece: Piece, hole: Hole): void {
   act(() => void fireEvent.pointerUp(window, at(to)));
 }
 
-function setup() {
-  const { kit, calls } = fakeKit();
+function placeWithKeys(piece: Piece, steps: number): void {
+  const element = screen.getByText(piece);
+  fireEvent.keyDown(element, { key: 'Enter' });
+  for (let step = 0; step < steps; step++) fireEvent.keyDown(element, { key: 'ArrowRight' });
+  fireEvent.keyDown(element, { key: 'Enter' });
+}
+
+function setup(options: { targetName?: (hole: Hole) => SpokenHandle } = {}) {
+  const { kit, calls } = fakeKit({ allowSpeak: options.targetName !== undefined });
   const seen: { round: SortRound<Piece, Hole> | null } = { round: null };
   render(
     <Board
       kit={kit}
+      targetName={options.targetName}
       onRound={(round) => {
         seen.round = round;
       }}
     />,
   );
-  return { calls, hint: () => seen.round?.hint ?? null };
+  return {
+    calls,
+    hint: () => seen.round?.hint ?? null,
+    done: () => seen.round?.done ?? false,
+    placed: () => seen.round?.placed ?? new Map<Piece, Hole>(),
+  };
 }
 
 describe('useSortRound hints', () => {
@@ -164,5 +191,49 @@ describe('useSortRound hints', () => {
     expect(hint()).toEqual({ item: 'one', target: 'hole-one' });
     put('one', 'hole-one');
     expect(hint()).toBeNull();
+  });
+});
+
+describe('useSortRound rapid keyboard drops', () => {
+  it('places two items dropped before the screen draws, each in its own hole, and finishes the round', () => {
+    const { calls, done, placed } = setup();
+    act(() => {
+      // Each Enter picks up onto the first free hole, which should advance from hole-one to hole-two.
+      placeWithKeys('one', 0);
+      placeWithKeys('two', 0);
+    });
+    expect(calls.filter((entry) => entry.call === 'wrong')).toEqual([]);
+    expect(calls.filter((entry) => entry.call === 'correct')).toHaveLength(1);
+    expect(done()).toBe(true);
+    expect([...placed().entries()]).toEqual([
+      ['one', 'hole-one'],
+      ['two', 'hole-two'],
+    ]);
+  });
+
+  it('counts both misses of an item dropped before the screen draws, and shows the hint', () => {
+    const { calls, hint } = setup();
+    act(() => {
+      // One arrow from the first free hole is hole-two, which rejects piece one.
+      placeWithKeys('one', 1);
+      placeWithKeys('one', 1);
+    });
+    expect(calls.filter((entry) => entry.call === 'wrong')).toHaveLength(2);
+    expect(calls.filter((entry) => entry.call === 'hint')).toEqual([{ call: 'hint', say: feedback.hereItIs.id }]);
+    expect(hint()).toEqual({ item: 'one', target: 'hole-one' });
+  });
+
+  it('speaks the target name when arrow keys move a carried item', () => {
+    const targetNames: Record<Hole, SpokenHandle> = { 'hole-one': numberHandle(1), 'hole-two': numberHandle(2) };
+    const { calls } = setup({ targetName: (hole) => targetNames[hole] });
+    const first = screen.getByText('one');
+    act(() => {
+      fireEvent.keyDown(first, { key: 'Enter' });
+      fireEvent.keyDown(first, { key: 'ArrowRight' });
+    });
+    expect(calls.filter((entry) => entry.call === 'say')).toEqual([
+      { call: 'say', ids: [numberHandle(1).id] },
+      { call: 'say', ids: [numberHandle(2).id] },
+    ]);
   });
 });

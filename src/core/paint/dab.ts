@@ -29,6 +29,8 @@ function strokeMask(doc: PaintDocument): Uint8Array {
 export class DabCanvas {
   readonly width: number;
   readonly height: number;
+  /** When true, dabs at equal coverage repaint from the pre-stroke pixel so a later dab can recolor it. */
+  recolorAtEqualCoverage: boolean;
   private readonly data: Uint8ClampedArray;
   private readonly mask: Uint8Array;
   private readonly change: Change;
@@ -38,23 +40,31 @@ export class DabCanvas {
   private maxY = Number.NEGATIVE_INFINITY;
   private strokeArea: Rect = EMPTY_RECT;
 
-  constructor(doc: PaintDocument, change: Change) {
+  constructor(doc: PaintDocument, change: Change, recolorAtEqualCoverage = true) {
     this.width = doc.width;
     this.height = doc.height;
+    this.recolorAtEqualCoverage = recolorAtEqualCoverage;
     this.data = doc.paint.data;
     this.mask = strokeMask(doc);
     this.change = change;
   }
 
+  /** Coverage this stroke has already written at pixel (x, y), 0 to 255. */
+  coverageAt(x: number, y: number): number {
+    if (x < 0 || y < 0 || x >= this.width || y >= this.height) return 0;
+    return this.mask[y * this.width + x] ?? 0;
+  }
+
   /**
    * Paints color (r, g, b, a) at pixel (x, y) with a coverage from 0 to 255. A coverage lower
-   * than this stroke already gave the pixel changes nothing. An equal or higher one repaints
-   * the pixel from its color before the stroke, so a later dab can recolor a pixel.
+   * than this stroke already gave the pixel changes nothing. Equal coverage only repaints when
+   * recolorAtEqualCoverage is true.
    */
   put(x: number, y: number, coverage: number, r: number, g: number, b: number, a = 255): void {
     if (coverage <= 0 || x < 0 || y < 0 || x >= this.width || y >= this.height) return;
     const p = y * this.width + x;
-    if (coverage < (this.mask[p] ?? 0)) return;
+    const prev = this.mask[p] ?? 0;
+    if (this.recolorAtEqualCoverage ? coverage < prev : coverage <= prev) return;
     this.mask[p] = coverage;
     const before = this.change.tileAt(x, y);
     const t = tileOffset(x, y);
@@ -88,7 +98,7 @@ export class DabCanvas {
   ): void {
     const reach = radius + 1;
     const reachSquared = reach * reach;
-    const { width, height, mask, data, change } = this;
+    const { width, height, mask, data, change, recolorAtEqualCoverage: recolor } = this;
     const firstRow = Math.max(0, Math.floor(cy - reach));
     const lastRow = Math.min(height - 1, Math.ceil(cy + reach));
     for (let y = firstRow; y <= lastRow; y++) {
@@ -104,13 +114,15 @@ export class DabCanvas {
       let rowMin = width;
       let rowMax = -1;
       for (let x = firstColumn; x <= lastColumn; x++) {
+        const p = row + x;
+        const prev = mask[p] ?? 0;
+        if (!recolor && prev === 255) continue;
         const dx = x + 0.5 - cx;
         const squared = dx * dx + dy * dy;
         if (squared > reachSquared) continue;
         const coverage = profile(Math.sqrt(squared));
         if (coverage <= 0) continue;
-        const p = row + x;
-        if (coverage < (mask[p] ?? 0)) continue;
+        if (recolor ? coverage < prev : coverage <= prev) continue;
         mask[p] = coverage;
         if (x >> 6 !== tileColumn) {
           tileColumn = x >> 6;
@@ -338,7 +350,7 @@ export function trailStroke(
 
 /** A stroke for a brush tip: max-coverage dabs through a DabCanvas. */
 export function tipStroke(ctx: StrokeContext, tip: StrokeContext['settings']['tip']): ToolStroke {
-  const canvas = new DabCanvas(ctx.doc, ctx.change);
+  const canvas = new DabCanvas(ctx.doc, ctx.change, false);
   return trailStroke(
     ctx,
     tip.spacing * ctx.settings.size,

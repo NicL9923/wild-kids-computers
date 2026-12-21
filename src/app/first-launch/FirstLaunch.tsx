@@ -108,6 +108,9 @@ export default function FirstLaunch() {
       chooseProfile(created.value.id);
       setStatus({ kind: 'idle' });
       return true;
+    } catch {
+      setStatus({ kind: 'save-failed' });
+      return false;
     } finally {
       busyRef.current = false;
     }

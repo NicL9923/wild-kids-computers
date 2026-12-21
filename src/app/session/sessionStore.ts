@@ -460,7 +460,6 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   let saveProblem: SaveProblem | null = null;
   let loadProblems: LoadProblem[] = [];
   let snapshot = buildSnapshot();
-  let appliedVolume: VolumeSettings | null = null;
 
   function activeProfile(): ActiveProfile | null {
     return profileSlot.kind === 'active' ? profileSlot.profile : null;
@@ -523,12 +522,12 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
 
   // ---- audio ------------------------------------------------------------------------------
 
-  /** Pushes the active profile's volume to the engine when it changes. */
+  /** Pushes the active profile's volume to the engine once its settings are loaded. */
   function syncAudio(): void {
     if (audio === undefined) return;
-    const wanted = volumeOf(snapshot.settings);
-    if (appliedVolume !== null && sameVolume(appliedVolume, wanted)) return;
-    appliedVolume = wanted;
+    const active = activeProfile();
+    if (active === null || !active.settings.loaded) return;
+    const wanted = volumeOf(active.settings.value);
     if (!sameVolume(audio.volume, wanted)) audio.setVolume(wanted);
   }
 
@@ -537,7 +536,6 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     const active = activeProfile();
     if (active === null || !active.settings.loaded) return;
     if (sameVolume(volume, volumeOf(active.settings.value))) return;
-    appliedVolume = volume;
     updateSettings({ voiceVolume: volume.voice, effectsVolume: volume.effects, muted: volume.muted });
   }
 
@@ -1054,7 +1052,17 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     grantPlayTime(ms) {
       if (!Number.isFinite(ms) || ms <= 0) throw new RangeError('Granted play time must be a positive number of ms.');
       const active = activeProfile();
-      if (active !== null) active.grantedMs += ms;
+      if (active === null) return;
+      const limitMinutes = active.settings.value.sessionLengthMinutes;
+      if (limitMinutes !== null) {
+        const limitMs = limitMinutes * 60_000;
+        const played = clock.monotonic() - active.startedAt;
+        if (played - active.grantedMs >= limitMs) {
+          active.grantedMs = played - limitMs + ms;
+          return;
+        }
+      }
+      active.grantedMs += ms;
     },
   };
 }

@@ -48,10 +48,18 @@ export function undo(state: EditorState): EditorState {
   return withTarget(previous, state.past.slice(0, -1), state.target);
 }
 
-/** Empties the program, definitions too. Undo brings it all back. */
-export function clearProgram(state: EditorState): EditorState {
-  if (state.program.blocks.length === 0 && state.program.definitions.length === 0) return state;
-  return commit(state, { ok: true, program: EMPTY_PROGRAM }, MAIN).state;
+/** Resets the program to `resetTo` (empty by default), definitions too. Undo brings it all back. */
+export function clearProgram(state: EditorState, resetTo: Program = EMPTY_PROGRAM): EditorState {
+  if (state.program === resetTo) return state;
+  if (
+    state.program.blocks.length === 0 &&
+    state.program.definitions.length === 0 &&
+    resetTo.blocks.length === 0 &&
+    resetTo.definitions.length === 0
+  ) {
+    return state;
+  }
+  return commit(state, { ok: true, program: resetTo }, MAIN).state;
 }
 
 /** Makes a list the place toolbox clicks add to. An unknown list leaves the target as it was. */

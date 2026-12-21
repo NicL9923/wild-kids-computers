@@ -11,6 +11,7 @@ export default defineTip({
   order: 9,
   spacing: 0.1,
   paint(canvas, dab) {
+    canvas.recolorAtEqualCoverage = true;
     const radius = dab.size / 2;
     const color = hsv(dab.distance / RAINBOW_LENGTH, 0.85, 0.95);
     canvas.disc(

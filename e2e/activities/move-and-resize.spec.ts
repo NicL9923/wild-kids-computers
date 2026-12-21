@@ -90,8 +90,9 @@ forEachBand(activity.bands, (band) => {
     const level = generateLevel(roundSeed(SEED + 1, 0), min, band);
     const window = windowOf(page, 'picture-viewer');
     const scale = await desktopScale(page);
-    // The carry moves 24 pixels per arrow key.
-    const presses = (units: number) => Math.round((units * scale) / 24);
+    // The window carry scales its arrow step with the desktop scale.
+    const keyStep = Math.max(4, Math.round(16 * scale));
+    const presses = (units: number) => Math.round((units * scale) / keyStep);
     async function carry(item: ReturnType<typeof titleBar>, dx: number, dy: number) {
       await item.focus();
       await page.keyboard.press('Enter');

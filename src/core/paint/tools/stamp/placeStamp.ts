@@ -1,7 +1,6 @@
 import { blendPixel } from '../../color.ts';
 import { cos, degreesToRadians, sin } from '../../math.ts';
 import { clipRect, EMPTY_RECT, rectFromBounds, type Rect } from '../../rect.ts';
-import { sampleBilinear } from '../../sample.ts';
 import type { Surface } from '../../surface.ts';
 import { downscale } from '../../thumbnail.ts';
 import type { StampSettings } from '../../types.ts';
@@ -55,27 +54,122 @@ export function placeStamp(
   );
   if (area.width <= 0 || area.height <= 0) return EMPTY_RECT;
   touch(area);
-  const sample = new Float64Array(4);
+  const srcWidth = source.width;
+  const srcHeight = source.height;
+  const srcData = source.data;
+  const srcCenterX = srcWidth / 2 - 0.5;
+  const srcCenterY = srcHeight / 2 - 0.5;
+  const srcRowBytes = srcWidth * 4;
+  const targetWidth = target.width;
   const flipX = stamp.flipX ? -1 : 1;
   const flipY = stamp.flipY ? -1 : 1;
   const data = target.data;
-  for (let y = area.y; y < area.y + area.height; y++) {
+  const endY = area.y + area.height;
+  const endX = area.x + area.width;
+  for (let y = area.y; y < endY; y++) {
     const dy = y + 0.5 - cy;
-    for (let x = area.x; x < area.x + area.width; x++) {
+    const rowOffset = y * targetWidth;
+    for (let x = area.x; x < endX; x++) {
       const dx = x + 0.5 - cx;
       // Undo the rotation, then the flip, then the scale, to find the source point.
-      const u = ((dx * c + dy * s) * flipX) / scale;
-      const v = ((dy * c - dx * s) * flipY) / scale;
-      sampleBilinear(source, u + source.width / 2 - 0.5, v + source.height / 2 - 0.5, sample);
-      const alpha = sample[3] ?? 0;
+      const sx = ((dx * c + dy * s) * flipX) / scale + srcCenterX;
+      const sy = ((dy * c - dx * s) * flipY) / scale + srcCenterY;
+      const x0 = Math.floor(sx);
+      const y0 = Math.floor(sy);
+      if (x0 < -1 || y0 < -1 || x0 >= srcWidth || y0 >= srcHeight) continue;
+      const fx = sx - x0;
+      const fy = sy - y0;
+      const omfx = 1 - fx;
+      const omfy = 1 - fy;
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let alpha = 0;
+      const x1 = x0 + 1;
+      const y1 = y0 + 1;
+      if (x0 >= 0 && y0 >= 0 && x1 < srcWidth && y1 < srcHeight) {
+        const i00 = (y0 * srcWidth + x0) * 4;
+        const w00 = omfx * omfy;
+        if (w00 !== 0) {
+          const sa = ((srcData[i00 + 3] ?? 0) / 255) * w00;
+          r += (srcData[i00] ?? 0) * sa;
+          g += (srcData[i00 + 1] ?? 0) * sa;
+          b += (srcData[i00 + 2] ?? 0) * sa;
+          alpha += 255 * sa;
+        }
+        const w10 = fx * omfy;
+        if (w10 !== 0) {
+          const i10 = i00 + 4;
+          const sa = ((srcData[i10 + 3] ?? 0) / 255) * w10;
+          r += (srcData[i10] ?? 0) * sa;
+          g += (srcData[i10 + 1] ?? 0) * sa;
+          b += (srcData[i10 + 2] ?? 0) * sa;
+          alpha += 255 * sa;
+        }
+        const w01 = omfx * fy;
+        if (w01 !== 0) {
+          const i01 = i00 + srcRowBytes;
+          const sa = ((srcData[i01 + 3] ?? 0) / 255) * w01;
+          r += (srcData[i01] ?? 0) * sa;
+          g += (srcData[i01 + 1] ?? 0) * sa;
+          b += (srcData[i01 + 2] ?? 0) * sa;
+          alpha += 255 * sa;
+        }
+        const w11 = fx * fy;
+        if (w11 !== 0) {
+          const i11 = i00 + srcRowBytes + 4;
+          const sa = ((srcData[i11 + 3] ?? 0) / 255) * w11;
+          r += (srcData[i11] ?? 0) * sa;
+          g += (srcData[i11 + 1] ?? 0) * sa;
+          b += (srcData[i11 + 2] ?? 0) * sa;
+          alpha += 255 * sa;
+        }
+      } else {
+        const w00 = omfx * omfy;
+        if (w00 !== 0 && x0 >= 0 && y0 >= 0) {
+          const i00 = (y0 * srcWidth + x0) * 4;
+          const sa = ((srcData[i00 + 3] ?? 0) / 255) * w00;
+          r += (srcData[i00] ?? 0) * sa;
+          g += (srcData[i00 + 1] ?? 0) * sa;
+          b += (srcData[i00 + 2] ?? 0) * sa;
+          alpha += 255 * sa;
+        }
+        const w10 = fx * omfy;
+        if (w10 !== 0 && y0 >= 0 && x1 < srcWidth) {
+          const i10 = (y0 * srcWidth + x1) * 4;
+          const sa = ((srcData[i10 + 3] ?? 0) / 255) * w10;
+          r += (srcData[i10] ?? 0) * sa;
+          g += (srcData[i10 + 1] ?? 0) * sa;
+          b += (srcData[i10 + 2] ?? 0) * sa;
+          alpha += 255 * sa;
+        }
+        const w01 = omfx * fy;
+        if (w01 !== 0 && x0 >= 0 && y1 < srcHeight) {
+          const i01 = (y1 * srcWidth + x0) * 4;
+          const sa = ((srcData[i01 + 3] ?? 0) / 255) * w01;
+          r += (srcData[i01] ?? 0) * sa;
+          g += (srcData[i01 + 1] ?? 0) * sa;
+          b += (srcData[i01 + 2] ?? 0) * sa;
+          alpha += 255 * sa;
+        }
+        const w11 = fx * fy;
+        if (w11 !== 0 && x1 < srcWidth && y1 < srcHeight) {
+          const i11 = (y1 * srcWidth + x1) * 4;
+          const sa = ((srcData[i11 + 3] ?? 0) / 255) * w11;
+          r += (srcData[i11] ?? 0) * sa;
+          g += (srcData[i11 + 1] ?? 0) * sa;
+          b += (srcData[i11 + 2] ?? 0) * sa;
+          alpha += 255 * sa;
+        }
+      }
       if (alpha < 0.5) continue;
       const unpremultiply = 255 / alpha;
       blendPixel(
         data,
-        (y * target.width + x) * 4,
-        Math.round((sample[0] ?? 0) * unpremultiply),
-        Math.round((sample[1] ?? 0) * unpremultiply),
-        Math.round((sample[2] ?? 0) * unpremultiply),
+        (rowOffset + x) * 4,
+        Math.round(r * unpremultiply),
+        Math.round(g * unpremultiply),
+        Math.round(b * unpremultiply),
         Math.round(alpha),
       );
     }

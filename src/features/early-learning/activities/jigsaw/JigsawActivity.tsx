@@ -55,6 +55,11 @@ export default function JigsawActivity({ level, kit }: ActivityProps<JigsawLevel
   const carry = useCarry<string, string>(kit, {
     kind: 'targets',
     accepts: (_piece, place) => !live.current.placed.has(indexOf(place)),
+    onOverChange(place, how) {
+      if (how === 'keyboard' && place !== null) {
+        void kit.speak(numberHandle(indexOf(place) + 1));
+      }
+    },
     onDrop(piece, place) {
       const home = indexOf(piece);
       const where = indexOf(place);
@@ -114,22 +119,23 @@ export default function JigsawActivity({ level, kit }: ActivityProps<JigsawLevel
         <fieldset className='jg-board' aria-label={t(strings.board)}>
           {level.guide && <PictureCrop source={source} className='jg-guide' />}
           {Array.from({ length: count }, (_, index) => (
-            <div
+            <fieldset
               key={index}
               className='jg-place'
               {...carry.target(placeId(index))}
               data-place={index}
               data-filled={placed.has(index)}
               data-hint={hintPiece === index}
+              aria-label={[t(strings.board), t(numberHandle(index + 1))].join(' ')}
             >
               {placed.has(index) && <PictureCrop source={source} crop={crop(index)} />}
-            </div>
+            </fieldset>
           ))}
         </fieldset>
       </div>
       <div className='jg-tray-area'>
         <ul className='jg-tray' ref={tray} aria-label={t(strings.tray)}>
-          {level.tray.map((index) => (
+          {level.tray.map((index, trayIndex) => (
             <li key={index} className='jg-slot'>
               {!placed.has(index) && (
                 <button
@@ -138,7 +144,7 @@ export default function JigsawActivity({ level, kit }: ActivityProps<JigsawLevel
                   {...carry.item(pieceId(index))}
                   data-piece={index}
                   data-hint={hintPiece === index}
-                  aria-label={[t(strings.piece), t(numberHandle(index + 1))].join(' ')}
+                  aria-label={[t(strings.piece), t(numberHandle(trayIndex + 1))].join(' ')}
                 >
                   <PictureCrop source={source} crop={crop(index)} />
                 </button>

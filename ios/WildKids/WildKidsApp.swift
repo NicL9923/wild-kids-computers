@@ -1,3 +1,4 @@
+import Network
 import SwiftUI
 import WebKit
 
@@ -19,13 +20,13 @@ private struct GuideView: View {
     var body: some View {
         if failed {
             Button {
-                rules = nil
                 failed = false
             } label: {
                 Image(systemName: "arrow.clockwise.circle.fill")
                     .font(.largeTitle)
                     .frame(minWidth: 64, minHeight: 64)
             }
+            .accessibilityLabel("Reload")
         } else if let rules {
             GuideWebView(rules: rules, failed: $failed)
         } else {
@@ -62,14 +63,23 @@ private struct GuideWebView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
-        config.websiteDataStore = .default()
+        // Route any unexpected network traffic to a dead loopback discard proxy with failover off.
+        // Local wkc:// requests are served by BundleHandler and never enter the network stack.
+        let store = WKWebsiteDataStore.default()
+        var proxy = ProxyConfiguration(
+            httpCONNECTProxy: .hostPort(host: .ipv4(.loopback), port: 9),
+            tlsOptions: nil
+        )
+        proxy.allowFailover = false
+        store.proxyConfigurations = [proxy]
+        config.websiteDataStore = store
         config.setURLSchemeHandler(BundleHandler(), forURLScheme: TouchBundle.scheme)
         config.userContentController.add(rules)
-        // Peer connections can use transports outside the CSP fetch directives.
+        // Peer connections and streaming transports can bypass CSP fetch expectations.
         // Older iOS versions have no geolocation permission delegate.
         config.userContentController.addUserScript(WKUserScript(source: """
-            for (const key of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'Notification',
-                               'SpeechRecognition', 'webkitSpeechRecognition']) {
+            for (const key of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'WebSocket', 'EventSource',
+                               'Notification', 'SpeechRecognition', 'webkitSpeechRecognition']) {
                 Reflect.defineProperty(window, key, {value: undefined, configurable: false, writable: false});
             }
             for (const key of ['geolocation', 'clipboard', 'share', 'canShare']) {
@@ -120,11 +130,15 @@ private struct GuideWebView: UIViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-            if (error as? URLError)?.code != .cancelled { failed.wrappedValue = true }
+            if TouchBundle.shouldShowLoadFailure(error, hasLoadedPage: webView.url != nil) {
+                failed.wrappedValue = true
+            }
         }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-            if (error as? URLError)?.code != .cancelled { failed.wrappedValue = true }
+            if TouchBundle.shouldShowLoadFailure(error, hasLoadedPage: webView.url != nil) {
+                failed.wrappedValue = true
+            }
         }
 
         func webView(_ webView: WKWebView, decideMediaCapturePermissionsFor origin: WKSecurityOrigin,

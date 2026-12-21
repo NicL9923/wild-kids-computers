@@ -2,7 +2,6 @@ import { blendPixel } from './color.ts';
 import type { PaintDocument } from './document.ts';
 import type { Change } from './history.ts';
 import { clipRect, EMPTY_RECT, growRect, isEmptyRect, rectFromBounds, type Rect } from './rect.ts';
-import { createSurface, type Surface } from './surface.ts';
 
 /**
  * Where one pixel of a warped dab reads from. It gets the pixel center's offset (dx, dy) from the
@@ -21,6 +20,9 @@ export interface WarpDab {
   readonly reach: number;
 }
 
+let copyScratch = new Uint8ClampedArray(0);
+const fromScratch = new Float64Array(3);
+
 /**
  * Moves the pixels under one dab of a distort effect. Each pixel inside the radius takes the color
  * at its source point, sampled bilinearly from a copy of the area as it was before this dab, so
@@ -33,18 +35,31 @@ export function warpDab(doc: PaintDocument, change: Change, dab: WarpDab, source
   const area = clipRect(rectFromBounds(cx - radius, cy - radius, cx + radius, cy + radius), doc.width, doc.height);
   if (isEmptyRect(area)) return EMPTY_RECT;
   const copyArea = clipRect(growRect(area, Math.ceil(dab.reach) + 1), doc.width, doc.height);
-  const copy = copyOf(doc.paint, copyArea);
+  const rowBytes = copyArea.width * 4;
+  const copyLength = rowBytes * copyArea.height;
+  if (copyScratch.length < copyLength) copyScratch = new Uint8ClampedArray(copyLength);
+  const pixels = copyScratch;
+  const data = doc.paint.data;
+  const docWidth = doc.width;
+  for (let y = 0; y < copyArea.height; y++) {
+    const start = ((copyArea.y + y) * docWidth + copyArea.x) * 4;
+    pixels.set(data.subarray(start, start + rowBytes), y * rowBytes);
+  }
   change.touch(area);
   const maxX = copyArea.width - 1;
   const maxY = copyArea.height - 1;
-  const from = new Float64Array(3);
-  const pixels = copy.data;
-  const rowBytes = copyArea.width * 4;
-  const data = doc.paint.data;
+  const from = fromScratch;
   const radiusSquared = radius * radius;
-  for (let y = area.y; y < area.y + area.height; y++) {
+  const endY = area.y + area.height;
+  const areaEndX = area.x + area.width;
+  for (let y = area.y; y < endY; y++) {
     const dy = y + 0.5 - cy;
-    for (let x = area.x; x < area.x + area.width; x++) {
+    const room = radiusSquared - dy * dy;
+    if (room <= 0) continue;
+    const half = Math.sqrt(room);
+    const xStart = Math.max(area.x, Math.floor(cx - half - 0.5));
+    const xEnd = Math.min(areaEndX, Math.ceil(cx + half));
+    for (let x = xStart; x < xEnd; x++) {
       const dx = x + 0.5 - cx;
       const squared = dx * dx + dy * dy;
       if (squared >= radiusSquared) continue;
@@ -100,14 +115,4 @@ export function warpDab(doc: PaintDocument, change: Change, dab: WarpDab, source
     }
   }
   return area;
-}
-
-/** A copy of one rectangle of a surface. */
-export function copyOf(source: Surface, rect: Rect): Surface {
-  const copy = createSurface(rect.width, rect.height);
-  for (let y = 0; y < rect.height; y++) {
-    const start = ((rect.y + y) * source.width + rect.x) * 4;
-    copy.data.set(source.data.subarray(start, start + rect.width * 4), y * rect.width * 4);
-  }
-  return copy;
 }

@@ -194,6 +194,21 @@ describe.each([
 });
 
 describe('createElectronBridge event guards', () => {
+  it('forwards optional deletionId and rejects invalid deletionId on trash and purge', async () => {
+    const harness = await openElectronStack();
+    try {
+      const { pictures } = harness.bridge;
+      await pictures.save('p1', { id: 'pic-a', png: png(1), thumbnail: png(2) });
+      expect(await rejection(pictures.trash('p1', 'pic-a', '../bad'))).toMatchObject({ code: 'invalid-argument' });
+      await pictures.trash('p1', 'pic-a', 'del-1');
+      expect(await rejection(pictures.purge('p1', 'pic-a', 'UPPER'))).toMatchObject({ code: 'invalid-argument' });
+      await pictures.purge('p1', 'pic-a', 'del-1');
+      expect(await pictures.list('p1', 'trash')).toEqual([]);
+    } finally {
+      await harness.cleanup();
+    }
+  });
+
   it('defaults malformed close requests to kioskLock true and drops unknown menu commands', () => {
     let fireClose: ((request: unknown) => void) | undefined;
     let fireMenu: ((command: unknown) => void) | undefined;

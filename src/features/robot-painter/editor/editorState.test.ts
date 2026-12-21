@@ -38,6 +38,17 @@ describe('the editor state', () => {
     expect(clearProgram(cleared)).toBe(cleared);
   });
 
+  it('resets to a given starting program and can be undone', () => {
+    const resetTarget = buildProgram([d.right(), d.down()]);
+    let state = startEditor(resetTarget);
+    // Already at resetTarget, so nothing is added to undo history.
+    expect(clearProgram(state, resetTarget)).toBe(state);
+    state = commit(state, appendBlock(state.program, MAIN, d.left(), 50)).state;
+    const reset = clearProgram(state, resetTarget);
+    expect(reset.program).toBe(resetTarget);
+    expect(undo(reset).program.blocks).toHaveLength(3);
+  });
+
   it('keeps at most UNDO_STEPS changes', () => {
     let state = startEditor(EMPTY_PROGRAM);
     for (let i = 0; i < UNDO_STEPS + 5; i++) state = commit(state, appendBlock(state.program, MAIN, d.up(), 200)).state;

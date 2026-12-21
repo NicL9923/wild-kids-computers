@@ -152,11 +152,65 @@ export function createTally(): RoundTally {
   return { mistakes: 0, hintsUsed: 0, complete: false };
 }
 
+/**
+ * Coordinates the transition into the resting or closing pause for one round or free-play visit.
+ * Speech already started before rest begins is left alone to finish naturally.
+ */
+export interface RestGate {
+  readonly isResting: () => boolean;
+  /** Marks the round or visit resting once and notifies subscribers synchronously. */
+  readonly beginRest: () => void;
+  readonly onRest: (listener: () => void) => () => void;
+}
+
+export function createRestGate(): RestGate {
+  let resting = false;
+  const listeners = new Set<() => void>();
+  return {
+    isResting: () => resting,
+    beginRest() {
+      if (resting) return;
+      resting = true;
+      for (const listener of listeners) listener();
+      listeners.clear();
+    },
+    onRest(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+
+interface KitRestControl {
+  readonly isResting: () => boolean;
+  readonly onRest: (listener: () => void) => () => void;
+}
+
+const restControls = new WeakMap<object, KitRestControl>();
+
+/** True once the round has ended or free play has entered its closing pause. */
+export function isKitResting(kit: object): boolean {
+  return restControls.get(kit)?.isResting() ?? false;
+}
+
+/**
+ * Calls `listener` once if the kit enters its resting or closing pause. Returns an unsubscribe
+ * function. Listeners added after rest already began are not called automatically; check
+ * `isKitResting(kit)` first when registering lazily.
+ */
+export function onKitRest(kit: object, listener: () => void): () => void {
+  return restControls.get(kit)?.onRest(listener) ?? (() => undefined);
+}
+
 export interface KitParts<S> {
   /** The round's scope: when it is disposed, every kit call becomes a no-op. */
   readonly scope: Scope;
   readonly host: KitHost;
   readonly tally: RoundTally;
+  /** Optional resting gate shared with the shell, e.g. free play entering its closing pause. */
+  readonly rest?: RestGate;
   readonly onRoundComplete: RoundCompleteHandler;
   /** Saves that the step after this one is open. Throws outside a sequence. */
   readonly onStepSolved: () => void;
@@ -169,6 +223,8 @@ export interface KitParts<S> {
   readonly reducedMotion: boolean;
   readonly pictures: Pick<ProfilePictures, 'list' | 'read'>;
 }
+
+const SILENT_CONTINUOUS: ContinuousSound = Object.freeze({ set: () => undefined, stop: () => undefined });
 
 function count(value: number | undefined, fallback: number, name: string): number {
   if (value === undefined) return fallback;
@@ -184,19 +240,22 @@ function count(value: number | undefined, fallback: number, name: string): numbe
  */
 export function createKit<S>(parts: KitParts<S>): ActivityKit<S> {
   const { scope, host, tally, onRoundComplete } = parts;
+  const rest = parts.rest ?? createRestGate();
+  const isResting = (): boolean => tally.complete || rest.isResting();
+  const isInactive = (): boolean => scope.disposed || isResting();
   const speakSequence = (handles: readonly SpokenHandle[]): Promise<void> =>
-    scope.disposed ? Promise.resolve() : host.audio.speakSequence(handles);
+    isInactive() ? Promise.resolve() : host.audio.speakSequence(handles);
 
-  return {
+  const kit: ActivityKit<S> = {
     scope,
     clock: host.clock,
     get reducedMotion(): boolean {
       return parts.reducedMotion;
     },
-    speak: (handle) => (scope.disposed ? Promise.resolve() : host.audio.speak(handle)),
+    speak: (handle) => (isInactive() ? Promise.resolve() : host.audio.speak(handle)),
     speakSequence,
     setInstruction(instruction, options) {
-      if (scope.disposed) return;
+      if (isInactive()) return;
       const handles: readonly SpokenHandle[] = Array.isArray(instruction) ? instruction : [instruction];
       if (handles.length === 0) throw new Error('setInstruction needs at least one string.');
       const shown: readonly StringHandle[] =
@@ -205,26 +264,37 @@ export function createKit<S>(parts: KitParts<S>): ActivityKit<S> {
       host.onInstruction(handles, options?.speak ?? true, shown);
     },
     play(name) {
-      if (!scope.disposed) host.audio.play(name);
+      if (!isInactive()) host.audio.play(name);
     },
     startSound(name) {
+      if (isInactive()) return SILENT_CONTINUOUS;
       const sound = host.audio.startContinuous(name);
-      scope.own(() => sound.stop());
-      return sound;
+      let stopped = false;
+      const stop = scope.own(() => {
+        stopped = true;
+        sound.stop();
+      });
+      return {
+        set(intensity) {
+          if (stopped || scope.disposed) return;
+          sound.set(intensity);
+        },
+        stop,
+      };
     },
     feedback: {
       correct(options = {}) {
-        if (scope.disposed || tally.complete) return;
+        if (isInactive()) return;
         host.onFeedback('correct', options);
       },
       wrong(options = {}) {
-        if (scope.disposed || tally.complete) return;
+        if (isInactive()) return;
         tally.mistakes += 1;
         host.onFeedback('wrong', options);
       },
     },
     hint(say) {
-      if (scope.disposed || tally.complete) return;
+      if (isInactive()) return;
       tally.hintsUsed += 1;
       if (say !== undefined) void host.audio.speak(say);
     },
@@ -239,12 +309,13 @@ export function createKit<S>(parts: KitParts<S>): ActivityKit<S> {
       return scope.own(parts.onHoldCheckpoint());
     },
     roundComplete(outcome) {
-      if (scope.disposed || tally.complete) return;
+      if (isInactive()) return;
       const result = {
         mistakes: count(outcome?.mistakes, tally.mistakes, 'mistakes'),
         hintsUsed: count(outcome?.hintsUsed, tally.hintsUsed, 'hintsUsed'),
       };
       tally.complete = true;
+      rest.beginRest();
       onRoundComplete(result);
     },
     get state(): KitState<S> {
@@ -258,4 +329,9 @@ export function createKit<S>(parts: KitParts<S>): ActivityKit<S> {
       return parts.pictures;
     },
   };
+  restControls.set(kit, {
+    isResting,
+    onRest: (listener) => rest.onRest(listener),
+  });
+  return kit;
 }

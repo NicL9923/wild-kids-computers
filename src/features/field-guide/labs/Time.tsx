@@ -1,6 +1,7 @@
 import { Check, RotateCcw, Shuffle } from 'lucide-react';
 import { useState } from 'react';
 import { t } from '../../../core/strings/defineStrings.ts';
+import { useSpeakControl } from '../useSpeakControl.ts';
 import type { LabProps } from './Lab.tsx';
 import { LabFrame } from './LabFrame.tsx';
 import { strings } from './strings.ts';
@@ -94,6 +95,7 @@ function Face({ quarters }: { quarters: number }) {
 
 export function Time(props: LabProps) {
   const challenges = goals[props.band];
+  const sayControl = useSpeakControl(props.speak, props.muted);
   const [index, setIndex] = useState(0);
   const [start, target, prompt] = challenges[index] ?? challenges[0];
   const [time, setTime] = useState<number>(start);
@@ -120,7 +122,12 @@ export function Time(props: LabProps) {
         <div className='wk-lab-stack'>
           <div className='wk-lab-row'>
             {adjustments.slice(0, count).map(({ amount, label }) => (
-              <button type='button' key={amount} onClick={() => setTime((time + amount + 48) % 48)}>
+              <button
+                type='button'
+                key={amount}
+                {...sayControl(label)}
+                onClick={() => setTime((time + amount + 48) % 48)}
+              >
                 <svg viewBox='0 0 36 36' aria-hidden>
                   <circle cx='18' cy='18' r='14' stroke='var(--wk-color-border)' strokeWidth='2' fill='none' />
                   <circle
@@ -140,11 +147,16 @@ export function Time(props: LabProps) {
             ))}
           </div>
           <div className='wk-lab-row'>
-            <button type='button' onClick={() => setTime(start)} disabled={time === start}>
+            <button
+              type='button'
+              {...sayControl(strings.reset)}
+              onClick={() => setTime(start)}
+              disabled={time === start}
+            >
               <RotateCcw aria-hidden />
               {t(strings.reset)}
             </button>
-            <button type='button' className='wk-lab-main' onClick={next}>
+            <button type='button' className='wk-lab-main' {...sayControl(strings.nextTime)} onClick={next}>
               <Shuffle aria-hidden />
               {t(strings.nextTime)}
             </button>

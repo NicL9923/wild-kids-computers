@@ -181,52 +181,116 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
   async function move(profileId: string, id: string, from: PicturePlace, to: PicturePlace): Promise<string> {
     const source = await requirePicture(profileId, from, id);
     const target = await pictureFiles(profileId, to, id);
+    if ((await fileInfo(target.picture)) !== null) {
+      throw new BridgeError('io', `Picture ${id} already exists in the ${to}.`);
+    }
     const targetDir = path.dirname(target.picture);
     await confirmDir(targetDir);
     await mkdir(targetDir, { recursive: true });
     // Thumbnail first: a picture file without its thumbnail still lists, the reverse does not.
-    await io.rename(source.thumbnail, target.thumbnail).catch((error: unknown) => {
+    let thumbnailMoved = false;
+    try {
+      await io.rename(source.thumbnail, target.thumbnail);
+      thumbnailMoved = true;
+    } catch (error) {
       if (errorCode(error) !== 'ENOENT') throw error;
-    });
-    await io.rename(source.picture, target.picture);
+    }
+    try {
+      await io.rename(source.picture, target.picture);
+    } catch (error) {
+      if (thumbnailMoved) {
+        await io.rename(target.thumbnail, source.thumbnail).catch(() => undefined);
+      }
+      throw error;
+    }
+    await syncDirectory(targetDir);
+    await syncDirectory(path.dirname(source.picture));
     return target.picture;
+  }
+
+  async function listOrEmpty(dir: string): Promise<string[]> {
+    try {
+      return await io.list(dir);
+    } catch (error) {
+      if (errorCode(error) !== 'ENOENT') throw error;
+      return [];
+    }
   }
 
   /**
    * Clears what an interrupted save or copy left in a profile's gallery folder: a staged
    * thumbnail whose picture already committed is renamed into place, staged files of a save that
-   * never reached its commit are removed, and so are temporary files. Runs inside the gallery
-   * queue, so no save of this process is in flight.
+   * never reached its commit are removed, and so are temporary files. Also inspects both gallery
+   * and trash to reunite misplaced thumbnails with their picture and remove orphaned thumbnails.
+   * Runs inside the gallery queue, so no save or move of this process is in flight.
    */
   async function recoverPictures(profileId: string): Promise<void> {
     if (recovered.has(profileId)) return;
-    const dir = await unlinked(pictureDirName(profileId, 'gallery'));
-    let names: string[];
-    try {
-      names = await io.list(dir);
-    } catch (error) {
-      if (errorCode(error) !== 'ENOENT') throw error;
-      names = [];
+    const galleryDir = await unlinked(pictureDirName(profileId, 'gallery'));
+    const trashDir = await unlinked(pictureDirName(profileId, 'trash'));
+    const galleryNames = await listOrEmpty(galleryDir);
+    const trashNames = await listOrEmpty(trashDir);
+
+    const galleryPresent = new Set(galleryNames);
+    for (const name of galleryNames) {
+      if (name.endsWith(TEMPORARY_SUFFIX)) {
+        await io.remove(path.join(galleryDir, name));
+        galleryPresent.delete(name);
+      }
     }
-    const present = new Set(names);
-    for (const name of names) {
-      if (name.endsWith(TEMPORARY_SUFFIX)) await io.remove(path.join(dir, name));
-    }
-    for (const name of names) {
+    for (const name of galleryNames) {
       if (!name.endsWith(PICTURE_SUFFIX + STAGED_SUFFIX) || name.endsWith(THUMBNAIL_SUFFIX + STAGED_SUFFIX)) continue;
       const id = name.slice(0, -(PICTURE_SUFFIX + STAGED_SUFFIX).length);
+      const stagedThumb = `${id}${THUMBNAIL_SUFFIX}${STAGED_SUFFIX}`;
       await discardStaged(io, {
-        picture: path.join(dir, name),
-        thumbnail: path.join(dir, `${id}${THUMBNAIL_SUFFIX}${STAGED_SUFFIX}`),
+        picture: path.join(galleryDir, name),
+        thumbnail: path.join(galleryDir, stagedThumb),
       });
-      present.delete(`${id}${THUMBNAIL_SUFFIX}${STAGED_SUFFIX}`);
+      galleryPresent.delete(name);
+      galleryPresent.delete(stagedThumb);
     }
-    for (const name of present) {
+    for (const name of galleryPresent) {
       if (!name.endsWith(THUMBNAIL_SUFFIX + STAGED_SUFFIX)) continue;
-      const file = path.join(dir, name);
+      const file = path.join(galleryDir, name);
+      const finalName = name.slice(0, -STAGED_SUFFIX.length);
       await unlinked(file);
-      await io.rename(file, file.slice(0, -STAGED_SUFFIX.length));
+      await io.rename(file, path.join(galleryDir, finalName));
+      galleryPresent.delete(name);
+      galleryPresent.add(finalName);
     }
+
+    const trashPresent = new Set(trashNames);
+    for (const name of trashNames) {
+      if (name.endsWith(TEMPORARY_SUFFIX)) {
+        await io.remove(path.join(trashDir, name));
+        trashPresent.delete(name);
+      }
+    }
+
+    const galleryPictures = pictureIdsOf(galleryPresent);
+    const trashPictures = pictureIdsOf(trashPresent);
+    const fromGallery = await reconcileThumbnails(
+      io,
+      unlinked,
+      galleryDir,
+      galleryPresent,
+      galleryPictures,
+      trashDir,
+      trashPresent,
+      trashPictures,
+    );
+    const fromTrash = await reconcileThumbnails(
+      io,
+      unlinked,
+      trashDir,
+      trashPresent,
+      trashPictures,
+      galleryDir,
+      galleryPresent,
+      galleryPictures,
+    );
+    if (fromGallery.removed || fromGallery.moved || fromTrash.moved) await syncDirectory(galleryDir);
+    if (fromTrash.removed || fromTrash.moved || fromGallery.moved) await syncDirectory(trashDir);
     recovered.add(profileId);
   }
 
@@ -286,7 +350,7 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
     async removeProfile(profileId) {
       const pid = requireSafeId(profileId, 'profileId');
       const dir = inside(profileDirSegments(pid));
-      await queue.run(dir, async () => {
+      await queue.runBarrier(dir, async () => {
         await io.remove(await unlinked(dir), { recursive: true });
         recovered.delete(pid);
       });
@@ -380,7 +444,8 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
       });
     },
 
-    async trash(profileId, id) {
+    async trash(profileId, id, deletionId) {
+      if (deletionId !== undefined) requireSafeId(deletionId, 'deletionId');
       await inPictureQueue(profileId, () => move(profileId, id, 'gallery', 'trash'));
     },
 
@@ -391,7 +456,8 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
       });
     },
 
-    async purge(profileId, id) {
+    async purge(profileId, id, deletionId) {
+      if (deletionId !== undefined) requireSafeId(deletionId, 'deletionId');
       await inPictureQueue(profileId, async () => {
         const files = await requirePicture(profileId, 'trash', id);
         await io.remove(files.thumbnail);
@@ -453,6 +519,54 @@ async function commitPair(
 async function discardStaged(io: CheckedIo, staged: Record<PictureFile, string>): Promise<void> {
   await io.remove(staged.thumbnail);
   await io.remove(staged.picture);
+}
+
+function pictureIdsOf(names: Iterable<string>): Set<string> {
+  const ids = new Set<string>();
+  for (const name of names) {
+    if (name.endsWith(PICTURE_SUFFIX) && !name.endsWith(THUMBNAIL_SUFFIX)) {
+      const id = name.slice(0, -PICTURE_SUFFIX.length);
+      if (isSafeId(id)) ids.add(id);
+    }
+  }
+  return ids;
+}
+
+/**
+ * Reconciles thumbnails in `dir` that have no matching picture in `dir`: moves any whose picture
+ * lives in `oppositeDir` (unless `oppositeDir` already has its own thumbnail) and removes orphans.
+ */
+async function reconcileThumbnails(
+  io: CheckedIo,
+  unlinked: (target: string) => Promise<string>,
+  dir: string,
+  present: Set<string>,
+  ownPictures: Set<string>,
+  oppositeDir: string,
+  oppositePresent: Set<string>,
+  oppositePictures: Set<string>,
+): Promise<{ moved: boolean; removed: boolean }> {
+  let moved = false;
+  let removed = false;
+  for (const name of present) {
+    if (!name.endsWith(THUMBNAIL_SUFFIX)) continue;
+    const id = name.slice(0, -THUMBNAIL_SUFFIX.length);
+    if (!isSafeId(id) || ownPictures.has(id)) continue;
+    const file = path.join(dir, name);
+    await unlinked(file);
+    if (oppositePictures.has(id) && !oppositePresent.has(name)) {
+      const target = path.join(oppositeDir, name);
+      await unlinked(target);
+      await io.rename(file, target);
+      oppositePresent.add(name);
+      moved = true;
+    } else {
+      await io.remove(file);
+      removed = true;
+    }
+    present.delete(name);
+  }
+  return { moved, removed };
 }
 
 /** Filesystems such as FUSE, exFAT, or SMB may not support fsync on a directory handle. */

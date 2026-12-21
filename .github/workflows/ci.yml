@@ -45,7 +45,6 @@ jobs:
               - '**'
               - '!**/*.md'
               - '!docs/**'
-              - '!LICENSE'
 
   static:
     name: Lint, format, and type check
@@ -109,9 +108,33 @@ jobs:
       - run: npm ci
       - run: npm run check
 
+  build-app:
+    name: Build app
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Upload built app
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
   e2e:
     name: End-to-end tests (Electron ${{ matrix.shard }}/4)
-    needs: changes
+    needs: [changes, build-app]
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     strategy:
@@ -132,11 +155,24 @@ jobs:
       - name: Allow the Chromium sandbox
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: npm ci
+      - name: Read Electron version
+        id: electron-version
+        run: echo "version=$(node -p "require('./package.json').devDependencies.electron")" >> "$GITHUB_OUTPUT"
+      - name: Cache Electron binary
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/electron
+          key: electron-${{ runner.os }}-${{ runner.arch }}-${{ steps.electron-version.outputs.version }}
       - name: Download the Electron binary
         run: node node_modules/electron/install.js
+      - name: Download built app
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-dist
+          path: dist
       # The default virtual screen is smaller than the 1920 by 1080 review window and clips it.
       - name: Run Electron tests under a virtual display
-        run: xvfb-run -a -s "-screen 0 1920x1200x24" npm run e2e -- --shard=${{ matrix.shard }}/4
+        run: xvfb-run -a -s "-screen 0 1920x1200x24" npx playwright test --project=electron --shard=${{ matrix.shard }}/4
       - name: Upload test results
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -162,8 +198,21 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
+      - name: Read Playwright version
+        id: playwright-version
+        run: echo "version=$(node -p "require('./package.json').devDependencies['@playwright/test']")" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright-version.outputs.version }}
       - name: Install Chromium for Playwright
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
+      - name: Install Chromium system dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
       - run: npm run e2e:browser
       - name: Upload test results
         if: failure()
@@ -194,6 +243,12 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
+      - name: Check iOS touch bundle loader
+        if: runner.os == 'macOS'
+        run: |
+          npm run build:touch
+          swiftc -swift-version 6 -warnings-as-errors ios/WildKids/TouchBundle.swift ios/Tests/main.swift -o "$RUNNER_TEMP/touch-bundle-test"
+          "$RUNNER_TEMP/touch-bundle-test" dist/touch
       # electron-builder's pacman target packs with bsdtar, and its rpm target needs rpmbuild.
       - name: Install the Linux packaging tools
         if: runner.os == 'Linux'

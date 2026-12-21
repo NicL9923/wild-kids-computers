@@ -22,9 +22,9 @@ export function createElectronBridge(ipc: WkBridgeIpc): PlatformBridge {
       list: (profileId, place) => unwrap(ipc['pictures.list'](profileId, place)),
       read: (profileId, id, file) => unwrap(ipc['pictures.read'](profileId, id, file)),
       copy: (profileId, id, destinationId) => unwrap(ipc['pictures.copy'](profileId, id, destinationId)),
-      trash: (profileId, id) => unwrap(ipc['pictures.trash'](profileId, id)),
+      trash: (profileId, id, deletionId) => unwrap(ipc['pictures.trash'](profileId, id, deletionId)),
       restore: (profileId, id) => unwrap(ipc['pictures.restore'](profileId, id)),
-      purge: (profileId, id) => unwrap(ipc['pictures.purge'](profileId, id)),
+      purge: (profileId, id, deletionId) => unwrap(ipc['pictures.purge'](profileId, id, deletionId)),
     },
     window: {
       getState: () => unwrap(ipc['window.getState']()),

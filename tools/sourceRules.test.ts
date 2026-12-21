@@ -4,21 +4,34 @@ import {
   findJsxAttributeLiterals,
   findRouteLiterals,
   importSpecifiers,
+  isRouteOwner,
   readSourceTree,
-  ROUTE_OWNERS,
 } from './sourceRules.ts';
 
 describe('importSpecifiers', () => {
-  it('reads static, re-export, side-effect, type, and dynamic imports', () => {
+  it('reads static, re-export, export-all, side-effect, type, and dynamic imports, ignoring comments', () => {
     const text = [
+      "// import commented from './ignored.ts';",
+      "/* export { alsoIgnored } from './ignored2.ts'; */",
       "import a from './a.ts';",
       "import type { B } from '../b.ts';",
       "export { c } from './c.ts';",
+      "export * from './all.ts';",
       "import './d.css';",
       "const e = await import('./e.ts');",
-      'import {\n  f,\n  g,\n} from "./fg.ts";',
+      'const f = await import(`./f.ts`);',
+      'import {\n  g,\n  h,\n} from "./gh.ts";',
     ].join('\n');
-    expect(importSpecifiers(text)).toEqual(['./a.ts', '../b.ts', './c.ts', './d.css', './e.ts', './fg.ts']);
+    expect(importSpecifiers(text)).toEqual([
+      './a.ts',
+      '../b.ts',
+      './c.ts',
+      './all.ts',
+      './d.css',
+      './e.ts',
+      './f.ts',
+      './gh.ts',
+    ]);
   });
 });
 
@@ -45,6 +58,25 @@ describe('findCoreImportEscapes', () => {
     ]);
   });
 
+  it('reports re-exports and export-all statements that leave src/core', () => {
+    const file = {
+      path: 'src/core/bands.ts',
+      text: "export { x } from '../app/x.ts';\nexport * from '../features/y.ts';",
+    };
+    expect(findCoreImportEscapes([file]).map((f) => f.detail)).toEqual([
+      'import "../app/x.ts" resolves to src/app/x.ts',
+      'import "../features/y.ts" resolves to src/features/y.ts',
+    ]);
+  });
+
+  it('ignores commented-out imports that would leave src/core', () => {
+    const file = {
+      path: 'src/core/bands.ts',
+      text: "// import x from '../app/x.ts';\n/* await import('../features/y.ts'); */",
+    };
+    expect(findCoreImportEscapes([file])).toEqual([]);
+  });
+
   it('reports a root-absolute import', () => {
     const file = { path: 'src/core/bands.ts', text: "import x from '/src/app/x.ts';" };
     expect(findCoreImportEscapes([file]).map((f) => f.detail)).toEqual(['root-absolute import "/src/app/x.ts"']);
@@ -58,19 +90,25 @@ describe('findCoreImportEscapes', () => {
 
 describe('findJsxAttributeLiterals', () => {
   it.each([
-    ['aria-label in quotes', '<button aria-label="Close" />', 'aria-label'],
-    ['alt in braces', "<img alt={'A fox'} />", 'alt'],
-    ['title in a template', '<div title={`Hello`} />', 'title'],
-    ['placeholder', "<input placeholder='Name' />", 'placeholder'],
-  ])('reports %s', (_label, text, attribute) => {
+    ['aria-label in quotes', '<button aria-label="Close" />', ['aria-label']],
+    ['alt in braces', "<img alt={'A fox'} />", ['alt']],
+    ['title in a template', '<div title={`Hello`} />', ['title']],
+    ['placeholder', "<input placeholder='Name' />", ['placeholder']],
+    ['ternary string literals', "<button aria-label={ok ? 'Yes' : 'No'} />", ['aria-label', 'aria-label']],
+    ['multiline template literal', '<div title={`Hello\nworld`} />', ['title']],
+    ['ternary inside template expression', '<div aria-label={`${ok ? "Yes" : "No"}`} />', ['aria-label', 'aria-label']],
+  ])('reports %s', (_label, text, attributes) => {
     const findings = findJsxAttributeLiterals([{ path: 'src/app/X.tsx', text }]);
-    expect(findings.map((f) => f.detail.split(' ')[0])).toEqual([attribute]);
+    expect(findings.map((f) => f.detail.split(' ')[0])).toEqual(attributes);
   });
 
   it.each([
     ['a className string', '<div className="grid" />'],
     ['a handle', '<button aria-label={t(strings.close)} />'],
+    ['a computed string key inside t()', '<section aria-label={t(effectNames[`group-${group}`])} />'],
+    ['a comparison test inside t()', "<Dialog title={t(editing.kind === 'add' ? strings.add : strings.edit)} />"],
     ['an empty alt for a decorative image', '<img alt="" />'],
+    ['a whitespace-only template literal', '<div title={`  \n  `} />'],
     ['a data attribute', '<div data-title="x" />'],
   ])('allows %s', (_label, text) => {
     expect(findJsxAttributeLiterals([{ path: 'src/app/X.tsx', text }])).toEqual([]);
@@ -110,6 +148,15 @@ describe('findRouteLiterals', () => {
     const unitTest = { path: 'src/app/paths.test.ts', text: "expect(x).toBe('/paint');" };
     expect(findRouteLiterals([owner, unitTest])).toEqual([]);
   });
+
+  it('auto-discovers any src/**/paths.ts route owner including field-guide', () => {
+    const guideOwner = {
+      path: 'src/features/field-guide/paths.ts',
+      text: "export const GUIDE_PATH = '/guide';",
+    };
+    const findings = findRouteLiterals([guideOwner, { path: 'src/app/Home.tsx', text: "go('/guide');" }]);
+    expect(findings.map((f) => f.path)).toEqual(['src/app/Home.tsx']);
+  });
 });
 
 describe('the source tree', () => {
@@ -125,7 +172,15 @@ describe('the source tree', () => {
 
   it('keeps every route literal in its owner', () => {
     const tree = [...files, ...readSourceTree(process.cwd(), 'e2e')];
-    expect(tree.filter((file) => ROUTE_OWNERS.includes(file.path))).toHaveLength(ROUTE_OWNERS.length);
+    const owners = tree.filter((file) => isRouteOwner(file.path)).map((file) => file.path);
+    expect(owners).toEqual(
+      expect.arrayContaining([
+        'src/app/paths.ts',
+        'src/activityShell/paths.ts',
+        'src/features/paint-studio/paths.ts',
+        'src/features/field-guide/paths.ts',
+      ]),
+    );
     expect(findRouteLiterals(tree)).toEqual([]);
   });
 });

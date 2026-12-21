@@ -66,6 +66,21 @@ function useContinuousHeading(heading: number): number {
   return angle;
 }
 
+/**
+ * Whether the current glide actually added a line segment. A turn, pen-up move, or edge bump
+ * changes the pose without growing `drawing`, so the previous line stays full instead of
+ * erasing and drawing itself again.
+ */
+function useAnimateNewest(drawingLength: number, x: number, y: number, heading: number): boolean {
+  const [state, setState] = useState({ drawingLength, x, y, heading, animate: false });
+  if (state.drawingLength === drawingLength && state.x === x && state.y === y && state.heading === heading) {
+    return state.animate;
+  }
+  const animate = drawingLength > state.drawingLength;
+  setState({ drawingLength, x, y, heading, animate });
+  return animate;
+}
+
 function midpoint(segment: Segment): Point {
   return { x: (segment.from.x + segment.to.x) / 2, y: (segment.from.y + segment.to.y) / 2 };
 }
@@ -219,8 +234,8 @@ export function RobotStage(props: RobotStageProps) {
   const { canvas, robot, drawing, target, finish, hints, bump, tweenMs } = props;
   const size = sizes(canvas);
   const angle = useContinuousHeading(robot.heading);
+  const animateNewest = useAnimateNewest(drawing.length, robot.x, robot.y, robot.heading);
   const { pose, progress } = useGlide(props.scope, props.clock, { x: robot.x, y: robot.y, angle }, tweenMs);
-  const newest = drawing.at(-1);
   const { margin } = size;
   const viewBox = `${String(-margin)} ${String(-margin)} ${String(canvas.width + margin * 2)} ${String(canvas.height + margin * 2)}`;
   const dots: Point[] = [];
@@ -270,8 +285,8 @@ export function RobotStage(props: RobotStageProps) {
       )}
       <g className='rp-drawing'>
         {drawing.map((segment, index) =>
-          // The newest line draws itself behind the robot as it glides.
-          segment === newest && progress < 1 ? (
+          // Only a newly added line draws itself behind the robot as it glides.
+          animateNewest && index === drawing.length - 1 && progress < 1 ? (
             <Line
               key={index}
               segment={{ ...segment, to: along(segment, progress) }}

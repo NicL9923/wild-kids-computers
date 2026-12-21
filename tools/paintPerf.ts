@@ -7,12 +7,16 @@ import { createDocument, DOCUMENT_HEIGHT, DOCUMENT_WIDTH, type PaintDocument } f
 import { History } from '../src/core/paint/history.ts';
 import { cos, sin, TAU } from '../src/core/paint/math.ts';
 import { startStroke, type StrokePainter } from '../src/core/paint/session.ts';
-import { cloneSurface } from '../src/core/paint/surface.ts';
+import { cloneSurface, createSurface, type Surface } from '../src/core/paint/surface.ts';
+import chalk from '../src/core/paint/tips/chalk.ts';
+import checks from '../src/core/paint/tips/checks.ts';
 import round from '../src/core/paint/tips/round.ts';
 import soft from '../src/core/paint/tips/soft.ts';
 import brush from '../src/core/paint/tools/brush/index.ts';
 import fill from '../src/core/paint/tools/fill/index.ts';
-import type { BrushTip, PaintEffect, ToolPoint, ToolSettings } from '../src/core/paint/types.ts';
+import shapes from '../src/core/paint/tools/shapes/index.ts';
+import stamp from '../src/core/paint/tools/stamp/index.ts';
+import type { BrushTip, PaintEffect, ShapeKind, ToolPoint, ToolSettings } from '../src/core/paint/types.ts';
 
 /**
  * Paint engine timings on the full 1600 by 1000 canvas: npm run perf
@@ -163,6 +167,60 @@ async function measureStrokeEffects(): Promise<{ id: string; group: string; fram
   return results;
 }
 
+function stampBitmap(): Surface {
+  const size = 96;
+  const surface = createSurface(size, size);
+  const center = size / 2;
+  const radius = size * 0.45;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = x + 0.5 - center;
+      const dy = y + 0.5 - center;
+      const d = Math.sqrt(dx * dx + dy * dy);
+      if (d > radius) continue;
+      const i = (y * size + x) * 4;
+      surface.data[i] = Math.round((x / size) * 255);
+      surface.data[i + 1] = Math.round((y / size) * 200);
+      surface.data[i + 2] = 220;
+      surface.data[i + 3] = d < radius - 1 ? 255 : Math.round((radius - d) * 255);
+    }
+  }
+  return surface;
+}
+
+function measureStampDrag(): Stats {
+  const doc = createDocument();
+  const history = new History(doc);
+  const bitmap = stampBitmap();
+  const samples: number[] = [];
+  const stroke = startStroke(
+    history,
+    stamp,
+    settings({ size: 120, stamp: { bitmap, rotation: 30, flipX: false, flipY: false } }),
+  );
+  stroke.begin(pointAt(0));
+  for (let frame = 1; frame <= 120; frame++) {
+    const target = pointAt(frame * 0.04);
+    samples.push(time(() => stroke.move(target)));
+  }
+  stroke.end();
+  return stats(samples.slice(20));
+}
+
+function measureOutlinedShape(kind: ShapeKind): Stats {
+  const doc = createDocument();
+  const history = new History(doc);
+  const samples: number[] = [];
+  const stroke = startStroke(history, shapes, settings({ size: 10, shape: { kind, style: 'outline' } }));
+  stroke.begin({ x: 300, y: 200 });
+  for (let frame = 1; frame <= 80; frame++) {
+    const target = { x: 450 + frame * 8, y: 320 + frame * 5 };
+    samples.push(time(() => stroke.move(target)));
+  }
+  stroke.end();
+  return stats(samples.slice(10));
+}
+
 function measureUndo(): { undo: Stats; redo: Stats } {
   const doc = createDocument();
   const history = new History(doc);
@@ -191,10 +249,27 @@ for (const [label, tip, size] of [
   ['Soft brush 120 px', soft, 120],
   ['Soft brush 200 px', soft, 200],
   ['Round brush 40 px', round, 40],
+  ['Checks brush 120 px', checks, 120],
+  ['Chalk brush 120 px', chalk, 120],
 ] as const) {
   const stroke = measureStroke(tip, size, 60);
   console.log(
     `${label.padEnd(30)}per frame median ${ms(stroke.median)}, p95 ${ms(stroke.p95)}, max ${ms(stroke.max)}  (budget ${ms(FRAME_BUDGET_MS)} at 120 Hz)`,
+  );
+}
+
+const stampDrag = measureStampDrag();
+console.log(
+  `${'Stamp drag 120 px (30°)'.padEnd(30)}per frame median ${ms(stampDrag.median)}, p95 ${ms(stampDrag.p95)}, max ${ms(stampDrag.max)}  (budget ${ms(FRAME_BUDGET_MS)} at 120 Hz)`,
+);
+
+for (const [label, kind] of [
+  ['Outlined flower drag', 'flower'],
+  ['Outlined ellipse drag', 'ellipse'],
+] as const) {
+  const shape = measureOutlinedShape(kind);
+  console.log(
+    `${label.padEnd(30)}per frame median ${ms(shape.median)}, p95 ${ms(shape.p95)}, max ${ms(shape.max)}  (budget ${ms(FRAME_BUDGET_MS)} at 120 Hz)`,
   );
 }
 

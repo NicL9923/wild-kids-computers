@@ -66,6 +66,11 @@ interface Timer {
   readonly callback: () => void;
 }
 
+interface FrameEntry {
+  readonly callback: (time: number) => void;
+  cancelled: boolean;
+}
+
 /**
  * A scheduler whose time moves only when `advance` or `stepFrames` is called. Frames fall on
  * multiples of FRAME_MS from the start. A frame callback requested during a frame runs on the
@@ -77,7 +82,7 @@ export function createManualScheduler(start: { wall: number; monotonic?: number 
   let framesRun = 0;
   // In the order they were set, so among timers due at the same time the oldest runs first.
   const timers: Timer[] = [];
-  let frames = new Set<{ readonly callback: (time: number) => void }>();
+  let frames = new Set<FrameEntry>();
 
   const add = (callback: () => void, ms: number, every: number | null): Cancel => {
     const timer: Timer = { due: elapsed + ms, every, callback };
@@ -98,7 +103,10 @@ export function createManualScheduler(start: { wall: number; monotonic?: number 
   const runFrame = (): void => {
     const due = frames;
     frames = new Set();
-    for (const entry of due) entry.callback(origin + elapsed);
+    for (const entry of due) {
+      if (entry.cancelled) continue;
+      entry.callback(origin + elapsed);
+    }
   };
 
   const scheduler: ManualScheduler = {
@@ -114,9 +122,10 @@ export function createManualScheduler(start: { wall: number; monotonic?: number 
       return add(callback, every, every);
     },
     requestFrame(callback) {
-      const entry = { callback };
+      const entry: FrameEntry = { callback, cancelled: false };
       frames.add(entry);
       return () => {
+        entry.cancelled = true;
         frames.delete(entry);
       };
     },

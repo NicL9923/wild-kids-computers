@@ -45,15 +45,20 @@ export function DesktopWindow({ window, layer, focused, area }: DesktopWindowPro
   const handle = useRef<HTMLButtonElement | null>(null);
   const windowId = window.id;
 
+  // At most 16 desktop units per arrow key, so the keyboard can always land inside the tightest target.
+  const keyStep = Math.max(4, Math.round(16 * scale));
+
   const move = useCarry<'title'>(kit, {
     kind: 'free',
     area,
+    keyStep,
     position: () => ({ x: pixels.x, y: pixels.y }),
     onPlace: (_item, point) => dispatch({ type: 'move-window', windowId, x: point.x / scale, y: point.y / scale }),
   });
   const resize = useCarry<'corner'>(kit, {
     kind: 'free',
     area,
+    keyStep,
     position: () => {
       const size = handle.current?.offsetWidth ?? 0;
       return { x: pixels.x + pixels.width - size, y: pixels.y + pixels.height - size };

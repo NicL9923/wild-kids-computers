@@ -10,7 +10,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from 'react';
-import type { ActivityKit } from '../kit.ts';
+import { isKitResting, onKitRest, type ActivityKit } from '../kit.ts';
 
 /**
  * The one way to move things in the app. A child can press, drag, and release, or click to pick
@@ -75,6 +75,8 @@ export type CarryMode<I extends string, T extends string> =
       readonly max: number;
       readonly step: number;
       readonly value: (item: I) => number;
+      /** Optional pointer-to-value mapper overriding linear axis mapping (still snapped and clamped). */
+      readonly valueAt?: (point: Point, track: DOMRect) => number;
       /** Called as the value changes while carried. */
       readonly onChange: (item: I, value: number) => void;
       /** Called when the item is put down at its final value. */
@@ -119,6 +121,9 @@ export interface Carry<I extends string, T extends string> {
   target(id: T): CarryTargetProps;
 }
 
+/** Shell controls (exit, mute, replay) cancel a click-carry instead of dropping underneath them. */
+const SHELL_CONTROL_SELECTOR = '[data-control="exit"], [data-control="mute"], [data-control="replay"]';
+
 /** Movement under this many pixels is a click, not a drag. Small hands wobble. */
 const DRAG_THRESHOLD = 8;
 const DEFAULT_KEY_STEP = 24;
@@ -137,6 +142,7 @@ type CarryState<I> =
       readonly item: I;
       readonly start: Point;
       readonly startValue: number;
+      readonly currentValue: number;
       readonly pointerId: number;
     }
   | {
@@ -145,6 +151,7 @@ type CarryState<I> =
       readonly start: Point;
       readonly offset: Point;
       readonly startValue: number;
+      readonly currentValue: number;
       readonly pointerId: number;
     }
   | {
@@ -153,6 +160,7 @@ type CarryState<I> =
       readonly start: Point;
       readonly offset: Point;
       readonly startValue: number;
+      readonly currentValue: number;
     }
   | {
       readonly kind: 'keyboard';
@@ -160,6 +168,7 @@ type CarryState<I> =
       readonly start: Point;
       readonly offset: Point;
       readonly startValue: number;
+      readonly currentValue: number;
     };
 
 type PointerCarry<I> = Extract<CarryState<I>, { readonly kind: 'pressing' | 'dragging' | 'clicked' }>;
@@ -171,6 +180,10 @@ function carryHow<I>(state: CarryState<I>): CarryHow {
 
 function carryOffset<I>(state: CarryState<I>): Point {
   return state.kind === 'pressing' ? ZERO_OFFSET : state.offset;
+}
+
+function pointerPoint(event: PointerEvent): Point {
+  return { x: event.clientX, y: event.clientY };
 }
 
 function center(rect: DOMRect): Point {
@@ -189,6 +202,18 @@ function modeAccepts<I extends string, T extends string>(mode: CarryMode<I, T>, 
 function snap(value: number, min: number, max: number, step: number): number {
   const snapped = min + Math.round((value - min) / step) * step;
   return Math.min(max, Math.max(min, snapped));
+}
+
+function orderedTargets<T extends string>(map: ReadonlyMap<T, HTMLElement>): T[] {
+  const entries = [...map.entries()];
+  entries.sort(([, a], [, b]) => {
+    if (a === b) return 0;
+    const position = a.compareDocumentPosition(b);
+    if ((position & Node.DOCUMENT_POSITION_FOLLOWING) !== 0) return -1;
+    if ((position & Node.DOCUMENT_POSITION_PRECEDING) !== 0) return 1;
+    return 0;
+  });
+  return entries.map(([id]) => id);
 }
 
 function clampFreePoint<I extends string, T extends string>(
@@ -226,6 +251,7 @@ export function useCarry<I extends string, T extends string = never>(
   const targets = useRef(new Map<T, HTMLElement>());
   // The press that picked the item up. The window hears it too, and must not take it for a new one.
   const pickUpPress = useRef<Event | null>(null);
+  const listenerStops = useRef<readonly (() => void)[]>([]);
   const items = useRef(new Map<I, HTMLElement>());
   // The newest values for window listeners, which outlive a render, and for the next input when
   // inputs come faster than the screen draws. Only the two setters below change the carried item
@@ -268,11 +294,28 @@ export function useCarry<I extends string, T extends string = never>(
     if (modeNow.kind !== 'axis') return null;
     const track = modeNow.track.current?.getBoundingClientRect();
     if (track === undefined) return null;
+    if (modeNow.valueAt !== undefined) {
+      return snap(modeNow.valueAt(point, track), modeNow.min, modeNow.max, modeNow.step);
+    }
     const length = modeNow.axis === 'x' ? track.width : track.height;
     const along = modeNow.axis === 'x' ? point.x - track.left : point.y - track.top;
     const fraction = length <= 0 ? 0 : along / length;
     return snap(modeNow.min + fraction * (modeNow.max - modeNow.min), modeNow.min, modeNow.max, modeNow.step);
   }, []);
+
+  const stopListeners = useCallback(() => {
+    const stops = listenerStops.current;
+    if (stops.length === 0) return;
+    listenerStops.current = [];
+    pickUpPress.current = null;
+    for (const stop of stops) stop();
+  }, []);
+
+  const orderedValidTargets = useCallback(
+    (modeNow: CarryMode<I, T>, itemId: I): T[] =>
+      orderedTargets(targets.current).filter((target) => modeAccepts(modeNow, itemId, target)),
+    [],
+  );
 
   /**
    * Puts the carried item down. With `placed` false, or with no target under it, it goes back to
@@ -283,6 +326,7 @@ export function useCarry<I extends string, T extends string = never>(
       const { active: now, over: chosen, mode: modeNow } = live.current;
       if (now === null) return;
       // Over at once, so a second listener that hears the same event finds nothing carried.
+      stopListeners();
       setActive(null);
       setOver(null);
       // An item that left the screen is never placed.
@@ -305,16 +349,16 @@ export function useCarry<I extends string, T extends string = never>(
         return;
       }
       // A pointer drop needs the track to read the value; without it the value goes back.
-      const value = at === undefined ? modeNow.value(now.item) : axisValue(at);
+      const value = at === undefined ? now.currentValue : axisValue(at);
       if (!placed || value === null) {
-        if (modeNow.value(now.item) !== now.startValue) modeNow.onChange(now.item, now.startValue);
+        if (now.currentValue !== now.startValue) modeNow.onChange(now.item, now.startValue);
         return;
       }
-      if (value !== modeNow.value(now.item)) modeNow.onChange(now.item, value);
+      if (value !== now.currentValue) modeNow.onChange(now.item, value);
       play('put-down');
       modeNow.onDrop?.(now.item, value);
     },
-    [axisValue, play, setActive, setOver, stillTakes, targetAt],
+    [axisValue, play, setActive, setOver, stillTakes, stopListeners, targetAt],
   );
 
   /** Follows the pointer: the offset for targets and free moves, the value for an axis move. */
@@ -322,13 +366,17 @@ export function useCarry<I extends string, T extends string = never>(
     (now: PointerCarry<I>, point: Point) => {
       const offset = { x: point.x - now.start.x, y: point.y - now.start.y };
       const modeNow = live.current.mode;
+      let currentValue = now.currentValue;
       if (modeNow.kind === 'axis') {
         const value = axisValue(point);
-        if (value !== null && value !== modeNow.value(now.item)) modeNow.onChange(now.item, value);
+        if (value !== null) {
+          currentValue = value;
+          if (value !== now.currentValue) modeNow.onChange(now.item, value);
+        }
       }
       if (modeNow.kind === 'targets') setOver(targetAt(now.item, point), carryHow(now));
       if (now.kind === 'clicked') {
-        setActive({ ...now, offset });
+        setActive({ ...now, offset, currentValue });
         return;
       }
       setActive({
@@ -337,120 +385,178 @@ export function useCarry<I extends string, T extends string = never>(
         start: now.start,
         offset,
         startValue: now.startValue,
+        currentValue,
         pointerId: now.pointerId,
       });
     },
     [axisValue, setActive, setOver, targetAt],
   );
 
-  // Window listeners while anything is carried. They live in the activity's scope, so leaving the
-  // activity removes them.
+  // Attaches window listeners synchronously on carry start so fast taps delivered before paint
+  // cannot miss pointerup and deadlock touch input. Listeners live in the activity's scope.
+  const startCarry = useCallback(
+    (next: CarryState<I>) => {
+      stopListeners();
+      setActive(next);
+      const stops: Array<() => void> = [
+        // Losing the window, such as to another program, puts back whatever is carried, however.
+        scope.listen(window, 'blur', () => finish(false)),
+        // Escape cancels any carry, even if keyboard focus moved off the carried item.
+        scope.listen(window, 'keydown', (event: KeyboardEvent) => {
+          if (event.key !== 'Escape') return;
+          event.preventDefault();
+          finish(false);
+        }),
+        // Starting a pointer press while keyboard-carrying cancels the keyboard carry cleanly.
+        scope.listen(window, 'pointerdown', () => {
+          if (live.current.active?.kind === 'keyboard') finish(false);
+        }),
+      ];
+      if (next.kind !== 'keyboard') {
+        /** The item carried by pointer now, unless a held item belongs to another pointer. */
+        const carriedFor = (event: PointerEvent): PointerCarry<I> | null => {
+          const now = live.current.active;
+          if (now === null || now.kind === 'keyboard') return null;
+          if (now.kind === 'clicked') return now;
+          return now.pointerId === event.pointerId ? now : null;
+        };
+        const releaseOrPromotePress = (now: Extract<CarryState<I>, { readonly kind: 'pressing' }>) => {
+          const modeNow = live.current.mode;
+          if (modeNow.kind === 'targets' && modeNow.onClick?.(now.item) === true) {
+            stopListeners();
+            setActive(null);
+            setOver(null);
+            return;
+          }
+          setActive({
+            kind: 'clicked',
+            item: now.item,
+            start: now.start,
+            offset: ZERO_OFFSET,
+            startValue: now.startValue,
+            currentValue: now.currentValue,
+          });
+        };
+        stops.push(
+          scope.listen(window, 'pointermove', (event: PointerEvent) => {
+            const now = carriedFor(event);
+            if (now === null) return;
+            if (now.kind !== 'clicked' && event.buttons === 0) {
+              // The button went up where the page could not hear it, such as outside the window.
+              // A press that never moved was a click (acting or picking up); a drag goes back.
+              if (now.kind === 'pressing') releaseOrPromotePress(now);
+              else finish(false);
+              return;
+            }
+            const at = pointerPoint(event);
+            if (now.kind === 'pressing') {
+              const moved = Math.hypot(at.x - now.start.x, at.y - now.start.y);
+              if (moved < DRAG_THRESHOLD) return;
+            }
+            follow(now, at);
+          }),
+          scope.listen(window, 'pointerup', (event: PointerEvent) => {
+            if (event.button !== 0) return;
+            const now = carriedFor(event);
+            if (now === null) return;
+            if (now.kind === 'pressing') {
+              releaseOrPromotePress(now);
+              return;
+            }
+            if (
+              now.kind === 'clicked' &&
+              event.target instanceof Element &&
+              event.target.closest(SHELL_CONTROL_SELECTOR) !== null
+            ) {
+              finish(false);
+              return;
+            }
+            // A drag ends where it is released. A picked-up item lands where the placing click is.
+            finish(true, pointerPoint(event));
+          }),
+          scope.listen(window, 'pointerdown', (event: PointerEvent) => {
+            if (event.button !== 0) return;
+            const now = carriedFor(event);
+            if (now === null || now.kind === 'clicked' || event === pickUpPress.current) return;
+            // The same pointer pressed again while the first press is still active: its release never
+            // arrived. A drag whose release was lost goes back; a press that never moved becomes a
+            // click (acting immediately when onClick handles it, or picking up so this press places it).
+            if (now.kind === 'dragging') {
+              finish(false);
+              return;
+            }
+            releaseOrPromotePress(now);
+          }),
+          // The browser took the pointer away, for example for a system gesture. Nothing is placed.
+          scope.listen(window, 'pointercancel', (event: PointerEvent) => {
+            if (carriedFor(event) !== null) finish(false);
+          }),
+        );
+      }
+      listenerStops.current = stops;
+    },
+    [finish, follow, scope, setActive, setOver, stopListeners],
+  );
+
   const engaged = active !== null;
-  const byPointer = active !== null && active.kind !== 'keyboard';
-  useEffect(() => {
-    if (!engaged) return undefined;
-    const stops = [
-      // Losing the window, such as to another program, puts back whatever is carried, however.
-      scope.listen(window, 'blur', () => finish(false)),
-      // Escape cancels any carry, even if keyboard focus moved off the carried item.
-      scope.listen(window, 'keydown', (event: KeyboardEvent) => {
-        if (event.key !== 'Escape') return;
-        event.preventDefault();
-        finish(false);
-      }),
-      // Starting a pointer press while keyboard-carrying cancels the keyboard carry cleanly.
-      scope.listen(window, 'pointerdown', () => {
-        if (live.current.active?.kind === 'keyboard') finish(false);
-      }),
-    ];
-    return () => {
-      for (const stop of stops) stop();
-    };
-  }, [engaged, finish, scope]);
+
+  // Clean up synchronous window listeners on unmount.
+  useEffect(() => stopListeners, [stopListeners]);
 
   // Free play waits for a calm moment to close at the end of the session; a carry is not one.
   useEffect(() => (engaged ? holdCheckpoint?.() : undefined), [engaged, holdCheckpoint]);
+
+  // Cancel any active carry when the round ends or free play starts resting before closing.
+  useEffect(() => {
+    if (!engaged) return undefined;
+    if (isKitResting(kit)) {
+      finish(false);
+      return undefined;
+    }
+    return onKitRest(kit, () => finish(false));
+  }, [engaged, finish, kit]);
 
   // An item that leaves the screen while carried is let go of, so a later click places nothing.
   useLayoutEffect(() => {
     if (active !== null && !items.current.has(active.item)) finish(false);
   });
 
-  useEffect(() => {
-    if (!byPointer) return undefined;
-    const point = (event: PointerEvent): Point => ({ x: event.clientX, y: event.clientY });
-    /** The item carried by pointer now, unless a held item belongs to another pointer. */
-    const carriedFor = (event: PointerEvent): PointerCarry<I> | null => {
-      const now = live.current.active;
-      if (now === null || now.kind === 'keyboard') return null;
-      if (now.kind === 'clicked') return now;
-      return now.pointerId === event.pointerId ? now : null;
-    };
-    const promoteToClicked = (now: Extract<CarryState<I>, { readonly kind: 'pressing' }>) => {
-      setActive({
-        kind: 'clicked',
-        item: now.item,
-        start: now.start,
-        offset: ZERO_OFFSET,
-        startValue: now.startValue,
-      });
-    };
-    const stops = [
-      scope.listen(window, 'pointermove', (event: PointerEvent) => {
-        const now = carriedFor(event);
-        if (now === null) return;
-        if (now.kind !== 'clicked' && event.buttons === 0) {
-          // The button went up where the page could not hear it, such as outside the window.
-          // A press that never moved was a pick-up click; a drag goes back.
-          if (now.kind === 'pressing') promoteToClicked(now);
-          else finish(false);
+  const firstTarget = useCallback(
+    (itemId: I): T | null => orderedValidTargets(live.current.mode, itemId)[0] ?? null,
+    [orderedValidTargets],
+  );
+
+  const moveByKey = useCallback(
+    (now: KeyboardCarry<I>, direction: Point): void => {
+      const modeNow = live.current.mode;
+      if (modeNow.kind === 'targets') {
+        const valid = orderedValidTargets(modeNow, now.item);
+        if (valid.length === 0) return;
+        const index = live.current.over === null ? -1 : valid.indexOf(live.current.over);
+        const delta = direction.x + direction.y > 0 ? 1 : -1;
+        setOver(valid[(index + delta + valid.length) % valid.length] ?? null, 'keyboard');
+        return;
+      }
+      if (modeNow.kind === 'free') {
+        const step = modeNow.keyStep ?? DEFAULT_KEY_STEP;
+        const raw = { x: now.offset.x + direction.x * step, y: now.offset.y + direction.y * step };
+        const clamped = clampFreePoint(modeNow, items.current, now.item, raw);
+        if (clamped === null) {
+          setActive({ ...now, offset: raw });
           return;
         }
-        const at = point(event);
-        if (now.kind === 'pressing') {
-          const moved = Math.hypot(at.x - now.start.x, at.y - now.start.y);
-          if (moved < DRAG_THRESHOLD) return;
-        }
-        follow(now, at);
-      }),
-      scope.listen(window, 'pointerup', (event: PointerEvent) => {
-        const now = carriedFor(event);
-        if (now === null) return;
-        if (now.kind === 'pressing') {
-          const modeNow = live.current.mode;
-          if (modeNow.kind === 'targets' && modeNow.onClick?.(now.item) === true) {
-            setActive(null);
-            setOver(null);
-            return;
-          }
-          // A press and release without a drag: the item stays picked up until the next click.
-          promoteToClicked(now);
-          return;
-        }
-        // A drag ends where it is released. A picked-up item lands where the placing click is.
-        finish(true, point(event));
-      }),
-      scope.listen(window, 'pointerdown', (event: PointerEvent) => {
-        const now = carriedFor(event);
-        if (now === null || now.kind === 'clicked' || event === pickUpPress.current) return;
-        // The same pointer pressed again while the first press is still active: its release never
-        // arrived. A drag whose release was lost goes back; a press that never moved becomes a
-        // pick-up click, so this press is the placing click and its release puts the item down.
-        if (now.kind === 'dragging') {
-          finish(false);
-          return;
-        }
-        promoteToClicked(now);
-      }),
-      // The browser took the pointer away, for example for a system gesture. Nothing is placed.
-      scope.listen(window, 'pointercancel', (event: PointerEvent) => {
-        if (carriedFor(event) !== null) finish(false);
-      }),
-    ];
-    return () => {
-      for (const stop of stops) stop();
-    };
-  }, [byPointer, finish, follow, scope, setActive, setOver]);
+        const from = modeNow.position(now.item);
+        setActive({ ...now, offset: { x: clamped.x - from.x, y: clamped.y - from.y } });
+        return;
+      }
+      // Up and right raise an axis value; down and left lower it.
+      const sign = direction.x !== 0 ? direction.x : -direction.y;
+      const value = snap(now.currentValue + sign * modeNow.step, modeNow.min, modeNow.max, modeNow.step);
+      setActive({ ...now, currentValue: value });
+      if (value !== now.currentValue) modeNow.onChange(now.item, value);
+    },
+    [orderedValidTargets, setActive, setOver],
+  );
 
   const item = useCallback(
     (id: I): CarryItemProps => {
@@ -472,22 +578,25 @@ export function useCarry<I extends string, T extends string = never>(
           pointerEvents: carried && active.kind !== 'keyboard' ? 'none' : undefined,
         },
         onPointerDown(event) {
-          if (event.button !== 0) return;
+          if (event.button !== 0 || isKitResting(kit)) return;
           const now = live.current.active;
           // A click while another item is carried is the placing click, handled on release.
           if (now !== null) return;
           event.preventDefault();
           play('pick-up');
           pickUpPress.current = event.nativeEvent;
-          setActive({
+          const startValue = mode.kind === 'axis' ? mode.value(id) : 0;
+          startCarry({
             kind: 'pressing',
             item: id,
             start: { x: event.clientX, y: event.clientY },
-            startValue: mode.kind === 'axis' ? mode.value(id) : 0,
+            startValue,
+            currentValue: startValue,
             pointerId: event.pointerId,
           });
         },
         onKeyDown(event) {
+          if (isKitResting(kit)) return;
           const now = live.current.active;
           const isPick = event.key === 'Enter' || event.key === ' ';
           if (now === null) {
@@ -496,12 +605,14 @@ export function useCarry<I extends string, T extends string = never>(
             if (mode.kind === 'targets' && mode.onClick?.(id) === true) return;
             play('pick-up');
             const start = center(event.currentTarget.getBoundingClientRect());
-            setActive({
+            const startValue = mode.kind === 'axis' ? mode.value(id) : 0;
+            startCarry({
               kind: 'keyboard',
               item: id,
               start,
               offset: ZERO_OFFSET,
-              startValue: mode.kind === 'axis' ? mode.value(id) : 0,
+              startValue,
+              currentValue: startValue,
             });
             if (mode.kind === 'targets') setOver(firstTarget(id), 'keyboard');
             return;
@@ -528,40 +639,8 @@ export function useCarry<I extends string, T extends string = never>(
           if (now?.kind === 'keyboard' && now.item === id) finish(false);
         },
       };
-
-      function firstTarget(itemId: I): T | null {
-        for (const target of targets.current.keys()) if (modeAccepts(mode, itemId, target)) return target;
-        return null;
-      }
-
-      function moveByKey(now: KeyboardCarry<I>, direction: Point): void {
-        if (mode.kind === 'targets') {
-          const valid = [...targets.current.keys()].filter((target) => modeAccepts(mode, now.item, target));
-          if (valid.length === 0) return;
-          const index = live.current.over === null ? -1 : valid.indexOf(live.current.over);
-          const delta = direction.x + direction.y > 0 ? 1 : -1;
-          setOver(valid[(index + delta + valid.length) % valid.length] ?? null, 'keyboard');
-          return;
-        }
-        if (mode.kind === 'free') {
-          const step = mode.keyStep ?? DEFAULT_KEY_STEP;
-          const raw = { x: now.offset.x + direction.x * step, y: now.offset.y + direction.y * step };
-          const clamped = clampFreePoint(mode, items.current, now.item, raw);
-          if (clamped === null) {
-            setActive({ ...now, offset: raw });
-            return;
-          }
-          const from = mode.position(now.item);
-          setActive({ ...now, offset: { x: clamped.x - from.x, y: clamped.y - from.y } });
-          return;
-        }
-        // Up and right raise an axis value; down and left lower it.
-        const sign = direction.x !== 0 ? direction.x : -direction.y;
-        const value = snap(mode.value(now.item) + sign * mode.step, mode.min, mode.max, mode.step);
-        mode.onChange(now.item, value);
-      }
     },
-    [active, finish, mode, play, setActive, setOver],
+    [active, finish, firstTarget, kit, mode, moveByKey, play, setOver, startCarry],
   );
 
   const target = useCallback(

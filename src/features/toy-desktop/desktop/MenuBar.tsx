@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { toyClipboard } from '../../../app/inputGuards.ts';
 import { t } from '../../../core/strings/defineStrings.ts';
 import type { MenuId } from '../model/appMenus.ts';
@@ -34,6 +34,9 @@ function menuItemsIn(bar: HTMLElement | null): HTMLButtonElement[] {
   return [...(bar?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])];
 }
 
+const subscribeClipboard = (listener: () => void) => toyClipboard.subscribe(listener);
+const readClipboard = () => toyClipboard.read();
+
 /**
  * The menus of the app in front, with every command, whether it can run now, and its shortcut.
  * Click a menu to open it, or use the arrow keys: down opens it, up and down move between
@@ -43,7 +46,9 @@ export function MenuBar() {
   const { desktop, kit, sayName, highlight, parts, focusContent } = useDesktopContext();
   const { state, dispatch } = desktop;
   const front = focusedWindow(state);
-  const menus = (front === undefined ? [] : menuBar(state, front.id, toyClipboard)).map((menu) => ({
+  const clipboardContent = useSyncExternalStore(subscribeClipboard, readClipboard, readClipboard);
+  const clipboard = { read: () => clipboardContent, write: () => undefined };
+  const menus = (front === undefined ? [] : menuBar(state, front.id, clipboard)).map((menu) => ({
     ...menu,
     items: menu.items.filter((item) => !parts.hiddenCommands.includes(item.command)),
   }));

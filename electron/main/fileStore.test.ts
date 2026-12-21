@@ -140,6 +140,20 @@ describe('documents', () => {
   it('rejects an unsafe profile id for removal', async () => {
     expect(await rejection(store().documents.removeProfile('..'))).toMatchObject({ code: 'invalid-argument' });
   });
+
+  it('serializes removeProfile against concurrent document and picture operations on the same profile', async () => {
+    const { documents, pictures } = store();
+    await Promise.all([
+      documents.write('profile/p1/settings', 'before'),
+      pictures.save('p1', { id: 'pic-a', png: png(1), thumbnail: png(2) }),
+      documents.removeProfile('p1'),
+      documents.write('profile/p1/settings', 'after'),
+      documents.write('profile/p10/settings', 'keep'),
+    ]);
+    expect(await documents.read('profile/p1/settings')).toBe('after');
+    expect(await pictures.list('p1', 'gallery')).toEqual([]);
+    expect(await documents.read('profile/p10/settings')).toBe('keep');
+  });
 });
 
 describe('pictures', () => {
@@ -326,6 +340,74 @@ describe('pictures', () => {
     if (typeof fn !== 'function') throw new Error('Missing documents.write');
     const badWrite = Promise.resolve().then(() => Reflect.apply(fn, documents, ['app', null]));
     expect(await rejection(badWrite)).toMatchObject({ code: 'invalid-argument' });
+  });
+
+  it('rejects an invalid deletionId on trash and purge even when called directly without IPC', async () => {
+    const { pictures } = store();
+    await pictures.save('p1', { id: 'pic-a', png: png(1), thumbnail: png(2) });
+    expect(await rejection(pictures.trash('p1', 'pic-a', '../bad'))).toMatchObject({ code: 'invalid-argument' });
+    await pictures.trash('p1', 'pic-a', 'del-1');
+    expect(await rejection(pictures.purge('p1', 'pic-a', 'UPPER'))).toMatchObject({ code: 'invalid-argument' });
+    expect((await pictures.list('p1', 'trash')).map((item) => item.id)).toEqual(['pic-a']);
+  });
+
+  it('refuses to move a picture when a file with the same id already exists in the destination', async () => {
+    const { pictures } = store();
+    const galleryDir = path.join(root, 'profile', 'p1', 'pictures');
+    const trashDir = path.join(galleryDir, 'trash');
+    await mkdir(trashDir, { recursive: true });
+    await writeFile(path.join(galleryDir, 'pic-a.png'), png(1));
+    await writeFile(path.join(galleryDir, 'pic-a.thumb.png'), png(11));
+    await writeFile(path.join(trashDir, 'pic-a.png'), png(2));
+    await writeFile(path.join(trashDir, 'pic-a.thumb.png'), png(22));
+
+    expect(await rejection(pictures.trash('p1', 'pic-a'))).toMatchObject({
+      code: 'io',
+      message: 'Picture pic-a already exists in the trash.',
+    });
+    expect(await rejection(pictures.restore('p1', 'pic-a'))).toMatchObject({
+      code: 'io',
+      message: 'Picture pic-a already exists in the gallery.',
+    });
+    expect(new Uint8Array(await readFile(path.join(galleryDir, 'pic-a.png')))).toEqual(png(1));
+    expect(new Uint8Array(await readFile(path.join(galleryDir, 'pic-a.thumb.png')))).toEqual(png(11));
+    expect(new Uint8Array(await readFile(path.join(trashDir, 'pic-a.png')))).toEqual(png(2));
+    expect(new Uint8Array(await readFile(path.join(trashDir, 'pic-a.thumb.png')))).toEqual(png(22));
+  });
+
+  it('reconciles misplaced thumbnails across gallery and trash and removes orphaned ones', async () => {
+    const galleryDir = path.join(root, 'profile', 'p1', 'pictures');
+    const trashDir = path.join(galleryDir, 'trash');
+    await mkdir(trashDir, { recursive: true });
+
+    // pic-g picture in gallery with thumbnail stranded in trash.
+    await writeFile(path.join(galleryDir, 'pic-g.png'), png(1));
+    await writeFile(path.join(trashDir, 'pic-g.thumb.png'), png(11));
+    // pic-t picture in trash with thumbnail stranded in gallery.
+    await writeFile(path.join(trashDir, 'pic-t.png'), png(2));
+    await writeFile(path.join(galleryDir, 'pic-t.thumb.png'), png(22));
+    // pic-dup exists with its own thumbnail in trash, plus a stale duplicate thumbnail in gallery.
+    await writeFile(path.join(trashDir, 'pic-dup.png'), png(3));
+    await writeFile(path.join(trashDir, 'pic-dup.thumb.png'), png(33));
+    await writeFile(path.join(galleryDir, 'pic-dup.thumb.png'), png(99));
+    // Orphaned thumbnails with no picture in either folder, plus a stray temporary file in trash.
+    await writeFile(path.join(galleryDir, 'orphan-g.thumb.png'), png(4));
+    await writeFile(path.join(trashDir, 'orphan-t.thumb.png'), png(5));
+    await writeFile(path.join(trashDir, 'leftover.png.123.tmp'), 'partial');
+
+    const { pictures } = store();
+    expect((await pictures.list('p1', 'gallery')).map((item) => item.id)).toEqual(['pic-g']);
+    expect((await pictures.list('p1', 'trash')).map((item) => item.id).toSorted()).toEqual(['pic-dup', 'pic-t']);
+    expect((await readdir(galleryDir)).toSorted()).toEqual(['pic-g.png', 'pic-g.thumb.png', 'trash']);
+    expect((await readdir(trashDir)).toSorted()).toEqual([
+      'pic-dup.png',
+      'pic-dup.thumb.png',
+      'pic-t.png',
+      'pic-t.thumb.png',
+    ]);
+    expect(new Uint8Array(await readFile(path.join(galleryDir, 'pic-g.thumb.png')))).toEqual(png(11));
+    expect(new Uint8Array(await readFile(path.join(trashDir, 'pic-t.thumb.png')))).toEqual(png(22));
+    expect(new Uint8Array(await readFile(path.join(trashDir, 'pic-dup.thumb.png')))).toEqual(png(33));
   });
 });
 

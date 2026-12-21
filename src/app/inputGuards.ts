@@ -112,9 +112,16 @@ function replaceSelection(control: TextControl, text: string, inputType: string)
   if (control.readOnly || control.disabled) return;
   const start = control.selectionStart ?? control.value.length;
   const end = control.selectionEnd ?? start;
-  control.setRangeText(text, start, end, 'end');
+  // setRangeText bypasses maxLength and lets line breaks into single-line inputs.
+  let inserted = control instanceof HTMLInputElement ? text.replace(/[\r\n]+/g, '') : text;
+  if (control.maxLength >= 0) {
+    const remaining = Math.max(0, control.maxLength - (control.value.length - (end - start)));
+    inserted = inserted.slice(0, remaining);
+  }
+  if (inserted === '' && start === end) return;
+  control.setRangeText(inserted, start, end, 'end');
   // setRangeText fires no input event. React and the toy apps listen for one.
-  control.dispatchEvent(new InputEvent('input', { bubbles: true, inputType, data: text === '' ? null : text }));
+  control.dispatchEvent(new InputEvent('input', { bubbles: true, inputType, data: inserted === '' ? null : inserted }));
 }
 
 function isEditableContent(target: EventTarget | null): boolean {

@@ -112,6 +112,60 @@ export function importedSources(start: readonly SourceText[], read: (path: strin
   return found;
 }
 
+function hasDefaultExport(file: SourceText): boolean {
+  const parsed = parseSync(file.path, file.text);
+  return parsed.module.staticExports.some(({ entries }) =>
+    entries.some((entry) => !entry.isType && entry.exportName.kind === 'Default'),
+  );
+}
+
+function isLoadProperty(key: { readonly type: string; readonly name?: unknown; readonly value?: unknown }): boolean {
+  return (key.type === 'Identifier' && key.name === 'load') || (key.type === 'Literal' && key.value === 'load');
+}
+
+function loadSpecifiers(file: SourceText): string[] {
+  const parsed = parseSync(file.path, file.text);
+  const found: string[] = [];
+  let inLoad = 0;
+  new Visitor({
+    Property(node) {
+      if (isLoadProperty(node.key)) inLoad += 1;
+    },
+    'Property:exit'(node) {
+      if (isLoadProperty(node.key)) inLoad -= 1;
+    },
+    ImportExpression(expr) {
+      if (inLoad > 0 && expr.source.type === 'Literal' && typeof expr.source.value === 'string') {
+        found.push(expr.source.value);
+      }
+    },
+  }).visit(parsed.program);
+  return found;
+}
+
+/** Verifies every dynamic import inside activity.ts's load() resolves to a file with a default export. */
+export function checkActivityLoad(
+  id: string,
+  activityFile: SourceText,
+  readSource: (path: string) => SourceText | null,
+): string[] {
+  const specifiers = loadSpecifiers(activityFile);
+  if (specifiers.length === 0) return [`${id}: activity.ts load() must dynamically import its component.`];
+  const from = posix.dirname(activityFile.path);
+  const problems: string[] = [];
+  for (const specifier of specifiers) {
+    const base = posix.join(from, specifier);
+    const candidates = /\.[a-z]+$/i.test(base) ? [base] : [`${base}.tsx`, `${base}.ts`];
+    const target = candidates.map(readSource).find((file) => file !== null) ?? null;
+    if (target === null) {
+      problems.push(`${id}: activity.ts load() target "${specifier}" does not exist.`);
+    } else if (!hasDefaultExport(target)) {
+      problems.push(`${id}: activity.ts load() target "${specifier}" has no default export.`);
+    }
+  }
+  return problems;
+}
+
 /** Compares a sequence's explicit step ids with the step files on disk. */
 export function stepFilesMismatch(
   stepIds: readonly string[],
@@ -178,12 +232,17 @@ export function checkActivity(facts: ActivityFacts): string[] {
       );
     }
   }
-  for (const file of facts.sources) {
-    const name = posix.basename(file.path);
-    if (!['activity.ts', 'level.ts', 'strings.ts'].includes(name)) continue;
+  const plainFiles = facts.sources.filter((file) =>
+    ['activity.ts', 'level.ts', 'strings.ts'].includes(posix.basename(file.path)),
+  );
+  const plainFilePaths = new Set(plainFiles.map((file) => file.path));
+  const readPlainDependency = (target: string): SourceText | null =>
+    facts.sources.find((source) => source.path === target) ?? facts.readSource(target);
+  for (const file of [...plainFiles, ...importedSources(plainFiles, readPlainDependency)]) {
+    const label = plainFilePaths.has(file.path) ? posix.basename(file.path) : file.path;
     for (const specifier of importSpecifiers(file)) {
       const forbidden = FORBIDDEN_IN_PLAIN_FILES.find((rule) => rule.pattern.test(specifier));
-      if (forbidden !== undefined) problems.push(`${id}: ${name} imports ${forbidden.what} ("${specifier}").`);
+      if (forbidden !== undefined) problems.push(`${id}: ${label} imports ${forbidden.what} ("${specifier}").`);
     }
   }
   if ('art' in definition.icon && !facts.artExists(definition.icon.art)) {

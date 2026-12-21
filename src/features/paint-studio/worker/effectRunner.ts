@@ -3,8 +3,16 @@ import { cloneSurface, surfaceFromData, type Surface } from '../../../core/paint
 import type { PictureEffect } from '../../../core/paint/types.ts';
 import { DeadlineError, withDeadline } from '../../../core/activityKit/deadline.ts';
 import type { Scheduler } from '../../../core/activityKit/scheduler.ts';
-import type { EncodedPicture } from '../studio/autosave.ts';
+import { EncodeSnapshotLostError, type EncodedPicture, type EncodeOptions } from '../studio/autosave.ts';
 import type { EffectRequest, EffectResponse } from './protocol.ts';
+
+/** Thrown for in-flight or queued requests cancelled because the effect runner was disposed. */
+export class DisposedError extends Error {
+  override readonly name = 'DisposedError';
+  constructor() {
+    super('The studio closed.');
+  }
+}
 
 /** The part of a Worker the runner uses, so tests can pass a fake. */
 export interface WorkerLike {
@@ -23,7 +31,7 @@ export interface EffectRunner {
    * The gallery files for a picture. The pixels are copied before it returns, so the child can
    * paint on while the worker encodes.
    */
-  encode(doc: PaintDocument, pageId: string | null): Promise<EncodedPicture>;
+  encode(doc: PaintDocument, pageId: string | null, options?: EncodeOptions): Promise<EncodedPicture>;
   dispose(): void;
 }
 
@@ -58,7 +66,17 @@ export const WORKER_DEADLINES: WorkerDeadlines = Object.freeze({
  */
 const MAX_STALLED_WORKERS = 3;
 
-interface Pending {
+interface QueuedRequest {
+  request: EffectRequest;
+  transfer: Transferable[];
+  deadlineMs: number;
+  resolve: (response: EffectResponse) => void;
+  reject: (error: Error) => void;
+}
+
+interface InFlightRequest {
+  id: number;
+  cancel: () => void;
   resolve: (response: EffectResponse) => void;
   reject: (error: Error) => void;
 }
@@ -88,15 +106,24 @@ export function createEffectRunner(
   let broken = false;
   let stalled = 0;
   let nextId = 1;
-  const pending = new Map<number, Pending>();
+  let inFlight: InFlightRequest | null = null;
+  const queue: QueuedRequest[] = [];
 
-  /** Stops the worker and fails every request it holds, so each one falls back to this thread. */
+  /** Stops the worker, fails the active request, and either fails the queue or retries it on a fresh worker. */
   function stop(error: Error): void {
     const stopping = worker;
     worker = null;
-    for (const entry of pending.values()) entry.reject(error);
-    pending.clear();
+    const current = inFlight;
+    inFlight = null;
+    if (current !== null) {
+      current.cancel();
+      current.reject(error);
+    }
+    if (broken) {
+      for (const entry of queue.splice(0)) entry.reject(error);
+    }
     stopping?.terminate();
+    if (!broken) pump();
   }
 
   function ensureWorker(): WorkerLike | null {
@@ -120,10 +147,12 @@ export function createEffectRunner(
     current.addEventListener('message', (event: MessageEvent<EffectResponse>) => {
       if (worker !== current) return;
       stalled = 0;
-      const entry = pending.get(event.data.id);
-      if (entry === undefined) return;
-      pending.delete(event.data.id);
+      if (inFlight === null || inFlight.id !== event.data.id) return;
+      const entry = inFlight;
+      inFlight = null;
+      entry.cancel();
       entry.resolve(event.data);
+      pump();
     });
     current.addEventListener('error', () => {
       if (worker !== current) return;
@@ -133,33 +162,47 @@ export function createEffectRunner(
     return current;
   }
 
-  function send(request: EffectRequest, transfer: Transferable[], deadlineMs: number): Promise<EffectResponse> {
+  /** Dispatches the next queued request and starts its deadline when it actually begins running. */
+  function pump(): void {
+    if (inFlight !== null || queue.length === 0) return;
+    const next = queue.shift();
+    if (next === undefined) return;
     const target = ensureWorker();
-    if (target === null) return Promise.reject(new Error('No effect worker.'));
+    if (target === null) {
+      const error = new Error('No effect worker.');
+      next.reject(error);
+      for (const entry of queue.splice(0)) entry.reject(error);
+      return;
+    }
+    const cancel = timers.setTimeout(() => {
+      stalled += 1;
+      if (stalled >= MAX_STALLED_WORKERS) broken = true;
+      stop(new DeadlineError(`The effect worker's ${next.request.kind}`, next.deadlineMs));
+    }, next.deadlineMs);
+    inFlight = { id: next.request.id, cancel, resolve: next.resolve, reject: next.reject };
+    try {
+      target.postMessage(next.request, next.transfer);
+    } catch (error) {
+      inFlight = null;
+      cancel();
+      next.reject(error instanceof Error ? error : new Error(String(error)));
+      pump();
+    }
+  }
+
+  function send(request: EffectRequest, transfer: Transferable[], deadlineMs: number): Promise<EffectResponse> {
+    if (broken) return Promise.reject(new Error('No effect worker.'));
     return new Promise((resolve, reject) => {
-      // Settling a request cancels its timer, so this runs only while `target` is still current.
-      const cancel = timers.setTimeout(() => {
-        stalled += 1;
-        if (stalled >= MAX_STALLED_WORKERS) broken = true;
-        stop(new DeadlineError(`The effect worker's ${request.kind}`, deadlineMs));
-      }, deadlineMs);
-      pending.set(request.id, {
-        resolve: (response) => {
-          cancel();
-          resolve(response);
-        },
-        reject: (error) => {
-          cancel();
-          reject(error);
-        },
-      });
-      try {
-        target.postMessage(request, transfer);
-      } catch (error) {
-        pending.delete(request.id);
-        cancel();
-        reject(error instanceof Error ? error : new Error(String(error)));
+      const entry: QueuedRequest = { request, transfer, deadlineMs, resolve, reject };
+      // Interactive effects run ahead of queued background encodes so saves cannot stall them.
+      if (request.kind === 'apply') {
+        const firstEncode = queue.findIndex((item) => item.request.kind === 'encode');
+        if (firstEncode === -1) queue.push(entry);
+        else queue.splice(firstEncode, 0, entry);
+      } else {
+        queue.push(entry);
       }
+      pump();
     });
   }
 
@@ -176,37 +219,41 @@ export function createEffectRunner(
           deadlines.apply,
         );
         if (response.kind === 'result') return response.pixels;
-      } catch {
+      } catch (error) {
+        if (error instanceof DisposedError) throw error;
         // Fall through to this thread.
       }
       return applyHere(effect, source);
     },
-    async encode(doc, pageId) {
+    async encode(doc, pageId, options) {
       const { width, height } = doc;
       const paint = doc.paint.data.slice();
       const mask = doc.mask === null ? null : doc.mask.data.slice();
-      try {
-        const request = { kind: 'encode', id: nextId++, width, height, paint, mask, pageId } as const;
-        const response = await send(
-          request,
-          mask === null ? [paint.buffer] : [paint.buffer, mask.buffer],
-          deadlines.encode,
-        );
-        if (response.kind === 'encoded') return { png: response.png, thumbnail: response.thumbnail };
-      } catch {
-        // Fall through to this thread.
+      if (options?.onThisThread !== true) {
+        try {
+          const request = { kind: 'encode', id: nextId++, width, height, paint, mask, pageId } as const;
+          const response = await send(
+            request,
+            mask === null ? [paint.buffer] : [paint.buffer, mask.buffer],
+            deadlines.encode,
+          );
+          if (response.kind === 'encoded') return { png: response.png, thumbnail: response.thumbnail };
+        } catch (error) {
+          if (error instanceof DisposedError) throw error;
+          // Fall through to this thread.
+        }
       }
-      // A copy the worker never received is still here. One it did receive went with it, so this
-      // thread encodes the picture as it is now.
-      const here =
-        paint.byteLength === 0
-          ? doc
-          : {
-              width,
-              height,
-              paint: surfaceFromData(width, height, paint),
-              mask: mask === null ? null : surfaceFromData(width, height, mask),
-            };
+      // A copy the worker never received is still intact. One it did receive was detached on
+      // transfer, so never encode the live mutated document with a possibly stale page id.
+      if (paint.byteLength === 0 || (mask !== null && mask.byteLength === 0)) {
+        throw new EncodeSnapshotLostError();
+      }
+      const here = {
+        width,
+        height,
+        paint: surfaceFromData(width, height, paint),
+        mask: mask === null ? null : surfaceFromData(width, height, mask),
+      };
       // If this thread cannot encode either, the save fails the usual way: the picture stays.
       return withDeadline(
         encodeHere(here, pageId),
@@ -217,7 +264,7 @@ export function createEffectRunner(
     },
     dispose() {
       broken = true;
-      stop(new Error('The studio closed.'));
+      stop(new DisposedError());
     },
   };
 }

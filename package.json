@@ -20,7 +20,7 @@
   "scripts": {
     "dev": "node tools/dev.ts",
     "build": "npm run check:licenses && npm run build:renderer && npm run check:build-assets && npm run build:electron",
-    "build:touch": "vite build --mode touch",
+    "build:touch": "npm run check:licenses && vite build --mode touch && node tools/checkBuildAssets.ts dist/touch",
     "build:renderer": "vite build",
     "build:electron": "node tools/buildElectron.ts",
     "lint": "oxlint",

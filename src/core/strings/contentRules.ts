@@ -11,7 +11,7 @@ type ContentRuleCategory = 'reward' | 'pressure' | 'scolding' | 'reference-app';
 
 interface ContentRule {
   readonly category: ContentRuleCategory;
-  /** Whole-word alternatives, already lower case. Spaces match any run of whitespace. */
+  /** Whole-word alternatives, already lower case. Spaces match any run of whitespace or hyphens. */
   readonly words: readonly string[];
 }
 
@@ -61,7 +61,7 @@ const RULE_IDS: readonly ContentRuleId[] = Object.keys(CONTENT_RULES).filter(isC
 
 const RULE_PATTERNS: ReadonlyMap<ContentRuleId, RegExp> = new Map(
   RULE_IDS.map((id) => {
-    const alternatives = CONTENT_RULES[id].words.map((word) => escapeRegExp(word).replaceAll(' ', String.raw`\s+`));
+    const alternatives = CONTENT_RULES[id].words.map((word) => escapeRegExp(word).replaceAll(' ', String.raw`[\s-]+`));
     // Letters, digits, and apostrophes count as word characters, so "star" does not match "start"
     // and "bad" does not match "badger", while "star!" and "stars." still match.
     return [id, new RegExp(String.raw`(?<![\p{L}\p{N}'])(?:${alternatives.join('|')})(?![\p{L}\p{N}'])`, 'iu')];

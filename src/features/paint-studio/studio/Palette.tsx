@@ -20,14 +20,17 @@ function sameColor(a: Color, b: Color): boolean {
 export function Palette({
   band,
   color,
+  mixing,
+  onMixingChange,
   onPick,
 }: {
   band: Band;
   color: Color;
+  mixing: boolean;
+  onMixingChange: (open: boolean) => void;
   onPick: (color: Color, name?: SpokenHandle) => void;
 }) {
   const palette = paletteFor(band);
-  const [mixing, setMixing] = useState(false);
   const [hue, setHue] = useState(200);
   const [lightness, setLightness] = useState(50);
   const custom = !palette.some((entry) => sameColor(entry.color, color));
@@ -54,7 +57,7 @@ export function Palette({
             aria-pressed={chosen}
             style={{ '--wk-swatch': cssColor(entry.color) }}
             onClick={() => {
-              setMixing(false);
+              onMixingChange(false);
               onPick(entry.color, entry.name);
             }}
           >
@@ -73,7 +76,7 @@ export function Palette({
           aria-expanded={mixing}
           style={{ '--wk-swatch': cssColor(mixDisplayColor) }}
           onClick={() => {
-            setMixing((open) => !open);
+            onMixingChange(!mixing);
             if (!custom) mix(hue, lightness, true);
           }}
         >
@@ -81,7 +84,7 @@ export function Palette({
         </button>
       )}
       {mixing && (
-        <PickerPanel title={t(strings.mixColor)} onClose={() => setMixing(false)} placement='beside'>
+        <PickerPanel title={t(strings.mixColor)} onClose={() => onMixingChange(false)} placement='beside'>
           <div className='wk-paint-mixer'>
             <span className='wk-paint-mixer-preview' style={{ '--wk-swatch': cssColor(color) }} aria-hidden='true' />
             <Slider

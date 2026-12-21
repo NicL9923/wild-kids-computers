@@ -14,6 +14,8 @@ describe('sandboxOffSwitch', () => {
     // gain privileges, and in-process it runs inside the browser process, which has no sandbox.
     ['--disable-gpu-sandbox', ['disable-gpu-sandbox'], 'disable-gpu-sandbox'],
     ['--in-process-gpu', ['in-process-gpu'], 'in-process-gpu'],
+    ['--single-process', ['single-process'], 'single-process'],
+    ['--disable-web-security', ['disable-web-security'], 'disable-web-security'],
     ['both, naming the first', ['disable-seccomp-filter-sandbox', 'no-sandbox'], 'no-sandbox'],
   ])('refuses a start with %s', (_label, switches, expected) => {
     expect(sandboxOffSwitch(commandLine(...switches))).toBe(expected);

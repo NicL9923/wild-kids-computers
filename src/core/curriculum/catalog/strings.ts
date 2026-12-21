@@ -8,7 +8,7 @@ export const topics = catalogSchema.parse([
   {
     id: 'anatomy',
     title: 'Anatomy',
-    icon: '🦴',
+    icon: 'bone',
     lessons: [
       {
         id: 'five-senses-band-3-5',
@@ -17,8 +17,8 @@ export const topics = catalogSchema.parse([
         demo: 'Use your eyes to see and your ears to hear. Your nose smells, your tongue tastes and your skin feels.',
         question: 'What helps you hear a bird?',
         choices: [
-          ['👂', 'Ears'],
-          ['👃', 'Nose'],
+          ['ear', 'Ears'],
+          ['nose', 'Nose'],
         ],
         answer: 0,
         practice: 'With a grown-up, find something soft to feel and something to hear.',
@@ -30,8 +30,8 @@ export const topics = catalogSchema.parse([
         demo: 'Your bones make a frame called a skeleton. Your skull is a shell of bone around your brain.',
         question: 'What does your skull protect?',
         choices: [
-          ['🫀', 'Heart'],
-          ['🧠', 'Brain'],
+          ['heart', 'Heart'],
+          ['organ-brain', 'Brain'],
         ],
         answer: 1,
         practice: 'Draw a face. Sketch the skull under it with spaces for the eyes.',
@@ -43,8 +43,8 @@ export const topics = catalogSchema.parse([
         demo: 'Bend your elbow. A muscle in your upper arm gets shorter and pulls on a bone.',
         question: 'What pulls the bone?',
         choices: [
-          ['💪', 'A muscle'],
-          ['🦴', 'Another bone'],
+          ['arm', 'A muscle'],
+          ['bone', 'Another bone'],
         ],
         answer: 0,
         practice: 'If comfortable, rest a hand on your upper arm. Feel what changes as you bend your elbow.',
@@ -56,8 +56,8 @@ export const topics = catalogSchema.parse([
         demo: 'Oxygen moves from air into blood in your lungs. Your heart pumps that blood to your muscles.',
         question: 'Which organ sends blood out to your legs?',
         choices: [
-          ['🫀', 'Heart'],
-          ['🫁', 'Lungs'],
+          ['heart', 'Heart'],
+          ['organ-lungs', 'Lungs'],
         ],
         answer: 0,
         practice: 'Draw lungs, a heart and a leg. Add arrows to trace the trip oxygen takes.',
@@ -67,7 +67,7 @@ export const topics = catalogSchema.parse([
   {
     id: 'careers',
     title: 'Careers',
-    icon: '🧑‍🍳',
+    icon: 'cook',
     lessons: [
       {
         id: 'animal-helper-band-3-5',
@@ -76,8 +76,8 @@ export const topics = catalogSchema.parse([
         demo: 'An animal helper fills a water bowl for a thirsty dog.',
         question: 'What goes in the water bowl?',
         choices: [
-          ['💧', 'Water'],
-          ['🧦', 'A sock'],
+          ['water-drop', 'Water'],
+          ['socks', 'A sock'],
         ],
         answer: 0,
         practice: 'Show a grown-up how you would care for a toy dog.',
@@ -89,8 +89,8 @@ export const topics = catalogSchema.parse([
         demo: 'People who like helping animals can study to be vets. A vet is a doctor for animals.',
         question: 'Who checks a sick cat?',
         choices: [
-          ['🧑‍🍳', 'A baker'],
-          ['🩺', 'A vet'],
+          ['cook', 'A baker'],
+          ['icon-stethoscope', 'A vet'],
         ],
         answer: 1,
         practice: 'Set up a pretend clinic with toy animals. Ask a partner what they noticed about a patient.',
@@ -102,8 +102,8 @@ export const topics = catalogSchema.parse([
         demo: 'A vet can focus on large animals. A farm vet may travel to see a horse in its barn.',
         question: 'Who might visit a large animal vet?',
         choices: [
-          ['🐴', 'A horse'],
-          ['🐹', 'A hamster'],
+          ['horse', 'A horse'],
+          ['hamster', 'A hamster'],
         ],
         answer: 0,
         practice: 'Draw a path from helping animals to becoming a vet to caring for horses. Name a skill for each job.',
@@ -115,8 +115,8 @@ export const topics = catalogSchema.parse([
         demo: 'A baker mixes dough and bakes it into bread. A farmer grows food.',
         question: 'Who bakes a loaf?',
         choices: [
-          ['🧑‍🍳', 'A baker'],
-          ['🧑‍🌾', 'A farmer'],
+          ['cook', 'A baker'],
+          ['farmer', 'A farmer'],
         ],
         answer: 0,
         practice: 'Pretend to be a baker. Show someone how you mix dough.',
@@ -128,8 +128,8 @@ export const topics = catalogSchema.parse([
         demo: 'An apprentice learns from a skilled baker. Today they practice shaping rolls together.',
         question: 'Who is learning the job?',
         choices: [
-          ['🙋', 'The apprentice'],
-          ['🛍️', 'The customer'],
+          ['icon-raised-hand', 'The apprentice'],
+          ['icon-shopping-bag', 'The customer'],
         ],
         answer: 0,
         practice: 'Teach someone to shape pretend dough. Trade jobs and learn a new shape.',
@@ -141,8 +141,8 @@ export const topics = catalogSchema.parse([
         demo: 'An apprentice can become a baker, then a head baker. Leading the bakery means planning work for a team.',
         question: 'Which task helps the team divide the work?',
         choices: [
-          ['🥖', 'Shaping a loaf'],
-          ['📋', 'Assigning jobs'],
+          ['bread', 'Shaping a loaf'],
+          ['clipboard', 'Assigning jobs'],
         ],
         answer: 1,
         practice: 'Pick a job. Sketch a path from learning it to teaching others. Name a skill for each step.',
@@ -152,7 +152,7 @@ export const topics = catalogSchema.parse([
   {
     id: 'drawing',
     title: 'Drawing',
-    icon: '🎨',
+    icon: 'paint-palette',
     lessons: [
       {
         id: 'round-lines-band-3-5',
@@ -161,8 +161,8 @@ export const topics = catalogSchema.parse([
         demo: 'I draw a line around and around. I close it to make a circle.',
         question: 'Which shape is round?',
         choices: [
-          ['🔵', 'Circle'],
-          ['🔺', 'Triangle'],
+          ['shape-circle', 'Circle'],
+          ['shape-triangle', 'Triangle'],
         ],
         answer: 0,
         practice: 'Draw a circle in the air. Give it ears on paper.',
@@ -174,8 +174,8 @@ export const topics = catalogSchema.parse([
         demo: 'I draw a cat in front of a box. The cat hides part of the box.',
         question: 'Which outline has a gap behind the cat?',
         choices: [
-          ['📦', 'The box'],
-          ['🐈', 'The cat'],
+          ['box', 'The box'],
+          ['cat', 'The cat'],
         ],
         answer: 0,
         practice: 'Put one toy behind another. Draw only the parts you see.',
@@ -187,8 +187,8 @@ export const topics = catalogSchema.parse([
         demo: 'Light falls on a ball from the left. The left side looks bright and the right side looks darker.',
         question: 'If light comes from above, which part do you shade most?',
         choices: [
-          ['⬇️', 'The bottom'],
-          ['⬆️', 'The top'],
+          ['arrow-down', 'The bottom'],
+          ['arrow-up', 'The top'],
         ],
         answer: 0,
         practice: 'Set a ball near a window. Sketch it, leaving the brightest spot bare.',
@@ -198,7 +198,7 @@ export const topics = catalogSchema.parse([
   {
     id: 'coding',
     title: 'Coding',
-    icon: '🤖',
+    icon: 'icon-bot',
     lessons: [
       {
         id: 'robot-steps-band-3-5',
@@ -207,8 +207,8 @@ export const topics = catalogSchema.parse([
         demo: 'My robot follows two steps. First wave. Then clap.',
         question: 'What comes first?',
         choices: [
-          ['👏', 'Clap'],
-          ['👋', 'Wave'],
+          ['clapping-hands', 'Clap'],
+          ['waving-hand', 'Wave'],
         ],
         answer: 1,
         practice: 'Give a grown-up two moves. Watch your robot follow them in order.',
@@ -220,8 +220,8 @@ export const topics = catalogSchema.parse([
         demo: 'A loop repeats a set of steps. Loop a clap and a wave twice. Clap, wave, clap, wave.',
         question: 'How many waves did the robot make?',
         choices: [
-          ['4️⃣', 'Four'],
-          ['2️⃣', 'Two'],
+          ['digit-4', 'Four'],
+          ['digit-2', 'Two'],
         ],
         answer: 1,
         practice: 'Make up two moves. Ask a partner to loop the pair three times.',
@@ -233,8 +233,8 @@ export const topics = catalogSchema.parse([
         demo: 'A robot faces north. It turns right and goes east. Our plan says it should go west.',
         question: 'Which turn would fix the program?',
         choices: [
-          ['↪️', 'Turn right'],
-          ['↩️', 'Turn left'],
+          ['turn-right', 'Turn right'],
+          ['turn-left', 'Turn left'],
         ],
         answer: 1,
         practice: 'Draw a route on squares. Write a move for each step. Test the moves with a paper robot.',
@@ -244,7 +244,7 @@ export const topics = catalogSchema.parse([
   {
     id: 'geography',
     title: 'Geography',
-    icon: '🗺️',
+    icon: 'map',
     lessons: [
       {
         id: 'map-pictures-band-3-5',
@@ -253,8 +253,8 @@ export const topics = catalogSchema.parse([
         demo: 'A map shows places. On my map a tree means the park. A book means the library.',
         question: 'Which picture shows the park?',
         choices: [
-          ['🌳', 'Tree'],
-          ['📖', 'Book'],
+          ['tree', 'Tree'],
+          ['book', 'Book'],
         ],
         answer: 0,
         practice: 'Draw a place you know. Add a picture that helps someone find it.',
@@ -266,8 +266,8 @@ export const topics = catalogSchema.parse([
         demo: 'A map key tells you what symbols mean. This key uses a tent for a campsite and a fish for a pond.',
         question: 'Where can you find water on this map?',
         choices: [
-          ['🐟', 'At the fish'],
-          ['⛺', 'At the tent'],
+          ['fish', 'At the fish'],
+          ['tent', 'At the tent'],
         ],
         answer: 0,
         practice: 'Draw an island. Make a key for two places. Ask someone to find them.',
@@ -279,8 +279,8 @@ export const topics = catalogSchema.parse([
         demo: 'On this map, each square is two miles wide. Two squares across means four miles.',
         question: 'How many miles are three squares across?',
         choices: [
-          ['3️⃣', 'Three'],
-          ['6️⃣', 'Six'],
+          ['digit-3', 'Three'],
+          ['digit-6', 'Six'],
         ],
         answer: 1,
         practice: 'Make a map where each square is ten steps. Mark two landmarks and estimate the walk between them.',
@@ -292,8 +292,8 @@ export const topics = catalogSchema.parse([
         demo: 'Earth has big areas of land and huge oceans of water. On a globe, blue shows water and green or brown shows land.',
         question: 'What does blue show on a globe?',
         choices: [
-          ['🌳', 'Land'],
-          ['🌊', 'Water'],
+          ['tree', 'Land'],
+          ['wave', 'Water'],
         ],
         answer: 1,
         practice: 'Look at a globe or a world map with a grown-up. Touch an ocean and touch a piece of land.',
@@ -305,8 +305,8 @@ export const topics = catalogSchema.parse([
         demo: 'Some parts of the world stay snowy and icy all year. Other parts stay warm and sunny with leafy trees.',
         question: 'Which place stays icy and snowy?',
         choices: [
-          ['🐧', 'An icy pole'],
-          ['🌴', 'A warm beach'],
+          ['penguin', 'An icy pole'],
+          ['palm-tree', 'A warm beach'],
         ],
         answer: 0,
         practice: 'With a grown-up, draw a snowy place on one side of a page and a warm sunny place on the other.',
@@ -318,8 +318,8 @@ export const topics = catalogSchema.parse([
         demo: 'Earth has seven huge areas of land called continents, such as Africa and Asia. Five giant oceans connect all around them.',
         question: 'What is a huge area of land like Africa called?',
         choices: [
-          ['🌊', 'An ocean'],
-          ['🌍', 'A continent'],
+          ['wave', 'An ocean'],
+          ['earth', 'A continent'],
         ],
         answer: 1,
         practice:
@@ -332,8 +332,8 @@ export const topics = catalogSchema.parse([
         demo: 'Land takes different shapes around the world. A river is fresh water flowing toward the sea, and an island is land surrounded by water.',
         question: 'Which landform has water all the way around it?',
         choices: [
-          ['🏝️', 'An island'],
-          ['⛰️', 'A mountain'],
+          ['island', 'An island'],
+          ['mountain', 'A mountain'],
         ],
         answer: 0,
         practice: 'Shape an island, a mountain and a river out of clay, sand or paper. Name each landform for someone.',
@@ -345,8 +345,8 @@ export const topics = catalogSchema.parse([
         demo: 'The equator is an imaginary line around the middle of Earth. Places near the equator receive direct sunlight and stay warm, while places near the poles stay much colder.',
         question: 'Which region receives more direct sunlight during the year?',
         choices: [
-          ['❄️', 'Near the poles'],
-          ['☀️', 'Near the equator'],
+          ['snowflake', 'Near the poles'],
+          ['sun', 'Near the equator'],
         ],
         answer: 1,
         practice:
@@ -359,8 +359,8 @@ export const topics = catalogSchema.parse([
         demo: 'World maps show nearly two hundred countries separated by borders. Some borders follow rivers or mountain ranges, while others are lines agreed on by treaties.',
         question: 'What natural feature often forms a border between two countries?',
         choices: [
-          ['🏞️', 'A river'],
-          ['☁️', 'A cloud'],
+          ['wave', 'A river'],
+          ['cloud', 'A cloud'],
         ],
         answer: 0,
         practice:
@@ -371,7 +371,7 @@ export const topics = catalogSchema.parse([
   {
     id: 'space',
     title: 'Space',
-    icon: '🪐',
+    icon: 'planet',
     lessons: [
       {
         id: 'day-and-night-band-3-5',
@@ -380,8 +380,8 @@ export const topics = catalogSchema.parse([
         demo: 'Earth spins slowly around and around. The side facing the Sun has daytime. The side turned away has nighttime.',
         question: 'What shines on Earth to make daytime?',
         choices: [
-          ['☀️', 'The Sun'],
-          ['🌙', 'The Moon'],
+          ['sun', 'The Sun'],
+          ['moon', 'The Moon'],
         ],
         answer: 0,
         practice:
@@ -394,8 +394,8 @@ export const topics = catalogSchema.parse([
         demo: 'The Moon travels in a big circle around Earth. It does not make its own light. Sunlight bounces off the Moon so we can see it in the sky.',
         question: 'What travels around Earth?',
         choices: [
-          ['🏔️', 'A mountain'],
-          ['🌕', 'The Moon'],
+          ['mountain', 'A mountain'],
+          ['full-moon', 'The Moon'],
         ],
         answer: 1,
         practice: 'Look at the Moon with a grown-up on a clear evening. Draw the shape you see.',
@@ -407,8 +407,8 @@ export const topics = catalogSchema.parse([
         demo: 'Our Sun is a star at the center of the solar system. Eight planets orbit the Sun, including rocky worlds like Earth and Mars and giant gas worlds like Jupiter and Saturn.',
         question: 'Which object sits at the center of our solar system?',
         choices: [
-          ['☀️', 'The Sun'],
-          ['🪐', 'Saturn'],
+          ['sun', 'The Sun'],
+          ['planet', 'Saturn'],
         ],
         answer: 0,
         practice: 'Draw the Sun and all eight planets in order from Mercury to Neptune. Mark where Earth sits.',
@@ -421,8 +421,8 @@ export const topics = catalogSchema.parse([
         demo: 'Gravity is an invisible pull between objects with mass. Earth pulls us gently toward the ground, and the Sun pulls on the planets to keep them moving in curved paths called orbits.',
         question: 'What invisible pull keeps planets orbiting the Sun?',
         choices: [
-          ['💨', 'Wind'],
-          ['⬇️', 'Gravity'],
+          ['wind', 'Wind'],
+          ['arrow-down', 'Gravity'],
         ],
         answer: 1,
         practice:
@@ -435,8 +435,8 @@ export const topics = catalogSchema.parse([
         demo: 'Stars are giant glowing spheres of hot gas. Billions of stars gather in huge systems called galaxies, and our solar system orbits inside the Milky Way galaxy.',
         question: 'What is a giant system of billions of stars called?',
         choices: [
-          ['🪐', 'A planet'],
-          ['🌌', 'A galaxy'],
+          ['planet', 'A planet'],
+          ['sparkles', 'A galaxy'],
         ],
         answer: 1,
         practice:
@@ -450,8 +450,8 @@ export const topics = catalogSchema.parse([
         demo: 'Astronomers study distant worlds with telescopes that gather light. Closer to home, robotic rovers and probes travel to planets like Mars to test rocks and radio data back to Earth.',
         question: 'Which tool lands on Mars to test rocks up close?',
         choices: [
-          ['🤖', 'A robotic rover'],
-          ['🔭', 'A telescope on Earth'],
+          ['icon-bot', 'A robotic rover'],
+          ['icon-telescope', 'A telescope on Earth'],
         ],
         answer: 0,
         practice:
@@ -462,7 +462,7 @@ export const topics = catalogSchema.parse([
   {
     id: 'government',
     title: 'Government',
-    icon: '🏛️',
+    icon: 'icon-landmark',
     lessons: [
       {
         id: 'shared-rules-band-3-5',
@@ -471,8 +471,8 @@ export const topics = catalogSchema.parse([
         demo: 'A group makes rules so everyone can stay safe and fair. Cars stop at a red light so people can cross the street.',
         question: 'Why do cars stop at a red light?',
         choices: [
-          ['🚶', 'So people can cross safely'],
-          ['🎈', 'To blow up balloons'],
+          ['walking', 'So people can cross safely'],
+          ['balloon', 'To blow up balloons'],
         ],
         answer: 0,
         practice: 'Talk with a grown-up about one rule in your home or park and how it helps everyone.',
@@ -484,8 +484,8 @@ export const topics = catalogSchema.parse([
         demo: 'Our group wants to pick one story. Each person raises a hand to vote. The choice with the most votes is picked.',
         question: 'How does each person share their choice in a vote?',
         choices: [
-          ['🙈', 'By hiding'],
-          ['✋', 'By raising a hand'],
+          ['icon-eye-off', 'By hiding'],
+          ['hand', 'By raising a hand'],
         ],
         answer: 1,
         practice: 'Hold a pretend family vote between two snacks or games. Count every vote together.',
@@ -497,8 +497,8 @@ export const topics = catalogSchema.parse([
         demo: 'A local government cares for shared places like parks, roads, libraries and fire stations. Grown-ups pay taxes together to help fund these services.',
         question: 'Which place is cared for by a town for everyone to share?',
         choices: [
-          ['📚', 'A public library'],
-          ['🧸', 'One private toy box'],
+          ['books', 'A public library'],
+          ['teddy-bear', 'One private toy box'],
         ],
         answer: 0,
         practice:
@@ -511,8 +511,8 @@ export const topics = catalogSchema.parse([
         demo: 'In a democracy, citizens vote in elections to choose leaders called representatives. Those leaders listen to their community and help make fair laws.',
         question: 'How do citizens choose representatives in a democracy?',
         choices: [
-          ['🎲', 'By rolling dice'],
-          ['🗳️', 'By voting in an election'],
+          ['dice', 'By rolling dice'],
+          ['icon-vote', 'By voting in an election'],
         ],
         answer: 1,
         practice:
@@ -525,8 +525,8 @@ export const topics = catalogSchema.parse([
         demo: 'Many constitutional governments split power into three branches so no single group controls everything. Lawmakers write laws, leaders carry them out, and courts decide whether laws are followed fairly.',
         question: 'Which branch decides whether a law was followed fairly in a dispute?',
         choices: [
-          ['⚖️', 'The courts'],
-          ['📜', 'The lawmakers'],
+          ['icon-scale', 'The courts'],
+          ['icon-scroll', 'The lawmakers'],
         ],
         answer: 0,
         practice:
@@ -540,8 +540,8 @@ export const topics = catalogSchema.parse([
         question:
           'One group wants a quiet garden and another wants a playground in the same park. Which step is a compromise?',
         choices: [
-          ['🚫', 'Close the whole park'],
-          ['🤝', 'Build both in separate areas'],
+          ['icon-ban', 'Close the whole park'],
+          ['icon-handshake', 'Build both in separate areas'],
         ],
         answer: 1,
         practice:
@@ -552,7 +552,7 @@ export const topics = catalogSchema.parse([
   {
     id: 'money',
     title: 'Money',
-    icon: '👛',
+    icon: 'icon-wallet',
     lessons: [
       {
         id: 'count-dollars-band-3-5',
@@ -561,8 +561,8 @@ export const topics = catalogSchema.parse([
         demo: 'I put one pretend dollar down. Then another. One, two.',
         question: 'How many dollars?',
         choices: [
-          ['2️⃣', 'Two'],
-          ['1️⃣', 'One'],
+          ['digit-2', 'Two'],
+          ['digit-1', 'One'],
         ],
         answer: 0,
         practice: 'Draw two pretend dollars. Count each one as you put it in a box.',
@@ -574,8 +574,8 @@ export const topics = catalogSchema.parse([
         demo: 'A kite costs five dollars. I saved three. I need two more to buy it.',
         question: 'If I save two more dollars, how many will I have?',
         choices: [
-          ['3️⃣', 'Three'],
-          ['5️⃣', 'Five'],
+          ['digit-3', 'Three'],
+          ['digit-5', 'Five'],
         ],
         answer: 1,
         practice: 'Draw a savings jar for something you want. Mark how much you have and what you still need.',
@@ -587,8 +587,8 @@ export const topics = catalogSchema.parse([
         demo: 'My budget is ten dollars. I set aside four for a gift. A book costs six and a puzzle costs eight.',
         question: 'What fits without spending the gift money?',
         choices: [
-          ['🧩', 'The puzzle'],
-          ['📚', 'The book'],
+          ['puzzle-piece', 'The puzzle'],
+          ['books', 'The book'],
         ],
         answer: 1,
         practice: 'Plan two ways to spend ten pretend dollars. Say what you give up with each choice.',
@@ -598,7 +598,7 @@ export const topics = catalogSchema.parse([
   {
     id: 'music',
     title: 'Music',
-    icon: '🎵',
+    icon: 'music-note',
     lessons: [
       {
         id: 'beat-band-3-5',
@@ -607,8 +607,8 @@ export const topics = catalogSchema.parse([
         demo: 'I tap a drum. Tap, tap, tap. Each tap is a beat.',
         question: 'Which instrument did I tap to keep the beat?',
         choices: [
-          ['🎺', 'A trumpet'],
-          ['🥁', 'A drum'],
+          ['trumpet', 'A trumpet'],
+          ['drum', 'A drum'],
         ],
         answer: 1,
         practice: 'Tap your knees with a grown-up. Try to tap together.',
@@ -620,8 +620,8 @@ export const topics = catalogSchema.parse([
         demo: 'Rhythm is a pattern of sounds and spaces. Clap, clap, rest. Stay quiet on the rest.',
         question: 'What comes after the second clap?',
         choices: [
-          ['🤫', 'A rest'],
-          ['👏', 'Clap'],
+          ['muted-speaker', 'A rest'],
+          ['clapping-hands', 'Clap'],
         ],
         answer: 0,
         practice: 'Clap a rhythm with a quiet space. Have someone echo it.',
@@ -633,8 +633,8 @@ export const topics = catalogSchema.parse([
         demo: 'A melody is a line of notes. Low, middle, high makes a rising tune.',
         question: 'Which line follows high, middle, low?',
         choices: [
-          ['📉', 'Falling'],
-          ['📈', 'Rising'],
+          ['trend-down', 'Falling'],
+          ['trend-up', 'Rising'],
         ],
         answer: 0,
         practice: 'Hum a short tune. Trace the rise and fall of the notes with a finger.',
@@ -644,7 +644,7 @@ export const topics = catalogSchema.parse([
   {
     id: 'time',
     title: 'Time',
-    icon: '🕒',
+    icon: 'alarm-clock',
     lessons: [
       {
         id: 'hour-band-3-5',
@@ -653,8 +653,8 @@ export const topics = catalogSchema.parse([
         demo: "The long hand is at twelve. The short hand is at three. It is three o'clock.",
         question: 'Where is the short hand?',
         choices: [
-          ['3️⃣', 'Three'],
-          ['6️⃣', 'Six'],
+          ['digit-3', 'Three'],
+          ['digit-6', 'Six'],
         ],
         answer: 0,
         practice: 'Make a clock with a grown-up. Show three with a short paper hand.',
@@ -666,8 +666,8 @@ export const topics = catalogSchema.parse([
         demo: 'At half past two, the long hand is on six. The short hand is halfway from two to three.',
         question: 'Where does the long hand land at half past four?',
         choices: [
-          ['6️⃣', 'Six'],
-          ['4️⃣', 'Four'],
+          ['digit-6', 'Six'],
+          ['digit-4', 'Four'],
         ],
         answer: 0,
         practice: 'Use paper hands to show half past four. Check where both hands sit.',
@@ -679,8 +679,8 @@ export const topics = catalogSchema.parse([
         demo: 'A quarter hour is fifteen minutes. The minute hand reaches three at quarter past and nine at quarter to.',
         question: 'Where is the minute hand at quarter to five?',
         choices: [
-          ['9️⃣', 'Nine'],
-          ['3️⃣', 'Three'],
+          ['digit-9', 'Nine'],
+          ['digit-3', 'Three'],
         ],
         answer: 0,
         practice: 'Draw quarter past four and quarter to five. Move the hour hand closer to five on the second clock.',
@@ -690,7 +690,7 @@ export const topics = catalogSchema.parse([
   {
     id: 'health',
     title: 'Health',
-    icon: '🩺',
+    icon: 'icon-stethoscope',
     lessons: [
       // https://www.cdc.gov/clean-hands/faq/index.html
       {
@@ -700,8 +700,8 @@ export const topics = catalogSchema.parse([
         demo: 'Wet your hands. Use soap. Scrub for at least twenty seconds. Rinse and dry.',
         question: 'What makes bubbles on wet hands?',
         choices: [
-          ['🧼', 'Soap'],
-          ['🧦', 'Socks'],
+          ['soap', 'Soap'],
+          ['socks', 'Socks'],
         ],
         answer: 0,
         practice: 'Wash hands with a grown-up before eating. Scrub between your fingers too.',
@@ -713,8 +713,8 @@ export const topics = catalogSchema.parse([
         demo: 'Rice is a grain. Carrots are vegetables. An apple adds fruit to my lunch.',
         question: 'Which would add a different fruit?',
         choices: [
-          ['🍐', 'A pear'],
-          ['🥕', 'A carrot'],
+          ['pear', 'A pear'],
+          ['carrot', 'A carrot'],
         ],
         answer: 0,
         practice: 'Draw your lunch. With a grown-up, name the groups your foods belong to.',
@@ -726,8 +726,8 @@ export const topics = catalogSchema.parse([
         demo: 'Doing the same quiet things before bed helps me settle down. I put on pajamas and listen to a story.',
         question: 'Which fits a quiet bedtime routine?',
         choices: [
-          ['📖', 'A story'],
-          ['🥁', 'A drum solo'],
+          ['book', 'A story'],
+          ['drum', 'A drum solo'],
         ],
         answer: 0,
         practice: 'Choose a quiet activity to do before bed. Plan when to start it with a grown-up.',
@@ -740,8 +740,8 @@ export const topics = catalogSchema.parse([
         demo: 'Tell a grown-up. For a small scrape that has stopped bleeding, wash hands, rinse with clean water and cover with a sterile bandage.',
         question: 'What goes on the clean scrape?',
         choices: [
-          ['🧣', 'A scarf'],
-          ['🩹', 'A sterile bandage'],
+          ['scarf', 'A scarf'],
+          ['icon-bandage', 'A sterile bandage'],
         ],
         answer: 1,
         practice: 'With a grown-up, find the first aid kit. Show where the wrapped bandages are.',
@@ -751,7 +751,7 @@ export const topics = catalogSchema.parse([
   {
     id: 'practical-life',
     title: 'Practical life',
-    icon: '🥣',
+    icon: 'bowl',
     lessons: [
       {
         id: 'wipe-spill-band-3-5',
@@ -760,8 +760,8 @@ export const topics = catalogSchema.parse([
         demo: 'Water spilled on my table. I soak it up with a cloth.',
         question: 'What soaks up water?',
         choices: [
-          ['🥄', 'A spoon'],
-          ['🧽', 'A sponge'],
+          ['spoon', 'A spoon'],
+          ['sponge', 'A sponge'],
         ],
         answer: 1,
         practice: 'With a grown-up, wipe a few drops of water off the table.',
@@ -774,8 +774,8 @@ export const topics = catalogSchema.parse([
         demo: 'I help at a table away from the stove. I stay at least three feet from a hot stove while a grown-up cooks.',
         question: 'Where do I mix the salad?',
         choices: [
-          ['🍳', 'By the hot pan'],
-          ['🪑', 'At the table'],
+          ['icon-cooking-pot', 'By the hot pan'],
+          ['chair', 'At the table'],
         ],
         answer: 1,
         practice: 'With the stove off, ask a grown-up to show you a safe place to help.',
@@ -787,8 +787,8 @@ export const topics = catalogSchema.parse([
         demo: 'For one bowl I mix a cup of yogurt with half a cup of berries. For two bowls I double both amounts.',
         question: 'How many cups of berries go in two bowls?',
         choices: [
-          ['2️⃣', 'Two'],
-          ['1️⃣', 'One'],
+          ['digit-2', 'Two'],
+          ['digit-1', 'One'],
         ],
         answer: 1,
         practice: 'With a grown-up, choose a no-cook recipe safe for you. Double the amounts and measure together.',
@@ -798,7 +798,7 @@ export const topics = catalogSchema.parse([
   {
     id: 'home-economics',
     title: 'Home economics',
-    icon: '🧵',
+    icon: 'icon-spool',
     lessons: [
       {
         id: 'match-socks-band-3-5',
@@ -807,8 +807,8 @@ export const topics = catalogSchema.parse([
         demo: 'I put a striped sock with another striped sock. They make a pair.',
         question: 'How many socks make a pair?',
         choices: [
-          ['3️⃣', 'Three'],
-          ['2️⃣', 'Two'],
+          ['digit-3', 'Three'],
+          ['digit-2', 'Two'],
         ],
         answer: 1,
         practice: 'Find two socks that match. Fold them together.',
@@ -820,8 +820,8 @@ export const topics = catalogSchema.parse([
         demo: 'A running stitch goes up through one hole and down through the next. The thread makes little dashes.',
         question: 'The thread just came up. Which way next?',
         choices: [
-          ['⬆️', 'Up'],
-          ['⬇️', 'Down'],
+          ['arrow-up', 'Up'],
+          ['arrow-down', 'Down'],
         ],
         answer: 1,
         practice: 'Ask a grown-up for a card with holes. Weave a shoelace up and down through them together.',
@@ -833,8 +833,8 @@ export const topics = catalogSchema.parse([
         demo: 'We have twenty dollars for supplies. We need twelve for soap and towels. That leaves eight for other things.',
         question: 'How much could we set aside for repairs?',
         choices: [
-          ['8️⃣', 'Eight'],
-          ['2️⃣', 'Two'],
+          ['digit-8', 'Eight'],
+          ['digit-2', 'Two'],
         ],
         answer: 0,
         practice: 'Plan a pretend supply list. Price the needs first, then share what the budget leaves.',
@@ -846,8 +846,8 @@ export const topics = catalogSchema.parse([
         demo: 'A drawer needs a new handle. A grown-up removes the old one. I measure between the screw holes to find a match.',
         question: 'Which tool measures the gap?',
         choices: [
-          ['🖌️', 'A brush'],
-          ['📏', 'A ruler'],
+          ['paintbrush', 'A brush'],
+          ['ruler', 'A ruler'],
         ],
         answer: 1,
         practice: 'Draw two screw holes on paper. Measure between their centers. Make a paper handle that fits.',
@@ -857,7 +857,7 @@ export const topics = catalogSchema.parse([
   {
     id: 'soft-skills',
     title: 'Working together',
-    icon: '🤝',
+    icon: 'icon-handshake',
     lessons: [
       {
         id: 'take-turns-band-3-5',
@@ -866,8 +866,8 @@ export const topics = catalogSchema.parse([
         demo: 'We share a blue crayon. I draw a wave. Then I pass the crayon to you.',
         question: 'Whose turn comes after mine?',
         choices: [
-          ['🫵', 'Yours'],
-          ['🙋', 'Mine'],
+          ['icon-point-you', 'Yours'],
+          ['icon-raised-hand', 'Mine'],
         ],
         answer: 0,
         practice: 'Draw with a friend. Take turns adding one line each.',
@@ -879,8 +879,8 @@ export const topics = catalogSchema.parse([
         demo: 'I give two steps in order. First put the book on the desk. Then put the pencil on the book.',
         question: 'What goes on the desk first?',
         choices: [
-          ['📚', 'The book'],
-          ['✏️', 'The pencil'],
+          ['books', 'The book'],
+          ['pencil', 'The pencil'],
         ],
         answer: 0,
         practice: 'Tell a partner where to put two toys. Swap jobs and follow their directions.',
@@ -892,8 +892,8 @@ export const topics = catalogSchema.parse([
         demo: 'My teammate says to bring the box. I see two boxes, so I ask which color they need.',
         question: 'If you know the color but not the meeting place, what do you ask?',
         choices: [
-          ['📍', 'Where should we meet?'],
-          ['🎨', 'Which color?'],
+          ['icon-map-pin', 'Where should we meet?'],
+          ['paint-palette', 'Which color?'],
         ],
         answer: 0,
         practice: 'Ask someone to describe a project. Ask a follow-up question about one missing detail.',
@@ -903,7 +903,7 @@ export const topics = catalogSchema.parse([
   {
     id: 'motion',
     title: 'Copy a move',
-    icon: '👋',
+    icon: 'waving-hand',
     lessons: [
       {
         id: 'open-hand-band-3-5',
@@ -912,8 +912,8 @@ export const topics = catalogSchema.parse([
         demo: 'I open my hand and wave it gently from side to side.',
         question: 'Which hand is waving?',
         choices: [
-          ['✊', 'A fist'],
-          ['👋', 'An open hand'],
+          ['icon-fist', 'A fist'],
+          ['waving-hand', 'An open hand'],
         ],
         answer: 1,
         practice: 'Wave to a grown-up. Take turns copying each other.',
@@ -925,8 +925,8 @@ export const topics = catalogSchema.parse([
         demo: 'Two friends face each other. One lifts a hand. The other lifts the hand directly across from it, like a mirror.',
         question: 'If your partner lifts a hand, what do you lift to match?',
         choices: [
-          ['✋', 'A hand'],
-          ['🦶', 'A foot'],
+          ['hand', 'A hand'],
+          ['foot', 'A foot'],
         ],
         answer: 0,
         practice: 'Sit facing a partner. Make a slow motion that feels comfortable. Switch who leads.',
@@ -938,8 +938,8 @@ export const topics = catalogSchema.parse([
         demo: 'I touch my shoulder, wave, then clap. To play the moves backward, I start with the last move.',
         question: 'Which move starts the reversed sequence?',
         choices: [
-          ['👏', 'Clap'],
-          ['👋', 'Wave'],
+          ['clapping-hands', 'Clap'],
+          ['waving-hand', 'Wave'],
         ],
         answer: 0,
         practice: 'Make three comfortable motions. Ask a partner to copy them forward and then backward.',
@@ -949,7 +949,7 @@ export const topics = catalogSchema.parse([
   {
     id: 'milestones',
     title: 'Milestones',
-    icon: '🧭',
+    icon: 'icon-compass',
     lessons: [
       {
         id: 'shape-hunt-band-3-5',
@@ -958,8 +958,8 @@ export const topics = catalogSchema.parse([
         demo: 'My clock is round. My book has corners. I look for things shaped like my clock.',
         question: 'Which one is round?',
         choices: [
-          ['⚽', 'A ball'],
-          ['📖', 'A book'],
+          ['soccer-ball', 'A ball'],
+          ['book', 'A book'],
         ],
         answer: 0,
         practice: 'Hunt for a circle and a square with a grown-up. Show what you found.',
@@ -971,8 +971,8 @@ export const topics = catalogSchema.parse([
         demo: 'I remember a sweet pear. I draw the pear in my book. A grown-up writes how it tasted.',
         question: 'What tasted sweet?',
         choices: [
-          ['🍐', 'A pear'],
-          ['🍋', 'A lemon'],
+          ['pear', 'A pear'],
+          ['lemon', 'A lemon'],
         ],
         answer: 0,
         practice: 'Remember a food you know. Draw it and tell a grown-up about the taste.',
@@ -984,8 +984,8 @@ export const topics = catalogSchema.parse([
         demo: 'My list has two pictures. A toothbrush for brushing teeth. A book for story time.',
         question: 'Which picture means brush your teeth?',
         choices: [
-          ['🪥', 'A toothbrush'],
-          ['📖', 'A book'],
+          ['toothbrush', 'A toothbrush'],
+          ['book', 'A book'],
         ],
         answer: 0,
         practice: 'Make a bedtime picture list together. Touch each picture as you finish that part.',
@@ -997,8 +997,8 @@ export const topics = catalogSchema.parse([
         demo: 'Birds enter through a hole. A roof above the hole helps keep rain out.',
         question: 'Which part goes on top?',
         choices: [
-          ['🕳️', 'The hole'],
-          ['🏠', 'The roof'],
+          ['icon-hole', 'The hole'],
+          ['house', 'The roof'],
         ],
         answer: 1,
         practice: 'Build a model birdhouse with a grown-up. Use a paper box and add a folded roof.',
@@ -1010,8 +1010,8 @@ export const topics = catalogSchema.parse([
         demo: 'I plant a seed in a pot with a drainage hole. Extra water can drip into the tray below.',
         question: 'What catches the drips?',
         choices: [
-          ['🍃', 'A leaf'],
-          ['🍽️', 'The tray'],
+          ['leaf', 'A leaf'],
+          ['plate', 'The tray'],
         ],
         answer: 1,
         practice: 'With a grown-up, plant a seed in a draining pot. Wash your hands. Draw each change you notice.',
@@ -1023,8 +1023,8 @@ export const topics = catalogSchema.parse([
         demo: 'I fold fabric in half. The fold forms the bottom. I stitch both sides and leave the top open.',
         question: 'Where does a pencil slip in?',
         choices: [
-          ['⬇️', 'The bottom'],
-          ['⬆️', 'The top'],
+          ['arrow-down', 'The bottom'],
+          ['arrow-up', 'The top'],
         ],
         answer: 1,
         practice:
@@ -1038,8 +1038,8 @@ export const topics = catalogSchema.parse([
         demo: 'We wash hands. A grown-up and I rinse fresh fruit under running water. The grown-up cuts it and I mix.',
         question: 'What do we do before cutting the fruit?',
         choices: [
-          ['💧', 'Rinse it'],
-          ['🥣', 'Mix it'],
+          ['water-drop', 'Rinse it'],
+          ['bowl', 'Mix it'],
         ],
         answer: 0,
         practice: 'Prepare a fruit bowl with a grown-up. Choose fruit safe for you. Let the grown-up do the cutting.',
@@ -1051,8 +1051,8 @@ export const topics = catalogSchema.parse([
         demo: 'A bridge or a big tree can help you find your way. These are landmarks.',
         question: 'Which landmark could help you cross a river?',
         choices: [
-          ['🌉', 'A bridge'],
-          ['🌳', 'A tree'],
+          ['icon-bridge', 'A bridge'],
+          ['tree', 'A tree'],
         ],
         answer: 0,
         practice: 'Draw a neighborhood from memory. Mark two landmarks and trace a route between them with a grown-up.',
@@ -1064,8 +1064,8 @@ export const topics = catalogSchema.parse([
         demo: 'I plan a weekly allowance of eight dollars. I save three and give one. I can spend the rest.',
         question: 'How many dollars can I spend?',
         choices: [
-          ['5️⃣', 'Five'],
-          ['4️⃣', 'Four'],
+          ['digit-5', 'Five'],
+          ['digit-4', 'Four'],
         ],
         answer: 1,
         practice: 'Make an allowance plan on paper. Choose amounts to save, give and spend. Check the total.',
@@ -1077,8 +1077,8 @@ export const topics = catalogSchema.parse([
         demo: 'A page in my notebook ripped. I line up the torn edges before I tape them together.',
         question: 'What comes first?',
         choices: [
-          ['🩹', 'Add tape'],
-          ['📄', 'Match the edges'],
+          ['icon-bandage', 'Add tape'],
+          ['page', 'Match the edges'],
         ],
         answer: 1,
         practice: 'With permission, mend a torn notebook page. Open and close the book to check the repair.',
@@ -1090,8 +1090,8 @@ export const topics = catalogSchema.parse([
         demo: 'My game has a rule. If the rabbit touches the carrot, show a flower. Otherwise the flower stays hidden.',
         question: 'What appears when the rabbit reaches the carrot?',
         choices: [
-          ['🌼', 'A flower'],
-          ['🐕', 'A dog'],
+          ['flower', 'A flower'],
+          ['dog', 'A dog'],
         ],
         answer: 0,
         practice: 'Write a game rule with two possible outcomes. Use paper pieces to run your code and test both.',
@@ -1103,8 +1103,8 @@ export const topics = catalogSchema.parse([
         demo: 'I sew two felt shapes together and leave a small gap. After adding stuffing, I close the gap.',
         question: 'What makes the plush soft and full?',
         choices: [
-          ['☁️', 'Stuffing'],
-          ['📄', 'Paper'],
+          ['cloud', 'Stuffing'],
+          ['page', 'Paper'],
         ],
         answer: 0,
         practice:
@@ -1117,8 +1117,8 @@ export const topics = catalogSchema.parse([
         demo: 'A family tree can show generations. I draw a line from a child to a parent and from that parent to a grandparent.',
         question: 'Who is the parent of a parent?',
         choices: [
-          ['🧓', 'A grandparent'],
-          ['🧒', 'A sibling'],
+          ['grandparent', 'A grandparent'],
+          ['child', 'A sibling'],
         ],
         answer: 0,
         practice: 'Draw a real or imagined family tree on paper. Explain what the connecting lines mean.',
@@ -1130,8 +1130,8 @@ export const topics = catalogSchema.parse([
         demo: 'I pretend to be a park ranger. I show a trail map and explain how I guide visitors.',
         question: 'What would help visitors find a trail?',
         choices: [
-          ['🧵', 'Thread'],
-          ['🗺️', 'A map'],
+          ['icon-spool', 'Thread'],
+          ['map', 'A map'],
         ],
         answer: 1,
         practice: 'Host a pretend career day. Show a tool from a job you like, explain a task and take questions.',
@@ -1141,7 +1141,7 @@ export const topics = catalogSchema.parse([
   {
     id: 'capstones',
     title: 'Capstone projects',
-    icon: '🧰',
+    icon: 'toolbox',
     lessons: [
       {
         id: 'tiny-business-band-3-5',
@@ -1150,8 +1150,8 @@ export const topics = catalogSchema.parse([
         demo: 'My pretend shop sells flowers. I draw a flower on my sign so people know what I sell.',
         question: 'What belongs on my sign?',
         choices: [
-          ['👟', 'A shoe'],
-          ['🌷', 'A flower'],
+          ['sneaker', 'A shoe'],
+          ['tulip', 'A flower'],
         ],
         answer: 1,
         practice: 'Draw a sign for your own shop. Take turns being the shopper and the seller.',
@@ -1163,8 +1163,8 @@ export const topics = catalogSchema.parse([
         demo: 'Two people are coming to my picnic. I put out one cup for each person.',
         question: 'How many cups do I need?',
         choices: [
-          ['1️⃣', 'One'],
-          ['2️⃣', 'Two'],
+          ['digit-1', 'One'],
+          ['digit-2', 'Two'],
         ],
         answer: 1,
         practice: 'Plan a pretend picnic for your family. Invite everyone and set a place for each guest.',
@@ -1176,8 +1176,8 @@ export const topics = catalogSchema.parse([
         demo: 'We grow a carrot. A grown-up pulls it from the soil. We rinse it under running water.',
         question: 'Where did the carrot grow?',
         choices: [
-          ['🌱', 'In soil'],
-          ['🥣', 'In a bowl'],
+          ['seedling', 'In soil'],
+          ['bowl', 'In a bowl'],
         ],
         answer: 0,
         practice: 'Draw a carrot growing. With a grown-up, wash a carrot and watch them prepare it for a meal.',
@@ -1189,8 +1189,8 @@ export const topics = catalogSchema.parse([
         demo: 'I reuse a little box. I decorate it and put my crayons inside. Now they have a home.',
         question: 'What holds my crayons?',
         choices: [
-          ['📖', 'A book'],
-          ['📦', 'A box'],
+          ['book', 'A book'],
+          ['box', 'A box'],
         ],
         answer: 1,
         practice: 'Decorate a sturdy box with a grown-up. Fill it with crayons and find a place to keep it.',
@@ -1202,8 +1202,8 @@ export const topics = catalogSchema.parse([
         demo: 'We draw the sky together. I draw the sun and you add clouds.',
         question: 'What did you add?',
         choices: [
-          ['☁️', 'Clouds'],
-          ['🌞', 'The sun'],
+          ['cloud', 'Clouds'],
+          ['sun', 'The sun'],
         ],
         answer: 0,
         practice: 'Take turns drawing a big picture together. Tell a story about it.',
@@ -1215,8 +1215,8 @@ export const topics = catalogSchema.parse([
         demo: 'We make bookmarks for a pretend shop. Each costs two dollars. A customer buys two.',
         question: 'How many dollars does the customer pay?',
         choices: [
-          ['2️⃣', 'Two'],
-          ['4️⃣', 'Four'],
+          ['digit-2', 'Two'],
+          ['digit-4', 'Four'],
         ],
         answer: 1,
         practice: 'Make bookmarks and a price sign. Open a pretend shop and write down each sale.',
@@ -1228,8 +1228,8 @@ export const topics = catalogSchema.parse([
         demo: 'I plan game night. We choose a game, gather the pieces, play and pack everything away.',
         question: 'Which job gets the game ready?',
         choices: [
-          ['📦', 'Pack it away'],
-          ['🎲', 'Gather the pieces'],
+          ['box', 'Pack it away'],
+          ['dice', 'Gather the pieces'],
         ],
         answer: 1,
         practice: 'Invite family to game night. Share the setup jobs, teach a game and tidy up together.',
@@ -1241,8 +1241,8 @@ export const topics = catalogSchema.parse([
         demo: 'We plant lettuce. When the leaves are ready, a grown-up helps pick them. We rinse the leaves under running water.',
         question: 'What gets the leaves ready for our salad after picking?',
         choices: [
-          ['💧', 'Rinsing'],
-          ['🌱', 'Planting'],
+          ['water-drop', 'Rinsing'],
+          ['seedling', 'Planting'],
         ],
         answer: 0,
         practice:
@@ -1255,8 +1255,8 @@ export const topics = catalogSchema.parse([
         demo: 'A book bin needs a wide opening. I test my design with the widest book I want to store.',
         question: 'Which book tests the width best?',
         choices: [
-          ['📖', 'The widest book'],
-          ['📕', 'The narrowest book'],
+          ['book-wide', 'The widest book'],
+          ['book-narrow', 'The narrowest book'],
         ],
         answer: 0,
         practice: 'With a grown-up, turn a sturdy box into a book bin. Test the fit, decorate it and put it to use.',
@@ -1268,8 +1268,8 @@ export const topics = catalogSchema.parse([
         demo: 'Our puppet loses a hat, searches for it and finds it under a chair. We have a beginning, middle and end.',
         question: 'Which part comes in the middle?',
         choices: [
-          ['🎩', 'Finding the hat'],
-          ['🔍', 'Searching'],
+          ['top-hat', 'Finding the hat'],
+          ['magnifying-glass', 'Searching'],
         ],
         answer: 1,
         practice: 'Make paper puppets and draw three scenes. Perform the story for someone at home.',
@@ -1281,8 +1281,8 @@ export const topics = catalogSchema.parse([
         demo: 'Our pretend card shop takes in twelve dollars. Supplies cost seven. Profit is what remains after costs.',
         question: 'How many dollars of profit did we make?',
         choices: [
-          ['5️⃣', 'Five'],
-          ['7️⃣', 'Seven'],
+          ['digit-5', 'Five'],
+          ['digit-7', 'Seven'],
         ],
         answer: 0,
         practice: 'Design a product. List costs, set a price and run a mock sale. Work out the profit or loss.',
@@ -1294,8 +1294,8 @@ export const topics = catalogSchema.parse([
         demo: 'Our family concert starts at three. Setup takes half an hour. We work backward to plan when to begin.',
         question: 'When should setup begin?',
         choices: [
-          ['🕞', 'Half past three'],
-          ['🕝', 'Half past two'],
+          ['clock-3-30', 'Half past three'],
+          ['clock-2-30', 'Half past two'],
         ],
         answer: 1,
         practice:
@@ -1308,8 +1308,8 @@ export const topics = catalogSchema.parse([
         demo: 'Our herb pot has enough basil for two servings. Four people are eating, so we need twice as much basil.',
         question: 'How many pots with the same harvest would feed four?',
         choices: [
-          ['2️⃣', 'Two'],
-          ['4️⃣', 'Four'],
+          ['digit-2', 'Two'],
+          ['digit-4', 'Four'],
         ],
         answer: 0,
         practice:
@@ -1322,8 +1322,8 @@ export const topics = catalogSchema.parse([
         demo: 'My first model tips over when I add pencils. I make the base wider and repeat the same test.',
         question: 'Which change helps the organizer stand steady?',
         choices: [
-          ['↔️', 'A wider base'],
-          ['⬆️', 'A taller top'],
+          ['arrow-left-right', 'A wider base'],
+          ['arrow-up', 'A taller top'],
         ],
         answer: 0,
         practice:
@@ -1336,8 +1336,8 @@ export const topics = catalogSchema.parse([
         demo: 'Before drawing every page, I sketch a storyboard. One small picture per scene lets me try different orders.',
         question: 'What helps plan the order of scenes?',
         choices: [
-          ['🖼️', 'A storyboard'],
-          ['📏', 'A ruler'],
+          ['picture', 'A storyboard'],
+          ['ruler', 'A ruler'],
         ],
         answer: 0,
         practice: 'Plan, write and illustrate a story. Read it to someone. Revise one scene using their feedback.',
@@ -1347,7 +1347,7 @@ export const topics = catalogSchema.parse([
   {
     id: 'life-skills',
     title: 'Life skills',
-    icon: '🏡',
+    icon: 'house',
     lessons: [
       {
         id: 'feelings-band-3-5',
@@ -1356,8 +1356,8 @@ export const topics = catalogSchema.parse([
         demo: 'I miss my friend. I feel lonely. I tell a grown-up and ask for a hug.',
         question: 'How do I feel?',
         choices: [
-          ['😔', 'Lonely'],
-          ['😄', 'Excited'],
+          ['icon-sad-face', 'Lonely'],
+          ['happy-face', 'Excited'],
         ],
         answer: 0,
         practice: 'Draw a face for how you feel. Share it with someone you trust.',
@@ -1370,8 +1370,8 @@ export const topics = catalogSchema.parse([
         demo: 'I wait for a grown-up before going near water. They watch me and stay close enough to reach me.',
         question: 'Who must be close enough to reach you?',
         choices: [
-          ['🧑', 'A grown-up'],
-          ['🧸', 'A teddy bear'],
+          ['person', 'A grown-up'],
+          ['teddy-bear', 'A teddy bear'],
         ],
         answer: 0,
         practice: 'Stay on dry land. Ask a grown-up to show you how close they can stay.',
@@ -1383,8 +1383,8 @@ export const topics = catalogSchema.parse([
         demo: 'I want a turn. I ask, "May I have a turn, please?" Then I wait for an answer.',
         question: 'What do I do after asking?',
         choices: [
-          ['✋', 'Ask again'],
-          ['⏸️', 'Wait'],
+          ['hand', 'Ask again'],
+          ['icon-pause', 'Wait'],
         ],
         answer: 1,
         practice: 'Practice asking for a turn with a grown-up. Give them time to answer.',
@@ -1397,8 +1397,8 @@ export const topics = catalogSchema.parse([
         demo: 'In a home fire, get out right away. Go to your family meeting place outside. Stay outside.',
         question: 'Where do you wait for your family?',
         choices: [
-          ['🌳', 'At the meeting place outside'],
-          ['🛏️', 'In bed'],
+          ['tree', 'At the meeting place outside'],
+          ['bed', 'In bed'],
         ],
         answer: 0,
         practice: 'Ask a grown-up to show you two ways out of each room. Practice meeting outside together.',
@@ -1411,8 +1411,8 @@ export const topics = catalogSchema.parse([
         demo: 'A stranger asks me to help find a puppy. I say no, move away and tell my trusted grown-up. I check first even with people I know.',
         question: 'Who do you check with before going anywhere?',
         choices: [
-          ['🐶', 'The puppy'],
-          ['🧑', 'My trusted grown-up'],
+          ['dog', 'The puppy'],
+          ['person', 'My trusted grown-up'],
         ],
         answer: 1,
         practice: 'Name two trusted adults. With one of them, practice saying no and getting help.',
@@ -1425,8 +1425,8 @@ export const topics = catalogSchema.parse([
         demo: 'My dog has fresh water and a quiet bed. When the dog sleeps or eats, I give it space.',
         question: 'What does a sleeping dog need?',
         choices: [
-          ['⚽', 'A game'],
-          ['💤', 'Quiet space'],
+          ['soccer-ball', 'A game'],
+          ['sleeping-face', 'Quiet space'],
         ],
         answer: 1,
         practice: 'Make a care plan for a pretend dog. Draw where it eats, drinks and rests.',
@@ -1440,8 +1440,8 @@ export const topics = catalogSchema.parse([
         demo: 'For emergencies, call nine one one in the United States or one one two in the European Union. Say where you are and what happened. Follow instructions.',
         question: 'Which situation needs an emergency call?',
         choices: [
-          ['🔥', 'A house on fire'],
-          ['🧸', 'A lost toy'],
+          ['fire', 'A house on fire'],
+          ['teddy-bear', 'A lost toy'],
         ],
         answer: 0,
         practice:
@@ -1454,8 +1454,8 @@ export const topics = catalogSchema.parse([
         demo: 'I thank my friend for listening to my lines. Practicing together helped me feel prepared.',
         question: 'Which detail tells my friend how they helped?',
         choices: [
-          ['👂', 'Listening to my lines'],
-          ['📅', 'The day of the show'],
+          ['ear', 'Listening to my lines'],
+          ['calendar', 'The day of the show'],
         ],
         answer: 0,
         practice: 'Write or say a thank you. Name what someone did and why it mattered to you.',

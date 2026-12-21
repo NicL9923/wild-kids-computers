@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { Scope } from '../../../core/activityKit/scope.ts';
 import type { Band } from '../../../core/bands.ts';
 import type { Color } from '../../../core/paint/color.ts';
+import type { PaintDocument } from '../../../core/paint/document.ts';
 import type { Surface } from '../../../core/paint/surface.ts';
 import {
   EFFECT_GROUPS,
@@ -17,7 +19,7 @@ import type { ColoringPage } from '../coloringPage.ts';
 import { strings as effectNames } from '../effects/strings.ts';
 import { strings } from '../strings.ts';
 import { EmojiPicture, StudioButton } from './controls.tsx';
-import { effectPreview, effectPreviewBase, shapePreview, tipPreview } from './previews.ts';
+import { effectPreview, effectPreviewBase, effectUsesColor, shapePreview, tipPreview } from './previews.ts';
 import { SHAPE_NAMES, effectName, isYoungest, tipName } from './studioOptions.ts';
 import { SurfaceImage } from './SurfaceImage.tsx';
 
@@ -139,10 +141,26 @@ export function StampPanel({
   );
 }
 
+/** How many static effect previews compute per animation frame so opening stays responsive. */
+export const EFFECT_PREVIEW_BATCH_SIZE = 6;
+
+const EMPTY_PREVIEWS: ReadonlyMap<string, Surface> = new Map();
+
+interface EffectPreviewState {
+  readonly paint: Surface;
+  readonly mask: Surface | null;
+  readonly version: number;
+  readonly base: Surface;
+  readonly effects: readonly PaintEffect[];
+  readonly previews: ReadonlyMap<string, Surface>;
+}
+
 export function EffectPanel({
   band,
   effects,
-  picture,
+  doc,
+  version,
+  scope,
   color,
   chosen,
   onPick,
@@ -150,19 +168,73 @@ export function EffectPanel({
 }: {
   band: Band;
   effects: readonly PaintEffect[];
-  /** The child's picture right now, so each preview shows what the effect does to it. */
-  picture: Surface;
+  /** The child's picture right now, including any coloring-page mask. */
+  doc: PaintDocument;
+  /** Increments whenever the mutable paint surface changes, such as after undo or start over. */
+  version: number;
+  /** Owns the frame callbacks that fill non-color previews progressively. */
+  scope: Scope;
   color: Color;
   chosen: string | null;
   onPick: (effect: PaintEffect) => void;
   onClose: () => void;
 }) {
-  const previews = useMemo(() => {
-    const base = effectPreviewBase(picture);
-    return new Map(effects.map((effect) => [effect.id, effectPreview(effect, base, color)]));
-  }, [effects, picture, color]);
+  const colorEffects = useMemo(() => effects.filter(effectUsesColor), [effects]);
+  const staticEffects = useMemo(() => effects.filter((effect) => !effectUsesColor(effect)), [effects]);
+  const [previewState, setPreviewState] = useState<EffectPreviewState | null>(null);
+  const paint = doc.paint;
+  const mask = doc.mask;
+
+  useEffect(() => {
+    let cancelled = false;
+    let index = 0;
+    let base: Surface | null = null;
+    const computed = new Map<string, Surface>();
+    let cancelFrame: (() => void) | null = null;
+
+    const step = (): void => {
+      if (cancelled || scope.disposed) return;
+      if (base === null) {
+        base = effectPreviewBase(paint, undefined, undefined, mask);
+        setPreviewState({ paint, mask, version, base, effects: staticEffects, previews: EMPTY_PREVIEWS });
+        cancelFrame = staticEffects.length > 0 ? scope.requestFrame(step) : null;
+        return;
+      }
+      const end = Math.min(index + EFFECT_PREVIEW_BATCH_SIZE, staticEffects.length);
+      for (; index < end; index++) {
+        const effect = staticEffects[index];
+        if (effect !== undefined) computed.set(effect.id, effectPreview(effect, base));
+      }
+      setPreviewState({ paint, mask, version, base, effects: staticEffects, previews: new Map(computed) });
+      cancelFrame = index < staticEffects.length ? scope.requestFrame(step) : null;
+    };
+
+    cancelFrame = scope.requestFrame(step);
+    return () => {
+      cancelled = true;
+      cancelFrame?.();
+    };
+  }, [paint, mask, version, scope, staticEffects]);
+
+  const current =
+    previewState !== null &&
+    previewState.paint === paint &&
+    previewState.mask === mask &&
+    previewState.version === version &&
+    previewState.effects === staticEffects
+      ? previewState
+      : null;
+  const base = current?.base ?? null;
+  const colorPreviews = useMemo(
+    () =>
+      base === null
+        ? EMPTY_PREVIEWS
+        : new Map(colorEffects.map((effect) => [effect.id, effectPreview(effect, base, color)])),
+    [colorEffects, base, color],
+  );
+  const staticPreviews = current?.previews ?? EMPTY_PREVIEWS;
   const tile = (effect: PaintEffect) => {
-    const preview = previews.get(effect.id);
+    const preview = colorPreviews.get(effect.id) ?? staticPreviews.get(effect.id);
     return (
       <StudioButton
         key={effect.id}

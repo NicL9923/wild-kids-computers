@@ -25,6 +25,16 @@ function shareInside(inner: DOMRect, outer: DOMRect): number {
   return area === 0 ? 0 : (width * height) / area;
 }
 
+/** Direction from the viewport center to the target center along the dominant axis, or null before layout. */
+function directionTo(inner: DOMRect, outer: DOMRect): Direction | null {
+  if (outer.width === 0 || outer.height === 0 || inner.width === 0 || inner.height === 0) return null;
+  const dx = inner.left + inner.width / 2 - (outer.left + outer.width / 2);
+  const dy = inner.top + inner.height / 2 - (outer.top + outer.height / 2);
+  if (dx === 0 && dy === 0) return null;
+  if (Math.abs(dx) >= Math.abs(dy)) return dx > 0 ? 'right' : 'left';
+  return dy > 0 ? 'down' : 'up';
+}
+
 /**
  * A window onto a scene several screens big. The window scrolls the usual ways: two fingers on a
  * trackpad, the mouse wheel (with Shift for sideways), its scroll bars, or the arrow keys when
@@ -37,10 +47,14 @@ function shareInside(inner: DOMRect, outer: DOMRect): number {
 export default function TrackpadMovesActivity({ level, kit }: ActivityProps<TrackpadLevel>) {
   const [index, setIndex] = useState(0);
   const [seen, setSeen] = useState(false);
+  const [direction, setDirection] = useState<Direction | null>(null);
   const [tapped, setTapped] = useState<ReadonlySet<string>>(new Set());
   const viewport = useRef<HTMLElement>(null);
   const thing = useRef<HTMLButtonElement>(null);
-  const live = useRef({ seen });
+  const live = useRef<{ seen: boolean; direction: Direction | null }>({
+    seen,
+    direction: level.finds[0]?.direction ?? null,
+  });
   const find = level.finds[index];
   const finished = tapped.size === level.finds.length;
 
@@ -56,6 +70,7 @@ export default function TrackpadMovesActivity({ level, kit }: ActivityProps<Trac
   // the shell still speaks the main instruction, unless the find is already in view below.
   useEffect(() => {
     if (find === undefined) return;
+    live.current = { ...live.current, direction: find.direction };
     kit.setInstruction([SAY_SCROLL[find.direction], emojiNames[find.kind]], { speak: index > 0 });
   }, [kit, find, index]);
 
@@ -63,12 +78,20 @@ export default function TrackpadMovesActivity({ level, kit }: ActivityProps<Trac
     const outer = viewport.current?.getBoundingClientRect();
     const inner = thing.current?.getBoundingClientRect();
     if (outer === undefined || inner === undefined || live.current.seen) return;
-    if (shareInside(inner, outer) < SEEN_SHARE) return;
-    live.current = { seen: true };
-    setSeen(true);
-    kit.play('sparkle');
-    kit.setInstruction(strings.tapIt);
-  }, [kit]);
+    if (shareInside(inner, outer) >= SEEN_SHARE) {
+      live.current = { ...live.current, seen: true };
+      setSeen(true);
+      kit.play('sparkle');
+      kit.setInstruction(strings.tapIt);
+      return;
+    }
+    const nextDirection = directionTo(inner, outer);
+    setDirection(nextDirection);
+    if (find !== undefined && nextDirection !== null && nextDirection !== live.current.direction) {
+      live.current = { ...live.current, direction: nextDirection };
+      kit.setInstruction([SAY_SCROLL[nextDirection], emojiNames[find.kind]], { speak: false });
+    }
+  }, [find, kit]);
 
   // A find may already be in view when it is named, after a short scroll past the last one.
   useEffect(() => {
@@ -84,9 +107,11 @@ export default function TrackpadMovesActivity({ level, kit }: ActivityProps<Trac
       kit.scope.setTimeout(() => kit.roundComplete(), LAST_TAP_MS);
       return;
     }
-    live.current = { seen: false };
+    const nextFind = level.finds[index + 1];
+    live.current = { seen: false, direction: nextFind?.direction ?? null };
     setIndex(index + 1);
     setSeen(false);
+    setDirection(null);
   }
 
   const sceneWidth = level.columns * SCREEN.width;
@@ -96,7 +121,8 @@ export default function TrackpadMovesActivity({ level, kit }: ActivityProps<Trac
     top: `${String((y / sceneHeight) * 100)}%`,
     width: `${String((size / sceneWidth) * 100)}%`,
   });
-  const gesture = find === undefined || seen || finished ? 'tap' : find.direction;
+  const liveDirection = find === undefined ? undefined : (direction ?? find.direction);
+  const gesture = liveDirection === undefined || seen || finished ? 'tap' : liveDirection;
 
   return (
     <div className='trackpad-stage' data-find={index} data-seen={seen} data-finished={finished}>

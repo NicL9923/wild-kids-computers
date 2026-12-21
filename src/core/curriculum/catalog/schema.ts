@@ -2,10 +2,13 @@ import { z } from 'zod';
 import { BANDS } from '../../bands.ts';
 import { isSafeId } from '../../platform/names.ts';
 import { CONTENT_RULES, type ContentRuleId } from '../../strings/contentRules.ts';
+import { isCatalogIconId, type CatalogIconId } from './icons.ts';
 
 const id = z.string().refine(isSafeId, 'Expected a kebab-case ID');
 const text = z.string().trim().min(1);
-const icon = z.string().regex(/^\p{RGI_Emoji}$/v, 'Expected one emoji');
+const icon = z
+  .string()
+  .refine((value): value is CatalogIconId => isCatalogIconId(value), 'Expected a bundled emoji or glyph ID');
 const choices = z.array(z.tuple([icon, text])).min(2);
 const contentRule = z
   .string()

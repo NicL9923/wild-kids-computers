@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { type ESTree, parseSync, Visitor } from 'vite';
 
 /**
  * Repository rules that Oxlint cannot express. tools/sourceRules.test.ts runs them over the
@@ -17,11 +18,35 @@ export interface Finding {
   detail: string;
 }
 
-const IMPORT_SPECIFIER =
-  /\b(?:import|export)\s[^;'"]*?\bfrom\s*['"]([^'"]+)['"]|\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)|\bimport\s+['"]([^'"]+)['"]/g;
+function staticTemplateValue(node: ESTree.TemplateLiteral): string | null {
+  if (node.expressions.length > 0) return null;
+  const quasi = node.quasis[0];
+  return quasi?.value.cooked ?? quasi?.value.raw ?? null;
+}
 
-export function importSpecifiers(text: string): string[] {
-  return [...text.matchAll(IMPORT_SPECIFIER)].map((m) => m[1] ?? m[2] ?? m[3] ?? '').filter(Boolean);
+export function importSpecifiers(text: string, filePath = 'source.tsx'): string[] {
+  const { program } = parseSync(filePath, text);
+  const specifiers: string[] = [];
+  new Visitor({
+    ImportDeclaration(node) {
+      specifiers.push(node.source.value);
+    },
+    ExportNamedDeclaration(node) {
+      if (node.source !== null && node.source !== undefined) specifiers.push(node.source.value);
+    },
+    ExportAllDeclaration(node) {
+      specifiers.push(node.source.value);
+    },
+    ImportExpression(node) {
+      if (node.source.type === 'Literal' && typeof node.source.value === 'string') {
+        specifiers.push(node.source.value);
+      } else if (node.source.type === 'TemplateLiteral') {
+        const value = staticTemplateValue(node.source);
+        if (value !== null) specifiers.push(value);
+      }
+    },
+  }).visit(program);
+  return specifiers;
 }
 
 /**
@@ -33,7 +58,7 @@ export function findCoreImportEscapes(files: readonly SourceFile[]): Finding[] {
   const findings: Finding[] = [];
   for (const file of files) {
     if (!file.path.startsWith('src/core/')) continue;
-    for (const specifier of importSpecifiers(file.text)) {
+    for (const specifier of importSpecifiers(file.text, file.path)) {
       if (specifier.startsWith('/')) {
         findings.push({ path: file.path, detail: `root-absolute import "${specifier}"` });
         continue;
@@ -51,7 +76,7 @@ export function findCoreImportEscapes(files: readonly SourceFile[]): Finding[] {
 // Attributes whose text a person reads or hears. Oxlint's react/jsx-no-literals covers text
 // children and string expressions. It cannot single out these attributes without also banning
 // className strings, so this scan covers them.
-const USER_FACING_ATTRIBUTES = [
+const USER_FACING_ATTRIBUTES = new Set([
   'aria-label',
   'aria-description',
   'aria-roledescription',
@@ -61,28 +86,107 @@ const USER_FACING_ATTRIBUTES = [
   'title',
   'placeholder',
   'label',
-];
+]);
 
-const ATTRIBUTE_LITERAL = new RegExp(
-  `(?<![\\w-])(${USER_FACING_ATTRIBUTES.join('|')})\\s*=\\s*(?:\\{\\s*)?(["'\`])(.*?)\\2`,
-  'g',
-);
+function collectAttributeLiterals(
+  node: ESTree.Node,
+  text: string,
+  attribute: string,
+  filePath: string,
+  findings: Finding[],
+): void {
+  switch (node.type) {
+    case 'Literal': {
+      if (typeof node.value === 'string' && node.value.trim() !== '') {
+        findings.push({
+          path: filePath,
+          detail: `${attribute} is a string literal: ${text.slice(node.start, node.end)}`,
+        });
+      }
+      return;
+    }
+    case 'TemplateLiteral': {
+      const staticText = node.quasis.map((q) => q.value.cooked ?? q.value.raw).join('');
+      if (staticText.trim() !== '') {
+        findings.push({
+          path: filePath,
+          detail: `${attribute} is a template literal: ${text.slice(node.start, node.end)}`,
+        });
+        return;
+      }
+      for (const expression of node.expressions) {
+        collectAttributeLiterals(expression, text, attribute, filePath, findings);
+      }
+      return;
+    }
+    case 'JSXExpressionContainer':
+    case 'ParenthesizedExpression':
+    case 'TSAsExpression':
+    case 'TSSatisfiesExpression':
+    case 'TSNonNullExpression':
+    case 'TSTypeAssertion':
+    case 'ChainExpression': {
+      collectAttributeLiterals(node.expression, text, attribute, filePath, findings);
+      return;
+    }
+    case 'ConditionalExpression': {
+      collectAttributeLiterals(node.consequent, text, attribute, filePath, findings);
+      collectAttributeLiterals(node.alternate, text, attribute, filePath, findings);
+      return;
+    }
+    case 'LogicalExpression': {
+      collectAttributeLiterals(node.left, text, attribute, filePath, findings);
+      collectAttributeLiterals(node.right, text, attribute, filePath, findings);
+      return;
+    }
+    case 'BinaryExpression': {
+      if (node.operator === '+') {
+        collectAttributeLiterals(node.left, text, attribute, filePath, findings);
+        collectAttributeLiterals(node.right, text, attribute, filePath, findings);
+      }
+      return;
+    }
+    case 'CallExpression': {
+      for (const argument of node.arguments) {
+        if (argument.type !== 'SpreadElement') {
+          collectAttributeLiterals(argument, text, attribute, filePath, findings);
+        }
+      }
+      return;
+    }
+    case 'SequenceExpression': {
+      const last = node.expressions.at(-1);
+      if (last !== undefined) collectAttributeLiterals(last, text, attribute, filePath, findings);
+      return;
+    }
+    default:
+      return;
+  }
+}
 
-/** User-facing JSX attributes set to a non-empty string literal in non-test .tsx files. */
+/** User-facing JSX attributes set to a non-empty string or template literal in non-test .tsx files. */
 export function findJsxAttributeLiterals(files: readonly SourceFile[]): Finding[] {
   const findings: Finding[] = [];
   for (const file of files) {
     if (!file.path.endsWith('.tsx') || file.path.endsWith('.test.tsx')) continue;
-    for (const match of file.text.matchAll(ATTRIBUTE_LITERAL)) {
-      if ((match[3] ?? '').trim() === '') continue;
-      findings.push({ path: file.path, detail: `${match[1]} is a string literal: ${match[0]}` });
-    }
+    const { program } = parseSync(file.path, file.text);
+    new Visitor({
+      JSXAttribute(node) {
+        if (node.name.type !== 'JSXIdentifier' || !USER_FACING_ATTRIBUTES.has(node.name.name)) return;
+        if (node.value === null) return;
+        collectAttributeLiterals(node.value, file.text, node.name.name, file.path, findings);
+      },
+    }).visit(program);
   }
   return findings;
 }
 
-/** The files that own route paths. Every other file imports their constants. */
-export const ROUTE_OWNERS = ['src/app/paths.ts', 'src/activityShell/paths.ts', 'src/features/paint-studio/paths.ts'];
+const ROUTE_OWNER_PATTERN = /^src\/(?:.*\/)?paths\.ts$/;
+
+/** True when a file matches the route-owner convention (`src/**\/paths.ts`). */
+export function isRouteOwner(filePath: string): boolean {
+  return ROUTE_OWNER_PATTERN.test(filePath);
+}
 
 // A string or template literal that starts with a path, with or without the hash router's "#".
 const PATH_LITERAL = /(["'`])#?(\/[a-z][\w-]*)(?=[/?$"'`])/g;
@@ -98,11 +202,11 @@ function withoutComments(text: string): string {
  * tests import the constants too.
  */
 export function findRouteLiterals(files: readonly SourceFile[]): Finding[] {
-  const owners = files.filter((file) => ROUTE_OWNERS.includes(file.path));
+  const owners = files.filter((file) => isRouteOwner(file.path));
   const roots = new Set(owners.flatMap((file) => [...file.text.matchAll(PATH_LITERAL)].map((m) => m[2] ?? '')));
   const findings: Finding[] = [];
   for (const file of files) {
-    if (ROUTE_OWNERS.includes(file.path)) continue;
+    if (isRouteOwner(file.path)) continue;
     if (file.path.startsWith('src/') && /\.test\.tsx?$/.test(file.path)) continue;
     for (const match of withoutComments(file.text).matchAll(PATH_LITERAL)) {
       if (roots.has(match[2] ?? '')) {

@@ -9,7 +9,14 @@ import { BANDS } from '../core/bands.ts';
 import { defineStrings } from '../core/strings/defineStrings.ts';
 import { activitiesFor, activityById, allActivityModules, collectActivities } from './activities.ts';
 import { activityArtIds } from './activityArt.ts';
-import { checkActivity, findTaughtPointerHandlers, orphanSpecs, type SourceText } from './testing/activityChecks.ts';
+import { allStrings, spokenStrings } from './strings.ts';
+import {
+  checkActivity,
+  checkActivityLoad,
+  findTaughtPointerHandlers,
+  orphanSpecs,
+  type SourceText,
+} from './testing/activityChecks.ts';
 import { collectSpecs, type ListedSpec } from './testing/clickToPlace.ts';
 
 /**
@@ -101,6 +108,43 @@ describe('every activity', () => {
         allActivityModules.map((module) => module.definition.id),
       ),
     ).toEqual([]);
+  });
+
+  it('registers its title, goal, and spoken handles in the string registry', () => {
+    const allById = new Map(allStrings.map((handle) => [handle.id, handle]));
+    const spokenById = new Map(spokenStrings.map((handle) => [handle.id, handle]));
+    const missing: string[] = [];
+    for (const { definition } of allActivityModules) {
+      for (const [label, handle] of [
+        ['title', definition.title],
+        ['goal', definition.goal],
+      ] as const) {
+        const registered = allById.get(handle.id);
+        if (registered === undefined || registered.text !== handle.text) {
+          missing.push(`${definition.id}: ${label} (${handle.id}) is not in allStrings`);
+        }
+      }
+      for (const handle of definition.spoken) {
+        const registered = allById.get(handle.id);
+        if (registered === undefined || registered.text !== handle.text) {
+          missing.push(`${definition.id}: spoken (${handle.id}) is not in allStrings`);
+        }
+        if (!spokenById.has(handle.id)) {
+          missing.push(`${definition.id}: spoken (${handle.id}) is not in spokenStrings`);
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it('points every activity load() at an existing module with a default export', () => {
+    const problems = allActivityModules.flatMap((module) => {
+      const activityPath = module.path.replace(/^\//, '');
+      const activityFile = readSource(activityPath);
+      if (activityFile === null) return [`${module.definition.id}: activity.ts could not be read.`];
+      return checkActivityLoad(module.definition.id, activityFile, readSource);
+    });
+    expect(problems).toEqual([]);
   });
 });
 

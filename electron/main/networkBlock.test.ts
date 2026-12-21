@@ -14,7 +14,7 @@ const dev: NetworkPolicy = { devServer: new URL('http://127.0.0.1:5173/') };
 describe('isAllowedRequestUrl', () => {
   it.each([
     ['the bundle', 'app://bundle/assets/index.js', packaged],
-    ['DevTools', 'devtools://devtools/bundled/inspector.html', packaged],
+    ['DevTools in a dev run', 'devtools://devtools/bundled/inspector.html', dev],
     ['a data URL', 'data:image/png;base64,AAAA', packaged],
     ['a blob the bundle made', 'blob:app://bundle/0f8fad5b-d9cb-469f-a165-70867728950e', packaged],
     ['the dev server in a dev run', 'http://127.0.0.1:5173/src/main.tsx', dev],
@@ -26,6 +26,7 @@ describe('isAllowedRequestUrl', () => {
 
   it.each([
     ['another app:// host', 'app://evil/index.html', packaged],
+    ['DevTools in a packaged run', 'devtools://devtools/bundled/inspector.html', packaged],
     ['an outside site', 'https://example.com/', packaged],
     ['the dev server port in a packaged run', 'http://127.0.0.1:5173/', packaged],
     ['another port in a dev run', 'http://127.0.0.1:5174/', dev],

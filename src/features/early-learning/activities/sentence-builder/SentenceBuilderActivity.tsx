@@ -1,6 +1,7 @@
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t } from '../../../../core/strings/defineStrings.ts';
+import { numberHandle } from '../../../../core/strings/shared/index.ts';
 import { useRoundInstruction } from '../../reading/useRoundInstruction.ts';
 import { slotId, useSlotRound } from '../../reading/useSlotRound.ts';
 import type { SentenceBuilderLevel } from './level.ts';
@@ -23,6 +24,7 @@ export default function SentenceBuilderActivity({ level, kit }: ActivityProps<Se
     onPlaced: NOTHING_TO_SAY,
     onDone: [sentence],
     onMiss: NOTHING_TO_SAY,
+    targetName: (index) => numberHandle(index + 1),
   });
   const placed = new Set(filled);
 

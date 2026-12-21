@@ -82,7 +82,9 @@ export const STEPS = [
     history: [],
     saved: true,
     done: (state) =>
-      Math.min(state.anchor, state.caret) === 0 && Math.max(state.anchor, state.caret) === state.text.length,
+      state.text.length > 0 &&
+      Math.min(state.anchor, state.caret) === 0 &&
+      Math.max(state.anchor, state.caret) === state.text.length,
   },
   {
     id: 'copy',

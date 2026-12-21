@@ -10,11 +10,12 @@ import { defineTool } from '../../types.ts';
 export default defineTool({
   id: 'text',
   order: 6,
-  stroke: (ctx) =>
-    previewStroke(ctx, (_from, at) => {
-      const text = ctx.settings.text;
+  stroke: (ctx) => {
+    const text = ctx.settings.text;
+    const { size, color } = ctx.settings;
+    return previewStroke(ctx, (_from, at) => {
       if (text === undefined || text.content === '') return EMPTY_RECT;
-      const { size } = ctx.settings;
-      return drawPath(ctx, textPath(text.font, text.content, size, at.x, at.y - size / 2), ctx.settings.color);
-    }),
+      return drawPath(ctx, textPath(text.font, text.content, size, at.x, at.y - size / 2), color);
+    });
+  },
 });

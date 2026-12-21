@@ -121,17 +121,29 @@ export function sampleScene(width: number, height: number): Surface {
 /** Below this share of painted pixels, previews use the sample scene instead of the picture. */
 const NEARLY_BLANK = 0.12;
 
+/** Stroke effects that read `ctx.settings.color`. Tested against all registered effects. */
+const COLOR_DEPENDENT_EFFECTS = new Set(['colorGlass']);
+
+/** Whether changing the chosen color changes this effect's preview. */
+export function effectUsesColor(effect: PaintEffect): boolean {
+  return COLOR_DEPENDENT_EFFECTS.has(effect.id);
+}
+
 /**
  * The starting point for effect previews: the child's own picture, small, once there is enough on
- * it to show an effect, and a sample scene before that.
+ * it to show an effect, and a sample scene before that. Includes a coloring-page mask when given;
+ * a visible mask counts as a real picture even when its lines cover less than NEARLY_BLANK.
  */
-export function effectPreviewBase(picture: Surface, width = 128, height = 80): Surface {
-  const small = thumbnail(picture, width, height);
+export function effectPreviewBase(picture: Surface, width = 128, height = 80, mask: Surface | null = null): Surface {
+  const source =
+    mask === null ? picture : flattenDocument({ width: picture.width, height: picture.height, paint: picture, mask });
+  const small = thumbnail(source, width, height);
   let painted = 0;
   for (let i = 0; i < small.data.length; i += 4) {
     if ((small.data[i] ?? 0) < 245 || (small.data[i + 1] ?? 0) < 245 || (small.data[i + 2] ?? 0) < 245) painted++;
   }
-  return painted / (width * height) < NEARLY_BLANK ? sampleScene(width, height) : small;
+  const hasVisibleContent = mask !== null ? painted > 0 : painted / (width * height) >= NEARLY_BLANK;
+  return hasVisibleContent ? small : sampleScene(width, height);
 }
 
 /** What an effect does to the picture: the whole picture at once, or one stroke across it. */

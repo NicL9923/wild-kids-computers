@@ -148,4 +148,52 @@ describe('kiosk close request', () => {
     submit();
     await waitFor(() => expect(windowCalls).toEqual(['acknowledge', 'acknowledge', 'quit']));
   });
+
+  it('queues a quit request behind a different open gate reason instead of authorizing quit under its title', async () => {
+    const { requestClose, windowCalls } = await renderShell('/parent', { documents: savedProfiles([FOX], FOX.id) });
+    await gate();
+
+    act(() => requestClose());
+    expect(windowCalls).toEqual(['acknowledge']);
+    // The parent corner gate stays on screen; quit must not share its approval.
+    expect(screen.getByRole('dialog', { name: strings['title-parent-corner'].text })).toBeTruthy();
+
+    type(strings.wordLabel.text, wordGateAnswer());
+    submit();
+
+    // The queued quit prompt opens next (hiding the background heading behind its modal),
+    // and quit has not resolved yet under parent-corner's approval.
+    const quitDialog = await screen.findByRole('dialog', { name: strings['title-quit'].text });
+    expect(quitDialog).toBeTruthy();
+    expect(windowCalls).toEqual(['acknowledge']);
+    // The queued quit prompt starts fresh with an empty answer field.
+    expect(answerField(strings.wordLabel.text)).toHaveProperty('value', '');
+
+    type(strings.wordLabel.text, wordGateAnswer());
+    submit();
+    await waitFor(() => expect(windowCalls).toEqual(['acknowledge', 'quit']));
+    // The parent corner itself did resolve true and is now reachable once the modal closes.
+    await screen.findByRole('heading', { level: 1, name: parentCornerStrings.title.text });
+  });
+
+  it('deduplicates concurrent requests with the same reason while active or queued', async () => {
+    const { requestClose, windowCalls } = await renderShell('/parent', { documents: savedProfiles([FOX], FOX.id) });
+    await gate();
+
+    act(() => {
+      requestClose();
+      requestClose();
+    });
+    await waitFor(() => expect(windowCalls).toEqual(['acknowledge', 'acknowledge']));
+
+    type(strings.wordLabel.text, wordGateAnswer());
+    submit();
+
+    await screen.findByRole('dialog', { name: strings['title-quit'].text });
+    expect(windowCalls).toEqual(['acknowledge', 'acknowledge']);
+    type(strings.wordLabel.text, wordGateAnswer());
+    submit();
+    await waitFor(() => expect(windowCalls).toEqual(['acknowledge', 'acknowledge', 'quit']));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });

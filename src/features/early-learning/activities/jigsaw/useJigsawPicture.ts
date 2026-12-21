@@ -15,13 +15,16 @@ export type JigsawPicture =
 async function pixelsOf(bytes: Uint8Array): Promise<{ data: Uint8ClampedArray; width: number; height: number } | null> {
   try {
     const bitmap = await createImageBitmap(new Blob([bytes.slice()], { type: 'image/png' }));
-    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-    const context = canvas.getContext('2d');
-    if (context === null) return null;
-    context.drawImage(bitmap, 0, 0);
-    bitmap.close();
-    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
-    return { data, width: canvas.width, height: canvas.height };
+    try {
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const context = canvas.getContext('2d');
+      if (context === null) return null;
+      context.drawImage(bitmap, 0, 0);
+      const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+      return { data, width: canvas.width, height: canvas.height };
+    } finally {
+      bitmap.close();
+    }
   } catch {
     return null;
   }
@@ -37,22 +40,30 @@ export const JIGSAW_PICTURE_DEADLINE_MS = 5_000;
 /** Real time: a test that pins the kit clock cannot stop the deadline. */
 const realTime = systemScheduler();
 
-/** The painting at that fraction of the gallery as PNG bytes, or null when none is fit to cut. */
+/** A fit painting from the gallery as PNG bytes, starting at that fraction, or null when none is fit to cut. */
 async function galleryPainting(
   pictures: Pick<ActivityKit<unknown>, 'pictures'>['pictures'],
   pick: number,
   level: JigsawLevel,
+  isCurrent: () => boolean,
 ): Promise<Uint8Array | null> {
   const listed = await pictures.list('gallery');
-  if (!listed.ok || listed.value.length === 0) return null;
-  const chosen = listed.value[Math.floor(pick * listed.value.length)];
-  if (chosen === undefined) return null;
-  const thumbnail = await pictures.read(chosen.id, 'thumbnail');
-  const pixels = thumbnail.ok ? await pixelsOf(thumbnail.value) : null;
-  if (pixels === null || !fitForPieces(pixels.data, pixels.width, pixels.height, level.columns, level.rows))
-    return null;
-  const full = await pictures.read(chosen.id, 'picture');
-  return full.ok ? full.value : null;
+  if (!isCurrent() || !listed.ok || listed.value.length === 0) return null;
+  const start = Math.floor(pick * listed.value.length);
+  for (let offset = 0; offset < listed.value.length; offset += 1) {
+    if (!isCurrent()) return null;
+    const chosen = listed.value[(start + offset) % listed.value.length];
+    if (chosen === undefined) continue;
+    const thumbnail = await pictures.read(chosen.id, 'thumbnail');
+    if (!isCurrent()) return null;
+    const pixels = thumbnail.ok ? await pixelsOf(thumbnail.value) : null;
+    if (!isCurrent()) return null;
+    if (pixels === null || !fitForPieces(pixels.data, pixels.width, pixels.height, level.columns, level.rows)) continue;
+    const full = await pictures.read(chosen.id, 'picture');
+    if (!isCurrent()) return null;
+    if (full.ok) return full.value;
+  }
+  return null;
 }
 
 /**
@@ -74,6 +85,7 @@ export function useJigsawPicture(
     const pick = level.gallery;
     if (pick === null) return undefined;
     let current = true;
+    let active = true;
     let url: string | null = null;
     const fallback = () => {
       if (current) setPicture({ status: 'ready', source: { kind: 'scene', scene: level.scene }, from: 'scene' });
@@ -82,12 +94,13 @@ export function useJigsawPicture(
       let bytes: Uint8Array | null;
       try {
         bytes = await withDeadline(
-          galleryPainting(pictures, pick, level),
+          galleryPainting(pictures, pick, level, () => active),
           JIGSAW_PICTURE_DEADLINE_MS,
           timers,
           'The jigsaw picture',
         );
       } catch {
+        active = false;
         bytes = null;
       }
       if (!current) return;
@@ -101,6 +114,7 @@ export function useJigsawPicture(
     void show();
     return () => {
       current = false;
+      active = false;
       if (url !== null) URL.revokeObjectURL(url);
     };
   }, [pictures, level, timers]);

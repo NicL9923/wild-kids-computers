@@ -106,25 +106,94 @@ describe('createScope', () => {
     expect(ran).toEqual(['sound stopped early', 'kept']);
   });
 
-  it('forgets a timeout and a frame once they ran, so dispose does not cancel them again', () => {
+  it('forgets a timeout and a frame once they ran, so dispose or late cancel does not cancel them again', () => {
     const { scheduler, scope } = setup();
-    let cancelledAfterRun = 0;
+    let timeoutCancels = 0;
+    let frameCancels = 0;
     const counting = {
       ...scheduler,
       setTimeout: (callback: () => void, ms: number) => {
         const cancel = scheduler.setTimeout(callback, ms);
         return () => {
-          cancelledAfterRun += 1;
+          timeoutCancels += 1;
+          cancel();
+        };
+      },
+      requestFrame: (callback: (time: number) => void) => {
+        const cancel = scheduler.requestFrame(callback);
+        return () => {
+          frameCancels += 1;
           cancel();
         };
       },
     };
     const tracked = createScope(counting);
-    tracked.setTimeout(() => undefined, 5);
-    scheduler.advance(5);
+    const cancelTimeout = tracked.setTimeout(() => undefined, 5);
+    const cancelFrame = tracked.requestFrame(() => undefined);
+    scheduler.advance(20);
+    cancelTimeout();
+    cancelFrame();
     tracked.dispose();
-    expect(cancelledAfterRun).toBe(0);
+    expect(timeoutCancels).toBe(0);
+    expect(frameCancels).toBe(0);
     scope.dispose();
+  });
+
+  it('suppresses a sibling frame when an earlier frame disposes the scope', () => {
+    const { scheduler } = setup();
+    const callbacks: ((time: number) => void)[] = [];
+    const snapshotting = {
+      ...scheduler,
+      requestFrame: (callback: (time: number) => void) => {
+        callbacks.push(callback);
+        return () => undefined;
+      },
+    };
+    const scope = createScope(snapshotting);
+    const ran: string[] = [];
+    scope.requestFrame(() => {
+      ran.push('a');
+      scope.dispose();
+    });
+    scope.requestFrame(() => {
+      ran.push('b');
+    });
+    for (const callback of callbacks) callback(16);
+    expect(ran).toEqual(['a']);
+  });
+
+  it('suppresses late timeout, interval, and listener callbacks delivered after dispose', () => {
+    const { scheduler } = setup();
+    const timeouts: (() => void)[] = [];
+    const intervals: (() => void)[] = [];
+    let listener: EventListener | undefined;
+    const stubbornScheduler = {
+      ...scheduler,
+      setTimeout: (callback: () => void) => {
+        timeouts.push(callback);
+        return () => undefined;
+      },
+      setInterval: (callback: () => void) => {
+        intervals.push(callback);
+        return () => undefined;
+      },
+    };
+    const stubbornTarget: ListenerTarget = {
+      addEventListener: (_type, fn) => {
+        if (typeof fn === 'function') listener = fn;
+      },
+      removeEventListener: () => undefined,
+    };
+    const scope = createScope(stubbornScheduler);
+    const ran: string[] = [];
+    scope.setTimeout(() => ran.push('timeout'), 10);
+    scope.setInterval(() => ran.push('interval'), 10);
+    scope.listen(stubbornTarget, 'click', () => ran.push('listener'));
+    scope.dispose();
+    for (const cb of timeouts) cb();
+    for (const cb of intervals) cb();
+    listener?.(new Event('click'));
+    expect(ran).toEqual([]);
   });
 
   it('forgets timeouts and frames that ran, so a long round does not pile them up', () => {

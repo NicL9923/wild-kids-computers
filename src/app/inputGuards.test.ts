@@ -164,6 +164,116 @@ describe('paste', () => {
     expect(fire(input, 'paste')).toBe(true);
     expect(input.value).toBe('');
   });
+
+  it.each([
+    {
+      label: 'truncates an append into an input at maxLength',
+      tag: 'input' as const,
+      maxLength: 10,
+      value: 'abcdef',
+      start: 6,
+      end: 6,
+      clip: '12345678',
+      expected: 'abcdef1234',
+      caret: 10,
+      events: [{ inputType: 'insertFromPaste', data: '1234' }],
+    },
+    {
+      label: 'truncates a middle replacement into an input at maxLength',
+      tag: 'input' as const,
+      maxLength: 10,
+      value: 'abcdefghij',
+      start: 2,
+      end: 6,
+      clip: '123456',
+      expected: 'ab1234ghij',
+      caret: 6,
+      events: [{ inputType: 'insertFromPaste', data: '1234' }],
+    },
+    {
+      label: 'truncates an append into a textarea at maxLength',
+      tag: 'textarea' as const,
+      maxLength: 10,
+      value: 'abcdef',
+      start: 6,
+      end: 6,
+      clip: '12345678',
+      expected: 'abcdef1234',
+      caret: 10,
+      events: [{ inputType: 'insertFromPaste', data: '1234' }],
+    },
+    {
+      label: 'truncates a middle replacement into a textarea at maxLength',
+      tag: 'textarea' as const,
+      maxLength: 10,
+      value: 'abcdefghij',
+      start: 2,
+      end: 6,
+      clip: '123456',
+      expected: 'ab1234ghij',
+      caret: 6,
+      events: [{ inputType: 'insertFromPaste', data: '1234' }],
+    },
+    {
+      label: 'ignores a paste with no room left at maxLength',
+      tag: 'input' as const,
+      maxLength: 5,
+      value: 'abcde',
+      start: 5,
+      end: 5,
+      clip: 'xyz',
+      expected: 'abcde',
+      caret: 5,
+      events: [],
+    },
+    {
+      label: 'strips line breaks from an input before clamping to maxLength',
+      tag: 'input' as const,
+      maxLength: 5,
+      value: 'a',
+      start: 1,
+      end: 1,
+      clip: 'b\r\nc\rd\nef',
+      expected: 'abcde',
+      caret: 5,
+      events: [{ inputType: 'insertFromPaste', data: 'bcde' }],
+    },
+    {
+      label: 'ignores pasting only line breaks into an input with no selection',
+      tag: 'input' as const,
+      maxLength: -1,
+      value: 'abc',
+      start: 1,
+      end: 1,
+      clip: '\r\n',
+      expected: 'abc',
+      caret: 1,
+      events: [],
+    },
+    {
+      label: 'preserves newlines in a textarea while clamping to maxLength',
+      tag: 'textarea' as const,
+      maxLength: 8,
+      value: '',
+      start: 0,
+      end: 0,
+      clip: 'hi\nthere!',
+      expected: 'hi\nthere',
+      caret: 8,
+      events: [{ inputType: 'insertFromPaste', data: 'hi\nthere' }],
+    },
+  ])('$label', ({ tag, maxLength, value, start, end, clip, expected, caret, events }) => {
+    clipboard.write({ kind: 'text', text: clip });
+    const control = document.createElement(tag);
+    if (maxLength >= 0) control.maxLength = maxLength;
+    control.value = value;
+    document.body.append(control);
+    control.setSelectionRange(start, end);
+    expect(fire(control, 'paste')).toBe(true);
+    expect(control.value).toBe(expected);
+    expect(control.selectionStart).toBe(caret);
+    expect(inputEvents).toEqual(events);
+  });
 });
 
 describe('drag and drop', () => {

@@ -42,3 +42,95 @@ describe('trackpad moves when scrolls come faster than the screen draws', () => 
     expect(instructions.at(-1)?.ids).toEqual([strings.tapIt.id]);
   });
 });
+
+describe('trackpad moves live scroll direction guidance', () => {
+  it('flips direction upward when the child overshoots past a target', () => {
+    const fake = createFakeKit();
+    const view = render(<TrackpadMovesActivity level={LEVEL} band='band-6-8' kit={fake.kit} />);
+    const scene = view.container.querySelector('.trackpad-window');
+    const target = view.container.querySelector(`[data-thing="${LEVEL.finds[0]?.id ?? ''}"]`);
+    if (scene === null || target === null) throw new Error('Missing scene or target');
+
+    // Before layout (zero-size rects), guidance falls back to the level's static direction.
+    expect(view.container.querySelector('.trackpad-edge-arrow')?.getAttribute('data-direction')).toBe(
+      LEVEL.finds[0]?.direction,
+    );
+
+    // Target is below the viewport -> guide down.
+    placeAt(scene, 0, 0, 1000, 600);
+    placeAt(target, 400, 900, 130, 130);
+    fireEvent.scroll(scene);
+    expect(view.container.querySelector('.trackpad-edge-arrow')?.getAttribute('data-direction')).toBe('down');
+    expect(view.container.querySelector('.trackpad-gesture')?.getAttribute('data-gesture')).toBe('down');
+
+    // Overshot: target is now above the viewport -> guide back up.
+    placeAt(target, 400, -500, 130, 130);
+    fireEvent.scroll(scene);
+    expect(view.container.querySelector('.trackpad-edge-arrow')?.getAttribute('data-direction')).toBe('up');
+    expect(view.container.querySelector('.trackpad-gesture')?.getAttribute('data-gesture')).toBe('up');
+  });
+
+  it('guides back along the dominant axis when scrolling off-axis on a 3x3 grid', () => {
+    const gridLevel = generateLevel(1, 5, 'band-6-8');
+    const first = gridLevel.finds[0];
+    if (first === undefined) throw new Error('Missing first find');
+    const fake = createFakeKit();
+    const view = render(<TrackpadMovesActivity level={gridLevel} band='band-6-8' kit={fake.kit} />);
+    const scene = view.container.querySelector('.trackpad-window');
+    const target = view.container.querySelector(`[data-thing="${first.id}"]`);
+    if (scene === null || target === null) throw new Error('Missing scene or target');
+
+    placeAt(scene, 0, 0, 1000, 600);
+
+    // Horizontal dominant: target is far right and slightly below viewport center (500, 300).
+    placeAt(target, 1200, 400, 130, 130);
+    fireEvent.scroll(scene);
+    expect(view.container.querySelector('.trackpad-edge-arrow')?.getAttribute('data-direction')).toBe('right');
+    expect(view.container.querySelector('.trackpad-gesture')?.getAttribute('data-gesture')).toBe('right');
+
+    // Vertical dominant: target is slightly left and far above viewport center.
+    placeAt(target, 300, -600, 130, 130);
+    fireEvent.scroll(scene);
+    expect(view.container.querySelector('.trackpad-edge-arrow')?.getAttribute('data-direction')).toBe('up');
+    expect(view.container.querySelector('.trackpad-gesture')?.getAttribute('data-gesture')).toBe('up');
+
+    // Tie-break (|dx| === |dy|): horizontal wins -> left.
+    // Viewport center (500, 300), target size 130 -> center offset (-700, 700).
+    placeAt(target, -265, 935, 130, 130);
+    fireEvent.scroll(scene);
+    expect(view.container.querySelector('.trackpad-edge-arrow')?.getAttribute('data-direction')).toBe('left');
+    expect(view.container.querySelector('.trackpad-gesture')?.getAttribute('data-gesture')).toBe('left');
+  });
+
+  it('updates the replay instruction silently when scrolling flips direction, and keeps tapIt once seen', () => {
+    const level = generateLevel(1, 2, 'band-6-8');
+    const first = level.finds[0];
+    if (first === undefined) throw new Error('Expected first find');
+    expect(first.direction).toBe('down');
+    const fake = createFakeKit();
+    const view = render(<TrackpadMovesActivity level={level} band='band-6-8' kit={fake.kit} />);
+    const scene = view.container.querySelector('.trackpad-window');
+    const target = view.container.querySelector(`[data-thing="${first.id}"]`);
+    if (scene === null || target === null) throw new Error('Expected scene and target');
+
+    const instructions = () => fake.calls.filter((call) => call.call === 'instruction');
+
+    placeAt(scene, 0, 0, 1000, 600);
+    // Overshoot past the middle-row target so it now sits above the viewport.
+    placeAt(target, 435, -350, 130, 130);
+    fireEvent.scroll(scene);
+    expect(view.container.querySelector('.trackpad-edge-arrow')?.getAttribute('data-direction')).toBe('up');
+    const lastAfterFlip = instructions().at(-1);
+    expect(lastAfterFlip?.ids[0]).toBe(strings.scrollUp.id);
+    expect(lastAfterFlip?.speak).toBe(false);
+
+    // Bring target into view -> switches to tapIt and keeps it on further scroll.
+    placeAt(target, 435, 235, 130, 130);
+    fireEvent.scroll(scene);
+    expect(instructions().at(-1)?.ids).toEqual([strings.tapIt.id]);
+    const countAfterSeen = instructions().length;
+    placeAt(target, 435, 900, 130, 130);
+    fireEvent.scroll(scene);
+    expect(instructions()).toHaveLength(countAfterSeen);
+  });
+});

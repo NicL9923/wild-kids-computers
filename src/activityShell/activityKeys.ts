@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import type { ActivityKit } from './kit.ts';
+import { isKitResting, type ActivityKit } from './kit.ts';
 
 /**
  * Key presses for activities that teach the keyboard. The activity listens on the whole window,
@@ -53,13 +53,16 @@ export function useActivityKeys(
   options: ActivityKeyOptions = {},
 ): void {
   const handler = useRef(onKey);
+  const currentKit = useRef(kit);
   useLayoutEffect(() => {
     handler.current = onKey;
+    currentKit.current = kit;
   });
   const takeTab = options.takeTab === true;
   useEffect(
     () =>
       kit.scope.listen(window, 'keydown', (event: KeyboardEvent) => {
+        if (isKitResting(currentKit.current)) return;
         if (activityOwnsKey(event, { takeTab })) handler.current(event);
       }),
     [kit.scope, takeTab],

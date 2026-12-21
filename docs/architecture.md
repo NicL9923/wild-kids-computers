@@ -37,7 +37,7 @@ Inline styles are allowed because Radix adds `<style>` tags for scroll locking. 
 
 All of these apply at once. Each has a test.
 
-1. `session.webRequest.onBeforeRequest` cancels every request whose URL is not `app://bundle/...`, `devtools://...`, `blob:` or `data:` created by the app. The dev server origin, including its `ws:` socket, is allowed only in unpackaged dev runs.
+1. `session.webRequest.onBeforeRequest` cancels every request whose URL is not `app://bundle/...`, `blob:` or `data:` created by the app. `devtools://...` and the dev server origin, including its `ws:` socket, are allowed only in unpackaged dev runs.
 2. Chromium switches turn off background networking, component updates, hyperlink auditing pings, and DNS resolution for every host name except the dev server's in a dev run. WebRTC is limited to `disable_non_proxied_udp` through `webContents.setWebRTCIPHandlingPolicy`, because the Chromium switch for it has no effect in Electron 45.
 3. The session uses a proxy that does not exist (`fixed_servers` mode, `<-loopback>` bypass), so a request that slips past the filter fails closed, including one to this machine. Dev runs bypass the proxy for the dev server only.
 4. The spellchecker is off and its dictionary download URL points nowhere.
@@ -126,7 +126,7 @@ export const routes: FeatureRoutes = [
 ];
 ```
 
-Each route path has one owner: `src/app/paths.ts` for the shell's screens, `src/activityShell/paths.ts` for the area and activity screens, and `src/features/paint-studio/paths.ts` for the studio and its gallery. Everything else, end-to-end tests included, imports the constant. `tools/sourceRules.test.ts` fails on a route literal outside its owner.
+Each route path lives in one owner file matching `src/**/paths.ts`. Everything else, end-to-end tests included, imports the constant. `tools/sourceRules.test.ts` discovers those owners and fails on any route literal outside them.
 
 Load each screen with `lazyScreen` from `src/app/lazyScreen.ts`, because the registry imports every routes file at start. Its load has a deadline, and a screen that fails to load or throws shows the router's calm try-again screen, `ScreenNotOpened`. A lint rule bans the bare `lazyRouteComponent` and React's `lazy` elsewhere; the activity shell's own loader in `ActivityRun.tsx` is the one exception. The router keeps hash history. TanStack Router cannot type a tree it finds by file convention, so the router is not registered for path types: a screen parses its own search parameters, as `parseGallerySearch` does, and links take plain strings.
 

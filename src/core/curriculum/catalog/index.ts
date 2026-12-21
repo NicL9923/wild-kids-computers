@@ -1,5 +1,6 @@
 import type { Band } from '../../bands.ts';
 import type { SpokenHandle } from '../../strings/defineStrings.ts';
+import type { CatalogIconId } from './icons.ts';
 import { strings, topics } from './strings.ts';
 
 export interface Lesson {
@@ -8,7 +9,7 @@ export interface Lesson {
   readonly title: SpokenHandle;
   readonly demo: SpokenHandle;
   readonly question: SpokenHandle;
-  readonly choices: readonly { readonly label: SpokenHandle; readonly icon: string }[];
+  readonly choices: readonly { readonly label: SpokenHandle; readonly icon: CatalogIconId }[];
   /** Zero-based index into choices. */
   readonly answer: number;
   readonly practice: SpokenHandle;
@@ -17,7 +18,7 @@ export interface Lesson {
 export interface Topic {
   readonly id: string;
   readonly title: SpokenHandle;
-  readonly icon: string;
+  readonly icon: CatalogIconId;
   readonly lessons: readonly Lesson[];
 }
 

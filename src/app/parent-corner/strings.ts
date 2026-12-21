@@ -14,6 +14,10 @@ export const strings = defineStrings('parent-corner', {
     silent: 'parent',
   },
   loadProblemFiles: { text: 'Affected data:', silent: 'parent' },
+  profileNotOpened: {
+    text: "This child's saved data could not be opened. Choose another child or delete this profile below.",
+    silent: 'parent',
+  },
 
   children: { text: 'Children', silent: 'parent' },
   childrenAbout: { text: 'Each child has an animal, a color, an age band, and their own pictures.', silent: 'parent' },

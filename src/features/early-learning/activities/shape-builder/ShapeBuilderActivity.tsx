@@ -67,17 +67,22 @@ export default function ShapeBuilderActivity({ level, kit }: ActivityProps<Shape
     if (tile === undefined) throw new Error(`Shape builder has no ${id}.`);
     return tile;
   };
+  const outlineOf = (outline: OutlineId) => picture.pieces[Number(outline.slice('outline-'.length))];
   const round = useSortRound<TileId, OutlineId>(kit, {
     required: tiles.filter((tile) => tile.piece !== null).map((tile) => tile.id),
     targets: missing.map(outlineId),
     fits: (id, outline) => {
-      const piece = picture.pieces[Number(outline.slice('outline-'.length))];
+      const piece = outlineOf(outline);
       return piece !== undefined && fitsPiece(tileOf(id), piece);
     },
     holds: 'one',
     onPlaced: (id) => [shapeNames[tileOf(id).shape]],
     onDone: () => [feedback.youDidIt, nameOf(picture)],
     onMiss: (id) => [shapeNames[tileOf(id).shape]],
+    targetName: (outline) => {
+      const piece = outlineOf(outline);
+      return piece === undefined ? shapeNames.circle : shapeNames[piece.shape];
+    },
   });
   const { carry, placed, hint, attachTray } = round;
   const filled = new Map([...placed.entries()].map(([tile, outline]) => [outline, tileOf(tile)]));
@@ -93,17 +98,18 @@ export default function ShapeBuilderActivity({ level, kit }: ActivityProps<Shape
             return <span key={key}>{art(piece, 'piece', 'sb-part', placePart(piece))}</span>;
           const tile = filled.get(outlineId(index));
           return (
-            <div
+            <fieldset
               key={key}
               className='sb-outline'
               data-outline={index}
               data-filled={tile !== undefined}
               data-hint={hint?.target === outlineId(index)}
+              aria-label={t(shapeNames[piece.shape])}
               style={placePart(piece)}
               {...carry.target(outlineId(index))}
             >
               {art(tile ?? piece, tile === undefined ? 'outline' : 'piece')}
-            </div>
+            </fieldset>
           );
         })}
         {picture.details.map((detail, index) =>

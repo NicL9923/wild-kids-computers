@@ -6,7 +6,7 @@ import type { ActivityKit, KitState, RoundOutcomeInput } from '../kit.ts';
 /** What an activity asked the kit to do, in order. The kit is the activity's edge to the shell. */
 type KitCall =
   | { readonly call: 'say'; readonly ids: readonly string[] }
-  | { readonly call: 'instruction'; readonly ids: readonly string[] }
+  | { readonly call: 'instruction'; readonly ids: readonly string[]; readonly speak?: boolean }
   | { readonly call: 'play'; readonly name: string }
   | { readonly call: 'correct' | 'wrong'; readonly say: string | null }
   | { readonly call: 'hint'; readonly say: string | null }
@@ -53,7 +53,12 @@ export function createFakeKit<S = never>(options: { state?: KitState<S> } = {}):
       calls.push({ call: 'say', ids: ids(handles) });
       return Promise.resolve();
     },
-    setInstruction: (instruction) => calls.push({ call: 'instruction', ids: ids(instruction) }),
+    setInstruction: (instruction, opts) =>
+      calls.push({
+        call: 'instruction',
+        ids: ids(instruction),
+        ...(opts?.speak === undefined ? {} : { speak: opts.speak }),
+      }),
     play: (name) => calls.push({ call: 'play', name }),
     startSound: unexpected('startSound'),
     feedback: {

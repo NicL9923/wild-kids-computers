@@ -226,6 +226,8 @@ export function rasterizeStroke(
   rowMin.fill(area.width, 0, area.height);
   rowMax.fill(-1, 0, area.height);
   const reach = radius + 1;
+  const reachSquared = reach * reach;
+  const solidSquared = radius > 0.5 ? (radius - 0.5) * (radius - 0.5) : -1;
   for (const points of polylines) {
     const count = Math.floor(points.length / 2);
     if (count === 0) continue;
@@ -244,6 +246,8 @@ export function rasterizeStroke(
         points[2 * j] ?? 0,
         points[2 * j + 1] ?? 0,
         reach,
+        reachSquared,
+        solidSquared,
       );
     }
   }
@@ -251,7 +255,6 @@ export function rasterizeStroke(
   let minY = Number.POSITIVE_INFINITY;
   let maxX = Number.NEGATIVE_INFINITY;
   let maxY = Number.NEGATIVE_INFINITY;
-  const reachSquared = reach * reach;
   for (let row = 0; row < area.height; row++) {
     const left = rowMin[row] ?? area.width;
     const right = rowMax[row] ?? -1;
@@ -315,25 +318,59 @@ function markSegment(
   x1: number,
   y1: number,
   reach: number,
+  reachSquared: number,
+  solidSquared: number,
 ): void {
   const dx = x1 - x0;
   const dy = y1 - y0;
   const lengthSquared = dx * dx + dy * dy;
+  let nx = 0;
+  let ny = 0;
+  if (lengthSquared > 0) {
+    const scale = reach / Math.sqrt(lengthSquared);
+    nx = -dy * scale;
+    ny = dx * scale;
+  }
   const firstRow = Math.max(area.y, Math.floor(Math.min(y0, y1) - reach));
   const lastRow = Math.min(area.y + area.height - 1, Math.ceil(Math.max(y0, y1) + reach));
   for (let y = firstRow; y <= lastRow; y++) {
     const py = y + 0.5;
-    // The part of the segment within reach of this row lies between these x values.
-    let low = Math.min(x0, x1);
-    let high = Math.max(x0, x1);
-    if (dy !== 0) {
-      const ta = Math.min(1, Math.max(0, (py - reach - y0) / dy));
-      const tb = Math.min(1, Math.max(0, (py + reach - y0) / dy));
-      low = Math.min(x0 + dx * ta, x0 + dx * tb);
-      high = Math.max(x0 + dx * ta, x0 + dx * tb);
+    // Exact horizontal extent of the reach-capsule on row y: endpoint circles plus parallel sides.
+    let low = Number.POSITIVE_INFINITY;
+    let high = Number.NEGATIVE_INFINITY;
+    const ey0 = py - y0;
+    const room0 = reachSquared - ey0 * ey0;
+    if (room0 >= 0) {
+      const h = Math.sqrt(room0);
+      low = x0 - h;
+      high = x0 + h;
     }
-    const firstColumn = Math.max(area.x, Math.floor(low - reach));
-    const lastColumn = Math.min(area.x + area.width - 1, Math.ceil(high + reach));
+    const ey1 = py - y1;
+    const room1 = reachSquared - ey1 * ey1;
+    if (room1 >= 0) {
+      const h = Math.sqrt(room1);
+      const a = x1 - h;
+      const b = x1 + h;
+      if (a < low) low = a;
+      if (b > high) high = b;
+    }
+    if (dy !== 0 && lengthSquared > 0) {
+      const ta = (py - y0 - ny) / dy;
+      if (ta >= 0 && ta <= 1) {
+        const xa = x0 + nx + dx * ta;
+        if (xa < low) low = xa;
+        if (xa > high) high = xa;
+      }
+      const tb = (py - y0 + ny) / dy;
+      if (tb >= 0 && tb <= 1) {
+        const xb = x0 - nx + dx * tb;
+        if (xb < low) low = xb;
+        if (xb > high) high = xb;
+      }
+    }
+    if (low > high) continue;
+    const firstColumn = Math.max(area.x, Math.floor(low - 0.5 - 1e-9));
+    const lastColumn = Math.min(area.x + area.width - 1, Math.ceil(high - 0.5 + 1e-9));
     if (firstColumn > lastColumn) continue;
     const localRow = y - area.y;
     const localFirst = firstColumn - area.x;
@@ -342,6 +379,8 @@ function markSegment(
     if (localLast > (rowMax[localRow] ?? -1)) rowMax[localRow] = localLast;
     const rowBase = localRow * area.width - area.x;
     for (let x = firstColumn; x <= lastColumn; x++) {
+      const index = rowBase + x;
+      if (stamps[index] === gen && (nearest[index] ?? Number.POSITIVE_INFINITY) <= solidSquared) continue;
       const px = x + 0.5;
       let t = lengthSquared === 0 ? 0 : ((px - x0) * dx + (py - y0) * dy) / lengthSquared;
       if (t < 0) t = 0;
@@ -349,7 +388,7 @@ function markSegment(
       const ex = px - (x0 + dx * t);
       const ey = py - (y0 + dy * t);
       const squared = ex * ex + ey * ey;
-      const index = rowBase + x;
+      if (squared >= reachSquared) continue;
       if (stamps[index] !== gen || squared < (nearest[index] ?? Number.POSITIVE_INFINITY)) {
         stamps[index] = gen;
         nearest[index] = squared;
