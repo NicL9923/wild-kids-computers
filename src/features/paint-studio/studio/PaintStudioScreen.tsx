@@ -89,7 +89,7 @@ const LOUDEST_SPEED = 3;
 const NOT_OPENED = [startStrings.unavailable] as const;
 
 type Panel = 'stamps' | 'effects' | 'pages' | 'tips' | 'shapes' | 'color-mixer';
-type LockReason = 'effect' | 'leaving' | 'opening-page';
+type LockReason = 'effect' | 'leaving' | 'switching' | 'opening-page';
 
 /** Mutable per-stroke state kept off React state so pointer moves never trigger re-renders. */
 class StrokeSession {
@@ -328,21 +328,24 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
    */
   const switchPicture = useCallback(
     async (next: KeptPicture): Promise<boolean> => {
-      const release = acquireLock('leaving');
+      const release = acquireLock('switching');
       try {
         const saver = saverRef.current;
-        if (saver === null) return false;
+        if (saver === null || scope.disposed || locksRef.current.has('leaving')) return false;
         settle();
         const wasFailing = saver.failing;
         const switched = await saver.switchTo(next);
-        if (switched) setStudio(next.studio);
-        else repeatNotSaved(wasFailing);
+        if (switched) {
+          if (!scope.disposed) setStudio(next.studio);
+        } else {
+          repeatNotSaved(wasFailing);
+        }
         return switched;
       } finally {
         release();
       }
     },
-    [acquireLock, repeatNotSaved, settle],
+    [acquireLock, repeatNotSaved, scope, settle],
   );
 
   // Open the starting picture, the gallery picture, or blank paper.
@@ -757,7 +760,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
         // The page could not be read, so the picture on screen stays.
         return;
       }
-      if (scope.disposed) return;
+      if (scope.disposed || locksRef.current.has('leaving')) return;
       const blank = createSurface(DOCUMENT_WIDTH, DOCUMENT_HEIGHT, PAPER);
       audio.play('page-turn');
       // The picture so far stays in the gallery, and the page starts a new one that undo takes off.
@@ -1037,14 +1040,14 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
             <IconButton
               label={t(strings.newPicture)}
               icon={<Glyph name='paper' />}
-              disabled={leaving}
+              disabled={locked}
               onClick={newPaper}
             />
             <IconButton
               label={t(strings.coloringPages)}
               icon={<EmojiPicture id='crayon' />}
               aria-expanded={panel === 'pages'}
-              disabled={leaving}
+              disabled={locked}
               onClick={() => {
                 setPanel(panel === 'pages' ? null : 'pages');
                 say(strings.coloringPages);

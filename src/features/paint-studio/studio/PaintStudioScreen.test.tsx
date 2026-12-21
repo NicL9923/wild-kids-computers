@@ -2,6 +2,7 @@
 import { PNG } from 'pngjs';
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HOME_PATH } from '../../../app/paths.ts';
 import { renderShell, savedProfiles, type ShellHarness } from '../../../app/testing/shellHarness.tsx';
 import { strings as shellStrings } from '../../../app/shell/strings.ts';
 import { strings as startStrings } from '../../../app/start/strings.ts';
@@ -323,6 +324,65 @@ describe('studio locking across concurrent transitions', { timeout: 20_000 }, ()
     await waitFor(() => expect(canvas.getAttribute('aria-busy')).toBe('false'));
   });
 
+  it('keeps Exit enabled while switching paper so leaving mid-switch still saves and navigates home', async () => {
+    const saveReply = Promise.withResolvers<void>();
+    class FastWorker extends EventTarget {
+      postMessage(request: EffectRequest): void {
+        if (request.kind === 'warm') {
+          queueMicrotask(() =>
+            this.dispatchEvent(new MessageEvent('message', { data: { kind: 'ready', id: request.id } })),
+          );
+        } else if (request.kind === 'encode') {
+          queueMicrotask(() =>
+            this.dispatchEvent(
+              new MessageEvent('message', {
+                data: {
+                  kind: 'encoded',
+                  id: request.id,
+                  png: new Uint8Array([1, 2, 3]),
+                  thumbnail: new Uint8Array([4]),
+                },
+              }),
+            ),
+          );
+        }
+      }
+      terminate(): void {}
+    }
+    vi.stubGlobal('Worker', FastWorker);
+
+    const shell = await renderShell(PAINT_STUDIO_PATH, {
+      documents: savedProfiles([fox], fox.id),
+      beforeStart(fake) {
+        const realSave = fake.bridge.pictures.save.bind(fake.bridge.pictures);
+        fake.bridge.pictures.save = async (...args) => {
+          await saveReply.promise;
+          return realSave(...args);
+        };
+      },
+    });
+    await waitFor(() => expect(document.querySelector('[data-ready="true"]')).not.toBeNull());
+    const canvas = screen.getByRole('application', { name: strings.canvas.text });
+    fireEvent.keyDown(canvas, { key: 'Enter' });
+    fireEvent.keyDown(canvas, { key: 'ArrowRight' });
+
+    const exitButton = screen.getByRole('button', { name: strings.exit.text });
+    const newButton = screen.getByRole('button', { name: strings.newPicture.text });
+    fireEvent.click(newButton);
+
+    // Switching locks canvas and paper controls, but Exit stays clickable instead of dropping clicks.
+    await waitFor(() => expect(newButton.hasAttribute('disabled')).toBe(true));
+    expect(canvas.getAttribute('aria-busy')).toBe('true');
+    expect(exitButton.hasAttribute('disabled')).toBe(false);
+
+    fireEvent.click(exitButton);
+    await waitFor(() => expect(exitButton.hasAttribute('disabled')).toBe(true));
+
+    await act(async () => saveReply.resolve());
+    await waitFor(() => expect(shell.router.state.location.pathname).toBe(HOME_PATH));
+    expect(shell.fake.pictureIds(fox.id, 'gallery')).toHaveLength(1);
+  });
+
   it('waits for an in-flight whole-picture effect when leaving and stays locked until the save finishes', async () => {
     const effectReply = Promise.withResolvers<void>();
     const saveReply = Promise.withResolvers<void>();
@@ -361,7 +421,7 @@ describe('studio locking across concurrent transitions', { timeout: 20_000 }, ()
     const wholeEffect = effectsFor(fox.band).find((item) => item.group === 'whole-picture');
     if (wholeEffect === undefined) throw new Error('Expected a whole-picture effect for band-6-8.');
 
-    const shell = await renderShell('/paint', {
+    const shell = await renderShell(PAINT_STUDIO_PATH, {
       documents: savedProfiles([fox], fox.id),
       beforeStart(fake) {
         const realSave = fake.bridge.pictures.save.bind(fake.bridge.pictures);
