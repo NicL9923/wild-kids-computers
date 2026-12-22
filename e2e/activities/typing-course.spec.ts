@@ -60,11 +60,15 @@ forEachBand(activity.bands, (band) => {
 
     // Focus is on the replay control after the click; the line takes the keys back.
     await page.locator('.tc-line').focus();
-    for (const [index, char] of Array.from(lesson.line).entries()) {
-      await typeChar(page, char);
-      await expect(stage(page)).toHaveAttribute('data-typed', String(index + 1));
+    for (const [number, line] of lesson.lines.entries()) {
+      await expect(stage(page)).toHaveAttribute('data-line', String(number));
+      for (const [index, char] of Array.from(line).entries()) {
+        await typeChar(page, char);
+        await expect(stage(page)).toHaveAttribute('data-typed', String(index + 1));
+      }
     }
     await expect(stage(page)).toHaveAttribute('data-done', 'true');
+    await page.locator('[data-choice="next"]').click();
     await expect(stage(page)).toHaveAttribute('data-lesson', LESSONS[1]?.id ?? '');
     await expect.poll(async () => (launched ? savedFurthestStep(launched, activity.id) : undefined)).toBe(1);
   });
@@ -74,7 +78,7 @@ forEachBand(activity.bands, (band) => {
     launched = await openSequenceStep({ activity: activity.id, band, step: 0, pinClockAt: Date.UTC(2026, 10, 14, 10) });
     const { page } = launched;
     const lesson = generateLevel(1, 0, band);
-    const want = lesson.line.charAt(0);
+    const want = lesson.lines[0]?.charAt(0) ?? '';
     await expect(stage(page)).toHaveAttribute('data-lesson', lesson.id);
     await page.keyboard.press('q');
     await expect(stage(page)).toHaveAttribute('data-typed', '0');
@@ -92,7 +96,7 @@ forEachBand(activity.bands, (band) => {
     launched = await openSequenceStep({ activity: activity.id, band, step });
     const { page } = launched;
     const lesson = generateLevel(1, step, band);
-    const capital = lesson.line.charAt(0);
+    const capital = lesson.lines[0]?.charAt(0) ?? '';
     await expect(stage(page)).toHaveAttribute('data-lesson', lesson.id);
     const shift = shiftFingerFor(capital);
     await expect(page.locator(`.tc-finger[data-finger="${shift ?? ''}"]`)).toHaveAttribute('data-active', 'true');

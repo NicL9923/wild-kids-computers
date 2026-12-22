@@ -8,7 +8,9 @@
   inset: 0;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
+  container-type: size;
   gap: var(--wk-space-container);
   padding: var(--wk-space-container);
 }
@@ -137,4 +139,8 @@
 
 .jump-keyboard {
   width: min(100%, calc(var(--wk-target-min) * 12));
+}
+
+.jump-keyboard[data-screen='true'] {
+  width: min(100%, calc(var(--wk-target-min) * 14));
 }

@@ -1,27 +1,69 @@
 // @vitest-environment jsdom
-import { act, cleanup, render } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ActivityKit } from '../../../../activityShell/kit.ts';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { pressBeforeRender, type KeyPress } from '../../../../activityShell/testing/keys.ts';
+import { resetBoardLayout } from '../../shared/boardLayout.ts';
+import { resetInputKind } from '../../shared/inputKind.ts';
+import { pointerIsCoarse } from '../../shared/testing/inputKind.ts';
+import { FRENCH, GERMAN, US, type EmulatedLayout } from '../../shared/testing/layouts.ts';
 import { codeFor, fingerFor, LESSONS, LINE_DONE_PAUSE_MS } from './lessons.ts';
 import { generateLevel } from './level.ts';
+import { typingDefaults, type TypingState } from './state.ts';
 import { FINGER_NAMES } from './speech.ts';
 import { strings } from './strings.ts';
 import TypingCourseActivity from './TypingCourseActivity.tsx';
 
-afterEach(cleanup);
+beforeEach(() => {
+  resetInputKind();
+  resetBoardLayout();
+});
 
-/** The lesson that teaches Shift, so its line has capitals, spaces, and full stops. */
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+/** The lesson that teaches Shift, so its lines have capitals, spaces, and full stops. */
 const SHIFT_LESSON = LESSONS.findIndex((lesson) => lesson.id === 'shift');
 
-function show() {
-  const level = generateLevel(1, SHIFT_LESSON, 'band-9-12');
-  const fake = createFakeKit();
-  const view = render(<TypingCourseActivity level={level} band='band-9-12' kit={fake.kit} />);
+function show(step = SHIFT_LESSON, missed = typingDefaults().missed) {
+  const level = generateLevel(1, step, 'band-9-12');
+  const saved: TypingState[] = [{ missed }];
+  const solved = vi.fn<() => void>();
+  const fake = createFakeKit<TypingState>({
+    state: { value: { missed }, loaded: true, update: (change) => saved.push(change(saved.at(-1) ?? { missed })) },
+  });
+  /** As in the app, a change to the saved state gives the activity a new kit. */
+  function Activity() {
+    const [state, setState] = useState<TypingState>({ missed });
+    const kit: ActivityKit<TypingState> = {
+      ...fake.kit,
+      stepSolved: solved,
+      state: {
+        value: state,
+        loaded: true,
+        update: (change) => {
+          saved.push(change(state));
+          setState(change);
+        },
+      },
+    };
+    return <TypingCourseActivity level={level} band='band-9-12' kit={kit} />;
+  }
+  const view = render(<Activity />);
   const stage = view.container.querySelector<HTMLElement>('.tc-stage');
   if (stage === null) throw new Error('No typing course stage');
-  const calls = (kind: 'correct' | 'hint' | 'round-complete') => fake.calls.filter((call) => call.call === kind);
-  return { level, fake, stage, calls };
+  const calls = (kind: 'correct' | 'hint' | 'round-complete' | 'instruction') =>
+    fake.calls.filter((call) => call.call === kind);
+  const line = () => [...view.container.querySelectorAll('.tc-char')].map((char) => char.textContent).join('');
+  const marked = () =>
+    [...view.container.querySelectorAll('[data-mark="target"]')].map((key) => key.getAttribute('data-key'));
+  const pause = () => act(() => fake.scheduler.advance(LINE_DONE_PAUSE_MS));
+  const choice = (name: 'next' | 'more') => view.container.querySelector<HTMLButtonElement>(`[data-choice="${name}"]`);
+  return { level, fake, stage, calls, view, line, marked, pause, saved, solved, choice };
 }
 
 /** The press a typist makes for one character, with Shift held for a capital. */
@@ -31,23 +73,88 @@ const pressFor = (char: string): KeyPress => ({
   shiftKey: char !== char.toLowerCase(),
 });
 
-describe('the typing course when keys come faster than the screen draws', () => {
-  it('types every character of a fast, correct line once, with no hint, and finishes once', () => {
-    const { level, fake, stage, calls } = show();
-    const chars = Array.from(level.line);
+/** Types every line the lesson shows, with a real keyboard of the given layout. */
+function typeLesson(shown: ReturnType<typeof show>, layout: EmulatedLayout = US): number {
+  let lines = 0;
+  while (shown.stage.dataset.done === 'false' && lines < 10) {
+    const presses = Array.from(shown.line(), (char) => {
+      const press = layout.pressFor(char);
+      if (press === null) throw new Error(`${layout.name} cannot type ${char}`);
+      return press;
+    });
+    pressBeforeRender(presses);
+    shown.pause();
+    lines += 1;
+  }
+  return lines;
+}
+
+describe('a lesson of several lines', () => {
+  it('types every character of a fast, correct line once, with no hint, then shows the next', () => {
+    const shown = show();
+    const first = shown.line();
     // A trailing extra key lands after the line is whole.
-    pressBeforeRender([...chars, 'x'].map(pressFor));
-    expect(stage.dataset.typed).toBe(String(chars.length));
-    expect(stage.dataset.done).toBe('true');
-    expect(calls('hint')).toEqual([]);
-    expect(calls('correct')).toEqual([{ call: 'correct', say: strings.lineDone.id }]);
-    act(() => fake.scheduler.advance(LINE_DONE_PAUSE_MS));
-    expect(calls('round-complete')).toHaveLength(1);
+    pressBeforeRender([...Array.from(first), 'x'].map(pressFor));
+    expect(shown.stage.dataset.typed).toBe(String(first.length));
+    expect(shown.calls('hint')).toEqual([]);
+    expect(shown.calls('correct')).toEqual([{ call: 'correct', say: strings.lineDone.id }]);
+    shown.pause();
+    expect(shown.stage.dataset.line).toBe('1');
+    expect(shown.stage.dataset.typed).toBe('0');
+    expect(shown.line()).toBe(shown.level.lines[1]);
   });
 
+  it('opens the next lesson and lets the child choose it, suggested after careful typing', () => {
+    const shown = show();
+    expect(typeLesson(shown)).toBe(shown.level.lines.length);
+    expect(shown.solved).toHaveBeenCalledTimes(1);
+    expect(shown.calls('round-complete')).toHaveLength(0);
+    expect(shown.choice('next')?.dataset.suggested).toBe('true');
+    expect(shown.choice('more')?.dataset.suggested).toBe('false');
+    const next = shown.choice('next');
+    if (next === null) throw new Error('No next button');
+    fireEvent.click(next);
+    fireEvent.click(next);
+    expect(shown.calls('round-complete')).toHaveLength(1);
+  });
+
+  it('ends with a line of the keys missed, and suggests more practice after many misses', () => {
+    const shown = show(4);
+    const first = shown.line();
+    // Three wrong keys before every character.
+    pressBeforeRender(Array.from(first).flatMap((char) => ['z', 'z', 'z', char].map((key) => pressFor(key))));
+    shown.pause();
+    expect(shown.saved.at(-1)?.missed.length).toBeGreaterThan(0);
+    expect(typeLesson(shown)).toBe(shown.level.lines.length);
+    expect(shown.choice('next')?.dataset.suggested).toBe('false');
+    expect(shown.choice('more')?.dataset.suggested).toBe('true');
+    // The child is still free to go on.
+    expect(shown.choice('next')?.disabled).toBe(false);
+    const more = shown.choice('more');
+    if (more === null) throw new Error('No practice button');
+    fireEvent.click(more);
+    expect(shown.stage.dataset.done).toBe('false');
+    expect(shown.line()).toBe(shown.level.lines[0]);
+  });
+
+  it('practices keys missed in an earlier lesson in the review line', () => {
+    const shown = show(4, 'kkk');
+    for (const line of shown.level.lines) {
+      pressBeforeRender(Array.from(line, pressFor));
+      shown.pause();
+    }
+    expect(shown.stage.dataset.line).toBe(String(shown.level.lines.length));
+    expect(shown.line()).toContain('k');
+    pressBeforeRender(Array.from(shown.line(), pressFor));
+    // Typed right, so forgiven.
+    expect(shown.saved.at(-1)?.missed.length).toBeLessThan(3);
+  });
+});
+
+describe('help', () => {
   it('says to hold Shift on the first small letter and names the finger on the second', () => {
     const { level, stage, calls } = show();
-    const capital = level.line[0];
+    const capital = level.lines[0]?.[0];
     if (capital === undefined || capital === capital.toLowerCase()) throw new Error('The line starts with a capital');
     pressBeforeRender([pressFor(capital.toLowerCase()), pressFor(capital.toLowerCase())]);
     expect(stage.dataset.typed).toBe('0');
@@ -57,28 +164,81 @@ describe('the typing course when keys come faster than the screen draws', () => 
     ]);
   });
 
-  it('hints to turn off Caps Lock and lights CapsLock on the keyboard picture when Caps Lock is on', () => {
-    const { level, stage, calls } = show();
-    // Advance past the first capital letter to a lowercase character.
-    const chars = Array.from(level.line);
-    const lowerIndex = chars.findIndex((c) => c >= 'a' && c <= 'z');
-    if (lowerIndex < 0) throw new Error('Expected a lowercase letter in the line');
-    pressBeforeRender(chars.slice(0, lowerIndex).map(pressFor));
-    const lower = chars[lowerIndex];
-    if (lower === undefined) throw new Error('Expected lowercase char');
-    const event = new KeyboardEvent('keydown', {
-      key: lower.toUpperCase(),
-      code: codeFor(lower),
-      bubbles: true,
-      cancelable: true,
-    });
-    Object.defineProperty(event, 'getModifierState', {
-      value: (modifier: string) => modifier === 'CapsLock',
-    });
+  it('hints to turn off Caps Lock and lights CapsLock when Caps Lock is on', () => {
+    const { level, stage, calls } = show(0);
+    const first = level.lines[0]?.[0] ?? '';
     act(() => {
-      window.dispatchEvent(event);
+      fireEvent.keyDown(window, { key: first.toUpperCase(), code: codeFor(first), modifierCapsLock: true });
     });
     expect(stage.dataset.capsLock).toBe('true');
     expect(calls('hint')).toEqual([{ call: 'hint', say: strings.capsLock.id }]);
+  });
+
+  it('brings out keys to tap when a character cannot be typed', () => {
+    const { view } = show(0);
+    pressBeforeRender(Array.from({ length: 5 }, () => pressFor('q')));
+    expect(view.container.querySelector('button[data-key="KeyF"]')).not.toBeNull();
+  });
+});
+
+describe('other layouts', () => {
+  it.each([US, FRENCH, GERMAN])('finishes every lesson on a $name keyboard', (layout) => {
+    for (let step = 0; step < LESSONS.length; step += 1) {
+      const shown = show(step);
+      expect(typeLesson(shown, layout), LESSONS[step]?.id).toBeGreaterThanOrEqual(3);
+      expect(shown.stage.dataset.done, LESSONS[step]?.id).toBe('true');
+      cleanup();
+    }
+  });
+
+  it('lights the French key and Shift for a full stop, with the finger for that place', () => {
+    const shown = show(15);
+    const press = FRENCH.pressFor('a');
+    if (press === null) throw new Error('French types a');
+    act(() => {
+      fireEvent.keyDown(window, press);
+    });
+    // The first line starts with s; walk to its first full stop.
+    const line = shown.line();
+    const stop = line.indexOf('.');
+    pressBeforeRender(Array.from(line.slice(0, stop), (char) => FRENCH.pressFor(char) ?? { key: char }));
+    expect(shown.marked()).toContain('Comma');
+    expect(shown.marked()).toContain('ShiftLeft');
+    expect(shown.view.container.querySelector('.tc-finger-name')?.textContent).toContain(
+      FINGER_NAMES['right-middle'].text,
+    );
+  });
+});
+
+describe('with a finger on a tablet', () => {
+  it('can be finished by tapping the keys on screen, with no real keyboard', () => {
+    pointerIsCoarse();
+    const shown = show(0);
+    const tap = (char: string) => {
+      const code = char === ' ' ? 'Space' : codeFor(char);
+      const key = shown.view.container.querySelector(`button[data-key="${code}"]`);
+      if (key === null) throw new Error(`No screen key ${code}`);
+      fireEvent.pointerDown(key, { pointerId: 1, pointerType: 'touch' });
+      fireEvent.pointerUp(key, { pointerId: 1, pointerType: 'touch' });
+    };
+    let lines = 0;
+    while (shown.stage.dataset.done === 'false' && lines < 10) {
+      for (const char of shown.line()) tap(char);
+      shown.pause();
+      lines += 1;
+    }
+    expect(lines).toBe(shown.level.lines.length);
+  });
+
+  it('says to tap, and never to hold, for the Shift lesson', () => {
+    pointerIsCoarse();
+    const { calls, level } = show();
+    expect(calls('instruction')[0]).toMatchObject({ ids: [strings.newKeyShiftTouch.id] });
+    const capital = level.lines[0]?.[0] ?? '';
+    const view = document.querySelector('button[data-key="KeyA"]');
+    if (view === null) throw new Error('No screen keys');
+    fireEvent.pointerDown(view, { pointerId: 1, pointerType: 'touch' });
+    expect(capital).toBe('A');
+    expect(calls('hint')).toEqual([{ call: 'hint', say: strings.holdShiftTouch.id }]);
   });
 });

@@ -9,6 +9,7 @@
   inset: 0;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   align-items: center;
   gap: var(--wk-space-container);
@@ -141,4 +142,8 @@
 .big-keyboard {
   /* At most about two fifths of the stage's height, so the card stays large. */
   width: min(100%, 140cqh);
+}
+
+.big-keyboard[data-screen='true'] {
+  width: 100%;
 }
