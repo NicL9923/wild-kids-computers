@@ -418,6 +418,16 @@
     gap: var(--wk-space-container);
   }
 
+  .wk-paint-tones {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, var(--wk-target-min));
+    justify-content: center;
+    gap: var(--wk-space-item);
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
   .wk-paint-mixer-preview {
     display: block;
     height: var(--wk-target-min);

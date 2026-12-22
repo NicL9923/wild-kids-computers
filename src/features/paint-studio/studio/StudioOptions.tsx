@@ -6,6 +6,7 @@ import type { BrushTip, PaintEffect, ShapeSettings } from '../../../core/paint/t
 import { t, type SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { strings } from '../strings.ts';
 import { EmojiPicture, Glyph, SizeDot, StudioButton } from './controls.tsx';
+import type { ColorPanel } from './Palette.tsx';
 import { effectPreview, effectUsesColor, fillPreview, sampleScene, shapePreview, tipPreview } from './previews.ts';
 import {
   FILL_STYLE_IDS,
@@ -22,8 +23,8 @@ import { SurfaceImage } from './SurfaceImage.tsx';
 import type { TextTool } from './useTextTool.ts';
 import type { StampChoice } from './useToolDriver.ts';
 
-/** A panel that opens over the paper. */
-export type Panel = 'stamps' | 'effects' | 'pages' | 'tips' | 'shapes' | 'color-mixer';
+/** A panel that opens over the paper or beside the colors. */
+export type Panel = 'stamps' | 'effects' | 'pages' | 'tips' | 'shapes' | ColorPanel;
 
 interface StudioOptionsProps {
   readonly tool: StudioToolId;

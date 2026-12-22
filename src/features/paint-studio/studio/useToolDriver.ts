@@ -81,6 +81,8 @@ interface ToolDriverOptions {
   readonly stampSize: number;
   readonly audio: AudioEngine;
   readonly studioRef: RefObject<StudioDocument>;
+  /** A stroke began in this color. */
+  readonly onColorUsed: (color: Color) => void;
   readonly startText: (at: ToolPoint) => void;
   readonly runWholePicture: (effect: PictureEffect) => Promise<void>;
 }
@@ -88,7 +90,7 @@ interface ToolDriverOptions {
 /** Turns the chosen tool and its options into what the canvas does with a press, a drag, and a lift. */
 export function useToolDriver(options: ToolDriverOptions): ToolDriver {
   const { tool, effect, color, brushSize, tip, shape, fillStyleId, stamp, stampSize } = options;
-  const { audio, studioRef, startText, runWholePicture } = options;
+  const { audio, studioRef, onColorUsed, startText, runWholePicture } = options;
   const strokeSessionRef = useRef<StrokeSession | null>(null);
   const [stampBitmap, setStampBitmap] = useState<{ id: EmojiId; surface: Surface } | null>(null);
 
@@ -162,6 +164,7 @@ export function useToolDriver(options: ToolDriverOptions): ToolDriver {
           versionBefore = studioRef.current.version;
           const painter = typeof painterId === 'string' ? toolById(painterId) : painterId;
           studioRef.current.begin(painter, makeSettings(), at);
+          if (tool !== 'eraser' && tool !== 'stamp') onColorUsed(color);
           strokeSessionRef.current?.begin(
             at,
             continuous === undefined ? null : () => audio.startContinuous(continuous),
@@ -230,6 +233,7 @@ export function useToolDriver(options: ToolDriverOptions): ToolDriver {
     stampSize,
     audio,
     studioRef,
+    onColorUsed,
     startText,
     runWholePicture,
   ]);

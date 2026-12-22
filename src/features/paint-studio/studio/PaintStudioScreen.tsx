@@ -22,7 +22,7 @@ import type { ColoringPage } from '../coloringPage.ts';
 import { PAINT_GALLERY_PATH, PAINT_STUDIO_PATH } from '../paths.ts';
 import { strings } from '../strings.ts';
 import { EmojiPicture, Glyph, StudioButton } from './controls.tsx';
-import { Palette } from './Palette.tsx';
+import { Palette, sameColor } from './Palette.tsx';
 import { EffectPanel, PagePanel, ShapePanel, StampPanel, TipPanel } from './panels.tsx';
 import { StudioCanvas, type StudioCanvasHandle } from './StudioCanvas.tsx';
 import { StudioDocument } from './studioDocument.ts';
@@ -48,6 +48,8 @@ import { useToolDriver, type StampChoice } from './useToolDriver.ts';
 import { useWholePicture } from './useWholePicture.ts';
 
 const NOT_OPENED = [startStrings.unavailable] as const;
+/** How many used colors the mixer offers again. */
+const RECENT_COLORS = 4;
 
 const TOOL_PICTURES: Readonly<Record<StudioToolId, React.ReactNode>> = {
   brush: <EmojiPicture id='paintbrush' />,
@@ -72,6 +74,8 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
 
   const [tool, setTool] = useState<StudioToolId>('brush');
   const [color, setColor] = useState<Color>(() => paletteFor(band)[0]?.color ?? PAPER);
+  /** Colors painted with that have no swatch, to take again. They last as long as the screen. */
+  const [recentColors, setRecentColors] = useState<readonly Color[]>([]);
   const [sizeIndex, setSizeIndex] = useState(() => defaultSizeIndex(band));
   const [tipId, setTipId] = useState('round');
   const [shape, setShape] = useState<ShapeSettings>({ kind: 'heart', style: 'filled' });
@@ -94,6 +98,13 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
   const effects = effectsFor(band);
 
   const say = useCallback((handle: SpokenHandle) => void audio.speak(handle), [audio]);
+  const rememberColor = useCallback(
+    (used: Color) => {
+      if (paletteFor(band).some((entry) => sameColor(entry.color, used))) return;
+      setRecentColors((colors) => [used, ...colors.filter((other) => !sameColor(other, used))].slice(0, RECENT_COLORS));
+    },
+    [band],
+  );
   const handleStickyChange = useCallback(
     (sticky: boolean) => {
       setPenIsSticky(sticky);
@@ -144,6 +155,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
     stampSize,
     audio,
     studioRef,
+    onColorUsed: rememberColor,
     startText: textTool.startAt,
     runWholePicture: wholePicture.run,
   });
@@ -479,9 +491,10 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
           <Palette
             band={band}
             color={color}
-            mixing={panel === 'color-mixer'}
-            onMixingChange={(open) =>
-              setPanel((current) => (open ? 'color-mixer' : current === 'color-mixer' ? null : current))
+            recent={recentColors}
+            open={panel === 'color-mixer' || panel === 'skin-colors' ? panel : null}
+            onOpenChange={(open) =>
+              setPanel((current) => open ?? (current === 'color-mixer' || current === 'skin-colors' ? null : current))
             }
             onPick={(next, name) => {
               setColor(next);
