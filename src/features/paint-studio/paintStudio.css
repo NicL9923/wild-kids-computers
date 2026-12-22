@@ -847,6 +847,16 @@
     .wk-paint-zoom {
       flex-direction: column;
     }
+
+    /* The button stands beside the box, not under it, where a phone's own keyboard covers it. */
+    .wk-paint-options:has(> .wk-paint-text-field) {
+      align-items: flex-end;
+    }
+
+    .wk-paint-text-field {
+      flex: 1 0 14em;
+      width: auto;
+    }
   }
 
   /* A phone held sideways shows more colors at once in three columns. The names of the tools and

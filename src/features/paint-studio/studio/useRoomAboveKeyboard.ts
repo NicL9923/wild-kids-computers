@@ -4,6 +4,8 @@ import { useLayoutEffect, type RefObject } from 'react';
 const KEYBOARD_MIN_HEIGHT = 120;
 /** Under this height the paper would be too small to read a word on, so the page stays as it is. */
 const MIN_ROOM = 200;
+/** Room under the text box for its focus ring. */
+const RING_ROOM = 8;
 
 /**
  * An iPad's own keyboard covers the lower half of the page, and the web view then slides the page
@@ -26,7 +28,7 @@ export function useRoomAboveKeyboard(typing: boolean, centerRef: RefObject<HTMLE
       const covered = root.clientHeight - viewport.height;
       // Measured against the page, not the screen, so it holds while the page is slid up.
       const top = center.getBoundingClientRect().top - root.getBoundingClientRect().top;
-      const room = viewport.height - top;
+      const room = viewport.height - top - RING_ROOM;
       if (covered < KEYBOARD_MIN_HEIGHT || room < MIN_ROOM) {
         release();
         return;

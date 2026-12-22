@@ -6,6 +6,7 @@ import { appDocument, type AppDocument } from '../core/storage/schemas.ts';
 import { playThroughSilentSwitch } from './audioSession.ts';
 import type { DeviceTraitsStore } from './deviceTraits.ts';
 import { findIosHost } from './iosHost.ts';
+import { keepPageInPlaceAfterTyping } from './keyboardScroll.ts';
 import { keepViewportFitted } from './viewportFit.ts';
 import './touch.css';
 
@@ -57,7 +58,8 @@ function oldPinGone(session: PlatformSession, documents: Pick<DocumentStore, 're
  * What the page does for the device it is on, once, before the first screen:
  *
  * - marks <html> with data-host and data-device for the styles;
- * - on a phone or tablet, fits the viewport to the layout;
+ * - on a phone or tablet, fits the viewport to the layout, and puts the page back in place after
+ *   the software keyboard;
  * - plays sound even with an iPhone's silent switch on;
  * - saves when the app is hidden or the page is unloaded, once for each trip away, since a phone
  *   may then end it without a word. This is the only listener that saves on hide: screens hold
@@ -84,7 +86,9 @@ export function startPlatform(
   mark();
   const stopMarking = traits.subscribe(mark);
   // The desktop app fits its window from the main process.
-  const stopFitting = traits.get().device === 'desktop' ? undefined : keepViewportFitted(page);
+  const desktop = traits.get().device === 'desktop';
+  const stopFitting = desktop ? undefined : keepViewportFitted(page);
+  const stopPuttingBack = desktop ? undefined : keepPageInPlaceAfterTyping(page);
 
   const host = findIosHost(page);
   // The request is carried out but its switch is still on. From then on it is only turned off:
@@ -166,6 +170,7 @@ export function startPlatform(
   return () => {
     stopMarking();
     stopFitting?.();
+    stopPuttingBack?.();
     stopWaiting();
     document.removeEventListener('visibilitychange', onVisibility);
     page.removeEventListener('pagehide', leave);

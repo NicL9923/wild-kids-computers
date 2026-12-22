@@ -72,12 +72,23 @@ for (const [name, view, visible] of [
 }
 
 test.describe('an iPhone held sideways', () => {
-  test.use({ viewport: { width: 1100, height: 560 } });
+  // What an iPhone's 750 by 381 points show, fitted to the layout.
+  test.use({ viewport: { width: 1260, height: 640 } });
+
+  test('the button stands beside the box, which the keyboard leaves in sight', async ({ page }) => {
+    const box = await (await startTyping(page)).boundingBox();
+    const place = await page.getByRole('button', { name: strings.placeText.text }).boundingBox();
+    if (box === null || place === null) throw new Error('A typing control is not on screen.');
+    expect(box.width).toBeGreaterThan(300);
+    expect(place.x).toBeGreaterThan(box.x + box.width);
+    expect(place.y + place.height / 2).toBeLessThan(box.y + box.height);
+    await page.screenshot({ path: test.info().outputPath('typing.png') });
+  });
 
   test('nothing moves where the paper and the words cannot both fit', async ({ page }) => {
     await startTyping(page);
     const before = await page.locator('.wk-paint-window').boundingBox();
-    await showOnly(page, 250);
+    await showOnly(page, 298);
     expect(await page.locator('.wk-paint-window').boundingBox()).toEqual(before);
   });
 });
