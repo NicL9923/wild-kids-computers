@@ -9,8 +9,18 @@ export const palette: Record<Stroke['color'], string> = {
   yellow: 'var(--wk-profile-sun)',
   green: 'var(--wk-profile-fern)',
   blue: 'var(--wk-profile-sky)',
-  purple: 'var(--wk-profile-clover)',
+  purple: 'var(--wk-color-focus)',
   white: 'var(--wk-color-surface)',
+};
+
+export const paletteInk: Record<Stroke['color'], string> = {
+  red: 'var(--wk-color-text)',
+  orange: 'var(--wk-color-text)',
+  yellow: 'var(--wk-color-text)',
+  green: 'var(--wk-color-text)',
+  blue: 'var(--wk-color-text)',
+  purple: 'var(--wk-color-on-primary)',
+  white: 'var(--wk-color-text)',
 };
 
 export function GuideArt({

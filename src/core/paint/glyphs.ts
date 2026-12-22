@@ -3,7 +3,7 @@ import { Path } from './path.ts';
 /**
  * Glyph tables for the text tool.
  *
- * tools/paint/buildGlyphTables.ts reads a font file and writes one table per face to
+ * tools/buildGlyphTables.ts reads a font file and writes one table per face to
  * assets/paint-fonts/<face>.glyphs.json. The engine fills the outlines with its own path filler,
  * so the app ships no font parser and the text looks the same on every machine.
  *

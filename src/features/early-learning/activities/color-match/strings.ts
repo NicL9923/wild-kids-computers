@@ -8,6 +8,5 @@ export const strings = defineStrings('color-match', {
   boxes: { text: 'Color boxes', silent: 'decorative' },
   patterns: {
     text: 'Show a pattern for each color',
-    silent: 'parent',
   },
 });

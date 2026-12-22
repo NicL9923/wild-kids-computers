@@ -8,14 +8,15 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { useScope } from '../../activityShell/useScope.ts';
-import { useAudio } from '../../audio/AudioProvider.tsx';
+import { useAudio, useMute } from '../../audio/AudioProvider.tsx';
 import { Button } from '../../components/ui/Button.tsx';
 import { ink, type Page, type Stroke } from '../../core/curriculum/sync.ts';
-import { t } from '../../core/strings/defineStrings.ts';
+import { t, type SpokenHandle } from '../../core/strings/defineStrings.ts';
 import { strings as colors } from '../../core/strings/shared/colors.ts';
-import { GuideArt, palette } from './GuideArt.tsx';
+import { GuideArt, palette, paletteInk } from './GuideArt.tsx';
 import { strings } from './strings.ts';
 import { useCheckpoint } from './useCheckpoint.ts';
+import { useSpeakControl } from './useSpeakControl.ts';
 
 const empty: Page = { modified: 0, lines: [], fills: [] };
 /** Movement under this many CSS pixels stays a tap so wobbly hands fill instead of drawing stray dots. */
@@ -46,6 +47,14 @@ export function ColorPage({
   save: (page: Page) => void;
 }) {
   const audio = useAudio();
+  const [muted] = useMute();
+  const speak = useCallback(
+    (handle: SpokenHandle) => {
+      void audio.speak(handle);
+    },
+    [audio],
+  );
+  const sayControl = useSpeakControl(speak, muted);
   const scope = useScope();
   const [color, setColor] = useState<Stroke['color']>('blue');
   const [history, setHistory] = useState<Page[]>([]);
@@ -196,6 +205,7 @@ export function ColorPage({
           aria-label={t(strings.brush)}
           disabled={full}
           variant={brush ? 'primary' : 'secondary'}
+          {...sayControl(strings.brush)}
           onClick={() => {
             setSticky(undefined);
             setBrush(!brush);
@@ -215,7 +225,7 @@ export function ColorPage({
               void audio.speak(colors[key]);
             }}
           >
-            <span className='fg-swatch' style={{ background: palette[key] }}>
+            <span className='fg-swatch' style={{ background: palette[key], color: paletteInk[key] }}>
               {color === key && <Check aria-hidden='true' />}
             </span>
           </Button>
@@ -223,6 +233,7 @@ export function ColorPage({
         <Button
           disabled={!sticky && !history.length && !page.lines.length}
           aria-label={t(strings.undo)}
+          {...sayControl(strings.undo)}
           onClick={() => {
             if (sticky) {
               setSticky(undefined);
@@ -234,10 +245,20 @@ export function ColorPage({
         >
           <Undo2 />
         </Button>
-        <Button disabled={zoom >= 3} aria-label={t(strings.zoomIn)} onClick={() => setZoom(Math.min(3, zoom + 0.5))}>
+        <Button
+          disabled={zoom >= 3}
+          aria-label={t(strings.zoomIn)}
+          {...sayControl(strings.zoomIn)}
+          onClick={() => setZoom(Math.min(3, zoom + 0.5))}
+        >
           <ZoomIn />
         </Button>
-        <Button disabled={zoom <= 1} aria-label={t(strings.zoomOut)} onClick={() => setZoom(Math.max(1, zoom - 0.5))}>
+        <Button
+          disabled={zoom <= 1}
+          aria-label={t(strings.zoomOut)}
+          {...sayControl(strings.zoomOut)}
+          onClick={() => setZoom(Math.max(1, zoom - 0.5))}
+        >
           <ZoomOut />
         </Button>
       </div>

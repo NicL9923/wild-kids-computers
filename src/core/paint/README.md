@@ -123,7 +123,7 @@ Pick the group:
 
 ## Fonts
 
-`tools/buildGlyphTables.ts` reads `assets/paint-fonts/Andika-Bold.ttf` and writes `assets/paint-fonts/meadow-sans.glyphs.json`: printable ASCII plus curly quotes, dashes, and the ellipsis, with kerning. The table is renamed because "Andika" is a Reserved Font Name under the OFL. The registry loads tables by face id from `paintFonts`, and `parseGlyphTable` checks each one.
+`tools/buildGlyphTables.ts` reads `assets/paint-fonts/Andika-Bold.ttf` and writes `assets/paint-fonts/meadow-sans.glyphs.json`: printable ASCII, Latin-1 Supplement, and curly quotes/dashes (197 glyphs), with kerning. The table is renamed because "Andika" is a Reserved Font Name under the OFL. The registry loads tables by face id from `paintFonts`, and `parseGlyphTable` checks each one.
 
 ## Measuring
 

@@ -5,7 +5,7 @@ import { strings } from './strings.ts';
 export default defineActivity<AddLevel>({
   id: 'add-and-subtract',
   area: 'early-learning',
-  order: 230,
+  order: 240,
   bands: ['band-3-5', 'band-6-8'],
   goal: strings.goal,
   title: strings.title,

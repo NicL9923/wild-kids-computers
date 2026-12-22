@@ -83,7 +83,7 @@ export function phonemesOf(speech: string): string | undefined {
  * recognizer heard f, g, v, z, and the short vowels start right after it, and not after "Ready?".
  */
 const LEAD_BEFORE_WORDS = 'ɹˈɛdi? ';
-const LEAD_BEFORE_SOUNDS = 'sˈeɪ. . ';
+const LEAD_BEFORE_SOUNDS = 'sˈA. . ';
 
 /** Turns English text into espeak-ng phonemes, one string per input. */
 export type Phonemize = (text: string) => Promise<string>;

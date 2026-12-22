@@ -17,8 +17,6 @@ export const strings = defineStrings('typing-course', {
   capsLock: { text: 'Caps Lock is on. Press Caps Lock to turn it off.' },
   lineDone: { text: 'The whole line is typed.' },
   line: { text: 'The line to type', silent: 'decorative' },
-  hands: { text: 'Your hands, with the finger for the next key', silent: 'decorative' },
-  finger: { text: 'Finger:', silent: 'decorative' },
   shiftKey: { text: 'Shift' },
   // Keys that are not letters.
   semicolon: { text: 'semicolon' },

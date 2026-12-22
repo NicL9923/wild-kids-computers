@@ -5,7 +5,7 @@ import { strings } from './strings.ts';
 export default defineActivity<MemoryPairsLevel>({
   id: 'memory-pairs',
   area: 'early-learning',
-  order: 300,
+  order: 400,
   bands: ['band-3-5', 'band-6-8', 'band-9-12'],
   goal: strings.goal,
   title: strings.title,

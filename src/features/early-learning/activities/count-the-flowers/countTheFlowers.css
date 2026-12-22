@@ -116,6 +116,18 @@
   background: var(--wk-color-selected);
 }
 
+.flowers-choice[data-hint='true'] {
+  outline: calc(var(--wk-focus-width) * 1.5) solid var(--wk-color-accent);
+  outline-offset: var(--wk-focus-offset);
+  animation: flowers-hint calc(var(--wk-duration-calm) * 2) var(--wk-ease-in-out) 4 alternate;
+}
+
+@keyframes flowers-hint {
+  to {
+    scale: calc(1 + 0.06 * var(--wk-motion-scale));
+  }
+}
+
 .flowers-choice:disabled:not([data-tried='true'], [data-answer='true']) {
   opacity: 0.6;
   cursor: default;

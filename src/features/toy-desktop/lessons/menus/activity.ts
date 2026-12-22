@@ -26,6 +26,7 @@ export default defineActivity<MenusLevel>({
     strings.nowInMenu,
     strings.nowFind,
     strings.otherCommand,
+    strings.useMenu,
   ],
   load: () => import('./MenusActivity.tsx'),
 });

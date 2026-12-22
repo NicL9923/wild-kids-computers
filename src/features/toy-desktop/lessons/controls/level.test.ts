@@ -121,17 +121,27 @@ describe('controls layout', () => {
 });
 
 describe('controls difficulty', () => {
-  it('uses one kind of control at first and a mix later, with the list and the text field last', () => {
+  it('uses one kind of control at first and a mix later, with all six controls within band-6-8', () => {
     expect(DIFFICULTY.map((row) => `${String(row.count)}: ${row.kinds.join(' ')}`)).toEqual([
       '1: checkbox radio',
       '1: checkbox radio dropdown',
       '1: dropdown slider list',
       '2: checkbox radio dropdown slider',
       '2: radio dropdown slider list',
-      '3: checkbox radio dropdown slider list',
+      '3: checkbox radio dropdown slider text',
       '3: checkbox radio dropdown slider text list',
       '4: checkbox radio dropdown slider text list',
     ]);
+    const band68 = rangeOf('band-6-8');
+    const seen = new Set<ControlTarget['kind']>();
+    for (let difficulty = band68.min; difficulty <= band68.max; difficulty += 1) {
+      for (const seed of SEEDS.slice(0, 40)) {
+        for (const target of generateLevel(seed, difficulty, 'band-6-8').targets) {
+          seen.add(target.kind);
+        }
+      }
+    }
+    expect(seen).toEqual(new Set(['checkbox', 'radio', 'dropdown', 'slider', 'text', 'list']));
   });
 
   it('reaches every kind of its row across seeds, the given number at a time', () => {

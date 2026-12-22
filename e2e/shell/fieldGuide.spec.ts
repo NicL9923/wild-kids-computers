@@ -66,9 +66,9 @@ test('the clock lab observes session limits and keeps the new topic instruction 
     await click(strings.back.text);
     await page.locator('[data-topic="time"] button').click();
     await click(strings.lab.text);
-    await expect(page.getByRole('button', { name: lab.half.text })).toBeVisible();
+    await expect(page.getByRole('button', { name: lab.hour.text })).toBeVisible();
     await advanceClock(page, 5 * 60_000);
-    await click(lab.half.text);
+    await click(lab.hour.text);
     await expect(page.getByRole('heading', { name: closing.heading.text })).toBeVisible();
     await expectAccessible(page);
   } finally {

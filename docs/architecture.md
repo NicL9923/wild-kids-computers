@@ -76,6 +76,7 @@ src/
   core/                 no React, no Electron, no DOM globals at import time
     paint/              paint engine
     activityKit/        activity definition types, seeded random, difficulty model, scope
+    curriculum/         shared Field Guide curriculum catalog, progress, and lab logic
     storage/            Zod schemas, migrations, load-or-default logic
     strings/            defineStrings, voice clip naming
     platform/           PlatformBridge contract types
@@ -90,6 +91,7 @@ src/
     computer-skills/activities/<activity-id>/
     toy-desktop/        desktop simulator, toy apps, lessons/<activity-id>/
     early-learning/activities/<activity-id>/
+    field-guide/        Field Guide screens, coloring pages, and interactive labs
     robot-painter/
   styles/               Tailwind entry, design tokens, band themes
 assets/                 fonts, emoji, voice, art. Every file has a license entry.

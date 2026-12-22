@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAudioEngine } from '../../audio/audioEngine.ts';
 import { AudioProvider } from '../../audio/AudioProvider.tsx';
@@ -7,6 +7,8 @@ import { CONTINUOUS } from '../../audio/sfx/continuous.ts';
 import { ONE_SHOTS } from '../../audio/sfx/oneShots.ts';
 import type { Page } from '../../core/curriculum/sync.ts';
 import { ColorPage } from './ColorPage.tsx';
+import { palette, paletteInk } from './GuideArt.tsx';
+import { strings } from './strings.ts';
 
 afterEach(cleanup);
 
@@ -21,6 +23,7 @@ function renderPage(topic = 'anatomy') {
     sfx: { oneShots: ONE_SHOTS, continuous: CONTINUOUS },
     testLog: false,
   });
+  const speak = vi.spyOn(engine, 'speak');
   const save = vi.fn<(page: Page) => void>();
   const view = render(
     <AudioProvider engine={engine}>
@@ -35,7 +38,7 @@ function renderPage(topic = 'anatomy') {
     if (!(node instanceof Element)) throw new Error(`Missing region ${index}`);
     return node;
   };
-  return { ...view, svg, save, region };
+  return { ...view, svg, save, speak, region };
 }
 
 describe('ColorPage pointer handling', () => {
@@ -90,5 +93,21 @@ describe('ColorPage pointer handling', () => {
     expect(save).toHaveBeenCalledTimes(1);
     expect(save.mock.calls[0]?.[0].lines).toHaveLength(1);
     expect(save.mock.calls[0]?.[0].fills).toEqual([]);
+  });
+
+  it('maps purple to the purple token with readable check mark ink and speaks toolbar controls', () => {
+    expect(palette.purple).toBe('var(--wk-color-focus)');
+    expect(palette.purple).not.toBe('var(--wk-profile-clover)');
+    expect(paletteInk.purple).toBe('var(--wk-color-on-primary)');
+
+    const { speak } = renderPage();
+    speak.mockClear();
+    fireEvent.focus(screen.getByRole('button', { name: strings.brush.text }));
+    expect(speak).toHaveBeenLastCalledWith(strings.brush);
+    fireEvent.focus(screen.getByRole('button', { name: strings.zoomIn.text }));
+    expect(speak).toHaveBeenLastCalledWith(strings.zoomIn);
+    fireEvent.click(screen.getByRole('button', { name: strings.zoomIn.text }));
+    fireEvent.focus(screen.getByRole('button', { name: strings.zoomOut.text }));
+    expect(speak).toHaveBeenLastCalledWith(strings.zoomOut);
   });
 });

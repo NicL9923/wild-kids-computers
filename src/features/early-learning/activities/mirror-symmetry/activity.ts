@@ -5,7 +5,7 @@ import { strings } from './strings.ts';
 export default defineActivity<MirrorLevel>({
   id: 'mirror-symmetry',
   area: 'early-learning',
-  order: 240,
+  order: 340,
   bands: ['band-6-8', 'band-9-12'],
   goal: strings.goal,
   title: strings.title,

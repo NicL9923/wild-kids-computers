@@ -38,7 +38,7 @@ export const TINY = [
   'key',
   'shell',
   'strawberry',
-  'cherries',
+  'pear',
   'clover',
   'frog',
   'chick',

@@ -11,5 +11,5 @@ export const strings = defineStrings('ordinals', {
   seventh: { text: 'seventh' },
   eighth: { text: 'eighth' },
   ninth: { text: 'ninth' },
-  tenth: { text: 'tenth' },
+  tenth: { text: 'tenth', speech: '/tˈɛntθ/' },
 });

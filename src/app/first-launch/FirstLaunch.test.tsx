@@ -75,6 +75,9 @@ describe('first launch', () => {
     expect(spoken).toEqual(
       expect.arrayContaining([profileStrings['avatar-owl'].id, strings.testSentence.id, strings.pickAnimalFirst.id]),
     );
+    expect(strings.nameLabel.kind).toBe('silent');
+    expect(strings.nameHint.kind).toBe('silent');
+    expect(strings.kioskLabel.kind).toBe('silent');
   });
 
   it('changes the saved profile instead of adding another when the adult goes back after the band', async () => {

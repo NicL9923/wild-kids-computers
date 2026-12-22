@@ -61,6 +61,7 @@ export const strings = defineStrings('robot-painter', {
   hintBumped: { text: 'The robot bumped into the edge.' },
   hintNotThereYet: { text: 'The flower is still a little way off.' },
   hintNothingDrawn: { text: 'Add some blocks, then press go.' },
+  hintNoArrows: { text: 'Press some arrows, then press go.' },
   hintWrongColor: { text: 'One line wants another color.' },
   hintMissingLine: { text: 'One line is missing.' },
   hintExtraLine: { text: 'There is an extra line.' },
@@ -70,7 +71,7 @@ export const strings = defineStrings('robot-painter', {
   doPlan: { text: 'Press the arrows to make a plan. Then press go.' },
   doBuild: { text: 'Put blocks in the program to draw the picture. Then press go.' },
   doFix: { text: 'One block is not right. Find it and change it. Then press go.' },
-  doDefine: { text: 'Teach the robot a new block. Put blocks inside it. Then press go.' },
+  doDefine: { text: 'Teach the robot a new block, then use it in your program and press go.' },
   doFreeDirect: { text: 'Press the arrows and the colors. The robot draws.' },
   doFreeBuild: { text: 'Build any program and press go. Press paint it to keep painting.' },
 });

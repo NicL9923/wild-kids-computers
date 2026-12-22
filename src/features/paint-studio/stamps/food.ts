@@ -32,7 +32,6 @@ export default defineStampCategory({
     'potato',
     'eggplant',
     'pepper',
-    'mushroom',
     'onion',
     'peanuts',
     'peas',
@@ -67,6 +66,5 @@ export default defineStampCategory({
     'lollipop',
     'honey',
     'milk',
-    'bowl',
   ],
 });

@@ -2,7 +2,9 @@ import type { EmojiId } from '../../../../core/strings/shared/emoji.ts';
 
 /**
  * Pictured words with one letter to fill in, spelled the way they sound: short vowels, no silent
- * letters, no soft c or g, no vowel pairs. Every word is its emoji's spoken name.
+ * letters, no soft c or g, no vowel pairs, and no unstressed schwa or reduced vowels. Digraph
+ * positions (sh, ch, th, ck) are excluded from gaps in level.ts. Every word is its emoji's spoken
+ * name.
  */
 export const SHORT_WORDS = [
   'cat',
@@ -41,13 +43,10 @@ export const LONG_WORDS = [
   'socks',
   'chick',
   'sloth',
-  'lemon',
-  'camel',
-  'panda',
-  'salad',
+  'dress',
+  'shrimp',
   'rabbit',
-  'magnet',
-  'basket',
+  'laptop',
 ] as const satisfies readonly EmojiId[];
 
 export type MissingLetterWord =

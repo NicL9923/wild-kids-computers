@@ -92,6 +92,19 @@ function Trackpad() {
     <svg viewBox={`0 0 ${String(width)} ${String(height)}`} aria-hidden='true'>
       <rect x='8' y='14' width='154' height='122' rx='18' fill='#b8c3cf' stroke={INK} strokeWidth={LINE} />
       <rect x='22' y='28' width='126' height='94' rx='10' fill='#d3dbe3' />
+      {/* Subtle left and right click zones along the bottom of the pad */}
+      <path d='M22 96 H148 V112 Q148 122 138 122 H32 Q22 122 22 112 Z' fill='#c3ccd6' />
+      <path d='M22 96 H148 M85 96 V122' stroke='#7a8796' strokeWidth='3' />
+      {/* Touch ripple and pointer arrow so young children see how it moves the cursor */}
+      <circle cx='85' cy='60' r='20' fill='none' stroke='#7a8796' strokeWidth='3' strokeDasharray='6 5' />
+      <circle cx='85' cy='60' r='11' fill='none' stroke='#5b6878' strokeWidth='2.5' />
+      <path
+        d='M82 52 L82 82 L90 75 L96 86 L102 83 L96 72 L106 72 Z'
+        fill='#fbfcfd'
+        stroke={INK}
+        strokeWidth='3'
+        strokeLinejoin='round'
+      />
     </svg>
   );
 }

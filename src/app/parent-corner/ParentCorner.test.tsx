@@ -5,7 +5,7 @@ import { AVATAR_IDS } from '../../components/ui/avatars.ts';
 import { PROFILE_COLOR_IDS } from '../../components/ui/profileColors.ts';
 import { BridgeError } from '../../core/platform/bridge.ts';
 import { documentNames } from '../../core/platform/names.ts';
-import { verifyParentPin } from '../../core/storage/parentPin.ts';
+import { hashParentPin, verifyParentPin } from '../../core/storage/parentPin.ts';
 import { strings as seedPodStrings } from '../../features/computer-skills/activities/pop-the-seed-pods/strings.ts';
 import { appDocument, MAX_PROFILE_NAME_LENGTH, settingsDocument } from '../../core/storage/schemas.ts';
 import { strings as gateStrings } from '../parent-gate/strings.ts';
@@ -268,6 +268,30 @@ describe('parent corner', () => {
     const record = appDocument.schema.parse(JSON.parse(text)).parentPin;
     if (record === null) throw new Error('No PIN saved.');
     expect(await verifyParentPin('1234', record)).toBe(true);
+  }, 20_000);
+
+  it('titles the PIN dialog "Change PIN" when a PIN is already set', async () => {
+    const existingPin = await hashParentPin('1234');
+    await renderShell('/parent', {
+      documents: {
+        ...savedProfiles([FOX], FOX.id),
+        app: json({
+          ...appDocument.defaults(),
+          firstLaunchDone: true,
+          lastActiveProfileId: FOX.id,
+          parentPin: existingPin,
+        }),
+      },
+    });
+    await screen.findByRole('dialog', { name: gateStrings['title-parent-corner'].text });
+    fireEvent.change(screen.getByLabelText(gateStrings.pinLabel.text), { target: { value: '1234' } });
+    fireEvent.click(screen.getByRole('button', { name: gateStrings.continue.text }));
+    await screen.findByRole('heading', { level: 1, name: strings.title.text });
+
+    fireEvent.click(screen.getByRole('button', { name: strings.changePin.text }));
+    const dialog = await screen.findByRole('dialog', { name: strings.changePin.text });
+    expect(within(dialog).getByRole('heading', { name: strings.changePin.text })).toBeTruthy();
+    expect(within(dialog).queryByText(strings.setPin.text)).toBeNull();
   }, 20_000);
 
   it('turns kiosk lock on through the window', async () => {

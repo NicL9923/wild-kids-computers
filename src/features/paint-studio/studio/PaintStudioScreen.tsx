@@ -42,7 +42,7 @@ import { EmojiPicture, Glyph, SizeDot, StudioButton } from './controls.tsx';
 import { Palette } from './Palette.tsx';
 import { EffectPanel, PagePanel, ShapePanel, StampPanel, TipPanel } from './panels.tsx';
 import { decodePicture, encodePicture } from './pictureFile.ts';
-import { fillPreview, shapePreview, tipPreview } from './previews.ts';
+import { effectPreview, effectUsesColor, fillPreview, sampleScene, shapePreview, tipPreview } from './previews.ts';
 import { StudioCanvas, type StudioCanvasHandle, type ToolDriver } from './StudioCanvas.tsx';
 import { StudioDocument } from './studioDocument.ts';
 import {
@@ -812,6 +812,12 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
     () => new Map(FILL_STYLE_IDS.map((id) => [id, fillPreview(fillStyle(id, color), color, 56, 36)])),
     [color],
   );
+  const effectOptionBase = useMemo(() => sampleScene(80, 50), []);
+  const effectOptionColor = effect !== undefined && effectUsesColor(effect) ? color : undefined;
+  const effectOptionPreview = useMemo(
+    () => (effect === undefined ? null : effectPreview(effect, effectOptionBase, effectOptionColor)),
+    [effect, effectOptionBase, effectOptionColor],
+  );
 
   if (openState === 'failed') {
     return <TryAgainScreen message={NOT_OPENED} exit={<PictureExit />} onTryAgain={() => setOpenState('opening')} />;
@@ -1001,7 +1007,13 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
             <StudioButton
               className='wk-paint-wide'
               label={t(strings.chooseEffect)}
-              picture={<EmojiPicture id='sparkles' />}
+              picture={
+                effectOptionPreview === null ? (
+                  <EmojiPicture id='sparkles' />
+                ) : (
+                  <SurfaceImage surface={effectOptionPreview} />
+                )
+              }
               aria-expanded={panel === 'effects'}
               onClick={() => {
                 setPanel(panel === 'effects' ? null : 'effects');

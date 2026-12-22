@@ -71,6 +71,9 @@ function Question({ level, kit }: { level: QuestionRound; kit: ActivityKit }) {
 function PutInOrder({ level, kit }: { level: OrderRound; kit: ActivityKit }) {
   useRoundInstruction(kit, [level.cycle === 'days' ? strings.orderDays : strings.orderMonths]);
   const label = (index: number) => t(nameOf(level.cycle, index));
+  const anchor = level.anchored ? level.run[0] : undefined;
+  const remaining = level.anchored ? level.run.slice(1) : level.run;
+  const offset = level.anchored ? 1 : 0;
   const byLabel = new Map(level.run.map((index) => [label(index), nameOf(level.cycle, index)]));
   const said = (value: string) => {
     const handle = byLabel.get(value);
@@ -78,25 +81,31 @@ function PutInOrder({ level, kit }: { level: OrderRound; kit: ActivityKit }) {
   };
   const { carry, filled, hint, attachTileRow } = useSlotRound(kit, {
     tiles: level.tiles.map((index) => ({ id: `tile-${String(index)}` as const, value: label(index) })),
-    answers: level.run.map(label),
+    answers: remaining.map(label),
     onPlaced: said,
     onDone: [...level.run.map((index) => nameOf(level.cycle, index)), feedback.allDone],
     onMiss: said,
-    targetName: (index) => numberHandle(index + 1),
+    targetName: (index) => numberHandle(offset + index + 1),
   });
   const placed = new Set(filled);
   return (
-    <div className='rd-stage dm-stage' data-mode='order' data-cycle={level.cycle}>
+    <div className='rd-stage dm-stage' data-mode='order' data-cycle={level.cycle} data-anchored={level.anchored}>
       <div className='rd-prompt'>
         <ol className='rd-slots dm-boxes' aria-label={t(strings.sequence)}>
-          {level.run.map((index, place) => {
+          {anchor !== undefined && (
+            <li key='anchor' className='rd-shown dm-name' data-shown={anchor}>
+              {label(anchor)}
+            </li>
+          )}
+          {remaining.map((index, place) => {
             const tile = filled[place];
+            const boxPlace = offset + place;
             return (
               <li
                 key={slotId(place)}
                 className='rd-slot dm-name'
                 data-look='word'
-                data-box={place}
+                data-box={boxPlace}
                 data-filled={tile !== null}
                 data-hint={hint?.slot === place}
                 {...carry.target(slotId(place))}

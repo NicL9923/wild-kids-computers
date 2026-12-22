@@ -13,7 +13,7 @@ export const strings = defineStrings('odd-one-out', {
   fruit: { text: 'The others are all fruit.' },
   vegetables: { text: 'The others are all vegetables.' },
   sweets: { text: 'The others are all sweet treats.' },
-  farm: { text: 'The others all live on a farm.' },
+  farm: { text: 'The others all live on a farm.', speech: '/ðɪ ˈʌðɚz ˈɔl lˈɪv ˌɔn ə fˈɑɹm/' },
   sea: { text: 'The others all live in the sea.' },
   birds: { text: 'The others are all birds.' },
   bugs: { text: 'The others are all bugs.' },

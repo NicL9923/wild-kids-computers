@@ -88,13 +88,15 @@ export function LessonDesktop({ level, band, kit, steps, backdrop }: LessonDeskt
             replace(result.progress.start);
             if (before?.instruction !== undefined) kitNow.setInstruction(before.instruction);
             return;
-          case 'wrong':
-            kitNow.feedback.wrong({ say: before?.nudge ?? feedback.tryAnother });
+          case 'wrong': {
+            const nudge = typeof before?.nudge === 'function' ? before.nudge(action) : before?.nudge;
+            kitNow.feedback.wrong({ say: nudge ?? feedback.tryAnother });
             if (result.hint !== null) {
               setHighlight(result.hint);
               kitNow.hint(feedback.hereItIs);
             }
             return;
+          }
           default:
             return;
         }

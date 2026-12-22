@@ -6,7 +6,7 @@ export const strings = defineStrings('shortcut-workshop', {
     text: 'Uses the keyboard shortcuts for select all, copy, cut, paste, undo, and save.',
     silent: 'parent',
   },
-  instruction: { text: 'Use the keyboard shortcuts to change the note.' },
+  instruction: { text: 'Try the keyboard shortcuts to change the note.' },
   // What each step asks.
   stepSelectAll: { text: 'Select all the text in the note.' },
   stepCopy: { text: 'Copy the word that is selected.' },

@@ -3,7 +3,7 @@ import { SENTENCES, type SentenceId } from './sentences.ts';
 
 export const strings = defineStrings('sentence-builder', {
   title: { text: 'Sentence builder' },
-  goal: { text: 'Puts written words in order to make a sentence it hears.', silent: 'parent' },
+  goal: { text: 'Puts written words in order to make a spoken sentence.', silent: 'parent' },
   instruction: { text: 'Put the words in order to make this sentence.' },
   places: { text: 'Places for the words', silent: 'decorative' },
   tiles: { text: 'Words to use', silent: 'decorative' },

@@ -11,9 +11,14 @@ A free, offline desktop app where children aged 3 to 12 learn to use a computer 
 | [docs/adding-an-activity.md](docs/adding-an-activity.md) | The how-to for a new activity, with copyable skeletons and its definition of done             |
 | [docs/research.md](docs/research.md)                     | The evidence behind the design rules                                                          |
 | [docs/decisions.md](docs/decisions.md)                   | Choices the spec left open, and why each went the way it did                                  |
+| [docs/curriculum.md](docs/curriculum.md)                 | Field Guide curriculum: lessons, projects, coloring pages, and labs                           |
+| [docs/ios.md](docs/ios.md)                               | iPhone and iPad touch app scaffold and build notes                                            |
 | `electron/`                                              | Main process and preload                                                                      |
-| `src/core/`                                              | Paint engine, activity kit, storage, strings. No React, no Electron.                          |
+| `src/core/`                                              | Paint engine, activity kit, curriculum, storage, strings. No React, no Electron.              |
+| `src/core/curriculum/`                                   | Shared curriculum catalog, progress, and lab logic                                            |
 | `src/features/`                                          | One directory per area of the app                                                             |
+| `src/features/field-guide/`                              | Field Guide screens, coloring pages, and interactive labs                                     |
+| `ios/`                                                   | iPhone and iPad app project wrapping the touch renderer                                       |
 | `assets/`                                                | Fonts, emoji, voice clips, art. Every file has a license entry.                               |
 | `e2e/`                                                   | Playwright tests against the Electron app                                                     |
 | `tools/`                                                 | Build, check, and generation scripts                                                          |
@@ -63,6 +68,7 @@ Use the Node version pinned in [`.node-version`](.node-version) and `engines`. `
 | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `npm run dev`                                         | Vite dev server and Electron together. Renderer changes hot-reload. Restart for main or preload changes.                                                                                                                      |
 | `npm run build`                                       | `check:licenses`, then the renderer into `dist/renderer`, `check:build-assets`, and the main process and preload into `dist/electron`                                                                                         |
+| `npm run build:touch`                                 | `check:licenses`, then the touch renderer into `dist/touch` and `check:build-assets dist/touch`                                                                                                                               |
 | `npm run lint`                                        | Oxlint with type-aware rules and the repository rules in `.oxlintrc.json`                                                                                                                                                     |
 | `npm run knip`                                        | Unused files, exports, and dependencies                                                                                                                                                                                       |
 | `npm run format` / `npm run format:check`             | Oxfmt over TypeScript, JavaScript, CSS, JSON, Markdown, and YAML                                                                                                                                                              |

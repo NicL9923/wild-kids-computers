@@ -8,7 +8,7 @@ export const strings = defineStrings('coloring-pages', {
   cat: { text: 'Cat' },
   cupcakes: { text: 'Cupcakes' },
   dinosaur: { text: 'Dinosaur' },
-  duck: { text: 'Duck' },
+  duck: { text: 'Duck', speech: '/dˈək/' },
   farm: { text: 'Farm' },
   fish: { text: 'Fish' },
   flowerPattern: { text: 'Flower pattern' },

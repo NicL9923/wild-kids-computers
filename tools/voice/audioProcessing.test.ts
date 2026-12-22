@@ -210,8 +210,14 @@ describe('synthesisInput', () => {
     ['All done.', 'ɹˈɛdi? ˈɔl dˈʌn.'],
     ['Yes!', 'ɹˈɛdi? jˈɛs!'],
     ['Find the boy, Yes?', 'ɹˈɛdi? fˈInd ðə bˈY, jˈɛs?'],
-    ['/mːː/', 'sˈeɪ. . mːː.'],
+    ['/mːː/', 'sˈA. . mːː.'],
   ])('reads %j after the lead-in, in Kokoro phonemes, with end punctuation', async (speech, expected) => {
     await expect(synthesisInput(speech, phonemize)).resolves.toBe(expected);
+  });
+
+  it('uses only Kokoro single-symbol diphthongs and affricates in the lead-in before sounds', async () => {
+    const input = await synthesisInput('/mːː/', phonemize);
+    const lead = input.slice(0, input.indexOf('mːː'));
+    expect(lead).not.toMatch(/aɪ|aʊ|eɪ|oʊ|ɔɪ|dʒ|tʃ|ɐ|ɜː/u);
   });
 });

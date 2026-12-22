@@ -5,7 +5,7 @@ import { strings } from './strings.ts';
 export default defineActivity<SkipLevel>({
   id: 'skip-counting',
   area: 'early-learning',
-  order: 250,
+  order: 260,
   bands: ['band-6-8', 'band-9-12'],
   goal: strings.goal,
   title: strings.title,

@@ -5,7 +5,7 @@ import { strings } from './strings.ts';
 export default defineActivity<WhatComesNextLevel>({
   id: 'what-comes-next',
   area: 'early-learning',
-  order: 310,
+  order: 410,
   bands: ['band-3-5', 'band-6-8'],
   goal: strings.goal,
   title: strings.title,

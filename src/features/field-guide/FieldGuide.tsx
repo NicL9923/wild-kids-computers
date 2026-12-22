@@ -186,11 +186,10 @@ export function FieldGuide({ profile, exit, closeIfLimitReached }: Props) {
         );
       }
       case 'demo': {
-        const answer = view.lesson.choices[view.lesson.answer];
         return (
           <div className='fg-center'>
             <div className='fg-example' aria-hidden='true'>
-              {answer && <CatalogIcon id={answer.icon} />}
+              <CatalogIcon id={view.lesson.demoIcon ?? view.topic.icon} />
             </div>
             <Button variant='primary' {...sayControl(strings.check)} onClick={() => go({ ...view, kind: 'check' })}>
               {t(strings.check)}
@@ -261,18 +260,18 @@ export function FieldGuide({ profile, exit, closeIfLimitReached }: Props) {
     >
       <div className='fg-body'>
         <header className='fg-bar'>
-          <Button aria-label={t(strings.back)} onClick={back}>
+          <Button aria-label={t(strings.back)} {...sayControl(strings.back)} onClick={back}>
             <ArrowLeft />
           </Button>
           <h1 tabIndex={-1} ref={focusTitle}>
             {t(headingLabel)}
           </h1>
           {view.kind === 'shelf' && (
-            <Button aria-label={t(strings.parents)} onClick={() => void ask()}>
+            <Button aria-label={t(strings.parents)} {...sayControl(strings.parents)} onClick={() => void ask()}>
               <Users />
             </Button>
           )}
-          <Button aria-label={t(shell.mute)} aria-pressed={muted} onClick={toggle}>
+          <Button aria-label={t(shell.mute)} aria-pressed={muted} {...sayControl(shell.mute)} onClick={toggle}>
             {muted ? <VolumeX /> : <Volume2 />}
           </Button>
         </header>
@@ -288,7 +287,11 @@ export function FieldGuide({ profile, exit, closeIfLimitReached }: Props) {
                       .filter((handle) => handle !== headingLabel)
                       .map((handle) => <span key={handle.id}>{t(handle)}</span>)}
               </p>
-              <Button aria-label={t(strings.listen)} onClick={() => void audio.speakSequence(handles)}>
+              <Button
+                aria-label={t(strings.listen)}
+                {...sayControl(strings.listen)}
+                onClick={() => void audio.speakSequence(handles)}
+              >
                 <RotateCcw />
               </Button>
             </div>

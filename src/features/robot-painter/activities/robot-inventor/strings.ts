@@ -6,5 +6,5 @@ export const strings = defineStrings('robot-inventor', {
     text: 'Draws shapes with turns by angle, repeats inside repeats, and blocks the child defines.',
     silent: 'parent',
   },
-  instruction: { text: 'Use forward, turn, and repeat to draw the shape. Then press go.' },
+  instruction: { text: 'Try forward, turn, and repeat to draw the shape. Then press go.' },
 });

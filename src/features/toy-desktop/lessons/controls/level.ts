@@ -63,7 +63,7 @@ export const DIFFICULTY: readonly ControlsRow[] = [
   { kinds: ['dropdown', 'slider', 'list'], count: 1 },
   { kinds: ['checkbox', 'radio', 'dropdown', 'slider'], count: 2 },
   { kinds: ['radio', 'dropdown', 'slider', 'list'], count: 2 },
-  { kinds: ['checkbox', 'radio', 'dropdown', 'slider', 'list'], count: 3 },
+  { kinds: ['checkbox', 'radio', 'dropdown', 'slider', 'text'], count: 3 },
   { kinds: ['checkbox', 'radio', 'dropdown', 'slider', 'text', 'list'], count: 3 },
   { kinds: ['checkbox', 'radio', 'dropdown', 'slider', 'text', 'list'], count: 4 },
 ];

@@ -111,6 +111,8 @@ The parent corner holds profiles, sound, text, session length, kiosk lock, and t
 - [docs/adding-an-activity.md](docs/adding-an-activity.md): how to add an activity
 - [docs/decisions.md](docs/decisions.md): choices the spec left open, and why
 - [docs/research.md](docs/research.md): the evidence behind the design rules
+- [docs/curriculum.md](docs/curriculum.md): the Field guide lessons, coloring pages, and labs
+- [docs/ios.md](docs/ios.md): the iPhone and iPad touch app scaffold
 - [AGENTS.md](AGENTS.md): the repository index and every command
 
 ## Develop

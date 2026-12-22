@@ -18,26 +18,26 @@ Use a camera-free copy game in this version. Show a movement, invite the child t
 
 Open **Field guide** at the lower left of the desktop meadow. On a phone or tablet, a grown-up chooses an age band at first launch. Use Back on the topic shelf to choose a different animal profile. Grown-ups can add another player there. In the guide, the people button opens a gate before showing the active player's age band, completed lessons and tasks awaiting confirmation. The default gate asks for three digits written as words. It deters pre-readers, but older children can read it. Desktop families can configure a PIN in the parent corner.
 
-| Section          | Try it                                                                                                       |
-| ---------------- | ------------------------------------------------------------------------------------------------------------ |
-| Anatomy          | Hear with your ears, then explore the skeleton, muscles and organs in older bands.                           |
-| Careers          | Follow the path from animal helper to vet to large animal vet, or join a bakery team.                        |
-| Drawing          | Find an outline and explore shade. Each of the 18 topics has its own coloring page.                          |
-| Coding           | Tap or drag arrows into a program. Run it, edit a step and take the bee around rocks.                        |
-| Geography        | Read maps, keys and scale, then explore continents, oceans, landforms, climate and borders.                  |
-| Space            | Explore day and night, the Moon, our solar system, gravity, galaxies and space exploration.                  |
-| Government       | Learn shared rules, voting, town services, elections, branches of government and compromise.                 |
-| Money            | Count, set money aside and choose what fits a budget.                                                        |
-| Music            | Edit a sequence of sounds, silences or notes, then hear it back.                                             |
-| Time             | Move both hands of an analog clock in linked steps, including half and quarter hours.                        |
-| Health           | Practice hygiene, nutrition, sleep routines and getting help with a scrape.                                  |
-| Practical life   | Clean a spill, learn kitchen safety and scale a recipe.                                                      |
-| Home economics   | Match pairs, sew a running stitch, measure a repair and price supplies.                                      |
-| Soft skills      | Take turns, follow directions and ask for details.                                                           |
-| Motion           | Copy claps and gestures. Choose the matching movement without using a camera.                                |
-| Milestones       | Three projects for ages 3 to 5, five for 6 to 8 and six for 9 to 12.                                         |
-| Summer capstones | Each band has a small business, a family event, a harvest meal, a lasting build and a creative project.      |
-| Life skills      | Explore feelings, safety around water, fire and strangers, manners, pet care, emergency calls and gratitude. |
+| Section           | Try it                                                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------------------------ |
+| Anatomy           | Hear with your ears, then explore the skeleton, muscles and organs in older bands.                           |
+| Careers           | Follow the path from animal helper to vet to large animal vet, or join a bakery team.                        |
+| Drawing           | Find an outline and explore shade. Each of the 18 topics has its own coloring page.                          |
+| Coding            | Tap or drag arrows into a program. Run it, edit a step and take the bee around rocks.                        |
+| Geography         | Read maps, keys and scale, then explore continents, oceans, landforms, climate and borders.                  |
+| Space             | Explore day and night, the Moon, our solar system, gravity, galaxies and space exploration.                  |
+| Government        | Learn shared rules, voting, town services, elections, branches of government and compromise.                 |
+| Money             | Count, set money aside and choose what fits a budget.                                                        |
+| Music             | Edit a sequence of sounds, silences or notes, then hear it back.                                             |
+| Time              | Move both hands of an analog clock in linked steps, including half and quarter hours.                        |
+| Health            | Practice hygiene, nutrition, sleep routines and getting help with a scrape.                                  |
+| Practical life    | Clean a spill, learn kitchen safety and scale a recipe.                                                      |
+| Home economics    | Match pairs, sew a running stitch, measure a repair and price supplies.                                      |
+| Working together  | Take turns, follow directions and ask for details.                                                           |
+| Copy a move       | Copy claps and gestures. Choose the matching movement without using a camera.                                |
+| Milestones        | Three projects for ages 3 to 5, five for 6 to 8 and six for 9 to 12.                                         |
+| Capstone projects | Each band has a small business, a family event, a harvest meal, a lasting build and a creative project.      |
+| Life skills       | Explore feelings, safety around water, fire and strangers, manners, pet care, emergency calls and gratitude. |
 
 The labs are open practice. Only a lesson check records completion. A project check means the child understood a step. A grown-up separately confirms the off-screen work. Tasks like family trees are done on paper. The app never asks for photos, contacts, addresses or recordings.
 

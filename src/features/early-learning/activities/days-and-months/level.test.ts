@@ -13,14 +13,17 @@ function problems(level: DaysAndMonthsLevel): string[] {
     level.run.forEach((item, index) => {
       if (index > 0 && item !== ((level.run[index - 1] ?? 0) + 1) % length) found.push('the run skips');
     });
-    if ([...level.tiles].toSorted(byNumber).join() !== [...level.run].toSorted(byNumber).join())
+    const expectedTiles = level.anchored ? level.run.slice(1) : level.run;
+    if ([...level.tiles].toSorted(byNumber).join() !== [...expectedTiles].toSorted(byNumber).join())
       found.push('the tiles are not the run');
-    if (level.tiles.join() === level.run.join()) found.push('the tiles start in order');
+    if (level.tiles.join() === expectedTiles.join()) found.push('the tiles start in order');
+    if (level.anchored && level.tiles.includes(level.run[0] ?? -1)) found.push('the anchor repeats in tiles');
   } else {
     const expected = (level.given + (level.mode === 'after' ? 1 : length - 1)) % length;
     if (level.answer !== expected) found.push('the answer is wrong');
     if (level.choices.filter((choice) => choice === level.answer).length !== 1)
       found.push('the answer is not offered once');
+    if (level.choices.includes(level.given)) found.push('the prompt item is offered as a choice');
     if (new Set(level.choices).size !== level.choices.length) found.push('a choice repeats');
     if (level.choices.some((choice) => choice < 0 || choice >= length)) found.push('a choice is not a day or month');
   }
@@ -52,16 +55,21 @@ describe('generateLevel', () => {
   ])('at difficulty %i mixes %j, going round the end only in %j', (difficulty, kinds, wrapping) => {
     const seen = new Set<string>();
     const wrapped = new Set<string>();
+    const anchored = new Set<string>();
     for (const seed of SEEDS) {
       const level = generateLevel(seed, difficulty, 'band-6-8');
       expect(problems(level), `seed ${String(seed)}`).toEqual([]);
-      const count = level.mode === 'order' ? level.tiles.length : level.choices.length;
+      const count = level.mode === 'order' ? level.run.length : level.choices.length;
       const kind = `${level.cycle} ${level.mode} ${String(count)}`;
       seen.add(kind);
       if (wraps(level)) wrapped.add(kind);
+      if (level.mode === 'order' && level.anchored) anchored.add(kind);
     }
     expect([...seen].toSorted((a, b) => a.localeCompare(b))).toEqual(kinds);
     expect([...wrapped].toSorted((a, b) => a.localeCompare(b))).toEqual(wrapping);
+    expect([...anchored].toSorted((a, b) => a.localeCompare(b))).toEqual(
+      wrapping.filter((kind) => kind.includes('order')),
+    );
   });
 
   it('starts order rounds in many mixed orders, some with a name already in its place', () => {
@@ -107,13 +115,15 @@ describe('step', () => {
 });
 
 describe('nearMisses', () => {
-  it('offers the day before, the day after next, and the day itself for "after"', () => {
+  it('offers the day before, the day after next, and two days back for "after", never the day itself', () => {
     // After Tuesday (1) is Wednesday (2).
-    expect(nearMisses('days', 1, 2)).toEqual([0, 3, 1]);
+    expect(nearMisses('days', 1, 2)).toEqual([0, 3, 6]);
+    expect(nearMisses('days', 1, 2)).not.toContain(1);
   });
 
-  it('offers the month after, the month before last, and the month itself for "before"', () => {
+  it('offers the month after, the month before last, and two months ahead for "before", never the month itself', () => {
     // Before January (0) is December (11).
-    expect(nearMisses('months', 0, 11)).toEqual([1, 10, 0]);
+    expect(nearMisses('months', 0, 11)).toEqual([1, 10, 2]);
+    expect(nearMisses('months', 0, 11)).not.toContain(0);
   });
 });

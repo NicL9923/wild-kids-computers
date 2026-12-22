@@ -44,3 +44,8 @@ export const LONGER_WORDS = [
 ] as const satisfies readonly EmojiId[];
 
 export type BuildWord = (typeof SHORT_WORDS)[number] | (typeof LONGER_WORDS)[number];
+
+/** True for words containing a consonant digraph (sh, ch, th) or ck, where isolated sounds mislead. */
+export function hasDigraph(word: BuildWord): boolean {
+  return /sh|ch|th|ck/.test(word);
+}

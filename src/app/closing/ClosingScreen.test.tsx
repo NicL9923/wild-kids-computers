@@ -47,7 +47,10 @@ describe('closing screen', () => {
     fireEvent.click(await screen.findByRole('button', { name: shellStrings.grownUps.text }));
     await screen.findByRole('dialog', { name: gateStrings['title-closing'].text });
     passGate();
-    fireEvent.click(await screen.findByRole('button', { name: strings.moreTime.text }));
+    const choices = await screen.findByRole('dialog', { name: strings.choicesTitle.text });
+    expect(choices.textContent).toContain(strings.choicesAbout.text);
+    expect(choices.textContent).not.toContain(strings.switchPlayer.text.toLowerCase());
+    fireEvent.click(screen.getByRole('button', { name: strings.moreTime.text }));
     await screen.findByRole('navigation', { name: homeStrings.title.text });
 
     harness.clock.mono += MORE_TIME_MS - 1;
@@ -108,11 +111,29 @@ describe('closing screen', () => {
     fireEvent.click(await screen.findByRole('button', { name: shellStrings.grownUps.text }));
     passGate();
     await screen.findByRole('button', { name: strings.moreTime.text });
+    expect(screen.getByRole('dialog', { name: strings.choicesTitle.text }).textContent).toContain(
+      strings.choicesAboutBrowserMany.text,
+    );
     expect(screen.queryByRole('button', { name: strings.closeApp.text })).toBeNull();
     expect(screen.getByRole('button', { name: strings.parentCorner.text })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: strings.switchPlayer.text }));
     await waitFor(() => expect(harness.router.state.location.pathname).toBe('/'));
     expect(harness.store.getSnapshot().activeProfile).toBeNull();
+  });
+
+  it('mentions switching player in the desktop dialog description when multiple profiles exist', async () => {
+    const OWL = { id: 'owl-kid', avatarId: 'owl', colorId: 'fern', band: 'band-6-8', name: 'Ada' } as const;
+    const harness = await renderShell('/closing', {
+      documents: savedProfiles([FOX, OWL], FOX.id, { sessionLengthMinutes: 5 }),
+      isElectron: true,
+    });
+    harness.clock.mono += FIVE_MINUTES;
+    fireEvent.click(await screen.findByRole('button', { name: shellStrings.grownUps.text }));
+    passGate();
+    const choices = await screen.findByRole('dialog', { name: strings.choicesTitle.text });
+    expect(choices.textContent).toContain(strings.choicesAboutMany.text);
+    expect(screen.getByRole('button', { name: strings.switchPlayer.text })).toBeTruthy();
+    expect(screen.getByRole('button', { name: strings.closeApp.text })).toBeTruthy();
   });
 });

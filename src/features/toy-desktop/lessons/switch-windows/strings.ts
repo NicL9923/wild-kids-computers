@@ -9,7 +9,7 @@ export const strings = defineStrings('switch-windows', {
   instruction: { text: 'Find the window you hear, and bring it to the front.' },
   findNotepad: { text: 'Find the notepad window. Bring it to the front.' },
   findPictureViewer: { text: 'Find the picture window. Bring it to the front.' },
-  findFileExplorer: { text: 'Find the folder window. Bring it to the front.' },
+  findFileExplorer: { text: 'Find the Files window. Bring it to the front.' },
   findMusicBox: { text: 'Find the music box window. Bring it to the front.' },
   findCalculator: { text: 'Find the calculator window. Bring it to the front.' },
   maximize: { text: 'Now make it fill the screen. Click the square button.' },

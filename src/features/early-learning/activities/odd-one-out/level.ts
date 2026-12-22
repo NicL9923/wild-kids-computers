@@ -78,7 +78,7 @@ export const GROUPS: Readonly<Record<GroupId, Group>> = {
     near: ['farm'],
   },
   road: {
-    members: ['car', 'bus', 'taxi', 'truck', 'tractor', 'fire-truck', 'ambulance', 'motorcycle'],
+    members: ['car', 'bus', 'taxi', 'truck', 'van', 'fire-truck', 'ambulance', 'motorcycle'],
     far: ['fruit', 'farm', 'sea', 'clothes', 'instruments'],
     near: ['boats', 'aircraft'],
   },

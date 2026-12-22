@@ -90,7 +90,10 @@ export default function BigLettersActivity({ level, kit }: ActivityProps<ShiftLe
         at: chars.current?.children[filledSoFar] ?? undefined,
         ...(say === undefined ? {} : { say }),
       });
-      if (count === WRONG_BEFORE_HELP && kind === 'other') kit.hint(charSpeech(char.char)[0]);
+      if (count === WRONG_BEFORE_HELP && kind === 'other') {
+        kit.hint();
+        void kit.speakSequence(charSpeech(char.char));
+      }
       return;
     }
     kit.play('key-tap');

@@ -3,9 +3,12 @@ import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { pressBeforeRender, type KeyPress } from '../../../../activityShell/testing/keys.ts';
+import { letterNames } from '../../../../core/strings/shared/index.ts';
+import { isLetter } from '../../shared/keyboardLayout.ts';
 import BigLettersActivity from './BigLettersActivity.tsx';
 import { generateLevel, NEXT_ITEM_MS, type ShiftLevel, type TypedChar } from './level.ts';
 import { charSpeech } from './speech.ts';
+import { strings } from './strings.ts';
 
 afterEach(cleanup);
 
@@ -39,14 +42,26 @@ describe('big letters when keys come faster than the screen draws', () => {
     expect(calls('round-complete')).toHaveLength(1);
   });
 
-  it('counts both other keys at one place and names the character after the second', () => {
+  it('counts both other keys at one place and speaks the full capital letter name after the second', () => {
     const level = generateLevel(5, 1, 'band-6-8');
-    const { calls } = show(level);
+    const { fake, calls } = show(level);
     const want = level.items[0]?.chars[0];
     if (want === undefined) throw new Error('An item has a character');
+    const lower = want.char.toLowerCase();
+    if (!isLetter(lower)) throw new Error(`Expected a capital letter, got "${want.char}"`);
+    expect(charSpeech(want.char)).toEqual([strings.capital, letterNames[lower]]);
     const other = want.code === 'KeyQ' ? { key: 'z', code: 'KeyZ' } : { key: 'q', code: 'KeyQ' };
     pressBeforeRender([other, other]);
     expect(calls('wrong')).toHaveLength(2);
-    expect(calls('hint')).toEqual([{ call: 'hint', say: charSpeech(want.char)[0]?.id }]);
+    expect(calls('hint')).toEqual([{ call: 'hint', say: null }]);
+    expect(fake.calls.filter((call) => call.call === 'say')).toEqual([
+      { call: 'say', ids: [strings.capital.id, letterNames[lower].id] },
+    ]);
+  });
+
+  it('names parentheses in American English with verb pronunciation for close', () => {
+    expect(strings.openBracket.text).toBe('open parenthesis');
+    expect(strings.closeBracket.text).toBe('close parenthesis');
+    expect(strings.closeBracket.speech).toBe('/klˈOz pɚɹˈɛnθəsˌɪs/');
   });
 });

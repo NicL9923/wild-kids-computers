@@ -28,7 +28,7 @@ export const TRAVELERS = [
   { bug: 'ladybug', home: 'flower' },
   { bug: 'bee', home: 'sunflower' },
   { bug: 'butterfly', home: 'tulip' },
-  { bug: 'snail', home: 'leaf' },
+  { bug: 'snail', home: 'rose' },
 ] as const satisfies readonly { bug: EmojiId; home: EmojiId }[];
 
 export interface Point {

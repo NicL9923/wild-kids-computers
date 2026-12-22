@@ -77,7 +77,9 @@ export interface OrderRound {
   readonly cycle: Cycle;
   /** The run in its right order. */
   readonly run: readonly number[];
-  /** The same run as the tiles show it, never already in order. */
+  /** When true, slot 0 is fixed as a shown anchor so wrap-around runs have an unambiguous start. */
+  readonly anchored: boolean;
+  /** The movable tiles to place (excluding run[0] when anchored), never already in order. */
   readonly tiles: readonly number[];
 }
 
@@ -99,12 +101,13 @@ export function step(cycle: Cycle, from: number, by: number): number {
 
 /**
  * The wrong answers, most tempting first: the one on the other side of the named one, which
- * children mix up with the answer, the one past the answer, and the named one itself. Three is
- * enough for every round, and in a week or a year they are always different.
+ * children mix up with the answer, the one past the answer, and the one two steps back from the
+ * named one. Three is enough for every round, never repeats the named item itself, and in a week
+ * or a year they are always different.
  */
 export function nearMisses(cycle: Cycle, given: number, answer: number): number[] {
   const away = answer === step(cycle, given, 1) ? 1 : -1;
-  return [step(cycle, given, -away), step(cycle, answer, away), given];
+  return [step(cycle, given, -away), step(cycle, answer, away), step(cycle, given, -2 * away)];
 }
 
 function question(random: Random, variant: Variant & { mode: 'after' | 'before' }): QuestionRound {
@@ -125,10 +128,12 @@ function order(random: Random, variant: Variant): OrderRound {
   const length = CYCLE_LENGTH[variant.cycle];
   const start = random.int(0, variant.wrap ? length - 1 : length - variant.count);
   const run = Array.from({ length: variant.count }, (_, index) => step(variant.cycle, start, index));
-  let tiles = random.shuffle(run);
+  const anchored = variant.wrap;
+  const movable = anchored ? run.slice(1) : run;
+  let tiles = random.shuffle(movable);
   // A run that starts in order teaches nothing: turn it by one place, which always moves every tile.
-  if (tiles.every((item, index) => item === run[index])) tiles = [...run.slice(1), ...run.slice(0, 1)];
-  return { mode: 'order', cycle: variant.cycle, run, tiles };
+  if (tiles.every((item, index) => item === movable[index])) tiles = [...movable.slice(1), ...movable.slice(0, 1)];
+  return { mode: 'order', cycle: variant.cycle, run, anchored, tiles };
 }
 
 /** Pure: the same seed and difficulty give the same round in every band. */

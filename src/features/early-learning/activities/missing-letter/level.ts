@@ -63,11 +63,40 @@ function tierFor(difficulty: number): Tier {
   return tier;
 }
 
-function gapIndex(gap: Gap, length: number, pick: () => number): number {
-  if (gap === 'first') return 0;
-  if (gap === 'last') return length - 1;
-  if (gap === 'middle') return Math.floor(length / 2);
-  return pick();
+const DIGRAPHS = new Set(['sh', 'ch', 'th', 'ck']);
+
+/** Indexes that belong to a consonant digraph (sh, ch, th, ck), where isolated letter sounds mislead. */
+export function digraphIndices(letters: readonly Letter[]): ReadonlySet<number> {
+  const indices = new Set<number>();
+  for (let index = 0; index < letters.length - 1; index += 1) {
+    const pair = `${letters[index] ?? ''}${letters[index + 1] ?? ''}`;
+    if (DIGRAPHS.has(pair)) {
+      indices.add(index);
+      indices.add(index + 1);
+    }
+  }
+  return indices;
+}
+
+/** Letter positions safe to leave blank because an isolated letter sound represents them fairly. */
+export function selectableGaps(letters: readonly Letter[]): number[] {
+  const blocked = digraphIndices(letters);
+  const gaps: number[] = [];
+  for (let index = 0; index < letters.length; index += 1) {
+    if (!blocked.has(index)) gaps.push(index);
+  }
+  return gaps;
+}
+
+function gapIndex(gap: Gap, letters: readonly Letter[], pick: (allowed: readonly number[]) => number): number {
+  const allowed = selectableGaps(letters);
+  const length = letters.length;
+  const index =
+    gap === 'first' ? 0 : gap === 'last' ? length - 1 : gap === 'middle' ? Math.floor(length / 2) : pick(allowed);
+  if (!allowed.includes(index)) {
+    throw new RangeError(`Gap ${String(index)} in "${letters.join('')}" is not a fair isolated-sound position.`);
+  }
+  return index;
 }
 
 /** A vowel's stand-ins are the other vowels; a consonant's are the common consonants. */
@@ -89,7 +118,7 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Mi
   const random = createRandom(seed);
   const word = random.pick(tier.words);
   const letters = lettersOf(emojiNames[word].text);
-  const gap = gapIndex(tier.gap, letters.length, () => random.int(0, letters.length - 1));
+  const gap = gapIndex(tier.gap, letters, (allowed) => random.pick(allowed));
   const answer = letters[gap];
   if (answer === undefined) throw new RangeError(`No letter ${String(gap)} in ${word}.`);
   const choices = chooseWithAnswer(random, answer, {

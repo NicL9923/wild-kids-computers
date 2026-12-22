@@ -5,7 +5,7 @@ import { strings } from './strings.ts';
 export default defineActivity<FlowersLevel>({
   id: 'count-the-flowers',
   area: 'early-learning',
-  order: 10,
+  order: 200,
   bands: ['band-3-5', 'band-6-8'],
   goal: strings.goal,
   title: strings.title,

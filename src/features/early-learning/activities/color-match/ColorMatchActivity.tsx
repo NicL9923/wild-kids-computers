@@ -96,7 +96,12 @@ export default function ColorMatchActivity({ level, kit }: ActivityProps<ColorMa
         data-control='patterns'
         aria-pressed={patterns}
         aria-label={t(strings.patterns)}
-        onClick={() => kit.state.update((current) => ({ ...current, patterns: !current.patterns }))}
+        onPointerEnter={() => void kit.speak(strings.patterns)}
+        onFocus={() => void kit.speak(strings.patterns)}
+        onClick={() => {
+          kit.state.update((current) => ({ ...current, patterns: !current.patterns }));
+          void kit.speak(strings.patterns);
+        }}
       >
         <PatternIcon />
       </button>

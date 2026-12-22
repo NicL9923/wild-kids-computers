@@ -30,8 +30,13 @@ function Face({ keyCap, width }: { keyCap: PictureKey; width: number }) {
   const cx = width / 2;
   const cy = UNIT / 2;
   const face = keyCap.face;
-  if (face.kind === 'letter' || face.kind === 'digit') {
-    const text = face.kind === 'letter' ? t(letterNames[face.letter]).toUpperCase() : t(numberHandle(face.digit));
+  if (face.kind === 'letter' || face.kind === 'digit' || face.kind === 'punctuation') {
+    const text =
+      face.kind === 'letter'
+        ? t(letterNames[face.letter]).toUpperCase()
+        : face.kind === 'digit'
+          ? t(numberHandle(face.digit))
+          : face.glyph;
     return (
       <text x={cx} y={cy} className='keypic-label' dominantBaseline='central' textAnchor='middle'>
         {text}

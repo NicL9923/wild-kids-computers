@@ -32,7 +32,7 @@ export const strings = defineStrings('toy-desktop', {
   tune: { text: 'Tune' },
 
   // Window controls.
-  close: { text: 'Close' },
+  close: { text: 'Close', speech: '/klˈOz/' },
   minimize: { text: 'Minimize' },
   maximize: { text: 'Maximize' },
   restoreSize: { text: 'Restore size' },
@@ -71,7 +71,7 @@ export const strings = defineStrings('toy-desktop', {
   clear: { text: 'Clear' },
 
   // Keys shown beside menu commands.
-  keyControl: { text: 'Ctrl' },
+  keyControl: { text: 'Ctrl', speech: 'Control' },
   keyCommand: { text: 'Command' },
   keyShift: { text: 'Shift' },
   keyDelete: { text: 'Delete' },
@@ -90,11 +90,14 @@ export const strings = defineStrings('toy-desktop', {
   // Gentle words when something cannot happen.
   nameEmpty: { text: 'Type a name first.' },
   nameTooLong: { text: 'That name is long. Try a shorter one.' },
-  nameMark: { text: 'Names use letters and numbers. Try without that mark.' },
+  nameMark: { text: 'Names can have letters and numbers. Try without that mark.' },
   nameOnlyDots: { text: 'Add a letter to the name.' },
   nameTaken: { text: 'That name is here already. Try another name.' },
   computerFull: { text: 'This computer is full. Put something in the trash first.' },
-  tooManyWindows: { text: 'Lots of windows are open. Close one first.' },
+  tooManyWindows: {
+    text: 'Lots of windows are open. Close one first.',
+    speech: '/lˈɑts ʌv wˈɪndOz ɑɹ ˈOpən. klˈOz wˈʌn fˈɜɹst./',
+  },
   cannotHere: { text: 'That does not go there.' },
 
   // Notepad.

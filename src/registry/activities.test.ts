@@ -163,6 +163,20 @@ describe('area screens', () => {
     }
     expect(shared).toEqual([]);
   });
+
+  it('give every activity in an area its own order number', () => {
+    const shared: string[] = [];
+    for (const area of AREAS) {
+      const inArea = allActivityModules
+        .map((module) => module.definition)
+        .filter((definition) => definition.area === area);
+      const byOrder = Map.groupBy(inArea, (definition) => definition.order);
+      for (const [order, sharing] of byOrder) {
+        if (sharing.length > 1) shared.push(`${area} order ${String(order)}: ${sharing.map((d) => d.id).join(', ')}`);
+      }
+    }
+    expect(shared).toEqual([]);
+  });
 });
 
 describe('double-click and right-click', () => {

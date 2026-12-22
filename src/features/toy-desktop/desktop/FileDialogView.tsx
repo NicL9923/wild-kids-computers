@@ -72,6 +72,7 @@ export function FileDialogView({ window, layer }: { readonly window: WindowState
           type='button'
           className='td-tool td-tool-text'
           data-dialog-home
+          data-highlight-key='dialog:home'
           {...sayName(strings.home)}
           onClick={() => run({ type: 'open-folder', folderId: HOME_ID })}
         >

@@ -51,7 +51,11 @@ export default function MakeTenActivity({ level, kit }: ActivityProps<TenLevel>)
   return (
     <div className='math-stage ten-stage'>
       <div className='math-board ten-board'>
-        <fieldset className='ten-frame' aria-label={t(strings.frame)} data-whole={level.whole}>
+        <fieldset
+          className='ten-frame'
+          aria-label={t(level.whole === 5 ? strings.fiveFrame : strings.frame)}
+          data-whole={level.whole}
+        >
           {level.spaces.map((full, index) => {
             if (full) {
               return (

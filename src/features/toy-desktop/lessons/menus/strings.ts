@@ -10,4 +10,5 @@ export const strings = defineStrings('menus', {
   nowInMenu: { text: 'Now open the menu' },
   nowFind: { text: 'Now find this in a menu:' },
   otherCommand: { text: 'That did something else. Look for the name you heard.' },
+  useMenu: { text: 'Find that command in the menu at the top.' },
 });

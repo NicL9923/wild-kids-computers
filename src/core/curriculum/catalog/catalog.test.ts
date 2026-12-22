@@ -82,6 +82,7 @@ describe('field guide catalog', () => {
           id: lesson.id,
           band: lesson.band,
           title: t(lesson.title),
+          ...(lesson.demoIcon ? { demoIcon: lesson.demoIcon } : {}),
           demo: t(lesson.demo),
           question: t(lesson.question),
           choices: lesson.choices.map(({ icon: picture, label }) => [picture, t(label)]),
@@ -93,17 +94,34 @@ describe('field guide catalog', () => {
     }));
     expect(displayed).toEqual(topics);
   });
-  it('keeps glyph IDs disjoint from bundled emoji IDs and uses only valid catalog icons', () => {
+  it('keeps glyph IDs disjoint from bundled emoji IDs, uses only valid catalog icons, and avoids spoiler demo icons', () => {
     const overlapping = FIELD_GUIDE_GLYPHS.filter((glyph) => isEmojiId(glyph));
     expect(overlapping).toEqual([]);
     for (const topic of modules) {
       expect(isCatalogIconId(topic.icon)).toBe(true);
       for (const lesson of topic.lessons) {
+        const resolvedDemoIcon = lesson.demoIcon ?? topic.icon;
+        expect(isCatalogIconId(resolvedDemoIcon)).toBe(true);
+        const answer = lesson.choices[lesson.answer];
+        expect(resolvedDemoIcon, `${topic.id}/${lesson.id}`).not.toBe(answer?.icon);
         for (const choice of lesson.choices) {
           expect(isCatalogIconId(choice.icon)).toBe(true);
         }
       }
     }
+  });
+
+  it('uses every declared field guide glyph in at least one topic, demoIcon, or choice', () => {
+    const used = new Set<string>();
+    for (const topic of modules) {
+      used.add(topic.icon);
+      for (const lesson of topic.lessons) {
+        if (lesson.demoIcon) used.add(lesson.demoIcon);
+        for (const choice of lesson.choices) used.add(choice.icon);
+      }
+    }
+    const unused = FIELD_GUIDE_GLYPHS.filter((glyph) => !used.has(glyph));
+    expect(unused).toEqual([]);
   });
 });
 
@@ -148,6 +166,8 @@ describe('authoring errors', () => {
     ['conflicting band in lesson ID', { id: 'different-band-9-12' }, ['id'], 'custom'],
     ['unknown age band', { band: 'band-0-2' }, ['band'], 'invalid_value'],
     ['blank demo', { demo: ' ' }, ['demo'], 'too_small'],
+    ['raw unicode demo icon', { demoIcon: '🗺️' }, ['demoIcon'], 'custom'],
+    ['unknown demo icon', { demoIcon: 'not-a-bundled-icon' }, ['demoIcon'], 'custom'],
     ['missing practice', { practice: undefined }, ['practice'], 'invalid_type'],
     [
       'blank label',

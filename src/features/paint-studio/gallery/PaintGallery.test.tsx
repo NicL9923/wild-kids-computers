@@ -37,7 +37,7 @@ async function gallery(ids: string[], trash: string[] = []) {
   const navigate = (to: string) => act(() => shell.router.navigate({ to }));
   await navigate(PAINT_GALLERY_PATH);
   await waitFor(() => expect(document.querySelector('[data-ready="true"]')).not.toBeNull());
-  return { pictures, output: shell.fake.bridge.output, navigate };
+  return { pictures, output: shell.fake.bridge.output, navigate, spoken: shell.spoken };
 }
 
 const cards = () => screen.queryAllByRole('listitem').map((card) => card.getAttribute('data-picture'));
@@ -306,6 +306,32 @@ describe('the gallery through the session and picture store', { timeout: 15_000 
     expect(screen.getAllByRole('button', { name: strings.exportPicture.text })[0]?.hasAttribute('disabled')).toBe(
       false,
     );
+  });
+
+  it('speaks the empty message when no pictures exist', async () => {
+    const { spoken } = await gallery([]);
+    await screen.findByText(strings.noPictures.text);
+    expect(spoken()).toContain(strings.noPictures.id);
+    expect(spoken()).not.toContain(strings.galleryLoadFailed.id);
+  });
+
+  it('speaks the error message when loading pictures fails', async () => {
+    const shell = await renderShell(HOME_PATH, {
+      documents: savedProfiles([child], child.id),
+      now: () => 101,
+    });
+    vi.spyOn(shell.fake.bridge.pictures, 'list').mockRejectedValueOnce(new Error('Disk unavailable'));
+    await act(() => shell.router.navigate({ to: PAINT_GALLERY_PATH }));
+    await screen.findByText(strings.galleryLoadFailed.text);
+    expect(shell.spoken()).toContain(strings.galleryLoadFailed.id);
+    expect(shell.spoken()).not.toContain(strings.noPictures.id);
+  });
+
+  it('does not speak the empty or error message when pictures load', async () => {
+    const { spoken } = await gallery(['a']);
+    expect(cards()).toEqual(['a']);
+    expect(spoken()).not.toContain(strings.noPictures.id);
+    expect(spoken()).not.toContain(strings.galleryLoadFailed.id);
   });
 });
 

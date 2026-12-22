@@ -5,7 +5,7 @@ import { strings } from './strings.ts';
 export default defineActivity<TimesLevel>({
   id: 'times-tables',
   area: 'early-learning',
-  order: 260,
+  order: 270,
   bands: ['band-6-8', 'band-9-12'],
   goal: strings.goal,
   title: strings.title,
@@ -18,6 +18,6 @@ export default defineActivity<TimesLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [strings.instruction, strings.rowsOf, strings.howMany, strings.whatIs],
+  spoken: [strings.instruction, strings.rowOf, strings.rowsOf, strings.howMany, strings.whatIs],
   load: () => import('./TimesTablesActivity.tsx'),
 });
