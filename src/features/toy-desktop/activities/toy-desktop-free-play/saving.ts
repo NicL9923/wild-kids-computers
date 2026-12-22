@@ -32,8 +32,11 @@ function appForSaving(app: AppState): AppState {
       };
     case 'settings':
       return { ...app, nameField: withoutHistory(app.nameField) };
-    default:
+    case 'picture-viewer':
+    case 'calculator':
       return app;
+    default:
+      return app satisfies never;
   }
 }
 
@@ -41,7 +44,11 @@ function appForSaving(app: AppState): AppState {
 export const SAVE_PAUSE_MS = 600;
 
 export function forSaving(state: DesktopState): DesktopState {
-  return { ...state, windows: state.windows.map((window) => ({ ...window, app: appForSaving(window.app) })) };
+  const windows = state.windows.map((window) => ({ ...window, app: appForSaving(window.app) }));
+  const { keptNote } = state;
+  return keptNote
+    ? { ...state, windows, keptNote: { ...keptNote, editor: withoutHistory(keptNote.editor) } }
+    : { ...state, windows };
 }
 
 /** The folder that holds the child's paintings. A file system name, like "New folder", not interface text. */

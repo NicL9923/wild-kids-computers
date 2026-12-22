@@ -99,7 +99,12 @@ export function CalculatorApp({
             }
             aria-label={t(spec.name)}
             {...sayName(spec.name)}
-            onClick={() => desktop.dispatch({ type: 'calculator', windowId, key: spec.key })}
+            onClick={(event) => {
+              desktop.dispatch({ type: 'calculator', windowId, key: spec.key });
+              // A mouse or finger leaves the key focused, where Enter would press it again.
+              // Focus returns to the window, so Enter means equals. Keyboard users stay put.
+              if (event.detail > 0) event.currentTarget.closest<HTMLElement>('[data-window]')?.focus();
+            }}
           >
             {spec.face}
           </button>

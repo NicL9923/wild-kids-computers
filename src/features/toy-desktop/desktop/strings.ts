@@ -74,6 +74,9 @@ export const strings = defineStrings('toy-desktop', {
   keyControl: { text: 'Ctrl', speech: 'Control' },
   keyCommand: { text: 'Command' },
   keyShift: { text: 'Shift' },
+  toyKeys: { text: 'Keys' },
+  controlFirst: { text: 'Tap Ctrl first, then the letter.', speech: 'Tap Control first, then the letter.' },
+  commandFirst: { text: 'Tap Command first, then the letter.' },
   keyDelete: { text: 'Delete' },
   keySpace: { text: 'Space' },
   keyUp: { text: 'Up arrow' },
@@ -85,6 +88,8 @@ export const strings = defineStrings('toy-desktop', {
   cancel: { text: 'Cancel' },
   replace: { text: 'Replace' },
   replaceQuestion: { text: 'Something here has that name. Replace it?' },
+  saveQuestion: { text: 'Save your note?' },
+  dontSave: { text: "Don't save" },
   emptyFolder: { text: 'Nothing is in this folder yet.' },
 
   // Gentle words when something cannot happen.

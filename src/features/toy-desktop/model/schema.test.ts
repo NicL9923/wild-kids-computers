@@ -351,6 +351,10 @@ describe('saved data at the limits', () => {
   it.each([
     ['a calculator showing a negative decimal', (state: Json) => (at(windows(state)[4], 'app').display = '-1.25')],
     ['a calculator in the middle of a decimal', (state: Json) => (at(windows(state)[4], 'app').display = '0.')],
+    [
+      'a calculator saved before results kept their full number',
+      (state: Json) => delete at(windows(state)[4], 'app').exact,
+    ],
     ['a calculator showing all ten digits', (state: Json) => (at(windows(state)[4], 'app').display = '1234567890')],
     [
       'a calculator showing a divide by zero',

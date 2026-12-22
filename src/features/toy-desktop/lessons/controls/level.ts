@@ -89,9 +89,10 @@ export function isMatched(state: DesktopState, target: ControlTarget): boolean {
         : Math.abs(settings.brightness - BRIGHTNESS_MIDDLE) <= MIDDLE_ROOM;
     case 'text':
       return settings.computerName.trim().toLocaleLowerCase('en') === target.value.toLocaleLowerCase('en');
-    // 'list', the last case.
-    default:
+    case 'list':
       return settings.alertSound === target.value;
+    default:
+      return target satisfies never;
   }
 }
 
@@ -125,9 +126,10 @@ function targetFor(kind: ControlKind, random: ReturnType<typeof createRandom>, s
       return { kind, value: random.pick(['lowest', 'middle'] as const) };
     case 'text':
       return { kind, value: random.pick(COMPUTER_NAMES) };
-    // 'list', the last case.
-    default:
+    case 'list':
       return { kind: 'list', value: random.pick(SOUNDS_OUT_OF_VIEW) };
+    default:
+      return kind satisfies never;
   }
 }
 

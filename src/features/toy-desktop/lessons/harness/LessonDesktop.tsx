@@ -9,6 +9,7 @@ import { useDesktop } from '../../desktop/useDesktop.ts';
 import type { DesktopState } from '../../model/state.ts';
 import type { LessonLevel, LessonStep } from './lesson.ts';
 import { startSteps, stepAfter } from './stepWalk.ts';
+import { useStallHint } from './useStallHint.ts';
 
 /** The pause after the last step, so the child sees the window close before the round ends. */
 export const LESSON_DONE_PAUSE_MS = 1200;
@@ -45,7 +46,7 @@ export interface LessonView {
  * is done.
  */
 export function LessonDesktop({ level, band, kit, steps, backdrop }: LessonDesktopProps) {
-  const desktop = useDesktop(() => level.desktop);
+  const desktop = useDesktop(() => level.desktop, band);
   const [step, setStep] = useState(0);
   const [highlight, setHighlight] = useState<HighlightTarget | null>(null);
   const progress = useRef(startSteps(level.desktop));
@@ -61,7 +62,18 @@ export function LessonDesktop({ level, band, kit, steps, backdrop }: LessonDeskt
     kit.setInstruction(first);
   }, [first, kit]);
 
-  const { listen, replace } = desktop;
+  const { listen, replace, current } = desktop;
+
+  // A step the child has not finished in a while gets its hint, whatever they tried or did not.
+  useStallHint(kit, step < steps.length ? step : null, () => {
+    if (progress.current.hinted) return;
+    const target = steps[step]?.hint?.(current()) ?? null;
+    if (target === null) return;
+    progress.current = { ...progress.current, hinted: true };
+    setHighlight(target);
+    kit.hint(feedback.hereItIs);
+  });
+
   useEffect(
     () =>
       listen((transition, action) => {
@@ -74,6 +86,7 @@ export function LessonDesktop({ level, band, kit, steps, backdrop }: LessonDeskt
             setStep(result.progress.step);
             setHighlight(null);
             const following = stepsNow[result.progress.step];
+            if (result.putBack) replace(result.progress.start);
             if (following === undefined) {
               kitNow.feedback.correct({ say: feedback.youDidIt });
               kitNow.scope.setTimeout(() => kitNow.roundComplete(), LESSON_DONE_PAUSE_MS);
@@ -102,11 +115,13 @@ export function LessonDesktop({ level, band, kit, steps, backdrop }: LessonDeskt
             }
             return;
           }
-          default:
+          case 'none':
             if (result.progress.hinted) {
               setHighlight(stepsNow[result.progress.step]?.hint?.(transition.state) ?? null);
             }
             return;
+          default:
+            result satisfies never;
         }
       }),
     [listen, replace],

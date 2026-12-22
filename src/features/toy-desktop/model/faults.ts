@@ -65,13 +65,14 @@ export function applyFault(state: DesktopState, fault: Fault): DesktopState {
         fault.side === 'left' ? MIN_VISIBLE_TITLE_BAR - window.rect.width : state.size.width - MIN_VISIBLE_TITLE_BAR;
       return replace(state, { ...window, minimized: false, maximized: false, rect: { ...window.rect, x } });
     }
-    // 'wrong-app-in-front', the last case.
-    default: {
+    case 'wrong-app-in-front': {
       const window = windowOrThrow(state, fault.windowId);
       const next = sendToBack(state, window);
       if (next.focusedWindowId === null) throw new Error('applyFault: wrong-app-in-front needs another visible window');
       return next;
     }
+    default:
+      return fault satisfies never;
   }
 }
 
@@ -85,9 +86,12 @@ export function isFaultFixed(state: DesktopState, fault: Fault): boolean {
       return !window.minimized;
     case 'window-off-side':
       return !window.minimized && (window.maximized || visibleFraction(window.rect, state.size) >= MOSTLY_VISIBLE);
-    // 'window-behind' and 'wrong-app-in-front'. Focus always sits on the front window that is not
-    // minimized, so a focused window is in front and not covered.
-    default:
+    // Focus always sits on the front window that is not minimized, so a focused window is in front
+    // and not covered.
+    case 'window-behind':
+    case 'wrong-app-in-front':
       return state.focusedWindowId === window.id;
+    default:
+      return fault satisfies never;
   }
 }

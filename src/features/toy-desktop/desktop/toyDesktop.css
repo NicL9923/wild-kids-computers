@@ -63,6 +63,7 @@
 
   .td-desktop {
     position: relative;
+    container: td-desktop / size;
     overflow: hidden;
     background: linear-gradient(to bottom, var(--wk-color-meadow-sky) 0 58%, var(--wk-color-meadow-grass) 58%);
   }
@@ -282,19 +283,6 @@
     }
   }
 
-  /* A window clips what lies outside it, so a pointed-at title bar draws its ring inside. */
-  .td-title[data-highlight='true'] {
-    outline-offset: calc(var(--wk-focus-width) * -2);
-    box-shadow: none;
-    animation-name: td-point-inside;
-  }
-
-  @keyframes td-point-inside {
-    50% {
-      outline-offset: calc(var(--wk-focus-width) * -2 - 4px * var(--wk-motion-scale));
-    }
-  }
-
   /* ---- menu bar ---- */
 
   .td-menu-bar {
@@ -427,9 +415,9 @@
   /* ---- desktop icons ---- */
 
   /*
-   * Icons stand in a column at the right edge, where new windows, which open at the top left, do
-   * not cover them. More icons than fit start a new column to the left.
-   */
+ * Icons stand in a column at the right edge, where new windows, which open at the top left, do
+ * not cover them. More icons than fit start a new column to the left.
+ */
   .td-icons {
     --td-icon-cell: calc(var(--td-icon-size) + var(--wk-space-unit) * 6);
 
@@ -525,6 +513,62 @@
     border-radius: var(--wk-radius-control);
     background: var(--td-chrome);
     box-shadow: var(--wk-shadow-raised);
+  }
+
+  /*
+ * A window is never smaller than what is in it, however large the text and however small the
+ * screen, up to the whole desktop. A window that grows moves left or up to stay on the desktop.
+ */
+  .td-window {
+    --td-need-w: 0px;
+    --td-need-h: 0px;
+    --td-least-w: min(100cqw, var(--td-need-w));
+    --td-least-h: min(100cqh, var(--td-need-h));
+
+    min-width: var(--td-least-w);
+    min-height: var(--td-least-h);
+    margin-left: calc(
+      -1 * max(0px, min(var(--td-least-w) - var(--wk-window-w), var(--wk-window-x) + var(--td-least-w) - 100cqw))
+    );
+    margin-top: calc(
+      -1 * max(0px, min(var(--td-least-h) - var(--wk-window-h), var(--wk-window-y) + var(--td-least-h) - 100cqh))
+    );
+  }
+
+  .td-window[data-app='notepad'] {
+    /* Its text wraps, so it needs height more than width, and grows little over a neighbor. */
+    --td-need-w: calc(var(--wk-text-body) * 7);
+    --td-need-h: calc(var(--td-control) + var(--wk-text-body) * 6);
+  }
+
+  .td-window[data-app='file-explorer'] {
+    --td-need-w: calc(var(--wk-text-small) * 34);
+    --td-need-h: calc(var(--td-control) * 6);
+  }
+
+  .td-window[data-app='calculator'] {
+    --td-need-w: max(calc(var(--td-control) * 4 + var(--wk-space-item) * 3), calc(var(--wk-text-body) * 10));
+    --td-need-h: calc(var(--td-control) * 7 + var(--wk-space-unit) * 8 + var(--td-gap) * 2);
+  }
+
+  /*
+ * A picture shrinks with its window, so only the two step buttons hold it open. The resize lesson
+ * asks for windows down to 240 by 164 desktop units, so this must stay under that.
+ */
+  .td-window[data-app='picture-viewer'] {
+    --td-need-w: calc(var(--td-control) * 3.5);
+    --td-need-h: calc(var(--td-control) * 2.75);
+  }
+
+  .td-window[data-app='settings'] {
+    --td-need-w: calc(var(--td-control) * 7);
+    --td-need-h: calc(var(--td-control) * 7);
+  }
+
+  .td-window[data-app='music-box'] {
+    --td-need-w: calc(var(--td-control) * 9.5);
+    /* The top rows show and the rest scrolls, so a note can sit above it. */
+    --td-need-h: calc(var(--td-control) * 5.5);
   }
 
   .td-window[data-focused='true'] {
@@ -838,6 +882,15 @@
     box-shadow: var(--wk-shadow-overlay);
   }
 
+  /* A question needs only the room its answers take. */
+  .td-ask {
+    height: auto;
+  }
+
+  .td-ask .td-dialog-actions {
+    justify-content: center;
+  }
+
   .td-dialog-heading {
     margin: 0;
     font-size: var(--wk-text-title);
@@ -1052,7 +1105,9 @@
 
   .td-items {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(calc(var(--wk-target-min) * 2.2), 1fr));
+    /* Wide enough for a whole word of a name at the largest text. */
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, max(calc(var(--wk-target-min) * 2.2), 7.5em)), 1fr));
+    font-size: var(--wk-text-small);
     align-content: start;
     gap: var(--td-gap);
     margin: 0;
@@ -1077,6 +1132,35 @@
     box-shadow: var(--wk-shadow-overlay);
     outline: calc(var(--wk-border-width) * 2) dashed var(--wk-color-primary);
     background: var(--wk-color-surface);
+  }
+
+  /* The item itself can be dragged, but a click still opens it, so it keeps the usual pointer. The
+   carried look is on its copy over the windows. */
+  .td-item-open[data-carry-item] {
+    cursor: pointer;
+  }
+
+  .td-item-open[data-carried='true'] {
+    scale: none;
+    outline: none;
+    box-shadow: none;
+  }
+
+  /* The file or folder in the child's hand, over every window and clear to clicks. */
+  .td-carried-file {
+    position: fixed;
+    z-index: 50;
+    display: grid;
+    justify-items: center;
+    gap: var(--wk-space-unit);
+    box-sizing: border-box;
+    padding: var(--td-gap);
+    border: calc(var(--wk-border-width) * 2) dashed var(--wk-color-primary);
+    border-radius: var(--td-radius);
+    background: var(--wk-color-surface);
+    box-shadow: var(--wk-shadow-overlay);
+    font-size: var(--wk-text-small);
+    pointer-events: none;
   }
 
   .td-item-open {
@@ -1185,7 +1269,7 @@
   }
 
   /* The grip draws smaller than a target so it leaves the picture clear, but it takes a click
-     anywhere in a full target around it. */
+   anywhere in a full target around it. */
   .td-item-grip::before {
     position: absolute;
     inset: calc(var(--wk-target-min) * -0.125 - var(--wk-border-width));
@@ -1337,6 +1421,40 @@
     border-color: var(--wk-color-primary-base);
   }
 
+  /*
+ * On a short desktop the five rows of keys do not fit under one another, so the number goes beside
+ * the keys and the keys make four rows.
+ */
+  @container td-desktop (max-height: 30rem) {
+    .td-window[data-app='calculator'] {
+      --td-need-w: calc(var(--td-control) * 5 + var(--wk-text-title) * 4 + var(--wk-space-item) * 3);
+      --td-need-h: calc(var(--td-control) * 5 + var(--wk-space-unit) * 12 + var(--td-gap) * 2);
+    }
+
+    .td-calculator {
+      grid-template-rows: none;
+      grid-template-columns: minmax(calc(var(--wk-text-title) * 3), 1fr) auto;
+      align-items: start;
+    }
+
+    .td-calculator-keys {
+      grid-template-columns: repeat(5, var(--td-control));
+      row-gap: calc(var(--wk-space-unit) / 4);
+    }
+
+    .td-calculator-key[data-calculator-key='0'] {
+      grid-area: 4 / 4;
+    }
+
+    .td-calculator-key[data-calculator-key='.'] {
+      grid-area: 1 / 5;
+    }
+
+    .td-calculator-key[data-key-kind='equals'] {
+      grid-area: 2 / 5 / span 3;
+    }
+  }
+
   /* ---- settings ---- */
 
   .td-settings {
@@ -1472,9 +1590,9 @@
   }
 
   /*
-   * The title bar and the resize corner touch the window's clipped edge, so a ring around them
-   * would be cut off. Theirs sits just inside instead.
-   */
+ * The title bar and the resize corner touch the window's clipped edge, so a ring around them
+ * would be cut off. Theirs sits just inside instead.
+ */
   .td-title[data-highlight='true'],
   .td-resize[data-highlight='true'] {
     outline-offset: calc(var(--wk-focus-width) * -2.5);
@@ -1485,6 +1603,98 @@
   @keyframes td-point-inside {
     50% {
       outline-offset: calc(var(--wk-focus-width) * -2.5 - 3px * var(--wk-motion-scale));
+    }
+  }
+
+  /* Keys on the screen for the shortcut lessons. */
+  .td-toy-keys {
+    position: relative;
+    z-index: 40;
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--td-gap);
+    margin: 0;
+    padding: var(--td-gap);
+    border: 0;
+    border-top: var(--wk-border-width) solid var(--wk-color-divider);
+    background: var(--td-chrome);
+  }
+
+  .td-toy-key {
+    min-width: var(--wk-target-min);
+    min-height: var(--wk-target-min);
+    padding: 0 var(--td-gap);
+    border: var(--wk-border-width) solid var(--wk-color-divider);
+    border-bottom-width: calc(var(--wk-border-width) * 2);
+    border-radius: var(--td-radius);
+    background: var(--wk-color-surface);
+    font: inherit;
+    touch-action: manipulation;
+  }
+
+  .td-toy-key-wide {
+    min-width: calc(var(--wk-target-min) * 2);
+  }
+
+  .td-toy-key[aria-pressed='true'] {
+    background: var(--wk-color-primary);
+    color: var(--wk-color-on-primary);
+  }
+
+  /*
+ * ---- short screens ----
+ * On a laptop screen or a tablet, the space goes to the windows: the monitor loses its stand and
+ * most of its bezel, and the bars lose their padding. Targets and text keep their size.
+ */
+  /* With a tablet's keyboard up, a dialog takes all the height the desktop has. */
+  @media (max-height: 30rem) {
+    .td-dialog {
+      height: calc(100% - var(--wk-space-unit) * 2);
+    }
+  }
+
+  @media (max-height: 45rem) {
+    /* On a short screen stacked windows keep to their own places, and scroll instead. */
+    .td-window[data-app='notepad'] {
+      --td-need-h: calc(var(--td-control) + var(--wk-text-body) * 4);
+    }
+
+    .td-window[data-app='music-box'] {
+      --td-need-h: calc(var(--td-control) * 4);
+    }
+
+    .td-monitor {
+      --td-bezel-width: var(--wk-space-unit);
+    }
+
+    .td-stand {
+      display: none;
+    }
+
+    .td-menu-bar,
+    .td-task-strip {
+      padding-block: 0;
+    }
+
+    .td-title-bar {
+      min-height: var(--td-control);
+      padding-block: 0;
+    }
+
+    .td-toolbar {
+      padding-block: var(--wk-space-unit);
+    }
+
+    .td-places {
+      gap: var(--wk-space-unit);
+      padding: var(--wk-space-unit);
+    }
+
+    .td-calculator {
+      gap: var(--wk-space-unit);
+      padding: var(--wk-space-unit);
     }
   }
 }

@@ -1,6 +1,7 @@
 import type { SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import { hasEvent, isAppOpen, windowsOf } from '../../model/goals.ts';
 import type { AppKind } from '../../model/state.ts';
+import { appIconHint, windowBlock } from '../harness/hints.ts';
 import type { LessonStep } from '../harness/lesson.ts';
 import type { OpenCloseLevel } from './level.ts';
 import { strings } from './strings.ts';
@@ -14,13 +15,13 @@ const OPEN: Readonly<Partial<Record<AppKind, SpokenHandle>>> = {
 };
 
 /** Two steps: open the named app from its desktop icon, then close its window. */
-export function openCloseSteps({ app, icons }: OpenCloseLevel): LessonStep[] {
+export function openCloseSteps({ app, parts }: OpenCloseLevel): LessonStep[] {
   return [
     {
       instruction: OPEN[app] ?? strings.instruction,
       done: (state) => isAppOpen(state, app),
       wrong: ({ events }) => hasEvent(events, 'window-opened', (event) => event.app !== app),
-      hint: () => ({ kind: 'icon', index: icons.indexOf(app) }),
+      hint: (state) => appIconHint(state, parts, app),
     },
     {
       instruction: strings.close,
@@ -32,8 +33,11 @@ export function openCloseSteps({ app, icons }: OpenCloseLevel): LessonStep[] {
         hasEvent(events, 'window-minimized') ||
         hasEvent(events, 'window-maximized'),
       hint: (state) => {
-        const window = windowsOf(state, app)[0];
-        return window === undefined ? null : { kind: 'window-control', windowId: window.id, control: 'close' };
+        const window = windowsOf(state, app).at(-1);
+        if (window === undefined) return null;
+        return (
+          windowBlock(state, parts, window.id) ?? { kind: 'window-control', windowId: window.id, control: 'close' }
+        );
       },
     },
   ];

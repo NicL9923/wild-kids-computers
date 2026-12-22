@@ -111,10 +111,15 @@ const ALLOWED_COMPONENT_OUTLINES = new Map<string, ReadonlySet<string>>([
   ['features/robot-painter/screen/robotPainter.css', new Set(['.rp-choices:focus'])],
   // A hint around a row of keys. The row itself never takes focus; its keys do.
   ['features/computer-skills/shared/screenKeyboard.css', new Set(['.screen-keys-row[data-row-hint]'])],
-  // The window, not the title or grip, shows the lift of a carried item on the toy desktop.
+  // The window or the copy in hand, not the title, file, or grip, shows the lift of a carried item on the toy desktop.
   [
     'features/toy-desktop/desktop/toyDesktop.css',
-    new Set([".td-title[data-carried='true']", ".td-item[data-carried='true']", ".td-item-grip[data-carried='true']"]),
+    new Set([
+      ".td-title[data-carried='true']",
+      ".td-item[data-carried='true']",
+      ".td-item-open[data-carried='true']",
+      ".td-item-grip[data-carried='true']",
+    ]),
   ],
   // Transient drag/carry feedback rendered only while carrying an item.
   [

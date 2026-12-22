@@ -1,9 +1,11 @@
 import type { OsFamily } from '../../../../core/platform/bridge.ts';
 import type { SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import type { HighlightTarget } from '../../desktop/parts.ts';
-import { hasEvent, isWindowFocused } from '../../model/goals.ts';
+import type { CommandId } from '../../model/commands.ts';
+import { hasEvent } from '../../model/goals.ts';
 import { findWindow, type DesktopState } from '../../model/state.ts';
 import type { TextClipboard } from '../../model/textEditor.ts';
+import { bringForward } from '../harness/hints.ts';
 import type { LessonStep } from '../harness/lesson.ts';
 import { CALCULATOR_WINDOW, NOTEPAD_WINDOW, type CopyPasteLevel, type Route } from './level.ts';
 import { strings } from './strings.ts';
@@ -78,15 +80,14 @@ const pastedElse =
  * Two steps from the calculator (copy, paste) or three from the note (select, copy, paste). Each
  * step's instruction names the menu items or, at higher difficulty, the shortcut keys.
  */
-export function copyPasteSteps({ direction, route, number }: CopyPasteLevel, os: OsFamily): LessonStep[] {
+export function copyPasteSteps({ direction, route, number, parts }: CopyPasteLevel, os: OsFamily): LessonStep[] {
   const say = (which: Say) => copyPasteSay(which, route, os);
-  /** Point at the window to click first, then at the Edit menu. With shortcuts there is no menu to show. */
+  /** Point at the window to click first, then at the Edit menu or the keys. */
   const pointIn =
-    (windowId: string) =>
-    (state: DesktopState): HighlightTarget | null => {
-      if (!isWindowFocused(state, windowId)) return { kind: 'title-bar', windowId };
-      return route === 'menu' ? { kind: 'menu', menu: 'edit' } : null;
-    };
+    (windowId: string, command: CommandId) =>
+    (state: DesktopState): HighlightTarget =>
+      bringForward(state, parts, windowId) ??
+      (route === 'menu' ? { kind: 'menu', menu: 'edit' } : { kind: 'shortcut', command });
   const copied = (from: string) => (_state: DesktopState, events: Parameters<LessonStep['done']>[1]) =>
     hasEvent(events, 'copied', (event) => event.windowId === from && event.text.trim() === number);
   // Copying something else is another try.
@@ -106,7 +107,7 @@ export function copyPasteSteps({ direction, route, number }: CopyPasteLevel, os:
         done: copied(CALCULATOR_WINDOW),
         possible: inCalculator,
         wrong: copiedElse(CALCULATOR_WINDOW),
-        hint: pointIn(CALCULATOR_WINDOW),
+        hint: pointIn(CALCULATOR_WINDOW, 'copy'),
       },
       {
         instruction: say('notePaste'),
@@ -114,7 +115,7 @@ export function copyPasteSteps({ direction, route, number }: CopyPasteLevel, os:
           hasEvent(events, 'pasted', (event) => event.windowId === NOTEPAD_WINDOW && event.text.includes(number)),
         wrong: pastedElse(NOTEPAD_WINDOW),
         possible: (state, clipboard) => onClipboard(clipboard) || inCalculator(state),
-        hint: pointIn(NOTEPAD_WINDOW),
+        hint: pointIn(NOTEPAD_WINDOW, 'paste'),
       },
     ];
   }
@@ -124,14 +125,14 @@ export function copyPasteSteps({ direction, route, number }: CopyPasteLevel, os:
       instruction: say('noteSelect'),
       done: (state) => noteSelection(state).trim() === number,
       possible: inNote,
-      hint: pointIn(NOTEPAD_WINDOW),
+      hint: pointIn(NOTEPAD_WINDOW, 'select-all'),
     },
     {
       instruction: say('noteCopy'),
       done: copied(NOTEPAD_WINDOW),
       wrong: copiedElse(NOTEPAD_WINDOW),
       possible: inNote,
-      hint: pointIn(NOTEPAD_WINDOW),
+      hint: pointIn(NOTEPAD_WINDOW, 'copy'),
     },
     {
       instruction: say('calculatorPaste'),
@@ -139,7 +140,7 @@ export function copyPasteSteps({ direction, route, number }: CopyPasteLevel, os:
         hasEvent(events, 'pasted', (event) => event.windowId === CALCULATOR_WINDOW) && calculatorShows(state, number),
       wrong: pastedElse(CALCULATOR_WINDOW),
       possible: (state, clipboard) => onClipboard(clipboard) || inNote(state),
-      hint: pointIn(CALCULATOR_WINDOW),
+      hint: pointIn(CALCULATOR_WINDOW, 'paste'),
     },
   ];
 }

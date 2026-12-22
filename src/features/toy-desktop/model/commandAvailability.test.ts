@@ -16,7 +16,7 @@ const files = {
 };
 
 function enabled(state: DesktopState, windowId: string, clipboard: ToyClipboard = createToyClipboard()): CommandId[] {
-  return menuBar(state, windowId, clipboard).flatMap((menu) =>
+  return menuBar(state, windowId, clipboard, 'linux').flatMap((menu) =>
     menu.items.filter((item) => item.enabled).map((item) => item.command),
   );
 }
@@ -43,7 +43,10 @@ describe('the menu bar of each app', () => {
       ],
     });
     const layout = state.windows.map((window) =>
-      menuBar(state, window.id, createToyClipboard()).map((menu) => [menu.id, menu.items.map((item) => item.command)]),
+      menuBar(state, window.id, createToyClipboard(), 'linux').map((menu) => [
+        menu.id,
+        menu.items.map((item) => item.command),
+      ]),
     );
     expect(layout).toEqual([
       [

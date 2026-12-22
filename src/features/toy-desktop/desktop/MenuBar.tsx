@@ -43,12 +43,12 @@ const readClipboard = () => toyClipboard.read();
  * commands, left and right move between menus, Escape closes it.
  */
 export function MenuBar() {
-  const { desktop, kit, sayName, highlight, parts, focusContent } = useDesktopContext();
+  const { desktop, kit, sayName, highlight, parts, focusContent, os } = useDesktopContext();
   const { state, dispatch } = desktop;
   const front = focusedWindow(state);
   const clipboardContent = useSyncExternalStore(subscribeClipboard, readClipboard, readClipboard);
   const clipboard = { read: () => clipboardContent, write: () => undefined };
-  const menus = (front === undefined ? [] : menuBar(state, front.id, clipboard)).map((menu) => ({
+  const menus = (front === undefined ? [] : menuBar(state, front.id, clipboard, os)).map((menu) => ({
     ...menu,
     items: menu.items.filter((item) => !parts.hiddenCommands.includes(item.command)),
   }));
@@ -166,6 +166,7 @@ export function MenuBar() {
               type='button'
               className='td-menu-button'
               data-menu={menu.id}
+              data-once
               data-highlight={isHighlighted(highlight, { kind: 'menu', menu: menu.id })}
               aria-haspopup='menu'
               aria-expanded={open === menu.id}

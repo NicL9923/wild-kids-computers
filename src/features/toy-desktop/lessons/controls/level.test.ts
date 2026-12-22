@@ -300,6 +300,7 @@ describe('controls desktop', () => {
       resize: false,
       openMaximized: false,
       systemSound: false,
+      toyKeys: false,
     });
   });
 

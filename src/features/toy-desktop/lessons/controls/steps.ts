@@ -1,6 +1,7 @@
 import type { SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import { ALERT_SOUND_NAMES, ICON_SIZE_NAMES, WALLPAPER_NAMES } from '../../desktop/labels.ts';
 import { hasEvent } from '../../model/goals.ts';
+import { windowBlock } from '../harness/hints.ts';
 import type { LessonStep } from '../harness/lesson.ts';
 import { isMatched, SETTING_OF, type ComputerName, type ControlsLevel, type ControlTarget } from './level.ts';
 import { strings } from './strings.ts';
@@ -25,9 +26,10 @@ export function targetInstruction(target: ControlTarget): SpokenHandle[] {
       return [target.value === 'lowest' ? strings.brightnessLowest : strings.brightnessMiddle];
     case 'text':
       return [strings.typeName, NAME_HANDLES[target.value]];
-    // 'list', the last case.
-    default:
+    case 'list':
       return [strings.chooseSound, ALERT_SOUND_NAMES[target.value]];
+    default:
+      return target satisfies never;
   }
 }
 
@@ -38,7 +40,9 @@ export function targetInstruction(target: ControlTarget): SpokenHandle[] {
 const PICKED = new Set(['dropdown', 'list']);
 
 /** One step per setting, each with its own spoken instruction. */
-export function controlSteps({ targets }: ControlsLevel): LessonStep[] {
+export function controlSteps({ targets, parts, desktop }: ControlsLevel): LessonStep[] {
+  // The settings window the round starts with.
+  const windowId = desktop.windows[0]?.id ?? '';
   return targets.map((target) => {
     const setting = SETTING_OF[target.kind];
     return {
@@ -51,7 +55,7 @@ export function controlSteps({ targets }: ControlsLevel): LessonStep[] {
         hasEvent(events, 'setting-changed', (event) => event.setting === setting) &&
         !isMatched(state, target),
       nudge: strings.otherChoice,
-      hint: () => ({ kind: 'key', key: `setting:${setting}` }),
+      hint: (state) => windowBlock(state, parts, windowId) ?? { kind: 'key', key: `setting:${setting}` },
     };
   });
 }

@@ -100,22 +100,24 @@ Shortcut lessons show the modifier key of the current operating system.
 
 A pretend computer inside the app. It never touches real files. It has a free-play mode with small toy apps: a notepad, a picture viewer, a file explorer, a music box, and a calculator.
 
-| Lesson              | The child                                                                  | Bands     |
-| ------------------- | -------------------------------------------------------------------------- | --------- |
-| Open and close      | Opens and closes windows                                                   | 3-5, 6-8  |
-| Move and resize     | Moves and resizes windows                                                  | 6-8, 9-12 |
-| Switch windows      | Minimizes, maximizes, and switches between windows                         | 6-8, 9-12 |
-| Menus               | Finds a command in a menu                                                  | 6-8, 9-12 |
-| Files and folders   | Opens folders, moves a file, makes and renames a folder                    | 6-8, 9-12 |
-| Trash               | Deletes a file and restores it                                             | 6-8, 9-12 |
-| Save and open       | Saves work with a name and finds it again                                  | 6-8, 9-12 |
-| Copy and paste      | Moves content between two toy apps                                         | 6-8, 9-12 |
-| Undo and redo       | Reverses and repeats a change                                              | 6-8, 9-12 |
-| Controls            | Uses a checkbox, radio button, dropdown, slider, text field, and scrollbar | 6-8, 9-12 |
-| Find it             | Searches for a file by name                                                | 9-12      |
-| Parts of a computer | Names the screen, keyboard, mouse, trackpad, speaker, and camera           | 3-5, 6-8  |
-| Fix it              | Solves simple problems such as muted sound or a hidden window              | 6-8, 9-12 |
-| Secrets stay secret | Makes a strong toy password and sorts private from shareable facts         | 6-8, 9-12 |
+| Lesson                 | The child                                                                  | Bands     |
+| ---------------------- | -------------------------------------------------------------------------- | --------- |
+| Open and close         | Opens and closes windows                                                   | 3-5, 6-8  |
+| Move and resize        | Moves and resizes windows                                                  | 6-8, 9-12 |
+| Switch windows         | Minimizes, maximizes, and switches between windows                         | 6-8, 9-12 |
+| Menus                  | Finds a command in a menu                                                  | 6-8, 9-12 |
+| Files and folders      | Opens folders, moves a file, makes and renames a folder                    | 6-8, 9-12 |
+| Trash                  | Deletes a file and restores it                                             | 6-8, 9-12 |
+| Save and open          | Saves work with a name and finds it again                                  | 6-8, 9-12 |
+| Copy and paste         | Moves content between two toy apps                                         | 6-8, 9-12 |
+| Undo and redo          | Reverses and repeats a change                                              | 6-8, 9-12 |
+| Controls               | Uses a checkbox, radio button, dropdown, slider, text field, and scrollbar | 6-8, 9-12 |
+| Find it                | Searches for a file by name                                                | 9-12      |
+| Parts of a computer    | Names the screen, keyboard, mouse, trackpad, speaker, and camera           | 3-5, 6-8  |
+| Fix it                 | Solves simple problems such as muted sound or a hidden window              | 6-8, 9-12 |
+| Secrets stay secret    | Makes a strong toy password and sorts private from shareable facts         | 6-8, 9-12 |
+| Pop-ups and tricks     | Closes a trick pop-up without clicking inside, and tells a grown-up        | 6-8, 9-12 |
+| Messages and strangers | Answers, leaves, or shows a grown-up each message                          | 6-8, 9-12 |
 
 ### Early learning
 

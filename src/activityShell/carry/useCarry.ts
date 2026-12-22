@@ -60,6 +60,13 @@ export type CarryMode<I extends string, T extends string> =
        * such as choosing the target first, because they cannot be clicked up and clicked down.
        */
       readonly onClick?: (item: I) => boolean;
+      /** Items whose press makes no sound until it turns into a drag, such as one a click opens. */
+      readonly quietPress?: (item: I) => boolean;
+      /**
+       * For targets that other things can cover, such as windows: only what shows under the
+       * pointer takes the item, the innermost target first.
+       */
+      readonly topmost?: boolean;
     }
   | {
       readonly kind: 'free';
@@ -288,10 +295,19 @@ export function useCarry<I extends string, T extends string = never>(
   }, []);
 
   const targetAt = useCallback((item: I, point: Point): T | null => {
+    const modeNow = live.current.mode;
+    if (modeNow.kind !== 'targets') return null;
+    // A test document has no layout to ask, and falls back to the boxes.
+    if (modeNow.topmost === true && typeof document.elementFromPoint === 'function') {
+      for (let under = document.elementFromPoint(point.x, point.y); under !== null; under = under.parentElement) {
+        for (const [id, element] of targets.current) {
+          if (element === under && modeAccepts(modeNow, item, id)) return id;
+        }
+      }
+      return null;
+    }
     for (const [id, element] of targets.current) {
-      if (live.current.mode.kind !== 'targets') return null;
-      const modeNow = live.current.mode;
-      if (inside(element.getBoundingClientRect(), point) && (modeNow.accepts?.(item, id) ?? true)) return id;
+      if (inside(element.getBoundingClientRect(), point) && modeAccepts(modeNow, item, id)) return id;
     }
     return null;
   }, []);
@@ -387,7 +403,10 @@ export function useCarry<I extends string, T extends string = never>(
           if (value !== now.currentValue) modeNow.onChange(now.item, value);
         }
       }
-      if (modeNow.kind === 'targets') setOver(targetAt(now.item, point), carryHow(now));
+      if (modeNow.kind === 'targets') {
+        if (now.kind === 'pressing' && modeNow.quietPress?.(now.item) === true) play('pick-up');
+        setOver(targetAt(now.item, point), carryHow(now));
+      }
       if (now.kind === 'clicked') {
         setActive({ ...now, offset, currentValue });
         return;
@@ -403,7 +422,7 @@ export function useCarry<I extends string, T extends string = never>(
         pointerId: now.pointerId,
       });
     },
-    [axisValue, setActive, setOver, targetAt],
+    [axisValue, play, setActive, setOver, targetAt],
   );
 
   // Attaches window listeners synchronously on carry start so fast taps delivered before paint
@@ -615,7 +634,7 @@ export function useCarry<I extends string, T extends string = never>(
           // A click while another item is carried is the placing click, handled on release.
           if (now !== null) return;
           event.preventDefault();
-          play('pick-up');
+          if (mode.kind !== 'targets' || mode.quietPress?.(id) !== true) play('pick-up');
           pickUpPress.current = event.nativeEvent;
           const startValue = mode.kind === 'axis' ? mode.value(id) : 0;
           startCarry({

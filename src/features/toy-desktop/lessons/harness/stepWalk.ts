@@ -20,11 +20,17 @@ export interface StepProgress {
   readonly hinted: boolean;
   /** The desktop as this step began, put back when the step stops being possible. */
   readonly start: DesktopState;
+  /** The desktop the round began with. */
+  readonly round: DesktopState;
 }
 
 export type StepResult =
-  /** The step is done, and any later step that already holds. The round is over when `step` is the step count. */
-  | { readonly kind: 'done'; readonly progress: StepProgress }
+  /**
+   * The step is done, and any later step that already holds. The round is over when `step` is the
+   * step count. `putBack` is true when the next step could not be done on this desktop, such as
+   * after the child undid what it undoes: the desktop goes to `progress.start` instead.
+   */
+  | { readonly kind: 'done'; readonly progress: StepProgress; readonly putBack: boolean }
   /** A wrong try. `hint` is the control to point at when this try is the one that earns a hint. */
   | { readonly kind: 'wrong'; readonly progress: StepProgress; readonly hint: HighlightTarget | null }
   /** The child took away what the step needs. The desktop goes back to `progress.start`. */
@@ -41,7 +47,12 @@ function firstOpenStep(steps: readonly LessonStep[], from: number, state: Deskto
 
 /** Where a round starts: the first step, on the starting desktop. */
 export function startSteps(desktop: DesktopState): StepProgress {
-  return { step: 0, tries: 0, hinted: false, start: desktop };
+  return { step: 0, tries: 0, hinted: false, start: desktop, round: desktop };
+}
+
+/** True when the desktop on screen goes back to `progress.start` instead of the action's own. */
+export function putsBack(result: StepResult): boolean {
+  return result.kind === 'restore' || (result.kind === 'done' && result.putBack);
 }
 
 /** What one action means for the round. */
@@ -58,7 +69,9 @@ export function stepAfter(
   const { state } = transition;
   if (current.done(state, transition.events)) {
     const step = firstOpenStep(steps, progress.step + 1, state);
-    return { kind: 'done', progress: { step, tries: 0, hinted: false, start: state } };
+    const putBack = steps[step]?.possible?.(state, clipboard) === false;
+    const start = putBack ? progress.round : state;
+    return { kind: 'done', putBack, progress: { step, tries: 0, hinted: false, start, round: progress.round } };
   }
   if (current.possible?.(state, clipboard) === false) return { kind: 'restore', progress };
   if (current.wrong?.(transition, action) !== true) return { kind: 'none', progress };

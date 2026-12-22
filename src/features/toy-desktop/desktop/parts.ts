@@ -43,6 +43,11 @@ export interface DesktopParts {
   /** The toy computer's sound button and volume slider in the menu bar. */
   readonly systemSound?: boolean;
   /**
+   * Keys on the screen for editing shortcuts, shown to a finger and when a hint points at a
+   * shortcut. For lessons that teach shortcuts, which a tablet has no keys for.
+   */
+  readonly toyKeys?: boolean;
+  /**
    * Commands no menu, toolbar, or shortcut offers, such as Empty trash in a lesson where emptying
    * it would take away the file the child is looking for.
    */
@@ -60,6 +65,7 @@ export const ALL_PARTS: Required<DesktopParts> = {
   resize: true,
   openMaximized: false,
   systemSound: true,
+  toyKeys: false,
   hiddenCommands: [],
 };
 
@@ -98,6 +104,8 @@ export type HighlightTarget =
   | { readonly kind: 'launch-app'; readonly app: AppKind }
   | { readonly kind: 'menu'; readonly menu: MenuId }
   | { readonly kind: 'command'; readonly command: CommandId }
+  /** The keys of a command's shortcut, drawn on the screen when `toyKeys` is on. */
+  | { readonly kind: 'shortcut'; readonly command: CommandId }
   /** Any element in a window that carries `data-highlight-key`, such as an app's own button. */
   | { readonly kind: 'key'; readonly key: string };
 

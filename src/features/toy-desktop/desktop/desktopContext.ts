@@ -4,6 +4,7 @@ import type { Band } from '../../../core/bands.ts';
 import type { OsFamily } from '../../../core/platform/bridge.ts';
 import type { SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import type { DesktopAction, Transition } from '../model/desktop.ts';
+import type { FileCarry } from './fileCarry.ts';
 import type { DesktopParts, HighlightTarget } from './parts.ts';
 import type { DesktopHandle } from './useDesktop.ts';
 
@@ -26,6 +27,8 @@ export interface DesktopContextValue {
    * with. Such a window always has a close button, whatever the parts say.
    */
   readonly openedHere: (windowId: string) => boolean;
+  /** The one carry for files and folders, across every window and the desktop icons. */
+  readonly files: FileCarry;
   /** Moves keyboard focus into a window, to its text or its main control. */
   readonly focusContent: (windowId: string) => void;
   /**
