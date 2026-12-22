@@ -72,8 +72,11 @@
     padding: 0;
   }
 
+  /* A pressed button takes a pale fill, so it sets its ink too: a primary button's ink is white. */
   .wk-button[aria-pressed='true'] {
     --wk-button-fill: var(--wk-color-selected);
+    --wk-button-fill-hover: var(--wk-color-selected);
+    --wk-button-ink: var(--wk-color-text);
     --wk-button-edge: var(--wk-color-primary);
   }
 
