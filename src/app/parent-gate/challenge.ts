@@ -60,3 +60,25 @@ export function retryDelayMs(wrongAnswers: number): number {
   for (let i = 1; i < wrongAnswers && delay < MAX_DELAY_MS; i++) delay *= 2;
   return Math.min(delay, MAX_DELAY_MS);
 }
+
+/**
+ * Wrong answers since the last right one, and the wait they earned. The gate's provider keeps
+ * one, so closing and opening the gate again skips no wait.
+ */
+export interface GateAttempts {
+  /** How much of the wait after a wrong answer is left, on the page's monotonic clock. */
+  waitLeftMs(): number;
+  answered(right: boolean): void;
+}
+
+export function createGateAttempts(): GateAttempts {
+  let wrong = 0;
+  let waitUntil = 0;
+  return {
+    waitLeftMs: () => Math.max(0, waitUntil - performance.now()),
+    answered(right) {
+      wrong = right ? 0 : wrong + 1;
+      waitUntil = right ? 0 : performance.now() + retryDelayMs(wrong);
+    },
+  };
+}

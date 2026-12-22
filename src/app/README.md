@@ -27,7 +27,7 @@ const askParent = useParentGate();
 if (await askParent('export')) await exportPicture();
 ```
 
-The reasons are `parent-corner`, `export`, `print`, `quit`, and `closing`; each names the dialog's title. A second request while the gate is open shares the first one's answer. The paint studio's [parentGate.ts](../features/paint-studio/parentGate.ts) skips the gate when a parent turned off "Ask a grown-up before saving or printing".
+The reasons are `parent-corner`, `export`, `print`, `quit`, and `closing`; each names the dialog's title. A second request while the gate is open shares the first one's answer. When the component that asked unmounts, its request resolves false and a gate nobody waits for closes. The wait after a wrong answer outlasts the dialog. The paint studio's [parentGate.ts](../features/paint-studio/parentGate.ts) skips the gate when a parent turned off "Ask a grown-up before saving or printing".
 
 ### The session length
 
