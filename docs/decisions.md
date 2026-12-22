@@ -245,7 +245,7 @@ Choices the [product spec](spec.md) left open, with the reason for each. "Human"
 - **Each area screen keeps the scenery of its place on the home map**, paler for older bands, and page, well, and divider colors differ by band. Ages 9 to 12 see the home places as plain cards with older words, because the meadow reads as a preschool game.
 - **The Field guide button sits in the home screen's top bar**, which no place reaches, so it cannot cover a name at any text size.
 - **No two activities share a tile picture**, so a child who cannot read can tell every game apart. A registry test enforces it.
-- **The desktop build has a startup budget** set a little above what it measured when added: 55 script files and 900,000 bytes for the home screen, and 110 more files for the first area screen. Raise it on purpose when the app grows.
+- **Both renderer builds have a startup budget** set a little above what the desktop one measured when added: 55 script files and 900,000 bytes for the home screen, and 110 more files for the first area screen. Raise it on purpose when the app grows.
 
 - **macOS kiosk lock is fullscreen plus the close gate (agent, 2026-12-22).** Electron's kiosk mode on macOS also disables Force Quit, the Apple menu, and process switching, which can trap a family.
 - **A system shutdown skips the parent gate (agent, 2026-12-22).** The app holds the shutdown for at most 2 seconds to save. Windows documents do not say whether a held shutdown resumes on its own after the app quits, so this needs one check on a real Windows machine.

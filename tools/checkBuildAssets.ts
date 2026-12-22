@@ -116,8 +116,7 @@ if (import.meta.main) {
     for (const file of foreign) console.error(`  ${buildDir}/${file}`);
     process.exit(1);
   }
-  // The touch renderer is one bundle with no home map or area screens, so it has no such startup.
-  const over = path.basename(buildDir) === 'touch' ? [] : findStartupOverBudget(built);
+  const over = findStartupOverBudget(built);
   if (over.length > 0) {
     console.error(`check:build-assets failed: ${buildDir} is over its startup budget (tools/checkBuildAssets.ts):`);
     for (const problem of over) console.error(`  ${problem}`);
