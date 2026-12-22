@@ -75,6 +75,8 @@ export const MODIFIER_NAMES: Readonly<Record<ModifierKey, SpokenHandle>> = {
 /** Keys that are not a letter. A letter key shows itself. */
 const KEY_NAMES: Readonly<Record<string, SpokenHandle>> = {
   Delete: strings.keyDelete,
+  // Only a Mac shows it, where the key is labeled delete.
+  Backspace: strings.keyDelete,
   ' ': strings.keySpace,
   ArrowUp: strings.keyUp,
   ArrowLeft: strings.keyLeft,

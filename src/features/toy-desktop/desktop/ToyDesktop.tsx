@@ -317,6 +317,8 @@ export function ToyDesktop({ desktop, kit, band, parts: partsIn, highlight = nul
     }
     const command = commandForKey(state, front.id, event, os, toyClipboard);
     if (command === null || parts.hiddenCommands.includes(command)) return;
+    // In a text box, Command and Delete clears text, never the picked file.
+    if (command === 'delete' && isTextTarget(target)) return;
     event.preventDefault();
     dispatch({ type: 'command', windowId: front.id, command });
   };

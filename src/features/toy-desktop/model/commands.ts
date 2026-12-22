@@ -71,12 +71,26 @@ export const SHORTCUTS: Readonly<Partial<Record<CommandId, Shortcut>>> = {
   stop: plain(' '),
 };
 
-/** Shortcuts that also work on Windows and Linux but a menu does not show. Ctrl+Y redoes there. */
-const EXTRA_SHORTCUTS: readonly { command: CommandId; shortcut: Shortcut }[] = [
-  { command: 'redo', shortcut: primary('Y') },
-];
-
 export type OsFamily = 'mac' | 'windows' | 'linux';
+
+/**
+ * Where a Mac differs. It deletes a file with Command and the key labeled delete, which a browser
+ * calls Backspace.
+ */
+const MAC_SHORTCUTS: Readonly<Partial<Record<CommandId, Shortcut>>> = { delete: primary('Backspace') };
+
+/** The shortcut a menu shows for the command on this computer, if it has one. */
+export function shortcutFor(command: CommandId, os: OsFamily): Shortcut | undefined {
+  return (os === 'mac' ? MAC_SHORTCUTS[command] : undefined) ?? SHORTCUTS[command];
+}
+
+/** Shortcuts that also work but a menu does not show. */
+const EXTRA_SHORTCUTS: readonly { command: CommandId; on: readonly OsFamily[]; shortcut: Shortcut }[] = [
+  { command: 'redo', on: ['windows', 'linux'], shortcut: primary('Y') },
+  // The forward delete key, alone or with Command.
+  { command: 'delete', on: ['mac'], shortcut: plain('Delete') },
+  { command: 'delete', on: ['mac'], shortcut: primary('Delete') },
+];
 
 export type ModifierKey = 'command' | 'control' | 'shift';
 
@@ -117,11 +131,11 @@ export function matchesShortcut(press: KeyPress, shortcut: Shortcut, os: OsFamil
 /** Every command whose shortcut this key press is. Play and stop share Space. */
 export function commandsForKey(press: KeyPress, os: OsFamily): CommandId[] {
   const shown = COMMAND_IDS.filter((command) => {
-    const shortcut = SHORTCUTS[command];
+    const shortcut = shortcutFor(command, os);
     return shortcut !== undefined && matchesShortcut(press, shortcut, os);
   });
-  const extra = EXTRA_SHORTCUTS.filter((entry) => os !== 'mac' && matchesShortcut(press, entry.shortcut, os)).map(
-    (entry) => entry.command,
-  );
+  const extra = EXTRA_SHORTCUTS.filter(
+    (entry) => entry.on.includes(os) && matchesShortcut(press, entry.shortcut, os),
+  ).map((entry) => entry.command);
   return [...shown, ...extra];
 }
