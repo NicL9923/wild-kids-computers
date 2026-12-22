@@ -71,18 +71,22 @@ function rectOf(left: number, top: number, width: number, height: number): DOMRe
   };
 }
 
-function setup(scheduler: Scheduler = noopScheduler) {
+function setup(scheduler: Scheduler = noopScheduler, zoomable = false, moving = false) {
   const studio = new StudioDocument();
   const driver = createDriver();
   const scope = createScope(scheduler);
   const handleRef: { current: StudioCanvasHandle | null } = { current: null };
   const onPenChange = vi.fn<(down: boolean) => void>();
+  const onZoomChange = vi.fn<(scale: number) => void>();
   const view = render(
     <StudioCanvas
       studio={studio}
       driver={driver}
       scope={scope}
       busy={false}
+      zoomable={zoomable}
+      moving={moving}
+      onZoomChange={onZoomChange}
       onPenChange={onPenChange}
       handleRef={handleRef}
     />,
@@ -99,11 +103,16 @@ function setup(scheduler: Scheduler = noopScheduler) {
         driver={next}
         scope={scope}
         busy={false}
+        zoomable={zoomable}
+        moving={moving}
         onPenChange={onPenChange}
         handleRef={handleRef}
       />,
     );
-  return { frame, paint, cursor, driver, handleRef, scope, onPenChange, redraw, ...view };
+  const paperWindow = frame.parentElement;
+  if (paperWindow === null) throw new Error('Expected the window on the paper.');
+  vi.spyOn(paperWindow, 'getBoundingClientRect').mockReturnValue(rectOf(0, 0, 800, 500));
+  return { frame, paint, cursor, driver, handleRef, scope, onPenChange, onZoomChange, redraw, ...view };
 }
 
 beforeEach(() => {
@@ -274,5 +283,86 @@ describe('a new pick while the pen is stuck down', () => {
     expect(onPenChange).toHaveBeenLastCalledWith(false);
     fireEvent.pointerDown(frame, click);
     expect(next.begins).toHaveLength(1);
+  });
+});
+
+const finger = (pointerId: number, clientX: number, clientY: number) => ({
+  pointerId,
+  pointerType: 'touch',
+  button: 0,
+  clientX,
+  clientY,
+});
+
+describe('zooming the picture', () => {
+  it('takes back the dot the first finger left when a second joins it to pinch', () => {
+    const { frame, driver } = setup(noopScheduler, true);
+    fireEvent.pointerDown(frame, finger(1, 300, 250));
+    fireEvent.pointerDown(frame, finger(2, 500, 250));
+    expect(driver.cancels).toBe(1);
+    fireEvent.pointerMove(frame, finger(1, 200, 250));
+    fireEvent.pointerMove(frame, finger(2, 600, 250));
+    expect(frame.style.transform).toBe('translate(-400px, -250px) scale(2)');
+    fireEvent.pointerUp(frame, finger(1, 200, 250));
+    // The finger still down neither paints nor zooms on its own.
+    fireEvent.pointerMove(frame, finger(2, 700, 300));
+    fireEvent.pointerUp(frame, finger(2, 700, 300));
+    expect(driver.begins).toHaveLength(1);
+    expect(driver.moves).toEqual([]);
+    expect(driver.ends).toBe(0);
+    expect(frame.style.transform).toBe('translate(-400px, -250px) scale(2)');
+    // Once both are up, one finger paints again.
+    fireEvent.pointerDown(frame, finger(3, 100, 100));
+    expect(driver.begins).toHaveLength(2);
+  });
+
+  it('leaves a stroke well under way alone when another finger touches', () => {
+    const timers = handTimers();
+    const { frame, driver } = setup(timers, true);
+    fireEvent.pointerDown(frame, finger(1, 100, 100));
+    act(() => timers.run());
+    fireEvent.pointerMove(frame, finger(1, 300, 100));
+    fireEvent.pointerDown(frame, finger(2, 500, 250));
+    expect(driver.cancels).toBe(0);
+    fireEvent.pointerMove(frame, finger(1, 350, 100));
+    expect(driver.moves).toHaveLength(2);
+    expect(frame.style.transform).toBe('');
+  });
+
+  it('does not pinch where zoom is not offered', () => {
+    const { frame, driver } = setup();
+    fireEvent.pointerDown(frame, finger(1, 300, 250));
+    fireEvent.pointerDown(frame, finger(2, 500, 250));
+    fireEvent.pointerMove(frame, finger(2, 700, 250));
+    expect(driver.cancels).toBe(0);
+    expect(frame.style.transform).toBe('');
+  });
+
+  it('steps closer and back with the buttons', () => {
+    const { frame, handleRef, onZoomChange } = setup(noopScheduler, true);
+    act(() => handleRef.current?.zoom(1));
+    expect(frame.style.transform).toBe('translate(-200px, -125px) scale(1.5)');
+    expect(onZoomChange).toHaveBeenLastCalledWith(1.5);
+    act(() => handleRef.current?.zoom(-1));
+    expect(frame.style.transform).toBe('');
+    expect(onZoomChange).toHaveBeenLastCalledWith(1);
+  });
+
+  it('moves the view instead of painting while moving around', () => {
+    const { frame, driver, handleRef } = setup(noopScheduler, true, true);
+    act(() => handleRef.current?.zoom(1));
+    act(() => handleRef.current?.zoom(1));
+    expect(frame.style.transform).toBe('translate(-400px, -250px) scale(2)');
+    const press = { pointerId: 1, pointerType: 'mouse', button: 0 };
+    // A drag slides the picture with the pointer.
+    fireEvent.pointerDown(frame, { ...press, clientX: 400, clientY: 250 });
+    fireEvent.pointerMove(frame, { ...press, clientX: 450, clientY: 280 });
+    fireEvent.pointerUp(frame, { ...press, clientX: 450, clientY: 280 });
+    expect(frame.style.transform).toBe('translate(-350px, -220px) scale(2)');
+    // A click brings that spot to the middle, so nothing needs a drag.
+    fireEvent.pointerDown(frame, { ...press, clientX: 500, clientY: 250 });
+    fireEvent.pointerUp(frame, { ...press, clientX: 500, clientY: 250 });
+    expect(frame.style.transform).toBe('translate(-450px, -220px) scale(2)');
+    expect(driver.begins).toEqual([]);
   });
 });

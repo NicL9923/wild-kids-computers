@@ -60,7 +60,10 @@ type GlyphName =
   | 'flip'
   | 'turn'
   | 'dropper'
-  | 'symmetry';
+  | 'symmetry'
+  | 'zoomIn'
+  | 'zoomOut'
+  | 'move';
 
 const GLYPHS: Readonly<Record<GlyphName, ReactNode>> = {
   paper: (
@@ -136,6 +139,28 @@ const GLYPHS: Readonly<Record<GlyphName, ReactNode>> = {
         strokeLinecap='round'
       />
     </>
+  ),
+  zoomIn: (
+    <>
+      <circle cx='10' cy='10' r='7' fill='none' stroke='currentColor' strokeWidth='2.5' />
+      <path d='M15.5 15.5L21 21M7 10h6M10 7v6' stroke='currentColor' strokeWidth='2.5' strokeLinecap='round' />
+    </>
+  ),
+  zoomOut: (
+    <>
+      <circle cx='10' cy='10' r='7' fill='none' stroke='currentColor' strokeWidth='2.5' />
+      <path d='M15.5 15.5L21 21M7 10h6' stroke='currentColor' strokeWidth='2.5' strokeLinecap='round' />
+    </>
+  ),
+  move: (
+    <path
+      d='M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3'
+      fill='none'
+      stroke='currentColor'
+      strokeWidth='2.5'
+      strokeLinecap='round'
+      strokeLinejoin='round'
+    />
   ),
   turn: (
     <>

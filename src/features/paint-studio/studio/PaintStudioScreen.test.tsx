@@ -846,3 +846,42 @@ describe('undo, redo, start over, and leaving', { timeout: 20_000 }, () => {
     expect(document.querySelector('.wk-paint-mirror-line')).toBeNull();
   });
 });
+
+async function openWithScreen(band: 'band-3-5' | 'band-6-8' | 'band-9-12', small: boolean) {
+  vi.stubGlobal('Worker', CountingWorker);
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: small && query.includes('max-width'),
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+  const profile = { ...fox, band };
+  await renderShell(PAINT_STUDIO_PATH, { documents: savedProfiles([profile], profile.id) });
+  await waitFor(() => expect(document.querySelector('[data-ready="true"]')).not.toBeNull());
+}
+
+const maybeButton = (name: string) => screen.queryByRole('button', { name });
+
+describe('zoom is offered', { timeout: 20_000 }, () => {
+  it.each([
+    ['to ages 9 to 12 on any screen', 'band-9-12', false, true],
+    ['to the youngest on a small screen', 'band-3-5', true, true],
+    ['not to ages 6 to 8 on a large screen', 'band-6-8', false, false],
+  ] as const)('%s', async (_who, band, small, offered) => {
+    await openWithScreen(band, small);
+    expect(maybeButton(strings.zoomIn.text) !== null).toBe(offered);
+    expect(maybeButton(strings.zoomOut.text) !== null).toBe(offered);
+  });
+
+  it('can move around only once zoomed in, and choosing a tool paints again', async () => {
+    await openWithScreen('band-9-12', false);
+    expect(maybeButton(strings.moveAround.text)).toBeNull();
+    expect(maybeButton(strings.zoomOut.text)?.hasAttribute('disabled')).toBe(true);
+    press(strings.zoomIn.text);
+    press(strings.moveAround.text);
+    expect(maybeButton(strings.moveAround.text)?.getAttribute('aria-pressed')).toBe('true');
+    stroke();
+    expect(onScreen()).toBe(0);
+    press(strings['tool-brush'].text);
+    expect(maybeButton(strings.moveAround.text)?.getAttribute('aria-pressed')).toBe('false');
+  });
+});

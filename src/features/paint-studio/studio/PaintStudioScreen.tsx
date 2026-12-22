@@ -45,7 +45,9 @@ import { decodePageMask, useKeptPicture } from './useKeptPicture.ts';
 import { useLocks } from './useLocks.ts';
 import { useTextTool } from './useTextTool.ts';
 import { useToolDriver, type StampChoice } from './useToolDriver.ts';
+import { useSmallScreen } from './useSmallScreen.ts';
 import { useWholePicture } from './useWholePicture.ts';
+import { ZoomControls } from './ZoomControls.tsx';
 
 const NOT_OPENED = [startStrings.unavailable] as const;
 /** How many used colors the mixer offers again. */
@@ -75,6 +77,12 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
   const [tool, setTool] = useState<StudioToolId>('brush');
   const [color, setColor] = useState<Color>(() => paletteFor(band)[0]?.color ?? PAPER);
   const [mirror, setMirror] = useState(false);
+  const [zoomScale, setZoomScale] = useState(1);
+  const [wantsToMove, setWantsToMove] = useState(false);
+  const smallScreen = useSmallScreen();
+  const zoomable = band === 'band-9-12' || smallScreen;
+  // Moving around means nothing with all of the paper showing.
+  const moving = wantsToMove && zoomable && zoomScale > 1;
   /** The next press on the picture takes its color. */
   const [picking, setPicking] = useState(false);
   /** Colors painted with that have no swatch, to take again. They last as long as the screen. */
@@ -188,6 +196,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
     settle();
     wholePicture.clearFailed();
     setPicking(false);
+    setWantsToMove(false);
     setPanel(next === 'stamp' ? 'stamps' : next === 'effects' ? 'effects' : null);
     setTool(next);
     say(TOOL_NAMES[next]);
@@ -392,9 +401,28 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
                 driver={driver}
                 scope={scope}
                 busy={locked || !ready}
+                zoomable={zoomable}
+                moving={moving}
+                onZoomChange={setZoomScale}
                 onPenChange={setPenIsDown}
                 onStickyChange={handleStickyChange}
                 handleRef={canvasRef}
+                badges={
+                  <>
+                    {penIsDown && (
+                      <output className='wk-paint-pen-badge'>
+                        <EmojiPicture id='paintbrush' />
+                        <span className='wk-reading-text'>{t(strings.penDown)}</span>
+                      </output>
+                    )}
+                    {busy && (
+                      <output className='wk-paint-busy' data-testid='effect-busy'>
+                        <EmojiPicture id='sparkles' />
+                        <span className='wk-reading-text'>{t(strings.effectWorking)}</span>
+                      </output>
+                    )}
+                  </>
+                }
                 overlay={
                   <>
                     {mirroring && <span className='wk-paint-mirror-line' aria-hidden='true' />}
@@ -408,18 +436,6 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
                           height: `${((sizeChoice?.letters ?? 70) / DOCUMENT_HEIGHT) * 100}%`,
                         }}
                       />
-                    )}
-                    {penIsDown && (
-                      <output className='wk-paint-pen-badge'>
-                        <EmojiPicture id='paintbrush' />
-                        <span className='wk-reading-text'>{t(strings.penDown)}</span>
-                      </output>
-                    )}
-                    {busy && (
-                      <output className='wk-paint-busy' data-testid='effect-busy'>
-                        <EmojiPicture id='sparkles' />
-                        <span className='wk-reading-text'>{t(strings.effectWorking)}</span>
-                      </output>
                     )}
                   </>
                 }
@@ -507,6 +523,18 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
                 mirror={mirror}
                 onMirrorChange={setMirror}
               />
+              {zoomable && (
+                <ZoomControls
+                  scale={zoomScale}
+                  moving={moving}
+                  onZoom={(direction) => canvasRef.current?.zoom(direction)}
+                  onMovingChange={(next) => {
+                    settle();
+                    setWantsToMove(next);
+                  }}
+                  say={say}
+                />
+              )}
               {kept.saveFailed && <output className='wk-paint-problem'>{t(strings.pictureNotSaved)}</output>}
               {wholePicture.failed && <output className='wk-paint-problem'>{t(strings.effectFailed)}</output>}
             </div>

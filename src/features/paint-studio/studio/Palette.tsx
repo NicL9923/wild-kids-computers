@@ -103,60 +103,63 @@ export function Palette({
 
   return (
     <fieldset className='wk-paint-colors' aria-label={t(strings.colors)}>
-      {palette.map((entry) => (
+      {/* The swatches scroll on a short screen. The panels beside them must not be clipped by that. */}
+      <div className='wk-paint-swatches'>
+        {palette.map((entry) => (
+          <Swatch
+            key={entry.id}
+            data-color={entry.id}
+            color={entry.color}
+            chosen={sameColor(entry.color, color)}
+            label={t(entry.name)}
+            onClick={() => {
+              onOpenChange(null);
+              onPick(entry.color, entry.name);
+            }}
+          />
+        ))}
         <Swatch
-          key={entry.id}
-          data-color={entry.id}
-          color={entry.color}
-          chosen={sameColor(entry.color, color)}
-          label={t(entry.name)}
+          data-color='skin'
+          color={skin ? color : (SKIN_TONES[4] ?? color)}
+          chosen={skin}
+          label={t(strings.skinColor)}
+          aria-expanded={open === 'skin-colors'}
+          style={{ '--wk-swatch': skin ? cssColor(color) : SKIN_PICTURE }}
           onClick={() => {
-            onOpenChange(null);
-            onPick(entry.color, entry.name);
+            onOpenChange(open === 'skin-colors' ? null : 'skin-colors');
+            onPick(color, strings.skinColor);
           }}
         />
-      ))}
-      <Swatch
-        data-color='skin'
-        color={skin ? color : (SKIN_TONES[4] ?? color)}
-        chosen={skin}
-        label={t(strings.skinColor)}
-        aria-expanded={open === 'skin-colors'}
-        style={{ '--wk-swatch': skin ? cssColor(color) : SKIN_PICTURE }}
-        onClick={() => {
-          onOpenChange(open === 'skin-colors' ? null : 'skin-colors');
-          onPick(color, strings.skinColor);
-        }}
-      />
-      {!isYoungest(band) && (
-        <Swatch
-          data-color='mix'
-          color={mixDisplayColor}
-          chosen={custom}
-          label={t(strings.mixColor)}
-          picture={<EmojiPicture id='paint-palette' />}
-          aria-expanded={open === 'color-mixer'}
-          onClick={() => {
-            onOpenChange(open === 'color-mixer' ? null : 'color-mixer');
-            if (!custom) mix({}, true);
-          }}
-        />
-      )}
-      {!isYoungest(band) && (
-        <button
-          type='button'
-          className='wk-paint-swatch'
-          data-color='pick'
-          aria-label={t(strings.pickColor)}
-          aria-pressed={picking}
-          onClick={() => {
-            onOpenChange(null);
-            onPickingChange(!picking);
-          }}
-        >
-          <Glyph name='dropper' />
-        </button>
-      )}
+        {!isYoungest(band) && (
+          <Swatch
+            data-color='mix'
+            color={mixDisplayColor}
+            chosen={custom}
+            label={t(strings.mixColor)}
+            picture={<EmojiPicture id='paint-palette' />}
+            aria-expanded={open === 'color-mixer'}
+            onClick={() => {
+              onOpenChange(open === 'color-mixer' ? null : 'color-mixer');
+              if (!custom) mix({}, true);
+            }}
+          />
+        )}
+        {!isYoungest(band) && (
+          <button
+            type='button'
+            className='wk-paint-swatch'
+            data-color='pick'
+            aria-label={t(strings.pickColor)}
+            aria-pressed={picking}
+            onClick={() => {
+              onOpenChange(null);
+              onPickingChange(!picking);
+            }}
+          >
+            <Glyph name='dropper' />
+          </button>
+        )}
+      </div>
       {open === 'skin-colors' && (
         <PickerPanel title={t(strings.skinColor)} onClose={() => onOpenChange(null)} placement='beside'>
           <div className='wk-paint-tones'>
