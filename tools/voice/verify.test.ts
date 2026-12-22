@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Recognizer } from './recognizer.ts';
-import { checkClips, readAccepted, type ClipToCheck } from './verify.ts';
+import { checkClips, passKey, readAccepted, type ClipToCheck } from './verify.ts';
 
 /**
  * A recognizer that hears what each file is said to hold. A window holds its files' words in
@@ -73,6 +73,17 @@ describe('checkClips', () => {
     expect(results(verdicts)).toEqual({ a: 'ok', b: 'different', c: 'ok' });
   });
 
+  it('hears alone a silent clip whose only word ends the clip before it', async () => {
+    const { recognizer } = fakeRecognizer({ a: 'I see a bee.', b: '' });
+    const verdicts = await checkClips([clip('a', 'I see a bee.'), clip('b', 'Bee.')], {
+      recognizer,
+      accepted: [],
+      vowelFile: 'vowel',
+      windows: { durationMs: () => 1000 },
+    });
+    expect(results(verdicts)).toEqual({ a: 'ok', b: 'different' });
+  });
+
   // In a window the recognizer may hear the same clip right, and then the verdict, and whether
   // the accepted entry is still needed, would depend on which clips it happened to sit between.
   it('always hears alone a clip with a recorded difference', async () => {
@@ -129,6 +140,36 @@ describe('checkClips', () => {
       onVerdicts: (verdicts) => seen.push(...verdicts.map((verdict) => verdict.result)),
     });
     expect(seen).toEqual(['ok']);
+  });
+});
+
+describe('passKey', () => {
+  const bytes = Buffer.from('audio');
+  const vowel = Buffer.from('the sound a');
+  const key = (checked: ClipToCheck, changed: { bytes?: Buffer; vowel?: Buffer; rules?: string } = {}) =>
+    passKey(checked, { bytes, vowel, rules: 'rules 1', ...changed });
+  const spoken = { ...clip('h', 'plus'), text: '+' };
+  const held = { ...clip('m', '/mːː/', 'letter-sounds.m'), text: 'm' };
+  const stop = { ...clip('b', '/bə/', 'letter-sounds.b'), text: 'b' };
+
+  it('changes with the clip, the words expected of it, and the checking rules', () => {
+    const before = key(spoken);
+    expect(key(spoken)).toBe(before);
+    expect(key(spoken, { bytes: Buffer.from('other') })).not.toBe(before);
+    expect(key({ ...spoken, speech: 'add' })).not.toBe(before);
+    expect(key(spoken, { rules: 'rules 2' })).not.toBe(before);
+  });
+
+  it('expects the display text of a phoneme override, as the check does', () => {
+    const override = { ...clip('w', '/wˈɪθ/'), text: 'with' };
+    expect(key({ ...override, text: 'width' })).not.toBe(key(override));
+  });
+
+  it('changes with the vowel clip only for a held sound, which is heard next to it', () => {
+    const other = { vowel: Buffer.from('a new a') };
+    expect(key(held, other)).not.toBe(key(held));
+    expect(key(stop, other)).toBe(key(stop));
+    expect(key(spoken, other)).toBe(key(spoken));
   });
 });
 

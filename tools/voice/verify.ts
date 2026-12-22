@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { phonemesOf } from './kokoro.ts';
@@ -50,13 +51,37 @@ function letterOf(clip: ClipToCheck): string | undefined {
 }
 
 /** Whether a clip is a consonant drawn out, alone or after a burst, as in x. */
-function isHeld(clip: ClipToCheck): boolean {
-  const kind = recipeFor(clip.ids)?.kind;
+export function isHeld(ids: readonly string[]): boolean {
+  const kind = recipeFor(ids)?.kind;
   return kind !== undefined && kind !== 'clipped';
 }
 
-function expectedText(clip: ClipToCheck): string {
+/** The words a clip should be heard to say: its speech, or its display text for a phoneme override. */
+export function expectedText(clip: ClipToCheck): string {
   return phonemesOf(clip.speech) === undefined ? clip.speech : (clip.text ?? clip.speech);
+}
+
+/** Changes when the rules that judge a clip change, so no verdict of older rules is kept. */
+export function rulesDigest(): string {
+  const hash = createHash('sha256');
+  for (const source of ['transcripts.ts', 'verify.ts', 'transcribe.py']) {
+    hash.update(readFileSync(new URL(source, import.meta.url)));
+  }
+  return hash.digest('hex');
+}
+
+/** What has to be unchanged for an earlier pass of a clip to still hold. */
+export function passKey(
+  clip: ClipToCheck,
+  { bytes, vowel, rules }: { readonly bytes: Buffer; readonly vowel: Buffer; readonly rules: string },
+): string {
+  const hash = createHash('sha256')
+    .update(rules)
+    .update(letterOf(clip) ?? expectedText(clip))
+    .update('\0')
+    .update(bytes);
+  if (letterOf(clip) !== undefined && isHeld(clip.ids)) hash.update(vowel);
+  return hash.digest('hex');
 }
 
 export interface CheckOptions<T extends ClipToCheck> {
@@ -103,7 +128,7 @@ export async function checkClips<T extends ClipToCheck>(
     );
   };
   const sounds = clips.filter((clip) => letterOf(clip) !== undefined);
-  const lone = sounds.filter((clip) => !isHeld(clip));
+  const lone = sounds.filter((clip) => !isHeld(clip.ids));
   for (const batch of batches(lone, BATCH)) {
     const heard = await recognizer.transcribe(
       'sounds',
@@ -112,7 +137,10 @@ export async function checkClips<T extends ClipToCheck>(
     );
     report(batch.map((clip, index) => judgeSound(clip, [heard[index] ?? ''])));
   }
-  for (const batch of batches(sounds.filter(isHeld), BATCH)) {
+  for (const batch of batches(
+    sounds.filter((clip) => isHeld(clip.ids)),
+    BATCH,
+  )) {
     const windows = batch.map((clip) => [clip.file, options.vowelFile]);
     const takes: string[][] = [];
     for (const consonantMs of CONSONANT_MS) takes.push(await recognizer.transcribe('sounds', windows, 0, consonantMs));

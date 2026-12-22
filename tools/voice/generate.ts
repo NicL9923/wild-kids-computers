@@ -3,10 +3,11 @@ import path from 'node:path';
 import { encodeOpus } from './encode.ts';
 import { heldSoundProblems } from './heldSound.ts';
 import { leadInsFor, loadKokoro, type Synthesizer } from './kokoro.ts';
+import { makeClips, vowelFile } from './makeClips.ts';
 import { startRecognizer } from './recognizer.ts';
 import { recipeFor, renderClip } from './render.ts';
 import { CLIP_DIR, SPOKEN_LIST_PATH, spokenListSchema, STAGING_DIR, type SpokenList } from './spokenList.ts';
-import { checkClips, readAccepted, type ClipToCheck } from './verify.ts';
+import { checkClips, readAccepted } from './verify.ts';
 
 /**
  * `npm run voice:generate`. Reads the spoken string list that the Vitest task just wrote and
@@ -21,11 +22,7 @@ import { checkClips, readAccepted, type ClipToCheck } from './verify.ts';
  * `--prune` also deletes clips no string uses.
  */
 
-/** Clips made and checked together, so an interrupted run keeps what it has finished. */
-const GROUP = 24;
-
 type Clip = SpokenList['clips'][number];
-type Staged = ClipToCheck & { readonly clip: string };
 
 function readSpokenList(): SpokenList {
   if (!existsSync(SPOKEN_LIST_PATH)) {
@@ -61,14 +58,6 @@ function redoRequests(argv: readonly string[]): string[] {
 
 function requested(clip: Clip, redo: readonly string[]): boolean {
   return redo.includes(clip.clip) || clip.ids.some((id) => redo.includes(id));
-}
-
-/** The sound "a", which the recognizer hears after a held consonant. */
-function vowelFile(list: SpokenList): string {
-  const clip = list.clips.find((entry) => entry.ids.includes('letter-sounds.a'))?.clip;
-  if (clip === undefined) throw new Error('No string says the letter sound "a".');
-  const staged = path.join(STAGING_DIR, clip);
-  return existsSync(staged) ? staged : path.join(CLIP_DIR, clip);
 }
 
 /** Makes one clip in the staging folder, with the lead-in at `attempt` or a later one. */
@@ -119,43 +108,25 @@ async function main(): Promise<void> {
   // Before the model loads, so a missing recognizer fails at once.
   const recognizer = startRecognizer();
   const accepted = readAccepted();
-  const failed: string[] = [];
+  const vowel = vowelFile(list, CLIP_DIR);
   let written = 0;
+  let failed: readonly string[] = [];
   try {
     const synthesizer = await loadKokoro(list.profile);
-    // The sound "a" first, because the held consonants are checked next to it.
-    const ordered = missing.toSorted(
-      (a, b) => Number(b.ids.includes('letter-sounds.a')) - Number(a.ids.includes('letter-sounds.a')),
-    );
-    for (let start = 0; start < ordered.length; start += GROUP) {
-      let waiting = ordered.slice(start, start + GROUP).map((clip) => ({ clip, attempt: 0, problem: '' }));
-      while (waiting.length > 0) {
-        const staged: (Staged & { attempt: number; entry: Clip })[] = [];
-        for (const { clip, attempt, problem } of waiting) {
-          const made = await stage(clip, synthesizer, attempt);
-          if (typeof made === 'string') failed.push(`${clip.ids.join(', ')} "${clip.speech}": ${problem || made}`);
-          else {
-            staged.push({
-              ...clip,
-              file: path.join(STAGING_DIR, clip.clip),
-              attempt: made.attempt,
-              entry: clip,
-            });
-          }
-        }
-        const verdicts = await checkClips(staged, { recognizer, accepted, vowelFile: vowelFile(list) });
-        waiting = [];
-        for (const { clip, heard, result } of verdicts) {
-          if (result === 'different') {
-            waiting.push({ clip: clip.entry, attempt: clip.attempt + 1, problem: `heard "${heard}"` });
-          } else {
-            renameSync(clip.file, path.join(CLIP_DIR, clip.entry.clip));
-            written += 1;
-            console.log(`[${String(written)}/${String(missing.length)}] ${clip.entry.clip} "${clip.speech}"`);
-          }
-        }
-      }
-    }
+    ({ failed } = await makeClips(missing, {
+      vowelFile: vowel,
+      exists: existsSync,
+      stage: async (clip, attempt) => {
+        const made = await stage(clip, synthesizer, attempt);
+        return typeof made === 'string' ? made : { ...made, file: path.join(STAGING_DIR, clip.clip) };
+      },
+      check: (staged) => checkClips(staged, { recognizer, accepted, vowelFile: vowel }),
+      promote: (file, clip) => {
+        renameSync(file, path.join(CLIP_DIR, clip.clip));
+        written += 1;
+        console.log(`[${String(written)}/${String(missing.length)}] ${clip.clip} "${clip.speech}"`);
+      },
+    }));
   } finally {
     recognizer.close();
   }

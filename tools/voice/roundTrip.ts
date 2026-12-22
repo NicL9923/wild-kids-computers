@@ -1,20 +1,28 @@
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
+import { vowelFile } from './makeClips.ts';
 import { startRecognizer } from './recognizer.ts';
 import { CLIP_DIR, SPOKEN_LIST_PATH, spokenListSchema, type SpokenList } from './spokenList.ts';
 import { oggDurationMs, type Accepted } from './transcripts.ts';
-import { checkClips, readAccepted, type ClipToCheck, type Verdict } from './verify.ts';
+import {
+  checkClips,
+  expectedText,
+  passKey,
+  readAccepted,
+  rulesDigest,
+  type ClipToCheck,
+  type Verdict,
+} from './verify.ts';
 
 /**
  * `npm run voice:round-trip`. Transcribes every committed clip, compares it with what it should
  * say, and writes docs/voice-round-trip.md. It fails on a difference that accepted.json does not
  * explain, and on a string with no clip.
  *
- * Clips that passed are remembered by their bytes and expected words, so a second run checks only
- * what changed. `--no-cache` checks everything again. `--only <ids or names>` checks those clips
+ * Clips that passed are remembered by their bytes, expected words, and the checking rules, so a
+ * second run checks only what changed. `--no-cache` checks everything again. `--only <ids or names>` checks those clips
  * and prints the result instead of writing the report.
  */
 
@@ -23,11 +31,6 @@ const REPORT = path.join(ROOT, 'docs', 'voice-round-trip.md');
 const PASSED_PATH = path.join(path.dirname(SPOKEN_LIST_PATH), 'passed.json');
 
 type Entry = ClipToCheck & { readonly clip: string; readonly bytes: Buffer; readonly key: string };
-
-/** What has to be unchanged for an earlier verdict to still hold. */
-function cacheKey(bytes: Buffer, speech: string): string {
-  return createHash('sha256').update(bytes).update(speech).digest('hex');
-}
 
 function onlyRequests(argv: readonly string[]): string[] | undefined {
   const index = argv.indexOf('--only');
@@ -90,9 +93,10 @@ function report(
     '- Words and sentences: Whisper large-v3-turbo with 8-bit weights. Many clips are joined into one window of',
     '  up to 27 s, and a clip whose words were not all heard is transcribed again alone. Numbers, spellings, and',
     '  homophones are matched as the same word.',
-    "- Letter sounds: a wav2vec2 phoneme recognizer. A clip passes when its first sound is the letter's. A held",
-    '  consonant is run straight into the clip of "a", at three lengths, because the recognizer cannot name most',
-    '  consonants alone. The held sounds also pass the check in tools/voice/heldSound.ts that no vowel follows them.',
+    "- Letter sounds: a wav2vec2 phoneme recognizer. A clip passes when its first sound is the letter's, and for",
+    '  q and x its first two. A held consonant is run straight into the clip of "a", at three lengths, because the',
+    '  recognizer cannot name most consonants alone. The held sounds also pass the check in tools/voice/heldSound.ts',
+    '  that no vowel follows them.',
     '',
     '## Unexplained differences',
     '',
@@ -111,6 +115,11 @@ async function main(): Promise<void> {
   const chosen = list.clips.filter(
     (clip) => only === undefined || only.includes(clip.clip) || clip.ids.some((id) => only.includes(id)),
   );
+  const vowel = vowelFile(list, CLIP_DIR);
+  // The held consonants are heard next to it, so no verdict can be reached without it.
+  if (!existsSync(vowel)) throw new Error(`The clip of the sound "a" is missing: ${vowel}. Run voice:generate.`);
+  const vowelBytes = readFileSync(vowel);
+  const rules = rulesDigest();
   const missing: string[] = [];
   const entries: Entry[] = [];
   for (const clip of chosen) {
@@ -120,10 +129,8 @@ async function main(): Promise<void> {
       continue;
     }
     const bytes = readFileSync(file);
-    entries.push({ ...clip, file, bytes, key: cacheKey(bytes, clip.text ?? clip.speech) });
+    entries.push({ ...clip, file, bytes, key: passKey({ ...clip, file }, { bytes, vowel: vowelBytes, rules }) });
   }
-  const vowel = list.clips.find((clip) => clip.ids.includes('letter-sounds.a'))?.clip;
-  if (vowel === undefined) throw new Error('No string says the letter sound "a".');
 
   const passed = only === undefined ? readPassed() : {};
   const done: Verdict<Entry>[] = [];
@@ -131,7 +138,7 @@ async function main(): Promise<void> {
   for (const entry of entries) {
     const heard = passed[entry.key];
     if (heard === undefined) waiting.push(entry);
-    else done.push({ clip: entry, expected: entry.text ?? entry.speech, heard, result: 'ok' });
+    else done.push({ clip: entry, expected: expectedText(entry), heard, result: 'ok' });
   }
 
   const accepted = readAccepted();
@@ -144,7 +151,7 @@ async function main(): Promise<void> {
       ...(await checkClips(waiting, {
         recognizer,
         accepted,
-        vowelFile: path.join(CLIP_DIR, vowel),
+        vowelFile: vowel,
         windows: { durationMs: (entry) => oggDurationMs(entry.bytes) },
         onVerdicts: (verdicts) => {
           for (const verdict of verdicts) if (verdict.result === 'ok') passed[verdict.clip.key] = verdict.heard;
