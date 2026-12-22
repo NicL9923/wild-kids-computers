@@ -1,7 +1,7 @@
 /**
  * What the child is using right now: a finger or a mouse, and whether a real keyboard has been
- * seen. This is the one place the computer skills activities ask, so the app's platform detection
- * can replace it here.
+ * seen. usePlatform() answers a different question, what the device is. A laptop with a touchscreen
+ * is a desktop there and can still have a finger in use here.
  */
 
 import { useSyncExternalStore } from 'react';
