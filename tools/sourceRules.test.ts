@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   findCoreImportEscapes,
+  findHoverSpeech,
   findJsxAttributeLiterals,
   findRouteLiterals,
   importSpecifiers,
@@ -159,11 +160,44 @@ describe('findRouteLiterals', () => {
   });
 });
 
+const hoverSpeechIn = (text: string) => findHoverSpeech([{ path: 'src/features/x/X.tsx', text }]);
+
+describe('findHoverSpeech', () => {
+  it.each([
+    ['an inline call', '<b onPointerEnter={() => void kit.speak(name)} />'],
+    ['a sequence on focus', '<b onFocus={() => void audio.speakSequence(names)} />'],
+    ['a handler declared elsewhere in the file', 'const say = () => void kit.speak(a);\n<b onPointerEnter={say} />;'],
+    ['a handler made by a hook', 'const say = useCallback(() => speak(a), []);\n<b onPointerOver={say} />;'],
+    ['a handler that calls another', 'function say() { audio.speak(a); }\n<b onPointerEnter={() => say()} />;'],
+    ['a spread of handlers', 'const say = () => kit.speak(a);\nconst props = { onPointerEnter: say };'],
+    ['a method in a handler object', 'const props = { onFocus(event) { speak(event); } };'],
+    ['a conditional handler', '<b onPointerEnter={on ? () => void kit.speak(a) : undefined} />'],
+  ])('reports %s', (_label, text) => {
+    expect(hoverSpeechIn(text).map((finding) => finding.path)).toEqual(['src/features/x/X.tsx']);
+  });
+
+  it.each([
+    ['a label', '<b onPointerEnter={() => void kit.speakLabel(name)} />'],
+    ['speech on a click', 'const say = () => void kit.speak(a);\n<b onClick={say} />;'],
+    ['a handler with no speech', '<b onFocus={() => setActive(cell)} />'],
+    [
+      'a member that shares a name with a speaking function',
+      'const say = () => speak(a);\n<b onFocus={() => log.say()} />;',
+    ],
+  ])('allows %s', (_label, text) => {
+    expect(hoverSpeechIn(text)).toEqual([]);
+  });
+});
+
 describe('the source tree', () => {
   const files = readSourceTree(process.cwd(), 'src');
 
   it('keeps src/core imports inside src/core', () => {
     expect(findCoreImportEscapes(files)).toEqual([]);
+  });
+
+  it('names what is hovered without cutting off other speech', () => {
+    expect(findHoverSpeech(files)).toEqual([]);
   });
 
   it('has no user-facing JSX attribute literals', () => {

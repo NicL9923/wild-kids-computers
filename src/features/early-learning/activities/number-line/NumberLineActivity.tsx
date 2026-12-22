@@ -49,6 +49,8 @@ export default function NumberLineActivity({ level, kit }: ActivityProps<LineLev
   const round = useChoiceRound(kit, {
     answer: placing ? level.target : level.answer,
     sayCorrect: [number, feedback.thatsIt],
+    // A spot on the line has no spoken name; a numeral does.
+    onWrong: (choice) => (placing ? [] : [numberHandle(choice)]),
   });
 
   // The shell asks for the missing number as the round starts; a place round asks for its number.

@@ -19,6 +19,7 @@ export default function CountTheFlowersActivity({ level, kit }: ActivityProps<Fl
   const round = useChoiceRound(kit, {
     answer: level.count,
     sayCorrect: [numberHandle(level.count), feedback.thatsIt],
+    onWrong: (choice) => [numberHandle(choice)],
   });
 
   function count(id: string): void {
@@ -74,8 +75,8 @@ export default function CountTheFlowersActivity({ level, kit }: ActivityProps<Fl
               data-answer={look === 'answer'}
               data-hint={look === 'hint'}
               disabled={look === 'tried' || look === 'done'}
-              onPointerEnter={() => void kit.speak(handle)}
-              onFocus={() => void kit.speak(handle)}
+              onPointerEnter={() => void kit.speakLabel(handle)}
+              onFocus={() => void kit.speakLabel(handle)}
               onClick={(event) => round.choose(choice, event.currentTarget)}
             >
               {t(handle)}

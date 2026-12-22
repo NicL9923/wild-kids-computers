@@ -7,7 +7,7 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useEffect, useRef, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
@@ -70,6 +70,12 @@ function Fixture({ level, kit }: ActivityProps<string, { taps: number }>) {
       </button>
       <button type='button' onClick={() => kit.setInstruction([strings.say, strings.other], { shown: strings.other })}>
         change, showing less
+      </button>
+      <button type='button' onClick={() => void kit.speak(strings.say)}>
+        hear the hidden part
+      </button>
+      <button type='button' onClick={() => kit.feedback.correct({ say: strings.say })}>
+        right
       </button>
       <button type='button' onClick={() => kit.scope.setTimeout(() => void kit.speak(strings.other), 500)}>
         later
@@ -1035,5 +1041,37 @@ describe('an activity whose component does not load', () => {
     await run(slow.definition);
     expect((await level()).textContent).toBe(`seed ${String(roundSeed(SEED, 0))} at 3`);
     expect(slow.calls()).toBe(2);
+  });
+});
+
+describe('the caption', () => {
+  it('shows the instruction line words, never the part it leaves out until it is answered', async () => {
+    const h = await run(rounds);
+    await level();
+    expect(h.audio.caption).toBe('Do the thing.');
+
+    click('change, showing less');
+    expect(h.audio.caption).toBe('Now the other thing.');
+    click('right');
+    expect(h.audio.caption).toBe('Do the thing.');
+    click('change, showing less');
+    click('hear the hidden part');
+    expect(h.audio.caption).toBe('Now the other thing.');
+    click(shellStrings.replay.text);
+    expect(h.audio.caption).toBe('Now the other thing.');
+    await waitFor(() => expect(h.spoken().slice(-2)).toEqual([strings.say.id, strings.other.id]));
+
+    // Once answered, the hidden part is no secret.
+    click('right');
+    expect(h.audio.caption).toBe('Do the thing.');
+    click('hear the hidden part');
+    expect(h.audio.caption).toBe('Do the thing.');
+  });
+
+  it('is cleared when the child leaves', async () => {
+    const h = await run(rounds);
+    await level();
+    h.unmount();
+    expect(h.audio.caption).toBe('');
   });
 });

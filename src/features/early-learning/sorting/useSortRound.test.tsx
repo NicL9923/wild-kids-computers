@@ -14,7 +14,7 @@ afterEach(cleanup);
 type KitCall =
   | { call: 'correct' | 'wrong'; say: string | null }
   | { call: 'hint'; say: string | null }
-  | { call: 'say'; ids: string[] }
+  | { call: 'say' | 'label'; ids: string[] }
   | { call: 'round-complete' };
 
 const said = (options?: FeedbackOptions) => options?.say?.id ?? null;
@@ -40,6 +40,12 @@ function fakeKit(config: { allowSpeak?: boolean } = {}): { kit: ActivityKit; cal
       calls.push({ call: 'say', ids: handles.map((handle) => handle.id) });
       return Promise.resolve();
     },
+    speakLabel: config.allowSpeak
+      ? (label) => {
+          calls.push({ call: 'label', ids: [label].flat().map((handle) => handle.id) });
+          return Promise.resolve();
+        }
+      : unexpected('speakLabel'),
     setInstruction: unexpected('setInstruction'),
     play: () => undefined,
     startSound: unexpected('startSound'),
@@ -231,9 +237,9 @@ describe('useSortRound rapid keyboard drops', () => {
       fireEvent.keyDown(first, { key: 'Enter' });
       fireEvent.keyDown(first, { key: 'ArrowRight' });
     });
-    expect(calls.filter((entry) => entry.call === 'say')).toEqual([
-      { call: 'say', ids: [numberHandle(1).id] },
-      { call: 'say', ids: [numberHandle(2).id] },
+    expect(calls.filter((entry) => entry.call === 'label')).toEqual([
+      { call: 'label', ids: [numberHandle(1).id] },
+      { call: 'label', ids: [numberHandle(2).id] },
     ]);
   });
 });

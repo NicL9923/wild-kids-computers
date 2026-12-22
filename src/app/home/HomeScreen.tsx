@@ -67,7 +67,7 @@ function Meadow() {
     const reached = target instanceof Element ? target.closest<HTMLElement>('[data-place]')?.dataset.place : undefined;
     if (!isPlaceId(reached) || reached === spokenPlace.current) return;
     spokenPlace.current = reached;
-    void audio.speak(strings[`place-${reached}`]);
+    void audio.speakLabel(strings[`place-${reached}`]);
   };
   const forgetPlace = (event: PointerEvent | FocusEvent) => {
     const next = event.relatedTarget instanceof Element ? event.relatedTarget.closest('[data-place]') : null;
@@ -76,7 +76,7 @@ function Meadow() {
   const speakGuide = () => {
     if (spokenGuide.current) return;
     spokenGuide.current = true;
-    void audio.speak(guide.title);
+    void audio.speakLabel(guide.title);
   };
   const forgetGuide = () => {
     spokenGuide.current = false;

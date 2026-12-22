@@ -32,6 +32,7 @@ function fakeKit(scheduler: ManualScheduler): { kit: ActivityKit; calls: KitCall
       calls.push({ call: 'say', ids: handles.map((handle) => handle.id) });
       return Promise.resolve();
     },
+    speakLabel: unexpected('speakLabel'),
     setInstruction: unexpected('setInstruction'),
     play: unexpected('play'),
     startSound: unexpected('startSound'),
@@ -55,19 +56,24 @@ function fakeKit(scheduler: ManualScheduler): { kit: ActivityKit; calls: KitCall
 const button = () => document.createElement('button');
 const sayCorrect = [numberHandle(4), feedback.thatsIt];
 
+const onWrong = (choice: number) => [numberHandle(choice)];
+
 function setup() {
   const scheduler = createManualScheduler({ wall: 0 });
   const { kit, calls } = fakeKit(scheduler);
-  const hook = renderHook(() => useChoiceRound(kit, { answer: 4, sayCorrect }));
+  const hook = renderHook(() => useChoiceRound(kit, { answer: 4, sayCorrect, onWrong }));
   const choose = (choice: number) => act(() => hook.result.current.choose(choice, button()));
   return { scheduler, calls, hook, choose };
 }
 
 describe('useChoiceRound', () => {
-  it('sets a wrong choice aside with a neutral line and keeps the round going', () => {
+  it('sets a wrong choice aside, names it for a finger with no hover, and keeps the round going', () => {
     const { calls, hook, choose } = setup();
     choose(3);
-    expect(calls).toEqual([{ call: 'wrong', say: feedback.tryAnother.id }]);
+    expect(calls).toEqual([
+      { call: 'wrong', say: null },
+      { call: 'say', ids: [numberHandle(3).id, feedback.tryAnother.id] },
+    ]);
     expect(hook.result.current.lookOf(3)).toBe('tried');
     expect(hook.result.current.lookOf(4)).toBe('open');
     expect(hook.result.current.answered).toBe(false);
@@ -84,11 +90,11 @@ describe('useChoiceRound', () => {
     const { calls, hook, choose } = setup();
     choose(3);
     choose(5);
-    // The second wrong try says nothing itself, so "Here it is" is not cut off.
-    expect(calls).toEqual([
-      { call: 'wrong', say: feedback.tryAnother.id },
+    // One line, so neither the name nor "Here it is" cuts the other off.
+    expect(calls.slice(2)).toEqual([
       { call: 'wrong', say: null },
-      { call: 'hint', say: feedback.hereItIs.id },
+      { call: 'hint', say: null },
+      { call: 'say', ids: [numberHandle(5).id, feedback.tryAnother.id, feedback.hereItIs.id] },
     ]);
     expect(hook.result.current.hinted).toBe(true);
     expect(hook.result.current.lookOf(4)).toBe('hint');
@@ -100,7 +106,7 @@ describe('useChoiceRound', () => {
     const { scheduler, calls, hook, choose } = setup();
     choose(3);
     choose(4);
-    expect(calls.slice(1)).toEqual([
+    expect(calls.slice(2)).toEqual([
       { call: 'correct', say: null },
       { call: 'say', ids: sayCorrect.map((handle) => handle.id) },
     ]);

@@ -30,7 +30,7 @@ describe('ShapeBuilderActivity target accessibility', () => {
       fireEvent.keyDown(tile, { key: 'Enter' });
       fireEvent.keyDown(tile, { key: 'ArrowRight' });
     });
-    const spoken = fake.calls.flatMap((call) => (call.call === 'say' ? [call.ids] : []));
+    const spoken = fake.calls.flatMap((call) => (call.call === 'label' ? [call.ids] : []));
     expect(spoken).toEqual(expectedShapes.slice(0, 2).map((shape) => [shapeNames[shape].id]));
   });
 });

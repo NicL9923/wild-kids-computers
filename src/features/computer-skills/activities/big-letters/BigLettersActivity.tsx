@@ -126,6 +126,7 @@ export default function BigLettersActivity({ level, kit }: ActivityProps<ShiftLe
   if (capsLock) marks.CapsLock = 'target';
   if (pressed !== null) marks[pressed] = 'pressed';
   const say = () => void kit.speakSequence(itemSpeech(item));
+  const label = () => void kit.speakLabel(itemSpeech(item));
   // A key cap shows the plain character under a sign, as printed on a real key.
   const under = want === undefined || !want.shift ? undefined : UNSHIFTED[want.code];
 
@@ -137,8 +138,8 @@ export default function BigLettersActivity({ level, kit }: ActivityProps<ShiftLe
           className='big-card'
           data-kind={item.kind}
           onClick={say}
-          onPointerEnter={say}
-          onFocus={say}
+          onPointerEnter={label}
+          onFocus={label}
         >
           <span className='big-chars' ref={chars}>
             {item.chars.map((char, place) => (

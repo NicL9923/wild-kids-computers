@@ -29,8 +29,8 @@ describe('BuildTheWordActivity digraph speech', () => {
     expect(sTile).toBeDefined();
     if (sTile === undefined) return;
     fireEvent.focus(sTile);
-    expect(fake.calls).toContainEqual({ call: 'say', ids: [letterName('s').id] });
-    expect(fake.calls).not.toContainEqual({ call: 'say', ids: [letterSound('s').id] });
+    expect(fake.calls).toContainEqual({ call: 'label', ids: [letterName('s').id] });
+    expect(fake.calls).not.toContainEqual({ call: 'label', ids: [letterSound('s').id] });
 
     for (const letter of ['s', 'h', 'i', 'p']) {
       const tile = tiles.find((button) => button.textContent === letter);
@@ -50,6 +50,6 @@ describe('BuildTheWordActivity digraph speech', () => {
     expect(cTile).toBeDefined();
     if (cTile === undefined) return;
     fireEvent.focus(cTile);
-    expect(fake.calls).toContainEqual({ call: 'say', ids: [letterSound('c').id] });
+    expect(fake.calls).toContainEqual({ call: 'label', ids: [letterSound('c').id] });
   });
 });

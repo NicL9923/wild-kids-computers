@@ -51,7 +51,7 @@ function labelOf(handles: readonly SpokenHandle[]): string {
 }
 
 export interface ProgramEditorProps {
-  readonly kit: Pick<ActivityKit<unknown>, 'scope' | 'play' | 'speak' | 'speakSequence'>;
+  readonly kit: Pick<ActivityKit<unknown>, 'scope' | 'play' | 'speak' | 'speakSequence' | 'speakLabel'>;
   readonly editor: EditorState;
   readonly toolbox: readonly ToolboxItem[];
   readonly limit: number;
@@ -259,7 +259,7 @@ function SpokenButton({
   speech: readonly SpokenHandle[];
   children: ReactNode;
 } & Omit<ComponentProps<'button'>, 'type' | 'aria-label' | 'children'>) {
-  const say = () => void kit.speakSequence(speech);
+  const say = () => void kit.speakLabel(speech);
   return (
     <button type='button' aria-label={labelOf(speech)} onPointerEnter={say} onFocus={say} {...props}>
       {children}
@@ -277,7 +277,7 @@ function ToolButton({
   kit: ProgramEditorProps['kit'];
 }) {
   const speech = blockSpeech(entry.draft);
-  const say = () => void kit.speakSequence(speech);
+  const say = () => void kit.speakLabel(speech);
   const { 'aria-pressed': _pressed, ...item } = carry.item(`tool:${entry.key}`);
   return (
     <button
@@ -350,7 +350,7 @@ function Gap({ list, index, carry }: { list: ListKey; index: number; carry: Carr
 function ProgramBlock({ block, context }: { block: Block; context: ListContext }) {
   const { carry, kit, active, flagged, toolbox } = context;
   const speech = blockSpeech(block);
-  const say = () => void kit.speakSequence(speech);
+  const say = () => void kit.speakLabel(speech);
   const choices = valueChoices(block, toolbox);
   const value = blockValue(block);
   const change = (delta: 1 | -1) => {

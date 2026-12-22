@@ -123,7 +123,7 @@ function WorkshopStepView({
   }
 
   const saved = savedText === editor.text;
-  const sayStartOver = () => void kit.speak(strings.startOver);
+  const sayStartOver = () => void kit.speakLabel(strings.startOver);
 
   return (
     <div className='sw-stage' data-step={step.id} data-done={done} data-saved={saved}>

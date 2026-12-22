@@ -55,6 +55,10 @@ function setup(state: KitParts<{ n: number }>['state'] = null) {
           calls.push(`sequence ${handles.map((h) => h.id).join(' ')}`);
           return Promise.resolve();
         },
+        speakLabel: () => {
+          calls.push('label');
+          return Promise.resolve();
+        },
         cancelSpeech: () => calls.push('cancel'),
         play: (name) => calls.push(`play ${name}`),
         startContinuous: (name) => {

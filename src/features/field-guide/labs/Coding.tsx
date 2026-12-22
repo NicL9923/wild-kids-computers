@@ -75,7 +75,7 @@ export function Coding(props: LabProps) {
   const garden = gardens[props.band];
   const { width, height, rocks, limit } = garden;
   const scope = useScope();
-  const sayControl = useSpeakControl(props.speak, props.muted);
+  const sayControl = useSpeakControl(props.speakLabel, props.muted);
   const [program, setProgram] = useState<readonly Move[]>([]);
   const [step, setStep] = useState<number | null>(null);
   const path = trace(garden, program);

@@ -39,7 +39,7 @@ export default function ProfileChoice() {
   const sayName = (profile: Profile, speech: readonly SpokenHandle[]) => {
     if (spoken.current === profile.id) return;
     spoken.current = profile.id;
-    void audio.speakSequence(speech);
+    void audio.speakLabel(speech);
   };
 
   const choose = (profile: Profile) => {

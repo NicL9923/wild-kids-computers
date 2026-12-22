@@ -5,6 +5,7 @@ import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
 import CountTheFlowersActivity from './CountTheFlowersActivity.tsx';
 import { generateLevel } from './level.ts';
+import { numberHandle } from '../../../../core/strings/shared/index.ts';
 
 afterEach(cleanup);
 
@@ -18,7 +19,12 @@ describe('CountTheFlowersActivity', () => {
     for (const choice of wrong) {
       fireEvent.click(screen.getByRole('button', { name: String(choice) }));
     }
-    expect(fake.calls).toContainEqual({ call: 'hint', say: feedback.hereItIs.id });
+    expect(fake.calls).toContainEqual({ call: 'hint', say: null });
+    const last = wrong.at(-1) ?? 0;
+    expect(fake.calls.at(-1)).toEqual({
+      call: 'say',
+      ids: [numberHandle(last).id, feedback.tryAnother.id, feedback.hereItIs.id],
+    });
     expect(screen.getByRole('button', { name: String(level.count) }).getAttribute('data-hint')).toBe('true');
   });
 });

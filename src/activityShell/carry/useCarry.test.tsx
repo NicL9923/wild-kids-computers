@@ -559,6 +559,7 @@ describe('useCarry with drop targets', () => {
         audio: {
           speak: () => Promise.resolve(),
           speakSequence: () => Promise.resolve(),
+          speakLabel: () => Promise.resolve(),
           cancelSpeech: () => undefined,
           play: (name) => sounds.push(name),
           startContinuous: () => ({ set: () => undefined, stop: () => undefined }),

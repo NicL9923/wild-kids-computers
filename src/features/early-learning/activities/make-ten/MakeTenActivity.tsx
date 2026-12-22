@@ -27,6 +27,7 @@ export default function MakeTenActivity({ level, kit }: ActivityProps<TenLevel>)
       math.equals,
       numberHandle(level.whole),
     ],
+    onWrong: (choice) => [numberHandle(choice)],
   });
 
   // The shell asks about ten as the round starts; a five frame asks about five instead.

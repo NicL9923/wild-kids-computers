@@ -78,6 +78,12 @@ export function FieldGuide({ profile, exit, closeIfLimitReached }: Props) {
     },
     [audio],
   );
+  const speakLabel = useCallback(
+    (handle: SpokenHandle) => {
+      void audio.speakLabel(handle);
+    },
+    [audio],
+  );
   const handles = useMemo(
     () => (unreadable ? [strings.trouble] : loaded ? intro(view) : []),
     [view, loaded, unreadable],
@@ -95,7 +101,7 @@ export function FieldGuide({ profile, exit, closeIfLimitReached }: Props) {
     else go({ kind: 'topic', topic: view.topic });
   };
   const swipe = useRef<number | null>(null);
-  const sayControl = useSpeakControl(speak, muted);
+  const sayControl = useSpeakControl(speakLabel, muted);
   const ask = async () => {
     if (await gate('field-guide')) go({ kind: 'notes' });
   };
@@ -169,6 +175,7 @@ export function FieldGuide({ profile, exit, closeIfLimitReached }: Props) {
             band={band}
             topic={view.topic.id}
             speak={speak}
+            speakLabel={speakLabel}
             muted={muted}
             effects={audio.volume.effects}
             checkpoint={closeIfLimitReached}

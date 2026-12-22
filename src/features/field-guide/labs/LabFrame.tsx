@@ -14,14 +14,24 @@ interface FrameProps extends LabProps {
   readonly children: ReactNode;
 }
 
-export function LabFrame({ band, prompt, children, muted, speak, checkpoint, finished, running }: FrameProps) {
+export function LabFrame({
+  band,
+  prompt,
+  children,
+  muted,
+  speak,
+  speakLabel,
+  checkpoint,
+  finished,
+  running,
+}: FrameProps) {
   useCheckpoint(checkpoint, running === true);
   useEffect(() => {
     if (finished) checkpoint?.();
   }, [checkpoint, finished]);
   // The host can pass a fresh callback when its navigation or progress changes.
   const scope = useScope();
-  const sayControl = useSpeakControl(speak, muted);
+  const sayControl = useSpeakControl(speakLabel, muted);
   const announce = useEffectEvent(speak);
   useEffect(() => {
     // The host clears its previous speech in its own effect, after child effects.

@@ -91,11 +91,12 @@ export default function TypeTheWordActivity({ level, kit }: ActivityProps<TypeWo
   if (pressed !== null) marks[pressed] = 'pressed';
   const rowHint = level.help === 'row' && next !== undefined && !showKey ? rowOf(letterCode(next)) : null;
   const say = () => void kit.speak(name);
+  const label = () => void kit.speakLabel(name);
 
   return (
     <div className='ttw-stage' data-word={word.id} data-typed={typed} data-done={done}>
       <div className='ttw-scene'>
-        <button type='button' className='ttw-picture' onClick={say} onPointerEnter={say} onFocus={say}>
+        <button type='button' className='ttw-picture' onClick={say} onPointerEnter={label} onFocus={label}>
           <Emoji id={word.id} />
         </button>
         <ol className='ttw-slots' ref={slots} aria-label={t(strings.word)}>

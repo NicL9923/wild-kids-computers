@@ -24,6 +24,7 @@ export default function TimesTablesActivity({ level, kit }: ActivityProps<TimesL
   const round = useChoiceRound(kit, {
     answer: level.answer,
     sayCorrect: [rows, math.times, columns, math.equals, numberHandle(level.answer)],
+    onWrong: (choice) => [numberHandle(choice)],
   });
 
   useEffect(() => {

@@ -24,6 +24,7 @@ function renderPage(topic = 'anatomy') {
     testLog: false,
   });
   const speak = vi.spyOn(engine, 'speak');
+  const speakLabel = vi.spyOn(engine, 'speakLabel');
   const save = vi.fn<(page: Page) => void>();
   const view = render(
     <AudioProvider engine={engine}>
@@ -38,7 +39,7 @@ function renderPage(topic = 'anatomy') {
     if (!(node instanceof Element)) throw new Error(`Missing region ${index}`);
     return node;
   };
-  return { ...view, svg, save, speak, region };
+  return { ...view, svg, save, speak, speakLabel, region };
 }
 
 describe('ColorPage pointer handling', () => {
@@ -100,14 +101,14 @@ describe('ColorPage pointer handling', () => {
     expect(palette.purple).not.toBe('var(--wk-profile-clover)');
     expect(paletteInk.purple).toBe('var(--wk-color-on-primary)');
 
-    const { speak } = renderPage();
-    speak.mockClear();
+    const { speakLabel } = renderPage();
+    speakLabel.mockClear();
     fireEvent.focus(screen.getByRole('button', { name: strings.brush.text }));
-    expect(speak).toHaveBeenLastCalledWith(strings.brush);
+    expect(speakLabel).toHaveBeenLastCalledWith(strings.brush);
     fireEvent.focus(screen.getByRole('button', { name: strings.zoomIn.text }));
-    expect(speak).toHaveBeenLastCalledWith(strings.zoomIn);
+    expect(speakLabel).toHaveBeenLastCalledWith(strings.zoomIn);
     fireEvent.click(screen.getByRole('button', { name: strings.zoomIn.text }));
     fireEvent.focus(screen.getByRole('button', { name: strings.zoomOut.text }));
-    expect(speak).toHaveBeenLastCalledWith(strings.zoomOut);
+    expect(speakLabel).toHaveBeenLastCalledWith(strings.zoomOut);
   });
 });

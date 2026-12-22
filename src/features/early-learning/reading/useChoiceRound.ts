@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { ActivityKit } from '../../../activityShell/kit.ts';
 import type { SpokenHandle } from '../../../core/strings/defineStrings.ts';
-import { strings as feedback } from '../../../core/strings/shared/feedback.ts';
+import { missLine } from '../missLine.ts';
 
 /** The wait after the right answer, so the child hears it land before the next round. */
 export const ANSWER_PAUSE_MS = 1400;
@@ -22,7 +22,7 @@ export interface ChoiceRound<K> {
 export interface ChoiceRoundOptions<K> {
   /** What to say when the child picks the answer, such as the letter and its sound. */
   readonly onRight: readonly SpokenHandle[];
-  /** What to say before "Try another one." after a wrong pick, such as the name of what was picked. */
+  /** The name of a wrong pick, said before "Try another one." */
   readonly onWrong?: (choice: K) => readonly SpokenHandle[];
 }
 
@@ -48,10 +48,10 @@ export function useChoiceRound<K>(kit: RoundKit, answer: K, options: ChoiceRound
     const next = new Set(tried).add(choice);
     setTried(next);
     kit.feedback.wrong({ at: element });
-    // The second wrong pick brings the hint, which speaks for itself. Before it, say what was
-    // picked and move on.
-    if (next.size === HINT_AFTER_TRIES) kit.hint(feedback.hereItIs);
-    else void kit.speakSequence([...(options.onWrong?.(choice) ?? []), feedback.tryAnother]);
+    // The second wrong pick brings the hint.
+    const hinting = next.size === HINT_AFTER_TRIES;
+    if (hinting) kit.hint();
+    void kit.speakSequence(missLine(options.onWrong?.(choice) ?? [], hinting));
   }
 
   return { tried, answered, hinted, choose };

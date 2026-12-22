@@ -8,7 +8,7 @@ import type { DesktopParts, HighlightTarget } from './parts.ts';
 import type { DesktopHandle } from './useDesktop.ts';
 
 /** The parts of the kit the desktop uses. Any activity's kit fits. */
-export type DesktopKit = Pick<ActivityKit<unknown>, 'scope' | 'play' | 'speak' | 'pictures'>;
+export type DesktopKit = Pick<ActivityKit<unknown>, 'scope' | 'play' | 'speak' | 'speakLabel' | 'pictures'>;
 
 export interface DesktopContextValue {
   readonly desktop: DesktopHandle;

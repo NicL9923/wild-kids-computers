@@ -133,8 +133,8 @@ export default function ShapeBuilderActivity({ level, kit }: ActivityProps<Shape
                   data-shape={tile.shape}
                   data-hint={hint?.item === tile.id}
                   aria-label={t(shapeNames[tile.shape])}
-                  onPointerEnter={() => void kit.speak(shapeNames[tile.shape])}
-                  onFocus={() => void kit.speak(shapeNames[tile.shape])}
+                  onPointerEnter={() => void kit.speakLabel(shapeNames[tile.shape])}
+                  onFocus={() => void kit.speakLabel(shapeNames[tile.shape])}
                   {...carry.item(tile.id)}
                 >
                   {art(tile, 'piece')}

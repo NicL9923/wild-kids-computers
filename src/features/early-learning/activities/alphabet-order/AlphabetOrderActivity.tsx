@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ActivityKit, ActivityProps } from '../../../../activityShell/kit.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
-import { strings as feedback } from '../../../../core/strings/shared/feedback.ts';
 import { letterName, type Letter } from '../../reading/alphabet.ts';
 import { ChoiceRow } from '../../reading/ChoiceRow.tsx';
 import { ANSWER_PAUSE_MS, HINT_AFTER_TRIES, useChoiceRound } from '../../reading/useChoiceRound.ts';
 import { useRoundInstruction } from '../../reading/useRoundInstruction.ts';
 import type { AlphabetOrderLevel } from './level.ts';
 import { strings } from './strings.ts';
+import { missLine } from '../../missLine.ts';
 
 /**
  * Two kinds of round. "What comes next" shows a run of letters and an empty box after it, and
@@ -111,8 +111,8 @@ function PutInOrder({
     const nextTries = tries + 1;
     setTries(nextTries);
     kit.feedback.wrong({ at: element });
-    if (nextTries === HINT_AFTER_TRIES) kit.hint(feedback.hereItIs);
-    else void kit.speakSequence([letterName(letter), feedback.tryAnother]);
+    if (nextTries === HINT_AFTER_TRIES) kit.hint();
+    void kit.speakSequence(missLine([letterName(letter)], nextTries === HINT_AFTER_TRIES));
   }
 
   return (
@@ -139,8 +139,8 @@ function PutInOrder({
               data-look='letter'
               data-choice={letter}
               data-hint={hinted && letter === wanted}
-              onPointerEnter={() => void kit.speak(letterName(letter))}
-              onFocus={() => void kit.speak(letterName(letter))}
+              onPointerEnter={() => void kit.speakLabel(letterName(letter))}
+              onFocus={() => void kit.speakLabel(letterName(letter))}
               onClick={(event) => choose(letter, event.currentTarget)}
             >
               {letter}

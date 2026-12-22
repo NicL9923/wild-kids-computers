@@ -45,7 +45,7 @@ export interface SortRound<I extends string, T extends string> {
 
 type RoundKit = Pick<
   ActivityKit<unknown>,
-  'scope' | 'play' | 'feedback' | 'hint' | 'speak' | 'speakSequence' | 'roundComplete'
+  'scope' | 'play' | 'feedback' | 'hint' | 'speakLabel' | 'speakSequence' | 'roundComplete'
 >;
 
 /**
@@ -104,7 +104,7 @@ export function useSortRound<I extends string, T extends string>(
       !live.current.placed.has(item) && (options.holds === 'many' || !isTaken(live.current.placed, target)),
     onOverChange(target, how) {
       if (how === 'keyboard' && target !== null && options.targetName !== undefined) {
-        void kit.speak(options.targetName(target));
+        void kit.speakLabel(options.targetName(target));
       }
     },
     onDrop(item, target) {

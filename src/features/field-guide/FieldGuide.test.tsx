@@ -40,6 +40,7 @@ async function openGuide(profile: Profile = PROFILE) {
     testLog: false,
   });
   const speak = vi.spyOn(engine, 'speak');
+  const speakLabel = vi.spyOn(engine, 'speakLabel');
   const view = render(
     <SessionProvider store={store}>
       <AudioProvider engine={engine}>
@@ -49,12 +50,12 @@ async function openGuide(profile: Profile = PROFILE) {
       </AudioProvider>
     </SessionProvider>,
   );
-  return { ...view, speak, engine };
+  return { ...view, speak, speakLabel, engine };
 }
 
 describe('FieldGuide', () => {
   it('renders bundled emoji images and local glyphs without raw Unicode emoji, and speaks demo/practice buttons', async () => {
-    const { speak, container } = await openGuide();
+    const { speakLabel, container } = await openGuide();
     const anatomy = modules.find((topic) => topic.id === 'anatomy');
     const lesson = anatomy?.lessons.find((item) => item.band === PROFILE.band);
     if (!anatomy || !lesson) throw new Error('Missing anatomy lesson fixture');
@@ -71,11 +72,11 @@ describe('FieldGuide', () => {
     expect(container.textContent).not.toMatch(/\p{RGI_Emoji}/v);
 
     const yourTurn = await screen.findByRole('button', { name: strings.check.text });
-    speak.mockClear();
+    speakLabel.mockClear();
     fireEvent.pointerMove(yourTurn, { pointerType: 'mouse' });
     fireEvent.focus(yourTurn);
-    expect(speak).toHaveBeenCalledTimes(1);
-    expect(speak).toHaveBeenLastCalledWith(strings.check);
+    expect(speakLabel).toHaveBeenCalledTimes(1);
+    expect(speakLabel).toHaveBeenLastCalledWith(strings.check);
 
     fireEvent.click(yourTurn);
     const answer = lesson.choices[lesson.answer];
@@ -84,14 +85,14 @@ describe('FieldGuide', () => {
 
     const backToTopic = await screen.findByRole('button', { name: anatomy.title.text });
     const grownUps = screen.getByRole('button', { name: strings.parents.text });
-    speak.mockClear();
+    speakLabel.mockClear();
     fireEvent.pointerMove(backToTopic, { pointerType: 'mouse' });
     fireEvent.focus(backToTopic);
-    expect(speak).toHaveBeenCalledTimes(1);
-    expect(speak).toHaveBeenLastCalledWith(anatomy.title);
+    expect(speakLabel).toHaveBeenCalledTimes(1);
+    expect(speakLabel).toHaveBeenLastCalledWith(anatomy.title);
 
     fireEvent.focus(grownUps);
-    expect(speak).toHaveBeenLastCalledWith(strings.parents);
+    expect(speakLabel).toHaveBeenLastCalledWith(strings.parents);
   });
 
   it('renders local vector glyphs for digit choices instead of raw Unicode emoji', async () => {
@@ -144,16 +145,16 @@ describe('FieldGuide', () => {
   });
 
   it('speaks icon-only header buttons on focus', async () => {
-    const { speak } = await openGuide();
-    speak.mockClear();
+    const { speakLabel } = await openGuide();
+    speakLabel.mockClear();
     fireEvent.focus(await screen.findByRole('button', { name: strings.back.text }));
-    expect(speak).toHaveBeenLastCalledWith(strings.back);
+    expect(speakLabel).toHaveBeenLastCalledWith(strings.back);
     fireEvent.focus(screen.getByRole('button', { name: strings.parents.text }));
-    expect(speak).toHaveBeenLastCalledWith(strings.parents);
+    expect(speakLabel).toHaveBeenLastCalledWith(strings.parents);
     fireEvent.focus(screen.getByRole('button', { name: shell.mute.text }));
-    expect(speak).toHaveBeenLastCalledWith(shell.mute);
+    expect(speakLabel).toHaveBeenLastCalledWith(shell.mute);
     fireEvent.focus(screen.getByRole('button', { name: strings.listen.text }));
-    expect(speak).toHaveBeenLastCalledWith(strings.listen);
+    expect(speakLabel).toHaveBeenLastCalledWith(strings.listen);
   });
 
   it('renders countable pips for digits 1 to 6 and cardinal ticks on clock glyphs', () => {

@@ -25,11 +25,13 @@ it('speaks the animal and mark once on hover and focus when animals repeat', asy
   const shell = await renderShell(START_PATH, { documents: savedProfiles([first, third], null) });
   await screen.findByRole('heading', { name: strings.heading.text });
   const button = screen.getByRole('button', { name: new RegExp(names['color-fern'].text) });
+  await shell.audio.speechSettled();
   const before = shell.spoken().length;
   fireEvent.pointerOver(button);
   fireEvent.focus(button);
-  await shell.audio.speechSettled();
-  expect(shell.spoken().slice(before)).toEqual([names['avatar-fox'].id, names['color-fern'].id, emojiNames.leaf.id]);
+  await waitFor(() =>
+    expect(shell.spoken().slice(before)).toEqual([names['avatar-fox'].id, names['color-fern'].id, emojiNames.leaf.id]),
+  );
 });
 
 async function withGalleries(profiles: readonly Profile[]) {
@@ -95,14 +97,16 @@ it.each([{ profiles: [first, second] }, { profiles: [second, first] }])(
     ] as const) {
       await screen.findByRole('heading', { name: strings.heading.text });
       const button = screen.getByRole('button', { name: new RegExp(names['color-sky'].text + '.*' + number.text) });
-      fireEvent.focus(button);
       await shell.audio.speechSettled();
-      expect(shell.spoken().slice(-4)).toEqual([
-        names['avatar-fox'].id,
-        names['color-sky'].id,
-        shapes.triangle.id,
-        number.id,
-      ]);
+      fireEvent.focus(button);
+      await waitFor(() =>
+        expect(shell.spoken().slice(-4)).toEqual([
+          names['avatar-fox'].id,
+          names['color-sky'].id,
+          shapes.triangle.id,
+          number.id,
+        ]),
+      );
       await expectGallery(shell, button, profile.id);
     }
     expect(shell.store.getSnapshot().profiles).toEqual(profiles);
