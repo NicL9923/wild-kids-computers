@@ -1,0 +1,22 @@
+import { describe, expect, it } from 'vitest';
+import { SENTENCES } from '../activities/fix-the-sentence/level.ts';
+import { ALL_LETTERS } from '../activities/find-the-key/level.ts';
+import { LONG_WORDS, SHORT_WORDS } from '../activities/type-the-word/level.ts';
+import { LESSONS } from '../activities/typing-course/lessons.ts';
+import { screenKeysType, type ScreenKeySet } from './ScreenKeyboard.tsx';
+
+/** Everything a game asks a child to type, against the set of screen keys it shows. */
+const ASKED: readonly (readonly [game: string, keys: ScreenKeySet, texts: readonly string[]])[] = [
+  ['find the key', 'letters', ALL_LETTERS],
+  ['type the word', 'letters', [...SHORT_WORDS, ...LONG_WORDS]],
+  ['typing course', 'typing', LESSONS.flatMap((lesson) => lesson.lines)],
+  ['fix the sentence', 'edit', SENTENCES.flatMap((sentence) => [sentence.text, ...sentence.swap])],
+];
+
+describe('the screen keys of a typing game', () => {
+  it.each(ASKED)('%s: types everything it asks for', (_game, keys, texts) => {
+    const chars = [...new Set(texts.join(''))];
+    expect(chars.length).toBeGreaterThan(0);
+    expect(chars.filter((char) => !screenKeysType(keys, char))).toEqual([]);
+  });
+});
