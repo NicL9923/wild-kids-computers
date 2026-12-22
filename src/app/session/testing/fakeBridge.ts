@@ -8,6 +8,8 @@ import {
   type SavePictureInput,
 } from '../../../core/platform/bridge.ts';
 import {
+  documentIds,
+  lastGoodFileName,
   isDocumentName,
   PICTURE_PLACES,
   profileDocumentPrefix,
@@ -281,9 +283,11 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
       activities: async (profileId) => {
         calls.push(`documents.activities ${profileId}`);
         const prefix = `${profileDocumentPrefix(requireSafeId(profileId, 'profileId'))}activity/`;
-        return [...documents.keys()]
-          .flatMap((name) => (name.startsWith(prefix) ? [name.slice(prefix.length)] : []))
-          .toSorted();
+        const names = [...documents.keys(), ...[...backups.keys()].map(lastGoodFileName)];
+        return documentIds(
+          names.flatMap((name) => (name.startsWith(prefix) ? [name.slice(prefix.length)] : [])),
+          '',
+        );
       },
       removeProfile: async (profileId) => {
         calls.push(`documents.removeProfile ${profileId}`);

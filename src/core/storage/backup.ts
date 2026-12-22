@@ -2,12 +2,12 @@ import { z } from 'zod';
 import { BridgeError, type DocumentStore, type PictureStore } from '../platform/bridge.ts';
 import { MAX_BACKUP_BYTES, MAX_DOCUMENT_BYTES } from '../platform/limits.ts';
 import { documentNames, type DocumentName } from '../platform/names.ts';
-import { assertStoredPng, safeIdSchema, timestampSchema } from '../platform/validation.ts';
+import { assertStoredPng, documentVersionSchema, safeIdSchema, timestampSchema } from '../platform/validation.ts';
 import { parseDocument, type DocumentSpec } from './document.ts';
 import { newProfileId } from './ids.ts';
 import { localDateKey } from './progress.ts';
 import { MAX_PROFILES, profileSchema, progressDocument, settingsDocument, type Profile } from './schemas.ts';
-import { MAX_ZIP_ENTRIES, readZip, writeZip, type ZipEntry } from './zip.ts';
+import { MAX_ZIP_ENTRIES, readZip, writeZip, ZIP_END_BYTES, zipEntryBytes, type ZipEntry } from './zip.ts';
 
 /**
  * A whole family in one file: every profile with its settings, progress, activity state, and
@@ -24,6 +24,8 @@ const VERSION = 1;
 const MANIFEST = 'manifest.json';
 const MAX_ACTIVITIES = 500;
 const MAX_PICTURES = 20_000;
+/** A ZIP's entry limit allows no more pictures than a few megabytes of manifest can list. */
+const MAX_MANIFEST_BYTES = 16 * 1024 * 1024;
 
 const manifestSchema = z.strictObject({
   format: z.literal(FORMAT),
@@ -40,13 +42,17 @@ const manifestSchema = z.strictObject({
         pictures: z.array(z.strictObject({ id: safeIdSchema, updatedAt: timestampSchema })).max(MAX_PICTURES),
       }),
     )
-    .max(MAX_PROFILES),
+    .max(MAX_PROFILES)
+    .refine(
+      (list) => new Set(list.map(({ profile }) => profile.id)).size === list.length,
+      'profile ids must be unique',
+    ),
 });
 
 type Manifest = z.infer<typeof manifestSchema>;
 
 /** The part of an activity's state document every version shares. */
-const activitySchema = z.object({ version: z.int().min(0), state: z.json() });
+const activitySchema = z.object({ version: documentVersionSchema, state: z.json() });
 
 const settingsPath = (pid: string) => `children/${pid}/settings.json`;
 const progressPath = (pid: string) => `children/${pid}/progress.json`;
@@ -72,9 +78,12 @@ export interface Backup {
   readonly leftOut: number;
 }
 
-/** A missing document. Anything else the platform could not do fails the whole backup. */
+/**
+ * A document or picture that cannot be read, such as one that is a link on a desktop. Anything
+ * else the platform could not do fails the whole backup.
+ */
 const isDamaged = (error: unknown): boolean =>
-  error instanceof BridgeError && (error.code === 'too-large' || error.code === 'not-found' || error.code === 'io');
+  error instanceof BridgeError && ['too-large', 'not-found', 'io', 'forbidden'].includes(error.code);
 
 /** Whether saved text is a good document of this kind. */
 const passes =
@@ -92,10 +101,11 @@ export async function createBackup(
 ): Promise<Backup> {
   const encoder = new TextEncoder();
   const entries: ZipEntry[] = [];
-  let size = 0;
+  // The size of the finished file, headers and names included.
+  let size = ZIP_END_BYTES;
   let leftOut = 0;
   const add = (name: string, bytes: Uint8Array) => {
-    size += bytes.length;
+    size += zipEntryBytes(encoder.encode(name).length, bytes.length);
     if (size > MAX_BACKUP_BYTES || entries.length >= MAX_ZIP_ENTRIES - 1) {
       throw new BridgeError('too-large', 'There is too much to fit in one backup.');
     }
@@ -208,9 +218,10 @@ function readBackupFile(bytes: Uint8Array): { createdAt: number; children: Check
     }
   };
 
+  // The manifest of a large family outgrows one document, so it has a cap of its own.
+  if (manifestBytes.length > MAX_MANIFEST_BYTES) throw new BackupError('damaged');
   let parsed: unknown;
   try {
-    // The manifest of a large family outgrows one document, so only the backup's cap bounds it.
     parsed = JSON.parse(decoder.decode(manifestBytes));
   } catch {
     throw new BackupError('not-a-backup');

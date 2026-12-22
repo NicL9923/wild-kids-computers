@@ -1,11 +1,11 @@
 // @vitest-environment node
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, symlink, unlink } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFileStore } from '../../electron/main/fileStore.ts';
 import { documentNames } from '../core/platform/names.ts';
-import { createBackup, restoreBackup } from '../core/storage/backup.ts';
+import { createBackup, inspectBackup, restoreBackup } from '../core/storage/backup.ts';
 import { progressDocument, settingsDocument, type Profile } from '../core/storage/schemas.ts';
 import { createBrowserBridge } from './browserBridge.ts';
 import { createFakeIdb, stubFakeKeyRange } from './testing/fakeIndexedDb.ts';
@@ -131,5 +131,18 @@ describe('createBackup from damaged data', () => {
     );
     expect(written.get('settings')).toBe(settings);
     expect(saved).toEqual(['sun']);
+  });
+});
+
+describe('a desktop backup with a link among the saved files', () => {
+  it('leaves out what the link stands for and packs everything else', async () => {
+    const source = await seedFamily();
+    const root = roots.at(-1) ?? '';
+    const thumbnail = path.join(root, 'profile', 'bo', 'pictures', 'fish.thumb.png');
+    await unlink(thumbnail);
+    await symlink(path.join(root, 'elsewhere.png'), thumbnail, 'file');
+    const backup = await createBackup(source, { profiles: [ADA, BO], appVersion: '0.4.0', now: NOW });
+    expect(backup.leftOut).toBe(1);
+    expect(inspectBackup(backup.bytes).children.map((child) => child.pictures)).toEqual([1, 0]);
   });
 });

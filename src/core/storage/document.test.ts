@@ -5,6 +5,7 @@ import { MAX_DOCUMENT_BYTES } from '../platform/limits.ts';
 import type { DocumentName } from '../platform/names.ts';
 import { defineDocument, loadDocument, parseDocument, saveDocument } from './document.ts';
 import { appDocument, profilesDocument, progressDocument } from './schemas.ts';
+import { requireDocumentVersion } from '../platform/validation.ts';
 
 const NAME: DocumentName = 'app';
 
@@ -302,5 +303,24 @@ describe('loadDocument with a hostile value', () => {
     const { store, setAside } = memoryStore({ 'profile/p1/progress': text });
     expect(await loadDocument(store, 'profile/p1/progress', progressDocument)).toMatchObject({ status: 'reset' });
     expect(setAside).toEqual(['profile/p1/progress']);
+  });
+});
+
+// A damaged file can hold any number, and every platform call refuses a version past its limit.
+// The file must still be set aside, or it stays unreadable on every start.
+describe('a saved version past what the platform accepts', () => {
+  it('is set aside as corrupt, and the last good copy comes back', async () => {
+    const asides: Array<number | undefined> = [];
+    const store: Pick<DocumentStore, 'read' | 'readBackup' | 'setAside'> = {
+      read: async () => JSON.stringify({ ...appDocument.defaults(), version: 20_261_222 }),
+      readBackup: async () => JSON.stringify({ ...appDocument.defaults(), kioskLock: true }),
+      setAside: async (_name, newerVersion) => {
+        asides.push(requireDocumentVersion(newerVersion));
+        return true;
+      },
+    };
+    const result = await loadDocument(store, NAME, appDocument);
+    expect(result).toMatchObject({ status: 'restored', value: { kioskLock: true } });
+    expect(asides).toEqual([undefined]);
   });
 });

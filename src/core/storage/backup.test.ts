@@ -1,9 +1,29 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BridgeError, type SavePictureInput } from '../platform/bridge.ts';
+import type * as Limits from '../platform/limits.ts';
 import { MAX_PICTURE_BYTES } from '../platform/limits.ts';
-import { BackupError, restoreBackup, type BackupProblem, type RestoreOptions } from './backup.ts';
+import {
+  BackupError,
+  createBackup,
+  inspectBackup,
+  restoreBackup,
+  type BackupProblem,
+  type RestoreOptions,
+} from './backup.ts';
 import { MAX_PROFILES, progressDocument, settingsDocument, type Profile } from './schemas.ts';
 import { writeZip } from './zip.ts';
+
+/** Lets a test lower the backup cap, so it needs no half a gigabyte of pictures. */
+const cap = vi.hoisted(() => ({ bytes: null as number | null }));
+vi.mock('../platform/limits.ts', async (original) => {
+  const actual = await original<typeof Limits>();
+  return {
+    ...actual,
+    get MAX_BACKUP_BYTES() {
+      return cap.bytes ?? actual.MAX_BACKUP_BYTES;
+    },
+  };
+});
 
 const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]);
 const ADA: Profile = { id: 'ada', avatarId: 'fox', colorId: 'sky', band: 'band-6-8', name: 'Ada' };
@@ -109,6 +129,20 @@ describe('restoreBackup with a file it cannot use', () => {
       }),
     ],
     ['one child twice', 'damaged', archive({ ...goodPicture, 'manifest.json': manifest([withPicture, withPicture]) })],
+    ['one child twice with no files', 'damaged', archive({ 'manifest.json': manifest([child(BO), child(BO)]) })],
+    [
+      'a manifest too large for any family',
+      'damaged',
+      archive({ 'manifest.json': manifest([child(BO)]) + ' '.repeat(16 * 1024 * 1024) }),
+    ],
+    [
+      'an activity state with a version no platform accepts',
+      'damaged',
+      archive({
+        'manifest.json': manifest([child(ADA, { activities: ['maze'] })]),
+        'children/ada/activities/maze.json': '{"version":20261222,"state":{}}',
+      }),
+    ],
     ['a picture that is not a PNG', 'damaged', archive({ ...goodPicture, [PICTURE]: 'GIF89a' })],
     [
       'a picture over the cap',
@@ -187,5 +221,36 @@ describe('restoreBackup', () => {
     expect(result.failed).toBe(full);
     expect(removed).toHaveLength(1);
     expect(removed).not.toContain(result.added[0]?.id);
+  });
+});
+
+describe('createBackup at the size cap', () => {
+  afterEach(() => {
+    cap.bytes = null;
+  });
+
+  const source = {
+    documents: { read: async () => null, readBackup: async () => null, activities: async () => [] },
+    pictures: {
+      list: async () => [
+        { id: 'sun', updatedAt: 5 },
+        { id: 'moon', updatedAt: 6 },
+      ],
+      read: async () => PNG,
+    },
+  };
+  const family = { profiles: [ADA], appVersion: '0.4.0', now: 1_000 };
+
+  // The names and headers of the file count too: a backup it makes must be one it can open.
+  it('makes a file exactly as large as the cap, and refuses one byte over it', async () => {
+    const { length } = (await createBackup(source, family)).bytes;
+
+    cap.bytes = length;
+    const made = await createBackup(source, family);
+    expect(made.bytes).toHaveLength(length);
+    expect(inspectBackup(made.bytes).children).toHaveLength(1);
+
+    cap.bytes = length - 1;
+    await expect(createBackup(source, family)).rejects.toMatchObject({ code: 'too-large' });
   });
 });
