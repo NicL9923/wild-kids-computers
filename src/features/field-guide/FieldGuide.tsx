@@ -14,7 +14,6 @@ import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useParentGate } from '../../app/parent-gate/ParentGate.tsx';
 import { useActivityState, useStorageProblems } from '../../app/session/sessionHooks.ts';
 import { useSpeakOnShow } from '../../app/shell/Instruction.tsx';
-import { strings as shell } from '../../app/shell/strings.ts';
 import { useAudio, useMute } from '../../audio/AudioProvider.tsx';
 import { Avatar } from '../../components/ui/Avatar.tsx';
 import { Button } from '../../components/ui/Button.tsx';
@@ -31,6 +30,8 @@ import { ParentNotes } from './ParentNotes.tsx';
 import { strings } from './strings.ts';
 import { useSpeakControl } from './useSpeakControl.ts';
 import './guide.css';
+import { ScreenHeading } from '../../components/ui/ScreenHeading.tsx';
+import { strings as controls } from '../../core/strings/shared/controls.ts';
 
 type View =
   | { kind: 'shelf' }
@@ -78,12 +79,17 @@ export function FieldGuide({ profile, exit, closeIfLimitReached }: Props) {
     },
     [audio],
   );
+  const speakLabel = useCallback(
+    (handle: SpokenHandle) => {
+      void audio.speakLabel(handle);
+    },
+    [audio],
+  );
   const handles = useMemo(
     () => (unreadable ? [strings.trouble] : loaded ? intro(view) : []),
     [view, loaded, unreadable],
   );
   useSpeakOnShow(handles);
-  const focusTitle = useCallback((node: HTMLHeadingElement | null) => node?.focus(), []);
   const go = (next: View) => {
     if (closeIfLimitReached?.()) return;
     setRetry(false);
@@ -95,7 +101,7 @@ export function FieldGuide({ profile, exit, closeIfLimitReached }: Props) {
     else go({ kind: 'topic', topic: view.topic });
   };
   const swipe = useRef<number | null>(null);
-  const sayControl = useSpeakControl(speak, muted);
+  const sayControl = useSpeakControl(speakLabel, muted);
   const ask = async () => {
     if (await gate('field-guide')) go({ kind: 'notes' });
   };
@@ -169,6 +175,7 @@ export function FieldGuide({ profile, exit, closeIfLimitReached }: Props) {
             band={band}
             topic={view.topic.id}
             speak={speak}
+            speakLabel={speakLabel}
             muted={muted}
             effects={audio.volume.effects}
             checkpoint={closeIfLimitReached}
@@ -260,18 +267,21 @@ export function FieldGuide({ profile, exit, closeIfLimitReached }: Props) {
     >
       <div className='fg-body'>
         <header className='fg-bar'>
-          <Button aria-label={t(strings.back)} {...sayControl(strings.back)} onClick={back}>
+          <Button aria-label={t(controls.goBack)} {...sayControl(controls.goBack)} onClick={back}>
             <ArrowLeft />
           </Button>
-          <h1 tabIndex={-1} ref={focusTitle}>
-            {t(headingLabel)}
-          </h1>
+          <ScreenHeading key={`${view.kind} ${headingLabel.id}`}>{t(headingLabel)}</ScreenHeading>
           {view.kind === 'shelf' && (
             <Button aria-label={t(strings.parents)} {...sayControl(strings.parents)} onClick={() => void ask()}>
               <Users />
             </Button>
           )}
-          <Button aria-label={t(shell.mute)} aria-pressed={muted} {...sayControl(shell.mute)} onClick={toggle}>
+          <Button
+            aria-label={t(controls.soundOff)}
+            aria-pressed={muted}
+            {...sayControl(controls.soundOff)}
+            onClick={toggle}
+          >
             {muted ? <VolumeX /> : <Volume2 />}
           </Button>
         </header>
@@ -288,8 +298,8 @@ export function FieldGuide({ profile, exit, closeIfLimitReached }: Props) {
                       .map((handle) => <span key={handle.id}>{t(handle)}</span>)}
               </p>
               <Button
-                aria-label={t(strings.listen)}
-                {...sayControl(strings.listen)}
+                aria-label={t(controls.replay)}
+                {...sayControl(controls.replay)}
                 onClick={() => void audio.speakSequence(handles)}
               >
                 <RotateCcw />

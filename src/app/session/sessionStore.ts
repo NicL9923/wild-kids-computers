@@ -1,6 +1,6 @@
 import type { AudioEngine, VolumeSettings } from '../../audio/audioEngine.ts';
 import { withDeadline } from '../../core/activityKit/deadline.ts';
-import { systemScheduler, type Scheduler } from '../../core/activityKit/scheduler.ts';
+import { type Cancel, systemScheduler, type Scheduler } from '../../core/activityKit/scheduler.ts';
 import { DEFAULT_BAND, type Band } from '../../core/bands.ts';
 import {
   BridgeError,
@@ -13,14 +13,20 @@ import {
   type PlatformBridge,
   type SavePictureInput,
 } from '../../core/platform/bridge.ts';
-import { documentNames, type DocumentName, type PicturePlace } from '../../core/platform/names.ts';
+import {
+  documentNames,
+  profileDocumentPrefix,
+  type DocumentName,
+  type PicturePlace,
+} from '../../core/platform/names.ts';
 import type { TestInfo } from '../../core/platform/testInfo.ts';
 import { loadDocument, saveDocument, type DocumentSpec, type LoadResult } from '../../core/storage/document.ts';
 import { newProfileId } from '../../core/storage/ids.ts';
-import { recordRound, recordStep } from '../../core/storage/progress.ts';
+import { localDateKey, recordRound, recordStep } from '../../core/storage/progress.ts';
 import {
   appDocument,
   profilesDocument,
+  playDocument,
   progressDocument,
   settingsDocument,
   type ActivityProgress,
@@ -29,11 +35,12 @@ import {
   type Profile,
   type ProfilesDocument,
   type ProgressDocument,
+  type PlayDocument,
   type Settings,
 } from '../../core/storage/schemas.ts';
 import type { ThemeSettings } from '../theme/theme.ts';
 import { createSerialQueues } from './serialQueues.ts';
-import { isSessionLimitReached, type SessionClock } from './sessionLength.ts';
+import { createPlayMeter, isSessionLimitReached, type PlayMeter, type SessionClock } from './sessionLength.ts';
 
 /**
  * The session: the saved documents of the app and of the active profile, held in memory and
@@ -207,6 +214,11 @@ export interface SessionStore {
    * and `profileNotOpened` names it.
    */
   readonly chooseProfile: (profileId: string | null) => void;
+  /**
+   * Plays at the default volume, for a screen where no child's settings apply, until the returned
+   * release is called. A volume change made meanwhile is not saved to anyone.
+   */
+  readonly holdDefaultVolume: () => () => void;
 
   /** Throws when no profile is active, because there are no settings to save. */
   readonly updateSettings: (update: Update<Settings>) => void;
@@ -235,7 +247,11 @@ export interface SessionStore {
   /** The active profile's pictures. Throws when no profile is active. */
   readonly pictures: () => ProfilePictures;
 
-  /** Milliseconds of play since the active profile was chosen, on the monotonic clock. */
+  /** The child did something on a child screen, so the time around it is play. */
+  readonly notePlay: () => void;
+  /** The child left the child screens. Counts and saves the play up to now. */
+  readonly pausePlay: () => void;
+  /** Milliseconds of active play by the active profile today. Counted while it has a session length. */
   readonly playedMs: () => number;
   /** Whether the parent's session length is used up. False when no limit is set or no profile is active. */
   readonly isSessionLimitReached: () => boolean;
@@ -333,6 +349,12 @@ class Cell<T> {
   value: T;
   private phase: CellPhase = 'loading';
   writeQueued = false;
+  /** How many changes of the value were asked to be saved, and how many of those are on disk. */
+  revision = 0;
+  savedRevision = 0;
+  /** Writes that failed since the last one that landed, which sets the wait before the next. */
+  failures = 0;
+  cancelRetry: Cancel | null = null;
   /** Reads and writes of this cell queued or running, including a write past its deadline. */
   tasks = 0;
   /** Updates made before the load finished, oldest first. They apply in one queued task. */
@@ -357,6 +379,11 @@ class Cell<T> {
 
   get loaded(): boolean {
     return this.phase === 'loaded';
+  }
+
+  /** The disk does not have the value yet, so the cell must be kept and written again. */
+  get dirty(): boolean {
+    return this.savedRevision < this.revision;
   }
 
   /**
@@ -392,9 +419,11 @@ interface ActiveProfile {
   readonly settings: Cell<Settings>;
   readonly progress: Cell<ProgressDocument>;
   readonly activityStates: Map<string, Cell<ActivityStateDocument<unknown>>>;
-  readonly startedAt: number;
-  /** Extra play time a grown-up gave from the closing screen, added to the limit. */
-  grantedMs: number;
+  /** Today's play and the extra time granted. Kept in memory between the saves. */
+  readonly play: Cell<PlayDocument>;
+  readonly meter: PlayMeter;
+  /** Play counted since the play document was last queued for writing. */
+  unsavedPlayMs: number;
 }
 
 /** Mutually exclusive profile selection state: active, failed-to-open, or none. */
@@ -433,6 +462,13 @@ function sameVolume(a: VolumeSettings, b: VolumeSettings): boolean {
 }
 
 const DEFAULT_SETTINGS = settingsDocument.defaults();
+
+/** The wait before a failed write is tried again. It doubles with each failure, up to the last. */
+const FIRST_RETRY_MS = 1_000;
+const LAST_RETRY_MS = 60_000;
+
+/** How much play is counted before it is written again, so a crash loses little. */
+const PLAY_SAVE_MS = 15_000;
 const EMPTY_PROGRESS = progressDocument.defaults();
 
 export function createSessionStore(options: SessionStoreOptions): SessionStore {
@@ -457,8 +493,14 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   let startup: StartupState = { kind: 'idle' };
   let profileSlot: ProfileSlot = { kind: 'none' };
   let testInfo: TestInfo | null = null;
-  let saveProblem: SaveProblem | null = null;
+  /** What has failed and not yet worked again, by target, newest last. */
+  const problems = new Map<string, SaveProblem>();
+  /** Cells with a value the disk does not have yet. */
+  const unsaved = new Map<DocumentName, Cell<unknown>>();
   let loadProblems: LoadProblem[] = [];
+  /** Whether the engine plays at a child's saved volume, and how many screens hold the default one. */
+  let childVolume = false;
+  let defaultVolumeHolds = 0;
   let snapshot = buildSnapshot();
 
   function activeProfile(): ActiveProfile | null {
@@ -500,7 +542,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       },
       activityStates,
       testInfo,
-      saveProblem,
+      saveProblem: [...problems.values()].at(-1) ?? null,
       loadProblems,
     };
   }
@@ -510,7 +552,9 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     if (startup.kind === 'unavailable') return 'unavailable';
     if (!app.value.firstLaunchDone || profiles.value.profiles.length === 0) return 'needs-first-launch';
     if (profileSlot.kind !== 'active') return 'needs-profile';
-    if (!profileSlot.profile.settings.loaded || !profileSlot.profile.progress.loaded) return 'loading';
+    const { settings, progress, play } = profileSlot.profile;
+    // A play record that cannot be read does not keep the child out; it only counts from zero.
+    if (!settings.loaded || !progress.loaded || !(play.loaded || play.unreadable)) return 'loading';
     return 'ready';
   }
 
@@ -522,17 +566,44 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
 
   // ---- audio ------------------------------------------------------------------------------
 
-  /** Pushes the active profile's volume to the engine once its settings are loaded. */
+  /**
+   * Pushes the active profile's volume to the engine once its settings are loaded. When the
+   * profile is left, the default volume comes back once, so one child's mute never silences the
+   * next screen, and a mute made there stays.
+   */
   function syncAudio(): void {
-    if (audio === undefined) return;
+    if (audio === undefined || defaultVolumeHolds > 0) return;
     const active = activeProfile();
-    if (active === null || !active.settings.loaded) return;
-    const wanted = volumeOf(active.settings.value);
-    if (!sameVolume(audio.volume, wanted)) audio.setVolume(wanted);
+    if (active === null) {
+      if (childVolume) putVolume(volumeOf(DEFAULT_SETTINGS));
+      childVolume = false;
+      return;
+    }
+    if (!active.settings.loaded) return;
+    childVolume = true;
+    putVolume(volumeOf(active.settings.value));
+  }
+
+  function putVolume(wanted: VolumeSettings): void {
+    if (audio !== undefined && !sameVolume(audio.volume, wanted)) audio.setVolume(wanted);
+  }
+
+  function holdDefaultVolume(): () => void {
+    defaultVolumeHolds += 1;
+    if (defaultVolumeHolds === 1) putVolume(volumeOf(DEFAULT_SETTINGS));
+    let held = true;
+    return () => {
+      if (!held) return;
+      held = false;
+      defaultVolumeHolds -= 1;
+      syncAudio();
+    };
   }
 
   /** Saves a volume or mute change made on the engine, such as the mute control. */
   function onEngineVolume(volume: VolumeSettings): void {
+    // A change made while no child's settings apply belongs to nobody.
+    if (defaultVolumeHolds > 0) return;
     const active = activeProfile();
     if (active === null || !active.settings.loaded) return;
     if (sameVolume(volume, volumeOf(active.settings.value))) return;
@@ -614,14 +685,26 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
    * new cell reads the file.
    */
   function openCell<T>(name: DocumentName, spec: DocumentSpec<T>): Cell<T> {
-    const busy = busyCells.get(name);
-    if (busy !== undefined && !busy.unreadable && isCellOf(busy, spec)) return busy;
+    const kept = unsaved.get(name) ?? busyCells.get(name);
+    if (kept !== undefined && !kept.unreadable && isCellOf(kept, spec)) return kept;
     const cell = new Cell(name, spec);
     load(cell);
     return cell;
   }
 
+  /** The value changed: save it, and keep trying until it is on disk. */
   function queueWrite<T>(cell: Cell<T>): void {
+    if (isRemoved(cell.name)) return;
+    cell.revision += 1;
+    unsaved.set(cell.name, cell);
+    scheduleWrite(cell);
+  }
+
+  function isRemoved(name: DocumentName): boolean {
+    return [...removed].some((id) => name.startsWith(profileDocumentPrefix(id)));
+  }
+
+  function scheduleWrite<T>(cell: Cell<T>): void {
     if (cell.writeQueued) return;
     cell.writeQueued = true;
     void runFor(cell, async () => {
@@ -650,22 +733,68 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   }
 
   async function writeNow<T>(cell: Cell<T>): Promise<void> {
+    if (isRemoved(cell.name)) return;
+    const { revision } = cell;
     const call = sendWrite(cell, cell.value);
     try {
       await call.answer;
-      clearProblem(cell.name);
+      wrote(cell, revision);
       return;
     } catch (error) {
-      reportProblem(cell.name, 'write', error);
+      reportWrite(cell, error);
     }
     // A write past its deadline may still land. Until it ends, no later read or write of this
     // document passes it, so the disk never takes an older value after a newer one.
     try {
       await call.landed;
-      clearProblem(cell.name);
+      wrote(cell, revision);
     } catch (error) {
-      reportProblem(cell.name, 'write', error);
+      reportWrite(cell, error);
+      retryLater(cell);
     }
+  }
+
+  /** The value of `revision` is on disk. */
+  function wrote<T>(cell: Cell<T>, revision: number): void {
+    cell.savedRevision = Math.max(cell.savedRevision, revision);
+    cell.failures = 0;
+    if (!cell.dirty) forgetUnsaved(cell);
+    clearProblem(cell.name);
+  }
+
+  function reportWrite<T>(cell: Cell<T>, error: unknown): void {
+    // A profile removed while its write was on the way has nothing left to report.
+    if (!isRemoved(cell.name)) reportProblem(cell.name, 'write', error);
+  }
+
+  function forgetUnsaved<T>(cell: Cell<T>): void {
+    cell.cancelRetry?.();
+    cell.cancelRetry = null;
+    if (unsaved.get(cell.name) === cell) unsaved.delete(cell.name);
+  }
+
+  function retryLater<T>(cell: Cell<T>): void {
+    if (cell.cancelRetry !== null || isRemoved(cell.name)) return;
+    const wait = Math.min(FIRST_RETRY_MS * 2 ** cell.failures, LAST_RETRY_MS);
+    cell.failures += 1;
+    cell.cancelRetry = timers.setTimeout(() => {
+      cell.cancelRetry = null;
+      if (cell.dirty) scheduleWrite(cell);
+    }, wait);
+  }
+
+  /** Writes every unsaved document now, such as before quitting or leaving a child. */
+  function writeUnsaved(): void {
+    // A cell with work queued or running already has its write on the way.
+    for (const cell of unsaved.values()) if (cell.tasks === 0) scheduleWrite(cell);
+  }
+
+  /** Drops what was waiting to be saved for a removed profile, so nothing brings its files back. */
+  function dropProfileWrites(profileId: string): void {
+    const prefix = profileDocumentPrefix(profileId);
+    for (const cell of unsaved.values()) if (cell.name.startsWith(prefix)) forgetUnsaved(cell);
+    for (const target of problems.keys()) if (target.startsWith(prefix)) problems.delete(target);
+    problems.delete(`pictures/${profileId}`);
   }
 
   function change<T>(cell: Cell<T>, update: Update<T>): void {
@@ -708,20 +837,22 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
 
   function reportProblem(target: string, operation: SaveProblem['operation'], error: unknown): BridgeError {
     const bridgeError = toBridgeError(error);
-    saveProblem = { target, operation, code: bridgeError.code, message: bridgeError.message };
+    // Set again at the end, so the snapshot shows the newest.
+    problems.delete(target);
+    problems.set(target, { target, operation, code: bridgeError.code, message: bridgeError.message });
     emit();
     return bridgeError;
   }
 
   function clearProblem(target: string): void {
-    if (saveProblem?.target !== target) return;
-    saveProblem = null;
-    emit();
+    if (problems.delete(target)) emit();
   }
 
   // ---- profiles ---------------------------------------------------------------------------
 
   function activate(profileId: string | null): void {
+    pausePlay();
+    writeUnsaved();
     if (profileId === null) {
       profileSlot = { kind: 'none' };
       return;
@@ -733,8 +864,9 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
         settings: openCell(documentNames.settings(profileId), settingsDocument),
         progress: openCell(documentNames.progress(profileId), progressDocument),
         activityStates: new Map(),
-        startedAt: clock.monotonic(),
-        grantedMs: 0,
+        play: openCell(documentNames.play(profileId), playDocument),
+        meter: createPlayMeter(),
+        unsavedPlayMs: 0,
       },
     };
   }
@@ -756,7 +888,65 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   }
 
   function updateSettings(update: Update<Settings>): void {
-    change(requireActive('updateSettings').settings, update);
+    const active = requireActive('updateSettings');
+    const unlimited = active.settings.loaded && active.settings.value.sessionLengthMinutes === null;
+    change(active.settings, update);
+    // A limit set partway through a day counts from now, not from what was played without one.
+    if (unlimited && active.settings.value.sessionLengthMinutes !== null) {
+      countPlay(active, active.meter.stop(clock.monotonic()));
+      active.play.value = { ...active.play.value, day: today(), playedMs: 0, grantedMs: 0 };
+      savePlay(active, true);
+    }
+  }
+
+  // ---- play time --------------------------------------------------------------------------
+
+  function today(): string {
+    return localDateKey(new Date(clock.now()));
+  }
+
+  /** The play document's totals as they stand today: those of another day are spent. */
+  function playToday(active: ActiveProfile): PlayDocument {
+    const { value } = active.play;
+    const day = today();
+    return value.day === day ? value : { ...value, day, playedMs: 0, grantedMs: 0 };
+  }
+
+  function countPlay(active: ActiveProfile, ms: number): void {
+    const { play, settings } = active;
+    if (ms <= 0 || settings.value.sessionLengthMinutes === null) return;
+    // A load in progress would replace what is counted now. One that failed counts in memory only.
+    if (!play.loaded && !play.unreadable) return;
+    const record = playToday(active);
+    play.value = { ...record, playedMs: record.playedMs + ms };
+    active.unsavedPlayMs += ms;
+    if (active.unsavedPlayMs >= PLAY_SAVE_MS) savePlay(active);
+  }
+
+  /** Queues the play document. No snapshot shows it, so nothing re-renders. */
+  function savePlay(active: ActiveProfile, changed = active.unsavedPlayMs > 0): void {
+    if (!changed || !active.play.loaded) return;
+    active.unsavedPlayMs = 0;
+    queueWrite(active.play);
+  }
+
+  function notePlay(): void {
+    const active = activeProfile();
+    if (active !== null) countPlay(active, active.meter.input(clock.monotonic()));
+  }
+
+  function pausePlay(): void {
+    const active = activeProfile();
+    if (active === null) return;
+    countPlay(active, active.meter.stop(clock.monotonic()));
+    savePlay(active);
+  }
+
+  /** The active profile with the play up to now counted, or null. */
+  function countedProfile(): ActiveProfile | null {
+    const active = activeProfile();
+    if (active !== null) countPlay(active, active.meter.upTo(clock.monotonic()));
+    return active;
   }
 
   function isListed(profileId: string): boolean {
@@ -768,9 +958,10 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
    * runs in the list's queue, so no other write of the list can pass this one.
    */
   async function writeProfileList(value: ProfilesDocument): Promise<BridgeResult<void>> {
+    const { revision } = profiles;
     try {
       await sendWrite(profiles, value).landed;
-      clearProblem(profiles.name);
+      wrote(profiles, revision);
       return { ok: true, value: undefined };
     } catch (error) {
       return { ok: false, error: toBridgeError(error) };
@@ -818,6 +1009,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       if (!written.ok) return written;
       profiles.value = without(profiles.value);
       removed.add(profileId);
+      dropProfileWrites(profileId);
       if (activeProfile()?.profileId === profileId) chooseProfile(null);
       if (profileSlot.kind === 'unopened' && profileSlot.profileId === profileId) profileSlot = { kind: 'none' };
       if (app.value.lastActiveProfileId === profileId) change(app, { lastActiveProfileId: null });
@@ -950,7 +1142,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     if (app.value.kioskLock) void setKioskLock(true);
     emit();
     const active = activeProfile();
-    await Promise.all([active?.settings.ready, active?.progress.ready]);
+    await Promise.all([active?.settings.ready, active?.progress.ready, active?.play.ready]);
   }
 
   audio?.onVolumeChange(onEngineVolume);
@@ -986,8 +1178,13 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       return promise;
     },
 
-    flush: () => queues.settled(),
-    hasPendingWork: () => queues.busy(),
+    flush() {
+      const active = countedProfile();
+      if (active !== null) savePlay(active);
+      writeUnsaved();
+      return queues.settled();
+    },
+    hasPendingWork: () => queues.busy() || unsaved.size > 0 || (activeProfile()?.unsavedPlayMs ?? 0) > 0,
 
     updateApp: (update) => change(app, update),
 
@@ -1008,6 +1205,8 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
 
     deleteProfile,
     chooseProfile,
+
+    holdDefaultVolume,
     updateSettings,
 
     progressOf: (activityId) => snapshot.progress.activities[activityId],
@@ -1037,32 +1236,33 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
 
     pictures: () => picturesFor(requireActive('pictures').profileId),
 
+    notePlay,
+    pausePlay,
+
     playedMs() {
-      const active = activeProfile();
-      return active === null ? 0 : clock.monotonic() - active.startedAt;
+      const active = countedProfile();
+      return active === null ? 0 : playToday(active).playedMs;
     },
 
     isSessionLimitReached() {
-      const active = activeProfile();
+      const active = countedProfile();
       if (active === null) return false;
-      const played = clock.monotonic() - active.startedAt;
-      return isSessionLimitReached(played - active.grantedMs, active.settings.value.sessionLengthMinutes);
+      const { playedMs, grantedMs } = playToday(active);
+      return isSessionLimitReached(playedMs - grantedMs, active.settings.value.sessionLengthMinutes);
     },
 
     grantPlayTime(ms) {
       if (!Number.isFinite(ms) || ms <= 0) throw new RangeError('Granted play time must be a positive number of ms.');
-      const active = activeProfile();
+      const active = countedProfile();
       if (active === null) return;
+      const record = playToday(active);
       const limitMinutes = active.settings.value.sessionLengthMinutes;
-      if (limitMinutes !== null) {
-        const limitMs = limitMinutes * 60_000;
-        const played = clock.monotonic() - active.startedAt;
-        if (played - active.grantedMs >= limitMs) {
-          active.grantedMs = played - limitMs + ms;
-          return;
-        }
-      }
-      active.grantedMs += ms;
+      const limitMs = limitMinutes === null ? null : limitMinutes * 60_000;
+      // Past the limit, the grant is a full block from now, not eaten by the overtime.
+      const spent = limitMs !== null && record.playedMs - record.grantedMs >= limitMs;
+      const grantedMs = Math.round(spent ? record.playedMs - limitMs + ms : record.grantedMs + ms);
+      active.play.value = { ...record, grantedMs };
+      savePlay(active, true);
     },
   };
 }

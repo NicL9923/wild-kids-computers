@@ -97,7 +97,7 @@ function Face({ quarters }: { quarters: number }) {
 
 export function Time(props: LabProps) {
   const challenges = goals[props.band];
-  const sayControl = useSpeakControl(props.speak, props.muted);
+  const sayControl = useSpeakControl(props.speakLabel, props.muted);
   const [index, setIndex] = useState(0);
   const [start, target, prompt] = challenges[index] ?? challenges[0];
   const [time, setTime] = useState<number>(start);

@@ -27,7 +27,7 @@ export function PictureChoices<K extends string>({
   items: readonly PictureChoice<K>[];
   answer: K;
   round: ChoiceRound<K>;
-  kit: Pick<ActivityKit<unknown>, 'speakSequence'>;
+  kit: Pick<ActivityKit<unknown>, 'speakLabel'>;
   /** The group's accessible name. */
   label: string;
 }) {
@@ -46,8 +46,8 @@ export function PictureChoices<K extends string>({
             data-answer={isAnswer}
             data-hint={round.hinted && item.key === answer}
             disabled={isTried || (round.answered && !isAnswer)}
-            onPointerEnter={() => void kit.speakSequence(item.say)}
-            onFocus={() => void kit.speakSequence(item.say)}
+            onPointerEnter={() => void kit.speakLabel(item.say)}
+            onFocus={() => void kit.speakLabel(item.say)}
             onClick={(event) => round.choose(item.key, event.currentTarget)}
           >
             {item.picture}

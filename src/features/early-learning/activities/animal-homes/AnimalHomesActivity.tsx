@@ -65,8 +65,8 @@ export default function AnimalHomesActivity({ level, kit }: ActivityProps<Animal
                 data-animal={animal.id}
                 data-hint={hint?.item === animal.id}
                 aria-label={t(emojiNames[animal.id])}
-                onPointerEnter={() => void kit.speak(emojiNames[animal.id])}
-                onFocus={() => void kit.speak(emojiNames[animal.id])}
+                onPointerEnter={() => void kit.speakLabel(emojiNames[animal.id])}
+                onFocus={() => void kit.speakLabel(emojiNames[animal.id])}
                 {...carry.item(animal.id)}
               >
                 <Emoji id={animal.id} decorative />
@@ -86,7 +86,7 @@ export default function AnimalHomesActivity({ level, kit }: ActivityProps<Animal
               data-filled={resident !== undefined}
               data-hint={hint?.target === homeId(home)}
               aria-label={t(HOME_NAMES[home])}
-              onPointerEnter={() => void kit.speak(HOME_NAMES[home])}
+              onPointerEnter={() => void kit.speakLabel(HOME_NAMES[home])}
               {...carry.target(homeId(home))}
             >
               <HomeArt home={home} />

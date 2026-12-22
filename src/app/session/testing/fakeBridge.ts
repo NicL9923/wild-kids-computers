@@ -51,7 +51,7 @@ export interface FakeBridge {
   readonly heldWrites: readonly HeldWrite[];
   /** Resolves once at least `count` writes have been parked. */
   heldWritesReach(count: number): Promise<void>;
-  /** Makes the next document operation of this kind on this name reject with the error. */
+  /** Makes the next document operation of this kind on this name reject with the error. Calls add up. */
   failNext(operation: 'read' | 'write' | 'removeProfile', target: string, error: Error): void;
   /** Picture ids saved per profile and place. */
   pictureIds(profileId: string, place: PicturePlace): string[];
@@ -113,7 +113,7 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
   const setAside: DocumentName[] = [];
   const calls: string[] = [];
   const heldWrites: HeldWrite[] = [];
-  const failures = new Map<string, Error>();
+  const failures = new Map<string, Error[]>();
   const pictures = new Map<string, Map<string, StoredPicture>>();
   const now = options.now ?? (() => 1_000);
   let holding = false;
@@ -122,9 +122,7 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
 
   function takeFailure(operation: string, target: string): Error | undefined {
     const key = `${operation} ${target}`;
-    const error = failures.get(key);
-    failures.delete(key);
-    return error;
+    return failures.get(key)?.shift();
   }
 
   function place(profileId: string, where: PicturePlace): Map<string, StoredPicture> {
@@ -333,7 +331,7 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
       for (const write of heldWrites) write.release();
     },
     failNext: (operation, target, error) => {
-      failures.set(`${operation} ${target}`, error);
+      failures.set(`${operation} ${target}`, [...(failures.get(`${operation} ${target}`) ?? []), error]);
     },
     pictureIds: (profileId, where) => [...place(profileId, where).keys()],
   };

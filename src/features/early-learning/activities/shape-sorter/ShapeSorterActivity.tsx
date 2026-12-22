@@ -60,8 +60,8 @@ export default function ShapeSorterActivity({ level, kit }: ActivityProps<ShapeS
                 data-shape={piece.shape}
                 data-hint={hint?.item === piece.id}
                 aria-label={t(shapeNames[piece.shape])}
-                onPointerEnter={() => void kit.speak(shapeNames[piece.shape])}
-                onFocus={() => void kit.speak(shapeNames[piece.shape])}
+                onPointerEnter={() => void kit.speakLabel(shapeNames[piece.shape])}
+                onFocus={() => void kit.speakLabel(shapeNames[piece.shape])}
                 {...carry.item(piece.id)}
               >
                 <ShapeArt kind={piece.shape} {...FORMS[piece.shape]} paint={piece.paint} look='piece' />

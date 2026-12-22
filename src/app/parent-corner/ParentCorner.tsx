@@ -1,6 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
 import { ArrowLeft, CircleAlert } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '../../components/ui/Button.tsx';
 import type { OsFamily } from '../../core/platform/bridge.ts';
 import { t } from '../../core/strings/defineStrings.ts';
@@ -15,6 +15,8 @@ import { ProfileBadge, ProfilesSection } from './ProfilesSection.tsx';
 import { SkillsPracticed } from './SkillsPracticed.tsx';
 import { ThirdPartyNotices } from './ThirdPartyNotices.tsx';
 import { strings } from './strings.ts';
+import { ScreenHeading } from '../../components/ui/ScreenHeading.tsx';
+import { strings as controls } from '../../core/strings/shared/controls.ts';
 
 /** The parent corner: children, one child's settings, skills, pictures, whole-app settings, and licenses. */
 export function ParentCorner() {
@@ -22,13 +24,8 @@ export function ParentCorner() {
   const platform = useShellPlatform();
   const { saveProblem, loadProblems } = useStorageProblems();
   const { profiles, notOpened } = useProfiles();
-  const headingRef = useRef<HTMLHeadingElement>(null);
   const [place, setPlace] = useState<{ os: OsFamily; isElectron: boolean } | null>(null);
   const unopenedProfile = notOpened === null ? undefined : profiles.find((choice) => choice.id === notOpened);
-
-  useEffect(() => {
-    headingRef.current?.focus();
-  }, []);
 
   useEffect(() => {
     if (loadProblems.length === 0) return undefined;
@@ -55,11 +52,9 @@ export function ParentCorner() {
           icon={<ArrowLeft className='wk-lucide' aria-hidden='true' />}
           onClick={() => void navigate({ to: HOME_PATH })}
         >
-          {t(strings.back)}
+          {t(controls.backToMeadow)}
         </Button>
-        <h1 ref={headingRef} tabIndex={-1} className='wk-parent-title'>
-          {t(strings.title)}
-        </h1>
+        <ScreenHeading className='wk-parent-title'>{t(strings.title)}</ScreenHeading>
       </header>
       <main className='wk-parent-main'>
         <div role='alert' className='wk-parent-alerts'>

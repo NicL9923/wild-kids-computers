@@ -27,7 +27,7 @@ export function ChoiceRow<K extends string>({
   items: readonly ChoiceItem<K>[];
   answer: K;
   round: ChoiceRound<K>;
-  kit: Pick<ActivityKit<unknown>, 'speak'>;
+  kit: Pick<ActivityKit<unknown>, 'speakLabel'>;
   /** The group's accessible name. */
   label: string;
   look: 'letter' | 'word';
@@ -49,8 +49,8 @@ export function ChoiceRow<K extends string>({
             data-answer={isAnswer}
             data-hint={round.hinted && item.key === answer}
             disabled={isTried || (round.answered && !isAnswer)}
-            onPointerEnter={say === undefined ? undefined : () => void kit.speak(say)}
-            onFocus={say === undefined ? undefined : () => void kit.speak(say)}
+            onPointerEnter={say === undefined ? undefined : () => void kit.speakLabel(say)}
+            onFocus={say === undefined ? undefined : () => void kit.speakLabel(say)}
             onClick={(event) => round.choose(item.key, event.currentTarget)}
           >
             {item.label}

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { ActivityKit } from '../../../activityShell/kit.ts';
 import type { SpokenHandle } from '../../../core/strings/defineStrings.ts';
-import { feedback } from '../../../core/strings/shared/index.ts';
+import { missLine } from '../missLine.ts';
 
 /** Wrong tries before the right answer is shown more plainly. The second one counts as a hint. */
 const WRONG_BEFORE_HINT = 2;
@@ -24,6 +24,8 @@ export interface ChoiceRoundOptions<T> {
   readonly answer: T;
   /** What to say after the right choice, such as the number and "That's it." */
   readonly sayCorrect: readonly SpokenHandle[];
+  /** The name of a wrong choice, for choices that say their name on hover. */
+  readonly onWrong?: (choice: T) => readonly SpokenHandle[];
   /** Runs once with the right choice, before the round ends. */
   readonly onCorrect?: () => void;
 }
@@ -50,12 +52,10 @@ export function useChoiceRound<T>(kit: ActivityKit, options: ChoiceRoundOptions<
     }
     const next = [...tried, choice];
     setTried(next);
-    if (next.length === WRONG_BEFORE_HINT) {
-      kit.feedback.wrong({ at: element });
-      kit.hint(feedback.hereItIs);
-    } else {
-      kit.feedback.wrong({ at: element, say: feedback.tryAnother });
-    }
+    const hinting = next.length === WRONG_BEFORE_HINT;
+    kit.feedback.wrong({ at: element });
+    if (hinting) kit.hint();
+    void kit.speakSequence(missLine(options.onWrong?.(choice) ?? [], hinting));
   }
 
   function lookOf(choice: T): ChoiceLook {

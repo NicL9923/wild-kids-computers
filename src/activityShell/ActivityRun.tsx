@@ -50,6 +50,8 @@ import { ACTIVITY_LOAD_DEADLINE_MS, BETWEEN_ROUNDS_MS, FEEDBACK_MARK_MS, IDLE_CH
 import { useScope } from './useScope.ts';
 import { WithActivityState } from './WithActivityState.tsx';
 import { ActivityNotOpened } from './ActivityNotOpened.tsx';
+import { ScreenHeading } from '../components/ui/ScreenHeading.tsx';
+import { strings as controls } from '../core/strings/shared/controls.ts';
 
 type LoadedComponent = ComponentType<{ level: unknown; band: Band; kit: ActivityKit<unknown> }>;
 
@@ -221,12 +223,28 @@ function ActivityRunWithState({
   // Updated synchronously alongside setInstruction so replay always reads the newest instruction
   // even before React commits the re-render.
   const live = useRef(instruction);
+  // What the instruction says but its line leaves out, such as the letter to find. The caption
+  // leaves it out too, until an answer is right.
+  const unshown = useRef<ReadonlySet<string>>(new Set());
   const updateInstruction = useCallback((next: Instruction) => {
     live.current = next;
+    const shownIds = new Set(next.shown.map((handle) => handle.id));
+    unshown.current = new Set(next.spoken.filter((handle) => !shownIds.has(handle.id)).map((handle) => handle.id));
     setInstruction(next);
   }, []);
 
   const host = useMemo<KitHost>(() => {
+    // A line with a part the instruction hides shows the instruction line's words instead.
+    const captionFor = (handles: readonly SpokenHandle[]): readonly StringHandle[] =>
+      handles.some((handle) => unshown.current.has(handle.id)) ? live.current.shown : handles;
+    const speech: KitHost['audio'] = {
+      speak: (handle) => audio.speak(handle, { caption: captionFor([handle]) }),
+      speakSequence: (handles) => audio.speakSequence(handles, { caption: captionFor(handles) }),
+      speakLabel: (label) => audio.speakLabel(label),
+      cancelSpeech: () => audio.cancelSpeech(),
+      play: (name) => audio.play(name),
+      startContinuous: (name) => audio.startContinuous(name),
+    };
     const showMark = (kind: FeedbackMark['kind'], options: FeedbackOptions) => {
       const { x, y } = spotCenter(options.at, stage.current?.getBoundingClientRect());
       const id = nextMarkId.current;
@@ -236,23 +254,27 @@ function ActivityRunWithState({
       visit.setTimeout(() => setMarks((current) => current.filter((mark) => mark.id !== id)), FEEDBACK_MARK_MS);
     };
     return {
-      audio,
+      audio: speech,
       clock: kitScheduler,
       activityId: definition.id,
       onInstruction(handles, speak, shown) {
         updateInstruction({ spoken: handles, shown });
-        if (speak) void audio.speakSequence(handles);
+        if (speak) void audio.speakSequence(handles, { caption: shown });
       },
       onFeedback(kind, options) {
         if (options.silent !== true) audio.play(kind === 'correct' ? 'chime' : 'nudge');
-        if (options.say !== undefined) void audio.speak(options.say);
+        if (kind === 'correct') unshown.current = new Set();
+        if (options.say !== undefined) void speech.speak(options.say);
         showMark(kind, options);
       },
     };
   }, [audio, definition.id, updateInstruction, visit]);
 
   // All stay the same for the whole visit, so a round's effect never restarts the round.
-  const replay = useCallback(() => void audio.speakSequence(live.current.spoken), [audio]);
+  const replay = useCallback(
+    () => void audio.speakSequence(live.current.spoken, { caption: live.current.shown }),
+    [audio],
+  );
   const speakMainInstruction = useCallback(() => void audio.speakSequence([mainInstruction]), [audio, mainInstruction]);
   const startInstruction = useCallback(() => {
     updateInstruction({ spoken: [mainInstruction], shown: [mainInstruction] });
@@ -340,11 +362,11 @@ function Frame({
   return (
     <div className='wk-activity-screen' data-activity={definition.id}>
       <Screen
-        exit={<ExitControl to={AREA_PATH(definition.area)} label={strings.exitToArea} />}
+        exit={<ExitControl to={AREA_PATH(definition.area)} label={controls.goBack} />}
         instruction={<InstructionControl instruction={player.instruction.shown} onReplay={player.replay} />}
         end={<MuteControl />}
       >
-        <h1 className='wk-visually-hidden'>{t(definition.title)}</h1>
+        <ScreenHeading className='wk-visually-hidden'>{t(definition.title)}</ScreenHeading>
         {/* While resting between rounds the stage takes no input, so a stray click counts for nothing. */}
         <div ref={attachStage} className='wk-activity-stage' inert={resting} data-resting={resting}>
           <Suspense fallback={<p className='wk-visually-hidden'>{t(strings.loading)}</p>}>{children}</Suspense>

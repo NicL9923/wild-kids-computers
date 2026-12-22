@@ -4,6 +4,8 @@ import {
   CLOSING_PATH,
   HOME_PATH,
   isOpenAfterSessionLimit,
+  isPlayScreen,
+  DEV_GALLERY_PATH,
   PARENT_CORNER_PATH,
   placePath,
   START_PATH,
@@ -26,10 +28,25 @@ describe('screens after the session limit', () => {
     [CLOSING_PATH, true],
     [PARENT_CORNER_PATH, true],
     [HOME_PATH, false],
-    [START_PATH, false],
+    // Another child may be at the computer. Choosing one leads to a screen that checks.
+    [START_PATH, true],
     ['/paint', false],
     ['/activity/pop-the-seed-pods', false],
   ])('%s open: %s', (path, open) => {
     expect(isOpenAfterSessionLimit(path)).toBe(open);
+  });
+});
+
+describe('screens whose use is play', () => {
+  it.each([
+    [HOME_PATH, true],
+    ['/paint', true],
+    ['/activity/pop-the-seed-pods', true],
+    [START_PATH, false],
+    [CLOSING_PATH, false],
+    [PARENT_CORNER_PATH, false],
+    [DEV_GALLERY_PATH, false],
+  ])('%s: %s', (path, playing) => {
+    expect(isPlayScreen(path)).toBe(playing);
   });
 });

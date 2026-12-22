@@ -9,6 +9,7 @@ import { strings as shellStrings } from '../../src/app/shell/strings.ts';
 import { launchApp, type LaunchedApp } from '../support/launchApp.ts';
 import { expectFocused, expectVisibleFocus, tabTo } from '../support/keyboard.ts';
 import { homeMap, parentCornerHeading, savedProfiles, waitForHome, wordGateAnswer } from './shellSupport.ts';
+import { strings as controls } from '../../src/core/strings/shared/controls.ts';
 
 // The keyboard-only walk the contract asks for: first launch, the profile choice, the home map,
 // and the parent corner, with no mouse at all. Area screens belong to the activity kit's walk.
@@ -63,7 +64,7 @@ test('first launch, the home map, and the parent corner with the keyboard alone'
 
   await waitForHome(page);
   // Every place on the map is reachable, and the top bar comes before the map.
-  await tabTo(page, page.getByRole('button', { name: shellStrings.mute.text }));
+  await tabTo(page, page.getByRole('button', { name: controls.soundOff.text }));
   for (const place of ['place-paint-studio', 'place-early-learning', 'place-toy-desktop'] as const) {
     await tabTo(page, homeMap(page).getByRole('button', { name: homeStrings[place].text }), 1);
     await expectVisibleFocus(page);
@@ -88,7 +89,7 @@ test('first launch, the home map, and the parent corner with the keyboard alone'
       exact: true,
     }),
   ).toBeChecked();
-  await tabTo(page, page.getByRole('button', { name: cornerStrings.back.text }), 80, 'Shift+Tab');
+  await tabTo(page, page.getByRole('button', { name: controls.backToMeadow.text }), 80, 'Shift+Tab');
   await page.keyboard.press('Enter');
   await waitForHome(page);
   await expect(page.locator('html')).toHaveAttribute('data-text-size', 'large');

@@ -28,8 +28,8 @@ export function NumberChoices({ choices, round, kit }: NumberChoicesProps) {
             data-choice={choice}
             data-look={look}
             disabled={look === 'tried' || look === 'done'}
-            onPointerEnter={() => void kit.speak(handle)}
-            onFocus={() => void kit.speak(handle)}
+            onPointerEnter={() => void kit.speakLabel(handle)}
+            onFocus={() => void kit.speakLabel(handle)}
             onClick={(event) => round.choose(choice, event.currentTarget)}
           >
             {t(handle)}

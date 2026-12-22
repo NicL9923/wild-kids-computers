@@ -22,7 +22,8 @@ function placeAt(element: Element | null, left: number, top: number, width: numb
 
 function fakeKit() {
   const sounds: SfxName[] = [];
-  const scope: OwnedScope = createScope(createManualScheduler({ wall: 0 }));
+  const scheduler = createManualScheduler({ wall: 0 });
+  const scope: OwnedScope = createScope(scheduler);
   const session = { holds: 0 };
   const holdCheckpoint = () => {
     session.holds += 1;
@@ -30,7 +31,7 @@ function fakeKit() {
       session.holds -= 1;
     };
   };
-  return { scope, play: (name: SfxName) => sounds.push(name), sounds, holdCheckpoint, session };
+  return { scope, scheduler, play: (name: SfxName) => sounds.push(name), sounds, holdCheckpoint, session };
 }
 
 type Fruit = 'apple' | 'pear';
@@ -141,7 +142,7 @@ function renderToolbox() {
   placeAt(screen.getByText('apple'), 0, 0, 100, 100);
   placeAt(screen.getByText('pear'), 0, 200, 100, 100);
   placeAt(screen.getByText('basket'), 400, 0, 200, 200);
-  return { log, apple: screen.getByText('apple'), pear: screen.getByText('pear') };
+  return { kit, log, apple: screen.getByText('apple'), pear: screen.getByText('pear') };
 }
 
 describe('useCarry with a click that acts', () => {
@@ -170,6 +171,98 @@ describe('useCarry with a click that acts', () => {
     expect(apple.dataset.carried).toBe('true');
     up({ x: 450, y: 50 });
     expect(log).toEqual({ drops: ['apple -> basket'], clicks: [] });
+  });
+});
+
+describe('small and unsteady hands', () => {
+  it.each([
+    ['inside its own box', { x: 90, y: 80 }],
+    ['out and back again', { x: 20, y: 30 }],
+  ])('takes a press that drifts %s as a pick-up', (_where, release) => {
+    const { log, apple } = renderPicnic();
+    down(apple, { x: 50, y: 50 });
+    move({ x: 250, y: 250 });
+    move(release);
+    up(release);
+    expect(apple.dataset.carried).toBe('true');
+    expect(log.drops).toEqual([]);
+    up({ x: 450, y: 50 });
+    expect(log.drops).toEqual(['apple -> basket']);
+  });
+
+  it('drops onto a target that lies over the item, when the drag ends there', () => {
+    const { log, apple, basket } = renderPicnic();
+    placeAt(basket, 0, 0, 200, 200);
+    down(apple, { x: 10, y: 10 });
+    move({ x: 80, y: 80 });
+    up({ x: 80, y: 80 });
+    expect(log.drops).toEqual(['apple -> basket']);
+  });
+
+  it('keeps holding the item through a double click, and lets a later click put it back', () => {
+    const { kit, log, apple } = renderPicnic();
+    const click = () => {
+      down(apple, { x: 50, y: 50 });
+      up({ x: 50, y: 50 });
+    };
+    click();
+    kit.scheduler.advance(499);
+    click();
+    expect(apple.dataset.carried).toBe('true');
+    kit.scheduler.advance(1);
+    click();
+    expect(apple.dataset.carried).toBe('false');
+    expect(log.drops).toEqual([]);
+  });
+
+  it('lets a quick second click on a target place the item', () => {
+    const { log, apple } = renderPicnic();
+    down(apple, { x: 50, y: 50 });
+    up({ x: 50, y: 50 });
+    up({ x: 450, y: 50 });
+    expect(log.drops).toEqual(['apple -> basket']);
+  });
+
+  it('runs the click of a toolbox item whose press drifted inside it', () => {
+    const { log, pear } = renderToolbox();
+    down(pear, { x: 10, y: 210 });
+    move({ x: 90, y: 290 });
+    up({ x: 90, y: 290 });
+    expect(log.clicks).toEqual(['pear']);
+    expect(pear.dataset.carried).toBe('false');
+  });
+});
+
+const held = (element: Element, name: string) => fireEvent.keyDown(element, { key: name, repeat: true });
+
+describe('a held key', () => {
+  it.each(['Enter', ' '])('%j picks up once and never puts down by repeating', (name) => {
+    const { log, apple } = renderPicnic();
+    key(apple, name);
+    // The default is prevented, so the button does not turn the repeat into a click either.
+    expect(held(apple, name)).toBe(false);
+    held(apple, name);
+    expect(apple.dataset.carried).toBe('true');
+    expect(log.drops).toEqual([]);
+    key(apple, name);
+    held(apple, name);
+    expect(apple.dataset.carried).toBe('false');
+    expect(log.drops).toEqual(['apple -> basket']);
+  });
+
+  it('does not run a toolbox click again', () => {
+    const { log, pear } = renderToolbox();
+    key(pear, 'Enter');
+    held(pear, 'Enter');
+    expect(log.clicks).toEqual(['pear']);
+  });
+
+  it('still moves the item with a held arrow', () => {
+    const { apple, basket } = renderPicnic();
+    key(apple, 'Enter');
+    held(apple, 'ArrowRight');
+    expect(basket.dataset.carryOver).toBeDefined();
+    expect(apple.dataset.carried).toBe('true');
   });
 });
 
@@ -207,10 +300,11 @@ describe('useCarry with drop targets', () => {
   });
 
   it('puts a clicked item down at the very spot it was picked up, with no move in between', () => {
-    const { log, apple } = renderPicnic();
+    const { kit, log, apple } = renderPicnic();
     down(apple, { x: 50, y: 50 });
     up({ x: 50, y: 50 });
     expect(apple.dataset.carried).toBe('true');
+    kit.scheduler.advance(500);
     // The carried item lets the pointer through, so the second press lands on what is under it.
     down(apple.parentElement ?? document.body, { x: 50, y: 50 });
     up({ x: 50, y: 50 });
@@ -559,6 +653,7 @@ describe('useCarry with drop targets', () => {
         audio: {
           speak: () => Promise.resolve(),
           speakSequence: () => Promise.resolve(),
+          speakLabel: () => Promise.resolve(),
           cancelSpeech: () => undefined,
           play: (name) => sounds.push(name),
           startContinuous: () => ({ set: () => undefined, stop: () => undefined }),

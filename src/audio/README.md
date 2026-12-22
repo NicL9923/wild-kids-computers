@@ -8,7 +8,11 @@ One Web Audio engine plays voice clips and synthesized sound effects. Voice and 
 2. In an activity, call `kit.speak(strings.instruction)` or `kit.speakSequence([strings.find, letterNames.b])`. The kit routes through the engine and cancels speech when the child leaves.
 3. Outside an activity, `const audio = useAudio()` and call `audio.speak(...)`, `audio.speakSequence([...])`, or `audio.cancelSpeech()`.
 
-A new `speak` stops the clip that is playing, so a replay button pressed twice never stacks voices. A missing clip plays nothing, and the test log still records the string.
+A new `speak` stops the clip that is playing, so a replay button pressed twice never stacks voices. To name what the pointer is over or the keyboard has focused, call `speakLabel`: it stays quiet while anything else is speaking, and anything else stops it. A source rule bans `speak` in hover and focus handlers.
+
+The engine holds the words of the newest speech as `caption`, muted or not, until `cancelSpeech`. Labels have none. Pass `{ caption }` when the words would give an answer away.
+
+A line skipped because the sound device was still starting is said once it runs. A missing clip plays nothing, and the test log still records the string.
 
 Every speech promise ends, and `speechSettled()` with it, because activities wait for it before the next round. Cancelling, newer speech, muting, and `dispose` settle everything waiting at once, a clip still loading included. A clip that takes longer than `CLIP_LOAD_DEADLINE_MS` to fetch and decode counts as missing. While sound is muted, speech plays nothing and resolves at once; the test log still records it.
 

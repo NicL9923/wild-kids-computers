@@ -27,9 +27,9 @@ describe('ColorMatchActivity pattern switch', () => {
     render(<ColorMatchActivity level={generateLevel(1, 1, 'band-3-5')} band='band-3-5' kit={fake.kit} />);
     const toggle = screen.getByRole('button', { name: t(strings.patterns) });
     fireEvent.focus(toggle);
-    expect(fake.calls).toContainEqual({ call: 'say', ids: [strings.patterns.id] });
+    expect(fake.calls).toContainEqual({ call: 'label', ids: [strings.patterns.id] });
     fireEvent.click(toggle);
     expect(value.patterns).toBe(true);
-    expect(fake.calls.filter((call) => call.call === 'say' && call.ids[0] === strings.patterns.id)).toHaveLength(2);
+    expect(fake.calls.filter((call) => call.call === 'say' && call.ids[0] === strings.patterns.id)).toHaveLength(1);
   });
 });

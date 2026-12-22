@@ -103,13 +103,14 @@ export default function FixTheSentenceActivity({ level, kit }: ActivityProps<Fix
   const range = fixed ? null : differingRange(editor.text, level.target);
   const marked = range !== null && (level.marked || wrong >= WRONG_BEFORE_HELP);
   const say = () => void kit.speak(sentence);
+  const label = () => void kit.speakLabel(sentence);
 
   const marks: Record<string, KeyMark> = Object.fromEntries(level.keys.map((key) => [CAP_CODES[key], 'target']));
 
   return (
     <div className='fix-stage' data-fixed={fixed} data-marked={marked}>
       <div className='fix-column'>
-        <button type='button' className='fix-target' onClick={say} onPointerEnter={say} onFocus={say}>
+        <button type='button' className='fix-target' onClick={say} onPointerEnter={label} onFocus={label}>
           <span className='fix-target-label'>{t(strings.shouldSay)}</span>
           <span className='fix-target-text'>{t(sentence)}</span>
         </button>

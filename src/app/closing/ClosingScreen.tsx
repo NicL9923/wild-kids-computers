@@ -11,7 +11,7 @@ import { useQuitApp } from '../kiosk/QuitGuard.tsx';
 import { useParentGate } from '../parent-gate/ParentGate.tsx';
 import { HOME_PATH, PARENT_CORNER_PATH, START_PATH } from '../paths.ts';
 import { useProfiles, useSessionLength, useSessionStatus } from '../session/sessionHooks.ts';
-import { useSpeakOnShow } from '../shell/Instruction.tsx';
+import { ReplayButton, useSpeakOnShow } from '../shell/Instruction.tsx';
 import { usePlatform } from '../shell/shellPlatform.tsx';
 import { strings as shellStrings } from '../shell/strings.ts';
 import { strings } from './strings.ts';
@@ -72,6 +72,9 @@ export default function ClosingScreen() {
   return (
     <div className='wk-closing'>
       <CalmPanel picture='closing' heading={t(strings.heading)} />
+      <div className='wk-closing-replay'>
+        <ReplayButton handles={SPOKEN} />
+      </div>
       <div className='wk-corner-control'>
         <IconButton
           label={t(shellStrings.grownUps)}

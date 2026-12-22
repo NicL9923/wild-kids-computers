@@ -54,6 +54,12 @@ export function useAppDocument(): {
   return useMemo(() => ({ app, updateApp: store.updateApp, setKioskLock: store.setKioskLock }), [app, store]);
 }
 
+/** Plays at the default volume while the calling screen is shown. Call it before the screen speaks. */
+export function useDefaultVolume(): void {
+  const store = useSessionStore();
+  useEffect(() => store.holdDefaultVolume(), [store]);
+}
+
 /** Every profile, and the functions that add, change, remove, and choose them. */
 export function useProfiles(): {
   profiles: readonly Profile[];

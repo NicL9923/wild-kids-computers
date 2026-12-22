@@ -91,8 +91,8 @@ export default function FindTheKeyActivity({ level, kit }: ActivityProps<KeyLeve
           ref={card}
           type='button'
           className='findkey-card'
-          onPointerEnter={() => void kit.speak(name)}
-          onFocus={() => void kit.speak(name)}
+          onPointerEnter={() => void kit.speakLabel(name)}
+          onFocus={() => void kit.speakLabel(name)}
           onClick={() => void kit.speak(name)}
         >
           <span className='findkey-upper'>{t(name).toUpperCase()}</span>

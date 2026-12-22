@@ -20,6 +20,7 @@ import { lazyScreen, SCREEN_LOAD_DEADLINE_MS } from './lazyScreen.ts';
 import { HOME_PATH } from './paths.ts';
 import { routerDefaults } from './router.ts';
 import { strings as shellStrings } from './shell/strings.ts';
+import { strings as controls } from '../core/strings/shared/controls.ts';
 
 afterEach(cleanup);
 
@@ -123,7 +124,7 @@ describe('a lazy screen', () => {
     const view = show(slow.component);
     await flush();
     await act(async () => slow.timers.advance(SCREEN_LOAD_DEADLINE_MS));
-    fireEvent.click(await screen.findByRole('button', { name: shellStrings.backToMeadow.text }));
+    fireEvent.click(await screen.findByRole('button', { name: controls.backToMeadow.text }));
     await screen.findByText('meadow');
     expect(view.router.state.location.pathname).toBe(HOME_PATH);
   });

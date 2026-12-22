@@ -29,6 +29,7 @@ function silentKit() {
       audio: {
         speak: () => Promise.resolve(),
         speakSequence: () => Promise.resolve(),
+        speakLabel: () => Promise.resolve(),
         cancelSpeech: () => undefined,
         play: () => undefined,
         startContinuous: () => ({ set: () => undefined, stop: () => undefined }),

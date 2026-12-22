@@ -6,7 +6,8 @@ import { strings as startStrings } from '../../../app/start/strings.ts';
 import { quitWork } from '../../../app/kiosk/quitWork.ts';
 import { useBand, useSessionLength } from '../../../app/session/sessionHooks.ts';
 import type { ProfilePictures } from '../../../app/session/sessionStore.ts';
-import { useAudio, useMute } from '../../../audio/AudioProvider.tsx';
+import { useAudio } from '../../../audio/AudioProvider.tsx';
+import { MuteControl } from '../../../activityShell/ShellControls.tsx';
 import type { ContinuousSound } from '../../../audio/audioEngine.ts';
 import { IconButton } from '../../../components/ui/IconButton.tsx';
 import { InterfaceIcon } from '../../../components/ui/InterfaceIcon.tsx';
@@ -68,6 +69,8 @@ import {
 import { SurfaceImage } from './SurfaceImage.tsx';
 import { SESSION_CHECK_MS } from './timing.ts';
 import { unflattenUnderMask } from './unflatten.ts';
+import { ScreenHeading } from '../../../components/ui/ScreenHeading.tsx';
+import { strings as controls } from '../../../core/strings/shared/controls.ts';
 
 /** How long painting must pause before the picture saves itself. */
 const AUTOSAVE_DELAY_MS = 1500;
@@ -187,7 +190,6 @@ function nextSeed(seed: number): number {
 export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
   const band = useBand();
   const audio = useAudio();
-  const [muted, toggleMute] = useMute();
   const pictures = useBoundedPictures();
   const { isLimitReached } = useSessionLength();
   const navigate = useNavigate();
@@ -1043,7 +1045,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
         exit={
           <>
             <IconButton
-              label={t(strings.exit)}
+              label={t(controls.backToMeadow)}
               icon={<InterfaceIcon name='exit' />}
               disabled={leaving}
               onClick={() => leave(HOME_PATH)}
@@ -1077,7 +1079,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
         }
         instruction={
           <IconButton
-            label={t(strings.replay)}
+            label={t(controls.replay)}
             icon={<InterfaceIcon name='replay' />}
             onClick={() => say(penIsSticky ? strings.penDown : strings.instruction)}
           />
@@ -1102,16 +1104,11 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
               disabled={locked}
               onClick={startOver}
             />
-            <IconButton
-              label={t(muted ? strings.soundOff : strings.soundOn)}
-              icon={<InterfaceIcon name={muted ? 'sound-off' : 'sound-on'} />}
-              pressed={muted}
-              onClick={toggleMute}
-            />
+            <MuteControl />
           </>
         }
       >
-        <h1 className='wk-paint-sr-only'>{t(strings.title)}</h1>
+        <ScreenHeading className='wk-paint-sr-only'>{t(strings.title)}</ScreenHeading>
         <div className='wk-paint-studio'>
           <div className='wk-paint-tools' role='toolbar' aria-orientation='vertical' aria-label={t(strings.tools)}>
             {tools.map((id) => (

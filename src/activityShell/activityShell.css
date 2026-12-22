@@ -7,7 +7,7 @@
 @layer components {
   /* An activity fills the window exactly; nothing scrolls. */
   .wk-activity-screen > .wk-screen {
-    height: 100dvh;
+    height: var(--wk-screen-height);
     min-height: 0;
   }
 
@@ -101,7 +101,7 @@
   .wk-place > .wk-screen {
     grid-template-rows: auto minmax(0, 1fr);
     grid-template-columns: minmax(0, 1fr);
-    height: 100dvh;
+    height: var(--wk-screen-height);
     min-height: 0;
   }
 

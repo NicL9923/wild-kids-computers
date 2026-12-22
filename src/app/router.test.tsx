@@ -5,6 +5,7 @@ import { strings as galleryStrings } from './gallery/strings.ts';
 import { strings as homeStrings } from './home/strings.ts';
 import { strings as shellStrings } from './shell/strings.ts';
 import { renderShell, savedProfiles } from './testing/shellHarness.tsx';
+import { strings as controls } from '../core/strings/shared/controls.ts';
 
 afterEach(cleanup);
 
@@ -34,7 +35,7 @@ describe('app router', () => {
     const { router, spoken } = await renderShell('/no-such-place', { documents: savedProfiles([profile], profile.id) });
     await screen.findByRole('heading', { level: 1, name: shellStrings.notFound.text });
     expect(spoken()).toContain(shellStrings.notFound.id);
-    screen.getByRole('button', { name: shellStrings.backToMeadow.text }).click();
+    screen.getByRole('button', { name: controls.backToMeadow.text }).click();
     await screen.findByRole('navigation', { name: homeStrings.title.text });
     expect(router.state.location.pathname).toBe('/home');
   });

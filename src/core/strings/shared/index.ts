@@ -3,6 +3,7 @@
  * everywhere. Compose sentences with them: `speakSequence([strings.find, letterNames.b])`.
  */
 export { strings as colors } from './colors.ts';
+export { strings as controls } from './controls.ts';
 export { strings as days } from './days.ts';
 export { strings as emojiNames, EMOJI_CATEGORIES, type EmojiCategory, type EmojiId } from './emoji.ts';
 export { strings as feedback } from './feedback.ts';

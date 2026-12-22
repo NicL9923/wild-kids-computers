@@ -62,9 +62,9 @@
 }
 
 .findkey-keyboard {
-  /* At least the old fixed width, and up to half the stage's height in a large window. The
+  /* Under half the stage's height in any window, so the letter card stays the biggest thing. The
      picture is about 19 keys wide and 5 rows tall. */
-  width: min(100%, max(calc(var(--wk-target-min) * 18), calc(48cqh * 19 / 5)));
+  width: min(100%, calc(46cqh * 19 / 5));
 }
 
 .findkey-keyboard[data-screen='true'] {

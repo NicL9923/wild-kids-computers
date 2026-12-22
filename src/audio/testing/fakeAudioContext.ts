@@ -84,6 +84,7 @@ class FakeAudioBuffer {
   readonly channels: Float32Array[] = [];
   readonly label: string;
   readonly length: number;
+  readonly numberOfChannels = 1;
   /** Seconds. Decoded clips last one second. */
   readonly duration = 1;
   constructor(label: string, length = 0) {
@@ -114,7 +115,21 @@ export class FakeAudioContext {
   readonly sources: FakeBufferSource[] = [];
   readonly filters: FakeBiquad[] = [];
   decodeCalls = 0;
+  /** Samples in each decoded clip, so a test can fill the decoded clip cache. */
+  decodedLength = 0;
   closed = false;
+  private readonly stateListeners: Array<() => void> = [];
+
+  addEventListener(type: string, listener: () => void) {
+    if (type !== 'statechange') throw new Error(`Unexpected event ${type}.`);
+    this.stateListeners.push(listener);
+  }
+
+  /** Changes the state and reports it, as the system does when a device starts or is interrupted. */
+  changeState(state: string) {
+    Object.defineProperty(this, 'state', { value: state, writable: true, enumerable: true, configurable: true });
+    for (const listener of this.stateListeners) listener();
+  }
 
   createGain() {
     const node = new FakeGain();
@@ -142,7 +157,7 @@ export class FakeAudioContext {
   /** Decodes to a buffer labelled with the bytes as text, so a test can tell clips apart. */
   decodeAudioData(bytes: ArrayBuffer) {
     this.decodeCalls += 1;
-    return Promise.resolve(new FakeAudioBuffer(new TextDecoder().decode(bytes)));
+    return Promise.resolve(new FakeAudioBuffer(new TextDecoder().decode(bytes), this.decodedLength));
   }
   resume() {
     this.state = 'running';

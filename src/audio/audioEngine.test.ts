@@ -5,6 +5,7 @@ import {
   CLIP_LOAD_DEADLINE_MS,
   RESUME_DEADLINE_MS,
   createAudioEngine,
+  type AudioEngine,
   type AudioEnvironment,
   type SfxLibrary,
   type VolumeSettings,
@@ -761,5 +762,226 @@ describe('speech whose clip never loads', () => {
     void engine.speak(strings.b);
     await settle();
     expect(playingClips(context)).toEqual([`app://bundle/assets/${voiceClipName('B.')}`]);
+  });
+});
+
+const url = (speech: string): string => `app://bundle/assets/${voiceClipName(speech)}`;
+
+describe('speakLabel', () => {
+  it('speaks a label when nothing else is speaking', async () => {
+    const { context, environment } = harness();
+    const engine = createAudioEngine({ environment, sfx, testLog: false });
+    const done = engine.speakLabel(strings.b);
+    await settle();
+    expect(playingClips(context)).toEqual([url('B.')]);
+    finish(context.sources[0]);
+    await expect(done).resolves.toBeUndefined();
+  });
+
+  it('stays quiet while an instruction is loading, playing, or between its parts', async () => {
+    const { context, environment } = harness();
+    const engine = createAudioEngine({ environment, sfx, testLog: true });
+    void engine.speakSequence([strings.find, strings.done]);
+    await engine.speakLabel(strings.b);
+    await settle();
+    expect(playingClips(context)).toEqual([url('Find the letter.')]);
+    await engine.speakLabel(strings.b);
+    finish(context.sources[0]);
+    await engine.speakLabel(strings.b);
+    await settle();
+    expect(playingClips(context)).toEqual([url('All done.')]);
+    expect(engine.testLog?.map((entry) => entry.name)).not.toContain('audio-test.b');
+  });
+
+  it('replaces an earlier label, and gives way to an instruction at once', async () => {
+    const { context, environment } = harness();
+    const engine = createAudioEngine({ environment, sfx, testLog: false });
+    void engine.speakLabel(strings.b);
+    await settle();
+    void engine.speakLabel(strings.done);
+    await settle();
+    expect(playingClips(context)).toEqual([url('All done.')]);
+    void engine.speak(strings.find);
+    await settle();
+    expect(playingClips(context)).toEqual([url('Find the letter.')]);
+  });
+
+  it('does not make a waiting round wait for a label', async () => {
+    const { environment } = harness();
+    const engine = createAudioEngine({ environment, sfx, testLog: false });
+    void engine.speakLabel(strings.b);
+    let settled = false;
+    void engine.speechSettled().then(() => (settled = true));
+    await settle();
+    expect(settled).toBe(true);
+  });
+});
+
+function slowDevice() {
+  const made = harness();
+  made.context.state = 'suspended';
+  made.context.resume = () => new Promise<void>(() => undefined);
+  return made;
+}
+
+async function skipFirstLine(speaking: Promise<void>): Promise<void> {
+  await settle();
+  await vi.advanceTimersByTimeAsync(RESUME_DEADLINE_MS);
+  await speaking;
+}
+
+describe('a sound device that starts slowly', () => {
+  it('speaks the whole instruction once it runs, while labels wait their turn', async () => {
+    vi.useFakeTimers();
+    try {
+      const { context, environment } = slowDevice();
+      const engine = createAudioEngine({ environment, sfx, testLog: false });
+      await skipFirstLine(engine.speakSequence([strings.find, strings.done]));
+      await engine.speakLabel(strings.b);
+      context.changeState('running');
+      await settle();
+      expect(playingClips(context)).toEqual([url('Find the letter.')]);
+      finish(context.sources[0]);
+      await settle();
+      expect(playingClips(context)).toEqual([url('All done.')]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ['speech was cancelled', (engine: AudioEngine) => engine.cancelSpeech()],
+    ['the sound was muted', (engine: AudioEngine) => engine.setVolume({ muted: true })],
+  ])('drops the skipped line when %s', async (_name, stop) => {
+    vi.useFakeTimers();
+    try {
+      const { context, environment } = slowDevice();
+      const engine = createAudioEngine({ environment, sfx, testLog: false });
+      await skipFirstLine(engine.speak(strings.find));
+      stop(engine);
+      context.changeState('running');
+      await settle();
+      expect(context.sources).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('drops a line that would arrive long after the child moved on', async () => {
+    vi.useFakeTimers();
+    try {
+      let now = 0;
+      const { context, environment } = slowDevice();
+      const engine = createAudioEngine({ environment: { ...environment, now: () => now }, sfx, testLog: false });
+      await skipFirstLine(engine.speak(strings.find));
+      now += 60_000;
+      context.changeState('running');
+      await settle();
+      expect(context.sources).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+/** A harness whose app can be woken by hand. */
+function wakeable() {
+  const listeners: Array<() => void> = [];
+  const made = harness({ onWake: (listener) => (listeners.push(listener), () => undefined) });
+  return { ...made, wake: () => listeners.forEach((listener) => listener()) };
+}
+
+describe('after an interruption', () => {
+  it.each(['suspended', 'interrupted'])('resumes a %s device when the app wakes', async (state) => {
+    const { context, environment, wake } = wakeable();
+    const engine = createAudioEngine({ environment, sfx, testLog: false });
+    void engine.speak(strings.find);
+    await settle();
+    const resume = vi.spyOn(context, 'resume');
+    setContextState(context, state);
+    wake();
+    expect(resume).toHaveBeenCalledOnce();
+  });
+
+  it('leaves a running or closed device alone when the app wakes', async () => {
+    const { context, environment, wake } = wakeable();
+    const engine = createAudioEngine({ environment, sfx, testLog: false });
+    void engine.speak(strings.find);
+    await settle();
+    const resume = vi.spyOn(context, 'resume');
+    wake();
+    setContextState(context, 'closed');
+    wake();
+    expect(resume).not.toHaveBeenCalled();
+  });
+
+  it('stops listening for wake when disposed', async () => {
+    const stop = vi.fn<() => void>();
+    const { environment } = harness({ onWake: () => stop });
+    const engine = createAudioEngine({ environment, sfx, testLog: false });
+    await engine.dispose();
+    expect(stop).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the decoded clip cache', () => {
+  it('keeps the most recently used clips within about 32 MB', async () => {
+    const { context, environment, fetched } = harness();
+    // 3 million mono float samples are 12 MB, so two clips fit and three do not.
+    context.decodedLength = 3_000_000;
+    const engine = createAudioEngine({ environment, sfx, testLog: false });
+    const speak = async (handle: (typeof strings)['find']) => {
+      const done = engine.speak(handle);
+      await settle();
+      finish(context.sources.at(-1));
+      await done;
+    };
+    await speak(strings.find);
+    await speak(strings.b);
+    await speak(strings.find);
+    await speak(strings.done);
+    fetched.length = 0;
+    await speak(strings.find);
+    expect(fetched).toEqual([]);
+    await speak(strings.b);
+    expect(fetched).toEqual([url('B.')]);
+  });
+});
+
+function captioned() {
+  const made = harness();
+  const engine = createAudioEngine({ environment: made.environment, sfx, testLog: false });
+  const seen: string[] = [];
+  engine.onCaptionChange(() => seen.push(engine.caption));
+  return { ...made, engine, seen };
+}
+
+describe('captions', () => {
+  it('holds the words of the newest instruction, muted or not, until speech is cancelled', async () => {
+    const { engine, seen } = captioned();
+    void engine.speakSequence([strings.find, strings.b]);
+    expect(engine.caption).toBe('Find the letter. b');
+    engine.setVolume({ muted: true });
+    expect(engine.caption).toBe('Find the letter. b');
+    void engine.speak(strings.done);
+    expect(engine.caption).toBe('All done.');
+    engine.cancelSpeech();
+    expect(engine.caption).toBe('');
+    expect(seen).toEqual(['Find the letter. b', 'All done.', '']);
+  });
+
+  it('shows the words the caller chose instead of what is spoken', () => {
+    const { engine } = captioned();
+    void engine.speakSequence([strings.find, strings.b], { caption: [strings.find] });
+    expect(engine.caption).toBe('Find the letter.');
+    void engine.speak(strings.b, { caption: [] });
+    expect(engine.caption).toBe('');
+  });
+
+  it('leaves the caption alone for a label', () => {
+    const { engine } = captioned();
+    void engine.speak(strings.done);
+    void engine.speakLabel(strings.b);
+    expect(engine.caption).toBe('All done.');
   });
 });

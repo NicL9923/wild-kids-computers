@@ -48,13 +48,13 @@ export function ColorPage({
 }) {
   const audio = useAudio();
   const [muted] = useMute();
-  const speak = useCallback(
+  const speakLabel = useCallback(
     (handle: SpokenHandle) => {
-      void audio.speak(handle);
+      void audio.speakLabel(handle);
     },
     [audio],
   );
-  const sayControl = useSpeakControl(speak, muted);
+  const sayControl = useSpeakControl(speakLabel, muted);
   const scope = useScope();
   const [color, setColor] = useState<Stroke['color']>('blue');
   const [history, setHistory] = useState<Page[]>([]);

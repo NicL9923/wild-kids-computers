@@ -1,4 +1,6 @@
 import { Outlet } from '@tanstack/react-router';
+import { CaptionLine } from './captions/CaptionLine.tsx';
+import { PlayTracker } from './closing/PlayTracker.tsx';
 import { SessionLimitGuard } from './closing/SessionLimitGuard.tsx';
 import { QuitGuard } from './kiosk/QuitGuard.tsx';
 import { ParentGateProvider } from './parent-gate/ParentGate.tsx';
@@ -12,8 +14,10 @@ export default function RootLayout() {
     <ThemeRoot settings={theme}>
       <ParentGateProvider>
         <QuitGuard>
+          <PlayTracker />
           <SessionLimitGuard />
           <Outlet />
+          <CaptionLine />
         </QuitGuard>
       </ParentGateProvider>
     </ThemeRoot>

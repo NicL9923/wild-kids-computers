@@ -75,6 +75,12 @@ export interface ActivityKit<S = never> {
   /** Speaks strings one after another, such as a sentence and a number. */
   readonly speakSequence: (handles: readonly SpokenHandle[]) => Promise<void>;
   /**
+   * Names what the pointer is over or the keyboard has focused. It stays quiet while an
+   * instruction or feedback plays. A click that chooses must say the name itself with
+   * `speakSequence` or feedback, since a finger has no hover.
+   */
+  readonly speakLabel: (label: SpokenHandle | readonly SpokenHandle[]) => Promise<void>;
+  /**
    * Changes what the replay control says for the rest of the round, and speaks it unless
    * `speak: false`. The round starts with the definition's first spoken string.
    */
@@ -127,7 +133,10 @@ export interface ActivityProps<L, S = never> {
 
 /** What the shell does with the kit's calls. The activity runner builds one per visit. */
 export interface KitHost {
-  readonly audio: Pick<AudioEngine, 'speak' | 'speakSequence' | 'cancelSpeech' | 'play' | 'startContinuous'>;
+  readonly audio: Pick<
+    AudioEngine,
+    'speak' | 'speakSequence' | 'speakLabel' | 'cancelSpeech' | 'play' | 'startContinuous'
+  >;
   readonly clock: KitClock;
   readonly activityId: string;
   /** The instruction changed. `speak` says whether to say it now; `shown` is the text to show. */
@@ -254,6 +263,7 @@ export function createKit<S>(parts: KitParts<S>): ActivityKit<S> {
     },
     speak: (handle) => (isInactive() ? Promise.resolve() : host.audio.speak(handle)),
     speakSequence,
+    speakLabel: (label) => (isInactive() ? Promise.resolve() : host.audio.speakLabel(label)),
     setInstruction(instruction, options) {
       if (isInactive()) return;
       const handles: readonly SpokenHandle[] = Array.isArray(instruction) ? instruction : [instruction];

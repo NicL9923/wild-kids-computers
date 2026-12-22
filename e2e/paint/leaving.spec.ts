@@ -10,6 +10,7 @@ import { advanceClock } from '../support/clock.ts';
 import { FIXTURE_PROFILE, launchApp, restartApp, type LaunchedApp } from '../support/launchApp.ts';
 import { answerGate, gateDialog, savedProfiles, waitForHome, wordGateAnswer } from '../shell/shellSupport.ts';
 import { frames, galleryIds, openRoute, openStudio, resizeWindow, screenPoint } from './studioSupport.ts';
+import { strings as controls } from '../../src/core/strings/shared/controls.ts';
 
 // Every way of leaving the studio keeps the picture. Each test paints and leaves at once, inside
 // the autosave pause, often with the pen still down, then starts the app again the way a child
@@ -85,7 +86,7 @@ function pixelOf(page: Page, x: number, y: number): Promise<number[]> {
 test('the exit control keeps an open stroke', async () => {
   const page = await start();
   await paintLine(page, 500, { lift: false });
-  await button(page, strings.exit.text).click();
+  await button(page, controls.backToMeadow.text).click();
   await waitForHome(page);
   expect(await relaunchAndCount()).toBe(1);
   await expectNewestHasLine(500);
@@ -106,7 +107,7 @@ test('new paper keeps the old picture and the new one', async () => {
   await button(page, strings.newPicture.text).click();
   await expect.poll(() => pixelOf(page, 600, 300)).toEqual([255, 255, 255, 255]);
   await paintLine(page, 700, { lift: true });
-  await button(page, strings.exit.text).click();
+  await button(page, controls.backToMeadow.text).click();
   await waitForHome(page);
   expect(await relaunchAndCount()).toBe(2);
   await expectNewestHasLine(700);
@@ -119,7 +120,7 @@ test('opening a coloring page keeps the picture painted before it', async () => 
   const panel = page.getByRole('dialog', { name: strings.coloringPages.text });
   await panel.getByRole('button', { name: pageNames.duck.text, exact: true }).click();
   await expect(panel).toBeHidden();
-  await button(page, strings.exit.text).click();
+  await button(page, controls.backToMeadow.text).click();
   await waitForHome(page);
   // The untouched page is not a picture yet; the painting before it is.
   expect(await relaunchAndCount()).toBe(1);
@@ -236,7 +237,7 @@ test.describe('when the picture cannot be saved', () => {
     const page = await start();
     await breakSaves(page, true);
     await paintLine(page, 500, { lift: false });
-    await button(page, strings.exit.text).click();
+    await button(page, controls.backToMeadow.text).click();
 
     // The child stays with the picture and hears and sees why.
     const problem = page.locator('.wk-paint-problem');
@@ -248,7 +249,7 @@ test.describe('when the picture cannot be saved', () => {
     expect(await pixelOf(page, 600, 500)).toEqual(RED);
 
     await breakSaves(page, false);
-    await button(page, strings.exit.text).click();
+    await button(page, controls.backToMeadow.text).click();
     await waitForHome(page);
     expect(await galleryIds(page)).toHaveLength(1);
   });

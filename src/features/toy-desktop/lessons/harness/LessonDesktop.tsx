@@ -16,7 +16,7 @@ export const LESSON_DONE_PAUSE_MS = 1200;
 /** The parts of the kit a lesson uses. Any lesson's kit fits. */
 export type LessonKit = Pick<
   ActivityKit<unknown>,
-  'scope' | 'play' | 'speak' | 'pictures' | 'setInstruction' | 'feedback' | 'hint' | 'roundComplete'
+  'scope' | 'play' | 'speak' | 'speakLabel' | 'pictures' | 'setInstruction' | 'feedback' | 'hint' | 'roundComplete'
 >;
 
 export interface LessonDesktopProps {

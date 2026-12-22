@@ -10,6 +10,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from 'react';
+import { isHeldPress } from '../heldKey.ts';
 import { isKitResting, onKitRest, type ActivityKit } from '../kit.ts';
 
 /**
@@ -17,6 +18,10 @@ import { isKitResting, onKitRest, type ActivityKit } from '../kit.ts';
  * up and click to place. A keyboard user presses Enter or Space to pick up, the arrow keys to
  * move, Enter or Space to place, and Escape to put it back. Releasing early never loses the item:
  * it goes back to where it was.
+ *
+ * Small hands are unsteady, so for drop targets a press that lets go over the item's own box is a
+ * pick-up, however far it wandered, and a second click there straight afterward is the rest of a
+ * double click, not a put-down. A held Enter or Space acts once.
  *
  * A carried item always ends one of two ways: it lands on a place that is still there and still
  * takes it, or it goes back. Anything that interrupts a carry puts it back: the browser cancelling
@@ -126,6 +131,8 @@ const SHELL_CONTROL_SELECTOR = '[data-control="exit"], [data-control="mute"], [d
 
 /** Movement under this many pixels is a click, not a drag. Small hands wobble. */
 const DRAG_THRESHOLD = 8;
+/** How long after a pick-up a click back on the item's own box is still part of a double click. */
+const SECOND_CLICK_MS = 500;
 const DEFAULT_KEY_STEP = 24;
 const ZERO_OFFSET: Point = { x: 0, y: 0 };
 
@@ -141,6 +148,8 @@ type CarryState<I> =
       readonly kind: 'pressing';
       readonly item: I;
       readonly start: Point;
+      /** The item's box when it was pressed, before it moved. */
+      readonly home: DOMRect;
       readonly startValue: number;
       readonly currentValue: number;
       readonly pointerId: number;
@@ -149,6 +158,7 @@ type CarryState<I> =
       readonly kind: 'dragging';
       readonly item: I;
       readonly start: Point;
+      readonly home: DOMRect;
       readonly offset: Point;
       readonly startValue: number;
       readonly currentValue: number;
@@ -158,6 +168,7 @@ type CarryState<I> =
       readonly kind: 'clicked';
       readonly item: I;
       readonly start: Point;
+      readonly home: DOMRect;
       readonly offset: Point;
       readonly startValue: number;
       readonly currentValue: number;
@@ -252,6 +263,8 @@ export function useCarry<I extends string, T extends string = never>(
   // The press that picked the item up. The window hears it too, and must not take it for a new one.
   const pickUpPress = useRef<Event | null>(null);
   const listenerStops = useRef<readonly (() => void)[]>([]);
+  // Set for a moment after a pick-up by pointer, while a click may be a double click's second half.
+  const settling = useRef<{ readonly stop: () => void } | null>(null);
   const items = useRef(new Map<I, HTMLElement>());
   // The newest values for window listeners, which outlive a render, and for the next input when
   // inputs come faster than the screen draws. Only the two setters below change the carried item
@@ -383,6 +396,7 @@ export function useCarry<I extends string, T extends string = never>(
         kind: 'dragging',
         item: now.item,
         start: now.start,
+        home: now.home,
         offset,
         startValue: now.startValue,
         currentValue,
@@ -420,7 +434,8 @@ export function useCarry<I extends string, T extends string = never>(
           if (now.kind === 'clicked') return now;
           return now.pointerId === event.pointerId ? now : null;
         };
-        const releaseOrPromotePress = (now: Extract<CarryState<I>, { readonly kind: 'pressing' }>) => {
+        /** A press that ends as a click: it acts, or it picks the item up to be placed later. */
+        const releaseOrPromotePress = (now: PointerCarry<I>) => {
           const modeNow = live.current.mode;
           if (modeNow.kind === 'targets' && modeNow.onClick?.(now.item) === true) {
             stopListeners();
@@ -428,15 +443,26 @@ export function useCarry<I extends string, T extends string = never>(
             setOver(null);
             return;
           }
+          setOver(null);
           setActive({
             kind: 'clicked',
             item: now.item,
             start: now.start,
+            home: now.home,
             offset: ZERO_OFFSET,
             startValue: now.startValue,
             currentValue: now.currentValue,
           });
         };
+        /** The release was heard now, so a click right after it may be a double click. */
+        const release = (now: PointerCarry<I>) => {
+          settling.current?.stop();
+          settling.current = { stop: scope.setTimeout(() => (settling.current = null), SECOND_CLICK_MS) };
+          releaseOrPromotePress(now);
+        };
+        /** True over the item's own box with no target there to take it. */
+        const backHome = (now: PointerCarry<I>, at: Point): boolean =>
+          live.current.mode.kind === 'targets' && inside(now.home, at) && targetAt(now.item, at) === null;
         stops.push(
           scope.listen(window, 'pointermove', (event: PointerEvent) => {
             const now = carriedFor(event);
@@ -460,7 +486,7 @@ export function useCarry<I extends string, T extends string = never>(
             const now = carriedFor(event);
             if (now === null) return;
             if (now.kind === 'pressing') {
-              releaseOrPromotePress(now);
+              release(now);
               return;
             }
             if (
@@ -471,8 +497,14 @@ export function useCarry<I extends string, T extends string = never>(
               finish(false);
               return;
             }
+            const at = pointerPoint(event);
+            if (now.kind === 'dragging' && backHome(now, at)) {
+              release(now);
+              return;
+            }
+            if (now.kind === 'clicked' && settling.current !== null && backHome(now, at)) return;
             // A drag ends where it is released. A picked-up item lands where the placing click is.
-            finish(true, pointerPoint(event));
+            finish(true, at);
           }),
           scope.listen(window, 'pointerdown', (event: PointerEvent) => {
             if (event.button !== 0) return;
@@ -495,7 +527,7 @@ export function useCarry<I extends string, T extends string = never>(
       }
       listenerStops.current = stops;
     },
-    [finish, follow, scope, setActive, setOver, stopListeners],
+    [finish, follow, scope, setActive, setOver, stopListeners, targetAt],
   );
 
   const engaged = active !== null;
@@ -590,6 +622,7 @@ export function useCarry<I extends string, T extends string = never>(
             kind: 'pressing',
             item: id,
             start: { x: event.clientX, y: event.clientY },
+            home: event.currentTarget.getBoundingClientRect(),
             startValue,
             currentValue: startValue,
             pointerId: event.pointerId,
@@ -597,6 +630,11 @@ export function useCarry<I extends string, T extends string = never>(
         },
         onKeyDown(event) {
           if (isKitResting(kit)) return;
+          if (isHeldPress(event)) {
+            // Also stops the button turning the repeat into a click.
+            event.preventDefault();
+            return;
+          }
           const now = live.current.active;
           const isPick = event.key === 'Enter' || event.key === ' ';
           if (now === null) {

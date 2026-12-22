@@ -23,6 +23,7 @@ import {
 } from '../support/activity.ts';
 import { readAudioLog } from '../support/audioLog.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
+import { strings as controls } from '../../src/core/strings/shared/controls.ts';
 
 const SEED = 20_261_114;
 const START = 3;
@@ -176,7 +177,7 @@ forEachBand(activity.bands, (band) => {
     await page.locator('[data-control="exit"]').click();
     const tile = page.locator(`[data-activity-tile="${activity.id}"]`);
     await expect(tile).toBeVisible();
-    await expect(page.getByRole('button', { name: shellStrings.exitToMeadow.text })).toBeVisible();
+    await expect(page.getByRole('button', { name: controls.backToMeadow.text })).toBeVisible();
     await expectAccessible(page);
     await saveBandScreenshot(page, band, `area-${activity.area}`);
     await tile.click();

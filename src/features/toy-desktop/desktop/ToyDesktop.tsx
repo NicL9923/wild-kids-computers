@@ -269,7 +269,7 @@ export function ToyDesktop({ desktop, kit, band, parts: partsIn, highlight = nul
   const sayName = useCallback(
     (handle: SpokenHandle) => {
       if (!talkative) return {};
-      const say = () => void kit.speak(handle);
+      const say = () => void kit.speakLabel(handle);
       return { onPointerEnter: say, onFocus: say };
     },
     [kit, talkative],

@@ -3,6 +3,7 @@ import { strings as cornerStrings } from '../../src/app/parent-corner/strings.ts
 import { expectAccessible } from '../support/accessibility.ts';
 import { launchApp, restartApp, type LaunchedApp } from '../support/launchApp.ts';
 import { openParentCorner, waitForHome } from './shellSupport.ts';
+import { strings as controls } from '../../src/core/strings/shared/controls.ts';
 
 let launched: LaunchedApp;
 
@@ -21,7 +22,7 @@ test('a setting changed in the parent corner survives a restart and applies to t
   await expect(page.getByText(cornerStrings.previewText.text)).toHaveAttribute('data-text-size', 'larger');
   // The parent corner itself keeps standard text; the child's screens get the new size.
   await expect(page.locator('html')).not.toHaveAttribute('data-text-size', 'larger');
-  await page.getByRole('button', { name: cornerStrings.back.text }).click();
+  await page.getByRole('button', { name: controls.backToMeadow.text }).click();
   await waitForHome(page);
   await expect(page.locator('html')).toHaveAttribute('data-text-size', 'larger');
 

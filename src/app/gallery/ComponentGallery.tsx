@@ -27,6 +27,8 @@ import { t } from '../../core/strings/defineStrings.ts';
 import { DEFAULT_THEME, ThemeRoot } from '../theme/ThemeRoot.tsx';
 import { strings } from './strings.ts';
 import { GALLERY_VIEWS, parseGallerySearch, type GalleryView } from './galleryViews.ts';
+import { ScreenHeading } from '../../components/ui/ScreenHeading.tsx';
+import { strings as controls } from '../../core/strings/shared/controls.ts';
 
 const place = (id: HomePlaceId): HomeMapPlace => ({ label: t(strings[`place-${id}`]), onSelect: () => {} });
 
@@ -55,9 +57,9 @@ function GalleryPage({ band, view }: { band: Band; view: GalleryView }) {
   if (view === 'map') {
     return (
       <main className='h-dvh'>
-        <h1>
+        <ScreenHeading>
           <VisuallyHidden>{t(strings.homeMap)}</VisuallyHidden>
-        </h1>
+        </ScreenHeading>
         <HomeMap label={t(strings.meadow)} places={PLACES} />
       </main>
     );
@@ -80,12 +82,12 @@ function GalleryPage({ band, view }: { band: Band; view: GalleryView }) {
 
   return (
     <Screen
-      exit={<IconButton label={t(strings.exit)} icon={<InterfaceIcon name='meadow' />} />}
+      exit={<IconButton label={t(controls.backToMeadow)} icon={<InterfaceIcon name='meadow' />} />}
       instruction={<InstructionDemo />}
       end={<MuteDemo />}
     >
       <div className='mx-auto flex max-w-[1400px] flex-col gap-section'>
-        <h1 className='m-0 text-display'>{t(strings.title)}</h1>
+        <ScreenHeading className='m-0 text-display'>{t(strings.title)}</ScreenHeading>
         <div className='flex flex-wrap gap-container'>
           <SegmentedChoice
             label={t(strings.bandQuestion)}
@@ -181,7 +183,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function InstructionDemo() {
   return (
     <div className='flex items-center gap-item'>
-      <IconButton label={t(strings.replay)} icon={<InterfaceIcon name='replay' />} />
+      <IconButton label={t(controls.replay)} icon={<InterfaceIcon name='replay' />} />
       <p className='wk-reading-text m-0 font-bold'>{t(strings.instruction)}</p>
     </div>
   );

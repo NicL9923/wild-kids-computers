@@ -19,6 +19,7 @@ export type DocumentName =
   | 'profiles'
   | `profile/${string}/settings`
   | `profile/${string}/progress`
+  | `profile/${string}/play`
   | `profile/${string}/activity/${string}`;
 
 export type ParsedDocumentName =
@@ -26,6 +27,7 @@ export type ParsedDocumentName =
   | { kind: 'profiles' }
   | { kind: 'settings'; profileId: string }
   | { kind: 'progress'; profileId: string }
+  | { kind: 'play'; profileId: string }
   | { kind: 'activity'; profileId: string; activityId: string };
 
 export const documentNames = {
@@ -33,6 +35,7 @@ export const documentNames = {
   profiles: 'profiles',
   settings: (profileId: string): DocumentName => `profile/${requireId(profileId)}/settings`,
   progress: (profileId: string): DocumentName => `profile/${requireId(profileId)}/progress`,
+  play: (profileId: string): DocumentName => `profile/${requireId(profileId)}/play`,
   activity: (profileId: string, activityId: string): DocumentName =>
     `profile/${requireId(profileId)}/activity/${requireId(activityId)}`,
 } as const;
@@ -52,6 +55,7 @@ export function parseDocumentName(name: unknown): ParsedDocumentName | null {
   if (head !== 'profile' || !isSafeId(profileId)) return null;
   if (parts.length === 3 && kind === 'settings') return { kind: 'settings', profileId };
   if (parts.length === 3 && kind === 'progress') return { kind: 'progress', profileId };
+  if (parts.length === 3 && kind === 'play') return { kind: 'play', profileId };
   if (parts.length === 4 && kind === 'activity' && isSafeId(activityId)) {
     return { kind: 'activity', profileId, activityId };
   }

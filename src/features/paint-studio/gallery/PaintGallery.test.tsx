@@ -245,8 +245,7 @@ describe('the gallery through the session and picture store', { timeout: 15_000 
     const { output, navigate } = await gallery(['a']);
     const exportSpy = vi.spyOn(output, 'exportPicture');
     fireEvent.click(button(strings.exportPicture.text));
-    const words = await screen.findByTestId('gate-words');
-    const answer = readGateDigits(words.textContent ?? '');
+    await screen.findByTestId('gate-words');
     expect(
       screen.getByRole('button', { name: strings.exportPicture.text, hidden: true }).hasAttribute('disabled'),
     ).toBe(true);
@@ -254,10 +253,8 @@ describe('the gallery through the session and picture store', { timeout: 15_000 
       true,
     );
 
-    // Unmount the gallery while the parent gate dialog remains open, then pass the gate.
+    // Leaving the gallery withdraws its gate, so nothing can be approved for a screen that is gone.
     await navigate(HOME_PATH);
-    fireEvent.change(screen.getByLabelText(gateStrings.wordLabel.text), { target: { value: answer } });
-    fireEvent.click(screen.getByRole('button', { name: gateStrings.continue.text }));
     await waitFor(() => expect(screen.queryByTestId('gate-words')).toBeNull());
     expect(exportSpy).not.toHaveBeenCalled();
   });

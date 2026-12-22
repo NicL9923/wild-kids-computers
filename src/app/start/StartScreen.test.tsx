@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { strings as homeStrings } from '../home/strings.ts';
 import { strings as choiceStrings } from '../profile-choice/strings.ts';
 import { strings as profileStrings } from '../profiles/strings.ts';
-import { strings as activityShellStrings } from '../../activityShell/strings.ts';
 import { BridgeError } from '../../core/platform/bridge.ts';
 import { strings as shellStrings } from '../shell/strings.ts';
 import { strings as startStrings } from './strings.ts';
@@ -14,6 +13,7 @@ import type { FakeBridge } from '../session/testing/fakeBridge.ts';
 import { strings as gateStrings } from '../parent-gate/strings.ts';
 import { strings as cornerStrings } from '../parent-corner/strings.ts';
 import { strings as guideStrings } from '../../features/field-guide/strings.ts';
+import { strings as controls } from '../../core/strings/shared/controls.ts';
 
 afterEach(cleanup);
 
@@ -48,6 +48,13 @@ function tabOrder(): HTMLElement[] {
   );
 }
 
+/** The home map plays at the child's own volume until "change player" leaves it. */
+async function changePlayerFromHome(harness: Awaited<ReturnType<typeof renderShell>>): Promise<void> {
+  await screen.findByRole('navigation', { name: homeStrings.title.text });
+  expect(harness.audio.volume).toMatchObject({ voice: 0.2, muted: true });
+  fireEvent.click(screen.getByRole('button', { name: homeStrings.changePlayer.text }));
+}
+
 describe('start screen', () => {
   it('asks who is playing when several children share the computer, in the youngest band', async () => {
     const harness = await renderShell('/', { documents: savedProfiles([FOX, OWL], FOX.id) });
@@ -80,7 +87,7 @@ describe('start screen', () => {
     await screen.findByRole('heading', { level: 1, name: startStrings.unavailable.text });
     expect(harness.spoken()).toContain(startStrings.unavailable.id);
     expect(html.getAttribute('data-band')).toBe('band-3-5');
-    expect(screen.getByRole('button', { name: activityShellStrings.soundOff.text })).toBeDefined();
+    expect(screen.getByRole('button', { name: controls.soundOff.text })).toBeDefined();
 
     fireEvent.click(screen.getByRole('button', { name: shellStrings.tryAgain.text }));
     await screen.findByRole('heading', { level: 1, name: choiceStrings.heading.text });
@@ -139,6 +146,27 @@ describe('start screen', () => {
     expect(harness.store.getSnapshot()).toMatchObject({ activeProfile: OWL, profileNotOpened: null });
   });
 
+  it.each([
+    ['from the home map', '/home'],
+    ['at start', '/'],
+  ])('asks at the default volume with its own mute, whatever the last child muted, %s', async (_from, path) => {
+    const documents = savedProfiles([FOX, OWL], FOX.id, { muted: true, voiceVolume: 0.2 });
+    const harness = await renderShell(path, { documents });
+    if (path === '/home') await changePlayerFromHome(harness);
+    await screen.findByRole('heading', { level: 1, name: choiceStrings.heading.text });
+    expect(harness.audio.volume).toEqual({ voice: 1, effects: 0.6, muted: false });
+
+    const mute = screen.getByRole('button', { name: controls.soundOff.text });
+    expect(mute.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(mute);
+    expect(mute.getAttribute('aria-pressed')).toBe('true');
+    expect(harness.audio.volume.muted).toBe(true);
+    // Choosing gives the child's own sound back, and the chooser's mute is nobody's setting.
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(profileStrings['avatar-owl'].text) }));
+    await screen.findByRole('navigation', { name: homeStrings.title.text });
+    expect(harness.audio.volume).toMatchObject({ voice: 0.2, muted: true });
+  });
+
   it('gets a child from the home map back to the profile choice in one click', async () => {
     const harness = await renderShell('/home', { documents: savedProfiles([FOX, OWL], FOX.id) });
     fireEvent.click(await screen.findByRole('button', { name: homeStrings.changePlayer.text }));
@@ -162,7 +190,7 @@ describe('home map', () => {
 
   it('saves the mute control on the child profile', async () => {
     const harness = await renderShell('/home', { documents: savedProfiles([FOX], FOX.id) });
-    const mute = await screen.findByRole('button', { name: shellStrings.mute.text });
+    const mute = await screen.findByRole('button', { name: controls.soundOff.text });
     fireEvent.click(mute);
     expect(mute.getAttribute('aria-pressed')).toBe('true');
     expect(harness.store.getSnapshot().settings.muted).toBe(true);
@@ -174,7 +202,7 @@ describe('home map', () => {
     const main = screen.getByRole('main');
     expect(main.contains(map)).toBe(true);
     const header = screen.getByRole('banner');
-    expect(header.contains(screen.getByRole('button', { name: shellStrings.mute.text }))).toBe(true);
+    expect(header.contains(screen.getByRole('button', { name: controls.soundOff.text }))).toBe(true);
   });
 
   it('speaks the Field Guide label once across hover and focus and scales its icon', async () => {

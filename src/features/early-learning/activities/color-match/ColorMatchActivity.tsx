@@ -55,8 +55,8 @@ export default function ColorMatchActivity({ level, kit }: ActivityProps<ColorMa
                 data-color={toy.color}
                 data-hint={hint?.item === toy.id}
                 aria-label={t(colorNames[toy.color])}
-                onPointerEnter={() => void kit.speak(colorNames[toy.color])}
-                onFocus={() => void kit.speak(colorNames[toy.color])}
+                onPointerEnter={() => void kit.speakLabel(colorNames[toy.color])}
+                onFocus={() => void kit.speakLabel(colorNames[toy.color])}
                 {...carry.item(toy.id)}
               >
                 <ToyArt kind={toy.kind} color={toy.color} patterns={patterns} />
@@ -75,7 +75,7 @@ export default function ColorMatchActivity({ level, kit }: ActivityProps<ColorMa
               data-box={color}
               data-hint={hint?.target === boxId(color)}
               aria-label={t(colorNames[color])}
-              onPointerEnter={() => void kit.speak(colorNames[color])}
+              onPointerEnter={() => void kit.speakLabel(colorNames[color])}
               {...carry.target(boxId(color))}
             >
               <span className='cm-box-inside' data-count={inside.length}>
@@ -96,8 +96,8 @@ export default function ColorMatchActivity({ level, kit }: ActivityProps<ColorMa
         data-control='patterns'
         aria-pressed={patterns}
         aria-label={t(strings.patterns)}
-        onPointerEnter={() => void kit.speak(strings.patterns)}
-        onFocus={() => void kit.speak(strings.patterns)}
+        onPointerEnter={() => void kit.speakLabel(strings.patterns)}
+        onFocus={() => void kit.speakLabel(strings.patterns)}
         onClick={() => {
           kit.state.update((current) => ({ ...current, patterns: !current.patterns }));
           void kit.speak(strings.patterns);

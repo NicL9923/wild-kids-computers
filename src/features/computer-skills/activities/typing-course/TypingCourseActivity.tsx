@@ -187,8 +187,8 @@ export default function TypingCourseActivity({ level, kit }: ActivityProps<Typin
 
   const last = lesson === LESSONS.length - 1;
   const speakOn = (handle: typeof strings.nextLesson) => ({
-    onPointerEnter: () => void kit.speak(handle),
-    onFocus: () => void kit.speak(handle),
+    onPointerEnter: () => void kit.speakLabel(handle),
+    onFocus: () => void kit.speakLabel(handle),
   });
 
   return (

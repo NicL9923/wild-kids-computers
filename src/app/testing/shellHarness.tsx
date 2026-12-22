@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
-import { act, configure, render } from '@testing-library/react';
+import { act, configure, fireEvent, render } from '@testing-library/react';
 import { createAudioEngine, type AudioEngine } from '../../audio/audioEngine.ts';
 import { AudioProvider } from '../../audio/AudioProvider.tsx';
 import { CONTINUOUS } from '../../audio/sfx/continuous.ts';
@@ -31,6 +31,10 @@ export interface ShellHarness {
   audio: AudioEngine;
   router: ReturnType<typeof createAppRouter>;
   clock: { wall: number; mono: number };
+  /** The child plays for `ms` on the screen shown, touching it at least once a minute. */
+  play: (ms: number) => void;
+  /** Takes the app off the page, such as before starting it again over the same saved documents. */
+  unmount: () => void;
   /** The ids of the strings spoken so far. */
   spoken: () => string[];
   /** Calls the close request listener the shell registered, as the main process would. Kiosk lock by default. */
@@ -121,7 +125,7 @@ export async function renderShell(path: string, options: ShellOptions = {}): Pro
       </AudioProvider>
     </SessionProvider>
   );
-  render(options.strictMode === true ? <StrictMode>{app}</StrictMode> : app);
+  const view = render(options.strictMode === true ? <StrictMode>{app}</StrictMode> : app);
   await act(() => store.start());
   return {
     fake,
@@ -129,6 +133,15 @@ export async function renderShell(path: string, options: ShellOptions = {}): Pro
     audio,
     router,
     clock,
+    play: (ms) => {
+      fireEvent.pointerDown(document.body);
+      for (let left = ms; left > 0; left -= 60_000) {
+        clock.wall += Math.min(left, 60_000);
+        clock.mono += Math.min(left, 60_000);
+        fireEvent.pointerDown(document.body);
+      }
+    },
+    unmount: view.unmount,
     windowCalls,
     spoken: () => (audio.testLog ?? []).filter((entry) => entry.kind === 'voice').map((entry) => entry.name),
     requestClose: (request = { kioskLock: true }) => {

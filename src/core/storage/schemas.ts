@@ -112,7 +112,7 @@ const MAX_SESSION_MINUTES = 240;
 const volume = z.number().min(0).max(1);
 
 const settingsSchema = z.object({
-  version: z.literal(1),
+  version: z.literal(2),
   voiceVolume: volume,
   effectsVolume: volume,
   muted: z.boolean(),
@@ -124,16 +124,21 @@ const settingsSchema = z.object({
   sessionLengthMinutes: z.int().min(MIN_SESSION_MINUTES).max(MAX_SESSION_MINUTES).nullable(),
   /** Whether export and print sit behind the parent gate. */
   outputNeedsParentGate: z.boolean(),
+  /** "Show the words": what is being said also appears in a line along the bottom of the screen. */
+  captions: z.boolean(),
 });
 
 export type Settings = z.infer<typeof settingsSchema>;
 
 export const settingsDocument = defineDocument<Settings>({
-  version: 1,
+  version: 2,
   schema: settingsSchema,
-  migrations: {},
+  migrations: {
+    // Version 2 added "Show the words", off until a parent turns it on.
+    1: (document) => ({ ...document, captions: false }),
+  },
   defaults: () => ({
-    version: 1,
+    version: 2,
     voiceVolume: 1,
     effectsVolume: 0.6,
     muted: false,
@@ -142,6 +147,7 @@ export const settingsDocument = defineDocument<Settings>({
     reducedMotion: 'system',
     sessionLengthMinutes: null,
     outputNeedsParentGate: true,
+    captions: false,
   }),
 });
 
@@ -216,6 +222,27 @@ export const progressDocument = defineDocument<ProgressDocument>({
   schema: progressSchema,
   migrations: {},
   defaults: () => ({ version: 1, activities: {} }),
+});
+
+// ---- profile/<id>/play --------------------------------------------------------------------
+
+const playSchema = z.object({
+  version: z.literal(1),
+  /** The local day the two totals belong to. On another day they start again from zero. */
+  day: localDateSchema,
+  /** Active play that day, counted while the child has a session length. */
+  playedMs: z.int().min(0),
+  /** Extra time a grown-up gave that day, added to the session length. */
+  grantedMs: z.int().min(0),
+});
+
+export type PlayDocument = z.infer<typeof playSchema>;
+
+export const playDocument = defineDocument<PlayDocument>({
+  version: 1,
+  schema: playSchema,
+  migrations: {},
+  defaults: () => ({ version: 1, day: '1970-01-01', playedMs: 0, grantedMs: 0 }),
 });
 
 // ---- profile/<id>/activity/<activity-id> --------------------------------------------------

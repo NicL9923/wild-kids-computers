@@ -9,6 +9,7 @@ import { expectAccessible } from '../support/accessibility.ts';
 import { launchApp, type LaunchedApp } from '../support/launchApp.ts';
 import { resizeWindow, saveScreen, WINDOW_SIZES } from '../support/screens.ts';
 import { openParentCorner, savedProfiles, waitForHome } from './shellSupport.ts';
+import { strings as controls } from '../../src/core/strings/shared/controls.ts';
 
 const FOX = { id: 'fox-kid', avatarId: 'fox', colorId: 'sky', band: 'band-3-5' } as const;
 const OWL = { id: 'owl-kid', avatarId: 'owl', colorId: 'fern', band: 'band-9-12', name: 'Ada' } as const;
@@ -86,7 +87,7 @@ test('deleting a profile in the parent corner asks first and removes it from the
   await expect.poll(savedIds).toEqual([FOX.id]);
 
   // With one child left, the start goes straight to the meadow.
-  await page.getByRole('button', { name: cornerStrings.back.text }).click();
+  await page.getByRole('button', { name: controls.backToMeadow.text }).click();
   await waitForHome(page);
   await expect(page.getByRole('button', { name: homeStrings.changePlayer.text })).toHaveCount(0);
 });

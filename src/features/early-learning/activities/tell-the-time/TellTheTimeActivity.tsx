@@ -51,8 +51,8 @@ function ReadTheClock({ level, kit }: { level: TellTheTimeLevel; kit: ActivityKi
               data-answer={isAnswer}
               data-hint={round.hinted && shown === answer}
               disabled={round.tried.has(shown) || (round.answered && !isAnswer)}
-              onPointerEnter={() => void kit.speakSequence(sayTime(time))}
-              onFocus={() => void kit.speakSequence(sayTime(time))}
+              onPointerEnter={() => void kit.speakLabel(sayTime(time))}
+              onFocus={() => void kit.speakLabel(sayTime(time))}
               onClick={(event) => round.choose(shown, event.currentTarget)}
             >
               {shown}
@@ -100,8 +100,8 @@ function SetTheClock({ level, start, kit }: { level: TellTheTimeLevel; start: Cl
       className='tt-turn'
       data-turn={name}
       disabled={done}
-      onPointerEnter={() => void kit.speak(label)}
-      onFocus={() => void kit.speak(label)}
+      onPointerEnter={() => void kit.speakLabel(label)}
+      onFocus={() => void kit.speakLabel(label)}
       onClick={() => turn(minutes)}
     >
       <TurnIcon back={back} />
@@ -127,8 +127,8 @@ function SetTheClock({ level, start, kit }: { level: TellTheTimeLevel; start: Cl
           className='tt-check'
           data-control='check'
           data-done={done}
-          onPointerEnter={() => void kit.speak(strings.check)}
-          onFocus={() => void kit.speak(strings.check)}
+          onPointerEnter={() => void kit.speakLabel(strings.check)}
+          onFocus={() => void kit.speakLabel(strings.check)}
           onClick={(event) => check(event.currentTarget)}
         >
           {t(strings.check)}

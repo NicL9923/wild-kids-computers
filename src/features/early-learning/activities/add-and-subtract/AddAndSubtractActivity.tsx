@@ -44,6 +44,7 @@ export default function AddAndSubtractActivity({ level, kit }: ActivityProps<Add
   const round = useChoiceRound(kit, {
     answer: level.answer,
     sayCorrect: [first, sign, second, math.equals, numberHandle(level.answer)],
+    onWrong: (choice) => [numberHandle(choice)],
   });
 
   // The shell starts with the adding instruction; taking away and the number sentence replace it.

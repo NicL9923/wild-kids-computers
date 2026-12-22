@@ -192,6 +192,22 @@
 }
 
 /*
+ * The height a full screen takes. With "Show the words" on, a strip along the bottom holds two
+ * lines of captions and every screen gives up that much, so captions never cover anything. Use
+ * --wk-screen-height instead of 100dvh.
+ */
+:root {
+  --wk-caption-space: 0px;
+  --wk-screen-height: calc(100dvh - var(--wk-caption-space));
+}
+
+:root[data-captions] {
+  --wk-caption-space: calc(
+    var(--wk-text-body) * var(--wk-line-height) * 2 + var(--wk-space-item) * 2 + env(safe-area-inset-bottom, 0px)
+  );
+}
+
+/*
  * Adult screens, the parent corner and the parent gate, never set text below this. The oldest
  * band's small text is 15 px, which suits a child's label but not a paragraph an adult must read.
  */

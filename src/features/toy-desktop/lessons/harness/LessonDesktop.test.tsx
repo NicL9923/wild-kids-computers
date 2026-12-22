@@ -31,6 +31,7 @@ function fakeKit(scheduler: ManualScheduler): { kit: LessonKit; calls: KitCall[]
     scope: createScope(scheduler),
     play: () => undefined,
     speak: () => Promise.resolve(),
+    speakLabel: () => Promise.resolve(),
     pictures: {
       list: () => Promise.reject(new Error('The lesson has no pictures to list')),
       read: () => Promise.reject(new Error('The lesson has no pictures to read')),

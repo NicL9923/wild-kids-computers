@@ -9,6 +9,8 @@ import './labs.css';
 export interface LabProps {
   readonly band: Band;
   readonly speak: (handle: SpokenHandle) => void;
+  /** Names a control under the pointer or focus, without cutting off what is being said. */
+  readonly speakLabel: (handle: SpokenHandle) => void;
   readonly muted: boolean;
   readonly effects?: number;
   readonly checkpoint?: () => boolean;

@@ -210,7 +210,7 @@ Rules:
 - The main process writes files atomically: write a temporary file, flush it, then rename. Writes to one file run in call order.
 - A picture and its thumbnail commit as a pair. Both are staged complete and flushed, then the picture's rename commits the save and the thumbnail's rename follows. Before any picture call, the store finishes a commit that stopped after the picture's rename and discards one that stopped before it, so a listing never pairs a picture with another save's thumbnail.
 - The main process follows no link under the data directory. A path with a symbolic link or junction anywhere below `<userData>/data/` is refused with `forbidden`, and a linked picture file is left out of a listing. Reads stop at the size cap of their kind.
-- The Electron build keeps data under `<userData>/data/`: `app.json`, `profiles.json`, and `profile/<id>/` with `settings.json`, `progress.json`, `activity/<activity-id>.json`, and `pictures/` with a `trash/` folder. The browser build keeps the same names in IndexedDB (v2, storing picture metadata in `pictureMeta` separately from PNG bytes in `pictureBlobs` so gallery listings do not deserialize full images).
+- The Electron build keeps data under `<userData>/data/`: `app.json`, `profiles.json`, and `profile/<id>/` with `settings.json`, `progress.json`, `play.json`, `activity/<activity-id>.json`, and `pictures/` with a `trash/` folder. The browser build keeps the same names in IndexedDB (v2, storing picture metadata in `pictureMeta` separately from PNG bytes in `pictureBlobs` so gallery listings do not deserialize full images).
 - In a test run the page exposes the bridge it uses as `window.wkcTest.bridge`. The Electron app does this only with `WKC_TEST=1`. The browser build does it with a `wkc-test` query parameter, which grants nothing the page could not already do.
 - The bridge moves bytes and text. Schema validation of documents happens in `src/core/storage/`, so both implementations share it.
 - One contract test suite, `e2e/bridge/contract.ts`, runs against the Electron app from `e2e/bridge/electron.spec.ts` and against the browser build from `e2e/browser/bridge.spec.ts`.
@@ -226,13 +226,14 @@ Rules:
 
 Documents:
 
-| Document                              | Contents                                                                                                                    |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `app`                                 | Schema version, first-launch state, kiosk lock, parent PIN hash and salt, last active profile                               |
-| `profiles`                            | List of profiles: id, avatar, color, band, optional name                                                                    |
-| `profile/<id>/settings`               | Voice volume, effects volume, mute, text size, letter spacing, reduced motion, session length, export and print gate        |
-| `profile/<id>/progress`               | Per activity: difficulty, recent outcomes, days practiced                                                                   |
-| `profile/<id>/activity/<activity-id>` | State that one activity owns, such as the furthest typing lesson. The activity definition supplies the schema and defaults. |
+| Document                              | Contents                                                                                                                       |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `app`                                 | Schema version, first-launch state, kiosk lock, parent PIN hash and salt, last active profile                                  |
+| `profiles`                            | List of profiles: id, avatar, color, band, optional name                                                                       |
+| `profile/<id>/settings`               | Voice volume, effects volume, mute, text size, letter spacing, reduced motion, session length, captions, export and print gate |
+| `profile/<id>/progress`               | Per activity: difficulty, recent outcomes, days practiced                                                                      |
+| `profile/<id>/play`                   | Today's active play and granted time, for the session length                                                                   |
+| `profile/<id>/activity/<activity-id>` | State that one activity owns, such as the furthest typing lesson. The activity definition supplies the schema and defaults.    |
 
 Screens read and write these documents through the session in `src/app/session/`, never through the bridge. Its [README](../src/app/session/README.md) lists the hooks and what they guarantee: writes to one document land in order, a read never brings back an older value, and a failed write becomes a state a screen can show.
 
@@ -294,10 +295,11 @@ The seed for a round comes from `roundSeed(sessionSeed, roundIndex)` in core. Te
 ### What the kit supplies
 
 - **Instruction player.** Speaks the main instruction when a round starts and shows a replay control that is always visible. Bands above `band-3-5` also show the text. An activity whose instruction changes within a round calls `kit.setInstruction(handleOrSequence)` directly in its mount effect or handler, and the shell preserves it without overwriting it with the default instruction. Pass `{ shown }` when the instruction line must show less than the voice says, such as a sound the child is asked to match to its letter. The `kit` handle stays referentially stable across `state`, `reducedMotion`, and `pictures` updates during a round so active checkpoint holds and effects are never disrupted.
-- **Speech.** `kit.speak(handle)` and `kit.speakSequence([...])` play clips through the scope, so leaving cancels them. `kit.hint(say?)` counts a hint. `kit.play(name)` and `kit.startSound(name)` play effects.
+- **Speech.** `kit.speak(handle)` and `kit.speakSequence([...])` play clips through the scope, so leaving cancels them. Hover and focus names use `kit.speakLabel`, which never cuts off an instruction or feedback. `kit.hint(say?)` counts a hint. `kit.play(name)` and `kit.startSound(name)` play effects. With the child's captions on, `src/app/captions/` shows the words of what is spoken, so screens size themselves with `--wk-screen-height`, never `100dvh`.
+- **Focus.** A screen's level 1 heading is `ScreenHeading`, which takes focus on arrival. Going back to an area focuses the tile the child came from.
 - **Feedback.** `kit.feedback.correct({ at, say, silent })` gives a soft chime and a check mark. `kit.feedback.wrong(...)` gives a low nudge and an open ring in a quiet color, and counts a mistake. No character shows disappointment. A wrong action never ends the round.
 - **Difficulty adjustment.** `src/core/activityKit/difficulty.ts` is a pure model. It raises the level by one after two clean rounds in a row at the current level, and lowers it by one right after a round with three or more mistakes and hints together, within the range for the band. Each saved round records the level it was played at. A test's difficulty is clamped into the band's range.
-- **Exit control.** A fixed place on every activity screen. It returns to the area screen.
+- **Exit control.** A fixed place on every activity screen. It returns to the area screen. Replay, mute, and the ways out are named once, in `src/core/strings/shared/controls.ts`, and the catalog check rejects a second name.
 - **Finish screen.** After `roundsPerSession` rounds the child sees a calm screen with two equal choices: play again, or go back. It shows no score, star, or count.
 - **Scope.** `kit.scope` owns every timer, animation frame, listener, and sound the activity starts. Leaving the activity cancels all of them. Activities call `scope.setTimeout`, `scope.setInterval`, `scope.requestFrame`, and `scope.listen`. They never call the global timer functions. A lint rule bans the global timer functions under `src/features/`.
 - **Clock.** `kit.clock` gives wall time and monotonic time. Tests pin it.

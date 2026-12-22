@@ -12,6 +12,8 @@ import { AREA_PATH } from './paths.ts';
 import { ExitControl, InstructionControl, MuteControl } from './ShellControls.tsx';
 import { strings } from './strings.ts';
 import { useSpokenLabel } from './useSpokenLabel.ts';
+import { ScreenHeading } from '../components/ui/ScreenHeading.tsx';
+import { strings as controls } from '../core/strings/shared/controls.ts';
 
 /**
  * The step picker of a sequence activity. It shows every step the child has reached, numbered
@@ -43,12 +45,12 @@ export function StepPicker({
       data-screen='steps'
     >
       <Screen
-        exit={<ExitControl to={AREA_PATH(definition.area)} label={strings.exitToArea} />}
+        exit={<ExitControl to={AREA_PATH(definition.area)} label={controls.goBack} />}
         instruction={<InstructionControl instruction={[prompt]} onReplay={() => void audio.speak(prompt)} />}
         end={<MuteControl />}
       >
         <div className='wk-area'>
-          <h1 className='wk-visually-hidden'>{t(definition.title)}</h1>
+          <ScreenHeading className='wk-visually-hidden'>{t(definition.title)}</ScreenHeading>
           <ChoicePages
             anchor={anchor}
             onAnchorChange={setAnchor}

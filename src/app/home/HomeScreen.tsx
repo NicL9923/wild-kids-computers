@@ -1,3 +1,4 @@
+import { forgetTiles } from '../../activityShell/lastTile.ts';
 import { BookOpen } from 'lucide-react';
 import { Button } from '../../components/ui/Button.tsx';
 import { GUIDE_PATH } from '../../features/field-guide/paths.ts';
@@ -19,6 +20,8 @@ import { ReplayButton, useSpeakOnShow } from '../shell/Instruction.tsx';
 import { strings as shellStrings } from '../shell/strings.ts';
 import { strings } from './strings.ts';
 import '../shell/shell.css';
+import { ScreenHeading } from '../../components/ui/ScreenHeading.tsx';
+import { strings as controls } from '../../core/strings/shared/controls.ts';
 
 const INSTRUCTION = [strings.instruction];
 const OLDER_INSTRUCTION = [strings.choosePlace];
@@ -51,6 +54,7 @@ export default function HomeScreen() {
 }
 
 function Meadow() {
+  useEffect(forgetTiles, []);
   const navigate = useNavigate();
   const audio = useAudio();
   const [muted, toggleMute] = useMute();
@@ -86,7 +90,7 @@ function Meadow() {
     const reached = target instanceof Element ? target.closest<HTMLElement>('[data-place]')?.dataset.place : undefined;
     if (!isPlaceId(reached) || reached === spokenPlace.current) return;
     spokenPlace.current = reached;
-    void audio.speak(strings[`place-${reached}`]);
+    void audio.speakLabel(strings[`place-${reached}`]);
   };
   const forgetPlace = (event: PointerEvent | FocusEvent) => {
     const next = event.relatedTarget instanceof Element ? event.relatedTarget.closest('[data-place]') : null;
@@ -95,7 +99,7 @@ function Meadow() {
   const speakGuide = () => {
     if (spokenGuide.current) return;
     spokenGuide.current = true;
-    void audio.speak(guide.title);
+    void audio.speakLabel(guide.title);
   };
   const forgetGuide = () => {
     spokenGuide.current = false;
@@ -103,7 +107,7 @@ function Meadow() {
 
   return (
     <div className='wk-home'>
-      <h1 className='wk-visually-hidden'>{t(strings.title)}</h1>
+      <ScreenHeading className='wk-visually-hidden'>{t(strings.title)}</ScreenHeading>
       {/* The top bar comes first so Tab reaches it first, as the eye does; CSS lays it over the map. */}
       <header className='wk-screen-bar wk-home-bar'>
         <div className='wk-screen-slot' data-slot='exit'>
@@ -132,7 +136,7 @@ function Meadow() {
         </div>
         <div className='wk-screen-slot' data-slot='end'>
           <IconButton
-            label={t(shellStrings.mute)}
+            label={t(controls.soundOff)}
             icon={<InterfaceIcon name={muted ? 'sound-off' : 'sound-on'} />}
             pressed={muted}
             onClick={toggleMute}

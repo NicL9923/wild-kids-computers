@@ -57,6 +57,43 @@ describe('word gate', () => {
     expect(seen.size).toBe(4);
   });
 
+  it('keeps the wait after a wrong answer when the gate is closed and opened again', async () => {
+    const { router } = await renderShell('/parent', { documents: savedProfiles([FOX], FOX.id) });
+    await gate();
+    type(strings.wordLabel.text, wordGateAnswer() === '000' ? '111' : '000');
+    submit();
+    await screen.findByText(strings.waiting.text, { selector: 'p' });
+    fireEvent.click(screen.getByRole('button', { name: strings.cancel.text }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/home'));
+
+    await act(() => router.navigate({ to: '/parent' }));
+    await gate();
+    expect(screen.getByRole('button', { name: strings.continue.text })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('status').textContent).toBe(strings.waiting.text);
+    await waitFor(
+      () => expect(screen.getByRole('button', { name: strings.continue.text })).toHaveProperty('disabled', false),
+      {
+        timeout: 2_000,
+      },
+    );
+  });
+
+  it('closes when the screen that asked goes away, and lets the next request through', async () => {
+    const { router, requestClose, windowCalls } = await renderShell('/parent', {
+      documents: savedProfiles([FOX], FOX.id),
+    });
+    await gate();
+    act(() => requestClose());
+    // The back button, while the parent corner's gate is up and a quit waits behind it.
+    await act(() => router.navigate({ to: '/home' }));
+
+    await screen.findByRole('dialog', { name: strings['title-quit'].text });
+    expect(screen.queryByRole('dialog', { name: strings['title-parent-corner'].text })).toBeNull();
+    type(strings.wordLabel.text, wordGateAnswer());
+    submit();
+    await waitFor(() => expect(windowCalls).toEqual(['acknowledge', 'quit']));
+  });
+
   it('goes back to the meadow when the adult cancels', async () => {
     const { router } = await renderShell('/parent', { documents: savedProfiles([FOX], FOX.id) });
     await gate();

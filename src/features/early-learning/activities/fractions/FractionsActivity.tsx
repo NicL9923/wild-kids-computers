@@ -44,7 +44,12 @@ function describePicture(picture: Picture): string {
  */
 export default function FractionsActivity({ level, kit }: ActivityProps<FractionLevel>) {
   const name = fractionName(level.target);
-  const round = useChoiceRound(kit, { answer: level.answer, sayCorrect: [name, feedback.thatsIt] });
+  const round = useChoiceRound(kit, {
+    answer: level.answer,
+    sayCorrect: [name, feedback.thatsIt],
+    // A written fraction has a name; a picture choice matches none.
+    onWrong: (choice) => level.fractions.filter((fraction) => fractionKey(fraction) === choice).map(fractionName),
+  });
   const pickPicture = level.mode === 'pick-picture';
 
   // Names the fraction to find, or asks the other way.
@@ -112,8 +117,8 @@ export default function FractionsActivity({ level, kit }: ActivityProps<Fraction
               data-fraction={key}
               data-look={look}
               disabled={look === 'tried' || look === 'done'}
-              onPointerEnter={() => void kit.speak(handle)}
-              onFocus={() => void kit.speak(handle)}
+              onPointerEnter={() => void kit.speakLabel(handle)}
+              onFocus={() => void kit.speakLabel(handle)}
               onClick={(event) => round.choose(key, event.currentTarget)}
             >
               <Written fraction={fraction} />

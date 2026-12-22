@@ -9,7 +9,7 @@ import { t } from '../../core/strings/defineStrings.ts';
 import { useAppDocument } from '../session/sessionHooks.ts';
 import { strings as platformStrings } from '../../platform/strings.ts';
 import { usePlatform, useShellPlatform } from '../shell/shellPlatform.tsx';
-import { isChallengeAnswer, newChallenge, retryDelayMs, type Digit } from './challenge.ts';
+import { isChallengeAnswer, newChallenge, type Digit, type GateAttempts } from './challenge.ts';
 import type { ParentGateReason } from './reasons.ts';
 import { strings } from './strings.ts';
 import './parentGate.css';
@@ -17,6 +17,7 @@ import './parentGate.css';
 export interface ParentGateDialogProps {
   reason: ParentGateReason;
   opener: Element | null;
+  attempts: GateAttempts;
   onSettle: (passed: boolean) => void;
 }
 
@@ -29,7 +30,7 @@ type Feedback = 'none' | 'waiting' | 'no-match' | 'pin-unusable';
  * words, because a gate that never answers would also keep the adult from quitting under kiosk
  * lock. Nothing here is ever spoken.
  */
-export function ParentGateDialog({ reason, opener, onSettle }: ParentGateDialogProps) {
+export function ParentGateDialog({ reason, opener, attempts, onSettle }: ParentGateDialogProps) {
   const { app } = useAppDocument();
   const [pinUnusable, setPinUnusable] = useState(false);
   const pin = pinUnusable ? null : app.parentPin;
@@ -37,17 +38,16 @@ export function ParentGateDialog({ reason, opener, onSettle }: ParentGateDialogP
   // does not cost the adult a new puzzle.
   const [digits] = useState<Digit[]>(() => newChallenge());
   const [typed, setTyped] = useState('');
-  const [wrongAnswers, setWrongAnswers] = useState(0);
-  const [feedback, setFeedback] = useState<Feedback>('none');
+  const [feedback, setFeedback] = useState<Feedback>(() => (attempts.waitLeftMs() > 0 ? 'waiting' : 'none'));
   const [checking, setChecking] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const settled = useRef(false);
 
   useEffect(() => {
     if (feedback !== 'waiting') return undefined;
-    const timer = setTimeout(() => setFeedback('no-match'), retryDelayMs(wrongAnswers));
+    const timer = setTimeout(() => setFeedback('no-match'), attempts.waitLeftMs());
     return () => clearTimeout(timer);
-  }, [feedback, wrongAnswers]);
+  }, [feedback, attempts]);
 
   const settle = (passed: boolean) => {
     if (settled.current) return;
@@ -71,12 +71,12 @@ export function ParentGateDialog({ reason, opener, onSettle }: ParentGateDialogP
       return;
     }
     setChecking(false);
+    attempts.answered(passed);
     if (passed) {
       settle(true);
       return;
     }
     setTyped('');
-    setWrongAnswers((count) => count + 1);
     setFeedback('waiting');
     input.current?.focus();
   };

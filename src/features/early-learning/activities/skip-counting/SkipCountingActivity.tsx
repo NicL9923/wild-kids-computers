@@ -25,7 +25,11 @@ const COUNT_BY: Readonly<Record<Step, SpokenHandle>> = {
  */
 export default function SkipCountingActivity({ level, kit }: ActivityProps<SkipLevel>) {
   const handles = level.numbers.map(numberHandle);
-  const round = useChoiceRound(kit, { answer: level.answer, sayCorrect: handles });
+  const round = useChoiceRound(kit, {
+    answer: level.answer,
+    sayCorrect: handles,
+    onWrong: (choice) => [numberHandle(choice)],
+  });
 
   useEffect(() => {
     const atEnd = level.blank === level.numbers.length - 1;

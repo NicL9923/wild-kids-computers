@@ -52,7 +52,7 @@ export default function SecretsStaySecretActivity({ level, band, kit }: Activity
   const strength = strengthOf(password);
   const talkative = band !== 'band-9-12';
   const sayName = (handle: SpokenHandle) =>
-    talkative ? { onPointerEnter: () => void kit.speak(handle), onFocus: () => void kit.speak(handle) } : {};
+    talkative ? { onPointerEnter: () => void kit.speakLabel(handle), onFocus: () => void kit.speakLabel(handle) } : {};
 
   function change(next: readonly string[]): void {
     const before = strengthOf(password);
@@ -73,7 +73,7 @@ export default function SecretsStaySecretActivity({ level, band, kit }: Activity
     kind: 'targets',
     onOverChange(bin, how) {
       if (how === 'keyboard' && bin !== null && talkative) {
-        void kit.speak(bin === 'private' ? strings.keepPrivate : strings.fineToShare);
+        void kit.speakLabel(bin === 'private' ? strings.keepPrivate : strings.fineToShare);
       }
     },
     onDrop(fact, bin) {
@@ -203,7 +203,7 @@ export default function SecretsStaySecretActivity({ level, band, kit }: Activity
                   className='sss-bin'
                   data-bin={bin}
                   data-hint={lit === bin}
-                  {...(talkative ? { onPointerEnter: () => void kit.speak(name) } : {})}
+                  {...(talkative ? { onPointerEnter: () => void kit.speakLabel(name) } : {})}
                 >
                   <Emoji id={bin === 'private' ? 'lock' : 'open-lock'} decorative className='sss-bin-picture' />
                   <span className='sss-bin-name'>{t(name)}</span>

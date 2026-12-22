@@ -129,8 +129,8 @@ function PutInOrder({ level, kit }: { level: OrderRound; kit: ActivityKit }) {
               data-look='word'
               data-tile={index}
               data-hint={hint?.tile === id}
-              onPointerEnter={() => void kit.speak(nameOf(level.cycle, index))}
-              onFocus={() => void kit.speak(nameOf(level.cycle, index))}
+              onPointerEnter={() => void kit.speakLabel(nameOf(level.cycle, index))}
+              onFocus={() => void kit.speakLabel(nameOf(level.cycle, index))}
               {...carry.item(id)}
             >
               {label(index)}

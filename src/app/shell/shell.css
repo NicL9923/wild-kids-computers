@@ -122,7 +122,7 @@
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto;
     box-sizing: border-box;
-    height: 100dvh;
+    height: var(--wk-screen-height);
     padding: var(--wk-space-screen-edge);
     gap: var(--wk-space-container);
     background: var(--wk-color-page);
@@ -287,9 +287,15 @@
     justify-content: center;
     gap: var(--wk-space-section);
     box-sizing: border-box;
-    min-height: 100dvh;
+    min-height: var(--wk-screen-height);
     padding: var(--wk-space-screen-edge);
     background: var(--wk-color-page);
+  }
+
+  .wk-choose-mute {
+    position: fixed;
+    top: var(--wk-space-screen-edge);
+    right: var(--wk-space-screen-edge);
   }
 
   .wk-choose-head {
@@ -360,7 +366,7 @@
   .wk-home {
     position: relative;
     isolation: isolate;
-    height: 100dvh;
+    height: var(--wk-screen-height);
     overflow: hidden;
   }
 
@@ -393,7 +399,7 @@
   .wk-corner-control {
     position: fixed;
     right: var(--wk-space-screen-edge);
-    bottom: var(--wk-space-screen-edge);
+    bottom: calc(var(--wk-space-screen-edge) + var(--wk-caption-space));
   }
 
   /* ---- Closing screen ---- */
@@ -402,13 +408,19 @@
     position: relative;
   }
 
+  .wk-closing-replay {
+    position: fixed;
+    top: var(--wk-space-screen-edge);
+    left: var(--wk-space-screen-edge);
+  }
+
   /* ---- Not found ---- */
 
   .wk-not-found {
     display: grid;
     place-items: center;
     box-sizing: border-box;
-    min-height: 100dvh;
+    min-height: var(--wk-screen-height);
     padding: var(--wk-space-screen-edge);
     background: var(--wk-color-page);
   }

@@ -8,6 +8,7 @@ import type { SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { Lab, type LabProps } from './Lab.tsx';
 import type { MotionInput } from './Motion.tsx';
 import { strings } from './strings.ts';
+import { strings as controls } from '../../../core/strings/shared/controls.ts';
 
 afterEach(() => {
   cleanup();
@@ -16,11 +17,12 @@ afterEach(() => {
 
 function open(topic: string, band: LabProps['band'] = 'band-3-5', motionInput?: MotionInput) {
   const speak = vi.fn<(handle: SpokenHandle) => void>();
+  const speakLabel = vi.fn<(handle: SpokenHandle) => void>();
   const clock = kitScheduler.pin(0);
-  const props = { topic, band, muted: false, speak, motionInput };
+  const props = { topic, band, muted: false, speak, speakLabel, motionInput };
   const view = render(<Lab {...props} />);
   act(() => clock.advance(0));
-  return { ...view, props, speak, clock, advance: (ms: number) => act(() => clock.advance(ms)) };
+  return { ...view, props, speak, speakLabel, clock, advance: (ms: number) => act(() => clock.advance(ms)) };
 }
 
 const bee = () => screen.getByRole('img', { name: strings.bee.text }).parentElement;
@@ -36,11 +38,12 @@ describe('field guide labs', () => {
   it('starts after the host clears the previous lesson speech and cancels on rapid exit', () => {
     const clock = kitScheduler.pin(0);
     const speech: SpokenHandle[] = [];
+    const speak = (handle: SpokenHandle) => speech.push(handle);
     function Host() {
       useEffect(() => {
         speech.length = 0;
       }, []);
-      return <Lab band='band-3-5' topic='coding' speak={(handle) => speech.push(handle)} muted={false} />;
+      return <Lab band='band-3-5' topic='coding' speak={speak} speakLabel={speak} muted={false} />;
     }
     const view = render(<Host />);
     act(() => clock.advance(0));
@@ -58,10 +61,10 @@ describe('field guide labs', () => {
     rerender(<Lab {...props} speak={replacement} />);
     flushSpeech();
     expect(replacement).not.toHaveBeenCalled();
-    click(strings.replay);
+    click(controls.replay);
     expect(replacement).toHaveBeenCalledWith(strings.coding);
     rerender(<Lab {...props} topic='time' muted />);
-    click(strings.replay);
+    click(controls.replay);
     expect(speak).toHaveBeenCalledTimes(1);
     rerender(<Lab {...props} topic='time' />);
     flushSpeech();
@@ -281,7 +284,7 @@ describe('field guide labs', () => {
   });
 
   it('speaks Time controls on focus and deduplicates pointermove followed by focus', () => {
-    const { speak } = open('time', 'band-9-12');
+    const { speakLabel: speak } = open('time', 'band-9-12');
     speak.mockClear();
     const half = button(strings.half);
     fireEvent.pointerMove(half, { pointerType: 'mouse' });
@@ -302,8 +305,23 @@ describe('field guide labs', () => {
     expect(speak).toHaveBeenLastCalledWith(strings.reset);
   });
 
+  it('names a tapped control for a finger, and does not repeat the name for a mouse click', () => {
+    const { speakLabel } = open('time', 'band-9-12');
+    speakLabel.mockClear();
+    const half = button(strings.half);
+    fireEvent.pointerMove(half, { pointerType: 'touch' });
+    expect(speakLabel).not.toHaveBeenCalled();
+    fireEvent.click(half);
+    expect(speakLabel.mock.calls).toEqual([[strings.half]]);
+
+    const quarter = button(strings.quarter);
+    fireEvent.pointerMove(quarter, { pointerType: 'mouse' });
+    fireEvent.click(quarter);
+    expect(speakLabel.mock.calls).toEqual([[strings.half], [strings.quarter]]);
+  });
+
   it('speaks Coding controls on focus/hover and keeps keyboard carry blur working', () => {
-    const { speak } = open('coding', 'band-6-8');
+    const { speakLabel: speak } = open('coding', 'band-6-8');
     speak.mockClear();
     const right = button(strings.right);
     fireEvent.pointerMove(right, { pointerType: 'mouse' });
@@ -329,39 +347,39 @@ describe('field guide labs', () => {
 
   it('speaks Motion and Music controls on focus/hover and stays silent when muted', () => {
     const motion = open('motion', 'band-9-12');
-    motion.speak.mockClear();
+    motion.speakLabel.mockClear();
     const clap = button(strings.clap);
     fireEvent.pointerMove(clap, { pointerType: 'mouse' });
     fireEvent.focus(clap);
-    expect(motion.speak).toHaveBeenCalledTimes(1);
-    expect(motion.speak).toHaveBeenLastCalledWith(strings.clap);
+    expect(motion.speakLabel).toHaveBeenCalledTimes(1);
+    expect(motion.speakLabel).toHaveBeenLastCalledWith(strings.clap);
     fireEvent.focus(button(strings.pointLeft));
-    expect(motion.speak).toHaveBeenLastCalledWith(strings.pointLeft);
+    expect(motion.speakLabel).toHaveBeenLastCalledWith(strings.pointLeft);
     fireEvent.focus(button(strings.pointRight));
-    expect(motion.speak).toHaveBeenLastCalledWith(strings.pointRight);
+    expect(motion.speakLabel).toHaveBeenLastCalledWith(strings.pointRight);
     fireEvent.focus(button(strings.pointUp));
-    expect(motion.speak).toHaveBeenLastCalledWith(strings.pointUp);
+    expect(motion.speakLabel).toHaveBeenLastCalledWith(strings.pointUp);
     motion.unmount();
 
     const music = open('music', 'band-3-5');
-    music.speak.mockClear();
+    music.speakLabel.mockClear();
     const rhythm = button(strings.rhythm);
     fireEvent.pointerMove(rhythm, { pointerType: 'mouse' });
     fireEvent.focus(rhythm);
-    expect(music.speak).toHaveBeenCalledTimes(1);
-    expect(music.speak).toHaveBeenLastCalledWith(strings.rhythm);
+    expect(music.speakLabel).toHaveBeenCalledTimes(1);
+    expect(music.speakLabel).toHaveBeenLastCalledWith(strings.rhythm);
     fireEvent.focus(button(strings.melody));
-    expect(music.speak).toHaveBeenLastCalledWith(strings.melody);
+    expect(music.speakLabel).toHaveBeenLastCalledWith(strings.melody);
     fireEvent.focus(button(strings.play));
-    expect(music.speak).toHaveBeenLastCalledWith(strings.play);
+    expect(music.speakLabel).toHaveBeenLastCalledWith(strings.play);
     fireEvent.focus(screen.getByRole('button', { name: `${strings.beat.text} 1 ${strings.drum.text}` }));
-    expect(music.speak).toHaveBeenLastCalledWith(strings.drum);
+    expect(music.speakLabel).toHaveBeenLastCalledWith(strings.drum);
     fireEvent.focus(screen.getByRole('button', { name: `${strings.beat.text} 2 ${strings.rest.text}` }));
-    expect(music.speak).toHaveBeenLastCalledWith(strings.rest);
+    expect(music.speakLabel).toHaveBeenLastCalledWith(strings.rest);
 
     music.rerender(<Lab {...music.props} muted />);
-    music.speak.mockClear();
+    music.speakLabel.mockClear();
     fireEvent.focus(button(strings.melody));
-    expect(music.speak).not.toHaveBeenCalled();
+    expect(music.speakLabel).not.toHaveBeenCalled();
   });
 });

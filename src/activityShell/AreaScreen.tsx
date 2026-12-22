@@ -8,6 +8,7 @@ import { Screen } from '../components/ui/Screen.tsx';
 import { Tile } from '../components/ui/Tile.tsx';
 import { activitiesFor } from '../registry/activities.ts';
 import { activityIconUrl } from './activityIcon.ts';
+import { lastTile, rememberTile } from './lastTile.ts';
 import './activityShell.css';
 import './place.css';
 import { HOME_PATH, START_PATH } from '../app/paths.ts';
@@ -18,6 +19,8 @@ import { playedLately } from './playedLately.ts';
 import { ExitControl, InstructionControl, MuteControl } from './ShellControls.tsx';
 import { strings } from './strings.ts';
 import { useSpokenLabel } from './useSpokenLabel.ts';
+import { ScreenHeading } from '../components/ui/ScreenHeading.tsx';
+import { strings as controls } from '../core/strings/shared/controls.ts';
 
 /**
  * `/area/$areaId`: the activities of one area that serve the active profile's band, as big
@@ -55,9 +58,9 @@ function Area({ area }: { area: AreaId }) {
     return [strings[area], activities.length === 0 ? strings.nothingHereYet : choose];
   }, [area, activities, band]);
 
-  // Spoken on arrival; the replay control repeats it.
+  // Spoken on arrival; the replay control repeats it. The heading shows the area's name already.
   useEffect(() => {
-    void audio.speakSequence(prompt);
+    void audio.speakSequence(prompt, { caption: prompt.slice(1) });
     return () => audio.cancelSpeech();
   }, [audio, prompt]);
 
@@ -67,21 +70,25 @@ function Area({ area }: { area: AreaId }) {
   };
   const open = (activityId: string) => {
     remember(activityId);
+    rememberTile(area, activityId);
     void navigate({ to: ACTIVITY_PATH(activityId) });
   };
 
   return (
     <div className='wk-area-screen wk-place' data-area={area}>
       <Screen
-        exit={<ExitControl to={HOME_PATH} label={strings.exitToMeadow} />}
+        exit={<ExitControl to={HOME_PATH} label={controls.backToMeadow} />}
         // The heading already shows the area's name, so the line shows only what to do.
         instruction={
-          <InstructionControl instruction={prompt.slice(1)} onReplay={() => void audio.speakSequence(prompt)} />
+          <InstructionControl
+            instruction={prompt.slice(1)}
+            onReplay={() => void audio.speakSequence(prompt, { caption: prompt.slice(1) })}
+          />
         }
         end={<MuteControl />}
       >
         <div className='wk-area'>
-          <h1 className='wk-area-title wk-reading-text'>{t(strings[area])}</h1>
+          <ScreenHeading className='wk-area-title wk-reading-text'>{t(strings[area])}</ScreenHeading>
           {lately.length > 0 && (
             <ul className='wk-lately' aria-label={t(strings.playedLately)}>
               {lately.map((activity) => (
@@ -97,7 +104,7 @@ function Area({ area }: { area: AreaId }) {
               onAnchorChange={remember}
               items={activities.map((activity) => ({
                 key: activity.id,
-                content: <ActivityTile activity={activity} onOpen={open} />,
+                content: <ActivityTile area={area} activity={activity} onOpen={open} />,
               }))}
             />
           )}
@@ -112,13 +119,19 @@ interface TileProps {
   onOpen: (activityId: string) => void;
 }
 
-function ActivityTile({ activity, onOpen }: TileProps) {
+// Runs after the heading takes focus, being later on the screen.
+function focusTile(tile: HTMLButtonElement | null): void {
+  tile?.focus();
+}
+
+function ActivityTile({ area, activity, onOpen }: TileProps & { area: AreaId }) {
   const spoken = useSpokenLabel(activity.title);
   return (
     <Tile
       picture={activityIconUrl(activity.icon)}
       label={t(activity.title)}
       data-activity-tile={activity.id}
+      ref={lastTile(area) === activity.id ? focusTile : undefined}
       onClick={() => onOpen(activity.id)}
       {...spoken}
     />
