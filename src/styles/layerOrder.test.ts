@@ -109,6 +109,8 @@ const ALLOWED_COMPONENT_OUTLINES = new Map<string, ReadonlySet<string>>([
   ['app/shell/shell.css', new Set(['.wk-setup-heading:focus'])],
   ['app/parent-corner/parentCorner.css', new Set(['.wk-parent-title:focus'])],
   ['features/robot-painter/screen/robotPainter.css', new Set(['.rp-choices:focus'])],
+  // A hint around a row of keys. The row itself never takes focus; its keys do.
+  ['features/computer-skills/shared/screenKeyboard.css', new Set(['.screen-keys-row[data-row-hint]'])],
   // The window, not the title or grip, shows the lift of a carried item on the toy desktop.
   [
     'features/toy-desktop/desktop/toyDesktop.css',
