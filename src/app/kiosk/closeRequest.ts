@@ -15,6 +15,8 @@ const NOTHING: Cancel = () => undefined;
 
 export interface QuitFlowOptions {
   readonly window: Pick<WindowControl, 'acknowledgeCloseRequest' | 'quit'>;
+  /** Whether the app can close itself. A browser tab cannot: only the person at it closes it. */
+  readonly canQuit: boolean;
   readonly askParent: RequestParentGate;
   /** Work screens hold, such as an unsaved picture. */
   readonly work: QuitWorkRegistry;
@@ -79,8 +81,16 @@ export function createQuitFlow(options: QuitFlowOptions): QuitFlow {
           stoppedOnce = true;
           return false;
         }
+        // The work is saved. A tab the adult chose to keep stays, and holds its unload again.
+        if (!options.canQuit) return false;
         quitting = true;
-        await options.window.quit();
+        try {
+          await options.window.quit();
+        } catch (error) {
+          // Still open, so later work needs the unload held again.
+          quitting = false;
+          throw error;
+        }
         return true;
       } finally {
         running = null;

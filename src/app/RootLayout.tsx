@@ -15,8 +15,9 @@ export default function RootLayout() {
       <ParentGateProvider>
         <QuitGuard>
           <PlayTracker />
-          <SessionLimitGuard />
-          <Outlet />
+          <SessionLimitGuard>
+            <Outlet />
+          </SessionLimitGuard>
           <CaptionLine />
         </QuitGuard>
       </ParentGateProvider>
