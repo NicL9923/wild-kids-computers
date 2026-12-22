@@ -54,6 +54,7 @@ export default function SpaceAndEnterActivity({ level, kit }: ActivityProps<Jump
   const [pressedKey, setPressedKey] = useState<string | null>(null);
   const critter = useRef<HTMLDivElement>(null);
   const announced = useRef<{ stop: number; handle: typeof strings.pressSpace } | null>(null);
+  const macOpened = useRef(false);
   const missed = useRef(0);
   const wrongCount = useRef(0);
   const lastFrame = useRef<number | null>(null);
@@ -79,12 +80,13 @@ export default function SpaceAndEnterActivity({ level, kit }: ActivityProps<Jump
     return () => cancel?.();
   }, [kit, level]);
 
-  // On macOS, replace the shell's default Enter opening instruction with Return wording.
+  // On macOS, replace the shell's default Enter opening instruction with Return wording,
+  // even when the critter starts inside the first stop's acceptance window.
   useEffect(() => {
-    if (os === 'mac' && walk.stop === 0 && !near && announced.current === null) {
-      kit.setInstruction(strings.instructionMac);
-    }
-  }, [kit, near, os, walk.stop]);
+    if (os !== 'mac' || macOpened.current || walk.stop !== 0) return;
+    macOpened.current = true;
+    kit.setInstruction(strings.instructionMac);
+  }, [kit, os, walk.stop]);
 
   // Says what to do as the critter comes near each stop. The first stop's words are already in
   // the round's opening instruction, so they only become the replay.

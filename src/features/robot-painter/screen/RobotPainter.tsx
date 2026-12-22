@@ -312,6 +312,9 @@ export function RobotPainter({ mode, band, kit }: RobotPainterProps) {
   const stay = () => {
     setSolved(false);
     setVisualHints(null);
+    if (layout === 'direct') {
+      setEditor(clearProgram(editor, puzzle?.startingProgram ?? EMPTY_PROGRAM));
+    }
     runner.reset();
   };
 

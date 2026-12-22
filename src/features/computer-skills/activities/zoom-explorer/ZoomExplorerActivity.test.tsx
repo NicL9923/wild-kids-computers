@@ -23,7 +23,9 @@ function press(init: KeyboardEventInit) {
 }
 
 describe('zoom explorer', () => {
-  it('zooms with plain, Ctrl, and Cmd plus/minus shortcuts and ignores Alt', () => {
+  // Plain +/- keys work in both Electron and browser builds; Ctrl/Cmd +/- applies to the browser
+  // build because Electron's before-input-event zoom guard intercepts those chords to protect windowFit.
+  it('zooms with plain +/- and browser Ctrl/Cmd +/- shortcuts while ignoring Alt', () => {
     const { stage } = show();
     expect(stage.dataset.zoomStep).toBe('0');
 

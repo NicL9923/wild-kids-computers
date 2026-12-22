@@ -544,3 +544,34 @@ describe('active effect preview in the options bar', { timeout: 20_000 }, () => 
     await waitFor(() => expect(readChooseEffectPixels()).not.toEqual(initialPixels));
   });
 });
+
+describe('sticky pen speech and replay', { timeout: 20_000 }, () => {
+  it('speaks penDown when entering sticky mode and on replay, but not during ordinary dragging', async () => {
+    const shell = await renderShell(PAINT_STUDIO_PATH, { documents: savedProfiles([fox], fox.id) });
+    const canvas = await screen.findByRole('application', { name: strings.canvas.text });
+    await waitFor(() => expect(canvas.getAttribute('aria-busy')).toBe('false'));
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 800, 500));
+
+    // Ordinary press-drag-release must not speak penDown.
+    fireEvent.pointerDown(canvas, { button: 0, clientX: 50, clientY: 50, pointerId: 1, pointerType: 'mouse' });
+    fireEvent.pointerMove(canvas, { buttons: 1, clientX: 120, clientY: 50, pointerId: 1, pointerType: 'mouse' });
+    fireEvent.pointerUp(canvas, { button: 0, clientX: 120, clientY: 50, pointerId: 1, pointerType: 'mouse' });
+    expect(shell.spoken()).not.toContain(strings.penDown.id);
+
+    // Click without dragging enters sticky mode and speaks penDown.
+    fireEvent.pointerDown(canvas, { button: 0, clientX: 200, clientY: 200, pointerId: 2, pointerType: 'mouse' });
+    fireEvent.pointerUp(canvas, { button: 0, clientX: 200, clientY: 200, pointerId: 2, pointerType: 'mouse' });
+    expect(shell.spoken().filter((id) => id === strings.penDown.id)).toHaveLength(1);
+
+    // Replay reflects sticky mode while active.
+    fireEvent.click(screen.getByRole('button', { name: strings.replay.text }));
+    expect(shell.spoken().filter((id) => id === strings.penDown.id)).toHaveLength(2);
+
+    // Clicking again lifts the pen so Replay returns to the main instruction.
+    fireEvent.pointerDown(canvas, { button: 0, clientX: 240, clientY: 200, pointerId: 3, pointerType: 'mouse' });
+    fireEvent.pointerUp(canvas, { button: 0, clientX: 240, clientY: 200, pointerId: 3, pointerType: 'mouse' });
+    const before = shell.spoken().filter((id) => id === strings.instruction.id).length;
+    fireEvent.click(screen.getByRole('button', { name: strings.replay.text }));
+    expect(shell.spoken().filter((id) => id === strings.instruction.id).length).toBe(before + 1);
+  });
+});

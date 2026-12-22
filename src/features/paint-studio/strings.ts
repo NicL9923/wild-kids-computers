@@ -13,7 +13,7 @@ export const strings = defineStrings('paint-studio', {
     text: 'Move the paint cursor with the arrow keys. Press Enter to paint or to put something down.',
     silent: 'decorative',
   },
-  penDown: { text: 'Painting now. Click again to stop.', silent: 'decorative' },
+  penDown: { text: 'Painting now. Click again to stop.' },
 
   // The top bar
   exit: { text: 'Back to the meadow' },

@@ -42,6 +42,27 @@ describe('every string catalog', () => {
     expect(spokenStrings.every((handle) => handle.kind === 'spoken')).toBe(true);
   });
 
+  it('keeps identical spoken display text consistent across catalogs', () => {
+    const byText = new Map<string, { id: string; speech: string }[]>();
+    for (const handle of spokenStrings) {
+      // Letter sounds intentionally speak isolated phonemes (/bə/, /ˈæ/) rather than the letter name.
+      if (handle.namespace === 'letter-sounds') continue;
+      const key = handle.text.trim().toLowerCase();
+      const list = byText.get(key) ?? [];
+      list.push({ id: handle.id, speech: handle.speech });
+      byText.set(key, list);
+    }
+    const conflicts: string[] = [];
+    for (const [text, list] of byText) {
+      const speeches = new Set(list.map((entry) => entry.speech.trim().toLowerCase().replace(/\.$/, '')));
+      if (speeches.size > 1) {
+        const detail = list.map((entry) => `${entry.id}=${JSON.stringify(entry.speech)}`).join(', ');
+        conflicts.push(`"${text}": ${detail}`);
+      }
+    }
+    expect(conflicts).toEqual([]);
+  });
+
   it('discovers every non-test source file that calls defineStrings', () => {
     const root = process.cwd();
     const discovered = new Set(catalogs.map((catalog) => catalog.path));

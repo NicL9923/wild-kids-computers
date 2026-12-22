@@ -25,6 +25,7 @@ export const FIELD_GUIDE_GLYPHS = [
   'trend-up',
   'trend-down',
   'clock-2-30',
+  'clock-3-00',
   'clock-3-30',
   'organ-brain',
   'organ-lungs',

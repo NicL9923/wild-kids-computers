@@ -17,6 +17,7 @@ import { draft as d } from '../engine/program.ts';
 import type { Puzzle } from '../engine/puzzle.ts';
 import { buildProgram } from '../engine/validate.ts';
 import pickTheArrow from '../puzzles/tier-1/pickTheArrow.ts';
+import firstStep from '../puzzles/tier-1/firstStep.ts';
 import keepGoing from '../puzzles/tier-1/keepGoing.ts';
 import planTwoSteps from '../puzzles/tier-1/planTwoSteps.ts';
 import fixTheSlide from '../puzzles/tier-2/fixTheSlide.ts';
@@ -309,5 +310,21 @@ describe('robot free draw and the session length', () => {
     );
     expect(spoken).not.toContain(strings.hintNothingDrawn.id);
     expect(spoken).toContain(strings.hintNoArrows.id);
+  });
+
+  it('clears the direct program on Stay so pressing an arrow again starts from the beginning', async () => {
+    const { view } = await renderScreen({ kind: 'puzzle', puzzle: firstStep }, 'band-3-5');
+    const { container } = view;
+    fireEvent.click(pick(container, '[data-arrow="right"]'));
+    expect(pick(container, '.rp-screen').getAttribute('data-solved')).toBe('true');
+    expect(pick(container, '.rp-paper').getAttribute('data-robot-x')).toBe('2.000');
+
+    fireEvent.click(pick(container, '[data-choice="stay"]'));
+    expect(pick(container, '.rp-screen').getAttribute('data-solved')).toBe('false');
+    expect(pick(container, '.rp-paper').getAttribute('data-robot-x')).toBe('1.000');
+
+    fireEvent.click(pick(container, '[data-arrow="right"]'));
+    expect(pick(container, '.rp-paper').getAttribute('data-robot-x')).toBe('2.000');
+    expect(pick(container, '.rp-screen').getAttribute('data-solved')).toBe('true');
   });
 });

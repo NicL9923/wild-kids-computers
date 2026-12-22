@@ -228,6 +228,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
   /** The newest save failed. The picture stays, and the screen says so. */
   const [saveFailed, setSaveFailed] = useState(false);
   const [penIsDown, setPenIsDown] = useState(false);
+  const [penIsSticky, setPenIsSticky] = useState(false);
   const [text, setText] = useState<{ at: ToolPoint; content: string } | null>(null);
   const [font, setFont] = useState<GlyphTable | null>(null);
   const strokeSessionRef = useRef<StrokeSession | null>(null);
@@ -238,6 +239,13 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
   const effects = useMemo(() => effectsFor(band), [band]);
 
   const say = useCallback((handle: SpokenHandle) => void audio.speak(handle), [audio]);
+  const handleStickyChange = useCallback(
+    (sticky: boolean) => {
+      setPenIsSticky(sticky);
+      if (sticky) say(strings.penDown);
+    },
+    [say],
+  );
   const acquireLock = useCallback(
     (reason: LockReason): (() => void) => {
       const counts = locksRef.current;
@@ -1071,7 +1079,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
           <IconButton
             label={t(strings.replay)}
             icon={<InterfaceIcon name='replay' />}
-            onClick={() => say(strings.instruction)}
+            onClick={() => say(penIsSticky ? strings.penDown : strings.instruction)}
           />
         }
         end={
@@ -1125,6 +1133,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
                 scope={scope}
                 busy={locked || !ready}
                 onPenChange={setPenIsDown}
+                onStickyChange={handleStickyChange}
                 handleRef={canvasRef}
                 overlay={
                   <>

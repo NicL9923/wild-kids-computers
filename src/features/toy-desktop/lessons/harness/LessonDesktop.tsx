@@ -86,6 +86,9 @@ export function LessonDesktop({ level, band, kit, steps, backdrop }: LessonDeskt
           case 'restore':
             // What the step needs is back, and the child hears the step again. Nothing counts.
             replace(result.progress.start);
+            if (result.progress.hinted) {
+              setHighlight(stepsNow[result.progress.step]?.hint?.(result.progress.start) ?? null);
+            }
             if (before?.instruction !== undefined) kitNow.setInstruction(before.instruction);
             return;
           case 'wrong': {
@@ -94,10 +97,15 @@ export function LessonDesktop({ level, band, kit, steps, backdrop }: LessonDeskt
             if (result.hint !== null) {
               setHighlight(result.hint);
               kitNow.hint(feedback.hereItIs);
+            } else if (result.progress.hinted) {
+              setHighlight(stepsNow[result.progress.step]?.hint?.(transition.state) ?? null);
             }
             return;
           }
           default:
+            if (result.progress.hinted) {
+              setHighlight(stepsNow[result.progress.step]?.hint?.(transition.state) ?? null);
+            }
             return;
         }
       }),

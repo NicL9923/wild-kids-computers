@@ -117,8 +117,9 @@
 }
 
 .flowers-choice[data-hint='true'] {
-  outline: calc(var(--wk-focus-width) * 1.5) solid var(--wk-color-accent);
-  outline-offset: var(--wk-focus-offset);
+  border-width: calc(var(--wk-border-width) * 3);
+  border-color: var(--wk-color-primary);
+  background: var(--wk-color-selected);
   animation: flowers-hint calc(var(--wk-duration-calm) * 2) var(--wk-ease-in-out) 4 alternate;
 }
 

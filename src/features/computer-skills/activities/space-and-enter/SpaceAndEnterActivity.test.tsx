@@ -108,4 +108,27 @@ describe('space and enter when keys come faster than the screen draws', () => {
       fake.calls.filter((call) => call.call === 'instruction' && call.ids[0] === strings.instructionMac.id),
     ).toHaveLength(1);
   });
+
+  it('still sets Return opening instruction on macOS when the first stop starts inside the acceptance window', async () => {
+    mockOs = 'mac';
+    const immediateGateLevel: JumpLevel = {
+      critter: 'frog',
+      walk: 'keeps-walking',
+      speed: 220,
+      stops: [
+        { id: 'stop-0', kind: 'gate', thing: null, x: 130 },
+        { id: 'stop-1', kind: 'home', thing: null, x: 400 },
+      ],
+    };
+    const fake = createFakeKit();
+    render(<SpaceAndEnterActivity level={immediateGateLevel} band='band-6-8' kit={fake.kit} />);
+    await waitFor(() => expect(fake.calls).toContainEqual({ call: 'instruction', ids: [strings.instructionMac.id] }));
+    await waitFor(() =>
+      expect(fake.calls).toContainEqual({
+        call: 'instruction',
+        ids: [strings.pressEnterGateMac.id],
+        speak: false,
+      }),
+    );
+  });
 });

@@ -190,6 +190,8 @@ function renderGlyph(id: FieldGuideGlyphId, className?: string): ReactNode {
       );
     case 'clock-2-30':
       return <ClockGlyph hour={2} minute={30} className={className} />;
+    case 'clock-3-00':
+      return <ClockGlyph hour={3} minute={0} className={className} />;
     case 'clock-3-30':
       return <ClockGlyph hour={3} minute={30} className={className} />;
     case 'organ-lungs':

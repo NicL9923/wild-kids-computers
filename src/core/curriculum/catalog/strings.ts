@@ -673,6 +673,7 @@ export const topics = catalogSchema.parse([
         id: 'hour-band-3-5',
         band: 'band-3-5',
         title: "Three o'clock",
+        demoIcon: 'clock-3-00',
         demo: "The long hand is at twelve. The short hand is at three. It is three o'clock.",
         question: 'Where is the short hand?',
         choices: [
