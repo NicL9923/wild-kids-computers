@@ -31,6 +31,9 @@ describe('wordsMatch', () => {
     ['Circus tent', 'circustent'],
     ['b', 'Bee.'],
     ['apple', 'apple, apple, apple'],
+    ['b', 'Bee, bee, bee.'],
+    ['Knock knock', 'Knock, knock!'],
+    ['nine one one', '9-1-1'],
   ])('treats %j and %j as the same words', (expected, heard) => {
     expect(wordsMatch(expected, heard)).toBe(true);
   });
@@ -43,6 +46,12 @@ describe('wordsMatch', () => {
     ['with', 'Whiz.'],
     ['I see a bee.', 'I see a bee. Now.'],
     ['one', ''],
+    ['Knock knock', 'Knock.'],
+    ['Call nine one one.', 'Call nine one.'],
+    ['Call nine one one.', 'Call 9 1.'],
+    ['or one one two', 'or one two'],
+    ['Tap, tap, tap.', 'Tap, tap.'],
+    ['Knock knock', 'Knock knock knock.'],
   ])('finds the lost or wrong word between %j and %j', (expected, heard) => {
     expect(wordsMatch(expected, heard)).toBe(false);
   });
@@ -80,6 +89,20 @@ describe('suspectsIn', () => {
     expect(suspectsIn(clips, 'Look again. Uh I see a bee. Volleyball.')).toEqual([0, 1]);
   });
 
+  // The heard word could be either clip's, so a silent or cut clip must not hide behind the other.
+  it.each([
+    [['find the', 'the dog'], 'find the dog'],
+    [['I see a bee.', 'bee'], 'I see a bee.'],
+    [['tap', 'tap'], 'tap'],
+    [['the dog', 'dog runs'], 'the dog runs'],
+  ])('blames both clips of %j when the word they share is heard once', (shared, heard) => {
+    expect(suspectsIn(shared, heard)).toEqual([0, 1]);
+  });
+
+  it('blames a clip that lost a repeated word', () => {
+    expect(suspectsIn(['Look again.', 'Knock knock'], 'Look again. Knock.')).toEqual([1]);
+  });
+
   it('blames every clip the recognizer missed altogether', () => {
     expect(suspectsIn(clips, 'Look again.')).toEqual([1, 2]);
   });
@@ -109,6 +132,18 @@ describe('soundMatches', () => {
     ['b', 'ʔ b a', true],
     ['m', 'n aː', false],
     ['s', '', false],
+    ['x', 'k s a', true],
+    ['x', 'ʔ kh s aː', true],
+    ['x', 'k a', false],
+    ['x', 'kh ɑ5', false],
+    ['x', 'k', false],
+    ['x', 's a5', false],
+    ['q', 'k w', true],
+    ['q', 'k w ə', true],
+    ['q', 'k ə', false],
+    ['q', 'k a', false],
+    ['q', 'w a', false],
+    ['c', 'k a', true],
   ])('judges letter %s heard as %j', (letter, heard, expected) => {
     expect(soundMatches(letter, heard)).toBe(expected);
   });

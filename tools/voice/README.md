@@ -22,7 +22,7 @@ npm run check:voice      # every spoken string has a clip, and no clip is stale
 
 `voice:generate` first runs a Vitest task that reads the string registry and writes the spoken list to `node_modules/.cache/wkc-voice/spoken.json`. The generator then reads that list with plain Node.
 
-A clip reaches `assets/voice/en/` only after a recognizer hears all of its words. A clip that fails is made again with the next lead-in. One that still fails stays in `node_modules/.cache/wkc-voice/staging/`, is listed with what was heard, and the run exits with an error. Clips are made in groups of 24, so running the command again after an interruption or a failure makes only what is still missing.
+A clip reaches `assets/voice/en/` only after a recognizer hears all of its words. A clip that fails is made again with the next lead-in. One that still fails stays in `node_modules/.cache/wkc-voice/staging/`, is listed with what was heard, and the run exits with an error. The sound "a" is made first and alone, because the held consonants are checked next to it. Clips are made in groups of 24, so running the command again after an interruption or a failure makes only what is still missing.
 
 - `npm run voice:generate -- --redo <clip names or string ids>` makes those clips again. Each old clip is replaced only if the new one passes.
 - `npm run voice:generate -- --prune` also deletes clips that no string uses.
@@ -50,6 +50,7 @@ A speech wrapped in slashes, such as `/bə/`, is read as Kokoro phonemes.
 
 - A held sound (f, l, m, n, r, s, v, z) is taken from a word-like utterance. `sustain.ts` lengthens a short steady stretch of it to 700 ms. Z mixes the hiss of s with a voiced hum. X is a k burst and then the hiss.
 - The phoneme recognizer hears a held sound run straight into the vowel "a", because alone or before a silence it cannot name most consonants.
+- A letter clip passes when the first sound heard is the letter's. Q must be heard as k then w, and x as k then s.
 - A stop keeps only the first 90 to 120 ms of its vowel.
 - `heldSound.ts` fails a held clip whose level or color changes the way a vowel after it would.
 
@@ -63,7 +64,7 @@ npm run voice:round-trip -- --only a,b    # these clip names or string ids
 npm run voice:round-trip -- --no-cache    # hear again what already passed
 ```
 
-The round trip joins clips into 27-second windows for Whisper large-v3-turbo, then hears alone each clip whose words did not all come through. A wav2vec2 phoneme recognizer checks the letter sounds. It writes [docs/voice-round-trip.md](../../docs/voice-round-trip.md) and exits with an error for a difference that is not in `accepted.json`, or for a missing clip. A clip that passed is not heard again until its bytes or its text change. A clip at the edge of what the recognizer can do may pass among its neighbors and differ alone, so a fresh machine or new strings can bring one up. Judge it as above.
+The round trip joins clips into 27-second windows for Whisper large-v3-turbo, then hears alone each clip whose words did not all come through. A wav2vec2 phoneme recognizer checks the letter sounds. It writes [docs/voice-round-trip.md](../../docs/voice-round-trip.md) and exits with an error for a difference that is not in `accepted.json`, or for a missing clip. A clip that passed is not heard again until its bytes, its expected words, or the checking rules (`transcripts.ts`, `verify.ts`, `transcribe.py`) change. A clip at the edge of what the recognizer can do may pass among its neighbors and differ alone, so a fresh machine or new strings can bring one up. Judge it as above.
 
 ## Audit the cut
 
