@@ -1,5 +1,5 @@
 /*
- * The line fills the width of the board at a fixed 5:1 shape, with labels under the marks. In a
+ * The number lines of the math activities. The line fills the width of the board at a fixed 5:1 shape, with labels under the marks. In a
  * place round each unlabeled mark is a tall button as wide as the gap between marks.
  */
 
@@ -105,6 +105,12 @@
   font-size: var(--line-text);
   font-weight: var(--wk-font-weight-bold);
   line-height: 1;
+}
+
+/* The arrow that points at the mark to name. */
+.line-art .line-pointer {
+  fill: var(--wk-color-primary);
+  stroke: none;
 }
 
 /* The mark an explanation is counting. */
