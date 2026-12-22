@@ -18,6 +18,6 @@ export default defineActivity<FirefliesLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [strings.instruction],
+  spoken: [strings.instruction, strings.tapInstruction],
   load: () => import('./CatchTheFirefliesActivity.tsx'),
 });

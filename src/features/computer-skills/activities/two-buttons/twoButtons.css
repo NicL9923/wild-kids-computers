@@ -102,6 +102,24 @@
   fill: var(--wk-color-accent);
 }
 
+.buttons-ring {
+  fill: none;
+  stroke: var(--wk-color-text-muted);
+  stroke-width: 4;
+}
+
+/* Touch and hold: a thick ring in the accent color, so it differs from a tap in shape and color. */
+.buttons-ring[data-gesture='right'] {
+  fill: var(--wk-color-accent);
+  stroke: var(--wk-color-text);
+  stroke-width: 8;
+}
+
+.buttons-finger-tip {
+  flex: none;
+  width: calc(var(--wk-target-min) * 0.6);
+}
+
 .buttons-mouse-wheel {
   fill: var(--wk-color-text-muted);
 }
@@ -124,6 +142,11 @@
   background: var(--wk-color-surface);
   box-shadow: 0 var(--wk-press-depth) 0 var(--wk-color-primary-base);
   cursor: pointer;
+  /* Touch and hold is an answer here: no callout, no text selection, no scroll. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   animation: buttons-arrive var(--wk-duration-base) var(--wk-ease-out);
 }
 

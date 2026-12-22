@@ -42,3 +42,55 @@ describe('follow the trail when the pointer moves faster than the screen draws',
     ]);
   });
 });
+
+describe('follow the trail with a finger', () => {
+  it('keeps walking with the first finger when a second one lands elsewhere', () => {
+    const { fake, field } = show();
+    const finger = (pointerId: number, at: { x: number; y: number }) =>
+      fireEvent.pointerMove(field, {
+        pointerId,
+        pointerType: 'touch',
+        isPrimary: pointerId === 1,
+        clientX: at.x,
+        clientY: at.y,
+      });
+    const length = lengthOf(LEVEL);
+    const step = LEVEL.width / 4;
+    act(() => {
+      for (let distance = 0; distance <= length + step; distance += step) {
+        finger(1, pointAt(LEVEL, Math.min(distance, length)));
+        // A resting palm or a friend's finger, off the path.
+        finger(2, { x: 0, y: 0 });
+      }
+    });
+    expect(field.dataset.arrived).toBe('true');
+    expect(fake.calls.filter((call) => call.call === 'round-complete' || call.call === 'hint')).toEqual([]);
+  });
+});
+
+describe('follow the trail when the finger lifts to rest', () => {
+  it('lets the bug wait, and counts no mistake against the child', () => {
+    const { fake, field } = show();
+    const length = lengthOf(LEVEL);
+    const step = LEVEL.width / 4;
+    act(() => {
+      let taken = 0;
+      for (let distance = 0; distance <= length + step; distance += step) {
+        const at = pointAt(LEVEL, Math.min(distance, length));
+        const event = { pointerId: 1, pointerType: 'touch', clientX: at.x, clientY: at.y };
+        fireEvent.pointerMove(field, event);
+        taken += 1;
+        if (taken % 6 === 0) {
+          fireEvent.pointerUp(field, event);
+          fireEvent.pointerLeave(field, event);
+          fireEvent.pointerDown(field, event);
+        }
+      }
+    });
+    expect(field.dataset.arrived).toBe('true');
+    act(() => fake.scheduler.advance(ARRIVE_PAUSE_MS));
+    expect(fake.calls.filter((call) => call.call === 'round-complete' || call.call === 'hint')).toEqual([
+      { call: 'round-complete', outcome: { mistakes: 0 } },
+    ]);
+  });
+});

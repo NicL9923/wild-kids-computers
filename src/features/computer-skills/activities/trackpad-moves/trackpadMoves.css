@@ -33,6 +33,11 @@
   box-sizing: border-box;
   overflow: auto;
   overscroll-behavior: contain;
+  /* A finger swipes the scene; nothing zooms or gets selected. */
+  touch-action: pan-x pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   /* An outline, not a border, so each screen of the scene is exactly the window's size. */
   outline: var(--wk-border-width) solid var(--wk-color-primary-base);
   border-radius: var(--wk-radius-card);

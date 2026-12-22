@@ -18,6 +18,6 @@ export default defineActivity<TrailLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [strings.instruction, strings.findTheBug],
+  spoken: [strings.instruction, strings.findTheBug, strings.slideInstruction, strings.putOnBug],
   load: () => import('./FollowTheTrailActivity.tsx'),
 });

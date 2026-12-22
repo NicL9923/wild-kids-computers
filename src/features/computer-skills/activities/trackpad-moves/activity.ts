@@ -25,6 +25,11 @@ export default defineActivity<TrackpadLevel>({
     strings.scrollRight,
     strings.scrollLeft,
     strings.tapIt,
+    strings.swipeUp,
+    strings.swipeDown,
+    strings.swipeRight,
+    strings.swipeLeft,
+    strings.tapFound,
   ],
   load: () => import('./TrackpadMovesActivity.tsx'),
 });

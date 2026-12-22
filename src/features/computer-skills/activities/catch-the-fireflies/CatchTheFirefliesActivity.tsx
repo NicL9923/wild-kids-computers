@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 
 import fireflyArt from '../../../../../assets/art/activities/catch-the-fireflies/firefly.svg';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
+import { useDeviceInstruction } from '../../shared/instruction.ts';
 import {
   angleAfter,
   LAST_CATCH_PAUSE_MS,
@@ -55,6 +56,7 @@ export default function CatchTheFirefliesActivity({ level, kit }: ActivityProps<
   const angles = useRef(new Map(level.fireflies.map((firefly) => [firefly.id, firefly.phase])));
   const live = useRef({ caught, slow });
   const misses = useRef(0);
+  useDeviceInstruction(kit, { mouse: [strings.instruction], touch: [strings.tapInstruction] });
   useLayoutEffect(() => {
     live.current = { caught, slow };
   });

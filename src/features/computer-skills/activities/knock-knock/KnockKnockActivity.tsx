@@ -4,6 +4,8 @@ import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import type { Cancel } from '../../../../core/activityKit/scheduler.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { emojiNames } from '../../../../core/strings/shared/index.ts';
+import { useDeviceInstruction } from '../../shared/instruction.ts';
+import { TapButton } from '../../shared/TapButton.tsx';
 import {
   DOOR_SHAPE,
   GROUND_Y,
@@ -57,8 +59,8 @@ function without(set: ReadonlySet<string>, id: string): Set<string> {
 }
 
 /**
- * A row of little houses. One click on a door knocks: the door gives a little shake and the
- * first of two dots under it fills. A second click soon after fills the second dot and opens the
+ * A row of little houses. One click or tap on a door knocks: the door gives a little shake and
+ * the first of two dots under it fills. A second one soon after fills the second dot and opens the
  * door, and the animal inside says who it is. If the second click does not come in time, the
  * dots empty again with no fuss; after a couple of single knocks the voice explains, as a hint.
  */
@@ -69,6 +71,7 @@ export default function KnockKnockActivity({ level, kit }: ActivityProps<KnockLe
   const lastClick = useRef(new Map<string, number>());
   const forget = useRef(new Map<string, Cancel>());
   const singles = useRef(0);
+  const touch = useDeviceInstruction(kit, { mouse: [strings.instruction], touch: [strings.tapInstruction] });
 
   function openDoor(door: Door, element: HTMLElement): void {
     if (opened.current.has(door.id)) return;
@@ -101,7 +104,7 @@ export default function KnockKnockActivity({ level, kit }: ActivityProps<KnockLe
         lastClick.current.delete(door.id);
         setKnocked((current) => without(current, door.id));
         singles.current += 1;
-        if (singles.current % KNOCKS_PER_HINT === 0) kit.hint(strings.twoQuick);
+        if (singles.current % KNOCKS_PER_HINT === 0) kit.hint(touch ? strings.tapTwice : strings.twoQuick);
       }, level.windowMs + 1),
     );
   }
@@ -124,8 +127,7 @@ export default function KnockKnockActivity({ level, kit }: ActivityProps<KnockLe
               }}
             >
               <HouseArt />
-              <button
-                type='button'
+              <TapButton
                 className='knock-door'
                 data-door={door.id}
                 data-open={isOpen}
@@ -136,7 +138,7 @@ export default function KnockKnockActivity({ level, kit }: ActivityProps<KnockLe
                   width: `${String((level.width / STREET.width) * 100)}cqw`,
                   aspectRatio: `1 / ${String(DOOR_SHAPE)}`,
                 }}
-                onClick={(event) => clicked(door, event.currentTarget)}
+                onTap={(element) => clicked(door, element)}
                 onDoubleClick={(event) => openDoor(door, event.currentTarget)}
               >
                 <span className='knock-inside'>
@@ -145,7 +147,7 @@ export default function KnockKnockActivity({ level, kit }: ActivityProps<KnockLe
                 <span className='knock-panel'>
                   <DoorArt paint={door.paint} />
                 </span>
-              </button>
+              </TapButton>
               <span className='knock-dots' aria-hidden='true' data-filled={isOpen ? 2 : isKnocked ? 1 : 0}>
                 <span className='knock-dot' />
                 <span className='knock-dot' />

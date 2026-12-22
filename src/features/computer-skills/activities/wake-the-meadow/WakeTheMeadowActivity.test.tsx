@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
-import { generateLevel, MEADOW, type MeadowLevel } from './level.ts';
+import { budsWokenBy, generateLevel, MEADOW, type MeadowLevel } from './level.ts';
 import WakeTheMeadowActivity from './WakeTheMeadowActivity.tsx';
 
 afterEach(cleanup);
@@ -39,5 +39,26 @@ describe('wake the meadow when the pointer moves faster than the screen draws', 
     });
     expect(board.dataset.done).toBe('true');
     expect(fake.calls.filter((call) => call.call === 'correct')).toHaveLength(1);
+  });
+});
+
+describe('wake the meadow with two fingers', () => {
+  it('wakes under each finger, and nothing along the line between them', () => {
+    const level = generateLevel(6, 1, 'band-3-5');
+    const { board, awake } = show(level);
+    const byX = level.buds.toSorted((a, b) => a.x - b.x);
+    const [first, last] = [byX[0], byX.at(-1)];
+    if (first === undefined || last === undefined) throw new Error('No buds');
+    const under = new Set([...budsWokenBy(level, first, first), ...budsWokenBy(level, last, last)]);
+    // The line between the two fingers would cross more buds than the two they rest on.
+    expect(budsWokenBy(level, first, last).length).toBeGreaterThan(under.size);
+    const touch = (pointerId: number, at: { x: number; y: number }) =>
+      fireEvent.pointerMove(board, { pointerId, pointerType: 'touch', clientX: at.x, clientY: at.y });
+    act(() => {
+      touch(1, first);
+      touch(2, last);
+      touch(1, first);
+    });
+    expect(awake()).toBe(under.size);
   });
 });

@@ -3,6 +3,8 @@ import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { emojiNames } from '../../../../core/strings/shared/index.ts';
+import { useInputKind } from '../../shared/inputKind.ts';
+import { useInstruction } from '../../shared/instruction.ts';
 import { DECOR_SIZE, LAST_TAP_MS, SCREEN, THING_SIZE, type Direction, type Find, type TrackpadLevel } from './level.ts';
 import { strings } from './strings.ts';
 import './trackpadMoves.css';
@@ -12,6 +14,14 @@ const SAY_SCROLL: Readonly<Record<Direction, typeof strings.scrollDown>> = {
   up: strings.scrollUp,
   right: strings.scrollRight,
   left: strings.scrollLeft,
+};
+
+/** The other way round for a finger, which pushes the scene: to see lower down, swipe up. */
+const SAY_SWIPE: Readonly<Record<Direction, typeof strings.swipeUp>> = {
+  down: strings.swipeUp,
+  up: strings.swipeDown,
+  right: strings.swipeLeft,
+  left: strings.swipeRight,
 };
 
 /** How much of a hidden thing must be in the window before it can be tapped. */
@@ -36,10 +46,11 @@ function directionTo(inner: DOMRect, outer: DOMRect): Direction | null {
 }
 
 /**
- * A window onto a scene several screens big. The window scrolls the usual ways: two fingers on a
- * trackpad, the mouse wheel (with Shift for sideways), its scroll bars, or the arrow keys when
+ * A window onto a scene several screens big. The window scrolls the usual ways: a finger swiping
+ * on a touch screen, two fingers on a trackpad, the mouse wheel (with Shift for sideways), its scroll bars, or the arrow keys when
  * it has focus. A hidden thing can be tapped once most of it is in view. An arrow on the
- * window's edge and a picture of the gesture show which way to go.
+ * window's edge says where to look, and a picture of the gesture shows the hand: for a finger,
+ * the swipe that goes there.
  *
  * Scroll events can come faster than the screen draws, so the scroll check reads and writes
  * whether the find was seen in a live record, and says "tap it" once.
@@ -51,10 +62,10 @@ export default function TrackpadMovesActivity({ level, kit }: ActivityProps<Trac
   const [tapped, setTapped] = useState<ReadonlySet<string>>(new Set());
   const viewport = useRef<HTMLElement>(null);
   const thing = useRef<HTMLButtonElement>(null);
-  const live = useRef<{ seen: boolean; direction: Direction | null }>({
-    seen,
-    direction: level.finds[0]?.direction ?? null,
-  });
+  /** Whether the find was seen, kept ahead of React for fast scroll events. */
+  const live = useRef({ seen });
+  const { touch } = useInputKind();
+  const [startedByTouch] = useState(touch);
   const find = level.finds[index];
   const finished = tapped.size === level.finds.length;
 
@@ -66,32 +77,31 @@ export default function TrackpadMovesActivity({ level, kit }: ActivityProps<Trac
     element.scrollTop = level.start.row * element.clientHeight;
   }, [level.start]);
 
-  // Each find is named as the child starts looking for it. The first find only sets replay so
-  // the shell still speaks the main instruction, unless the find is already in view below.
-  useEffect(() => {
-    if (find === undefined) return;
-    live.current = { ...live.current, direction: find.direction };
-    kit.setInstruction([SAY_SCROLL[find.direction], emojiNames[find.kind]], { speak: index > 0 });
-  }, [kit, find, index]);
+  // Each find is named as the child starts looking for it. With a mouse or trackpad the first
+  // find only sets replay, so the shell still speaks the main instruction, unless the find is
+  // already in view. That instruction is about a trackpad, so a finger hears the find instead.
+  const heading = find === undefined ? undefined : (direction ?? find.direction);
+  const say = touch ? SAY_SWIPE : SAY_SCROLL;
+  const searching = find === undefined || heading === undefined ? [] : [say[heading], emojiNames[find.kind]];
+  const tapIt = touch ? strings.tapFound : strings.tapIt;
+  useInstruction(
+    kit,
+    index === 0 && !seen && !startedByTouch ? null : `${String(index)}:${String(seen)}`,
+    seen ? [tapIt] : searching,
+  );
 
   const check = useCallback(() => {
     const outer = viewport.current?.getBoundingClientRect();
     const inner = thing.current?.getBoundingClientRect();
     if (outer === undefined || inner === undefined || live.current.seen) return;
     if (shareInside(inner, outer) >= SEEN_SHARE) {
-      live.current = { ...live.current, seen: true };
+      live.current = { seen: true };
       setSeen(true);
       kit.play('sparkle');
-      kit.setInstruction(strings.tapIt);
       return;
     }
-    const nextDirection = directionTo(inner, outer);
-    setDirection(nextDirection);
-    if (find !== undefined && nextDirection !== null && nextDirection !== live.current.direction) {
-      live.current = { ...live.current, direction: nextDirection };
-      kit.setInstruction([SAY_SCROLL[nextDirection], emojiNames[find.kind]], { speak: false });
-    }
-  }, [find, kit]);
+    setDirection(directionTo(inner, outer));
+  }, [kit]);
 
   // A find may already be in view when it is named, after a short scroll past the last one.
   useEffect(() => {
@@ -107,8 +117,7 @@ export default function TrackpadMovesActivity({ level, kit }: ActivityProps<Trac
       kit.scope.setTimeout(() => kit.roundComplete(), LAST_TAP_MS);
       return;
     }
-    const nextFind = level.finds[index + 1];
-    live.current = { seen: false, direction: nextFind?.direction ?? null };
+    live.current = { seen: false };
     setIndex(index + 1);
     setSeen(false);
     setDirection(null);
@@ -121,8 +130,7 @@ export default function TrackpadMovesActivity({ level, kit }: ActivityProps<Trac
     top: `${String((y / sceneHeight) * 100)}%`,
     width: `${String((size / sceneWidth) * 100)}%`,
   });
-  const liveDirection = find === undefined ? undefined : (direction ?? find.direction);
-  const gesture = liveDirection === undefined || seen || finished ? 'tap' : liveDirection;
+  const gesture = heading === undefined || seen || finished ? 'tap' : heading;
 
   return (
     <div className='trackpad-stage' data-find={index} data-seen={seen} data-finished={finished}>
@@ -181,7 +189,7 @@ export default function TrackpadMovesActivity({ level, kit }: ActivityProps<Trac
         </div>
       </div>
       <div className='trackpad-panel'>
-        <GesturePicture gesture={gesture} label={t(gesture === 'tap' ? strings.oneTap : strings.twoFingers)} />
+        <GesturePicture gesture={gesture} touch={touch} label={t(captionFor(gesture, touch))} />
       </div>
     </div>
   );
@@ -192,6 +200,19 @@ const centerOf = (item: Find) => ({
   x: item.screen.column * SCREEN.width + item.x,
   y: item.screen.row * SCREEN.height + item.y,
 });
+
+function captionFor(gesture: Direction | 'tap', touch: boolean) {
+  if (touch) return gesture === 'tap' ? strings.fingerTaps : strings.fingerSwipes;
+  return gesture === 'tap' ? strings.oneTap : strings.twoFingers;
+}
+
+/** A one-finger swipe to scroll each way: the finger goes against the way the scene is to go. */
+const SWIPE_PATH: Readonly<Record<Direction, string>> = {
+  down: 'M110 90 V30 M102 40 L110 30 L118 40',
+  up: 'M110 30 V90 M102 80 L110 90 L118 80',
+  right: 'M125 88 H35 M45 80 L35 88 L45 96',
+  left: 'M35 88 H125 M115 80 L125 88 L115 96',
+};
 
 const TURN: Readonly<Record<Direction, number>> = { up: 0, right: 90, down: 180, left: 270 };
 
@@ -209,9 +230,10 @@ function EdgeArrow({ direction }: { direction: Direction }) {
 /**
  * A trackpad with fingertips: two fingers and a two-way arrow for a scroll, one finger and
  * rings for a tap. The arrow shows the scroll's line, not its sign, because a "natural" scroll
- * setting flips which way the fingers move.
+ * setting flips which way the fingers move. On a touch screen it is one finger and the way it
+ * swipes, which never flips.
  */
-function GesturePicture({ gesture, label }: { gesture: Direction | 'tap'; label: string }) {
+function GesturePicture({ gesture, touch, label }: { gesture: Direction | 'tap'; touch: boolean; label: string }) {
   const sideways = gesture === 'left' || gesture === 'right';
   return (
     <figure className='trackpad-gesture' data-gesture={gesture}>
@@ -222,6 +244,11 @@ function GesturePicture({ gesture, label }: { gesture: Direction | 'tap'; label:
             <circle className='trackpad-ring' cx={80} cy={60} r={30} />
             <circle className='trackpad-ring' cx={80} cy={60} r={21} />
             <ellipse className='trackpad-finger' cx={80} cy={60} rx={11} ry={14} />
+          </g>
+        ) : touch ? (
+          <g>
+            <ellipse className='trackpad-finger' cx={80} cy={sideways ? 48 : 60} rx={11} ry={14} />
+            <path className='trackpad-motion' d={SWIPE_PATH[gesture]} />
           </g>
         ) : (
           <g>

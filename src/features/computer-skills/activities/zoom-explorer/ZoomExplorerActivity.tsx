@@ -4,6 +4,9 @@ import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { emojiNames, feedback } from '../../../../core/strings/shared/index.ts';
+import { useInputKind } from '../../shared/inputKind.ts';
+import { useInstruction } from '../../shared/instruction.ts';
+import { usePinch } from './pinch.ts';
 import { canCatch, SCENE, ZOOM_STEPS, ZOOMED_OUT_MS, type Thing, type ZoomLevel } from './level.ts';
 import { strings } from './strings.ts';
 import './zoomExplorer.css';
@@ -35,10 +38,10 @@ interface Anchor {
 
 /**
  * A big picture in a scrolling viewport, with plus and minus buttons beside it. Zoom comes from
- * the buttons, from the plus and minus keys, from Control or Command with the mouse wheel, and
- * from a trackpad pinch, which Chromium sends as a wheel event with the Control key. Only the
- * picture zooms: the app's own zoom is fixed by the main process, and the wheel event is
- * cancelled. Plain scrolling moves around the zoomed picture.
+ * the buttons, from two fingers spreading or pinching on the picture, from the plus and minus
+ * keys, from Control or Command with the mouse wheel, and from a trackpad pinch, which Chromium
+ * sends as a wheel event with the Control key. Only the picture zooms: the page's own zoom is
+ * cancelled. Plain scrolling and one finger move around the zoomed picture.
  */
 export default function ZoomExplorerActivity({ level, kit }: ActivityProps<ZoomLevel>) {
   const [zoomStep, setZoomStep] = useState(0);
@@ -51,6 +54,9 @@ export default function ZoomExplorerActivity({ level, kit }: ActivityProps<ZoomL
   const live = useRef(zoomStep);
   const doneRef = useRef(false);
   const allFoundRef = useRef(false);
+  const { touch } = useInputKind();
+  /** True once every thing is found with the picture still zoomed in. */
+  const [sentOut, setSentOut] = useState(false);
   const targets = level.things.filter((thing) => thing.isTarget);
   const allFound = targets.every((thing) => found.has(thing.id));
 
@@ -58,10 +64,14 @@ export default function ZoomExplorerActivity({ level, kit }: ActivityProps<ZoomL
     live.current = zoomStep;
   });
 
-  // Names the thing to find.
-  useEffect(() => {
-    kit.setInstruction([strings.findTiny, emojiNames[level.target]]);
-  }, [kit, level.target]);
+  // Names the thing to find, then, if need be, asks for the way back out.
+  useInstruction(
+    kit,
+    sentOut ? 'out' : 'find',
+    sentOut
+      ? [touch ? strings.zoomOutTouch : strings.zoomOut]
+      : [touch ? strings.spreadFind : strings.findTiny, emojiNames[level.target]],
+  );
 
   // Once every thing is found, the round ends when the picture is all the way out again.
   const finishRound = useCallback(() => {
@@ -120,6 +130,8 @@ export default function ZoomExplorerActivity({ level, kit }: ActivityProps<ZoomL
     );
   }, [kit.scope, zoomBy]);
 
+  usePinch(kit, viewport, zoomBy);
+
   // Plain +/- keys work everywhere; Ctrl/Cmd +/- also works in the browser build (Electron cancels
   // browser page-zoom shortcuts before the renderer to preserve windowFit).
   useActivityKeys(kit, (event) => {
@@ -137,14 +149,16 @@ export default function ZoomExplorerActivity({ level, kit }: ActivityProps<ZoomL
     zoomBy(delta);
   });
 
-  function choose(thing: Thing, element: HTMLElement): void {
+  function choose(thing: Thing, element: HTMLElement, clicks: number): void {
     if (found.has(thing.id) || allFound) return;
     if (!canCatch(level.size, zoomStep)) {
       // Too small is not a mistake: the answer is to zoom, which is the lesson.
-      void kit.speak(strings.tooSmall);
+      void kit.speak(touch ? strings.tooSmallTouch : strings.tooSmall);
       return;
     }
     if (!thing.isTarget) {
+      // The second tap of a double tap is the same mistake.
+      if (clicks > 1) return;
       setWrong(wrong + 1);
       kit.feedback.wrong({ at: element, say: feedback.lookAgain });
       if (wrong + 1 === WRONG_BEFORE_HELP) kit.hint();
@@ -156,7 +170,7 @@ export default function ZoomExplorerActivity({ level, kit }: ActivityProps<ZoomL
     if (targets.every((item) => next.has(item.id))) {
       allFoundRef.current = true;
       if (live.current === 0) finishRound();
-      else kit.setInstruction(strings.zoomOut);
+      else setSentOut(true);
     }
   }
 
@@ -206,7 +220,7 @@ export default function ZoomExplorerActivity({ level, kit }: ActivityProps<ZoomL
                 aria-pressed={found.has(thing.id)}
                 aria-label={t(emojiNames[thing.kind])}
                 style={{ ...place(thing.x, thing.y), width: unit(level.size) }}
-                onClick={(event) => choose(thing, event.currentTarget)}
+                onClick={(event) => choose(thing, event.currentTarget, event.detail)}
               >
                 <Emoji id={thing.kind} decorative />
               </button>

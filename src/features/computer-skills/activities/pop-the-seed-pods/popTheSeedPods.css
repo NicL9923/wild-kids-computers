@@ -22,6 +22,8 @@
 }
 
 .pods-pod {
+  touch-action: none;
+  -webkit-touch-callout: none;
   position: absolute;
   min-width: var(--wk-target-large);
   aspect-ratio: 1;
