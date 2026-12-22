@@ -3,7 +3,6 @@ import { defineStrings } from '../../core/strings/defineStrings.ts';
 /** The parent corner, in plain adult language. Silent except the voice sample. */
 export const strings = defineStrings('parent-corner', {
   title: { text: 'Parent corner', silent: 'parent' },
-  back: { text: 'Back to the meadow', silent: 'parent' },
   saveProblem: { text: 'A change could not be saved. It still shows here; try again in a moment.', silent: 'parent' },
   saveProblemFull: {
     text: 'This computer does not have enough free storage to save a change. Free up space and try again.',

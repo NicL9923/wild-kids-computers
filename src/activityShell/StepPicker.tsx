@@ -10,6 +10,7 @@ import { ExitControl, InstructionControl, MuteControl } from './ShellControls.ts
 import { strings } from './strings.ts';
 import { useSpokenLabel } from './useSpokenLabel.ts';
 import { ScreenHeading } from '../components/ui/ScreenHeading.tsx';
+import { strings as controls } from '../core/strings/shared/controls.ts';
 
 /**
  * The step picker of a sequence activity. It shows every step the child has reached, numbered
@@ -34,7 +35,7 @@ export function StepPicker({
   return (
     <div className='wk-activity-screen' data-activity={definition.id} data-screen='steps'>
       <Screen
-        exit={<ExitControl to={AREA_PATH(definition.area)} label={strings.exitToArea} />}
+        exit={<ExitControl to={AREA_PATH(definition.area)} label={controls.goBack} />}
         instruction={
           <InstructionControl instruction={[strings.pickAStep]} onReplay={() => void audio.speak(strings.pickAStep)} />
         }

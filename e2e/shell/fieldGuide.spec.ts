@@ -8,6 +8,7 @@ import { strings } from '../../src/features/field-guide/strings.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import { FIXTURE_PROFILE, launchApp, restartApp } from '../support/launchApp.ts';
 import { savedProfiles, answerGate, gateDialog, waitForHome, wordGateAnswer } from './shellSupport.ts';
+import { strings as controls } from '../../src/core/strings/shared/controls.ts';
 
 test('a child can check a lesson and only an adult can sign off the real-world task', async () => {
   let app = await launchApp({});
@@ -63,7 +64,7 @@ test('the clock lab observes session limits and keeps the new topic instruction 
     await click(strings.title.text);
     await page.locator('[data-topic="drawing"] button').click();
     await expect.poll(async () => (await readAudioLog(page)).map((e) => e.name)).toContain(strings.choose.id);
-    await click(strings.back.text);
+    await click(controls.goBack.text);
     await page.locator('[data-topic="time"] button').click();
     await click(strings.lab.text);
     await expect(page.getByRole('button', { name: lab.hour.text })).toBeVisible();

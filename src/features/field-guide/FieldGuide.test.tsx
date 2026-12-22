@@ -5,7 +5,6 @@ import { ParentGateProvider } from '../../app/parent-gate/ParentGate.tsx';
 import { SessionProvider } from '../../app/session/SessionProvider.tsx';
 import { createSessionStore } from '../../app/session/sessionStore.ts';
 import { createFakeBridge } from '../../app/session/testing/fakeBridge.ts';
-import { strings as shell } from '../../app/shell/strings.ts';
 import { createAudioEngine } from '../../audio/audioEngine.ts';
 import { AudioProvider } from '../../audio/AudioProvider.tsx';
 import { CONTINUOUS } from '../../audio/sfx/continuous.ts';
@@ -15,6 +14,7 @@ import { appDocument, type Profile } from '../../core/storage/schemas.ts';
 import { CatalogIcon } from './CatalogIcon.tsx';
 import { FieldGuide } from './FieldGuide.tsx';
 import { strings } from './strings.ts';
+import { strings as controls } from '../../core/strings/shared/controls.ts';
 
 afterEach(cleanup);
 
@@ -147,14 +147,14 @@ describe('FieldGuide', () => {
   it('speaks icon-only header buttons on focus', async () => {
     const { speakLabel } = await openGuide();
     speakLabel.mockClear();
-    fireEvent.focus(await screen.findByRole('button', { name: strings.back.text }));
-    expect(speakLabel).toHaveBeenLastCalledWith(strings.back);
+    fireEvent.focus(await screen.findByRole('button', { name: controls.goBack.text }));
+    expect(speakLabel).toHaveBeenLastCalledWith(controls.goBack);
     fireEvent.focus(screen.getByRole('button', { name: strings.parents.text }));
     expect(speakLabel).toHaveBeenLastCalledWith(strings.parents);
-    fireEvent.focus(screen.getByRole('button', { name: shell.mute.text }));
-    expect(speakLabel).toHaveBeenLastCalledWith(shell.mute);
-    fireEvent.focus(screen.getByRole('button', { name: strings.listen.text }));
-    expect(speakLabel).toHaveBeenLastCalledWith(strings.listen);
+    fireEvent.focus(screen.getByRole('button', { name: controls.soundOff.text }));
+    expect(speakLabel).toHaveBeenLastCalledWith(controls.soundOff);
+    fireEvent.focus(screen.getByRole('button', { name: controls.replay.text }));
+    expect(speakLabel).toHaveBeenLastCalledWith(controls.replay);
   });
 
   it('renders countable pips for digits 1 to 6 and cardinal ticks on clock glyphs', () => {

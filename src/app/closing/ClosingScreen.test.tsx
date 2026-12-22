@@ -7,6 +7,7 @@ import { strings as shellStrings } from '../shell/strings.ts';
 import { renderShell, savedProfiles, wordGateAnswer } from '../testing/shellHarness.tsx';
 import { strings } from './strings.ts';
 import { MORE_TIME_MS } from './useSessionLimit.ts';
+import { strings as controls } from '../../core/strings/shared/controls.ts';
 
 afterEach(cleanup);
 
@@ -34,12 +35,12 @@ describe('closing screen', () => {
     expect(harness.spoken()).toContain(strings.heading.id);
     // Replay and the grown-ups' control: no way back for the child, and nothing that counts.
     expect(screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual([
-      shellStrings.replay.text,
+      controls.replay.text,
       shellStrings.grownUps.text,
     ]);
     const said = () => harness.spoken().filter((id) => id === strings.heading.id).length;
     const before = said();
-    fireEvent.click(screen.getByRole('button', { name: shellStrings.replay.text }));
+    fireEvent.click(screen.getByRole('button', { name: controls.replay.text }));
     await waitFor(() => expect(said()).toBe(before + 1));
 
     act(() => harness.router.history.back());

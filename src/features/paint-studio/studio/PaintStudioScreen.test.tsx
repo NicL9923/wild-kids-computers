@@ -16,6 +16,7 @@ import { effectsFor } from './studioOptions.ts';
 import { withTextChunk } from './pngText.ts';
 import { WORKER_DEADLINES } from '../worker/effectRunner.ts';
 import type { EffectRequest } from '../worker/protocol.ts';
+import { strings as controls } from '../../../core/strings/shared/controls.ts';
 
 /**
  * The studio's way out when its worker goes quiet. The worker, the canvas codecs, and images are
@@ -223,7 +224,7 @@ describe('opening a saved picture', () => {
       expect(shell.spoken()).not.toContain(strings.instruction.id);
       expect(shell.spoken()).toContain(startStrings.unavailable.id);
       const previous = shell.spoken().length;
-      fireEvent.click(screen.getByRole('button', { name: shellStrings.replay.text }));
+      fireEvent.click(screen.getByRole('button', { name: controls.replay.text }));
       expect(shell.spoken().slice(previous)).toContain(startStrings.unavailable.id);
       fireEvent.click(screen.getByRole('button', { name: shellStrings.tryAgain.text }));
       const canvas = await screen.findByRole('application', { name: strings.canvas.text });
@@ -373,7 +374,7 @@ describe('studio locking across concurrent transitions', { timeout: 20_000 }, ()
     fireEvent.keyDown(canvas, { key: 'Enter' });
     fireEvent.keyDown(canvas, { key: 'ArrowRight' });
 
-    const exitButton = screen.getByRole('button', { name: strings.exit.text });
+    const exitButton = screen.getByRole('button', { name: controls.backToMeadow.text });
     const newButton = screen.getByRole('button', { name: strings.newPicture.text });
     fireEvent.click(newButton);
 
@@ -453,7 +454,7 @@ describe('studio locking across concurrent transitions', { timeout: 20_000 }, ()
     expect(canvas.getAttribute('aria-busy')).toBe('true');
 
     // Click Gallery while the effect is still running.
-    const exitButton = screen.getByRole('button', { name: strings.exit.text });
+    const exitButton = screen.getByRole('button', { name: controls.backToMeadow.text });
     const galleryButton = screen.getByRole('button', { name: strings.gallery.text });
     const newButton = screen.getByRole('button', { name: strings.newPicture.text });
     const pagesButton = screen.getByRole('button', { name: strings.coloringPages.text });
@@ -564,14 +565,14 @@ describe('sticky pen speech and replay', { timeout: 20_000 }, () => {
     expect(shell.spoken().filter((id) => id === strings.penDown.id)).toHaveLength(1);
 
     // Replay reflects sticky mode while active.
-    fireEvent.click(screen.getByRole('button', { name: strings.replay.text }));
+    fireEvent.click(screen.getByRole('button', { name: controls.replay.text }));
     expect(shell.spoken().filter((id) => id === strings.penDown.id)).toHaveLength(2);
 
     // Clicking again lifts the pen so Replay returns to the main instruction.
     fireEvent.pointerDown(canvas, { button: 0, clientX: 240, clientY: 200, pointerId: 3, pointerType: 'mouse' });
     fireEvent.pointerUp(canvas, { button: 0, clientX: 240, clientY: 200, pointerId: 3, pointerType: 'mouse' });
     const before = shell.spoken().filter((id) => id === strings.instruction.id).length;
-    fireEvent.click(screen.getByRole('button', { name: strings.replay.text }));
+    fireEvent.click(screen.getByRole('button', { name: controls.replay.text }));
     expect(shell.spoken().filter((id) => id === strings.instruction.id).length).toBe(before + 1);
   });
 });

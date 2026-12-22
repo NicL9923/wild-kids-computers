@@ -1,7 +1,6 @@
 import { defineStrings } from '../../../core/strings/defineStrings.ts';
 
 export const strings = defineStrings('field-guide-labs', {
-  replay: { text: 'Hear it again' },
   coding: { text: 'Tap arrows to take the bee to the flower. Press run. Tap a step to remove it.' },
   codingRocks: {
     text: 'Tap or drag arrows into the box to go around the rocks. Tap a step to remove it. Press run.',

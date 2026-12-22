@@ -7,8 +7,9 @@ import { ReplayButton, useSpeakOnShow } from './Instruction.tsx';
 import { strings } from './strings.ts';
 import './shell.css';
 import { ScreenHeading } from '../../components/ui/ScreenHeading.tsx';
+import { strings as controls } from '../../core/strings/shared/controls.ts';
 
-const SPOKEN = [strings.notFound, strings.backToMeadow];
+const SPOKEN = [strings.notFound, controls.backToMeadow];
 
 /** A place that does not exist, or is not built yet. One calm sentence and one way back. */
 export function NotFound() {
@@ -24,7 +25,7 @@ export function NotFound() {
           icon={<InterfaceIcon name='meadow' />}
           onClick={() => void navigate({ to: HOME_PATH, replace: true })}
         >
-          {t(strings.backToMeadow)}
+          {t(controls.backToMeadow)}
         </Button>
       </div>
     </main>

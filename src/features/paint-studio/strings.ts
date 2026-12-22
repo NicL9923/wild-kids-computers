@@ -7,7 +7,6 @@ import { defineStrings } from '../../core/strings/defineStrings.ts';
 export const strings = defineStrings('paint-studio', {
   title: { text: 'Paint studio' },
   instruction: { text: 'Pick a color, then paint on the paper.' },
-  replay: { text: 'Say it again' },
   canvas: { text: 'Your picture' },
   canvasKeys: {
     text: 'Move the paint cursor with the arrow keys. Press Enter to paint or to put something down.',
@@ -16,15 +15,12 @@ export const strings = defineStrings('paint-studio', {
   penDown: { text: 'Painting now. Click again to stop.' },
 
   // The top bar
-  exit: { text: 'Back to the meadow' },
   gallery: { text: 'My pictures' },
   newPicture: { text: 'New paper' },
   coloringPages: { text: 'Coloring pages' },
   undo: { text: 'Undo' },
   redo: { text: 'Redo' },
   startOver: { text: 'Start over' },
-  soundOn: { text: 'Sound is on' },
-  soundOff: { text: 'Sound is off' },
 
   // Tools
   tools: { text: 'Tools' },

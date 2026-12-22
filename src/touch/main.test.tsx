@@ -15,6 +15,7 @@ import { BridgeError } from '../core/platform/bridge.ts';
 import type { Profile } from '../core/storage/schemas.ts';
 import { strings } from '../features/field-guide/strings.ts';
 import { Players } from './Players.tsx';
+import { strings as controls } from '../core/strings/shared/controls.ts';
 
 function createHarness(profiles: readonly Profile[]) {
   const fake = createFakeBridge({ documents: savedProfiles(profiles, null) });
@@ -116,7 +117,7 @@ describe('touch Players', () => {
     fireEvent.click(bandButton);
     expect((await screen.findByRole('alert')).textContent).toBe(strings.trouble.text);
 
-    fireEvent.click(screen.getByRole('button', { name: strings.back.text }));
+    fireEvent.click(screen.getByRole('button', { name: controls.goBack.text }));
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByText(strings.people.text)).toBeTruthy();
   });

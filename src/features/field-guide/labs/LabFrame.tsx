@@ -5,7 +5,7 @@ import { t, type SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import type { LabProps } from './Lab.tsx';
 import { useCheckpoint } from '../useCheckpoint.ts';
 import { useSpeakControl } from '../useSpeakControl.ts';
-import { strings } from './strings.ts';
+import { strings as controls } from '../../../core/strings/shared/controls.ts';
 
 interface FrameProps extends LabProps {
   readonly prompt: SpokenHandle;
@@ -44,9 +44,9 @@ export function LabFrame({
       <div className='wk-lab-prompt'>
         <button
           type='button'
-          aria-label={t(strings.replay)}
+          aria-label={t(controls.replay)}
           disabled={muted}
-          {...sayControl(strings.replay)}
+          {...sayControl(controls.replay)}
           onClick={() => speak(prompt)}
         >
           <Volume2 aria-hidden />

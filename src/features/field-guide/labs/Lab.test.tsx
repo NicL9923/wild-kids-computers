@@ -8,6 +8,7 @@ import type { SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { Lab, type LabProps } from './Lab.tsx';
 import type { MotionInput } from './Motion.tsx';
 import { strings } from './strings.ts';
+import { strings as controls } from '../../../core/strings/shared/controls.ts';
 
 afterEach(() => {
   cleanup();
@@ -60,10 +61,10 @@ describe('field guide labs', () => {
     rerender(<Lab {...props} speak={replacement} />);
     flushSpeech();
     expect(replacement).not.toHaveBeenCalled();
-    click(strings.replay);
+    click(controls.replay);
     expect(replacement).toHaveBeenCalledWith(strings.coding);
     rerender(<Lab {...props} topic='time' muted />);
-    click(strings.replay);
+    click(controls.replay);
     expect(speak).toHaveBeenCalledTimes(1);
     rerender(<Lab {...props} topic='time' />);
     flushSpeech();

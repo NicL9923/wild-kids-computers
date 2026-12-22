@@ -16,6 +16,7 @@ import { ExitControl, InstructionControl, MuteControl } from './ShellControls.ts
 import { strings } from './strings.ts';
 import { useSpokenLabel } from './useSpokenLabel.ts';
 import { ScreenHeading } from '../components/ui/ScreenHeading.tsx';
+import { strings as controls } from '../core/strings/shared/controls.ts';
 
 /**
  * `/area/$areaId`: the activities of one area that serve the active profile's band, as big
@@ -50,7 +51,7 @@ function Area({ area }: { area: AreaId }) {
   return (
     <div className='wk-area-screen' data-area={area}>
       <Screen
-        exit={<ExitControl to={HOME_PATH} label={strings.exitToMeadow} />}
+        exit={<ExitControl to={HOME_PATH} label={controls.backToMeadow} />}
         // The heading already shows the area's name, so the line shows only what to do.
         instruction={
           <InstructionControl instruction={prompt.slice(1)} onReplay={() => void audio.speakSequence(prompt)} />

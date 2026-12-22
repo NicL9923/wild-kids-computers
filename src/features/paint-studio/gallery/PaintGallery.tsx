@@ -6,7 +6,8 @@ import type { ProfilePictures } from '../../../app/session/sessionStore.ts';
 import { PICTURE_CALL_DEADLINE_MS, useBoundedPictures } from '../boundedPictures.ts';
 import { comparePictureSummaries, type PictureSummary } from '../../../core/platform/bridge.ts';
 import { newPictureId } from '../../../core/storage/ids.ts';
-import { useAudio, useMute } from '../../../audio/AudioProvider.tsx';
+import { useAudio } from '../../../audio/AudioProvider.tsx';
+import { MuteControl } from '../../../activityShell/ShellControls.tsx';
 import { IconButton } from '../../../components/ui/IconButton.tsx';
 import { InterfaceIcon } from '../../../components/ui/InterfaceIcon.tsx';
 import { Screen } from '../../../components/ui/Screen.tsx';
@@ -59,7 +60,6 @@ function GalleryScreen() {
   const pictures = useBoundedPictures();
   const band = useBand();
   const audio = useAudio();
-  const [muted, toggleMute] = useMute();
   const navigate = useNavigate();
   const requestParentGate = useRequestParentGate();
   const [items, setItems] = useState<readonly PictureSummary[] | null>(null);
@@ -247,14 +247,7 @@ function GalleryScreen() {
             <span className='wk-reading-text'>{t(strings.galleryTitle)}</span>
           </ScreenHeading>
         }
-        end={
-          <IconButton
-            label={t(muted ? strings.soundOff : strings.soundOn)}
-            icon={<InterfaceIcon name={muted ? 'sound-off' : 'sound-on'} />}
-            pressed={muted}
-            onClick={toggleMute}
-          />
-        }
+        end={<MuteControl />}
       >
         <div className='wk-paint-gallery' data-band={band}>
           {offer !== null && (

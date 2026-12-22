@@ -5,7 +5,6 @@ import { avatarName } from '../app/profiles/profileChoices.tsx';
 import { strings as labels } from '../app/profiles/strings.ts';
 import { useAppDocument, useProfiles, useSessionStatus, useSessionStore } from '../app/session/sessionHooks.ts';
 import { useSpeakOnShow } from '../app/shell/Instruction.tsx';
-import { strings as shell } from '../app/shell/strings.ts';
 import { useAudio, useMute } from '../audio/AudioProvider.tsx';
 import { Avatar } from '../components/ui/Avatar.tsx';
 import { AVATAR_IDS } from '../components/ui/avatars.ts';
@@ -14,6 +13,7 @@ import { BANDS, type Band } from '../core/bands.ts';
 import { t } from '../core/strings/defineStrings.ts';
 import { strings } from '../features/field-guide/strings.ts';
 import { ScreenHeading } from '../components/ui/ScreenHeading.tsx';
+import { strings as controls } from '../core/strings/shared/controls.ts';
 
 const pick = [strings.people];
 const help = [strings.trouble];
@@ -58,7 +58,7 @@ export function Players() {
         <header className='fg-bar'>
           {adding && profiles.length > 0 && (
             <Button
-              aria-label={t(strings.back)}
+              aria-label={t(controls.goBack)}
               onClick={() => {
                 setFailed(false);
                 setCanAdd(false);
@@ -68,10 +68,10 @@ export function Players() {
             </Button>
           )}
           <ScreenHeading>{t(strings.title)}</ScreenHeading>
-          <Button aria-label={t(strings.listen)} onClick={() => void voice.speakSequence(handles)}>
+          <Button aria-label={t(controls.replay)} onClick={() => void voice.speakSequence(handles)}>
             <RotateCcw />
           </Button>
-          <Button aria-pressed={muted} aria-label={t(shell.mute)} onClick={toggle}>
+          <Button aria-pressed={muted} aria-label={t(controls.soundOff)} onClick={toggle}>
             {muted ? <VolumeX /> : <Volume2 />}
           </Button>
         </header>

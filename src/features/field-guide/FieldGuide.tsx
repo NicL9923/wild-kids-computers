@@ -14,7 +14,6 @@ import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useParentGate } from '../../app/parent-gate/ParentGate.tsx';
 import { useActivityState, useStorageProblems } from '../../app/session/sessionHooks.ts';
 import { useSpeakOnShow } from '../../app/shell/Instruction.tsx';
-import { strings as shell } from '../../app/shell/strings.ts';
 import { useAudio, useMute } from '../../audio/AudioProvider.tsx';
 import { Avatar } from '../../components/ui/Avatar.tsx';
 import { Button } from '../../components/ui/Button.tsx';
@@ -32,6 +31,7 @@ import { strings } from './strings.ts';
 import { useSpeakControl } from './useSpeakControl.ts';
 import './guide.css';
 import { ScreenHeading } from '../../components/ui/ScreenHeading.tsx';
+import { strings as controls } from '../../core/strings/shared/controls.ts';
 
 type View =
   | { kind: 'shelf' }
@@ -267,7 +267,7 @@ export function FieldGuide({ profile, exit, closeIfLimitReached }: Props) {
     >
       <div className='fg-body'>
         <header className='fg-bar'>
-          <Button aria-label={t(strings.back)} {...sayControl(strings.back)} onClick={back}>
+          <Button aria-label={t(controls.goBack)} {...sayControl(controls.goBack)} onClick={back}>
             <ArrowLeft />
           </Button>
           <ScreenHeading key={`${view.kind} ${headingLabel.id}`}>{t(headingLabel)}</ScreenHeading>
@@ -276,7 +276,12 @@ export function FieldGuide({ profile, exit, closeIfLimitReached }: Props) {
               <Users />
             </Button>
           )}
-          <Button aria-label={t(shell.mute)} aria-pressed={muted} {...sayControl(shell.mute)} onClick={toggle}>
+          <Button
+            aria-label={t(controls.soundOff)}
+            aria-pressed={muted}
+            {...sayControl(controls.soundOff)}
+            onClick={toggle}
+          >
             {muted ? <VolumeX /> : <Volume2 />}
           </Button>
         </header>
@@ -293,8 +298,8 @@ export function FieldGuide({ profile, exit, closeIfLimitReached }: Props) {
                       .map((handle) => <span key={handle.id}>{t(handle)}</span>)}
               </p>
               <Button
-                aria-label={t(strings.listen)}
-                {...sayControl(strings.listen)}
+                aria-label={t(controls.replay)}
+                {...sayControl(controls.replay)}
                 onClick={() => void audio.speakSequence(handles)}
               >
                 <RotateCcw />

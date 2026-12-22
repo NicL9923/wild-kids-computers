@@ -1,11 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { strings as activityStrings } from '../../activityShell/strings.ts';
 import { strings as homeStrings } from '../home/strings.ts';
 import { strings as choiceStrings } from '../profile-choice/strings.ts';
 import { strings as profileStrings } from '../profiles/strings.ts';
-import { strings as activityShellStrings } from '../../activityShell/strings.ts';
 import { BridgeError } from '../../core/platform/bridge.ts';
 import { strings as shellStrings } from '../shell/strings.ts';
 import { strings as startStrings } from './strings.ts';
@@ -15,6 +13,7 @@ import type { FakeBridge } from '../session/testing/fakeBridge.ts';
 import { strings as gateStrings } from '../parent-gate/strings.ts';
 import { strings as cornerStrings } from '../parent-corner/strings.ts';
 import { strings as guideStrings } from '../../features/field-guide/strings.ts';
+import { strings as controls } from '../../core/strings/shared/controls.ts';
 
 afterEach(cleanup);
 
@@ -88,7 +87,7 @@ describe('start screen', () => {
     await screen.findByRole('heading', { level: 1, name: startStrings.unavailable.text });
     expect(harness.spoken()).toContain(startStrings.unavailable.id);
     expect(html.getAttribute('data-band')).toBe('band-3-5');
-    expect(screen.getByRole('button', { name: activityShellStrings.soundOff.text })).toBeDefined();
+    expect(screen.getByRole('button', { name: controls.soundOff.text })).toBeDefined();
 
     fireEvent.click(screen.getByRole('button', { name: shellStrings.tryAgain.text }));
     await screen.findByRole('heading', { level: 1, name: choiceStrings.heading.text });
@@ -157,7 +156,7 @@ describe('start screen', () => {
     await screen.findByRole('heading', { level: 1, name: choiceStrings.heading.text });
     expect(harness.audio.volume).toEqual({ voice: 1, effects: 0.6, muted: false });
 
-    const mute = screen.getByRole('button', { name: activityStrings.soundOff.text });
+    const mute = screen.getByRole('button', { name: controls.soundOff.text });
     expect(mute.getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(mute);
     expect(mute.getAttribute('aria-pressed')).toBe('true');
@@ -191,7 +190,7 @@ describe('home map', () => {
 
   it('saves the mute control on the child profile', async () => {
     const harness = await renderShell('/home', { documents: savedProfiles([FOX], FOX.id) });
-    const mute = await screen.findByRole('button', { name: shellStrings.mute.text });
+    const mute = await screen.findByRole('button', { name: controls.soundOff.text });
     fireEvent.click(mute);
     expect(mute.getAttribute('aria-pressed')).toBe('true');
     expect(harness.store.getSnapshot().settings.muted).toBe(true);
@@ -203,7 +202,7 @@ describe('home map', () => {
     const main = screen.getByRole('main');
     expect(main.contains(map)).toBe(true);
     const header = screen.getByRole('banner');
-    expect(header.contains(screen.getByRole('button', { name: shellStrings.mute.text }))).toBe(true);
+    expect(header.contains(screen.getByRole('button', { name: controls.soundOff.text }))).toBe(true);
   });
 
   it('speaks the Field Guide label once across hover and focus and scales its icon', async () => {

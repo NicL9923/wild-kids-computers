@@ -20,6 +20,7 @@ import { strings as shellStrings } from '../shell/strings.ts';
 import { strings } from './strings.ts';
 import '../shell/shell.css';
 import { ScreenHeading } from '../../components/ui/ScreenHeading.tsx';
+import { strings as controls } from '../../core/strings/shared/controls.ts';
 
 const INSTRUCTION = [strings.instruction];
 
@@ -104,7 +105,7 @@ function Meadow() {
         </div>
         <div className='wk-screen-slot' data-slot='end'>
           <IconButton
-            label={t(shellStrings.mute)}
+            label={t(controls.soundOff)}
             icon={<InterfaceIcon name={muted ? 'sound-off' : 'sound-on'} />}
             pressed={muted}
             onClick={toggleMute}

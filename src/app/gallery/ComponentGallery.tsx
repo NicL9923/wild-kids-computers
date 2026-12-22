@@ -28,6 +28,7 @@ import { DEFAULT_THEME, ThemeRoot } from '../theme/ThemeRoot.tsx';
 import { strings } from './strings.ts';
 import { GALLERY_VIEWS, parseGallerySearch, type GalleryView } from './galleryViews.ts';
 import { ScreenHeading } from '../../components/ui/ScreenHeading.tsx';
+import { strings as controls } from '../../core/strings/shared/controls.ts';
 
 const place = (id: HomePlaceId): HomeMapPlace => ({ label: t(strings[`place-${id}`]), onSelect: () => {} });
 
@@ -81,7 +82,7 @@ function GalleryPage({ band, view }: { band: Band; view: GalleryView }) {
 
   return (
     <Screen
-      exit={<IconButton label={t(strings.exit)} icon={<InterfaceIcon name='meadow' />} />}
+      exit={<IconButton label={t(controls.backToMeadow)} icon={<InterfaceIcon name='meadow' />} />}
       instruction={<InstructionDemo />}
       end={<MuteDemo />}
     >
@@ -182,7 +183,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function InstructionDemo() {
   return (
     <div className='flex items-center gap-item'>
-      <IconButton label={t(strings.replay)} icon={<InterfaceIcon name='replay' />} />
+      <IconButton label={t(controls.replay)} icon={<InterfaceIcon name='replay' />} />
       <p className='wk-reading-text m-0 font-bold'>{t(strings.instruction)}</p>
     </div>
   );

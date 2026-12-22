@@ -16,6 +16,7 @@ import { readAudioLog } from '../support/audioLog.ts';
 import { FIXTURE_PROFILE, launchApp, type LaunchedApp } from '../support/launchApp.ts';
 import { resizeWindow, saveScreen, WINDOW_SIZES } from '../support/screens.ts';
 import { homeMap, waitForHome } from './shellSupport.ts';
+import { strings as controls } from '../../src/core/strings/shared/controls.ts';
 
 /** The smallest target per band, from src/styles/tokens.css. */
 const TARGET_MIN: Record<Band, number> = { 'band-3-5': 72, 'band-6-8': 56, 'band-9-12': 44 };
@@ -118,8 +119,8 @@ for (const band of BANDS) {
       const heading = page.getByRole('heading', { level: 1, name: activityShellStrings.notOpened.text });
       await held.expectFailure(heading, ACTIVITY_LOAD_DEADLINE_MS);
       await expectSpoken(page, activityShellStrings.notOpened.id);
-      await expect(page.getByRole('button', { name: activityShellStrings.exitToArea.text })).toBeVisible();
-      await expect(page.getByRole('button', { name: activityShellStrings.soundOff.text })).toBeVisible();
+      await expect(page.getByRole('button', { name: controls.goBack.text })).toBeVisible();
+      await expect(page.getByRole('button', { name: controls.soundOff.text })).toBeVisible();
       await expectTargets(page, band);
       await expectAccessible(page);
       if (failure === 'deadline') {
@@ -153,7 +154,7 @@ for (const band of BANDS) {
       const heading = page.getByRole('heading', { level: 1, name: shellStrings.notOpened.text });
       await held.expectFailure(heading, SCREEN_LOAD_DEADLINE_MS);
       await expectSpoken(page, shellStrings.notOpened.id);
-      await expect(page.getByRole('button', { name: shellStrings.backToMeadow.text })).toBeVisible();
+      await expect(page.getByRole('button', { name: controls.backToMeadow.text })).toBeVisible();
       await expectTargets(page, band);
       await expectAccessible(page);
       if (failure === 'deadline') {

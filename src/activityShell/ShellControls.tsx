@@ -3,7 +3,7 @@ import { useMute } from '../audio/AudioProvider.tsx';
 import { t, type SpokenHandle, type StringHandle } from '../core/strings/defineStrings.ts';
 import { IconButton } from '../components/ui/IconButton.tsx';
 import { InterfaceIcon } from '../components/ui/InterfaceIcon.tsx';
-import { strings } from './strings.ts';
+import { strings as controls } from '../core/strings/shared/controls.ts';
 
 /**
  * The way out, top left on every activity and area screen. The next screen's exit is in the same
@@ -28,7 +28,7 @@ export function MuteControl() {
   const [muted, toggle] = useMute();
   return (
     <IconButton
-      label={t(strings.soundOff)}
+      label={t(controls.soundOff)}
       pressed={muted}
       icon={<InterfaceIcon name={muted ? 'sound-off' : 'sound-on'} />}
       data-control='mute'
@@ -51,7 +51,7 @@ export function InstructionControl({
   return (
     <div className='wk-instruction'>
       <IconButton
-        label={t(strings.replay)}
+        label={t(controls.replay)}
         icon={<InterfaceIcon name='replay' />}
         variant='primary'
         data-control='replay'

@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it } from 'vitest';
 import { HOME_PATH } from '../app/paths.ts';
 import { ExitControl } from './ShellControls.tsx';
-import { strings } from './strings.ts';
+import { strings as controls } from '../core/strings/shared/controls.ts';
 
 afterEach(cleanup);
 
@@ -13,7 +13,7 @@ async function renderExit() {
   const root = createRootRoute({
     component: () => (
       <>
-        <ExitControl to={HOME_PATH} label={strings.exitToMeadow} />
+        <ExitControl to={HOME_PATH} label={controls.backToMeadow} />
         <Outlet />
       </>
     ),
@@ -21,7 +21,7 @@ async function renderExit() {
   });
   const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ['/start'] }) });
   render(<RouterProvider router={router} />);
-  const exit = await screen.findByRole('button', { name: strings.exitToMeadow.text });
+  const exit = await screen.findByRole('button', { name: controls.backToMeadow.text });
   return { exit, path: () => router.state.location.pathname };
 }
 

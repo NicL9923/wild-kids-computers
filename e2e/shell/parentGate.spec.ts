@@ -21,6 +21,7 @@ import {
   wordGateAnswer,
 } from './shellSupport.ts';
 import { PAINT_GALLERY_PATH } from '../../src/features/paint-studio/paths.ts';
+import { strings as controls } from '../../src/core/strings/shared/controls.ts';
 
 let launched: LaunchedApp;
 
@@ -83,7 +84,7 @@ test('a parent PIN replaces the word gate, and a forgotten PIN is removed by del
   await pinDialog.getByRole('button', { name: cornerStrings.savePin.text }).click();
   await expect(page.getByText(cornerStrings.pinOn.text)).toBeVisible({ timeout: 10_000 });
 
-  await page.getByRole('button', { name: cornerStrings.back.text }).click();
+  await page.getByRole('button', { name: controls.backToMeadow.text }).click();
   await waitForHome(page);
   await grownUps(page).click();
   const gate = gateDialog(page, 'parent-corner');

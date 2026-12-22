@@ -34,6 +34,7 @@ import { kitScheduler } from './kitTime.ts';
 import { strings as appShellStrings } from '../app/shell/strings.ts';
 import { strings as shellStrings } from './strings.ts';
 import { ACTIVITY_LOAD_DEADLINE_MS, BETWEEN_ROUNDS_MS, IDLE_CHECK_MS } from './timing.ts';
+import { strings as controls } from '../core/strings/shared/controls.ts';
 
 const strings = defineStrings('run-fixture', {
   title: { text: 'Fixture' },
@@ -279,7 +280,7 @@ async function run(
       </AudioProvider>
     </SessionProvider>,
   );
-  await screen.findByRole('button', { name: shellStrings.replay.text });
+  await screen.findByRole('button', { name: controls.replay.text });
   return {
     store,
     audio,
@@ -322,7 +323,7 @@ describe('a rounds activity', () => {
     const h = await run(rounds);
     expect((await level()).textContent).toBe(`seed ${String(roundSeed(SEED, 0))} at 3`);
     expect(h.spoken()).toContain(strings.say.id);
-    click(shellStrings.replay.text);
+    click(controls.replay.text);
     expect(h.spoken().filter((id) => id === strings.say.id)).toHaveLength(2);
   });
 
@@ -434,12 +435,12 @@ describe('a rounds activity', () => {
     await level();
     click('change');
     expect(h.spoken().at(-1)).toBe(strings.other.id);
-    click(shellStrings.replay.text);
+    click(controls.replay.text);
     expect(h.spoken().at(-1)).toBe(strings.other.id);
     click('done');
     await advance(BETWEEN_ROUNDS_MS);
     await level();
-    click(shellStrings.replay.text);
+    click(controls.replay.text);
     expect(h.spoken().at(-1)).toBe(strings.say.id);
   });
 
@@ -450,7 +451,7 @@ describe('a rounds activity', () => {
     expect(document.querySelector('.wk-instruction-text')?.textContent).toBe(strings.other.text);
     // Replay starts the whole spoken instruction, which begins with the string the line hides.
     const before = h.spoken().length;
-    click(shellStrings.replay.text);
+    click(controls.replay.text);
     expect(h.spoken().slice(before)[0]).toBe(strings.say.id);
   });
 
@@ -856,7 +857,7 @@ describe('the kit across renders', () => {
     const h = await run(definition);
     await screen.findByTestId('direct');
     expect(h.spoken()).toEqual([strings.other.id]);
-    click(shellStrings.replay.text);
+    click(controls.replay.text);
     expect(h.spoken()).toEqual([strings.other.id, strings.other.id]);
   });
 
@@ -865,7 +866,7 @@ describe('the kit across renders', () => {
     await level();
     act(() => {
       click('change');
-      click(shellStrings.replay.text);
+      click(controls.replay.text);
     });
     expect(h.spoken().slice(-2)).toEqual([strings.other.id, strings.other.id]);
   });
@@ -980,8 +981,8 @@ describe('an activity whose component does not load', () => {
     });
     await screen.findByRole('heading', { name: shellStrings.notOpened.text });
     expect(h.spoken()).toContain(shellStrings.notOpened.id);
-    expect(screen.getByRole('button', { name: shellStrings.exitToArea.text })).toBeDefined();
-    expect(screen.getByRole('button', { name: shellStrings.soundOff.text })).toBeDefined();
+    expect(screen.getByRole('button', { name: controls.goBack.text })).toBeDefined();
+    expect(screen.getByRole('button', { name: controls.soundOff.text })).toBeDefined();
 
     // The load that answers after the deadline does not put a game under the screen.
     await act(async () => {
@@ -1001,7 +1002,7 @@ describe('an activity whose component does not load', () => {
       slow.first.fail(new Error('chunk missing'));
     });
     await screen.findByRole('heading', { name: shellStrings.notOpened.text });
-    click(shellStrings.exitToArea.text);
+    click(controls.goBack.text);
     await screen.findByText('landed');
     expect(h.path()).toBe('/area/early-learning');
   });
@@ -1066,7 +1067,7 @@ describe('the caption', () => {
     click('change, showing less');
     click('hear the hidden part');
     expect(h.audio.caption).toBe('Now the other thing.');
-    click(shellStrings.replay.text);
+    click(controls.replay.text);
     expect(h.audio.caption).toBe('Now the other thing.');
     await waitFor(() => expect(h.spoken().slice(-2)).toEqual([strings.say.id, strings.other.id]));
 

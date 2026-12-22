@@ -51,6 +51,7 @@ import { useScope } from './useScope.ts';
 import { WithActivityState } from './WithActivityState.tsx';
 import { ActivityNotOpened } from './ActivityNotOpened.tsx';
 import { ScreenHeading } from '../components/ui/ScreenHeading.tsx';
+import { strings as controls } from '../core/strings/shared/controls.ts';
 
 type LoadedComponent = ComponentType<{ level: unknown; band: Band; kit: ActivityKit<unknown> }>;
 
@@ -361,7 +362,7 @@ function Frame({
   return (
     <div className='wk-activity-screen' data-activity={definition.id}>
       <Screen
-        exit={<ExitControl to={AREA_PATH(definition.area)} label={strings.exitToArea} />}
+        exit={<ExitControl to={AREA_PATH(definition.area)} label={controls.goBack} />}
         instruction={<InstructionControl instruction={player.instruction.shown} onReplay={player.replay} />}
         end={<MuteControl />}
       >

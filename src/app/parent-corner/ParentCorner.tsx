@@ -16,6 +16,7 @@ import { SkillsPracticed } from './SkillsPracticed.tsx';
 import { ThirdPartyNotices } from './ThirdPartyNotices.tsx';
 import { strings } from './strings.ts';
 import { ScreenHeading } from '../../components/ui/ScreenHeading.tsx';
+import { strings as controls } from '../../core/strings/shared/controls.ts';
 
 /** The parent corner: children, one child's settings, skills, pictures, whole-app settings, and licenses. */
 export function ParentCorner() {
@@ -51,7 +52,7 @@ export function ParentCorner() {
           icon={<ArrowLeft className='wk-lucide' aria-hidden='true' />}
           onClick={() => void navigate({ to: HOME_PATH })}
         >
-          {t(strings.back)}
+          {t(controls.backToMeadow)}
         </Button>
         <ScreenHeading className='wk-parent-title'>{t(strings.title)}</ScreenHeading>
       </header>

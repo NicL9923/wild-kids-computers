@@ -50,6 +50,21 @@ describe('contentRulesMatched', () => {
 });
 
 describe('checkCatalogs', () => {
+  it('keeps one name for each shared control, in the controls catalog', () => {
+    const problems = checkCatalogs([
+      catalog('src/core/strings/shared/controls.ts', 'screen-controls', { soundOff: { text: 'Sound off' } }),
+      catalog('src/a/strings.ts', 'a', {
+        mute: { text: 'Mute' },
+        back: { text: 'go back', silent: 'parent' },
+        sentence: { text: 'Go back a quarter of an hour.' },
+      }),
+    ]);
+    expect(problems.map((problem) => [problem.rule, problem.where])).toEqual([
+      ['control-name', 'a.mute'],
+      ['control-name', 'a.back'],
+    ]);
+  });
+
   it('passes clean catalogs', () => {
     const problems = checkCatalogs([
       catalog('src/a/strings.ts', 'a', { hi: { text: 'Click a seed pod.' } }),

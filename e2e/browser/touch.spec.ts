@@ -5,6 +5,7 @@ import { parseDocument } from '../../src/core/storage/document.ts';
 import { strings as profiles } from '../../src/app/profiles/strings.ts';
 import { strings } from '../../src/features/field-guide/strings.ts';
 import { expectAccessible } from '../support/accessibility.ts';
+import { strings as controls } from '../../src/core/strings/shared/controls.ts';
 
 test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } });
 test.beforeEach(async ({ page }) => {
@@ -34,8 +35,8 @@ test('the bundled touch app works offline and keeps colored shapes across launch
   await bone.tap({ position: { x: 120, y: 75 } });
   await expect(bone).not.toHaveAttribute('fill', initial ?? '');
   const colored = await bone.getAttribute('fill');
-  await tap(strings.back.text);
-  await tap(strings.back.text);
+  await tap(controls.goBack.text);
+  await tap(controls.goBack.text);
   await page.reload();
   await open();
   await expect(bone).toHaveAttribute('fill', colored ?? '');
@@ -47,7 +48,7 @@ test('a failed profile read cannot grant permission to create a sibling', async 
   await page.goto('/index.html');
   await page.getByRole('button', { name: profiles['band-band-3-5'].text }).tap();
   await page.locator('[data-topic="anatomy"]').waitFor();
-  await page.getByRole('button', { name: strings.back.text }).tap();
+  await page.getByRole('button', { name: controls.goBack.text }).tap();
   await expect(page.getByText(strings.newPlayer.text)).toBeVisible();
   // Back renders the picker before its write commits. Reloading earlier can reopen the
   // previous player instead of exercising the sibling gate after recovery.
