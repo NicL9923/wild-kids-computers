@@ -11,6 +11,7 @@ import { useProfiles, useSessionStore } from '../session/sessionHooks.ts';
 import { useShellPlatform } from '../shell/shellPlatform.tsx';
 import { formatDate } from './dates.ts';
 import { ProfileBadge, profileOption } from './ProfilesSection.tsx';
+import { SmallProfilePictures } from './SmallProfilePictures.tsx';
 import { strings } from './strings.ts';
 
 /** The words for a file that cannot be restored. Nothing was written when one of these shows. */
@@ -241,7 +242,7 @@ function RestoreDialog({
         {contents.children.map(({ profile, pictures }) => (
           <li key={profile.id} className='wk-parent-restore-child'>
             <span className='wk-parent-badge'>
-              {profileOption(profile, inFile).picture}
+              <SmallProfilePictures profile={profile} profiles={inFile} />
               <span className='wk-parent-badge-name'>{profileOption(profile, inFile).label}</span>
             </span>
             <span className='wk-parent-about'>

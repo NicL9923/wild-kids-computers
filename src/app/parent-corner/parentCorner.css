@@ -90,10 +90,12 @@
 
   /* The question and its answers share a line, which leaves the overview its height. A fieldset
      cannot lay its legend out in a row, so the legend floats beside the answers. */
-  .wk-parent-picker {
-    --wk-picker-picture: calc(var(--wk-target-min) * 0.6);
-    --wk-swatch-size: var(--wk-picker-picture);
+  .wk-parent-small {
+    --wk-small-picture: calc(var(--wk-target-min) * 0.6);
+    --wk-swatch-size: var(--wk-small-picture);
+  }
 
+  .wk-parent-picker {
     margin-inline-start: auto;
   }
 
