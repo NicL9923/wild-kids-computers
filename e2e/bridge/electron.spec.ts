@@ -2,6 +2,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { launchApp, type LaunchedApp } from '../support/launchApp.ts';
+import { readSystemClipboard, withSystemClipboard } from '../support/systemClipboard.ts';
 import { defineBridgeContract, type BridgeSession } from './contract.ts';
 
 const apps = new WeakMap<BridgeSession, LaunchedApp>();
@@ -114,6 +115,13 @@ defineBridgeContract({
       return typeof width === 'number' ? width : null;
     });
     return { outcome, printedWidth };
+  },
+
+  captureCopy(session, run) {
+    return withSystemClipboard(async () => {
+      const outcome = await run();
+      return { outcome, copied: await readSystemClipboard(appOf(session)) };
+    });
   },
 
   async damageThumbnail(session, profileId, id, stored) {

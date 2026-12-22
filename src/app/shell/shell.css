@@ -227,6 +227,22 @@
     font-weight: var(--wk-font-weight-bold);
   }
 
+  .wk-setup-detail {
+    max-width: 44rem;
+    margin: 0;
+    color: var(--wk-color-text-muted);
+    font-size: var(--wk-text-small);
+  }
+
+  /* Where grown-ups go afterwards: the padlock's picture beside what it opens. */
+  .wk-setup-grown-ups {
+    display: flex;
+    align-items: center;
+    gap: var(--wk-space-container);
+    max-width: 44rem;
+    text-align: start;
+  }
+
   .wk-setup-hint:empty,
   .wk-setup-missing:empty {
     display: none;

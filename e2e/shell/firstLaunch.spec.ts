@@ -60,9 +60,10 @@ for (const size of WINDOW_SIZES) {
     await page.getByRole('button', { name: strings.heardNo.text }).click();
     await expect(page.getByText(strings.volumeHint.text)).toBeVisible();
     await check('sound');
-    await page.getByRole('button', { name: strings.next.text }).click();
+    await page.getByRole('button', { name: strings.heardYes.text }).click();
 
     await expect(heading(strings.kioskHeading.text)).toBeVisible();
+    await expect(page.getByText(strings.padlockAbout.text)).toBeVisible();
     await check('kiosk');
     await page.getByRole('button', { name: strings.finish.text }).click();
 

@@ -33,6 +33,7 @@ export const BRIDGE_METHODS = [
   'backup.save',
   'backup.open',
   'support.details',
+  'support.copyDetails',
 ] as const;
 
 export type BridgeMethod = (typeof BRIDGE_METHODS)[number];

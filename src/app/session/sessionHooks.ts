@@ -15,6 +15,7 @@ import { SessionContext } from './sessionContext.ts';
 import {
   isEntryOf,
   type BridgeResult,
+  type ChildInView,
   type LoadProblem,
   type NewProfile,
   type ProfilePictures,
@@ -89,6 +90,14 @@ export function useProfiles(): {
 /** The active profile, or null before one is chosen. */
 export function useActiveProfile(): Profile | null {
   return useSnapshot((s) => s.activeProfile);
+}
+
+/**
+ * The child the parent corner looks at, or null. Open and close the view with the store's
+ * `viewProfile`, and change their things with `updateViewedSettings`.
+ */
+export function useChildInView(): ChildInView | null {
+  return useSnapshot((s) => s.inView);
 }
 
 /** The active profile's band, or the youngest band when no profile is active. */

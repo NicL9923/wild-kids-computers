@@ -140,6 +140,7 @@ const HANDLERS: Record<BridgeMethod, Handler> = {
   ),
   'backup.open': handler('backup.open', z.tuple([]), (bridge) => bridge.backup.open()),
   'support.details': handler('support.details', z.tuple([]), (bridge) => bridge.support.details()),
+  'support.copyDetails': handler('support.copyDetails', z.tuple([]), (bridge) => bridge.support.copyDetails()),
   'output.printPicture': handler('output.printPicture', z.tuple([bytesSchema]), (bridge, [png]) =>
     bridge.output.printPicture(png),
   ),

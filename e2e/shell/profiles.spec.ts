@@ -8,7 +8,7 @@ import { profilesDocument } from '../../src/core/storage/schemas.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import { launchApp, type LaunchedApp } from '../support/launchApp.ts';
 import { resizeWindow, saveScreen, WINDOW_SIZES } from '../support/screens.ts';
-import { openParentCorner, savedProfiles, waitForHome } from './shellSupport.ts';
+import { openCornerTab, openParentCorner, savedProfiles, waitForHome } from './shellSupport.ts';
 import { strings as controls } from '../../src/core/strings/shared/controls.ts';
 
 const FOX = { id: 'fox-kid', avatarId: 'fox', colorId: 'sky', band: 'band-3-5' } as const;
@@ -66,6 +66,7 @@ test('deleting a profile in the parent corner asks first and removes it from the
   await waitForHome(page);
   await openParentCorner(page);
 
+  await openCornerTab(page, 'family');
   const children = page.getByRole('region', { name: cornerStrings.children.text });
   await children.locator(`[data-profile="${OWL.id}"]`).getByRole('button', { name: cornerStrings.delete.text }).click();
   const confirm = page.getByRole('alertdialog', { name: cornerStrings.deleteTitle.text });

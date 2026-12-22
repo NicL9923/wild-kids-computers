@@ -38,7 +38,7 @@ Open it from the app launcher (Super + Space on Omarchy) as Wild Kids - Computer
 
 Once the AUR package is published, `yay -S wild-kids-computers-bin` or Omarchy's menu, Install > AUR, installs it and keeps it updated with the rest of the system.
 
-On Omarchy the app runs as a native Wayland window, with no setting needed. Super + W asks the app to close, which goes through the parent gate when kiosk lock is on. Kiosk lock makes the window fullscreen, but Hyprland's own shortcuts, such as switching workspaces, still work. No Hyprland window rule is needed. If you want one, the window's class is `wild-kids-computers`.
+On Omarchy the app runs as a native Wayland window, with no setting needed. Super + W asks the app to close, which goes through the parent gate when kiosk lock is on. The app calls this setting "Ask a grown-up before closing". Kiosk lock makes the window fullscreen, but Hyprland's own shortcuts, such as switching workspaces, still work. No Hyprland window rule is needed. If you want one, the window's class is `wild-kids-computers`.
 
 ### Debian and Ubuntu
 
@@ -100,7 +100,7 @@ Removing the app leaves each child's profiles, settings, and pictures. Delete th
 
 ### The parent corner and the parent gate
 
-The parent corner holds profiles, sound, text, session length, kiosk lock, and the skills each child has practiced. Open it with the padlock button in the bottom right corner of the meadow. The parent gate asks you to type three numbers that it shows as words, such as "four seven two". You can set a PIN of 4 to 8 digits in the parent corner to use instead. The app stores only a salted hash of the PIN.
+The parent corner holds profiles, sound, text, session length, kiosk lock, and what each child has practiced. It also brings back deleted pictures and backs up the family. Open it with the padlock button in the bottom right corner of the meadow. The parent gate asks you to type three numbers that it shows as words, such as "four seven two". You can set a PIN of 4 to 8 digits in the parent corner to use instead. The app stores only a salted hash of the PIN.
 
 ### Forgot the parent PIN?
 
@@ -110,7 +110,7 @@ The parent corner holds profiles, sound, text, session length, kiosk lock, and t
    - macOS: `~/Library/Application Support/Wild Kids - Computers/data`
    - Windows: `%APPDATA%\Wild Kids - Computers\data`
 3. Delete the file `app.json`. Leave everything else.
-4. Start the app. It keeps every profile, setting, and picture. It asks you to check the sound and choose kiosk lock again, and the gate goes back to the three numbers.
+4. Start the app. It keeps every profile, setting, and picture. It asks you to check the sound and choose whether closing asks a grown-up again, and the gate goes back to the three numbers.
 
 `app.json` holds only the PIN hash, kiosk lock, whether setup is done, and the last child who played. The gate's "Forgot the PIN?" link shows the same steps.
 

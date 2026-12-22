@@ -103,7 +103,7 @@ async function openElectronStack(options: { maxDeletedBytes?: number } = {}): Pr
       printPicture: async () => 'printed',
     },
     backup: { save: async () => 'saved', open: async () => null },
-    support: { details: async () => '' },
+    support: { details: async () => '', copyDetails: async () => 'copied' },
   };
 
   return {

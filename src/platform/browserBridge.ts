@@ -1,6 +1,7 @@
 import {
   BridgeError,
   comparePictureSummaries,
+  type CopyResult,
   type OsFamily,
   type PictureFile,
   type PictureSummary,
@@ -263,6 +264,28 @@ function errorMessage(error: unknown, fallback: string): string {
     if (typeof message === 'string' && message.length > 0) return message;
   }
   return fallback;
+}
+
+/**
+ * Copies `text` through the page's own copy event. It listens first, on the window, and stops the
+ * event there, so the app's toy clipboard guard does not empty it.
+ */
+function copyByEvent(page: Window, text: string): CopyResult {
+  let copied = false;
+  const write = (event: ClipboardEvent) => {
+    if (event.clipboardData === null) return;
+    event.stopImmediatePropagation();
+    event.preventDefault();
+    event.clipboardData.setData('text/plain', text);
+    copied = true;
+  };
+  page.addEventListener('copy', write, true);
+  try {
+    page.document.execCommand('copy');
+  } finally {
+    page.removeEventListener('copy', write, true);
+  }
+  return copied ? 'copied' : 'failed';
 }
 
 /**
@@ -828,7 +851,22 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
         });
       },
     },
-    support: { details: async () => log.details() },
+    support: {
+      details: async () => log.details(),
+      async copyDetails() {
+        const text = log.details();
+        // The iPhone and iPad app removes navigator.clipboard, so there the copy event is the
+        // way, and it must still run straight from the tap: no await comes before it.
+        const clipboard: Clipboard | undefined = page.navigator.clipboard;
+        if (clipboard === undefined) return copyByEvent(page, text);
+        try {
+          await clipboard.writeText(text);
+          return 'copied';
+        } catch {
+          return copyByEvent(page, text);
+        }
+      },
+    },
     ...options.native,
   };
   return recordFailures(bridge, log);

@@ -38,7 +38,7 @@ async function desktop() {
     ...rest,
     documents: store.documents,
     pictures: store.pictures,
-    support: { details: async () => log.details() },
+    support: { details: async () => log.details(), copyDetails: async () => 'copied' },
   };
   return {
     data,

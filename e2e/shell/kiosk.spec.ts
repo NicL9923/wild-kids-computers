@@ -4,7 +4,14 @@ import { strings as gateStrings } from '../../src/app/parent-gate/strings.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import { launchApp, type LaunchedApp } from '../support/launchApp.ts';
 import { resizeWindow, saveScreen, WINDOW_SIZES } from '../support/screens.ts';
-import { answerGate, gateDialog, openParentCorner, waitForHome, wordGateAnswer } from './shellSupport.ts';
+import {
+  answerGate,
+  gateDialog,
+  openCornerTab,
+  openParentCorner,
+  waitForHome,
+  wordGateAnswer,
+} from './shellSupport.ts';
 import { strings as controls } from '../../src/core/strings/shared/controls.ts';
 
 let launched: LaunchedApp;
@@ -28,6 +35,7 @@ test('with kiosk lock on, closing asks the parent gate and quits only when it pa
   await resizeWindow(launched, WINDOW_SIZES[1]);
   await waitForHome(page);
   await openParentCorner(page);
+  await openCornerTab(page, 'app');
   await page.getByRole('switch', { name: cornerStrings.kiosk.text }).click();
   await expect(page.getByRole('switch', { name: cornerStrings.kiosk.text })).toHaveAttribute('aria-checked', 'true');
   await expect.poll(windowState).toMatchObject({ kiosk: true });

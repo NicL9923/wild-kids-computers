@@ -51,7 +51,8 @@ export function ProfileBadge({ profile }: { profile: Profile }) {
   );
 }
 
-type Editing = { kind: 'add' } | { kind: 'edit'; profile: Profile };
+/** `adopt` adds a child under an id that already has pictures. */
+type Editing = { kind: 'add' } | { kind: 'edit'; profile: Profile } | { kind: 'adopt'; profileId: string };
 
 /** Every child's profile: add one, change one, or delete one after a confirmation. */
 export function ProfilesSection() {
@@ -106,13 +107,16 @@ export function ProfilesSection() {
   );
 }
 
+const TITLES = { add: strings.addTitle, edit: strings.editTitle, adopt: strings.adoptTitle } as const;
+
 /** The id among `ids` equal to a saved value, or null for an id this build does not know. */
 function known<T extends string>(ids: readonly T[], value: string): T | null {
   return ids.find((id) => id === value) ?? null;
 }
 
-function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: () => void }) {
+export function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: () => void }) {
   const { profiles, createProfile, updateProfile } = useProfiles();
+  const store = useSessionStore();
   const original = editing.kind === 'edit' ? editing.profile : undefined;
   const [pair, setPair] = useState<Pick<Profile, 'avatarId' | 'colorId'>>(() => original ?? suggestedPair(profiles));
   const { avatarId, colorId } = pair;
@@ -141,7 +145,9 @@ function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: () => vo
         onDone();
         return;
       }
-      const created = await createProfile(profile);
+      const created = await (editing.kind === 'adopt'
+        ? store.adoptProfile(editing.profileId, profile)
+        : createProfile(profile));
       if (!created.ok) {
         setFailed(true);
         return;
@@ -161,12 +167,16 @@ function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: () => vo
       onOpenChange={(open) => {
         if (!open && !busy) onDone();
       }}
-      title={t(editing.kind === 'add' ? strings.addTitle : strings.editTitle)}
+      title={t(TITLES[editing.kind])}
       closeLabel={t(strings.close)}
       actions={
         <>
           <p role='alert' className='wk-parent-problem-text'>
-            {duplicate ? t(strings.duplicatePair) : failed ? t(strings.addProblem) : ''}
+            {duplicate
+              ? t(strings.duplicatePair)
+              : failed
+                ? t(editing.kind === 'adopt' ? strings.adoptProblem : strings.addProblem)
+                : ''}
           </p>
           <Button disabled={busy} onClick={onDone}>
             {t(strings.cancel)}
@@ -229,8 +239,7 @@ function DeleteProfile({
   afterDeleteFocus: RefObject<HTMLButtonElement | null>;
   onDone: () => void;
 }) {
-  const { deleteProfile, chooseProfile } = useProfiles();
-  const store = useSessionStore();
+  const { deleteProfile } = useProfiles();
   const returnFocus = useReturnFocus();
   const deleted = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -246,11 +255,6 @@ function DeleteProfile({
       return;
     }
     deleted.current = true;
-    // Deleting the active child leaves none active. Only now, with the profile gone from the
-    // list, can the settings move to the first child left without picking the deleted one.
-    const { activeProfile, profiles } = store.getSnapshot();
-    const next = profiles[0];
-    if (activeProfile === null && next !== undefined) chooseProfile(next.id);
     onDone();
     // Move focus explicitly because the deleted row's button is gone from the DOM.
     queueMicrotask(() => {

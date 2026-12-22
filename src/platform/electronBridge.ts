@@ -47,7 +47,10 @@ export function createElectronBridge(ipc: WkBridgeIpc): PlatformBridge {
       exportPictures: (pictures) => unwrap(ipc['output.exportPictures'](pictures)),
       printPicture: (png) => unwrap(ipc['output.printPicture'](png)),
     },
-    support: { details: () => unwrap(ipc['support.details']()) },
+    support: {
+      details: () => unwrap(ipc['support.details']()),
+      copyDetails: () => unwrap(ipc['support.copyDetails']()),
+    },
     backup: {
       save: (bytes, fileStem) => unwrap(ipc['backup.save'](bytes, fileStem)),
       open: () => unwrap(ipc['backup.open']()),

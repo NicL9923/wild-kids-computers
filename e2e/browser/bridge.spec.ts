@@ -75,6 +75,13 @@ defineBridgeContract({
     return { outcome, printedWidth };
   },
 
+  async captureCopy(session, run) {
+    await session.page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    const outcome = await run();
+    const copied = await session.page.evaluate(() => navigator.clipboard.readText());
+    return { outcome, copied };
+  },
+
   // The browser build keeps picture bytes in the pictureBlobs store keyed by [profileId, id, file].
   async damageThumbnail(session, profileId, id, stored) {
     await session.page.evaluate(

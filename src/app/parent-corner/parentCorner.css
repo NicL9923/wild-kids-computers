@@ -19,8 +19,9 @@
   }
 
   .wk-parent-head,
+  .wk-parent-tabs,
   .wk-parent-main {
-    width: min(100%, 960px);
+    width: min(100%, 1040px);
     margin-inline: auto;
   }
 
@@ -28,13 +29,13 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--wk-space-container);
-    margin-bottom: var(--wk-space-container);
+    gap: var(--wk-space-item);
+    margin-bottom: var(--wk-space-item);
   }
 
   .wk-parent-title {
     margin: 0;
-    font-size: var(--wk-text-display);
+    font-size: var(--wk-text-title);
     font-weight: var(--wk-font-weight-bold);
   }
 
@@ -42,10 +43,77 @@
     outline: none;
   }
 
-  .wk-parent-main {
+  .wk-parent-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: calc(var(--wk-space-unit) * 2);
+    margin-bottom: var(--wk-space-item);
+    padding-bottom: calc(var(--wk-space-unit) * 2);
+    border-bottom: var(--wk-border-width) solid var(--wk-color-divider);
+  }
+
+  .wk-parent-tab {
+    min-width: var(--wk-target-min);
+    min-height: var(--wk-target-min);
+    padding: 0 var(--wk-space-item);
+    border: var(--wk-border-width) solid transparent;
+    border-radius: var(--wk-radius-control);
+    background: none;
+    color: var(--wk-color-text);
+    font: inherit;
+    font-weight: var(--wk-font-weight-bold);
+    cursor: pointer;
+  }
+
+  /* The open page's tab has a fill and an edge, so color is not the only sign. */
+  .wk-parent-tab[data-state='active'] {
+    border-color: var(--wk-color-primary);
+    border-width: calc(var(--wk-border-width) * 2);
+    background: var(--wk-color-selected);
+  }
+
+  .wk-parent-tab:focus-visible {
+    outline: var(--wk-focus-width) solid var(--wk-color-focus);
+    outline-offset: var(--wk-focus-offset);
+  }
+
+  .wk-parent-main,
+  .wk-parent-page {
     display: flex;
     flex-direction: column;
-    gap: var(--wk-space-section);
+    gap: var(--wk-space-container);
+  }
+
+  .wk-parent-page[data-state='inactive'] {
+    display: none;
+  }
+
+  /* The question and its answers share a line, which leaves the overview its height. A fieldset
+     cannot lay its legend out in a row, so the legend floats beside the answers. */
+  .wk-parent-small {
+    --wk-small-picture: calc(var(--wk-target-min) * 0.6);
+    --wk-swatch-size: var(--wk-small-picture);
+  }
+
+  .wk-parent-picker {
+    margin-inline-start: auto;
+  }
+
+  .wk-parent-picker .wk-segment {
+    padding-inline: var(--wk-space-item);
+  }
+
+  .wk-parent-picker .wk-field {
+    display: block;
+    margin: 0;
+  }
+
+  .wk-parent-picker legend {
+    float: left;
+    display: flex;
+    align-items: center;
+    min-height: var(--wk-target-min);
+    margin-inline-end: var(--wk-space-item);
   }
 
   .wk-parent-section {
@@ -91,6 +159,211 @@
     margin: 0;
     font-size: calc(var(--wk-text-body) * 1.15);
     font-weight: var(--wk-font-weight-bold);
+  }
+
+  .wk-parent-section > p,
+  .wk-parent-report {
+    margin: 0;
+  }
+
+  .wk-parent-report {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wk-space-item);
+  }
+
+  .wk-parent-report:empty {
+    display: none;
+  }
+
+  .wk-parent-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wk-space-container);
+    margin: 0;
+  }
+
+  .wk-parent-facts div {
+    display: flex;
+    gap: var(--wk-space-item);
+  }
+
+  .wk-parent-facts dt {
+    color: var(--wk-color-text-muted);
+  }
+
+  .wk-parent-facts dd {
+    margin: 0;
+    font-weight: var(--wk-font-weight-bold);
+  }
+
+  .wk-parent-qr {
+    width: 180px;
+    height: 180px;
+    border: var(--wk-border-width) solid var(--wk-color-divider);
+  }
+
+  .wk-parent-restore-child {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--wk-space-item);
+    padding: var(--wk-space-item) 0;
+    border-bottom: var(--wk-border-width) solid var(--wk-color-divider);
+  }
+
+  .wk-overview {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-areas:
+      'together together'
+      'games pictures'
+      'games lessons';
+    grid-template-rows: auto auto 1fr;
+    align-items: start;
+    gap: var(--wk-space-item);
+  }
+
+  .wk-overview-card {
+    gap: calc(var(--wk-space-unit) * 2);
+    padding: var(--wk-space-item) var(--wk-space-container);
+  }
+
+  .wk-overview-card[data-area='together'] {
+    gap: var(--wk-space-unit);
+  }
+
+  .wk-overview-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--wk-space-item);
+  }
+
+  .wk-overview-card h2 {
+    font-size: calc(var(--wk-text-body) * 1.15);
+  }
+
+  .wk-overview-card[data-area='together'] {
+    grid-area: together;
+    background: var(--wk-color-selected);
+  }
+
+  .wk-overview-card[data-area='games'] {
+    grid-area: games;
+  }
+
+  .wk-overview-card[data-area='pictures'] {
+    grid-area: pictures;
+  }
+
+  .wk-overview-card[data-area='lessons'] {
+    grid-area: lessons;
+  }
+
+  .wk-overview-line {
+    margin: 0;
+    font-size: calc(var(--wk-text-body) * 1.15);
+    font-weight: var(--wk-font-weight-bold);
+  }
+
+  .wk-overview-list {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--wk-space-unit) * 2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .wk-overview-list p {
+    margin: 0;
+    line-height: var(--wk-line-height-tight);
+  }
+
+  .wk-overview-game {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--wk-space-item);
+    align-items: start;
+  }
+
+  .wk-overview-game > div {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wk-space-unit);
+  }
+
+  .wk-overview-icon {
+    width: var(--wk-target-min);
+    height: var(--wk-target-min);
+    object-fit: contain;
+  }
+
+  .wk-overview-name {
+    font-weight: var(--wk-font-weight-bold);
+  }
+
+  .wk-overview-place {
+    margin-inline-start: var(--wk-space-item);
+    color: var(--wk-color-text-muted);
+    font-weight: var(--wk-font-weight-regular);
+  }
+
+  .wk-overview-goal > span {
+    color: var(--wk-color-text-muted);
+  }
+
+  .wk-overview-going {
+    margin: 0;
+    font-weight: var(--wk-font-weight-bold);
+  }
+
+  .wk-overview-pictures {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: calc(var(--wk-space-unit) * 2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .wk-overview-pictures li {
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border: var(--wk-border-width) solid var(--wk-color-divider);
+    border-radius: var(--wk-radius-small);
+    background: var(--wk-color-surface);
+  }
+
+  /* A short screen, such as a phone or a small laptop, gives the overview the edges' room. */
+  @media (height < 700px) {
+    .wk-parent {
+      padding-block: var(--wk-space-item);
+    }
+
+    .wk-parent-head,
+    .wk-parent-tabs {
+      margin-bottom: calc(var(--wk-space-unit) * 2);
+    }
+
+    .wk-parent-tabs {
+      padding-bottom: var(--wk-space-unit);
+    }
+  }
+
+  /* Narrower than a tablet held upright, one column. */
+  @media (width < 800px) {
+    .wk-overview {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas:
+        'together'
+        'games'
+        'pictures'
+        'lessons';
+    }
   }
 
   .wk-parent-about,

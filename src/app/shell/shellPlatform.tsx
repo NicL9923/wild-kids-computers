@@ -4,8 +4,11 @@ import type { DeviceTraits } from '../../core/platform/device.ts';
 import { deviceTraitsStore } from '../../platform/deviceTraits.ts';
 import { getBridge } from '../../platform/getBridge.ts';
 
-/** The parts of the bridge the shell uses directly: window control, picture output, and platform info. */
-export type ShellPlatform = Pick<PlatformBridge, 'window' | 'info' | 'output'>;
+/**
+ * The parts of the bridge the screens use directly: window control, picture output, platform
+ * info, and the parent corner's backup files and support details.
+ */
+export type ShellPlatform = Pick<PlatformBridge, 'window' | 'info' | 'output' | 'backup' | 'support'>;
 
 const ShellPlatformContext = createContext<ShellPlatform | null>(null);
 const DeviceTraitsContext = createContext<DeviceTraits | null>(null);

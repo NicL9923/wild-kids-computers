@@ -77,6 +77,13 @@ test('first launch, the home map, and the parent corner with the keyboard alone'
   await page.keyboard.press('Enter');
   await expect(parentCornerHeading(page)).toBeVisible();
 
+  // Tab reaches the open page's tab, and the arrow keys move along the tabs.
+  const tab = (name: 'overview' | 'settings') => page.getByRole('tab', { name: cornerStrings[`tab-${name}`].text });
+  await tabTo(page, tab('overview'), 80);
+  await expectVisibleFocus(page);
+  for (let presses = 0; presses < 3; presses += 1) await page.keyboard.press('ArrowRight');
+  await expect(tab('settings')).toHaveAttribute('aria-selected', 'true');
+
   const standard = page
     .getByRole('group', { name: cornerStrings.textSize.text })
     .getByRole('radio', { name: cornerStrings['text-size-standard'].text });

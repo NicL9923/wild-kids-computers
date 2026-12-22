@@ -13,6 +13,17 @@ import { usePlatform } from '../shell/shellPlatform.tsx';
 import { pinProblem } from './pin.ts';
 import { strings } from './strings.ts';
 
+/** What the app keeps and sends: nothing leaves the device. */
+export function PrivacySection() {
+  const headingId = useId();
+  return (
+    <section className='wk-parent-section' aria-labelledby={headingId}>
+      <h2 id={headingId}>{t(platformStrings.privacyTitle)}</h2>
+      <p>{t(platformStrings.privacyStatement)}</p>
+    </section>
+  );
+}
+
 /** Settings for the whole app: keeping the child in it, and the parent PIN. */
 export function AppSettings() {
   const { app, updateApp, setKioskLock } = useAppDocument();

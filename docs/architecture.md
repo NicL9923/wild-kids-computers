@@ -29,7 +29,8 @@ Inline styles are allowed because Radix adds `<style>` tags for scroll locking. 
 ### Keyboard and clipboard ownership
 
 - The main process sets an application menu with only the edit commands, which macOS needs for text fields. On macOS, Undo and Redo from the menu bar go to the page over `MENU_COMMAND_CHANNEL`, and `src/app/menuCommands.ts` replays them as the shortcut on the focused element, so an activity's own text model handles them instead of the browser's undo. Windows and Linux hide the menu bar and keep the plain edit role. It blocks reload, quit, zoom, developer tools, and the Windows close keys Alt+F4 and Ctrl+F4 in `before-input-event` unless the app runs unpackaged in dev. Ctrl or Command plus W reaches the page, because the toy desktop teaches it as Close; the menu has no close accelerator, so the real window never closes from it. A unit test checks every shortcut the toy desktop menus show against the block on each system. The zoom guard preserves the [window fit](#window). Pinch zoom is limited to 1 after each page load because Electron needs a frame before accepting the limit.
-- The app never reads or writes the system clipboard. `src/app/` handles `copy`, `cut`, and `paste` events at the document root and routes them to an in-app toy clipboard. An adult's copied password cannot land in a toy app, and a child's text cannot leave the app. Text inside an element marked `data-no-copy`, such as the pretend password in Secrets stay secret, is never copied or cut, even by a Select all that reaches over it.
+- The app never reads the system clipboard, and copy, cut, and paste never write it. `src/app/` handles `copy`, `cut`, and `paste` events at the document root and routes them to an in-app toy clipboard. An adult's copied password cannot land in a toy app, and a child's text cannot leave the app. Text inside an element marked `data-no-copy`, such as the pretend password in Secrets stay secret, is never copied or cut, even by a Select all that reaches over it.
+- The one write is `support.copyDetails`, behind the parent gate. It takes no argument and copies the bridge's support log.
 - The app root cancels every `dragstart`, so images do not produce ghost drags.
 - Spellcheck is off.
 
@@ -144,6 +145,7 @@ Load each screen with `lazyScreen` from `src/app/lazyScreen.ts`, because the reg
 | Stamp category      | `src/features/paint-studio/stamps/<categoryId>.ts`                                                       |
 | Coloring page       | `assets/coloring/src/<page-id>.svg` plus its entry `src/features/paint-studio/coloringPages/<pageId>.ts` |
 | Robot puzzle        | `src/features/robot-painter/puzzles/<tier>/<puzzleId>.ts`                                                |
+| Together line       | `src/features/<area>/together/strings.ts`, one entry per activity id of the area                         |
 
 Each item carries an explicit `order` number where display order matters. A test fails on a duplicate id.
 

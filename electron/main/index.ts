@@ -1,6 +1,7 @@
 import path from 'node:path';
 import {
   app,
+  clipboard,
   dialog,
   ipcMain,
   Menu,
@@ -242,7 +243,14 @@ async function start(): Promise<void> {
       save: (bytes, fileStem) => outputQueue.run('output', () => saveBackup(window, bytes, fileStem, folder())),
       open: () => outputQueue.run('output', () => openBackup(window, folder())),
     },
-    support: { details: async () => supportLog.details() },
+    support: {
+      details: async () => supportLog.details(),
+      // The main process writes its own log, so the page never names the text.
+      copyDetails: async () => {
+        await clipboard.writeText(supportLog.details());
+        return 'copied';
+      },
+    },
   };
 
   const trustedOrigin = originOf(startUrl);

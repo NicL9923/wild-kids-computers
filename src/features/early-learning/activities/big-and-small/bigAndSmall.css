@@ -97,8 +97,9 @@
   animation: bs-hint calc(var(--wk-duration-calm) * 3) var(--wk-ease-in-out) infinite alternate;
 }
 
+/* Only the color moves. A picture that grew would change the very thing the child compares. */
 @keyframes bs-hint {
   to {
-    scale: calc(1 + 0.05 * var(--wk-motion-scale));
+    background: var(--wk-color-surface);
   }
 }

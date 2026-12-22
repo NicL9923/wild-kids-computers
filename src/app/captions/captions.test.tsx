@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { documentNames } from '../../core/platform/names.ts';
 import { settingsDocument, type Profile } from '../../core/storage/schemas.ts';
 import { t } from '../../core/strings/defineStrings.ts';
+import { useSettings } from '../session/sessionHooks.ts';
 import { SessionProvider } from '../session/SessionProvider.tsx';
 import { renderShell, savedProfiles } from '../testing/shellHarness.tsx';
 import { strings as homeStrings } from '../home/strings.ts';
@@ -15,6 +16,12 @@ const FOX: Profile = { id: 'fox-kid', avatarId: 'fox', colorId: 'sun', band: 'ba
 afterEach(cleanup);
 
 const captionLine = () => document.querySelector('.wk-caption-line');
+
+/** The control wired to the player, as the parent corner wires it to the child in view. */
+function PlayerCaptions() {
+  const { settings, updateSettings } = useSettings();
+  return <CaptionsControl checked={settings.captions} onCheckedChange={(captions) => updateSettings({ captions })} />;
+}
 
 describe('the caption line', () => {
   it('shows nothing and takes no space unless the child has "Show the words" on', async () => {
@@ -42,7 +49,7 @@ describe('the caption line', () => {
     await screen.findByRole('navigation', { name: homeStrings.title.text });
     render(
       <SessionProvider store={harness.store}>
-        <CaptionsControl />
+        <PlayerCaptions />
       </SessionProvider>,
     );
     const control = screen.getByRole('switch', { name: t(strings.showWords) });
