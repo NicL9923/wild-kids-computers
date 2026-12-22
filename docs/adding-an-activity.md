@@ -62,6 +62,8 @@ The registry test fails when a file in `stepsDirectory` is not in `steps`, so a 
 
 Kind `free`, for open play: `kind: 'free'` and `generateLevel: (seed, band) => startingState`. It has no rounds, no finish screen, and `kit.roundComplete` throws. The session length has no round to wait for, so call `kit.checkpoint()` at each calm moment, such as a finished action, and hold it with `const release = kit.holdCheckpoint()` while something the child started is still going. A carry holds it on its own. The shell also checks after a while with no input, so the session still ends if a checkpoint is missed. Save state before a checkpoint; leaving unmounts the activity.
 
+Two more `rounds` fields: `questionKey(level)` names what a level asks, so one question never runs twice in a row, and `review: true` brings missed questions back. Every early learning level needs at least three questions.
+
 `defineActivity` throws at import on a missing goal, a silent title, an empty `spoken`, a band without a difficulty range, a range outside 1 to 10, or state defaults its schema rejects. `npm test` imports every definition, so these fail before a child sees them.
 
 ## The level generator
@@ -91,6 +93,8 @@ The shell already supplies the exit (top left, to the area screen), the replay c
 - **Outcome.** `kit.roundComplete()` uses the mistakes counted by `feedback.wrong` and the hints counted by `hint`. Pass `{ mistakes, hintsUsed }` only to override. A second call in a round does nothing.
 - **Look.** Real `<button>` elements with labels, `Emoji` for Fluent Emoji, original SVG for the rest. Sizes, colors, and durations from tokens; multiply movement by `--wk-motion-scale`. Color is never the only signal. No string literals in JSX: `t(strings.x)`. No stars, points, counts, timers, or praise that ranks the child.
 - **Feedback** never ends a round on a wrong action, never scolds, and never shows disappointment.
+
+For a pick-one round use `useChoiceRound` and `ChoiceRow` from `src/features/early-learning/choice/`. Pass `choices`, the number offered, and `explain`, the short steps said once the tries run out.
 
 ## Moving things: useCarry
 
@@ -145,7 +149,7 @@ forEachBand(activity.bands, (band) => {
 
 ## What the registry test checks
 
-`src/registry/activities.test.ts` fails when an activity's id is not its directory, it sits under another area, its spec, component, or `level.test.ts` is missing, a drag activity lacks `useCarry` or a runnable `@click-to-place` test, `activity.ts`, `level.ts`, or `strings.ts` imports something Playwright cannot load, its icon art is missing, a step file is not listed, or `generateLevel` gives two levels for one seed. Double-click and right-click handlers fail anywhere outside `knock-knock` and `two-buttons`. `npm run check:strings` scans every string for reward, pressure, and scolding words, and `npm run check:voice` fails until the coordinator generates the clips.
+`src/registry/activities.test.ts` fails when an activity's id is not its directory, it sits under another area, its spec, component, or `level.test.ts` is missing, a drag activity lacks `useCarry` or a runnable `@click-to-place` test, `activity.ts`, `level.ts`, or `strings.ts` imports something Playwright cannot load, its spec lacks an accessibility check, a screenshot, a check of what was spoken, or a finished round, nothing calls `kit.roundComplete`, its icon art is missing, a step file is not listed, or `generateLevel` gives two levels for one seed. Double-click and right-click handlers fail anywhere outside `knock-knock` and `two-buttons`. `npm run check:strings` scans every string for reward, pressure, and scolding words, and `npm run check:voice` fails until the coordinator generates the clips.
 
 ## Definition of done
 
