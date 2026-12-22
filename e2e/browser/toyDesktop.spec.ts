@@ -1,8 +1,11 @@
 /** The toy desktop on a tablet and on a small screen with large text, in the browser build. */
 import { expect, test, type Page } from '@playwright/test';
+import { ACTIVITY_PATH } from '../../src/activityShell/paths.ts';
 import { roundSeed } from '../../src/core/activityKit/random.ts';
 import type { Band } from '../../src/core/bands.ts';
-import { settingsDocument } from '../../src/core/storage/schemas.ts';
+import { documentNames, type DocumentName } from '../../src/core/platform/names.ts';
+import { appDocument, settingsDocument } from '../../src/core/storage/schemas.ts';
+import { generateLevel as generateControls } from '../../src/features/toy-desktop/lessons/controls/level.ts';
 import { generateLevel } from '../../src/features/toy-desktop/lessons/move-and-resize/level.ts';
 
 const PROFILE = 'e2e-child';
@@ -20,42 +23,40 @@ async function openLesson(page: Page, { activity, band, seed, difficulty, largeT
   // The session seed is the one place the app draws a single 32 bit number.
   await page.addInitScript((value) => {
     const random = crypto.getRandomValues.bind(crypto);
-    crypto.getRandomValues = <T extends ArrayBufferView>(array: T): T => {
+    crypto.getRandomValues = (array) => {
       if (array instanceof Uint32Array && array.length === 1) {
         array[0] = value;
         return array;
       }
-      return random(array as ArrayBufferView<ArrayBuffer>) as unknown as T;
+      return random(array);
     };
   }, seed);
   await page.goto('/?wkc-test=1');
-  await page.waitForFunction(() => 'wkcTest' in window);
+  await page.waitForFunction(() => window.wkcTest !== undefined);
   const text = largeText ? { textSize: 'larger', letterSpacing: 'wider' } : {};
-  const documents = {
-    app: { version: 1, firstLaunchDone: true, kioskLock: false, parentPin: null, lastActiveProfileId: PROFILE },
-    profiles: { version: 1, profiles: [{ id: PROFILE, avatarId: 'fox', colorId: 'sky', band }] },
-    [`profile/${PROFILE}/settings`]: { ...settingsDocument.defaults(), ...text },
-    [`profile/${PROFILE}/progress`]: {
-      version: 1,
-      activities: { [activity]: { difficulty, recentRounds: [], daysPracticed: [] } },
-    },
-  };
-  for (const [name, document] of Object.entries(documents)) {
+  const progress = { [activity]: { difficulty, recentRounds: [], daysPracticed: [] } };
+  const documents: [DocumentName, unknown][] = [
+    [documentNames.app, { ...appDocument.defaults(), firstLaunchDone: true, lastActiveProfileId: PROFILE }],
+    [documentNames.profiles, { version: 1, profiles: [{ id: PROFILE, avatarId: 'fox', colorId: 'sky', band }] }],
+    [documentNames.settings(PROFILE), { ...settingsDocument.defaults(), ...text }],
+    [documentNames.progress(PROFILE), { version: 1, activities: progress }],
+  ];
+  for (const [name, document] of documents) {
     await page.evaluate(
       async ([documentName, body]) => {
-        const hook = Reflect.get(window, 'wkcTest') as {
-          bridge: { documents: { write: (name: string, text: string) => Promise<unknown> } };
-        };
-        await hook.bridge.documents.write(documentName ?? '', body ?? '');
+        await window.wkcTest?.bridge.documents.write(documentName, body);
       },
-      [name, JSON.stringify(document)],
+      [name, JSON.stringify(document)] as const,
     );
   }
   await page.reload();
   await page.locator('.wk-home').waitFor();
-  await page.evaluate((hash) => {
-    window.location.hash = hash;
-  }, `#/activity/${activity}`);
+  await page.evaluate(
+    (hash) => {
+      window.location.hash = hash;
+    },
+    `#${ACTIVITY_PATH(activity)}`,
+  );
   await page.locator('.td-desktop[data-measured="true"]').waitFor();
 }
 
@@ -99,6 +100,48 @@ test.describe('with a finger on a tablet', () => {
     const window = await box(page, '[data-window]');
     expect(Math.abs(window.width / scale - level.outline.width)).toBeLessThanOrEqual(level.tolerance);
     expect(Math.abs(window.height / scale - level.outline.height)).toBeLessThanOrEqual(level.tolerance);
+  });
+});
+
+// The system keyboard of an iPad in landscape leaves the app about half its height.
+const KEYBOARD_UP = { width: 1180, height: 420 };
+
+/** Taps the box, then shrinks the app as the keyboard does, and expects the box still showing. */
+async function staysShowing(page: Page, selector: string): Promise<void> {
+  const field = page.locator(selector);
+  await field.tap();
+  await page.setViewportSize(KEYBOARD_UP);
+  // The desktop measures its new space and lays its windows out again.
+  await expect.poll(async () => (await box(page, '.td-desktop')).height).toBeLessThan(KEYBOARD_UP.height);
+  await expect
+    .poll(() =>
+      field.evaluate((element) => {
+        const found = element.getBoundingClientRect();
+        // The whole height of the box, not only an edge of it.
+        return [found.top + 4, found.bottom - 4].every((y) =>
+          element.contains(document.elementFromPoint(found.x + 20, y)),
+        );
+      }),
+    )
+    .toBe(true);
+}
+
+test.describe('typing on a tablet, with the system keyboard up', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 1180, height: 820 } });
+
+  test('the name of a note being saved', async ({ page }) => {
+    await openLesson(page, { activity: 'save-and-open', band: 'band-6-8', seed: 11, difficulty: 1 });
+    await page.locator('[data-menu="file"]').tap();
+    await page.locator('[data-command="save"]').tap();
+    await staysShowing(page, '[data-dialog-window] input');
+  });
+
+  test('the computer name in the settings', async ({ page }) => {
+    const band = 'band-9-12';
+    let seed = 1;
+    while (generateControls(roundSeed(seed, 0), 6, band).targets[0]?.kind !== 'text') seed += 1;
+    await openLesson(page, { activity: 'controls', band, seed, difficulty: 6 });
+    await staysShowing(page, '[data-text-field="computer-name"]');
   });
 });
 

@@ -1659,6 +1659,13 @@ button.td-resize[data-carry-item] {
  * On a laptop screen or a tablet, the space goes to the windows: the monitor loses its stand and
  * most of its bezel, and the bars lose their padding. Targets and text keep their size.
  */
+/* With a tablet's keyboard up, a dialog takes all the height the desktop has. */
+@media (max-height: 30rem) {
+  .td-dialog {
+    height: calc(100% - var(--wk-space-unit) * 2);
+  }
+}
+
 @media (max-height: 45rem) {
   /* On a short screen stacked windows keep to their own places, and scroll instead. */
   .td-window[data-app='notepad'] {

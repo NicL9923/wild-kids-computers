@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type KeyboardEvent, type SyntheticEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type SyntheticEvent } from 'react';
 import { activeField, type TextFieldId } from '../model/fields.ts';
 import type { CaretMove, TextEditOp, TextEditorState } from '../model/textEditor.ts';
 import { useDesktopContext } from './desktopContext.ts';
@@ -91,6 +91,18 @@ export function ToyTextField({
   useLayoutEffect(() => {
     if (focusOnMount === true) ref.current?.focus();
   }, [focusOnMount]);
+
+  // On a tablet the system keyboard shrinks the app, which can leave the box below the fold of
+  // its window or dialog. While the box has focus, it is scrolled back into view as they resize.
+  const [focused, setFocused] = useState(false);
+  useEffect(() => {
+    const element = ref.current;
+    const frame = element?.closest('.td-window, .td-dialog');
+    if (!focused || !element || !frame) return undefined;
+    const observer = new ResizeObserver(() => element.scrollIntoView({ block: 'nearest' }));
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, [focused]);
 
   function onKeyDown(event: KeyboardEvent<TextControl>): void {
     if (composing.current || event.nativeEvent.isComposing) return;
@@ -191,7 +203,11 @@ export function ToyTextField({
     autoComplete: 'off',
     autoCapitalize: 'off',
     onKeyDown,
-    onBlur,
+    onFocus: () => setFocused(true),
+    onBlur: () => {
+      setFocused(false);
+      onBlur?.();
+    },
     onSelect,
     onCopy,
     onChange,
