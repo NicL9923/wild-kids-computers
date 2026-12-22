@@ -6,6 +6,8 @@ import { createSurface, type Surface } from '../../../core/paint/surface.ts';
 import type { PaintDocument } from '../../../core/paint/document.ts';
 import type { ToolPoint, ToolSettings, ToolStroke } from '../../../core/paint/types.ts';
 
+const PAPER_PACKED = new Uint32Array(new Uint8ClampedArray([PAPER.r, PAPER.g, PAPER.b, PAPER.a]).buffer)[0] ?? 0;
+
 /**
  * One picture in the studio: the engine's document and history, the stroke in progress, the area
  * that needs repainting, and a version that changes whenever the picture does. React reads it
@@ -45,6 +47,17 @@ export class StudioDocument {
 
   get stroking(): boolean {
     return this.stroke !== null;
+  }
+
+  /** Whether the document is untouched blank paper with no coloring page mask. */
+  get blank(): boolean {
+    if (this.doc.mask !== null) return false;
+    const data = this.doc.paint.data;
+    const pixels = new Uint32Array(data.buffer, data.byteOffset, this.doc.width * this.doc.height);
+    for (let i = 0; i < pixels.length; i++) {
+      if (pixels[i] !== PAPER_PACKED) return false;
+    }
+    return true;
   }
 
   /** The coloring page under the paint, or null on blank paper. */

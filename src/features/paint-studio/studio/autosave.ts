@@ -1,22 +1,8 @@
 import type { PictureSummary, SavePictureInput } from '../../../core/platform/bridge.ts';
 import type { BridgeResult } from '../../../app/session/sessionStore.ts';
 import type { Scope } from '../../../core/activityKit/scope.ts';
-import { PAPER, type PaintDocument } from '../../../core/paint/document.ts';
 import { newPictureId } from '../../../core/storage/ids.ts';
 import type { StudioDocument } from './studioDocument.ts';
-
-const PAPER_PACKED = new Uint32Array(new Uint8ClampedArray([PAPER.r, PAPER.g, PAPER.b, PAPER.a]).buffer)[0] ?? 0;
-
-/** Whether the document is untouched blank paper with no coloring page mask. */
-function isBlankPaper(doc: PaintDocument): boolean {
-  if (doc.mask !== null) return false;
-  const data = doc.paint.data;
-  const pixels = new Uint32Array(data.buffer, data.byteOffset, doc.width * doc.height);
-  for (let i = 0; i < pixels.length; i++) {
-    if (pixels[i] !== PAPER_PACKED) return false;
-  }
-  return true;
-}
 
 export interface EncodedPicture {
   readonly png: Uint8Array;
@@ -36,9 +22,22 @@ export class EncodeSnapshotLostError extends Error {
 
 type SaveOutcome = 'saved' | 'failed' | 'lost';
 
-/** A picture in the studio and where it stands with the gallery. */
-export interface KeptPicture {
-  readonly studio: StudioDocument;
+/**
+ * What the saver needs from a picture: a count of its committed changes, a way to commit the one
+ * in progress, and whether there is anything on it worth a gallery entry.
+ */
+export interface SavablePicture {
+  readonly version: number;
+  readonly stroking: boolean;
+  /** Nothing has been made yet, so the gallery gets no new picture. */
+  readonly blank: boolean;
+  end(): void;
+  subscribe(listener: () => void): () => void;
+}
+
+/** A picture and where it stands with the gallery. */
+export interface KeptPicture<P extends SavablePicture = StudioDocument> {
+  readonly studio: P;
   /** The gallery picture it saves to, or null before its first save. */
   readonly id: string | null;
   /** The studio version the gallery already has. A picture opened from the gallery has its current version. */
@@ -50,12 +49,12 @@ export interface EncodeOptions {
   readonly onThisThread?: boolean;
 }
 
-export interface AutosaveOptions {
+export interface AutosaveOptions<P extends SavablePicture = StudioDocument> {
   readonly scope: Scope;
   /** How long painting must pause before a save, in milliseconds. */
   readonly delayMs: number;
   /** The picture as gallery files. Take the pixels before the first await. Must end, as the effect runner's does. */
-  readonly encode: (studio: StudioDocument, options?: EncodeOptions) => Promise<EncodedPicture>;
+  readonly encode: (studio: P, options?: EncodeOptions) => Promise<EncodedPicture>;
   /** Must end: give it a deadline, as `boundedPictures` does. */
   readonly save: (input: SavePictureInput) => Promise<BridgeResult<PictureSummary>>;
   /** Hears when saving starts failing, and when a save lands again after that. */
@@ -76,8 +75,8 @@ export interface AutosaveOptions {
  * Whether anything is unsaved comes from counting: the studio's version counts every committed
  * change, and a stroke still open counts as unsaved until `keep` commits it.
  */
-export class Autosaver {
-  private picture: StudioDocument;
+export class Autosaver<P extends SavablePicture = StudioDocument> {
+  private picture: P;
   /** The gallery id every save of this picture uses. */
   private id: string;
   /** Whether a save of this picture has landed, so the gallery has it. */
@@ -87,9 +86,9 @@ export class Autosaver {
   private cancelTimer: () => void = () => undefined;
   private unsubscribe: () => void = () => undefined;
   private running: Promise<void> | null = null;
-  private readonly options: AutosaveOptions;
+  private readonly options: AutosaveOptions<P>;
 
-  constructor(options: AutosaveOptions, picture: KeptPicture) {
+  constructor(options: AutosaveOptions<P>, picture: KeptPicture<P>) {
     this.options = options;
     this.picture = picture.studio;
     this.id = picture.id ?? newPictureId();
@@ -99,7 +98,7 @@ export class Autosaver {
   }
 
   /** The picture the saver holds. */
-  get studio(): StudioDocument {
+  get studio(): P {
     return this.picture;
   }
 
@@ -121,7 +120,7 @@ export class Autosaver {
   private get hasUnsavedCommits(): boolean {
     if (this.picture.version === this.saved) return false;
     // Never create a brand-new gallery entry for blank white paper (e.g. undoing an untouched coloring page).
-    if (!this.inGallery && isBlankPaper(this.picture.doc)) return false;
+    if (!this.inGallery && this.picture.blank) return false;
     return true;
   }
 
@@ -142,7 +141,7 @@ export class Autosaver {
    * Saves the picture it holds, and only when that landed takes the next one. Resolves to whether
    * it switched. On false the old picture is still the one held, with its changes.
    */
-  async switchTo(next: KeptPicture): Promise<boolean> {
+  async switchTo(next: KeptPicture<P>): Promise<boolean> {
     for (;;) {
       if (!(await this.keep())) return false;
       // Another switch may have finished during that await. Its picture must be saved too.
