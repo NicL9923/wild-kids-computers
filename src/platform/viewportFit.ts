@@ -1,7 +1,10 @@
 import { fitViewport, touchTargetFloor } from '../core/platform/layoutFit.ts';
 
-/** The largest floor asked for: a narrow iPad split would otherwise ask for huge buttons. */
-const MAX_TARGET_FLOOR = 80;
+/**
+ * The largest floor asked for. A narrow iPad split would ask for 120 px, at which the paint screen
+ * no longer fits; 96 px fits every screen and is 35 points there.
+ */
+const MAX_TARGET_FLOOR = 96;
 
 const EDITABLE = 'input, textarea, [contenteditable]';
 

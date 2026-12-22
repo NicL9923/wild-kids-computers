@@ -93,6 +93,12 @@ describe('keepViewportFitted', () => {
     expect(view.meta.content).toBe(before);
   });
 
+  it('stops growing targets on a narrow iPad split, where a larger floor would not fit', () => {
+    webView(375, 820);
+    keepViewportFitted(window);
+    expect(floor()).toBe('96px');
+  });
+
   it('stops when told to', () => {
     const view = webView(820, 1180);
     keepViewportFitted(window)();
