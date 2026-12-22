@@ -751,4 +751,55 @@ describe('undo, redo, start over, and leaving', { timeout: 20_000 }, () => {
     expect(shell.router.state.location.pathname).toBe(PAINT_GALLERY_PATH);
     expect(Object.values(await galleryInk(shell))).toEqual([painted]);
   });
+
+  it('saves at once when the app goes to the background, where it may be closed without warning', async () => {
+    const shell = await freshStudio();
+    fireEvent.keyDown(canvasElement(), { key: 'Enter' });
+    fireEvent.keyDown(canvasElement(), { key: 'ArrowRight' });
+    await waitFor(() => expect(onScreen()).toBeGreaterThan(0));
+    const painted = onScreen();
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    fireEvent(document, new Event('visibilitychange'));
+    // Well inside the pause that autosave waits for, and with the stroke still being painted.
+    await waitFor(async () => expect(Object.values(await galleryInk(shell))).toEqual([painted]), { timeout: 500 });
+  });
+
+  it('says so when a magic effect fails, keeps the picture, and gives painting back', async () => {
+    class DyingWorker extends CountingWorker {
+      override postMessage(request: EffectRequest): void {
+        if (request.kind === 'apply') queueMicrotask(() => this.dispatchEvent(new Event('error')));
+        // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker, which takes no origin
+        else super.postMessage(request);
+      }
+    }
+    const effect = effectsFor(fox.band).find((item) => item.group === 'whole-picture');
+    if (effect === undefined || !('apply' in effect)) throw new Error('Expected a whole-picture effect.');
+    vi.stubGlobal('Worker', DyingWorker);
+    const shell = await renderShell(PAINT_STUDIO_PATH, { documents: savedProfiles([fox], fox.id) });
+    await waitFor(() => expect(document.querySelector('[data-ready="true"]')).not.toBeNull());
+    // Its little preview pictures still work. The whole picture is what runs out of room.
+    const apply = effect.apply.bind(effect);
+    vi.spyOn(effect, 'apply').mockImplementation((source, target) => {
+      if (source.width === DOCUMENT_WIDTH) throw new Error('out of memory');
+      apply(source, target);
+    });
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    stroke();
+    await waitFor(() => expect(onScreen()).toBeGreaterThan(0));
+    const painted = onScreen();
+    press(strings['tool-effects'].text);
+    const choice = document.querySelector<HTMLButtonElement>(`button[data-effect="${effect.id}"]`);
+    if (choice === null) throw new Error(`Missing effect button ${effect.id}.`);
+    fireEvent.click(choice);
+
+    await screen.findByText(strings.effectFailed.text);
+    expect(shell.spoken()).toContain(strings.effectFailed.id);
+    expect(logged).toHaveBeenCalledWith(new Error('out of memory'));
+    expect(onScreen()).toBe(painted);
+    expect(screen.queryByTestId('effect-busy')).toBeNull();
+    expect(canvasElement().getAttribute('aria-busy')).toBe('false');
+
+    press(strings['tool-brush'].text);
+    expect(screen.queryByText(strings.effectFailed.text)).toBeNull();
+  });
 });
