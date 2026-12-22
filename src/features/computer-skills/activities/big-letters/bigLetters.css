@@ -9,6 +9,7 @@
   inset: 0;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   align-items: center;
   gap: var(--wk-space-container);
@@ -141,4 +142,53 @@
 .big-keyboard {
   /* At most about two fifths of the stage's height, so the card stays large. */
   width: min(100%, 140cqh);
+}
+
+.big-keyboard[data-screen='true'] {
+  width: 100%;
+}
+
+/* A phone on its side: the card and the keys to press stack beside the keyboard. */
+@media (max-height: 500px) {
+  .big-stage:has(.screen-keys) {
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.6fr);
+    gap: var(--wk-space-item);
+    padding: var(--wk-space-item);
+  }
+
+  .big-stage:has(.screen-keys) .big-scene {
+    flex-direction: column;
+    gap: var(--wk-space-item);
+  }
+
+  .big-stage:has(.screen-keys) .big-card {
+    min-width: var(--wk-target-min);
+    min-height: var(--wk-target-min);
+    padding: var(--wk-space-unit) var(--wk-space-item);
+  }
+
+  /* The column is narrow, so the letters size from the stage's height. */
+  .big-stage:has(.screen-keys) .big-char {
+    min-width: min(30cqh, 30cqw);
+    font-size: min(40cqh, 30cqw);
+  }
+
+  .big-stage:has(.screen-keys) .big-card[data-kind='word'] .big-char {
+    min-width: 0;
+    padding: 0 var(--wk-space-unit);
+    font-size: min(30cqh, 18cqw);
+  }
+
+  .big-stage:has(.screen-keys) .big-combo {
+    min-width: 0;
+    gap: var(--wk-space-unit);
+  }
+
+  .big-stage:has(.screen-keys) .big-cap,
+  .big-stage:has(.screen-keys) .big-cap[data-cap='shift'] {
+    min-width: var(--wk-target-min);
+    min-height: var(--wk-target-min);
+    padding: var(--wk-space-unit);
+  }
 }

@@ -1,12 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
-import { useActivityKeys } from '../../../../activityShell/activityKeys.ts';
+import { useRef, useState } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { emojiNames } from '../../../../core/strings/shared/index.ts';
-import { KeyboardPicture, type KeyMark } from '../../shared/KeyboardPicture.tsx';
+import { usePlatformOs } from '../../../toy-desktop/desktop/usePlatformOs.ts';
+import { ActivityKeyboard, useKeyboardFace } from '../../shared/ActivityKeyboard.tsx';
+import { readBoardLayout } from '../../shared/boardLayout.ts';
+import { useInstruction } from '../../shared/instruction.ts';
+import type { KeyMark } from '../../shared/KeyboardPicture.tsx';
+import { US_LAYOUT } from '../../shared/layouts.ts';
+import { useTyping, type Stroke } from '../../shared/stroke.ts';
 import './bigLetters.css';
 import { judge } from './judge.ts';
-import { NEXT_ITEM_MS, shiftFor, UNSHIFTED, type ShiftLevel } from './level.ts';
+import { NEXT_ITEM_MS, shiftFor, type ShiftLevel } from './level.ts';
 import { charSpeech, itemSpeech } from './speech.ts';
 import { strings } from './strings.ts';
 
@@ -51,32 +56,45 @@ export default function BigLettersActivity({ level, kit }: ActivityProps<ShiftLe
   const want = item.chars[typed];
   const done = want === undefined;
 
-  // Each item is named as it comes up.
-  useEffect(() => {
-    kit.setInstruction([item.kind === 'word' ? strings.type : strings.holdShiftType, ...itemSpeech(item)]);
-  }, [kit, item]);
+  const os = usePlatformOs();
+  const mac = os === 'mac';
+  const face = useKeyboardFace(mac, want?.char, wrong);
+  /** Where the next character is typed on the keyboard in front of the child. */
+  const spot = want === undefined ? null : face.layout.placeOf(want.char);
+  const needsShift = spot?.shift ?? want?.shift === true;
+  /** The number row is on the screen keyboard only for a round that types from it. */
+  const digits = level.items.some((each) =>
+    each.chars.some((char) => face.layout.placeOf(char.char)?.code.startsWith('Digit') === true),
+  );
+
+  // Each item is named as it comes up. Shift is asked for only where this keyboard needs it.
+  const first = item.chars[0];
+  const shiftFirst = item.kind !== 'word' && first !== undefined && (face.layout.placeOf(first.char)?.shift ?? true);
+  const ask = shiftFirst ? (face.screen ? strings.tapShiftType : strings.holdShiftType) : strings.type;
+  useInstruction(kit, `${String(index)}-${item.text}`, [ask, ...itemSpeech(item)]);
 
   function light(code: string): void {
     setPressed(code);
     kit.scope.setTimeout(() => setPressed((current) => (current === code ? null : current)), PRESSED_MS);
   }
 
-  useActivityKeys(kit, (event) => {
+  function onStroke(stroke: Stroke): void {
     const { index: at, typed: filledSoFar, wrong: wrongSoFar } = live.current;
     const current = level.items[at];
     const char = current?.chars[filledSoFar];
     if (current === undefined || char === undefined) return;
-    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.key === 'CapsLock') {
-      setCapsLock(event.getModifierState('CapsLock'));
+    if (stroke.repeat) return;
+    if (stroke.key === 'CapsLock') {
+      setCapsLock(stroke.capsLock);
       return;
     }
-    // Shift on its own, and keys that type nothing, are part of getting ready.
-    if (Array.from(event.key).length !== 1) return;
-    event.preventDefault();
-    light(event.code);
-    const kind = judge(event, char);
-    setCapsLock(event.getModifierState('CapsLock'));
+    // Shift on its own, keys that type nothing, and shortcuts are part of getting ready.
+    if (stroke.char === null && stroke.key !== 'Dead') return;
+    stroke.preventDefault();
+    light(stroke.code);
+    const keys = stroke.fromScreen ? US_LAYOUT : readBoardLayout(mac);
+    const kind = judge(stroke, char, keys.placeOf(char.char));
+    setCapsLock(stroke.capsLock);
     if (kind === 'caps-lock') {
       kit.hint(strings.capsLock);
       return;
@@ -85,7 +103,9 @@ export default function BigLettersActivity({ level, kit }: ActivityProps<ShiftLe
       const count = wrongSoFar + 1;
       live.current = { ...live.current, wrong: count };
       setWrong(count);
-      const say = kind === 'no-shift' ? strings.holdShift : kind === 'extra-shift' ? strings.letGo : undefined;
+      const holdShift = face.screen ? strings.tapShiftFirst : strings.holdShift;
+      const letGo = face.screen ? strings.noShiftTap : strings.letGo;
+      const say = kind === 'no-shift' ? holdShift : kind === 'extra-shift' ? letGo : undefined;
       kit.feedback.wrong({
         at: chars.current?.children[filledSoFar] ?? undefined,
         ...(say === undefined ? {} : { say }),
@@ -113,21 +133,26 @@ export default function BigLettersActivity({ level, kit }: ActivityProps<ShiftLe
       setTyped(0);
       setWrong(0);
     }, NEXT_ITEM_MS);
-  });
+  }
+
+  useTyping(kit, onStroke);
 
   const helped = wrong >= WRONG_BEFORE_HELP;
   const showCaps = want !== undefined && (level.help !== 'none' || helped);
-  const showKey = want !== undefined && (level.help === 'keys' || helped || !want.shift);
+  const showKey = want !== undefined && (level.help === 'keys' || helped || !needsShift);
   const marks: Record<string, KeyMark> = {};
-  if (want !== undefined && showCaps) {
-    if (want.shift) marks[shiftFor(want.code)] = 'target';
-    if (showKey) marks[want.code] = 'target';
+  if (spot !== null && showCaps) {
+    if (spot.shift) marks[shiftFor(spot.code)] = 'target';
+    if (spot.alt) marks[mac ? 'AltLeft' : 'AltRight'] = 'target';
+    if (showKey) marks[spot.code] = 'target';
   }
   if (capsLock) marks.CapsLock = 'target';
   if (pressed !== null) marks[pressed] = 'pressed';
   const say = () => void kit.speakSequence(itemSpeech(item));
   // A key cap shows the plain character under a sign, as printed on a real key.
-  const under = want === undefined || !want.shift ? undefined : UNSHIFTED[want.code];
+  const modified = spot !== null && (spot.shift || spot.alt);
+  const letter = want !== undefined && want.char.toLowerCase() !== want.char.toUpperCase();
+  const under = modified && !letter ? (face.layout.faceOf(spot.code) ?? undefined) : undefined;
 
   return (
     <div className='big-stage' data-item={item.text} data-typed={typed} data-done={done} data-caps-lock={capsLock}>
@@ -156,8 +181,9 @@ export default function BigLettersActivity({ level, kit }: ActivityProps<ShiftLe
         <div className='big-combo' data-shown={showCaps}>
           {want !== undefined && showCaps && (
             <>
-              {want.shift && <KeyCap main={t(strings.shiftKey)} shift />}
-              {want.shift && (
+              {needsShift && <KeyCap main={t(strings.shiftKey)} shift />}
+              {spot?.alt === true && <KeyCap main={t(mac ? strings.optionKey : strings.altGrKey)} shift />}
+              {(needsShift || spot?.alt === true) && (
                 <span className='big-combo-and' aria-hidden='true'>
                   {t(strings.plusMark)}
                 </span>
@@ -167,9 +193,15 @@ export default function BigLettersActivity({ level, kit }: ActivityProps<ShiftLe
           )}
         </div>
       </div>
-      <div className='big-keyboard'>
-        <KeyboardPicture label={t(emojiNames.keyboard)} marks={marks} />
-      </div>
+      <ActivityKeyboard
+        className='big-keyboard'
+        face={face}
+        keys={digits ? 'full' : 'typing'}
+        label={t(emojiNames.keyboard)}
+        kit={kit}
+        onStroke={onStroke}
+        marks={marks}
+      />
     </div>
   );
 }

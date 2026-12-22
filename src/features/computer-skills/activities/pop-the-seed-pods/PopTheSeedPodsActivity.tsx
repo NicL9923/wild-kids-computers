@@ -1,6 +1,8 @@
 import { useState, type PointerEvent } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
+import { useDeviceInstruction } from '../../shared/instruction.ts';
+import { TapButton } from '../../shared/TapButton.tsx';
 import podArt from '../../../../../assets/art/activities/pop-the-seed-pods/pod.svg';
 import poppedArt from '../../../../../assets/art/activities/pop-the-seed-pods/popped.svg';
 import { BOARD, LAST_POP_PAUSE_MS, type PodsLevel } from './level.ts';
@@ -8,11 +10,12 @@ import './popTheSeedPods.css';
 import { strings } from './strings.ts';
 
 /**
- * Large pods that stay still on a calm board. A click on a pod pops it. A click on empty ground
- * shows a soft ring where the click landed, with no sound, and counts toward easing the level.
+ * Large pods that stay still on a calm board. A click or a tap on a pod pops it. One on empty
+ * ground shows a soft ring where the click landed, with no sound, and counts toward easing the level.
  */
 export default function PopTheSeedPodsActivity({ level, kit }: ActivityProps<PodsLevel>) {
   const [popped, setPopped] = useState<ReadonlySet<string>>(new Set());
+  useDeviceInstruction(kit, { mouse: [strings.instruction], touch: [strings.tapInstruction] });
 
   function pop(id: string, element: HTMLElement): void {
     if (popped.has(id)) return;
@@ -35,9 +38,8 @@ export default function PopTheSeedPodsActivity({ level, kit }: ActivityProps<Pod
         {level.pods.map((pod) => {
           const isPopped = popped.has(pod.id);
           return (
-            <button
+            <TapButton
               key={pod.id}
-              type='button'
               className='pods-pod'
               data-pod={pod.id}
               data-popped={isPopped}
@@ -48,10 +50,10 @@ export default function PopTheSeedPodsActivity({ level, kit }: ActivityProps<Pod
                 top: `${String((pod.y / BOARD.height) * 100)}%`,
                 width: `${String((pod.size / BOARD.width) * 100)}cqw`,
               }}
-              onClick={(event) => pop(pod.id, event.currentTarget)}
+              onTap={(element) => pop(pod.id, element)}
             >
               <img src={isPopped ? poppedArt : podArt} alt='' draggable={false} />
-            </button>
+            </TapButton>
           );
         })}
       </div>

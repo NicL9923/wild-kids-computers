@@ -37,6 +37,11 @@
 }
 
 .knock-door {
+  /* Two quick taps knock and open: they never zoom the page or select it. */
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   position: relative;
   min-width: var(--wk-target-min);
   padding: 0;

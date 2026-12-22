@@ -12,6 +12,7 @@
   align-items: center;
   gap: var(--wk-space-section);
   padding: var(--wk-space-container);
+  container-type: size;
 }
 
 .maze-board-area {
@@ -111,4 +112,10 @@
 
 .maze-keys {
   width: calc(var(--wk-target-min) * 5);
+}
+
+/* Arrows to tap are large, for a thumb. */
+.maze-keys[data-screen='true'] {
+  width: min(36cqw, 66cqh, 400px);
+  min-width: calc(var(--wk-target-min) * 3 + 16px);
 }

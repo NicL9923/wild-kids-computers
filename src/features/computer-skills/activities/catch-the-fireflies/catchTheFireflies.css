@@ -20,6 +20,10 @@
   border: var(--wk-border-width) solid var(--wk-color-divider);
   border-radius: var(--wk-radius-card);
   touch-action: none;
+  /* A finger that rests must not select or call up a menu. */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .fireflies-scene {

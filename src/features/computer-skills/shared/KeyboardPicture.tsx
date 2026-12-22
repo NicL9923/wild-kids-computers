@@ -1,11 +1,11 @@
-import { t } from '../../../core/strings/defineStrings.ts';
-import { letterNames, numberHandle } from '../../../core/strings/shared/index.ts';
-import { PICTURE_KEYS, PICTURE_ROWS, PICTURE_WIDTH, type PictureKey } from './keyboardLayout.ts';
+import { ISO_PICTURE_KEYS, PICTURE_KEYS, PICTURE_ROWS, PICTURE_WIDTH, type PictureKey } from './keyboardLayout.ts';
+import { KeySymbol } from './KeySymbol.tsx';
+import { US_LAYOUT, type BoardLayout } from './layouts.ts';
 import './keyboardPicture.css';
 
 /**
- * A picture of a keyboard for the keyboard activities. It is a picture, not a control: the child
- * presses the real keys. A key can be marked as the one to press, which draws it in the accent
+ * A picture of the child's keyboard for the keyboard activities, with the characters its own
+ * layout prints. It is a picture, not a control: the child presses the real keys. A key can be marked as the one to press, which draws it in the accent
  * color with a thick ring, or as just pressed. A row can be tinted as a softer hint.
  */
 
@@ -20,70 +20,31 @@ export interface KeyboardPictureProps {
   readonly rowHint?: number | null;
   /** Shows only the arrow keys, larger. */
   readonly arrowsOnly?: boolean;
+  /** What the keys print, and whether the keyboard has the extra ISO key. */
+  readonly layout?: BoardLayout;
   readonly className?: string;
 }
 
 const UNIT = 100;
 const GAP = 8;
 
-function Face({ keyCap, width }: { keyCap: PictureKey; width: number }) {
+/** A key cap prints a letter as a capital. ß has no capital that fits on a key. */
+const printed = (char: string): string => (char === 'ß' ? char : char.toUpperCase());
+
+function Face({ keyCap, width, char }: { keyCap: PictureKey; width: number; char: string | null }) {
   const cx = width / 2;
-  const cy = UNIT / 2;
+  const cy = (keyCap.rows ?? 1) * (UNIT / 2);
   const face = keyCap.face;
-  if (face.kind === 'letter' || face.kind === 'digit' || face.kind === 'punctuation') {
-    const text =
-      face.kind === 'letter'
-        ? t(letterNames[face.letter]).toUpperCase()
-        : face.kind === 'digit'
-          ? t(numberHandle(face.digit))
-          : face.glyph;
-    return (
-      <text x={cx} y={cy} className='keypic-label' dominantBaseline='central' textAnchor='middle'>
-        {text}
-      </text>
-    );
+  if (face.kind === 'symbol') {
+    const turn = keyCap.turn === undefined ? '' : ` rotate(${String(keyCap.turn)})`;
+    return <KeySymbol symbol={face.symbol} transform={`translate(${String(cx)} ${String(cy)})${turn}`} />;
   }
-  if (face.kind === 'blank') return null;
-  switch (face.symbol) {
-    case 'arrow':
-      return (
-        <path
-          className='keypic-symbol'
-          d='M0 -22 L18 0 H7 V20 H-7 V0 H-18 Z'
-          transform={`translate(${String(cx)} ${String(cy)}) rotate(${String(keyCap.turn ?? 0)})`}
-        />
-      );
-    case 'enter':
-      return (
-        <path
-          className='keypic-stroke'
-          d={`M${String(cx + 26)} ${String(cy - 22)} V${String(cy + 6)} H${String(cx - 22)} m14 -14 l-14 14 l14 14`}
-        />
-      );
-    case 'backspace':
-      return (
-        <path
-          className='keypic-stroke'
-          d={`M${String(cx + 28)} ${String(cy)} H${String(cx - 26)} m14 -14 l-14 14 l14 14`}
-        />
-      );
-    case 'tab':
-      return (
-        <path
-          className='keypic-stroke'
-          d={`M${String(cx - 26)} ${String(cy)} H${String(cx + 22)} m-14 -14 l14 14 l-14 14 M${String(cx + 26)} ${String(cy - 16)} V${String(cy + 16)}`}
-        />
-      );
-    case 'shift':
-      return (
-        <path
-          className='keypic-stroke'
-          d={`M${String(cx)} ${String(cy - 24)} L${String(cx + 22)} ${String(cy)} H${String(cx + 10)} V${String(cy + 20)} H${String(cx - 10)} V${String(cy)} H${String(cx - 22)} Z`}
-        />
-      );
-    default:
-      return null;
-  }
+  if (char === null) return null;
+  return (
+    <text x={cx} y={cy} className='keypic-label' dominantBaseline='central' textAnchor='middle'>
+      {printed(char)}
+    </text>
+  );
 }
 
 export function KeyboardPicture({
@@ -91,9 +52,11 @@ export function KeyboardPicture({
   marks = {},
   rowHint = null,
   arrowsOnly = false,
+  layout = US_LAYOUT,
   className,
 }: KeyboardPictureProps) {
-  const keys = arrowsOnly ? PICTURE_KEYS.filter((key) => key.code.startsWith('Arrow')) : PICTURE_KEYS;
+  const all = layout.iso ? ISO_PICTURE_KEYS : PICTURE_KEYS;
+  const keys = arrowsOnly ? all.filter((key) => key.code.startsWith('Arrow')) : all;
   const left = Math.min(...keys.map((key) => key.x));
   const top = Math.min(...keys.map((key) => key.row));
   const width = arrowsOnly ? 3 : PICTURE_WIDTH;
@@ -118,6 +81,8 @@ export function KeyboardPicture({
         )}
         {keys.map((key) => {
           const keyWidth = key.width * UNIT - GAP;
+          // A bare key, such as a bracket, prints its character only when it is the one in play.
+          const shows = key.face.kind !== 'blank' || marks[key.code] !== undefined;
           return (
             <g
               key={key.code}
@@ -126,8 +91,8 @@ export function KeyboardPicture({
               data-key={key.code}
               data-mark={marks[key.code] ?? 'none'}
             >
-              <rect className='keypic-cap' width={keyWidth} height={UNIT - GAP} rx={14} />
-              <Face keyCap={key} width={keyWidth} />
+              <rect className='keypic-cap' width={keyWidth} height={(key.rows ?? 1) * UNIT - GAP} rx={14} />
+              <Face keyCap={key} width={keyWidth} char={shows ? layout.faceOf(key.code) : null} />
             </g>
           );
         })}

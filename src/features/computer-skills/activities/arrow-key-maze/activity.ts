@@ -18,6 +18,6 @@ export default defineActivity<MazeLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [strings.instruction, strings.arrowKeys, strings.thisWay],
+  spoken: [strings.instruction, strings.tapInstruction, strings.arrowKeys, strings.tapArrows, strings.thisWay],
   load: () => import('./ArrowKeyMazeActivity.tsx'),
 });

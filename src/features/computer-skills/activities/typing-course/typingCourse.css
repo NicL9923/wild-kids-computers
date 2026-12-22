@@ -22,6 +22,39 @@
   --tc-thumb: var(--wk-color-surface-sunken);
 }
 
+.tc-top {
+  display: grid;
+  justify-items: center;
+  gap: var(--wk-space-unit);
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Which line of the lesson this is: a dot for each, the current one filled. */
+.tc-pages {
+  display: flex;
+  gap: var(--wk-space-item);
+}
+
+.tc-page {
+  width: 12px;
+  height: 12px;
+  border: var(--wk-border-width) solid var(--wk-color-border);
+  border-radius: var(--wk-radius-round);
+}
+
+.tc-page[data-current='true'] {
+  border-color: var(--wk-color-primary);
+  background: var(--wk-color-primary);
+}
+
+.tc-choice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--wk-space-section);
+}
+
 .tc-line {
   display: flex;
   flex-wrap: wrap;
@@ -32,7 +65,7 @@
   border: var(--wk-border-width) solid var(--wk-color-border);
   border-radius: var(--wk-radius-card);
   background: var(--wk-color-surface);
-  font-size: clamp(var(--wk-text-title), 3.1cqw, 60px);
+  font-size: clamp(var(--wk-text-title), min(3.1cqw, 8cqh), 60px);
   line-height: 1.5;
 }
 
@@ -135,33 +168,70 @@
   width: min(100%, 125cqh);
 }
 
+.tc-keyboard[data-screen='true'] {
+  width: 100%;
+}
+
+/* Keys to tap take the room the hands had on a short stage; the finger is still named. */
+@container (max-height: 520px) {
+  .tc-stage:has(.screen-keys) .tc-hands {
+    display: none;
+  }
+}
+
 /* Each finger's keys share its tint. The key to press keeps the shared accent mark. */
 .tc-keyboard
-  .keypic-key[data-mark='none']:is(
+  :is(
     [data-key='Backquote'],
     [data-key='Digit1'],
     [data-key='KeyQ'],
     [data-key='KeyA'],
-    [data-key='KeyZ']
-  )
-  .keypic-cap {
-  fill: var(--tc-little);
+    [data-key='KeyZ'],
+    [data-key='IntlBackslash'],
+    [data-key='Digit0'],
+    [data-key='Minus'],
+    [data-key='Equal'],
+    [data-key='KeyP'],
+    [data-key='BracketLeft'],
+    [data-key='BracketRight'],
+    [data-key='Semicolon'],
+    [data-key='Quote'],
+    [data-key='Backslash'],
+    [data-key='Slash']
+  ) {
+  --tc-tint: var(--tc-little);
 }
 
 .tc-keyboard
-  .keypic-key[data-mark='none']:is([data-key='Digit2'], [data-key='KeyW'], [data-key='KeyS'], [data-key='KeyX'])
-  .keypic-cap {
-  fill: var(--tc-ring);
+  :is(
+    [data-key='Digit2'],
+    [data-key='KeyW'],
+    [data-key='KeyS'],
+    [data-key='KeyX'],
+    [data-key='Digit9'],
+    [data-key='KeyO'],
+    [data-key='KeyL'],
+    [data-key='Period']
+  ) {
+  --tc-tint: var(--tc-ring);
 }
 
 .tc-keyboard
-  .keypic-key[data-mark='none']:is([data-key='Digit3'], [data-key='KeyE'], [data-key='KeyD'], [data-key='KeyC'])
-  .keypic-cap {
-  fill: var(--tc-middle);
+  :is(
+    [data-key='Digit3'],
+    [data-key='KeyE'],
+    [data-key='KeyD'],
+    [data-key='KeyC'],
+    [data-key='Digit8'],
+    [data-key='KeyI'],
+    [data-key='KeyK'],
+    [data-key='Comma']
+  ) {
+  --tc-tint: var(--tc-middle);
 }
 
 .tc-keyboard
-  .keypic-key[data-mark='none']:is(
+  :is(
     [data-key='Digit4'],
     [data-key='Digit5'],
     [data-key='KeyR'],
@@ -178,41 +248,28 @@
     [data-key='KeyJ'],
     [data-key='KeyN'],
     [data-key='KeyM']
-  )
-  .keypic-cap {
-  fill: var(--tc-pointer);
+  ) {
+  --tc-tint: var(--tc-pointer);
 }
 
-.tc-keyboard
-  .keypic-key[data-mark='none']:is([data-key='Digit8'], [data-key='KeyI'], [data-key='KeyK'], [data-key='Comma'])
-  .keypic-cap {
-  fill: var(--tc-middle);
+.tc-keyboard .keypic-key[data-mark='none'] .keypic-cap {
+  fill: var(--tc-tint, var(--wk-color-surface));
 }
 
-.tc-keyboard
-  .keypic-key[data-mark='none']:is([data-key='Digit9'], [data-key='KeyO'], [data-key='KeyL'], [data-key='Period'])
-  .keypic-cap {
-  fill: var(--tc-ring);
-}
-
-.tc-keyboard
-  .keypic-key[data-mark='none']:is(
-    [data-key='Digit0'],
-    [data-key='Minus'],
-    [data-key='Equal'],
-    [data-key='KeyP'],
-    [data-key='BracketLeft'],
-    [data-key='BracketRight'],
-    [data-key='Semicolon'],
-    [data-key='Quote'],
-    [data-key='Slash']
-  )
-  .keypic-cap {
-  fill: var(--tc-little);
+.tc-keyboard .screen-key[data-mark='none']:not([aria-pressed='true'], :active) {
+  background: var(--tc-tint, var(--wk-color-surface));
 }
 
 /* The home keys F and J have a bump on a real keyboard; here they get a thicker edge. */
 .tc-keyboard .keypic-key[data-mark='none']:is([data-key='KeyF'], [data-key='KeyJ']) .keypic-cap {
   stroke: var(--wk-color-text);
   stroke-width: 6;
+}
+
+/* A phone on its side gives the room to the keys. */
+@media (max-height: 500px) {
+  .tc-stage:has(.screen-keys) {
+    gap: var(--wk-space-unit);
+    padding: var(--wk-space-unit) var(--wk-space-item);
+  }
 }

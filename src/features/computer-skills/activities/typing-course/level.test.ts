@@ -29,13 +29,14 @@ describe('the lessons', () => {
     const unpracticed: string[] = [];
     for (const lesson of LESSONS) {
       for (const key of lesson.newKeys) known.add(key);
-      for (const char of lesson.line) {
+      for (const char of lesson.lines.join('')) {
         const lower = char.toLowerCase();
         // A capital needs Shift taught as well as its letter.
         if (!known.has(lower) || (char !== lower && !known.has(SHIFT))) untaught.push(`${lesson.id}: ${char}`);
       }
       for (const key of lesson.newKeys) {
-        const practiced = key === SHIFT ? /[A-Z]/.test(lesson.line) : lesson.line.includes(key);
+        const text = lesson.lines.join('');
+        const practiced = key === SHIFT ? /[A-Z]/.test(text) : text.includes(key);
         if (!practiced) unpracticed.push(`${lesson.id}: ${key}`);
       }
     }
@@ -50,14 +51,17 @@ describe('the lessons', () => {
     expect(lesson?.newKeys).toEqual(['b', 'n']);
   });
 
-  it('keep each line short and tidy, with every key on the keyboard picture', () => {
+  it('have several lines each, short and tidy, with every key on the keyboard picture', () => {
     for (const lesson of LESSONS) {
-      expect(lesson.line.length, lesson.id).toBeGreaterThan(0);
-      expect(lesson.line.length, lesson.id).toBeLessThanOrEqual(48);
-      expect(lesson.line, lesson.id).not.toMatch(/^ | $| {2}/);
-      for (const char of lesson.line) {
-        expect(PICTURE_CODES, `${lesson.id}: "${char}"`).toContain(codeFor(char));
-        expect(() => fingerFor(char)).not.toThrow();
+      expect(lesson.lines.length, lesson.id).toBeGreaterThanOrEqual(3);
+      for (const line of lesson.lines) {
+        expect(line.length, lesson.id).toBeGreaterThan(0);
+        expect(line.length, lesson.id).toBeLessThanOrEqual(48);
+        expect(line, lesson.id).not.toMatch(/^ | $| {2}/);
+        for (const char of line) {
+          expect(PICTURE_CODES, `${lesson.id}: "${char}"`).toContain(codeFor(char));
+          expect(() => fingerFor(char)).not.toThrow();
+        }
       }
     }
   });

@@ -1,0 +1,111 @@
+/*
+ * The keyboard to tap. Keys are as large as the stage allows: a row's height follows the stage's
+ * height, and a key's width its share of the row. A finger held on a key never selects text,
+ * zooms, or opens a menu.
+ */
+
+.screen-keys {
+  --sk-gap: clamp(3px, 0.6cqw, 8px);
+  /* A phone on its side gets keys about as tall as its own keyboard's. */
+  --sk-height: clamp(36px, 11cqh, 92px);
+
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sk-gap);
+  width: 100%;
+  max-width: calc(var(--sk-units) * 104px);
+  margin-inline: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Few keys, so they can be much larger. */
+.screen-keys:is([data-set='arrows'], [data-set='jump']) {
+  --sk-height: clamp(var(--wk-target-min), 16cqh, 128px);
+}
+
+.screen-keys-row {
+  display: flex;
+  justify-content: center;
+  gap: var(--sk-gap);
+  border-radius: var(--wk-radius-control);
+}
+
+.screen-keys-row[data-row-hint] {
+  background: var(--wk-color-selected);
+  outline: var(--wk-border-width) dashed var(--wk-color-primary);
+}
+
+.screen-key,
+.screen-key-space {
+  flex: var(--sk-width) var(--sk-width) 0;
+  min-width: 0;
+  /* A short row keeps the key width of the longest one. */
+  max-width: calc(var(--sk-width) / var(--sk-units) * 100%);
+}
+
+.screen-key {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: var(--sk-height);
+  padding: 0;
+  overflow: hidden;
+  border: var(--wk-border-width) solid var(--wk-color-border);
+  border-radius: var(--wk-radius-control);
+  background: var(--wk-color-surface);
+  box-shadow: 0 var(--wk-press-depth) 0 var(--wk-color-border);
+  color: var(--wk-color-text);
+  font: inherit;
+  font-size: calc(var(--sk-height) * 0.44);
+  font-weight: var(--wk-font-weight-bold);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.screen-key-text[data-word='true'] {
+  font-size: clamp(12px, calc(var(--sk-height) * 0.22), 20px);
+}
+
+.screen-key-over {
+  color: var(--wk-color-text-muted);
+  font-size: calc(var(--sk-height) * 0.28);
+}
+
+.screen-key-symbol {
+  width: calc(var(--sk-height) * 0.5);
+  height: calc(var(--sk-height) * 0.42);
+}
+
+.screen-key[data-mark='target'] {
+  border: calc(var(--wk-border-width) * 2) solid var(--wk-color-text);
+  background: var(--wk-color-accent);
+  color: var(--wk-color-on-accent);
+}
+
+.screen-key[data-mark='target'] .screen-key-over {
+  color: var(--wk-color-on-accent);
+}
+
+.screen-key:is(:active, [data-mark='pressed'], [aria-pressed='true']) {
+  background: var(--wk-color-primary);
+  color: var(--wk-color-on-primary);
+  box-shadow: none;
+  translate: 0 calc(var(--wk-press-depth) * var(--wk-motion-scale));
+}
+
+.screen-key:is(:active, [data-mark='pressed'], [aria-pressed='true']) :is(.screen-key-over, .keypic-symbol) {
+  color: var(--wk-color-on-primary);
+  fill: var(--wk-color-on-primary);
+}
+
+.screen-key:is(:active, [data-mark='pressed'], [aria-pressed='true']) .keypic-stroke {
+  stroke: var(--wk-color-on-primary);
+}

@@ -1,7 +1,9 @@
 import { useRef, useState, type PointerEvent } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
+import { useDeviceInstruction } from '../../shared/instruction.ts';
 import { AWAKE_PAUSE_MS, budsWokenBy, MEADOW, type MeadowLevel, type Point } from './level.ts';
+import { strings } from './strings.ts';
 import './wakeTheMeadow.css';
 
 /** The shortest gap between two bloom sounds, so a fast sweep sounds like a ripple, not a buzz. */
@@ -36,8 +38,8 @@ function toMeadow(event: PointerEvent<HTMLDivElement>): Point {
 }
 
 /**
- * A grassy meadow of sleeping buds. Wherever the pointer moves, a soft light follows it and every
- * bud within reach opens at once. There is nothing to click and nothing to get wrong. When three
+ * A grassy meadow of sleeping buds. Wherever the pointer moves, or a finger slides, a soft light
+ * follows it and every bud within reach opens at once. Each finger wakes its own path. There is nothing to click and nothing to get wrong. When three
  * quarters of the meadow is awake, the rest opens too and the round ends.
  *
  * Pointer moves can come faster than the screen draws, so the move handler reads and writes the
@@ -46,7 +48,9 @@ function toMeadow(event: PointerEvent<HTMLDivElement>): Point {
 export default function WakeTheMeadowActivity({ level, kit }: ActivityProps<MeadowLevel>) {
   const [awake, setAwake] = useState<ReadonlySet<string>>(new Set());
   const halo = useRef<HTMLDivElement>(null);
-  const last = useRef<Point | null>(null);
+  /** Where each pointer over the meadow was last. */
+  const last = useRef(new Map<number, Point>());
+  useDeviceInstruction(kit, { mouse: [strings.instruction], touch: [strings.slideInstruction] });
   const lastSound = useRef(Number.NEGATIVE_INFINITY);
   const live = useRef({ awake });
   const done = awake.size === level.buds.length;
@@ -59,8 +63,8 @@ export default function WakeTheMeadowActivity({ level, kit }: ActivityProps<Mead
       light.style.top = `${String((at.y / MEADOW.height) * 100)}%`;
       light.dataset['shown'] = 'true';
     }
-    const from = last.current ?? at;
-    last.current = at;
+    const from = last.current.get(event.pointerId) ?? at;
+    last.current.set(event.pointerId, at);
     const before = live.current.awake;
     if (before.size === level.buds.length) return;
     const woken = budsWokenBy(level, from, at).filter((id) => !before.has(id));
@@ -84,8 +88,8 @@ export default function WakeTheMeadowActivity({ level, kit }: ActivityProps<Mead
     kit.scope.setTimeout(() => kit.roundComplete(), AWAKE_PAUSE_MS);
   }
 
-  function left(): void {
-    last.current = null;
+  function left(event: PointerEvent<HTMLDivElement>): void {
+    last.current.delete(event.pointerId);
     if (halo.current !== null) halo.current.dataset['shown'] = 'false';
   }
 
@@ -98,6 +102,7 @@ export default function WakeTheMeadowActivity({ level, kit }: ActivityProps<Mead
         onPointerMove={moved}
         onPointerDown={moved}
         onPointerLeave={left}
+        onPointerCancel={left}
       >
         <div
           ref={halo}

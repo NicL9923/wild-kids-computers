@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { useActivityKeys } from '../../../../activityShell/activityKeys.ts';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import type { OsFamily } from '../../../../core/platform/bridge.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { emojiNames } from '../../../../core/strings/shared/index.ts';
 import { usePlatformOs } from '../../../toy-desktop/desktop/usePlatformOs.ts';
-import { KeyboardPicture, type KeyMark } from '../../shared/KeyboardPicture.tsx';
+import { ActivityKeyboard, useKeyboardFace } from '../../shared/ActivityKeyboard.tsx';
+import type { KeyMark } from '../../shared/KeyboardPicture.tsx';
 import { KeyPlayArea } from '../../shared/KeyPlayArea.tsx';
 import { PATH, START_X, type JumpLevel, type StopKind } from './level.ts';
 import './spaceAndEnter.css';
 import { strings } from './strings.ts';
+import { useTyping, type Stroke } from '../../shared/stroke.ts';
 import { advance, heightOf, isNear, press, startWalk, type WalkState } from './walk.ts';
 
 /** The pause after the critter goes in at home, so the child sees it arrive. */
@@ -24,10 +25,23 @@ const THING_SIZE = 64;
 const GATE_SIZE = 80;
 const HOME_SIZE = 150;
 
-function sayAtFor(kind: StopKind, os: OsFamily): typeof strings.pressSpace {
-  if (kind === 'jump') return strings.pressSpace;
-  if (kind === 'gate') return os === 'mac' ? strings.pressEnterGateMac : strings.pressEnterGate;
-  return os === 'mac' ? strings.pressEnterHomeMac : strings.pressEnterHome;
+/** What the voice says, for a device with keys to tap or a keyboard to press, on a Mac or not. */
+function wording(os: OsFamily, screen: boolean) {
+  const mac = os === 'mac';
+  if (screen) {
+    return {
+      start: mac ? strings.tapStartMac : strings.tapStart,
+      jump: strings.tapSpace,
+      gate: mac ? strings.tapEnterGateMac : strings.tapEnterGate,
+      home: mac ? strings.tapEnterHomeMac : strings.tapEnterHome,
+    };
+  }
+  return {
+    start: mac ? strings.instructionMac : strings.instruction,
+    jump: strings.pressSpace,
+    gate: mac ? strings.pressEnterGateMac : strings.pressEnterGate,
+    home: mac ? strings.pressEnterHomeMac : strings.pressEnterHome,
+  };
 }
 
 const KEY_FOR: Readonly<Record<StopKind, string>> = { jump: 'Space', gate: 'Enter', home: 'Enter' };
@@ -53,8 +67,9 @@ export default function SpaceAndEnterActivity({ level, kit }: ActivityProps<Jump
   const [wrongHere, setWrongHere] = useState(0);
   const [pressedKey, setPressedKey] = useState<string | null>(null);
   const critter = useRef<HTMLDivElement>(null);
-  const announced = useRef<{ stop: number; handle: typeof strings.pressSpace } | null>(null);
-  const macOpened = useRef(false);
+  /** The last stop the critter came to, so its words stay on replay while it walks on. */
+  const [announced, setAnnounced] = useState<{ readonly stop: number; readonly kind: StopKind } | null>(null);
+  const face = useKeyboardFace(os === 'mac');
   const missed = useRef(0);
   const wrongCount = useRef(0);
   const lastFrame = useRef<number | null>(null);
@@ -80,23 +95,29 @@ export default function SpaceAndEnterActivity({ level, kit }: ActivityProps<Jump
     return () => cancel?.();
   }, [kit, level]);
 
-  // On macOS, replace the shell's default Enter opening instruction with Return wording,
-  // even when the critter starts inside the first stop's acceptance window.
+  const words = wording(os, face.screen);
+  // The opening words, said again if the computer turns out to be a Mac.
+  const openedFor = useRef<OsFamily | null>(null);
   useEffect(() => {
-    if (os !== 'mac' || macOpened.current || walk.stop !== 0) return;
-    macOpened.current = true;
-    kit.setInstruction(strings.instructionMac);
-  }, [kit, os, walk.stop]);
+    if (walk.stop !== 0) return;
+    const again = openedFor.current === os;
+    openedFor.current = os;
+    if (again) kit.setInstruction(words.start, { speak: false });
+    else kit.setInstruction(words.start);
+  }, [kit, os, walk.stop, words.start]);
+
+  if (stop !== undefined && near && announced?.stop !== walk.stop) setAnnounced({ stop: walk.stop, kind: stop.kind });
 
   // Says what to do as the critter comes near each stop. The first stop's words are already in
   // the round's opening instruction, so they only become the replay.
+  const reached = announced === null ? null : words[announced.kind];
+  const saidStop = useRef<number | null>(null);
   useEffect(() => {
-    if (stop === undefined || !near) return;
-    const handle = sayAtFor(stop.kind, os);
-    if (announced.current?.stop === walk.stop && announced.current.handle === handle) return;
-    announced.current = { stop: walk.stop, handle };
-    kit.setInstruction(handle, { speak: walk.stop > 0 });
-  }, [kit, near, os, stop, walk.stop]);
+    if (announced === null || reached === null) return;
+    const speak = announced.stop > 0 && saidStop.current !== announced.stop;
+    saidStop.current = announced.stop;
+    kit.setInstruction(reached, { speak });
+  }, [kit, announced, reached]);
 
   // A critter that keeps walking and had to stop was a late press: it waits, and the difficulty
   // model hears about it, but nothing on screen says it was late.
@@ -117,20 +138,20 @@ export default function SpaceAndEnterActivity({ level, kit }: ActivityProps<Jump
     kit.scope.setTimeout(() => setPressedKey((current) => (current === code ? null : current)), 260);
   }
 
-  useActivityKeys(kit, (event) => {
+  function onStroke(stroke: Stroke): void {
     const { walk: now, otherKeys: others } = live.current;
     const at = level.stops[now.stop];
-    if (event.repeat || at === undefined) return;
-    const key = event.key === ' ' ? 'space' : event.key === 'Enter' ? 'enter' : null;
+    if (stroke.repeat || at === undefined) return;
+    const key = stroke.key === ' ' ? 'space' : stroke.key === 'Enter' ? 'enter' : null;
     if (key === null) {
-      if (event.key.length !== 1 || now.phase !== 'waiting') return;
+      if (stroke.key.length !== 1 || now.phase !== 'waiting') return;
       const count = others + 1;
       live.current = { ...live.current, otherKeys: count };
-      if (count === OTHER_KEYS_BEFORE_HELP) kit.hint(sayAtFor(at.kind, os));
+      if (count === OTHER_KEYS_BEFORE_HELP) kit.hint(words[at.kind]);
       return;
     }
-    event.preventDefault();
-    light(event.code);
+    stroke.preventDefault();
+    light(stroke.code);
     const { state, result } = press(now, level, key);
     if (result === 'go') {
       live.current = { walk: state, otherKeys: 0 };
@@ -148,7 +169,9 @@ export default function SpaceAndEnterActivity({ level, kit }: ActivityProps<Jump
         say: key === 'space' ? (os === 'mac' ? strings.enterIsBigMac : strings.enterIsBig) : strings.spaceIsLong,
       });
     }
-  });
+  }
+
+  useTyping(kit, onStroke);
 
   const marks: Record<string, KeyMark> = {};
   const showKey = stop !== undefined && near && (level.walk === 'waits' || wrongHere > 0);
@@ -202,9 +225,15 @@ export default function SpaceAndEnterActivity({ level, kit }: ActivityProps<Jump
           </div>
         </div>
       </KeyPlayArea>
-      <div className='jump-keyboard'>
-        <KeyboardPicture label={t(emojiNames.keyboard)} marks={marks} />
-      </div>
+      <ActivityKeyboard
+        className='jump-keyboard'
+        face={face}
+        keys='jump'
+        label={t(emojiNames.keyboard)}
+        kit={kit}
+        onStroke={onStroke}
+        marks={marks}
+      />
     </div>
   );
 }

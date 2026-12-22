@@ -18,6 +18,15 @@ export default defineActivity<ButtonsLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [strings.instruction, strings.trackpad, strings.useLeft, strings.useRight],
+  spoken: [
+    strings.instruction,
+    strings.trackpad,
+    strings.useLeft,
+    strings.useRight,
+    strings.tapInstruction,
+    strings.holdTip,
+    strings.tapOnce,
+    strings.holdDown,
+  ],
   load: () => import('./TwoButtonsActivity.tsx'),
 });

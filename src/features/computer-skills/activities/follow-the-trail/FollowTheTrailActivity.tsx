@@ -1,6 +1,7 @@
 import { useRef, useState, type PointerEvent } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
+import { useDeviceInstruction } from '../../shared/instruction.ts';
 import {
   ARRIVE_PAUSE_MS,
   arrived,
@@ -40,9 +41,10 @@ function placeAt(point: Point, size: number) {
 
 /**
  * A winding sandy path across the grass, with a bug at one end and its flower at the other. The
- * bug walks along with the pointer while the pointer is on the path beside it, leaving a trail of
- * footprints. When the pointer leaves, the bug waits with a soft ring around it, and nothing goes
- * back. The round ends when the bug reaches its flower.
+ * bug walks along with the pointer, or a sliding finger, while it is on the path beside the bug,
+ * leaving a trail of footprints. When it leaves, the bug waits with a soft ring around it, and
+ * nothing goes back. Lifting a finger to rest is not leaving. A second finger or a resting palm
+ * off the path changes nothing. The round ends when the bug reaches its flower.
  *
  * Pointer moves can come faster than the screen draws, so the handlers read and write the walk and
  * the arrival in one live record, never the values of the last render.
@@ -50,7 +52,11 @@ function placeAt(point: Point, size: number) {
 export default function FollowTheTrailActivity({ level, kit }: ActivityProps<TrailLevel>) {
   const [walk, setWalk] = useState<Walk>({ progress: 0, with: false });
   const [done, setDone] = useState(false);
-  const last = useRef<Point | null>(null);
+  /** Where each pointer over the field was last. */
+  const last = useRef(new Map<number, Point>());
+  /** The pointer the bug is walking with. Only it can leave the bug behind. */
+  const walker = useRef<number | null>(null);
+  const touch = useDeviceInstruction(kit, { mouse: [strings.instruction], touch: [strings.slideInstruction] });
   const leaves = useRef(0);
   const home = useRef<HTMLDivElement>(null);
   const live = useRef({ walk, done });
@@ -68,7 +74,7 @@ export default function FollowTheTrailActivity({ level, kit }: ActivityProps<Tra
     if (Math.floor(next.progress / STEP_SOUND_EVERY) > Math.floor(before.progress / STEP_SOUND_EVERY)) kit.play('tap');
     if (before.with && !next.with) {
       leaves.current += 1;
-      if (leaves.current % LEAVES_PER_HINT === 0) kit.hint(strings.findTheBug);
+      if (leaves.current % LEAVES_PER_HINT === 0) kit.hint(touch ? strings.putOnBug : strings.findTheBug);
     }
     live.current = { walk: next, done: false };
     setWalk(next);
@@ -85,14 +91,30 @@ export default function FollowTheTrailActivity({ level, kit }: ActivityProps<Tra
     const { walk: now, done: over } = live.current;
     if (over) return;
     const at = toField(event);
-    const from = last.current ?? at;
-    last.current = at;
+    const from = last.current.get(event.pointerId) ?? at;
+    last.current.set(event.pointerId, at);
     const next = follow(level, now.progress, from, at);
+    if (next.with) walker.current = event.pointerId;
+    else if (now.with && walker.current !== event.pointerId) return;
     if (next.progress !== now.progress || next.with !== now.with) moveTo(next);
   }
 
-  function left(): void {
-    last.current = null;
+  /** A finger that lifts is resting, not leaving the path: the bug waits, and nothing is counted. */
+  function lifted(event: PointerEvent<HTMLDivElement>): void {
+    if (event.pointerType === 'mouse') return;
+    last.current.delete(event.pointerId);
+    const { walk: now, done: over } = live.current;
+    if (over || walker.current !== event.pointerId) return;
+    walker.current = null;
+    const waiting = { progress: now.progress, with: false };
+    live.current = { walk: waiting, done: false };
+    setWalk(waiting);
+  }
+
+  function left(event: PointerEvent<HTMLDivElement>): void {
+    last.current.delete(event.pointerId);
+    if (walker.current !== event.pointerId) return;
+    walker.current = null;
     const { walk: now, done: over } = live.current;
     if (!over && now.with) moveTo({ progress: now.progress, with: false });
   }
@@ -109,6 +131,8 @@ export default function FollowTheTrailActivity({ level, kit }: ActivityProps<Tra
         data-arrived={done}
         onPointerMove={moved}
         onPointerDown={moved}
+        onPointerUp={lifted}
+        onPointerCancel={lifted}
         onPointerLeave={left}
       >
         <svg className='trail-path' viewBox={`0 0 ${String(FIELD.width)} ${String(FIELD.height)}`} aria-hidden='true'>

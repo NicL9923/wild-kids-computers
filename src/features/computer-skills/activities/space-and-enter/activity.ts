@@ -21,6 +21,13 @@ export default defineActivity<JumpLevel>({
   spoken: [
     strings.instruction,
     strings.instructionMac,
+    strings.tapStart,
+    strings.tapStartMac,
+    strings.tapSpace,
+    strings.tapEnterGate,
+    strings.tapEnterGateMac,
+    strings.tapEnterHome,
+    strings.tapEnterHomeMac,
     strings.pressSpace,
     strings.pressEnterGate,
     strings.pressEnterGateMac,

@@ -15,6 +15,6 @@ export default defineActivity<MeadowLevel>({
   difficulty: { 'band-3-5': { min: 1, max: MAX_MEADOW_DIFFICULTY } },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [strings.instruction],
+  spoken: [strings.instruction, strings.slideInstruction],
   load: () => import('./WakeTheMeadowActivity.tsx'),
 });

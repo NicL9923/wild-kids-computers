@@ -35,8 +35,8 @@ export function keyName(key: string): SpokenHandle {
 }
 
 /** What a lesson says first: its new keys and what to do, or that it is practice. */
-export function lessonIntro(lesson: Lesson): SpokenHandle[] {
-  if (lesson.newKeys.includes(SHIFT)) return [strings.newKeyShift];
+export function lessonIntro(lesson: Lesson, touch = false): SpokenHandle[] {
+  if (lesson.newKeys.includes(SHIFT)) return [touch ? strings.newKeyShiftTouch : strings.newKeyShift];
   if (lesson.newKeys.length === 0) return [strings.practice];
   const named = lesson.newKeys.flatMap((key, index) => (index === 0 ? [keyName(key)] : [strings.and, keyName(key)]));
   return [strings.newKeys, ...named];

@@ -1,9 +1,10 @@
 import { defineActivity } from '../../../../core/activityKit/defineActivity.ts';
 import { LESSONS, type Lesson } from './lessons.ts';
 import { generateLevel, type TypingLevel } from './level.ts';
+import { typingDefaults, typingStateSchema, type TypingState } from './state.ts';
 import { strings } from './strings.ts';
 
-export default defineActivity<TypingLevel, never, Lesson>({
+export default defineActivity<TypingLevel, TypingState, Lesson>({
   id: 'typing-course',
   area: 'computer-skills',
   order: 190,
@@ -16,13 +17,22 @@ export default defineActivity<TypingLevel, never, Lesson>({
   steps: LESSONS,
   stepsDirectory: null,
   generateLevel,
+  // The keys missed lately, so a lesson can end by practicing them.
+  state: { schema: typingStateSchema, defaults: typingDefaults },
   spoken: [
     strings.instruction,
     strings.newKeys,
     strings.and,
     strings.newKeyShift,
+    strings.newKeyShiftTouch,
     strings.practice,
     strings.holdShift,
+    strings.holdShiftTouch,
+    strings.lessonDone,
+    strings.lessonShaky,
+    strings.nextLesson,
+    strings.allDone,
+    strings.practiceMore,
     strings.capsLock,
     strings.lineDone,
     strings.shiftKey,

@@ -22,26 +22,36 @@ export const SENTENCE_SPEECH: Readonly<Record<SentenceId, SpokenHandle>> = {
 };
 
 /**
- * The tip for a level: which keys fix this kind of slip, named as the child's own keyboard
- * names them. A level that could hold any slip gets the general tip.
+ * The tip for a level: which keys fix this kind of slip, named as the child's own keyboard names
+ * them, pressed or tapped on screen. A level that could hold any slip gets the general tip.
  */
-export function tipFor(level: Pick<FixLevel, 'kind' | 'caretStart' | 'mixed'>, os: OsFamily): SpokenHandle {
+export function tipFor(
+  level: Pick<FixLevel, 'kind' | 'caretStart' | 'mixed'>,
+  os: OsFamily,
+  screen = false,
+): SpokenHandle {
   const mac = os === 'mac';
   if (level.mixed) return strings.tipFind;
   switch (level.kind) {
     case 'extra-letter':
-      if (level.caretStart === 'after') return mac ? strings.tipBackspaceMac : strings.tipBackspace;
-      if (level.caretStart === 'before') return mac ? strings.tipDeleteMac : strings.tipDelete;
+      if (level.caretStart === 'after') {
+        if (screen) return mac ? strings.tipBackspaceTouchMac : strings.tipBackspaceTouch;
+        return mac ? strings.tipBackspaceMac : strings.tipBackspace;
+      }
+      if (level.caretStart === 'before') {
+        if (screen) return mac ? strings.tipDeleteTouchMac : strings.tipDeleteTouch;
+        return mac ? strings.tipDeleteMac : strings.tipDelete;
+      }
       return strings.tipExtraLetter;
     case 'missing-letter':
       return strings.tipMissing;
     case 'changed-letter':
       return strings.tipChangedLetter;
     case 'extra-word':
-      return strings.tipExtraWord;
+      return screen ? strings.tipExtraWordTouch : strings.tipExtraWord;
     // 'changed-word', the last case.
     default:
-      return strings.tipChangedWord;
+      return screen ? strings.tipChangedWordTouch : strings.tipChangedWord;
   }
 }
 
@@ -68,6 +78,15 @@ export const CAP_KEYS: Readonly<Record<EditKey, string>> = {
   left: 'ArrowLeft',
   right: 'ArrowRight',
   shift: 'Shift',
+  backspace: 'Backspace',
+  delete: 'Delete',
+};
+
+/** The key of the on-screen keyboard for each cap. */
+export const CAP_CODES: Readonly<Record<EditKey, string>> = {
+  left: 'ArrowLeft',
+  right: 'ArrowRight',
+  shift: 'ShiftLeft',
   backspace: 'Backspace',
   delete: 'Delete',
 };
