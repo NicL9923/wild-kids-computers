@@ -291,12 +291,23 @@ function copyByEvent(page: Window, text: string): CopyResult {
 
 /**
  * The browser build's counterpart of WKC_TEST_INFO: `?wkc-test&wkc-seed=7` pins the round seed,
- * so an end-to-end test sees the same question every run.
+ * so an end-to-end test sees the same question every run. `&wkc-seeds=make-ten:9,mazes:4` pins one
+ * activity's seed ahead of it.
  */
 function queryTestInfo(search: string): { test?: TestInfo } {
   const query = new URLSearchParams(search);
   if (!query.has('wkc-test') || !query.has('wkc-seed')) return {};
-  const parsed = testInfoSchema.safeParse({ seed: Number(query.get('wkc-seed')) });
+  const each = query
+    .get('wkc-seeds')
+    ?.split(',')
+    .map((pair) => {
+      const [id, seed] = pair.split(':');
+      return [id, Number(seed)];
+    });
+  const parsed = testInfoSchema.safeParse({
+    seed: Number(query.get('wkc-seed')),
+    ...(each === undefined ? {} : { seeds: Object.fromEntries(each) }),
+  });
   return parsed.success ? { test: parsed.data } : {};
 }
 

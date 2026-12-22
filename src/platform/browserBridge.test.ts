@@ -460,6 +460,11 @@ describe('createBrowserBridge', () => {
       }).info();
 
     expect((await infoFor('?wkc-test&wkc-seed=7')).test).toEqual({ seed: 7 });
+    expect((await infoFor('?wkc-test&wkc-seed=7&wkc-seeds=make-ten:9,share-it-out:4')).test).toEqual({
+      seed: 7,
+      seeds: { 'make-ten': 9, 'share-it-out': 4 },
+    });
+    expect((await infoFor('?wkc-test&wkc-seed=7&wkc-seeds=make-ten')).test).toBeUndefined();
     for (const search of ['', '?wkc-seed=7', '?wkc-test', '?wkc-test&wkc-seed=banana', '?wkc-test&wkc-seed=-1']) {
       expect((await infoFor(search)).test, search).toBeUndefined();
     }
