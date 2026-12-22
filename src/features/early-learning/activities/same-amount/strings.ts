@@ -18,7 +18,8 @@ export const strings = defineStrings('same-amount', {
   thirds: { text: 'thirds' },
   fourths: { text: 'fourths' },
   fifths: { text: 'fifths' },
-  sixths: { text: 'sixths' },
+  // Said with its second "s", the voice makes another word of it.
+  sixths: { text: 'sixths', speech: '/sˈɪkθs/' },
   eighths: { text: 'eighths' },
   ninths: { text: 'ninths' },
   tenths: { text: 'tenths' },

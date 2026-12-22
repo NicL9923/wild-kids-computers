@@ -17,7 +17,7 @@ export const strings = defineStrings('field-guide-labs', {
   flower: { text: 'Flower' },
   rock: { text: 'Rock' },
   reached: { text: 'The bee landed on the flower.' },
-  blocked: { text: 'The bee stopped here. Press the marked step to take it out.' },
+  blocked: { text: 'The bee stopped here. Now press the marked step to take it out.' },
   short: { text: 'The bee landed here. Which way is the flower?' },
   full: { text: 'The box is full. Press run, or press a step to remove it.' },
   clap: { text: 'Clap' },

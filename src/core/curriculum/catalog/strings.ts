@@ -495,7 +495,7 @@ export const topics = catalogSchema.parse([
         ],
         answer: 1,
         because: "The Sun's gravity bends each planet's path into an orbit.",
-        practice: 'With a grown-up, drop a paper ball and a flat sheet. Compare them.',
+        practice: 'With a grown-up, drop a paper ball, then a flat sheet. Compare them.',
       },
       {
         id: 'stars-and-galaxies-band-9-12',
@@ -657,7 +657,7 @@ export const topics = catalogSchema.parse([
         title: 'Save for later',
         demoIcon: 'kite',
         demo: 'A kite costs five dollars. I saved three. I need two more to buy it.',
-        question: 'I save two more. How many do I have?',
+        question: 'Then I save two more. How many do I have?',
         choices: [
           ['digit-3', 'Three'],
           ['digit-5', 'Five'],
@@ -1664,7 +1664,7 @@ export const topics = catalogSchema.parse([
         band: 'band-9-12',
         title: 'Emergency numbers',
         demoIcon: 'telephone',
-        demo: 'Call nine one one in the US, or one one two in the EU. Say where and what. Listen.',
+        demo: 'Call nine one one in America, or one one two in Europe. Say where and what. Listen.',
         question: 'Which situation needs an emergency call?',
         choices: [
           ['fire', 'A house on fire'],
@@ -1688,7 +1688,7 @@ export const topics = catalogSchema.parse([
           ['cookie', 'The snacks'],
         ],
         answer: 0,
-        because: 'Naming what they did shows you noticed their help.',
+        because: 'Naming what they did shows that you saw their help.',
         practice: 'Write or say a thank you. Name what someone did and why it mattered to you.',
       },
     ],

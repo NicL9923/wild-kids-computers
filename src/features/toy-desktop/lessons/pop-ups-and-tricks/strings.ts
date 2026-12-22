@@ -15,7 +15,7 @@ export const strings = defineStrings('pop-ups-and-tricks', {
   closeWindow: { text: 'Close the window' },
   tellGrownUp: { text: 'Tell a grown-up' },
   // The trick itself, which the lesson teaches a child to close.
-  freeTablet: { text: 'You won a free tablet! Click here to get it.', allow: ['winning'] },
+  freeTablet: { text: 'You have won a free tablet! Click here to get it.', allow: ['winning'] },
   brokenComputer: { text: 'Your computer is broken! Click here to fix it.' },
   freeGame: { text: 'Here is a free game! Click here to play now.' },
   freePuppy: { text: 'Click here to get a free puppy!' },

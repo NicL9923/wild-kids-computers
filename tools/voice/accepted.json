@@ -20,11 +20,6 @@
     "why": "The same sounds. Only spacing differs."
   },
   {
-    "speech": "For emergencies, call nine one one in the United States or one one two in the European Union. Say where you are and what happened. Follow instructions.",
-    "heard": "For emergencies, call 911 in the United States or 112 in the European Union. Say where you are and what happened. Follow instructions.",
-    "why": "Emergency numbers written as digits. Every word is heard."
-  },
-  {
     "speech": "Which move starts the reversed sequence?",
     "heard": "Which move starts the reverse sequence?",
     "why": "The \"d\" is not released before \"s\", as in natural speech."
@@ -65,8 +60,63 @@
     "why": "Whisper small and the phoneme recognizer hear \"where is\". Only spacing differs."
   },
   {
-    "speech": "Click the word you hear.",
-    "heard": "Click the words you hear.",
-    "why": "The phoneme recognizer hears \"word you\". A \"d\" before \"y\" sounds close to \"ds\" to Whisper."
+    "speech": "A pop-up may be a trick. Close it with the X. Then tell a grown-up.",
+    "heard": "A pop-up may be a trick, close it with the ex, then tell a grown-up.",
+    "why": "\"X\" is written as \"ex\". The phoneme recognizer hears \"eks\"."
+  },
+  {
+    "speech": "The grown-up says thank you. Now close it with the X.",
+    "heard": "The grownup says thank you, now close it with the ex.",
+    "why": "\"X\" is written as \"ex\". The phoneme recognizer hears \"eks\"."
+  },
+  {
+    "speech": "Twelve dollars in and seven in costs leaves five.",
+    "heard": "$12 in and $7 in costs leaves $5.",
+    "why": "Money written as digits. The phoneme recognizer hears every word."
+  },
+  {
+    "speech": "Six dollars are free to spend, and the book costs six.",
+    "heard": "$6 are free to spend, and the book costs $6.",
+    "why": "Money written as digits. The phoneme recognizer hears every word."
+  },
+  {
+    "speech": "Sam from your class says: Do you want to play ball at school?",
+    "heard": "Sam from your class says, do you wanna play ball at school?",
+    "why": "A reduced \"to\", as in natural speech. The meaning is the same."
+  },
+  {
+    "speech": "twelfth",
+    "heard": "12th",
+    "why": "The ordinal written as digits. The phoneme recognizer hears \"twelfth\"."
+  },
+  {
+    "speech": "twelfths",
+    "heard": "12th",
+    "why": "The ordinal written as digits. The phoneme recognizer hears the last \"s\"."
+  },
+  {
+    "speech": "Where is the mouth?",
+    "heard": "Where's the mouth?",
+    "why": "The phoneme recognizer hears \"where is\"."
+  },
+  {
+    "speech": "Write",
+    "heard": "Right.",
+    "why": "The same sounds. Only spelling differs."
+  },
+  {
+    "speech": "Find the mark for",
+    "heard": "Find the Mark IV.",
+    "why": "The same sounds as \"mark four\". The phoneme recognizer hears \"find the mark for\"."
+  },
+  {
+    "speech": "/sˈɪkθs/",
+    "heard": "The sixth.",
+    "why": "The phoneme recognizer hears \"s ɪ k θ s\", the usual way to say \"sixths\". With the second \"s\" the voice says a different word."
+  },
+  {
+    "speech": "Call nine one one in America, or one one two in Europe. Say where and what. Listen.",
+    "heard": "Call 911 in America or 112 in Europe. Say where and what. Listen.",
+    "why": "Emergency numbers written as digits. The phoneme recognizer hears each one: \"n aɪ n w ʌ n w ʌ n\" and \"w ʌ n w ʌ n t uː\"."
   }
 ]
