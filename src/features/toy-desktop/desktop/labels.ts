@@ -240,3 +240,8 @@ export function nodeKindName(node: FsNode): SpokenHandle {
       return node satisfies never;
   }
 }
+
+/** What a window asks as it closes with unsaved work. */
+export function saveQuestionFor(app: AppKind | undefined): SpokenHandle {
+  return app === 'music-box' ? strings.saveTuneQuestion : strings.saveQuestion;
+}

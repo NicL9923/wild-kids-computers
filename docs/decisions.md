@@ -134,7 +134,7 @@ Choices the [product spec](spec.md) left open, with the reason for each. "Human"
 - **Find it hides Rename.** A renamed file no longer answers to the name the child hears, and renaming is not the lesson.
 - **A step left 20 seconds gets its hint, once.** A quiet child is shown the next control without being asked to hurry. Two wrong tries do the same sooner.
 - **A double-click or double-tap does one thing.** The second click is dropped when it lands on another control, or on one that would act again, so a habit from real computers never opens two windows or presses what appeared underneath. Calculator keys still count every press.
-- **Closing a note with unsaved text asks first from age 6, and keeps the note for ages 3 to 5,** who cannot read the question and lose work to it.
+- **Closing a note or tune with unsaved changes asks first from age 6, and keeps it for ages 3 to 5,** who cannot read the question and lose work to it. Every kept one comes back, the newest first (agent, 2026-12-22).
 - **A whole file or folder drags; its dots also pick it up with a click.** A press on the item without a drag still opens it.
 - **Find it praises the search only once three files or fewer are left,** so a single letter does not count as finding it.
 - **A window is never smaller than what is in it, and stacked or resizable windows scroll instead.** Large text must not cut controls off, but a minimum must not cover the window below or stop the resize the lesson asks for. A browser test holds both.

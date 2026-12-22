@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createToyClipboard } from '../../../app/inputGuards.ts';
-import { buildDesktop, note, pathId } from './build.ts';
+import { buildDesktop, note, pathId, tune } from './build.ts';
 import { reduceAll, type DesktopAction, type DesktopEnv } from './desktop.ts';
 import { getNode, nodeAtPath } from './fileSystem.ts';
-import { findWindow, type DesktopState, type NotepadState } from './state.ts';
+import { findWindow, type DesktopState, type MusicBoxState, type NotepadState } from './state.ts';
 
 const env = (unsavedNotes?: DesktopEnv['unsavedNotes']): DesktopEnv => ({
   clipboard: createToyClipboard(),
@@ -125,5 +125,136 @@ describe('closing a note that was not saved, for ages 3 to 5', () => {
     const other = play(closed, 'keep', { type: 'open-app', app: 'calculator' }).state;
     const reopened = play(other, 'keep', open).state;
     expect(notepad(reopened, reopened.windows.at(-1)?.id)?.editor.text).toBe('I like frogs.');
+  });
+});
+
+const toggle = (step: number, windowId = 'w1'): DesktopAction => ({
+  type: 'music-box',
+  windowId,
+  action: { type: 'toggle', step, note: 0 },
+});
+
+function musicBox(state: DesktopState, windowId = state.windows.at(-1)?.id ?? ''): MusicBoxState | undefined {
+  const app = findWindow(state, windowId)?.app;
+  return app?.kind === 'music-box' ? app : undefined;
+}
+
+const unsavedTune = () => play(buildDesktop({ windows: [{ app: 'music-box' }] }), 'ask', toggle(2)).state;
+const sounding = (app: MusicBoxState | undefined) =>
+  app?.tune.steps.flatMap((notes, step) => (notes.some(Boolean) ? [step] : []));
+
+describe('closing a tune that was not saved', () => {
+  it('asks older children first, and stops the music while it asks', () => {
+    const playing = play(unsavedTune(), 'ask', { type: 'command', windowId: 'w1', command: 'play' }).state;
+    const { state, events } = play(playing, 'ask', close);
+    expect(musicBox(state)).toMatchObject({ playing: false, dialog: { mode: 'save-changes' } });
+    expect(events.map((event) => event.type)).toEqual(expect.arrayContaining(['playback-changed', 'dialog-opened']));
+    expect(events.map((event) => event.type)).not.toContain('window-closed');
+  });
+
+  it("throws it away only on Don't save, and keeps it on Cancel", () => {
+    const asked = play(unsavedTune(), 'ask', close).state;
+    expect(musicBox(play(asked, 'ask', dialog({ type: 'cancel' })).state)).toMatchObject({ dialog: null });
+    expect(play(asked, 'ask', dialog({ type: 'discard' })).state.windows).toEqual([]);
+  });
+
+  it('names a new tune, saves it, and then closes', () => {
+    const { state, events } = play(
+      unsavedTune(),
+      'ask',
+      close,
+      dialog({ type: 'confirm' }),
+      ...typing('file-name', 'Hum'),
+      dialog({ type: 'confirm' }),
+    );
+    expect(state.windows).toEqual([]);
+    expect(nodeAtPath(state.fs, 'Hum')).toMatchObject({ kind: 'tune' });
+    expect(events).toContainEqual({ type: 'window-closed', windowId: 'w1', app: 'music-box', unsavedChanges: false });
+  });
+
+  it('keeps the youngest child\u2019s tune and brings it back with the music box', () => {
+    const closed = play(unsavedTune(), 'keep', close);
+    expect(closed.state.windows).toEqual([]);
+    const reopened = play(closed.state, 'keep', { type: 'open-app', app: 'music-box' }).state;
+    expect(sounding(musicBox(reopened))).toEqual([2]);
+  });
+
+  it('brings back the changes to a tune opened again from its file', () => {
+    const start = buildDesktop({ files: { Hum: tune([[1, 0]]) }, windows: [{ file: 'Hum' }] });
+    const closed = play(start, 'keep', toggle(5), close).state;
+    const reopened = play(closed, 'keep', { type: 'open-file', fileId: pathId(start, 'Hum') }).state;
+    expect(sounding(musicBox(reopened))).toEqual([1, 5]);
+  });
+});
+
+describe('more than one unsaved thing closed, for ages 3 to 5', () => {
+  const open = (app: 'notepad' | 'music-box'): DesktopAction => ({ type: 'open-app', app });
+  const texts = (state: DesktopState) => state.windows.map((window) => notepad(state, window.id)?.editor.text);
+
+  it('keeps every note, the latest coming back first', () => {
+    const two = buildDesktop({
+      windows: [
+        { app: 'notepad', text: 'frogs' },
+        { app: 'notepad', text: 'bees' },
+      ],
+    });
+    const closed = play(two, 'keep', close, { type: 'close-window', windowId: 'w2' }).state;
+    expect(texts(play(closed, 'keep', open('notepad'), open('notepad'), open('notepad')).state)).toEqual([
+      'bees',
+      'frogs',
+      '',
+    ]);
+  });
+
+  it('keeps a note and a tune apart', () => {
+    const both = play(
+      buildDesktop({ windows: [{ app: 'notepad', text: 'frogs' }, { app: 'music-box' }] }),
+      'keep',
+      toggle(2, 'w2'),
+      close,
+      { type: 'close-window', windowId: 'w2' },
+      open('notepad'),
+    ).state;
+    expect(texts(both)).toEqual(['frogs']);
+    expect(sounding(musicBox(play(both, 'keep', open('music-box')).state))).toEqual([2]);
+  });
+
+  it('brings a kept change back when its file is opened into a blank notepad', () => {
+    const start = buildDesktop({ files: { Frogs: note('ribbit') }, windows: [{ file: 'Frogs' }] });
+    const file = pathId(start, 'Frogs');
+    const { state } = play(start, 'keep', ...typing('document', '!'), close, open('notepad'), open('notepad'), {
+      type: 'command',
+      windowId: 'w3',
+      command: 'open',
+    });
+    // The first notepad took the kept change back, so the second is blank.
+    expect(texts(state)).toEqual(['ribbit!', '']);
+    const again = play(
+      start,
+      'keep',
+      open('notepad'),
+      ...typing('document', '!'),
+      close,
+      { type: 'command', windowId: 'w2', command: 'open' },
+      { type: 'dialog', windowId: 'w2', action: { type: 'select', nodeId: file } },
+      { type: 'dialog', windowId: 'w2', action: { type: 'confirm' } },
+    ).state;
+    expect(again.windows.map((window) => window.id)).toEqual(['w2']);
+    expect(notepad(again, 'w2')).toMatchObject({ fileId: file, editor: { text: 'ribbit!' }, savedText: 'ribbit' });
+  });
+});
+
+describe('a window that closes right after saving', () => {
+  it.each([
+    ['from "Save your note?"', [close, dialog({ type: 'confirm' })]],
+    [
+      'from the name box',
+      [close, dialog({ type: 'confirm' }), ...typing('file-name', 'A'), dialog({ type: 'confirm' })],
+    ],
+  ])('says nothing was left unsaved, %s', (label, actions) => {
+    const saved = buildDesktop({ files: { Frogs: note('ribbit') }, windows: [{ file: 'Frogs' }] });
+    const start = label === 'from the name box' ? unsaved() : play(saved, 'ask', ...typing('document', '!')).state;
+    const { events } = play(start, 'ask', ...actions);
+    expect(events).toContainEqual({ type: 'window-closed', windowId: 'w1', app: 'notepad', unsavedChanges: false });
   });
 });

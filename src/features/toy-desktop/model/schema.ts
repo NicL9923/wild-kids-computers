@@ -41,6 +41,7 @@ import {
   type AppState,
   type DesktopState,
   type FileDialog,
+  type KeptDraft,
   type WindowState,
 } from './state.ts';
 import type { TextEditorState } from './textEditor.ts';
@@ -188,6 +189,13 @@ const appSchema = z.discriminatedUnion('kind', [
   settingsPanelSchema,
 ]) satisfies z.ZodType<AppState>;
 
+const noteFields = { fileId: id.nullable(), editor: editorSchema, savedText: noteText };
+
+const keptDraftSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('notepad'), ...noteFields }),
+  z.object({ kind: z.literal('music-box'), fileId: id.nullable(), tune: tuneSchema, savedTune: tuneSchema }),
+]) satisfies z.ZodType<KeptDraft>;
+
 const windowSchema = z.object({
   id,
   rect: z.object({ x: dimension, y: dimension, width: dimension, height: dimension }),
@@ -247,9 +255,13 @@ export const desktopStateSchema = z
     lastCommand: z.object({ command: z.enum(COMMAND_IDS), app: z.enum(APP_KINDS) }).nullable(),
     nextId: z.int().min(1),
     nextWindowId: z.int().min(1),
-    keptNote: z.object({ fileId: id.nullable(), editor: editorSchema, savedText: noteText }).nullable().optional(),
+    // Earlier versions kept one note here and no tune.
+    keptNote: z.object(noteFields).nullable().optional(),
+    keptDrafts: z.array(keptDraftSchema).max(MAX_WINDOWS).optional(),
   })
-  .transform(repairLoaded) satisfies z.ZodType<DesktopState>;
+  .transform(({ keptNote, ...state }) =>
+    repairLoaded(keptNote ? { ...state, keptDrafts: [{ kind: 'notepad', ...keptNote }] } : state),
+  ) satisfies z.ZodType<DesktopState>;
 
 /** The saved document for the toy desktop's free play, one per profile. */
 export const desktopDocument = activityStateDocument<DesktopState>({

@@ -75,6 +75,20 @@ describe('closing a notepad with something new in it', () => {
   });
 });
 
+describe('closing a music box with a new tune', () => {
+  it.each(['band-6-8', 'band-9-12'] as const)('asks about the tune out loud, in %s', (band) => {
+    const { get, find, spoken } = show(buildDesktop({ windows: [{ app: 'music-box' }] }), band);
+    fireEvent.click(get('.td-music-cell'));
+    expect(get('.td-music-cell').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(get('[data-window-control="close"]'));
+    expect(spoken).toContain(strings.saveTuneQuestion.id);
+    expect(spoken).not.toContain(strings.saveQuestion.id);
+    expect(get('[data-file-dialog="save-changes"] h2').textContent).toBe(strings.saveTuneQuestion.text);
+    fireEvent.click(get('[data-ask-action="discard"]'));
+    expect(find('[data-window]')).toBeNull();
+  });
+});
+
 describe('clicking away from a rename', () => {
   const files = buildDesktop({ files: { Fox: picture('fox') }, windows: [{ app: 'file-explorer', folder: '' }] });
 

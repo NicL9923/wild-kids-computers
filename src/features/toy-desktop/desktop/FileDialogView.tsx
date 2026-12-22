@@ -5,7 +5,7 @@ import { getNode, HOME_ID, listFolder, type FileKind } from '../model/fileSystem
 import type { AppKind, WindowState } from '../model/state.ts';
 import { useDesktopContext } from './desktopContext.ts';
 import { ControlGlyph } from './glyphs.tsx';
-import { nodeKindName, nodePicture } from './labels.ts';
+import { nodeKindName, nodePicture, saveQuestionFor } from './labels.ts';
 import { strings } from './strings.ts';
 import { ToyTextField } from './ToyTextField.tsx';
 import { WindowNotice } from './WindowNotice.tsx';
@@ -19,8 +19,9 @@ const FILE_KIND: Readonly<Partial<Record<AppKind, FileKind>>> = {
   'music-box': 'tune',
 };
 
-/** "Save your note?", asked as a notepad with something new in it closes. */
-function SaveQuestion({ windowId, layer }: { readonly windowId: string; readonly layer: number }) {
+/** "Save your note?" or "Save your tune?", asked as a window with something new in it closes. */
+function SaveQuestion({ window, layer }: { readonly window: WindowState; readonly layer: number }) {
+  const windowId = window.id;
   const { desktop, sayName } = useDesktopContext();
   const run = (type: 'confirm' | 'discard' | 'cancel') =>
     desktop.dispatch({ type: 'dialog', windowId, action: { type } });
@@ -46,7 +47,7 @@ function SaveQuestion({ windowId, layer }: { readonly windowId: string; readonly
       }}
     >
       <h2 id={headingId} className='td-dialog-heading'>
-        {t(strings.saveQuestion)}
+        {t(saveQuestionFor(window.app.kind))}
       </h2>
       <div className='td-dialog-actions'>
         {answers.map(({ ask, type, label, highlight }) => (
@@ -80,7 +81,7 @@ export function FileDialogView({ window, layer }: { readonly window: WindowState
   if (!('dialog' in app) || app.dialog === null) return null;
   const dialog = app.dialog;
   const windowId = window.id;
-  if (dialog.mode === 'save-changes') return <SaveQuestion windowId={windowId} layer={layer} />;
+  if (dialog.mode === 'save-changes') return <SaveQuestion window={window} layer={layer} />;
   const kind = FILE_KIND[app.kind];
   const folder = getNode(desktop.state.fs, dialog.folderId);
   const items = listFolder(desktop.state.fs, dialog.folderId).filter(

@@ -4,7 +4,7 @@ import type { SfxName } from '../../../audio/sfx/sfxNames.ts';
 import type { Band } from '../../../core/bands.ts';
 import { t, type SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { commandForKey } from '../model/menus.ts';
-import { focusedWindow, type AppKind } from '../model/state.ts';
+import { findWindow, focusedWindow, type AppKind } from '../model/state.ts';
 import { getNode, type FsNode } from '../model/fileSystem.ts';
 import type { DesktopEvent } from '../model/events.ts';
 import { calculatorKeyFor } from './apps/CalculatorApp.tsx';
@@ -18,7 +18,7 @@ import {
 } from './desktopContext.ts';
 import { DesktopIcons } from './DesktopIcons.tsx';
 import { useFileCarry } from './fileCarry.ts';
-import { rejectionSentence } from './labels.ts';
+import { rejectionSentence, saveQuestionFor } from './labels.ts';
 import { comfortableSize, contentZoom, fitDesktop } from './layout.ts';
 import { FileDialogView } from './FileDialogView.tsx';
 import { MenuBar } from './MenuBar.tsx';
@@ -195,7 +195,7 @@ export function ToyDesktop({ desktop, kit, band, parts: partsIn, highlight = nul
         // A save or open dialog that opened takes the keyboard, from a menu or a shortcut alike.
         const openedDialog = events.find((event) => event.type === 'dialog-opened');
         if (openedDialog?.type === 'dialog-opened' && openedDialog.mode === 'save-changes') {
-          void kit.speak(strings.saveQuestion);
+          void kit.speak(saveQuestionFor(findWindow(transition.state, openedDialog.windowId)?.app.kind));
         }
         // A save or open dialog that closed hands the keyboard back to its window.
         const closedDialog = events.find((event) => event.type === 'dialog-closed');

@@ -388,3 +388,37 @@ describe('saved data at the limits', () => {
     expect(loaded.value.state.nextId).toBe(highest + 1);
   });
 });
+
+describe('unsaved work kept for the youngest', () => {
+  const env = { clipboard: createToyClipboard(), unsavedNotes: 'keep' } as const;
+  const closeBoth: DesktopAction[] = [
+    { type: 'music-box', windowId: 'w2', action: { type: 'toggle', step: 2, note: 0 } },
+    { type: 'close-window', windowId: 'w1' },
+    { type: 'close-window', windowId: 'w2' },
+  ];
+
+  it('is saved, notes and tunes alike', () => {
+    const start = buildDesktop({ windows: [{ app: 'notepad', text: 'frogs' }, { app: 'music-box' }] });
+    const kept = reduceAll(start, closeBoth, env).state;
+    expect(load(kept).keptDrafts).toMatchObject([
+      { kind: 'notepad', editor: { text: 'frogs' } },
+      { kind: 'music-box', tune: { steps: expect.any(Array) as unknown } },
+    ]);
+    expect(load(load(kept))).toEqual(load(kept));
+  });
+
+  it('comes back from a desktop an earlier version saved', () => {
+    const loaded = parseEdited((state) => {
+      state.windows = [];
+      state.keptNote = {
+        fileId: null,
+        editor: { text: 'frogs', anchor: 5, caret: 5, multiline: true, maxLength: 2000 },
+        savedText: '',
+      };
+    });
+    if (!loaded.ok) throw new Error(loaded.detail);
+    const opened = reduceAll(loaded.value.state, [{ type: 'open-app', app: 'notepad' }], env).state;
+    expect(opened.windows[0]?.app).toMatchObject({ kind: 'notepad', editor: { text: 'frogs' } });
+    expect(opened.keptDrafts).toEqual([]);
+  });
+});
