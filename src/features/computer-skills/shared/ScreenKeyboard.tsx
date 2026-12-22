@@ -14,7 +14,7 @@ import type { KeyMark } from './KeyboardPicture.tsx';
 import { KeySymbol, type SymbolName } from './KeySymbol.tsx';
 import './keyboardPicture.css';
 import './screenKeyboard.css';
-import { screenKeyStrings } from './screenKeyStrings.ts';
+import { strings as screenKeyStrings } from './strings.ts';
 import { screenStroke, type Stroke } from './stroke.ts';
 
 /**

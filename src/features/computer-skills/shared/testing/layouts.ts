@@ -4,7 +4,7 @@
  * kept apart from the app's own tables so a wrong table cannot make its own test pass.
  */
 
-export interface EmulatedKey {
+interface EmulatedKey {
   readonly key: string;
   readonly code: string;
   readonly shiftKey: boolean;

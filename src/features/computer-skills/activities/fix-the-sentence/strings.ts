@@ -21,7 +21,9 @@ export const strings = defineStrings('fix-the-sentence', {
   tipDeleteTouch: { text: 'Tap Delete once to take out the extra letter after the cursor.' },
   tipDeleteTouchMac: { text: 'Tap fn delete once to take out the extra letter after the cursor.' },
   tipExtraWordTouch: { text: 'Tap Shift, then an arrow, to select the extra word. Then take it out.' },
-  tipChangedWordTouch: { text: 'Tap Shift, then an arrow, to select the wrong word. Type the right one.' },
+  tipChangedWordTouch: {
+    text: 'Tap Shift, then an arrow, to select the word that does not belong. Type the right one.',
+  },
   tipExtraLetter: { text: 'Move with the arrow keys, then take out the extra letter.' },
   tipMissing: { text: 'Move with the arrow keys to the gap and type the letter that belongs there.' },
   tipChangedLetter: { text: 'Move to the letter that does not belong and change it.' },

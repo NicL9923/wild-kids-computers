@@ -1,7 +1,7 @@
 import { defineStrings } from '../../../core/strings/defineStrings.ts';
 
 /** The names of the on-screen keys, for the key caps and for screen readers. */
-export const screenKeyStrings = defineStrings('screen-keys', {
+export const strings = defineStrings('screen-keys', {
   shift: { text: 'Shift', silent: 'decorative' },
   control: { text: 'Ctrl', silent: 'decorative' },
   command: { text: '⌘ Command', silent: 'decorative' },

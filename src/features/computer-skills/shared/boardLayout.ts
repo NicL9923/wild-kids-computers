@@ -39,7 +39,7 @@ async function askForReport(): Promise<void> {
 }
 
 /** Remembers what a real press typed. */
-export function learnPress(press: SeenPress & { readonly ctrlKey: boolean; readonly metaKey: boolean }): void {
+function learnPress(press: SeenPress & { readonly ctrlKey: boolean; readonly metaKey: boolean }): void {
   // A shortcut can report another character than the key types.
   if (press.metaKey || (press.ctrlKey && !press.altKey) || !canLearn(press)) return;
   const same = (other: SeenPress) =>
