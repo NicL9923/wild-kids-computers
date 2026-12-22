@@ -137,12 +137,13 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Sa
   if (tier.mode === 'count') {
     const parts = equal.numerator;
     const mistakes = [n, n + equal.denominator - d, equal.denominator - parts, factor];
+    // Numbers past the whole stay on offer, so the answer is not always near the top of its row.
     const choices = pickChoices(
       random,
       parts,
       4,
-      mistakes.filter((value) => value >= 1 && value <= equal.denominator),
-      nearby(parts, 4, 1, equal.denominator),
+      mistakes.filter((value) => value >= 1 && value <= MOST_PARTS),
+      nearby(parts, 4, 1, MOST_PARTS),
     );
     return { ...base, ...empty, choices, answer: parts };
   }
