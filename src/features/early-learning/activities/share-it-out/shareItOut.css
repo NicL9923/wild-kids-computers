@@ -13,6 +13,17 @@
   min-height: 0;
 }
 
+/* What is left over stays in one piece, apart from the answer. */
+.share-rest {
+  display: flex;
+  align-items: center;
+  gap: var(--wk-space-item);
+}
+
+.share-rest-words {
+  font-size: var(--wk-text-body);
+}
+
 .share-pile {
   flex: 1 1 0;
   display: grid;
