@@ -74,6 +74,9 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
 
   const [tool, setTool] = useState<StudioToolId>('brush');
   const [color, setColor] = useState<Color>(() => paletteFor(band)[0]?.color ?? PAPER);
+  const [mirror, setMirror] = useState(false);
+  /** The next press on the picture takes its color. */
+  const [picking, setPicking] = useState(false);
   /** Colors painted with that have no swatch, to take again. They last as long as the screen. */
   const [recentColors, setRecentColors] = useState<readonly Color[]>([]);
   const [sizeIndex, setSizeIndex] = useState(() => defaultSizeIndex(band));
@@ -143,7 +146,20 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
   useLayoutEffect(() => {
     closeTextRef.current = textTool.close;
   }, [textTool.close]);
+  const takeColor = useCallback(
+    (taken: Color) => {
+      setPicking(false);
+      setColor(taken);
+      audio.play('snap');
+      const known = paletteFor(band).find((entry) => sameColor(entry.color, taken));
+      if (known !== undefined) say(known.name);
+    },
+    [audio, band, say],
+  );
   const driver = useToolDriver({
+    mirror,
+    picking,
+    onPicked: takeColor,
     tool,
     effect,
     color,
@@ -164,10 +180,14 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
   /** The studio is saving the picture before it lets go of it. Input waits. */
   const leaving = locks.locks.has('leaving');
   const locked = locks.locks.size > 0;
+  /** Mirror drawing shows its line only while the tool in hand mirrors. */
+  const mirroring =
+    mirror && (tool === 'brush' || tool === 'eraser' || (tool === 'effects' && effect?.group !== 'whole-picture'));
 
   function chooseTool(next: StudioToolId): void {
     settle();
     wholePicture.clearFailed();
+    setPicking(false);
     setPanel(next === 'stamp' ? 'stamps' : next === 'effects' ? 'effects' : null);
     setTool(next);
     say(TOOL_NAMES[next]);
@@ -377,6 +397,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
                 handleRef={canvasRef}
                 overlay={
                   <>
+                    {mirroring && <span className='wk-paint-mirror-line' aria-hidden='true' />}
                     {textTool.text !== null && (
                       <span
                         className='wk-paint-text-caret'
@@ -483,6 +504,8 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
                 onStampChange={setStamp}
                 effect={effect}
                 textTool={textTool}
+                mirror={mirror}
+                onMirrorChange={setMirror}
               />
               {kept.saveFailed && <output className='wk-paint-problem'>{t(strings.pictureNotSaved)}</output>}
               {wholePicture.failed && <output className='wk-paint-problem'>{t(strings.effectFailed)}</output>}
@@ -496,7 +519,14 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
             onOpenChange={(open) =>
               setPanel((current) => open ?? (current === 'color-mixer' || current === 'skin-colors' ? null : current))
             }
+            picking={picking}
+            onPickingChange={(next) => {
+              settle();
+              setPicking(next);
+              if (next) say(strings.pickColor);
+            }}
             onPick={(next, name) => {
+              setPicking(false);
               setColor(next);
               if (name !== undefined) say(name);
             }}

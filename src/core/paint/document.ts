@@ -40,6 +40,19 @@ export function isBlankPaint(paint: Surface): boolean {
   return true;
 }
 
+/** The color a person sees at a point of the picture: the paint, with any line over it. */
+export function colorAt(doc: PaintDocument, x: number, y: number): Color {
+  const column = Math.min(doc.width - 1, Math.max(0, Math.floor(x)));
+  const row = Math.min(doc.height - 1, Math.max(0, Math.floor(y)));
+  const i = (row * doc.width + column) * 4;
+  const seen = doc.paint.data.slice(i, i + 4);
+  const line = doc.mask?.data;
+  if (line !== undefined) {
+    blendPixel(seen, 0, line[i] ?? 0, line[i + 1] ?? 0, line[i + 2] ?? 0, line[i + 3] ?? 0);
+  }
+  return { r: seen[0] ?? 0, g: seen[1] ?? 0, b: seen[2] ?? 0, a: 255 };
+}
+
 /** The picture as a person sees it: the paint with the mask drawn over it. For saving and thumbnails. */
 export function flattenDocument(doc: PaintDocument): Surface {
   const result = cloneSurface(doc.paint);

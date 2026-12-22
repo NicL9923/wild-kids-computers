@@ -418,6 +418,16 @@
     gap: var(--wk-space-container);
   }
 
+  /* The fold of a mirror drawing. */
+  .wk-paint-mirror-line {
+    position: absolute;
+    inset-block: 0;
+    left: 50%;
+    border-left: var(--wk-border-width) dashed var(--wk-color-primary);
+    opacity: 0.6;
+    pointer-events: none;
+  }
+
   .wk-paint-tones {
     display: grid;
     grid-template-columns: repeat(auto-fill, var(--wk-target-min));

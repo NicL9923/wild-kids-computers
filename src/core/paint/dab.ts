@@ -343,7 +343,13 @@ export function trailStroke(
   const emit = (place: Omit<Dab, 'size' | 'color' | 'seed'>): void => {
     changed = unionRect(
       changed,
-      paintDab({ ...place, size: settings.size, color: settings.color, seed: settings.seed }),
+      paintDab({
+        ...place,
+        size: settings.size,
+        color: settings.color,
+        seed: settings.seed,
+        mirrored: settings.mirrored,
+      }),
     );
   };
   const take = (): Rect => {

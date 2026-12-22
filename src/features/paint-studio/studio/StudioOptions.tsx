@@ -45,6 +45,8 @@ interface StudioOptionsProps {
   readonly onStampChange: (stamp: StampChoice) => void;
   readonly effect: PaintEffect | undefined;
   readonly textTool: TextTool;
+  readonly mirror: boolean;
+  readonly onMirrorChange: (mirror: boolean) => void;
 }
 
 /** The choices that belong to the tool in hand, shown under the paper. */
@@ -52,6 +54,17 @@ export function StudioOptions(props: StudioOptionsProps) {
   const { tool, youngest, color, panel, say, sizes, sizeIndex, tip, shape, fillStyleId, stamp, effect } = props;
   const { onPanelChange, onSizeChange, onShapeChange, onFillStyleChange, onStampChange } = props;
   const { text, inputRef, type, place, cancel } = props.textTool;
+  const mirrorControl = !youngest && (
+    <StudioButton
+      label={t(strings.mirrorDrawing)}
+      picture={<Glyph name='symmetry' />}
+      pressed={props.mirror}
+      onClick={() => {
+        props.onMirrorChange(!props.mirror);
+        say(strings.mirrorDrawing);
+      }}
+    />
+  );
   const toggle = (next: Panel) => onPanelChange(panel === next ? null : next);
 
   const tipOptionPreview = useMemo(() => (tip === undefined ? null : tipPreview(tip, color)), [tip, color]);
@@ -112,9 +125,16 @@ export function StudioOptions(props: StudioOptionsProps) {
             />
           )}
           {sizeControls}
+          {mirrorControl}
         </>
       );
     case 'eraser':
+      return (
+        <>
+          {sizeControls}
+          {mirrorControl}
+        </>
+      );
     case 'line':
       return sizeControls;
     case 'shapes':
@@ -266,7 +286,12 @@ export function StudioOptions(props: StudioOptionsProps) {
           {effect !== undefined && (
             <span className='wk-paint-effect-name wk-reading-text'>{t(effectName(effect.id))}</span>
           )}
-          {effect !== undefined && effect.group !== 'whole-picture' && sizeControls}
+          {effect !== undefined && effect.group !== 'whole-picture' && (
+            <>
+              {sizeControls}
+              {mirrorControl}
+            </>
+          )}
         </>
       );
   }

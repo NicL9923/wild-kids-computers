@@ -50,7 +50,17 @@ export function EmojiPicture({ id }: { id: EmojiId }) {
 }
 
 /** Small line pictures for controls that no emoji shows well. They draw in the text color. */
-type GlyphName = 'paper' | 'shapes' | 'letters' | 'line' | 'bigger' | 'smaller' | 'flip' | 'turn';
+type GlyphName =
+  | 'paper'
+  | 'shapes'
+  | 'letters'
+  | 'line'
+  | 'bigger'
+  | 'smaller'
+  | 'flip'
+  | 'turn'
+  | 'dropper'
+  | 'symmetry';
 
 const GLYPHS: Readonly<Record<GlyphName, ReactNode>> = {
   paper: (
@@ -95,6 +105,36 @@ const GLYPHS: Readonly<Record<GlyphName, ReactNode>> = {
       <path d='M12 3v18' stroke='currentColor' strokeWidth='2' strokeDasharray='3 3' />
       <path d='M9 6L3 17h6z' fill='currentColor' />
       <path d='M15 6l6 11h-6z' fill='none' stroke='currentColor' strokeWidth='2' strokeLinejoin='round' />
+    </>
+  ),
+  dropper: (
+    <>
+      <path
+        d='M14 6l4 4-9.5 9.5L4 21l1.5-4.5z'
+        fill='none'
+        stroke='currentColor'
+        strokeWidth='2'
+        strokeLinejoin='round'
+      />
+      <path
+        d='M13 4l7 7M16 8l3-3a2 2 0 0 0-3-3l-3 3'
+        fill='none'
+        stroke='currentColor'
+        strokeWidth='2.5'
+        strokeLinecap='round'
+      />
+    </>
+  ),
+  symmetry: (
+    <>
+      <path d='M12 2v20' stroke='currentColor' strokeWidth='2' strokeDasharray='3 3' />
+      <path
+        d='M9 7C4 4 2 10 5 13s2 6 4 4M15 7c5-3 7 3 4 6s-2 6-4 4'
+        fill='none'
+        stroke='currentColor'
+        strokeWidth='2.5'
+        strokeLinecap='round'
+      />
     </>
   ),
   turn: (

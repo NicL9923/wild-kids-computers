@@ -5,7 +5,7 @@ import { rgba, type Color } from '../../../core/paint/color.ts';
 import type { SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { t } from '../../../core/strings/defineStrings.ts';
 import { strings } from '../strings.ts';
-import { CheckMark, EmojiPicture } from './controls.tsx';
+import { CheckMark, EmojiPicture, Glyph } from './controls.tsx';
 import { PickerPanel } from './panels.tsx';
 import { SKIN_TONES, cssColor, isYoungest, mixedColor, needsDarkMark, paletteFor } from './studioOptions.ts';
 
@@ -70,6 +70,8 @@ export function Palette({
   open,
   onOpenChange,
   onPick,
+  picking,
+  onPickingChange,
 }: {
   band: Band;
   color: Color;
@@ -78,6 +80,9 @@ export function Palette({
   open: ColorPanel | null;
   onOpenChange: (open: ColorPanel | null) => void;
   onPick: (color: Color, name?: SpokenHandle) => void;
+  /** The next press on the picture takes its color. Older bands only. */
+  picking: boolean;
+  onPickingChange: (picking: boolean) => void;
 }) {
   const palette = paletteFor(band);
   const [hue, setHue] = useState(200);
@@ -136,6 +141,21 @@ export function Palette({
             if (!custom) mix({}, true);
           }}
         />
+      )}
+      {!isYoungest(band) && (
+        <button
+          type='button'
+          className='wk-paint-swatch'
+          data-color='pick'
+          aria-label={t(strings.pickColor)}
+          aria-pressed={picking}
+          onClick={() => {
+            onOpenChange(null);
+            onPickingChange(!picking);
+          }}
+        >
+          <Glyph name='dropper' />
+        </button>
       )}
       {open === 'skin-colors' && (
         <PickerPanel title={t(strings.skinColor)} onClose={() => onOpenChange(null)} placement='beside'>

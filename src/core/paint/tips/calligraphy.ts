@@ -20,15 +20,17 @@ export default defineTip({
     // Sweep the nib from where it was to where it is, so its sharp ends leave no teeth. Seen with
     // the short axis stretched, the nib is a circle and the sweep is a straight segment.
     const stretch = long / short;
-    const backX = dab.fromX - dab.x;
+    // A mirrored stroke holds the nib slanted the other way.
+    const facing = dab.mirrored === true ? -1 : 1;
+    const backX = (dab.fromX - dab.x) * facing;
     const backY = dab.fromY - dab.y;
     const backU = (backX + backY) * SLANT;
     const backV = (backY - backX) * SLANT;
     const backLengthSq = backU * backU + backV * stretch * (backV * stretch);
     const reach = long + Math.sqrt(backX * backX + backY * backY) / 2;
-    forEachInDisc(dab.x + backX / 2, dab.y + backY / 2, reach, (x, y) => {
+    forEachInDisc(dab.x + (backX * facing) / 2, dab.y + backY / 2, reach, (x, y) => {
       if (canvas.coverageAt(x, y) === 255) return;
-      const dx = x + 0.5 - dab.x;
+      const dx = (x + 0.5 - dab.x) * facing;
       const dy = y + 0.5 - dab.y;
       let u = (dx + dy) * SLANT;
       let v = (dy - dx) * SLANT;

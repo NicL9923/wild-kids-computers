@@ -46,6 +46,8 @@ export const strings = defineStrings('paint-studio', {
   saturation: { text: 'Soft or bright', silent: 'decorative' },
   usedColors: { text: 'Colors you used', silent: 'decorative' },
   skinColor: { text: 'Skin color' },
+  pickColor: { text: 'Color picker' },
+  mirrorDrawing: { text: 'Mirror drawing' },
   size: { text: 'Size' },
   'size-tiny': { text: 'Tiny' },
   'size-small': { text: 'Small' },

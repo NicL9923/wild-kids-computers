@@ -73,6 +73,8 @@ export interface ToolSettings {
   readonly fill?: FillStyle;
   readonly text?: TextSettings;
   readonly stamp?: StampSettings;
+  /** True on the flipped half of a mirrored stroke. */
+  readonly mirrored?: boolean;
 }
 
 /** What a tool works on during one stroke. */
@@ -124,6 +126,8 @@ export interface Dab {
   readonly dirY: number;
   readonly pressure: number;
   readonly seed: number;
+  /** True on the flipped half of a mirrored stroke. */
+  readonly mirrored?: boolean;
 }
 
 export interface BrushTip {

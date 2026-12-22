@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { AudioEngine, ContinuousSound } from '../../../audio/audioEngine.ts';
 import type { Color } from '../../../core/paint/color.ts';
+import { colorAt } from '../../../core/paint/document.ts';
+import { mirrored } from '../../../core/paint/mirror.ts';
 import type { StrokePainter } from '../../../core/paint/session.ts';
 import type { Surface } from '../../../core/paint/surface.ts';
 import type {
@@ -84,13 +86,18 @@ interface ToolDriverOptions {
   /** A stroke began in this color. */
   readonly onColorUsed: (color: Color) => void;
   readonly startText: (at: ToolPoint) => void;
+  /** Paint on both halves of the picture at once. */
+  readonly mirror: boolean;
+  /** The next press takes the color there instead of using the tool. */
+  readonly picking: boolean;
+  readonly onPicked: (color: Color) => void;
   readonly runWholePicture: (effect: PictureEffect) => Promise<void>;
 }
 
 /** Turns the chosen tool and its options into what the canvas does with a press, a drag, and a lift. */
 export function useToolDriver(options: ToolDriverOptions): ToolDriver {
   const { tool, effect, color, brushSize, tip, shape, fillStyleId, stamp, stampSize } = options;
-  const { audio, studioRef, onColorUsed, startText, runWholePicture } = options;
+  const { audio, studioRef, onColorUsed, startText, runWholePicture, mirror, picking, onPicked } = options;
   const strokeSessionRef = useRef<StrokeSession | null>(null);
   const [stampBitmap, setStampBitmap] = useState<{ id: EmojiId; surface: Surface } | null>(null);
 
@@ -155,6 +162,7 @@ export function useToolDriver(options: ToolDriverOptions): ToolDriver {
       onEnd?: (changed: boolean) => void,
       continuous?: 'brush' | 'eraser',
       coalesce = true,
+      mirrorable = false,
     ): ToolDriver => {
       let versionBefore = 0;
       return {
@@ -163,7 +171,8 @@ export function useToolDriver(options: ToolDriverOptions): ToolDriver {
         ringSize: tool === 'fill' ? 0 : brushSize,
         begin(at) {
           versionBefore = studioRef.current.version;
-          const painter = typeof painterId === 'string' ? toolById(painterId) : painterId;
+          const named = typeof painterId === 'string' ? toolById(painterId) : painterId;
+          const painter = mirrorable && mirror ? mirrored(named) : named;
           studioRef.current.begin(painter, makeSettings(), at);
           if (tool !== 'eraser' && tool !== 'stamp') onColorUsed(color);
           strokeSessionRef.current?.begin(
@@ -190,8 +199,8 @@ export function useToolDriver(options: ToolDriverOptions): ToolDriver {
 
     // One entry per tool, so a new tool does not compile until it says what the canvas does.
     const drivers: Readonly<Record<StudioToolId, () => ToolDriver>> = {
-      brush: () => paintWith('brush', undefined, 'brush'),
-      eraser: () => paintWith('eraser', undefined, 'eraser'),
+      brush: () => paintWith('brush', undefined, 'brush', true, true),
+      eraser: () => paintWith('eraser', undefined, 'eraser', true, true),
       line: () => paintWith('line', () => audio.play('snap'), undefined, false),
       shapes: () => paintWith('shapes', () => audio.play('snap'), undefined, false),
       fill: () =>
@@ -218,9 +227,12 @@ export function useToolDriver(options: ToolDriverOptions): ToolDriver {
       effects: () => {
         if (effect === undefined) return idle;
         if (effect.group === 'whole-picture') return { ...idle, begin: () => void runWholePicture(effect) };
-        return paintWith(effect, undefined, 'brush');
+        return paintWith(effect, undefined, 'brush', true, true);
       },
     };
+    if (picking) {
+      return { ...idle, behavior: 'once', begin: (at) => onPicked(colorAt(studioRef.current.doc, at.x, at.y)) };
+    }
     return drivers[tool]();
   }, [
     tool,
@@ -241,5 +253,8 @@ export function useToolDriver(options: ToolDriverOptions): ToolDriver {
     onColorUsed,
     startText,
     runWholePicture,
+    mirror,
+    picking,
+    onPicked,
   ]);
 }

@@ -812,4 +812,37 @@ describe('undo, redo, start over, and leaving', { timeout: 20_000 }, () => {
     fireEvent.keyDown(canvasElement(), { key: 'Enter' });
     expect(played()).toHaveLength(1);
   });
+
+  it('takes a color from the picture, once, and goes back to painting', async () => {
+    const shell = await freshStudio();
+    press(colorNames.blue.text);
+    stroke();
+    await waitFor(() => expect(onScreen()).toBeGreaterThan(0));
+    press(colorNames.red.text);
+    press(strings.pickColor.text);
+    // The keyboard cursor still rests on the end of the blue stroke.
+    const painted = onScreen();
+    fireEvent.keyDown(canvasElement(), { key: 'Enter' });
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: colorNames.blue.text }).getAttribute('aria-pressed')).toBe('true'),
+    );
+    expect(onScreen()).toBe(painted);
+    expect(screen.getByRole('button', { name: strings.pickColor.text }).getAttribute('aria-pressed')).toBe('false');
+    expect(shell.spoken()).toContain(colorNames.blue.id);
+  });
+
+  it('mirrors brush strokes across the middle while mirror drawing is on', async () => {
+    await freshStudio();
+    stroke();
+    await waitFor(() => expect(onScreen()).toBeGreaterThan(0));
+    const oneSide = onScreen();
+    press(strings.undo.text);
+    await waitFor(() => expect(onScreen()).toBe(0));
+    press(strings.mirrorDrawing.text);
+    expect(document.querySelector('.wk-paint-mirror-line')).not.toBeNull();
+    stroke();
+    await waitFor(() => expect(onScreen()).toBeGreaterThan(oneSide * 1.5));
+    press(strings['tool-fill'].text);
+    expect(document.querySelector('.wk-paint-mirror-line')).toBeNull();
+  });
 });

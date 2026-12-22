@@ -22,6 +22,8 @@ function Harness({ band, recent = [] }: { band: Band; recent?: readonly Color[] 
       recent={recent}
       open={open}
       onOpenChange={setOpen}
+      picking={false}
+      onPickingChange={() => undefined}
       onPick={(next) => {
         picked.push(next);
         setColor(next);
