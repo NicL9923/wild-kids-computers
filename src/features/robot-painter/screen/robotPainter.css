@@ -341,6 +341,21 @@
   line-height: 1.1;
 }
 
+/* A short window, such as a phone held sideways, packs three smaller blocks across, so every
+   block a puzzle offers is on screen without scrolling. */
+@media (max-height: 700px) {
+  .rp-toolbox-list,
+  .rp-names {
+    grid-template-columns: repeat(3, var(--wk-target-min));
+    gap: calc(var(--wk-space-unit) * 2);
+  }
+
+  .rp-tool {
+    width: var(--wk-target-min);
+    height: var(--wk-target-min);
+  }
+}
+
 /* ---- the program ---- */
 
 .rp-program {

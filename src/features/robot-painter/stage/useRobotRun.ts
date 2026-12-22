@@ -11,12 +11,12 @@ import {
   type World,
 } from '../engine/interpreter.ts';
 import type { ValidProgram } from '../engine/validate.ts';
-import { stepPause } from '../timing.ts';
+import { stepPause, stepsPerTick } from '../timing.ts';
 import type { StageBump } from './RobotStage.tsx';
 
 /**
- * Runs a program on the stage one step at a time through the kit scope, so leaving the activity
- * stops the robot. The view says where the robot is, what it drew, and which block is running.
+ * Runs a program on the stage through the kit scope, so leaving the activity stops the robot. A
+ * short run shows each step; a long one shows several at a time. The view says where the robot is, what it drew, and which block is running.
  */
 
 export interface RunView {
@@ -27,10 +27,13 @@ export interface RunView {
   readonly bump: StageBump | null;
 }
 
+/** The share of a step's pause the stage spends gliding, so it rests a moment at each place. */
+const GLIDE_SHARE = 0.85;
+
 /**
  * - `idle`: the robot stands at the start, ready.
  * - `running`: stepping on its own.
- * - `paused`: part way, moved by "one step".
+ * - `paused`: part way, moved by "one step" or stopped by the child.
  * - `ended`: the run reached its end; the robot stays where it stopped.
  */
 type RunStatus = 'idle' | 'running' | 'paused' | 'ended';
@@ -38,12 +41,14 @@ type RunStatus = 'idle' | 'running' | 'paused' | 'ended';
 export interface RobotRun {
   readonly view: RunView;
   readonly status: RunStatus;
-  /** The pause between steps of the current run, which the stage glides over. */
-  readonly pause: number;
+  /** How long the stage glides to each new place, or 0 when a tick covers several steps. */
+  readonly glide: number;
   /** Runs the program to the end, or on from where "one step" left it. */
   run(program: ValidProgram, onEnd: (result: RunResult) => void): void;
   /** Runs one step. Calls onEnd instead when the program has no step left. */
   stepOnce(program: ValidProgram, onEnd: (result: RunResult) => void): void;
+  /** Stops where the robot is and keeps its drawing. Running again goes on from there. */
+  halt(): void;
   /** Shows a whole program's result at once, gliding only its last step. For arrows that run at once. */
   show(program: ValidProgram): RunResult;
   /** Stops and puts the robot back at the start with clean paper. */
@@ -54,11 +59,40 @@ function startView(world: World): RunView {
   return { robot: world.start, drawing: [], active: null, bump: null };
 }
 
-export function useRobotRun(kit: Pick<ActivityKit<unknown>, 'scope' | 'play'>, world: World, band: Band): RobotRun {
-  const [view, setView] = useState<RunView>(() => startView(world));
+/** The view after a whole program, with nothing running and no sound, such as a restored one. */
+function finishedView(world: World, program: ValidProgram): RunView {
+  const { robot, segments } = runProgram(program, world);
+  return { ...startView(world), robot, drawing: segments };
+}
+
+/** A run that looks one step ahead, so it knows it has ended as its last step shows. */
+function lookAhead(run: Generator<RunStep, RunResult>) {
+  let next = run.next();
+  return {
+    /** The next step, or null when the run has ended. */
+    take(): RunStep | null {
+      if (next.done === true) return null;
+      const step = next.value;
+      next = run.next();
+      return step;
+    },
+    result: (): RunResult | null => (next.done === true ? next.value : null),
+  };
+}
+
+export function useRobotRun(
+  kit: Pick<ActivityKit<unknown>, 'scope' | 'play'>,
+  world: World,
+  band: Band,
+  /** A saved program whose result shows at once on the first view. */
+  restored: ValidProgram | null = null,
+): RobotRun {
+  const [view, setView] = useState<RunView>(() =>
+    restored === null ? startView(world) : finishedView(world, restored),
+  );
   const [status, setStatus] = useState<RunStatus>('idle');
-  const [pause, setPause] = useState(() => stepPause(1, band));
-  const steps = useRef<Generator<RunStep, RunResult> | null>(null);
+  const [glide, setGlide] = useState(() => stepPause(1, band) * GLIDE_SHARE);
+  const steps = useRef<ReturnType<typeof lookAhead> | null>(null);
   const cancel = useRef<(() => void) | null>(null);
   const bumps = useRef(0);
   const { scope, play } = kit;
@@ -68,12 +102,13 @@ export function useRobotRun(kit: Pick<ActivityKit<unknown>, 'scope' | 'play'>, w
     cancel.current = null;
   }, []);
 
+  /** The view after `step`, with the newest bump of the steps it stands for. */
   const toView = useCallback(
-    (step: RunStep): RunView => {
+    (step: RunStep, bumped: RunStep | null = step.event.kind === 'bumped' ? step : null): RunView => {
       let bump: StageBump | null = null;
-      if (step.event.kind === 'bumped') {
+      if (bumped?.event.kind === 'bumped') {
         bumps.current += 1;
-        bump = { key: bumps.current, at: { x: step.robot.x, y: step.robot.y }, blocked: step.event.blocked };
+        bump = { key: bumps.current, at: { x: bumped.robot.x, y: bumped.robot.y }, blocked: bumped.event.blocked };
         play('nudge');
       }
       return { robot: step.robot, drawing: step.drawing, active: { blockId: step.blockId, within: step.within }, bump };
@@ -81,13 +116,11 @@ export function useRobotRun(kit: Pick<ActivityKit<unknown>, 'scope' | 'play'>, w
     [play],
   );
 
-  /** The generator for this run, made on the first step with the pause for its length. */
+  /** The run in progress, or a new one. */
   const begin = useCallback(
-    (program: ValidProgram): Generator<RunStep, RunResult> => {
-      if (steps.current !== null) return steps.current;
-      const made = stepProgram(program, world);
-      steps.current = made;
-      return made;
+    (program: ValidProgram): ReturnType<typeof lookAhead> => {
+      steps.current ??= lookAhead(stepProgram(program, world));
+      return steps.current;
     },
     [world],
   );
@@ -103,17 +136,27 @@ export function useRobotRun(kit: Pick<ActivityKit<unknown>, 'scope' | 'play'>, w
   const run = useCallback(
     (program: ValidProgram, onEnd: (result: RunResult) => void) => {
       stop();
-      const generator = begin(program);
-      const wait = stepPause(runProgram(program, world).steps, band);
-      setPause(wait);
+      const walker = begin(program);
+      const total = runProgram(program, world).steps;
+      const wait = stepPause(total, band);
+      const batch = stepsPerTick(total, band);
+      setGlide(batch === 1 ? wait * GLIDE_SHARE : 0);
       setStatus('running');
       const tick = () => {
-        const next = generator.next();
-        if (next.done === true) {
-          finish(next.value, onEnd);
+        let last: RunStep | null = null;
+        let bumped: RunStep | null = null;
+        for (let taken = 0; taken < batch; taken++) {
+          const step = walker.take();
+          if (step === null) break;
+          last = step;
+          if (step.event.kind === 'bumped') bumped = step;
+        }
+        if (last === null) {
+          const result = walker.result();
+          if (result !== null) finish(result, onEnd);
           return;
         }
-        setView(toView(next.value));
+        setView(toView(last, bumped));
         cancel.current = scope.setTimeout(tick, wait);
       };
       tick();
@@ -124,17 +167,23 @@ export function useRobotRun(kit: Pick<ActivityKit<unknown>, 'scope' | 'play'>, w
   const stepOnce = useCallback(
     (program: ValidProgram, onEnd: (result: RunResult) => void) => {
       stop();
-      const next = begin(program).next();
-      if (next.done === true) {
-        finish(next.value, onEnd);
-        return;
+      const walker = begin(program);
+      const step = walker.take();
+      if (step !== null) {
+        setGlide(stepPause(1, band) * GLIDE_SHARE);
+        setStatus('paused');
+        setView(toView(step));
       }
-      setPause(stepPause(1, band));
-      setStatus('paused');
-      setView(toView(next.value));
+      const result = walker.result();
+      if (result !== null) finish(result, onEnd);
     },
     [band, begin, finish, stop, toView],
   );
+
+  const halt = useCallback(() => {
+    stop();
+    setStatus((current) => (current === 'running' ? 'paused' : current));
+  }, [stop]);
 
   const show = useCallback(
     (program: ValidProgram): RunResult => {
@@ -144,7 +193,7 @@ export function useRobotRun(kit: Pick<ActivityKit<unknown>, 'scope' | 'play'>, w
       let last: RunStep | null = null;
       let next = generator.next();
       for (; next.done !== true; next = generator.next()) last = next.value;
-      setPause(stepPause(1, band));
+      setGlide(stepPause(1, band) * GLIDE_SHARE);
       setStatus('idle');
       setView(last === null ? startView(world) : { ...toView(last), active: null });
       return next.value;
@@ -162,5 +211,5 @@ export function useRobotRun(kit: Pick<ActivityKit<unknown>, 'scope' | 'play'>, w
   // Leaving stops the robot. The scope would cancel the timer too; this keeps the ref honest.
   useEffect(() => stop, [stop]);
 
-  return { view, status, pause, run, stepOnce, show, reset };
+  return { view, status, glide, run, stepOnce, halt, show, reset };
 }

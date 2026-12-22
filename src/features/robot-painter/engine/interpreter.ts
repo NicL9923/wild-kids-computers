@@ -77,6 +77,8 @@ export interface RunResult {
   readonly segments: readonly Segment[];
   readonly bumps: readonly Bump[];
   readonly steps: number;
+  /** Moves made with the pen up, which drew nothing. */
+  readonly penUpMoves: number;
 }
 
 /** The path above the program's own blocks. One array, so both entry points start the same. */
@@ -94,6 +96,7 @@ class Machine {
   readonly segments: Segment[] = [];
   readonly bumps: Bump[] = [];
   steps = 0;
+  penUpMoves = 0;
   halted = false;
   private readonly definitions: readonly Definition[];
   private readonly known = new Map<Block, boolean>();
@@ -184,7 +187,10 @@ class Machine {
       return { kind: 'bumped', blocked: to };
     }
     this.robot = { ...facing, ...to };
-    if (!facing.penDown) return { kind: 'moved', segment: null };
+    if (!facing.penDown) {
+      this.penUpMoves++;
+      return { kind: 'moved', segment: null };
+    }
     const segment: Segment = { from, to, color: facing.color };
     this.segments.push(segment);
     return { kind: 'moved', segment };
@@ -197,6 +203,7 @@ class Machine {
       segments: [...this.segments],
       bumps: [...this.bumps],
       steps: this.steps,
+      penUpMoves: this.penUpMoves,
     };
   }
 }

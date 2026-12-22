@@ -9,6 +9,7 @@ import {
 } from '@tanstack/react-router';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import type { KitState } from '../../../activityShell/kit.ts';
 import { createFakeKit, type FakeKit } from '../../../activityShell/testing/fakeKit.ts';
 import type { Band } from '../../../core/bands.ts';
 import { generateLevel } from '../activities/robot-free-draw/level.ts';
@@ -21,18 +22,33 @@ import firstStep from '../puzzles/tier-1/firstStep.ts';
 import keepGoing from '../puzzles/tier-1/keepGoing.ts';
 import planTwoSteps from '../puzzles/tier-1/planTwoSteps.ts';
 import fixTheSlide from '../puzzles/tier-2/fixTheSlide.ts';
+import { emptyRobotWork, type RobotWork } from '../savedWork.ts';
 import { strings } from '../strings.ts';
 import { RESULT_PAUSE_MS, stepPause } from '../timing.ts';
 import { RobotPainter } from './RobotPainter.tsx';
 
 afterEach(cleanup);
 
+/** Saved work that lives as long as one visit. */
+function memoryState(): KitState<RobotWork> {
+  let value = emptyRobotWork();
+  return {
+    get value() {
+      return value;
+    },
+    loaded: true,
+    update: (change) => {
+      value = change(value);
+    },
+  };
+}
+
 /** Renders a puzzle or free play on a router, since "paint it" navigates. The fake kit is the shell. */
 async function renderScreen(
   mode: { readonly kind: 'free' } | { readonly kind: 'puzzle'; readonly puzzle: Puzzle },
   band: Band,
-): Promise<{ fake: FakeKit<never>; view: ReturnType<typeof render>; stepsSolved: () => number }> {
-  const fake = createFakeKit();
+): Promise<{ fake: FakeKit<RobotWork>; view: ReturnType<typeof render>; stepsSolved: () => number }> {
+  const fake = createFakeKit<RobotWork>({ state: memoryState() });
   let solvedCount = 0;
   if (mode.kind === 'puzzle') {
     Object.defineProperty(fake.kit, 'stepSolved', {
@@ -62,7 +78,7 @@ async function renderScreen(
   return { fake, view, stepsSolved: () => solvedCount };
 }
 
-async function renderFree(band: Band): Promise<{ fake: FakeKit<never>; view: ReturnType<typeof render> }> {
+async function renderFree(band: Band): Promise<{ fake: FakeKit<RobotWork>; view: ReturnType<typeof render> }> {
   return renderScreen({ kind: 'free' }, band);
 }
 
@@ -73,7 +89,7 @@ function pick(container: HTMLElement, selector: string): Element {
   return found;
 }
 
-const checkpoints = (fake: FakeKit<never>) => fake.calls.filter((call) => call.call === 'checkpoint').length;
+const checkpoints = (fake: FakeKit<RobotWork>) => fake.calls.filter((call) => call.call === 'checkpoint').length;
 
 describe('robot free draw and the session length', () => {
   it('reaches a calm moment after each arrow or color that moves the robot at once', async () => {
