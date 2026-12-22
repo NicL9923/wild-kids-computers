@@ -18,7 +18,8 @@ export const strings = defineStrings('robot-painter', {
   turnLeft: { text: 'turn left' },
   turnRight: { text: 'turn right' },
   newBlock: { text: 'make a new block' },
-  petal: { text: 'petal' },
+  // Spelled, the voice says it as "paddle".
+  petal: { text: 'petal', speech: '/pˈɛtəl/' },
   // Turn angles. The shared number clips stop at 100, so each angle is its own clip.
   angle30: { text: '30 degrees' },
   angle45: { text: '45 degrees' },

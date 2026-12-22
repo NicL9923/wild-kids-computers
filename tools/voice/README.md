@@ -63,7 +63,7 @@ npm run voice:round-trip -- --only a,b    # these clip names or string ids
 npm run voice:round-trip -- --no-cache    # hear again what already passed
 ```
 
-The round trip joins clips into 27-second windows for Whisper large-v3-turbo, then hears alone each clip whose words did not all come through. A wav2vec2 phoneme recognizer checks the letter sounds. It writes [docs/voice-round-trip.md](../../docs/voice-round-trip.md) and exits with an error for a difference that is not in `accepted.json`, or for a missing clip. A clip that passed is not heard again until its bytes or its text change.
+The round trip joins clips into 27-second windows for Whisper large-v3-turbo, then hears alone each clip whose words did not all come through. A wav2vec2 phoneme recognizer checks the letter sounds. It writes [docs/voice-round-trip.md](../../docs/voice-round-trip.md) and exits with an error for a difference that is not in `accepted.json`, or for a missing clip. A clip that passed is not heard again until its bytes or its text change. A clip at the edge of what the recognizer can do may pass among its neighbors and differ alone, so a fresh machine or new strings can bring one up. Judge it as above.
 
 ## Audit the cut
 

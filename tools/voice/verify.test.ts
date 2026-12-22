@@ -73,6 +73,21 @@ describe('checkClips', () => {
     expect(results(verdicts)).toEqual({ a: 'ok', b: 'different', c: 'ok' });
   });
 
+  // In a window the recognizer may hear the same clip right, and then the verdict, and whether
+  // the accepted entry is still needed, would depend on which clips it happened to sit between.
+  it('always hears alone a clip with a recorded difference', async () => {
+    const { recognizer, calls } = fakeRecognizer({ a: 'Chacks.', b: 'One.' });
+    const verdicts = await checkClips([clip('a', 'Checks'), clip('b', 'One.')], {
+      recognizer,
+      accepted: [{ speech: 'Checks', heard: 'chacks', why: 'x' }],
+      vowelFile: 'vowel',
+      windows: { durationMs: () => 1000 },
+    });
+    // Still joined too, so recording a difference never moves other clips to another window.
+    expect(calls.map((call) => call.windows)).toEqual([[['a', 'b']], [['a']]]);
+    expect(results(verdicts)).toEqual({ a: 'accepted', b: 'ok' });
+  });
+
   it('judges a lone letter sound by its first sound', async () => {
     const { recognizer, calls } = fakeRecognizer({ b: 'p ə', d: 'd ə' });
     const verdicts = await checkClips([clip('b', '/bə/', 'letter-sounds.b'), clip('d', '/də/', 'letter-sounds.d')], {

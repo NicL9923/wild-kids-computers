@@ -64,6 +64,18 @@ const HOMOPHONES = new Set([
   'peas piece',
   'our hour',
   'too two',
+  'two too',
+  'two to',
+  'eight ate',
+  'four for',
+  'b bee',
+  'be bee',
+  'no know',
+  'passed past',
+  'roles rolls',
+  'so sew',
+  'anne an',
+  'cite sight',
 ]);
 
 /** Spellings that differ only on paper. */
@@ -85,8 +97,7 @@ const SPELLINGS: Readonly<Record<string, string>> = {
 
 function numberWords(value: number): string {
   if (value < 20) return ONES[value] ?? String(value);
-  if (value === 100) return 'one hundred';
-  if (value > 100) return String(value);
+  if (value >= 100) return value % 100 === 0 && value < 1000 ? `${ONES[value / 100] ?? ''} hundred` : String(value);
   const tens = TENS[Math.floor(value / 10) - 2] ?? '';
   return value % 10 === 0 ? tens : `${tens} ${ONES[value % 10] ?? ''}`;
 }

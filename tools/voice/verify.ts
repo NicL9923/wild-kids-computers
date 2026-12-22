@@ -130,6 +130,10 @@ export async function checkClips<T extends ClipToCheck>(
   const alone: T[] = [];
   if (options.windows === undefined) alone.push(...words);
   else {
+    // A clip with a recorded difference is judged alone whatever its window said, so its verdict
+    // never depends on which clips it sits between. It stays in the window, so that recording a
+    // difference moves no other clip.
+    const recorded = new Set(accepted.map((entry) => entry.speech));
     const windows = planWindows(words, options.windows.durationMs, WINDOW_MS, GAP_MS);
     for (const batch of batches(windows, BATCH)) {
       const heard = await recognizer.transcribe(
@@ -139,12 +143,13 @@ export async function checkClips<T extends ClipToCheck>(
       );
       for (const [index, window] of batch.entries()) {
         const suspects = new Set(suspectsIn(window.map(expectedText), heard[index] ?? ''));
+        const doubtful = (clip: T, position: number) => suspects.has(position) || recorded.has(clip.speech);
         report(
           window
-            .filter((_, position) => !suspects.has(position))
+            .filter((clip, position) => !doubtful(clip, position))
             .map((clip) => ({ clip, expected: expectedText(clip), heard: expectedText(clip), result: 'ok' as const })),
         );
-        alone.push(...window.filter((_, position) => suspects.has(position)));
+        alone.push(...window.filter(doubtful));
       }
     }
   }
