@@ -361,8 +361,21 @@ function classNamesIn(file: SourceFile): Set<string> {
  */
 export function findUnimportedSheets(files: readonly SourceFile[]): Finding[] {
   const byPath = new Map(files.map((file) => [file.path, file]));
-  const resolve = (from: string, specifier: string) =>
-    specifier.startsWith('.') ? path.posix.join(path.posix.dirname(from), specifier) : null;
+  /** The files one file imports by relative path. */
+  const importsOf = (file: SourceFile) =>
+    importSpecifiers(file.text, file.path)
+      .filter((specifier) => specifier.startsWith('.'))
+      .map((specifier) => path.posix.join(path.posix.dirname(file.path), specifier));
+  // Activities share most of what they import, so each file is parsed once.
+  const parsed = new Map<string, { imports: string[]; classNames: Set<string> }>();
+  const parse = (file: SourceFile) => {
+    let entry = parsed.get(file.path);
+    if (entry === undefined) {
+      entry = { imports: importsOf(file), classNames: classNamesIn(file) };
+      parsed.set(file.path, entry);
+    }
+    return entry;
+  };
 
   const definedBy = new Map<string, string[]>();
   for (const file of files) {
@@ -379,20 +392,17 @@ export function findUnimportedSheets(files: readonly SourceFile[]): Finding[] {
   for (const definition of files) {
     if (!/\/activities\/[^/]+\/activity\.ts$/.test(definition.path)) continue;
     const loaded = new Set<string>();
-    const queue = importSpecifiers(definition.text, definition.path)
-      .filter((specifier) => specifier.endsWith('.tsx'))
-      .flatMap((specifier) => resolve(definition.path, specifier) ?? []);
+    const queue = importsOf(definition).filter((target) => target.endsWith('.tsx'));
     for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
       if (loaded.has(next)) continue;
       loaded.add(next);
       const file = byPath.get(next);
-      if (file === undefined || next.endsWith('.css')) continue;
-      queue.push(...importSpecifiers(file.text, file.path).flatMap((specifier) => resolve(next, specifier) ?? []));
+      if (file !== undefined && /\.tsx?$/.test(next)) queue.push(...parse(file).imports);
     }
     for (const component of loaded) {
       const file = byPath.get(component);
       if (file === undefined || !component.endsWith('.tsx')) continue;
-      for (const name of classNamesIn(file)) {
+      for (const name of parse(file).classNames) {
         const sheets = definedBy.get(name) ?? [];
         // A sheet outside the features belongs to the app or its shell, which are always loaded.
         const always = sheets.some((sheet) => !sheet.startsWith('src/features/'));
