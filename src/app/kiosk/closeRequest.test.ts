@@ -243,7 +243,7 @@ describe('a close that does not close the window', () => {
 
   it('holds the unload again for newer work after a quit that failed', async () => {
     const { flow, holdPicture } = harness({ quitFails: true });
-    await expect(flow.quit()).rejects.toThrow('did not quit');
+    expect(await flow.quit()).toBe(false);
     holdPicture([true]);
     expect(flow.unloadRequested()).toBe(true);
   });

@@ -86,10 +86,10 @@ export function createQuitFlow(options: QuitFlowOptions): QuitFlow {
         quitting = true;
         try {
           await options.window.quit();
-        } catch (error) {
+        } catch {
           // Still open, so later work needs the unload held again.
           quitting = false;
-          throw error;
+          return false;
         }
         return true;
       } finally {
