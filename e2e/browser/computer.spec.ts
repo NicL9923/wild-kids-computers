@@ -138,11 +138,13 @@ test.describe('with only a finger', () => {
   test('finds keys by tapping the screen keyboard', async ({ page }) => {
     await start(page, 'band-3-5');
     const stage = await open(page, 'find-the-key');
-    const card = stage.locator('.findkey-card');
+    const board = stage.locator('.findkey-stage');
     for (let found = 0; found < 2; found += 1) {
+      // The next round may ask for the same letter, so watch for the find, not for a new letter.
+      await expect(board).toHaveAttribute('data-found', 'false');
       const letter = (await stage.locator('.findkey-upper').textContent()) ?? '';
       await stage.locator(`.screen-key[data-key="Key${letter}"]`).tap();
-      await expect(card).not.toContainText(letter);
+      await expect(board).toHaveAttribute('data-found', 'true');
     }
   });
 
