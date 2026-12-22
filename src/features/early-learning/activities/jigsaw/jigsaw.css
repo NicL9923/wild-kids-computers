@@ -8,7 +8,8 @@
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+  /* A phone's tray is never narrower than three pieces of 44 points. */
+  grid-template-columns: minmax(0, 1.9fr) minmax(calc(var(--wk-phone-floor, 0px) * 5), 1fr);
   align-items: center;
   gap: var(--wk-space-section);
   padding: var(--wk-space-container);
@@ -91,13 +92,16 @@
 }
 
 .jg-tray-area {
-  height: 100%;
+  /* The tray reaches into the stage's padding, so six rows of pieces fit a phone. */
+  align-self: stretch;
+  margin-block: calc(max(var(--wk-space-item), min(var(--wk-phone-floor, 0px), var(--wk-space-container))) * -1);
   min-height: 0;
   container-type: size;
 }
 
 .jg-tray {
-  --jg-gap: var(--wk-space-item);
+  /* A phone's large pieces need the room, so the gaps between them close there. */
+  --jg-gap: max(var(--wk-space-unit), var(--wk-space-item) - var(--wk-phone-floor, 0px));
   /* Pieces keep the picture's piece shape and fit the tray's columns and rows. */
   --jg-piece-width: min(
     calc((100cqw - (var(--jg-tray-columns) - 1) * var(--jg-gap)) / var(--jg-tray-columns)),

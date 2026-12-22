@@ -16,8 +16,14 @@
   gap: var(--wk-space-container);
 }
 
-.add-board[data-show='sentence'] .add-sentence {
+/* A sentence on its own is large. Once the things join it, it makes room for them. */
+.add-board[data-show='sentence']:not(:has(.add-cards)) .add-sentence {
   font-size: calc(var(--wk-target-min) * 1.4);
+}
+
+/* Where the things join a sentence on its own, a phone closes the space around them. */
+.add-board[data-show='sentence'] {
+  gap: max(var(--wk-space-unit), var(--wk-space-container) - var(--wk-phone-floor, 0px));
 }
 
 .add-cards {
@@ -42,12 +48,17 @@
 
 .add-card {
   display: grid;
-  grid-template-columns: repeat(var(--cols), var(--add-cell));
-  grid-template-rows: repeat(var(--rows), var(--add-cell));
+  /* A phone's cells never shrink under its smallest target, or the buttons would overlap. */
+  grid-template-columns: repeat(var(--cols), max(var(--add-cell), var(--wk-target-floor, 0px)));
+  grid-template-rows: repeat(var(--rows), max(var(--add-cell), var(--wk-target-floor, 0px)));
   padding: calc(var(--add-cell) * 0.4);
   border: var(--wk-border-width) solid var(--wk-color-divider);
   border-radius: var(--wk-radius-card);
   background: var(--wk-color-surface-sunken);
+}
+
+.add-board[data-show='sentence'] .add-card {
+  padding: max(var(--wk-space-unit), var(--add-cell) * 0.4 - var(--wk-phone-floor, 0px));
 }
 
 .add-thing {

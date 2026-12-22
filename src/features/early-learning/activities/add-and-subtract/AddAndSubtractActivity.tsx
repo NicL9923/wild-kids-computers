@@ -83,7 +83,7 @@ export default function AddAndSubtractActivity({ level, kit }: ActivityProps<Add
     '--cards': cards.length,
     '--cols': Math.min(PER_ROW, largest),
     '--rows': Math.ceil(largest / PER_ROW),
-    '--reserve': level.show === 'both' ? 1 : 0,
+    '--reserve': level.show === 'things' ? 0 : 1,
   } as CSSProperties;
 
   const sentence = (

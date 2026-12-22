@@ -284,8 +284,8 @@
 
   /* A pictured word that says its name when pressed: the biggest thing on screen. */
   .rd-picture-button {
-    width: min(calc(var(--rd-size) * 1.8), 36vh);
-    height: min(calc(var(--rd-size) * 1.8), 36vh);
+    width: min(calc(var(--rd-size) * 1.8), calc(36vh - var(--wk-caption-space) * 0.6));
+    height: min(calc(var(--rd-size) * 1.8), calc(36vh - var(--wk-caption-space) * 0.6));
     border-radius: var(--wk-radius-card);
   }
 

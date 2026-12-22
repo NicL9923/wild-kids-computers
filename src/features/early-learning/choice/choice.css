@@ -6,7 +6,11 @@
 /* Shared by several activities, so it sits in a layer that any activity's own sheet overrides. */
 @layer components {
   .el-choices {
-    --el-size: calc(var(--wk-target-large) * 1.1);
+    /* At most about a quarter of the screen, and less where "Show the words" takes some of it. */
+    --el-size: max(
+      var(--wk-target-min),
+      min(var(--wk-target-large) * 1.1, var(--wk-screen-height) * 0.25 - var(--wk-caption-space) * 0.2)
+    );
     --el-type: calc(var(--wk-target-large) * 0.45);
     margin: 0;
     padding: 0 0 var(--wk-press-depth);
@@ -43,7 +47,8 @@
   }
 
   .el-choices[data-kind='sentence'] {
-    --el-type: var(--wk-text-body);
+    /* At least 11 points on a phone, which shows the page smaller. */
+    --el-type: max(var(--wk-text-body), var(--wk-phone-floor, 0px) * 0.28);
     flex-direction: column;
     align-items: center;
   }

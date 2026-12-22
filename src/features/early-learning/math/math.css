@@ -46,7 +46,8 @@
     gap: calc(var(--wk-space-item) * 1.5);
     margin: 0;
     color: var(--wk-color-text);
-    font-size: calc(var(--wk-target-min) * 0.9);
+    /* Smaller while "Show the words" takes room from the things above the answers. */
+    font-size: calc(var(--wk-target-min) * 0.9 - var(--wk-caption-space) * 0.3);
     font-weight: var(--wk-font-weight-bold);
     line-height: 1;
   }
@@ -54,8 +55,8 @@
   .math-blank {
     display: inline-grid;
     place-items: center;
-    min-width: calc(var(--wk-target-min) * 1.2);
-    min-height: calc(var(--wk-target-min) * 1.2);
+    min-width: calc(var(--wk-target-min) * 1.2 - var(--wk-caption-space) * 0.4);
+    min-height: calc(var(--wk-target-min) * 1.2 - var(--wk-caption-space) * 0.4);
     box-sizing: border-box;
     border: calc(var(--wk-border-width) * 2) dashed var(--wk-color-primary);
     border-radius: var(--wk-radius-control);
