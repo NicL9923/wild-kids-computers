@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
 
-const BROWSER_PORT = 4173;
+const BROWSER_PORT = Number(process.env.WKC_E2E_PORT ?? 4173);
 
 /**
  * Whether the requested Playwright projects need the static preview server for dist/renderer.

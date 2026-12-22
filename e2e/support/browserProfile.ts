@@ -10,6 +10,8 @@ export interface BrowserProfile {
   readonly band: Band;
   readonly settings?: Partial<Settings>;
   readonly progress?: Readonly<Record<string, ActivityProgress>>;
+  /** Pins the round seed, so every run of a test asks the same questions. */
+  readonly seed?: number;
 }
 
 /**
@@ -17,7 +19,8 @@ export interface BrowserProfile {
  * the `wkc-test` query exposes. Call it again to change the band or settings.
  */
 export async function openBrowserApp(page: Page, profile: BrowserProfile): Promise<void> {
-  await page.goto('/?wkc-test');
+  const query = profile.seed === undefined ? 'wkc-test' : `wkc-test&wkc-seed=${String(profile.seed)}`;
+  await page.goto(`/?${query}`);
   await page.waitForFunction(() => 'wkcTest' in window);
   const documents = {
     app: { ...appDocument.defaults(), firstLaunchDone: true, lastActiveProfileId: PROFILE_ID },
@@ -33,7 +36,7 @@ export async function openBrowserApp(page: Page, profile: BrowserProfile): Promi
     if (typeof write !== 'function') throw new Error('The test bridge is missing.');
     for (const [name, value] of entries) await Reflect.apply(write, store, [name, JSON.stringify(value)]);
   }, Object.entries(documents));
-  await page.goto('/?wkc-test#/');
+  await page.goto(`/?${query}#/`);
   await page.reload();
   await expect(page.locator('[data-place]').first()).toBeVisible();
 }

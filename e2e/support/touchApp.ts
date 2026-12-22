@@ -75,8 +75,16 @@ export interface TouchApp {
   errors: string[];
 }
 
-/** Serves the bundle to the page, with the saved data in place before the app first runs. */
-export async function openTouchApp(context: BrowserContext, page: Page, saved?: SavedDatabase): Promise<TouchApp> {
+/**
+ * Serves the bundle to the page, with the saved data in place before the app first runs. `query`
+ * is for test hooks such as `?wkc-test&wkc-seed=7`; the app itself opens with none.
+ */
+export async function openTouchApp(
+  context: BrowserContext,
+  page: Page,
+  saved?: SavedDatabase,
+  query = '',
+): Promise<TouchApp> {
   const app: TouchApp = { outside: [], errors: [] };
   const policy = responsePolicy();
   await context.addInitScript(() => {
@@ -113,7 +121,7 @@ export async function openTouchApp(context: BrowserContext, page: Page, saved?: 
     await page.goto(`${ORIGIN}/seed.html`);
     await restore(page, saved);
   }
-  await page.goto(`${ORIGIN}/index.html`);
+  await page.goto(`${ORIGIN}/index.html${query}`);
   return app;
 }
 
