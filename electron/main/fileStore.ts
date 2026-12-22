@@ -15,6 +15,8 @@ import { MAX_DOCUMENT_BYTES } from '../../src/core/platform/limits.ts';
 import {
   documentFileSegments,
   isSafeId,
+  lastGoodFileName,
+  newerFileToTakeBack,
   parseDocumentName,
   PICTURE_PLACES,
   pictureDirSegments,
@@ -22,6 +24,7 @@ import {
   setAsideFileName,
   type DocumentName,
   type PicturePlace,
+  type SetAsideTag,
 } from '../../src/core/platform/names.ts';
 import { expiredDeletions, keepsReplacedVersion } from '../../src/core/platform/retention.ts';
 import {
@@ -29,6 +32,7 @@ import {
   pictureByteLimit,
   requireCopyId,
   requireDocumentText,
+  requireDocumentVersion,
   requirePictureFile,
   requirePicturePlace,
   requireSafeId,
@@ -397,44 +401,77 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
     });
   }
 
+  /** A document file's text, or null when it does not exist. */
+  async function readText(file: string, label: string): Promise<string | null> {
+    await unlinked(file);
+    const info = await fileInfo(file);
+    if (info === null) return null;
+    if (info.size > MAX_DOCUMENT_BYTES) {
+      throw new BridgeError('too-large', `The ${label} is over ${MAX_DOCUMENT_BYTES} bytes.`);
+    }
+    // The file can grow between the size check and the read, so the read is capped as well.
+    const bytes = await io.read(file, MAX_DOCUMENT_BYTES, label);
+    return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length).toString('utf8');
+  }
+
+  /** Moves a document file to a set-aside name beside it that is not taken yet. */
+  async function moveAside(file: string, tag: SetAsideTag): Promise<boolean> {
+    if ((await fileInfo(await unlinked(file))) === null) return false;
+    const stamp = now();
+    const beside = (attempt: number) =>
+      path.join(path.dirname(file), setAsideFileName(path.basename(file), stamp, attempt, tag));
+    let attempt = 0;
+    while ((await fileInfo(beside(attempt))) !== null) attempt += 1;
+    await io.rename(file, beside(attempt));
+    return true;
+  }
+
+  /** Puts back a set-aside newer file this version can now read, keeping what it replaces. */
+  async function takeBackNewer(file: string, upTo: number): Promise<void> {
+    const dir = await unlinked(path.dirname(file));
+    if ((await fileInfo(dir)) === null) return;
+    const newer = newerFileToTakeBack(path.basename(file), await io.list(dir), upTo);
+    if (newer === null) return;
+    const source = await unlinked(path.join(dir, newer));
+    await moveAside(file, 'replaced');
+    await io.rename(source, file);
+  }
+
   const documents: DocumentStore = {
-    async read(name) {
+    async read(name, upTo) {
       const file = documentPath(name);
+      const version = requireDocumentVersion(upTo);
       // In the file's queue, so a read never passes a write called before it, even one the
       // renderer stopped waiting for.
       return queue.run(file, async () => {
-        await unlinked(file);
-        const info = await fileInfo(file);
-        if (info === null) return null;
-        if (info.size > MAX_DOCUMENT_BYTES) {
-          throw new BridgeError('too-large', `The saved ${name} document is over ${MAX_DOCUMENT_BYTES} bytes.`);
-        }
-        // The file can grow between the size check and the read, so the read is capped as well.
-        const bytes = await io.read(file, MAX_DOCUMENT_BYTES, `saved ${name} document`);
-        return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length).toString('utf8');
+        if (version !== undefined) await takeBackNewer(file, version);
+        return readText(file, `saved ${name} document`);
       });
     },
 
     async write(name, text) {
       const file = documentPath(name);
       const checked = requireDocumentText(name, text);
-      await queue.run(file, async () => io.write(await unlinked(file), checked));
+      await queue.run(file, async () => {
+        await io.write(await unlinked(file), checked);
+        try {
+          await io.write(await unlinked(lastGoodFileName(file)), checked);
+        } catch (error) {
+          // The document itself is saved. Only the spare is missing.
+          console.error(`Could not keep a copy of ${name}.`, errorCode(error));
+        }
+      });
     },
 
-    async setAside(name) {
+    async readBackup(name) {
       const file = documentPath(name);
-      return queue.run(file, async () => {
-        if ((await fileInfo(await unlinked(file))) === null) return false;
-        const stamp = now();
-        let attempt = 0;
-        let target = path.join(path.dirname(file), setAsideFileName(path.basename(file), stamp));
-        while ((await fileInfo(target)) !== null) {
-          attempt += 1;
-          target = path.join(path.dirname(file), setAsideFileName(path.basename(file), stamp, attempt));
-        }
-        await io.rename(file, target);
-        return true;
-      });
+      return queue.run(file, async () => readText(lastGoodFileName(file), `copy of ${name}`));
+    },
+
+    async setAside(name, newerVersion) {
+      const file = documentPath(name);
+      const version = requireDocumentVersion(newerVersion);
+      return queue.run(file, async () => moveAside(file, version === undefined ? 'corrupt' : `newer-v${version}`));
     },
 
     async removeProfile(profileId) {
@@ -489,6 +526,18 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
         const summaries = await Promise.all(ids.map((id) => listed(path.join(dir, `${id}${PICTURE_SUFFIX}`), id)));
         return summaries.filter((item) => item !== null).toSorted(comparePictureSummaries);
       });
+    },
+
+    async profiles() {
+      const dir = inside(['profile']);
+      if ((await fileInfo(await unlinked(dir))) === null) return [];
+      const found: string[] = [];
+      for (const id of await io.list(dir)) {
+        // A link or a stray file is not a profile's folder, so it is left alone.
+        if (!isSafeId(id) || (await fileInfo(path.join(dir, id)))?.isDirectory() !== true) continue;
+        if ((await fileInfo(path.join(dir, id, 'pictures')))?.isDirectory() === true) found.push(id);
+      }
+      return found.toSorted();
     },
 
     async read(profileId, id, file) {

@@ -28,15 +28,24 @@ interface PlatformInfo {
 }
 
 export interface DocumentStore {
-  /** The document's text, or null when it was never written. */
-  read(name: DocumentName): Promise<string | null>;
-  /** Replaces the document atomically. Rejects with `too-large` past MAX_DOCUMENT_BYTES. */
-  write(name: DocumentName, text: string): Promise<void>;
   /**
-   * Moves the document out of the way under a `.corrupt-<timestamp>` name so the next read
-   * returns null. Returns false when there was no document to move.
+   * The document's text, or null when there is none. `upTo` is the newest version the caller
+   * reads: a file set aside as newer that is no newer than this goes back in place first.
    */
-  setAside(name: DocumentName): Promise<boolean>;
+  read(name: DocumentName, upTo?: number): Promise<string | null>;
+  /**
+   * Replaces the document atomically, and keeps a copy of it as the last good one. Rejects with
+   * `too-large` past MAX_DOCUMENT_BYTES.
+   */
+  write(name: DocumentName, text: string): Promise<void>;
+  /** The copy the last write kept, or null when there is none. */
+  readBackup(name: DocumentName): Promise<string | null>;
+  /**
+   * Moves the document out of the way under a `.corrupt-<timestamp>` name, or a
+   * `.newer-v<version>-<timestamp>` name when `newerVersion` says a newer app wrote it, so the next
+   * read returns null. Returns false when there was no document to move. The last good copy stays.
+   */
+  setAside(name: DocumentName, newerVersion?: number): Promise<boolean>;
   /** Deletes every document and picture of a profile. Missing data is not an error. */
   removeProfile(profileId: string): Promise<void>;
 }
@@ -83,6 +92,8 @@ export interface PictureStore {
   save(profileId: string, input: SavePictureInput): Promise<PictureSummary>;
   /** The pictures in one place, newest first. An unknown profile has none. */
   list(profileId: string, place: PicturePlace): Promise<PictureSummary[]>;
+  /** The ids of the profiles that have pictures stored, listed in the profile list or not. */
+  profiles(): Promise<string[]>;
   /** Reads a picture from any place. */
   read(profileId: string, id: string, file: PictureFile): Promise<Uint8Array>;
   /**

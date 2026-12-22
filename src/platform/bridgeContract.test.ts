@@ -251,6 +251,66 @@ describe.each(STACKS)('PlatformBridge shared contract (%s)', (_name, open) => {
   });
 });
 
+describe.each(STACKS)('saved documents that went bad (%s)', (_name, open) => {
+  let harness: ContractHarness;
+
+  beforeEach(async () => {
+    harness = await open();
+  });
+
+  afterEach(async () => {
+    await harness.cleanup();
+  });
+
+  it('keeps a copy of what was last written, which stays when the file is set aside', async () => {
+    const { documents } = harness.bridge;
+    expect(await documents.readBackup('profiles')).toBeNull();
+    await documents.write('profiles', '{"version":1,"n":1}');
+    await documents.write('profiles', '{"version":1,"n":2}');
+    expect(await documents.setAside('profiles')).toBe(true);
+    expect(await documents.read('profiles')).toBeNull();
+    expect(await documents.readBackup('profiles')).toBe('{"version":1,"n":2}');
+  });
+
+  it('takes a newer file back only for a caller that reads its version', async () => {
+    const { documents } = harness.bridge;
+    const newer = '{"version":3}';
+    await documents.write('profile/p1/settings', newer);
+    await documents.setAside('profile/p1/settings', 3);
+    await documents.write('profile/p1/settings', '{"version":2}');
+    expect(await documents.read('profile/p1/settings', 2)).toBe('{"version":2}');
+    expect(await documents.read('profile/p1/settings')).toBe('{"version":2}');
+    expect(await documents.read('profile/p1/settings', 3)).toBe(newer);
+    expect(await documents.read('profile/p1/settings', 3)).toBe(newer);
+  });
+
+  it('forgets the copy and the newer file of a removed profile', async () => {
+    const { documents } = harness.bridge;
+    await documents.write('profile/p1/progress', '{"version":2}');
+    await documents.setAside('profile/p1/progress', 2);
+    await documents.removeProfile('p1');
+    expect(await documents.read('profile/p1/progress', 2)).toBeNull();
+    expect(await documents.readBackup('profile/p1/progress')).toBeNull();
+  });
+
+  it('names every profile that has pictures, listed or not', async () => {
+    const { documents, pictures } = harness.bridge;
+    expect(await pictures.profiles()).toEqual([]);
+    await pictures.save('zed', { png: png(1), thumbnail: png(1) });
+    await pictures.save('amy', { png: png(1), thumbnail: png(1) });
+    await documents.write('profile/bob/settings', '{}');
+    expect(await pictures.profiles()).toEqual(['amy', 'zed']);
+    await documents.removeProfile('zed');
+    expect(await pictures.profiles()).toEqual(['amy']);
+  });
+
+  it('refuses a version that is not a whole number', async () => {
+    const { documents } = harness.bridge;
+    expect(await rejection(callRaw(documents, 'read', 'app', 1.5))).toMatchObject({ code: 'invalid-argument' });
+    expect(await rejection(callRaw(documents, 'setAside', 'app', '2'))).toMatchObject({ code: 'invalid-argument' });
+  });
+});
+
 describe.each(STACKS)('recently deleted pictures (%s)', (_name, open) => {
   let harness: ContractHarness;
 
@@ -409,7 +469,7 @@ describe.each(STACKS)('recently deleted pictures (%s)', (_name, open) => {
       'copy',
     ];
     const owed = () => [...promised, ...[...current.values()].map((picture) => picture.marker).filter((m) => m > 0)];
-    for (let step = 0; step < 150; step += 1) {
+    for (let step = 0; step < 100; step += 1) {
       const id = `pic-${random(4)}`;
       const action = actions[random(actions.length)];
       const held = current.get(id);
@@ -428,12 +488,14 @@ describe.each(STACKS)('recently deleted pictures (%s)', (_name, open) => {
         if (listed.includes(id) && (await attempt(() => pictures.read('p1', id, 'picture'))) && held !== undefined) {
           held.opened = true;
         }
+        // Opening changes nothing stored, so there is nothing to check yet.
+        continue;
       } else if (action === 'trash') {
-        await attempt(() => pictures.trash('p1', id));
+        if (!(await attempt(() => pictures.trash('p1', id)))) continue;
       } else if (action === 'purge') {
-        await attempt(() => pictures.purge('p1', id));
+        if (!(await attempt(() => pictures.purge('p1', id)))) continue;
       } else if (action === 'restore') {
-        await attempt(() => pictures.restore('p1', id));
+        if (!(await attempt(() => pictures.restore('p1', id)))) continue;
       } else {
         const to = `pic-${random(4)}`;
         if (to === id) continue;

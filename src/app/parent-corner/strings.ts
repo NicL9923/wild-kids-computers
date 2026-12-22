@@ -10,7 +10,7 @@ export const strings = defineStrings('parent-corner', {
     silent: 'parent',
   },
   loadProblem: {
-    text: 'Some saved data could not be read, so it went back to the defaults. The unreadable file was kept beside it.',
+    text: 'Some saved data could not be read. The app used its last good copy, or the defaults. The old file was kept.',
     silent: 'parent',
   },
   loadProblemFiles: { text: 'Affected data:', silent: 'parent' },

@@ -20,6 +20,7 @@ import {
   requireCopyId,
   requireDocumentName,
   requireDocumentText,
+  requireDocumentVersion,
   requirePictureFile,
   requirePicturePlace,
   requireSafeId,
@@ -40,6 +41,8 @@ export interface FakeBridge {
   readonly bridge: PlatformBridge;
   /** Saved document text by name. Tests read and seed it directly. */
   readonly documents: Map<DocumentName, string>;
+  /** The last good copy of each document, as every write keeps it. Tests read and seed it. */
+  readonly backups: Map<DocumentName, string>;
   /** Names that were set aside, in order. */
   readonly setAside: DocumentName[];
   /** Every bridge call, as `<area>.<method> <first argument>`. */
@@ -69,6 +72,8 @@ interface HeldWrite {
 
 export interface FakeBridgeOptions {
   documents?: Partial<Record<DocumentName, string>>;
+  /** Last good copies already on disk. */
+  backups?: Partial<Record<DocumentName, string>>;
   /** What `info().test` returns. Omit it for a run that is not under test. */
   test?: TestInfo;
   /** Implementations for window calls the test expects. Anything else throws. */
@@ -100,9 +105,16 @@ function notConfigured(name: string): never {
 
 export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
   const documents = new Map<DocumentName, string>();
+  const backups = new Map<DocumentName, string>();
+  /** Documents set aside as newer, by name. */
+  const newer = new Map<DocumentName, Array<{ version: number; text: string }>>();
   for (const [name, text] of Object.entries(options.documents ?? {})) {
     if (!isDocumentName(name)) throw new Error(`fakeBridge: ${name} is not a document name.`);
     if (text !== undefined) documents.set(name, text);
+  }
+  for (const [name, text] of Object.entries(options.backups ?? {})) {
+    if (!isDocumentName(name)) throw new Error(`fakeBridge: ${name} is not a document name.`);
+    if (text !== undefined) backups.set(name, text);
   }
   const setAside: DocumentName[] = [];
   const calls: string[] = [];
@@ -183,11 +195,19 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
       });
     },
     documents: {
-      read: async (name) => {
+      read: async (name, upTo) => {
         calls.push(`documents.read ${name}`);
         const key = requireDocumentName(name);
         const error = takeFailure('read', key);
         if (error !== undefined) throw error;
+        const aside = newer.get(key) ?? [];
+        const limit = requireDocumentVersion(upTo) ?? -1;
+        const back = aside.filter((file) => file.version <= limit).toSorted((a, b) => a.version - b.version);
+        const latest = back.at(-1);
+        if (latest !== undefined) {
+          aside.splice(aside.indexOf(latest), 1);
+          documents.set(key, latest.text);
+        }
         const stored = documents.get(key);
         if (stored === undefined) return null;
         return assertStoredDocumentText(key, stored);
@@ -198,8 +218,12 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
         const checked = requireDocumentText(key, text);
         const error = takeFailure('write', key);
         if (error !== undefined) throw error;
-        if (!holding) {
+        const store = () => {
           documents.set(key, checked);
+          backups.set(key, checked);
+        };
+        if (!holding) {
+          store();
           return;
         }
         let settled = false;
@@ -210,7 +234,7 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
             release: () => {
               if (settled) return;
               settled = true;
-              documents.set(key, checked);
+              store();
               resolve();
             },
             fail: (reason) => {
@@ -225,11 +249,22 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
           }
         });
       },
-      setAside: async (name) => {
+      readBackup: async (name) => {
+        calls.push(`documents.readBackup ${name}`);
+        const key = requireDocumentName(name);
+        const stored = backups.get(key);
+        return stored === undefined ? null : assertStoredDocumentText(key, stored);
+      },
+      setAside: async (name, newerVersion) => {
         calls.push(`documents.setAside ${name}`);
         const key = requireDocumentName(name);
+        const version = requireDocumentVersion(newerVersion);
+        const text = documents.get(key);
         const existed = documents.delete(key);
         if (existed) setAside.push(key);
+        if (text !== undefined && version !== undefined) {
+          newer.set(key, [...(newer.get(key) ?? []), { version, text }]);
+        }
         return existed;
       },
       removeProfile: async (profileId) => {
@@ -238,8 +273,10 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
         const error = takeFailure('removeProfile', pid);
         if (error !== undefined) throw error;
         const prefix = profileDocumentPrefix(pid);
-        for (const name of documents.keys()) {
-          if (name.startsWith(prefix)) documents.delete(name);
+        for (const map of [documents, backups, newer]) {
+          for (const name of map.keys()) {
+            if (name.startsWith(prefix)) map.delete(name);
+          }
         }
         for (const where of PICTURE_PLACES) pictures.delete(`${pid}/${where}`);
       },
@@ -273,6 +310,11 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
         if (validPlace === 'deleted') pruneDeleted(pid);
         const found = [...place(pid, validPlace)].map(([id, picture]) => summary(id, picture));
         return found.toSorted(comparePictureSummaries);
+      },
+      profiles: async () => {
+        calls.push('pictures.profiles');
+        const ids = [...pictures].filter(([, held]) => held.size > 0).map(([key]) => key.split('/')[0] ?? '');
+        return [...new Set(ids)].toSorted();
       },
       read: async (profileId, id, file: PictureFile) => {
         calls.push(`pictures.read ${profileId}`);
@@ -343,6 +385,7 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
   return {
     bridge,
     documents,
+    backups,
     setAside,
     calls,
     heldWrites,

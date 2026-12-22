@@ -7,7 +7,16 @@ import {
   type PlatformBridge,
   type WindowState,
 } from '../core/platform/bridge.ts';
-import { isPicturePlace, profileDocumentPrefix, setAsideFileName, type PicturePlace } from '../core/platform/names.ts';
+import {
+  isPicturePlace,
+  lastGoodFileName,
+  newerFileToTakeBack,
+  profileDocumentPrefix,
+  setAsideFileName,
+  type PicturePlace,
+  type DocumentName,
+  type SetAsideTag,
+} from '../core/platform/names.ts';
 import { expiredDeletions, keepsReplacedVersion, MAX_RECENTLY_DELETED_BYTES } from '../core/platform/retention.ts';
 import {
   assertStoredDocumentText,
@@ -16,6 +25,7 @@ import {
   requireCopyId,
   requireDocumentName,
   requireDocumentText,
+  requireDocumentVersion,
   requireExportFileStem,
   requireInputPng,
   requirePictureFile,
@@ -352,6 +362,46 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
     }
   }
 
+  /** Moves a record to a set-aside key beside it that is not taken yet. */
+  async function moveAside(store: IDBObjectStore, key: string, tag: SetAsideTag): Promise<boolean> {
+    const record = await request<DocumentRecord | undefined>(store.get(key));
+    if (record === undefined) return false;
+    const stamp = now();
+    let attempt = 0;
+    while ((await request(store.count(setAsideFileName(key, stamp, attempt, tag)))) > 0) attempt += 1;
+    store.put(record, setAsideFileName(key, stamp, attempt, tag));
+    store.delete(key);
+    return true;
+  }
+
+  /** Puts back a set-aside newer record this version can now read, keeping what it replaces. */
+  async function takeBackNewer(key: string, upTo: number): Promise<void> {
+    const prefix = `${key}.newer-v`;
+    const look = await transaction([DOCUMENTS], 'readonly');
+    const beside = await request(look.objectStore(DOCUMENTS).getAllKeys(IDBKeyRange.bound(prefix, `${prefix}\uFFFF`)));
+    const newer = newerFileToTakeBack(
+      key,
+      beside.filter((other) => typeof other === 'string'),
+      upTo,
+    );
+    if (newer === null) return;
+    const tx = await transaction([DOCUMENTS], 'readwrite');
+    const store = tx.objectStore(DOCUMENTS);
+    const record = await request<DocumentRecord | undefined>(store.get(newer));
+    if (record === undefined) return;
+    await moveAside(store, key, 'replaced');
+    store.put(record, key);
+    store.delete(newer);
+    await done(tx);
+  }
+
+  async function readRecord(key: string, label: DocumentName): Promise<string | null> {
+    const tx = await transaction([DOCUMENTS], 'readonly');
+    const record = await request<DocumentRecord | undefined>(tx.objectStore(DOCUMENTS).get(key));
+    if (record === undefined) return null;
+    return assertStoredDocumentText(label, record.text);
+  }
+
   return {
     info: async () => ({
       os: osFamilyFromPlatform(page.navigator.platform),
@@ -360,35 +410,39 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
     }),
 
     documents: {
-      async read(name) {
+      async read(name, upTo) {
         const key = requireDocumentName(name);
-        const tx = await transaction([DOCUMENTS], 'readonly');
-        const record = await request<DocumentRecord | undefined>(tx.objectStore(DOCUMENTS).get(key));
-        if (record === undefined) return null;
-        return assertStoredDocumentText(key, record.text);
+        const version = requireDocumentVersion(upTo);
+        if (version !== undefined) await takeBackNewer(key, version);
+        return readRecord(key, key);
+      },
+
+      async readBackup(name) {
+        const key = requireDocumentName(name);
+        return readRecord(lastGoodFileName(key), key);
       },
 
       async write(name, text) {
         const key = requireDocumentName(name);
         const checked = requireDocumentText(key, text);
         const tx = await transaction([DOCUMENTS], 'readwrite');
-        tx.objectStore(DOCUMENTS).put({ text: checked } satisfies DocumentRecord, key);
+        const store = tx.objectStore(DOCUMENTS);
+        store.put({ text: checked } satisfies DocumentRecord, key);
+        store.put({ text: checked } satisfies DocumentRecord, lastGoodFileName(key));
         await done(tx);
       },
 
-      async setAside(name) {
+      async setAside(name, newerVersion) {
         const key = requireDocumentName(name);
+        const version = requireDocumentVersion(newerVersion);
         const tx = await transaction([DOCUMENTS], 'readwrite');
-        const store = tx.objectStore(DOCUMENTS);
-        const record = await request<DocumentRecord | undefined>(store.get(key));
-        if (record === undefined) return false;
-        const stamp = now();
-        let attempt = 0;
-        while ((await request(store.count(setAsideFileName(key, stamp, attempt)))) > 0) attempt += 1;
-        store.put(record, setAsideFileName(key, stamp, attempt));
-        store.delete(key);
-        await done(tx);
-        return true;
+        const moved = await moveAside(
+          tx.objectStore(DOCUMENTS),
+          key,
+          version === undefined ? 'corrupt' : `newer-v${version}`,
+        );
+        if (moved) await done(tx);
+        return moved;
       },
 
       async removeProfile(profileId) {
@@ -462,6 +516,13 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
           .filter((record) => record.place === where)
           .map(toSummary)
           .toSorted(comparePictureSummaries);
+      },
+
+      async profiles() {
+        const tx = await transaction([PICTURE_META], 'readonly');
+        const keys = await request(tx.objectStore(PICTURE_META).getAllKeys());
+        const ids = keys.map((key) => (Array.isArray(key) ? key[0] : null));
+        return [...new Set(ids.filter((id) => typeof id === 'string'))].toSorted();
       },
 
       async read(profileId, id, file: PictureFile) {

@@ -273,7 +273,8 @@ describe('createBrowserBridge', () => {
     await bridge.documents.write('app', '{"v":2}');
     expect(await bridge.documents.setAside('app')).toBe(true);
     const docKeys = [...(idb.stores.get('documents')?.entries.keys() ?? [])];
-    expect(docKeys).toHaveLength(2);
+    expect(docKeys).toHaveLength(3);
+    expect(docKeys).toContain('s:app.last-good');
     expect(docKeys.some((k) => k.endsWith('-1'))).toBe(true);
 
     await bridge.documents.write('profile/p1/settings', '{}');

@@ -75,10 +75,13 @@ export interface SaveProblem {
   readonly message: string;
 }
 
-/** A saved document whose bad data was set aside and replaced with defaults, so the parent corner can say so. */
+/**
+ * A saved document that could not be used, so the parent corner can say so. `restored` came back
+ * from its last good copy, `reset` went back to the defaults.
+ */
 export interface LoadProblem {
   readonly document: DocumentName;
-  readonly status: 'reset';
+  readonly status: 'restored' | 'reset';
   readonly problem: string;
 }
 
@@ -192,6 +195,11 @@ export interface SessionStore {
    * past MAX_PROFILES, on a bad field, or while the profile list is not open.
    */
   readonly createProfile: (profile: NewProfile) => Promise<BridgeResult<Profile>>;
+  /**
+   * createProfile under an id that already has pictures on disk, which findOrphanedFolders
+   * names. Throws at once when the list already has the id.
+   */
+  readonly adoptProfile: (profileId: string, profile: NewProfile) => Promise<BridgeResult<Profile>>;
   readonly updateProfile: (profileId: string, update: Update<NewProfile>) => void;
   /**
    * Removes a profile with its documents and pictures, after an adult confirmed it. The removal
@@ -305,9 +313,10 @@ function boundedBridge(bridge: PlatformBridge, timers: Pick<Scheduler, 'setTimeo
   return {
     info: bound('info', () => bridge.info()),
     documents: {
-      read: bound('documents.read', (name) => documents.read(name)),
+      read: bound('documents.read', (name, upTo) => documents.read(name, upTo)),
+      readBackup: bound('documents.readBackup', (name) => documents.readBackup(name)),
       write: held('documents.write', (name, text) => documents.write(name, text)),
-      setAside: bound('documents.setAside', (name) => documents.setAside(name)),
+      setAside: bound('documents.setAside', (name, newerVersion) => documents.setAside(name, newerVersion)),
       removeProfile: bound('documents.removeProfile', (profileId) => documents.removeProfile(profileId)),
     },
     pictures,
@@ -577,10 +586,10 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       return;
     }
     if (!cell.finishLoad(result.value)) return;
-    if (result.status === 'reset') {
+    if (result.status === 'reset' || result.status === 'restored') {
       loadProblems = [...loadProblems, { document: cell.name, status: result.status, problem: result.problem ?? '' }];
     }
-    if (result.status === 'migrated') queueWrite(cell);
+    if (result.status === 'migrated' || result.status === 'restored') queueWrite(cell);
     emit();
   }
 
@@ -778,8 +787,11 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   }
 
   function createProfile(profile: NewProfile): Promise<BridgeResult<Profile>> {
-    if (!profiles.loaded) throw new Error('createProfile needs the profile list open.');
-    const id = newProfileId();
+    return addProfile(newProfileId(), profile);
+  }
+
+  function addProfile(id: string, profile: NewProfile): Promise<BridgeResult<Profile>> {
+    if (!profiles.loaded) throw new Error('Adding a profile needs the profile list open.');
     const withCreated = (current: ProfilesDocument): ProfilesDocument =>
       profilesDocument.schema.parse({ ...current, profiles: [...current.profiles, { ...profile, id }] });
     // A bad field or a full list throws here, before anything is written.
@@ -798,6 +810,8 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       const created = next.profiles.find((p) => p.id === id) ?? { ...profile, id };
       // Memory may have taken an update while the list was saved. A write queued for it runs next.
       profiles.value = { ...profiles.value, profiles: [...profiles.value.profiles, created] };
+      // An adopted id may be one removed earlier in this session, whose files stayed.
+      removed.delete(id);
       emit();
       return { ok: true, value: created };
     });
@@ -994,6 +1008,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     setKioskLock,
 
     createProfile,
+    adoptProfile: addProfile,
 
     updateProfile(profileId, update) {
       change(profiles, (current) => {

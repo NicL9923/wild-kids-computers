@@ -26,6 +26,7 @@ import {
 
 export const documentNameSchema = z.string().refine(isDocumentName, 'not a known document name');
 export const safeIdSchema = z.string().refine(isSafeId, 'not a safe id');
+export const documentVersionSchema = z.int().min(0).max(1_000_000);
 export const bytesSchema = z.instanceof(Uint8Array, { message: 'expected bytes' });
 export const picturePlaceSchema = z.enum(PICTURE_PLACES);
 export const pictureFileSchema = z.enum(PICTURE_FILES);
@@ -81,6 +82,13 @@ export function requirePicturePlace(value: unknown): PicturePlace {
 export function requirePictureFile(value: unknown): PictureFile {
   if (!isPictureFile(value)) throw new BridgeError('invalid-argument', 'file must be picture or thumbnail.');
   return value;
+}
+
+/** An optional document version, as `read` and `setAside` take one. */
+export function requireDocumentVersion(value: unknown): number | undefined {
+  const parsed = documentVersionSchema.optional().safeParse(value);
+  if (!parsed.success) throw new BridgeError('invalid-argument', 'version must be a whole number.');
+  return parsed.data;
 }
 
 export function requireBoolean(value: unknown, label: string): boolean {

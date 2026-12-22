@@ -4,6 +4,7 @@ import { BRIDGE_METHODS, type BridgeMethod, type IpcResult } from '../../src/cor
 import {
   bytesSchema,
   documentNameSchema,
+  documentVersionSchema,
   exportFileStemSchema,
   pictureFileSchema,
   picturePlaceSchema,
@@ -54,14 +55,21 @@ function describeIssues(error: z.ZodError): string {
 
 const HANDLERS: Record<BridgeMethod, Handler> = {
   info: handler('info', z.tuple([]), (bridge) => bridge.info()),
-  'documents.read': handler('documents.read', z.tuple([documentNameSchema]), (bridge, [name]) =>
-    bridge.documents.read(name),
+  'documents.read': handler(
+    'documents.read',
+    z.tuple([documentNameSchema, documentVersionSchema.optional()]),
+    (bridge, [name, upTo]) => bridge.documents.read(name, upTo),
+  ),
+  'documents.readBackup': handler('documents.readBackup', z.tuple([documentNameSchema]), (bridge, [name]) =>
+    bridge.documents.readBackup(name),
   ),
   'documents.write': handler('documents.write', z.tuple([documentNameSchema, z.string()]), (bridge, [name, text]) =>
     bridge.documents.write(name, text),
   ),
-  'documents.setAside': handler('documents.setAside', z.tuple([documentNameSchema]), (bridge, [name]) =>
-    bridge.documents.setAside(name),
+  'documents.setAside': handler(
+    'documents.setAside',
+    z.tuple([documentNameSchema, documentVersionSchema.optional()]),
+    (bridge, [name, newerVersion]) => bridge.documents.setAside(name, newerVersion),
   ),
   'documents.removeProfile': handler('documents.removeProfile', z.tuple([safeIdSchema]), (bridge, [profileId]) =>
     bridge.documents.removeProfile(profileId),
@@ -74,6 +82,7 @@ const HANDLERS: Record<BridgeMethod, Handler> = {
   'pictures.list': handler('pictures.list', z.tuple([safeIdSchema, picturePlaceSchema]), (bridge, [profileId, where]) =>
     bridge.pictures.list(profileId, where),
   ),
+  'pictures.profiles': handler('pictures.profiles', z.tuple([]), (bridge) => bridge.pictures.profiles()),
   'pictures.read': handler(
     'pictures.read',
     z.tuple([safeIdSchema, safeIdSchema, pictureFileSchema]),

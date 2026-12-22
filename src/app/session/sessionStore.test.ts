@@ -19,6 +19,7 @@ import {
 import { createRandom } from '../../core/activityKit/random.ts';
 import { createManualScheduler } from '../../core/activityKit/scheduler.ts';
 import { createSessionStore, SESSION_CALL_DEADLINE_MS, type SessionStore } from './sessionStore.ts';
+import { findOrphanedFolders } from '../../core/storage/adoption.ts';
 import { createFakeBridge, type FakeBridge, type FakeBridgeOptions } from './testing/fakeBridge.ts';
 
 const FOX: Profile = { id: 'fox-kid', avatarId: 'fox', colorId: 'sky', band: 'band-6-8' };
@@ -163,6 +164,21 @@ describe('session start', () => {
     ]);
   });
 
+  it('brings a damaged profile list back from its last good copy and saves it again', async () => {
+    const documents = savedApp([FOX], FOX.id);
+    const good = documents.profiles ?? '';
+    const { store, fake } = await startSession({
+      documents: { ...documents, profiles: '{' },
+      backups: { profiles: good },
+    });
+    expect(store.getSnapshot()).toMatchObject({ status: 'ready', profiles: [FOX] });
+    expect(store.getSnapshot().loadProblems).toEqual([
+      { document: 'profiles', status: 'restored', problem: expect.stringMatching(/^invalid-json/) },
+    ]);
+    await store.flush();
+    expect(fake.documents.get('profiles')).toBe(good);
+  });
+
   it('asks for a profile when the last active one no longer exists', async () => {
     const { store } = await startSession({ documents: savedApp([FOX], 'gone-kid') });
     expect(store.getSnapshot()).toMatchObject({ status: 'needs-profile', activeProfile: null });
@@ -206,6 +222,28 @@ describe('session start', () => {
       },
     });
     expect(turnedOn).toEqual([true]);
+  });
+});
+
+describe('adopting pictures with no profile', () => {
+  const picture = { png: Uint8Array.from([1]), thumbnail: Uint8Array.from([2]) };
+  const child = { avatarId: 'bee', colorId: 'sun', band: 'band-3-5' } as const;
+
+  it('finds them, and lists a profile under their id', async () => {
+    const { store, fake } = await startSession({ documents: savedApp([FOX], null) });
+    await fake.bridge.pictures.save(FOX.id, picture);
+    const { id } = await fake.bridge.pictures.save('lost-kid', picture);
+    const orphans = () => findOrphanedFolders(fake.bridge.pictures, store.getSnapshot().profiles);
+    expect(await orphans()).toEqual([{ profileId: 'lost-kid', pictures: [expect.objectContaining({ id })] }]);
+
+    expect(await store.adoptProfile('lost-kid', child)).toEqual({ ok: true, value: { ...child, id: 'lost-kid' } });
+    expect(store.getSnapshot().profiles.map((profile) => profile.id)).toEqual([FOX.id, 'lost-kid']);
+    expect(await orphans()).toEqual([]);
+  });
+
+  it('refuses an id the list already names', async () => {
+    const { store } = await startSession({ documents: savedApp([FOX], null) });
+    expect(() => store.adoptProfile(FOX.id, child)).toThrow(/unique/);
   });
 });
 

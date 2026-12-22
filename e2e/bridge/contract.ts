@@ -150,6 +150,14 @@ export function defineBridgeContract(target: BridgeTarget): void {
         });
       });
 
+      test('keeps the last written copy, and takes a newer file back for a version that reads it', async () => {
+        unwrap(await call(page, 'documents.write', 'profiles', '{"version":2}'));
+        unwrap(await call(page, 'documents.setAside', 'profiles', 2));
+        expect(await call(page, 'documents.readBackup', 'profiles')).toEqual({ ok: true, value: '{"version":2}' });
+        expect(await call(page, 'documents.read', 'profiles', 1)).toEqual({ ok: true, value: null });
+        expect(await call(page, 'documents.read', 'profiles', 2)).toEqual({ ok: true, value: '{"version":2}' });
+      });
+
       test('setting a document aside empties its name and reports whether there was one', async () => {
         unwrap(await call(page, 'documents.write', 'profile/p1/activity/find-the-key', 'not json'));
         expect(await call(page, 'documents.setAside', 'profile/p1/activity/find-the-key')).toEqual({
@@ -278,6 +286,11 @@ export function defineBridgeContract(target: BridgeTarget): void {
         expect(await call(page, 'pictures.read', 'p1', 'first', 'picture')).toEqual({ ok: true, value: OTHER_PICTURE });
         expect(await copy('../bad')).toEqual(failure('invalid-argument'));
         expect(await copy(saved.id)).toEqual(failure('invalid-argument'));
+      });
+
+      test('names the profiles that have pictures', async () => {
+        await savePicture(page);
+        expect(await call(page, 'pictures.profiles')).toEqual({ ok: true, value: ['p1'] });
       });
 
       test('trash then restore puts a picture back, and a second restore fails', async () => {

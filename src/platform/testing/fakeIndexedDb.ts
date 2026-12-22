@@ -157,6 +157,15 @@ class FakeObjectStore {
     });
   }
 
+  /** Every key, or those of a bound range of string keys, in key order. */
+  getAllKeys(range?: FakeKeyRange): FakeRequest<IDBValidKey[]> {
+    return this.tx.schedule(() =>
+      [...this.data.entries.values()]
+        .map((entry) => entry.key)
+        .filter((key) => range === undefined || (typeof key === 'string' && key >= range.lower && key <= range.upper)),
+    );
+  }
+
   count(key: IDBValidKey): FakeRequest<number> {
     return this.tx.schedule(() => (this.data.entries.has(keyToString(key)) ? 1 : 0));
   }

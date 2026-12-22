@@ -8,6 +8,7 @@ import {
   parseDocumentName,
   pictureDirSegments,
   profileDocumentPrefix,
+  newerFileToTakeBack,
   setAsideFileName,
 } from './names.ts';
 
@@ -156,5 +157,26 @@ describe('isExportFileStem', () => {
 
   it.each(['', ' leading space', '../escape', 'a/b', 'name.png', 'a'.repeat(65), 'café', 3])('rejects %j', (stem) => {
     expect(isExportFileStem(stem)).toBe(false);
+  });
+});
+
+/** The name a file of this version was set aside under at this time. */
+const newerAt = (version: number, stamp: number) => setAsideFileName('app.json', stamp, 0, `newer-v${version}`);
+
+describe('newerFileToTakeBack', () => {
+  const beside = [
+    newerAt(2, 1_000),
+    newerAt(3, 2_000),
+    newerAt(2, 3_000),
+    newerAt(4, 4_000),
+    'app.json.corrupt-x',
+    'app.json.last-good',
+  ];
+
+  it('takes the highest version the reader knows, then the latest', () => {
+    expect(newerFileToTakeBack('app.json', beside, 1)).toBeNull();
+    expect(newerFileToTakeBack('app.json', beside, 2)).toBe(newerAt(2, 3_000));
+    expect(newerFileToTakeBack('app.json', beside, 3)).toBe(newerAt(3, 2_000));
+    expect(newerFileToTakeBack('profiles.json', beside, 9)).toBeNull();
   });
 });

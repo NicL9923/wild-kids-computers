@@ -97,10 +97,41 @@ export function pictureDirSegments(profileId: string, place: PicturePlace): stri
   return place === 'gallery' ? gallery : [...gallery, place];
 }
 
+/**
+ * Why a document was moved out of the way: it failed a check, a newer version of the app wrote it,
+ * or a newer version's file took its place again.
+ */
+export type SetAsideTag = 'corrupt' | 'replaced' | `newer-v${number}`;
+
 /** The file a document is set aside to. The stamp has no characters Windows forbids. */
-export function setAsideFileName(fileName: string, now: number, attempt = 0): string {
+export function setAsideFileName(fileName: string, now: number, attempt = 0, tag: SetAsideTag = 'corrupt'): string {
   const stamp = new Date(now).toISOString().replaceAll(/[-:.]/g, '');
-  return attempt === 0 ? `${fileName}.corrupt-${stamp}` : `${fileName}.corrupt-${stamp}-${attempt}`;
+  return attempt === 0 ? `${fileName}.${tag}-${stamp}` : `${fileName}.${tag}-${stamp}-${attempt}`;
+}
+
+/** The copy of a document as it was last written, for when the file itself goes bad. */
+export function lastGoodFileName(fileName: string): string {
+  return `${fileName}.last-good`;
+}
+
+/**
+ * Among the names beside a document, the set-aside file a version that reads up to `upTo` takes
+ * back: the highest version it can read, then the latest. Null when there is none.
+ */
+export function newerFileToTakeBack(fileName: string, names: readonly string[], upTo: number): string | null {
+  const prefix = `${fileName}.newer-v`;
+  let best: { name: string; version: number; stamp: string } | null = null;
+  for (const name of names) {
+    if (!name.startsWith(prefix)) continue;
+    const [, digits, stamp] = /^(\d+)-(.+)$/.exec(name.slice(prefix.length)) ?? [];
+    if (digits === undefined || stamp === undefined) continue;
+    const version = Number(digits);
+    if (version > upTo) continue;
+    if (best === null || version > best.version || (version === best.version && stamp > best.stamp)) {
+      best = { name, version, stamp };
+    }
+  }
+  return best?.name ?? null;
 }
 
 /** A file name stem for an exported picture: letters, digits, spaces, hyphens, underscores. */
