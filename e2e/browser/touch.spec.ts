@@ -1,10 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
+import { ACTIVITY_PATH } from '../../src/activityShell/paths.ts';
 import { strings as firstLaunch } from '../../src/app/first-launch/strings.ts';
 import { strings as home } from '../../src/app/home/strings.ts';
 import { strings as corner } from '../../src/app/parent-corner/strings.ts';
 import { strings as profiles } from '../../src/app/profiles/strings.ts';
 import { profilesDocument } from '../../src/core/storage/schemas.ts';
 import { strings as fieldGuide } from '../../src/features/field-guide/strings.ts';
+import { PAINT_STUDIO_PATH } from '../../src/features/paint-studio/paths.ts';
 import { strings as effects } from '../../src/features/paint-studio/effects/strings.ts';
 import { strings as paint } from '../../src/features/paint-studio/strings.ts';
 import { strings as platform } from '../../src/platform/strings.ts';
@@ -92,7 +94,7 @@ for (const [device, size] of Object.entries(DEVICES)) {
       const app = await openTouchApp(context, page, readyChild());
       await expect(homeMap(page)).toBeVisible();
       for (const activity of ACTIVITIES) {
-        await goTo(page, `#/activity/${activity}`);
+        await goTo(page, `#${ACTIVITY_PATH(activity)}`);
         await expect(page.locator(`[data-activity="${activity}"] .wk-activity-stage`)).toBeVisible();
         await expectNoPageScroll(page);
         expect(await targetsUnder(page, APPLE_TARGET), activity).toEqual([]);
@@ -106,7 +108,7 @@ for (const [device, size] of Object.entries(DEVICES)) {
     }) => {
       const app = await openTouchApp(context, page, readyChild());
       await expect(homeMap(page)).toBeVisible();
-      await goTo(page, '#/paint');
+      await goTo(page, `#${PAINT_STUDIO_PATH}`);
       await expect(page.locator('.wk-paint-screen[data-ready="true"]')).toBeVisible();
       await expectNoPageScroll(page);
       expect(await targetsUnder(page, APPLE_TARGET)).toEqual([]);
