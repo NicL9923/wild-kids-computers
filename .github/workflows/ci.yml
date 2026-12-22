@@ -292,8 +292,12 @@ jobs:
     name: iOS simulator build
     needs: [changes, build-app]
     if: needs.changes.outputs.code == 'true'
-    runs-on: macos-26
+    # The macos-26 pool often has no free runner, and GitHub then cancels the job. The macos-15
+    # image has Xcode 26 as well, but not as its default.
+    runs-on: macos-15
     timeout-minutes: 20
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -416,7 +420,7 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
         run: node tools/ciGate.ts
 
-  # Runs only for a pushed v* tag, after "CI passed", so every other job passed. It checks that the tag names the
+  # Runs only for a pushed v* tag, after "CI passed". It checks that the tag names the
   # package.json version, writes SHA256SUMS over every installer, and creates a draft release. A
   # person reviews the draft and publishes it. This is the only job that can write to the repo.
   release:
