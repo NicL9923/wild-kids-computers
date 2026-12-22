@@ -1,0 +1,60 @@
+{
+  "lesson": "five-senses-band-3-5",
+  "region": {
+    "topic": "anatomy",
+    "index": 0,
+    "fill": "var(--wk-profile-sky)"
+  },
+  "database": "wild-kids-computers",
+  "version": 2,
+  "stores": [
+    {
+      "name": "documents",
+      "keyPath": null,
+      "indexes": [],
+      "records": [
+        {
+          "key": "app",
+          "value": {
+            "text": "{\"version\":1,\"firstLaunchDone\":true,\"kioskLock\":false,\"parentPin\":null,\"lastActiveProfileId\":\"720779ed-f415-4d9a-bf44-b9a44260339a\"}"
+          }
+        },
+        {
+          "key": "profile/720779ed-f415-4d9a-bf44-b9a44260339a/activity/field-guide",
+          "value": {
+            "text": "{\"version\":1,\"state\":{\"completed\":[\"five-senses-band-3-5\"],\"confirmed\":[],\"pages\":{\"anatomy\":{\"modified\":1797956492372,\"fills\":[\"blue\"],\"lines\":[]}}}}"
+          }
+        },
+        {
+          "key": "profiles",
+          "value": {
+            "text": "{\"version\":1,\"profiles\":[{\"id\":\"720779ed-f415-4d9a-bf44-b9a44260339a\",\"avatarId\":\"fox\",\"colorId\":\"sun\",\"band\":\"band-3-5\"}]}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "pictureBlobs",
+      "keyPath": ["profileId", "id", "file"],
+      "indexes": [
+        {
+          "name": "byProfile",
+          "keyPath": "profileId"
+        }
+      ],
+      "records": []
+    },
+    {
+      "name": "pictureMeta",
+      "keyPath": ["profileId", "id"],
+      "indexes": [
+        {
+          "name": "byProfile",
+          "keyPath": "profileId"
+        }
+      ],
+      "records": []
+    }
+  ],
+  "local": {}
+}
