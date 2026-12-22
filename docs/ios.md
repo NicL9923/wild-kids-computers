@@ -54,7 +54,7 @@ Run the standalone resource and navigation checks with Swift 6 on Linux or macOS
   set -eu
   out=$(mktemp -d)
   trap 'rm -rf "$out"' EXIT
-  swiftc -swift-version 6 -warnings-as-errors ios/WildKids/TouchBundle.swift ios/Tests/main.swift -o "$out/check"
+  swiftc -swift-version 6 -warnings-as-errors ios/WildKids/TouchBundle.swift ios/WildKids/HostMessage.swift ios/Tests/main.swift -o "$out/check"
   "$out/check" dist/touch
 )
 ```

@@ -27,7 +27,7 @@ final class BundleHandler: NSObject, WKURLSchemeHandler {
                     "Content-Security-Policy": """
                     default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; \
                     img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; \
-                    connect-src 'self'; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; \
+                    connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; \
                     sandbox allow-same-origin allow-scripts allow-forms
                     """,
                     "Permissions-Policy": "camera=(), microphone=(), geolocation=(), accelerometer=(), gyroscope=()"

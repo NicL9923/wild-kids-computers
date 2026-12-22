@@ -99,7 +99,7 @@ export const strings = defineStrings('paint-studio', {
   deletePicture: { text: 'Put in the trash' },
   bringBack: { text: 'Bring it back' },
   pictureGone: { text: 'The picture is in the trash.' },
-  exportPicture: { text: 'Save to the computer', silent: 'parent' },
+  exportPicture: { text: 'Save a copy', silent: 'parent' },
   printPicture: { text: 'Print', silent: 'parent' },
   outputFailed: { text: 'That did not work. Try again.' },
   galleryLoadFailed: { text: 'Your pictures could not be loaded right now. Try again in a moment.' },
