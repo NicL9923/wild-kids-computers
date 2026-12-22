@@ -62,6 +62,11 @@ function GalleryScreen() {
   const navigate = useNavigate();
   const requestParentGate = useRequestParentGate();
   const [items, setItems] = useState<readonly PictureSummary[] | null>(null);
+  /**
+   * Pictures put in the trash on this visit. Each keeps its place as an empty slot, so the grid
+   * never moves under a child's pointer and the second click of a double-click hits nothing.
+   */
+  const [trashed, setTrashed] = useState<ReadonlySet<string>>(new Set());
   const [loadFailed, setLoadFailed] = useState(false);
   const [offer, setOffer] = useState<TrashOffer | null>(null);
   const [outputFailed, setOutputFailed] = useState(false);
@@ -97,6 +102,7 @@ function GalleryScreen() {
           return false;
         }
         setItems((current) => includePicture(current, restored));
+        setTrashed((current) => new Set([...current].filter((item) => item !== id)));
         audio.play('pop');
         void audio.speak(strings.bringBack);
         return true;
@@ -193,7 +199,7 @@ function GalleryScreen() {
         if (deleted && (deleted.deletionId === undefined || deleted.deletionId === deletionId)) {
           audio.play('whoosh');
           undo.current?.trashed(id, focus, deleted.deletionId);
-          setItems((current) => current?.filter((item) => item.id !== id) ?? null);
+          setTrashed((current) => new Set(current).add(id));
           return;
         }
       }
@@ -230,6 +236,9 @@ function GalleryScreen() {
     }
   };
 
+  // The empty gallery waits for the offer to end, so its big button never appears under a click.
+  const empty = items !== null && items.every((item) => trashed.has(item.id)) && (offer === null || items.length === 0);
+
   return (
     <div className='wk-paint-screen' data-ready={items === null ? undefined : 'true'}>
       <Screen
@@ -256,26 +265,29 @@ function GalleryScreen() {
         }
       >
         <div className='wk-paint-gallery' data-band={band}>
-          {offer !== null && (
-            <output className='wk-paint-undo-delete'>
-              <span className='wk-reading-text'>{t(strings.pictureGone)}</span>
-              <button
-                type='button'
-                className='wk-button'
-                data-variant='primary'
-                ref={undoButton}
-                disabled={offer.restoring}
-                onClick={() => void undo.current?.bringBack(offer)}
-              >
-                <InterfaceIcon name='undo' />
-                <span className='wk-reading-text'>{t(strings.bringBack)}</span>
-              </button>
-            </output>
-          )}
-          {waiting && <SlowProgress />}
-          {outputFailed && <output className='wk-paint-problem'>{t(strings.outputFailed)}</output>}
+          {/* Notices lie over the top of the screen, so none of them moves a picture. */}
+          <div className='wk-paint-notices'>
+            {offer !== null && (
+              <output className='wk-paint-undo-delete'>
+                <span className='wk-reading-text'>{t(strings.pictureGone)}</span>
+                <button
+                  type='button'
+                  className='wk-button'
+                  data-variant='primary'
+                  ref={undoButton}
+                  disabled={offer.restoring}
+                  onClick={() => void undo.current?.bringBack(offer)}
+                >
+                  <InterfaceIcon name='undo' />
+                  <span className='wk-reading-text'>{t(strings.bringBack)}</span>
+                </button>
+              </output>
+            )}
+            {waiting && <SlowProgress />}
+            {outputFailed && <output className='wk-paint-problem'>{t(strings.outputFailed)}</output>}
+          </div>
           {loadFailed && <output className='wk-paint-problem'>{t(strings.galleryLoadFailed)}</output>}
-          {!loadFailed && items !== null && items.length === 0 && (
+          {!loadFailed && empty && (
             <div className='wk-paint-empty'>
               <EmojiPicture id='paint-palette' />
               <p className='wk-reading-text'>{t(strings.noPictures)}</p>
@@ -290,10 +302,11 @@ function GalleryScreen() {
               </button>
             </div>
           )}
-          {items !== null && items.length > 0 && (
+          {items !== null && !empty && (
             <ul className='wk-paint-gallery-grid' aria-label={t(strings.galleryTitle)}>
               {items.map((item, index) => {
                 const openLabel = `${t(strings.openPicture)} ${String(index + 1)}`;
+                if (trashed.has(item.id)) return <li key={item.id} className='wk-paint-gap' aria-hidden='true' />;
                 return (
                   <li key={item.id} className='wk-paint-card' data-picture={item.id}>
                     <button

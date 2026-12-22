@@ -45,6 +45,7 @@ test('every interface picture stays whole on a primary button', async ({ page })
     );
     const drawn = emptyBox();
     const visible = emptyBox();
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- this runs in the page, which cannot see the file scope
     const hex = (value: number) => Math.round(value).toString(16).padStart(2, '0');
     for (let index = 0; index < SIDE * SIDE; index++) {
       const [r = 0, g = 0, b = 0, a = 0] = pixels.slice(index * 4, index * 4 + 4);

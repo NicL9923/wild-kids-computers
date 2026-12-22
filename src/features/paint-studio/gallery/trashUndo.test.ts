@@ -41,7 +41,7 @@ describe('the trash undo control', () => {
     expect(shown.at(-1)).toBeNull();
   });
 
-  it('replaces a visible offer and purges the replacement just once on close', () => {
+  it('replaces a visible offer, and closing never purges the offer on screen', () => {
     const { scheduler, undo, scope, purged, visible } = setup();
     undo.trashed('a');
     visible();
@@ -55,7 +55,7 @@ describe('the trash undo control', () => {
     scope.dispose();
     scheduler.advance(UNDO_MS);
     undo.close();
-    expect(purged).toEqual(['a', 'b']);
+    expect(purged).toEqual(['a']);
   });
 
   it('keeps unseen deletes across a close, including the rest of a recovered batch', () => {

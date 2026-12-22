@@ -42,6 +42,9 @@ async function gallery(ids: string[], trash: string[] = []) {
 
 const cards = () => screen.queryAllByRole('listitem').map((card) => card.getAttribute('data-picture'));
 const button = (name: string) => screen.getByRole('button', { name });
+/** The picture in each place of the grid, null for an empty place. */
+const slots = () =>
+  [...document.querySelectorAll('.wk-paint-gallery-grid > li')].map((item) => item.getAttribute('data-picture'));
 const undo = () => button(strings.bringBack.text);
 
 describe('the gallery through the session and picture store', { timeout: 15_000 }, () => {
@@ -53,6 +56,57 @@ describe('the gallery through the session and picture store', { timeout: 15_000 
       expect(await pictures.read(child.id, id, 'picture')).toEqual(png);
     }
     expect(await pictures.list(child.id, 'trash')).toEqual([]);
+  });
+
+  it('keeps every other picture in place when one goes to the trash, so a second click hits nothing', async () => {
+    const { pictures, navigate } = await gallery(['c', 'b', 'a']);
+    expect(slots()).toEqual(['a', 'b', 'c']);
+    const remove = within(secondCard()).getByRole('button', { name: strings.deletePicture.text });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await act(async () => {
+      fireEvent.click(remove);
+    });
+    // The slot stays empty: nothing slides under the pointer for the second click of a double-click.
+    expect(slots()).toEqual(['a', null, 'c']);
+    expect(remove.isConnected).toBe(false);
+    const gap = document.querySelectorAll('.wk-paint-gallery-grid > li')[1];
+    expect(gap?.querySelector('button')).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(slots()).toEqual(['a', null, 'c']);
+    expect((await pictures.list(child.id, 'gallery')).map(({ id }) => id)).toEqual(['a', 'c']);
+    await navigate(HOME_PATH);
+    await navigate(PAINT_GALLERY_PATH);
+    await act(async () => undefined);
+    expect(slots()).toEqual(['a', 'c']);
+  });
+
+  it('puts a restored picture back into its own slot', async () => {
+    await gallery(['c', 'b', 'a']);
+    fireEvent.click(within(secondCard()).getByRole('button', { name: strings.deletePicture.text }));
+    fireEvent.click(await screen.findByRole('button', { name: strings.bringBack.text }));
+    await waitFor(() => expect(slots()).toEqual(['a', 'b', 'c']));
+  });
+
+  it('shows the empty gallery only after the offer for the last picture ends', async () => {
+    await gallery(['a']);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await act(async () => {
+      fireEvent.click(button(strings.deletePicture.text));
+    });
+    expect(screen.queryByText(strings.noPictures.text)).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(12_000));
+    expect(screen.queryByText(strings.noPictures.text)).not.toBeNull();
+  });
+
+  it('does not purge the picture on offer when the child leaves, and offers it again', async () => {
+    const { pictures, navigate } = await gallery(['a', 'b']);
+    fireEvent.click(within(secondCard()).getByRole('button', { name: strings.deletePicture.text }));
+    await screen.findByRole('button', { name: strings.bringBack.text });
+    await navigate(HOME_PATH);
+    expect((await pictures.list(child.id, 'trash')).map(({ id }) => id)).toEqual(['b']);
+    await navigate(PAINT_GALLERY_PATH);
+    fireEvent.click(await screen.findByRole('button', { name: strings.bringBack.text }));
+    await waitFor(() => expect(slots()).toEqual(['a', 'b']));
   });
 
   it('keeps tied cards in storage order on restore and copy, with keyboard focus on undo', async () => {

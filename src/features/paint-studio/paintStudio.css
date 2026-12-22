@@ -658,16 +658,40 @@
     margin-inline-start: auto;
   }
 
-  .wk-paint-undo-delete {
-    position: sticky;
-    top: 0;
-    z-index: 1;
+  /* The place a picture left, kept until the gallery closes so no card moves. */
+  .wk-paint-gap {
+    border: var(--wk-border-width) dashed var(--wk-color-divider);
+    border-radius: var(--wk-radius-card);
+  }
+
+  /* Over the top bar's middle, clear of the exit and sound buttons and of every picture. */
+  .wk-paint-notices {
+    position: fixed;
+    top: calc(var(--wk-space-screen-edge) + env(safe-area-inset-top));
+    left: 50%;
+    z-index: 3;
     display: flex;
+    flex-direction: column;
     align-items: center;
+    gap: var(--wk-space-item);
+    width: max-content;
+    max-width: calc(100vw - (var(--wk-target-min) + var(--wk-space-screen-edge) * 2) * 2);
+    transform: translateX(-50%);
+  }
+
+  .wk-paint-notices > .wk-paint-problem {
+    padding: var(--wk-space-unit) var(--wk-space-container);
+    border-radius: var(--wk-radius-card);
+    background: var(--wk-color-surface);
+  }
+
+  .wk-paint-undo-delete {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
     gap: var(--wk-space-container);
-    width: fit-content;
-    margin: 0 auto var(--wk-space-container);
-    padding: var(--wk-space-item) var(--wk-space-container);
+    padding: var(--wk-space-unit) var(--wk-space-container);
     border-radius: var(--wk-radius-card);
     background: var(--wk-color-accent);
     color: var(--wk-color-on-accent);
