@@ -16,6 +16,7 @@ import {
   CLOSE_REQUEST_CHANNEL,
   MENU_COMMAND_CHANNEL,
 } from '../../src/core/platform/ipc.ts';
+import { FIRST_SCREEN_LINE, FIRST_SCREEN_MARK, PAGE_ERROR_LINE } from '../../src/core/platform/firstScreen.ts';
 import { createSupportLog, recordBridgeFailure, systemLabel } from '../../src/core/platform/supportLog.ts';
 import { fileLogStore } from './appLog.ts';
 import { appMenuTemplate } from './appMenu.ts';
@@ -139,12 +140,16 @@ function watchPage(window: BrowserWindow, control: { isClosing(): boolean; force
   window.webContents.on('did-fail-load', (_event, errorCode, _description, _url, isMainFrame) => {
     // -3 is a load that was replaced or cancelled, not one that failed.
     if (!isMainFrame || errorCode === -3) return;
+    console.error(`The page failed to load: ${errorCode}.`);
     supportLog.record({ event: 'page-load-failed', netError: errorCode });
     recovery.failed();
   });
-  // Only that something failed. An error's message could quote what a child typed.
   window.webContents.on('console-message', ({ level, message }) => {
-    if (level === 'error' && message.startsWith('Uncaught')) supportLog.record({ event: 'page-error' });
+    if (message === FIRST_SCREEN_MARK) console.log(FIRST_SCREEN_LINE);
+    if (level !== 'error' || !message.startsWith('Uncaught')) return;
+    console.error(`${PAGE_ERROR_LINE} ${message}`);
+    // Only that it happened. The message could quote what a child typed.
+    supportLog.record({ event: 'page-error' });
   });
   window.on('unresponsive', () => {
     supportLog.record({ event: 'page-frozen' });

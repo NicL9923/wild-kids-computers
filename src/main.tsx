@@ -1,6 +1,7 @@
 import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { reportFirstScreen } from './app/firstScreen.ts';
 import { installInputGuards } from './app/inputGuards.ts';
 import { runMenuCommand } from './app/menuCommands.ts';
 import { createAppRouter } from './app/router.ts';
@@ -43,6 +44,7 @@ if (clock !== undefined) exposeTestClock(clock);
 const session = createSessionStore({ bridge, audio, clock });
 void session.start();
 
+reportFirstScreen(container);
 createRoot(container).render(
   <StrictMode>
     <SessionProvider store={session}>

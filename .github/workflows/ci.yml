@@ -249,6 +249,11 @@ jobs:
           npm run build:touch
           swiftc -swift-version 6 -warnings-as-errors ios/WildKids/TouchBundle.swift ios/Tests/main.swift -o "$RUNNER_TEMP/touch-bundle-test"
           "$RUNNER_TEMP/touch-bundle-test" dist/touch
+      # Renames, links, and file locks differ by system, so the storage tests run on macOS and
+      # Windows too. The unit job runs them on Linux.
+      - name: Storage tests
+        if: runner.os != 'Linux'
+        run: npx vitest run --coverage.enabled=false electron src/core/storage src/platform
       # electron-builder's pacman target packs with bsdtar, and its rpm target needs rpmbuild.
       - name: Install the Linux packaging tools
         if: runner.os == 'Linux'
