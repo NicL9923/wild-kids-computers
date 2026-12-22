@@ -100,6 +100,15 @@ Choices the [product spec](spec.md) left open, with the reason for each. "Human"
 - **For the youngest band, an app icon brings the app's open window forward.** Every window fills the screen there, so a second window of the same app would hide the first exactly, and closing one would show another just like it.
 - **In the trash lesson, a picture inside a folder that went in the trash counts as deleted**, as on a real computer, and restoring the folder restores it.
 - **Find it hides Rename.** A renamed file no longer answers to the name the child hears, and renaming is not the lesson.
+- **A step left 20 seconds gets its hint, once.** A quiet child is shown the next control without being asked to hurry. Two wrong tries do the same sooner.
+- **A double-click or double-tap does one thing.** The second click is dropped when it lands on another control, or on one that would act again, so a habit from real computers never opens two windows or presses what appeared underneath. Calculator keys still count every press.
+- **Closing a note with unsaved text asks first from age 6, and keeps the note for ages 3 to 5,** who cannot read the question and lose work to it.
+- **A whole file or folder drags; its dots also pick it up with a click.** A press on the item without a drag still opens it.
+- **Find it praises the search only once three files or fewer are left,** so a single letter does not count as finding it.
+- **A window is never smaller than what is in it, and stacked or resizable windows scroll instead.** Large text must not cut controls off, but a minimum must not cover the window below or stop the resize the lesson asks for. A browser test holds both.
+- **Shortcut lessons put Ctrl or Command and the letters on the screen for a finger,** with the modifier staying down until a letter is pressed, as sticky keys do.
+- **Pop-ups and tricks needs both closing the pop-up and telling a grown-up, in either order.** Telling is the habit that helps when a child is unsure. The advice follows the FTC: never click a [pop-up warning](https://consumer.ftc.gov/articles/how-spot-avoid-and-report-tech-support-scams).
+- **Messages and strangers follows Childnet's [SMART rules](https://www.childnet.com/young-people/primary/get-smart/).** Showing a grown-up counts as safe for any stranger's advertisement, so caution is never marked against the child. Questions about the child, a wish to meet, and unkind words are shown to a grown-up.
 - **A save or open dialog answers for its window.** The document under it takes no typing or clicks, and the keyboard moves into the dialog however it opened.
 - **Text marked `data-no-copy` is never copied.** The pretend password in Secrets stay secret cannot reach the toy clipboard, even through Select all.
 - **Pop the seed pods draws original seed heads,** not an emoji: no bundled emoji reads as a seed pod. Pods are at least 160 board units, about twice the youngest band's target, and never near the exit corner.
