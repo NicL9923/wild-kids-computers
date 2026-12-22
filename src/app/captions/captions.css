@@ -1,4 +1,24 @@
 @layer components {
+  /*
+   * A screen longer than the window scrolls under the strip. This leaves room to bring its last row,
+   * and whatever takes the keyboard focus, out from behind it.
+   */
+  :root[data-captions] {
+    scroll-padding-bottom: var(--wk-caption-space);
+  }
+
+  :root[data-captions] body {
+    padding-bottom: var(--wk-caption-space);
+  }
+
+  /*
+   * The home map is the one screen that cannot scroll and places its pictures by percentage, while
+   * their names keep their size. It draws a little smaller so the bottom names stay on screen.
+   */
+  :root[data-captions] .wk-home-map-layout {
+    width: min(100cqw, 144cqh);
+  }
+
   /* Its height is the room every screen leaves for it: --wk-caption-space in tokens.css. */
   .wk-caption-line {
     position: fixed;

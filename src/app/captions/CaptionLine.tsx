@@ -26,7 +26,7 @@ function Words() {
   }, []);
   // Hidden from screen readers, which already have the instruction from the screen itself.
   return (
-    <p className='wk-caption-line wk-reading-text' aria-hidden='true'>
+    <p className='wk-caption-line' aria-hidden='true'>
       {caption}
     </p>
   );
