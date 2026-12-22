@@ -27,13 +27,20 @@ interface Row {
 function isAscendingNumbers(value: unknown): value is number[] {
   return (
     Array.isArray(value) &&
-    value.every((each, index) => typeof each === 'number' && (index === 0 || each > (value[index - 1] as number)))
+    value.every((each: unknown, index) => typeof each === 'number' && (index === 0 || each > Number(value[index - 1])))
   );
+}
+
+/** One field of a level, whatever shape the activity gives it. */
+function field(level: unknown, name: string): unknown {
+  if (typeof level !== 'object' || level === null) return undefined;
+  const value: unknown = Reflect.get(level, name);
+  return value;
 }
 
 /** The number row of a level, or null when the level shows none. */
 function rowOf(level: unknown, where: string): Row | null {
-  const { choices, answer, count } = level as { choices?: unknown; answer?: unknown; count?: unknown };
+  const [choices, answer, count] = [field(level, 'choices'), field(level, 'answer'), field(level, 'count')];
   if (!isAscendingNumbers(choices) || choices.length < 2) return null;
   const wanted = typeof answer === 'number' ? answer : count;
   if (typeof wanted !== 'number' || !choices.includes(wanted)) {
@@ -48,7 +55,7 @@ function rowsAt(generate: (seed: number) => unknown, where: string): Row[] {
   for (const seed of SEEDS) {
     const level = generate(seed);
     // A row that is only sometimes ascending is a shuffled row, which has no order to tell by.
-    const { choices } = level as { choices?: unknown };
+    const choices = field(level, 'choices');
     if (Array.isArray(choices) && choices.every((each) => typeof each === 'number') && !isAscendingNumbers(choices)) {
       return [];
     }
@@ -106,9 +113,7 @@ describe('number rows', () => {
 
       const lowest = Math.min(...sized.flatMap((row) => row.choices));
       const highest = Math.max(...sized.flatMap((row) => row.choices));
-      const roomy = sized.filter(
-        (row) => row.answer - lowest >= places - 1 && highest - row.answer >= places - 1,
-      );
+      const roomy = sized.filter((row) => row.answer - lowest >= places - 1 && highest - row.answer >= places - 1);
       // A tier of very small numbers has almost no rounds away from its floor.
       if (roomy.length < 500) return;
       for (const share of shares(roomy, places)) {

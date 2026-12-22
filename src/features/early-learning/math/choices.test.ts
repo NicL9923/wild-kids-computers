@@ -2,6 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../../core/activityKit/random.ts';
 import { nearby, pickChoices } from './choices.ts';
 
+/** How often the answer lands in each place of a row of `total`, over many seeds. */
+function places(answer: number, total: number, pool: readonly number[]): number[] {
+  const counts = Array.from({ length: total }, () => 0);
+  for (let seed = 0; seed < 4000; seed += 1) {
+    const place = pickChoices(createRandom(seed), answer, total, pool).indexOf(answer);
+    counts[place] = (counts[place] ?? 0) + 1;
+  }
+  return counts.map((count) => count / 4000);
+}
+
 describe('nearby', () => {
   it('lists the numbers within the spread, leaving out the answer and anything out of range', () => {
     expect(nearby(5, 2, 0, 100)).toEqual([3, 4, 6, 7]);
@@ -20,16 +30,6 @@ describe('pickChoices', () => {
       expect(choices).toEqual(choices.toSorted((a, b) => a - b));
     }
   });
-
-  /** How often the answer lands in each place of a row of `total`, over many seeds. */
-  function places(answer: number, total: number, pool: readonly number[]): number[] {
-    const counts = Array.from({ length: total }, () => 0);
-    for (let seed = 0; seed < 4000; seed += 1) {
-      const place = pickChoices(createRandom(seed), answer, total, pool).indexOf(answer);
-      counts[place] = (counts[place] ?? 0) + 1;
-    }
-    return counts.map((count) => count / 4000);
-  }
 
   it.each([2, 3, 4])('puts the answer in each of %i places alike when both sides have room', (total) => {
     for (const share of places(50, total, nearby(50, 3, 0, 100))) {
@@ -52,8 +52,10 @@ describe('pickChoices', () => {
   it('takes the first pool before the next on each side of the answer', () => {
     for (let seed = 0; seed < 100; seed += 1) {
       const choices = pickChoices(createRandom(seed), 10, 3, [9, 11], [7, 8, 12, 13]);
-      if (choices[0] !== 10 && choices.at(-1) !== 10) expect(choices).toEqual([9, 10, 11]);
-      else expect(choices).toContain(choices[0] === 10 ? 11 : 9);
+      const below = choices.filter((choice) => choice < 10);
+      const above = choices.filter((choice) => choice > 10);
+      // Each side that gets a place takes its first-pool number before anything farther.
+      expect([below.length === 0 || below.includes(9), above.length === 0 || above.includes(11)]).toEqual([true, true]);
     }
   });
 
