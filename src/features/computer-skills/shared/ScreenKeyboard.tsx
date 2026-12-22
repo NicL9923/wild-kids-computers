@@ -149,6 +149,8 @@ export function ScreenKeyboard({
     latched: new Set<Modifier>(),
     /** Held while another key was pressed, so it does not stay on. */
     used: new Set<Modifier>(),
+    /** A tapped Shift that has moved the arrows, so it ends with the next other key. */
+    spent: false,
   });
   /** The modifiers that are on, as drawn. */
   const [drawn, setDrawn] = useState<ReadonlySet<Modifier>>(() => new Set());
@@ -186,6 +188,14 @@ export function ScreenKeyboard({
   function press(code: string, pointer: number | null): void {
     const { fingers, latched, used } = modifiers.current;
     const modifier = modifierOf(code);
+    // Selecting with a tapped Shift is done once another key comes: a child has no finger to lift.
+    if (modifiers.current.spent && !code.startsWith('Arrow')) {
+      modifiers.current.spent = false;
+      if (latched.delete('shift') && modifier === 'shift') {
+        redraw();
+        return;
+      }
+    }
     if (modifier !== null) {
       // A second tap turns it off again.
       if (latched.delete(modifier)) {
@@ -205,6 +215,7 @@ export function ScreenKeyboard({
     for (const held of fingers.values()) used.add(held);
     // Shift stays on across arrows, so a child can select letter after letter.
     if (!code.startsWith('Arrow')) latched.delete('shift');
+    else if (latched.has('shift')) modifiers.current.spent = true;
     latched.delete('command');
     redraw();
   }

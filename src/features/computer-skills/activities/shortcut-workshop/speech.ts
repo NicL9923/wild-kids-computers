@@ -23,24 +23,74 @@ interface ShortcutText {
   readonly name: StringHandle;
   readonly ctrl: SpokenHandle;
   readonly command: SpokenHandle;
+  /** The same, for keys tapped on screen. */
+  readonly tapCtrl: SpokenHandle;
+  readonly tapCommand: SpokenHandle;
 }
 
 export const SHORTCUT_TEXT: Readonly<Record<ShortcutId, ShortcutText>> = {
-  'select-all': { key: 'A', name: strings.nameSelectAll, ctrl: strings.selectAllCtrl, command: strings.selectAllCmd },
-  copy: { key: 'C', name: strings.nameCopy, ctrl: strings.copyCtrl, command: strings.copyCmd },
-  cut: { key: 'X', name: strings.nameCut, ctrl: strings.cutCtrl, command: strings.cutCmd },
-  paste: { key: 'V', name: strings.namePaste, ctrl: strings.pasteCtrl, command: strings.pasteCmd },
-  undo: { key: 'Z', name: strings.nameUndo, ctrl: strings.undoCtrl, command: strings.undoCmd },
-  save: { key: 'S', name: strings.nameSave, ctrl: strings.saveCtrl, command: strings.saveCmd },
+  'select-all': {
+    key: 'A',
+    name: strings.nameSelectAll,
+    ctrl: strings.selectAllCtrl,
+    command: strings.selectAllCmd,
+    tapCtrl: strings.selectAllTapCtrl,
+    tapCommand: strings.selectAllTapCmd,
+  },
+  copy: {
+    key: 'C',
+    name: strings.nameCopy,
+    ctrl: strings.copyCtrl,
+    command: strings.copyCmd,
+    tapCtrl: strings.copyTapCtrl,
+    tapCommand: strings.copyTapCmd,
+  },
+  cut: {
+    key: 'X',
+    name: strings.nameCut,
+    ctrl: strings.cutCtrl,
+    command: strings.cutCmd,
+    tapCtrl: strings.cutTapCtrl,
+    tapCommand: strings.cutTapCmd,
+  },
+  paste: {
+    key: 'V',
+    name: strings.namePaste,
+    ctrl: strings.pasteCtrl,
+    command: strings.pasteCmd,
+    tapCtrl: strings.pasteTapCtrl,
+    tapCommand: strings.pasteTapCmd,
+  },
+  undo: {
+    key: 'Z',
+    name: strings.nameUndo,
+    ctrl: strings.undoCtrl,
+    command: strings.undoCmd,
+    tapCtrl: strings.undoTapCtrl,
+    tapCommand: strings.undoTapCmd,
+  },
+  save: {
+    key: 'S',
+    name: strings.nameSave,
+    ctrl: strings.saveCtrl,
+    command: strings.saveCmd,
+    tapCtrl: strings.saveTapCtrl,
+    tapCommand: strings.saveTapCmd,
+  },
 };
 
-/** How to press a shortcut on this computer: Command on a Mac, Ctrl elsewhere. */
-export function howToPress(shortcut: ShortcutId, os: OsFamily): SpokenHandle {
+/** How to press a shortcut here: Command on Apple devices, Ctrl elsewhere, held or tapped. */
+export function howToPress(shortcut: ShortcutId, os: OsFamily, screen = false): SpokenHandle {
   const text = SHORTCUT_TEXT[shortcut];
-  return os === 'mac' ? text.command : text.ctrl;
+  if (os === 'mac') return screen ? text.tapCommand : text.command;
+  return screen ? text.tapCtrl : text.ctrl;
 }
 
 /** What a step says: what to do, then how to press each of its shortcuts. */
-export function stepInstruction(step: { id: StepId; teach: readonly ShortcutId[] }, os: OsFamily): SpokenHandle[] {
-  return [STEP_SAYS[step.id], ...step.teach.map((shortcut) => howToPress(shortcut, os))];
+export function stepInstruction(
+  step: { id: StepId; teach: readonly ShortcutId[] },
+  os: OsFamily,
+  screen = false,
+): SpokenHandle[] {
+  return [STEP_SAYS[step.id], ...step.teach.map((shortcut) => howToPress(shortcut, os, screen))];
 }

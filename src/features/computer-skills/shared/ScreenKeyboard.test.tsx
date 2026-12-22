@@ -127,7 +127,28 @@ describe('the on-screen keyboard', () => {
     board.tap('ArrowRight');
     const arrows = board.strokes.filter((stroke) => stroke.key === 'ArrowRight');
     expect(arrows.map((stroke) => stroke.shiftKey)).toEqual([true, true]);
-    board.tap('Backspace');
+  });
+
+  it('ends that Shift with the next other key, which it does not shift', () => {
+    const board = show('edit');
+    board.tap('ShiftLeft');
+    board.tap('ArrowRight');
+    board.tap('KeyA');
+    expect(board.typed().filter(Boolean)).toEqual(['a']);
+    board.tap('ShiftLeft');
+    board.tap('ArrowRight');
+    board.tap('ControlLeft');
+    board.tap('KeyC');
+    expect(board.strokes.at(-1)).toMatchObject({ key: 'c', ctrlKey: true, shiftKey: false });
+    expect(board.key('ShiftLeft').getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('turns that Shift off with a tap, without turning it on again', () => {
+    const board = show('edit');
+    board.tap('ShiftLeft');
+    board.tap('ArrowRight');
+    board.tap('ShiftLeft');
+    expect(board.key('ShiftLeft').getAttribute('aria-pressed')).toBe('false');
     board.tap('KeyA');
     expect(board.typed().filter(Boolean)).toEqual(['a']);
   });
