@@ -170,6 +170,13 @@ describe('calculator edges', () => {
     expect(press('5=7').display).toBe('7');
   });
 
+  it('never leaves a minus zero when backspace takes the decimals off a pasted number', () => {
+    const pasted = pasteNumber(createCalculator(), '-0.5');
+    if (pasted === null) throw new Error('paste failed');
+    expect(press('<<', pasted).display).toBe('0');
+    expect(press('<<5', pasted).display).toBe('5');
+  });
+
   it('leaves no lone minus when backspace removes the last digit of a negative number', () => {
     const pasted = pasteNumber(createCalculator(), '-7');
     if (pasted === null) throw new Error('paste failed');

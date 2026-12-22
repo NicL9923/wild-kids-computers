@@ -140,7 +140,7 @@ function equals(state: CalculatorState): CalculatorState {
 function backspace(state: CalculatorState): CalculatorState {
   if (state.fresh) return state;
   const shorter = state.display.slice(0, -1);
-  return { ...state, display: shorter === '' || shorter === '-' ? '0' : shorter };
+  return { ...state, display: ['', '-', '-0'].includes(shorter) ? '0' : shorter };
 }
 
 /** Presses one key. A key after a problem starts over first, so the child is never stuck. */
