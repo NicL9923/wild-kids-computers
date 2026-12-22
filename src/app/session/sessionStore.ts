@@ -199,6 +199,27 @@ export interface SessionStoreOptions {
   timers?: Pick<Scheduler, 'setTimeout'>;
 }
 
+/** What one child's activities write. See `SessionStore.writesFor`. */
+export interface ProfileWrites {
+  /**
+   * Records a finished round. `difficulty` is the next level, from the activity kit, and `missed`
+   * the questions to bring back, for an activity that reviews.
+   */
+  readonly recordRound: (
+    activityId: string,
+    outcome: Omit<RoundOutcome, 'at'>,
+    difficulty?: number,
+    missed?: readonly string[],
+  ) => void;
+  /** Records that the child reached a step of a sequence activity. */
+  readonly recordStep: (activityId: string, reachedStep: number) => void;
+  readonly updateActivityState: <S>(
+    activityId: string,
+    spec: DocumentSpec<ActivityStateDocument<S>>,
+    update: (state: S) => S,
+  ) => void;
+}
+
 export interface SessionStore {
   readonly subscribe: (listener: () => void) => () => void;
   readonly getSnapshot: () => SessionSnapshot;
@@ -256,28 +277,16 @@ export interface SessionStore {
 
   readonly progressOf: (activityId: string) => ActivityProgress | undefined;
   /**
-   * Records a finished round. `difficulty` is the next level, from the activity kit, and `missed`
-   * the questions to bring back, for an activity that reviews.
-   */
-  readonly recordRound: (
-    activityId: string,
-    outcome: Omit<RoundOutcome, 'at'>,
-    difficulty?: number,
-    missed?: readonly string[],
-  ) => void;
-  /** Records that the child reached a step of a sequence activity. */
-  readonly recordStep: (activityId: string, reachedStep: number) => void;
-
-  /**
    * Starts loading an activity's state for the active profile. Repeat calls reuse the first load,
    * except after a read that failed, which they try again.
    */
   readonly openActivityState: <S>(activityId: string, spec: DocumentSpec<ActivityStateDocument<S>>) => void;
-  readonly updateActivityState: <S>(
-    activityId: string,
-    spec: DocumentSpec<ActivityStateDocument<S>>,
-    update: (state: S) => S,
-  ) => void;
+  /**
+   * What one child's activities write: rounds, steps, and saved state. A screen binds it to the
+   * child it is showing, so a write made after the player changed, such as a save still waiting,
+   * goes to that child and never to the next one. Once the child is removed, writes do nothing.
+   */
+  readonly writesFor: (profileId: string) => ProfileWrites;
 
   /** The pictures of a profile id, or of the active profile. Throws with neither. */
   readonly pictures: (profileId?: string) => ProfilePictures;
@@ -1252,6 +1261,45 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     };
   }
 
+  /** The documents held for a profile, when it is the player or the child in view. */
+  function heldProfile(profileId: string): OpenProfile | null {
+    const active = activeProfile();
+    if (active?.profileId === profileId) return active;
+    return viewed?.profileId === profileId ? viewed : null;
+  }
+
+  /**
+   * The writes of one child. The cell is chosen at write time: the one held for that child, else
+   * one opened just for the write, which reads the file first and leaves once it is saved.
+   */
+  function writesFor(profileId: string): ProfileWrites {
+    function changeProgress(apply: (current: ProgressDocument) => ProgressDocument): void {
+      // A removed child is off the list, and nothing may bring their files back.
+      if (!isListed(profileId)) return;
+      const held = heldProfile(profileId);
+      change(held?.progress ?? openCell(documentNames.progress(profileId), progressDocument), apply);
+    }
+    return {
+      recordRound(activityId, outcome, difficulty, missed) {
+        const finishedAt = new Date(clock.now());
+        changeProgress((current) => recordRound(current, activityId, outcome, finishedAt, difficulty, missed));
+      },
+      recordStep(activityId, reachedStep) {
+        const finishedAt = new Date(clock.now());
+        changeProgress((current) => recordStep(current, activityId, reachedStep, finishedAt));
+      },
+      updateActivityState(activityId, spec, update) {
+        if (!isListed(profileId)) return;
+        const held = heldProfile(profileId);
+        const cell =
+          held === null
+            ? openCell(documentNames.activity(profileId, activityId), spec)
+            : activityCell(held, activityId, spec);
+        change(cell, (current) => ({ ...current, state: update(current.state) }));
+      },
+    };
+  }
+
   function openStateOf<S>(
     profile: OpenProfile,
     activityId: string,
@@ -1420,27 +1468,10 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
 
     progressOf: (activityId) => snapshot.progress.activities[activityId],
 
-    recordRound(activityId, outcome, difficulty, missed) {
-      const finishedAt = new Date(clock.now());
-      change(requireActive('recordRound').progress, (current) =>
-        recordRound(current, activityId, outcome, finishedAt, difficulty, missed),
-      );
-    },
-
-    recordStep(activityId, reachedStep) {
-      const finishedAt = new Date(clock.now());
-      change(requireActive('recordStep').progress, (current) =>
-        recordStep(current, activityId, reachedStep, finishedAt),
-      );
-    },
+    writesFor,
 
     openActivityState(activityId, spec) {
       openStateOf(requireActive('Activity state'), activityId, spec);
-    },
-
-    updateActivityState(activityId, spec, update) {
-      const cell = activityCell(requireActive('Activity state'), activityId, spec);
-      change(cell, (current) => ({ ...current, state: update(current.state) }));
     },
 
     pictures: (profileId) => picturesFor(profileId ?? requireActive('pictures').profileId),

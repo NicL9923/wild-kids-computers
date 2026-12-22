@@ -633,7 +633,8 @@ describe('writes', () => {
 
 const PROGRESS = documentNames.progress(FOX.id);
 const full = () => new BridgeError('storage-full', 'disk full');
-const round = (store: SessionStore) => store.recordRound('pop-the-seed-pods', { mistakes: 0, hintsUsed: 0 });
+const round = (store: SessionStore) =>
+  store.writesFor(FOX.id).recordRound('pop-the-seed-pods', { mistakes: 0, hintsUsed: 0 });
 const savedRounds = (fake: FakeBridge) =>
   fake.documents.has(PROGRESS)
     ? saved(fake, PROGRESS, progressDocument).activities['pop-the-seed-pods']?.recentRounds.length
@@ -734,8 +735,9 @@ describe('a write that failed', () => {
 describe('progress', () => {
   it('records a round with the difficulty the kit computed, dated by the session clock', async () => {
     const { store, fake, clock } = await startSession({ documents: savedApp([FOX], FOX.id) });
-    store.recordRound('pop-the-seed-pods', { mistakes: 1, hintsUsed: 0 }, 4);
-    store.recordStep('typing-course', 2);
+    const writes = store.writesFor(FOX.id);
+    writes.recordRound('pop-the-seed-pods', { mistakes: 1, hintsUsed: 0 }, 4);
+    writes.recordStep('typing-course', 2);
     await store.flush();
     expect(store.progressOf('pop-the-seed-pods')).toEqual({
       difficulty: 4,
@@ -748,6 +750,31 @@ describe('progress', () => {
       daysPracticed: ['2026-11-13'],
       furthestStep: 2,
     });
+  });
+
+  it("keeps a child's writes theirs after the player changed, on top of what they had saved", async () => {
+    const { store, fake } = await startSession({ documents: savedApp([FOX, OWL], FOX.id) });
+    const writes = store.writesFor(FOX.id);
+    writes.recordStep('typing-course', 1);
+    await store.flush();
+    store.chooseProfile(OWL.id);
+    await until(store, () => store.getSnapshot().status === 'ready');
+    writes.recordRound('pop-the-seed-pods', { mistakes: 0, hintsUsed: 0 });
+    await store.flush();
+    const activities = saved(fake, documentNames.progress(FOX.id), progressDocument).activities;
+    expect(activities['typing-course']?.furthestStep).toBe(1);
+    expect(activities['pop-the-seed-pods']?.recentRounds).toHaveLength(1);
+    expect(store.progressOf('pop-the-seed-pods')).toBeUndefined();
+    expect(fake.documents.has(documentNames.progress(OWL.id))).toBe(false);
+  });
+
+  it('drops the writes of a removed child', async () => {
+    const { store, fake } = await startSession({ documents: savedApp([FOX, OWL], FOX.id) });
+    const writes = store.writesFor(FOX.id);
+    expect((await store.deleteProfile(FOX.id)).ok).toBe(true);
+    writes.recordStep('typing-course', 1);
+    await store.flush();
+    expect(fake.documents.has(documentNames.progress(FOX.id))).toBe(false);
   });
 
   it('resets progress on screen to empty when the profile changes', async () => {
@@ -783,7 +810,9 @@ describe('activity state', () => {
       loaded: false,
       state: { furthestLesson: 0 },
     });
-    store.updateActivityState('typing-course', lessonState, (state) => ({ furthestLesson: state.furthestLesson + 1 }));
+    store
+      .writesFor(FOX.id)
+      .updateActivityState('typing-course', lessonState, (state) => ({ furthestLesson: state.furthestLesson + 1 }));
     await store.flush();
     await until(store, () => store.getSnapshot().activityStates['typing-course']?.loaded === true);
 
@@ -1634,9 +1663,11 @@ describe('documents that could not be read', () => {
 
     store.openActivityState('typing-course', lessonState);
     // Made while the read runs, so it waits for it, and is dropped when the read fails.
-    store.updateActivityState('typing-course', lessonState, (state) => ({ furthestLesson: state.furthestLesson + 1 }));
+    store
+      .writesFor(FOX.id)
+      .updateActivityState('typing-course', lessonState, (state) => ({ furthestLesson: state.furthestLesson + 1 }));
     await until(store, () => store.getSnapshot().activityStates['typing-course']?.unreadable === true);
-    store.updateActivityState('typing-course', lessonState, () => ({ furthestLesson: 0 }));
+    store.writesFor(FOX.id).updateActivityState('typing-course', lessonState, () => ({ furthestLesson: 0 }));
     await store.flush();
     expect(store.getSnapshot().activityStates['typing-course']).toMatchObject({ loaded: false, unreadable: true });
     expect(fake.calls).not.toContain(`documents.write ${name}`);
@@ -1727,7 +1758,7 @@ describe('documents that could not be read', () => {
     await until(store, () => store.getSnapshot().activityStates['typing-course']?.unreadable === true);
 
     // An update on an already-unreadable cell must not re-mark the dead cell busy and block reopen.
-    store.updateActivityState('typing-course', lessonState, () => ({ furthestLesson: 0 }));
+    store.writesFor(FOX.id).updateActivityState('typing-course', lessonState, () => ({ furthestLesson: 0 }));
     store.openActivityState('typing-course', lessonState);
     await until(store, () => store.getSnapshot().activityStates['typing-course']?.loaded === true);
 
@@ -1808,10 +1839,12 @@ describe('documents that could not be read', () => {
         } else if (roll < 0.35 && hasProfile) {
           store.updateSettings({ voiceVolume: random.int(0, 10) / 10 });
         } else if (roll < 0.45 && hasProfile) {
-          store.recordStep('new', random.int(1, 5));
+          store.writesFor(store.getSnapshot().activeProfile?.id ?? '').recordStep('new', random.int(1, 5));
         } else if (roll < 0.55 && hasProfile) {
           store.openActivityState('typing-course', lessonState);
-          store.updateActivityState('typing-course', lessonState, (s) => ({ furthestLesson: s.furthestLesson + 1 }));
+          store
+            .writesFor(FOX.id)
+            .updateActivityState('typing-course', lessonState, (s) => ({ furthestLesson: s.furthestLesson + 1 }));
         } else if (roll < 0.7) {
           expire();
         } else if (roll < 0.85) {
