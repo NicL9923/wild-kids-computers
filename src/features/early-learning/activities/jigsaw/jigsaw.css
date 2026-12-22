@@ -148,10 +148,10 @@
 }
 
 /*
- * A phone with the words shown is too short for six rows of pieces, so the tray takes a fifth
+ * A phone with the words shown is too short for six rows of pieces, so the tray takes one more
  * column, and the room for it from the board.
  */
-:root[data-captions][data-device='phone'] .jg-stage:has(.jg-slot:nth-child(21)) {
+:root[data-captions][data-device='phone'] .jg-stage:has(.jg-slot:nth-child(16)) {
   grid-template-columns: minmax(0, 1fr) minmax(calc(var(--wk-phone-floor) * 6.5), 1fr);
 }
 

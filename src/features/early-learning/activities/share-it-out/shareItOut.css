@@ -45,7 +45,7 @@
 }
 
 .share-pile .math-objects {
-  --math-cell: min(100cqw / var(--pile-cols), 100cqh / var(--pile-rows), var(--wk-target-min));
+  --math-cell: min(100cqw / var(--pile-cols), 100cqh / max(1, var(--pile-rows)), var(--wk-target-min));
   grid-template-columns: repeat(var(--pile-cols), var(--math-cell));
 }
 
@@ -139,6 +139,12 @@
 
   .share-plate {
     padding: var(--wk-space-unit);
+  }
+
+  /* Ten plates of ten leave a small phone's things just big enough to count. */
+  .share-plates .math-object {
+    width: 92%;
+    height: 92%;
   }
 
   /* Four answers of two lines stay in one row, no taller than they need. */

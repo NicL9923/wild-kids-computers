@@ -92,11 +92,13 @@ export default function ShareItOutActivity({ level, kit }: ActivityProps<ShareLe
       say: words,
     };
   });
+  // The pile holds only the rows it still needs, so an empty one leaves its height to the plates.
+  const piled = total - shown * groups;
   const styles = {
     '--pile-cols-roomy': Math.min(PILE_COLUMNS.roomy, total),
-    '--pile-rows-roomy': Math.ceil(total / PILE_COLUMNS.roomy),
+    '--pile-rows-roomy': Math.ceil(piled / PILE_COLUMNS.roomy),
     '--pile-cols-short': Math.min(PILE_COLUMNS.short, total),
-    '--pile-rows-short': Math.ceil(total / PILE_COLUMNS.short),
+    '--pile-rows-short': Math.ceil(piled / PILE_COLUMNS.short),
     '--groups': groups,
     '--plate-cols-roomy': PLATE_COLUMNS,
     '--plate-rows-roomy': Math.ceil(answer / PLATE_COLUMNS),
@@ -125,7 +127,7 @@ export default function ShareItOutActivity({ level, kit }: ActivityProps<ShareLe
         {showThings && (
           <>
             <fieldset className='share-pile' aria-label={t(strings.things)}>
-              <div className='math-objects'>{things(total - shown * groups, level)}</div>
+              <div className='math-objects'>{things(piled, level)}</div>
             </fieldset>
             <ul className='share-plates'>
               {Array.from({ length: groups }, (_, index) => (
