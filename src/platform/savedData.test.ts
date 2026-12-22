@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import packageJson from '../../package.json' with { type: 'json' };
 import { createFileStore } from '../../electron/main/fileStore.ts';
 import { journalDocument } from '../core/curriculum/journal.ts';
 import type { DocumentName } from '../core/platform/names.ts';
@@ -13,11 +14,12 @@ import { loadDocument, type DocumentSpec } from '../core/storage/document.ts';
 import {
   activityStateDocument,
   appDocument,
+  playDocument,
   profilesDocument,
   progressDocument,
   settingsDocument,
 } from '../core/storage/schemas.ts';
-import { activityById } from '../registry/activities.ts';
+import { activityById, allActivityModules } from '../registry/activities.ts';
 
 const FIXTURES = path.join(import.meta.dirname, '../core/storage/fixtures');
 /** When the 0.4.0 folder's picture was deleted. A later clock would age it out. */
@@ -32,6 +34,7 @@ function specFor(name: DocumentName): DocumentSpec<unknown> {
   if (name === 'profiles') return profilesDocument;
   if (name.endsWith('/settings')) return settingsDocument;
   if (name.endsWith('/progress')) return progressDocument;
+  if (name.endsWith('/play')) return playDocument;
   const activity = name.split('/')[3] ?? '';
   if (activity === 'field-guide') return journalDocument;
   const state = activityById(activity)?.state;
@@ -66,6 +69,26 @@ async function install(version: string) {
 describe('saved data from earlier releases', () => {
   it('has a folder for every release so far', () => {
     expect(versions).toEqual(expect.arrayContaining(['0.1.0', '0.2.0', '0.3.0', '0.4.0']));
+  });
+
+  it('holds every kind of document in the folder of the version in package.json', async () => {
+    const { files } = await install(packageJson.version);
+    const saved = new Set(files.map((file) => file.replace(/^profile\/[^/]+\//, '')));
+    const withState = allActivityModules.flatMap(({ definition }) =>
+      definition.state === undefined ? [] : [definition.id],
+    );
+    expect(withState.length).toBeGreaterThan(0);
+    expect([...saved]).toEqual(
+      expect.arrayContaining([
+        'app.json',
+        'profiles.json',
+        'settings.json',
+        'progress.json',
+        'play.json',
+        'activity/field-guide.json',
+        ...withState.map((id) => `activity/${id}.json`),
+      ]),
+    );
   });
 
   describe.each(versions)('%s', (version) => {

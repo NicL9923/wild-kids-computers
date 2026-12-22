@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "state": {
+    "programs": {
+      "free:band-6-8": {
+        "blocks": [
+          {
+            "id": "b0",
+            "kind": "repeat",
+            "count": 6,
+            "body": [
+              {
+                "kind": "move",
+                "direction": "right",
+                "id": "b0.0"
+              }
+            ]
+          }
+        ],
+        "definitions": []
+      }
+    },
+    "walks": {
+      "free:band-3-5": {
+        "robot": {
+          "x": 3,
+          "y": 1,
+          "heading": 90,
+          "penDown": true,
+          "color": "blue"
+        },
+        "drawing": [
+          {
+            "from": {
+              "x": 1,
+              "y": 1
+            },
+            "to": {
+              "x": 3,
+              "y": 1
+            },
+            "color": "blue"
+          }
+        ]
+      }
+    }
+  }
+}
