@@ -28,6 +28,7 @@ import {
 } from './steps.ts';
 import { strings } from './strings.ts';
 import '../shell/shell.css';
+import { ScreenHeading } from '../../components/ui/ScreenHeading.tsx';
 
 const INSTRUCTION: Record<FirstLaunchStep, readonly SpokenHandle[]> = {
   animal: [strings.animalHeading],
@@ -51,10 +52,6 @@ type StepStatus =
   | { readonly kind: 'saving' }
   | { readonly kind: 'save-failed' }
   | { readonly kind: 'finishing' };
-
-function focusOnMount(element: HTMLElement | null): void {
-  element?.focus();
-}
 
 /**
  * First launch, for a parent and child together: an animal and a color, an optional name, the
@@ -152,9 +149,9 @@ export default function FirstLaunch() {
         <ReplayButton handles={INSTRUCTION[step]} />
         {/* A new heading per step takes focus as it appears, so keyboard and screen reader users
             begin each step at its question. */}
-        <h1 key={step} ref={focusOnMount} tabIndex={-1} className='wk-setup-heading'>
+        <ScreenHeading key={step} className='wk-setup-heading'>
           {t(INSTRUCTION[step][0] ?? strings.animalHeading)}
-        </h1>
+        </ScreenHeading>
       </header>
 
       <main className='wk-setup-body'>

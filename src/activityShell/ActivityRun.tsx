@@ -50,6 +50,7 @@ import { ACTIVITY_LOAD_DEADLINE_MS, BETWEEN_ROUNDS_MS, FEEDBACK_MARK_MS, IDLE_CH
 import { useScope } from './useScope.ts';
 import { WithActivityState } from './WithActivityState.tsx';
 import { ActivityNotOpened } from './ActivityNotOpened.tsx';
+import { ScreenHeading } from '../components/ui/ScreenHeading.tsx';
 
 type LoadedComponent = ComponentType<{ level: unknown; band: Band; kit: ActivityKit<unknown> }>;
 
@@ -364,7 +365,7 @@ function Frame({
         instruction={<InstructionControl instruction={player.instruction.shown} onReplay={player.replay} />}
         end={<MuteControl />}
       >
-        <h1 className='wk-visually-hidden'>{t(definition.title)}</h1>
+        <ScreenHeading className='wk-visually-hidden'>{t(definition.title)}</ScreenHeading>
         {/* While resting between rounds the stage takes no input, so a stray click counts for nothing. */}
         <div ref={attachStage} className='wk-activity-stage' inert={resting} data-resting={resting}>
           <Suspense fallback={<p className='wk-visually-hidden'>{t(strings.loading)}</p>}>{children}</Suspense>

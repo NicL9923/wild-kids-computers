@@ -3,6 +3,7 @@ import {
   findCoreImportEscapes,
   findHoverSpeech,
   findJsxAttributeLiterals,
+  findRawHeadings,
   findRouteLiterals,
   findViewportHeights,
   importSpecifiers,
@@ -192,6 +193,21 @@ describe('findHoverSpeech', () => {
 
 const viewportHeights = (path: string, text: string) => findViewportHeights([{ path, text }]).length;
 
+const rawHeadings = (path: string, text: string) => findRawHeadings([{ path, text }]).length;
+
+describe('findRawHeadings', () => {
+  it('flags a plain level 1 heading', () => {
+    expect(rawHeadings('src/x/X.tsx', "<h1 className='a'>x</h1>;")).toBe(1);
+    expect(rawHeadings('src/x/X.tsx', '<h1>x</h1>;')).toBe(1);
+  });
+
+  it('allows the screen heading, other levels, comments, tests, and the component itself', () => {
+    expect(rawHeadings('src/x/X.tsx', '<ScreenHeading>x</ScreenHeading>; <h2>y</h2>; // not <h1>')).toBe(0);
+    expect(rawHeadings('src/x/X.test.tsx', '<h1>x</h1>;')).toBe(0);
+    expect(rawHeadings('src/components/ui/ScreenHeading.tsx', '<h1 {...props} />;')).toBe(0);
+  });
+});
+
 describe('findViewportHeights', () => {
   it.each(['100dvh', '100vh', '100svh', 'calc(100lvh - 4px)'])('flags a height of %s', (height) => {
     expect(viewportHeights('src/features/x/x.css', `.x { height: ${height}; }`)).toBe(1);
@@ -221,6 +237,10 @@ describe('the source tree', () => {
     const styles = readSourceTree(process.cwd(), 'src', /\.css$/);
     expect(styles.length).toBeGreaterThan(0);
     expect(findViewportHeights(styles)).toEqual([]);
+  });
+
+  it('gives every screen a heading that takes focus', () => {
+    expect(findRawHeadings(files)).toEqual([]);
   });
 
   it('has no user-facing JSX attribute literals', () => {

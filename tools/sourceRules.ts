@@ -305,6 +305,21 @@ export function findRouteLiterals(files: readonly SourceFile[]): Finding[] {
 }
 
 /**
+ * A plain `<h1>` takes no focus on arrival, so a keyboard or screen reader would start on the
+ * page. Screens use ScreenHeading, which is the only place the element is written.
+ */
+export function findRawHeadings(files: readonly SourceFile[]): Finding[] {
+  return files
+    .filter((file) => !file.path.endsWith('src/components/ui/ScreenHeading.tsx') && !/\.test\.tsx?$/.test(file.path))
+    .flatMap((file) =>
+      [...withoutComments(file.text).matchAll(/<h1[\s>]/g)].map(() => ({
+        path: file.path,
+        detail: '<h1>: use ScreenHeading from src/components/ui/ScreenHeading.tsx',
+      })),
+    );
+}
+
+/**
  * Full-screen heights that ignore the caption strip. A screen sized to the window would sit under
  * the captions, so stylesheets use --wk-screen-height, which tokens.css alone works out.
  */

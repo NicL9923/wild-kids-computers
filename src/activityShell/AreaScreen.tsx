@@ -8,12 +8,14 @@ import { Screen } from '../components/ui/Screen.tsx';
 import { Tile } from '../components/ui/Tile.tsx';
 import { activitiesFor } from '../registry/activities.ts';
 import { activityIconUrl } from './activityIcon.ts';
+import { lastTile, rememberTile } from './lastTile.ts';
 import './activityShell.css';
 import { HOME_PATH, START_PATH } from '../app/paths.ts';
 import { ACTIVITY_PATH } from './paths.ts';
 import { ExitControl, InstructionControl, MuteControl } from './ShellControls.tsx';
 import { strings } from './strings.ts';
 import { useSpokenLabel } from './useSpokenLabel.ts';
+import { ScreenHeading } from '../components/ui/ScreenHeading.tsx';
 
 /**
  * `/area/$areaId`: the activities of one area that serve the active profile's band, as big
@@ -55,12 +57,12 @@ function Area({ area }: { area: AreaId }) {
         }
         end={<MuteControl />}
       >
-        <h1 className='wk-area-title wk-reading-text'>{t(strings[area])}</h1>
+        <ScreenHeading className='wk-area-title wk-reading-text'>{t(strings[area])}</ScreenHeading>
         {activities.length > 0 && (
           <ul className='wk-choice-grid'>
             {activities.map((activity) => (
               <li key={activity.id}>
-                <ActivityTile activity={activity} />
+                <ActivityTile area={area} activity={activity} />
               </li>
             ))}
           </ul>
@@ -70,7 +72,12 @@ function Area({ area }: { area: AreaId }) {
   );
 }
 
-function ActivityTile({ activity }: { activity: ActivityDefinition }) {
+// Runs after the heading takes focus, being later on the screen.
+function focusTile(tile: HTMLButtonElement | null): void {
+  tile?.focus();
+}
+
+function ActivityTile({ area, activity }: { area: AreaId; activity: ActivityDefinition }) {
   const navigate = useNavigate();
   const spoken = useSpokenLabel(activity.title);
   return (
@@ -78,7 +85,11 @@ function ActivityTile({ activity }: { activity: ActivityDefinition }) {
       picture={activityIconUrl(activity.icon)}
       label={t(activity.title)}
       data-activity-tile={activity.id}
-      onClick={() => void navigate({ to: ACTIVITY_PATH(activity.id) })}
+      ref={lastTile(area) === activity.id ? focusTile : undefined}
+      onClick={() => {
+        rememberTile(area, activity.id);
+        void navigate({ to: ACTIVITY_PATH(activity.id) });
+      }}
       {...spoken}
     />
   );

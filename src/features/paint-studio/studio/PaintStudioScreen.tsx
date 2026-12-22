@@ -68,6 +68,7 @@ import {
 import { SurfaceImage } from './SurfaceImage.tsx';
 import { SESSION_CHECK_MS } from './timing.ts';
 import { unflattenUnderMask } from './unflatten.ts';
+import { ScreenHeading } from '../../../components/ui/ScreenHeading.tsx';
 
 /** How long painting must pause before the picture saves itself. */
 const AUTOSAVE_DELAY_MS = 1500;
@@ -1111,7 +1112,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
           </>
         }
       >
-        <h1 className='wk-paint-sr-only'>{t(strings.title)}</h1>
+        <ScreenHeading className='wk-paint-sr-only'>{t(strings.title)}</ScreenHeading>
         <div className='wk-paint-studio'>
           <div className='wk-paint-tools' role='toolbar' aria-orientation='vertical' aria-label={t(strings.tools)}>
             {tools.map((id) => (

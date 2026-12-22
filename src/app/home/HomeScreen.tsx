@@ -1,9 +1,10 @@
+import { forgetTiles } from '../../activityShell/lastTile.ts';
 import { BookOpen } from 'lucide-react';
 import { Button } from '../../components/ui/Button.tsx';
 import { GUIDE_PATH } from '../../features/field-guide/paths.ts';
 import { strings as guide } from '../../features/field-guide/strings.ts';
 import { Navigate, useNavigate } from '@tanstack/react-router';
-import { useRef, type FocusEvent, type PointerEvent } from 'react';
+import { useEffect, useRef, type FocusEvent, type PointerEvent } from 'react';
 import { useAudio, useMute } from '../../audio/AudioProvider.tsx';
 import { Avatar } from '../../components/ui/Avatar.tsx';
 import { HomeMap, type HomeMapPlace } from '../../components/ui/HomeMap.tsx';
@@ -18,6 +19,7 @@ import { ReplayButton, useSpeakOnShow } from '../shell/Instruction.tsx';
 import { strings as shellStrings } from '../shell/strings.ts';
 import { strings } from './strings.ts';
 import '../shell/shell.css';
+import { ScreenHeading } from '../../components/ui/ScreenHeading.tsx';
 
 const INSTRUCTION = [strings.instruction];
 
@@ -34,6 +36,7 @@ export default function HomeScreen() {
 }
 
 function Meadow() {
+  useEffect(forgetTiles, []);
   const navigate = useNavigate();
   const audio = useAudio();
   const [muted, toggleMute] = useMute();
@@ -84,7 +87,7 @@ function Meadow() {
 
   return (
     <div className='wk-home'>
-      <h1 className='wk-visually-hidden'>{t(strings.title)}</h1>
+      <ScreenHeading className='wk-visually-hidden'>{t(strings.title)}</ScreenHeading>
       {/* The top bar comes first so Tab reaches it first, as the eye does; CSS lays it over the map. */}
       <header className='wk-screen-bar wk-home-bar'>
         <div className='wk-screen-slot' data-slot='exit'>

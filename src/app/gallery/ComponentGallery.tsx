@@ -27,6 +27,7 @@ import { t } from '../../core/strings/defineStrings.ts';
 import { DEFAULT_THEME, ThemeRoot } from '../theme/ThemeRoot.tsx';
 import { strings } from './strings.ts';
 import { GALLERY_VIEWS, parseGallerySearch, type GalleryView } from './galleryViews.ts';
+import { ScreenHeading } from '../../components/ui/ScreenHeading.tsx';
 
 const place = (id: HomePlaceId): HomeMapPlace => ({ label: t(strings[`place-${id}`]), onSelect: () => {} });
 
@@ -55,9 +56,9 @@ function GalleryPage({ band, view }: { band: Band; view: GalleryView }) {
   if (view === 'map') {
     return (
       <main className='h-dvh'>
-        <h1>
+        <ScreenHeading>
           <VisuallyHidden>{t(strings.homeMap)}</VisuallyHidden>
-        </h1>
+        </ScreenHeading>
         <HomeMap label={t(strings.meadow)} places={PLACES} />
       </main>
     );
@@ -85,7 +86,7 @@ function GalleryPage({ band, view }: { band: Band; view: GalleryView }) {
       end={<MuteDemo />}
     >
       <div className='mx-auto flex max-w-[1400px] flex-col gap-section'>
-        <h1 className='m-0 text-display'>{t(strings.title)}</h1>
+        <ScreenHeading className='m-0 text-display'>{t(strings.title)}</ScreenHeading>
         <div className='flex flex-wrap gap-container'>
           <SegmentedChoice
             label={t(strings.bandQuestion)}

@@ -13,6 +13,7 @@ import { Button } from '../components/ui/Button.tsx';
 import { BANDS, type Band } from '../core/bands.ts';
 import { t } from '../core/strings/defineStrings.ts';
 import { strings } from '../features/field-guide/strings.ts';
+import { ScreenHeading } from '../components/ui/ScreenHeading.tsx';
 
 const pick = [strings.people];
 const help = [strings.trouble];
@@ -66,7 +67,7 @@ export function Players() {
               <ArrowLeft />
             </Button>
           )}
-          <h1>{t(strings.title)}</h1>
+          <ScreenHeading>{t(strings.title)}</ScreenHeading>
           <Button aria-label={t(strings.listen)} onClick={() => void voice.speakSequence(handles)}>
             <RotateCcw />
           </Button>

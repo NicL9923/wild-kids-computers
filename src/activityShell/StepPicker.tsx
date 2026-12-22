@@ -9,6 +9,7 @@ import { AREA_PATH } from './paths.ts';
 import { ExitControl, InstructionControl, MuteControl } from './ShellControls.tsx';
 import { strings } from './strings.ts';
 import { useSpokenLabel } from './useSpokenLabel.ts';
+import { ScreenHeading } from '../components/ui/ScreenHeading.tsx';
 
 /**
  * The step picker of a sequence activity. It shows every step the child has reached, numbered
@@ -39,7 +40,7 @@ export function StepPicker({
         }
         end={<MuteControl />}
       >
-        <h1 className='wk-visually-hidden'>{t(definition.title)}</h1>
+        <ScreenHeading className='wk-visually-hidden'>{t(definition.title)}</ScreenHeading>
         <ul className='wk-choice-grid'>
           {steps.map((step, index) => (
             <li key={step.id}>

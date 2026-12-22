@@ -114,6 +114,11 @@
     outline-offset: var(--wk-focus-offset);
   }
 
+  /* Focused on arrival so a keyboard starts there. It is not a control, so it shows no ring. */
+  [data-screen-heading]:focus {
+    outline: none;
+  }
+
   img,
   svg {
     -webkit-user-drag: none;

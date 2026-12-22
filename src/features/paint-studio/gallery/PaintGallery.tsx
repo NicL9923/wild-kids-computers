@@ -21,6 +21,7 @@ import { EmojiPicture } from '../studio/controls.tsx';
 import { PictureThumbnail } from './PictureThumbnail.tsx';
 import { TrashUndo, type TrashOffer } from './trashUndo.ts';
 import '../paintStudio.css';
+import { ScreenHeading } from '../../../components/ui/ScreenHeading.tsx';
 
 const UNDO_DELETE_MS = 12_000;
 
@@ -241,10 +242,10 @@ function GalleryScreen() {
           />
         }
         instruction={
-          <h1 className='wk-paint-gallery-title'>
+          <ScreenHeading className='wk-paint-gallery-title'>
             <EmojiPicture id='picture' />
             <span className='wk-reading-text'>{t(strings.galleryTitle)}</span>
-          </h1>
+          </ScreenHeading>
         }
         end={
           <IconButton

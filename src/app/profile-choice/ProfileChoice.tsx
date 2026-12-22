@@ -16,6 +16,7 @@ import { strings as shellStrings } from '../shell/strings.ts';
 import { strings as startStrings } from '../start/strings.ts';
 import { strings } from './strings.ts';
 import '../shell/shell.css';
+import { ScreenHeading } from '../../components/ui/ScreenHeading.tsx';
 
 const QUESTION = [strings.heading];
 const NOT_OPENED = [startStrings.unavailable, strings.heading];
@@ -59,7 +60,7 @@ export default function ProfileChoice() {
       </div>
       <header className='wk-choose-head'>
         <ReplayButton handles={instruction} />
-        <h1 className='wk-choose-heading'>{t(strings.heading)}</h1>
+        <ScreenHeading className='wk-choose-heading'>{t(strings.heading)}</ScreenHeading>
       </header>
       {notOpened !== null && <p className='wk-choose-problem'>{t(startStrings.unavailable)}</p>}
       <ul className='wk-choose-list'>

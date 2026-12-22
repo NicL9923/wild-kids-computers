@@ -31,6 +31,7 @@ import { ParentNotes } from './ParentNotes.tsx';
 import { strings } from './strings.ts';
 import { useSpeakControl } from './useSpeakControl.ts';
 import './guide.css';
+import { ScreenHeading } from '../../components/ui/ScreenHeading.tsx';
 
 type View =
   | { kind: 'shelf' }
@@ -89,7 +90,6 @@ export function FieldGuide({ profile, exit, closeIfLimitReached }: Props) {
     [view, loaded, unreadable],
   );
   useSpeakOnShow(handles);
-  const focusTitle = useCallback((node: HTMLHeadingElement | null) => node?.focus(), []);
   const go = (next: View) => {
     if (closeIfLimitReached?.()) return;
     setRetry(false);
@@ -270,9 +270,7 @@ export function FieldGuide({ profile, exit, closeIfLimitReached }: Props) {
           <Button aria-label={t(strings.back)} {...sayControl(strings.back)} onClick={back}>
             <ArrowLeft />
           </Button>
-          <h1 tabIndex={-1} ref={focusTitle}>
-            {t(headingLabel)}
-          </h1>
+          <ScreenHeading key={`${view.kind} ${headingLabel.id}`}>{t(headingLabel)}</ScreenHeading>
           {view.kind === 'shelf' && (
             <Button aria-label={t(strings.parents)} {...sayControl(strings.parents)} onClick={() => void ask()}>
               <Users />
