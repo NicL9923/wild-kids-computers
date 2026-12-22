@@ -8,6 +8,7 @@ import { runProgram } from '../../src/features/robot-painter/engine/interpreter.
 import { draft as d, type BlockDraft } from '../../src/features/robot-painter/engine/program.ts';
 import { buildProgram } from '../../src/features/robot-painter/engine/validate.ts';
 import { strings } from '../../src/features/robot-painter/strings.ts';
+import { stepPause } from '../../src/features/robot-painter/timing.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import { BETWEEN_ROUNDS_MS, IDLE_CHECK_MS } from '../../src/activityShell/timing.ts';
 import { strings as closingStrings } from '../../src/app/closing/strings.ts';
@@ -176,8 +177,16 @@ test.describe('the session length', () => {
     await page.locator('[data-control="go"]').click();
     await expect(page.locator('.rp-paper')).toHaveAttribute('data-lines', '2');
     await expect(closing).toBeHidden();
-    // The run plays to its end, the drawing stays a moment, and then the closing screen comes.
-    await playRun(page, buildProgram(blocks), mode.world, band);
+    // Step exactly the rest of the run: "one step" took the first step, "go" shows the second at
+    // once, and each later step, the end among them, comes after a pause.
+    const program = buildProgram(blocks);
+    const { steps } = runProgram(program, mode.world);
+    for (let step = 1; step < steps; step++) await kitTime(page).advance(stepPause(steps, band));
+    // The run's hold lets go after the screen shows the end, at a time the test does not control.
+    // The stage resting says the shell has started its pause, so the clock can step through it.
+    await expect(page.locator('.wk-activity-stage')).toHaveAttribute('data-resting', 'true');
+    await expect(closing).toBeHidden();
+    await kitTime(page).advance(BETWEEN_ROUNDS_MS);
     await expect(closing).toBeVisible();
   });
 });

@@ -1,10 +1,22 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createRandom } from '../../core/activityKit/random.ts';
 import { hashParentPin } from '../../core/storage/parentPin.ts';
 import { strings as parentCornerStrings } from '../parent-corner/strings.ts';
 import { renderShell, savedProfiles, wordGateAnswer } from '../testing/shellHarness.tsx';
 import { strings } from './strings.ts';
+
+// The gate draws its digits from the platform's random source. Seeded, so that a test which
+// expects new digits cannot meet the same three twice by chance.
+beforeEach(() => {
+  const random = createRandom(20_261_222);
+  vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation((array) => {
+    const bytes = new Uint8Array(array.buffer, array.byteOffset, array.byteLength);
+    for (let i = 0; i < bytes.length; i++) bytes[i] = random.int(0, 255);
+    return array;
+  });
+});
 
 afterEach(cleanup);
 
@@ -131,10 +143,6 @@ describe('PIN gate', () => {
 });
 
 describe('a PIN record the gate cannot use', () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
   it('sets a corrupt record aside and asks for the words, so the adult can still quit', async () => {
     // Once accepted by the schema, this record made the PIN check throw and the gate hang.
     const parentPin = { algorithm: 'PBKDF2-SHA256', iterations: 100_000, salt: 'a', hash: 'a' } as const;
