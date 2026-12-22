@@ -12,7 +12,7 @@ import { z } from 'zod';
 
 const root = path.resolve(import.meta.dirname, '..', '..');
 const bundle = path.join(root, 'dist', 'touch');
-export const ORIGIN = 'http://127.0.0.1:4173';
+const ORIGIN = 'http://127.0.0.1:4173';
 
 /** View sizes in points: what is left inside the safe area, and the device's screen. */
 export const DEVICES = {
