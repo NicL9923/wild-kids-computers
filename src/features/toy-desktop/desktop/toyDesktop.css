@@ -549,7 +549,7 @@
 .td-window[data-app='notepad'] {
   /* Its text wraps, so it needs height more than width, and grows little over a neighbor. */
   --td-need-w: calc(var(--wk-text-body) * 7);
-  --td-need-h: calc(var(--td-control) + var(--wk-text-body) * 8);
+  --td-need-h: calc(var(--td-control) + var(--wk-text-body) * 6);
 }
 
 .td-window[data-app='file-explorer'] {
@@ -578,7 +578,8 @@
 
 .td-window[data-app='music-box'] {
   --td-need-w: calc(var(--td-control) * 9.5);
-  --td-need-h: calc(var(--td-control) * 7.5);
+  /* The top rows show and the rest scrolls, so a note can sit above it. */
+  --td-need-h: calc(var(--td-control) * 5.5);
 }
 
 .td-window[data-focused='true'] {
@@ -1659,6 +1660,15 @@ button.td-resize[data-carry-item] {
  * most of its bezel, and the bars lose their padding. Targets and text keep their size.
  */
 @media (max-height: 45rem) {
+  /* On a short screen stacked windows keep to their own places, and scroll instead. */
+  .td-window[data-app='notepad'] {
+    --td-need-h: calc(var(--td-control) + var(--wk-text-body) * 4);
+  }
+
+  .td-window[data-app='music-box'] {
+    --td-need-h: calc(var(--td-control) * 4);
+  }
+
   .td-monitor {
     --td-bezel-width: var(--wk-space-unit);
   }

@@ -127,3 +127,25 @@ test.describe('with the largest text on a small screen', () => {
     });
   }
 });
+
+// The note sits above the music box. Neither may grow over the other's title bar, or the child
+// cannot bring that window forward without changing what is in it.
+for (const viewport of [
+  { width: 1180, height: 820 },
+  { width: 1280, height: 800 },
+  { width: 1024, height: 640 },
+]) {
+  test(`both windows of undo-and-redo can be reached at ${String(viewport.width)} wide`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await openLesson(page, { activity: 'undo-and-redo', band: 'band-6-8', seed: 7, difficulty: 3 });
+    for (const app of ['notepad', 'music-box']) {
+      const title = page.locator(`[data-window][data-app="${app}"] .td-title-bar`);
+      const covered = await title.evaluate((bar) => {
+        const found = bar.getBoundingClientRect();
+        const top = document.elementFromPoint(found.x + found.width / 2, found.y + found.height / 2);
+        return !bar.contains(top);
+      });
+      expect(covered, app).toBe(false);
+    }
+  });
+}
