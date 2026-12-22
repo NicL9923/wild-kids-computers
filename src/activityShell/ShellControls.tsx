@@ -1,5 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useMute } from '../audio/AudioProvider.tsx';
+import { joinSpoken } from '../core/strings/joinSpoken.ts';
 import { t, type SpokenHandle, type StringHandle } from '../core/strings/defineStrings.ts';
 import { IconButton } from '../components/ui/IconButton.tsx';
 import { InterfaceIcon } from '../components/ui/InterfaceIcon.tsx';
@@ -53,7 +54,7 @@ export function InstructionControl({
         onClick={onReplay}
       />
       <p className='wk-instruction-text wk-reading-text' aria-live='polite'>
-        {instruction.map((handle) => t(handle)).join(' ')}
+        {joinSpoken(instruction.map((handle) => t(handle)))}
       </p>
     </div>
   );
