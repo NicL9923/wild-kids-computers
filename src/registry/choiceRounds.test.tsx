@@ -64,6 +64,9 @@ function playRound(Game: Game, level: unknown, setting: Setting): number | null 
     const button = buttons(container)[index];
     if (button !== undefined && !button.disabled) fireEvent.click(button);
   }
+  // Some activities leave the child to move on, such as after reading why.
+  const next = container.querySelector<HTMLButtonElement>('[data-action="next"]');
+  if (next !== null) fireEvent.click(next);
   act(() => fake.scheduler.advance(60_000));
   const done = fake.calls.find((call) => call.call === 'round-complete');
   expect(done?.outcome, `${JSON.stringify(setting)} told the model its count`).toEqual({ choices: offered });

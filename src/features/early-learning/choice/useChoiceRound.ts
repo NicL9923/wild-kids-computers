@@ -23,6 +23,11 @@ export interface ChoiceRoundOptions<K> {
    * Empty when seeing the answer is all there is to it.
    */
   readonly explain: readonly ExplainStep[];
+  /**
+   * The child says when the round ends, such as after reading why the answer is right. The
+   * activity then calls `kit.roundComplete` itself, with the same `choices`.
+   */
+  readonly childMovesOn?: boolean;
 }
 
 /** What every choice button carries, whatever it shows. Spread it on the button. */
@@ -65,7 +70,7 @@ export function useChoiceRound<K>(kit: RoundKit, options: ChoiceRoundOptions<K>)
       setExplaining(null);
       kit.feedback.correct({ at: element });
       void kit.speakSequence(options.onRight);
-      kit.scope.setTimeout(() => kit.roundComplete({ choices }), ANSWER_PAUSE_MS);
+      if (options.childMovesOn !== true) kit.scope.setTimeout(() => kit.roundComplete({ choices }), ANSWER_PAUSE_MS);
       return;
     }
     const next = new Set(tried).add(choice);

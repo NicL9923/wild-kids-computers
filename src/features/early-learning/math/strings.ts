@@ -11,6 +11,7 @@ export const strings = defineStrings('early-math', {
   plus: { text: '+', speech: 'plus' },
   minus: { text: '−', speech: 'take away' },
   times: { text: '×', speech: 'times' },
+  dividedBy: { text: '÷', speech: 'divided by' },
   equals: { text: '=', speech: 'equals' },
   unknown: { text: '?', silent: 'decorative' },
   missing: { text: 'The missing number', silent: 'decorative' },
