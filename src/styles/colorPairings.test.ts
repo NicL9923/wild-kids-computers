@@ -115,9 +115,11 @@ describe('fills', () => {
     const inked = new Set(COLOR_PAIRINGS.filter((p) => p.use === 'text').map((p) => p.background));
     const fills = new Set(
       styleRules.flatMap(({ body }) =>
-        [...body.matchAll(/(?:^|[;\s])(?:background(?:-color)?|--wk-button-fill(?:-hover)?):\s*var\((--wk-color-[\w-]+)\)/g)].map(
-          (match) => match[1] ?? '',
-        ),
+        [
+          ...body.matchAll(
+            /(?:^|[;\s])(?:background(?:-color)?|--wk-button-fill(?:-hover)?):\s*var\((--wk-color-[\w-]+)\)/g,
+          ),
+        ].map((match) => match[1] ?? ''),
       ),
     );
     expect(fills.size).toBeGreaterThan(6);
@@ -133,7 +135,8 @@ describe('fills', () => {
         new RegExp(`--wk-button-${property}:\\s*var\\((--wk-color-[\\w-]+)\\)`).exec(body)?.[1];
       const ink = token('ink');
       const fills = [token('fill'), token('fill-hover')];
-      if (ink === undefined || fills.includes(undefined)) return [`${where} must set fill, fill-hover, and ink together`];
+      if (ink === undefined || fills.includes(undefined))
+        return [`${where} must set fill, fill-hover, and ink together`];
       return fills.flatMap((fill = '') =>
         BANDS.filter((band) => contrastRatio(valueOf(band, ink), valueOf(band, fill)) < MINIMUM_CONTRAST.text).map(
           (band) => `${where}: ${ink} on ${fill} in ${band}`,
@@ -161,5 +164,19 @@ describe('contrastRatio', () => {
 
   it.each(['#fff', 'red', 'rgb(0 0 0)', '#12345g', ''])('rejects %j, which is not a six-digit hex color', (value) => {
     expect(() => relativeLuminance(value)).toThrow(/Not a six-digit hex color/);
+  });
+});
+
+describe('the replay picture', () => {
+  // It sits on a primary button. A blue bubble there had only its outline to show it, at 2.2 to 1.
+  it('stands out on its primary button, and its arrow stands out on the bubble, in every band', () => {
+    const svg = readFileSync(new URL('../../assets/art/interface/replay.svg', import.meta.url), 'utf8');
+    const bubble = /<path[^>]*\sfill="(#[0-9a-f]{6})"/i.exec(svg)?.[1] ?? '';
+    const arrows = [...svg.matchAll(/<path[^>]*fill="none"[^>]*stroke="(#[0-9a-f]{6})"/gi)].map((m) => m[1] ?? '');
+    expect(arrows.length).toBeGreaterThan(0);
+    for (const band of BANDS) {
+      expect(contrastRatio(bubble, valueOf(band, '--wk-color-primary')), band).toBeGreaterThanOrEqual(3);
+    }
+    for (const arrow of arrows) expect(contrastRatio(arrow, bubble)).toBeGreaterThanOrEqual(3);
   });
 });
