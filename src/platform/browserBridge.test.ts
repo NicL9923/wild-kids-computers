@@ -69,6 +69,7 @@ function createFakeWindow(
       print,
       close: vi.fn<() => void>(),
       setTimeout: window.setTimeout.bind(window),
+      addEventListener: () => undefined,
     },
   ]);
 

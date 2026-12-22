@@ -15,6 +15,8 @@ export interface PlatformBridge {
   window: WindowControl;
   output: PictureOutput;
   backup: BackupFiles;
+  /** The local support log, for an adult to copy. It holds no names and no pictures. */
+  support: { details(): Promise<string> };
 }
 
 export type OsFamily = 'mac' | 'windows' | 'linux';

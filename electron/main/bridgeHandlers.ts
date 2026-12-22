@@ -21,7 +21,10 @@ export type BridgeImplementation = Omit<PlatformBridge, 'window'> & {
   window: Omit<PlatformBridge['window'], 'onCloseRequest' | 'onMenuCommand'>;
 };
 
-type Handler = (bridge: BridgeImplementation, args: unknown[]) => Promise<IpcResult<unknown>>;
+/** Hears of every failed call, with the error as it was thrown. */
+type FailureReport = (method: BridgeMethod, error: unknown) => void;
+
+type Handler = (bridge: BridgeImplementation, args: unknown[], report: FailureReport) => Promise<IpcResult<unknown>>;
 
 /**
  * Pairs a method's argument schema with its call, so the call only ever sees arguments that
@@ -32,14 +35,17 @@ function handler<A extends z.ZodTuple>(
   schema: A,
   call: (bridge: BridgeImplementation, args: z.infer<A>) => Promise<unknown>,
 ): Handler {
-  return async (bridge, args) => {
+  return async (bridge, args, report) => {
     const parsed = schema.safeParse(args);
     if (!parsed.success) {
-      return { ok: false, code: 'invalid-argument', message: `${name}: ${describeIssues(parsed.error)}` };
+      const message = `${name}: ${describeIssues(parsed.error)}`;
+      report(name, new BridgeError('invalid-argument', message));
+      return { ok: false, code: 'invalid-argument', message };
     }
     try {
       return { ok: true, value: await call(bridge, parsed.data) };
     } catch (error) {
+      report(name, error);
       if (error instanceof BridgeError) return { ok: false, code: error.code, message: error.message };
       if (STORAGE_FULL_CODES.has(errorCode(error))) {
         return { ok: false, code: 'storage-full', message: `${name} ran out of storage space.` };
@@ -133,6 +139,7 @@ const HANDLERS: Record<BridgeMethod, Handler> = {
     bridge.backup.save(bytes, fileStem),
   ),
   'backup.open': handler('backup.open', z.tuple([]), (bridge) => bridge.backup.open()),
+  'support.details': handler('support.details', z.tuple([]), (bridge) => bridge.support.details()),
   'output.printPicture': handler('output.printPicture', z.tuple([bytesSchema]), (bridge, [png]) =>
     bridge.output.printPicture(png),
   ),
@@ -150,11 +157,12 @@ export function handleBridgeCall(
   bridge: BridgeImplementation,
   method: string,
   args: unknown[],
+  report: FailureReport = () => undefined,
 ): Promise<IpcResult<unknown>> {
   if (!isBridgeMethod(method)) {
     return Promise.resolve({ ok: false, code: 'invalid-argument', message: `Unknown method ${method}.` });
   }
-  return HANDLERS[method](bridge, args);
+  return HANDLERS[method](bridge, args, report);
 }
 
 export interface SenderFacts {

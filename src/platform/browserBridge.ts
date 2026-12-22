@@ -38,6 +38,7 @@ import {
   requireSavePictureInput,
 } from '../core/platform/validation.ts';
 import { MAX_BACKUP_BYTES } from '../core/platform/limits.ts';
+import { createSupportLog, recordFailures, systemLabel } from '../core/platform/supportLog.ts';
 import { datedFileStem } from '../core/storage/backup.ts';
 import { writeZip } from '../core/storage/zip.ts';
 
@@ -49,6 +50,7 @@ const LEGACY_PICTURES = 'pictures';
 const PICTURE_META = 'pictureMeta';
 const PICTURE_BLOBS = 'pictureBlobs';
 const BY_PROFILE = 'byProfile';
+const SUPPORT_LOG_KEY = 'wkc-support-log';
 
 interface DocumentRecord {
   text: string;
@@ -225,6 +227,11 @@ function osFamilyFromPlatform(platform: string): OsFamily {
   return 'linux';
 }
 
+/** The system version an iPhone, iPad, or Android browser reports. Others report none worth keeping. */
+function systemVersion(userAgent: string | undefined): string {
+  return /(?:OS|Android) (\d+(?:[._]\d+)*)/.exec(userAgent ?? '')?.[1] ?? '';
+}
+
 function toSummary(record: PictureMetaRecord): PictureSummary {
   const summary: PictureSummary = { id: record.id, updatedAt: record.updatedAt };
   if (record.deletionId !== undefined) summary.deletionId = record.deletionId;
@@ -269,6 +276,19 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
   const maxDeletedBytes = options.maxDeletedBytes ?? MAX_RECENTLY_DELETED_BYTES;
   /** Gallery pictures read in full since their last save, as `<profile>/<id>`. */
   const opened = new Set<string>();
+  const log = createSupportLog({
+    store: {
+      read: () => page.localStorage.getItem(SUPPORT_LOG_KEY) ?? '',
+      write: (text) => page.localStorage.setItem(SUPPORT_LOG_KEY, text),
+    },
+    appVersion: options.appVersion,
+    system: systemLabel(osFamilyFromPlatform(page.navigator.platform), systemVersion(page.navigator.userAgent)),
+    now,
+  });
+  log.record({ event: 'started' });
+  // Only that something failed. An error's message could quote what a child typed.
+  page.addEventListener('error', () => log.record({ event: 'page-error' }));
+  page.addEventListener('unhandledrejection', () => log.record({ event: 'page-error' }));
 
   function clearDatabase(expected?: Promise<IDBDatabase>): void {
     if (expected === undefined || database === expected) database = undefined;
@@ -421,7 +441,7 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
     page.setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
 
-  return {
+  const bridge: PlatformBridge = {
     info: async () => ({
       os: osFamilyFromPlatform(page.navigator.platform),
       appVersion: options.appVersion,
@@ -460,7 +480,10 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
           key,
           version === undefined ? 'corrupt' : `newer-v${version}`,
         );
-        if (moved) await done(tx);
+        if (moved) {
+          await done(tx);
+          log.record({ event: 'data-set-aside', document: key, newerVersion: version });
+        }
         return moved;
       },
 
@@ -801,5 +824,7 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
         });
       },
     },
+    support: { details: async () => log.details() },
   };
+  return recordFailures(bridge, log);
 }

@@ -30,7 +30,7 @@ function browserStore() {
   stubFakeKeyRange();
   const window: Window = Reflect.apply(Object.assign, undefined, [
     {},
-    { navigator: { platform: 'iPad' }, crypto: globalThis.crypto },
+    { navigator: { platform: 'iPad' }, crypto: globalThis.crypto, addEventListener: () => undefined },
   ]);
   return createBrowserBridge({ indexedDB: createFakeIdb().factory, window, appVersion: '0.4.0' });
 }

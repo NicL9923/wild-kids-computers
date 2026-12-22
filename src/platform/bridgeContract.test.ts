@@ -102,6 +102,7 @@ async function openElectronStack(options: { maxDeletedBytes?: number } = {}): Pr
       printPicture: async () => 'printed',
     },
     backup: { save: async () => 'saved', open: async () => null },
+    support: { details: async () => '' },
   };
 
   return {
@@ -138,7 +139,7 @@ async function openBrowserStack(options: { maxDeletedBytes?: number } = {}): Pro
   let clock = START;
   const window: Window = Reflect.apply(Object.assign, undefined, [
     {},
-    { navigator: { platform: 'Linux x86_64' }, crypto: globalThis.crypto },
+    { navigator: { platform: 'Linux x86_64' }, crypto: globalThis.crypto, addEventListener: () => undefined },
   ]);
   return {
     bridge: createBrowserBridge({

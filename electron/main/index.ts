@@ -16,6 +16,8 @@ import {
   CLOSE_REQUEST_CHANNEL,
   MENU_COMMAND_CHANNEL,
 } from '../../src/core/platform/ipc.ts';
+import { createSupportLog, recordBridgeFailure, systemLabel } from '../../src/core/platform/supportLog.ts';
+import { fileLogStore } from './appLog.ts';
 import { appMenuTemplate } from './appMenu.ts';
 import { KeyedQueue } from './atomicWrite.ts';
 import { handleBridgeCall, isTrustedSender, originOf, type BridgeImplementation } from './bridgeHandlers.ts';
@@ -60,6 +62,14 @@ const isPrimaryInstance = sandboxOff === null && claimSingleInstance(app, () => 
 if (!isPrimaryInstance && sandboxOff === null) app.exit(0);
 
 const os = osFamily(process.platform);
+const supportLog = createSupportLog({
+  store: fileLogStore(path.join(app.getPath('userData'), 'support.log')),
+  appVersion: app.getVersion(),
+  system: systemLabel(os, process.getSystemVersion()),
+  now: Date.now,
+});
+// Watches without handling, so Electron still reports the error as it always did.
+process.on('uncaughtExceptionMonitor', (error) => supportLog.record({ event: 'main-failed', error }));
 const startUrl = resolveStartUrl({
   isPackaged: app.isPackaged,
   devServerUrl: process.env.WKC_DEV_SERVER_URL,
@@ -123,13 +133,23 @@ function watchPage(window: BrowserWindow, control: { isClosing(): boolean; force
   });
   window.webContents.on('render-process-gone', (_event, details) => {
     console.error(`The page process is gone: ${details.reason}.`);
+    supportLog.record({ event: 'page-gone', reason: details.reason });
     recovery.failed();
   });
   window.webContents.on('did-fail-load', (_event, errorCode, _description, _url, isMainFrame) => {
     // -3 is a load that was replaced or cancelled, not one that failed.
-    if (isMainFrame && errorCode !== -3) recovery.failed();
+    if (!isMainFrame || errorCode === -3) return;
+    supportLog.record({ event: 'page-load-failed', netError: errorCode });
+    recovery.failed();
   });
-  window.on('unresponsive', () => recovery.frozen());
+  // Only that something failed. An error's message could quote what a child typed.
+  window.webContents.on('console-message', ({ level, message }) => {
+    if (level === 'error' && message.startsWith('Uncaught')) supportLog.record({ event: 'page-error' });
+  });
+  window.on('unresponsive', () => {
+    supportLog.record({ event: 'page-frozen' });
+    recovery.frozen();
+  });
   window.on('responsive', () => recovery.answering());
 }
 
@@ -138,6 +158,7 @@ const folder = () => resolvePicturesDir((name) => app.getPath(name));
 
 async function start(): Promise<void> {
   await app.whenReady();
+  supportLog.record({ event: 'started' });
   await hardenSession(sessionControls(session.defaultSession), networkPolicy);
   const printStore = createPrintStore();
   const activePrintWindows = new Set<BrowserWindow>();
@@ -189,7 +210,14 @@ async function start(): Promise<void> {
       isElectron: true,
       ...(testMode.info === undefined ? {} : { test: testMode.info }),
     }),
-    documents: store.documents,
+    documents: {
+      ...store.documents,
+      setAside: async (name, newerVersion) => {
+        const moved = await store.documents.setAside(name, newerVersion);
+        if (moved) supportLog.record({ event: 'data-set-aside', document: name, newerVersion });
+        return moved;
+      },
+    },
     pictures: store.pictures,
     window: {
       getState: async () => windowControl.getState(),
@@ -207,6 +235,7 @@ async function start(): Promise<void> {
       save: (bytes, fileStem) => outputQueue.run('output', () => saveBackup(window, bytes, fileStem, folder())),
       open: () => outputQueue.run('output', () => openBackup(window, folder())),
     },
+    support: { details: async () => supportLog.details() },
   };
 
   const trustedOrigin = originOf(startUrl);
@@ -222,7 +251,7 @@ async function start(): Promise<void> {
       if (!isTrustedSender(sender, trusted)) {
         return { ok: false, code: 'forbidden', message: 'The bridge answers only the app page.' };
       }
-      return handleBridgeCall(bridge, method, args);
+      return handleBridgeCall(bridge, method, args, (failed, error) => recordBridgeFailure(supportLog, failed, error));
     });
   }
 }
@@ -230,6 +259,7 @@ async function start(): Promise<void> {
 if (isPrimaryInstance) {
   void start().catch((error: unknown) => {
     console.error('Wild Kids - Computers failed to start.', error);
+    supportLog.record({ event: 'main-failed', error });
     if (app.isReady()) {
       dialog.showErrorBox('Wild Kids - Computers cannot start', error instanceof Error ? error.message : String(error));
     }

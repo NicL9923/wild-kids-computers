@@ -44,6 +44,7 @@ function fakeBridge(): { bridge: BridgeImplementation; calls: string[] } {
       printPicture: unexpected('output.printPicture'),
     },
     backup: { save: unexpected('backup.save'), open: unexpected('backup.open') },
+    support: { details: unexpected('support.details') },
   };
   return { bridge, calls };
 }

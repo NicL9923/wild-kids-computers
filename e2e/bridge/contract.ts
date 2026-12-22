@@ -149,6 +149,15 @@ export function defineBridgeContract(target: BridgeTarget): void {
       });
     });
 
+    test('support details name the app and what failed, never what the call carried', async () => {
+      unwrap(await call(page, 'documents.write', 'profiles', '{"version":1,"profiles":[{"name":"Zelda"}]}'));
+      expect(await call(page, 'pictures.list', 'Zelda Secretname', 'gallery')).toEqual(failure('invalid-argument'));
+      const details = unwrap(await call(page, 'support.details'));
+      expect(details).toContain(`Wild Kids - Computers ${packageVersion}, `);
+      expect(details).toContain('bridge-failed method=pictures.list code=invalid-argument');
+      expect(details).not.toContain('Zelda');
+    });
+
     test.describe('documents', () => {
       test('a document never written reads as null, and a write reads back', async () => {
         expect(await call(page, 'documents.read', 'profile/p1/settings')).toEqual({ ok: true, value: null });
