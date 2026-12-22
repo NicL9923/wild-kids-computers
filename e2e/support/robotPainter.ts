@@ -12,6 +12,7 @@ import type { ValidProgram } from '../../src/features/robot-painter/engine/valid
 import { stepPause } from '../../src/features/robot-painter/timing.ts';
 import { goToActivity, kitTime, resizeWindow, sessionLengthSetup } from './activity.ts';
 import { FIXTURE_PROFILE, launchApp, type LaunchedApp } from './launchApp.ts';
+import { turnTo } from './pages.ts';
 
 /**
  * Helpers for the robot painter's end-to-end specs. Every answer comes from a puzzle module's
@@ -65,7 +66,9 @@ export async function openRobot(options: OpenRobotOptions): Promise<LaunchedApp>
     await kitTime(launched.page).pin(PINNED_AT);
     await goToActivity(launched.page, options.activity);
     if (options.step !== undefined && options.step > 0) {
-      await launched.page.locator(`[data-step="${String(options.step)}"]`).click();
+      const step = launched.page.locator(`[data-step="${String(options.step)}"]`);
+      await turnTo(launched.page, step);
+      await step.click();
     }
     await expect(launched.page.locator(`[data-activity="${options.activity}"] .rp-screen`)).toBeVisible();
     await expect(launched.page.locator('html')).toHaveAttribute('data-band', options.band);

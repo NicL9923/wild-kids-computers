@@ -108,7 +108,7 @@ forEachBand(activity.bands, (band) => {
     }
   });
 
-  test('keeps the board readable at both review sizes', async () => {
+  test('keeps the board readable at every review size', async () => {
     const { max } = range(band);
     for (const size of REVIEW_SIZES) {
       launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: max, size });

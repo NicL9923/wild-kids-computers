@@ -108,7 +108,7 @@ forEachBand(activity.bands, (band) => {
     await expect(stage(page)).toHaveAttribute('data-typed', '1');
   });
 
-  test('shows the line, the hands, and the keyboard large enough at both review sizes', async () => {
+  test('shows the line, the hands, and the keyboard large enough at every review size', async () => {
     const step = LESSONS.length - 1;
     for (const size of REVIEW_SIZES) {
       launched = await openSequenceStep({ activity: activity.id, band, step, size });

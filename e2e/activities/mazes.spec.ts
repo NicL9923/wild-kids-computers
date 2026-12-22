@@ -159,7 +159,7 @@ forEachBand(activity.bands, (band) => {
     await expect(board(page)).toHaveAttribute('data-at', keyOf(target));
   });
 
-  test('fits the biggest maze of the band at both review sizes', async () => {
+  test('fits the biggest maze of the band at every review size', async () => {
     const { max } = rangeOf(activity, band);
     const level = generateLevel(roundSeed(SEED, 0), max, band);
     for (const size of REVIEW_SIZES) {

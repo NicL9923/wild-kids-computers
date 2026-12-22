@@ -97,7 +97,7 @@ forEachBand(activity.bands, (band) => {
     );
   });
 
-  test('fits the screen at both review sizes', async () => {
+  test('fits the screen at every review size', async () => {
     for (const size of REVIEW_SIZES) {
       launched = await openRobot({ activity: activity.id, band, size });
       await expectTargetsFit(launched.page, band, size);

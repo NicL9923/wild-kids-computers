@@ -114,7 +114,7 @@ forEachBand(activity.bands, (band) => {
     await expect(field(page)).toHaveAttribute('data-arrived', 'true');
   });
 
-  test('keeps the hardest path wide enough at both review sizes', async () => {
+  test('keeps the hardest path wide enough at every review size', async () => {
     const { max } = range(band);
     const level = generateLevel(roundSeed(SEED, 0), max, band);
     for (const size of REVIEW_SIZES) {

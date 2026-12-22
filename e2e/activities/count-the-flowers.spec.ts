@@ -96,7 +96,7 @@ forEachBand(activity.bands, (band) => {
     await expect(page.locator(`[data-choice="${String(level.count)}"]`)).toHaveAttribute('data-answer', 'true');
   });
 
-  test('fits the hardest round of the band at both review sizes', async () => {
+  test('fits the hardest round of the band at every review size', async () => {
     if (activity.kind !== 'rounds') throw new Error('count-the-flowers is a rounds activity');
     const hardest = activity.difficulty[band]?.max ?? 1;
     const level = generateLevel(roundSeed(SEED, 0), hardest, band);

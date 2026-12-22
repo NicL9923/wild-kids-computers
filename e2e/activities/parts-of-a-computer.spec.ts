@@ -71,7 +71,7 @@ forEachBand(activity.bands, (band) => {
     await expect(part(page, level.target)).toHaveAttribute('data-found', 'true');
   });
 
-  test('every part is big enough and in view at both review sizes', async () => {
+  test('every part is big enough and in view at every review size', async () => {
     const { max } = rangeOf(activity, band);
     for (const size of REVIEW_SIZES) {
       launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: max, size });

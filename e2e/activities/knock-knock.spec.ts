@@ -114,7 +114,7 @@ forEachBand(activity.bands, (band) => {
     await expect(door(page, third.id)).toHaveAttribute('data-open', 'false');
   });
 
-  test('keeps the hardest street clear at both review sizes', async () => {
+  test('keeps the hardest street clear at every review size', async () => {
     const level = generateLevel(roundSeed(SEED, 0), MAX_KNOCK_DIFFICULTY, band);
     for (const size of REVIEW_SIZES) {
       launched = await openActivity({

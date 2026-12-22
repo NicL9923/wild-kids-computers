@@ -122,7 +122,7 @@ forEachBand(activity.bands, (band) => {
       .toContain(level.marked ? 'fix-the-sentence.tipExtraWord' : strings.showMark.id);
   });
 
-  test('shows the sentence, the field, and the keys large enough at both review sizes', async () => {
+  test('shows the sentence, the field, and the keys large enough at every review size', async () => {
     const { max } = rangeOf(band);
     for (const size of REVIEW_SIZES) {
       launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: max, size });

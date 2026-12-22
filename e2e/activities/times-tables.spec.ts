@@ -96,7 +96,7 @@ forEachBand(activity.bands, (band: Band) => {
     await expect(page.locator(`[data-choice="${String(level.answer)}"]`)).toHaveAttribute('data-look', 'answer');
   });
 
-  test('fits the largest array of the band at both review sizes', async () => {
+  test('fits the largest array of the band at every review size', async () => {
     // The largest array is the most crowded screen: tables of ten beside the fact.
     const difficulty = 3;
     for (const size of REVIEW_SIZES) {

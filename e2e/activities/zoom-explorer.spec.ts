@@ -128,7 +128,7 @@ forEachBand(activity.bands, (band) => {
     await expect.poll(() => page.locator('.zoom-viewport').evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
   });
 
-  test('fits the picture and the zoom buttons at both review sizes', async () => {
+  test('fits the picture and the zoom buttons at every review size', async () => {
     const { max } = rangeOf(band);
     for (const size of REVIEW_SIZES) {
       launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: max, size });

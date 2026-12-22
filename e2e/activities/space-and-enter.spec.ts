@@ -83,7 +83,7 @@ forEachBand(activity.bands, (band) => {
     await expect(stage(page)).toHaveAttribute('data-stop', '1');
   });
 
-  test('fits the path and the keyboard at both review sizes', async () => {
+  test('fits the path and the keyboard at every review size', async () => {
     const { max } = rangeOf(band);
     for (const size of REVIEW_SIZES) {
       launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: max, size });

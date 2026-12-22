@@ -5,6 +5,7 @@ import { BANDS, type Band } from '../../src/core/bands.ts';
 import { HOME_PATH } from '../../src/app/paths.ts';
 import { goTo, openBrowserApp } from '../support/browserProfile.ts';
 import { expectAccessible } from '../support/accessibility.ts';
+import { firstPage, ON_PAGE } from '../support/pages.ts';
 
 /** Every window the area screens must work in: laptops, a tablet both ways, and a phone. */
 const SIZES = [
@@ -26,9 +27,6 @@ const MAX_TEXT = { textSize: 'larger', letterSpacing: 'wider' } as const;
 
 /** Picture choices are at least twice the band's smallest target. */
 const LARGE_TARGET = { 'band-3-5': 144, 'band-6-8': 112, 'band-9-12': 88 } as const;
-
-/** A tile on the page the grid shows now, which need not be the first page. */
-const ON_PAGE = '.wk-pages-list > li:not([data-off="true"])';
 
 const sizeName = (size: { width: number; height: number }) => `${String(size.width)}x${String(size.height)}`;
 
@@ -90,12 +88,6 @@ async function walkPages(page: Page, where: string, minimum: number): Promise<st
     if (!(await next.isVisible()) || (await next.getAttribute('aria-disabled')) === 'true') return pages;
     await next.click();
   }
-}
-
-/** Back to the first page, however far the grid has turned. */
-async function firstPage(page: Page): Promise<void> {
-  const back = page.locator('[data-pages="back"]');
-  while ((await back.isVisible()) && (await back.getAttribute('aria-disabled')) !== 'true') await back.click();
 }
 
 test.describe('area screens', () => {

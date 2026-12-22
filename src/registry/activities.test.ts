@@ -5,7 +5,6 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { AREAS, defineActivity } from '../core/activityKit/defineActivity.ts';
-import { BANDS } from '../core/bands.ts';
 import { defineStrings } from '../core/strings/defineStrings.ts';
 import { activitiesFor, activityById, allActivityModules, collectActivities } from './activities.ts';
 import { activityArtIds } from './activityArt.ts';

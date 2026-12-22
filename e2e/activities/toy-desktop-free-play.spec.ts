@@ -59,7 +59,7 @@ forEachBand(activity.bands, (band) => {
     await expectAccessible(page);
   });
 
-  test('fits the screen with targets of the band at both review sizes', async () => {
+  test('fits the screen with targets of the band at every review size', async () => {
     for (const size of REVIEW_SIZES) {
       launched = await openActivity({ activity: activity.id, band, seed: SEED, size });
       const { page } = launched;
