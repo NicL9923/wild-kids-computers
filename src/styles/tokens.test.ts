@@ -12,7 +12,7 @@ function targetMinFor(selector: string): number | undefined {
     const selectors = selectorList.split(',').map((part) => part.trim());
     if (!selectors.includes(selector)) continue;
     // A band may scale its value with --wk-zoom; the px number is the base.
-    const match = /--wk-target-min:\s*(?:calc\()?(\d+)px/.exec(body);
+    const match = /--wk-target-min:\s*(?:max\()?(?:calc\()?(\d+)px/.exec(body);
     if (match?.[1] !== undefined) return Number(match[1]);
   }
   return undefined;
@@ -29,6 +29,10 @@ describe('band target sizes', () => {
     const sizes = BANDS.map((band) => targetMinFor(`[data-band='${band}']`) ?? 0);
     const sortedLargestFirst = sizes.toSorted((a, b) => b - a);
     expect(sizes).toEqual(sortedLargestFirst);
+  });
+
+  it('lets a shrunk phone or tablet page raise every band to the touch floor', () => {
+    expect(tokensCss.match(/--wk-target-min: max\([^;]*var\(--wk-target-floor, 0px\)\);/g)).toHaveLength(BANDS.length);
   });
 
   it('uses the default band size before any band is set', () => {
