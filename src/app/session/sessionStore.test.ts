@@ -593,15 +593,15 @@ describe('writes', () => {
   });
 });
 
-describe('a write that failed', () => {
-  const PROGRESS = documentNames.progress(FOX.id);
-  const full = () => new BridgeError('storage-full', 'disk full');
-  const round = (store: SessionStore) => store.recordRound('pop-the-seed-pods', { mistakes: 0, hintsUsed: 0 });
-  const savedRounds = (fake: FakeBridge) =>
-    fake.documents.has(PROGRESS)
-      ? saved(fake, PROGRESS, progressDocument).activities['pop-the-seed-pods']?.recentRounds.length
-      : 0;
+const PROGRESS = documentNames.progress(FOX.id);
+const full = () => new BridgeError('storage-full', 'disk full');
+const round = (store: SessionStore) => store.recordRound('pop-the-seed-pods', { mistakes: 0, hintsUsed: 0 });
+const savedRounds = (fake: FakeBridge) =>
+  fake.documents.has(PROGRESS)
+    ? saved(fake, PROGRESS, progressDocument).activities['pop-the-seed-pods']?.recentRounds.length
+    : 0;
 
+describe('a write that failed', () => {
   async function startTimed(profiles = [FOX]) {
     const fake = createFakeBridge({ documents: savedApp(profiles, FOX.id) });
     const timers = createManualScheduler({ wall: 0 });
