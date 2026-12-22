@@ -51,6 +51,8 @@ export interface BridgeTarget {
     session: BridgeSession,
     run: () => Promise<Outcome>,
   ) => Promise<{ outcome: Outcome; printedWidth: number | null }>;
+  /** Runs a call that copies, and returns the text the system clipboard then holds. */
+  captureCopy: (session: BridgeSession, run: () => Promise<Outcome>) => Promise<{ outcome: Outcome; copied: string }>;
   /** Replaces the stored thumbnail of a gallery picture behind the bridge, as damage on disk would. */
   damageThumbnail: (session: BridgeSession, profileId: string, id: string, stored: number[]) => Promise<void>;
 }
@@ -156,6 +158,16 @@ export function defineBridgeContract(target: BridgeTarget): void {
       expect(details).toContain(`Wild Kids - Computers ${packageVersion}, `);
       expect(details).toContain('bridge-failed method=pictures.list code=invalid-argument');
       expect(details).not.toContain('Zelda');
+    });
+
+    test('copying for support puts the details, and nothing else, on the clipboard', async () => {
+      const details = unwrap(await call(page, 'support.details'));
+      const { outcome, copied } = await target.captureCopy(session, () => call(page, 'support.copyDetails'));
+      expect(outcome).toEqual({ ok: true, value: 'copied' });
+      expect(copied).toBe(details);
+      // The method takes no text, so a page cannot choose what lands on the clipboard.
+      const again = await target.captureCopy(session, () => call(page, 'support.copyDetails', 'chosen by the page'));
+      expect(again.copied).not.toContain('chosen by the page');
     });
 
     test.describe('documents', () => {
