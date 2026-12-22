@@ -23,30 +23,55 @@ function touch(name: Parameters<typeof t>[0]): void {
   fireEvent.click(button);
 }
 
-function play(level: FindThePartLevel = LEVEL) {
+function play(level: FindThePartLevel = LEVEL, speaking?: () => Promise<void>) {
   const fake = createFakeKit();
+  if (speaking !== undefined) Object.assign(fake.kit, { speakSequence: speaking });
   render(<FindThePartActivity level={level} band='band-3-5' kit={fake.kit} />);
-  const wait = () => act(() => fake.scheduler.advance(5_000));
+  const wait = () => act(async () => fake.scheduler.advance(5_000));
   const of = (call: string) => fake.calls.filter((each) => each.call === call);
   return { fake, wait, of };
 }
 
 describe('Find the part', () => {
-  it('asks for the first part, and each next one after the last is found', () => {
+  it('asks for the first part, and each next one after the last is found', async () => {
     const { fake, wait, of } = play();
     expect(of('instruction')).toEqual([{ call: 'instruction', ids: [strings['ask-knees'].id] }]);
 
     touch(strings.knees);
     expect(fake.calls).toContainEqual({ call: 'say', ids: [feedback.yes.id, strings['that-knees'].id] });
-    wait();
+    await wait();
     expect(of('instruction').at(-1)).toEqual({ call: 'instruction', ids: [strings['ask-arms'].id] });
     touch(strings.arms);
-    wait();
+    await wait();
     expect(of('round-complete')).toHaveLength(0);
     touch(strings.head);
-    wait();
+    await wait();
     expect(of('round-complete')).toHaveLength(1);
     expect(of('wrong')).toHaveLength(0);
+  });
+
+  it('asks the next question only once the confirmation has been heard', async () => {
+    const speech = Promise.withResolvers<void>();
+    const { wait, of } = play(LEVEL, () => speech.promise);
+    touch(strings.knees);
+    await wait();
+    expect(of('instruction')).toHaveLength(1);
+
+    speech.resolve();
+    await wait();
+    expect(of('instruction').at(-1)).toEqual({ call: 'instruction', ids: [strings['ask-arms'].id] });
+  });
+
+  it('asks nothing more when the child leaves during the confirmation', async () => {
+    const speech = Promise.withResolvers<void>();
+    const { fake, wait, of } = play(LEVEL, () => speech.promise);
+    touch(strings.knees);
+    await wait();
+
+    fake.scope.dispose();
+    speech.resolve();
+    await wait();
+    expect(of('instruction')).toHaveLength(1);
   });
 
   it('says what was touched and asks again after a wrong touch', () => {
@@ -80,14 +105,14 @@ describe('Find the part', () => {
     expect(elbows.of('correct')).toHaveLength(0);
   });
 
-  it('ignores touches while the right one is being confirmed', () => {
+  it('ignores touches while the right one is being confirmed', async () => {
     const { wait, of } = play();
     touch(strings.knees);
     touch(strings.belly);
     touch(strings.knees);
     expect(of('correct')).toHaveLength(1);
     expect(of('wrong')).toHaveLength(0);
-    wait();
+    await wait();
     expect(of('instruction')).toHaveLength(2);
   });
 });

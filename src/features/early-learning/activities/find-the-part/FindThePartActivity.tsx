@@ -15,8 +15,8 @@ import { answers, REGIONS, type PartId } from './views.ts';
 /** Wrong touches on one question before the place is shown, which counts as a hint. */
 const WRONG_BEFORE_HINT = 2;
 
-/** The wait after the right touch, so the child hears it before the next question. */
-const ANSWER_PAUSE_MS = 2200;
+/** The least wait after the right touch, so the child sees it before the next question. */
+const ANSWER_PAUSE_MS = 1600;
 
 function questionAt(level: FindThePartLevel, index: number): PartId {
   const part = level.targets[index];
@@ -49,18 +49,23 @@ export default function FindThePartActivity({ level, kit }: ActivityProps<FindTh
     }
     setFound(true);
     kit.feedback.correct({ at: element });
-    void kit.speakSequence([feedback.yes, strings[`that-${target}`]]);
-    kit.scope.setTimeout(() => {
-      const next = level.targets[asked + 1];
-      if (next === undefined) {
-        kit.roundComplete();
-        return;
-      }
-      setAsked(asked + 1);
-      setWrong(0);
-      setFound(false);
-      kit.setInstruction(strings[`ask-${next}`]);
-    }, ANSWER_PAUSE_MS);
+    const heard = kit.speakSequence([feedback.yes, strings[`that-${target}`]]);
+    // The next question waits for the pause and for the whole confirmation.
+    kit.scope.setTimeout(() => void heard.then(goOn), ANSWER_PAUSE_MS);
+  }
+
+  function goOn(): void {
+    // Leaving stops the voice, which ends the wait after the round is gone.
+    if (kit.scope.disposed) return;
+    const next = level.targets[asked + 1];
+    if (next === undefined) {
+      kit.roundComplete();
+      return;
+    }
+    setAsked(asked + 1);
+    setWrong(0);
+    setFound(false);
+    kit.setInstruction(strings[`ask-${next}`]);
   }
 
   return (
