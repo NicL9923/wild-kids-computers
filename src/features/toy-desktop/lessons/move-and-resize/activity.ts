@@ -18,6 +18,6 @@ export default defineActivity<MoveResizeLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [strings.instruction, strings.resize, strings.moveCloser, strings.resizeCloser],
+  instruction: strings.instruction,
   load: () => import('./MoveAndResizeActivity.tsx'),
 });

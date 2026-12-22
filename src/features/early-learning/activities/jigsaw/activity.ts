@@ -19,6 +19,6 @@ export default defineActivity<JigsawLevel>({
   },
   roundsPerSession: 3,
   generateLevel,
-  spoken: [strings.instruction],
+  instruction: strings.instruction,
   load: () => import('./JigsawActivity.tsx'),
 });

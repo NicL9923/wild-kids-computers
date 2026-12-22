@@ -20,6 +20,6 @@ export default defineActivity<AlphabetOrderLevel>({
   generateLevel,
   questionKey: (level) =>
     level.mode === 'next' ? `after ${level.run.join('')}` : `order ${level.letters.toSorted().join('')}`,
-  spoken: [strings.whatComesNext, strings.putInOrder],
+  instruction: strings.whatComesNext,
   load: () => import('./AlphabetOrderActivity.tsx'),
 });

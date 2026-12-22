@@ -17,17 +17,6 @@ export default defineActivity<FindItLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [
-    strings.instruction,
-    strings.findKitePlan,
-    strings.findOwlFacts,
-    strings.findCakeRecipe,
-    strings.findFrogSong,
-    strings.findMoonDance,
-    strings.findBoatTrip,
-    strings.findRedTractor,
-    strings.findFoxDen,
-    strings.openIt,
-  ],
+  instruction: strings.instruction,
   load: () => import('./FindItActivity.tsx'),
 });

@@ -125,7 +125,7 @@ describe('every activity', () => {
     ).toEqual([]);
   });
 
-  it('registers its title, goal, and spoken handles in the string registry', () => {
+  it('registers its title, goal, and instruction in the string registry', () => {
     const allById = new Map(allStrings.map((handle) => [handle.id, handle]));
     const spokenById = new Map(spokenStrings.map((handle) => [handle.id, handle]));
     const missing: string[] = [];
@@ -139,14 +139,12 @@ describe('every activity', () => {
           missing.push(`${definition.id}: ${label} (${handle.id}) is not in allStrings`);
         }
       }
-      for (const handle of definition.spoken) {
-        const registered = allById.get(handle.id);
-        if (registered === undefined || registered.text !== handle.text) {
-          missing.push(`${definition.id}: spoken (${handle.id}) is not in allStrings`);
-        }
-        if (!spokenById.has(handle.id)) {
-          missing.push(`${definition.id}: spoken (${handle.id}) is not in spokenStrings`);
-        }
+      const { instruction } = definition;
+      if (allById.get(instruction.id)?.text !== instruction.text) {
+        missing.push(`${definition.id}: instruction (${instruction.id}) is not in allStrings`);
+      }
+      if (!spokenById.has(instruction.id)) {
+        missing.push(`${definition.id}: instruction (${instruction.id}) is not in spokenStrings`);
       }
     }
     expect(missing).toEqual([]);
@@ -215,7 +213,7 @@ describe('collectActivities', () => {
     title: strings.title,
     icon: { emoji: 'flower' },
     inputs: ['click'],
-    spoken: [strings.say],
+    instruction: strings.say,
     load: () => Promise.resolve({ default: () => null }),
     kind: 'free',
     generateLevel: () => null,

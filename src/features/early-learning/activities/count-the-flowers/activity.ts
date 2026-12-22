@@ -19,6 +19,6 @@ export default defineActivity<FlowersLevel>({
   roundsPerSession: 4,
   generateLevel,
   questionKey: (level) => String(level.count),
-  spoken: [strings.instruction],
+  instruction: strings.instruction,
   load: () => import('./CountTheFlowersActivity.tsx'),
 });

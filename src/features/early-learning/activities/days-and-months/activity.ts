@@ -20,13 +20,6 @@ export default defineActivity<DaysAndMonthsLevel>({
       ? `${level.cycle} order ${level.run.join(' ')}`
       : `${level.cycle} ${level.mode} ${String(level.given)}`,
   review: true,
-  spoken: [
-    strings.dayAfter,
-    strings.dayBefore,
-    strings.monthAfter,
-    strings.monthBefore,
-    strings.orderDays,
-    strings.orderMonths,
-  ],
+  instruction: strings.dayAfter,
   load: () => import('./DaysAndMonthsActivity.tsx'),
 });

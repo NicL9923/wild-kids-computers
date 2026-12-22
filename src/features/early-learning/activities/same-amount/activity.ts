@@ -18,6 +18,6 @@ export default defineActivity<SameLevel>({
   questionKey: ({ mode, target, factor }) =>
     `${mode} ${String(target.numerator)}/${String(target.denominator)} ${String(factor)}`,
   review: true,
-  spoken: [strings.findPicture, strings.howMany, strings.areSame, strings.whichSame, strings.whichFewer],
+  instruction: strings.findPicture,
   load: () => import('./SameAmountActivity.tsx'),
 });

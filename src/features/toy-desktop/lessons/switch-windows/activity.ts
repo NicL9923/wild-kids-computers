@@ -18,16 +18,6 @@ export default defineActivity<SwitchLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [
-    strings.instruction,
-    strings.findNotepad,
-    strings.findPictureViewer,
-    strings.findFileExplorer,
-    strings.findMusicBox,
-    strings.findCalculator,
-    strings.maximize,
-    strings.minimize,
-    strings.lookAtStrip,
-  ],
+  instruction: strings.instruction,
   load: () => import('./SwitchWindowsActivity.tsx'),
 });

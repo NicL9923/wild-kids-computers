@@ -18,16 +18,6 @@ export default defineActivity<TrashLevel>({
   },
   roundsPerSession: 3,
   generateLevel,
-  spoken: [
-    strings.instruction,
-    strings.deleteFox,
-    strings.deleteSunflower,
-    strings.deleteBoat,
-    strings.deleteRainbow,
-    strings.deleteButterfly,
-    strings.deleteTractor,
-    strings.openTrash,
-    strings.restore,
-  ],
+  instruction: strings.instruction,
   load: () => import('./TrashActivity.tsx'),
 });

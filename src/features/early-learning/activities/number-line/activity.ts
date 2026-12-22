@@ -20,6 +20,6 @@ export default defineActivity<LineLevel>({
   generateLevel,
   questionKey: (level) =>
     `${level.mode} ${String(level.step)} from ${String(level.marks[0]?.value)} find ${String(level.answer)}`,
-  spoken: [strings.missing, strings.placeFor],
+  instruction: strings.missing,
   load: () => import('./NumberLineActivity.tsx'),
 });

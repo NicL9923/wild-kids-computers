@@ -23,6 +23,6 @@ export default defineActivity<ColorMatchLevel, ColorMatchState>({
       .join(', '),
   // Whether colors also show patterns, for a child who sees some colors alike.
   state: { schema: colorMatchStateSchema, defaults: colorMatchDefaults },
-  spoken: [strings.instruction, strings.patterns],
+  instruction: strings.instruction,
   load: () => import('./ColorMatchActivity.tsx'),
 });

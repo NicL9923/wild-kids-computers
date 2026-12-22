@@ -23,17 +23,6 @@ export default defineActivity<AnimalHomesLevel>({
       .map((animal) => animal.id)
       .toSorted()
       .join(' '),
-  spoken: [
-    strings.instruction,
-    strings.hive,
-    strings.web,
-    strings.pond,
-    strings.ocean,
-    strings.cave,
-    strings.burrow,
-    strings.barn,
-    strings.ice,
-    strings.desert,
-  ],
+  instruction: strings.instruction,
   load: () => import('./AnimalHomesActivity.tsx'),
 });

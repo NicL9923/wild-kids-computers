@@ -17,6 +17,6 @@ export default defineActivity<ReadLevel>({
   generateLevel,
   questionKey: (level) => level.passage,
   review: true,
-  spoken: [strings.instruction],
+  instruction: strings.instruction,
   load: () => import('./ReadAndFindOutActivity.tsx'),
 });

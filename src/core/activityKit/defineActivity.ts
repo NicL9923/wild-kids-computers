@@ -66,8 +66,8 @@ interface DefinitionBase<L, S> {
   readonly title: SpokenHandle;
   readonly icon: ActivityIcon;
   readonly inputs: readonly ActivityInput[];
-  /** Every string the activity speaks. The first is the main instruction. */
-  readonly spoken: readonly [SpokenHandle, ...SpokenHandle[]];
+  /** The main instruction, said when a round starts until the activity calls `kit.setInstruction`. */
+  readonly instruction: SpokenHandle;
   /** State the activity saves per profile, read and written through `kit.state`. */
   readonly state?: ActivityStateOptions<S>;
   readonly load: () => Promise<{ default: ActivityComponent<L> }>;
@@ -194,8 +194,8 @@ function checkSequence(id: string, input: SequenceActivityInput<unknown, unknown
 
 /**
  * Checks a definition and freezes it. Throws on a mistake an author can fix in `activity.ts`:
- * a bad id or area, no bands or inputs, a goal or spoken list missing, a title that is not
- * spoken, a difficulty range missing or outside 1 to 10, a sequence without steps, or state
+ * a bad id or area, no bands or inputs, a goal or instruction missing, a title or
+ * instruction that is not spoken, a difficulty range missing or outside 1 to 10, a sequence without steps, or state
  * defaults its own schema rejects. The registry test imports every definition, so a mistake
  * fails `npm test` before a child sees it.
  */
@@ -212,7 +212,7 @@ export function defineActivity<L, S = never, P extends ActivityStep = ActivitySt
   checkList(id, 'inputs', input.inputs, (value) => (ACTIVITY_INPUTS as readonly unknown[]).includes(value));
   if (!isHandle(input.goal)) fail(id, 'goal must be a string handle from strings.ts.');
   if (!isSpoken(input.title)) fail(id, 'title must be a spoken string handle, because a young child cannot read it.');
-  checkList(id, 'spoken', input.spoken, isSpoken);
+  if (!isSpoken(input.instruction)) fail(id, 'instruction must be a spoken string handle.');
   if (!isIcon(input.icon)) fail(id, 'icon must be { emoji } or { art }.');
   if (typeof input.load !== 'function') fail(id, 'load must be () => import("./<Name>Activity.tsx").');
   if (typeof input.generateLevel !== 'function') fail(id, 'generateLevel must be a function.');

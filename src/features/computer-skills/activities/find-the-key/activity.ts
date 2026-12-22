@@ -18,6 +18,6 @@ export default defineActivity<KeyLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [strings.instruction, strings.press],
+  instruction: strings.instruction,
   load: () => import('./FindTheKeyActivity.tsx'),
 });

@@ -19,6 +19,6 @@ export default defineActivity<MatchLevel>({
   roundsPerSession: 4,
   generateLevel,
   questionKey: (level) => String(level.target),
-  spoken: [strings.instruction, strings.find],
+  instruction: strings.instruction,
   load: () => import('./MatchNumeralToQuantityActivity.tsx'),
 });

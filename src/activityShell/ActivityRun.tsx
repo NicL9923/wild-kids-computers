@@ -210,7 +210,7 @@ function ActivityRunWithState({
   const reducedMotion = useReducedMotion();
   const pictures = usePictures();
   const visit = useScope();
-  const mainInstruction = definition.spoken[0];
+  const mainInstruction = definition.instruction;
   const [instruction, setInstruction] = useState<Instruction>(() => ({
     spoken: [mainInstruction],
     shown: [mainInstruction],

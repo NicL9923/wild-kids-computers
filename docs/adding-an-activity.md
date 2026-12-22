@@ -44,7 +44,7 @@ export default defineActivity<PicnicLevel>({
   difficulty: { 'band-3-5': { min: 1, max: 4 }, 'band-6-8': { min: 3, max: 8 } }, // one range per band served
   roundsPerSession: 4,
   generateLevel, // (seed, difficulty, band) => PicnicLevel
-  spoken: [strings.instruction], // the first is the main instruction
+  instruction: strings.instruction, // said when a round starts
   load: () => import('./PackThePicnicActivity.tsx'),
 });
 ```
@@ -64,7 +64,7 @@ Kind `free`, for open play: `kind: 'free'` and `generateLevel: (seed, band) => s
 
 Two more `rounds` fields: `questionKey(level)` names what a level asks, so one question never runs twice in a row, and `review: true` brings missed questions back. Every early learning level needs at least three questions.
 
-`defineActivity` throws at import on a missing goal, a silent title, an empty `spoken`, a band without a difficulty range, a range outside 1 to 10, or state defaults its schema rejects. `npm test` imports every definition, so these fail before a child sees them.
+`defineActivity` throws at import on a missing goal, a silent title, a silent instruction, a band without a difficulty range, a range outside 1 to 10, or state defaults its schema rejects. `npm test` imports every definition, so these fail before a child sees them.
 
 ## The level generator
 
@@ -85,7 +85,7 @@ export default function PackThePicnicActivity({ level, band, kit }: ActivityProp
 }
 ```
 
-The shell already supplies the exit (top left, to the area screen), the replay control and the instruction text from `band-6-8` (top center), and the mute control (top right). It speaks `spoken[0]` when each round starts. You cannot leave them out, so do not draw your own.
+The shell already supplies the exit (top left, to the area screen), the replay control and the instruction text from `band-6-8` (top center), and the mute control (top right). It speaks `instruction` when each round starts. You cannot leave them out, so do not draw your own.
 
 - **Speech.** `kit.speak(handle)` and `kit.speakSequence([strings.find, numberHandle(3)])`. Strings have no interpolation; use the shared sets in `src/core/strings/shared/` for numbers, letters, colors, and shapes. `kit.setInstruction(handle)` changes what replay says until the round ends; `{ shown }` limits the text line when the spoken part would give the answer away. `kit.hint(say?)` counts a hint.
 - **Time.** Only `kit.scope.setTimeout`, `setInterval`, `requestFrame`, and `listen`. Leaving the round cancels them. A lint rule bans the global timer functions under `src/features/`. `kit.clock.now()` and `monotonic()` read time.

@@ -17,6 +17,6 @@ export default defineActivity<ShareLevel>({
   generateLevel,
   questionKey: (level) => `${String(level.total)}/${String(level.groups)}`,
   review: true,
-  spoken: [strings.share, strings.between, strings.plates, strings.howMany, strings.andLeft],
+  instruction: strings.share,
   load: () => import('./ShareItOutActivity.tsx'),
 });

@@ -18,17 +18,6 @@ export default defineActivity<JumpLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [
-    strings.instruction,
-    strings.instructionMac,
-    strings.pressSpace,
-    strings.pressEnterGate,
-    strings.pressEnterGateMac,
-    strings.pressEnterHome,
-    strings.pressEnterHomeMac,
-    strings.spaceIsLong,
-    strings.enterIsBig,
-    strings.enterIsBigMac,
-  ],
+  instruction: strings.instruction,
   load: () => import('./SpaceAndEnterActivity.tsx'),
 });

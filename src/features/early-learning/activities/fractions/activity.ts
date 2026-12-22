@@ -20,6 +20,6 @@ export default defineActivity<FractionLevel>({
   generateLevel,
   questionKey: (level) => `${level.mode} ${fractionKey(level.target)}`,
   review: true,
-  spoken: [strings.findPicture, strings.whichFraction],
+  instruction: strings.findPicture,
   load: () => import('./FractionsActivity.tsx'),
 });

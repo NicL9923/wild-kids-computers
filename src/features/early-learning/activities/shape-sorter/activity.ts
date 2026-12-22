@@ -20,6 +20,6 @@ export default defineActivity<ShapeSorterLevel>({
   generateLevel,
   // The easy levels use the same few shapes, so their colors and places make the question too.
   questionKey: (level) => level.pieces.map((piece) => `${piece.paint} ${piece.shape}`).join(', '),
-  spoken: [strings.instruction],
+  instruction: strings.instruction,
   load: () => import('./ShapeSorterActivity.tsx'),
 });

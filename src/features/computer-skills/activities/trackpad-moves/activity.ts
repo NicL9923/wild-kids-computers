@@ -18,13 +18,6 @@ export default defineActivity<TrackpadLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [
-    strings.instruction,
-    strings.scrollDown,
-    strings.scrollUp,
-    strings.scrollRight,
-    strings.scrollLeft,
-    strings.tapIt,
-  ],
+  instruction: strings.instruction,
   load: () => import('./TrackpadMovesActivity.tsx'),
 });

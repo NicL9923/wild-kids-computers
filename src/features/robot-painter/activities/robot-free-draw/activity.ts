@@ -16,6 +16,6 @@ export default defineActivity<FreeMode>({
   kind: 'free',
   inputs: ['click', 'drag', 'keyboard'],
   generateLevel,
-  spoken: [strings.instruction],
+  instruction: strings.instruction,
   load: () => import('./RobotFreeDrawActivity.tsx'),
 });

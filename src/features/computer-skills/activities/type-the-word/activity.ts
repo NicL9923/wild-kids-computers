@@ -15,6 +15,6 @@ export default defineActivity<TypeWordLevel>({
   difficulty: { 'band-6-8': { min: 1, max: MAX_WORD_DIFFICULTY } },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [strings.instruction, strings.type],
+  instruction: strings.instruction,
   load: () => import('./TypeTheWordActivity.tsx'),
 });
