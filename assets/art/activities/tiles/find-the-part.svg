@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Find the part: a child's face, and a finger coming to touch the nose. -->
+  <g stroke="#2d3b45" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+    <ellipse cx="24" cy="100" rx="15" ry="19" fill="#e8b084"/>
+    <ellipse cx="156" cy="100" rx="15" ry="19" fill="#e8b084"/>
+    <ellipse cx="90" cy="96" rx="68" ry="76" fill="#e8b084"/>
+    <path d="M22 84C16 30 52 12 90 12s74 18 68 72c-8-16-14-27-24-35-28 14-66 13-88 1-10 8-18 19-24 34z" fill="#2b2422"/>
+  </g>
+  <circle cx="64" cy="90" r="9" fill="#231c1a"/>
+  <circle cx="116" cy="90" r="9" fill="#231c1a"/>
+  <circle cx="67" cy="87" r="3" fill="#ffffff"/>
+  <circle cx="119" cy="87" r="3" fill="#ffffff"/>
+  <path d="M68 136q22 20 44 0" fill="none" stroke="#2d3b45" stroke-width="6" stroke-linecap="round"/>
+  <path d="M81 116q9 12 18 0" fill="none" stroke="#2d3b45" stroke-width="6" stroke-linecap="round"/>
+  <path d="M104 126c4-8 12-8 20-4l28 20c6-4 14-4 18 2l22 30-34 24-28-34c-6-6-6-12-2-16l-20-10c-6-3-7-8-4-12z" fill="#f7d3b0" stroke="#2d3b45" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M192 174l-34 24-12-15 34-24z" fill="#3f9d8a" stroke="#2d3b45" stroke-width="6" stroke-linejoin="round"/>
+</svg>
