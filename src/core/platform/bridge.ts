@@ -16,9 +16,20 @@ export interface PlatformBridge {
   window: WindowControl;
   output: PictureOutput;
   backup: BackupFiles;
-  /** The local support log, for an adult to copy. It holds no names and no pictures. */
-  support: { details(): Promise<string> };
+  support: SupportDetails;
 }
+
+/** The local support log, for an adult to copy. It holds no names and no pictures. */
+interface SupportDetails {
+  details(): Promise<string>;
+  /**
+   * Puts `details()` on the system clipboard, straight from the adult's tap. It takes no text, so
+   * the page has no way to write anything else there.
+   */
+  copyDetails(): Promise<CopyResult>;
+}
+
+export type CopyResult = 'copied' | 'failed';
 
 export type OsFamily = 'mac' | 'windows' | 'linux';
 
