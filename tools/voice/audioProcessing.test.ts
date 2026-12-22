@@ -203,6 +203,13 @@ describe('synthesisInput', () => {
     I: 'ˈaɪ',
     'Ice melts': 'ˈaɪs mˈɛlts',
     'Which did I tap': 'wˌɪtʃ dˈɪd aɪ tˈæp',
+    'Hold Control and press Z': 'hˈoʊld kəntɹˈoʊl ænd pɹˈɛs zˈiː',
+    'then tap Z': 'ðˈɛn tˈæp zˈiː',
+    'Tap Control': 'tˈæp kəntɹˈoʊl',
+    Z: 'zˈiː',
+    'Find the zebra': 'fˈaɪnd ðə zˈiːbɹə',
+    'What pulls the bone': 'wˌʌt pˈʊlz ðə bˈoʊn',
+    'A full pool': 'ɐ fˈʊl pˈuːl',
   };
   const phonemize = (text: string) => {
     const phonemes = espeak[text];
@@ -243,6 +250,27 @@ describe('synthesisInput', () => {
     ['I', 'ɹˈɛdi? ˈI.'],
     ['Ice melts.', 'ɹˈɛdi? ˈIs mˈɛlts.'],
   ])('adds no stress mark to any other sound in %j', async (speech, expected) => {
+    await expect(synthesisInput(speech, phonemize)).resolves.toBe(expected);
+  });
+
+  // Run into the word before it, the "z" loses its voice: "press Z" was heard as "press C".
+  it.each([
+    ['Hold Control and press Z.', 'ɹˈɛdi? hˈOld kəntɹˈOl ænd pɹˈɛs, zˈiː.'],
+    ['Tap Control, then tap Z.', 'ɹˈɛdi? tˈæp kəntɹˈOl, ðˈɛn tˈæp, zˈiː.'],
+  ])('pauses before a spoken letter Z and holds its vowel in %j', async (speech, expected) => {
+    await expect(synthesisInput(speech, phonemize)).resolves.toBe(expected);
+  });
+
+  // Inside a sentence the model says "pull" as "pole". Two recognizers heard it.
+  it('says "pull" and its forms with a vowel the model does not turn into "pole"', async () => {
+    await expect(synthesisInput('What pulls the bone?', phonemize)).resolves.toBe('ɹˈɛdi? wˌʌt pˈʌlz ðə bˈOn?');
+    await expect(synthesisInput('A full pool.', phonemize)).resolves.toBe('ɹˈɛdi? ə fˈʊl pˈul.');
+  });
+
+  it.each([
+    ['Z', 'ɹˈɛdi? zˈi.'],
+    ['Find the zebra.', 'ɹˈɛdi? fˈInd ðə zˈibɹə.'],
+  ])('adds no pause in %j', async (speech, expected) => {
     await expect(synthesisInput(speech, phonemize)).resolves.toBe(expected);
   });
 });

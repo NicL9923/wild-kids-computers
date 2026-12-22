@@ -81,6 +81,14 @@ describe('isAccepted', () => {
     expect(isAccepted(accepted, 'Checks', 'Jacks.')).toBe(false);
     expect(isAccepted(accepted, 'Chacks', 'Chacks.')).toBe(false);
   });
+
+  // The word rules drop every symbol outside a to z, which would make these all "a".
+  it('tells apart two sounds that differ only in symbols outside the alphabet', () => {
+    const sounds = [{ speech: '/ɹːː/', heard: 'ɹ a', why: 'the recognizer adds the vowel' }];
+    expect(isAccepted(sounds, '/ɹːː/', 'ɹ  a ')).toBe(true);
+    expect(isAccepted(sounds, '/ɹːː/', 'ɑ a')).toBe(false);
+    expect(isAccepted(sounds, '/ɹːː/', 'a')).toBe(false);
+  });
 });
 
 describe('soundMatches', () => {

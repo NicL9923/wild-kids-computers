@@ -158,6 +158,30 @@ function keepOpeningI(text: string, phonemes: string): string {
   return OPENS_WITH_I.test(text) && phonemes.startsWith('I') ? `ˌ${phonemes}` : phonemes;
 }
 
+/** The letter "Z" said after another word, as in "press Z". */
+const SPOKEN_Z = /\S[^\S\n]+Z(?![\p{L}\p{N}])/u;
+
+/**
+ * Run into the word before it, the "z" loses its voice, and "press Z" was heard as "press C". A
+ * short pause and a long vowel keep it a "Z".
+ */
+function voiceSpokenZ(text: string, phonemes: string): string {
+  return SPOKEN_Z.test(text) ? phonemes.replace(/ zˈi(?!\p{L})/u, ', zˈiː') : phonemes;
+}
+
+/**
+ * Inside a sentence the model says espeak's "pull" as "pole", which two recognizers heard. The
+ * vowel of "dull", which many Americans use before an l, comes out as "pull".
+ */
+function keepPull(text: string, phonemes: string): string {
+  return /\bpull/iu.test(text) ? phonemes.replaceAll(/p([ˈˌ])ʊl/gu, 'p$1ʌl') : phonemes;
+}
+
+async function phonemesForPiece(piece: string, phonemize: Phonemize): Promise<string> {
+  const phonemes = toKokoroPhonemes((await phonemize(piece)).trim());
+  return keepPull(piece, voiceSpokenZ(piece, keepOpeningI(piece, phonemes)));
+}
+
 /**
  * The phonemes Kokoro reads for a speech, lead-in included. Text is phonemized piece by piece
  * with its punctuation kept, as kokoro-js does, then mapped to Kokoro's alphabet. A speech in
@@ -172,9 +196,7 @@ export async function synthesisInput(speech: string, phonemize: Phonemize, leadI
     const pieces = speech.trim().split(PUNCTUATION);
     const converted = await Promise.all(
       pieces.map(async (piece, index) =>
-        index % 2 === 1 || piece.trim() === ''
-          ? piece
-          : keepOpeningI(piece, toKokoroPhonemes((await phonemize(piece)).trim())),
+        index % 2 === 1 || piece.trim() === '' ? piece : phonemesForPiece(piece, phonemize),
       ),
     );
     body = converted.join('').trim();

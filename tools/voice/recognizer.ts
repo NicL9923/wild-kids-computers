@@ -40,7 +40,14 @@ export function startRecognizer(): Recognizer {
   // HF_HOME keeps the recognizer models with the other caches of this project.
   const child = spawn(PYTHON, ['-I', WORKER, String(MODEL_THREADS)], {
     stdio: ['pipe', 'pipe', 'inherit'],
-    env: { ...process.env, HF_HOME: path.join(os.homedir(), '.cache', 'wkc', 'hf') },
+    env: {
+      ...process.env,
+      HF_HOME: path.join(os.homedir(), '.cache', 'wkc', 'hf'),
+      // So the output is the generator's own, not progress bars and library notes.
+      HF_HUB_DISABLE_PROGRESS_BARS: '1',
+      HF_HUB_VERBOSITY: 'error',
+      TRANSFORMERS_VERBOSITY: 'error',
+    },
   });
   const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
   const next = async () => {

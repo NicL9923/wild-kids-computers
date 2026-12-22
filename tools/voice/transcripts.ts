@@ -188,9 +188,17 @@ export interface Accepted {
   readonly why: string;
 }
 
+/**
+ * The word rules drop every symbol outside a to z. A transcript with any other symbol, such as the
+ * phonemes heard in a letter sound, is compared as it is, with only its spacing tidied.
+ */
+function heardForm(heard: string): string {
+  return /^[\p{ASCII}’“”…]*$/u.test(heard) ? normalizeWords(heard).join(' ') : heard.trim().split(/\s+/u).join(' ');
+}
+
 /** The key one accepted difference answers to. A different mistake in the same clip does not match. */
 function acceptedKey(speech: string, heard: string): string {
-  return `${speech}\u0000${normalizeWords(heard).join(' ')}`;
+  return `${speech}\u0000${heardForm(heard)}`;
 }
 
 export function isAccepted(accepted: readonly Accepted[], speech: string, heard: string): boolean {
