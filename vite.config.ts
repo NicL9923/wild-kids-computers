@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { CONTENT_SECURITY_POLICY_META } from './electron/main/contentSecurityPolicy.ts';
+import { hoverNeedsPointer } from './tools/hoverNeedsPointer.ts';
 import { buildNotices, NOTICES_FILE_NAME } from './tools/notices.ts';
 import { timezoneForMode } from './tools/test/timezones.ts';
 
@@ -84,6 +85,7 @@ export default defineConfig(({ mode }) => {
     // The paint studio's effect worker imports the paint registry, whose font tables load lazily,
     // so the worker is a module that can split chunks.
     worker: { format: 'es' },
+    css: mode === 'touch' ? { postcss: { plugins: [hoverNeedsPointer()] } } : {},
     build: {
       outDir,
       emptyOutDir: true,

@@ -45,6 +45,7 @@ The version comes from `package.json`: `npm version` rewrites [`ios/Version.xcco
 - The layout is never smaller than 1024 by 640. A smaller view asks for a wider page through its viewport meta and shows it smaller, with zoom locked. Controls grow to stay 44 points on the glass, up to 96 page pixels. A narrow iPad split reaches only about 35 points.
 - The iPhone is landscape only. The iPad rotates and splits.
 - A hardware keyboard or trackpad is detected when present.
+- Hover styles apply only where a pointer can hover. WebKit otherwise leaves them under the last tap, so the [touch build gates them](../tools/hoverNeedsPointer.ts).
 
 ## Native host
 
