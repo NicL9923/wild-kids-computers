@@ -87,7 +87,7 @@ export const strings = defineStrings('paint-studio', {
   smaller: { text: 'Smaller' },
   flip: { text: 'Flip' },
   turn: { text: 'Turn' },
-  chooseEffect: { text: 'Pick an effect' },
+  chooseEffect: { text: 'Pick one effect' },
   chooseTip: { text: 'Pick a brush' },
   textEntry: { text: 'Type your words' },
   placeText: { text: 'Put the words on' },

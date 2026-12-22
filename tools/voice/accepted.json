@@ -118,5 +118,30 @@
     "speech": "Call nine one one in America, or one one two in Europe. Say where and what. Listen.",
     "heard": "Call 911 in America or 112 in Europe. Say where and what. Listen.",
     "why": "Emergency numbers written as digits. The phoneme recognizer hears each one: \"n aɪ n w ʌ n w ʌ n\" and \"w ʌ n w ʌ n t uː\"."
+  },
+  {
+    "speech": "are",
+    "heard": "R.",
+    "why": "The same sounds. Only spelling differs."
+  },
+  {
+    "speech": "eye",
+    "heard": "I",
+    "why": "The same sounds. Only spelling differs."
+  },
+  {
+    "speech": "Add a quarter of an hour.",
+    "heard": "At a quarter of an hour.",
+    "why": "A flapped \"d\" before a vowel, as in natural speech, close to \"at a\"."
+  },
+  {
+    "speech": "Give a grown-up two moves. Watch your robot follow them in order.",
+    "heard": "Give a grownup two moves. Watch a robot follow them in order.",
+    "why": "A reduced \"your\". The phoneme recognizer hears \"watch er robot\"."
+  },
+  {
+    "speech": "Rice is a grain. Carrots are vegetables. An apple adds fruit to my lunch.",
+    "heard": "Rice is a grain, carrots are vegetables, and apple adds fruit to my lunch.",
+    "why": "A reduced \"an\". The phoneme recognizer hears \"ən apple\"."
   }
 ]
