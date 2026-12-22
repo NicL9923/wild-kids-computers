@@ -11,7 +11,7 @@ export function unpinnedActions(workflow: string): string[] {
 }
 
 /** A free standard runner of a public repository: no larger, self-hosted, or grouped runners. */
-const STANDARD_RUNNER = /^(ubuntu|windows|macos)-(latest|\d+(\.\d+)?)(-arm)?$/;
+const STANDARD_RUNNER = /^((ubuntu|windows|macos)-(latest|\d+(\.\d+)?)(-arm)?|macos-\d+-intel)$/;
 
 /** Runner labels that are not standard ones, including those a matrix fills in. */
 export function otherRunners(workflow: string): string[] {

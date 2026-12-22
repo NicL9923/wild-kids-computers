@@ -292,12 +292,10 @@ jobs:
     name: iOS simulator build
     needs: [changes, build-app]
     if: needs.changes.outputs.code == 'true'
-    # The macos-26 pool often has no free runner, and GitHub then cancels the job. The macos-15
-    # image has Xcode 26 as well, but not as its default.
-    runs-on: macos-15
-    timeout-minutes: 20
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    # GitHub cancels a job that finds no free runner, and the Apple silicon pool runs short. The
+    # simulator build needs no Apple silicon, so it uses the Intel pool, which is as free.
+    runs-on: macos-26-intel
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

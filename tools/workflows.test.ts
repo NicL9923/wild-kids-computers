@@ -46,13 +46,21 @@ describe('the workflow rules', () => {
     const workflow = `
     runs-on: ubuntu-24.04
     runs-on: macos-26-xlarge
+    runs-on: macos-26-large
+    runs-on: macos-26-intel
     runs-on: [self-hosted, linux]
     runs-on:
       group: big
     runs-on: \${{ matrix.os }}
         os: [ubuntu-24.04-arm, windows-latest-8-cores]
 `;
-    expect(otherRunners(workflow)).toEqual(['macos-26-xlarge', '[self-hosted, linux]', '', 'windows-latest-8-cores']);
+    expect(otherRunners(workflow)).toEqual([
+      'macos-26-xlarge',
+      'macos-26-large',
+      '[self-hosted, linux]',
+      '',
+      'windows-latest-8-cores',
+    ]);
   });
 
   it('report a job the gate does not wait for', () => {
