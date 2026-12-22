@@ -59,12 +59,7 @@ export default function TimesTablesActivity({ level, kit }: ActivityProps<TimesL
           <div className='times-array-area'>
             <div className='math-objects times-array' style={shape}>
               {Array.from({ length: level.answer }, (_, index) => (
-                <Emoji
-                  key={index}
-                  id={level.kind}
-                  decorative
-                  className={index < lit ? 'math-object el-lit' : 'math-object'}
-                />
+                <Emoji key={index} id={level.kind} decorative className='math-object' lit={index < lit} />
               ))}
             </div>
             <span className='wk-visually-hidden'>

@@ -24,7 +24,7 @@ export interface ObjectGroupProps {
  */
 export function ObjectGroup({ kind, count, spots, size, lit = 0 }: ObjectGroupProps) {
   const things = Array.from({ length: count }, (_, index) => (
-    <Emoji key={index} id={kind} className={index < lit ? 'math-object el-lit' : 'math-object'} />
+    <Emoji key={index} id={kind} className='math-object' lit={index < lit} />
   ));
   if (spots === undefined || size === undefined) return <span className='math-objects'>{things}</span>;
   return (
