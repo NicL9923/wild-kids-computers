@@ -115,12 +115,11 @@ export function normalizeWords(text: string): string[] {
     .join(' ')
     .replaceAll(/\b\d{1,3}\b/g, (digits) => numberWords(Number(digits)))
     .replaceAll(/[^a-z0-9' ]+/g, ' ');
-  const words = plain
+  // Repeats stay: "nine one one" heard as "nine one" is a different number.
+  return plain
     .split(' ')
     .map((word) => word.replaceAll(/^'+|'+$/g, ''))
     .filter((word) => word !== '');
-  // Whisper sometimes loops on a short clip ("apple, apple, apple"). Collapse the repeats.
-  return words.filter((word, index) => index === 0 || word !== words[index - 1]);
 }
 
 function sameWord(heard: string, expected: string): boolean {
@@ -131,6 +130,9 @@ function sameWord(heard: string, expected: string): boolean {
 export function wordsMatch(expected: string, heard: string): boolean {
   const want = normalizeWords(expected);
   let got = normalizeWords(heard);
+  // Whisper sometimes loops on a clip of one word ("apple, apple, apple"). Only there is a repeat
+  // surely the recognizer's: a clip of more words must be heard to say each as often as written.
+  if (want.length === 1 && got.every((word) => word === got[0])) got = got.slice(0, 1);
   if (want.length === 1 && got.length === 1) {
     const only = got[0] ?? '';
     if (want[0]?.length === 1) got = [LETTER_HOMOPHONES[only] ?? only];
@@ -139,20 +141,8 @@ export function wordsMatch(expected: string, heard: string): boolean {
   return want.length === got.length && want.every((word, index) => sameWord(got[index] ?? '', word));
 }
 
-/**
- * Which of the clips transcribed together may be wrong: those whose words were not all heard, or
- * that have extra words next to them. Aligns the two word lists by edit distance.
- */
-export function suspectsIn(expected: readonly string[], heard: string): number[] {
-  const words: string[] = [];
-  const owners: number[] = [];
-  for (const [clip, text] of expected.entries()) {
-    for (const word of normalizeWords(text)) {
-      words.push(word);
-      owners.push(clip);
-    }
-  }
-  const got = normalizeWords(heard);
+/** The edit distance from each prefix of `words` to each prefix of `got`. */
+function prefixDistances(words: readonly string[], got: readonly string[]): (i: number, j: number) => number {
   const cost: number[][] = Array.from({ length: words.length + 1 }, () => Array<number>(got.length + 1).fill(0));
   const at = (i: number, j: number) => cost[i]?.[j] ?? 0;
   for (let i = 0; i <= words.length; i += 1) {
@@ -166,28 +156,49 @@ export function suspectsIn(expected: readonly string[], heard: string): number[]
       }
     }
   }
+  return at;
+}
+
+/**
+ * Which of the clips transcribed together may be wrong: those whose words were not all heard, or
+ * that have extra words next to them. Aligns the two word lists by edit distance. Several
+ * alignments can be equally short, as when two clips share a word and it is heard once, so every
+ * clip that any of them faults is a suspect.
+ */
+export function suspectsIn(expected: readonly string[], heard: string): number[] {
+  const words: string[] = [];
+  const owners: number[] = [];
+  for (const [clip, text] of expected.entries()) {
+    for (const word of normalizeWords(text)) {
+      words.push(word);
+      owners.push(clip);
+    }
+  }
+  const got = normalizeWords(heard);
+  const before = prefixDistances(words, got);
+  const fromEnd = prefixDistances(words.toReversed(), got.toReversed());
+  const total = before(words.length, got.length);
+  /** Whether a shortest alignment takes this step from word i and heard word j. */
+  const taken = (i: number, j: number, step: number, nextI: number, nextJ: number) =>
+    nextI <= words.length &&
+    nextJ <= got.length &&
+    before(i, j) + step + fromEnd(words.length - nextI, got.length - nextJ) === total;
 
   const suspects = new Set<number>();
   const blame = (word: number) => {
     const owner = owners[word];
     if (owner !== undefined) suspects.add(owner);
   };
-  let i = words.length;
-  let j = got.length;
-  while (i > 0 || j > 0) {
-    const same = i > 0 && j > 0 && sameWord(got[j - 1] ?? '', words[i - 1] ?? '');
-    if (i > 0 && j > 0 && at(i, j) === at(i - 1, j - 1) + (same ? 0 : 1)) {
-      if (!same) blame(i - 1);
-      i -= 1;
-      j -= 1;
-    } else if (i > 0 && at(i, j) === at(i - 1, j) + 1) {
-      blame(i - 1);
-      i -= 1;
-    } else {
+  for (let i = 0; i <= words.length; i += 1) {
+    for (let j = 0; j <= got.length; j += 1) {
+      const wrong = !sameWord(got[j] ?? '', words[i] ?? '');
+      // A word not heard, or heard as another.
+      if (taken(i, j, 1, i + 1, j) || (wrong && taken(i, j, 1, i + 1, j + 1))) blame(i);
       // An extra word between two clips could belong to either, so check both.
-      blame(i - 1);
-      blame(i);
-      j -= 1;
+      if (taken(i, j, 1, i, j + 1)) {
+        blame(i - 1);
+        blame(i);
+      }
     }
   }
   return [...suspects].toSorted((a, b) => a - b);
@@ -218,7 +229,10 @@ export function isAccepted(accepted: readonly Accepted[], speech: string, heard:
   return accepted.some((entry) => acceptedKey(entry.speech, entry.heard) === key);
 }
 
-/** The first sounds each letter's clip may be heard to start with, in the recognizer's alphabet. */
+/**
+ * How each letter's clip may be heard to start, in the recognizer's alphabet. Q and x are two
+ * sounds, spaced here: with only the first, a clip that lost the rest would pass as a "c".
+ */
 const LETTER_ONSETS: Readonly<Record<string, readonly string[]>> = {
   // Vowels list several symbols: the recognizer is trained on sentences and blurs lone vowels.
   a: ['æ', 'a', 'ɛ'],
@@ -237,22 +251,24 @@ const LETTER_ONSETS: Readonly<Record<string, readonly string[]>> = {
   n: ['n'],
   o: ['ɑ', 'a', 'ɔ'],
   p: ['p'],
-  q: ['k'],
+  q: ['k w'],
   r: ['ɹ', 'r'],
   s: ['s'],
   t: ['t'],
   u: ['ʌ', 'a', 'ə'],
   v: ['v'],
   w: ['w'],
-  x: ['k'],
+  x: ['k s'],
   y: ['j'],
   z: ['z'],
 };
 
-/** Whether the first sound heard, ignoring a glottal stop, is the letter's sound. */
+/** Whether the first sounds heard, ignoring glottal stops, are the letter's. */
 export function soundMatches(letter: string, heard: string): boolean {
-  const first = heard.split(/\s+/u).find((sound) => sound !== '' && sound !== 'ʔ');
-  return first !== undefined && (LETTER_ONSETS[letter] ?? []).some((onset) => first.startsWith(onset));
+  const sounds = heard.split(/\s+/u).filter((sound) => sound !== '' && sound !== 'ʔ');
+  return (LETTER_ONSETS[letter] ?? []).some((onset) =>
+    onset.split(' ').every((part, index) => sounds[index]?.startsWith(part) === true),
+  );
 }
 
 /** The length of an Ogg Opus file, from the sample count on its last page. */
