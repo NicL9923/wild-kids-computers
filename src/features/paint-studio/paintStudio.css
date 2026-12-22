@@ -39,7 +39,7 @@
   }
 
   .wk-paint-tools,
-  .wk-paint-colors {
+  .wk-paint-swatches {
     display: grid;
     /* Each button keeps its full height. Without this, rows shrink to the buttons' minimum when
        the window is short and the labels spill out; with it, the column scrolls instead. */
@@ -56,8 +56,17 @@
 
   .wk-paint-colors {
     position: relative;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .wk-paint-swatches {
     grid-template-columns: repeat(2, var(--wk-target-min));
-    overflow: visible;
   }
 
   .wk-paint-center {
@@ -97,7 +106,8 @@
 
   /* ---- the picture ---- */
 
-  .wk-paint-frame {
+  /* The window on the paper. Zooming moves and grows the picture inside it. */
+  .wk-paint-window {
     position: relative;
     width: min(100cqw, 160cqh);
     aspect-ratio: 16 / 10;
@@ -106,9 +116,21 @@
     border-radius: var(--wk-radius-small);
     background: var(--wk-color-surface);
     box-shadow: var(--wk-shadow-raised);
+    touch-action: none;
+  }
+
+  .wk-paint-frame {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-origin: 0 0;
     cursor: crosshair;
     touch-action: none;
     container-type: inline-size;
+  }
+
+  .wk-paint-window[data-moving='true'] .wk-paint-frame {
+    cursor: grab;
   }
 
   .wk-paint-frame[data-pen='down'] {
@@ -418,6 +440,32 @@
     gap: var(--wk-space-container);
   }
 
+  /* The fold of a mirror drawing. */
+  .wk-paint-mirror-line {
+    position: absolute;
+    inset-block: 0;
+    left: 50%;
+    border-left: var(--wk-border-width) dashed var(--wk-color-primary);
+    opacity: 0.6;
+    pointer-events: none;
+  }
+
+  .wk-paint-zoom {
+    display: flex;
+    gap: var(--wk-space-item);
+    margin-inline-start: auto;
+  }
+
+  .wk-paint-tones {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, var(--wk-target-min));
+    justify-content: center;
+    gap: var(--wk-space-item);
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
   .wk-paint-mixer-preview {
     display: block;
     height: var(--wk-target-min);
@@ -658,16 +706,40 @@
     margin-inline-start: auto;
   }
 
-  .wk-paint-undo-delete {
-    position: sticky;
-    top: 0;
-    z-index: 1;
+  /* The place a picture left, kept until the gallery closes so no card moves. */
+  .wk-paint-gap {
+    border: var(--wk-border-width) dashed var(--wk-color-divider);
+    border-radius: var(--wk-radius-card);
+  }
+
+  /* Over the top bar's middle, clear of the exit and sound buttons and of every picture. */
+  .wk-paint-notices {
+    position: fixed;
+    top: calc(var(--wk-space-screen-edge) + env(safe-area-inset-top));
+    left: 50%;
+    z-index: 3;
     display: flex;
+    flex-direction: column;
     align-items: center;
+    gap: var(--wk-space-item);
+    width: max-content;
+    max-width: calc(100vw - (var(--wk-target-min) + var(--wk-space-screen-edge) * 2) * 2);
+    transform: translateX(-50%);
+  }
+
+  .wk-paint-notices > .wk-paint-problem {
+    padding: var(--wk-space-unit) var(--wk-space-container);
+    border-radius: var(--wk-radius-card);
+    background: var(--wk-color-surface);
+  }
+
+  .wk-paint-undo-delete {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
     gap: var(--wk-space-container);
-    width: fit-content;
-    margin: 0 auto var(--wk-space-container);
-    padding: var(--wk-space-item) var(--wk-space-container);
+    padding: var(--wk-space-unit) var(--wk-space-container);
     border-radius: var(--wk-radius-card);
     background: var(--wk-color-accent);
     color: var(--wk-color-on-accent);
@@ -686,5 +758,152 @@
   .wk-paint-empty > .wk-paint-emoji {
     width: var(--wk-target-large);
     height: var(--wk-target-large);
+  }
+
+  /* ---- small screens ---- */
+
+  /* A phone, either way up: the options keep to one line so the paper keeps its room. */
+  @media (max-height: 599px), (max-width: 599px) {
+    .wk-paint-options,
+    .wk-paint-option-group {
+      flex-wrap: nowrap;
+    }
+
+    /* A scrolling row clips, so it keeps room for the check badge and the focus ring. */
+    .wk-paint-options {
+      padding-block: calc(var(--wk-border-width) * 4 + var(--wk-focus-offset));
+      overflow: auto hidden;
+    }
+
+    .wk-paint-options > *,
+    .wk-paint-option-group > * {
+      flex-shrink: 0;
+    }
+  }
+
+  /* A short window or a phone: the zoom buttons stand next to the paper instead of taking a
+     line of their own, and they never scroll out of sight. */
+  @media (max-height: 699px), (max-width: 599px) {
+    .wk-paint-center {
+      position: relative;
+    }
+
+    .wk-paint-zoom {
+      position: absolute;
+      inset: 0 0 auto auto;
+    }
+
+    .wk-paint-zoom .wk-paint-button-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  /* A short window, or a phone held sideways, has width to spare: the zoom buttons stand beside
+     the paper, and the colors close up so that the smallest desktop window shows all of them. */
+  @media (max-height: 699px) and (min-width: 600px) {
+    .wk-paint-swatches {
+      row-gap: calc(var(--wk-space-item) / 2);
+    }
+
+    .wk-paint-stage {
+      margin-inline-end: calc(var(--wk-target-min) + var(--wk-space-item));
+    }
+
+    .wk-paint-zoom {
+      flex-direction: column;
+    }
+  }
+
+  /* A phone held sideways shows more colors at once in three columns. The names of the tools and
+     options would take the paper's room, so the pictures stand alone and each says its name when
+     tapped. All eight tools fit in two columns. */
+  @media (max-height: 599px) and (min-width: 600px) {
+    .wk-paint-swatches {
+      grid-template-columns: repeat(3, var(--wk-target-min));
+    }
+
+    .wk-paint-button-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    [data-band='band-6-8'] .wk-paint-tools,
+    [data-band='band-9-12'] .wk-paint-tools {
+      grid-template-columns: repeat(2, max-content);
+      row-gap: calc(var(--wk-space-item) / 2);
+    }
+
+    [data-band='band-6-8'] .wk-paint-tools .wk-paint-button,
+    [data-band='band-9-12'] .wk-paint-tools .wk-paint-button {
+      justify-content: center;
+      width: var(--wk-target-min);
+      min-width: 0;
+      padding: 0;
+    }
+  }
+
+  /* A phone held upright: tools above the paper and colors below it, each scrolling sideways. */
+  @media (max-width: 599px) {
+    .wk-paint-stage {
+      margin-block-start: calc(var(--wk-target-min) + var(--wk-space-item));
+    }
+
+    .wk-paint-screen .wk-screen-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+    }
+
+    .wk-paint-studio {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      gap: var(--wk-space-item);
+    }
+
+    .wk-paint-tools,
+    .wk-paint-swatches {
+      grid-auto-flow: column;
+      grid-auto-columns: max-content;
+      overflow: auto hidden;
+    }
+
+    .wk-paint-swatches {
+      grid-template-columns: none;
+      grid-template-rows: repeat(2, var(--wk-target-min));
+    }
+
+    .wk-paint-colors {
+      position: static;
+    }
+
+    .wk-paint-panel[data-placement='beside'] {
+      position: fixed;
+      inset: var(--wk-space-item) var(--wk-space-item) auto;
+      width: auto;
+      max-height: 60dvh;
+    }
+
+    /* The youngest buttons are large enough that the top bar takes three lines, so the colors
+       take one and the zoom buttons ride with the other options, to leave the paper room. */
+    [data-band='band-3-5'] .wk-paint-swatches {
+      grid-template-rows: var(--wk-target-min);
+    }
+
+    [data-band='band-3-5'] .wk-paint-stage {
+      margin-block-start: 0;
+    }
+
+    [data-band='band-3-5'] .wk-paint-zoom {
+      position: static;
+    }
   }
 }

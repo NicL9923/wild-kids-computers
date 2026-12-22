@@ -140,6 +140,94 @@ export function parseGlyphTable(value: unknown): GlyphTable {
 /** The character drawn in place of one the table lacks. */
 const REPLACEMENT = '?';
 
+/** How wide a line draws, in pixels. */
+function lineWidth(table: GlyphTable, line: string, size: number): number {
+  let width = 0;
+  let previous = '';
+  for (const character of line) {
+    const glyph = table.glyphs[character] ?? table.glyphs[REPLACEMENT];
+    if (glyph === undefined) continue;
+    width += (table.kerning[previous + character] ?? 0) + glyph.advance;
+    previous = character;
+  }
+  return (width * size) / table.capHeight;
+}
+
+/** Breaks text into lines no wider than `width`, between words where it can. */
+function wrap(table: GlyphTable, text: string, size: number, width: number): string[] {
+  const fits = (line: string): boolean => lineWidth(table, line, size) <= width;
+  return text.split('\n').flatMap((paragraph) => {
+    const lines: string[] = [];
+    let line = '';
+    for (const word of paragraph.split(' ')) {
+      const joined = line === '' ? word : `${line} ${word}`;
+      if (fits(joined)) {
+        line = joined;
+        continue;
+      }
+      if (line !== '') lines.push(line);
+      line = '';
+      // A word wider than the paper breaks wherever it has to.
+      for (const character of word) {
+        if (line !== '' && !fits(line + character)) {
+          lines.push(line);
+          line = '';
+        }
+        line += character;
+      }
+    }
+    lines.push(line);
+    return lines;
+  });
+}
+
+/** Where and how large text goes: lines already broken, and the top left of its first capitals. */
+interface FittedText {
+  readonly text: string;
+  readonly size: number;
+  readonly x: number;
+  readonly y: number;
+}
+
+/** Room kept between letters and the paper's edge for accents, as a share of the cap height. */
+const TEXT_MARGIN = 0.3;
+/** How far tails such as g and y hang below the line, as a share of the cap height. */
+const TAIL = 0.35;
+/** The smallest cap height fitting will go down to, in pixels. */
+const SMALLEST_TEXT = 8;
+
+/**
+ * Fits text on a paper of the given size. Lines wrap at the right edge. Text started too near an
+ * edge moves in, and text too long for the paper at this size gets smaller, so every letter the
+ * child typed shows.
+ */
+export function fitText(
+  table: GlyphTable,
+  text: string,
+  size: number,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+): FittedText {
+  for (let fitted = size; ; fitted = Math.max(SMALLEST_TEXT, fitted * 0.9)) {
+    const margin = fitted * TEXT_MARGIN;
+    const room = width - 2 * margin;
+    // Lines run from where the child pressed. Too near the right edge, they start farther left
+    // instead of squeezing into a narrow column.
+    const longest = Math.max(...text.split('\n').map((line) => lineWidth(table, line, fitted)));
+    const atLeast = Math.min(longest, room / 2);
+    const left = Math.max(margin, Math.min(x, width - margin - atLeast));
+    const lines = wrap(table, text, fitted, width - margin - left);
+    const lineHeight = ((table.ascender - table.descender) * fitted) / table.capHeight;
+    // From the top of the first capitals to the tails under the last line.
+    const tall = fitted * (1 + TAIL) + (lines.length - 1) * lineHeight;
+    if (tall > height - 2 * margin && fitted > SMALLEST_TEXT) continue;
+    const top = Math.max(margin, Math.min(y, height - margin - tall));
+    return { text: lines.join('\n'), size: fitted, x: left, y: top };
+  }
+}
+
 /**
  * Lays out text and returns its outlines as one path. (x, y) is the top left of the first
  * line's capital letters. size is the cap height in pixels. Lines break at "\n".

@@ -29,6 +29,30 @@ export function createDocument(width = DOCUMENT_WIDTH, height = DOCUMENT_HEIGHT)
   return { width, height, paint: createSurface(width, height, PAPER), mask: null };
 }
 
+const PACKED_PAPER = new Uint32Array(new Uint8ClampedArray([PAPER.r, PAPER.g, PAPER.b, PAPER.a]).buffer)[0] ?? 0;
+
+/** Whether every pixel of the paint is bare paper. */
+export function isBlankPaint(paint: Surface): boolean {
+  const pixels = new Uint32Array(paint.data.buffer, paint.data.byteOffset, paint.width * paint.height);
+  for (let i = 0; i < pixels.length; i++) {
+    if (pixels[i] !== PACKED_PAPER) return false;
+  }
+  return true;
+}
+
+/** The color a person sees at a point of the picture: the paint, with any line over it. */
+export function colorAt(doc: PaintDocument, x: number, y: number): Color {
+  const column = Math.min(doc.width - 1, Math.max(0, Math.floor(x)));
+  const row = Math.min(doc.height - 1, Math.max(0, Math.floor(y)));
+  const i = (row * doc.width + column) * 4;
+  const seen = doc.paint.data.slice(i, i + 4);
+  const line = doc.mask?.data;
+  if (line !== undefined) {
+    blendPixel(seen, 0, line[i] ?? 0, line[i + 1] ?? 0, line[i + 2] ?? 0, line[i + 3] ?? 0);
+  }
+  return { r: seen[0] ?? 0, g: seen[1] ?? 0, b: seen[2] ?? 0, a: 255 };
+}
+
 /** The picture as a person sees it: the paint with the mask drawn over it. For saving and thumbnails. */
 export function flattenDocument(doc: PaintDocument): Surface {
   const result = cloneSurface(doc.paint);

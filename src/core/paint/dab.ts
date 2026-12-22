@@ -1,6 +1,7 @@
 import { blendPixel, div255 } from './color.ts';
 import type { PaintDocument } from './document.ts';
 import { tileOffset, type Change } from './history.ts';
+import { clamp } from './math.ts';
 import { EMPTY_RECT, unionRect, type Rect } from './rect.ts';
 import type { Dab, StrokeContext, ToolPoint, ToolStroke } from './types.ts';
 
@@ -221,6 +222,19 @@ export function forEachInDisc(
   }
 }
 
+/**
+ * How wide a tip draws at this pressure, as a share of its size. Full pressure, which is what a
+ * mouse or a finger counts as, gives the whole size; the lightest touch still leaves a third.
+ */
+export function pressedWidth(pressure: number): number {
+  return 0.35 + 0.65 * Math.sqrt(clamp(pressure, 0, 1));
+}
+
+/** How much wax or dust a dry tip leaves at this pressure, as a share of its most. */
+export function pressedFlow(pressure: number): number {
+  return 0.2 + 0.8 * clamp(pressure, 0, 1);
+}
+
 /** Antialiased coverage, 0 to 255, of a hard-edged disc at a pixel this far from its center. */
 export function discCoverage(radius: number, distance: number): number {
   const amount = radius - distance + 0.5;
@@ -245,6 +259,9 @@ export class DabTrail {
   private untilNext = 0;
   private distance = 0;
   private index = 0;
+  /** Where the last dab landed. */
+  private fromX = 0;
+  private fromY = 0;
   private dirX = 1;
   private dirY = 0;
 
@@ -257,6 +274,8 @@ export class DabTrail {
     this.untilNext = this.spacing;
     this.distance = 0;
     this.index = 0;
+    this.fromX = at.x;
+    this.fromY = at.y;
     emit(this.place(this.last));
   }
 
@@ -293,6 +312,8 @@ export class DabTrail {
     const place = {
       x: point.x,
       y: point.y,
+      fromX: this.fromX,
+      fromY: this.fromY,
       index: this.index,
       distance: this.distance,
       dirX: this.dirX,
@@ -300,6 +321,8 @@ export class DabTrail {
       pressure: point.pressure,
     };
     this.index += 1;
+    this.fromX = point.x;
+    this.fromY = point.y;
     return place;
   }
 }
@@ -320,7 +343,13 @@ export function trailStroke(
   const emit = (place: Omit<Dab, 'size' | 'color' | 'seed'>): void => {
     changed = unionRect(
       changed,
-      paintDab({ ...place, size: settings.size, color: settings.color, seed: settings.seed }),
+      paintDab({
+        ...place,
+        size: settings.size,
+        color: settings.color,
+        seed: settings.seed,
+        mirrored: settings.mirrored,
+      }),
     );
   };
   const take = (): Rect => {

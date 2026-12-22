@@ -73,6 +73,8 @@ export interface ToolSettings {
   readonly fill?: FillStyle;
   readonly text?: TextSettings;
   readonly stamp?: StampSettings;
+  /** True on the flipped half of a mirrored stroke. */
+  readonly mirrored?: boolean;
 }
 
 /** What a tool works on during one stroke. */
@@ -109,6 +111,9 @@ export interface PaintTool {
 export interface Dab {
   readonly x: number;
   readonly y: number;
+  /** Where the dab before this one landed, or its own place for the first. */
+  readonly fromX: number;
+  readonly fromY: number;
   /** Diameter in pixels. */
   readonly size: number;
   readonly color: Color;
@@ -121,6 +126,8 @@ export interface Dab {
   readonly dirY: number;
   readonly pressure: number;
   readonly seed: number;
+  /** True on the flipped half of a mirrored stroke. */
+  readonly mirrored?: boolean;
 }
 
 export interface BrushTip {

@@ -9,6 +9,8 @@ import { cos, sin, TAU } from '../src/core/paint/math.ts';
 import { startStroke, type StrokePainter } from '../src/core/paint/session.ts';
 import { cloneSurface, createSurface, type Surface } from '../src/core/paint/surface.ts';
 import chalk from '../src/core/paint/tips/chalk.ts';
+import calligraphy from '../src/core/paint/tips/calligraphy.ts';
+import crayon from '../src/core/paint/tips/crayon.ts';
 import checks from '../src/core/paint/tips/checks.ts';
 import round from '../src/core/paint/tips/round.ts';
 import soft from '../src/core/paint/tips/soft.ts';
@@ -251,6 +253,8 @@ for (const [label, tip, size] of [
   ['Round brush 40 px', round, 40],
   ['Checks brush 120 px', checks, 120],
   ['Chalk brush 120 px', chalk, 120],
+  ['Crayon brush 120 px', crayon, 120],
+  ['Ribbon pen 120 px', calligraphy, 120],
 ] as const) {
   const stroke = measureStroke(tip, size, 60);
   console.log(

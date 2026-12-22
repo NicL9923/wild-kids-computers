@@ -71,7 +71,14 @@ describe('a first save whose answer comes after its deadline', () => {
     const studio = new StudioDocument(SIZE, SIZE);
     paintAll(studio, 10);
     const saver = new Autosaver(
-      { scope: createScope(createManualScheduler({ wall: 0 })), delayMs: 1500, encode, save: store.pictures().save },
+      {
+        scope: createScope(createManualScheduler({ wall: 0 })),
+        delayMs: 1500,
+        maxWaitMs: 10_000,
+        now: () => 0,
+        encode,
+        save: store.pictures().save,
+      },
       { studio, id: null, savedVersion: 0 },
     );
     const first = saver.keep();

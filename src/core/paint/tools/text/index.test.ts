@@ -7,6 +7,22 @@ import text from './index.ts';
 
 const font = loadFont();
 
+/** How much ink a text leaves, and whether any of it is on the paper's edge. */
+const write = (width: number, height: number, size: number, content: string, x: number, y: number) => {
+  const { doc, history } = newPicture(width, height);
+  drawStroke(history, text, testSettings({ size, text: { content, font } }), [{ x, y }]);
+  let ink = 0;
+  let atEdge = false;
+  for (let py = 0; py < height; py++) {
+    for (let px = 0; px < width; px++) {
+      const dark = 255 - (doc.paint.data[(py * width + px) * 4] ?? 0);
+      ink += dark / 255;
+      if (dark > 0 && (px === 0 || py === 0 || px === width - 1 || py === height - 1)) atEdge = true;
+    }
+  }
+  return { ink, atEdge };
+};
+
 describe('text tool', () => {
   it('writes letters with single-story a and g, punctuation, and a second line', () => {
     const { doc, history } = newPicture();
@@ -58,5 +74,24 @@ describe('text tool', () => {
     const expected = newPicture(1600, 1000);
     fillPath(expected.doc.paint, textPath(font, 'Hello', 28, 800, 101.5 - 14), black);
     expect(doc.paint.data).toEqual(expected.doc.paint.data);
+  });
+
+  it.each([
+    ['near the right side', 160, 30],
+    ['near the bottom corner', 190, 120],
+    ['at the top left corner', 0, 0],
+  ])('wraps a long line so all of it stays on the paper, placed %s', (_where, x, y) => {
+    const content = 'paint the little red house';
+    const whole = write(1200, 200, 14, content, 20, 100);
+    const placed = write(200, 125, 14, content, x, y);
+    expect(placed.atEdge).toBe(false);
+    expect(Math.abs(placed.ink - whole.ink)).toBeLessThan(whole.ink * 0.03);
+  });
+
+  it('makes letters smaller when even wrapped lines would not fit', () => {
+    const content = 'paint the little red house and the big green tree';
+    const placed = write(200, 125, 60, content, 100, 60);
+    expect(placed.atEdge).toBe(false);
+    expect(placed.ink).toBeGreaterThan(500);
   });
 });

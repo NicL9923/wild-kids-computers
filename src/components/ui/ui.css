@@ -230,10 +230,13 @@
     height: calc(var(--wk-target-min) * 0.22);
     border: var(--wk-border-width) solid var(--wk-color-border);
     border-radius: var(--wk-radius-round);
-    background: linear-gradient(
-      to right,
-      var(--wk-color-primary) var(--wk-slider-fill),
-      var(--wk-color-surface-sunken) var(--wk-slider-fill)
+    background: var(
+      --wk-slider-track,
+      linear-gradient(
+        to right,
+        var(--wk-color-primary) var(--wk-slider-fill),
+        var(--wk-color-surface-sunken) var(--wk-slider-fill)
+      )
     );
   }
 

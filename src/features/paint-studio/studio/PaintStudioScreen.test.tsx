@@ -126,6 +126,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/**
+ * Fakes only the timeouts deadlines run on. jsdom draws frames from an interval that also starts
+ * when focus is lost; one started while intervals are fake never runs, and no later test gets a frame.
+ */
+const fakeDeadlines = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+
 async function openStudioAndPaint(): Promise<ShellHarness> {
   const shell = await renderShell('/paint', { documents: savedProfiles([fox], fox.id) });
   await waitFor(() => expect(document.querySelector('[data-ready="true"]')).not.toBeNull());
@@ -138,7 +144,7 @@ async function openStudioAndPaint(): Promise<ShellHarness> {
 describe('leaving the studio while its worker never answers', { timeout: 20_000 }, () => {
   it('saves through this thread once the deadline passes, and leaves', async () => {
     const shell = await openStudioAndPaint();
-    vi.useFakeTimers();
+    fakeDeadlines();
     let left = false;
     await act(async () => {
       void shell.router.navigate({ to: '/paint/gallery' }).then(() => (left = true));
@@ -158,7 +164,7 @@ describe('leaving the studio while its worker never answers', { timeout: 20_000 
   it('stays, gives painting back, and says the picture is not saved when this thread cannot encode either', async () => {
     encodeHere = 'hangs';
     const shell = await openStudioAndPaint();
-    vi.useFakeTimers();
+    fakeDeadlines();
     await act(async () => {
       void shell.router.navigate({ to: '/paint/gallery' });
       await Promise.resolve();
@@ -587,5 +593,315 @@ describe('the keyboard pen', () => {
     fireEvent.keyDown(canvas, { key: ' ', repeat: true });
     expect(penLines()).toBe(before);
     expect(canvas.dataset.pen).toBe('down');
+  });
+});
+
+/** How many pixels of a paint layer are not white paper. */
+function inked(data: Uint8ClampedArray | undefined): number {
+  if (data === undefined) return 0;
+  let count = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i] !== 255 || data[i + 1] !== 255 || data[i + 2] !== 255) count += 1;
+  }
+  return count;
+}
+
+/**
+ * A worker that encodes: the "PNG" it answers with is the number of inked pixels, so a test can
+ * tell from the gallery files what each one holds.
+ */
+class CountingWorker extends EventTarget {
+  postMessage(request: EffectRequest): void {
+    const reply = (data: object): void => {
+      queueMicrotask(() => this.dispatchEvent(new MessageEvent('message', { data })));
+    };
+    if (request.kind === 'warm') reply({ kind: 'ready', id: request.id });
+    else if (request.kind === 'encode') {
+      const png = new Uint8Array(Uint32Array.of(inked(request.paint)).buffer);
+      reply({ kind: 'encoded', id: request.id, png, thumbnail: png });
+    }
+  }
+  terminate(): void {}
+}
+
+const layer = (): HTMLCanvasElement => {
+  const canvas = document.querySelector('canvas[data-layer="paint"]');
+  if (!(canvas instanceof HTMLCanvasElement)) throw new Error('Missing paint layer');
+  return canvas;
+};
+const onScreen = (): number => inked(canvasPixels.get(layer()));
+const canvasElement = () => screen.getByRole('application', { name: strings.canvas.text });
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const enabled = (name: string) => !screen.getByRole('button', { name }).hasAttribute('disabled');
+
+/** One stroke to the right of the paint cursor, with the keyboard. */
+function stroke(steps = 4): void {
+  const canvas = canvasElement();
+  fireEvent.keyDown(canvas, { key: 'Enter' });
+  for (let step = 0; step < steps; step++) fireEvent.keyDown(canvas, { key: 'ArrowRight' });
+  fireEvent.keyDown(canvas, { key: 'Enter' });
+}
+
+/** The inked pixel count of every gallery picture, by id. */
+async function galleryInk(shell: ShellHarness): Promise<Record<string, number>> {
+  const ink: Record<string, number> = {};
+  for (const id of shell.fake.pictureIds(fox.id, 'gallery')) {
+    const bytes = await shell.fake.bridge.pictures.read(fox.id, id, 'picture');
+    ink[id] = new Uint32Array(bytes.slice().buffer)[0] ?? 0;
+  }
+  return ink;
+}
+
+async function freshStudio(): Promise<ShellHarness> {
+  vi.stubGlobal('Worker', CountingWorker);
+  const shell = await renderShell(PAINT_STUDIO_PATH, { documents: savedProfiles([fox], fox.id) });
+  await waitFor(() => expect(document.querySelector('[data-ready="true"]')).not.toBeNull());
+  return shell;
+}
+
+const leaveForGallery = (shell: ShellHarness) => act(() => shell.router.navigate({ to: PAINT_GALLERY_PATH }));
+
+describe('undo, redo, start over, and leaving', { timeout: 20_000 }, () => {
+  it('undoes and redoes a stroke, offering each only when there is something to do', async () => {
+    await freshStudio();
+    expect(enabled(strings.undo.text)).toBe(false);
+    expect(enabled(strings.redo.text)).toBe(false);
+    stroke();
+    await waitFor(() => expect(onScreen()).toBeGreaterThan(0));
+    const painted = onScreen();
+    press(strings.undo.text);
+    await waitFor(() => expect(onScreen()).toBe(0));
+    expect(enabled(strings.undo.text)).toBe(false);
+    press(strings.redo.text);
+    await waitFor(() => expect(onScreen()).toBe(painted));
+    fireEvent.keyDown(document, { key: 'z', ctrlKey: true });
+    await waitFor(() => expect(onScreen()).toBe(0));
+    fireEvent.keyDown(document, { key: 'y', ctrlKey: true });
+    await waitFor(() => expect(onScreen()).toBe(painted));
+  });
+
+  it('keeps the old picture when the child starts over, and gives the fresh paper its own', async () => {
+    const shell = await freshStudio();
+    stroke();
+    await waitFor(() => expect(onScreen()).toBeGreaterThan(0));
+    const first = onScreen();
+    press(strings.startOver.text);
+    await waitFor(() => expect(onScreen()).toBe(0));
+    expect(Object.values(await galleryInk(shell))).toEqual([first]);
+    expect(shell.spoken()).toContain(strings.startOver.id);
+
+    stroke(2);
+    await waitFor(() => expect(onScreen()).toBeGreaterThan(0));
+    const second = onScreen();
+    expect(second).not.toBe(first);
+    await leaveForGallery(shell);
+    expect(Object.values(await galleryInk(shell)).toSorted((a, b) => a - b)).toEqual(
+      [first, second].toSorted((a, b) => a - b),
+    );
+  });
+
+  it('brings the old picture back on undo and saves later painting into it', async () => {
+    const shell = await freshStudio();
+    stroke();
+    await waitFor(() => expect(onScreen()).toBeGreaterThan(0));
+    const first = onScreen();
+    press(strings.startOver.text);
+    await waitFor(() => expect(onScreen()).toBe(0));
+    const [id] = shell.fake.pictureIds(fox.id, 'gallery');
+    press(strings.undo.text);
+    await waitFor(() => expect(onScreen()).toBe(first));
+    stroke(8);
+    await waitFor(() => expect(onScreen()).toBeGreaterThan(first));
+    const more = onScreen();
+    await leaveForGallery(shell);
+    expect(await galleryInk(shell)).toEqual({ [id ?? '']: more });
+  });
+
+  it('never writes over a picture opened from the gallery when the child starts over', async () => {
+    vi.stubGlobal('createImageBitmap', async () => bitmap([16, 42, 88, 255]));
+    vi.stubGlobal('Worker', CountingWorker);
+    const original = new Uint8Array([9, 9, 9]);
+    const shell = await renderShell(savedPath, {
+      documents: savedProfiles([fox], fox.id),
+      beforeStart(fake) {
+        void fake.bridge.pictures.save(fox.id, { id: pictureId, png: original, thumbnail: original });
+      },
+    });
+    await waitFor(() => expect(document.querySelector('[data-ready="true"]')).not.toBeNull());
+    press(strings.startOver.text);
+    await waitFor(() => expect(onScreen()).toBe(0));
+    stroke();
+    await waitFor(() => expect(onScreen()).toBeGreaterThan(0));
+    await leaveForGallery(shell);
+    expect(await shell.fake.bridge.pictures.read(fox.id, pictureId, 'picture')).toEqual(original);
+    expect(shell.fake.pictureIds(fox.id, 'gallery')).toHaveLength(2);
+  });
+
+  it('leaves no empty picture behind for paper nobody painted on', async () => {
+    const shell = await freshStudio();
+    press(strings.startOver.text);
+    stroke();
+    await waitFor(() => expect(onScreen()).toBeGreaterThan(0));
+    press(strings.startOver.text);
+    await waitFor(() => expect(onScreen()).toBe(0));
+    press(strings.startOver.text);
+    await leaveForGallery(shell);
+    expect(shell.fake.pictureIds(fox.id, 'gallery')).toHaveLength(1);
+  });
+
+  it('keeps the painting on screen and says so when start over cannot save it first', async () => {
+    const shell = await freshStudio();
+    vi.spyOn(shell.fake.bridge.pictures, 'save').mockRejectedValue(new Error('disk full'));
+    stroke();
+    await waitFor(() => expect(onScreen()).toBeGreaterThan(0));
+    const painted = onScreen();
+    press(strings.startOver.text);
+    await screen.findByText(strings.pictureNotSaved.text);
+    expect(onScreen()).toBe(painted);
+    expect(canvasElement().getAttribute('aria-busy')).toBe('false');
+  });
+
+  it('saves the stroke still being painted when the child leaves', async () => {
+    const shell = await freshStudio();
+    fireEvent.keyDown(canvasElement(), { key: 'Enter' });
+    fireEvent.keyDown(canvasElement(), { key: 'ArrowRight' });
+    await waitFor(() => expect(onScreen()).toBeGreaterThan(0));
+    const painted = onScreen();
+    await leaveForGallery(shell);
+    expect(shell.router.state.location.pathname).toBe(PAINT_GALLERY_PATH);
+    expect(Object.values(await galleryInk(shell))).toEqual([painted]);
+  });
+
+  it('saves at once when the app goes to the background, where it may be closed without warning', async () => {
+    const shell = await freshStudio();
+    fireEvent.keyDown(canvasElement(), { key: 'Enter' });
+    fireEvent.keyDown(canvasElement(), { key: 'ArrowRight' });
+    await waitFor(() => expect(onScreen()).toBeGreaterThan(0));
+    const painted = onScreen();
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    fireEvent(document, new Event('visibilitychange'));
+    // Well inside the pause that autosave waits for, and with the stroke still being painted.
+    await waitFor(async () => expect(Object.values(await galleryInk(shell))).toEqual([painted]), { timeout: 500 });
+  });
+
+  it('says so when an effect fails, keeps the picture, and gives painting back', async () => {
+    class DyingWorker extends CountingWorker {
+      override postMessage(request: EffectRequest): void {
+        if (request.kind === 'apply') queueMicrotask(() => this.dispatchEvent(new Event('error')));
+        // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker, which takes no origin
+        else super.postMessage(request);
+      }
+    }
+    const effect = effectsFor(fox.band).find((item) => item.group === 'whole-picture');
+    if (effect === undefined || !('apply' in effect)) throw new Error('Expected a whole-picture effect.');
+    vi.stubGlobal('Worker', DyingWorker);
+    const shell = await renderShell(PAINT_STUDIO_PATH, { documents: savedProfiles([fox], fox.id) });
+    await waitFor(() => expect(document.querySelector('[data-ready="true"]')).not.toBeNull());
+    // Its little preview pictures still work. The whole picture is what runs out of room.
+    const apply = effect.apply.bind(effect);
+    vi.spyOn(effect, 'apply').mockImplementation((source, target) => {
+      if (source.width === DOCUMENT_WIDTH) throw new Error('out of memory');
+      apply(source, target);
+    });
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    stroke();
+    await waitFor(() => expect(onScreen()).toBeGreaterThan(0));
+    const painted = onScreen();
+    press(strings['tool-effects'].text);
+    const choice = document.querySelector<HTMLButtonElement>(`button[data-effect="${effect.id}"]`);
+    if (choice === null) throw new Error(`Missing effect button ${effect.id}.`);
+    fireEvent.click(choice);
+
+    await screen.findByText(strings.effectFailed.text);
+    expect(shell.spoken()).toContain(strings.effectFailed.id);
+    expect(logged).toHaveBeenCalledWith(new Error('out of memory'));
+    expect(onScreen()).toBe(painted);
+    expect(screen.queryByTestId('effect-busy')).toBeNull();
+    expect(canvasElement().getAttribute('aria-busy')).toBe('false');
+
+    press(strings['tool-brush'].text);
+    expect(screen.queryByText(strings.effectFailed.text)).toBeNull();
+  });
+
+  it('plays the pouring sound only when the bucket changed something', async () => {
+    const shell = await freshStudio();
+    const played = () => (shell.audio.testLog ?? []).filter((entry) => entry.name === 'fill' && entry.kind !== 'voice');
+    press(strings['tool-fill'].text);
+    fireEvent.keyDown(canvasElement(), { key: 'Enter' });
+    await waitFor(() => expect(played()).toHaveLength(1));
+    fireEvent.keyDown(canvasElement(), { key: 'Enter' });
+    expect(played()).toHaveLength(1);
+  });
+
+  it('takes a color from the picture, once, and goes back to painting', async () => {
+    const shell = await freshStudio();
+    press(colorNames.blue.text);
+    stroke();
+    await waitFor(() => expect(onScreen()).toBeGreaterThan(0));
+    press(colorNames.red.text);
+    press(strings.pickColor.text);
+    // The keyboard cursor still rests on the end of the blue stroke.
+    const painted = onScreen();
+    fireEvent.keyDown(canvasElement(), { key: 'Enter' });
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: colorNames.blue.text }).getAttribute('aria-pressed')).toBe('true'),
+    );
+    expect(onScreen()).toBe(painted);
+    expect(screen.getByRole('button', { name: strings.pickColor.text }).getAttribute('aria-pressed')).toBe('false');
+    expect(shell.spoken()).toContain(colorNames.blue.id);
+  });
+
+  it('mirrors brush strokes across the middle while mirror drawing is on', async () => {
+    await freshStudio();
+    stroke();
+    await waitFor(() => expect(onScreen()).toBeGreaterThan(0));
+    const oneSide = onScreen();
+    press(strings.undo.text);
+    await waitFor(() => expect(onScreen()).toBe(0));
+    press(strings.mirrorDrawing.text);
+    expect(document.querySelector('.wk-paint-mirror-line')).not.toBeNull();
+    stroke();
+    await waitFor(() => expect(onScreen()).toBeGreaterThan(oneSide * 1.5));
+    press(strings['tool-fill'].text);
+    expect(document.querySelector('.wk-paint-mirror-line')).toBeNull();
+  });
+});
+
+async function openWithScreen(band: 'band-3-5' | 'band-6-8' | 'band-9-12', small: boolean) {
+  vi.stubGlobal('Worker', CountingWorker);
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: small && query.includes('max-width'),
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+  const profile = { ...fox, band };
+  await renderShell(PAINT_STUDIO_PATH, { documents: savedProfiles([profile], profile.id) });
+  await waitFor(() => expect(document.querySelector('[data-ready="true"]')).not.toBeNull());
+}
+
+const maybeButton = (name: string) => screen.queryByRole('button', { name });
+
+describe('zoom is offered', { timeout: 20_000 }, () => {
+  it.each([
+    ['to ages 9 to 12 on any screen', 'band-9-12', false, true],
+    ['to the youngest on a small screen', 'band-3-5', true, true],
+    ['not to ages 6 to 8 on a large screen', 'band-6-8', false, false],
+  ] as const)('%s', async (_who, band, small, offered) => {
+    await openWithScreen(band, small);
+    expect(maybeButton(strings.zoomIn.text) !== null).toBe(offered);
+    expect(maybeButton(strings.zoomOut.text) !== null).toBe(offered);
+  });
+
+  it('can move around only once zoomed in, and choosing a tool paints again', async () => {
+    await openWithScreen('band-9-12', false);
+    expect(maybeButton(strings.moveAround.text)).toBeNull();
+    expect(maybeButton(strings.zoomOut.text)?.hasAttribute('disabled')).toBe(true);
+    press(strings.zoomIn.text);
+    press(strings.moveAround.text);
+    expect(maybeButton(strings.moveAround.text)?.getAttribute('aria-pressed')).toBe('true');
+    stroke();
+    expect(onScreen()).toBe(0);
+    press(strings['tool-brush'].text);
+    expect(maybeButton(strings.moveAround.text)?.getAttribute('aria-pressed')).toBe('false');
   });
 });
