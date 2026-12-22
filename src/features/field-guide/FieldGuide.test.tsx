@@ -66,6 +66,16 @@ async function openGuide(profile: Profile = PROFILE) {
 }
 
 describe('FieldGuide', () => {
+  it('goes back on a swipe from the edge, and keeps that swipe from also being a tap', async () => {
+    const { exit } = await openGuide();
+    const tile = await screen.findByRole('button', { name: modules[0]?.title.text });
+    const [down, up] = [{ clientX: 10 }, { clientX: 160 }];
+    fireEvent.touchStart(tile, { touches: [down], changedTouches: [down] });
+    // False when the end was cancelled, which stops the browser's click and the app's forgiving tap.
+    expect(fireEvent.touchEnd(tile, { changedTouches: [up] })).toBe(false);
+    await waitFor(() => expect(exit).toHaveBeenCalledOnce());
+  });
+
   it('renders bundled emoji images and local glyphs without raw Unicode emoji, and speaks demo/practice buttons', async () => {
     const { speakLabel, container } = await openGuide();
     const anatomy = modules.find((topic) => topic.id === 'anatomy');

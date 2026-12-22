@@ -397,6 +397,13 @@ function touch(target: Element, from: [number, number], to: [number, number], be
 }
 
 describe('a finger tap that drifts', () => {
+  it('is left alone when what is under it used the slide, such as to turn a page', () => {
+    const { element, clicks } = tappable();
+    element.addEventListener('touchend', (event) => event.preventDefault());
+    touch(element, [10, 10], [90, 10]);
+    expect(clicks).not.toHaveBeenCalled();
+  });
+
   it('still counts when it ends on the button it started on', () => {
     const { element, clicks } = tappable();
     const picture = element.firstElementChild ?? element;

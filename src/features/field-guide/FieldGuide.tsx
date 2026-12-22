@@ -311,7 +311,11 @@ export function FieldGuide({ profile, exit, closeIfLimitReached, keepRef }: Prop
       }}
       onTouchEnd={(e) => {
         const end = e.changedTouches[0]?.clientX;
-        if (swipe.current !== null && swipe.current < 40 && end !== undefined && end - swipe.current > 100) void back();
+        if (swipe.current !== null && swipe.current < 40 && end !== undefined && end - swipe.current > 100) {
+          // It went back, so it is not also a tap on what it slid across.
+          e.preventDefault();
+          void back();
+        }
         swipe.current = null;
       }}
     >

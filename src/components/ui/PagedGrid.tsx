@@ -1,4 +1,12 @@
-import { useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+  type TouchEvent,
+} from 'react';
 import { IconButton } from './IconButton.tsx';
 import { InterfaceIcon } from './InterfaceIcon.tsx';
 import { pageLayout, pageOf, type PageLayout } from './pageLayout.ts';
@@ -72,6 +80,7 @@ export function PagedGrid({ items, anchor, onAnchorChange, back, next }: PagedGr
   const keys = items.map((item) => item.key);
   const perPage = layout?.perPage ?? Math.max(1, items.length);
   const pages = layout?.pages ?? 1;
+  const paged = pages > 1;
   const page = Math.min(pageOf(keys, anchor, perPage), pages - 1);
 
   // After every render, as the tiles themselves may have changed; an unchanged layout is kept.
@@ -108,13 +117,18 @@ export function PagedGrid({ items, anchor, onAnchorChange, back, next }: PagedGr
   const onPointerUp = (event: PointerEvent) => {
     const start = press.current;
     press.current = null;
-    if (start === null || start.id !== event.pointerId) return;
+    if (!paged || start === null || start.id !== event.pointerId) return;
     const across = event.clientX - start.x;
     if (Math.abs(across) < SWIPE_PX || Math.abs(across) < Math.abs(event.clientY - start.y) * 1.5) return;
     swiped.current = true;
     turn(across < 0 ? 1 : -1);
   };
-  // The finger that swiped may have started on a tile. It chose a page, not that tile.
+  // The finger that swiped may have started on a tile. It chose a page, not that tile. Cancelling
+  // the touch's end stops the click the browser, or the app's forgiving tap, would make of it.
+  const onTouchEnd = (event: TouchEvent) => {
+    if (swiped.current) event.preventDefault();
+  };
+  // A pen's click can still follow. A click with no pointer, from a key or switch control, passes.
   const onClickCapture = (event: MouseEvent) => {
     if (!swiped.current || event.detail === 0) return;
     swiped.current = false;
@@ -122,7 +136,6 @@ export function PagedGrid({ items, anchor, onAnchorChange, back, next }: PagedGr
     event.stopPropagation();
   };
 
-  const paged = pages > 1;
   const arrow = (which: 'back' | 'next', control: PageArrow, atEnd: boolean) => (
     <IconButton
       className='wk-pages-arrow'
@@ -148,6 +161,7 @@ export function PagedGrid({ items, anchor, onAnchorChange, back, next }: PagedGr
       onPointerCancel={() => {
         press.current = null;
       }}
+      onTouchEnd={onTouchEnd}
       onClickCapture={onClickCapture}
     >
       {arrow('back', back, page === 0)}

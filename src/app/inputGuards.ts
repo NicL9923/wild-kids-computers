@@ -156,7 +156,8 @@ interface FingerPress {
 /**
  * Clicks a button that a finger pressed, slid on, and lifted over, which the browser would drop as
  * the start of a scroll. A page that did scroll was scrolling. Items the activity kit carries
- * follow the pointer themselves. Returns a function that removes the handlers.
+ * follow the pointer themselves. A screen that uses the slide itself, such as to turn a page,
+ * cancels the touchend, so this hears it last. Returns a function that removes the handlers.
  */
 function installForgivingTaps(doc: Document): () => void {
   const presses = new Map<number, FingerPress>();
@@ -171,7 +172,7 @@ function installForgivingTaps(doc: Document): () => void {
     for (const touch of event.changedTouches) {
       const press = presses.get(touch.identifier);
       presses.delete(touch.identifier);
-      if (press === undefined || !event.cancelable) continue;
+      if (press === undefined || !event.cancelable || event.defaultPrevented) continue;
       if (Math.hypot(touch.clientX - press.x, touch.clientY - press.y) < TAP_SLOP_PX) continue;
       const box = press.button.getBoundingClientRect();
       const over =
@@ -193,7 +194,8 @@ function installForgivingTaps(doc: Document): () => void {
   const stop = new AbortController();
   const capture = { capture: true, signal: stop.signal };
   doc.addEventListener('touchstart', onStart, { ...capture, passive: true });
-  doc.addEventListener('touchend', onEnd, { ...capture, passive: false });
+  // In the bubble phase, after the screen's own handlers.
+  doc.addEventListener('touchend', onEnd, { passive: false, signal: stop.signal });
   doc.addEventListener('touchcancel', onCancel, capture);
   doc.addEventListener('scroll', forget, capture);
   return () => stop.abort();
