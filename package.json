@@ -17,6 +17,13 @@
   "engines": {
     "node": "26.15.1"
   },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "26.15.1",
+      "onFail": "warn"
+    }
+  },
   "scripts": {
     "dev": "node tools/dev.ts",
     "build": "npm run check:licenses && npm run build:renderer && npm run check:build-assets && npm run build:electron",
@@ -28,7 +35,9 @@
     "typecheck": "tsrs -b",
     "format": "oxfmt --write \"**/*.{ts,tsx,mts,cts,js,mjs,cjs,css,json,md,yml}\"",
     "format:check": "oxfmt --check \"**/*.{ts,tsx,mts,cts,js,mjs,cjs,css,json,md,yml}\"",
-    "test": "vitest run --coverage",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
     "test:tz": "vitest run --mode tz-east",
     "check": "npm run check:dependencies && npm run check:node-version && npm run check:ios-version && npm run check:licenses && npm run check:voice && npm run check:strings && npm run check:notices",
     "check:docs": "node tools/checkDocs.ts",

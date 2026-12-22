@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { defineConfig } from '@playwright/test';
 
 /** The preview server's port. Set it when another checkout on this machine already serves 4173. */
@@ -42,7 +43,10 @@ export default defineConfig({
   retries: process.env.CI !== undefined ? 1 : 0,
   // One Electron app at a time keeps the virtual display and CPU predictable.
   workers: 1,
-  reporter: process.env.CI !== undefined ? [['list'], ['html', { open: 'never' }]] : [['list']],
+  reporter:
+    process.env.CI !== undefined
+      ? [['list'], ['html', { open: 'never' }], [path.resolve(import.meta.dirname, 'tools/flakyReporter.ts')]]
+      : [['list']],
   timeout: 30_000,
   use: {
     trace: 'retain-on-failure',
