@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { BANDS } from '../../bands.ts';
 import { isSafeId } from '../../platform/names.ts';
 import { CONTENT_RULES, type ContentRuleId } from '../../strings/contentRules.ts';
+import { TOPIC_IDS } from '../topicIds.ts';
 import { isCatalogIconId, type CatalogIconId } from './icons.ts';
 
 const id = z.string().refine(isSafeId, 'Expected a kebab-case ID');
@@ -9,7 +10,8 @@ const text = z.string().trim().min(1);
 const icon = z
   .string()
   .refine((value): value is CatalogIconId => isCatalogIconId(value), 'Expected a bundled emoji or glyph ID');
-const choices = z.array(z.tuple([icon, text])).min(2);
+// Three plausible answers, so a guess is not a coin flip.
+const choices = z.array(z.tuple([icon, text])).length(3);
 const contentRule = z
   .string()
   .refine((value): value is ContentRuleId => Object.hasOwn(CONTENT_RULES, value), 'Unknown content rule');
@@ -22,6 +24,7 @@ const allow = z
     title: allowRules.optional(),
     demo: allowRules.optional(),
     question: allowRules.optional(),
+    because: allowRules.optional(),
     practice: allowRules.optional(),
     choices: z
       .record(z.string().regex(/^(?:0|[1-9]\d*)$/), allowRules)
@@ -33,6 +36,7 @@ const allow = z
       entry.title !== undefined ||
       entry.demo !== undefined ||
       entry.question !== undefined ||
+      entry.because !== undefined ||
       entry.practice !== undefined ||
       entry.choices !== undefined,
     'Allow map must name at least one field',
@@ -48,6 +52,8 @@ const lesson = z
     question: text,
     choices,
     answer: z.int().nonnegative(),
+    /** One short line that explains the answer. */
+    because: text,
     practice: text,
     allow: allow.optional(),
   })
@@ -74,7 +80,7 @@ const lesson = z
 
 const topic = z
   .strictObject({
-    id,
+    id: z.enum(TOPIC_IDS),
     title: text,
     icon,
     lessons: z.array(lesson),

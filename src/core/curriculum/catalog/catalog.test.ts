@@ -56,6 +56,7 @@ describe('field guide catalog', () => {
         lesson.demo,
         lesson.question,
         ...lesson.choices.map(({ label }) => label),
+        lesson.because,
         lesson.practice,
       ]),
     ]);
@@ -73,6 +74,7 @@ describe('field guide catalog', () => {
         if (lesson.title.allow.length) allow.title = [...lesson.title.allow];
         if (lesson.demo.allow.length) allow.demo = [...lesson.demo.allow];
         if (lesson.question.allow.length) allow.question = [...lesson.question.allow];
+        if (lesson.because.allow.length) allow.because = [...lesson.because.allow];
         if (lesson.practice.allow.length) allow.practice = [...lesson.practice.allow];
         const choiceAllows = Object.fromEntries(
           lesson.choices.flatMap(({ label }, index) => (label.allow.length ? [[String(index), [...label.allow]]] : [])),
@@ -87,6 +89,7 @@ describe('field guide catalog', () => {
           question: t(lesson.question),
           choices: lesson.choices.map(({ icon: picture, label }) => [picture, t(label)]),
           answer: lesson.answer,
+          because: t(lesson.because),
           practice: t(lesson.practice),
           ...(Object.keys(allow).length ? { allow } : {}),
         };
@@ -127,7 +130,7 @@ describe('field guide catalog', () => {
 
 describe('authoring errors', () => {
   const example = {
-    id: 'example',
+    id: 'anatomy',
     title: 'Example',
     icon: 'map',
     lessons: BANDS.map((band) => ({
@@ -139,8 +142,10 @@ describe('authoring errors', () => {
       choices: [
         ['dog', 'Dog'],
         ['duck', 'Duck'],
+        ['cat', 'Cat'],
       ],
       answer: 1,
+      because: 'Ducks quack.',
       practice: 'Draw a duck.',
     })),
   };
@@ -148,14 +153,15 @@ describe('authoring errors', () => {
   it.each([
     ['missing catalog', null, [], 'invalid_type'],
     ['empty catalog', [], [], 'too_small'],
-    ['bad topic ID', [{ ...example, id: 'Bad ID' }], [0, 'id'], 'custom'],
+    ['bad topic ID', [{ ...example, id: 'Bad ID' }], [0, 'id'], 'invalid_value'],
+    ['topic outside the frozen set', [{ ...example, id: 'dinosaurs' }], [0, 'id'], 'invalid_value'],
     ['raw unicode emoji', [{ ...example, icon: '🗺️' }], [0, 'icon'], 'custom'],
     ['two pictures', [{ ...example, icon: '🐶🦆' }], [0, 'icon'], 'custom'],
     ['unknown icon ID', [{ ...example, icon: 'not-a-bundled-icon' }], [0, 'icon'], 'custom'],
     ['plain text for a picture', [{ ...example, icon: 'd' }], [0, 'icon'], 'custom'],
     ['missing age band', [{ ...example, lessons: example.lessons.slice(1) }], [0, 'lessons'], 'custom'],
     ['duplicate topic', [example, example], [1, 'id'], 'custom'],
-    ['reused lesson in another topic', [example, { ...example, id: 'other' }], [1, 'lessons', 0, 'id'], 'custom'],
+    ['reused lesson in another topic', [example, { ...example, id: 'careers' }], [1, 'lessons', 0, 'id'], 'custom'],
   ] as const)('rejects %s', (_case, input, path, code) => {
     const result = catalogSchema.safeParse(input);
     expect(result.error?.issues ?? []).toContainEqual(expect.objectContaining({ path, code }));
@@ -168,6 +174,7 @@ describe('authoring errors', () => {
     ['blank demo', { demo: ' ' }, ['demo'], 'too_small'],
     ['raw unicode demo icon', { demoIcon: '🗺️' }, ['demoIcon'], 'custom'],
     ['unknown demo icon', { demoIcon: 'not-a-bundled-icon' }, ['demoIcon'], 'custom'],
+    ['missing because', { because: undefined }, ['because'], 'invalid_type'],
     ['missing practice', { practice: undefined }, ['practice'], 'invalid_type'],
     [
       'blank label',
@@ -175,6 +182,7 @@ describe('authoring errors', () => {
         choices: [
           ['duck', ' '],
           ['dog', 'Dog'],
+          ['cat', 'Cat'],
         ],
       },
       ['choices', 0, 1],
@@ -186,6 +194,7 @@ describe('authoring errors', () => {
         choices: [
           ['🦆', 'Duck'],
           ['dog', 'Dog'],
+          ['cat', 'Cat'],
         ],
       },
       ['choices', 0, 0],
@@ -197,6 +206,7 @@ describe('authoring errors', () => {
         choices: [
           ['unknown-icon', 'Duck'],
           ['dog', 'Dog'],
+          ['cat', 'Cat'],
         ],
       },
       ['choices', 0, 0],
@@ -204,10 +214,22 @@ describe('authoring errors', () => {
     ],
     ['one choice', { choices: [['duck', 'Duck']], answer: 0 }, ['choices'], 'too_small'],
     [
+      'two choices, which a guess gets half the time',
+      {
+        choices: [
+          ['duck', 'Duck'],
+          ['dog', 'Dog'],
+        ],
+      },
+      ['choices'],
+      'too_small',
+    ],
+    [
       'same picture',
       {
         choices: [
           ['dog', 'Dog'],
+          ['cat', 'Cat'],
           ['dog', 'Puppy'],
         ],
       },
@@ -220,6 +242,7 @@ describe('authoring errors', () => {
         choices: [
           ['duck', 'Duck'],
           ['dog', ' duck '],
+          ['cat', 'Cat'],
         ],
       },
       ['choices'],
@@ -227,7 +250,7 @@ describe('authoring errors', () => {
     ],
     ['negative answer', { answer: -1 }, ['answer'], 'too_small'],
     ['fractional answer', { answer: 0.5 }, ['answer'], 'invalid_type'],
-    ['answer past the last choice', { answer: 2 }, ['answer'], 'custom'],
+    ['answer past the last choice', { answer: 3 }, ['answer'], 'custom'],
     ['empty allow map', { allow: {} }, ['allow'], 'custom'],
     [
       'empty allow choices alongside another allow field',
@@ -238,7 +261,7 @@ describe('authoring errors', () => {
     ['empty allow list', { allow: { demo: [] } }, ['allow', 'demo'], 'too_small'],
     ['unknown content rule', { allow: { demo: ['not-a-rule'] } }, ['allow', 'demo', 0], 'custom'],
     ['duplicate content rule', { allow: { demo: ['star', 'star'] } }, ['allow', 'demo'], 'custom'],
-    ['allow choice index past last choice', { allow: { choices: { '2': ['star'] } } }, ['allow', 'choices'], 'custom'],
+    ['allow choice index past last choice', { allow: { choices: { '3': ['star'] } } }, ['allow', 'choices'], 'custom'],
     [
       'non-numeric allow choice key',
       { allow: { choices: { first: ['star'] } } },
