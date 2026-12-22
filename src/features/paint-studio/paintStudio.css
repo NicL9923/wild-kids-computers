@@ -456,6 +456,22 @@
     margin-inline-start: auto;
   }
 
+  /* The device's own keyboard covers half the page. The paper and the box keep what is left, and
+     the sizes and the zoom buttons come back when the keyboard goes. */
+  .wk-paint-center[data-above-keyboard] :is(.wk-paint-zoom, .wk-paint-option-group) {
+    display: none;
+  }
+
+  /* The button stands beside the box where there is width, which gives the paper another line. */
+  .wk-paint-center[data-above-keyboard] .wk-paint-options {
+    align-items: flex-end;
+  }
+
+  .wk-paint-center[data-above-keyboard] .wk-paint-text-field {
+    flex: 1 1 14em;
+    width: auto;
+  }
+
   .wk-paint-tones {
     display: grid;
     grid-template-columns: repeat(auto-fill, var(--wk-target-min));

@@ -44,6 +44,7 @@ import {
 import { StudioOptions, type Panel } from './StudioOptions.tsx';
 import { decodePageMask, useKeptPicture } from './useKeptPicture.ts';
 import { useLocks } from './useLocks.ts';
+import { useRoomAboveKeyboard } from './useRoomAboveKeyboard.ts';
 import { useTextTool } from './useTextTool.ts';
 import { useToolDriver, type StampChoice } from './useToolDriver.ts';
 import { useSmallScreen } from './useSmallScreen.ts';
@@ -156,6 +157,8 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
   useLayoutEffect(() => {
     closeTextRef.current = textTool.close;
   }, [textTool.close]);
+  const centerRef = useRef<HTMLDivElement>(null);
+  useRoomAboveKeyboard(textTool.text !== null, centerRef);
   const takeColor = useCallback(
     (taken: Color) => {
       setPicking(false);
@@ -391,7 +394,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
               />
             ))}
           </div>
-          <div className='wk-paint-center'>
+          <div className='wk-paint-center' ref={centerRef}>
             <div className='wk-paint-stage'>
               <StudioCanvas
                 studio={studio}
