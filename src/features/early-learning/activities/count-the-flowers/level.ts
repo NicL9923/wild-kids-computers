@@ -1,6 +1,7 @@
 import type { Band } from '../../../../core/bands.ts';
 import { createRandom, type Random } from '../../../../core/activityKit/random.ts';
 import type { EmojiId } from '../../../../core/strings/shared/emoji.ts';
+import { nearby, pickChoices } from '../../math/choices.ts';
 
 /**
  * Count the flowers: some flowers of one kind, and a few numbers to choose from. Difficulty
@@ -133,12 +134,11 @@ function findSpot(random: Random, placed: readonly Flower[], size: number): { x:
 }
 
 /**
- * The answer and nearby numbers, smallest first. Distractors are within two of the answer and at
- * least 1. Every tier leaves enough of them: an answer of 1 still has 2 and 3.
+ * The answer and nearby numbers, smallest first, at least 1. Numbers within two of the answer
+ * come first; a row of four with the answer at one end reaches three away.
  */
 function choicesFor(random: Random, count: number, total: number): number[] {
-  const near = [count - 2, count - 1, count + 1, count + 2].filter((value) => value >= 1);
-  return [count, ...random.sample(near, total - 1)].toSorted((a, b) => a - b);
+  return pickChoices(random, count, total, nearby(count, 2, 1, Infinity), nearby(count, total - 1, 1, Infinity));
 }
 
 const SCATTER_TRIES = 8;

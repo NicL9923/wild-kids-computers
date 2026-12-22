@@ -1,6 +1,6 @@
 import type { Band } from '../../../../core/bands.ts';
 import { createRandom } from '../../../../core/activityKit/random.ts';
-import { pickChoices } from '../../math/choices.ts';
+import { nearby, pickChoices } from '../../math/choices.ts';
 
 /**
  * Skip counting: a row of numbers counting by twos, fives, or tens, with one left blank. The
@@ -88,12 +88,14 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Sk
   const blank = tier.blank === 'end' ? tier.length - 1 : random.int(1, tier.length - 1);
   const answer = first + blank * step;
   // The mistakes children make: counting on by one, and hopping a step or two too far or short.
-  // At least three of them are always in range, even when the answer is 100.
+  // At least three of them are always in range, even when the answer is 100. Numbers beside the
+  // answer fill a side the mistakes cannot.
   const choices = pickChoices(
     random,
     answer,
     tier.choices,
     inRange([answer - 1, answer + 1, answer - step, answer + step, answer - 2 * step, answer + 2 * step]),
+    nearby(answer, tier.choices - 1, 0, LARGEST),
   );
   return { step, numbers, blank, answer, choices, hops: tier.hops };
 }

@@ -88,11 +88,11 @@ describe('generateLevel', () => {
   );
 
   it('offers each kind of mistake: one off, and a step or two away, both ways', () => {
+    // Away from 0 and 100, where each side of the answer holds every mistake.
     const offsets = new Set(
-      SEEDS.flatMap((seed) => {
-        const level = generateLevel(seed, 6, 'band-9-12');
-        return level.choices.map((choice) => choice - level.answer);
-      }),
+      SEEDS.map((seed) => generateLevel(seed, 6, 'band-9-12'))
+        .filter((level) => level.answer > 20 && level.answer < 80)
+        .flatMap((level) => level.choices.map((choice) => choice - level.answer)),
     );
     expect([...offsets].toSorted((a, b) => a - b)).toEqual([-20, -10, -1, 0, 1, 10, 20]);
   });
