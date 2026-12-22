@@ -222,7 +222,10 @@ export class Autosaver<P extends SavablePicture = StudioDocument> {
   private async flushPass(retriedLost: boolean): Promise<boolean> {
     this.cancelTimer();
     while (this.running !== null) await this.running;
-    if (!this.hasUnsavedCommits) return true;
+    if (!this.hasUnsavedCommits) {
+      this.setFailing(false);
+      return true;
+    }
     // A stroke or text preview may have started while waiting for the prior save to finish.
     if (this.picture.stroking) return false;
     const run = this.saveLatest(retriedLost);
@@ -239,10 +242,12 @@ export class Autosaver<P extends SavablePicture = StudioDocument> {
       if (!retriedLost) return this.flushPass(true);
     }
     const landed = outcome === 'saved';
-    this.setFailing(!landed);
+    // A failed save loses nothing when the paper went blank while it ran.
+    const safe = landed || !this.hasUnsavedCommits;
+    this.setFailing(!safe);
     // A change made while that save ran gets its own save. A failed save stops here.
     if (landed && this.hasUnsavedCommits) return this.flushPass(false);
-    return landed;
+    return safe;
   }
 
   private watch(): void {
@@ -256,7 +261,11 @@ export class Autosaver<P extends SavablePicture = StudioDocument> {
    */
   private schedule(): void {
     this.cancelTimer();
-    if (!this.hasUnsavedCommits) return;
+    if (!this.hasUnsavedCommits) {
+      // Nothing left to save, such as after undoing back to blank paper, so nothing is failing.
+      this.setFailing(false);
+      return;
+    }
     this.unsavedSince ??= this.options.now();
     if (this.picture.stroking) return;
     const left = this.unsavedSince + this.options.maxWaitMs - this.options.now();
