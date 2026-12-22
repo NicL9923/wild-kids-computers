@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -17,7 +18,8 @@ import { checkClips, readAccepted, type ClipToCheck, type Verdict } from './veri
  * and prints the result instead of writing the report.
  */
 
-const REPORT = path.join(import.meta.dirname, '..', '..', 'docs', 'voice-round-trip.md');
+const ROOT = path.join(import.meta.dirname, '..', '..');
+const REPORT = path.join(ROOT, 'docs', 'voice-round-trip.md');
 const PASSED_PATH = path.join(path.dirname(SPOKEN_LIST_PATH), 'passed.json');
 
 type Entry = ClipToCheck & { readonly clip: string; readonly bytes: Buffer; readonly key: string };
@@ -166,6 +168,8 @@ async function main(): Promise<void> {
     for (const { clip, heard, result } of done) console.log(`${result}\t${clip.ids.join(',')}\t${heard}`);
   } else {
     writeFileSync(REPORT, report(list, chosen.length, done, accepted, missing));
+    // Formatted as the repository wants it, so a fresh report never fails format:check.
+    execFileSync(path.join(ROOT, 'node_modules', '.bin', 'oxfmt'), ['--write', REPORT]);
     console.log(`Wrote ${REPORT}`);
     const used = new Set(done.filter((verdict) => verdict.result === 'accepted').map((verdict) => verdict.clip.speech));
     for (const entry of accepted) {
