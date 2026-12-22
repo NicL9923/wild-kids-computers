@@ -57,12 +57,11 @@ export function voiceClips(): Plugin {
       ].join('\n');
     },
     configureServer(server) {
-      // A clip made while the server runs must reach the list, or its string stays silent.
+      // A clip made while the server runs must reach the list at the next reload, or its string
+      // stays silent. No forced reload: the generator adds clips by the hundred.
       const refresh = (file: string) => {
         const module = server.moduleGraph.getModuleById(RESOLVED_ID);
-        if (path.dirname(file) !== directory || module === undefined) return;
-        server.moduleGraph.invalidateModule(module);
-        server.ws.send({ type: 'full-reload' });
+        if (path.dirname(file) === directory && module !== undefined) server.moduleGraph.invalidateModule(module);
       };
       server.watcher.add(directory);
       server.watcher.on('add', refresh);
