@@ -11,6 +11,9 @@ struct WildKidsApp: App {
                 // the rest, around the notch and the home indicator.
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color(red: 0xEE / 255, green: 0xF5 / 255, blue: 0xE6 / 255).ignoresSafeArea())
+                // The keyboard covers the page instead of shrinking it. On an iPhone the shrunken
+                // view is too short to show the box being typed in, so WebKit pans to it instead.
+                .ignoresSafeArea(.keyboard)
                 .statusBarHidden()
                 .persistentSystemOverlays(.hidden)
         }
