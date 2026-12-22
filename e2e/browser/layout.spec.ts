@@ -248,6 +248,15 @@ async function coveredLabels(page: Page): Promise<string[]> {
 }
 
 test.describe('home map', () => {
+  test("grows the oldest band's place cards with a large window", async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await openBrowserApp(page, { band: 'band-9-12' });
+    const picture = page.locator('.wk-home-place-picture').first();
+    const laptop = await picture.boundingBox();
+    await page.setViewportSize({ width: 2560, height: 1440 });
+    await expect.poll(async () => (await picture.boundingBox())?.width).toBeGreaterThan((laptop?.width ?? 0) * 1.3);
+  });
+
   for (const band of BANDS) {
     test(`no control covers a place's name at any text size at ${band}`, async ({ page }) => {
       test.setTimeout(60_000);
