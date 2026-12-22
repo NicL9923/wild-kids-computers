@@ -224,6 +224,7 @@ Rules:
 - `migrations[n]` turns version n into n + 1, and the chain sets `version` after each step. `src/core/storage/document.test.ts` proves the chain with a test-only document that migrates from version 0 to 2.
 - Lists that grow with use, such as recent rounds and practice days, are trimmed by the schema instead of rejected, so a busy year never resets progress.
 - Each guard has a test that feeds it the bad input: invalid JSON, a wrong type, a missing field, an unknown version, an oversized document.
+- `src/core/storage/fixtures/` holds saved data for every release. A test opens each with the current code, and the release tag check fails until the new version has its own.
 - Pictures are PNG files, and the gallery lists the files.
 - `src/core/storage/backup.ts` puts a whole family in one file: a ZIP with a versioned manifest, each child's settings, progress, activity state, and pictures with their dates. `createBackup` and `restoreBackup` work through the bridge, so both builds share them. The caller flushes the session before backing up. Restore checks the whole file first, adds children the device does not have, and never overwrites one. The PIN, kiosk setting, trash, and recently deleted pictures stay behind.
 

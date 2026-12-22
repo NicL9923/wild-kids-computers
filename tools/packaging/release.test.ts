@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { formatChecksums, installerNames, tagProblem } from './release.ts';
+import { fixtureProblem, formatChecksums, installerNames, tagProblem } from './release.ts';
 
 describe('tagProblem', () => {
   it.each(['0.1.0', '1.2.3-rc.1'])('accepts v%s for that version', (version) => {
@@ -19,6 +19,18 @@ describe('tagProblem', () => {
     ['a version that is not semantic', 'v1', '1', 'is not a semantic version'],
   ])('rejects %s', (_label, tag, version, reason) => {
     expect(tagProblem(tag, version)).toContain(reason);
+  });
+});
+
+const onlyThree = (file: string) => file === 'src/core/storage/fixtures/0.3.0/profiles.json';
+
+describe('fixtureProblem', () => {
+  it('accepts a version with saved data', () => {
+    expect(fixtureProblem('0.3.0', onlyThree)).toBeNull();
+  });
+
+  it('refuses a version without it, naming the folder to add', () => {
+    expect(fixtureProblem('0.5.0', onlyThree)).toContain('src/core/storage/fixtures/0.5.0');
   });
 });
 
