@@ -217,6 +217,8 @@ async function run(
     sessionMinutes?: number;
     band?: Band;
     voice?: FakeAudioContext;
+    /** A seed for one activity, ahead of the run's. */
+    seeds?: Record<string, number>;
     /** Seeds or breaks the platform before the session starts. */
     prepare?: (fake: FakeBridge) => void;
   } = {},
@@ -239,7 +241,7 @@ async function run(
       }),
       [documentNames.progress(PROFILE.id)]: JSON.stringify(progress),
     },
-    test: { seed: SEED, difficulty: 3 },
+    test: { seed: SEED, difficulty: 3, ...(options.seeds === undefined ? {} : { seeds: options.seeds }) },
   });
   options.prepare?.(fake);
   const audio = createAudioEngine({
@@ -330,6 +332,11 @@ describe('a rounds activity', () => {
     expect(h.spoken()).toContain(strings.say.id);
     click(controls.replay.text);
     expect(h.spoken().filter((id) => id === strings.say.id)).toHaveLength(2);
+  });
+
+  it('takes a seed pinned for this activity ahead of the run seed, so a test can pick each question', async () => {
+    await run(rounds, { seeds: { 'run-rounds': 4, 'another-activity': 5 } });
+    expect((await level()).textContent).toBe(`seed ${String(roundSeed(4, 0))} at 3`);
   });
 
   it('records a clean round with its level, rests, then plays the next round at the next difficulty', async () => {

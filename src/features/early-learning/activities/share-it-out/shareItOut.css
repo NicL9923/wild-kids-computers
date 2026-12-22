@@ -3,6 +3,11 @@
  * round. The pile and the plates size their things to the space they have.
  */
 
+/* The stage's height picks between the two layouts below. */
+.share-stage {
+  container-type: size;
+}
+
 .share-board {
   display: flex;
   flex-direction: column;
@@ -25,11 +30,14 @@
 }
 
 .share-pile {
+  --pile-cols: var(--pile-cols-roomy);
+  --pile-rows: var(--pile-rows-roomy);
   flex: 1 1 0;
   display: grid;
   place-items: center;
   width: 100%;
-  min-height: 0;
+  /* The pile never gives up so much room that its things are too small to count. */
+  min-height: calc(var(--pile-rows) * var(--wk-target-min) * 0.4);
   margin: 0;
   padding: 0;
   border: 0;
@@ -43,9 +51,11 @@
 
 .share-plates {
   /* A phone's taller sentence and button take some of the plates' room. */
+  --plate-cols: var(--plate-cols-roomy);
+  --plate-rows: var(--plate-rows-roomy);
   --plate-cell: min(
     var(--wk-target-min) * 0.8,
-    70vw / var(--groups) / 2,
+    70vw / var(--groups) / var(--plate-cols),
     (26vh - var(--wk-phone-floor, 0px) * 0.6) / var(--plate-rows)
   );
   display: flex;
@@ -59,7 +69,7 @@
 
 .share-plate {
   display: grid;
-  grid-template-columns: repeat(2, var(--plate-cell));
+  grid-template-columns: repeat(var(--plate-cols), var(--plate-cell));
   grid-auto-rows: var(--plate-cell);
   place-content: center;
   place-items: center;
@@ -89,6 +99,57 @@
   box-shadow: none;
   opacity: 0.6;
   cursor: default;
+}
+
+/*
+ * A short stage, on a phone, in the smallest window, or with the words shown, has the division and
+ * the button share a row, and a wider, lower pile and lower plates, which leaves both the height
+ * to draw things big enough to count.
+ */
+@container (max-height: 600px) {
+  .share-board {
+    display: grid;
+    grid-template-columns: 1fr auto auto 1fr;
+    grid-template-rows: auto 1fr auto;
+    align-content: stretch;
+    column-gap: var(--wk-space-container);
+  }
+
+  .share-board .math-sentence {
+    grid-area: 1 / 2;
+  }
+
+  .share-deal {
+    grid-area: 1 / 3;
+    align-self: center;
+  }
+
+  .share-pile {
+    --pile-cols: var(--pile-cols-short);
+    --pile-rows: var(--pile-rows-short);
+    grid-area: 2 / 1 / 3 / -1;
+    align-self: stretch;
+  }
+
+  .share-plates {
+    --plate-cols: var(--plate-cols-short);
+    --plate-rows: var(--plate-rows-short);
+    grid-area: 3 / 1 / 4 / -1;
+  }
+
+  .share-plate {
+    padding: var(--wk-space-unit);
+  }
+
+  /* Four answers of two lines stay in one row, no taller than they need. */
+  .el-choices[data-kind='word'] {
+    --el-size: calc(var(--wk-target-min) * 1.5);
+    gap: var(--wk-space-item);
+  }
+
+  .el-choices[data-kind='word'] .el-choice {
+    padding-inline: var(--wk-space-item);
+  }
 }
 
 .share-pair {

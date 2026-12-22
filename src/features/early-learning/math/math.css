@@ -46,8 +46,11 @@
     gap: calc(var(--wk-space-item) * 1.5);
     margin: 0;
     color: var(--wk-color-text);
-    /* Smaller while "Show the words" takes room from the things above the answers. */
-    font-size: calc(var(--wk-target-min) * 0.9 - var(--wk-caption-space) * 0.3);
+    /*
+     * Smaller while "Show the words" takes room from the things above the answers, but never
+     * smaller than a title: an equation is what the child reads, and larger text enlarges it.
+     */
+    font-size: max(var(--wk-text-title), var(--wk-target-min) * 0.9 - var(--wk-caption-space) * 0.3);
     font-weight: var(--wk-font-weight-bold);
     line-height: 1;
   }
@@ -55,8 +58,9 @@
   .math-blank {
     display: inline-grid;
     place-items: center;
-    min-width: calc(var(--wk-target-min) * 1.2 - var(--wk-caption-space) * 0.4);
-    min-height: calc(var(--wk-target-min) * 1.2 - var(--wk-caption-space) * 0.4);
+    /* The box always holds its number with room around it. */
+    min-width: max(1.4em, var(--wk-target-min) * 1.2 - var(--wk-caption-space) * 0.4);
+    min-height: max(1.4em, var(--wk-target-min) * 1.2 - var(--wk-caption-space) * 0.4);
     box-sizing: border-box;
     border: calc(var(--wk-border-width) * 2) dashed var(--wk-color-primary);
     border-radius: var(--wk-radius-control);

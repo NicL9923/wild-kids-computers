@@ -18,6 +18,7 @@ import { usePictures, useProgress, useSessionLength, useTestInfo } from '../app/
 import { useReducedMotion } from '../app/theme/ThemeRoot.tsx';
 import { useAudio } from '../audio/AudioProvider.tsx';
 import type { Band } from '../core/bands.ts';
+import type { TestInfo } from '../core/platform/testInfo.ts';
 import { withDeadline } from '../core/activityKit/deadline.ts';
 import type { ActivityDefinition } from '../core/activityKit/defineActivity.ts';
 import { systemScheduler } from '../core/activityKit/scheduler.ts';
@@ -154,9 +155,9 @@ class LoadBoundary extends Component<
   }
 }
 
-/** A fresh session seed when no test pinned one. Activities never see Math.random. */
-function freshSeed(): number {
-  return crypto.getRandomValues(new Uint32Array(1))[0] ?? 0;
+/** The seed a test pinned, else a fresh one. Activities never see Math.random. */
+function sessionSeedFor(testInfo: TestInfo | null, activityId: string): number {
+  return testInfo?.seeds?.[activityId] ?? testInfo?.seed ?? crypto.getRandomValues(new Uint32Array(1))[0] ?? 0;
 }
 
 /** Runs one activity for the active profile: the frame, the instruction, feedback, rounds or steps. */
@@ -615,7 +616,7 @@ function RoundsRun({
   const continueOrClose = useLimitOrContinue();
   const range = definition.difficulty[band];
   if (range === undefined) throw new Error(`Activity ${definition.id} has no difficulty for ${band}.`);
-  const [sessionSeed] = useState(() => testInfo?.seed ?? freshSeed());
+  const [sessionSeed] = useState(() => sessionSeedFor(testInfo, definition.id));
   const [phase, setPhase] = useState<RoundsPhase>(() => ({
     kind: 'playing',
     round: 0,
@@ -712,7 +713,7 @@ function SequenceRun({
   const continueOrClose = useLimitOrContinue();
   const lastStep = definition.steps.length - 1;
   const furthest = Math.min(progressOf(definition.id)?.furthestStep ?? 0, lastStep);
-  const [sessionSeed] = useState(() => testInfo?.seed ?? freshSeed());
+  const [sessionSeed] = useState(() => sessionSeedFor(testInfo, definition.id));
   // A child who has only reached the first step goes straight in. Otherwise they pick.
   const [phase, setPhase] = useState<SequencePhase>(() =>
     furthest === 0 ? { kind: 'playing', step: 0, visit: 0 } : { kind: 'picking' },
@@ -787,7 +788,7 @@ function FreeRun({
   player: Player;
 }) {
   const testInfo = useTestInfo();
-  const [sessionSeed] = useState(() => testInfo?.seed ?? freshSeed());
+  const [sessionSeed] = useState(() => sessionSeedFor(testInfo, definition.id));
   const level = useMemo(() => definition.generateLevel(sessionSeed, band), [definition, sessionSeed, band]);
   const onRoundComplete = useCallback(() => {
     throw new Error(`Activity ${definition.id} is free play, which has no rounds to complete.`);

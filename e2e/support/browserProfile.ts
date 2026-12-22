@@ -12,6 +12,15 @@ export interface BrowserProfile {
   readonly progress?: Readonly<Record<string, ActivityProgress>>;
   /** Pins the round seed, so every run of a test asks the same questions. */
   readonly seed?: number;
+  /** A seed for one activity, ahead of `seed`, by activity id. Needs `seed`. */
+  readonly seeds?: Readonly<Record<string, number>>;
+}
+
+/** The query that opens the app for a test, with its round seeds pinned. */
+export function testQuery({ seed, seeds }: Pick<BrowserProfile, 'seed' | 'seeds'>): string {
+  if (seed === undefined) return 'wkc-test';
+  const each = Object.entries(seeds ?? {}).map(([id, value]) => `${id}:${String(value)}`);
+  return `wkc-test&wkc-seed=${String(seed)}${each.length === 0 ? '' : `&wkc-seeds=${each.join(',')}`}`;
 }
 
 /**
@@ -19,7 +28,7 @@ export interface BrowserProfile {
  * the `wkc-test` query exposes. Call it again to change the band or settings.
  */
 export async function openBrowserApp(page: Page, profile: BrowserProfile): Promise<void> {
-  const query = profile.seed === undefined ? 'wkc-test' : `wkc-test&wkc-seed=${String(profile.seed)}`;
+  const query = testQuery(profile);
   await page.goto(`/?${query}`);
   await page.waitForFunction(() => 'wkcTest' in window);
   const documents = {

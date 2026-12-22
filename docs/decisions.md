@@ -119,7 +119,11 @@ Choices the [product spec](spec.md) left open, with the reason for each. "Human"
 - **On a phone, a screen key is 44 points tall where the rows leave room.** Together the rows stop at about two thirds of the stage, so five rows, or "Show the words", give keys of 27 to 40 points. A phone's own keyboard is about as small. Agent decision.
 - **On a phone, a large target grows with the touch floor only up to the floor.** Large is twice the band's smallest target. Twice the 44 point floor was 88 points, which pushed words and letters off the screen. Agent decision.
 - **The whole mirror grid always fits.** Both halves must show at once, so a 10 by 10 grid on a phone has squares of about 26 points. A wrong square only gets a nudge. Agent decision.
-- **A phone enlarges what would be too small once shrunk.** Stories and sentence answers are at least 11 points, and the times table fact stands beside its array. Space given up for this follows `--wk-phone-floor`, so a tablet keeps its layout. Agent decision.
+- **A phone enlarges what would be too small once shrunk.** Stories and sentence answers are at least 11 points. Space given up for this follows `--wk-phone-floor`, so a tablet keeps its layout. Agent decision.
+- **A short stage changes layout on any device (agent, 2026-12-22).** A phone, "Show the words", and the smallest window can each leave a board too little height. Boards ask for their own height, so the times table fact stands beside its array and the story button beside its story.
+- **An equation is never smaller than a title (agent, 2026-12-22).** "Show the words" takes height from the sentence and its box only that far, and larger text still enlarges them.
+- **A sum over 10 shows in two rows of up to ten (agent, 2026-12-22).** Rows of five took four rows for 20 things, too tall for a phone at full target size. Smaller sums keep rows of five.
+- **The layout check plays each layout's fullest round (agent, 2026-12-22).** It searches 1,000 seeds and pins one per activity with `wkc-seeds`, because a fixed seed passed layouts that fail on a bigger round. The narrow iPad split checks only number sentences. Keyboards, trays, and long number lines cannot fit 375 points at finger size.
 - **A session of a rounds activity ends on a calm finish screen with two equal choices**, play again or go back. A neutral choice is not a prompt to keep playing.
 - **Strings have no interpolation.** Sentences are composed from clips, so letters and numbers sound the same everywhere.
 - **Strings are spoken by default.** A silent string must say why.

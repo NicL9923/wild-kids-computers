@@ -32,8 +32,8 @@
 .big-card {
   display: grid;
   place-items: center;
-  min-width: min(64cqh, 40cqw);
-  min-height: min(76cqh, 48cqw);
+  min-width: max(var(--wk-target-min), min(64cqh, 40cqw));
+  min-height: max(var(--wk-target-min), min(76cqh, 48cqw));
   padding: max(var(--wk-space-unit), var(--wk-space-container) - var(--wk-phone-floor, 0px));
   box-sizing: border-box;
   border: calc(var(--wk-border-width) * 2) solid var(--wk-color-primary-base);

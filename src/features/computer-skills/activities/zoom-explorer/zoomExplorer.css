@@ -8,7 +8,9 @@
   position: absolute;
   inset: 0;
   display: grid;
+  grid-template-rows: minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr) auto;
+  container-type: size;
   gap: var(--wk-space-container);
   padding: var(--wk-space-item) var(--wk-space-container) var(--wk-space-container);
 }
@@ -162,13 +164,8 @@
   stroke-linecap: round;
 }
 
-/* A phone on its side: the two buttons side by side under what to look for. */
-@media (max-height: 500px) {
-  .zoom-stage {
-    grid-template-rows: minmax(0, 1fr);
-    padding: var(--wk-space-item);
-  }
-
+/* A short stage: the two buttons side by side under what to look for. */
+@container (max-height: 440px) {
   .zoom-panel {
     display: grid;
     grid-template-columns: auto auto;

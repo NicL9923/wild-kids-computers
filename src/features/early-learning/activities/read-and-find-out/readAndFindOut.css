@@ -14,6 +14,7 @@
   gap: var(--wk-space-item);
   padding-bottom: var(--wk-space-container);
   overflow: auto;
+  container-type: size;
   /* A phone shows the page smaller, so the story keeps at least 11 points on the glass. */
   font-size: max(var(--wk-text-body), var(--wk-phone-floor, 0px) * 0.28);
   line-height: var(--wk-line-height);
@@ -80,4 +81,53 @@
 
 .rf-stage .el-choices[data-kind='sentence'] .el-choice {
   width: 18rem;
+}
+
+/*
+ * A short stage, such as a phone's with the words shown, has the button beside the story and the
+ * three answers in one row, so the story, the answers, and why all fit without scrolling.
+ */
+@container (max-height: 460px) {
+  /* The space between the rows goes to the rows. */
+  .rf-stage {
+    gap: var(--wk-space-unit);
+    padding-bottom: 0;
+  }
+
+  .rf-story {
+    flex-direction: row;
+    width: 100%;
+    padding: var(--wk-space-item);
+  }
+
+  .rf-story .rf-button {
+    flex: none;
+    max-width: 12rem;
+  }
+
+  .rf-story section {
+    flex: 1;
+  }
+
+  /* The sentences run on as one paragraph, which takes about half the lines. */
+  .rf-story p {
+    display: inline;
+    margin-inline-end: 0.3em;
+  }
+
+  .rf-stage .el-choices[data-kind='sentence'] {
+    flex-wrap: nowrap;
+    gap: var(--wk-space-item);
+  }
+
+  .rf-stage .el-choices[data-kind='sentence'] .el-choice {
+    flex: 1 1 0;
+    width: auto;
+    min-height: var(--wk-target-min);
+    padding-inline: var(--wk-space-item);
+  }
+
+  .rf-after {
+    flex-wrap: nowrap;
+  }
 }

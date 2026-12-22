@@ -3,19 +3,30 @@ import path from 'node:path';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { ACTIVITY_PATH, AREA_PATH } from '../../src/activityShell/paths.ts';
 import type { ActivityDefinition } from '../../src/core/activityKit/defineActivity.ts';
+import { strings as stories } from '../../src/features/early-learning/activities/read-and-find-out/strings.ts';
 import { BANDS, type Band } from '../../src/core/bands.ts';
+import { roundSeed } from '../../src/core/activityKit/random.ts';
 import { documentNames } from '../../src/core/platform/names.ts';
 import type { ActivityProgress, Settings } from '../../src/core/storage/schemas.ts';
 import { homeMap, savedProfiles } from '../shell/shellSupport.ts';
-import { goTo, openBrowserApp } from '../support/browserProfile.ts';
+import { goTo, openBrowserApp, testQuery } from '../support/browserProfile.ts';
 import { firstPage, ON_PAGE, turnTo } from '../support/pages.ts';
-import { expectFittedPage, layoutProblems, playToAnswer, type Allowed } from '../support/phoneLayout.ts';
+import {
+  COUNTING_POINTS,
+  expectFittedPage,
+  layoutProblems,
+  playToAnswer,
+  smallestPoints,
+  type Allowed,
+} from '../support/phoneLayout.ts';
 import { databaseWith, DEVICES, openTouchApp } from '../support/touchApp.ts';
 
 /**
  * Every early-learning and computer-skills activity on the tightest screens the app has: the
- * iPhone and iPad build on two iPhones held sideways, and the desktop build in its smallest window.
- * A child sees and reaches everything, at 44 points or more, without scrolling.
+ * iPhone and iPad build on two iPhones held sideways and a narrow iPad split, and the desktop build
+ * in its smallest window. A child sees and reaches everything, at 44 points or more, without
+ * scrolling. Each activity plays the fullest round its level can make, picked by the level
+ * generator.
  */
 
 const FEATURES = path.join(import.meta.dirname, '../../src/features');
@@ -44,8 +55,71 @@ const ALLOWED: Readonly<Record<string, Allowed>> = {
 /** "Show the words" takes a sixth of the phone's height, and the keys give some of it up. */
 const KEY_POINTS_WITH_WORDS = 27;
 
+/** What else shrinks with the words shown: boards whose rows cannot move elsewhere. */
+const ALLOWED_WITH_WORDS: Readonly<Record<string, Allowed>> = {
+  // Ten rows of squares share the height the words leave.
+  'mirror-symmetry': { targetPoints: 20 },
+  // The child is drawn twice as wide as tall, as tall as the stage, and its places shrink with it.
+  'find-the-part': { targetPoints: 36 },
+};
+
+/** Activities with a number sentence or a box for the missing number. */
+const WITH_EQUATIONS = ['add-and-subtract', 'make-ten', 'share-it-out', 'skip-counting', 'times-tables'];
+
 /** Fixed, so every run asks the same questions. */
 const SEED = 7;
+
+/** Session seeds tried to find each activity's fullest first round. */
+const SEEDS_SEARCHED = 1000;
+
+/** Level fields that change which parts are on screen, so each of their values gets its own round. */
+const LAYOUT_FIELDS = ['mode', 'operation', 'show', 'arrangement', 'view', 'ask'];
+
+type Level = Readonly<Record<string, unknown>>;
+/** How full a round's screen is: the higher, the fuller. */
+type Measure = (level: Level) => number;
+
+/** By default, everything the round holds: the longest text and the most things. */
+const everything: Measure = (level) => JSON.stringify(level).length;
+
+const numberAt = (level: Level, field: string) => Number(level[field]);
+const listAt = (level: Level, field: string): unknown[] => {
+  const list = level[field];
+  return Array.isArray(list) ? list : [];
+};
+
+/**
+ * Activities whose fullness is in their numbers, not in the length of what they hold. Each measure
+ * gets its own round, so a screen that can fill two ways is checked both ways.
+ */
+const MEASURES: Readonly<Record<string, readonly Measure[]>> = {
+  // A round holds only the story's name, so its length is that of everything it says.
+  'read-and-find-out': [
+    (level) =>
+      Object.entries(stories)
+        .filter(([key]) => key.startsWith(`${String(level.passage)}-`))
+        .reduce((sum, [, sentence]) => sum + sentence.text.length, 0),
+  ],
+  // The largest card sets the rows and columns of things, and the sum sets the sentence.
+  'add-and-subtract': [
+    (level) => {
+      const first = numberAt(level, 'first');
+      const second = level.operation === 'add' ? numberAt(level, 'second') : 0;
+      return Math.max(first, second) * 1000 + first + second;
+    },
+  ],
+  // The tallest plates, and the most of them.
+  'share-it-out': [
+    (level) => numberAt(level, 'answer') * 100 + numberAt(level, 'groups'),
+    (level) => numberAt(level, 'groups') * 100 + numberAt(level, 'answer'),
+  ],
+  'times-tables': [(level) => numberAt(level, 'answer') * 100 + numberAt(level, 'rows')],
+  'skip-counting': [(level) => listAt(level, 'numbers').reduce<number>((sum, each) => sum + Number(each), 0)],
+  'match-numeral-to-quantity': [
+    (level) =>
+      listAt(level, 'groups').reduce<number>((sum, each) => sum + Number(Reflect.get(Object(each), 'count')), 0),
+  ],
+};
 
 /** Activities in one test, which keeps each test well under its time limit on a small runner. */
 const PER_TEST = 6;
@@ -54,16 +128,23 @@ interface Child {
   readonly band: Band;
   readonly progress: Readonly<Record<string, ActivityProgress>>;
   readonly settings?: Partial<Settings>;
+  /** The session seed of each activity, ahead of SEED. */
+  readonly seeds?: Readonly<Record<string, number>>;
 }
 
-async function openPhone(context: BrowserContext, page: Page, { band, progress, settings }: Child): Promise<void> {
-  const child = { id: 'e2e-child', avatarId: 'fox', colorId: 'sky', band } as const;
+async function openTouch(context: BrowserContext, page: Page, child: Child): Promise<void> {
+  const { band, progress, settings, seeds } = child;
+  const profile = { id: 'e2e-child', avatarId: 'fox', colorId: 'sky', band } as const;
   const saved = databaseWith({
-    ...savedProfiles([child], child.id, settings),
-    [documentNames.progress(child.id)]: JSON.stringify({ version: 1, activities: progress }),
+    ...savedProfiles([profile], profile.id, settings),
+    [documentNames.progress(profile.id)]: JSON.stringify({ version: 1, activities: progress }),
   });
-  await openTouchApp(context, page, saved, `?wkc-test&wkc-seed=${String(SEED)}`);
+  await openTouchApp(context, page, saved, `?${testQuery({ seed: SEED, ...(seeds && { seeds }) })}`);
   await expect(homeMap(page)).toBeVisible();
+}
+
+async function openPhone(context: BrowserContext, page: Page, child: Child): Promise<void> {
+  await openTouch(context, page, child);
   await expectFittedPage(page);
 }
 
@@ -77,6 +158,7 @@ const SCREENS = [
     use: { ...DEVICES['iPhone landscape'], hasTouch: true, isMobile: true },
     ends: ['min', 'max'],
     open: openPhone,
+    allow: {},
   },
   // The narrowest and lowest phone the app runs on.
   {
@@ -90,9 +172,34 @@ const SCREENS = [
     },
     ends: ['max'],
     open: openPhone,
+    allow: {},
+  },
+  // An iPad beside another app, which shrinks the page the most. The floor stops at 96 px there,
+  // which is 35 points (src/platform/viewportFit.ts), and a picture shrinks by the same. Keyboards,
+  // puzzle trays, and long number lines cannot fit 375 points at any size a finger wants, so this
+  // checks the number sentences, whose layouts change with the width.
+  {
+    name: 'narrow iPad split',
+    use: {
+      viewport: { width: 375, height: 820 },
+      screen: { width: 820, height: 1180 },
+      deviceScaleFactor: 2,
+      hasTouch: true,
+      isMobile: true,
+    },
+    ends: ['max'],
+    open: openPhone,
+    allow: { targetPoints: 35, picturePoints: 11 },
+    only: WITH_EQUATIONS,
   },
   // The desktop window is never smaller. The hardest level has the most on screen.
-  { name: 'smallest window', use: { viewport: { width: 1024, height: 640 } }, ends: ['max'], open: openWindow },
+  {
+    name: 'smallest window',
+    use: { viewport: { width: 1024, height: 640 } },
+    ends: ['max'],
+    open: openWindow,
+    allow: {},
+  },
 ] as const;
 
 const chunks = <T>(items: readonly T[]): T[][] =>
@@ -115,37 +222,93 @@ async function definitionsOf(area: string): Promise<ActivityDefinition[]> {
 
 const definitions = (await Promise.all(AREAS.map(definitionsOf))).flat();
 
+interface Round {
+  readonly id: string;
+  readonly band: Band;
+  readonly difficulty: number;
+  readonly generate: (seed: number) => unknown;
+}
+
 /** The rounds activities of a band, each at one end of its difficulty range. */
-function roundsOf(area: string, band: Band, end: 'min' | 'max'): { id: string; difficulty: number }[] {
+function roundsOf(area: string, band: Band, end: 'min' | 'max'): Round[] {
   return definitions.flatMap((definition) => {
     if (definition.area !== area || definition.kind !== 'rounds') return [];
     const range = definition.difficulty[band];
-    return range === undefined ? [] : [{ id: definition.id, difficulty: range[end] }];
+    if (range === undefined) return [];
+    const difficulty = range[end];
+    const generate = (seed: number) => definition.generateLevel(seed, difficulty, band);
+    return [{ id: definition.id, band, difficulty, generate }];
   });
 }
 
+const found = new Map<string, number[]>();
+
+/** The session seeds whose first round is the fullest of each layout the level can make. */
+function fullestSeeds({ id, band, difficulty, generate }: Round): number[] {
+  const key = `${id} ${band} ${String(difficulty)}`;
+  let seeds = found.get(key);
+  if (seeds !== undefined) return seeds;
+  const best = new Map<string, { readonly seed: number; readonly size: number }>();
+  for (let seed = 0; seed < SEEDS_SEARCHED; seed++) {
+    // The level the child's first round shows for this session seed (roundDraw.ts).
+    const level: Level = Object(generate(roundSeed(seed, 0)));
+    const layout = LAYOUT_FIELDS.map((field) => String(level[field])).join(' ');
+    for (const [index, measure] of (MEASURES[id] ?? [everything]).entries()) {
+      const slot = `${layout} ${String(index)}`;
+      const size = measure(level);
+      if (size > (best.get(slot)?.size ?? -Infinity)) best.set(slot, { seed, size });
+    }
+  }
+  seeds = [...new Set([...best.values()].map(({ seed }) => seed))];
+  found.set(key, seeds);
+  return seeds;
+}
+
+const progressFor = (rounds: readonly Round[]) =>
+  Object.fromEntries(rounds.map(({ id, difficulty }) => [id, { difficulty, recentRounds: [], daysPracticed: [] }]));
+
 const shownIn = (id: string) => `[data-activity="${id}"] .wk-activity-stage :is(button, input, svg, img):visible`;
 
-/** Opens each activity in turn and collects what is wrong with it, before and after an answer. */
+/**
+ * Opens each activity in turn, at the fullest round of each of its layouts, and calls `look` with
+ * it asked, and again after each step to the answer.
+ */
+async function playRounds(
+  rounds: readonly Round[],
+  page: Page,
+  open: (progress: Child['progress'], seeds: Readonly<Record<string, number>>) => Promise<void>,
+  look: (round: Round & { readonly seed: number }, state: string) => Promise<void>,
+): Promise<void> {
+  const planned = rounds.map((round) => ({ round, seeds: fullestSeeds(round) }));
+  // The app reads its test seeds as it starts, so an activity with more than one layout needs the
+  // app opened again for each more.
+  for (let pass = 0; planned.some(({ seeds }) => pass < seeds.length); pass++) {
+    const visits = planned.flatMap(({ round, seeds }) => {
+      const seed = seeds[pass];
+      return seed === undefined ? [] : [{ ...round, seed }];
+    });
+    await open(progressFor(visits), Object.fromEntries(visits.map(({ id, seed }) => [id, seed])));
+    for (const visit of visits) {
+      await goTo(page, ACTIVITY_PATH(visit.id), shownIn(visit.id));
+      await look(visit, 'asked');
+      await playToAnswer(page, visit.id, (state) => look(visit, state));
+    }
+  }
+}
+
+/** Collects what is wrong with each activity's layout, before and after an answer. */
 async function checkRounds(
   page: Page,
-  rounds: readonly { id: string; difficulty: number }[],
-  open: (progress: Child['progress']) => Promise<void>,
+  rounds: readonly Round[],
+  open: Parameters<typeof playRounds>[2],
   allow: Allowed = {},
+  allowById: Readonly<Record<string, Allowed>> = {},
 ): Promise<void> {
-  await open(
-    Object.fromEntries(rounds.map(({ id, difficulty }) => [id, { difficulty, recentRounds: [], daysPracticed: [] }])),
-  );
   const problems: Record<string, string[]> = {};
-  for (const { id, difficulty } of rounds) {
-    await goTo(page, ACTIVITY_PATH(id), shownIn(id));
-    const check = async (state: string) => {
-      const found = await layoutProblems(page, { ...ALLOWED[id], ...allow });
-      if (found.length > 0) problems[`${id} at level ${String(difficulty)}, ${state}`] = found;
-    };
-    await check('asked');
-    await playToAnswer(page, id, check);
-  }
+  await playRounds(rounds, page, open, async ({ id, difficulty, seed }, state) => {
+    const wrong = await layoutProblems(page, { ...ALLOWED[id], ...allow, ...allowById[id] });
+    if (wrong.length > 0) problems[`${id} at level ${String(difficulty)}, seed ${String(seed)}, ${state}`] = wrong;
+  });
   expect(problems).toEqual({});
 }
 
@@ -161,9 +324,16 @@ for (const screen of SCREENS) {
     for (const area of AREAS) {
       for (const band of BANDS) {
         for (const end of screen.ends) {
-          for (const [index, rounds] of chunks(roundsOf(area, band, end)).entries()) {
+          const only = 'only' in screen ? screen.only : null;
+          const played = roundsOf(area, band, end).filter(({ id }) => only === null || only.includes(id));
+          for (const [index, rounds] of chunks(played).entries()) {
             test(`${area} fits at ${band}, ${end} level, part ${String(index + 1)}`, async ({ context, page }) => {
-              await checkRounds(page, rounds, (progress) => screen.open(context, page, { band, progress }));
+              await checkRounds(
+                page,
+                rounds,
+                (progress, seeds) => screen.open(context, page, { band, progress, seeds }),
+                screen.allow,
+              );
             });
           }
         }
@@ -171,7 +341,7 @@ for (const screen of SCREENS) {
     }
 
     for (const definition of definitions) {
-      if (definition.kind !== 'sequence') continue;
+      if (definition.kind !== 'sequence' || 'only' in screen) continue;
       for (const band of definition.bands) {
         test(`every step of ${definition.id} fits at ${band}`, async ({ context, page }) => {
           const { id, steps } = definition;
@@ -188,8 +358,8 @@ for (const screen of SCREENS) {
             await turnTo(page, tile);
             await tile.click();
             await expect(page.locator(shownIn(id)).first()).toBeVisible();
-            const found = await layoutProblems(page, ALLOWED[id]);
-            if (found.length > 0) problems[`step ${String(step + 1)}`] = found;
+            const wrong = await layoutProblems(page, { ...ALLOWED[id], ...screen.allow });
+            if (wrong.length > 0) problems[`step ${String(step + 1)}`] = wrong;
             // Leaving and coming back shows the step picker again.
             await goTo(page, AREA_PATH(definition.area), `[data-area="${definition.area}"] ${ON_PAGE}`);
           }
@@ -211,31 +381,105 @@ test.describe('iPhone with captions', () => {
         await checkRounds(
           page,
           rounds,
-          (progress) => phone.open(context, page, { band: 'band-3-5', progress, settings: { captions: true } }),
+          (progress, seeds) =>
+            phone.open(context, page, { band: 'band-3-5', progress, seeds, settings: { captions: true } }),
           { keyPoints: KEY_POINTS_WITH_WORDS },
+          ALLOWED_WITH_WORDS,
         );
       });
     }
   }
 });
 
+// The oldest with the words shown and the largest text: the least room there is for the rest.
+test.describe('iPhone with captions and larger text', () => {
+  const [phone] = SCREENS;
+  test.use(phone.use);
+
+  for (const area of AREAS) {
+    for (const [index, rounds] of chunks(roundsOf(area, 'band-9-12', 'max')).entries()) {
+      test(`${area} fits at band-9-12 with larger words, part ${String(index + 1)}`, async ({ context, page }) => {
+        const settings = { captions: true, textSize: 'larger' } as const;
+        await checkRounds(
+          page,
+          rounds,
+          (progress, seeds) => phone.open(context, page, { band: 'band-9-12', progress, seeds, settings }),
+          { keyPoints: KEY_POINTS_WITH_WORDS },
+          ALLOWED_WITH_WORDS,
+        );
+      });
+    }
+  }
+});
+
+/** Each equation smaller than body text, by what it says and its size in CSS pixels. */
+const smallEquations = (page: Page) =>
+  page.locator('.wk-activity-stage').evaluate((stage) => {
+    const probe = stage.appendChild(document.createElement('span'));
+    probe.style.fontSize = 'var(--wk-text-body)';
+    const body = parseFloat(getComputedStyle(probe).fontSize);
+    probe.remove();
+    const equations = [...stage.querySelectorAll('.math-sentence, .math-blank')];
+    return {
+      seen: equations.length,
+      small: equations.flatMap((each) => {
+        const size = parseFloat(getComputedStyle(each).fontSize);
+        const box = each.getBoundingClientRect();
+        const least = Math.min(size, box.height);
+        return least < body - 0.1
+          ? [`${each.textContent?.trim() ?? ''}: ${least.toFixed(1)} px of ${String(body)}`]
+          : [];
+      }),
+    };
+  });
+
+// "Show the words" takes room from the board, and larger text takes more of it. An equation is what
+// the child reads to answer, so it never gives up so much that it is smaller than the rest, and
+// what is left of the board still fits.
+const ROOMY = [
+  { name: 'smallest window', use: { viewport: { width: 1024, height: 640 } }, open: openWindow },
+  { name: 'iPad', use: { ...DEVICES['iPad landscape'], hasTouch: true, isMobile: true }, open: openTouch },
+] as const;
+
+for (const screen of ROOMY) {
+  test.describe(`${screen.name} equations with larger words`, () => {
+    test.use(screen.use);
+
+    for (const band of ['band-6-8', 'band-9-12'] as const) {
+      test(`equations stay at least body size and the board fits at ${band}`, async ({ context, page }) => {
+        const settings = { captions: true, textSize: 'larger' } as const;
+        const rounds = roundsOf('early-learning', band, 'max').filter(({ id }) => WITH_EQUATIONS.includes(id));
+        const problems: Record<string, string[]> = {};
+        const seen = new Set<string>();
+        await playRounds(
+          rounds,
+          page,
+          (progress, seeds) => screen.open(context, page, { band, progress, seeds, settings }),
+          async ({ id }, state) => {
+            const equations = await smallEquations(page);
+            if (equations.seen > 0) seen.add(id);
+            const wrong = [...equations.small, ...(await layoutProblems(page, ALLOWED[id]))];
+            if (wrong.length > 0) problems[`${id}, ${state}`] = wrong;
+          },
+        );
+        expect([...seen].toSorted()).toEqual(rounds.map(({ id }) => id).toSorted());
+        expect(problems).toEqual({});
+      });
+    }
+
+    test('the longest story and its answers fit', async ({ context, page }) => {
+      const band = 'band-9-12';
+      const rounds = roundsOf('early-learning', band, 'max').filter(({ id }) => id === 'read-and-find-out');
+      const settings = { captions: true, textSize: 'larger' } as const;
+      await checkRounds(page, rounds, (progress, seeds) =>
+        screen.open(context, page, { band, progress, seeds, settings }),
+      );
+    });
+  });
+}
+
 /** The smallest text to read, in points on the glass, from Apple's guidance. */
 const READING_POINTS = 11;
-/** The narrowest a thing in an array may be drawn and still be counted, in points on the glass. */
-const COUNTING_POINTS = 14;
-
-/** The smallest font size or width among the matches, in points on the glass. */
-const smallestPoints = (page: Page, selector: string, size: 'font' | 'width') =>
-  page.locator(selector).evaluateAll((elements, measure) => {
-    const scale = window.visualViewport?.scale ?? 1;
-    return Math.min(
-      ...elements.map(
-        (element) =>
-          scale *
-          (measure === 'font' ? parseFloat(getComputedStyle(element).fontSize) : element.getBoundingClientRect().width),
-      ),
-    );
-  }, size);
 
 // What fits can still be too small to use.
 test.describe('iPhone reading and counting', () => {
@@ -243,12 +487,13 @@ test.describe('iPhone reading and counting', () => {
   test.use(phone.use);
 
   const openAt = async (context: BrowserContext, page: Page, id: string) => {
-    const difficulty = roundsOf('early-learning', 'band-9-12', 'max').find((round) => round.id === id)?.difficulty ?? 1;
-    await phone.open(context, page, {
-      band: 'band-9-12',
-      progress: { [id]: { difficulty, recentRounds: [], daysPracticed: [] } },
-    });
+    const round = roundsOf('early-learning', 'band-9-12', 'max').find((each) => each.id === id);
+    if (round === undefined) throw new Error(`${id} has no rounds at band-9-12.`);
+    const seed = fullestSeeds(round)[0] ?? SEED;
+    await phone.open(context, page, { band: 'band-9-12', progress: progressFor([round]), seeds: { [id]: seed } });
     await goTo(page, ACTIVITY_PATH(id), shownIn(id));
+    const level: Level = Object(round.generate(roundSeed(seed, 0)));
+    return level;
   };
 
   test('a story for ages 9 to 12 and its answers are big enough to read', async ({ context, page }) => {
@@ -259,9 +504,14 @@ test.describe('iPhone reading and counting', () => {
   });
 
   test('the rows of things shown after a times table are big enough to count', async ({ context, page }) => {
-    await openAt(context, page, 'times-tables');
+    const level = await openAt(context, page, 'times-tables');
+    let looked = 0;
     await playToAnswer(page, 'times-tables', async () => {
+      looked++;
+      // The round on screen is the one the seed picked, so every check here plays what it chose.
+      await expect(page.locator('.times-array .math-object')).toHaveCount(numberAt(level, 'answer'));
       expect(await smallestPoints(page, '.times-array .math-object', 'width')).toBeGreaterThanOrEqual(COUNTING_POINTS);
     });
+    expect(looked).toBeGreaterThan(0);
   });
 });
