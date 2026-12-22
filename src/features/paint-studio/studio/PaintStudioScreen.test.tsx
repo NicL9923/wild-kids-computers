@@ -764,7 +764,7 @@ describe('undo, redo, start over, and leaving', { timeout: 20_000 }, () => {
     await waitFor(async () => expect(Object.values(await galleryInk(shell))).toEqual([painted]), { timeout: 500 });
   });
 
-  it('says so when a magic effect fails, keeps the picture, and gives painting back', async () => {
+  it('says so when an effect fails, keeps the picture, and gives painting back', async () => {
     class DyingWorker extends CountingWorker {
       override postMessage(request: EffectRequest): void {
         if (request.kind === 'apply') queueMicrotask(() => this.dispatchEvent(new Event('error')));
@@ -801,5 +801,15 @@ describe('undo, redo, start over, and leaving', { timeout: 20_000 }, () => {
 
     press(strings['tool-brush'].text);
     expect(screen.queryByText(strings.effectFailed.text)).toBeNull();
+  });
+
+  it('plays the pouring sound only when the bucket changed something', async () => {
+    const shell = await freshStudio();
+    const played = () => (shell.audio.testLog ?? []).filter((entry) => entry.name === 'fill' && entry.kind !== 'voice');
+    press(strings['tool-fill'].text);
+    fireEvent.keyDown(canvasElement(), { key: 'Enter' });
+    await waitFor(() => expect(played()).toHaveLength(1));
+    fireEvent.keyDown(canvasElement(), { key: 'Enter' });
+    expect(played()).toHaveLength(1);
   });
 });

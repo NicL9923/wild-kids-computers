@@ -104,7 +104,7 @@ export const strings = defineStrings('paint-studio', {
   outputFailed: { text: 'That did not work. Try again.' },
   galleryLoadFailed: { text: 'Your pictures could not be loaded right now. Try again in a moment.' },
   pictureNotSaved: { text: 'This picture could not be saved yet. It is still here. Please get a grown-up.' },
-  effectFailed: { text: 'That magic did not work. Your picture is safe.' },
+  effectFailed: { text: 'That did not work. Your picture is safe.' },
   effectWorking: { text: 'Adding the effect', silent: 'decorative' },
   loading: { text: 'Getting the paper ready', silent: 'decorative' },
 });

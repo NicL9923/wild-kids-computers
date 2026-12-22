@@ -186,7 +186,10 @@ export function useToolDriver(options: ToolDriverOptions): ToolDriver {
       eraser: () => paintWith('eraser', undefined, 'eraser'),
       line: () => paintWith('line', () => audio.play('snap'), undefined, false),
       shapes: () => paintWith('shapes', () => audio.play('snap'), undefined, false),
-      fill: () => paintWith('fill', () => audio.play('fill')),
+      fill: () =>
+        paintWith('fill', (changed) => {
+          if (changed) audio.play('fill');
+        }),
       stamp: () => ({
         ...paintWith(
           'stamp',
