@@ -4,6 +4,8 @@ import { defineStrings } from '../../core/strings/defineStrings.ts';
 export const strings = defineStrings('home', {
   title: { text: 'The meadow' },
   instruction: { text: 'Pick a place to play.' },
+  // The oldest band's words for the same choice.
+  choosePlace: { text: 'Choose where to go.' },
   'place-paint-studio': { text: 'Paint studio' },
   'place-early-learning': { text: 'Letters and numbers' },
   'place-toy-desktop': { text: 'Toy computer' },

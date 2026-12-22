@@ -428,9 +428,73 @@
 }
 
 @layer components {
-  .wk-guide-launch {
-    position: fixed;
-    left: var(--wk-space-screen-edge);
-    bottom: var(--wk-space-screen-edge);
+  /* Its words stay on one line beside the other top controls. */
+  .wk-home-bar .wk-guide-launch {
+    align-self: start;
+    white-space: nowrap;
+  }
+
+  /* A short window: the pictures give up a little height so the lower names stay inside it. */
+  @container (max-height: 700px) {
+    .wk-home-place-picture {
+      width: min(100%, 30cqh);
+    }
+  }
+
+  /* A phone on its side: the names shrink a step so the places keep their room. */
+  @media (max-height: 520px) {
+    .wk-home-place-label {
+      font-size: var(--wk-text-small);
+    }
+  }
+
+  /*
+   * The oldest band gets a calmer meadow: the picture fades back, and the places are plain cards
+   * with their names, in two centered rows under the top bar.
+   */
+  [data-band='band-9-12'] .wk-home-map {
+    background: var(--wk-color-page);
+  }
+
+  [data-band='band-9-12'] .wk-home-map-art {
+    opacity: 0.18;
+  }
+
+  [data-band='band-9-12'] .wk-home-map-layout {
+    top: calc(50% + (var(--wk-target-min) + var(--wk-space-screen-edge)) / 2);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--wk-space-container);
+    width: min(100cqw - var(--wk-space-screen-edge) * 2, 1100px);
+    aspect-ratio: auto;
+  }
+
+  [data-band='band-9-12'] .wk-home-place {
+    position: static;
+    justify-content: center;
+    gap: var(--wk-space-item);
+    width: min(300px, 29cqw);
+    padding: var(--wk-space-item);
+    border: var(--wk-border-width) solid var(--wk-color-border);
+    background: var(--wk-color-surface);
+    box-shadow: var(--wk-shadow-raised);
+  }
+
+  [data-band='band-9-12'] .wk-home-place:hover {
+    transform: translateY(calc(-3px * var(--wk-motion-scale)));
+  }
+
+  [data-band='band-9-12'] .wk-home-place-picture {
+    width: min(160px, 22cqh, 60%);
+  }
+
+  [data-band='band-9-12'] .wk-home-place-label {
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
   }
 }
