@@ -8,6 +8,7 @@ import { focusedWindow, type AppKind } from '../model/state.ts';
 import { getNode, type FsNode } from '../model/fileSystem.ts';
 import type { DesktopEvent } from '../model/events.ts';
 import { calculatorKeyFor } from './apps/CalculatorApp.tsx';
+import { CarriedFile } from './CarriedFile.tsx';
 import {
   DesktopContext,
   type DesktopContextValue,
@@ -16,6 +17,7 @@ import {
   type OpenAction,
 } from './desktopContext.ts';
 import { DesktopIcons } from './DesktopIcons.tsx';
+import { useFileCarry } from './fileCarry.ts';
 import { rejectionSentence } from './labels.ts';
 import { comfortableSize, contentZoom, fitDesktop } from './layout.ts';
 import { FileDialogView } from './FileDialogView.tsx';
@@ -276,6 +278,8 @@ export function ToyDesktop({ desktop, kit, band, parts: partsIn, highlight = nul
     [kit, talkative],
   );
 
+  const files = useFileCarry(kit, desktop);
+
   const context = useMemo<DesktopContextValue>(
     () => ({
       desktop,
@@ -287,11 +291,12 @@ export function ToyDesktop({ desktop, kit, band, parts: partsIn, highlight = nul
       highlight,
       notice,
       openedHere,
+      files,
       focusContent,
       open,
       sayName,
     }),
-    [desktop, kit, band, os, parts, fit.scale, highlight, notice, openedHere, focusContent, open, sayName],
+    [desktop, kit, band, os, parts, fit.scale, highlight, notice, openedHere, files, focusContent, open, sayName],
   );
 
   /** Menu shortcuts, and typing into the calculator, for the window in front. */
@@ -345,7 +350,18 @@ export function ToyDesktop({ desktop, kit, band, parts: partsIn, highlight = nul
           aria-label={t(strings.screen)}
           data-wallpaper={state.settings.wallpaper}
           ref={screen}
-          {...doubleClickGuard}
+          onPointerDownCapture={(event) => {
+            files.guard.onPointerDownCapture();
+            doubleClickGuard.onPointerDownCapture(event);
+          }}
+          onClickCapture={(event) => {
+            if (files.guard.isPlacingClick(event.detail)) {
+              event.preventDefault();
+              event.stopPropagation();
+              return;
+            }
+            doubleClickGuard.onClickCapture(event);
+          }}
         >
           {showMenuBar && <MenuBar />}
           <div className='td-viewport' ref={viewport}>
@@ -379,6 +395,7 @@ export function ToyDesktop({ desktop, kit, band, parts: partsIn, highlight = nul
           </div>
           {parts.toyKeys && <ToyKeys />}
           {parts.taskStrip && <TaskStrip />}
+          <CarriedFile />
           <div
             className='td-dim'
             aria-hidden='true'

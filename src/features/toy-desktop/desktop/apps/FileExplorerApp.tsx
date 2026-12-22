@@ -1,6 +1,5 @@
-import { useRef, type MouseEvent } from 'react';
+import type { PointerEvent } from 'react';
 import { toyClipboard } from '../../../../app/inputGuards.ts';
-import { useCarry } from '../../../../activityShell/carry/useCarry.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import type { CommandId } from '../../model/commands.ts';
@@ -9,6 +8,7 @@ import { HOME_ID, isTrashed, TRASH_ID } from '../../model/fileSystem.ts';
 import { isCommandEnabled } from '../../model/menus.ts';
 import type { FileExplorerState } from '../../model/state.ts';
 import { useDesktopContext } from '../desktopContext.ts';
+import { fileItem, fileTarget } from '../fileCarry.ts';
 import { ControlGlyph, type Glyph } from '../glyphs.tsx';
 import { COMMAND_NAMES, nodeKindName, nodePicture } from '../labels.ts';
 import { isHighlighted } from '../parts.ts';
@@ -31,12 +31,12 @@ const TRASH_TOOLS: readonly { command: CommandId; glyph?: Glyph; emoji?: 'folder
 
 /**
  * Folders and files. One click opens a folder here or a file in its app. Each item has a select
- * button beside it for Rename and Delete, and keyboard focus picks it too. An item moves with its
- * grip: carry it onto a folder, Home, or the Trash, by dragging or by a click to pick up and a
- * click to place.
+ * button beside it for Rename and Delete, and keyboard focus picks it too. An item moves by
+ * dragging it, or by its grip, which a click also picks up: onto a folder, Home, or the Trash, in
+ * this window, another one, or on the desktop.
  */
 export function FileExplorerApp({ windowId, app }: { readonly windowId: string; readonly app: FileExplorerState }) {
-  const { desktop, kit, sayName, highlight, open, parts } = useDesktopContext();
+  const { desktop, sayName, highlight, open, parts, files } = useDesktopContext();
   const { state, dispatch } = desktop;
   const items = explorerItems(state.fs, app);
   const inTrash = app.folderId === TRASH_ID || isTrashed(state.fs, app.folderId);
@@ -52,33 +52,12 @@ export function FileExplorerApp({ windowId, app }: { readonly windowId: string; 
     const { events } = send({ type: 'commit-rename' });
     if (events.some((event) => event.type === 'rejected')) send({ type: 'cancel-rename' });
   }
-  // The click that places an item lands on the folder or place under it. It puts the item there
-  // and does nothing more, so a drop never also opens the folder. That click comes from the same
-  // press as the drop: the drop marks it, and the next press clears the mark, so no timer decides
-  // which input counts. A click from the keyboard has a detail of 0 and never places anything, so
-  // Enter on a place right after a drop always opens it.
-  const placingClick = useRef(false);
-  const carry = useCarry<string, string>(kit, {
-    kind: 'targets',
-    accepts: (item, target) => item !== target,
-    onDrop: (item, target) => {
-      placingClick.current = true;
-      send({ type: 'move', nodeId: item, toId: target });
-    },
-  });
-  const unlessPlacing = (run: () => void) => (event: MouseEvent) => {
-    if (!placingClick.current || event.detail === 0) run();
-  };
+  const { carry } = files;
   const searching = app.search.text.trim() !== '';
   const tools = (inTrash ? TRASH_TOOLS : FOLDER_TOOLS).filter(({ command }) => !parts.hiddenCommands.includes(command));
 
   return (
-    <div
-      className='td-explorer'
-      onPointerDownCapture={() => {
-        placingClick.current = false;
-      }}
-    >
+    <div className='td-explorer'>
       <div className='td-toolbar' role='toolbar' aria-label={t(strings.fileExplorer)}>
         {tools.map(({ command, glyph, emoji }) => (
           <button
@@ -122,30 +101,53 @@ export function FileExplorerApp({ windowId, app }: { readonly windowId: string; 
               data-place={place.id}
               data-highlight-key={`place:${place.id}`}
               aria-current={app.folderId === place.id && !searching ? 'page' : undefined}
-              {...carry.target(place.id)}
+              {...carry.target(fileTarget(place.id, `place-${windowId}`))}
               {...sayName(place.label)}
-              onClick={unlessPlacing(() => send({ type: 'open-node', nodeId: place.id }))}
+              onClick={() => send({ type: 'open-node', nodeId: place.id })}
             >
               <Emoji id={place.emoji} decorative className='td-place-picture' />
               {t(place.label)}
             </button>
           ))}
         </nav>
-        <ul className='td-items' aria-label={t(strings.fileExplorer)}>
+        <ul
+          className='td-items'
+          aria-label={t(strings.fileExplorer)}
+          {...(searching ? {} : carry.target(fileTarget(app.folderId, `list-${windowId}`)))}
+        >
           {items.length === 0 && <li className='td-empty'>{t(searching ? strings.noMatches : strings.emptyFolder)}</li>}
           {items.map((node) => {
             const selected = node.id === app.selectedId;
             const renaming = app.rename?.nodeId === node.id ? app.rename : null;
-            const { style: gripStyle, onPointerDown: gripDown, ...grip } = carry.item(node.id);
+            const { style: _, onPointerDown: gripDown, ...grip } = carry.item(fileItem('grip', windowId, node.id));
+            const body = carry.item(fileItem('body', windowId, node.id));
+            /** Picking an item up also selects it, so the tools act on what the child touched. */
+            const pick = () => {
+              if (!selected && carry.carried === null) send({ type: 'select', nodeId: node.id });
+            };
+            // Nothing is dragged out of the trash: Restore puts an item back where it came from.
+            const draggable = inTrash
+              ? {}
+              : {
+                  ref: body.ref,
+                  'data-carry-item': body['data-carry-item'],
+                  'data-carried': body['data-carried'],
+                  style: { touchAction: 'none' },
+                  onPointerDown: (event: PointerEvent<HTMLElement>) => {
+                    pick();
+                    body.onPointerDown(event);
+                  },
+                };
             return (
               <li
                 key={node.id}
                 className='td-item'
                 data-item={node.name}
                 data-selected={selected}
-                data-carried={grip['data-carried']}
-                style={{ translate: gripStyle.translate, pointerEvents: gripStyle.pointerEvents }}
-                {...(node.kind === 'folder' ? carry.target(node.id) : {})}
+                data-carried={grip['data-carried'] || body['data-carried']}
+                onPointerDownCapture={(event) => files.pickingUp(event.currentTarget)}
+                onKeyDownCapture={(event) => files.pickingUp(event.currentTarget)}
+                {...(node.kind === 'folder' && !inTrash ? carry.target(fileTarget(node.id, `item-${windowId}`)) : {})}
               >
                 {!inTrash && renaming === null && (
                   <button
@@ -155,7 +157,7 @@ export function FileExplorerApp({ windowId, app }: { readonly windowId: string; 
                     data-once
                     aria-pressed={selected}
                     aria-labelledby={`${windowId}-${node.id}-name ${windowId}-${node.id}-kind`}
-                    onClick={unlessPlacing(() => send({ type: 'select', nodeId: selected ? null : node.id }))}
+                    onClick={() => send({ type: 'select', nodeId: selected ? null : node.id })}
                   >
                     <span className='td-item-select-box' aria-hidden='true'>
                       {selected && <ControlGlyph glyph='check' className='td-item-select-glyph' />}
@@ -167,15 +169,16 @@ export function FileExplorerApp({ windowId, app }: { readonly windowId: string; 
                     type='button'
                     className='td-item-open'
                     data-highlight-key={`item:${node.id}`}
+                    {...draggable}
                     onFocus={() => {
                       if (!selected) send({ type: 'select', nodeId: node.id });
                     }}
-                    onClick={unlessPlacing(() => {
+                    onClick={() => {
                       // Nothing in the trash opens, so a click there picks the item for Restore.
                       if (inTrash) send({ type: 'select', nodeId: node.id });
                       else if (node.kind === 'folder') send({ type: 'open-node', nodeId: node.id });
                       else open({ type: 'open-file', fileId: node.id });
-                    })}
+                    }}
                   >
                     <Emoji id={nodePicture(node)} decorative className='td-item-picture' />
                     <span className='td-item-name' id={`${windowId}-${node.id}-name`}>
@@ -207,7 +210,7 @@ export function FileExplorerApp({ windowId, app }: { readonly windowId: string; 
                     type='button'
                     {...grip}
                     onPointerDown={(event) => {
-                      if (!selected) send({ type: 'select', nodeId: node.id });
+                      pick();
                       gripDown(event);
                     }}
                     style={{ touchAction: 'none' }}

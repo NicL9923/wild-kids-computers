@@ -4,6 +4,7 @@ import { nodeAtPath, TRASH_ID } from '../model/fileSystem.ts';
 import { AppPicture } from './AppPicture.tsx';
 import { useDesktopContext } from './desktopContext.ts';
 import { APP_NAMES, nodePicture } from './labels.ts';
+import { fileTarget } from './fileCarry.ts';
 import { isHighlighted, type DesktopIconSpec } from './parts.ts';
 import { strings } from './strings.ts';
 
@@ -13,7 +14,7 @@ import { strings } from './strings.ts';
  * reader always hears them.
  */
 export function DesktopIcons() {
-  const { desktop, parts, highlight, sayName, open } = useDesktopContext();
+  const { desktop, parts, highlight, sayName, open, files } = useDesktopContext();
   const { state } = desktop;
   const { iconSize, showNames } = state.settings;
 
@@ -36,6 +37,9 @@ export function DesktopIcons() {
               data-highlight={isHighlighted(highlight, { kind: 'icon', index })}
               aria-label={icon.name}
               {...(icon.handle === null ? {} : sayName(icon.handle))}
+              {...(icon.folderId === undefined
+                ? {}
+                : files.carry.target(fileTarget(icon.folderId, `icon-${icon.key}`)))}
               onClick={icon.run}
             >
               <span className='td-icon-picture'>{icon.picture}</span>
@@ -53,6 +57,7 @@ export function DesktopIcons() {
     if ('trash' in spec) {
       return {
         key: 'trash',
+        folderId: TRASH_ID,
         name: t(strings.trash),
         handle: strings.trash,
         picture: <Emoji id='trash-can' decorative />,
@@ -63,6 +68,7 @@ export function DesktopIcons() {
       const target = spec.file === undefined ? undefined : nodeAtPath(state.fs, spec.file);
       return {
         key: `app:${spec.app}`,
+        folderId: undefined,
         name: t(APP_NAMES[spec.app]),
         handle: APP_NAMES[spec.app],
         picture: <AppPicture app={spec.app} />,
@@ -78,6 +84,7 @@ export function DesktopIcons() {
     if (node === undefined) return null;
     return {
       key: `file:${spec.file}`,
+      folderId: node.kind === 'folder' ? node.id : undefined,
       name: node.name,
       handle: null,
       picture: <Emoji id={nodePicture(node)} decorative />,

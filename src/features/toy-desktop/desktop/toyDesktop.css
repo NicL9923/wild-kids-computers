@@ -1086,6 +1086,35 @@ button.td-resize[data-carry-item] {
   background: var(--wk-color-surface);
 }
 
+/* The item itself can be dragged, but a click still opens it, so it keeps the usual pointer. The
+   carried look is on its copy over the windows. */
+.td-item-open[data-carry-item] {
+  cursor: pointer;
+}
+
+.td-item-open[data-carried='true'] {
+  scale: none;
+  outline: none;
+  box-shadow: none;
+}
+
+/* The file or folder in the child's hand, over every window and clear to clicks. */
+.td-carried-file {
+  position: fixed;
+  z-index: 50;
+  display: grid;
+  justify-items: center;
+  gap: var(--wk-space-unit);
+  box-sizing: border-box;
+  padding: var(--td-gap);
+  border: calc(var(--wk-border-width) * 2) dashed var(--wk-color-primary);
+  border-radius: var(--td-radius);
+  background: var(--wk-color-surface);
+  box-shadow: var(--wk-shadow-overlay);
+  font-size: var(--wk-text-small);
+  pointer-events: none;
+}
+
 .td-item-open {
   display: grid;
   justify-items: center;
