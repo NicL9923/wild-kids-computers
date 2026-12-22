@@ -14,6 +14,8 @@ export interface HeldSave<S> {
   readonly hold: () => () => void;
 }
 
+const NOTHING: Cancel = () => undefined;
+
 /** A save that waits for the child to pause, and that nothing can leave behind. */
 export function createHeldSave<S>(
   update: KitState<S>['update'],
@@ -21,7 +23,7 @@ export function createHeldSave<S>(
   work: QuitWorkRegistry,
 ): HeldSave<S> {
   let waiting: (() => S) | null = null;
-  let cancel: Cancel = () => undefined;
+  let cancel = NOTHING;
   const save = () => {
     const read = waiting;
     if (read === null) return;

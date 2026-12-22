@@ -28,8 +28,20 @@ export function gateProblems(needs: Readonly<Record<string, NeededJob>>): string
   return problems;
 }
 
+/** Whether the text of `toJSON(needs)` has the shape the gate reads. */
+function isNeeds(value: unknown): value is Record<string, NeededJob> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    Object.values(value).every(
+      (job: unknown) => typeof job === 'object' && job !== null && 'result' in job && typeof job.result === 'string',
+    )
+  );
+}
+
 if (import.meta.main) {
-  const needs = JSON.parse(process.env.NEEDS ?? '{}') as Record<string, NeededJob>;
+  const needs: unknown = JSON.parse(process.env.NEEDS ?? '{}');
+  if (!isNeeds(needs)) throw new Error('NEEDS must be the toJSON of the needs context.');
   const problems = gateProblems(needs);
   for (const problem of problems) console.error(problem);
   if (problems.length > 0) process.exit(1);

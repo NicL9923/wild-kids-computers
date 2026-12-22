@@ -50,8 +50,8 @@ export function createFakeKit<S = never>(options: { state?: FakeKitState<S> } = 
   const { state } = options;
   let holds = 0;
   const work = createQuitWorkRegistry();
-  const held = state === undefined ? null : createHeldSave<S>(state.update, scheduler, work);
-  if (held !== null) scope.own(held.hold());
+  const saver = state === undefined ? null : createHeldSave<S>(state.update, scheduler, work);
+  if (saver !== null) scope.own(saver.hold());
   const kit: ActivityKit<S> = {
     scope,
     clock: scheduler,
@@ -95,14 +95,14 @@ export function createFakeKit<S = never>(options: { state?: FakeKitState<S> } = 
       };
     },
     get state(): KitState<S> {
-      if (state === undefined || held === null) throw new Error('This test gave the kit no saved state');
+      if (state === undefined || saver === null) throw new Error('This test gave the kit no saved state');
       return {
         get value() {
           return state.value;
         },
         loaded: state.loaded,
         update: state.update,
-        saveSoon: held.saveSoon,
+        saveSoon: saver.saveSoon,
       };
     },
     pictures: { list: unexpected('pictures.list'), read: unexpected('pictures.read') },

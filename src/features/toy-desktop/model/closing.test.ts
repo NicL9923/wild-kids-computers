@@ -187,10 +187,10 @@ describe('closing a tune that was not saved', () => {
   });
 });
 
-describe('more than one unsaved thing closed, for ages 3 to 5', () => {
-  const open = (app: 'notepad' | 'music-box'): DesktopAction => ({ type: 'open-app', app });
-  const texts = (state: DesktopState) => state.windows.map((window) => notepad(state, window.id)?.editor.text);
+const launch = (app: 'notepad' | 'music-box'): DesktopAction => ({ type: 'open-app', app });
+const texts = (state: DesktopState) => state.windows.map((window) => notepad(state, window.id)?.editor.text);
 
+describe('more than one unsaved thing closed, for ages 3 to 5', () => {
   it('keeps every note, the latest coming back first', () => {
     const two = buildDesktop({
       windows: [
@@ -199,7 +199,7 @@ describe('more than one unsaved thing closed, for ages 3 to 5', () => {
       ],
     });
     const closed = play(two, 'keep', close, { type: 'close-window', windowId: 'w2' }).state;
-    expect(texts(play(closed, 'keep', open('notepad'), open('notepad'), open('notepad')).state)).toEqual([
+    expect(texts(play(closed, 'keep', launch('notepad'), launch('notepad'), launch('notepad')).state)).toEqual([
       'bees',
       'frogs',
       '',
@@ -213,16 +213,16 @@ describe('more than one unsaved thing closed, for ages 3 to 5', () => {
       toggle(2, 'w2'),
       close,
       { type: 'close-window', windowId: 'w2' },
-      open('notepad'),
+      launch('notepad'),
     ).state;
     expect(texts(both)).toEqual(['frogs']);
-    expect(sounding(musicBox(play(both, 'keep', open('music-box')).state))).toEqual([2]);
+    expect(sounding(musicBox(play(both, 'keep', launch('music-box')).state))).toEqual([2]);
   });
 
   it('brings a kept change back when its file is opened into a blank notepad', () => {
     const start = buildDesktop({ files: { Frogs: note('ribbit') }, windows: [{ file: 'Frogs' }] });
     const file = pathId(start, 'Frogs');
-    const { state } = play(start, 'keep', ...typing('document', '!'), close, open('notepad'), open('notepad'), {
+    const { state } = play(start, 'keep', ...typing('document', '!'), close, launch('notepad'), launch('notepad'), {
       type: 'command',
       windowId: 'w3',
       command: 'open',
@@ -232,7 +232,7 @@ describe('more than one unsaved thing closed, for ages 3 to 5', () => {
     const again = play(
       start,
       'keep',
-      open('notepad'),
+      launch('notepad'),
       ...typing('document', '!'),
       close,
       { type: 'command', windowId: 'w2', command: 'open' },

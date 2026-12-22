@@ -16,6 +16,11 @@ const noteText = (state: DesktopState) => {
   return app?.kind === 'notepad' ? app.editor.text : null;
 };
 
+const listed = async (paintings: Promise<readonly string[]>) => ({
+  ok: true as const,
+  value: (await paintings).map((id) => ({ id, createdAt: 0, updatedAt: 0 })),
+});
+
 function show(paintings: Promise<readonly string[]> = Promise.resolve([])) {
   const checkpointsAtSave: number[] = [];
   let value = buildDesktop({ windows: [{ app: 'notepad', text: 'I like frogs.' }] });
@@ -36,10 +41,7 @@ function show(paintings: Promise<readonly string[]> = Promise.resolve([])) {
     ...fake.kit,
     pictures: {
       ...fake.kit.pictures,
-      list: async () => ({
-        ok: true as const,
-        value: (await paintings).map((id) => ({ id, createdAt: 0, updatedAt: 0 })),
-      }),
+      list: () => listed(paintings),
     },
   };
   const view = render(<ToyDesktopFreePlayActivity level={generateLevel(1, 'band-6-8')} band='band-6-8' kit={kit} />);
@@ -123,11 +125,11 @@ describe('toy desktop free play never loses the newest change', () => {
   });
 
   it('keeps the paintings that arrive while a change is waiting', async () => {
-    let list: (ids: readonly string[]) => void = () => undefined;
-    const { get, wait, saved } = show(new Promise((resolve) => (list = resolve)));
+    const gallery = Promise.withResolvers<readonly string[]>();
+    const { get, wait, saved } = show(gallery.promise);
     fireEvent.keyDown(get('[data-window] textarea'), { key: 'A' });
     await act(async () => {
-      list(['pic-sun']);
+      gallery.resolve(['pic-sun']);
     });
     wait(SAVE_PAUSE_MS);
     expect(noteText(saved())).toBe('I like frogs.A');

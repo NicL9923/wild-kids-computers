@@ -14,7 +14,7 @@ function setUp() {
   const saves: string[] = [];
   const held = createHeldSave<string>((change) => saves.push(change('')), scheduler, work);
   const release = held.hold();
-  const saved = vi.fn();
+  const saved = vi.fn<() => void>();
   return { scheduler, work, saves, held, release, saved };
 }
 
