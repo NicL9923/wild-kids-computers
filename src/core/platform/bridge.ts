@@ -1,3 +1,4 @@
+import type { DeviceTraits } from './device.ts';
 import type { TestInfo } from './testInfo.ts';
 import type { DocumentName, PicturePlace } from './names.ts';
 
@@ -18,7 +19,7 @@ export interface PlatformBridge {
 
 export type OsFamily = 'mac' | 'windows' | 'linux';
 
-interface PlatformInfo {
+interface PlatformInfo extends DeviceTraits {
   /** The operating system family, so shortcut lessons show the right modifier key. */
   os: OsFamily;
   appVersion: string;

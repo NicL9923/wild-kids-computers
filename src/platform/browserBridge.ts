@@ -22,6 +22,7 @@ import {
   requireSafeId,
   requireSavePictureInput,
 } from '../core/platform/validation.ts';
+import { deviceTraits } from './deviceTraits.ts';
 
 const DATABASE_NAME = 'wild-kids-computers';
 const DATABASE_VERSION = 2;
@@ -286,6 +287,7 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
 
   return {
     info: async () => ({
+      ...deviceTraits(page, 'browser'),
       os: osFamilyFromPlatform(page.navigator.platform),
       appVersion: options.appVersion,
       isElectron: false,
