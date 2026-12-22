@@ -18,6 +18,7 @@ describe('blockedShortcut', () => {
     ['Ctrl+Shift+R', 'linux', key('R', { control: true, shift: true }), 'reload'],
     ['Cmd+R', 'mac', key('r', { meta: true }), 'reload'],
     ['F5', 'linux', key('F5'), 'reload'],
+    ['the refresh key', 'windows', key('BrowserRefresh'), 'reload'],
     ['Ctrl+F4', 'windows', key('F4', { control: true }), 'close'],
     ['Alt+F4', 'windows', key('F4', { alt: true }), 'close'],
     ['Cmd+Q', 'mac', key('q', { meta: true }), 'quit'],
