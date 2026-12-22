@@ -35,6 +35,8 @@ const useWebServer = needsWebServer(process.argv.slice(2));
  * - electron: drives the built Electron app through e2e/support/launchApp.ts. Run it with
  *   `npm run e2e`, under `xvfb-run -a` on a machine without a display.
  * - browser: loads the static renderer build in Chromium. Run it with `npm run e2e:browser`.
+ * - webkit: the touch specs again in WebKit, the engine the iPhone and iPad app runs. Run it
+ *   with `npx playwright test --project=webkit` after `npm run build` and `npm run build:touch`.
  *
  * Both npm scripts build first, so a test never runs against a stale dist/.
  */
@@ -62,6 +64,12 @@ export default defineConfig({
       name: 'browser',
       testDir: './e2e/browser',
       use: { browserName: 'chromium', baseURL: `http://127.0.0.1:${BROWSER_PORT}` },
+    },
+    {
+      name: 'webkit',
+      testDir: './e2e/browser',
+      testMatch: 'touch.spec.ts',
+      use: { browserName: 'webkit', baseURL: `http://127.0.0.1:${BROWSER_PORT}` },
     },
   ],
   // Serves dist/renderer for the browser project; omitted when only the electron project runs.

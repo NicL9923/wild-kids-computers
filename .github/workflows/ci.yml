@@ -16,9 +16,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
-# The changes job decides whether the heavy jobs run. Docs-only changes skip them. A job
-# skipped by its `if` reports "skipped", which satisfies a required check. Lint, format, and
-# type check always run, because they also check Markdown formatting.
+# The changes job decides whether the heavy jobs run. Docs-only changes skip them. Lint,
+# format, and type check always run, because they also check Markdown formatting.
+#
+# Make "CI passed" the required check on main, and no other. A skipped matrix job never reports
+# its shard names, so requiring a shard would leave a docs-only pull request waiting forever.
 jobs:
   changes:
     name: Detect changed areas
@@ -69,7 +71,7 @@ jobs:
         run: >-
           docker run --rm --volume "$PWD:/repo:ro" --workdir /repo
           rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
-          -color .github/workflows/ci.yml
+          -color
 
   unit:
     name: Unit tests
@@ -86,8 +88,8 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
-      - name: Unit tests in UTC
-        run: npm test
+      - name: Unit tests in UTC, with coverage
+        run: npm run test:coverage
       - name: Unit tests east of UTC
         run: npm run test:tz
 
@@ -123,7 +125,10 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
+      # The desktop renderer and main process, then the iPhone and iPad renderer. Every later
+      # job that needs a build downloads these instead of building again.
       - run: npm run build
+      - run: npm run build:touch
       - name: Upload built app
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -133,14 +138,14 @@ jobs:
           retention-days: 1
 
   e2e:
-    name: End-to-end tests (Electron ${{ matrix.shard }}/4)
+    name: End-to-end tests (Electron ${{ matrix.shard }}/8)
     needs: [changes, build-app]
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     timeout-minutes: 25
     steps:
       - name: Checkout
@@ -172,9 +177,11 @@ jobs:
           path: dist
       # The default virtual screen is smaller than the 1920 by 1080 review window and clips it.
       - name: Run Electron tests under a virtual display
-        run: xvfb-run -a -s "-screen 0 1920x1200x24" npx playwright test --project=electron --shard=${{ matrix.shard }}/4
+        id: tests
+        run: xvfb-run -a -s "-screen 0 1920x1200x24" npx playwright test --project=electron --shard=${{ matrix.shard }}/8
+      # A test that passed only on retry leaves the job green, so its trace needs its own rule.
       - name: Upload test results
-        if: failure()
+        if: ${{ !cancelled() && (failure() || steps.tests.outputs.flaky == 'true') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-results-shard-${{ matrix.shard }}
@@ -185,7 +192,7 @@ jobs:
 
   browser:
     name: Browser build test
-    needs: changes
+    needs: [changes, build-app]
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -213,9 +220,16 @@ jobs:
       - name: Install Chromium system dependencies
         if: steps.playwright-cache.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium
-      - run: npm run e2e:browser
+      - name: Download built app
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-dist
+          path: dist
+      - name: Run browser tests in Chromium
+        id: tests
+        run: npx playwright test --project=browser
       - name: Upload test results
-        if: failure()
+        if: ${{ !cancelled() && (failure() || steps.tests.outputs.flaky == 'true') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: browser-results
@@ -223,6 +237,70 @@ jobs:
             test-results/
             playwright-report/
           retention-days: 14
+
+  # The iPhone and iPad app runs in WebKit, so the touch specs run there as well as in Chromium.
+  webkit:
+    name: WebKit touch tests
+    needs: [changes, build-app]
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - name: Install WebKit for Playwright
+        run: npx playwright install --with-deps webkit
+      - name: Download built app
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-dist
+          path: dist
+      - name: Run touch tests in WebKit
+        id: tests
+        run: npx playwright test --project=webkit
+      - name: Upload test results
+        if: ${{ !cancelled() && (failure() || steps.tests.outputs.flaky == 'true') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: webkit-results
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 14
+
+  # An unsigned simulator build, so a change that breaks the Swift app or the Xcode project fails
+  # here. It needs no npm install: the app bundles the dist/touch that build-app made.
+  ios:
+    name: iOS simulator build
+    needs: [changes, build-app]
+    if: needs.changes.outputs.code == 'true'
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Download built app
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-dist
+          path: dist
+      - name: Check the Swift host
+        run: |
+          swiftc -swift-version 6 -warnings-as-errors ios/WildKids/TouchBundle.swift ios/WildKids/HostMessage.swift ios/Tests/main.swift -o "$RUNNER_TEMP/touch-bundle-test"
+          "$RUNNER_TEMP/touch-bundle-test" dist/touch
+      - name: Build for the iOS simulator, unsigned
+        run: >-
+          xcodebuild build -project ios/WildKids.xcodeproj -scheme WildKids
+          -configuration Debug -destination 'generic/platform=iOS Simulator'
+          -derivedDataPath "$RUNNER_TEMP/WildKidsDerivedData" CODE_SIGNING_ALLOWED=NO
+      - name: Check the app holds the whole touch build
+        run: diff -qr dist/touch "$RUNNER_TEMP/WildKidsDerivedData/Build/Products/Debug-iphonesimulator/WildKids.app/touch"
 
   installers:
     name: Unsigned installer (${{ matrix.os }})
@@ -243,12 +321,6 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
-      - name: Check iOS touch bundle loader
-        if: runner.os == 'macOS'
-        run: |
-          npm run build:touch
-          swiftc -swift-version 6 -warnings-as-errors ios/WildKids/TouchBundle.swift ios/WildKids/HostMessage.swift ios/Tests/main.swift -o "$RUNNER_TEMP/touch-bundle-test"
-          "$RUNNER_TEMP/touch-bundle-test" dist/touch
       # electron-builder's pacman target packs with bsdtar, and its rpm target needs rpmbuild.
       - name: Install the Linux packaging tools
         if: runner.os == 'Linux'
@@ -307,12 +379,29 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # The one check to require on main. A job added above belongs in this list, and a test in
+  # tools/workflows.test.ts fails until it is there.
+  ci-passed:
+    name: CI passed
+    needs: [changes, static, unit, check, build-app, e2e, browser, webkit, ios, installers]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Fail if any job failed or was cancelled
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          if [[ "$RESULTS" == *failure* || "$RESULTS" == *cancelled* ]]; then exit 1; fi
+
   # Runs only for a pushed v* tag, after every other job passed. It checks that the tag names the
   # package.json version, writes SHA256SUMS over every installer, and creates a draft release. A
   # person reviews the draft and publishes it. This is the only job that can write to the repo.
   release:
     name: Draft the GitHub release
-    needs: [static, unit, check, e2e, browser, installers]
+    needs: [static, unit, check, e2e, browser, webkit, ios, installers]
     if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
     runs-on: ubuntu-24.04
     timeout-minutes: 15

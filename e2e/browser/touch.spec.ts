@@ -20,6 +20,7 @@ import {
   openTouchApp,
   releasedData,
   swipe,
+  tap,
   targetsUnder,
   type SavedDatabase,
   type TouchApp,
@@ -58,18 +59,18 @@ for (const [device, size] of Object.entries(DEVICES)) {
     test('a first launch by touch reaches the whole home map, and offers Guided Access', async ({ context, page }) => {
       const app = await openTouchApp(context, page);
       const next = page.getByRole('button', { name: firstLaunch.next.text });
-      await page.getByRole('radio', { name: profiles['avatar-hedgehog'].text }).tap({ force: true });
-      await next.tap();
-      await page.getByRole('radio', { name: profiles['color-poppy'].text }).tap({ force: true });
-      await next.tap();
-      await page.getByRole('radio', { name: new RegExp(profiles['band-band-3-5'].text) }).tap({ force: true });
-      await next.tap();
-      await page.getByRole('button', { name: firstLaunch.playSound.text }).tap();
-      await page.getByRole('button', { name: firstLaunch.heardNo.text }).tap();
-      await next.tap();
+      await tap(page.getByRole('radio', { name: profiles['avatar-hedgehog'].text }), { force: true });
+      await tap(next);
+      await tap(page.getByRole('radio', { name: profiles['color-poppy'].text }), { force: true });
+      await tap(next);
+      await tap(page.getByRole('radio', { name: new RegExp(profiles['band-band-3-5'].text) }), { force: true });
+      await tap(next);
+      await tap(page.getByRole('button', { name: firstLaunch.playSound.text }));
+      await tap(page.getByRole('button', { name: firstLaunch.heardNo.text }));
+      await tap(next);
       await expect(page.getByRole('heading', { name: platform.guidedHeading.text })).toBeVisible();
       await expect(page.getByRole('heading', { name: firstLaunch.kioskHeading.text })).toHaveCount(0);
-      await page.getByRole('button', { name: firstLaunch.finish.text }).tap();
+      await tap(page.getByRole('button', { name: firstLaunch.finish.text }));
 
       await expect(homeMap(page)).toBeVisible();
       const places = [
@@ -130,19 +131,20 @@ for (const [device, size] of Object.entries(DEVICES)) {
       await expect.poll(redPixels).toBeGreaterThan(1000);
       const stroke = await redPixels();
 
-      await page
-        .getByRole('toolbar', { name: paint.tools.text })
-        .getByRole('button', { name: paint['tool-effects'].text, exact: true })
-        .tap();
-      await page.getByRole('button', { name: effects.mirror.text, exact: true }).tap();
+      await tap(
+        page
+          .getByRole('toolbar', { name: paint.tools.text })
+          .getByRole('button', { name: paint['tool-effects'].text, exact: true }),
+      );
+      await tap(page.getByRole('button', { name: effects.mirror.text, exact: true }));
       await expect.poll(redPixels).toBeGreaterThan(stroke * 1.8);
       // Under the app's response policy the worker runs. A blocked one would leave none here.
       expect(page.workers().map((worker) => worker.url())).toContainEqual(
         expect.stringContaining('pictureEffect.worker'),
       );
 
-      await page.getByRole('button', { name: paint.gallery.text }).tap();
-      await page.getByRole('button', { name: paint.exportPicture.text }).tap();
+      await tap(page.getByRole('button', { name: paint.gallery.text }));
+      await tap(page.getByRole('button', { name: paint.exportPicture.text }));
       await answerGate(page, await wordGateAnswer(page));
       await expect
         .poll(() => hostMessages(page))
@@ -177,9 +179,9 @@ test.describe('data from version 0.2.0', () => {
     const app = await openTouchApp(context, page, saved);
     // The same child is still chosen, so the app goes straight to the meadow.
     await expect(homeMap(page)).toBeVisible();
-    await page.getByRole('button', { name: fieldGuide.title.text }).tap();
-    await page.locator(`[data-topic="${saved.region.topic}"] button`).tap();
-    await page.getByRole('button', { name: fieldGuide.paint.text, exact: true }).tap();
+    await tap(page.getByRole('button', { name: fieldGuide.title.text }));
+    await tap(page.locator(`[data-topic="${saved.region.topic}"] button`));
+    await tap(page.getByRole('button', { name: fieldGuide.paint.text, exact: true }));
     await expect(page.locator(`svg [data-region="${String(saved.region.index)}"]`).first()).toHaveAttribute(
       'fill',
       saved.region.fill,

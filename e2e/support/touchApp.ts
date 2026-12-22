@@ -1,13 +1,14 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { expect, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { z } from 'zod';
 
 /**
- * Runs the iPhone and iPad build in Chromium the way the app serves it: files from dist/touch
+ * Runs the iPhone and iPad build in a browser the way the app serves it: files from dist/touch
  * under the response policy of ios/WildKids/BundleHandler.swift, a stand-in for the native host,
- * and no other request. Chromium is not WebKit, so this checks layout, storage, the policy, and
- * the messages to the host. A simulator or a device checks the rest.
+ * and no other request. The specs run in Chromium and in Playwright's WebKit, which check layout,
+ * storage, the policy, and the messages to the host. Neither is the iOS web view, so a simulator
+ * or a device checks the rest.
  */
 
 const root = path.resolve(import.meta.dirname, '..', '..');
@@ -91,6 +92,8 @@ export async function openTouchApp(context: BrowserContext, page: Page, saved?: 
   });
   await context.route('**/*', async (route) => {
     const url = new URL(route.request().url());
+    // WebKit routes the page's own blob: URLs, which Chromium does not. They never leave the page.
+    if (url.protocol === 'blob:') return route.continue();
     if (url.origin === ORIGIN && url.pathname === '/seed.html') {
       return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>seed</title>' });
     }
@@ -184,8 +187,36 @@ export async function targetsUnder(page: Page, points: number): Promise<string[]
   }, points);
 }
 
-/** A finger drawn from one point to another, as real touch input. */
+const inWebKit = (page: Page) => page.context().browser()?.browserType().name() === 'webkit';
+
+/**
+ * A finger tap on a control. A small screen shows the page scaled down, and there Playwright's
+ * WebKit puts a tap at its point divided by the scale, so the point is scaled here first. Its
+ * mouse is unaffected, so a trial click still checks that the control can be reached.
+ */
+export async function tap(target: Locator, { force = false }: { readonly force?: boolean } = {}): Promise<void> {
+  const page = target.page();
+  if (!inWebKit(page)) return target.tap({ force });
+  await target.click({ trial: true, force });
+  const box = await target.boundingBox();
+  if (box === null) throw new Error('The control to tap is not on screen.');
+  const scale = await page.evaluate(() => window.visualViewport?.scale ?? 1);
+  await page.touchscreen.tap((box.x + box.width / 2) * scale, (box.y + box.height / 2) * scale);
+}
+
+/**
+ * A finger drawn from one point to another. Chromium sends it as real touch input. Playwright can
+ * only tap with a finger in WebKit, so the drag there is a mouse drag, which the app's pointer
+ * events handle. A real finger's drag in WebKit is left to a simulator or a device.
+ */
 export async function swipe(page: Page, from: { x: number; y: number }, to: { x: number; y: number }): Promise<void> {
+  if (inWebKit(page)) {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 8 });
+    await page.mouse.up();
+    return;
+  }
   const session = await page.context().newCDPSession(page);
   const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) =>
     session.send('Input.dispatchTouchEvent', { type, touchPoints: at === undefined ? [] : [at] });
