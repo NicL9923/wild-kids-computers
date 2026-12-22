@@ -138,3 +138,10 @@
 .tt-stage .el-choices[data-kind='time'] {
   gap: max(var(--wk-space-item), var(--wk-space-container) - var(--wk-phone-floor, 0px));
 }
+
+/* A short stage, such as a phone's with the words shown, has the four times two by two. */
+@container (max-height: 440px) {
+  .tt-stage .el-choices[data-kind='time'] {
+    grid-template-columns: repeat(2, auto);
+  }
+}

@@ -34,6 +34,15 @@ function cardsOf(level: AddLevel): Thing[][] {
 }
 
 /**
+ * The columns of each card and the rows they share: rows of five, like a ten frame, and never
+ * more than two rows, so a big sum still fits a short screen with a button for every thing.
+ */
+function cardLayout(sizes: readonly number[]): { rows: number; cols: number[] } {
+  const rows = Math.min(2, Math.ceil(Math.max(...sizes) / PER_ROW));
+  return { rows, cols: sizes.map((size) => Math.ceil(size / rows)) };
+}
+
+/**
  * Things to count, put together or with some taken away, and numbers to choose from. Touching a
  * thing counts it out loud and puts its number on it. From the middle of the range the number
  * sentence shows too, and at the top it shows alone.
@@ -77,12 +86,14 @@ export default function AddAndSubtractActivity({ level, kit }: ActivityProps<Add
   );
   // A round that shows only the number sentence brings the things out to count.
   const showCards = level.show !== 'sentence' || round.hinted || round.answered;
-  // Cards are only as wide as the larger group needs, up to five across, so a small sum is big.
-  const largest = Math.max(...cards.map((card) => card.length));
+  const sizes = cards.map((card) => card.length);
+  const layout = cardLayout(sizes);
   const shape = {
     '--cards': cards.length,
-    '--cols': Math.min(PER_ROW, largest),
-    '--rows': Math.ceil(largest / PER_ROW),
+    '--rows': layout.rows,
+    '--col-total': layout.cols.reduce((sum, cols) => sum + cols, 0),
+    '--tall-cols': Math.min(PER_ROW, Math.max(...sizes)),
+    '--tall-rows': sizes.reduce((sum, size) => sum + Math.ceil(size / PER_ROW), 0),
     '--reserve': level.show === 'things' ? 0 : 1,
   } as CSSProperties;
 
@@ -109,7 +120,7 @@ export default function AddAndSubtractActivity({ level, kit }: ActivityProps<Add
                     {t(math.plus)}
                   </span>
                 )}
-                <div className='add-card'>
+                <div className='add-card' style={{ '--cols': layout.cols[cardIndex] } as CSSProperties}>
                   {card.map((thing) => {
                     if (thing.gone) {
                       return (

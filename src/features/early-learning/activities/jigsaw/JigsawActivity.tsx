@@ -22,6 +22,11 @@ function trayColumns(count: number): number {
   return 4;
 }
 
+/** Tray columns where the stage is too short for six rows of pieces large enough to touch. */
+function shortColumns(count: number): number {
+  return count > 20 ? 5 : trayColumns(count);
+}
+
 /**
  * The board with an outline for each piece, and the pieces in a tray beside it. A piece moves with
  * useCarry: dragged, clicked up and clicked down, or carried with the keyboard. It stays only in
@@ -111,6 +116,8 @@ export default function JigsawActivity({ level, kit }: ActivityProps<JigsawLevel
     '--jg-rows': level.rows,
     '--jg-tray-columns': columns,
     '--jg-tray-rows': Math.ceil(count / columns),
+    '--jg-short-columns': shortColumns(count),
+    '--jg-short-rows': Math.ceil(count / shortColumns(count)),
   } as CSSProperties;
 
   return (

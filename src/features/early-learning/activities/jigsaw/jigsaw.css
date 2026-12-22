@@ -146,3 +146,16 @@
   box-shadow: var(--wk-shadow-overlay);
   cursor: grabbing;
 }
+
+/*
+ * A phone with the words shown is too short for six rows of pieces, so the tray takes a fifth
+ * column, and the room for it from the board.
+ */
+:root[data-captions][data-device='phone'] .jg-stage:has(.jg-slot:nth-child(21)) {
+  grid-template-columns: minmax(0, 1fr) minmax(calc(var(--wk-phone-floor) * 6.5), 1fr);
+}
+
+:root[data-captions][data-device='phone'] .jg-tray {
+  --jg-tray-columns: var(--jg-short-columns);
+  --jg-tray-rows: var(--jg-short-rows);
+}

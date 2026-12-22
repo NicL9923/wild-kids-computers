@@ -1,12 +1,12 @@
 /**
  * The board the body activities draw on, in fixed units. The stage scales the board to fit, so a
  * box of MIN_BOX units stays at least the youngest band's target in the smallest window the app
- * lays out for, 1024 by 640.
+ * lays out for, 1024 by 640, and 44 points on the glass of the smallest iPhone.
  */
 export const BOARD = { width: 1000, height: 500 } as const;
 
 /** The smallest side of anything a child touches or drops onto, in board units. */
-export const MIN_BOX = 76;
+export const MIN_BOX = 78;
 
 export interface Box {
   readonly x: number;

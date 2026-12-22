@@ -36,6 +36,15 @@
     line-height: var(--wk-line-height-tight);
   }
 
+  /*
+   * A phone with the words shown along the bottom says the instruction twice, and both copies take
+   * height from the activity. The one above drops to reading size and uses the width it has.
+   */
+  :root[data-captions][data-device='phone'] .wk-instruction-text {
+    max-width: none;
+    font-size: var(--wk-text-body);
+  }
+
   /* ---- feedback ---- */
 
   .wk-feedback-layer {

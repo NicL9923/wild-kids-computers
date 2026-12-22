@@ -9,6 +9,8 @@ import { expect, type Page } from '@playwright/test';
 
 /** The smallest thing to touch, in points on the glass, from Apple's guidance. */
 const TARGET_POINTS = 44;
+/** The narrowest a picture may be drawn and still be seen and counted, in points on the glass. */
+export const COUNTING_POINTS = 14;
 
 /** Fails when the context ignored the viewport fit, which would make every other check moot. */
 export async function expectFittedPage(page: Page): Promise<void> {
@@ -27,20 +29,29 @@ export interface Allowed {
   readonly targetPoints?: number;
   /** The same, for the keys of the screen keyboard only. */
   readonly keyPoints?: number;
+  /** Points a picture may go down to where the whole screen is shrunk further. */
+  readonly picturePoints?: number;
 }
 
 /**
  * What a child could not see or reach on the activity's stage:
- * - a control or a picture that leaves the stage,
+ * - a control, words, or a picture cut off by the stage or by a box around it,
+ * - a picture drawn too small to see, or pictures lying on each other,
  * - a control something else covers, or two controls on each other,
  * - words, a picture, or a drop box lying under a control,
  * - a control under 44 points on the glass,
  * - a box that has to scroll.
  */
 export function layoutProblems(page: Page, allowed: Allowed = {}): Promise<string[]> {
-  const { scene, underlay, targetPoints = TARGET_POINTS, keyPoints = targetPoints } = allowed;
+  const {
+    scene,
+    underlay,
+    targetPoints = TARGET_POINTS,
+    keyPoints = targetPoints,
+    picturePoints = COUNTING_POINTS,
+  } = allowed;
   return page.locator('.wk-activity-stage').evaluate(
-    (stage, { lessonScene, hiddenUnderlay, controlPoints, screenKeyPoints }) => {
+    (stage, { lessonScene, hiddenUnderlay, controlPoints, screenKeyPoints, drawnPoints }) => {
       const problems = new Set<string>();
       const scale = window.visualViewport?.scale ?? 1;
       const CONTROLS = 'button, input, textarea, [role="button"], [role="slider"]';
@@ -60,16 +71,29 @@ export function layoutProblems(page: Page, allowed: Allowed = {}): Promise<strin
         const { overflowX, overflowY } = getComputedStyle(element);
         return overflowX !== 'visible' || overflowY !== 'visible';
       };
-      /** Whether a box between the element and the stage cuts it on purpose, as a map or a field does. */
-      const clippedInside = (element: Element) => {
+      const outer = stage.getBoundingClientRect();
+      /** The part of the page the element can be seen in: the stage, cut down by each box around it that clips. */
+      const windowOf = (element: Element) => {
+        let { left, top, right } = outer;
+        let bottom = Math.min(outer.bottom, window.innerHeight);
         for (let up = element.parentElement; up !== null && up !== stage; up = up.parentElement) {
-          if (up.tagName !== 'FIELDSET' && clips(up)) return true;
+          if (!clips(up)) continue;
+          const box = boxOf(up);
+          left = Math.max(left, box.left);
+          top = Math.max(top, box.top);
+          right = Math.min(right, box.right);
+          bottom = Math.min(bottom, box.bottom);
         }
-        return false;
+        return { left, top, right, bottom };
       };
       const overlap = (a: DOMRect, b: DOMRect) =>
         Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 &&
         Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;
+      /** Whether one picture takes a good part of another. Their clear margins may cross. */
+      const hides = (a: DOMRect, b: DOMRect) =>
+        Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+          Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)) >
+        Math.min(a.width * a.height, b.width * b.height) / 4;
       /** A round button is touched only inside its circle, so its corners may cross another's. */
       const isRound = (element: Element, box: DOMRect) => {
         const radius = getComputedStyle(element).borderTopLeftRadius;
@@ -92,14 +116,27 @@ export function layoutProblems(page: Page, allowed: Allowed = {}): Promise<strin
             [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())),
       );
 
-      const outer = stage.getBoundingClientRect();
-      const bottom = Math.min(outer.bottom, window.innerHeight);
       const drawings = all.filter((element) => element.matches('img, svg'));
       for (const element of new Set([...controls, ...content, ...drawings])) {
-        if (clippedInside(element)) continue;
         const box = boxOf(element);
-        const out = Math.max(outer.left - box.left, outer.top - box.top, box.right - outer.right, box.bottom - bottom);
-        if (out > 2) problems.add(`${name(element)} leaves the stage by ${String(Math.round(out))}`);
+        const seen = windowOf(element);
+        const out = Math.max(
+          seen.left - box.left,
+          seen.top - box.top,
+          box.right - seen.right,
+          box.bottom - seen.bottom,
+        );
+        if (out > 2) problems.add(`${name(element)} is cut off by ${String(Math.round(out))}`);
+      }
+
+      const pictures = all.filter((element) => element.matches('img'));
+      for (const [index, picture] of pictures.entries()) {
+        const box = boxOf(picture);
+        const points = Math.min(box.width, box.height) * scale;
+        if (points < drawnPoints - 0.1) problems.add(`${name(picture)} is drawn at ${points.toFixed(1)} points`);
+        for (const other of pictures.slice(index + 1)) {
+          if (hides(box, boxOf(other))) problems.add(`${name(picture)} lies on the picture ${name(other)}`);
+        }
       }
 
       for (const [index, control] of controls.entries()) {
@@ -109,7 +146,7 @@ export function layoutProblems(page: Page, allowed: Allowed = {}): Promise<strin
         if (points < needed - 0.1) problems.add(`${name(control)} is ${points.toFixed(1)} points`);
         const at = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
         const reached = at !== null && (control.contains(at) || at.contains(control) || at.closest('label') !== null);
-        if (!reached && !clippedInside(control)) {
+        if (!reached) {
           problems.add(`${name(control)} is covered by ${at === null ? 'nothing' : name(at)}`);
         }
         for (const other of [...controls.slice(index + 1), ...content]) {
@@ -139,12 +176,30 @@ export function layoutProblems(page: Page, allowed: Allowed = {}): Promise<strin
       hiddenUnderlay: underlay ?? null,
       controlPoints: targetPoints,
       screenKeyPoints: keyPoints,
+      drawnPoints: picturePoints,
     },
   );
 }
 
 /** Every answer of a pick-one round says whether it has been given (useChoiceRound). */
 const ANSWERS = '[data-answer]';
+
+/**
+ * The smallest font size or width among the matches, in points on the glass. Throws when nothing
+ * matches, so a check never passes by measuring nothing.
+ */
+export async function smallestPoints(page: Page, selector: string, size: 'font' | 'width'): Promise<number> {
+  const points = await page.locator(selector).evaluateAll((elements, measure) => {
+    const scale = window.visualViewport?.scale ?? 1;
+    return elements.map(
+      (element) =>
+        scale *
+        (measure === 'font' ? parseFloat(getComputedStyle(element).fontSize) : element.getBoundingClientRect().width),
+    );
+  }, size);
+  if (points.length === 0) throw new Error(`Nothing on the page matches ${selector}.`);
+  return Math.min(...points);
+}
 
 /**
  * Plays a pick-one round to its two states that add things to the screen: the answer pointed out

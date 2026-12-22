@@ -217,3 +217,11 @@
 .fix-input {
   min-height: var(--wk-target-floor, 0px);
 }
+
+/*
+ * A phone with the words shown keeps the sentence and the box at full size, so the keys take what
+ * height is left.
+ */
+:root[data-captions][data-device='phone'] .fix-column .screen-keys {
+  --sk-height: calc((100cqh - 2 * var(--wk-phone-floor, 0px) - 8 * var(--sk-gap)) / var(--sk-rows));
+}

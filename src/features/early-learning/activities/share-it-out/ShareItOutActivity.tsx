@@ -14,8 +14,13 @@ import { shareKey, type ShareLevel } from './level.ts';
 import './shareItOut.css';
 import { strings } from './strings.ts';
 
-/** A plate holds this many things across. */
+/**
+ * The most things across the pile and across a plate. A short screen has a wider, lower pile, and
+ * plates with a third column when they hold many, so they stay low.
+ */
+const PILE_COLUMNS = { roomy: 20, short: 30 } as const;
 const PLATE_COLUMNS = 2;
+const shortPlateColumns = (each: number) => (each > 6 ? 3 : PLATE_COLUMNS);
 
 const things = (count: number, level: ShareLevel, litBefore = 0) =>
   Array.from({ length: count }, (_, index) => (
@@ -88,10 +93,15 @@ export default function ShareItOutActivity({ level, kit }: ActivityProps<ShareLe
     };
   });
   const styles = {
-    '--pile-cols': Math.min(20, total),
-    '--pile-rows': Math.ceil(total / 20),
+    '--pile-cols-roomy': Math.min(PILE_COLUMNS.roomy, total),
+    '--pile-rows-roomy': Math.ceil(total / PILE_COLUMNS.roomy),
+    '--pile-cols-short': Math.min(PILE_COLUMNS.short, total),
+    '--pile-rows-short': Math.ceil(total / PILE_COLUMNS.short),
     '--groups': groups,
-    '--plate-rows': Math.ceil(answer / PLATE_COLUMNS),
+    '--plate-cols-roomy': PLATE_COLUMNS,
+    '--plate-rows-roomy': Math.ceil(answer / PLATE_COLUMNS),
+    '--plate-cols-short': shortPlateColumns(answer),
+    '--plate-rows-short': Math.ceil(answer / shortPlateColumns(answer)),
   } as CSSProperties;
 
   return (

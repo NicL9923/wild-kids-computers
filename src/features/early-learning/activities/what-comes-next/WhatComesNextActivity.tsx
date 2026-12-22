@@ -37,7 +37,7 @@ export default function WhatComesNextActivity({ level, kit }: ActivityProps<What
   });
   const slots = level.shown.length + 1;
   return (
-    <div className='wn-stage' style={{ '--wn-slots': slots } as CSSProperties}>
+    <div className='wn-stage' style={{ '--wn-slots': slots, '--wn-choices': level.choices.length } as CSSProperties}>
       <ol className='wn-row' aria-label={t(strings.pattern)}>
         {level.shown.map((item, index) => (
           <li key={index} className='wn-item' data-item={item}>
