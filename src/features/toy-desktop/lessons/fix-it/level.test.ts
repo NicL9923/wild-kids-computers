@@ -40,7 +40,9 @@ function fixFor(fault: Fault, state: DesktopState): DesktopAction {
       const slot = findWindow(state, fault.windowId)?.rect;
       return { type: 'move-window', windowId: fault.windowId, x: 24, y: slot?.y ?? 24 };
     }
-    default:
+    case 'window-behind':
+    case 'window-minimized':
+    case 'wrong-app-in-front':
       return { type: 'activate-window', windowId: fault.windowId };
   }
 }

@@ -218,9 +218,12 @@ test.describe('with a mouse and keyboard at 1366 by 768', () => {
     await start(page, 'band-3-5');
     const stage = await open(page, 'find-the-key');
     await expect(stage.locator('.screen-keys')).toHaveCount(0);
+    const board = stage.locator('.findkey-stage');
+    await expect(board).toHaveAttribute('data-found', 'false');
     const letter = (await stage.locator('.findkey-upper').textContent()) ?? '';
     await page.keyboard.press(letter.toLowerCase());
-    await expect(stage.locator('.findkey-card')).not.toContainText(letter);
+    // The next round may ask for the same letter, so watch for the find, not for a new letter.
+    await expect(board).toHaveAttribute('data-found', 'true');
   });
 
   test('sends things to both boxes with the two mouse buttons', async ({ page }) => {

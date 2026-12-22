@@ -4,6 +4,8 @@
  * rule fires where it should.
  */
 
+import { builtinModules } from 'node:module';
+
 interface Node {
   type: string;
   operator?: string;
@@ -11,10 +13,22 @@ interface Node {
   value?: unknown;
   property?: Node;
   callee?: Node;
+  object?: Node;
+  source?: Node | null;
+}
+
+/** The parts of a scope from the scope analysis that the rules read. */
+interface Scope {
+  readonly childScopes: readonly Scope[];
+  readonly references: readonly {
+    readonly identifier: Node;
+    readonly resolved: { readonly defs: readonly unknown[] } | null;
+  }[];
 }
 
 interface RuleContext {
   readonly filename: string;
+  readonly sourceCode: { getScope(node: Node): Scope };
   report(descriptor: { node: Node; message: string }): void;
 }
 
@@ -30,6 +44,60 @@ export const NATIVE_DRAG_EXEMPT = ['src/activityShell/carry/', 'src/features/pai
 function isExempt(filename: string): boolean {
   const path = filename.replaceAll('\\', '/');
   return NATIVE_DRAG_EXEMPT.some((prefix) => path.includes(`/${prefix}`) || path.startsWith(prefix));
+}
+
+/** Test code runs in Node, under tsconfig.test.json, so the renderer boundary does not reach it. */
+function isTestCode(path: string): boolean {
+  return /\.test\.tsx?$/.test(path) || path.includes('/testing/');
+}
+
+/** The files that read a bundled file with `fetch`. The network block limits it to the bundle. */
+export const FETCH_ALLOWED = [
+  'src/app/parent-corner/ThirdPartyNotices.tsx',
+  'src/audio/createAppAudio.ts',
+  'src/features/paint-studio/studio/browserPixels.ts',
+] as const;
+
+const NODE_GLOBALS = new Set([
+  'process',
+  'require',
+  'module',
+  'exports',
+  '__dirname',
+  '__filename',
+  'Buffer',
+  'global',
+  'setImmediate',
+]);
+
+const NETWORK_GLOBALS = new Set([
+  'fetch',
+  'XMLHttpRequest',
+  'WebSocket',
+  'WebTransport',
+  'EventSource',
+  'RTCPeerConnection',
+]);
+
+/** Objects through which a global can be named, as in `window.fetch`. */
+const GLOBAL_OBJECTS = new Set(['window', 'self', 'globalThis']);
+
+const NODE_MODULES = new Set(builtinModules);
+
+function isSystemModule(specifier: string): boolean {
+  const [first = ''] = specifier.split('/');
+  return specifier.startsWith('node:') || first === 'electron' || NODE_MODULES.has(first);
+}
+
+/**
+ * Every use in the file of a name that nothing in the file declares: a global, whether or not the
+ * lint environment knows it, so `process` counts in browser code too.
+ */
+function globalReferences(scope: Scope): Node[] {
+  const own = scope.references
+    .filter((reference) => (reference.resolved?.defs.length ?? 0) === 0)
+    .map((reference) => reference.identifier);
+  return [...own, ...scope.childScopes.flatMap(globalReferences)];
 }
 
 function identifierName(node: Node | string | undefined): string | undefined {
@@ -56,6 +124,57 @@ function turnsDragOff(value: unknown): boolean {
 const plugin = {
   meta: { name: 'wkc' },
   rules: {
+    /**
+     * Keeps Node, Electron, and the network out of renderer code (hard rules 1 and 8). The
+     * sandbox and the content security policy stop these at run time; this says so while the code
+     * is written. The type check alone does not: one `electron` import brings Node types along.
+     */
+    'renderer-boundary': {
+      create(context: RuleContext) {
+        const path = context.filename.replaceAll('\\', '/');
+        if (isTestCode(path)) return {};
+        const mayFetch = FETCH_ALLOWED.some((file) => path.endsWith(`/${file}`) || path === file);
+        const nodeMessage =
+          'Hard rule 8: renderer code has no Node or Electron. Reach the system through PlatformBridge.';
+        const networkMessage =
+          'Hard rule 1: the app makes no network request. To read a bundled file, see FETCH_ALLOWED in tools/oxlintPlugin.ts.';
+        const complaint = (name: string): string | undefined => {
+          if (NODE_GLOBALS.has(name)) return nodeMessage;
+          if (name === 'fetch' && mayFetch) return undefined;
+          return NETWORK_GLOBALS.has(name) ? networkMessage : undefined;
+        };
+        const checkSource = (node: Node, source: Node | null | undefined) => {
+          if (typeof source?.value === 'string' && isSystemModule(source.value)) {
+            context.report({ node, message: nodeMessage });
+          }
+        };
+        const fromSource = (node: Node) => checkSource(node, node.source);
+        return {
+          ImportDeclaration: fromSource,
+          ImportExpression: fromSource,
+          ExportNamedDeclaration: fromSource,
+          ExportAllDeclaration: fromSource,
+          TSImportType: fromSource,
+          'Program:exit'(program: Node) {
+            for (const node of globalReferences(context.sourceCode.getScope(program))) {
+              const message = complaint(identifierName(node) ?? '');
+              if (message !== undefined) context.report({ node, message });
+            }
+          },
+          MemberExpression(node: Node) {
+            const object = identifierName(node.object);
+            const property = identifierName(node.property);
+            if (object === undefined || property === undefined) return;
+            if (object === 'navigator' && property === 'sendBeacon') {
+              context.report({ node, message: networkMessage });
+              return;
+            }
+            const message = GLOBAL_OBJECTS.has(object) ? complaint(property) : undefined;
+            if (message !== undefined) context.report({ node, message });
+          },
+        };
+      },
+    },
     /**
      * Bans ** and **=. They round like Math.pow, which can differ in the last bit between
      * builds of V8. Paint code uses pow from src/core/paint/math.ts or plain multiplication.

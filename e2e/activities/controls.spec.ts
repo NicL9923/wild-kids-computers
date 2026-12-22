@@ -60,7 +60,7 @@ async function setWithMouse(page: Page, target: ControlTarget): Promise<void> {
       await clickCenter(page, page.locator('[data-text-field="computer-name"]'));
       await page.keyboard.type(target.value);
       return;
-    default: {
+    case 'list': {
       const row = page.locator(`[data-alert-sound="${target.value}"]`);
       while ((await row.count()) === 0) await clickCenter(page, page.locator('[data-scroll="down"]'));
       await clickCenter(page, row);
@@ -98,7 +98,7 @@ async function setWithKeyboard(page: Page, target: ControlTarget): Promise<void>
       await tabTo(page, page.locator('[data-text-field="computer-name"]'));
       await page.keyboard.type(target.value);
       return;
-    default: {
+    case 'list': {
       const row = page.locator(`[data-alert-sound="${target.value}"]`);
       await tabTo(page, page.locator('[data-scroll="down"]'));
       while ((await row.count()) === 0) await page.keyboard.press('Enter');

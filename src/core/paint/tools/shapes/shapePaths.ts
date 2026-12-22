@@ -96,7 +96,7 @@ export function shapePath(kind: ShapeKind, box: Box): Path {
       return fit(polar(240, (_i, angle) => 0.62 + 0.38 * cos(5 * (angle + TAU / 4))));
     case 'heart':
       return heart(box);
-    default:
+    case 'moon':
       return fit(moon());
   }
 }

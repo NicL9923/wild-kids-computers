@@ -74,7 +74,7 @@ The standalone checks run with Swift 6 on Linux or macOS. They cover resource de
 )
 ```
 
-`npm run e2e:browser` runs the build in Chromium at iPad and iPhone sizes with a stand-in host. Chromium is not WebKit, so check the following on a simulator, and on devices before release.
+`npm run e2e:browser` runs the build in Chromium at iPad and iPhone sizes with a stand-in host. CI runs the same touch specs in Playwright's WebKit too, where a finger can tap but the paint stroke is a mouse drag, and builds the app for the simulator. Neither browser is the iOS web view, so check the following on a simulator, and on devices before release.
 
 1. Launch offline, replay a spoken instruction, and check the first tap after returning from the background. On an iPhone, turn the silent switch on.
 2. Update over an earlier release. Verify each child's progress and pictures.

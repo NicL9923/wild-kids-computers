@@ -116,7 +116,10 @@ function keyOf(block: BlockDraft): string {
       return `color-${block.color}`;
     case 'call':
       return `call-${block.name}`;
-    default:
+    case 'forward':
+    case 'pen-down':
+    case 'pen-up':
+    case 'repeat':
       return block.kind;
   }
 }

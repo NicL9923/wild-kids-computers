@@ -171,7 +171,7 @@ class Machine {
       case 'pen-down':
         this.robot = { ...robot, penDown: true };
         return { kind: 'pen-down' };
-      default:
+      case 'color':
         this.robot = { ...robot, color: block.color };
         return { kind: 'color' };
     }

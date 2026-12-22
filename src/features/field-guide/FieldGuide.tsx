@@ -55,7 +55,8 @@ function instruction(view: View, seed: number): { shown: SpokenHandle[]; spoken:
     }
     case 'practice':
       return { shown: [strings.practice], spoken: [view.lesson.because, strings.practice, view.lesson.practice] };
-    default:
+    case 'lab':
+    case 'notes':
       return same();
   }
 }
@@ -277,7 +278,7 @@ export function FieldGuide({ profile, exit, closeIfLimitReached, keepRef }: Prop
           </>
         );
       }
-      default:
+      case 'practice':
         return (
           <div className='fg-center'>
             <HandHeart className='fg-example' aria-hidden='true' />

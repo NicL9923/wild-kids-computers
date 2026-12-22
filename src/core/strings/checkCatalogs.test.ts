@@ -32,6 +32,19 @@ describe('contentRulesMatched', () => {
     ['Made with Tux-Paint', ['reference-app']],
     ['Like GCompris', ['reference-app']],
     ['Pick some magic', ['reference-tool']],
+    ['You win!', ['winning']],
+    ['You’ve won', ['winning']],
+    ['You are the winner', ['winning']],
+    ['You earned a sticker!', ['winning']],
+    ['Only 10 seconds left', ['time-pressure']],
+    ['Can you beat the clock?', ['time-pressure']],
+    ['Do not leave yet!', ['stay-longer']],
+    ['Don’t go yet', ['stay-longer']],
+    ['Play again tomorrow!', ['stay-longer']],
+    ['I will miss you', ['stay-longer']],
+    ['You lost', ['losing']],
+    ['Game over', ['losing']],
+    ['Silly you', ['losing']],
   ])('finds the rule in %j', (text, expected) => {
     expect(contentRulesMatched(text)).toEqual(expected);
   });
@@ -44,6 +57,13 @@ describe('contentRulesMatched', () => {
     ['magician', 'A magician bows.'],
     ['level alone', 'Make the water level.'],
     ['scorer', 'Underscore'],
+    ['play again', 'Play again'],
+    ["won't", "It won't open."],
+    ['being lost', 'If you are lost, stay where you are.'],
+    ['missing a person', 'I miss my friend.'],
+    ['what is left', 'Some go away. How many are left?'],
+    ['a length of time', 'Scrub for at least twenty seconds.'],
+    ['earning money', 'People earn money by working.'],
   ])('ignores a longer word that contains a banned one: %s', (_label, text) => {
     expect(contentRulesMatched(text)).toEqual([]);
   });
@@ -105,7 +125,7 @@ describe('checkCatalogs', () => {
   });
 
   it('fails a reward word in the text and names the rule', () => {
-    const problems = checkCatalogs([catalog('src/r/strings.ts', 'rewards', { win: { text: 'You earned 3 stars!' } })]);
+    const problems = checkCatalogs([catalog('src/r/strings.ts', 'rewards', { win: { text: 'Here are 3 stars!' } })]);
     expect(problems).toHaveLength(1);
     expect(problems[0]).toMatchObject({ where: 'rewards.win', rule: 'content' });
     expect(problems[0]?.detail).toContain('rule "star"');

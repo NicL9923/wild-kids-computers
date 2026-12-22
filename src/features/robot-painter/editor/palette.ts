@@ -76,7 +76,7 @@ export function paletteFor(toolbox: readonly ToolboxItem[], program: Program): P
       case 'color':
         add({ kind: 'block', key: `color-${item.color}`, draft: { kind: 'color', color: item.color } });
         break;
-      default:
+      case 'define':
         add({ kind: 'define', key: 'define' });
         for (const definition of program.definitions) {
           add({ kind: 'block', key: `call-${definition.name}`, draft: { kind: 'call', name: definition.name } });

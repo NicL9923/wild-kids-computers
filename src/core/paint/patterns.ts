@@ -37,7 +37,7 @@ export function patternCoverage(pattern: PatternId, x: number, y: number): numbe
       const distance = Math.sqrt((px - cx) * (px - cx) + (py - cy) * (py - cy));
       return clamp(5.5 - distance + 0.5, 0, 1);
     }
-    default: {
+    case 'zigzag': {
       // zigzag: a triangle wave 24 px long and 10 px tall. Its slope stretches distances by 1.3,
       // so the edge distance is scaled back to keep the edges as soft as the other patterns.
       const t = px / 24;

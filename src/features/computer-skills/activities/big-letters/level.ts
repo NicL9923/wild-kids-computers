@@ -138,8 +138,7 @@ function itemsOf(pool: ItemPool): ShiftItem[] {
       return [...capitals, ...numberSigns];
     case 'all-signs':
       return [...capitals, ...numberSigns, ...Object.keys(PUNCTUATION_SIGNS).map((text) => item('sign', text))];
-    // 'words', the last case.
-    default:
+    case 'words':
       return SHIFT_WORDS.map((text) => item('word', text));
   }
 }

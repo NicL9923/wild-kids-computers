@@ -89,7 +89,9 @@ function describe(event: SupportEvent): string {
       const newer = event.newerVersion === undefined ? '' : ` newer-version=${Math.trunc(event.newerVersion)}`;
       return `data-set-aside document=${kind}${newer}`;
     }
-    default:
+    case 'started':
+    case 'page-error':
+    case 'page-frozen':
       return event.event;
   }
 }

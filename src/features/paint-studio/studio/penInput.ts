@@ -72,7 +72,9 @@ export function penDown(state: PenState, at: ScreenPoint): PenResult {
       return { state: { mode: 'pressed', downAt: at }, actions: [{ kind: 'begin', at }] };
     case 'sticky':
       return { state: { mode: 'lifting', downAt: at }, actions: [{ kind: 'move', to: at }] };
-    default:
+    case 'dragging':
+    case 'lifting':
+    case 'pressed':
       // A second button while one is held changes nothing.
       return none(state);
   }
@@ -87,7 +89,9 @@ export function penMove(state: PenState, to: ScreenPoint): PenResult {
       const moved = state.downAt !== null && distance(state.downAt, to) > CLICK_SLOP;
       return { state: moved ? { mode: 'dragging', downAt: state.downAt } : state, actions: [{ kind: 'move', to }] };
     }
-    default:
+    case 'dragging':
+    case 'lifting':
+    case 'sticky':
       return { state, actions: [{ kind: 'move', to }] };
   }
 }
@@ -103,7 +107,8 @@ export function penUp(state: PenState, at: ScreenPoint, pointer: PointerKind, be
       return { state: PEN_UP, actions: [{ kind: 'move', to: at }, { kind: 'end' }] };
     case 'lifting':
       return { state: PEN_UP, actions: [{ kind: 'end' }] };
-    default:
+    case 'sticky':
+    case 'up':
       return none(state);
   }
 }

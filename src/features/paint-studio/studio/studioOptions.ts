@@ -183,7 +183,10 @@ export function fillStyle(id: FillStyleId, color: Color): FillStyle {
       return { kind: 'gradient', to: partnerTone(color), direction: 'vertical' };
     case 'glow':
       return { kind: 'gradient', to: partnerTone(color), direction: 'radial' };
-    default:
+    case 'checks':
+    case 'dots':
+    case 'stripes':
+    case 'zigzag':
       return { kind: 'pattern', pattern: id, background: partnerTone(color) };
   }
 }

@@ -51,7 +51,7 @@ export function ColorShape({ color }: { color: PenColor }) {
       return <path d='M24 12 36 24 24 36 12 24z' {...common} />;
     case 'hexagon':
       return <path d='M24 13 34 19v12l-10 6-10-6V19z' {...common} />;
-    default:
+    case 'cross':
       return <path d='M19 13h10v6h6v10h-6v6H19v-6h-6V19h6z' {...common} />;
   }
 }
@@ -168,7 +168,7 @@ export function BlockPicture({ block }: { block: BlockDraft }) {
       return <PenPicture down />;
     case 'color':
       return <ColorPicture color={block.color} />;
-    default:
+    case 'call':
       return <Emoji id={NAME_PICTURES[block.name]} decorative className='rp-picture' />;
   }
 }

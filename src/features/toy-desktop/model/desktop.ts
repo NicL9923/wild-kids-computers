@@ -723,6 +723,7 @@ function dialogAction(state: DesktopState, window: WindowState, action: DialogAc
 
 /** New, open, save, and save as, which the notepad and the music box share. Null for any other command. */
 function documentCommand(state: DesktopState, window: WindowState, app: SavableApp, command: CommandId): Step | null {
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- null hands every other command back to the caller
   switch (command) {
     case 'new':
       return openWindow(state, createApp(app.kind, state));
@@ -887,6 +888,7 @@ function explorerCommand(
 ): Step {
   const { selectedId, rename } = explorer;
   const selected = getNode(state.fs, selectedId);
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- `appHasCommand` already limits this to explorer commands
   switch (command) {
     case 'open':
       return selected === undefined ? 'command-disabled' : explorerOpen(state, window, explorer, selected.id);
@@ -946,6 +948,7 @@ function musicCommand(state: DesktopState, window: WindowState, app: MusicBoxSta
   if (document !== null) return document;
   const windowId = window.id;
   const withGrid = (grid: ReturnType<typeof createGrid>) => withApp(state, window, { ...app, ...grid });
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- `appHasCommand` already limits this to music box commands
   switch (command) {
     case 'undo':
       return app.undo.length === 0 ? 'command-disabled' : done(withGrid(undoGrid(app)), { type: 'undone', windowId });
@@ -1021,6 +1024,7 @@ function calculatorCommand(
   env: DesktopEnv,
 ): Step {
   const windowId = window.id;
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- `appHasCommand` already limits this to calculator commands
   switch (command) {
     case 'copy': {
       const text = copyableNumber(app);
@@ -1134,6 +1138,7 @@ export function repairWindows(state: DesktopState): DesktopState {
 }
 
 function handle(state: DesktopState, action: DesktopAction, env: DesktopEnv): Step {
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- the compiler checks the rest: `windowAction` takes only window actions
   switch (action.type) {
     case 'open-app': {
       const shown = action.reuse === true ? state.windows.findLast((each) => each.app.kind === action.app) : undefined;

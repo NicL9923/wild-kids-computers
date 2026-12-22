@@ -79,7 +79,7 @@ function shaderFor(style: FillStyle, color: Color, seedX: number, seedY: number,
         out[2] = Math.round(color.b + (to.b - color.b) * t);
       };
     }
-    default: {
+    case 'pattern': {
       const { background, pattern } = style;
       return (x, y, out) => {
         const t = patternCoverage(pattern, x, y);

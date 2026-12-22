@@ -2,19 +2,17 @@
 
 A child opens the field guide from Home, picks a topic and learns with a guide. Each short lesson has a demonstration, a check with three spoken choices and a task to try away from the screen. The choices come in a shuffled order, and one short "because" line follows the answer, right or wrong. A grown-up can confirm the last step. There are no scores or deadlines.
 
-## One source for both apps
+## One source for every device
 
-The TypeScript package in `src/core/curriculum` owns the validated catalog, age bands, project IDs and progress rules. Both clients use the same React lesson player, local voice registry and illustrations. Start with Anatomy. No open pull request or remote anatomy branch was visible at 50d45d1. Follow with everyday skills, creative tools, then projects that combine them.
-
-The desktop entry keeps Electron's existing isolation and network rules. The iOS sibling bundles a dedicated touch entry inside a SwiftUI WebKit host. This keeps the pointer, sound and lesson code shared and avoids a second mobile dependency tree. Its navigation, safe areas, layout and targets are designed for touch. No purchases, web navigation or remote content.
+`src/core/curriculum` owns the validated catalog, age bands, project IDs, and progress rules. Desktop, iPad, and iPhone run the same renderer, so they share the lesson player, voice clips, and illustrations. The desktop keeps Electron's isolation and network rules, and the [iPhone and iPad app](ios.md) runs the renderer in a SwiftUI web view. There are no purchases, web navigation, or remote content.
 
 ## Privacy and saved data
 
-Use the current local profile as the unit of ownership. Keep completion sets and adult confirmations separate. Everything stays on the device. No account is required, and there is no sync.
+Progress belongs to the local player, and no account is needed. Completed lessons and adult confirmations are kept apart. Everything stays on the device, and there is no sync.
 
-Use a camera-free copy game in this version. Show a movement, invite the child to copy, and let them match it by hand. Leave camera input behind an interface. This preserves the permission deny list and keeps frames out of storage.
+The copy game uses no camera. It shows a movement, invites the child to copy it, and lets them match it by hand.
 
-## What ships in this branch
+## What is in it
 
 Open **Field guide** at the lower left of the meadow. It uses the same exit, replay and mute controls as the activities. Topics and lessons are picture tiles that fill the screen and turn pages when they do not fit. On the topic shelf, the grown-ups button opens a gate before showing the active player's age band, completed lessons and tasks awaiting confirmation. The default gate asks for three digits written as words. It deters pre-readers, but older children can read it. Desktop families can configure a PIN in the parent corner.
 
@@ -57,4 +55,4 @@ The session saves a versioned `field-guide` activity document for each child thr
 
 ## Validation
 
-Use `npm run check`, `npm run typecheck`, `npm run lint`, `npm run knip`, `npm run format:check`, `npm test` and `npm run test:tz`. Run `npm run e2e -- e2e/shell/fieldGuide.spec.ts` for desktop sign-off and restart. The `npm run e2e:browser` command builds both entries and exercises offline coloring with touch input in Chromium. Native verification is separate.
+Use `npm run check`, `npm run typecheck`, `npm run lint`, `npm run knip`, `npm run format:check`, `npm test` and `npm run test:tz`. Run `npm run e2e -- e2e/shell/fieldGuide.spec.ts` for desktop sign-off and restart. `npm run e2e:browser` checks saved coloring pages in the touch build in Chromium, and CI repeats that in WebKit. A simulator or device check is separate.

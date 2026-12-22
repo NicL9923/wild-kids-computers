@@ -114,7 +114,20 @@ export function rejectionSentence(reason: RejectReason): SpokenHandle | null {
     case 'not-a-folder':
     case 'wrong-kind':
       return strings.cannotHere;
-    default:
+    case 'command-disabled':
+    case 'dialog-open':
+    case 'maximized':
+    case 'minimized':
+    case 'no-dialog':
+    case 'no-text-field':
+    case 'no-window':
+    case 'not-a-file':
+    case 'not-a-number':
+    case 'not-an-option':
+    case 'not-found':
+    case 'not-in-trash':
+    case 'nothing-selected':
+    case 'wrong-app':
       return null;
   }
 }

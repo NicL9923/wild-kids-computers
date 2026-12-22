@@ -57,7 +57,7 @@ export function pathData(commands: readonly PathCommand[]): string {
           return `Q${number(c.x1)} ${number(c.y1)} ${number(c.x)} ${number(c.y)}`;
         case 'C':
           return `C${number(c.x1)} ${number(c.y1)} ${number(c.x2)} ${number(c.y2)} ${number(c.x)} ${number(c.y)}`;
-        default:
+        case 'Z':
           return 'Z';
       }
     })
