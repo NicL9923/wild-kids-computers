@@ -130,13 +130,8 @@ describe('two buttons with a mouse', () => {
   it('prints the trackpad tip under the card only, and says it on replay', () => {
     const fake = createFakeKit();
     const setInstruction = vi.spyOn(fake.kit, 'setInstruction');
-    const view = render(
-      <TwoButtonsActivity
-        level={generateLevel(1, 4, 'band-6-8')}
-        band='band-6-8'
-        kit={{ ...fake.kit, setInstruction }}
-      />,
-    );
+    const level = generateLevel(1, 4, 'band-6-8');
+    const view = render(<TwoButtonsActivity level={level} band='band-6-8' kit={fake.kit} />);
     expect(setInstruction).toHaveBeenCalledWith([strings.instruction, strings.trackpad], {
       speak: false,
       shown: [strings.instruction],
