@@ -1,6 +1,6 @@
 import type { AudioEngine, VolumeSettings } from '../../audio/audioEngine.ts';
 import { withDeadline } from '../../core/activityKit/deadline.ts';
-import { systemScheduler, type Scheduler } from '../../core/activityKit/scheduler.ts';
+import { type Cancel, systemScheduler, type Scheduler } from '../../core/activityKit/scheduler.ts';
 import { DEFAULT_BAND, type Band } from '../../core/bands.ts';
 import {
   BridgeError,
@@ -13,7 +13,12 @@ import {
   type PlatformBridge,
   type SavePictureInput,
 } from '../../core/platform/bridge.ts';
-import { documentNames, type DocumentName, type PicturePlace } from '../../core/platform/names.ts';
+import {
+  documentNames,
+  profileDocumentPrefix,
+  type DocumentName,
+  type PicturePlace,
+} from '../../core/platform/names.ts';
 import type { TestInfo } from '../../core/platform/testInfo.ts';
 import { loadDocument, saveDocument, type DocumentSpec, type LoadResult } from '../../core/storage/document.ts';
 import { newProfileId } from '../../core/storage/ids.ts';
@@ -344,6 +349,12 @@ class Cell<T> {
   value: T;
   private phase: CellPhase = 'loading';
   writeQueued = false;
+  /** How many changes of the value were asked to be saved, and how many of those are on disk. */
+  revision = 0;
+  savedRevision = 0;
+  /** Writes that failed since the last one that landed, which sets the wait before the next. */
+  failures = 0;
+  cancelRetry: Cancel | null = null;
   /** Reads and writes of this cell queued or running, including a write past its deadline. */
   tasks = 0;
   /** Updates made before the load finished, oldest first. They apply in one queued task. */
@@ -368,6 +379,11 @@ class Cell<T> {
 
   get loaded(): boolean {
     return this.phase === 'loaded';
+  }
+
+  /** The disk does not have the value yet, so the cell must be kept and written again. */
+  get dirty(): boolean {
+    return this.savedRevision < this.revision;
   }
 
   /**
@@ -447,6 +463,10 @@ function sameVolume(a: VolumeSettings, b: VolumeSettings): boolean {
 
 const DEFAULT_SETTINGS = settingsDocument.defaults();
 
+/** The wait before a failed write is tried again. It doubles with each failure, up to the last. */
+const FIRST_RETRY_MS = 1_000;
+const LAST_RETRY_MS = 60_000;
+
 /** How much play is counted before it is written again, so a crash loses little. */
 const PLAY_SAVE_MS = 15_000;
 const EMPTY_PROGRESS = progressDocument.defaults();
@@ -473,7 +493,10 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   let startup: StartupState = { kind: 'idle' };
   let profileSlot: ProfileSlot = { kind: 'none' };
   let testInfo: TestInfo | null = null;
-  let saveProblem: SaveProblem | null = null;
+  /** What has failed and not yet worked again, by target, newest last. */
+  const problems = new Map<string, SaveProblem>();
+  /** Cells with a value the disk does not have yet. */
+  const unsaved = new Map<DocumentName, Cell<unknown>>();
   let loadProblems: LoadProblem[] = [];
   /** Whether the engine plays at a child's saved volume, and how many screens hold the default one. */
   let childVolume = false;
@@ -519,7 +542,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       },
       activityStates,
       testInfo,
-      saveProblem,
+      saveProblem: [...problems.values()].at(-1) ?? null,
       loadProblems,
     };
   }
@@ -662,14 +685,26 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
    * new cell reads the file.
    */
   function openCell<T>(name: DocumentName, spec: DocumentSpec<T>): Cell<T> {
-    const busy = busyCells.get(name);
-    if (busy !== undefined && !busy.unreadable && isCellOf(busy, spec)) return busy;
+    const kept = unsaved.get(name) ?? busyCells.get(name);
+    if (kept !== undefined && !kept.unreadable && isCellOf(kept, spec)) return kept;
     const cell = new Cell(name, spec);
     load(cell);
     return cell;
   }
 
+  /** The value changed: save it, and keep trying until it is on disk. */
   function queueWrite<T>(cell: Cell<T>): void {
+    if (isRemoved(cell.name)) return;
+    cell.revision += 1;
+    unsaved.set(cell.name, cell);
+    scheduleWrite(cell);
+  }
+
+  function isRemoved(name: DocumentName): boolean {
+    return [...removed].some((id) => name.startsWith(profileDocumentPrefix(id)));
+  }
+
+  function scheduleWrite<T>(cell: Cell<T>): void {
     if (cell.writeQueued) return;
     cell.writeQueued = true;
     void runFor(cell, async () => {
@@ -698,22 +733,68 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   }
 
   async function writeNow<T>(cell: Cell<T>): Promise<void> {
+    if (isRemoved(cell.name)) return;
+    const { revision } = cell;
     const call = sendWrite(cell, cell.value);
     try {
       await call.answer;
-      clearProblem(cell.name);
+      wrote(cell, revision);
       return;
     } catch (error) {
-      reportProblem(cell.name, 'write', error);
+      reportWrite(cell, error);
     }
     // A write past its deadline may still land. Until it ends, no later read or write of this
     // document passes it, so the disk never takes an older value after a newer one.
     try {
       await call.landed;
-      clearProblem(cell.name);
+      wrote(cell, revision);
     } catch (error) {
-      reportProblem(cell.name, 'write', error);
+      reportWrite(cell, error);
+      retryLater(cell);
     }
+  }
+
+  /** The value of `revision` is on disk. */
+  function wrote<T>(cell: Cell<T>, revision: number): void {
+    cell.savedRevision = Math.max(cell.savedRevision, revision);
+    cell.failures = 0;
+    if (!cell.dirty) forgetUnsaved(cell);
+    clearProblem(cell.name);
+  }
+
+  function reportWrite<T>(cell: Cell<T>, error: unknown): void {
+    // A profile removed while its write was on the way has nothing left to report.
+    if (!isRemoved(cell.name)) reportProblem(cell.name, 'write', error);
+  }
+
+  function forgetUnsaved<T>(cell: Cell<T>): void {
+    cell.cancelRetry?.();
+    cell.cancelRetry = null;
+    if (unsaved.get(cell.name) === cell) unsaved.delete(cell.name);
+  }
+
+  function retryLater<T>(cell: Cell<T>): void {
+    if (cell.cancelRetry !== null || isRemoved(cell.name)) return;
+    const wait = Math.min(FIRST_RETRY_MS * 2 ** cell.failures, LAST_RETRY_MS);
+    cell.failures += 1;
+    cell.cancelRetry = timers.setTimeout(() => {
+      cell.cancelRetry = null;
+      if (cell.dirty) scheduleWrite(cell);
+    }, wait);
+  }
+
+  /** Writes every unsaved document now, such as before quitting or leaving a child. */
+  function writeUnsaved(): void {
+    // A cell with work queued or running already has its write on the way.
+    for (const cell of unsaved.values()) if (cell.tasks === 0) scheduleWrite(cell);
+  }
+
+  /** Drops what was waiting to be saved for a removed profile, so nothing brings its files back. */
+  function dropProfileWrites(profileId: string): void {
+    const prefix = profileDocumentPrefix(profileId);
+    for (const cell of unsaved.values()) if (cell.name.startsWith(prefix)) forgetUnsaved(cell);
+    for (const target of problems.keys()) if (target.startsWith(prefix)) problems.delete(target);
+    problems.delete(`pictures/${profileId}`);
   }
 
   function change<T>(cell: Cell<T>, update: Update<T>): void {
@@ -756,21 +837,22 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
 
   function reportProblem(target: string, operation: SaveProblem['operation'], error: unknown): BridgeError {
     const bridgeError = toBridgeError(error);
-    saveProblem = { target, operation, code: bridgeError.code, message: bridgeError.message };
+    // Set again at the end, so the snapshot shows the newest.
+    problems.delete(target);
+    problems.set(target, { target, operation, code: bridgeError.code, message: bridgeError.message });
     emit();
     return bridgeError;
   }
 
   function clearProblem(target: string): void {
-    if (saveProblem?.target !== target) return;
-    saveProblem = null;
-    emit();
+    if (problems.delete(target)) emit();
   }
 
   // ---- profiles ---------------------------------------------------------------------------
 
   function activate(profileId: string | null): void {
     pausePlay();
+    writeUnsaved();
     if (profileId === null) {
       profileSlot = { kind: 'none' };
       return;
@@ -876,9 +958,10 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
    * runs in the list's queue, so no other write of the list can pass this one.
    */
   async function writeProfileList(value: ProfilesDocument): Promise<BridgeResult<void>> {
+    const { revision } = profiles;
     try {
       await sendWrite(profiles, value).landed;
-      clearProblem(profiles.name);
+      wrote(profiles, revision);
       return { ok: true, value: undefined };
     } catch (error) {
       return { ok: false, error: toBridgeError(error) };
@@ -926,6 +1009,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       if (!written.ok) return written;
       profiles.value = without(profiles.value);
       removed.add(profileId);
+      dropProfileWrites(profileId);
       if (activeProfile()?.profileId === profileId) chooseProfile(null);
       if (profileSlot.kind === 'unopened' && profileSlot.profileId === profileId) profileSlot = { kind: 'none' };
       if (app.value.lastActiveProfileId === profileId) change(app, { lastActiveProfileId: null });
@@ -1097,9 +1181,10 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     flush() {
       const active = countedProfile();
       if (active !== null) savePlay(active);
+      writeUnsaved();
       return queues.settled();
     },
-    hasPendingWork: () => queues.busy() || (activeProfile()?.unsavedPlayMs ?? 0) > 0,
+    hasPendingWork: () => queues.busy() || unsaved.size > 0 || (activeProfile()?.unsavedPlayMs ?? 0) > 0,
 
     updateApp: (update) => change(app, update),
 

@@ -593,6 +593,106 @@ describe('writes', () => {
   });
 });
 
+describe('a write that failed', () => {
+  const PROGRESS = documentNames.progress(FOX.id);
+  const full = () => new BridgeError('storage-full', 'disk full');
+  const round = (store: SessionStore) => store.recordRound('pop-the-seed-pods', { mistakes: 0, hintsUsed: 0 });
+  const savedRounds = (fake: FakeBridge) =>
+    fake.documents.has(PROGRESS)
+      ? saved(fake, PROGRESS, progressDocument).activities['pop-the-seed-pods']?.recentRounds.length
+      : 0;
+
+  async function startTimed(profiles = [FOX]) {
+    const fake = createFakeBridge({ documents: savedApp(profiles, FOX.id) });
+    const timers = createManualScheduler({ wall: 0 });
+    const store = createSessionStore({ bridge: fake.bridge, timers });
+    await store.start();
+    return { fake, timers, store };
+  }
+
+  it('is tried again, after waits that grow, until it lands', async () => {
+    const { fake, timers, store } = await startTimed();
+    const writes = () => fake.calls.filter((call) => call === `documents.write ${PROGRESS}`).length;
+    for (let i = 0; i < 3; i += 1) fake.failNext('write', PROGRESS, full());
+    round(store);
+    await settle();
+    expect(writes()).toBe(1);
+    expect(store.hasPendingWork()).toBe(true);
+
+    for (const [wait, count] of [
+      [1_000, 2],
+      [2_000, 3],
+      [4_000, 4],
+    ] as const) {
+      timers.advance(wait - 1);
+      await settle();
+      expect(writes()).toBe(count - 1);
+      timers.advance(1);
+      await settle();
+      expect(writes()).toBe(count);
+    }
+    expect(savedRounds(fake)).toBe(1);
+    expect(store.getSnapshot().saveProblem).toBeNull();
+    expect(store.hasPendingWork()).toBe(false);
+  });
+
+  it('is tried once more before quitting', async () => {
+    const { fake, store } = await startTimed();
+    fake.failNext('write', PROGRESS, full());
+    round(store);
+    await settle();
+    expect(savedRounds(fake)).toBe(0);
+    await store.flush();
+    expect(savedRounds(fake)).toBe(1);
+  });
+
+  it('is tried again when the child changes, and is not lost when they come back before it lands', async () => {
+    const { fake, store } = await startTimed([FOX, OWL]);
+    fake.failNext('write', PROGRESS, full());
+    fake.failNext('write', PROGRESS, full());
+    round(store);
+    await settle();
+    store.chooseProfile(OWL.id);
+    await until(store, () => store.getSnapshot().status === 'ready');
+    await settle();
+    expect(savedRounds(fake)).toBe(0);
+    store.chooseProfile(FOX.id);
+    await until(store, () => store.getSnapshot().status === 'ready');
+    expect(store.progressOf('pop-the-seed-pods')?.recentRounds).toHaveLength(1);
+    await store.flush();
+    expect(savedRounds(fake)).toBe(1);
+  });
+
+  it('stays reported when another document fails and then recovers', async () => {
+    const { fake, store } = await startTimed();
+    const settings = documentNames.settings(FOX.id);
+    fake.failNext('write', PROGRESS, full());
+    round(store);
+    await settle();
+    fake.failNext('write', settings, full());
+    store.updateSettings({ muted: true });
+    await settle();
+    expect(store.getSnapshot().saveProblem).toMatchObject({ target: settings });
+    store.updateSettings({ voiceVolume: 0.5 });
+    await settle();
+    expect(store.getSnapshot().saveProblem).toMatchObject({ target: PROGRESS });
+  });
+
+  it('is never written again once the profile is removed', async () => {
+    const { fake, timers, store } = await startTimed([FOX, OWL]);
+    for (let i = 0; i < 3; i += 1) fake.failNext('write', PROGRESS, full());
+    round(store);
+    await settle();
+    await store.deleteProfile(FOX.id);
+    await store.flush();
+    timers.advance(10 * 60_000);
+    await settle();
+    expect(fake.documents.has(PROGRESS)).toBe(false);
+    expect(store.getSnapshot().saveProblem).toBeNull();
+    expect(store.hasPendingWork()).toBe(false);
+  });
+});
+
 describe('progress', () => {
   it('records a round with the difficulty the kit computed, dated by the session clock', async () => {
     const { store, fake, clock } = await startSession({ documents: savedApp([FOX], FOX.id) });
