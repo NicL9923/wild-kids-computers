@@ -70,3 +70,12 @@
 .findkey-keyboard[data-screen='true'] {
   width: 100%;
 }
+
+/* A phone on its side: the letter card beside the keys, so it stays large. */
+@media (max-height: 500px) {
+  .findkey-stage:has(.screen-keys) {
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+    padding: var(--wk-space-item);
+  }
+}

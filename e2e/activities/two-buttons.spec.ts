@@ -43,8 +43,9 @@ forEachBand(activity.bands, (band) => {
     const level = generateLevel(roundSeed(SEED, 0), min, band);
     const next = generateLevel(roundSeed(SEED, 1), min, band);
 
-    // Replay says the instruction and how to right-click on a trackpad.
-    await expect(page.locator('.wk-instruction-text')).toContainText(strings.trackpad.text);
+    // Replay says the instruction and how to right-click on a trackpad, which is printed once.
+    await expect(page.locator('.wk-instruction-text')).not.toContainText(strings.trackpad.text);
+    await expect(page.locator('.buttons-tip')).toContainText(strings.trackpad.text);
     await expectInstructionSpoken(page, strings.instruction);
     await expect.poll(() => spokenIds(page)).toContain(strings.trackpad.id);
     await saveBandScreenshot(page, band, activity.id);

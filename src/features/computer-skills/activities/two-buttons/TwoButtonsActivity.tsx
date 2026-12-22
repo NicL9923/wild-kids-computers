@@ -76,9 +76,11 @@ export default function TwoButtonsActivity({ level, kit }: ActivityProps<Buttons
   const current = level.things[sorted];
 
   // With a mouse, replay adds how to right-click on a trackpad.
+  // The second sentence is spoken, and printed under the card, not repeated at the top.
   const touch = useDeviceInstruction(kit, {
     mouse: [strings.instruction, strings.trackpad],
     touch: [strings.tapInstruction, strings.holdTip],
+    shownFirstOnly: true,
   });
 
   function press(button: MouseButton, card: HTMLElement): void {

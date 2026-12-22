@@ -221,3 +221,10 @@
     scale: 1;
   }
 }
+
+/* A short stage keeps the boxes and the card; replay still says how to right-click. */
+@container (max-height: 420px) {
+  .buttons-tip {
+    display: none;
+  }
+}

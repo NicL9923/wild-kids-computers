@@ -127,6 +127,23 @@ function rightClick(card: HTMLElement) {
 }
 
 describe('two buttons with a mouse', () => {
+  it('prints the trackpad tip under the card only, and says it on replay', () => {
+    const fake = createFakeKit();
+    const setInstruction = vi.spyOn(fake.kit, 'setInstruction');
+    const view = render(
+      <TwoButtonsActivity
+        level={generateLevel(1, 4, 'band-6-8')}
+        band='band-6-8'
+        kit={{ ...fake.kit, setInstruction }}
+      />,
+    );
+    expect(setInstruction).toHaveBeenCalledWith([strings.instruction, strings.trackpad], {
+      speak: false,
+      shown: [strings.instruction],
+    });
+    expect(view.container.querySelector('.buttons-tip')?.textContent).toBe(strings.trackpad.text);
+  });
+
   it('counts one right click once, whether or not a menu event follows', () => {
     const shown = show();
     while (shown.wanted() !== 'right') fireEvent.click(shown.card(), { detail: 1 });

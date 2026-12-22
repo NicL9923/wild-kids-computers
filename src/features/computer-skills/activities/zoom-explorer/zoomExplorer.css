@@ -161,3 +161,28 @@
   stroke-width: 4.5;
   stroke-linecap: round;
 }
+
+/* A phone on its side: the two buttons side by side under what to look for. */
+@media (max-height: 500px) {
+  .zoom-stage {
+    grid-template-rows: minmax(0, 1fr);
+    padding: var(--wk-space-item);
+  }
+
+  .zoom-panel {
+    display: grid;
+    grid-template-columns: auto auto;
+    align-content: center;
+    justify-items: center;
+    gap: var(--wk-space-item);
+  }
+
+  .zoom-look-for {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+
+  .zoom-button {
+    width: var(--wk-target-min);
+  }
+}

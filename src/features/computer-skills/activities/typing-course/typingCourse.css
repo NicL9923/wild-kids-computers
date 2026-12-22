@@ -265,3 +265,11 @@
   stroke: var(--wk-color-text);
   stroke-width: 6;
 }
+
+/* A phone on its side gives the room to the keys. */
+@media (max-height: 500px) {
+  .tc-stage:has(.screen-keys) {
+    gap: var(--wk-space-unit);
+    padding: var(--wk-space-unit) var(--wk-space-item);
+  }
+}

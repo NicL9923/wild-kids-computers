@@ -62,6 +62,10 @@ export default function BigLettersActivity({ level, kit }: ActivityProps<ShiftLe
   /** Where the next character is typed on the keyboard in front of the child. */
   const spot = want === undefined ? null : face.layout.placeOf(want.char);
   const needsShift = spot?.shift ?? want?.shift === true;
+  /** The number row is on the screen keyboard only for a round that types from it. */
+  const digits = level.items.some((each) =>
+    each.chars.some((char) => face.layout.placeOf(char.char)?.code.startsWith('Digit') === true),
+  );
 
   // Each item is named as it comes up. Shift is asked for only where this keyboard needs it.
   const first = item.chars[0];
@@ -192,7 +196,7 @@ export default function BigLettersActivity({ level, kit }: ActivityProps<ShiftLe
       <ActivityKeyboard
         className='big-keyboard'
         face={face}
-        keys='full'
+        keys={digits ? 'full' : 'typing'}
         label={t(emojiNames.keyboard)}
         kit={kit}
         onStroke={onStroke}

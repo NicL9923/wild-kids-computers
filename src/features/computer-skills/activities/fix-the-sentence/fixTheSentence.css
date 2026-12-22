@@ -157,7 +157,7 @@
   width: 100%;
 }
 
-/* With keys to tap below, a short stage keeps the sentence and the box close together. */
+/* A short stage keeps the sentence, the box, and the keys close together. */
 @container (max-height: 640px) {
   .fix-column:has(.screen-keys) {
     --fix-text-size: clamp(var(--wk-text-body), 5cqh, var(--wk-text-title));
@@ -173,5 +173,44 @@
 
   .fix-column:has(.screen-keys) :is(.fix-backdrop, .fix-input) {
     padding: var(--wk-space-item) var(--wk-space-container);
+  }
+}
+
+@container (max-height: 440px) {
+  .fix-column {
+    --fix-text-size: clamp(var(--wk-text-body), 7cqh, var(--wk-text-title));
+    gap: var(--wk-space-item);
+  }
+
+  .fix-target {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--wk-space-unit) var(--wk-space-container);
+    padding: var(--wk-space-item) var(--wk-space-container);
+  }
+
+  .fix-backdrop,
+  .fix-input {
+    padding: var(--wk-space-item) var(--wk-space-container);
+  }
+}
+
+/* With keys on a phone on its side, the instruction above already shows what it should say. */
+@media (max-height: 500px) {
+  .fix-stage:has(.screen-keys) {
+    padding: var(--wk-space-unit) var(--wk-space-item);
+  }
+
+  .fix-stage .fix-column:has(.screen-keys) {
+    gap: var(--wk-space-unit);
+  }
+
+  .fix-stage .fix-column:has(.screen-keys) .fix-target {
+    display: none;
+  }
+
+  .fix-stage .fix-column:has(.screen-keys) :is(.fix-backdrop, .fix-input) {
+    padding: var(--wk-space-unit) var(--wk-space-item);
   }
 }

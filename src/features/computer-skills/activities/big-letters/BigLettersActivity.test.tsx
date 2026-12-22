@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { act, cleanup, render } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { pressBeforeRender, type KeyPress } from '../../../../activityShell/testing/keys.ts';
 import { letterNames } from '../../../../core/strings/shared/index.ts';
+import { resetInputKind } from '../../shared/inputKind.ts';
 import { isLetter } from '../../shared/keyboardLayout.ts';
+import { pointerIsCoarse } from '../../shared/testing/inputKind.ts';
 import BigLettersActivity from './BigLettersActivity.tsx';
 import { generateLevel, NEXT_ITEM_MS, type ShiftLevel, type TypedChar } from './level.ts';
 import { charSpeech } from './speech.ts';
@@ -63,5 +65,23 @@ describe('big letters when keys come faster than the screen draws', () => {
     expect(strings.openBracket.text).toBe('open parenthesis');
     expect(strings.closeBracket.text).toBe('close parenthesis');
     expect(strings.closeBracket.speech).toBe('/klˈOz pɚɹˈɛnθəsˌɪs/');
+  });
+});
+
+describe('big letters on the screen keyboard', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    resetInputKind();
+  });
+
+  it.each([
+    { pool: 'capitals only', difficulty: 1, row: false },
+    { pool: 'number signs', difficulty: 3, row: true },
+  ])('has the number row only when a round of $pool types from it', ({ difficulty, row }) => {
+    pointerIsCoarse();
+    const level = generateLevel(5, difficulty, 'band-6-8');
+    expect(level.items.some((item) => item.chars.some((char) => char.code.startsWith('Digit')))).toBe(row);
+    const { stage } = show(level);
+    expect(stage.querySelector('.screen-key[data-key="Digit1"]') !== null).toBe(row);
   });
 });

@@ -81,3 +81,25 @@
 .party-keyboard[data-screen='true'] {
   width: 100%;
 }
+
+/*
+ * A phone on its side: the meadow beside the keys, so the friends can be seen. Any key will do,
+ * so the number row makes way.
+ */
+@media (max-height: 500px) {
+  .party-stage:has(.screen-keys) {
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr);
+    align-items: center;
+    gap: var(--wk-space-item);
+    padding: var(--wk-space-item);
+  }
+
+  .party-stage:has(.screen-keys) .party-meadow-area {
+    height: 100%;
+  }
+
+  .party-keyboard .screen-keys-row:first-child {
+    display: none;
+  }
+}

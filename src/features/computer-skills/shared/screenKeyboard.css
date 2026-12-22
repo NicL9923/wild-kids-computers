@@ -6,7 +6,8 @@
 
 .screen-keys {
   --sk-gap: clamp(3px, 0.6cqw, 8px);
-  --sk-height: clamp(40px, 11cqh, 92px);
+  /* A phone on its side gets keys about as tall as its own keyboard's. */
+  --sk-height: clamp(36px, 11cqh, 92px);
 
   min-width: 0;
   margin: 0;
