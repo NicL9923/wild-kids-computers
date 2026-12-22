@@ -1,4 +1,4 @@
-import type { SpokenHandle } from '../core/strings/defineStrings.ts';
+import type { SpokenHandle, StringHandle } from '../core/strings/defineStrings.ts';
 import { voiceClipName } from '../core/strings/voice.ts';
 import { withDeadline } from '../core/activityKit/deadline.ts';
 import { systemScheduler } from '../core/activityKit/scheduler.ts';
@@ -12,7 +12,11 @@ import type { ContinuousSfxName, SfxName } from './sfx/sfxNames.ts';
  *   effect voices -> sfxGain ----/
  *
  * Voice clips play one at a time. A new `speak` cancels the clip that is playing, so a replay
- * button pressed twice never stacks voices. Effects overlap freely.
+ * button pressed twice never stacks voices. A label, such as the name of what the pointer is on,
+ * is the one kind of speech that gives way instead: it stays quiet while anything else speaks.
+ * Effects overlap freely.
+ *
+ * The engine also holds the words of the newest speech for the caption line, muted or not.
  *
  * Nothing here throws on a missing clip, a decode failure, or a missing sound device. A missing
  * clip plays nothing and is still recorded in the test log.
@@ -43,8 +47,13 @@ export interface AudioEnvironment {
   clipUrl: (clip: string) => string | undefined;
   /** Reads a clip's bytes. */
   fetchClip: (url: string) => Promise<ArrayBuffer>;
-  /** Monotonic milliseconds, for the test log. */
+  /** Monotonic milliseconds, for the test log and for how long a skipped line is still wanted. */
   now: () => number;
+  /**
+   * Calls `listener` when the app comes back or the child touches it, so a sound device that
+   * sleep or a phone call left suspended is resumed. Returns a function that stops listening.
+   */
+  onWake?: (listener: () => void) => () => void;
 }
 
 export interface VolumeSettings {
@@ -81,16 +90,34 @@ export interface AudioEngineOptions {
   readonly volume?: VolumeSettings;
 }
 
+interface SpeechOptions {
+  /**
+   * The words the caption shows instead of the text of what is spoken, such as when the text would
+   * give an answer away. An empty list shows no words.
+   */
+  readonly caption?: readonly StringHandle[];
+}
+
 export interface AudioEngine {
   /** Speaks one string. Resolves when the clip ends, is cancelled or muted, or cannot play. */
-  speak(handle: SpokenHandle): Promise<void>;
+  speak(handle: SpokenHandle, options?: SpeechOptions): Promise<void>;
   /** Speaks strings one after another, such as "Find the letter" then "b". */
-  speakSequence(handles: readonly SpokenHandle[]): Promise<void>;
-  /** Stops the voice that is speaking and any sequence in progress, a clip still loading included. */
+  speakSequence(handles: readonly SpokenHandle[], options?: SpeechOptions): Promise<void>;
+  /**
+   * Names what the child points at or focuses. It never cuts off an instruction or feedback:
+   * while one is loading, playing, or waiting for the sound device, the label is dropped. A new
+   * label replaces an earlier one, and any other speech stops it. Labels have no caption.
+   */
+  speakLabel(label: SpokenHandle | readonly SpokenHandle[]): Promise<void>;
+  /** Stops all speech, a clip still loading included, and clears the caption. */
   cancelSpeech(): void;
+  /** The words of the newest speech that was not a label, or an empty string. */
+  readonly caption: string;
+  /** Calls `listener` whenever the caption changes. Returns an unsubscribe function. */
+  onCaptionChange(listener: () => void): () => void;
   /**
    * Resolves once no speech is in progress: the newest sequence ended, was cancelled, or could
-   * not play. A sequence that starts while waiting is waited for too.
+   * not play. A sequence that starts while waiting is waited for too. Labels are not waited for.
    */
   speechSettled(): Promise<void>;
   /** Plays a short synthesized effect. */
@@ -129,6 +156,15 @@ const VOLUME_RAMP_TIME_CONSTANT = 0.015;
  */
 export const CLIP_LOAD_DEADLINE_MS = 5_000;
 
+/**
+ * How long a line that was skipped, because the sound device was still starting, is still worth
+ * saying. A slow Bluetooth or HDMI device starts within a few seconds.
+ */
+const LATE_SPEECH_MS = 10_000;
+
+/** About 32 MB of decoded samples. Older clips are dropped and decoded again when needed. */
+const DECODED_CACHE_BYTES = 32 * 1024 * 1024;
+
 /** Real time for the load deadline: loading runs in real time even when a test pins the kit clock. */
 const realTime = systemScheduler();
 
@@ -161,12 +197,27 @@ interface PlayingVoice {
   readonly disconnect: () => void;
 }
 
+interface CachedClip {
+  readonly loading: Promise<AudioBuffer | null>;
+  /** Zero until the clip is decoded. */
+  bytes: number;
+}
+
+/** `blocked` when the sound device was not running, so the line was not heard. */
+type SpeakOutcome = 'done' | 'blocked';
+
 export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
   const { environment, sfx } = options;
   const startedAt = environment.now();
   const log: AudioLogEntry[] | undefined = options.testLog ? [] : undefined;
   const listeners = new Set<(volume: VolumeSettings) => void>();
-  const decoded = new Map<string, Promise<AudioBuffer | null>>();
+  // In order of last use, so the first entry is the one to drop.
+  const decoded = new Map<string, CachedClip>();
+  let decodedBytes = 0;
+  let caption = '';
+  const captionListeners = new Set<() => void>();
+  /** A line the sound device was not ready for, said again once it runs. */
+  let late: { readonly handles: readonly SpokenHandle[]; readonly at: number } | null = null;
   let volume: VolumeSettings = { ...DEFAULT_VOLUME, ...options.volume };
   let graph: Graph | null | undefined;
   let current: PlayingVoice | undefined;
@@ -202,6 +253,7 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
     voice.connect(master);
     effects.connect(master);
     master.connect(context.destination);
+    context.addEventListener('statechange', () => sayLateLine(context));
     graph = { context, master, voice, effects };
     applyVolume(graph, true);
     return graph;
@@ -252,24 +304,48 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
     playOneShot(target, name);
   }
 
+  function evict(keep: CachedClip): void {
+    for (const [clip, entry] of decoded) {
+      if (decodedBytes <= DECODED_CACHE_BYTES) return;
+      if (entry === keep || entry.bytes === 0) continue;
+      decoded.delete(clip);
+      decodedBytes -= entry.bytes;
+    }
+  }
+
   function decode(target: Graph, clip: string, url: string): Promise<AudioBuffer | null> {
     const cached = decoded.get(clip);
-    if (cached !== undefined) return cached;
-    const loading: Promise<AudioBuffer | null> = withDeadline(
-      Promise.resolve(url)
-        .then((from) => environment.fetchClip(from))
-        .then((bytes) => target.context.decodeAudioData(bytes)),
-      CLIP_LOAD_DEADLINE_MS,
-      realTime,
-      `Loading the clip ${clip}`,
-    ).catch(() => {
-      // Forget the failure so a later call can try again. A load that timed out may still finish;
-      // nothing waits for it, and the next call starts its own.
+    if (cached !== undefined) {
       decoded.delete(clip);
-      return null;
-    });
-    decoded.set(clip, loading);
-    return loading;
+      decoded.set(clip, cached);
+      return cached.loading;
+    }
+    const entry: CachedClip = {
+      bytes: 0,
+      loading: withDeadline(
+        Promise.resolve(url)
+          .then((from) => environment.fetchClip(from))
+          .then((bytes) => target.context.decodeAudioData(bytes)),
+        CLIP_LOAD_DEADLINE_MS,
+        realTime,
+        `Loading the clip ${clip}`,
+      ).then(
+        (buffer) => {
+          entry.bytes = buffer.length * buffer.numberOfChannels * Float32Array.BYTES_PER_ELEMENT;
+          decodedBytes += entry.bytes;
+          evict(entry);
+          return buffer;
+        },
+        () => {
+          // Forget the failure so a later call can try again. A load that timed out may still
+          // finish; nothing waits for it, and the next call starts its own.
+          decoded.delete(clip);
+          return null;
+        },
+      ),
+    };
+    decoded.set(clip, entry);
+    return entry.loading;
   }
 
   function stopCurrent(): void {
@@ -291,30 +367,43 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
   /** Ends the speech in progress: the clip playing, the clip loading, and the rest of the sequence. */
   function silence(): void {
     speechGeneration += 1;
+    late = null;
+    speaking = null;
     stopCurrent();
     abortSpeech();
   }
 
-  async function speakOne(handle: SpokenHandle, generation: number, aborted: Promise<void>): Promise<void> {
+  function setCaption(next: string): void {
+    if (next === caption) return;
+    caption = next;
+    for (const listener of captionListeners) listener();
+  }
+
+  function recordVoice(handle: SpokenHandle): void {
+    const clip = voiceClipName(handle.speech);
+    record({ kind: 'voice', name: handle.id, clip, found: environment.clipUrl(clip) !== undefined });
+  }
+
+  async function speakOne(handle: SpokenHandle, generation: number, aborted: Promise<void>): Promise<SpeakOutcome> {
     const clip = voiceClipName(handle.speech);
     const url = environment.clipUrl(clip);
-    record({ kind: 'voice', name: handle.id, clip, found: url !== undefined });
     // A muted voice has nothing to wait for: no one would hear it.
-    if (url === undefined || volume.muted) return;
+    if (url === undefined || volume.muted) return 'done';
     const target = ensureGraph();
-    if (target === null) return;
+    if (target === null) return 'done';
     const resuming = resume(target);
     const buffer = await decode(target, clip, url);
-    if (buffer === null || generation !== speechGeneration) return;
+    if (buffer === null || generation !== speechGeneration) return 'done';
     if (needsResume(target.context)) {
       await Promise.race([
         withDeadline(resuming, RESUME_DEADLINE_MS, realTime, 'Resuming audio').catch(() => undefined),
         aborted,
       ]);
     }
+    if (generation !== speechGeneration) return 'done';
     // A context the browser keeps suspended or interrupted, such as before the first click in the
     // browser build, would hold the clip forever. Skip it so a sequence never stalls.
-    if (generation !== speechGeneration || target.context.state !== 'running') return;
+    if (target.context.state !== 'running') return target.context.state === 'closed' ? 'done' : 'blocked';
 
     await new Promise<void>((resolve) => {
       const source = target.context.createBufferSource();
@@ -357,33 +446,83 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
       current = { source, gain: clipGain, context: target.context, finish, disconnect };
       source.start();
     });
+    return 'done';
   }
 
+  interface Delivery {
+    /** False for a late line, so the log does not list it twice. */
+    readonly log: boolean;
+    /** False for a label: it is not waited for, and not said late. */
+    readonly important: boolean;
+  }
+
+  /** Stops what is speaking and speaks `handles` in order. */
+  async function sayInOrder(handles: readonly SpokenHandle[], delivery: Delivery): Promise<void> {
+    silence();
+    const generation = speechGeneration;
+    const aborted = new Promise<void>((resolve) => {
+      abortSpeech = resolve;
+    });
+    const run = (async () => {
+      for (const [index, handle] of handles.entries()) {
+        if (generation !== speechGeneration) return;
+        if (delivery.log) recordVoice(handle);
+        // A clip still loading when speech stops is left to finish on its own; it sees the newer
+        // generation and plays nothing.
+        const outcome = await Promise.race([speakOne(handle, generation, aborted), aborted]);
+        if (outcome === 'blocked' && generation === speechGeneration) {
+          // The device will not be ready for the rest either, so keep the line whole.
+          if (delivery.log) for (const rest of handles.slice(index + 1)) recordVoice(rest);
+          if (delivery.important) late = { handles: handles.slice(index), at: environment.now() };
+          return;
+        }
+      }
+    })();
+    if (delivery.important) speaking = run;
+    try {
+      await run;
+    } finally {
+      if (speaking === run) speaking = null;
+    }
+  }
+
+  function lateLineWaiting(): boolean {
+    if (late !== null && environment.now() - late.at > LATE_SPEECH_MS) late = null;
+    return late !== null;
+  }
+
+  function sayLateLine(context: AudioContext): void {
+    if (context.state !== 'running' || !lateLineWaiting() || late === null) return;
+    void sayInOrder(late.handles, { log: false, important: true });
+  }
+
+  const stopWaking = environment.onWake?.(() => {
+    if (graph) void resume(graph);
+  });
+
   const engine: AudioEngine = {
-    speak(handle) {
-      return engine.speakSequence([handle]);
+    speak(handle, speech) {
+      return engine.speakSequence([handle], speech);
     },
 
-    async speakSequence(handles) {
-      silence();
-      const generation = speechGeneration;
-      const aborted = new Promise<void>((resolve) => {
-        abortSpeech = resolve;
-      });
-      const run = (async () => {
-        for (const handle of handles) {
-          if (generation !== speechGeneration) return;
-          // A clip still loading when speech stops is left to finish on its own; it sees the newer
-          // generation and plays nothing.
-          await Promise.race([speakOne(handle, generation, aborted), aborted]);
-        }
-      })();
-      speaking = run;
-      try {
-        await run;
-      } finally {
-        if (speaking === run) speaking = null;
-      }
+    speakSequence(handles, speech) {
+      setCaption((speech?.caption ?? handles).map((handle) => handle.text).join(' '));
+      return sayInOrder(handles, { log: true, important: true });
+    },
+
+    speakLabel(label) {
+      if (speaking !== null || lateLineWaiting()) return Promise.resolve();
+      const handles: readonly SpokenHandle[] = Array.isArray(label) ? label : [label];
+      return sayInOrder(handles, { log: true, important: false });
+    },
+
+    get caption() {
+      return caption;
+    },
+
+    onCaptionChange(listener) {
+      captionListeners.add(listener);
+      return () => captionListeners.delete(listener);
     },
 
     async speechSettled() {
@@ -397,6 +536,7 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
 
     cancelSpeech() {
       silence();
+      setCaption('');
     },
 
     play(name) {
@@ -465,6 +605,8 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
 
     async dispose() {
       engine.cancelSpeech();
+      stopWaking?.();
+      captionListeners.clear();
       for (const sound of running) sound.stop();
       running.clear();
       listeners.clear();
