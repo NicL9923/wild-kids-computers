@@ -601,15 +601,15 @@ const savedRounds = (fake: FakeBridge) =>
     ? saved(fake, PROGRESS, progressDocument).activities['pop-the-seed-pods']?.recentRounds.length
     : 0;
 
-describe('a write that failed', () => {
-  async function startTimed(profiles = [FOX]) {
-    const fake = createFakeBridge({ documents: savedApp(profiles, FOX.id) });
-    const timers = createManualScheduler({ wall: 0 });
-    const store = createSessionStore({ bridge: fake.bridge, timers });
-    await store.start();
-    return { fake, timers, store };
-  }
+async function startTimed(profiles = [FOX]) {
+  const fake = createFakeBridge({ documents: savedApp(profiles, FOX.id) });
+  const timers = createManualScheduler({ wall: 0 });
+  const store = createSessionStore({ bridge: fake.bridge, timers });
+  await store.start();
+  return { fake, timers, store };
+}
 
+describe('a write that failed', () => {
   it('is tried again, after waits that grow, until it lands', async () => {
     const { fake, timers, store } = await startTimed();
     const writes = () => fake.calls.filter((call) => call === `documents.write ${PROGRESS}`).length;
