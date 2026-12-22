@@ -218,6 +218,27 @@ export const progressDocument = defineDocument<ProgressDocument>({
   defaults: () => ({ version: 1, activities: {} }),
 });
 
+// ---- profile/<id>/play --------------------------------------------------------------------
+
+const playSchema = z.object({
+  version: z.literal(1),
+  /** The local day the two totals belong to. On another day they start again from zero. */
+  day: localDateSchema,
+  /** Active play that day, counted while the child has a session length. */
+  playedMs: z.int().min(0),
+  /** Extra time a grown-up gave that day, added to the session length. */
+  grantedMs: z.int().min(0),
+});
+
+export type PlayDocument = z.infer<typeof playSchema>;
+
+export const playDocument = defineDocument<PlayDocument>({
+  version: 1,
+  schema: playSchema,
+  migrations: {},
+  defaults: () => ({ version: 1, day: '1970-01-01', playedMs: 0, grantedMs: 0 }),
+});
+
 // ---- profile/<id>/activity/<activity-id> --------------------------------------------------
 
 export interface ActivityStateDocument<S> {

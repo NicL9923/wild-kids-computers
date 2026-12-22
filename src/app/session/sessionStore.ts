@@ -17,10 +17,11 @@ import { documentNames, type DocumentName, type PicturePlace } from '../../core/
 import type { TestInfo } from '../../core/platform/testInfo.ts';
 import { loadDocument, saveDocument, type DocumentSpec, type LoadResult } from '../../core/storage/document.ts';
 import { newProfileId } from '../../core/storage/ids.ts';
-import { recordRound, recordStep } from '../../core/storage/progress.ts';
+import { localDateKey, recordRound, recordStep } from '../../core/storage/progress.ts';
 import {
   appDocument,
   profilesDocument,
+  playDocument,
   progressDocument,
   settingsDocument,
   type ActivityProgress,
@@ -29,11 +30,12 @@ import {
   type Profile,
   type ProfilesDocument,
   type ProgressDocument,
+  type PlayDocument,
   type Settings,
 } from '../../core/storage/schemas.ts';
 import type { ThemeSettings } from '../theme/theme.ts';
 import { createSerialQueues } from './serialQueues.ts';
-import { isSessionLimitReached, type SessionClock } from './sessionLength.ts';
+import { createPlayMeter, isSessionLimitReached, type PlayMeter, type SessionClock } from './sessionLength.ts';
 
 /**
  * The session: the saved documents of the app and of the active profile, held in memory and
@@ -240,7 +242,11 @@ export interface SessionStore {
   /** The active profile's pictures. Throws when no profile is active. */
   readonly pictures: () => ProfilePictures;
 
-  /** Milliseconds of play since the active profile was chosen, on the monotonic clock. */
+  /** The child did something on a child screen, so the time around it is play. */
+  readonly notePlay: () => void;
+  /** The child left the child screens. Counts and saves the play up to now. */
+  readonly pausePlay: () => void;
+  /** Milliseconds of active play by the active profile today. Counted while it has a session length. */
   readonly playedMs: () => number;
   /** Whether the parent's session length is used up. False when no limit is set or no profile is active. */
   readonly isSessionLimitReached: () => boolean;
@@ -397,9 +403,11 @@ interface ActiveProfile {
   readonly settings: Cell<Settings>;
   readonly progress: Cell<ProgressDocument>;
   readonly activityStates: Map<string, Cell<ActivityStateDocument<unknown>>>;
-  readonly startedAt: number;
-  /** Extra play time a grown-up gave from the closing screen, added to the limit. */
-  grantedMs: number;
+  /** Today's play and the extra time granted. Kept in memory between the saves. */
+  readonly play: Cell<PlayDocument>;
+  readonly meter: PlayMeter;
+  /** Play counted since the play document was last queued for writing. */
+  unsavedPlayMs: number;
 }
 
 /** Mutually exclusive profile selection state: active, failed-to-open, or none. */
@@ -438,6 +446,9 @@ function sameVolume(a: VolumeSettings, b: VolumeSettings): boolean {
 }
 
 const DEFAULT_SETTINGS = settingsDocument.defaults();
+
+/** How much play is counted before it is written again, so a crash loses little. */
+const PLAY_SAVE_MS = 15_000;
 const EMPTY_PROGRESS = progressDocument.defaults();
 
 export function createSessionStore(options: SessionStoreOptions): SessionStore {
@@ -518,7 +529,9 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     if (startup.kind === 'unavailable') return 'unavailable';
     if (!app.value.firstLaunchDone || profiles.value.profiles.length === 0) return 'needs-first-launch';
     if (profileSlot.kind !== 'active') return 'needs-profile';
-    if (!profileSlot.profile.settings.loaded || !profileSlot.profile.progress.loaded) return 'loading';
+    const { settings, progress, play } = profileSlot.profile;
+    // A play record that cannot be read does not keep the child out; it only counts from zero.
+    if (!settings.loaded || !progress.loaded || !(play.loaded || play.unreadable)) return 'loading';
     return 'ready';
   }
 
@@ -757,6 +770,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   // ---- profiles ---------------------------------------------------------------------------
 
   function activate(profileId: string | null): void {
+    pausePlay();
     if (profileId === null) {
       profileSlot = { kind: 'none' };
       return;
@@ -768,8 +782,9 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
         settings: openCell(documentNames.settings(profileId), settingsDocument),
         progress: openCell(documentNames.progress(profileId), progressDocument),
         activityStates: new Map(),
-        startedAt: clock.monotonic(),
-        grantedMs: 0,
+        play: openCell(documentNames.play(profileId), playDocument),
+        meter: createPlayMeter(),
+        unsavedPlayMs: 0,
       },
     };
   }
@@ -791,7 +806,65 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   }
 
   function updateSettings(update: Update<Settings>): void {
-    change(requireActive('updateSettings').settings, update);
+    const active = requireActive('updateSettings');
+    const unlimited = active.settings.loaded && active.settings.value.sessionLengthMinutes === null;
+    change(active.settings, update);
+    // A limit set partway through a day counts from now, not from what was played without one.
+    if (unlimited && active.settings.value.sessionLengthMinutes !== null) {
+      countPlay(active, active.meter.stop(clock.monotonic()));
+      active.play.value = { ...active.play.value, day: today(), playedMs: 0, grantedMs: 0 };
+      savePlay(active, true);
+    }
+  }
+
+  // ---- play time --------------------------------------------------------------------------
+
+  function today(): string {
+    return localDateKey(new Date(clock.now()));
+  }
+
+  /** The play document's totals as they stand today: those of another day are spent. */
+  function playToday(active: ActiveProfile): PlayDocument {
+    const { value } = active.play;
+    const day = today();
+    return value.day === day ? value : { ...value, day, playedMs: 0, grantedMs: 0 };
+  }
+
+  function countPlay(active: ActiveProfile, ms: number): void {
+    const { play, settings } = active;
+    if (ms <= 0 || settings.value.sessionLengthMinutes === null) return;
+    // A load in progress would replace what is counted now. One that failed counts in memory only.
+    if (!play.loaded && !play.unreadable) return;
+    const record = playToday(active);
+    play.value = { ...record, playedMs: record.playedMs + ms };
+    active.unsavedPlayMs += ms;
+    if (active.unsavedPlayMs >= PLAY_SAVE_MS) savePlay(active);
+  }
+
+  /** Queues the play document. No snapshot shows it, so nothing re-renders. */
+  function savePlay(active: ActiveProfile, changed = active.unsavedPlayMs > 0): void {
+    if (!changed || !active.play.loaded) return;
+    active.unsavedPlayMs = 0;
+    queueWrite(active.play);
+  }
+
+  function notePlay(): void {
+    const active = activeProfile();
+    if (active !== null) countPlay(active, active.meter.input(clock.monotonic()));
+  }
+
+  function pausePlay(): void {
+    const active = activeProfile();
+    if (active === null) return;
+    countPlay(active, active.meter.stop(clock.monotonic()));
+    savePlay(active);
+  }
+
+  /** The active profile with the play up to now counted, or null. */
+  function countedProfile(): ActiveProfile | null {
+    const active = activeProfile();
+    if (active !== null) countPlay(active, active.meter.upTo(clock.monotonic()));
+    return active;
   }
 
   function isListed(profileId: string): boolean {
@@ -985,7 +1058,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     if (app.value.kioskLock) void setKioskLock(true);
     emit();
     const active = activeProfile();
-    await Promise.all([active?.settings.ready, active?.progress.ready]);
+    await Promise.all([active?.settings.ready, active?.progress.ready, active?.play.ready]);
   }
 
   audio?.onVolumeChange(onEngineVolume);
@@ -1021,8 +1094,12 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       return promise;
     },
 
-    flush: () => queues.settled(),
-    hasPendingWork: () => queues.busy(),
+    flush() {
+      const active = countedProfile();
+      if (active !== null) savePlay(active);
+      return queues.settled();
+    },
+    hasPendingWork: () => queues.busy() || (activeProfile()?.unsavedPlayMs ?? 0) > 0,
 
     updateApp: (update) => change(app, update),
 
@@ -1074,32 +1151,33 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
 
     pictures: () => picturesFor(requireActive('pictures').profileId),
 
+    notePlay,
+    pausePlay,
+
     playedMs() {
-      const active = activeProfile();
-      return active === null ? 0 : clock.monotonic() - active.startedAt;
+      const active = countedProfile();
+      return active === null ? 0 : playToday(active).playedMs;
     },
 
     isSessionLimitReached() {
-      const active = activeProfile();
+      const active = countedProfile();
       if (active === null) return false;
-      const played = clock.monotonic() - active.startedAt;
-      return isSessionLimitReached(played - active.grantedMs, active.settings.value.sessionLengthMinutes);
+      const { playedMs, grantedMs } = playToday(active);
+      return isSessionLimitReached(playedMs - grantedMs, active.settings.value.sessionLengthMinutes);
     },
 
     grantPlayTime(ms) {
       if (!Number.isFinite(ms) || ms <= 0) throw new RangeError('Granted play time must be a positive number of ms.');
-      const active = activeProfile();
+      const active = countedProfile();
       if (active === null) return;
+      const record = playToday(active);
       const limitMinutes = active.settings.value.sessionLengthMinutes;
-      if (limitMinutes !== null) {
-        const limitMs = limitMinutes * 60_000;
-        const played = clock.monotonic() - active.startedAt;
-        if (played - active.grantedMs >= limitMs) {
-          active.grantedMs = played - limitMs + ms;
-          return;
-        }
-      }
-      active.grantedMs += ms;
+      const limitMs = limitMinutes === null ? null : limitMinutes * 60_000;
+      // Past the limit, the grant is a full block from now, not eaten by the overtime.
+      const spent = limitMs !== null && record.playedMs - record.grantedMs >= limitMs;
+      const grantedMs = Math.round(spent ? record.playedMs - limitMs + ms : record.grantedMs + ms);
+      active.play.value = { ...record, grantedMs };
+      savePlay(active, true);
     },
   };
 }

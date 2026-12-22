@@ -21,8 +21,14 @@ export function placePath(place: HomePlaceId): string {
 
 /**
  * Screens a child must not reach once the session length is used up. The closing screen itself
- * and the parent corner, which sits behind the parent gate, stay open.
+ * and the parent corner, which sits behind the parent gate, stay open. So does the start screen:
+ * another child may be the one at the computer, and every screen past it checks again.
  */
 export function isOpenAfterSessionLimit(pathname: string): boolean {
-  return pathname === CLOSING_PATH || pathname === PARENT_CORNER_PATH;
+  return pathname === START_PATH || pathname === CLOSING_PATH || pathname === PARENT_CORNER_PATH;
+}
+
+/** Whether what a child does on this screen counts as play toward the session length. */
+export function isPlayScreen(pathname: string): boolean {
+  return !isOpenAfterSessionLimit(pathname) && pathname !== DEV_GALLERY_PATH;
 }

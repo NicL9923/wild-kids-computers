@@ -119,7 +119,7 @@ if (!saved.ok) return; // useStorageProblems().saveProblem already says why.
 const gallery = await pictures.list('gallery');
 ```
 
-Check the session length between rounds. Play time starts when a profile is chosen and resets when the profile changes or the app restarts. It is off until a parent sets `sessionLengthMinutes`. The limit is reached at exactly the set length.
+Check the session length between rounds. Play time is active play per child per local day, saved in `profile/<id>/play`, so it survives a child switch and a restart. It counts from one input to the next and stops two minutes after the last one, so a sleeping computer adds nothing. It is off until a parent sets `sessionLengthMinutes`, and a limit set partway through the day counts from then. The limit is reached at exactly the set length.
 
 ```ts
 const { isLimitReached } = useSessionLength();

@@ -44,7 +44,7 @@ Check only at a natural stopping point, never in the middle of what the child is
 - **The paint studio** checks when the pen is up.
 - **The shell** checks on every change of screen, so the back button cannot leave the closing screen.
 
-A grown-up can give ten more minutes from the closing screen. The time is added to the limit in the session store, so `useSessionLength().isLimitReached()` and this hook agree.
+The session counts active play per child per local day. [closing/PlayTracker.tsx](closing/PlayTracker.tsx) reports input on child screens, so idle time, the start screen, the closing screen, and the parent corner do not count. A grown-up can give ten more minutes from the closing screen. The time is added to that day's limit in the session store, so `useSessionLength().isLimitReached()` and this hook agree.
 
 ## Kiosk lock
 
@@ -56,4 +56,4 @@ The gate's "Forgot the PIN?" link and the [README](../../README.md#forgot-the-pa
 
 ## Tests
 
-[testing/shellHarness.tsx](testing/shellHarness.tsx) renders the whole app on a memory history over the fake bridge, with an audio engine that logs what it would say. End-to-end tests are in `e2e/shell/`. In a test run, `window.wkcTestClock.advance(ms)` steps the session clock ([testClock.ts](testClock.ts)); `e2e/support/clock.ts` wraps it.
+[testing/shellHarness.tsx](testing/shellHarness.tsx) renders the whole app on a memory history over the fake bridge, with an audio engine that logs what it would say. End-to-end tests are in `e2e/shell/`. The harness's `play(ms)` moves the clock as a playing child would; a bare clock jump is idle time. In a test run, `window.wkcTestClock.advance(ms)` steps the session clock ([testClock.ts](testClock.ts)); `e2e/support/clock.ts` wraps it the same way.

@@ -11,6 +11,7 @@ import {
   appDocument,
   MAX_PROFILES,
   profilesDocument,
+  playDocument,
   progressDocument,
   settingsDocument,
   type Profile,
@@ -64,7 +65,11 @@ interface Harness {
 }
 
 async function startSession(options: FakeBridgeOptions = {}): Promise<Harness> {
-  const fake = createFakeBridge(options);
+  return openSession(createFakeBridge(options));
+}
+
+/** Starts the app over a bridge that already holds saved documents. */
+async function openSession(fake: FakeBridge): Promise<Harness> {
   const { clock, sessionClock } = createClock();
   const audio = createTestAudio();
   const store = createSessionStore({ bridge: fake.bridge, audio, clock: sessionClock });
@@ -921,107 +926,231 @@ describe('audio settings', () => {
   });
 });
 
+const MINUTE = 60_000;
+
+/** Both clocks move on, as they do while the computer is awake. */
+function pass(clock: { wall: number; mono: number }, ms: number): void {
+  clock.wall += ms;
+  clock.mono += ms;
+}
+
+/** The child plays for `ms`, doing something at least once a minute. */
+function play(store: SessionStore, clock: { wall: number; mono: number }, ms: number): void {
+  store.notePlay();
+  for (let left = ms; left > 0; left -= MINUTE) {
+    pass(clock, Math.min(left, MINUTE));
+    store.notePlay();
+  }
+}
+
+async function choose(store: SessionStore, profileId: string): Promise<void> {
+  store.chooseProfile(profileId);
+  await until(store, () => store.getSnapshot().status === 'ready');
+}
+
+const limited = (minutes: number) => ({ sessionLengthMinutes: minutes });
+
 describe('session length', () => {
-  it('is never reached with no limit, the default', async () => {
-    const { store, clock } = await startSession({ documents: savedApp([FOX], FOX.id) });
-    clock.mono += 10 * 60 * 60_000;
+  it('is never reached with no limit, the default, and counts and writes nothing', async () => {
+    const { store, clock, fake } = await startSession({ documents: savedApp([FOX], FOX.id) });
+    play(store, clock, 10 * 60 * MINUTE);
+    store.pausePlay();
+    await store.flush();
     expect(store.isSessionLimitReached()).toBe(false);
+    expect(fake.documents.get(documentNames.play(FOX.id))).toBeUndefined();
   });
 
-  it('is reached at exactly the set length and not a millisecond before', async () => {
-    const { store, clock } = await startSession({ documents: savedApp([FOX], FOX.id, { sessionLengthMinutes: 20 }) });
-    clock.mono += 20 * 60_000 - 1;
+  it('is reached at exactly the set length of play and not a millisecond before', async () => {
+    const { store, clock } = await startSession({ documents: savedApp([FOX], FOX.id, limited(20)) });
+    play(store, clock, 20 * MINUTE - 1);
     expect(store.isSessionLimitReached()).toBe(false);
-    clock.mono += 1;
+    pass(clock, 1);
     expect(store.isSessionLimitReached()).toBe(true);
-    expect(store.playedMs()).toBe(20 * 60_000);
+    expect(store.playedMs()).toBe(20 * MINUTE);
   });
 
-  it('counts from zero again when the profile changes', async () => {
-    const { store, clock } = await startSession({
-      documents: savedApp([FOX, OWL], FOX.id, { sessionLengthMinutes: 5 }),
-    });
-    clock.mono += 5 * 60_000;
-    expect(store.isSessionLimitReached()).toBe(true);
-    store.chooseProfile(OWL.id);
-    await until(store, () => store.getSnapshot().status === 'ready');
+  it('does not count an app left alone, on the meadow or through a night asleep', async () => {
+    const { store, clock } = await startSession({ documents: savedApp([FOX], FOX.id, limited(30)) });
+    pass(clock, 14 * 60 * MINUTE);
+    expect(store.isSessionLimitReached()).toBe(false);
+    store.notePlay();
     expect(store.playedMs()).toBe(0);
+    play(store, clock, 5 * MINUTE);
+    // A computer asleep: the clocks jump with no input between.
+    pass(clock, 8 * 60 * MINUTE);
+    store.notePlay();
+    expect(store.playedMs()).toBe(5 * MINUTE);
+  });
+
+  it('counts watching for two minutes after an input, and nothing once the child has gone', async () => {
+    const { store, clock } = await startSession({ documents: savedApp([FOX], FOX.id, limited(30)) });
+    store.notePlay();
+    pass(clock, 2 * MINUTE);
+    expect(store.playedMs()).toBe(2 * MINUTE);
+    pass(clock, 1);
+    expect(store.playedMs()).toBe(2 * MINUTE);
+    pass(clock, 3 * MINUTE);
+    store.notePlay();
+    expect(store.playedMs()).toBe(2 * MINUTE);
+  });
+
+  it('does not count time after the child left for another screen', async () => {
+    const { store, clock } = await startSession({ documents: savedApp([FOX], FOX.id, limited(30)) });
+    play(store, clock, MINUTE);
+    store.pausePlay();
+    pass(clock, MINUTE);
+    store.notePlay();
+    expect(store.playedMs()).toBe(MINUTE);
+  });
+
+  it('keeps each child their own total across switching back and forth', async () => {
+    const { store, clock } = await startSession({ documents: savedApp([FOX, OWL], FOX.id, limited(15)) });
+    for (let turn = 0; turn < 3; turn += 1) {
+      await choose(store, FOX.id);
+      play(store, clock, 5 * MINUTE);
+      await choose(store, OWL.id);
+      play(store, clock, MINUTE);
+    }
+    expect(store.playedMs()).toBe(3 * MINUTE);
     expect(store.isSessionLimitReached()).toBe(false);
+    await choose(store, FOX.id);
+    expect(store.playedMs()).toBe(15 * MINUTE);
+    expect(store.isSessionLimitReached()).toBe(true);
     store.chooseProfile(null);
     expect(store.isSessionLimitReached()).toBe(false);
   });
 
-  it('moves the limit by the time a grown-up grants, until the profile changes', async () => {
-    const { store, clock } = await startSession({
-      documents: savedApp([FOX, OWL], FOX.id, { sessionLengthMinutes: 5 }),
-    });
-    clock.mono += 5 * 60_000;
-    store.grantPlayTime(10 * 60_000);
+  it('keeps a used-up limit through a restart, saved while playing and when quitting', async () => {
+    const first = await startSession({ documents: savedApp([FOX], FOX.id, limited(5)) });
+    play(first.store, first.clock, 5 * MINUTE - 4_000);
+    pass(first.clock, 4_000);
+    expect(first.store.hasPendingWork()).toBe(true);
+    await first.store.flush();
+    expect(first.store.hasPendingWork()).toBe(false);
+
+    const second = await openSession(first.fake);
+    expect(second.store.playedMs()).toBe(5 * MINUTE);
+    expect(second.store.isSessionLimitReached()).toBe(true);
+  });
+
+  it('writes during play, so a crash loses seconds, not the session', async () => {
+    const { store, clock, fake } = await startSession({ documents: savedApp([FOX], FOX.id, limited(30)) });
+    store.notePlay();
+    for (let second = 0; second < 40; second += 1) {
+      pass(clock, 1_000);
+      store.notePlay();
+    }
+    await settle();
+    expect(saved(fake, documentNames.play(FOX.id), playDocument).playedMs).toBeGreaterThanOrEqual(30_000);
+  });
+
+  it('starts again at midnight, and keeps counting across it', async () => {
+    const { store, clock } = await startSession({ documents: savedApp([FOX], FOX.id, limited(5)) });
+    clock.wall = new Date(2026, 10, 13, 23, 50).getTime();
+    play(store, clock, 5 * MINUTE);
+    expect(store.isSessionLimitReached()).toBe(true);
+    clock.wall = new Date(2026, 10, 14, 0, 0).getTime();
+    expect(store.playedMs()).toBe(0);
     expect(store.isSessionLimitReached()).toBe(false);
-    // Played time stays true to the clock; only the limit moves.
-    expect(store.playedMs()).toBe(5 * 60_000);
-    clock.mono += 10 * 60_000 - 1;
+    play(store, clock, 2 * MINUTE);
+    expect(store.playedMs()).toBe(2 * MINUTE);
+  });
+
+  it('counts real minutes when the wall clock is set forward or back an hour', async () => {
+    const { store, clock } = await startSession({ documents: savedApp([FOX], FOX.id, limited(30)) });
+    play(store, clock, 5 * MINUTE);
+    clock.wall += 60 * MINUTE;
+    play(store, clock, 5 * MINUTE);
+    clock.wall -= 120 * MINUTE;
+    play(store, clock, 5 * MINUTE);
+    expect(store.playedMs()).toBe(15 * MINUTE);
+  });
+
+  it('starts a limit set partway through from when it is set', async () => {
+    const { store, clock } = await startSession({ documents: savedApp([FOX], FOX.id) });
+    play(store, clock, 40 * MINUTE);
+    store.updateSettings(limited(30));
     expect(store.isSessionLimitReached()).toBe(false);
-    clock.mono += 1;
+    expect(store.playedMs()).toBe(0);
+    play(store, clock, 30 * MINUTE);
     expect(store.isSessionLimitReached()).toBe(true);
 
-    store.chooseProfile(OWL.id);
-    await until(store, () => store.getSnapshot().status === 'ready');
-    store.chooseProfile(FOX.id);
-    await until(store, () => store.getSnapshot().status === 'ready');
-    clock.mono += 5 * 60_000;
+    // Turning it off and on again gives the whole length again.
+    store.updateSettings({ sessionLengthMinutes: null });
+    store.updateSettings(limited(30));
+    expect(store.playedMs()).toBe(0);
+  });
+
+  it('counts against a changed length what was already played', async () => {
+    const { store, clock } = await startSession({ documents: savedApp([FOX], FOX.id, limited(30)) });
+    play(store, clock, 6 * MINUTE);
+    store.updateSettings(limited(5));
+    expect(store.isSessionLimitReached()).toBe(true);
+    store.updateSettings(limited(10));
+    expect(store.isSessionLimitReached()).toBe(false);
+    expect(store.playedMs()).toBe(6 * MINUTE);
+  });
+
+  it('moves the limit by the time a grown-up grants, for the rest of the day', async () => {
+    const { store, clock } = await startSession({ documents: savedApp([FOX, OWL], FOX.id, limited(5)) });
+    play(store, clock, 5 * MINUTE);
+    store.grantPlayTime(10 * MINUTE);
+    expect(store.isSessionLimitReached()).toBe(false);
+    // Played time stays true to the clock; only the limit moves.
+    expect(store.playedMs()).toBe(5 * MINUTE);
+    await choose(store, OWL.id);
+    await choose(store, FOX.id);
+    play(store, clock, 10 * MINUTE - 1);
+    expect(store.isSessionLimitReached()).toBe(false);
+    pass(clock, 1);
     expect(store.isSessionLimitReached()).toBe(true);
   });
 
   it.each([5, 20])(
     'grants a full block of play time when granted %i minutes past the limit',
     async (overtimeMinutes) => {
-      const moreTimeMs = 10 * 60_000;
-      const { store, clock } = await startSession({
-        documents: savedApp([FOX], FOX.id, { sessionLengthMinutes: 5 }),
-      });
-      const playedAtGrant = (5 + overtimeMinutes) * 60_000;
-      clock.mono += playedAtGrant;
+      const { store, clock } = await startSession({ documents: savedApp([FOX], FOX.id, limited(5)) });
+      const playedAtGrant = (5 + overtimeMinutes) * MINUTE;
+      play(store, clock, playedAtGrant);
       expect(store.isSessionLimitReached()).toBe(true);
 
-      store.grantPlayTime(moreTimeMs);
+      store.grantPlayTime(10 * MINUTE);
       expect(store.isSessionLimitReached()).toBe(false);
       expect(store.playedMs()).toBe(playedAtGrant);
 
-      clock.mono += moreTimeMs - 1;
+      play(store, clock, 10 * MINUTE - 1);
       expect(store.isSessionLimitReached()).toBe(false);
-      clock.mono += 1;
+      pass(clock, 1);
       expect(store.isSessionLimitReached()).toBe(true);
     },
   );
 
   it('extends the remaining time when granted before the limit is reached', async () => {
-    const moreTimeMs = 10 * 60_000;
-    const { store, clock } = await startSession({
-      documents: savedApp([FOX], FOX.id, { sessionLengthMinutes: 5 }),
-    });
-    clock.mono += 2 * 60_000;
+    const { store, clock } = await startSession({ documents: savedApp([FOX], FOX.id, limited(5)) });
+    play(store, clock, 2 * MINUTE);
+    store.grantPlayTime(10 * MINUTE);
+    play(store, clock, 13 * MINUTE - 1);
     expect(store.isSessionLimitReached()).toBe(false);
-
-    store.grantPlayTime(moreTimeMs);
-    clock.mono += 3 * 60_000 + moreTimeMs - 1;
-    expect(store.isSessionLimitReached()).toBe(false);
-    clock.mono += 1;
+    pass(clock, 1);
     expect(store.isSessionLimitReached()).toBe(true);
   });
 
   it('refuses a grant that is not a positive length of time', async () => {
-    const { store } = await startSession({ documents: savedApp([FOX], FOX.id, { sessionLengthMinutes: 5 }) });
+    const { store } = await startSession({ documents: savedApp([FOX], FOX.id, limited(5)) });
     for (const ms of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
       expect(() => store.grantPlayTime(ms)).toThrow('positive number');
     }
   });
 
-  it('follows a limit the parent changes mid-session', async () => {
-    const { store, clock } = await startSession({ documents: savedApp([FOX], FOX.id) });
-    clock.mono += 6 * 60_000;
-    store.updateSettings({ sessionLengthMinutes: 5 });
+  it('lets the child in and counts in memory when the saved play cannot be read', async () => {
+    const fake = createFakeBridge({ documents: savedApp([FOX], FOX.id, limited(5)) });
+    fake.failNext('read', documentNames.play(FOX.id), new Error('unreadable'));
+    const { store, clock } = await openSession(fake);
+    expect(store.getSnapshot().status).toBe('ready');
+    play(store, clock, 5 * MINUTE);
     expect(store.isSessionLimitReached()).toBe(true);
+    await store.flush();
+    expect(fake.documents.get(documentNames.play(FOX.id))).toBeUndefined();
   });
 });
 

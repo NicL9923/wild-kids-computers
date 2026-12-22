@@ -16,7 +16,7 @@ const FIVE_MINUTES = 5 * 60_000;
 async function atLimit() {
   const harness = await renderShell('/home', { documents: savedProfiles([FOX], FOX.id, { sessionLengthMinutes: 5 }) });
   await screen.findByRole('navigation', { name: homeStrings.title.text });
-  harness.clock.mono += FIVE_MINUTES;
+  harness.play(FIVE_MINUTES);
   return harness;
 }
 
@@ -58,10 +58,10 @@ describe('closing screen', () => {
     fireEvent.click(screen.getByRole('button', { name: strings.moreTime.text }));
     await screen.findByRole('navigation', { name: homeStrings.title.text });
 
-    harness.clock.mono += MORE_TIME_MS - 1;
+    harness.play(MORE_TIME_MS - 1);
     fireEvent.click(screen.getByRole('button', { name: homeStrings['place-robot-painter'].text }));
     await waitFor(() => expect(harness.router.state.location.pathname).toBe('/area/robot-painter'));
-    harness.clock.mono += 1;
+    harness.play(1);
     await act(() => harness.router.navigate({ to: '/home' }));
     await screen.findByRole('heading', { level: 1, name: strings.heading.text });
   });
@@ -70,7 +70,7 @@ describe('closing screen', () => {
     const harness = await atLimit();
     await act(() => harness.router.navigate({ to: '/closing' }));
     await screen.findByRole('heading', { level: 1, name: strings.heading.text });
-    harness.clock.mono += 20 * 60_000;
+    harness.play(20 * 60_000);
 
     fireEvent.click(screen.getByRole('button', { name: shellStrings.grownUps.text }));
     await screen.findByRole('dialog', { name: gateStrings['title-closing'].text });
@@ -79,10 +79,10 @@ describe('closing screen', () => {
     await screen.findByRole('navigation', { name: homeStrings.title.text });
     expect(harness.router.state.location.pathname).toBe('/home');
 
-    harness.clock.mono += MORE_TIME_MS - 1;
+    harness.play(MORE_TIME_MS - 1);
     fireEvent.click(screen.getByRole('button', { name: homeStrings['place-robot-painter'].text }));
     await waitFor(() => expect(harness.router.state.location.pathname).toBe('/area/robot-painter'));
-    harness.clock.mono += 1;
+    harness.play(1);
     await act(() => harness.router.navigate({ to: '/home' }));
     await screen.findByRole('heading', { level: 1, name: strings.heading.text });
   });
@@ -112,7 +112,7 @@ describe('closing screen', () => {
       documents: savedProfiles([FOX, OWL], FOX.id, { sessionLengthMinutes: 5 }),
       isElectron: false,
     });
-    harness.clock.mono += FIVE_MINUTES;
+    harness.play(FIVE_MINUTES);
     fireEvent.click(await screen.findByRole('button', { name: shellStrings.grownUps.text }));
     passGate();
     await screen.findByRole('button', { name: strings.moreTime.text });
@@ -133,7 +133,7 @@ describe('closing screen', () => {
       documents: savedProfiles([FOX, OWL], FOX.id, { sessionLengthMinutes: 5 }),
       isElectron: true,
     });
-    harness.clock.mono += FIVE_MINUTES;
+    harness.play(FIVE_MINUTES);
     fireEvent.click(await screen.findByRole('button', { name: shellStrings.grownUps.text }));
     passGate();
     const choices = await screen.findByRole('dialog', { name: strings.choicesTitle.text });

@@ -290,6 +290,15 @@ async function run(
   };
 }
 
+/** The child plays until the monotonic clock reads `until`, doing something at least once a minute. */
+function playUntil(h: Harness, until: number): void {
+  h.store.notePlay();
+  while (h.clock.mono < until) {
+    h.clock.mono = Math.min(until, h.clock.mono + 60_000);
+    h.store.notePlay();
+  }
+}
+
 function Landed() {
   return <p>landed</p>;
 }
@@ -401,7 +410,7 @@ describe('a rounds activity', () => {
   it('lets a round finish when the session time runs out, then goes to the closing screen', async () => {
     const h = await run(rounds, { sessionMinutes: 5 });
     await level();
-    h.clock.mono = 6 * 60_000;
+    playUntil(h, 6 * 60_000);
     // Time is up during the round, and the round goes on.
     click('wrong');
     expect(h.path()).toBe('/play');
@@ -414,7 +423,7 @@ describe('a rounds activity', () => {
   it('keeps playing while time remains', async () => {
     const h = await run(rounds, { sessionMinutes: 5 });
     await level();
-    h.clock.mono = 4 * 60_000;
+    playUntil(h, 4 * 60_000);
     click('done');
     await advance(BETWEEN_ROUNDS_MS);
     expect((await level()).textContent).toBe(`seed ${String(roundSeed(SEED, 1))} at 3`);
@@ -515,7 +524,7 @@ describe('a sequence activity', () => {
   it('routes to the closing screen when picking a step after the session limit is reached', async () => {
     const h = await run(sequence, { furthestStep: 2, sessionMinutes: 5 });
     const stepButton = await screen.findByRole('button', { name: '2' });
-    h.clock.mono = 6 * 60_000;
+    playUntil(h, 6 * 60_000);
     fireEvent.click(stepButton);
     await screen.findByText('landed');
     expect(h.path()).toBe('/closing');
@@ -622,7 +631,7 @@ describe('the resting and closing input gate', () => {
       for (const source of voice.sources) if (source.started && !source.stopped) source.end();
       await Promise.resolve();
     });
-    h.clock.mono = 5 * 60_000;
+    playUntil(h, 5 * 60_000);
     fireEvent.click(checkpointButton);
     expect(document.querySelector('.wk-activity-stage')?.getAttribute('data-resting')).toBe('true');
 
@@ -652,7 +661,7 @@ describe('the session length in free play', () => {
     ['rests, then shows the closing screen, at a checkpoint once the limit is reached', LIMIT_MS, '/closing'],
   ])('%s', async (_case, playedMs, path) => {
     const h = await playFree();
-    h.clock.mono = playedMs;
+    playUntil(h, playedMs);
     click('checkpoint');
     await advance(BETWEEN_ROUNDS_MS - 1);
     expect(h.path()).toBe('/play');
@@ -663,7 +672,7 @@ describe('the session length in free play', () => {
   it('takes no input while it rests before the closing screen, and keeps what the child saved', async () => {
     const h = await playFree();
     click('taps 0');
-    h.clock.mono = LIMIT_MS;
+    playUntil(h, LIMIT_MS);
     click('checkpoint');
     expect(screen.getByText('taps 1').closest('[inert]')).not.toBeNull();
     await advance(BETWEEN_ROUNDS_MS);
@@ -673,7 +682,7 @@ describe('the session length in free play', () => {
 
   it('checks on its own after a while with no input, for an activity that never calls the checkpoint', async () => {
     const h = await playFree();
-    h.clock.mono = LIMIT_MS;
+    playUntil(h, LIMIT_MS);
     await advance(IDLE_CHECK_MS - 1_000);
     // The child moves the pointer, so the quiet starts again.
     fireEvent.pointerMove(window, { clientX: 10, clientY: 10 });
@@ -691,7 +700,7 @@ describe('the session length in free play', () => {
     kitScheduler.pin(1_700_000_000_000);
     start.mockRestore();
     const h = await playFree();
-    h.clock.mono = LIMIT_MS;
+    playUntil(h, LIMIT_MS);
     await advance(IDLE_CHECK_MS - 1_000);
     fireEvent.keyDown(window, { key: 'a' });
     await advance(IDLE_CHECK_MS);
@@ -701,14 +710,14 @@ describe('the session length in free play', () => {
 
   it('keeps playing after a while with no input while time remains', async () => {
     const h = await playFree();
-    h.clock.mono = LIMIT_MS - 1;
+    playUntil(h, LIMIT_MS - 1);
     await advance(IDLE_CHECK_MS + BETWEEN_ROUNDS_MS);
     expect(h.path()).toBe('/play');
   });
 
   it('waits for a hold to let go, then closes', async () => {
     const h = await playFree();
-    h.clock.mono = LIMIT_MS;
+    playUntil(h, LIMIT_MS);
     click('hold');
     click('checkpoint');
     await advance(IDLE_CHECK_MS * 2 + BETWEEN_ROUNDS_MS);
@@ -822,7 +831,7 @@ describe('the kit across renders', () => {
     });
     const h = await run(definition, { sessionMinutes: 5 });
     await screen.findByRole('button', { name: 'taps 0' });
-    h.clock.mono = 5 * 60_000;
+    playUntil(h, 5 * 60_000);
     click('hold');
     click('checkpoint');
     click('taps 0');

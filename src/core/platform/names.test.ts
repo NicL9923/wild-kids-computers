@@ -45,6 +45,7 @@ describe('parseDocumentName', () => {
     ['profiles', { kind: 'profiles' }],
     ['profile/p1/settings', { kind: 'settings', profileId: 'p1' }],
     ['profile/p1/progress', { kind: 'progress', profileId: 'p1' }],
+    ['profile/p1/play', { kind: 'play', profileId: 'p1' }],
     ['profile/p1/activity/find-the-key', { kind: 'activity', profileId: 'p1', activityId: 'find-the-key' }],
   ])('reads %s', (name, parsed) => {
     expect(parseDocumentName(name)).toEqual(parsed);
@@ -79,6 +80,7 @@ describe('documentNames', () => {
     });
     expect(documentNames.settings('p1')).toBe('profile/p1/settings');
     expect(documentNames.progress('p1')).toBe('profile/p1/progress');
+    expect(documentNames.play('p1')).toBe('profile/p1/play');
   });
 
   it.each([
@@ -96,6 +98,7 @@ describe('documentFileSegments', () => {
     ['profiles', ['profiles.json']],
     ['profile/p1/settings', ['profile', 'p1', 'settings.json']],
     ['profile/p1/progress', ['profile', 'p1', 'progress.json']],
+    ['profile/p1/play', ['profile', 'p1', 'play.json']],
     ['profile/p1/activity/find-the-key', ['profile', 'p1', 'activity', 'find-the-key.json']],
   ])('maps %s', (name, segments) => {
     const parsed = parseDocumentName(name);
