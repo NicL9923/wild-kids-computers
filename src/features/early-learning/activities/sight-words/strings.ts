@@ -4,7 +4,7 @@ import { ALL_WORDS, type SightWord } from './words.ts';
 export const strings = defineStrings('sight-words', {
   title: { text: 'Sight words' },
   goal: { text: 'Hears a common word and finds it written among others.', silent: 'parent' },
-  instruction: { text: 'Click the word you hear.' },
+  instruction: { text: 'Pick the word you hear.' },
   hearAgain: { text: 'Hear the word again', silent: 'decorative' },
   words: { text: 'Words to choose from', silent: 'decorative' },
   // One spoken string per sight word, keyed by the word, so the voice says each word alone.

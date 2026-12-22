@@ -40,7 +40,7 @@ export default function DecimalsOnTheLineActivity({ level, kit }: ActivityProps<
   });
 
   useEffect(() => {
-    kit.setInstruction(reading ? [strings.atArrow] : [strings.clickMark, ...speech(answer, places)]);
+    kit.setInstruction(reading ? [strings.atArrow] : [strings.findMark, ...speech(answer, places)]);
   }, [kit, reading, answer, places]);
 
   // The first step says what a mark is worth; the rest count the marks.

@@ -6,7 +6,7 @@ export const strings = defineStrings('skip-counting', {
   byTwos: { text: 'Count by twos.' },
   byFives: { text: 'Count by fives.' },
   byTens: { text: 'Count by tens.' },
-  whatNext: { text: 'What number comes next? Click it.' },
-  whichMissing: { text: 'Which number is missing? Click it.' },
+  whatNext: { text: 'What number comes next? Pick it.' },
+  whichMissing: { text: 'Which number is missing? Pick it.' },
   count: { text: 'The count', silent: 'decorative' },
 });

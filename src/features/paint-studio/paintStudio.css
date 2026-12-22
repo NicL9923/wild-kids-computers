@@ -547,6 +547,7 @@
     min-height: 0;
     padding: var(--wk-space-container);
     overflow-y: auto;
+    container: wk-paint-panel / inline-size;
   }
 
   .wk-paint-grid {
@@ -625,6 +626,19 @@
     margin: 0;
     padding: 0;
     border: 0;
+  }
+
+  /* An upright tablet has no room for the groups beside the stamps, so they go above. */
+  @media (orientation: portrait) {
+    @container wk-paint-panel (width < 36em) {
+      .wk-paint-stamp-layout {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .wk-paint-categories {
+        grid-template-columns: repeat(auto-fit, minmax(8em, 1fr));
+      }
+    }
   }
 
   .wk-paint-group + .wk-paint-group {

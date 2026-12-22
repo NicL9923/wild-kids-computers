@@ -45,7 +45,7 @@ forEachBand(activity.bands, (band: Band) => {
     const { page } = launched;
     const level = generateLevel(roundSeed(SEED, 0), difficulty, band);
 
-    await expectInstructionSpoken(page, strings.clickMark);
+    await expectInstructionSpoken(page, strings.findMark);
     await saveBandScreenshot(page, band, activity.id, 'place');
     await expectAccessible(page);
     await tabTo(page, `.line-spot[data-mark="${String(level.target)}"]`);

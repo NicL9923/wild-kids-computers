@@ -36,6 +36,6 @@ html:is([data-device='phone'], [data-device='tablet']) .wk-gate .wk-dialog-actio
  * A phone is short, and its 44 point floor makes each color large: the older bands' palette takes
  * a third column so that every color and the mixer stay on the screen.
  */
-html[data-device='phone']:is([data-band='band-6-8'], [data-band='band-9-12']) .wk-paint-colors {
+html[data-device='phone']:is([data-band='band-6-8'], [data-band='band-9-12']) .wk-paint-swatches {
   grid-template-columns: repeat(3, var(--wk-target-min));
 }

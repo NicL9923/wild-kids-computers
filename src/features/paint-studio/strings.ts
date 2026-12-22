@@ -91,7 +91,7 @@ export const strings = defineStrings('paint-studio', {
   chooseTip: { text: 'Pick a brush' },
   textEntry: { text: 'Type your words' },
   placeText: { text: 'Put the words on' },
-  textHint: { text: 'Click the paper where the words go.' },
+  textHint: { text: 'Pick a spot on the paper for the words.' },
   close: { text: 'Close', speech: '/klˈOz/' },
 
   // Gallery

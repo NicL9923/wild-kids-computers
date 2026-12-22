@@ -7,7 +7,7 @@ export const strings = defineStrings('alphabet-order', {
     silent: 'parent',
   },
   whatComesNext: { text: 'Which letter comes next?' },
-  putInOrder: { text: 'Click the letters in ABC order.', speech: 'Click the letters in A, B, C order.' },
+  putInOrder: { text: 'Pick the letters in ABC order.', speech: 'Pick the letters in A, B, C order.' },
   sequence: { text: 'Letters in order', silent: 'decorative' },
   letters: { text: 'Letters to choose from', silent: 'decorative' },
 });

@@ -5,7 +5,7 @@ export const strings = defineStrings('fractions', {
   title: { text: 'Fractions' },
   goal: { text: 'Matches a fraction to a picture of a shape cut into equal parts.', silent: 'parent' },
   findPicture: { text: 'Find the picture that shows' },
-  whichFraction: { text: 'Which fraction does the picture show? Click it.' },
+  whichFraction: { text: 'Which fraction does the picture show? Pick it.' },
   pictures: { text: 'Pictures to choose from', silent: 'decorative' },
   fractions: { text: 'Fractions to choose from', silent: 'decorative' },
   // For screen readers: what a picture shows, never the fraction's name, which is the answer.

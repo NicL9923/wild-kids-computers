@@ -47,7 +47,7 @@ export const json = (value: unknown): string => JSON.stringify(value);
 
 // Lazy screens such as the parent corner load a chunk that Vitest transforms on first use, which
 // can pass the 1 second default while the whole suite runs with coverage.
-configure({ asyncUtilTimeout: 5_000 });
+configure({ asyncUtilTimeout: 12_000 });
 
 /** Saved documents for profiles that exist, first launch done, and `active` chosen last time. */
 export function savedProfiles(

@@ -210,6 +210,7 @@ export function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: (
           value={name}
           maxLength={MAX_PROFILE_NAME_LENGTH}
           autoComplete='off'
+          autoCorrect='off'
           spellCheck={false}
           onChange={(event) => setName(event.currentTarget.value)}
         />

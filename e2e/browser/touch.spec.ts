@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { ACTIVITY_PATH } from '../../src/activityShell/paths.ts';
 import { strings as firstLaunch } from '../../src/app/first-launch/strings.ts';
 import { strings as home } from '../../src/app/home/strings.ts';
@@ -59,6 +59,12 @@ async function goTo(page: Page, hash: string): Promise<void> {
   }, hash);
 }
 
+/** Each one shows whole, without scrolling to it: a script can scroll a clipped column, a child may not. */
+async function allShow(things: Locator): Promise<void> {
+  await expect(things.first()).toBeVisible();
+  for (const each of await things.all()) await expect(each).toBeInViewport({ ratio: 0.99 });
+}
+
 for (const [device, size] of Object.entries(DEVICES)) {
   test.describe(device, () => {
     test.use({ ...size, hasTouch: true, isMobile: true });
@@ -66,8 +72,12 @@ for (const [device, size] of Object.entries(DEVICES)) {
     test('a first launch by touch reaches the whole home map, and offers Guided Access', async ({ context, page }) => {
       const app = await openTouchApp(context, page);
       const next = page.getByRole('button', { name: firstLaunch.next.text });
+      // Every animal, and then every color and the name box, shows whole without scrolling.
+      await allShow(page.locator('.wk-choice'));
       await tap(page.getByRole('radio', { name: profiles['avatar-hedgehog'].text }), { force: true });
       await tap(next);
+      await expect(page.getByLabel(firstLaunch.nameLabel.text)).toBeInViewport({ ratio: 0.99 });
+      await allShow(page.locator('.wk-choice'));
       await tap(page.getByRole('radio', { name: profiles['color-poppy'].text }), { force: true });
       await tap(next);
       await tap(page.getByRole('radio', { name: new RegExp(profiles['band-band-3-5'].text) }), { force: true });
@@ -193,6 +203,22 @@ for (const [device, size] of Object.entries(DEVICES)) {
     });
   });
 }
+
+test.describe('the paint colors on a phone', () => {
+  test.use({ ...DEVICES['iPhone landscape'], hasTouch: true, isMobile: true });
+
+  for (const band of ['band-6-8', 'band-9-12'] as const) {
+    test(`${band}: every color, the mixer, and the dropper are whole on the screen`, async ({ context, page }) => {
+      const app = await openTouchApp(context, page, databaseWith(savedProfiles([{ ...child, band }], child.id)));
+      await expect(homeMap(page)).toBeVisible();
+      await goTo(page, `#${PAINT_STUDIO_PATH}`);
+      await expect(page.locator('.wk-paint-screen[data-ready="true"]')).toBeVisible();
+
+      await allShow(page.getByRole('group', { name: paint.colors.text }).getByRole('button'));
+      clean(app);
+    });
+  }
+});
 
 test.describe('data from version 0.2.0', () => {
   test.use({ ...DEVICES['iPhone landscape'], hasTouch: true, isMobile: true });

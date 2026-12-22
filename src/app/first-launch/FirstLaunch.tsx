@@ -173,7 +173,7 @@ export default function FirstLaunch() {
             legendHidden
             layout='pictures'
             labels='reading'
-            options={avatarOptions()}
+            options={avatarOptions('var(--wk-setup-avatar)')}
             value={draft.avatarId}
             onValueChange={(avatarId) => change({ avatarId }, [avatarName(avatarId)])}
           />
@@ -186,7 +186,7 @@ export default function FirstLaunch() {
               legendHidden
               layout='pictures'
               labels='reading'
-              options={colorOptions('calc(var(--wk-target-min) * 1.5)')}
+              options={colorOptions('var(--wk-setup-swatch)')}
               value={draft.colorId}
               onValueChange={(colorId) => change({ colorId }, [colorName(colorId)])}
             />
@@ -197,6 +197,7 @@ export default function FirstLaunch() {
               value={draft.name}
               maxLength={MAX_PROFILE_NAME_LENGTH}
               autoComplete='off'
+              autoCorrect='off'
               spellCheck={false}
               onChange={(event) => change({ name: event.currentTarget.value })}
             />
