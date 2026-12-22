@@ -10,7 +10,8 @@
   display: grid;
   place-items: center;
   grid-template-columns: minmax(0, 1fr);
-  padding: var(--wk-space-container);
+  /* A phone's taller keys take the padding's room. */
+  padding: max(var(--wk-space-unit), var(--wk-space-container) - var(--wk-phone-floor, 0px));
   container-type: size;
 }
 
@@ -196,21 +197,19 @@
   }
 }
 
-/* With keys on a phone on its side, the instruction above already shows what it should say. */
-@media (max-height: 500px) {
-  .fix-stage:has(.screen-keys) {
-    padding: var(--wk-space-unit) var(--wk-space-item);
-  }
-
-  .fix-stage .fix-column:has(.screen-keys) {
+/* With keys on a short stage, such as a phone's, the two boxes close up around them. */
+@container (max-height: 520px) {
+  .fix-column:has(.screen-keys) {
     gap: var(--wk-space-unit);
   }
 
-  .fix-stage .fix-column:has(.screen-keys) .fix-target {
-    display: none;
-  }
-
-  .fix-stage .fix-column:has(.screen-keys) :is(.fix-backdrop, .fix-input) {
+  .fix-column:has(.screen-keys) .fix-target,
+  .fix-column:has(.screen-keys) :is(.fix-backdrop, .fix-input) {
     padding: var(--wk-space-unit) var(--wk-space-item);
   }
+}
+
+.fix-target,
+.fix-input {
+  min-height: var(--wk-target-floor, 0px);
 }

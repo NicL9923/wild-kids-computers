@@ -13,7 +13,8 @@
   justify-items: center;
   align-items: center;
   gap: var(--wk-space-item);
-  padding: var(--wk-space-container);
+  /* A phone's taller keys take the padding's room. */
+  padding: max(var(--wk-space-unit), var(--wk-space-container) - var(--wk-phone-floor, 0px));
   container-type: size;
   --tc-little: color-mix(in srgb, var(--wk-profile-marigold) 38%, var(--wk-color-surface));
   --tc-ring: color-mix(in srgb, var(--wk-profile-clover) 38%, var(--wk-color-surface));

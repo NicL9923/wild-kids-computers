@@ -8,8 +8,11 @@
 @layer components {
   .screen-keys {
     --sk-gap: clamp(3px, 0.6cqw, 8px);
-    /* A phone on its side gets keys about as tall as its own keyboard's. */
-    --sk-height: clamp(36px, 11cqh, 92px);
+    /*
+     * A phone shows the page shrunk, so there a key grows to 44 points (--wk-target-floor), while
+     * the rows together leave about a third of the stage for what the child is typing.
+     */
+    --sk-height: clamp(36px, max(11cqh, min(var(--wk-target-floor, 0px), 68cqh / var(--sk-rows))), 92px);
 
     min-width: 0;
     margin: 0;
