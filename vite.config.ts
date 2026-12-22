@@ -71,6 +71,13 @@ function thirdPartyNoticesInDev(): Plugin {
   };
 }
 
+/** The day of this build, for the parent corner. A reproducible build sets SOURCE_DATE_EPOCH. */
+function buildDate(): string {
+  const epoch = process.env['SOURCE_DATE_EPOCH'];
+  const built = epoch === undefined ? new Date() : new Date(Number(epoch) * 1000);
+  return built.toISOString().slice(0, 10);
+}
+
 export default defineConfig(({ mode }) => {
   // Workers inherit TZ from this process, so set it before Vitest starts them.
   if (process.env.VITEST !== undefined) process.env.TZ = timezoneForMode(mode);
@@ -80,6 +87,7 @@ export default defineConfig(({ mode }) => {
   return {
     // Relative asset URLs, so one build runs under app://bundle/ and as a static site.
     base: './',
+    define: { WK_BUILD_DATE: JSON.stringify(buildDate()) },
     plugins: [react(), tailwindcss(), contentSecurityPolicyMeta(), thirdPartyNotices(), thirdPartyNoticesInDev()],
     // The paint studio's effect worker imports the paint registry, whose font tables load lazily,
     // so the worker is a module that can split chunks.
