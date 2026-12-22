@@ -198,6 +198,14 @@ describe('synthesisInput', () => {
     'All done': 'ˈɔːl dˈʌn',
     Yes: 'jˈɛs',
     'Find the boy': 'fˈaɪnd ðə bˈɔɪ',
+    'I like apples': 'aɪ lˈaɪk ˈæpəlz',
+    "I'm Fern": 'aɪm fˈɜːn',
+    'We draw': 'wiː dɹˈɔː',
+    'I draw': 'aɪ dɹˈɔː',
+    'May I go': 'mˈeɪ aɪ ɡˈoʊ',
+    I: 'ˈaɪ',
+    'Ice melts': 'ˈaɪs mˈɛlts',
+    'Which did I tap': 'wˌɪtʃ dˈɪd aɪ tˈæp',
   };
   const phonemize = (text: string) => {
     const phonemes = espeak[text];
@@ -219,5 +227,25 @@ describe('synthesisInput', () => {
     const input = await synthesisInput('/mːː/', phonemize);
     const lead = input.slice(0, input.indexOf('mːː'));
     expect(lead).not.toMatch(/aɪ|aʊ|eɪ|oʊ|ɔɪ|dʒ|tʃ|ɐ|ɜː/u);
+  });
+
+  // The model skips an "I" with no stress mark at the start of a sentence, so "I see a bee" was
+  // spoken as "See a bee".
+  it.each([
+    ['I like apples.', 'ɹˈɛdi? ˌI lˈIk ˈæpəlz.'],
+    ["I'm Fern.", 'ɹˈɛdi? ˌIm fˈɜɹn.'],
+    ['We draw. I draw.', 'ɹˈɛdi? wi dɹˈɔ. ˌI dɹˈɔ.'],
+    ['"I draw"', 'ɹˈɛdi? "ˌI dɹˈɔ".'],
+  ])('keeps the "I" that starts a sentence in %j', async (speech, expected) => {
+    await expect(synthesisInput(speech, phonemize)).resolves.toBe(expected);
+  });
+
+  it.each([
+    ['May I go?', 'ɹˈɛdi? mˈA I ɡˈO?'],
+    ['Which did I tap?', 'ɹˈɛdi? wˌɪʧ dˈɪd I tˈæp?'],
+    ['I', 'ɹˈɛdi? ˈI.'],
+    ['Ice melts.', 'ɹˈɛdi? ˈIs mˈɛlts.'],
+  ])('adds no stress mark to any other sound in %j', async (speech, expected) => {
+    await expect(synthesisInput(speech, phonemize)).resolves.toBe(expected);
   });
 });

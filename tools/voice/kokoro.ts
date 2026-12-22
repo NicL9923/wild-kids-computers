@@ -119,6 +119,18 @@ export function toKokoroPhonemes(espeak: string): string {
   );
 }
 
+/** A piece of text that opens with the word "I", alone or in a contraction such as "I'm". */
+const OPENS_WITH_I = /^\s*I(?![\p{L}\p{N}])/u;
+
+/**
+ * Kokoro skips an "I" with no stress mark at the start of a sentence: "I see a bee" came out as
+ * "See a bee". espeak writes that "I" unstressed, so give it a secondary stress. A lone "I" is
+ * already stressed, and an "I" inside a sentence is spoken as it is.
+ */
+function keepOpeningI(text: string, phonemes: string): string {
+  return OPENS_WITH_I.test(text) && phonemes.startsWith('I') ? `ˌ${phonemes}` : phonemes;
+}
+
 /**
  * The phonemes Kokoro reads for a speech, lead-in included. Text is phonemized piece by piece
  * with its punctuation kept, as kokoro-js does, then mapped to Kokoro's alphabet. A speech in
@@ -133,7 +145,9 @@ export async function synthesisInput(speech: string, phonemize: Phonemize): Prom
     const pieces = speech.trim().split(PUNCTUATION);
     const converted = await Promise.all(
       pieces.map(async (piece, index) =>
-        index % 2 === 1 || piece.trim() === '' ? piece : toKokoroPhonemes((await phonemize(piece)).trim()),
+        index % 2 === 1 || piece.trim() === ''
+          ? piece
+          : keepOpeningI(piece, toKokoroPhonemes((await phonemize(piece)).trim())),
       ),
     );
     body = converted.join('').trim();
