@@ -5,11 +5,17 @@
  */
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createKit, createTally } from '../../../../activityShell/kit.ts';
 import { createManualScheduler, type ManualScheduler } from '../../../../core/activityKit/scheduler.ts';
+import { createScope } from '../../../../core/activityKit/scope.ts';
 import { toyClipboard } from '../../../../app/inputGuards.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
 import { generateLevel as filesLevel } from '../files-and-folders/level.ts';
 import { filesFoldersSteps } from '../files-and-folders/steps.ts';
+import { generateLevel as partsLevel } from '../parts-of-a-computer/level.ts';
+import PartsOfAComputerActivity from '../parts-of-a-computer/PartsOfAComputerActivity.tsx';
+import { binOf, FACTS, generateLevel as secretsLevel } from '../secrets-stay-secret/level.ts';
+import SecretsStaySecretActivity from '../secrets-stay-secret/SecretsStaySecretActivity.tsx';
 import { generateLevel as openCloseLevel } from '../open-and-close/level.ts';
 import { openCloseSteps } from '../open-and-close/steps.ts';
 import { generateLevel as saveLevel } from '../save-and-open/level.ts';
@@ -17,7 +23,8 @@ import { saveOpenSteps } from '../save-and-open/steps.ts';
 import { generateLevel as undoLevel } from '../undo-and-redo/level.ts';
 import { undoRedoSteps } from '../undo-and-redo/steps.ts';
 import { fakeLessonKit } from './fakeLessonKit.ts';
-import { LessonDesktop, STALL_HINT_MS, type LessonKit } from './LessonDesktop.tsx';
+import { LessonDesktop, type LessonKit } from './LessonDesktop.tsx';
+import { STALL_HINT_MS } from './useStallHint.ts';
 import type { LessonLevel, LessonStep } from './lesson.ts';
 
 let scheduler: ManualScheduler;
@@ -157,5 +164,62 @@ describe('the undo and redo lesson', () => {
     // The music box's turn: its dot is there to undo again.
     expect(lesson.step()).toBe('2');
     expect(dots()).toBe(full);
+  });
+});
+
+/** A real kit over silent audio, for the two lessons that draw no desktop. */
+function activityKit() {
+  const tally = createTally();
+  const kit = createKit<never>({
+    scope: createScope(scheduler),
+    tally,
+    state: null,
+    reducedMotion: false,
+    pictures: fakeLessonKit(scheduler).kit.pictures,
+    onRoundComplete: () => undefined,
+    onStepSolved: () => undefined,
+    onCheckpoint: () => undefined,
+    onHoldCheckpoint: () => () => undefined,
+    host: {
+      clock: { now: () => 0, monotonic: () => 0 },
+      activityId: 'parts-of-a-computer',
+      audio: {
+        speak: () => Promise.resolve(),
+        speakSequence: () => Promise.resolve(),
+        cancelSpeech: () => undefined,
+        play: () => undefined,
+        startContinuous: () => ({ set: () => undefined, stop: () => undefined }),
+      },
+      onInstruction: () => undefined,
+      onFeedback: () => undefined,
+    },
+  });
+  return { kit, tally };
+}
+
+describe('the lessons without a desktop, left alone', () => {
+  it('lights the part that was asked for', () => {
+    const level = partsLevel(5, 1, 'band-3-5');
+    const { kit, tally } = activityKit();
+    const view = render(<PartsOfAComputerActivity level={level} band='band-3-5' kit={kit} />);
+    act(() => scheduler.advance(STALL_HINT_MS));
+    expect(view.container.querySelector('[data-hint="true"]')?.getAttribute('data-part')).toBe(level.target);
+    expect(tally.hintsUsed).toBe(1);
+  });
+
+  it('lights a password piece, then, once the cards are out, a card and its box', () => {
+    const level = secretsLevel(31, 1, 'band-6-8');
+    const { kit, tally } = activityKit();
+    const view = render(<SecretsStaySecretActivity level={level} band='band-6-8' kit={kit} />);
+    const lit = () => [...view.container.querySelectorAll<HTMLElement>('[data-hint="true"]')];
+    act(() => scheduler.advance(STALL_HINT_MS));
+    expect(lit().map((element) => element.hasAttribute('data-piece'))).toEqual([true]);
+    for (const piece of view.container.querySelectorAll<HTMLElement>('[data-piece]')) fireEvent.click(piece);
+    expect(lit()).toEqual([]);
+    act(() => scheduler.advance(STALL_HINT_MS));
+    const [card, bin] = [lit().find((element) => element.dataset.fact), lit().find((element) => element.dataset.bin)];
+    const fact = FACTS.find((each) => each.id === card?.dataset.fact);
+    expect(bin?.dataset.bin).toBe(fact === undefined ? 'no card' : binOf(fact.id));
+    expect(tally.hintsUsed).toBe(2);
   });
 });

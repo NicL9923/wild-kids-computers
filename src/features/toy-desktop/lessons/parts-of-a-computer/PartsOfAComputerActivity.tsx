@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
+import { useStallHint } from '../harness/useStallHint.ts';
 import { DeskArt, PartArt } from './ComputerArt.tsx';
 import { BOARD, LAYOUT, type PartId, type PartsLevel } from './level.ts';
 import { PART_NAMES, promptFor } from './prompts.ts';
@@ -40,6 +41,12 @@ export default function PartsOfAComputerActivity({ level, kit }: ActivityProps<P
     kit.setInstruction(prompt);
   }, [kit, prompt]);
 
+  useStallHint(kit, found ? null : 'find', () => {
+    if (lit) return;
+    setLit(true);
+    kit.hint(feedback.hereItIs);
+  });
+
   function pick(part: PartId, element: HTMLElement): void {
     if (found) return;
     if (part === level.target) {
@@ -52,7 +59,7 @@ export default function PartsOfAComputerActivity({ level, kit }: ActivityProps<P
     }
     kit.feedback.wrong({ at: element, say: PART_NAMES[part] });
     tries.current += 1;
-    if (tries.current === TRIES_BEFORE_HINT) {
+    if (tries.current === TRIES_BEFORE_HINT && !lit) {
       setLit(true);
       kit.hint();
     }

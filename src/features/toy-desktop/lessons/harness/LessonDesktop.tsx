@@ -9,12 +9,7 @@ import { useDesktop } from '../../desktop/useDesktop.ts';
 import type { DesktopState } from '../../model/state.ts';
 import type { LessonLevel, LessonStep } from './lesson.ts';
 import { startSteps, stepAfter } from './stepWalk.ts';
-
-/**
- * How long a step goes without being finished before the harness points at the next control. It
- * points once per step, so a child who is busy or thinking is never nagged.
- */
-export const STALL_HINT_MS = 20_000;
+import { useStallHint } from './useStallHint.ts';
 
 /** The pause after the last step, so the child sees the window close before the round ends. */
 export const LESSON_DONE_PAUSE_MS = 1200;
@@ -70,19 +65,14 @@ export function LessonDesktop({ level, band, kit, steps, backdrop }: LessonDeskt
   const { listen, replace, current } = desktop;
 
   // A step the child has not finished in a while gets its hint, whatever they tried or did not.
-  useEffect(
-    () =>
-      kit.scope.setTimeout(() => {
-        const now = live.current.steps[step];
-        if (now === undefined || progress.current.hinted) return;
-        const target = now.hint?.(current()) ?? null;
-        if (target === null) return;
-        progress.current = { ...progress.current, hinted: true };
-        setHighlight(target);
-        live.current.kit.hint(feedback.hereItIs);
-      }, STALL_HINT_MS),
-    [step, kit.scope, current],
-  );
+  useStallHint(kit, step < steps.length ? step : null, () => {
+    if (progress.current.hinted) return;
+    const target = steps[step]?.hint?.(current()) ?? null;
+    if (target === null) return;
+    progress.current = { ...progress.current, hinted: true };
+    setHighlight(target);
+    kit.hint(feedback.hereItIs);
+  });
 
   useEffect(
     () =>
