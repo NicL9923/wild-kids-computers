@@ -119,6 +119,11 @@ export function DesktopWindow({ window, layer, focused, area }: DesktopWindowPro
         top: pixels.y,
         width: pixels.width,
         height: pixels.height,
+        // The stylesheet reads these to keep a window big enough for what is in it.
+        '--td-x': `${String(pixels.x)}px`,
+        '--td-y': `${String(pixels.y)}px`,
+        '--td-w': `${String(pixels.width)}px`,
+        '--td-h': `${String(pixels.height)}px`,
         zIndex: layer,
         translate: moving === null ? undefined : `${String(moving.x)}px ${String(moving.y)}px`,
       }}
