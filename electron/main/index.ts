@@ -1,5 +1,15 @@
 import path from 'node:path';
-import { app, dialog, ipcMain, Menu, powerMonitor, protocol, session, type BrowserWindow } from 'electron';
+import {
+  app,
+  dialog,
+  ipcMain,
+  Menu,
+  powerMonitor,
+  protocol,
+  session,
+  type BrowserWindow,
+  type MessageBoxOptions,
+} from 'electron';
 import {
   BRIDGE_METHODS,
   channelFor,
@@ -16,6 +26,7 @@ import { createMainWindow } from './mainWindow.ts';
 import { applyNetworkSwitches, hardenSession, sessionControls } from './networkBlock.ts';
 import { applyPageSwitches } from './pageSwitches.ts';
 import { resolvePicturesDir } from './outputChecks.ts';
+import { createPageRecovery, CRASH_MESSAGE, FROZEN_QUESTION } from './pageRecovery.ts';
 import { exportPicture, printPicture } from './pictureOutput.ts';
 import { osFamily } from './platformInfo.ts';
 import { claimSingleInstance } from './singleInstance.ts';
@@ -91,6 +102,37 @@ app.on('web-contents-created', (_event, contents) => {
 });
 app.on('window-all-closed', () => app.quit());
 
+/** Brings the page back after a crash or a failed load, and offers a way out when it hangs. */
+function watchPage(window: BrowserWindow, control: { isClosing(): boolean; forceClose(): void }): void {
+  // A hidden window cannot carry a sheet, so the message stands on its own until the page shows.
+  const show = (options: MessageBoxOptions) =>
+    window.isVisible() ? dialog.showMessageBox(window, options) : dialog.showMessageBox(options);
+  const recovery = createPageRecovery({
+    reload: () => {
+      if (!window.isDestroyed()) void window.loadURL(startUrl).catch(() => undefined);
+    },
+    explainCrash: async () => {
+      await show(CRASH_MESSAGE);
+    },
+    askToClose: async (signal) => (await show({ ...FROZEN_QUESTION, signal })).response === 1,
+    close: () => control.forceClose(),
+    isClosing: () => control.isClosing(),
+    now: Date.now,
+    setTimeout: (callback, ms) => setTimeout(callback, ms),
+    clearTimeout: (timer) => clearTimeout(timer),
+  });
+  window.webContents.on('render-process-gone', (_event, details) => {
+    console.error(`The page process is gone: ${details.reason}.`);
+    recovery.failed();
+  });
+  window.webContents.on('did-fail-load', (_event, errorCode, _description, _url, isMainFrame) => {
+    // -3 is a load that was replaced or cancelled, not one that failed.
+    if (isMainFrame && errorCode !== -3) recovery.failed();
+  });
+  window.on('unresponsive', () => recovery.frozen());
+  window.on('responsive', () => recovery.answering());
+}
+
 async function start(): Promise<void> {
   await app.whenReady();
   await hardenSession(sessionControls(session.defaultSession), networkPolicy);
@@ -114,16 +156,25 @@ async function start(): Promise<void> {
     ),
   );
   const windowControl = createWindowControl(window, {
+    os,
     notifyCloseRequest: (request) => {
       if (!window.isDestroyed()) window.webContents.send(CLOSE_REQUEST_CHANNEL, request);
     },
     setTimeout: (callback, ms) => setTimeout(callback, ms),
     clearTimeout: (timer) => clearTimeout(timer),
   });
-  // A crashed renderer cannot show the parent gate, and the system must be able to shut down.
-  window.webContents.on('render-process-gone', () => windowControl.forceClose());
+  // Shutting down or signing out: hold the system briefly so unsaved work is saved, with no
+  // parent gate. Linux and macOS tell powerMonitor, Windows asks the window.
+  powerMonitor.on('shutdown', (event?: { preventDefault(): void }) => {
+    event?.preventDefault();
+    windowControl.shutdown();
+  });
+  window.on('query-session-end', (event) => {
+    event.preventDefault();
+    windowControl.shutdown();
+  });
   window.on('session-end', () => windowControl.forceClose());
-  powerMonitor.on('shutdown', () => windowControl.forceClose());
+  watchPage(window, windowControl);
 
   const store = createFileStore(path.join(app.getPath('userData'), 'data'));
   const outputQueue = new KeyedQueue();

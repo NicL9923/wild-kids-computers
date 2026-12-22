@@ -188,6 +188,11 @@ Choices the [product spec](spec.md) left open, with the reason for each. "Human"
 - **The parent corner includes direct picture export and print, and a mute switch.** Because the parent corner is already behind the parent gate, adults can save, print, or batch-save the chosen child's paintings without re-answering the gate, and can toggle mute directly alongside the volume sliders.
 - **The closing screen lets an adult switch player or open the parent corner** without going through the meadow first, and hides "Close the app" in the browser build where closing the tab is up to the browser.
 
+- **macOS kiosk lock is fullscreen plus the close gate (agent, 2026-12-22).** Electron's kiosk mode on macOS also disables Force Quit, the Apple menu, and process switching, which can trap a family.
+- **A system shutdown skips the parent gate (agent, 2026-12-22).** The app holds the shutdown for at most 2 seconds to save. Windows documents do not say whether a held shutdown resumes on its own after the app quits, so this needs one check on a real Windows machine.
+- **A dead page is reloaded once, not quit (agent, 2026-12-22).** A second failure within a minute explains and closes, so a crash loop cannot trap anyone. A frozen page is offered a way out after 10 seconds, kiosk lock or not.
+- **The window keeps no history (agent, 2026-12-22).** Back from a mouse button or key would reopen a screen the child had left, and no guard sees history moves.
+
 ### Linux packages and release
 
 Facts checked 2026-11-14 against Omarchy v4.5.0, Electron 45.3.2, electron-builder 26.18.0, and Playwright 1.65.1.
