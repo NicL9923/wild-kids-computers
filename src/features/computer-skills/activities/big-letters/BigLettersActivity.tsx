@@ -8,6 +8,7 @@ import { readBoardLayout } from '../../shared/boardLayout.ts';
 import { useInstruction } from '../../shared/instruction.ts';
 import type { KeyMark } from '../../shared/KeyboardPicture.tsx';
 import { US_LAYOUT } from '../../shared/layouts.ts';
+import { screenKeysType } from '../../shared/ScreenKeyboard.tsx';
 import { useTyping, type Stroke } from '../../shared/stroke.ts';
 import './bigLetters.css';
 import { judge } from './judge.ts';
@@ -62,10 +63,10 @@ export default function BigLettersActivity({ level, kit }: ActivityProps<ShiftLe
   /** Where the next character is typed on the keyboard in front of the child. */
   const spot = want === undefined ? null : face.layout.placeOf(want.char);
   const needsShift = spot?.shift ?? want?.shift === true;
-  /** The number row is on the screen keyboard only for a round that types from it. */
-  const digits = level.items.some((each) =>
-    each.chars.some((char) => face.layout.placeOf(char.char)?.code.startsWith('Digit') === true),
-  );
+  /** The screen keyboard has the full keys only for a round the typing keys cannot type. */
+  const keySet = level.items.every((each) => each.chars.every((char) => screenKeysType('typing', char.char)))
+    ? 'typing'
+    : 'full';
 
   // Each item is named as it comes up. Shift is asked for only where this keyboard needs it.
   const first = item.chars[0];
@@ -197,7 +198,7 @@ export default function BigLettersActivity({ level, kit }: ActivityProps<ShiftLe
       <ActivityKeyboard
         className='big-keyboard'
         face={face}
-        keys={digits ? 'full' : 'typing'}
+        keys={keySet}
         label={t(emojiNames.keyboard)}
         kit={kit}
         onStroke={onStroke}

@@ -104,6 +104,12 @@ export default function ShareItOutActivity({ level, kit }: ActivityProps<ShareLe
             <span>{t(numberHandle(groups))}</span>
             <span>{t(math.equals)}</span>
             <Blank value={answer} filled={round.answered} />
+            {left > 0 && (
+              <span className='share-rest'>
+                <Blank value={left} filled={round.answered} />
+                <span className='share-rest-words'>{t(strings.leftOver)}</span>
+              </span>
+            )}
           </p>
         )}
         {showThings && (

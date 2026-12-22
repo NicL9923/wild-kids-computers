@@ -5,7 +5,7 @@ import { numberHandle } from '../../../../core/strings/shared/index.ts';
 import { strings as math } from '../../math/strings.ts';
 import './bigSums.css';
 import type { SumLevel } from './level.ts';
-import { COLUMN_NAMES, question, sentence } from './speech.ts';
+import { COLUMN_NAMES, expression, question } from './speech.ts';
 import { strings } from './strings.ts';
 import { useColumns } from './useColumns.ts';
 
@@ -89,7 +89,7 @@ export default function BigSumsActivity({ level, kit }: ActivityProps<SumLevel>)
           );
         })}
       </div>
-      <span className='wk-visually-hidden'>{sentence(level).slice(0, -1).map(t).join(' ')}</span>
+      <span className='wk-visually-hidden'>{expression(level).map(t).join(' ')}</span>
       <fieldset className='bs-keys' aria-label={t(strings.digits)}>
         {DIGITS.map((key) => {
           const answer = columns[place]?.digit === key;

@@ -28,22 +28,36 @@ describe('drawRound', () => {
 
   it('brings a wanted question back', () => {
     for (let round = 0; round < 20; round += 1) {
-      expect(drawRound({ ...base, round, generate: questions(50), wanted: 'q17' }).key).toBe('q17');
+      const drawn = drawRound({ ...base, round, generate: questions(50), wanted: ['q17'] });
+      expect([drawn.key, drawn.unreached]).toEqual(['q17', []]);
+    }
+  });
+
+  it('brings back the most wanted question the level can ask, and names those it cannot', () => {
+    const drawn = drawRound({ ...base, round: 4, generate: questions(5), wanted: ['q77', 'q3', 'q88'] });
+    expect([drawn.key, drawn.unreached]).toEqual(['q3', ['q77']]);
+  });
+
+  it('brings back the first of two it can ask, whichever seed comes first', () => {
+    for (let round = 0; round < 20; round += 1) {
+      expect(drawRound({ ...base, round, generate: questions(5), wanted: ['q4', 'q0'] }).key).toBe('q4');
     }
   });
 
   it('asks something else when the level cannot ask the wanted question', () => {
-    const drawn = drawRound({ ...base, round: 4, generate: questions(5), wanted: 'q77' });
-    expect(drawn.level.seed).toBe(roundSeed(9, 4));
+    const drawn = drawRound({ ...base, round: 4, generate: questions(5), wanted: ['q77'] });
+    expect([drawn.level.seed, drawn.unreached]).toEqual([roundSeed(9, 4), ['q77']]);
   });
 
   it('does not bring the wanted question straight back', () => {
-    const drawn = drawRound({ ...base, round: 1, generate: questions(5), previous: 'q2', wanted: 'q2' });
+    const drawn = drawRound({ ...base, round: 1, generate: questions(5), previous: 'q2', wanted: ['q2'] });
     expect(drawn.key).not.toBe('q2');
+    // Not searched for, so not out of reach.
+    expect(drawn.unreached).toEqual([]);
   });
 
   it('gives the same round for the same options', () => {
-    const options = { ...base, round: 2, generate: questions(30), wanted: 'q4', previous: 'q1' };
+    const options = { ...base, round: 2, generate: questions(30), wanted: ['q4'], previous: 'q1' };
     expect(drawRound(options)).toEqual(drawRound(options));
   });
 });

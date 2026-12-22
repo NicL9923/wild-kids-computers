@@ -42,7 +42,7 @@ import {
   type RoundResult,
 } from './kit.ts';
 import { drawRound, questionOf } from '../core/activityKit/roundDraw.ts';
-import { reviewAfter, startReview, wantedKey, type ReviewQueue } from '../core/activityKit/review.ts';
+import { reviewAfter, startReview, wantedKeys, type ReviewQueue } from '../core/activityKit/review.ts';
 import { kitScheduler } from './kitTime.ts';
 import { CLOSING_PATH } from '../app/paths.ts';
 import { AREA_PATH } from './paths.ts';
@@ -627,7 +627,7 @@ function RoundsRun({
     review: startReview(definition.review === true ? (progress.progressOf(definition.id)?.missed ?? []) : []),
   }));
 
-  const { level, key } = useMemo(
+  const { level, key, unreached } = useMemo(
     () =>
       drawRound({
         sessionSeed,
@@ -635,7 +635,7 @@ function RoundsRun({
         generate: (seed) => definition.generateLevel(seed, phase.difficulty, band),
         keyOf: (each) => questionOf(definition, each),
         previous: phase.previous,
-        wanted: wantedKey(phase.review, phase.round),
+        wanted: wantedKeys(phase.review, phase.round, phase.difficulty),
       }),
     [definition, sessionSeed, phase.round, phase.difficulty, phase.previous, phase.review, band],
   );
@@ -656,6 +656,8 @@ function RoundsRun({
             key,
             round: phase.round,
             clean: outcome.mistakes === 0 && outcome.hintsUsed === 0,
+            difficulty: played,
+            unreached,
           })
         : null;
     progress.recordRound(definition.id, { ...outcome, level: played }, next, reviewed?.missed);

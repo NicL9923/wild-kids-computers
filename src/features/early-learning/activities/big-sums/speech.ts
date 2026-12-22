@@ -20,9 +20,14 @@ export function question({ operation, top, bottom }: SumLevel): SpokenHandle[] {
   return [...asked, strings.startOnes];
 }
 
-export function sentence({ operation, top, bottom, answer }: SumLevel): SpokenHandle[] {
+/** The sum up to its equals sign, with no part of the answer. */
+export function expression({ operation, top, bottom }: SumLevel): SpokenHandle[] {
   const sign = operation === 'add' ? math.plus : math.minus;
-  return [...sayNumber(top), sign, ...sayNumber(bottom), math.equals, ...sayNumber(answer)];
+  return [...sayNumber(top), sign, ...sayNumber(bottom), math.equals];
+}
+
+export function sentence(level: SumLevel): SpokenHandle[] {
+  return [...expression(level), ...sayNumber(level.answer)];
 }
 
 export const COLUMN_NAMES = [strings.ones, strings.tens, strings.hundreds] as const;

@@ -539,6 +539,12 @@ describe('the questions of a visit', () => {
     expect(missedOf(h)).toEqual([]);
   });
 
+  it('brings a later saved question back when the one before it cannot be asked here', async () => {
+    await run(reviewing, { missed: ['a question from another level', 'question 7'] });
+    for (let round = 0; round < 4; round += 1) await finishRound();
+    expect(await asked()).toBe('question 7');
+  });
+
   it('saves nothing for an activity that does not review', async () => {
     const h = await run(rounds);
     await level();

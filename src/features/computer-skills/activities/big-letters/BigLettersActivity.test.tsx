@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { pressBeforeRender, type KeyPress } from '../../../../activityShell/testing/keys.ts';
@@ -8,7 +8,15 @@ import { resetInputKind } from '../../shared/inputKind.ts';
 import { isLetter } from '../../shared/keyboardLayout.ts';
 import { pointerIsCoarse } from '../../shared/testing/inputKind.ts';
 import BigLettersActivity from './BigLettersActivity.tsx';
-import { generateLevel, NEXT_ITEM_MS, type ShiftLevel, type TypedChar } from './level.ts';
+import {
+  generateLevel,
+  MAX_SHIFT_DIFFICULTY,
+  NEXT_ITEM_MS,
+  PUNCTUATION_SIGNS,
+  type ShiftItem,
+  type ShiftLevel,
+  type TypedChar,
+} from './level.ts';
 import { charSpeech } from './speech.ts';
 import { strings } from './strings.ts';
 
@@ -68,10 +76,43 @@ describe('big letters when keys come faster than the screen draws', () => {
   });
 });
 
+/** Every item some round asks, at every difficulty. */
+function everyItem(): ShiftItem[] {
+  const items = new Map<string, ShiftItem>();
+  for (let difficulty = 1; difficulty <= MAX_SHIFT_DIFFICULTY; difficulty += 1) {
+    for (let seed = 0; seed < 1000; seed += 1) {
+      for (const item of generateLevel(seed, difficulty, 'band-6-8').items) items.set(item.text, item);
+    }
+  }
+  return [...items.values()];
+}
+
 describe('big letters on the screen keyboard', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     resetInputKind();
+  });
+
+  it('types every item a round can ask, on the keys it shows', () => {
+    pointerIsCoarse();
+    const items = everyItem();
+    const texts = items.map((item) => item.text);
+    expect(texts).toEqual(expect.arrayContaining(Object.keys(PUNCTUATION_SIGNS)));
+    const stuck: string[] = [];
+    for (const item of items) {
+      // A round of this item alone, so no other item can bring out the keys it needs.
+      const { stage, calls } = show({ items: [item], help: 'none' });
+      for (const char of item.chars) {
+        const key = stage.querySelector(`.screen-key[data-key="${char.code}"]`);
+        const shift = stage.querySelector('.screen-key[data-key="ShiftLeft"]');
+        if (key === null || shift === null) break;
+        if (char.shift) fireEvent.click(shift);
+        fireEvent.click(key);
+      }
+      if (calls('correct').length !== 1) stuck.push(item.text);
+      cleanup();
+    }
+    expect(stuck).toEqual([]);
   });
 
   it.each([

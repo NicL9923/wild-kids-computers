@@ -242,3 +242,24 @@ describe('with a finger on a tablet', () => {
     expect(calls('hint')).toEqual([{ call: 'hint', say: strings.holdShiftTouch.id }]);
   });
 });
+
+describe('a keyboard that prints a sign on a key of its own', () => {
+  /** The lesson that teaches the slash. */
+  const SLASH_LESSON = LESSONS.findIndex((lesson) => lesson.id === 'z-and-slash');
+
+  it.each(['IntlRo', 'IntlYen', 'IntlUnheardOf'])('keeps the lesson going with the slash on %s', (code) => {
+    const shown = show(SLASH_LESSON);
+    const line = Array.from(shown.line());
+    const slash = line.indexOf('/');
+    const own: KeyPress = { key: '/', code, shiftKey: false };
+    // A press shows the app where this keyboard has the slash.
+    pressBeforeRender([own]);
+    pressBeforeRender(line.slice(0, slash).map(pressFor));
+    expect(shown.stage.dataset.typed).toBe(String(slash));
+    // Two other keys ask for the finger's name.
+    pressBeforeRender([pressFor('q'), pressFor('q')]);
+    expect(shown.calls('hint')).toEqual([{ call: 'hint', say: FINGER_NAMES['right-little'].id }]);
+    pressBeforeRender([own]);
+    expect(shown.stage.dataset.typed).toBe(String(slash + 1));
+  });
+});

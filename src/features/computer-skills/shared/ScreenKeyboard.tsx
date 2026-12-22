@@ -119,6 +119,14 @@ function keyOf(code: string, shift: boolean): string {
   return (shift ? US_LAYOUT.shiftedOf(code) : US_LAYOUT.faceOf(code)) ?? code;
 }
 
+/** True when the screen keys of a set can type the character: its key, and Shift if it needs one. */
+export function screenKeysType(set: ScreenKeySet, char: string): boolean {
+  const place = US_LAYOUT.placeOf(char);
+  if (place === null) return false;
+  const codes = SETS[set].flatMap(({ slots }) => slots.flatMap((slot) => (typeof slot === 'number' ? [] : [slot[0]])));
+  return codes.includes(place.code) && (!place.shift || codes.some((code) => modifierOf(code) === 'shift'));
+}
+
 export interface ScreenKeyboardProps {
   readonly keys: ScreenKeySet;
   /** True for Apple's key names and Command. */

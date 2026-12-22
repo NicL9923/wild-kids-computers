@@ -1,9 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_MISSED, REVIEW_GAP, reviewAfter, startReview, wantedKey, type ReviewQueue } from './review.ts';
+import { MAX_MISSED, REVIEW_GAP, reviewAfter, startReview, wantedKeys, type ReviewQueue } from './review.ts';
+
+const DIFFICULTY = 3;
+/** The question to bring back first in a round, or null. */
+const wantedKey = (queue: ReviewQueue, round: number, difficulty = DIFFICULTY) =>
+  wantedKeys(queue, round, difficulty)[0] ?? null;
 
 /** Plays one round: what was asked and whether it was clean. */
-function play(state: { queue: ReviewQueue; missed: readonly string[] }, key: string, round: number, clean: boolean) {
-  return reviewAfter(state.queue, state.missed, { key, round, clean });
+function play(
+  state: { queue: ReviewQueue; missed: readonly string[] },
+  key: string,
+  round: number,
+  clean: boolean,
+  unreached: readonly string[] = [],
+) {
+  return reviewAfter(state.queue, state.missed, { key, round, clean, difficulty: DIFFICULTY, unreached });
 }
 
 const start = (saved: readonly string[]) => ({ queue: startReview(saved), missed: saved });
@@ -47,6 +58,16 @@ describe('review of missed questions', () => {
     expect(state.missed).toEqual(['b']);
     expect(wantedKey(state.queue, 1)).toBeNull();
     expect(wantedKey(state.queue, 1 + REVIEW_GAP)).toBe('b');
+  });
+
+  it('waits with a question this difficulty cannot ask, and brings it back at another', () => {
+    const state = play(start(['b']), 'c', 1, true, ['b']);
+    expect(wantedKey(state.queue, 2)).toBeNull();
+    expect(wantedKey(state.queue, 2, DIFFICULTY - 1)).toBe('b');
+    expect(state.missed).toEqual(['b']);
+    // It stays out of reach through later rounds, clean or not.
+    const later = play(play(state, 'd', 2, false), 'e', 3, true);
+    expect(wantedKeys(later.queue, 100, DIFFICULTY)).toEqual(['d']);
   });
 
   it('keeps only the newest misses', () => {

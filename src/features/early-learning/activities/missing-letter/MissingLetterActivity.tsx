@@ -3,11 +3,11 @@ import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts';
-import { letterSound } from '../../reading/alphabet.ts';
+import { letterName, letterSound } from '../../reading/alphabet.ts';
 import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
 import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import { useRoundInstruction } from '../../reading/useRoundInstruction.ts';
-import type { MissingLetterLevel } from './level.ts';
+import { digraphIndices, type MissingLetterLevel } from './level.ts';
 import { strings } from './strings.ts';
 import '../../reading/reading.css';
 
@@ -19,14 +19,16 @@ import '../../reading/reading.css';
 export default function MissingLetterActivity({ level, kit }: ActivityProps<MissingLetterLevel>) {
   const word = emojiNames[level.word];
   const { answer } = level;
+  // Sounded out one at a time, the letters of sh, ch, th, or ck would say the wrong word.
+  const spell = digraphIndices(level.letters).size > 0 ? letterName : letterSound;
   useRoundInstruction(kit, [strings.instruction, word], [strings.instruction]);
   const round = useChoiceRound(kit, {
     choices: level.choices.length,
     answer,
     onRight: [letterSound(answer), word],
     onWrong: (letter) => [letterSound(letter)],
-    // Sounds the word out letter by letter, then says it whole.
-    explain: [...level.letters.map((letter) => [letterSound(letter)]), [word]],
+    // Goes through the word letter by letter, then says it whole.
+    explain: [...level.letters.map((letter) => [spell(letter)]), [word]],
   });
 
   return (

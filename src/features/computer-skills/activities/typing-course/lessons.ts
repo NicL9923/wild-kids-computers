@@ -198,23 +198,25 @@ const FINGER_PLACES: readonly (readonly [finger: Finger, codes: string])[] = [
   ['right-pointer', 'Digit6 Digit7 KeyY KeyU KeyH KeyJ KeyN KeyM'],
   ['right-middle', 'Digit8 KeyI KeyK Comma'],
   ['right-ring', 'Digit9 KeyO KeyL Period'],
-  ['right-little', 'Digit0 Minus Equal KeyP BracketLeft BracketRight Semicolon Quote Backslash Slash'],
+  ['right-little', 'Digit0 Minus Equal KeyP BracketLeft BracketRight Semicolon Quote Backslash Slash IntlRo IntlYen'],
   ['thumb', 'Space'],
 ];
 
-/** The finger for the key in a place. */
-export function fingerAt(code: string): Finger {
-  const found = FINGER_PLACES.find(([, codes]) => codes.split(' ').includes(code));
-  if (found === undefined) throw new RangeError(`The typing course has no finger for the key "${code}".`);
-  return found[0];
-}
+const fingerOnKey = (code: string): Finger | undefined =>
+  FINGER_PLACES.find(([, codes]) => codes.split(' ').includes(code))?.[0];
 
-/** The finger for a character on a US keyboard. A capital uses its letter's finger. */
-export function fingerFor(char: string): Finger {
+/**
+ * The finger for a character: that of `code`, the key the child's keyboard types it on. With no
+ * such key, or one with no usual finger, the finger of its place on a US keyboard. A capital uses
+ * its letter's finger.
+ */
+export function fingerFor(char: string, code?: string): Finger {
   if (char !== ' ' && !/^[a-z;,./]$/i.test(char)) {
     throw new RangeError(`The typing course has no finger for "${char}".`);
   }
-  return fingerAt(codeFor(char));
+  const finger = (code === undefined ? undefined : fingerOnKey(code)) ?? fingerOnKey(codeFor(char));
+  if (finger === undefined) throw new RangeError(`The typing course has no finger for the key of "${char}".`);
+  return finger;
 }
 
 /** The Shift for a key: the one on the other hand. */
