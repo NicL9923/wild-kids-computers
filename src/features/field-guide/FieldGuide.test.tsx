@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ParentGateProvider } from '../../app/parent-gate/ParentGate.tsx';
 import { SessionProvider } from '../../app/session/SessionProvider.tsx';
 import { quitWork } from '../../app/kiosk/quitWork.ts';
+import { systemScheduler } from '../../core/activityKit/scheduler.ts';
 import { platformFor } from '../../platform/testing/appVisibility.ts';
 import { createSessionStore } from '../../app/session/sessionStore.ts';
 import { createFakeBridge } from '../../app/session/testing/fakeBridge.ts';
@@ -378,7 +379,8 @@ describe('a line still following the pointer', () => {
     platform.hide();
     platform.pageHide();
     await screen.findByRole('alert');
-    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    // Real time for a second try to start, which is what must not happen.
+    await act(() => new Promise<void>((resolve) => systemScheduler().setTimeout(resolve, 50)));
     expect(save).toHaveBeenCalledOnce();
     expect(speak.mock.calls.filter(([handle]) => handle === studio.pictureNotSaved)).toHaveLength(1);
   });

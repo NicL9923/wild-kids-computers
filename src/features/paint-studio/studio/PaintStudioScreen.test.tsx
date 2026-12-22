@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HOME_PATH } from '../../../app/paths.ts';
 import { quitWork } from '../../../app/kiosk/quitWork.ts';
+import { systemScheduler } from '../../../core/activityKit/scheduler.ts';
 import { platformFor } from '../../../platform/testing/appVisibility.ts';
 import { renderShell, savedProfiles, type ShellHarness } from '../../../app/testing/shellHarness.tsx';
 import { strings as shellStrings } from '../../../app/shell/strings.ts';
@@ -912,7 +913,8 @@ describe('undo, redo, start over, and leaving', { timeout: 20_000 }, () => {
     device.hide();
     device.pageHide();
     await screen.findByText(strings.pictureNotSaved.text);
-    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    // Real time for a second try to start, which is what must not happen.
+    await act(() => new Promise<void>((resolve) => systemScheduler().setTimeout(resolve, 50)));
     expect(save).toHaveBeenCalledOnce();
     expect(shell.spoken().filter((id) => id === strings.pictureNotSaved.id)).toHaveLength(1);
   });

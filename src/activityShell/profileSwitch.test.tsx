@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { quitWork } from '../app/kiosk/quitWork.ts';
 import { json, renderShell, savedProfiles } from '../app/testing/shellHarness.tsx';
 import { documentNames } from '../core/platform/names.ts';
@@ -18,6 +19,9 @@ const owl = { id: 'owl-kid', avatarId: 'owl', colorId: 'leaf', band: 'band-6-8' 
 const ACTIVITY = 'toy-desktop-free-play';
 const desktopOf = (id: string) => documentNames.activity(id, ACTIVITY);
 const saved = (text: string) => json({ version: 1, state: buildDesktop({ windows: [{ app: 'notepad', text }] }) });
+const savedDocument = z.object({ state: desktopStateSchema });
+/** The notepad on screen, with either child's words. */
+const textarea = () => screen.getByDisplayValue(/^(fox|owl)/);
 
 beforeAll(async () => {
   await import('../features/toy-desktop/activities/toy-desktop-free-play/ToyDesktopFreePlayActivity.tsx');
@@ -47,15 +51,13 @@ async function foxTyping() {
       [desktopOf(owl.id)]: saved('owl'),
     },
   });
-  const textarea = () => screen.getByDisplayValue(/^(fox|owl)/);
   await waitFor(textarea);
   fireEvent.keyDown(textarea(), { key: 'A' });
   expect(quitWork.pending()).toBe(true);
   const noteOf = (id: string) => {
     const text = shell.fake.documents.get(desktopOf(id));
     if (text === undefined) return null;
-    const { state } = JSON.parse(text) as { state: unknown };
-    const app = desktopStateSchema.parse(state).windows[0]?.app;
+    const app = savedDocument.parse(JSON.parse(text)).state.windows[0]?.app;
     return app?.kind === 'notepad' ? app.editor.text : null;
   };
   return { ...shell, noteOf };

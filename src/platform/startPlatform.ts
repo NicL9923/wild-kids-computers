@@ -1,7 +1,8 @@
+import type { SessionStatus } from '../app/session/sessionStore.ts';
 import type { DocumentStore } from '../core/platform/bridge.ts';
 import { documentNames } from '../core/platform/names.ts';
 import { parseDocument } from '../core/storage/document.ts';
-import { appDocument } from '../core/storage/schemas.ts';
+import { appDocument, type AppDocument } from '../core/storage/schemas.ts';
 import { playThroughSilentSwitch } from './audioSession.ts';
 import type { DeviceTraitsStore } from './deviceTraits.ts';
 import { findIosHost } from './iosHost.ts';
@@ -12,6 +13,8 @@ import './touch.css';
 interface PlatformSession {
   updateApp(update: { parentPin: null }): void;
   flush(): Promise<void>;
+  subscribe(listener: () => void): () => void;
+  getSnapshot(): { readonly status: SessionStatus; readonly app: Pick<AppDocument, 'parentPin'> };
 }
 
 /** What startup needs of the unsaved work screens hold, such as a picture. */
@@ -25,6 +28,29 @@ async function pinRemoved(documents: Pick<DocumentStore, 'read'>): Promise<boole
   if (text === null) return true;
   const saved = parseDocument(text, appDocument);
   return saved.ok && saved.value.parentPin === null;
+}
+
+/**
+ * Resolves once there is nothing left of the parent PIN a reset removed: it is gone from disk,
+ * however many tries the write takes, or a parent has set a new one, which the old request must
+ * never touch.
+ */
+function oldPinGone(session: PlatformSession, documents: Pick<DocumentStore, 'read'>): Promise<void> {
+  return new Promise((resolve) => {
+    const look = async () => {
+      try {
+        if (session.getSnapshot().app.parentPin === null && !(await pinRemoved(documents))) return;
+      } catch {
+        return; // The next change of the session looks again.
+      }
+      stop();
+      resolve();
+    };
+    // A write that lands after failing changes the session, and so does a new PIN.
+    const stop = session.subscribe(() => void look());
+    // A flush also ends when a write failed, so the disk says whether the PIN is gone.
+    void session.flush().then(look);
+  });
 }
 
 /**
@@ -61,18 +87,44 @@ export function startPlatform(
   const stopFitting = traits.get().device === 'desktop' ? undefined : keepViewportFitted(page);
 
   const host = findIosHost(page);
+  // The request is carried out but its switch is still on. From then on it is only turned off:
+  // carrying it out again could take a PIN set since.
+  let carriedOut = false;
   const resetPinIfAsked = async () => {
+    if (host === null) return;
     try {
-      if (host === null || !(await host.pinResetAsked())) return;
-      session.updateApp({ parentPin: null });
-      // A flush also ends when a write failed, so the disk says whether the PIN is gone.
-      await session.flush();
-      if (await pinRemoved(documents)) await host.finishPinReset();
+      if (!(await host.pinResetAsked())) {
+        carriedOut = false;
+        return;
+      }
+      if (!carriedOut) {
+        session.updateApp({ parentPin: null });
+        await oldPinGone(session, documents);
+        carriedOut = true;
+      }
+      await host.finishPinReset();
+      carriedOut = false;
     } catch {
-      // The switch stays on in Settings, so the next start asks again.
+      // The switch stays on in Settings, so coming back to the app asks again.
     }
   };
-  void resetPinIfAsked();
+  // Asking waits for the app document to be open. A change queued before then would apply even
+  // after the adult had turned the switch back off.
+  let lookWanted = false;
+  // One look at a time, so two never carry out the same request.
+  let looked = Promise.resolve();
+  const lookWhenOpen = () => {
+    const { status } = session.getSnapshot();
+    if (!lookWanted || status === 'loading' || status === 'unavailable') return;
+    lookWanted = false;
+    looked = looked.then(resetPinIfAsked);
+  };
+  const lookForPinReset = () => {
+    lookWanted = true;
+    lookWhenOpen();
+  };
+  const stopWaiting = session.subscribe(lookWhenOpen);
+  lookForPinReset();
 
   const save = async () => {
     await work.finish();
@@ -92,7 +144,7 @@ export function startPlatform(
   const onVisibility = () => {
     if (document.visibilityState === 'hidden') return leave();
     comeBack();
-    void resetPinIfAsked();
+    lookForPinReset();
   };
   document.addEventListener('visibilitychange', onVisibility);
   page.addEventListener('pagehide', leave);
@@ -101,6 +153,7 @@ export function startPlatform(
   return () => {
     stopMarking();
     stopFitting?.();
+    stopWaiting();
     document.removeEventListener('visibilitychange', onVisibility);
     page.removeEventListener('pagehide', leave);
     page.removeEventListener('pageshow', comeBack);
