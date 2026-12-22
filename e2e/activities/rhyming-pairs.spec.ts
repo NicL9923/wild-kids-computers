@@ -15,6 +15,7 @@ import {
   forEachBand,
   openActivity,
   saveBandScreenshot,
+  secondLevel,
   spokenIds,
 } from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -86,7 +87,7 @@ forEachBand(activity.bands, (band) => {
       await expect(card(page, b.word)).toHaveAttribute('data-matched', 'true');
     }
     await expect(page.locator('[data-card][data-matched="true"]')).toHaveCount(level.cards.length);
-    await expectBoardShows(page, generateLevel(roundSeed(SEED, 1), min, band));
+    await expectBoardShows(page, secondLevel(activity, SEED, min, band));
   });
 
   test('can be played with the keyboard alone', async () => {

@@ -5,7 +5,7 @@ import { t } from '../../../../core/strings/defineStrings.ts';
 import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts';
 import { feedback, numberHandle } from '../../../../core/strings/shared/index.ts';
 import { CheckMark } from '../../reading/CheckMark.tsx';
-import { ANSWER_PAUSE_MS, HINT_AFTER_TRIES } from '../../reading/useChoiceRound.ts';
+import { ANSWER_PAUSE_MS, TRIES_BEFORE_HINT } from '../../choice/rules.ts';
 import type { MemoryCard, MemoryPairsLevel } from './level.ts';
 import { strings } from './strings.ts';
 import './memoryPairs.css';
@@ -37,7 +37,7 @@ export default function MemoryPairsActivity({ level, kit }: ActivityProps<Memory
   const single = up.length === 1 ? byId.get(up[0] ?? '') : undefined;
   const singlePartner = single === undefined ? undefined : partnerOf(single);
   const hintCard =
-    misses >= HINT_AFTER_TRIES && singlePartner !== undefined && seen.has(singlePartner.id) ? singlePartner.id : null;
+    misses >= TRIES_BEFORE_HINT && singlePartner !== undefined && seen.has(singlePartner.id) ? singlePartner.id : null;
 
   function turn(card: MemoryCard, element: HTMLElement): void {
     if (done || matched.has(card.id) || up.includes(card.id)) return;
@@ -55,7 +55,7 @@ export default function MemoryPairsActivity({ level, kit }: ActivityProps<Memory
     if (first === undefined) {
       setUp([card.id]);
       const partner = partnerOf(card);
-      if (misses >= HINT_AFTER_TRIES && partner !== undefined && seen.has(partner.id) && hinted.current !== card.id) {
+      if (misses >= TRIES_BEFORE_HINT && partner !== undefined && seen.has(partner.id) && hinted.current !== card.id) {
         hinted.current = card.id;
         kit.hint();
       }

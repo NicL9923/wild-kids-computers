@@ -1,12 +1,21 @@
 /*
  * Toys in a row on top, boxes in a row below, and the pattern switch alone in the bottom right
- * corner, far from the shell's controls. Toys and boxes grow with the window, never below the
- * band's large target.
+ * corner, far from the shell's controls. Toys and boxes grow with the window and shrink as far as
+ * it takes to keep each kind in one row. The boxes also leave the switch its corner.
  */
 
 .cm-stage {
-  --cm-toy: max(var(--wk-target-large), min(24vh, 14vw));
-  --cm-box: max(calc(var(--wk-target-large) * 1.2), min(30vh, 17vw));
+  --cm-box-gap: calc(var(--wk-space-container) * 1.5);
+  --cm-switch: calc(var(--wk-target-min) + var(--wk-space-item));
+  --cm-toy: min(
+    max(var(--wk-target-large), min(24vh, 14vw)),
+    calc((100cqw - (var(--cm-toys) - 1) * var(--wk-space-container)) / var(--cm-toys))
+  );
+  --cm-box: min(
+    max(var(--wk-target-large) * 1.2, min(30vh, 17vw)),
+    calc((100cqw - 2 * var(--cm-switch) - (var(--cm-boxes) - 1) * var(--cm-box-gap)) / var(--cm-boxes))
+  );
+  container-type: size;
   position: absolute;
   inset: 0;
   display: grid;
@@ -36,7 +45,7 @@
 
 .cm-boxes {
   align-items: end;
-  gap: calc(var(--wk-space-container) * 1.5);
+  gap: var(--cm-box-gap);
 }
 
 .cm-toy,

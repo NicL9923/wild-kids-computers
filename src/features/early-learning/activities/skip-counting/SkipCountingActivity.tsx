@@ -5,9 +5,10 @@ import { t } from '../../../../core/strings/defineStrings.ts';
 import { numberHandle } from '../../../../core/strings/shared/index.ts';
 import '../../math/math.css';
 import { Blank } from '../../math/Blank.tsx';
-import { NumberChoices } from '../../math/NumberChoices.tsx';
+import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
+import { numberItems } from '../../math/numberItems.ts';
 import { strings as math } from '../../math/strings.ts';
-import { useChoiceRound } from '../../math/useChoiceRound.ts';
+import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import type { SkipLevel, Step } from './level.ts';
 import './skipCounting.css';
 import { strings } from './strings.ts';
@@ -26,9 +27,11 @@ const COUNT_BY: Readonly<Record<Step, SpokenHandle>> = {
 export default function SkipCountingActivity({ level, kit }: ActivityProps<SkipLevel>) {
   const handles = level.numbers.map(numberHandle);
   const round = useChoiceRound(kit, {
+    choices: level.choices.length,
     answer: level.answer,
-    sayCorrect: handles,
-    onWrong: (choice) => [numberHandle(choice)],
+    onRight: handles,
+    // The count again, stone by stone, up to the missing one.
+    explain: handles.slice(0, level.blank + 1).map((handle) => [handle]),
   });
 
   useEffect(() => {
@@ -57,10 +60,14 @@ export default function SkipCountingActivity({ level, kit }: ActivityProps<SkipL
           {level.numbers.map((value, index) => {
             const isBlank = index === level.blank;
             return (
-              <li key={index} className='skip-slot' data-stone={index}>
+              <li key={index} className='skip-slot' data-stone={index} data-lit={round.explaining === index}>
                 {level.hops && index > 0 && hop}
                 {isBlank ? (
-                  <Blank className='skip-stone' value={value} filled={round.answered} />
+                  <Blank
+                    className='skip-stone'
+                    value={value}
+                    filled={round.answered || round.explaining === level.blank}
+                  />
                 ) : (
                   <span className='skip-stone'>{t(numberHandle(value))}</span>
                 )}
@@ -69,7 +76,7 @@ export default function SkipCountingActivity({ level, kit }: ActivityProps<SkipL
           })}
         </ol>
       </div>
-      <NumberChoices choices={level.choices} round={round} kit={kit} />
+      <ChoiceRow kind='number' label={t(math.numbers)} items={numberItems(level.choices)} round={round} kit={kit} />
     </div>
   );
 }

@@ -1,12 +1,14 @@
+import { countingUp, numberSteps } from '../../choice/explain.ts';
 import { useEffect, useState } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { numberHandle } from '../../../../core/strings/shared/index.ts';
 import '../../math/math.css';
 import { Blank } from '../../math/Blank.tsx';
-import { NumberChoices } from '../../math/NumberChoices.tsx';
+import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
+import { numberItems } from '../../math/numberItems.ts';
 import { strings as math } from '../../math/strings.ts';
-import { useChoiceRound } from '../../math/useChoiceRound.ts';
+import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import type { TenLevel } from './level.ts';
 import './makeTen.css';
 import { strings } from './strings.ts';
@@ -18,16 +20,18 @@ import { strings } from './strings.ts';
  */
 export default function MakeTenActivity({ level, kit }: ActivityProps<TenLevel>) {
   const [added, setAdded] = useState<readonly number[]>([]);
+  const counts = countingUp(level.answer);
   const round = useChoiceRound(kit, {
+    choices: level.choices.length,
     answer: level.answer,
-    sayCorrect: [
+    onRight: [
       numberHandle(level.filled),
       math.plus,
       numberHandle(level.answer),
       math.equals,
       numberHandle(level.whole),
     ],
-    onWrong: (choice) => [numberHandle(choice)],
+    explain: numberSteps(counts),
   });
 
   // The shell asks about ten as the round starts; a five frame asks about five instead.
@@ -35,6 +39,10 @@ export default function MakeTenActivity({ level, kit }: ActivityProps<TenLevel>)
     if (level.whole === 10) return;
     kit.setInstruction(strings.five);
   }, [kit, level.whole]);
+
+  // The empty spaces the explanation has counted so far, which fill the ten.
+  const empty = level.spaces.flatMap((full, index) => (full ? [] : [index]));
+  const lit = new Set(empty.slice(0, round.explaining === null ? 0 : (counts[round.explaining] ?? 0)));
 
   function toggle(index: number): void {
     if (round.answered) return;
@@ -66,7 +74,7 @@ export default function MakeTenActivity({ level, kit }: ActivityProps<TenLevel>)
                 </span>
               );
             }
-            const isAdded = round.answered || added.includes(index);
+            const isAdded = round.answered || added.includes(index) || lit.has(index);
             return (
               <button
                 key={index}
@@ -74,6 +82,7 @@ export default function MakeTenActivity({ level, kit }: ActivityProps<TenLevel>)
                 className='ten-space'
                 data-space={index}
                 data-counter={isAdded ? 'added' : 'none'}
+                data-lit={lit.has(index)}
                 aria-label={t(isAdded ? strings.added : strings.space)}
                 disabled={round.answered}
                 onClick={() => toggle(index)}
@@ -93,7 +102,7 @@ export default function MakeTenActivity({ level, kit }: ActivityProps<TenLevel>)
           </p>
         )}
       </div>
-      <NumberChoices choices={level.choices} round={round} kit={kit} />
+      <ChoiceRow kind='number' label={t(math.numbers)} items={numberItems(level.choices)} round={round} kit={kit} />
     </div>
   );
 }

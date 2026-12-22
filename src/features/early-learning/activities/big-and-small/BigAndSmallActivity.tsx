@@ -3,7 +3,8 @@ import type { ActivityKit, ActivityProps } from '../../../../activityShell/kit.t
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import { emojiNames, feedback, numberHandle } from '../../../../core/strings/shared/index.ts';
-import { ANSWER_PAUSE_MS, HINT_AFTER_TRIES, useChoiceRound } from '../../reading/useChoiceRound.ts';
+import { ANSWER_PAUSE_MS, TRIES_BEFORE_HINT } from '../../choice/rules.ts';
+import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import { useRoundInstruction } from '../../reading/useRoundInstruction.ts';
 import './bigAndSmall.css';
 import { GAP, type BigAndSmallLevel, type Item, type ItemId } from './level.ts';
@@ -55,7 +56,13 @@ export default function BigAndSmallActivity({ level, kit }: ActivityProps<BigAnd
 
 function Pick({ level, kit }: { level: BigAndSmallLevel; kit: ActivityKit }) {
   const [answer] = level.answer;
-  const round = useChoiceRound<ItemId>(kit, answer, { onRight: [feedback.thatsIt] });
+  const round = useChoiceRound<ItemId>(kit, {
+    choices: level.items.length,
+    answer,
+    onRight: [feedback.thatsIt],
+    // Seeing the sizes side by side is the whole explanation.
+    explain: [],
+  });
   return (
     <div className='bs-stage' data-mode='pick' style={rowStyle(level.items)}>
       <ul className='bs-row' aria-label={t(strings.pictures)}>
@@ -67,11 +74,7 @@ function Pick({ level, kit }: { level: BigAndSmallLevel; kit: ActivityKit }) {
               data-item={item.id}
               data-size={item.size}
               aria-label={itemName(level, item)}
-              data-tried={round.tried.has(item.id)}
-              data-answer={round.answered && item.id === answer}
-              data-hint={round.hinted && item.id === answer}
-              disabled={round.tried.has(item.id) || (round.answered && item.id !== answer)}
-              onClick={(event) => round.choose(item.id, event.currentTarget)}
+              {...round.button(item.id)}
             >
               <Emoji id={level.kind} />
             </button>
@@ -88,7 +91,7 @@ function Order({ level, kit }: { level: BigAndSmallLevel; kit: ActivityKit }) {
   const [tries, setTries] = useState(0);
   const done = placed === level.answer.length;
   const wanted = level.answer[placed];
-  const hinted = !done && tries >= HINT_AFTER_TRIES;
+  const hinted = !done && tries >= TRIES_BEFORE_HINT;
   const row = useRef<HTMLUListElement | null>(null);
   const line = useRef<HTMLOListElement | null>(null);
   const lined = level.answer.slice(0, placed);
@@ -121,7 +124,7 @@ function Order({ level, kit }: { level: BigAndSmallLevel; kit: ActivityKit }) {
     const nextTries = tries + 1;
     setTries(nextTries);
     kit.feedback.wrong({ at: element });
-    if (nextTries === HINT_AFTER_TRIES) kit.hint(feedback.hereItIs);
+    if (nextTries === TRIES_BEFORE_HINT) kit.hint(feedback.hereItIs);
     else void kit.speak(feedback.tryAnother);
   }
 

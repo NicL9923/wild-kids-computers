@@ -14,14 +14,18 @@ export interface ObjectGroupProps {
    */
   readonly spots?: readonly Spot[] | undefined;
   readonly size?: number | undefined;
+  /** How many of the things to point at, from the first, as they are counted. */
+  readonly lit?: number | undefined;
 }
 
 /**
  * A group of one kind of thing to count, in rows of five or scattered. It fills its nearest size
  * container. Each picture keeps its name, so a screen reader can count them too.
  */
-export function ObjectGroup({ kind, count, spots, size }: ObjectGroupProps) {
-  const things = Array.from({ length: count }, (_, index) => <Emoji key={index} id={kind} className='math-object' />);
+export function ObjectGroup({ kind, count, spots, size, lit = 0 }: ObjectGroupProps) {
+  const things = Array.from({ length: count }, (_, index) => (
+    <Emoji key={index} id={kind} className='math-object' lit={index < lit} />
+  ));
   if (spots === undefined || size === undefined) return <span className='math-objects'>{things}</span>;
   return (
     <span className='math-scatter'>

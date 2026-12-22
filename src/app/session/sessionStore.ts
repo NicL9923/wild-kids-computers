@@ -37,6 +37,7 @@ import {
   type ProgressDocument,
   type PlayDocument,
   type Settings,
+  type RoundOutcome,
 } from '../../core/storage/schemas.ts';
 import type { ThemeSettings } from '../theme/theme.ts';
 import { createSerialQueues } from './serialQueues.ts';
@@ -224,11 +225,15 @@ export interface SessionStore {
   readonly updateSettings: (update: Update<Settings>) => void;
 
   readonly progressOf: (activityId: string) => ActivityProgress | undefined;
-  /** Records a finished round. `difficulty` is the next level, from the activity kit. */
+  /**
+   * Records a finished round. `difficulty` is the next level, from the activity kit, and `missed`
+   * the questions to bring back, for an activity that reviews.
+   */
   readonly recordRound: (
     activityId: string,
-    outcome: { mistakes: number; hintsUsed: number; level?: number },
+    outcome: Omit<RoundOutcome, 'at'>,
     difficulty?: number,
+    missed?: readonly string[],
   ) => void;
   /** Records that the child reached a step of a sequence activity. */
   readonly recordStep: (activityId: string, reachedStep: number) => void;
@@ -1211,10 +1216,10 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
 
     progressOf: (activityId) => snapshot.progress.activities[activityId],
 
-    recordRound(activityId, outcome, difficulty) {
+    recordRound(activityId, outcome, difficulty, missed) {
       const finishedAt = new Date(clock.now());
       change(requireActive('recordRound').progress, (current) =>
-        recordRound(current, activityId, outcome, finishedAt, difficulty),
+        recordRound(current, activityId, outcome, finishedAt, difficulty, missed),
       );
     },
 

@@ -5,7 +5,14 @@ import activity from '../../src/features/toy-desktop/lessons/parts-of-a-computer
 import { generateLevel } from '../../src/features/toy-desktop/lessons/parts-of-a-computer/level.ts';
 import { PART_NAMES, promptFor } from '../../src/features/toy-desktop/lessons/parts-of-a-computer/prompts.ts';
 import { expectAccessible } from '../support/accessibility.ts';
-import { expectInstructionSpoken, forEachBand, openActivity, REVIEW_SIZES, spokenIds } from '../support/activity.ts';
+import {
+  expectInstructionSpoken,
+  forEachBand,
+  openActivity,
+  REVIEW_SIZES,
+  secondLevel,
+  spokenIds,
+} from '../support/activity.ts';
 import { expectFocused, tabTo } from '../support/keyboard.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
 import { rangeOf } from '../support/reading.ts';
@@ -37,7 +44,7 @@ forEachBand(activity.bands, (band) => {
     await clickCenter(page, part(page, level.target));
     await expect(part(page, level.target)).toHaveAttribute('data-found', 'true');
     await expect.poll(() => spokenIds(page)).toContain(feedback.youFoundIt.id);
-    const next = generateLevel(roundSeed(SEED, 1), min, band);
+    const next = secondLevel(activity, SEED, min, band);
     await expect.poll(() => spokenIds(page)).toContain(promptFor(next).id);
   });
 

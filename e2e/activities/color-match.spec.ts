@@ -11,6 +11,7 @@ import {
   forEachBand,
   openActivity,
   saveBandScreenshot,
+  secondLevel,
   spokenIds,
 } from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -69,7 +70,7 @@ forEachBand(activity.bands, (band) => {
     }
     await expect(page.locator('.wk-feedback-mark[data-kind="correct"]')).toBeVisible();
     await saveBandScreenshot(page, band, `${activity.id}-sorted`);
-    await expectRoundShows(page, generateLevel(roundSeed(SEED, 1), min, band));
+    await expectRoundShows(page, secondLevel(activity, SEED, min, band));
   });
 
   test('@click-to-place clicks a toy to pick it up and clicks its box to put it down', async () => {
@@ -102,20 +103,20 @@ forEachBand(activity.bands, (band) => {
     await expect(page.locator('.wk-feedback-mark[data-kind="correct"]')).toBeVisible();
   });
 
-  test('adds a pattern to every color with the switch, and keeps it for the next visit', async () => {
+  test('shows a pattern on every color until the switch turns them off, for later visits too', async () => {
     const { max } = rangeOf(activity, band);
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: max });
     const { page } = launched;
-    await expect(page.locator('.cm-stage')).toHaveAttribute('data-patterns', 'false');
-    await page.locator('[data-control="patterns"]').click();
-    await expect(page.locator('[data-control="patterns"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('.cm-stage')).toHaveAttribute('data-patterns', 'true');
-    // Every box now carries its pattern over its paint.
+    // Every box carries its pattern over its paint.
     await expect(page.locator('[data-box] path[fill^="url(#cm-pattern-"]')).toHaveCount(
       generateLevel(roundSeed(SEED, 0), max, band).boxes.length,
     );
     await saveBandScreenshot(page, band, `${activity.id}-patterns`);
-    // Leaving and coming back keeps the patterns on.
+    await page.locator('[data-control="patterns"]').click();
+    await expect(page.locator('[data-control="patterns"]')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('[data-box] path[fill^="url(#cm-pattern-"]')).toHaveCount(0);
+    // Leaving and coming back keeps the patterns off.
     await page.locator('[data-control="exit"]').click();
     await page.evaluate(
       (hash) => {
@@ -123,7 +124,7 @@ forEachBand(activity.bands, (band) => {
       },
       `#${ACTIVITY_PATH(activity.id)}`,
     );
-    await expect(page.locator('.cm-stage')).toHaveAttribute('data-patterns', 'true');
+    await expect(page.locator('.cm-stage')).toHaveAttribute('data-patterns', 'false');
   });
 
   test('fits the hardest round of the band at every review size', async () => {
@@ -137,6 +138,7 @@ forEachBand(activity.bands, (band) => {
         difficulty: max,
         targets: ['[data-toy]', '[data-box]', '[data-control="patterns"]'],
         ready: (page) => expectRoundShows(page, level),
+        smallest: true,
       },
       (opened) => {
         launched = opened;

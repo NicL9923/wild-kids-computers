@@ -18,6 +18,7 @@ export default defineActivity<OddOneOutLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
+  questionKey: (level) => `${level.group} ${level.odd}`,
   spoken: [strings.instruction],
   load: () => import('./OddOneOutActivity.tsx'),
 });

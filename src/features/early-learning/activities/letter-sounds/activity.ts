@@ -18,6 +18,8 @@ export default defineActivity<LetterSoundsLevel>({
   },
   roundsPerSession: 5,
   generateLevel,
+  questionKey: (level) => level.answer,
+  review: true,
   spoken: [strings.instruction],
   load: () => import('./LetterSoundsActivity.tsx'),
 });

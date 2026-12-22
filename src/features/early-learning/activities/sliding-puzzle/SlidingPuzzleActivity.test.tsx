@@ -3,7 +3,7 @@ import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { pressBeforeRender } from '../../../../activityShell/testing/keys.ts';
-import { ANSWER_PAUSE_MS } from '../../reading/useChoiceRound.ts';
+import { ANSWER_PAUSE_MS } from '../../choice/rules.ts';
 import { generateLevel, type SlidingLevel } from './level.ts';
 import SlidingPuzzleActivity from './SlidingPuzzleActivity.tsx';
 

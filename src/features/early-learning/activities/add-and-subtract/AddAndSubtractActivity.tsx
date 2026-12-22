@@ -1,3 +1,4 @@
+import { countingUp, numberSteps } from '../../choice/explain.ts';
 import { useEffect, useState, type CSSProperties } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
@@ -5,10 +6,11 @@ import { t } from '../../../../core/strings/defineStrings.ts';
 import { numberHandle } from '../../../../core/strings/shared/index.ts';
 import '../../math/math.css';
 import { Blank } from '../../math/Blank.tsx';
-import { NumberChoices } from '../../math/NumberChoices.tsx';
+import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
+import { numberItems } from '../../math/numberItems.ts';
 import { PER_ROW } from '../../math/ObjectGroup.tsx';
 import { strings as math } from '../../math/strings.ts';
-import { useChoiceRound } from '../../math/useChoiceRound.ts';
+import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import './addAndSubtract.css';
 import type { AddLevel } from './level.ts';
 import { strings } from './strings.ts';
@@ -41,10 +43,13 @@ export default function AddAndSubtractActivity({ level, kit }: ActivityProps<Add
   const sign = level.operation === 'add' ? math.plus : math.minus;
   const first = numberHandle(level.first);
   const second = numberHandle(level.second);
+  // Counting what is left, or all of both groups, gives the answer.
+  const counts = level.answer === 0 ? [0] : countingUp(level.answer);
   const round = useChoiceRound(kit, {
+    choices: level.choices.length,
     answer: level.answer,
-    sayCorrect: [first, sign, second, math.equals, numberHandle(level.answer)],
-    onWrong: (choice) => [numberHandle(choice)],
+    onRight: [first, sign, second, math.equals, numberHandle(level.answer)],
+    explain: numberSteps(counts),
   });
 
   // The shell starts with the adding instruction; taking away and the number sentence replace it.
@@ -63,6 +68,15 @@ export default function AddAndSubtractActivity({ level, kit }: ActivityProps<Add
   }
 
   const cards = cardsOf(level);
+  const lit = new Set(
+    cards
+      .flat()
+      .filter((thing) => !thing.gone)
+      .slice(0, round.explaining === null ? 0 : (counts[round.explaining] ?? 0))
+      .map((thing) => thing.id),
+  );
+  // A round that shows only the number sentence brings the things out to count.
+  const showCards = level.show !== 'sentence' || round.hinted || round.answered;
   // Cards are only as wide as the larger group needs, up to five across, so a small sum is big.
   const largest = Math.max(...cards.map((card) => card.length));
   const shape = {
@@ -86,7 +100,7 @@ export default function AddAndSubtractActivity({ level, kit }: ActivityProps<Add
     <div className='math-stage'>
       <div className='math-board add-board' style={shape} data-show={level.show}>
         {level.show !== 'things' && sentence}
-        {level.show !== 'sentence' && (
+        {showCards && (
           <div className='add-cards'>
             {cards.map((card, cardIndex) => (
               <div key={cardIndex} className='add-card-slot'>
@@ -113,6 +127,7 @@ export default function AddAndSubtractActivity({ level, kit }: ActivityProps<Add
                         className='add-thing'
                         data-thing={thing.id}
                         aria-pressed={order !== -1}
+                        data-lit={lit.has(thing.id)}
                         onClick={() => count(thing.id)}
                       >
                         <Emoji id={level.kind} className='add-picture' />
@@ -130,7 +145,7 @@ export default function AddAndSubtractActivity({ level, kit }: ActivityProps<Add
           </div>
         )}
       </div>
-      <NumberChoices choices={level.choices} round={round} kit={kit} />
+      <ChoiceRow kind='number' label={t(math.numbers)} items={numberItems(level.choices)} round={round} kit={kit} />
     </div>
   );
 }

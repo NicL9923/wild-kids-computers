@@ -54,6 +54,8 @@ export interface InstructionOptions {
 export interface RoundOutcomeInput {
   readonly mistakes?: number;
   readonly hintsUsed?: number;
+  /** How many answers the round offered, for a pick-one round. */
+  readonly choices?: number;
 }
 
 export interface KitState<S> {
@@ -72,8 +74,11 @@ export interface ActivityKit<S = never> {
   readonly reducedMotion: boolean;
   /** Speaks one string. A new speak stops the one playing. Leaving stops it. */
   readonly speak: (handle: SpokenHandle) => Promise<void>;
-  /** Speaks strings one after another, such as a sentence and a number. */
-  readonly speakSequence: (handles: readonly SpokenHandle[]) => Promise<void>;
+  /**
+   * Speaks strings one after another, such as a sentence and a number. `onStart` is told each
+   * string's index as its turn comes.
+   */
+  readonly speakSequence: (handles: readonly SpokenHandle[], onStart?: (index: number) => void) => Promise<void>;
   /**
    * Names what the pointer is over or the keyboard has focused. It stays quiet while an
    * instruction or feedback plays. A click that chooses must say the name itself with
@@ -145,7 +150,14 @@ export interface KitHost {
 }
 
 /** Called once when a round ends, with the outcome the difficulty model reads. */
-export type RoundCompleteHandler = (outcome: { mistakes: number; hintsUsed: number }) => void;
+/** What a finished round tells the shell. */
+export interface RoundResult {
+  readonly mistakes: number;
+  readonly hintsUsed: number;
+  readonly choices?: number;
+}
+
+export type RoundCompleteHandler = (outcome: RoundResult) => void;
 
 /**
  * What one round has counted so far. It outlives a kit rebuilt within the round, such as when
@@ -252,8 +264,8 @@ export function createKit<S>(parts: KitParts<S>): ActivityKit<S> {
   const rest = parts.rest ?? createRestGate();
   const isResting = (): boolean => tally.complete || rest.isResting();
   const isInactive = (): boolean => scope.disposed || isResting();
-  const speakSequence = (handles: readonly SpokenHandle[]): Promise<void> =>
-    isInactive() ? Promise.resolve() : host.audio.speakSequence(handles);
+  const speakSequence = (handles: readonly SpokenHandle[], onStart?: (index: number) => void): Promise<void> =>
+    isInactive() ? Promise.resolve() : host.audio.speakSequence(handles, { onStart });
 
   const kit: ActivityKit<S> = {
     scope,
@@ -323,6 +335,7 @@ export function createKit<S>(parts: KitParts<S>): ActivityKit<S> {
       const result = {
         mistakes: count(outcome?.mistakes, tally.mistakes, 'mistakes'),
         hintsUsed: count(outcome?.hintsUsed, tally.hintsUsed, 'hintsUsed'),
+        ...(outcome?.choices === undefined ? {} : { choices: count(outcome.choices, 0, 'choices') }),
       };
       tally.complete = true;
       rest.beginRest();

@@ -98,18 +98,18 @@ export default function ShapeBuilderActivity({ level, kit }: ActivityProps<Shape
             return <span key={key}>{art(piece, 'piece', 'sb-part', placePart(piece))}</span>;
           const tile = filled.get(outlineId(index));
           return (
-            <fieldset
-              key={key}
-              className='sb-outline'
-              data-outline={index}
-              data-filled={tile !== undefined}
-              data-hint={hint?.target === outlineId(index)}
-              aria-label={t(shapeNames[piece.shape])}
-              style={placePart(piece)}
-              {...carry.target(outlineId(index))}
-            >
-              {art(tile ?? piece, tile === undefined ? 'outline' : 'piece')}
-            </fieldset>
+            <div key={key} className='sb-spot' style={placePart(piece)}>
+              <fieldset
+                className='sb-target sb-outline'
+                data-outline={index}
+                data-filled={tile !== undefined}
+                data-hint={hint?.target === outlineId(index)}
+                aria-label={t(shapeNames[piece.shape])}
+                {...carry.target(outlineId(index))}
+              >
+                {art(tile ?? piece, tile === undefined ? 'outline' : 'piece')}
+              </fieldset>
+            </div>
           );
         })}
         {picture.details.map((detail, index) =>
@@ -124,11 +124,11 @@ export default function ShapeBuilderActivity({ level, kit }: ActivityProps<Shape
           style={place(BOARD.width + GAP, 0, TRAY.width, BOARD.height)}
         >
           {tiles.map((tile) => (
-            <li key={tile.id} className='sb-tile-spot' style={inTray(tile)}>
+            <li key={tile.id} className='sb-spot' style={inTray(tile)}>
               {!placed.has(tile.id) && (
                 <button
                   type='button'
-                  className='sb-tile'
+                  className='sb-target sb-tile'
                   data-tile={tile.id}
                   data-shape={tile.shape}
                   data-hint={hint?.item === tile.id}

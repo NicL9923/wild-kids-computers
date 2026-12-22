@@ -46,7 +46,7 @@ forEachBand(activity.bands, (band: Band) => {
     const wrong = level.choices.find((choice) => choice !== level.answer);
     if (wrong === undefined) throw new Error('A round always offers a wrong number');
     await page.locator(`[data-choice="${String(wrong)}"]`).click();
-    await expect(page.locator(`[data-choice="${String(wrong)}"]`)).toHaveAttribute('data-look', 'tried');
+    await expect(page.locator(`[data-choice="${String(wrong)}"]`)).toHaveAttribute('data-tried', 'true');
     await expect.poll(() => spokenIds(page)).toContain(feedback.tryAnother.id);
 
     await page.locator(`[data-choice="${String(level.answer)}"]`).click();
@@ -63,7 +63,7 @@ forEachBand(activity.bands, (band: Band) => {
     const level = generateLevel(roundSeed(SEED + 1, 0), max, band);
     await expectInstructionSpoken(page, COUNT_BY[level.step]);
     await tabToAndPress(page, `[data-choice="${String(level.answer)}"]`);
-    await expect(page.locator(`[data-choice="${String(level.answer)}"]`)).toHaveAttribute('data-look', 'answer');
+    await expect(page.locator(`[data-choice="${String(level.answer)}"]`)).toHaveAttribute('data-answer', 'true');
   });
 
   test('fits the hardest round of the band at every review size', async () => {

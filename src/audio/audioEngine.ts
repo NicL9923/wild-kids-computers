@@ -1,3 +1,4 @@
+import { joinSpoken } from '../core/strings/joinSpoken.ts';
 import type { SpokenHandle, StringHandle } from '../core/strings/defineStrings.ts';
 import { voiceClipName } from '../core/strings/voice.ts';
 import { withDeadline } from '../core/activityKit/deadline.ts';
@@ -96,6 +97,11 @@ interface SpeechOptions {
    * give an answer away. An empty list shows no words.
    */
   readonly caption?: readonly StringHandle[];
+  /**
+   * Told each string's index as its turn comes, so a screen can point at what is being said. It is
+   * not called again once the speech is cancelled.
+   */
+  readonly onStart?: ((index: number) => void) | undefined;
 }
 
 export interface AudioEngine {
@@ -217,7 +223,11 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
   let caption = '';
   const captionListeners = new Set<() => void>();
   /** A line the sound device was not ready for, said again once it runs. */
-  let late: { readonly handles: readonly SpokenHandle[]; readonly at: number } | null = null;
+  let late: {
+    readonly handles: readonly SpokenHandle[];
+    readonly at: number;
+    readonly onStart: (index: number) => void;
+  } | null = null;
   let volume: VolumeSettings = { ...DEFAULT_VOLUME, ...options.volume };
   let graph: Graph | null | undefined;
   let current: PlayingVoice | undefined;
@@ -454,6 +464,8 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
     readonly log: boolean;
     /** False for a label: it is not waited for, and not said late. */
     readonly important: boolean;
+    /** Told each string's index as its turn comes. */
+    readonly onStart?: ((index: number) => void) | undefined;
   }
 
   /** Stops what is speaking and speaks `handles` in order. */
@@ -467,13 +479,20 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
       for (const [index, handle] of handles.entries()) {
         if (generation !== speechGeneration) return;
         if (delivery.log) recordVoice(handle);
+        delivery.onStart?.(index);
         // A clip still loading when speech stops is left to finish on its own; it sees the newer
         // generation and plays nothing.
         const outcome = await Promise.race([speakOne(handle, generation, aborted), aborted]);
         if (outcome === 'blocked' && generation === speechGeneration) {
           // The device will not be ready for the rest either, so keep the line whole.
           if (delivery.log) for (const rest of handles.slice(index + 1)) recordVoice(rest);
-          if (delivery.important) late = { handles: handles.slice(index), at: environment.now() };
+          if (delivery.important) {
+            late = {
+              handles: handles.slice(index),
+              at: environment.now(),
+              onStart: (rest) => delivery.onStart?.(index + rest),
+            };
+          }
           return;
         }
       }
@@ -493,7 +512,7 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
 
   function sayLateLine(context: AudioContext): void {
     if (context.state !== 'running' || !lateLineWaiting() || late === null) return;
-    void sayInOrder(late.handles, { log: false, important: true });
+    void sayInOrder(late.handles, { log: false, important: true, onStart: late.onStart });
   }
 
   const stopWaking = environment.onWake?.(() => {
@@ -506,8 +525,8 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
     },
 
     speakSequence(handles, speech) {
-      setCaption((speech?.caption ?? handles).map((handle) => handle.text).join(' '));
-      return sayInOrder(handles, { log: true, important: true });
+      setCaption(joinSpoken((speech?.caption ?? handles).map((handle) => handle.text)));
+      return sayInOrder(handles, { log: true, important: true, onStart: speech?.onStart });
     },
 
     speakLabel(label) {

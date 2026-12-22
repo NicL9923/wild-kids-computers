@@ -266,6 +266,67 @@ export function checkActivity(facts: ActivityFacts): string[] {
   return problems;
 }
 
+/** What every activity's spec calls, whatever else it tests. */
+const SPEC_CALLS: readonly { readonly what: string; readonly names: readonly string[] }[] = [
+  { what: 'checks accessibility with expectAccessible', names: ['expectAccessible'] },
+  { what: 'saves a review screenshot', names: ['saveBandScreenshot', 'saveReviewScreenshot', 'saveScreen'] },
+  {
+    what: 'checks what was spoken with expectInstructionSpoken or spokenIds',
+    names: ['expectInstructionSpoken', 'spokenIds'],
+  },
+];
+
+/** Ways a spec proves a round finished: what the shell, the voice, or the next round shows. */
+const ROUND_DONE =
+  /'data-resting', 'true'|'data-answer', 'true'|data-choice="next"|feedback\.(youDidIt|allDone|thatsIt)\b|\b(secondLevel|expectRoundShows|savedFurthestStep)\(|roundSeed\(\w+, 1\)/;
+
+/** A file's text without its comments, and the name of every function it calls. */
+function codeAndCalls(file: SourceText): { code: string; calls: Set<string> } {
+  const parsed = parseSync(file.path, file.text);
+  let code = file.text;
+  for (const comment of parsed.comments.toSorted((a, b) => b.start - a.start)) {
+    code = code.slice(0, comment.start) + code.slice(comment.end);
+  }
+  const calls = new Set<string>();
+  new Visitor({
+    CallExpression({ callee }) {
+      if (callee.type === 'Identifier') calls.add(callee.name);
+      else if (callee.type === 'MemberExpression' && callee.property.type === 'Identifier') {
+        calls.add(callee.property.name);
+      }
+    },
+  }).visit(parsed.program);
+  return { code, calls };
+}
+
+export interface HollowFacts {
+  readonly definition: ActivityDefinition;
+  /** The activity's own component files. */
+  readonly components: readonly SourceText[];
+  readonly readSource: (path: string) => SourceText | null;
+  readonly e2eSpec: string;
+}
+
+/**
+ * Catches an activity that looks complete and is not: a spec that skips the accessibility,
+ * screenshot, or speech check, or never finishes a round, and a component no child can finish.
+ */
+export function checkNotHollow({ definition, components, readSource, e2eSpec }: HollowFacts): string[] {
+  const { id } = definition;
+  const spec = codeAndCalls({ path: `e2e/activities/${id}.spec.ts`, text: e2eSpec });
+  const problems = SPEC_CALLS.filter(({ names }) => !names.some((name) => spec.calls.has(name))).map(
+    ({ what }) => `${id}: its end-to-end spec never ${what}.`,
+  );
+  // Free play has no rounds to finish.
+  if (definition.kind === 'free') return problems;
+  if (!ROUND_DONE.test(spec.code)) problems.push(`${id}: its end-to-end spec never finishes a round and checks it.`);
+  const sources = [...components, ...importedSources(components, readSource)];
+  if (!sources.some((file) => codeAndCalls(file).calls.has('roundComplete'))) {
+    problems.push(`${id}: nothing in its component calls kit.roundComplete, so a child can never finish a round.`);
+  }
+  return problems;
+}
+
 /** Handlers for double-click and right-click. */
 const TAUGHT_POINTER = [/\bonDoubleClick\b/, /\bonContextMenu\b/, /['"`]dblclick['"`]/, /['"`]contextmenu['"`]/];
 

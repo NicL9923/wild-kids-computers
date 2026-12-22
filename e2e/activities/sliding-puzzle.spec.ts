@@ -17,6 +17,7 @@ import {
   forEachBand,
   openActivity,
   saveBandScreenshot,
+  secondLevel,
   spokenIds,
 } from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -111,7 +112,7 @@ forEachBand(activity.bands, (band) => {
     await settle(page);
     await saveBandScreenshot(page, band, `${activity.id}-done`);
 
-    await expectBoardShows(page, generateLevel(roundSeed(SEED, 1), min, band).board);
+    await expectBoardShows(page, secondLevel(activity, SEED, min, band).board);
   });
 
   test('can be played with the arrow keys alone', async () => {

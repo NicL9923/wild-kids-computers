@@ -4,7 +4,7 @@ import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
-import { ANSWER_PAUSE_MS, HINT_AFTER_TRIES } from '../../reading/useChoiceRound.ts';
+import { ANSWER_PAUSE_MS, TRIES_BEFORE_HINT } from '../../choice/rules.ts';
 import { useRoundInstruction } from '../../reading/useRoundInstruction.ts';
 import { peersOf, type SudokuLevel } from './level.ts';
 import { strings } from './strings.ts';
@@ -36,7 +36,7 @@ export default function PictureSudokuActivity({ level, kit }: ActivityProps<Sudo
 
   const activeCell = level.blanks.find(([r, c]) => keyOf(r, c) === active) ?? null;
   const answer = activeCell === null ? null : (level.solution[activeCell[0]]?.[activeCell[1]] ?? null);
-  const hinted = !done && tries >= HINT_AFTER_TRIES ? answer : null;
+  const hinted = !done && tries >= TRIES_BEFORE_HINT ? answer : null;
 
   function select(key: string): void {
     if (done || filled.has(key) || key === active) return;
@@ -77,12 +77,12 @@ export default function PictureSudokuActivity({ level, kit }: ActivityProps<Sudo
     kit.feedback.wrong({ at: square });
     const picked = level.pictures[value];
     const named = picked === undefined ? [] : [emojiNames[picked]];
-    if (nextTries === HINT_AFTER_TRIES) kit.hint();
+    if (nextTries === TRIES_BEFORE_HINT) kit.hint();
     else if (clash.length > 0) {
       void kit.speakSequence([...named, feedback.lookAgain]);
       return;
     }
-    void kit.speakSequence(missLine(named, nextTries === HINT_AFTER_TRIES));
+    void kit.speakSequence(missLine(named, nextTries === TRIES_BEFORE_HINT));
   }
 
   function cell(r: number, c: number) {

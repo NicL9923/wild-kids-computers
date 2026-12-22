@@ -1,3 +1,5 @@
+import '../../choice/choice.css';
+import { countingUp, numberSteps } from '../../choice/explain.ts';
 import { useEffect, type CSSProperties } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
@@ -5,7 +7,7 @@ import { feedback, numberHandle } from '../../../../core/strings/shared/index.ts
 import '../../math/math.css';
 import { ObjectGroup, PER_ROW } from '../../math/ObjectGroup.tsx';
 import { strings as math } from '../../math/strings.ts';
-import { useChoiceRound } from '../../math/useChoiceRound.ts';
+import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import './matchNumeralToQuantity.css';
 import type { MatchLevel } from './level.ts';
 import { strings } from './strings.ts';
@@ -17,10 +19,18 @@ import { strings } from './strings.ts';
  */
 export default function MatchNumeralToQuantityActivity({ level, kit }: ActivityProps<MatchLevel>) {
   const number = numberHandle(level.target);
-  const round = useChoiceRound(kit, { answer: level.answer, sayCorrect: [number, feedback.thatsIt] });
+  const counts = countingUp(level.target);
+  const round = useChoiceRound(kit, {
+    choices: level.groups.length,
+    answer: level.answer,
+    onRight: [number, feedback.thatsIt],
+    explain: numberSteps(counts),
+  });
   // Every card has room for the largest group, so the things are one size in every card.
   const rows = Math.max(2, Math.ceil(Math.max(...level.groups.map((group) => group.count)) / PER_ROW));
   const shape = { '--cols': PER_ROW, '--rows': rows } as CSSProperties;
+
+  const lit = round.explaining === null ? 0 : (counts[round.explaining] ?? 0);
 
   // Names the number for this round.
   useEffect(() => {
@@ -34,18 +44,15 @@ export default function MatchNumeralToQuantityActivity({ level, kit }: ActivityP
       </button>
       <fieldset className='math-groups' aria-label={t(math.groups)} style={shape}>
         {level.groups.map((group) => {
-          const look = round.lookOf(group.id);
           return (
             <button
               key={group.id}
               type='button'
               className='math-group'
               data-group={group.id}
-              data-look={look}
-              disabled={look === 'tried' || look === 'done'}
-              onClick={(event) => round.choose(group.id, event.currentTarget)}
+              {...round.button(group.id)}
             >
-              <ObjectGroup kind={level.kind} count={group.count} />
+              <ObjectGroup kind={level.kind} count={group.count} lit={group.id === level.answer ? lit : 0} />
             </button>
           );
         })}

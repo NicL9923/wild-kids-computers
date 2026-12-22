@@ -1,0 +1,82 @@
+/*
+ * The division, then the pile of things, then a row of plates, then the button that deals a
+ * round. The pile and the plates size their things to the space they have.
+ */
+
+.share-board {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-item);
+  width: 100%;
+  min-height: 0;
+}
+
+.share-pile {
+  flex: 1 1 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  container-type: size;
+}
+
+.share-pile .math-objects {
+  --math-cell: min(100cqw / var(--pile-cols), 100cqh / var(--pile-rows), var(--wk-target-min));
+  grid-template-columns: repeat(var(--pile-cols), var(--math-cell));
+}
+
+.share-plates {
+  --plate-cell: min(var(--wk-target-min) * 0.8, 70vw / var(--groups) / 2, 26vh / var(--plate-rows));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--wk-space-item);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.share-plate {
+  display: grid;
+  grid-template-columns: repeat(2, var(--plate-cell));
+  grid-auto-rows: var(--plate-cell);
+  place-content: center;
+  place-items: center;
+  min-width: calc(var(--plate-cell) * 2);
+  min-height: calc(var(--plate-cell) * 2);
+  padding: var(--wk-space-item);
+  border: var(--wk-border-width) solid var(--wk-color-divider);
+  border-radius: var(--wk-radius-round);
+  background: var(--wk-color-surface);
+}
+
+.share-deal {
+  min-height: var(--wk-target-min);
+  padding: 0 var(--wk-space-container);
+  border: var(--wk-border-width) solid var(--wk-color-primary-base);
+  border-radius: var(--wk-radius-control);
+  background: var(--wk-color-surface);
+  color: var(--wk-color-text);
+  box-shadow: 0 var(--wk-press-depth) 0 var(--wk-color-primary-base);
+  font: inherit;
+  font-weight: var(--wk-font-weight-bold);
+  cursor: pointer;
+}
+
+.share-deal:disabled {
+  border-style: dashed;
+  box-shadow: none;
+  opacity: 0.6;
+  cursor: default;
+}
+
+.share-pair {
+  display: grid;
+  gap: var(--wk-space-unit);
+  font-size: var(--wk-text-body);
+}

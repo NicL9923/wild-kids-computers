@@ -18,6 +18,8 @@ export default defineActivity<TellTheTimeLevel>({
   },
   roundsPerSession: 5,
   generateLevel,
+  questionKey: (level) => `${level.mode} ${String(level.time.hour)}:${String(level.time.minute)}`,
+  review: true,
   spoken: [
     strings.whatTime,
     strings.setTo,

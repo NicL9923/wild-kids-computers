@@ -1,3 +1,4 @@
+import { numberSteps } from '../../choice/explain.ts';
 import { useEffect, type CSSProperties } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
@@ -5,9 +6,10 @@ import { t } from '../../../../core/strings/defineStrings.ts';
 import { numberHandle } from '../../../../core/strings/shared/index.ts';
 import '../../math/math.css';
 import { Blank } from '../../math/Blank.tsx';
-import { NumberChoices } from '../../math/NumberChoices.tsx';
+import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
+import { numberItems } from '../../math/numberItems.ts';
 import { strings as math } from '../../math/strings.ts';
-import { useChoiceRound } from '../../math/useChoiceRound.ts';
+import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import type { TimesLevel } from './level.ts';
 import './timesTables.css';
 import { strings } from './strings.ts';
@@ -21,10 +23,13 @@ export default function TimesTablesActivity({ level, kit }: ActivityProps<TimesL
   const rows = numberHandle(level.rows);
   const columns = numberHandle(level.columns);
   const rowWord = level.rows === 1 ? strings.rowOf : strings.rowsOf;
+  // Counting the rows: one row's worth, then two, up to the answer.
+  const counts = Array.from({ length: level.rows }, (_, index) => level.columns * (index + 1));
   const round = useChoiceRound(kit, {
+    choices: level.choices.length,
     answer: level.answer,
-    sayCorrect: [rows, math.times, columns, math.equals, numberHandle(level.answer)],
-    onWrong: (choice) => [numberHandle(choice)],
+    onRight: [rows, math.times, columns, math.equals, numberHandle(level.answer)],
+    explain: numberSteps(counts),
   });
 
   useEffect(() => {
@@ -33,6 +38,7 @@ export default function TimesTablesActivity({ level, kit }: ActivityProps<TimesL
     kit.setInstruction(instruction);
   }, [kit, level.show, rows, rowWord, columns]);
 
+  const lit = round.explaining === null ? 0 : (counts[round.explaining] ?? 0);
   const showArray = level.show !== 'fact' || round.hinted || round.answered;
   const showFact = level.show !== 'array';
   const shape = { '--cols': level.columns, '--rows': level.rows } as CSSProperties;
@@ -53,7 +59,7 @@ export default function TimesTablesActivity({ level, kit }: ActivityProps<TimesL
           <div className='times-array-area'>
             <div className='math-objects times-array' style={shape}>
               {Array.from({ length: level.answer }, (_, index) => (
-                <Emoji key={index} id={level.kind} decorative className='math-object' />
+                <Emoji key={index} id={level.kind} decorative className='math-object' lit={index < lit} />
               ))}
             </div>
             <span className='wk-visually-hidden'>
@@ -62,7 +68,7 @@ export default function TimesTablesActivity({ level, kit }: ActivityProps<TimesL
           </div>
         )}
       </div>
-      <NumberChoices choices={level.choices} round={round} kit={kit} />
+      <ChoiceRow kind='number' label={t(math.numbers)} items={numberItems(level.choices)} round={round} kit={kit} />
     </div>
   );
 }

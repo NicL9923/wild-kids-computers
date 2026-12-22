@@ -81,6 +81,15 @@ export interface RoundsActivityInput<L, S> extends DefinitionBase<L, S> {
   readonly roundsPerSession: number;
   /** Pure: no clock, no Math.random. Everything random comes from `createRandom(seed)`. */
   readonly generateLevel: (seed: number, difficulty: number, band: Band) => L;
+  /**
+   * What a level asks, such as "7x8" or the letter to find. Two levels with one key are the same
+   * question to a child, whatever else differs, so the shell never asks it twice running. The
+   * whole level is the key when left out. (The method form keeps a level type assignable to
+   * `ActivityDefinition<unknown>`.)
+   */
+  questionKey?(level: L): string;
+  /** Brings missed questions back, by their `questionKey`. See review.ts. */
+  readonly review?: boolean;
 }
 
 export interface ActivityStep {
@@ -162,6 +171,7 @@ function checkRounds(id: string, bands: readonly Band[], input: RoundsActivityIn
   const extra = Object.keys(ranges).find((band) => !isBand(band) || !bands.includes(band));
   if (extra !== undefined) fail(id, `difficulty has a range for ${extra}, which it does not serve.`);
   const rounds = input.roundsPerSession;
+  if (input.review === true && input.questionKey === undefined) fail(id, 'review needs a questionKey.');
   if (!Number.isInteger(rounds) || rounds < 1 || rounds > MAX_ROUNDS_PER_SESSION) {
     fail(
       id,

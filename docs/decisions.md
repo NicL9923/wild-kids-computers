@@ -101,7 +101,7 @@ Choices the [product spec](spec.md) left open, with the reason for each. "Human"
 - **A session of a rounds activity ends on a calm finish screen with two equal choices**, play again or go back. A neutral choice is not a prompt to keep playing.
 - **Strings have no interpolation.** Sentences are composed from clips, so letters and numbers sound the same everywhere.
 - **Strings are spoken by default.** A silent string must say why.
-- **The difficulty model moves one level at a time:** up after two clean rounds at the current level, down right after a round with three or more mistakes and hints. Each saved round records its level, an optional field, so a raise never counts rounds from the level before. A bad saved level is dropped, not a reason to reset progress.
+- **The difficulty model moves one level at a time:** up after two clean rounds at the current level, down right after a round with three or more mistakes and hints. A round with two answers is half won by guessing, so it takes four clean rounds to raise, and two unclean rounds among the last three lower it. Each saved round records its level and how many answers it offered, an optional field, so a raise never counts rounds from the level before. A bad saved level is dropped, not a reason to reset progress.
 - **The kit counts mistakes and hints itself.** `kit.feedback.wrong` and `kit.hint` count, and `kit.roundComplete()` uses the counts, so an activity cannot forget to report them.
 - **A click on empty ground in a pointer activity is a quiet mistake:** a ring where the click landed, no sound, and it counts toward easing the level.
 - **Free play ends the session at a calm moment, not mid-action.** Robot free draw checks after a direct move or a finished program and holds the check during a run, even one paused by "one step". Toy desktop free play checks after a change is saved, unless the change was typing, and holds the check while a save or open dialog or a rename is open. A carried item holds it in any free activity. The shell also checks after 20 seconds with no input, so a free activity that forgets a checkpoint still ends; 20 seconds lets a child who stops to think keep going. When the limit is reached the stage rests for the same 1.2 seconds as between rounds, so the child sees the last action land. The toy desktop saves before the closing screen; a robot free drawing is not saved, as when the child leaves by the exit control.
@@ -126,6 +126,15 @@ Choices the [product spec](spec.md) left open, with the reason for each. "Human"
 - **The jigsaw gives the gallery 5 seconds to supply a painting**, list, thumbnail decode, and picture read together, then uses the bundled scene. The child waits on an empty stage meanwhile, and the scene is a fair round. A painting that arrives later is dropped, so the picture never changes mid-round.
 - **The toy desktop's picture viewer gives a painting 5 seconds to load, then shows its usual empty state with Open a picture.** The child can open a picture again, the same one included, which reads it again; a frame that stays empty offers nothing to do.
 - **The jigsaw uses a painting only when no two of its pieces look alike.** It takes a piece only in its own place, so look-alike pieces would turn a right answer into a mistake. Accepting interchangeable pieces would need the board to track which piece sits where; falling back to the bundled scene keeps the round fair with no new rules.
+- **A number row draws the answer's place first, then the wrong numbers around it.** The row still ascends, and picking by position does no better than chance.
+- **A question never comes straight back.** An activity names what a level asks with `questionKey`, and the shell draws again on a match. Every early learning level offers at least three questions.
+- **Missed questions come back** three rounds later and in the next visit, in activities with `review`. At most eight missed keys are saved per activity. A clean answer in a later visit clears one.
+- **A choice round that runs out of tries says why** in a few short steps while the stage points along. Tapping the answer ends it. No new screen and no extra button.
+- **A run of days that could start the week shows its first day.** A child whose week starts on Sunday is right to put Sunday first, so a run with no first day shown stays in Monday to Saturday.
+- **Color match patterns start on.** Pairs that a color blindness simulation shows as close, such as red and green, also stay out of easy rounds.
+- **Read and find out waits for the child to move on.** The explanation is text to read, so no timer ends the round.
+- **Big sums takes one digit at a time, right to left,** with the carried or borrowed one shown when the column is right. It teaches the method, so a typed whole answer would skip the goal.
+- **Same amount number rows can go past the whole, up to 12.** Stopping at the denominator would put the answer near the top of the row.
 
 ### Assets
 

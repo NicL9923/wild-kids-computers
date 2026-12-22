@@ -291,6 +291,21 @@ describe('speakSequence', () => {
     ]);
   });
 
+  it('tells the caller each string as its turn comes, and no more once cancelled', async () => {
+    const { context, environment } = harness();
+    const engine = createAudioEngine({ environment, sfx, testLog: false });
+    const turns: number[] = [];
+    void engine.speakSequence([strings.find, strings.b, strings.done], { onStart: (index) => turns.push(index) });
+    await settle();
+    expect(turns).toEqual([0]);
+    finish(context.sources[0]);
+    await settle();
+    expect(turns).toEqual([0, 1]);
+    engine.cancelSpeech();
+    await settle();
+    expect(turns).toEqual([0, 1]);
+  });
+
   it('stops the whole sequence on cancel', async () => {
     const { context, environment } = harness();
     const engine = createAudioEngine({ environment, sfx, testLog: true });
@@ -867,6 +882,24 @@ describe('a sound device that starts slowly', () => {
     }
   });
 
+  it('points at the right string when a late line picks up where it stopped', async () => {
+    vi.useFakeTimers();
+    try {
+      const { context, environment } = slowDevice();
+      const engine = createAudioEngine({ environment, sfx, testLog: false });
+      const turns: number[] = [];
+      await skipFirstLine(engine.speakSequence([strings.find, strings.b], { onStart: (index) => turns.push(index) }));
+      turns.length = 0;
+      context.changeState('running');
+      await settle();
+      finish(context.sources[0]);
+      await settle();
+      expect(turns).toEqual([0, 1]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('drops a line that would arrive long after the child moved on', async () => {
     vi.useFakeTimers();
     try {
@@ -960,14 +993,14 @@ describe('captions', () => {
   it('holds the words of the newest instruction, muted or not, until speech is cancelled', async () => {
     const { engine, seen } = captioned();
     void engine.speakSequence([strings.find, strings.b]);
-    expect(engine.caption).toBe('Find the letter. b');
+    expect(engine.caption).toBe('Find the letter. b.');
     engine.setVolume({ muted: true });
-    expect(engine.caption).toBe('Find the letter. b');
+    expect(engine.caption).toBe('Find the letter. b.');
     void engine.speak(strings.done);
     expect(engine.caption).toBe('All done.');
     engine.cancelSpeech();
     expect(engine.caption).toBe('');
-    expect(seen).toEqual(['Find the letter. b', 'All done.', '']);
+    expect(seen).toEqual(['Find the letter. b.', 'All done.', '']);
   });
 
   it('shows the words the caller chose instead of what is spoken', () => {

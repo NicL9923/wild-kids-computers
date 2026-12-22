@@ -69,9 +69,9 @@
   }
 
   /*
-   * Groups to choose from, in one row of equal cards. Set --cols and --rows on the row: each card
-   * keeps that shape, so the things in it are as large as the space allows.
-   */
+ * Groups to choose from, in one row of equal cards. Set --cols and --rows on the row: each card
+ * keeps that shape, so the things in it are as large as the space allows.
+ */
   .math-groups {
     container-type: size;
     display: grid;
@@ -109,41 +109,11 @@
     background: var(--wk-color-selected);
   }
 
-  .math-choices {
-    margin: 0;
-    border: 0;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: var(--wk-space-container);
-    padding: 0 0 var(--wk-press-depth);
-  }
-
-  .math-choice {
-    min-width: calc(var(--wk-target-large) * 1.1);
-    min-height: calc(var(--wk-target-large) * 1.1);
-    padding: 0 var(--wk-space-item);
-    border: var(--wk-border-width) solid var(--wk-color-primary-base);
-    border-radius: var(--wk-radius-card);
-    background: var(--wk-color-surface);
-    color: var(--wk-color-text);
-    box-shadow: 0 var(--wk-press-depth) 0 var(--wk-color-primary-base);
-    font: inherit;
-    font-size: calc(var(--wk-target-large) * 0.45);
-    font-weight: var(--wk-font-weight-bold);
-    line-height: 1;
-    cursor: pointer;
-  }
-
-  .math-choice:hover:not(:disabled) {
-    background: var(--wk-color-selected);
-  }
-
   /*
-   * A choice already tried steps back: dashed edge and lighter text, so it is not color alone.
-   * A hint makes the answer plainer with a thick ring and two slow, small swells.
-   */
-  .math-stage [data-look='tried'] {
+ * A group or a place already tried steps back: dashed edge and lighter text, so it is not color
+ * alone. A hint makes the answer plainer with a thick ring and two slow, small swells.
+ */
+  .math-stage :is(.math-group, .line-spot)[data-tried='true'] {
     border-style: dashed;
     box-shadow: none;
     color: var(--wk-color-text-muted);
@@ -151,17 +121,17 @@
     opacity: 0.6;
   }
 
-  .math-stage [data-look='done'] {
+  .math-stage :is(.math-group, .line-spot):disabled:not([data-tried='true'], [data-answer='true']) {
     opacity: 0.6;
     cursor: default;
   }
 
-  .math-stage [data-look='answer'] {
+  .math-stage :is(.math-group, .line-spot)[data-answer='true'] {
     border-width: calc(var(--wk-border-width) * 2);
     background: var(--wk-color-selected);
   }
 
-  .math-stage [data-look='hint']:not(:focus-visible) {
+  .math-stage :is(.math-group, .line-spot)[data-hint='true']:not(:focus-visible) {
     outline: calc(var(--wk-focus-width) * 1.5) solid var(--wk-color-accent);
     outline-offset: var(--wk-focus-offset);
     animation: math-hint calc(var(--wk-duration-calm) * 2) var(--wk-ease-in-out) 4 alternate;

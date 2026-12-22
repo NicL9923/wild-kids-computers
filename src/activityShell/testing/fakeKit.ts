@@ -50,8 +50,10 @@ export function createFakeKit<S = never>(options: { state?: KitState<S> } = {}):
       calls.push({ call: 'say', ids: [handle.id] });
       return Promise.resolve();
     },
-    speakSequence: (handles) => {
+    // Every turn comes at once, so a test sees the end of what the sequence points at.
+    speakSequence: (handles, onStart) => {
       calls.push({ call: 'say', ids: ids(handles) });
+      for (const index of handles.keys()) onStart?.(index);
       return Promise.resolve();
     },
     speakLabel: (label) => {

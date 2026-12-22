@@ -1,9 +1,12 @@
+import { countingUp, numberSteps } from '../../choice/explain.ts';
 import { useState } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { feedback, numberHandle } from '../../../../core/strings/shared/index.ts';
-import { useChoiceRound } from '../../math/useChoiceRound.ts';
+import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
+import { useChoiceRound } from '../../choice/useChoiceRound.ts';
+import { numberItems } from '../../math/numberItems.ts';
 import './countTheFlowers.css';
 import { BED, type FlowersLevel } from './level.ts';
 import { strings } from './strings.ts';
@@ -16,11 +19,16 @@ import { strings } from './strings.ts';
  */
 export default function CountTheFlowersActivity({ level, kit }: ActivityProps<FlowersLevel>) {
   const [counted, setCounted] = useState<readonly string[]>([]);
+  const counts = countingUp(level.count);
   const round = useChoiceRound(kit, {
+    choices: level.choices.length,
     answer: level.count,
-    sayCorrect: [numberHandle(level.count), feedback.thatsIt],
-    onWrong: (choice) => [numberHandle(choice)],
+    onRight: [numberHandle(level.count), feedback.thatsIt],
+    explain: numberSteps(counts),
   });
+
+  // How many flowers the explanation has counted so far.
+  const lit = round.explaining === null ? 0 : (counts[round.explaining] ?? 0);
 
   function count(id: string): void {
     if (counted.includes(id) || round.answered) return;
@@ -34,7 +42,7 @@ export default function CountTheFlowersActivity({ level, kit }: ActivityProps<Fl
     <div className='flowers-stage' data-count={level.count}>
       <div className='flowers-bed-area'>
         <div className='flowers-bed' data-arrangement={level.arrangement}>
-          {level.flowers.map((flower) => {
+          {level.flowers.map((flower, index) => {
             const order = counted.indexOf(flower.id);
             return (
               <button
@@ -43,6 +51,7 @@ export default function CountTheFlowersActivity({ level, kit }: ActivityProps<Fl
                 className='flowers-flower'
                 data-flower={flower.id}
                 aria-pressed={order !== -1}
+                data-lit={index < lit}
                 style={{
                   left: `${String((flower.x / BED.width) * 100)}%`,
                   top: `${String((flower.y / BED.height) * 100)}%`,
@@ -61,29 +70,7 @@ export default function CountTheFlowersActivity({ level, kit }: ActivityProps<Fl
           })}
         </div>
       </div>
-      <fieldset className='flowers-choices' aria-label={t(strings.numbers)}>
-        {level.choices.map((choice) => {
-          const handle = numberHandle(choice);
-          const look = round.lookOf(choice);
-          return (
-            <button
-              key={choice}
-              type='button'
-              className='flowers-choice'
-              data-choice={choice}
-              data-tried={look === 'tried'}
-              data-answer={look === 'answer'}
-              data-hint={look === 'hint'}
-              disabled={look === 'tried' || look === 'done'}
-              onPointerEnter={() => void kit.speakLabel(handle)}
-              onFocus={() => void kit.speakLabel(handle)}
-              onClick={(event) => round.choose(choice, event.currentTarget)}
-            >
-              {t(handle)}
-            </button>
-          );
-        })}
-      </fieldset>
+      <ChoiceRow kind='number' label={t(strings.numbers)} items={numberItems(level.choices)} round={round} kit={kit} />
     </div>
   );
 }

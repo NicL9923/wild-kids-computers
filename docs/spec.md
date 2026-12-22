@@ -119,10 +119,10 @@ A pretend computer inside the app. It never touches real files. It has a free-pl
 
 ### Early learning
 
-About 30 activities. Each one scales its difficulty within the bands it serves.
+About 35 activities. Each one scales its difficulty within the bands it serves.
 
-- **Letters and reading.** Letter sounds, find the letter, first sound of a pictured word, alphabet order, rhyming pairs, build the word, sight words, missing letter, sentence builder.
-- **Numbers and math.** Count the flowers, match numeral to quantity, more or fewer, number line, add and subtract with objects, make ten, skip counting, times tables, fractions.
+- **Letters and reading.** Letter sounds, find the letter, first sound of a pictured word, alphabet order, rhyming pairs, build the word, sight words, missing letter, sentence builder, read and find out.
+- **Numbers and math.** Count the flowers, match numeral to quantity, more or fewer, number line, add and subtract with objects, make ten, skip counting, times tables, fractions, big sums, share it out, same amount, decimals on the line.
 - **Shapes, colors, and space.** Color match, shape sorter, big and small, shape builder, mirror symmetry.
 - **Memory and logic.** Memory pairs, what comes next, odd one out, jigsaw puzzles that can use gallery pictures, picture sudoku, sliding puzzle, mazes.
 - **World.** Tell the time, days and months, animal homes.

@@ -18,6 +18,11 @@ export default defineActivity<AnimalHomesLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
+  questionKey: (level) =>
+    level.animals
+      .map((animal) => animal.id)
+      .toSorted()
+      .join(' '),
   spoken: [
     strings.instruction,
     strings.hive,

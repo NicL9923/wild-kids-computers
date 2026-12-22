@@ -1,0 +1,141 @@
+/*
+ * One look for every row of answers: big buttons on white that stand on a darker base like a
+ * key. A row's kind sets only the size and type. Every value is a token.
+ */
+
+/* Shared by several activities, so it sits in a layer that any activity's own sheet overrides. */
+@layer components {
+  .el-choices {
+    --el-size: calc(var(--wk-target-large) * 1.1);
+    --el-type: calc(var(--wk-target-large) * 0.45);
+    margin: 0;
+    padding: 0 0 var(--wk-press-depth);
+    border: 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--wk-space-container);
+    max-width: 100%;
+  }
+
+  /* Letters and words grow with tall windows. A stage may set --rd-size to fit a busy round. */
+  .el-choices:is([data-kind='letter'], [data-kind='word']) {
+    --el-size: var(--rd-size, max(calc(var(--wk-target-large) * 1.1), min(20vh, 12vw)));
+    --el-type: calc(var(--el-size) * 0.5);
+  }
+
+  .el-choices[data-kind='word'] {
+    --el-type: calc(var(--el-size) * 0.28);
+  }
+
+  .el-choices[data-kind='picture'] {
+    --el-size: var(--el-picture, max(var(--wk-target-large), min(22vh, 14vw)));
+  }
+
+  /* A stage may set --el-picture to size picture choices. Times and fractions stack or sit wide, as their stage lays them out. */
+  .el-choices[data-kind='time'] {
+    --el-type: max(var(--wk-text-display), 6.5vh);
+    display: grid;
+  }
+
+  .el-choices[data-kind='fraction'] {
+    --el-type: calc(var(--wk-target-large) * 0.32);
+  }
+
+  .el-choices[data-kind='sentence'] {
+    --el-type: var(--wk-text-body);
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .el-choice {
+    min-width: var(--el-size);
+    min-height: var(--el-size);
+    padding: 0 var(--wk-space-container);
+    border: var(--wk-border-width) solid var(--wk-color-primary-base);
+    border-radius: var(--wk-radius-card);
+    background: var(--wk-color-surface);
+    color: var(--wk-color-text);
+    box-shadow: 0 var(--wk-press-depth) 0 var(--wk-color-primary-base);
+    font: inherit;
+    font-size: var(--el-type);
+    font-weight: var(--wk-font-weight-bold);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .el-choices[data-kind='picture'] .el-choice {
+    display: grid;
+    place-items: center;
+    width: var(--el-size);
+    height: var(--el-size);
+    padding: 0;
+  }
+
+  .el-choices[data-kind='picture'] .el-choice > :is(img, svg) {
+    width: 74%;
+    height: 74%;
+  }
+
+  .el-choices[data-kind='time'] .el-choice {
+    min-width: calc(var(--el-type) * 4);
+    min-height: max(calc(var(--wk-target-min) * 1.4), calc(var(--el-type) * 1.9));
+  }
+
+  .el-choices[data-kind='fraction'] .el-choice {
+    padding-block: var(--wk-space-item);
+  }
+
+  .el-choices[data-kind='sentence'] .el-choice {
+    width: min(100%, 40rem);
+    min-height: var(--wk-target-large);
+    padding-block: var(--wk-space-item);
+    line-height: 1.3;
+  }
+
+  .el-choice:hover:not(:disabled) {
+    background: var(--wk-color-selected);
+  }
+
+  /* A choice already tried steps back: dashed edge and lighter text, so it is not color alone. */
+  .el-choice[data-tried='true'] {
+    border-style: dashed;
+    box-shadow: none;
+    color: var(--wk-color-text-muted);
+    cursor: default;
+    opacity: 0.6;
+  }
+
+  /* Once the round helps, the answer stands out with a thick edge and a few slow, small swells. */
+  .el-choice[data-hint='true'] {
+    border-width: calc(var(--wk-border-width) * 3);
+    border-color: var(--wk-color-primary);
+    background: var(--wk-color-selected);
+    animation: el-hint calc(var(--wk-duration-calm) * 2) var(--wk-ease-in-out) 4 alternate;
+  }
+
+  @keyframes el-hint {
+    to {
+      scale: calc(1 + 0.06 * var(--wk-motion-scale));
+    }
+  }
+
+  .el-choice[data-answer='true'] {
+    border-width: calc(var(--wk-border-width) * 2);
+    border-color: var(--wk-color-success);
+    background: var(--wk-color-selected);
+  }
+
+  .el-choice:disabled:not([data-tried='true'], [data-answer='true']) {
+    opacity: 0.6;
+    cursor: default;
+  }
+
+  /* What an explanation is pointing at, as it counts or sounds it out. */
+  [data-lit='true']:not(:focus-visible) {
+    outline: calc(var(--wk-focus-width) * 1.5) solid var(--wk-color-accent);
+    outline-offset: var(--wk-focus-offset);
+    border-radius: var(--wk-radius-control);
+  }
+}

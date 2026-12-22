@@ -15,6 +15,7 @@ import {
   openActivity,
   REVIEW_SIZES,
   saveBandScreenshot,
+  secondLevel,
   spokenIds,
 } from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -82,7 +83,7 @@ forEachBand(activity.bands, (band) => {
     await expect(stage(page)).toHaveAttribute('data-fixed', 'true');
     await expect(page.locator('.fix-mark')).toHaveCount(0);
     await expect(page.locator('.wk-activity-stage')).toHaveAttribute('data-resting', 'true');
-    const next = generateLevel(roundSeed(SEED, 1), min, band);
+    const next = secondLevel(activity, SEED, min, band);
     await expect(field(page)).toHaveValue(next.start);
   });
 

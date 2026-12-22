@@ -19,6 +19,11 @@ export default defineActivity<MemoryPairsLevel>({
   },
   roundsPerSession: 3,
   generateLevel,
+  questionKey: (level) =>
+    level.cards
+      .map((card) => card.picture)
+      .toSorted()
+      .join(' '),
   spoken: [strings.instruction],
   load: () => import('./MemoryPairsActivity.tsx'),
 });

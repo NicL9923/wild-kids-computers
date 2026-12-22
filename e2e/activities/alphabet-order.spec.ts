@@ -15,6 +15,7 @@ import {
   forEachBand,
   openActivity,
   saveBandScreenshot,
+  secondLevel,
   spokenIds,
 } from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -73,7 +74,7 @@ forEachBand(activity.bands, (band) => {
     await page.locator(`[data-choice="${level.answer}"]`).click();
     await expect(page.locator('[data-gap]')).toHaveText(level.answer);
     await saveBandScreenshot(page, band, `${activity.id}-answered`);
-    await expectRoundShows(page, generateLevel(roundSeed(SEED, 1), min, band));
+    await expectRoundShows(page, secondLevel(activity, SEED, min, band));
   });
 
   test('can be played with the keyboard alone', async () => {
@@ -131,5 +132,5 @@ test('puts letters in order one click at a time, and a letter out of turn stays 
   }
   await expect(page.locator('[data-choice]')).toHaveCount(0);
   await saveBandScreenshot(page, band, `${activity.id}-ordered`);
-  await expectRoundShows(page, generateLevel(roundSeed(SEED, 1), difficulty, band));
+  await expectRoundShows(page, secondLevel(activity, SEED, difficulty, band));
 });

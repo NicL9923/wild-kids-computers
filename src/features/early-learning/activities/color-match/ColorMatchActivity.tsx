@@ -1,6 +1,7 @@
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { colors as colorNames } from '../../../../core/strings/shared/index.ts';
+import type { CSSProperties } from 'react';
 import { useSortRound } from '../../sorting/useSortRound.ts';
 import './colorMatch.css';
 import { BoxArt, PatternDefs, PatternIcon, ToyArt } from './ColorArt.tsx';
@@ -38,9 +39,11 @@ export default function ColorMatchActivity({ level, kit }: ActivityProps<ColorMa
     },
   });
   const { carry, placed, hint, attachTray } = round;
+  // The styles size toys and boxes so that each kind fits one row.
+  const counts = { '--cm-toys': level.toys.length, '--cm-boxes': level.boxes.length } as CSSProperties;
 
   return (
-    <div className='cm-stage' data-patterns={patterns}>
+    <div className='cm-stage' data-patterns={patterns} style={counts}>
       <PatternDefs colors={MATCH_COLORS} />
       <ul ref={attachTray} className='cm-toys' aria-label={t(strings.toys)}>
         {level.toys.map((toy) =>

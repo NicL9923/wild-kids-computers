@@ -7,5 +7,8 @@ export interface ColorMatchState {
 
 export const colorMatchStateSchema: z.ZodType<ColorMatchState> = z.object({ patterns: z.boolean() });
 
-/** Patterns start off, so the colors read plainly. A parent or child turns them on once. */
-export const colorMatchDefaults = (): ColorMatchState => ({ patterns: false });
+/**
+ * Patterns start on, so a child with color blindness can tell the toys apart without finding a
+ * switch first. The switch turns them off.
+ */
+export const colorMatchDefaults = (): ColorMatchState => ({ patterns: true });

@@ -11,6 +11,7 @@ import {
   forEachBand,
   openActivity,
   saveBandScreenshot,
+  secondLevel,
   spokenIds,
 } from '../support/activity.ts';
 import { expectTargetsFit, rangeOf, tabTo } from '../support/reading.ts';
@@ -31,7 +32,7 @@ forEachBand(activity.bands, (band) => {
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: min });
     const { page } = launched;
     const level = generateLevel(roundSeed(SEED, 0), min, band);
-    const next = generateLevel(roundSeed(SEED, 1), min, band);
+    const next = secondLevel(activity, SEED, min, band);
 
     await expect(page.locator('[data-choice]')).toHaveText(level.choices.map(String));
     // The round's instruction ends with the sound itself, and replay says both.

@@ -15,6 +15,11 @@ export default defineActivity<DaysAndMonthsLevel>({
   difficulty: { 'band-6-8': { min: 1, max: MAX_DIFFICULTY } },
   roundsPerSession: 5,
   generateLevel,
+  questionKey: (level) =>
+    level.mode === 'order'
+      ? `${level.cycle} order ${level.run.join(' ')}`
+      : `${level.cycle} ${level.mode} ${String(level.given)}`,
+  review: true,
   spoken: [
     strings.dayAfter,
     strings.dayBefore,

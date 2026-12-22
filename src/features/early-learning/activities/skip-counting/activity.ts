@@ -18,6 +18,8 @@ export default defineActivity<SkipLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
+  questionKey: (level) =>
+    `by ${String(level.step)} from ${String(level.numbers[0])} blank ${String(level.blank)} of ${String(level.numbers.length)}`,
   spoken: [strings.whatNext, strings.byTwos, strings.byFives, strings.byTens, strings.whichMissing],
   load: () => import('./SkipCountingActivity.tsx'),
 });

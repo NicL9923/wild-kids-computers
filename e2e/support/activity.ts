@@ -1,6 +1,8 @@
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import type { ActivityDefinition } from '../../src/core/activityKit/defineActivity.ts';
+import { drawRound, questionOf } from '../../src/core/activityKit/roundDraw.ts';
 import type { Band } from '../../src/core/bands.ts';
 import type { SpokenHandle } from '../../src/core/strings/defineStrings.ts';
 import { readAudioLog } from './audioLog.ts';
@@ -25,6 +27,23 @@ export const REVIEW_SIZES = [
   { width: 1280, height: 800 },
   { width: 1366, height: 768 },
 ] as const;
+
+/**
+ * The level the shell plays second at one difficulty. It redraws a round that would ask the first
+ * round's question again, so the round's seed alone does not always give it.
+ */
+export function secondLevel<L>(activity: ActivityDefinition<L>, seed: number, difficulty: number, band: Band): L {
+  if (activity.kind !== 'rounds') throw new Error(`${activity.id} is not a rounds activity.`);
+  const draw = (round: number, previous: string | null) =>
+    drawRound({
+      sessionSeed: seed,
+      round,
+      previous,
+      generate: (levelSeed) => activity.generateLevel(levelSeed, difficulty, band),
+      keyOf: (level) => questionOf(activity, level),
+    });
+  return draw(1, draw(0, null).key).level;
+}
 
 export interface OpenActivityOptions {
   readonly activity: string;

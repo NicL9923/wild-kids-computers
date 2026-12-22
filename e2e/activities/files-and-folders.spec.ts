@@ -10,7 +10,14 @@ import {
 import { filesFoldersSteps } from '../../src/features/toy-desktop/lessons/files-and-folders/steps.ts';
 import { strings } from '../../src/features/toy-desktop/lessons/files-and-folders/strings.ts';
 import { expectAccessible } from '../support/accessibility.ts';
-import { expectInstructionSpoken, forEachBand, openActivity, REVIEW_SIZES, spokenIds } from '../support/activity.ts';
+import {
+  expectInstructionSpoken,
+  forEachBand,
+  openActivity,
+  REVIEW_SIZES,
+  secondLevel,
+  spokenIds,
+} from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
 import { clickCenter, saveReviewScreenshot, windowOf } from '../support/toyDesktop.ts';
 import { expectHitArea, expectTargetsAtLeast, lessonRange } from '../support/toyLessons.ts';
@@ -46,7 +53,7 @@ forEachBand(activity.bands, (band) => {
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: min });
     const { page } = launched;
     const level = generateLevel(roundSeed(SEED, 0), min, band);
-    const next = generateLevel(roundSeed(SEED, 1), min, band);
+    const next = secondLevel(activity, SEED, min, band);
     const { file, folder } = names(level);
     const explorer = windowOf(page, 'file-explorer');
 

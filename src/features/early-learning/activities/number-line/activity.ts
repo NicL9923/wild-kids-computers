@@ -18,6 +18,8 @@ export default defineActivity<LineLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
+  questionKey: (level) =>
+    `${level.mode} ${String(level.step)} from ${String(level.marks[0]?.value)} find ${String(level.answer)}`,
   spoken: [strings.missing, strings.placeFor],
   load: () => import('./NumberLineActivity.tsx'),
 });

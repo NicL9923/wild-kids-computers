@@ -212,6 +212,8 @@ async function run(
   definition: ActivityDefinition,
   options: {
     furthestStep?: number;
+    /** Questions saved as missed by an earlier visit. */
+    missed?: string[];
     sessionMinutes?: number;
     band?: Band;
     voice?: FakeAudioContext;
@@ -223,6 +225,9 @@ async function run(
   const progress = progressDocument.defaults();
   if (options.furthestStep !== undefined) {
     progress.activities[definition.id] = { recentRounds: [], daysPracticed: [], furthestStep: options.furthestStep };
+  }
+  if (options.missed !== undefined) {
+    progress.activities[definition.id] = { recentRounds: [], daysPracticed: [], missed: options.missed };
   }
   const fake = createFakeBridge({
     documents: {
@@ -471,6 +476,75 @@ describe('a rounds activity', () => {
     click('later');
     await advance(500);
     expect(h.spoken()).toContain(strings.other.id);
+  });
+});
+
+/** A round that asks one of twenty questions and brings missed ones back. */
+const reviewing = defineActivity<string>({
+  ...roundsFields('run-review'),
+  roundsPerSession: 20,
+  generateLevel: (seed: number) => `question ${String(seed % 20)}`,
+  questionKey: (question: string) => question,
+  review: true,
+  load,
+});
+
+const asked = async () => (await level()).textContent;
+const missedOf = (h: Harness) => h.store.getSnapshot().progress.activities[reviewing.id]?.missed;
+async function finishRound(): Promise<void> {
+  click('done');
+  await advance(BETWEEN_ROUNDS_MS);
+}
+
+describe('the questions of a visit', () => {
+  it('never asks the question just played again', async () => {
+    // The seeds of the first two rounds ask the same thing; every other seed asks another.
+    const same = [roundSeed(SEED, 0), roundSeed(SEED, 1)];
+    const definition = defineActivity<string>({
+      ...roundsFields('run-repeat'),
+      generateLevel: (seed: number) => (same.includes(seed) ? 'same' : 'other'),
+      questionKey: (question: string) => question,
+      load,
+    });
+    await run(definition);
+    expect(await asked()).toBe('same');
+    await finishRound();
+    expect(await asked()).toBe('other');
+  });
+
+  it('saves a missed question and brings it back three rounds later', async () => {
+    const h = await run(reviewing);
+    const missed = await asked();
+    click('wrong');
+    await finishRound();
+    expect(missedOf(h)).toEqual([missed]);
+    const between: (string | null)[] = [];
+    for (let round = 1; round < 3; round += 1) {
+      between.push(await asked());
+      await finishRound();
+    }
+    expect(between).not.toContain(missed);
+    expect(await asked()).toBe(missed);
+    await finishRound();
+    // Right later in the same visit, so it still comes back next time.
+    expect(missedOf(h)).toEqual([missed]);
+  });
+
+  it('brings a saved question back in the next visit, and forgets it once it is right', async () => {
+    const h = await run(reviewing, { missed: ['question 7'] });
+    await finishRound();
+    expect(await asked()).toBe('question 7');
+    expect(missedOf(h)).toEqual(['question 7']);
+    await finishRound();
+    expect(missedOf(h)).toEqual([]);
+  });
+
+  it('saves nothing for an activity that does not review', async () => {
+    const h = await run(rounds);
+    await level();
+    click('wrong');
+    click('done');
+    expect(h.store.getSnapshot().progress.activities[rounds.id]?.missed).toBeUndefined();
   });
 });
 

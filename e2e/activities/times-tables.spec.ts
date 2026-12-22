@@ -61,11 +61,11 @@ forEachBand(activity.bands, (band: Band) => {
     const wrong = level.choices.find((choice) => choice !== level.answer);
     if (wrong === undefined) throw new Error('A round always offers a wrong number');
     await page.locator(`[data-choice="${String(wrong)}"]`).click();
-    await expect(page.locator(`[data-choice="${String(wrong)}"]`)).toHaveAttribute('data-look', 'tried');
+    await expect(page.locator(`[data-choice="${String(wrong)}"]`)).toHaveAttribute('data-tried', 'true');
     await expect.poll(() => spokenIds(page)).toContain(feedback.tryAnother.id);
 
     await page.locator(`[data-choice="${String(level.answer)}"]`).click();
-    await expect(page.locator(`[data-choice="${String(level.answer)}"]`)).toHaveAttribute('data-look', 'answer');
+    await expect(page.locator(`[data-choice="${String(level.answer)}"]`)).toHaveAttribute('data-answer', 'true');
     await expect.poll(() => spokenIds(page)).toContain(numberHandle(level.answer).id);
   });
 
@@ -82,7 +82,7 @@ forEachBand(activity.bands, (band: Band) => {
     const wrong = level.choices.filter((choice) => choice !== level.answer).slice(0, 2);
     for (const choice of wrong) await page.locator(`[data-choice="${String(choice)}"]`).click();
     await expectPicturesShown(page, level.answer);
-    await expect(page.locator(`[data-choice="${String(level.answer)}"]`)).toHaveAttribute('data-look', 'hint');
+    await expect(page.locator(`[data-choice="${String(level.answer)}"]`)).toHaveAttribute('data-hint', 'true');
     await saveBandScreenshot(page, band, activity.id, 'fact-help');
     await expectAccessible(page);
   });
@@ -93,7 +93,7 @@ forEachBand(activity.bands, (band: Band) => {
     const { page } = launched;
     const level = generateLevel(roundSeed(SEED + 1, 0), max, band);
     await tabToAndPress(page, `[data-choice="${String(level.answer)}"]`);
-    await expect(page.locator(`[data-choice="${String(level.answer)}"]`)).toHaveAttribute('data-look', 'answer');
+    await expect(page.locator(`[data-choice="${String(level.answer)}"]`)).toHaveAttribute('data-answer', 'true');
   });
 
   test('fits the largest array of the band at every review size', async () => {

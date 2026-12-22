@@ -19,6 +19,7 @@ import {
   openActivity,
   REVIEW_SIZES,
   saveBandScreenshot,
+  secondLevel,
   spokenIds,
 } from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -42,7 +43,7 @@ forEachBand(activity.bands, (band) => {
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: 1, pinClockAt: PINNED });
     const { page } = launched;
     const level = generateLevel(roundSeed(SEED, 0), 1, band);
-    const next = generateLevel(roundSeed(SEED, 1), 1, band);
+    const next = secondLevel(activity, SEED, 1, band);
 
     await expectInstructionSpoken(page, strings.instruction);
     await expect(page.locator('[data-door]')).toHaveCount(level.doors.length);

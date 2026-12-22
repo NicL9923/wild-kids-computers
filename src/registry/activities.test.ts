@@ -12,6 +12,7 @@ import { allStrings, spokenStrings } from './strings.ts';
 import {
   checkActivity,
   checkActivityLoad,
+  checkNotHollow,
   findTaughtPointerHandlers,
   orphanSpecs,
   type SourceText,
@@ -98,6 +99,20 @@ describe('every activity', () => {
       expect(problems).toEqual([]);
     },
   );
+
+  it('is not hollow: its spec checks what matters, and a round can be finished', () => {
+    const problems = allActivityModules.flatMap(({ path: modulePath, definition }) => {
+      const directory = path.posix.dirname(modulePath).slice(1);
+      const specPath = path.join(specDir, `${definition.id}.spec.ts`);
+      return checkNotHollow({
+        definition,
+        components: readTree(directory).filter((file) => file.path.endsWith('Activity.tsx')),
+        readSource,
+        e2eSpec: existsSync(specPath) ? readFileSync(specPath, 'utf8') : '',
+      });
+    });
+    expect(problems).toEqual([]);
+  });
 
   it('has an end-to-end spec for every spec file, and no spec without an activity', () => {
     const specs = readdirSync(specDir).filter((name) => name.endsWith('.spec.ts'));

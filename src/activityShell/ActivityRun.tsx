@@ -39,7 +39,10 @@ import {
   type KitState,
   type RestGate,
   type RoundCompleteHandler,
+  type RoundResult,
 } from './kit.ts';
+import { drawRound, questionOf } from '../core/activityKit/roundDraw.ts';
+import { reviewAfter, startReview, wantedKey, type ReviewQueue } from '../core/activityKit/review.ts';
 import { kitScheduler } from './kitTime.ts';
 import { CLOSING_PATH } from '../app/paths.ts';
 import { AREA_PATH } from './paths.ts';
@@ -239,7 +242,7 @@ function ActivityRunWithState({
       handles.some((handle) => unshown.current.has(handle.id)) ? live.current.shown : handles;
     const speech: KitHost['audio'] = {
       speak: (handle) => audio.speak(handle, { caption: captionFor([handle]) }),
-      speakSequence: (handles) => audio.speakSequence(handles, { caption: captionFor(handles) }),
+      speakSequence: (handles, options) => audio.speakSequence(handles, { ...options, caption: captionFor(handles) }),
       speakLabel: (label) => audio.speakLabel(label),
       cancelSpeech: () => audio.cancelSpeech(),
       play: (name) => audio.play(name),
@@ -582,15 +585,21 @@ function useLimitOrContinue(): (next: () => void) => void {
   );
 }
 
-type RoundsPhase =
-  | { readonly kind: 'playing'; readonly round: number; readonly difficulty: number }
-  | {
-      readonly kind: 'resting';
-      readonly round: number;
-      readonly difficulty: number;
-      readonly outcome: { readonly mistakes: number; readonly hintsUsed: number };
-    }
-  | { readonly kind: 'finished'; readonly round: number; readonly difficulty: number };
+/** What carries from one round of a visit to the next. */
+interface RoundsAt {
+  readonly round: number;
+  readonly difficulty: number;
+  /** The question of the round just played, which the next one must not repeat. */
+  readonly previous: string | null;
+  readonly review: ReviewQueue;
+}
+
+type RoundsPhase = RoundsAt &
+  (
+    | { readonly kind: 'playing' }
+    | { readonly kind: 'resting'; readonly outcome: RoundResult }
+    | { readonly kind: 'finished' }
+  );
 
 function RoundsRun({
   definition,
@@ -614,36 +623,47 @@ function RoundsRun({
       testInfo?.difficulty === undefined
         ? startingDifficulty(progress.progressOf(definition.id), range)
         : clampDifficulty(testInfo.difficulty, range),
+    previous: null,
+    review: startReview(definition.review === true ? (progress.progressOf(definition.id)?.missed ?? []) : []),
   }));
 
-  const level = useMemo(
-    () => definition.generateLevel(roundSeed(sessionSeed, phase.round), phase.difficulty, band),
-    [definition, sessionSeed, phase.round, phase.difficulty, band],
+  const { level, key } = useMemo(
+    () =>
+      drawRound({
+        sessionSeed,
+        round: phase.round,
+        generate: (seed) => definition.generateLevel(seed, phase.difficulty, band),
+        keyOf: (each) => questionOf(definition, each),
+        previous: phase.previous,
+        wanted: wantedKey(phase.review, phase.round),
+      }),
+    [definition, sessionSeed, phase.round, phase.difficulty, phase.previous, phase.review, band],
   );
 
   // Stable, so the round's kit is made once. The effect below does the work.
-  const onRoundComplete = useCallback((outcome: { mistakes: number; hintsUsed: number }) => {
-    setPhase((current) =>
-      current.kind === 'playing'
-        ? { kind: 'resting', round: current.round, difficulty: current.difficulty, outcome }
-        : current,
-    );
+  const onRoundComplete = useCallback((outcome: RoundResult) => {
+    setPhase((current) => (current.kind === 'playing' ? { ...current, kind: 'resting', outcome } : current));
   }, []);
 
-  const onRoundEnded = useEffectEvent((outcome: { readonly mistakes: number; readonly hintsUsed: number }) => {
+  const onRoundEnded = useEffectEvent((outcome: RoundResult) => {
     if (phase.kind !== 'resting') return;
     const played = phase.difficulty;
     const history = progress.progressOf(definition.id)?.recentRounds ?? [];
     const next = nextDifficulty(played, [...history, { ...outcome, level: played }], range);
-    progress.recordRound(definition.id, { ...outcome, level: played }, next);
+    const reviewed =
+      definition.review === true
+        ? reviewAfter(phase.review, progress.progressOf(definition.id)?.missed ?? [], {
+            key,
+            round: phase.round,
+            clean: outcome.mistakes === 0 && outcome.hintsUsed === 0,
+          })
+        : null;
+    progress.recordRound(definition.id, { ...outcome, level: played }, next, reviewed?.missed);
     const roundsDone = phase.round + 1;
+    const after = { round: roundsDone, difficulty: next, previous: key, review: reviewed?.queue ?? phase.review };
     player.afterRest(() => {
       continueOrClose(() => {
-        if (roundsDone % definition.roundsPerSession === 0) {
-          setPhase({ kind: 'finished', round: roundsDone, difficulty: next });
-        } else {
-          setPhase({ kind: 'playing', round: roundsDone, difficulty: next });
-        }
+        setPhase({ ...after, kind: roundsDone % definition.roundsPerSession === 0 ? 'finished' : 'playing' });
       });
     });
   });
@@ -654,8 +674,7 @@ function RoundsRun({
   }, [ended]);
 
   if (phase.kind === 'finished') {
-    const playAgain = () =>
-      continueOrClose(() => setPhase({ kind: 'playing', round: phase.round, difficulty: phase.difficulty }));
+    const playAgain = () => continueOrClose(() => setPhase({ ...phase, kind: 'playing' }));
     return <FinishScreen area={definition.area} onPlayAgain={playAgain} />;
   }
   return (

@@ -1,7 +1,7 @@
 import type { Band } from '../../../../core/bands.ts';
 import { createRandom } from '../../../../core/activityKit/random.ts';
 import type { EmojiId } from '../../../../core/strings/shared/emoji.ts';
-import { pickChoices } from '../../math/choices.ts';
+import { nearby, pickChoices } from '../../math/choices.ts';
 
 /**
  * Times tables: rows of things to count, then the fact as numbers. The child picks the product.
@@ -97,6 +97,13 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Ti
   const answer = rows * columns;
   const kind = random.pick(THINGS);
   const near = [answer - 2, answer - 1, answer + 1, answer + 2].filter((value) => value >= 1 && value <= 100);
-  const choices = pickChoices(random, answer, tier.choices, mistakesFor(rows, columns), near);
+  const choices = pickChoices(
+    random,
+    answer,
+    tier.choices,
+    mistakesFor(rows, columns),
+    near,
+    nearby(answer, tier.choices - 1, 1, 100),
+  );
   return { rows, columns, answer, kind, show: tier.show, choices };
 }

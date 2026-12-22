@@ -1,0 +1,82 @@
+/*
+ * The story on a card, the answers side by side, and then the reason with the button to move
+ * on. The question shows with the instruction above. Text takes the reading size and a
+ * comfortable line.
+ */
+
+.rf-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: var(--wk-space-item);
+  padding-bottom: var(--wk-space-container);
+  overflow: auto;
+  font-size: var(--wk-text-body);
+  line-height: var(--wk-line-height);
+}
+
+.rf-story {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--wk-space-item);
+  width: min(100%, 46rem);
+  padding: var(--wk-space-container);
+  box-sizing: border-box;
+  border: var(--wk-border-width) solid var(--wk-color-divider);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface);
+}
+
+.rf-story p {
+  margin: 0;
+  text-align: center;
+}
+
+.rf-after {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-container);
+  min-height: var(--wk-target-min);
+}
+
+.rf-why {
+  max-width: 34rem;
+  margin: 0;
+  padding: var(--wk-space-item);
+  text-align: center;
+}
+
+.rf-button {
+  min-width: var(--wk-target-min);
+  min-height: var(--wk-target-min);
+  padding: 0 var(--wk-space-container);
+  border: var(--wk-border-width) solid var(--wk-color-primary-base);
+  border-radius: var(--wk-radius-control);
+  background: var(--wk-color-surface);
+  color: var(--wk-color-text);
+  box-shadow: 0 var(--wk-press-depth) 0 var(--wk-color-primary-base);
+  font: inherit;
+  font-weight: var(--wk-font-weight-bold);
+  cursor: pointer;
+}
+
+.rf-button:hover {
+  background: var(--wk-color-selected);
+}
+
+/* The answers are short, so they sit side by side and leave the height to the story. */
+.rf-stage .el-choices[data-kind='sentence'] {
+  flex-direction: row;
+  align-items: stretch;
+  width: 100%;
+}
+
+.rf-stage .el-choices[data-kind='sentence'] .el-choice {
+  width: 18rem;
+}
