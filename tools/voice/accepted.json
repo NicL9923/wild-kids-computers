@@ -1,0 +1,72 @@
+[
+  {
+    "speech": "/ɹːː/",
+    "heard": "l aː | i n aː | i n aː",
+    "why": "The recognizer names an l, but the third formant sits at 1.6 kHz, which only an American r does. A person should listen to it."
+  },
+  {
+    "speech": "Politics and compromise",
+    "heard": "Politics in Compromise",
+    "why": "A reduced \"and\". Whisper small and the phoneme recognizer hear \"and\"."
+  },
+  {
+    "speech": "Sea and bugs",
+    "heard": "Seeing bugs.",
+    "why": "A reduced \"and\". The phoneme recognizer hears \"see un bugs\"."
+  },
+  {
+    "speech": "A rest",
+    "heard": "Arrest.",
+    "why": "The same sounds. Only spacing differs."
+  },
+  {
+    "speech": "For emergencies, call nine one one in the United States or one one two in the European Union. Say where you are and what happened. Follow instructions.",
+    "heard": "For emergencies, call 911 in the United States or 112 in the European Union. Say where you are and what happened. Follow instructions.",
+    "why": "Emergency numbers written as digits. Every word is heard."
+  },
+  {
+    "speech": "Which move starts the reversed sequence?",
+    "heard": "Which move starts the reverse sequence?",
+    "why": "The \"d\" is not released before \"s\", as in natural speech."
+  },
+  {
+    "speech": "Fine to share",
+    "heard": "Find to share.",
+    "why": "The phoneme recognizer and the clip say \"fine to\". \"Find\" is the recognizer joining them."
+  },
+  {
+    "speech": "Hunt for a circle and a square with a grown-up. Show what you found.",
+    "heard": "Hunt for a circle in a square with a grown up. Show what you found.",
+    "why": "A reduced \"and\". The phoneme recognizer hears an \"n\" sound."
+  },
+  {
+    "speech": "Add half an hour.",
+    "heard": "at half an hour.",
+    "why": "The phoneme recognizer hears \"add half\". The \"d\" is devoiced before \"h\"."
+  },
+  {
+    "speech": "Gravity and orbits",
+    "heard": "Gravity in Orbits",
+    "why": "A reduced \"and\". Whisper small hears \"gravity and orbits\"."
+  },
+  {
+    "speech": "You matched the moves.",
+    "heard": "You match the moves.",
+    "why": "The past \"t\" is not released before \"th\", as in natural speech."
+  },
+  {
+    "speech": "planet",
+    "heard": "Plan it.",
+    "why": "The phoneme recognizer and Whisper small hear \"planet\". Only spacing differs."
+  },
+  {
+    "speech": "Where is the short hand?",
+    "heard": "Where's the shorthand?",
+    "why": "Whisper small and the phoneme recognizer hear \"where is\". Only spacing differs."
+  },
+  {
+    "speech": "Click the word you hear.",
+    "heard": "Click the words you hear.",
+    "why": "The phoneme recognizer hears \"word you\". A \"d\" before \"y\" sounds close to \"ds\" to Whisper."
+  }
+]

@@ -8,6 +8,7 @@ import { CONTENT_SECURITY_POLICY_META } from './electron/main/contentSecurityPol
 import { hoverNeedsPointer } from './tools/hoverNeedsPointer.ts';
 import { buildNotices, NOTICES_FILE_NAME } from './tools/notices.ts';
 import { timezoneForMode } from './tools/test/timezones.ts';
+import { voiceClips } from './tools/voiceClipsPlugin.ts';
 
 /** Puts the content security policy into the production index.html, for the browser build. */
 function contentSecurityPolicyMeta(): Plugin {
@@ -89,7 +90,14 @@ export default defineConfig(({ mode }) => {
     // Relative asset URLs, so one build runs under app://bundle/ and as a static site.
     base: './',
     define: { WK_BUILD_DATE: JSON.stringify(buildDate()) },
-    plugins: [react(), tailwindcss(), contentSecurityPolicyMeta(), thirdPartyNotices(), thirdPartyNoticesInDev()],
+    plugins: [
+      react(),
+      tailwindcss(),
+      voiceClips(),
+      contentSecurityPolicyMeta(),
+      thirdPartyNotices(),
+      thirdPartyNoticesInDev(),
+    ],
     // The paint studio's effect worker imports the paint registry, whose font tables load lazily,
     // so the worker is a module that can split chunks.
     worker: { format: 'es' },

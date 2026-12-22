@@ -1,0 +1,61 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { build, type Rollup } from 'vite';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { voiceClips } from './voiceClipsPlugin.ts';
+
+describe('voiceClips', () => {
+  let root = '';
+
+  beforeEach(() => {
+    root = mkdtempSync(path.join(os.tmpdir(), 'wkc-voice-plugin-'));
+    mkdirSync(path.join(root, 'assets/voice/en'), { recursive: true });
+    writeFileSync(path.join(root, 'assets/voice/en/bbbbbbbbbbbbbbbb.ogg'), 'second');
+    writeFileSync(path.join(root, 'assets/voice/en/aaaaaaaaaaaaaaaa.ogg'), 'first');
+    writeFileSync(path.join(root, 'assets/voice/en/NOTICE.txt'), 'not a clip');
+    writeFileSync(
+      path.join(root, 'entry.js'),
+      "import { clipDirectory, clipNames } from 'virtual:wkc-voice-clips';\nconsole.log(clipDirectory, clipNames);\n",
+    );
+  });
+
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+  async function bundle(): Promise<Rollup.RollupOutput['output']> {
+    const result = await build({
+      root,
+      configFile: false,
+      logLevel: 'silent',
+      plugins: [voiceClips()],
+      build: { write: false, minify: false, rollupOptions: { input: path.join(root, 'entry.js') } },
+    });
+    const [output] = Array.isArray(result) ? result : [result];
+    if (output === undefined || !('output' in output)) throw new Error('Vite built no bundle.');
+    return output.output;
+  }
+
+  it('copies each clip under its own name into the directory the code names', async () => {
+    const output = await bundle();
+
+    const assets = output.filter((file) => file.type === 'asset');
+    expect(assets.map((asset) => [asset.fileName, Buffer.from(asset.source).toString()])).toEqual([
+      ['assets/voice/en/aaaaaaaaaaaaaaaa.ogg', 'first'],
+      ['assets/voice/en/bbbbbbbbbbbbbbbb.ogg', 'second'],
+    ]);
+    expect(output[0].code).toContain('./assets/voice/en/');
+  });
+
+  it('lists the clips as their names only, with no path or extension for each', async () => {
+    const [chunk] = await bundle();
+
+    expect(chunk.code).toContain('aaaaaaaaaaaaaaaabbbbbbbbbbbbbbbb');
+    expect(chunk.code).not.toContain('.ogg');
+  });
+
+  it('refuses a clip whose name it could not list', async () => {
+    writeFileSync(path.join(root, 'assets/voice/en/hello.ogg'), 'hand made');
+
+    await expect(bundle()).rejects.toThrow('hello.ogg');
+  });
+});
