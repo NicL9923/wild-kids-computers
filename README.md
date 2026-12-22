@@ -1,8 +1,18 @@
 # Wild Kids - Computers
 
-A free, offline desktop app where children aged 3 to 12 learn to use a computer by playing and painting. It is a current take on the idea behind GCompris and Tux Paint.
+A free, offline app where children aged 3 to 12 learn to use a computer by playing and painting.
 
-The app has no accounts, ads, purchases, telemetry, or network requests.
+## For parents
+
+- **What it is.** A first computer inside one app: painting, letters and numbers, mouse and keyboard practice, a toy desktop with files and windows, a robot to program, and a field guide to the world. Every instruction is spoken aloud.
+- **Who it is for.** Children aged 3 to 12. You choose an age band for each child, and the activities follow it.
+- **Free.** No price, ads, purchases, accounts, or subscriptions.
+- **Offline.** The app makes no network requests and collects nothing. Pictures and progress stay on your device.
+- **Calm.** No stars, points, streaks, or countdowns. You can set how long a session lasts, and a parent gate guards the settings.
+
+It runs on Linux, macOS, and Windows. [Install](#install) says how. The installers are not signed, so your computer warns you the first time. The [iPhone and iPad app](docs/ios.md) has to be built from source.
+
+It is a current take on the idea behind GCompris and Tux Paint.
 
 ## Status
 
@@ -119,7 +129,7 @@ On an iPhone or iPad, open the Settings app, tap Wild Kids, turn on **Remove par
 
 ## Develop
 
-Use the Node version pinned in [`.node-version`](.node-version). npm refuses other versions.
+Use the Node version pinned in [`.node-version`](.node-version). npm will not install with another version, and warns when a script runs under one.
 
 ```sh
 npm ci              # install exact dependency versions
@@ -127,7 +137,8 @@ node node_modules/electron/install.js   # download the Electron binary once
 npm run dev         # Vite and Electron together, with hot reload for the renderer
 npm run lint        # Oxlint with type-aware rules
 npm run typecheck   # type check every project
-npm test            # unit tests with coverage
+npm test            # unit tests; npm run test:watch reruns them on change
+npm run test:coverage   # unit tests with coverage, as CI runs them
 npm run e2e         # build, then Playwright against Electron
 npm run check       # licenses, voice clips, strings, and dependency rules
 npm run dist        # unsigned installer for this operating system, written to release/

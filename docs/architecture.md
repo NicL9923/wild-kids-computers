@@ -319,7 +319,7 @@ The seed for a round comes from `roundSeed(sessionSeed, roundIndex)` in core. Te
 | An end-to-end test per activity                | Registry test checks that `e2e/activities/<id>.spec.ts` exists                                                                                                                |
 | Click before drag                              | Registry checks for a `useCarry` call in the component or its imports and a runnable Playwright test tagged `@click-to-place` with an assertion                               |
 | Double-click and right-click only where taught | A test scans `src/` for double-click and context-menu handlers outside an allow list                                                                                          |
-| No manipulative design                         | A test scans every string for banned reward words, with an allow list for false positives such as the star shape                                                              |
+| No manipulative design                         | A test scans every string for reward, pressure, winning, losing, and scolding words, with an allow list                                                                       |
 | Spoken instructions                            | `check:voice`                                                                                                                                                                 |
 | Timers cancelled on exit                       | The lint rule above, plus a kit test that the scope cancels everything                                                                                                        |
 | Levels are pure                                | Registry test: `generateLevel` gives the same level twice for the same arguments, at each band's lowest and highest difficulty                                                |
@@ -383,16 +383,19 @@ Each page has an entry, `src/features/paint-studio/coloringPages/<pageId>.ts`, f
 
 ## Quality gates
 
-| Command                | What it runs                                                                                                 |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `npm run lint`         | Oxlint with type-aware rules                                                                                 |
-| `npm run format:check` | Oxfmt over TypeScript, JavaScript, CSS, JSON, Markdown, and YAML                                             |
-| `npm run typecheck`    | The type checker over `src`, `electron`, `e2e`, and `tools`                                                  |
-| `npm test`             | Vitest unit tests, including paint goldens and the registry test                                             |
-| `npm run test:tz`      | The unit tests again under a timezone east of UTC                                                            |
-| `npm run check`        | Licenses, voice, dependencies, strings, and third-party notices checks                                       |
-| `npm run e2e`          | Playwright against Electron                                                                                  |
-| `npm run e2e:browser`  | Build the desktop and touch renderers and run the Chromium project                                           |
-| `npm run mutation`     | Stryker on the [configured mutation scope](../stryker.config.mjs)                                            |
-| `npm run perf`         | Performance measurements, including the time of each whole-picture effect. Prints numbers and does not gate. |
-| `npm run dist`         | Unsigned installers for the current operating system: on Linux the Arch package, deb, rpm, tarball, AppImage |
+| Command                 | What it runs                                                                                                 |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `npm run lint`          | Oxlint with type-aware rules                                                                                 |
+| `npm run format:check`  | Oxfmt over TypeScript, JavaScript, CSS, JSON, Markdown, and YAML                                             |
+| `npm run typecheck`     | The type checker over `src`, `electron`, `e2e`, and `tools`                                                  |
+| `npm test`              | Vitest unit tests, including paint goldens and the registry test                                             |
+| `npm run test:coverage` | The same tests with coverage                                                                                 |
+| `npm run test:tz`       | The unit tests again under a timezone east of UTC                                                            |
+| `npm run check`         | Licenses, voice, dependencies, strings, and third-party notices checks                                       |
+| `npm run e2e`           | Playwright against Electron                                                                                  |
+| `npm run e2e:browser`   | Build the desktop and touch renderers and run the Chromium project                                           |
+| `npm run mutation`      | Stryker on the [mutation scopes](../tools/mutationScopes.ts). CI runs them weekly.                           |
+| `npm run perf`          | Performance measurements, including the time of each whole-picture effect. Prints numbers and does not gate. |
+| `npm run dist`          | Unsigned installers for the current operating system: on Linux the Arch package, deb, rpm, tarball, AppImage |
+
+CI builds the app once. Eight Electron shards, the Chromium and WebKit jobs, and an unsigned iOS simulator build download that one build. A test that passes only on retry is listed in the job summary and keeps its trace. Branch protection needs one required check, `CI passed`, which waits for every other job.

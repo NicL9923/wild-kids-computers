@@ -2,21 +2,19 @@
 
 A child opens the field guide from Home, picks a topic and learns with a guide. Each short lesson has a demonstration, a check with spoken choices and a task to try away from the screen. A grown-up can confirm that last step. There are no scores or deadlines.
 
-## One source for both apps
+## One source for every device
 
-The TypeScript package in `src/core/curriculum` owns the validated catalog, age bands, project IDs and progress rules. Both clients use the same React lesson player, local voice registry and illustrations. Start with Anatomy. No open pull request or remote anatomy branch was visible at 50d45d1. Follow with everyday skills, creative tools, then projects that combine them.
-
-The desktop entry keeps Electron's existing isolation and network rules. The iOS sibling bundles a dedicated touch entry inside a SwiftUI WebKit host. This keeps the pointer, sound and lesson code shared and avoids a second mobile dependency tree. Its navigation, safe areas, layout and targets are designed for touch. No purchases, web navigation or remote content.
+`src/core/curriculum` owns the validated catalog, age bands, project IDs, and progress rules. Desktop, iPad, and iPhone run the same renderer, so they share the lesson player, voice clips, and illustrations. The desktop keeps Electron's isolation and network rules, and the [iPhone and iPad app](ios.md) runs the renderer in a SwiftUI web view. There are no purchases, web navigation, or remote content.
 
 ## Privacy and persistence
 
-Use the current local profile as the unit of ownership. Keep completion sets and adult confirmations separate. Merge by stable IDs, preserve artwork, and reject foreign family or profile data. Connect a local adapter first. A real family service would need explicit parent enrollment, authenticated family membership and authorization on each operation before enabling any transport. No account is required.
+Progress belongs to the local player, and no account is needed. Completed lessons and adult confirmations are kept apart and merge by stable IDs. Artwork is preserved, and data for another family or player is rejected.
 
-Use a camera-free copy game in this version. Show a movement, invite the child to copy, and let them match it by hand. Leave camera input behind an interface. This preserves the permission deny list and keeps frames out of storage.
+The copy game uses no camera. It shows a movement, invites the child to copy it, and lets them match it by hand.
 
-## What ships in this branch
+## What is in it
 
-Open **Field guide** at the lower left of the desktop meadow. On a phone or tablet, a grown-up chooses an age band at first launch. Use Back on the topic shelf to choose a different animal profile. Grown-ups can add another player there. In the guide, the people button opens a gate before showing the active player's age band, completed lessons and tasks awaiting confirmation. The default gate asks for three digits written as words. It deters pre-readers, but older children can read it. Desktop families can configure a PIN in the parent corner.
+Open **Field guide** at the top left of the home map. In the guide, the people button opens the parent gate before it shows the player's age band, completed lessons, and tasks awaiting confirmation. The default gate asks for three digits written as words. It deters pre-readers, but older children can read it. A grown-up can set a PIN in the parent corner instead.
 
 | Section           | Try it                                                                                                       |
 | ----------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -41,9 +39,9 @@ Open **Field guide** at the lower left of the desktop meadow. On a phone or tabl
 
 The labs are open practice. Only a lesson check records completion. A project check means the child understood a step. A grown-up separately confirms the off-screen work. Tasks like family trees are done on paper. The app never asks for photos, contacts, addresses or recordings.
 
-## Shared package and local sync
+## Catalog and local sync
 
-Both entries import the same source package, without a second npm install. The package uses the repository's band, profile and spoken string types. The catalog schema validates IDs, bands, pictures, checks and answers. The voice registry resolves each spoken handle to a bundled clip. Keep catalog IDs and the region order in `outlines.ts` stable. The shared player in `src/features/field-guide` consumes those assets. The iOS build and test instructions are in [ios.md](ios.md).
+The catalog uses the repository's band, profile and spoken string types. The catalog schema validates IDs, bands, pictures, checks and answers. The voice registry resolves each spoken handle to a bundled clip. Keep catalog IDs and the region order in `outlines.ts` stable. The shared player in `src/features/field-guide` consumes those assets. The iOS build and test instructions are in [ios.md](ios.md).
 
 To color a shape, tap it or use Tab and Enter. Drag for a freehand stroke. The brush button also lets you click once to begin a line, move the mouse and click again to finish. Undo steps back through the current visit, then removes saved lines in reverse order. Use the zoom buttons or pinch with two fingers.
 
@@ -55,8 +53,6 @@ The parent action **Test local sync** creates a temporary replica for that guide
 - Completed lessons and confirmations merge by set union. A confirmation must refer to a completed lesson. This includes milestones and capstones.
 - The profile and each page resolve independently by latest revision, with a deterministic tie break on the validated fields. Concurrent edits to the same page keep one version. Local revisions advance even if the clock moves backward during an edit.
 
-A future Supabase adapter needs a separate approved networking design. A parent would create a family, enroll a device and explicitly link each local player to a family profile. Persist revision metadata, pending changes and deletion markers before turning on remote exchange. Authenticate adults outside the kid renderer. Enforce family membership per row, merge in a transaction, allow only a parent to write confirmations and handle revocation before retrying uploads. Test account deletion, device removal, skewed clocks and interrupted transfers. Keep PINs and session settings local. No client, credentials or networking exceptions ship here.
-
 ## Validation
 
-Use `npm run check`, `npm run typecheck`, `npm run lint`, `npm run knip`, `npm run format:check`, `npm test` and `npm run test:tz`. Run `npm run e2e -- e2e/shell/fieldGuide.spec.ts` for desktop sign-off and restart. The `npm run e2e:browser` command builds both entries and exercises offline coloring with touch input in Chromium. Native verification is separate.
+Use `npm run check`, `npm run typecheck`, `npm run lint`, `npm run knip`, `npm run format:check`, `npm test` and `npm run test:tz`. Run `npm run e2e -- e2e/shell/fieldGuide.spec.ts` for desktop sign-off and restart. `npm run e2e:browser` checks saved coloring pages in the touch build in Chromium, and CI repeats that in WebKit. A simulator or device check is separate.

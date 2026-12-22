@@ -12,7 +12,7 @@ Read this with the "Activity kit" section of [architecture.md](architecture.md).
 | `.../<id>/strings.ts`                                  | `defineStrings('<id>', ...)`                                 |
 | `.../<id>/<Name>Activity.tsx`                          | The component, default export, plus its own `.css` if needed |
 | `e2e/activities/<id>.spec.ts`                          | The one end-to-end spec                                      |
-| `assets/art/activities/<id>/*.svg` and `LICENSES.json` | Original art, only if the activity needs it                  |
+| `assets/art/activities/<id>/*.svg` and `LICENSES.json` | Original art, if needed, each file listed by name            |
 
 The id is kebab-case and equals the directory name. Nothing else changes: the registry, the area screen, and `/activity/<id>` find the activity by file name. `activity.ts`, `level.ts`, and `strings.ts` import no React, no `.tsx`, no CSS, no assets, and no registry, so Playwright can import them.
 
