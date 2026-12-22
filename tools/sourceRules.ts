@@ -334,6 +334,76 @@ export function findViewportHeights(files: readonly SourceFile[]): Finding[] {
     );
 }
 
+function classNamesIn(file: SourceFile): Set<string> {
+  const names = new Set<string>();
+  const add = (text: string) => {
+    for (const name of text.split(/\s+/)) if (name !== '') names.add(name);
+  };
+  const { program } = parseSync(file.path, file.text);
+  new Visitor({
+    JSXAttribute(node) {
+      if (node.name.type !== 'JSXIdentifier' || node.name.name !== 'className' || node.value === null) return;
+      const queue: AstNode[] = isAstNode(node.value) ? [node.value] : [];
+      for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
+        if (next.type === 'Literal' && typeof next['value'] === 'string') add(next['value']);
+        if (next.type === 'TemplateElement') add(String((next['value'] as { cooked?: unknown }).cooked ?? ''));
+        queue.push(...childNodes(next));
+      }
+    },
+  }).visit(program);
+  return names;
+}
+
+/**
+ * Class names an activity uses whose stylesheet it never imports. Each activity loads on its own,
+ * so such a screen is unstyled whenever it is the first a child opens: it only looks right after
+ * some other activity has happened to load the sheet.
+ */
+export function findUnimportedSheets(files: readonly SourceFile[]): Finding[] {
+  const byPath = new Map(files.map((file) => [file.path, file]));
+  const resolve = (from: string, specifier: string) =>
+    specifier.startsWith('.') ? path.posix.join(path.posix.dirname(from), specifier) : null;
+
+  const definedBy = new Map<string, string[]>();
+  for (const file of files) {
+    if (!file.path.endsWith('.css')) continue;
+    const selectors = withoutComments(file.text).matchAll(/(?<=^|[{};])[^{};]+(?=\{)/g);
+    for (const [selector] of selectors) {
+      for (const [, name = ''] of selector.matchAll(/\.([a-z][\w-]*)/g)) {
+        definedBy.set(name, [...(definedBy.get(name) ?? []), file.path]);
+      }
+    }
+  }
+
+  const findings: Finding[] = [];
+  for (const definition of files) {
+    if (!/\/activities\/[^/]+\/activity\.ts$/.test(definition.path)) continue;
+    const loaded = new Set<string>();
+    const queue = importSpecifiers(definition.text, definition.path)
+      .filter((specifier) => specifier.endsWith('.tsx'))
+      .flatMap((specifier) => resolve(definition.path, specifier) ?? []);
+    for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
+      if (loaded.has(next)) continue;
+      loaded.add(next);
+      const file = byPath.get(next);
+      if (file === undefined || next.endsWith('.css')) continue;
+      queue.push(...importSpecifiers(file.text, file.path).flatMap((specifier) => resolve(next, specifier) ?? []));
+    }
+    for (const component of loaded) {
+      const file = byPath.get(component);
+      if (file === undefined || !component.endsWith('.tsx')) continue;
+      for (const name of classNamesIn(file)) {
+        const sheets = definedBy.get(name) ?? [];
+        // A sheet outside the features belongs to the app or its shell, which are always loaded.
+        const always = sheets.some((sheet) => !sheet.startsWith('src/features/'));
+        if (sheets.length === 0 || always || sheets.some((sheet) => loaded.has(sheet))) continue;
+        findings.push({ path: component, detail: `.${name} is styled by ${sheets[0] ?? ''}, which is not imported` });
+      }
+    }
+  }
+  return findings;
+}
+
 export function readSourceTree(root: string, dir: string, extension = /\.(ts|tsx)$/): SourceFile[] {
   return readdirSync(path.join(root, dir), { recursive: true, encoding: 'utf8' })
     .filter((file) => extension.test(file))

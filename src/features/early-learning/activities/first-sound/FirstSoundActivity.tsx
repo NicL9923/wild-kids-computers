@@ -8,6 +8,7 @@ import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import { useRoundInstruction } from '../../reading/useRoundInstruction.ts';
 import type { FirstSoundLevel } from './level.ts';
 import { strings } from './strings.ts';
+import '../../reading/reading.css';
 
 /**
  * A big picture that says its name when pressed, and a row of letters that say their names

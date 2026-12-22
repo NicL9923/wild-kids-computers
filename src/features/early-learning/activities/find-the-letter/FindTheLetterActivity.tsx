@@ -8,6 +8,7 @@ import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import { useRoundInstruction } from '../../reading/useRoundInstruction.ts';
 import type { FindTheLetterLevel } from './level.ts';
 import { strings } from './strings.ts';
+import '../../reading/reading.css';
 
 /**
  * A speaker that names the letter, and the letters to search. Knowing a letter by sight is the

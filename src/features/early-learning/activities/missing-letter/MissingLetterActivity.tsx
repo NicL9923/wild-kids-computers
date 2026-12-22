@@ -9,6 +9,7 @@ import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import { useRoundInstruction } from '../../reading/useRoundInstruction.ts';
 import type { MissingLetterLevel } from './level.ts';
 import { strings } from './strings.ts';
+import '../../reading/reading.css';
 
 /**
  * A picture that says its word, the word with an empty box for one letter, and letters that say

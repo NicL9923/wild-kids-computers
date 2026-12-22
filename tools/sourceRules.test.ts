@@ -5,6 +5,7 @@ import {
   findJsxAttributeLiterals,
   findRawHeadings,
   findRouteLiterals,
+  findUnimportedSheets,
   findViewportHeights,
   importSpecifiers,
   isRouteOwner,
@@ -222,6 +223,38 @@ describe('findViewportHeights', () => {
   });
 });
 
+describe('findUnimportedSheets', () => {
+  const activity = {
+    path: 'src/features/x/activities/a/activity.ts',
+    text: "export default { load: () => import('./A.tsx') };",
+  };
+  const sheet = { path: 'src/features/x/shared/look.css', text: '@layer components {\n  .look-card { gap: 1px; }\n}' };
+  const component = (text: string) => ({ path: 'src/features/x/activities/a/A.tsx', text });
+  const uses = 'export default () => <div className="look-card" />;';
+
+  it('reports a class whose sheet the activity never imports', () => {
+    expect(findUnimportedSheets([activity, sheet, component(uses)])).toEqual([
+      {
+        path: 'src/features/x/activities/a/A.tsx',
+        detail: '.look-card is styled by src/features/x/shared/look.css, which is not imported',
+      },
+    ]);
+  });
+
+  it('accepts a sheet imported by the component or by something it imports', () => {
+    const direct = component(`import '../../shared/look.css';\n${uses}`);
+    expect(findUnimportedSheets([activity, sheet, direct])).toEqual([]);
+    const row = { path: 'src/features/x/shared/Row.tsx', text: "import './look.css';\nexport const Row = () => null;" };
+    const through = component(`import { Row } from '../../shared/Row.tsx';\n${uses}`);
+    expect(findUnimportedSheets([activity, sheet, row, through])).toEqual([]);
+  });
+
+  it('reads classes in templates and conditions, and leaves unstyled names alone', () => {
+    const mixed = component("export default ({ on }) => <div className={on ? `look-card ${on}` : 'plain'} />;");
+    expect(findUnimportedSheets([activity, sheet, mixed])).toHaveLength(1);
+  });
+});
+
 describe('the source tree', () => {
   const files = readSourceTree(process.cwd(), 'src');
 
@@ -237,6 +270,11 @@ describe('the source tree', () => {
     const styles = readSourceTree(process.cwd(), 'src', /\.css$/);
     expect(styles.length).toBeGreaterThan(0);
     expect(findViewportHeights(styles)).toEqual([]);
+  });
+
+  it('has every activity import the sheets that style it', () => {
+    const tree = readSourceTree(process.cwd(), 'src', /\.(ts|tsx|css)$/);
+    expect(findUnimportedSheets(tree)).toEqual([]);
   });
 
   it('gives every screen a heading that takes focus', () => {
