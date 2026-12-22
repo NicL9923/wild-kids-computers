@@ -1,0 +1,129 @@
+/** The toy desktop on a tablet and on a small screen with large text, in the browser build. */
+import { expect, test, type Page } from '@playwright/test';
+import { roundSeed } from '../../src/core/activityKit/random.ts';
+import type { Band } from '../../src/core/bands.ts';
+import { settingsDocument } from '../../src/core/storage/schemas.ts';
+import { generateLevel } from '../../src/features/toy-desktop/lessons/move-and-resize/level.ts';
+
+const PROFILE = 'e2e-child';
+
+interface Start {
+  readonly activity: string;
+  readonly band: Band;
+  readonly seed: number;
+  readonly difficulty: number;
+  readonly largeText?: boolean;
+}
+
+/** Opens a lesson for a ready profile, with the round's seed and difficulty fixed. */
+async function openLesson(page: Page, { activity, band, seed, difficulty, largeText = false }: Start): Promise<void> {
+  // The session seed is the one place the app draws a single 32 bit number.
+  await page.addInitScript((value) => {
+    const random = crypto.getRandomValues.bind(crypto);
+    crypto.getRandomValues = <T extends ArrayBufferView>(array: T): T => {
+      if (array instanceof Uint32Array && array.length === 1) {
+        array[0] = value;
+        return array;
+      }
+      return random(array as ArrayBufferView<ArrayBuffer>) as unknown as T;
+    };
+  }, seed);
+  await page.goto('/?wkc-test=1');
+  await page.waitForFunction(() => 'wkcTest' in window);
+  const text = largeText ? { textSize: 'larger', letterSpacing: 'wider' } : {};
+  const documents = {
+    app: { version: 1, firstLaunchDone: true, kioskLock: false, parentPin: null, lastActiveProfileId: PROFILE },
+    profiles: { version: 1, profiles: [{ id: PROFILE, avatarId: 'fox', colorId: 'sky', band }] },
+    [`profile/${PROFILE}/settings`]: { ...settingsDocument.defaults(), ...text },
+    [`profile/${PROFILE}/progress`]: {
+      version: 1,
+      activities: { [activity]: { difficulty, recentRounds: [], daysPracticed: [] } },
+    },
+  };
+  for (const [name, document] of Object.entries(documents)) {
+    await page.evaluate(
+      async ([documentName, body]) => {
+        const hook = Reflect.get(window, 'wkcTest') as {
+          bridge: { documents: { write: (name: string, text: string) => Promise<unknown> } };
+        };
+        await hook.bridge.documents.write(documentName ?? '', body ?? '');
+      },
+      [name, JSON.stringify(document)],
+    );
+  }
+  await page.reload();
+  await page.locator('.wk-home').waitFor();
+  await page.evaluate((hash) => {
+    window.location.hash = hash;
+  }, `#/activity/${activity}`);
+  await page.locator('.td-desktop[data-measured="true"]').waitFor();
+}
+
+const box = async (page: Page, selector: string) => {
+  const found = await page.locator(selector).boundingBox();
+  if (found === null) throw new Error(`${selector} is not on screen`);
+  return found;
+};
+
+test.describe('with a finger on a tablet', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 1180, height: 820 } });
+
+  // The hardest difficulty of a seed whose box is narrower than the window: the smallest it gets.
+  test('the picture window shrinks to fit the smallest box the lesson asks for', async ({ page }) => {
+    const band = 'band-6-8';
+    const difficulty = 8;
+    let seed = 1;
+    const narrows = () => {
+      const made = generateLevel(roundSeed(seed, 0), difficulty, band);
+      return made.outline.width < made.place.width && made.outline.height < made.place.height;
+    };
+    while (!narrows()) seed += 1;
+    const level = generateLevel(roundSeed(seed, 0), difficulty, band);
+    await openLesson(page, { activity: 'move-and-resize', band, seed, difficulty });
+    const scale = (await box(page, '.td-desktop')).width / level.desktop.size.width;
+
+    const carry = async (selector: string, by: { x: number; y: number }) => {
+      const from = await box(page, selector);
+      const grab = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
+      await page.touchscreen.tap(grab.x, grab.y);
+      await page.touchscreen.tap(grab.x + by.x * scale, grab.y + by.y * scale);
+    };
+    await carry('.td-title', { x: level.place.x - level.start.x, y: level.place.y - level.start.y });
+    await expect(page.locator('[data-mark="outline"]')).toBeVisible();
+    await carry('.td-resize', {
+      x: level.outline.width - level.place.width,
+      y: level.outline.height - level.place.height,
+    });
+
+    await expect(page.locator('.wk-feedback-mark[data-kind="correct"]').last()).toBeVisible();
+    const window = await box(page, '[data-window]');
+    expect(Math.abs(window.width / scale - level.outline.width)).toBeLessThanOrEqual(level.tolerance);
+    expect(Math.abs(window.height / scale - level.outline.height)).toBeLessThanOrEqual(level.tolerance);
+  });
+});
+
+test.describe('with the largest text on a small screen', () => {
+  test.use({ viewport: { width: 1024, height: 640 } });
+
+  for (const { activity, difficulty } of [
+    { activity: 'copy-and-paste', difficulty: 1 },
+    { activity: 'find-it', difficulty: 3 },
+    { activity: 'switch-windows', difficulty: 3 },
+    { activity: 'open-and-close', difficulty: 8 },
+  ]) {
+    const band = activity === 'find-it' ? 'band-9-12' : 'band-6-8';
+    test(`no window of ${activity} cuts off what is in it`, async ({ page }) => {
+      await openLesson(page, { activity, band, seed: 7, difficulty, largeText: true });
+      // Open and close starts with its app closed.
+      if (activity === 'open-and-close') await page.locator('[data-desktop-icon^="app:"]').first().click();
+      await page.locator('[data-window]').first().waitFor();
+      const cut = await page.locator('.td-window-body').evaluateAll((bodies) =>
+        bodies.map((body) => ({
+          x: Math.max(0, body.scrollWidth - body.clientWidth),
+          y: Math.max(0, body.scrollHeight - body.clientHeight),
+        })),
+      );
+      expect(cut).toEqual(cut.map(() => ({ x: 0, y: 0 })));
+    });
+  }
+});

@@ -562,9 +562,13 @@
   --td-need-h: calc(var(--td-control) * 7 + var(--wk-space-unit) * 8 + var(--td-gap) * 2);
 }
 
+/*
+ * A picture shrinks with its window, so only the two step buttons hold it open. The resize lesson
+ * asks for windows down to 240 by 164 desktop units, so this must stay under that.
+ */
 .td-window[data-app='picture-viewer'] {
-  --td-need-w: calc(var(--td-control) * 6);
-  --td-need-h: calc(var(--td-control) * 5);
+  --td-need-w: calc(var(--td-control) * 3.5);
+  --td-need-h: calc(var(--td-control) * 2.75);
 }
 
 .td-window[data-app='settings'] {
