@@ -54,6 +54,13 @@ export interface AutosaveOptions {
   readonly scope: Scope;
   /** How long painting must pause before a save, in milliseconds. */
   readonly delayMs: number;
+  /**
+   * How long the oldest unsaved change may wait when painting never pauses, in milliseconds. Once
+   * it has waited this long, the next pen lift saves at once.
+   */
+  readonly maxWaitMs: number;
+  /** Time in milliseconds that never jumps back, on the same timers as `scope`. */
+  readonly now: () => number;
   /** The picture as gallery files. Take the pixels before the first await. Must end, as the effect runner's does. */
   readonly encode: (studio: StudioDocument, options?: EncodeOptions) => Promise<EncodedPicture>;
   /** Must end: give it a deadline, as `boundedPictures` does. */
@@ -64,7 +71,8 @@ export interface AutosaveOptions {
 
 /**
  * Keeps the studio's picture safe. It saves on its own, with no button and no file dialog: after
- * painting pauses, and before the studio lets go of the picture. A new picture gets its id before
+ * painting pauses, at a pen lift once painting has gone on for the longest wait, and before the
+ * studio lets go of the picture. A new picture gets its id before
  * its first save, and every save sends it, so the first save creates the gallery picture and later
  * saves overwrite it, even a retry after a save that landed but answered too late. Saves never
  * overlap, and a change made during a save is saved right after it.
@@ -84,6 +92,8 @@ export class Autosaver {
   private inGallery: boolean;
   private saved: number;
   private failingNow = false;
+  /** When the oldest change no save has taken yet was made, or null when there is none. */
+  private unsavedSince: number | null = null;
   private cancelTimer: () => void = () => undefined;
   private unsubscribe: () => void = () => undefined;
   private running: Promise<void> | null = null;
@@ -151,6 +161,7 @@ export class Autosaver {
     this.unsubscribe();
     this.cancelTimer();
     this.picture = next.studio;
+    this.unsavedSince = null;
     this.id = next.id ?? newPictureId();
     this.inGallery = next.id !== null;
     this.saved = next.savedVersion;
@@ -200,11 +211,22 @@ export class Autosaver {
     this.schedule();
   }
 
-  /** Saves once painting pauses for the delay. */
+  /**
+   * Saves once painting pauses for the delay. Painting that never pauses saves at the first pen
+   * lift after the longest wait, and the snapshot is taken before the next stroke can start.
+   */
   private schedule(): void {
     this.cancelTimer();
-    if (!this.hasUnsavedCommits || this.picture.stroking) return;
-    this.cancelTimer = this.options.scope.setTimeout(() => void this.flush(), this.options.delayMs);
+    if (!this.hasUnsavedCommits) return;
+    this.unsavedSince ??= this.options.now();
+    if (this.picture.stroking) return;
+    const left = this.unsavedSince + this.options.maxWaitMs - this.options.now();
+    if (left <= 0 && this.running === null) {
+      void this.flush();
+      return;
+    }
+    const delay = Math.max(0, Math.min(this.options.delayMs, left));
+    this.cancelTimer = this.options.scope.setTimeout(() => void this.flush(), delay);
   }
 
   private setFailing(failing: boolean): void {
@@ -217,22 +239,29 @@ export class Autosaver {
   private async saveLatest(onThisThread: boolean): Promise<SaveOutcome> {
     const picture = this.picture;
     const version = picture.version;
+    // Changes made from here on start a new wait. A save that fails starts it again from then, so
+    // a full disk is not retried at every pen lift.
+    this.unsavedSince = null;
+    const failed = (): SaveOutcome => {
+      this.unsavedSince = this.options.now();
+      return 'failed';
+    };
     let files: EncodedPicture;
     try {
       files = await this.options.encode(picture, onThisThread ? { onThisThread: true } : undefined);
     } catch (error) {
       if (error instanceof EncodeSnapshotLostError) return 'lost';
       // The picture could not be turned into files. It stays unsaved, and leaving tries again.
-      return 'failed';
+      return failed();
     }
     let result: BridgeResult<PictureSummary>;
     try {
       result = await this.options.save({ id: this.id, ...files });
     } catch {
       // A save that throws instead of reporting failed the same way.
-      return 'failed';
+      return failed();
     }
-    if (!result.ok) return 'failed';
+    if (!result.ok) return failed();
     // Only `switchTo` changes the picture, and it waits for this save, so it is still the one held.
     this.inGallery = true;
     this.saved = version;

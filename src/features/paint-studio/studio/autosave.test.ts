@@ -75,6 +75,8 @@ async function setup(picture: KeptPicture = blank(), overrides: Partial<Autosave
     {
       scope: createScope(timers),
       delayMs: 1500,
+      maxWaitMs: 10_000,
+      now: () => timers.monotonic(),
       encode: fakeEncode,
       save: pictures.save,
       onFailingChange: (now) => failing.push(now),
@@ -123,6 +125,84 @@ describe('Autosaver', () => {
     expect(await saver.keep()).toBe(true);
     expect(await gallery()).toEqual([{ id: saver.pictureId, red: 9 }]);
     expect(saver.hasUnsavedChanges).toBe(false);
+  });
+
+  it('saves during nonstop painting: a stroke every second still reaches the gallery within the longest wait', async () => {
+    const picture = blank();
+    const { saver, timers, gallery } = await setup(picture);
+    const dab = (red: number) => {
+      picture.studio.begin(brush, { color: rgba(red, 0, 0), size: 8, tip: round, seed: 1 }, { x: red, y: 4 });
+      picture.studio.end();
+    };
+    for (let second = 1; second <= 9; second++) {
+      dab(second);
+      timers.advance(1000);
+      await settle();
+    }
+    expect(await gallery()).toEqual([]);
+    for (let second = 10; second <= 12; second++) {
+      dab(second);
+      timers.advance(1000);
+      await settle();
+    }
+    expect(await gallery()).toHaveLength(1);
+    expect(saver.pictureId).not.toBeNull();
+  });
+
+  it('saves at the pen lift when the longest wait ran out while the pen was down', async () => {
+    const picture = blank();
+    const { timers, gallery } = await setup(picture);
+    paintAll(picture.studio, 5);
+    openStroke(picture.studio);
+    timers.advance(30_000);
+    await settle();
+    // Never mid-stroke: a half-drawn line or shape preview is not the picture.
+    expect(await gallery()).toEqual([]);
+    picture.studio.end();
+    await settle();
+    expect(await gallery()).toHaveLength(1);
+  });
+
+  it('starts the longest wait again after each save, so a quiet pause still decides', async () => {
+    const picture = blank();
+    let saves = 0;
+    const { timers } = await setup(picture, {
+      encode: (studio) => {
+        saves += 1;
+        return fakeEncode(studio);
+      },
+    });
+    paintAll(picture.studio, 1);
+    timers.advance(1500);
+    await settle();
+    expect(saves).toBe(1);
+    timers.advance(20_000);
+    paintAll(picture.studio, 2);
+    await settle();
+    expect(saves).toBe(1);
+    timers.advance(1500);
+    await settle();
+    expect(saves).toBe(2);
+  });
+
+  it('does not retry a failing save at every pen lift', async () => {
+    const picture = blank();
+    let saves = 0;
+    const { timers, failSaves } = await setup(picture, {
+      encode: (studio) => {
+        saves += 1;
+        return fakeEncode(studio);
+      },
+    });
+    failSaves(new BridgeError('io', 'disk full'));
+    for (let second = 1; second <= 40; second++) {
+      paintAll(picture.studio, second);
+      timers.advance(1000);
+      await settle();
+    }
+    // About one try for each longest wait, not one for each of the forty strokes.
+    expect(saves).toBeGreaterThanOrEqual(2);
+    expect(saves).toBeLessThanOrEqual(5);
   });
 
   it('saves a picture opened from the gallery only after it changes', async () => {
@@ -287,6 +367,8 @@ describe('Autosaver', () => {
         {
           scope,
           delayMs: 10,
+          maxWaitMs: 10_000,
+          now: () => 0,
           encode: () => Promise.reject(new Error('must not encode')),
           save: () => Promise.reject(new Error('must not save')),
         },
@@ -340,6 +422,8 @@ async function chain(options: { worker: 'silent' | 'none'; encodeHere: 'works' |
     {
       scope: createScope(createManualScheduler({ wall: 0 })),
       delayMs: 1500,
+      maxWaitMs: 10_000,
+      now: () => 0,
       encode: (owner, encodeOptions) => runner.encode(owner.doc, owner.pageId, encodeOptions),
       save: pictures.save,
       onFailingChange: (now) => failing.push(now),
@@ -470,6 +554,8 @@ describe('a save whose worker or main process never answers', () => {
       {
         scope: createScope(createManualScheduler({ wall: 0 })),
         delayMs: 1500,
+        maxWaitMs: 10_000,
+        now: () => 0,
         encode: (owner, encodeOptions) => runner.encode(owner.doc, owner.pageId, encodeOptions),
         save: pictures.save,
         onFailingChange: (now) => failing.push(now),
@@ -545,6 +631,8 @@ describe('a save whose worker or main process never answers', () => {
       {
         scope: createScope(createManualScheduler({ wall: 0 })),
         delayMs: 1500,
+        maxWaitMs: 10_000,
+        now: () => 0,
         encode: (owner, encodeOptions) => runner.encode(owner.doc, owner.pageId, encodeOptions),
         save: pictures.save,
         onFailingChange: (now) => failing.push(now),

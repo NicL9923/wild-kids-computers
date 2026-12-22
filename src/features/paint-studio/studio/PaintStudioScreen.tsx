@@ -71,6 +71,8 @@ import { unflattenUnderMask } from './unflatten.ts';
 
 /** How long painting must pause before the picture saves itself. */
 const AUTOSAVE_DELAY_MS = 1500;
+/** The longest a change waits to be saved when painting never pauses. */
+const AUTOSAVE_MAX_WAIT_MS = 10_000;
 /** How long input waits after a save for leaving, in case the route change that asked for it never came. */
 const STALLED_LEAVE_MS = 2000;
 /**
@@ -384,6 +386,8 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
         {
           scope: activeScope,
           delayMs: AUTOSAVE_DELAY_MS,
+          maxWaitMs: AUTOSAVE_MAX_WAIT_MS,
+          now: () => kitScheduler.monotonic(),
           encode: (owner, encodeOptions) => activeRunner.encode(owner.doc, owner.pageId, encodeOptions),
           save: pictures.save,
           onFailingChange,
