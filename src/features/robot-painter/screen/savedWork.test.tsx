@@ -9,8 +9,7 @@ import {
 } from '@tanstack/react-router';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { KitState } from '../../../activityShell/kit.ts';
-import { createFakeKit, type FakeKit } from '../../../activityShell/testing/fakeKit.ts';
+import { createFakeKit, type FakeKit, type FakeKitState } from '../../../activityShell/testing/fakeKit.ts';
 import type { Band } from '../../../core/bands.ts';
 import { activityStateDocument } from '../../../core/storage/schemas.ts';
 import { parseDocument } from '../../../core/storage/document.ts';
@@ -42,7 +41,7 @@ function savedFile() {
   };
   return {
     read,
-    state: (): KitState<RobotWork> => ({
+    state: (): FakeKitState<RobotWork> => ({
       get value() {
         return read();
       },
