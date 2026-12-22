@@ -33,7 +33,7 @@ export const ONE_SHOTS: Readonly<Record<SfxName, SfxPlayer>> = {
   },
 
   // A light tap on a button or a target.
-  tap: (context, out) => tone(context, out, { type: 'sine', from: 1200, to: 900, duration: 0.04, peak: 0.12 }),
+  tap: (context, out) => tone(context, out, { type: 'sine', from: 1200, to: 900, duration: 0.04, peak: 0.18 }),
 
   // Something moving away: filtered noise that sweeps up and fades.
   whoosh: (context, out) =>
