@@ -358,6 +358,28 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
     [acquireLock, repeatNotSaved, scope, settle],
   );
 
+  /**
+   * Moves to another sheet of paper: start over, or an undo or redo across it. The sheet on
+   * screen is saved first; if that fails it stays, and the child hears why.
+   */
+  const turnPage = useCallback(
+    async (turn: () => void): Promise<void> => {
+      const saver = saverRef.current;
+      if (saver === null || scope.disposed) return;
+      const release = acquireLock('switching');
+      try {
+        const wasFailing = saver.failing;
+        const turned = await saver.turnPage(() => {
+          if (!scope.disposed && !locksRef.current.has('leaving')) turn();
+        });
+        if (!turned) repeatNotSaved(wasFailing);
+      } finally {
+        release();
+      }
+    },
+    [acquireLock, repeatNotSaved, scope],
+  );
+
   // Open the starting picture, the gallery picture, or blank paper.
   useEffect(() => {
     if (openState !== 'opening') return undefined;
@@ -726,27 +748,33 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
   function undo(): void {
     if (isLocked()) return;
     settle();
-    if (!studioRef.current.canUndo) return;
-    studioRef.current.undo();
+    const target = studioRef.current;
+    if (!target.canUndo) return;
     audio.play('page-turn');
     say(strings.undo);
+    if (target.undoTurnsPage) void turnPage(() => target.undo());
+    else target.undo();
   }
 
   function redo(): void {
     if (isLocked()) return;
     settle();
-    if (!studioRef.current.canRedo) return;
-    studioRef.current.redo();
+    const target = studioRef.current;
+    if (!target.canRedo) return;
     audio.play('page-turn');
     say(strings.redo);
+    if (target.redoTurnsPage) void turnPage(() => target.redo());
+    else target.redo();
   }
 
   function startOver(): void {
     if (isLocked()) return;
     settle();
-    studioRef.current.startOver();
+    const target = studioRef.current;
     audio.play('whoosh');
     say(strings.startOver);
+    // Blank paper has nothing to save or clear, so input never waits for it.
+    if (!target.blank) void turnPage(() => target.startOver());
   }
 
   function newPaper(): void {

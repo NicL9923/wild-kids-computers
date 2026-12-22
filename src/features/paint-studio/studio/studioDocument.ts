@@ -1,4 +1,4 @@
-import { createDocument, PAPER } from '../../../core/paint/document.ts';
+import { createDocument, isBlankPaint, PAPER } from '../../../core/paint/document.ts';
 import { History, type HistoryOptions } from '../../../core/paint/history.ts';
 import { EMPTY_RECT, unionRect, type Rect } from '../../../core/paint/rect.ts';
 import { startStroke, type StrokePainter } from '../../../core/paint/session.ts';
@@ -19,6 +19,8 @@ export class StudioDocument {
   private readonly listeners = new Set<() => void>();
   /** Coloring page ids by mask, so undo and redo bring the right page id back with the mask. */
   private readonly pageIds = new WeakMap<Surface, string>();
+  /** The next unused sheet number. */
+  private nextSheet = 1;
 
   constructor(width?: number, height?: number, history?: HistoryOptions) {
     this.doc = createDocument(width, height);
@@ -41,6 +43,26 @@ export class StudioDocument {
 
   get canRedo(): boolean {
     return this.stroke === null && this.history.canRedo;
+  }
+
+  /** Which sheet of paper is showing. Starting over takes a new one; undo brings the old back. */
+  get sheet(): number {
+    return this.history.sheet;
+  }
+
+  /** Whether nothing is painted: bare paper, with or without coloring page lines. */
+  get blank(): boolean {
+    return this.stroke === null && isBlankPaint(this.doc.paint);
+  }
+
+  /** Whether the next undo brings back an earlier sheet of paper. */
+  get undoTurnsPage(): boolean {
+    return this.canUndo && this.history.undoChangesSheet;
+  }
+
+  /** Whether the next redo goes back to a later sheet of paper. */
+  get redoTurnsPage(): boolean {
+    return this.canRedo && this.history.redoChangesSheet;
   }
 
   get stroking(): boolean {
@@ -136,9 +158,17 @@ export class StudioDocument {
     this.emit();
   }
 
-  /** Blank paper as one undoable step. A coloring page keeps its lines, so the child starts the page over. */
+  /**
+   * A fresh sheet of paper as one undoable step. A coloring page keeps its lines, so the child
+   * starts the page over. The old sheet is a picture of its own: see `Autosaver.turnPage`. Paper
+   * that is already blank stays as it is.
+   */
   startOver(): void {
-    this.replace(createSurface(this.doc.width, this.doc.height, PAPER), this.doc.mask, this.pageId);
+    this.end();
+    if (this.blank) return;
+    const blank = createSurface(this.doc.width, this.doc.height, PAPER);
+    this.paint(this.history.replaceDocument(blank, this.doc.mask, this.nextSheet++));
+    this.emit();
   }
 
   /** Replaces the paint and the mask as one undoable step, such as opening a coloring page. */

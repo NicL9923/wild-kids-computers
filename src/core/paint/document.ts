@@ -29,6 +29,17 @@ export function createDocument(width = DOCUMENT_WIDTH, height = DOCUMENT_HEIGHT)
   return { width, height, paint: createSurface(width, height, PAPER), mask: null };
 }
 
+const PACKED_PAPER = new Uint32Array(new Uint8ClampedArray([PAPER.r, PAPER.g, PAPER.b, PAPER.a]).buffer)[0] ?? 0;
+
+/** Whether every pixel of the paint is bare paper. */
+export function isBlankPaint(paint: Surface): boolean {
+  const pixels = new Uint32Array(paint.data.buffer, paint.data.byteOffset, paint.width * paint.height);
+  for (let i = 0; i < pixels.length; i++) {
+    if (pixels[i] !== PACKED_PAPER) return false;
+  }
+  return true;
+}
+
 /** The picture as a person sees it: the paint with the mask drawn over it. For saving and thumbnails. */
 export function flattenDocument(doc: PaintDocument): Surface {
   const result = cloneSurface(doc.paint);

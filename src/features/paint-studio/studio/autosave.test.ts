@@ -107,6 +107,16 @@ async function setup(picture: KeptPicture = blank(), overrides: Partial<Autosave
   };
 }
 
+async function savedThenStartedOver() {
+  const picture = blank();
+  const tools = await setup(picture);
+  paintAll(picture.studio, 7);
+  expect(await tools.saver.keep()).toBe(true);
+  const oldId = tools.saver.pictureId;
+  expect(await tools.saver.turnPage(() => picture.studio.startOver())).toBe(true);
+  return { ...tools, studio: picture.studio, oldId };
+}
+
 describe('Autosaver', () => {
   it('saves after painting pauses, creating the picture first and overwriting it after', async () => {
     const picture = blank();
@@ -295,6 +305,78 @@ describe('Autosaver', () => {
     expect(results).toEqual([true, true]);
     expect(saver.studio).toBe(third.studio);
     expect(await reds(gallery)).toEqual([11, 22]);
+  });
+
+  describe('starting over', () => {
+    it('keeps the old picture and puts the fresh paper in a new one', async () => {
+      const { saver, studio, gallery, timers, oldId } = await savedThenStartedOver();
+      // Blank paper is not a picture yet.
+      expect(saver.pictureId).toBeNull();
+      expect(saver.hasUnsavedChanges).toBe(false);
+      timers.advance(20_000);
+      await settle();
+      expect(await saver.keep()).toBe(true);
+      expect(await gallery()).toEqual([{ id: oldId, red: 7 }]);
+
+      paintAll(studio, 9);
+      expect(await saver.keep()).toBe(true);
+      expect(saver.pictureId).not.toBe(oldId);
+      expect(await gallery()).toEqual(expect.arrayContaining([{ id: oldId, red: 7 }]));
+      expect(await reds(gallery)).toEqual([7, 9]);
+    });
+
+    it('saves what was painted a moment ago before the paper goes away', async () => {
+      const picture = blank();
+      const { saver, gallery } = await setup(picture);
+      paintAll(picture.studio, 4);
+      expect(await saver.turnPage(() => picture.studio.startOver())).toBe(true);
+      expect(await reds(gallery)).toEqual([4]);
+    });
+
+    it('returns to the old picture on undo and to the new one on redo', async () => {
+      const { saver, studio, gallery, oldId } = await savedThenStartedOver();
+      paintAll(studio, 9);
+      expect(await saver.keep()).toBe(true);
+      const newId = saver.pictureId;
+      studio.undo();
+      expect(studio.undoTurnsPage).toBe(true);
+      expect(await saver.turnPage(() => studio.undo())).toBe(true);
+      expect(saver.pictureId).toBe(oldId);
+      paintAll(studio, 8);
+      expect(await saver.keep()).toBe(true);
+      expect(await gallery()).toEqual(expect.arrayContaining([{ id: oldId, red: 8 }]));
+      expect(await gallery()).toHaveLength(2);
+      expect(newId).not.toBe(oldId);
+    });
+
+    it('goes back to the fresh paper on redo', async () => {
+      const { saver, studio, gallery, oldId } = await savedThenStartedOver();
+      expect(await saver.turnPage(() => studio.undo())).toBe(true);
+      expect(saver.pictureId).toBe(oldId);
+      expect(studio.redoTurnsPage).toBe(true);
+      expect(await saver.turnPage(() => studio.redo())).toBe(true);
+      expect(saver.pictureId).toBeNull();
+      expect(await saver.keep()).toBe(true);
+      expect(await gallery()).toEqual([{ id: oldId, red: 7 }]);
+    });
+
+    it('does not start over while the old picture cannot be saved', async () => {
+      const picture = blank();
+      const { saver, failSaves } = await setup(picture);
+      paintAll(picture.studio, 5);
+      failSaves(new BridgeError('io', 'disk full'));
+      expect(await saver.turnPage(() => picture.studio.startOver())).toBe(false);
+      expect(picture.studio.doc.paint.data[0]).toBe(5);
+    });
+
+    it('does nothing on paper that is already blank', async () => {
+      const { saver, studio, gallery, oldId } = await savedThenStartedOver();
+      const version = studio.version;
+      studio.startOver();
+      expect(studio.version).toBe(version);
+      expect(await saver.keep()).toBe(true);
+      expect(await gallery()).toEqual([{ id: oldId, red: 7 }]);
+    });
   });
 
   describe('when saving fails', () => {

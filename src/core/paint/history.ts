@@ -26,6 +26,10 @@ interface SavedMask {
   mask: Surface | null;
 }
 
+interface SavedSheet {
+  sheet: number;
+}
+
 /** One open or finished step: the tiles it saved and, if it replaced the mask, the old mask. */
 export class Change {
   readonly doc: PaintDocument;
@@ -36,6 +40,7 @@ export class Change {
   /** The same tiles by index, for a fast lookup per pixel. */
   private readonly tileArray: (Uint8ClampedArray | undefined)[];
   private savedMask: SavedMask | null = null;
+  private savedSheet: SavedSheet | null = null;
   private touched: Rect = EMPTY_RECT;
   /** @internal The history this change belongs to. */
   readonly owner: History;
@@ -53,7 +58,12 @@ export class Change {
   }
 
   get isEmpty(): boolean {
-    return this.tiles.size === 0 && this.savedMask === null;
+    return this.tiles.size === 0 && this.savedMask === null && this.savedSheet === null;
+  }
+
+  /** Whether undoing or redoing this step moves to another sheet of paper. */
+  get changesSheet(): boolean {
+    return this.savedSheet !== null;
   }
 
   get bytes(): number {
@@ -108,6 +118,10 @@ export class Change {
       this.doc.mask = this.savedMask.mask;
       this.savedMask = null;
     }
+    if (this.savedSheet !== null) {
+      this.owner.currentSheet = this.savedSheet.sheet;
+      this.savedSheet = null;
+    }
     const area = this.restore(this.touched);
     this.tiles.clear();
     this.tileArray.fill(undefined);
@@ -126,6 +140,12 @@ export class Change {
     this.savedMask ??= { mask: this.doc.mask };
     this.doc.mask = mask;
     this.touched = unionRect(this.touched, { x: 0, y: 0, width: this.doc.width, height: this.doc.height });
+  }
+
+  /** Moves the document to another sheet of paper as part of this step. */
+  replaceSheet(sheet: number): void {
+    this.savedSheet ??= { sheet: this.owner.currentSheet };
+    this.owner.currentSheet = sheet;
   }
 
   /** @internal Forgets saved tiles whose pixels did not change, so a no-op adds no step and holds no memory. */
@@ -152,6 +172,7 @@ export class Change {
       }
     }
     if (this.savedMask !== null && this.savedMask.mask === this.doc.mask) this.savedMask = null;
+    if (this.savedSheet !== null && this.savedSheet.sheet === this.owner.currentSheet) this.savedSheet = null;
   }
 
   /** @internal Swaps saved tiles and mask with the document. Undo and redo are the same operation. */
@@ -161,6 +182,11 @@ export class Change {
       const current = this.doc.mask;
       this.doc.mask = this.savedMask.mask;
       this.savedMask.mask = current;
+    }
+    if (this.savedSheet !== null) {
+      const current = this.owner.currentSheet;
+      this.owner.currentSheet = this.savedSheet.sheet;
+      this.savedSheet.sheet = current;
     }
     return this.touched;
   }
@@ -232,6 +258,12 @@ export class History {
   private readonly redoStack: Change[] = [];
   private open: Change | null = null;
   private revisionCount = 0;
+  /**
+   * Which sheet of paper the document is on. Starting over takes a fresh sheet, and undo brings
+   * the old one back, so whoever saves the picture never writes one sheet over another.
+   * @internal Only a step changes it: see Change.replaceSheet.
+   */
+  currentSheet = 0;
 
   constructor(doc: PaintDocument, options: HistoryOptions = {}) {
     this.doc = doc;
@@ -248,6 +280,20 @@ export class History {
 
   get canRedo(): boolean {
     return this.redoStack.length > 0;
+  }
+
+  get sheet(): number {
+    return this.currentSheet;
+  }
+
+  /** Whether the next undo moves to another sheet of paper. */
+  get undoChangesSheet(): boolean {
+    return this.undoStack.at(-1)?.changesSheet === true;
+  }
+
+  /** Whether the next redo moves to another sheet of paper. */
+  get redoChangesSheet(): boolean {
+    return this.redoStack.at(-1)?.changesSheet === true;
   }
 
   get undoSteps(): number {
@@ -328,9 +374,10 @@ export class History {
 
   /**
    * Replaces the whole picture as one undoable step, saving the mask too. "Start over" passes
-   * blank paper, and opening a coloring page passes blank paper and the page's line art.
+   * blank paper and a new sheet, and opening a coloring page passes blank paper and the page's
+   * line art.
    */
-  replaceDocument(paint: Surface, mask: Surface | null): Rect {
+  replaceDocument(paint: Surface, mask: Surface | null, sheet = this.currentSheet): Rect {
     const doc = this.doc;
     if (paint.width !== doc.width || paint.height !== doc.height) {
       throw new RangeError(
@@ -341,6 +388,7 @@ export class History {
     try {
       const all = { x: 0, y: 0, width: doc.width, height: doc.height };
       change.replaceMask(mask);
+      change.replaceSheet(sheet);
       change.touch(all);
       doc.paint.data.set(paint.data);
       this.commit(change);
