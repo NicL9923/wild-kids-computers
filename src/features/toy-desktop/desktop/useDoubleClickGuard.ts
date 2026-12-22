@@ -35,7 +35,11 @@ export function useDoubleClickGuard() {
       onClickCapture: (event: MouseEvent) => {
         // A click from the keyboard has a detail of 0 and is always meant.
         if (event.detail === 0 || !(event.target instanceof Element)) return;
-        const control = event.target.closest('button, input, textarea, select') ?? event.target;
+        // The browser passes a label's click on to its control, so the two are one control.
+        const control =
+          event.target.closest('button, input, textarea, select') ??
+          event.target.closest('label')?.control ??
+          event.target;
         const before = last.current;
         const press = { control, at: event.timeStamp, x: event.clientX, y: event.clientY };
         last.current = press;

@@ -129,3 +129,15 @@ describe('a double-tap on a screen that counts every tap as one', () => {
     expect(all('[data-app="notepad"]')).toHaveLength(1);
   });
 });
+
+describe('one tap on a label', () => {
+  // A browser passes a label's click on to its control: a second click, in the same spot.
+  it('still ticks the control it names', () => {
+    const { get } = show('band-9-12', buildDesktop({ windows: [{ app: 'settings' }] }));
+    const label = get('[data-wallpaper-choice="night-sky"]');
+    fireEvent.pointerDown(label, { pointerType: 'touch' });
+    // jsdom puts the click it passes on at 0,0, so the finger taps there too.
+    fireEvent.click(label, { detail: 1, clientX: 0, clientY: 0 });
+    expect(get('[data-wallpaper-choice="night-sky"] input')).toHaveProperty('checked', true);
+  });
+});
