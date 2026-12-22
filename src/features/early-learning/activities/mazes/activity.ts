@@ -19,6 +19,6 @@ export default defineActivity<MazeLevel>({
   },
   roundsPerSession: 3,
   generateLevel,
-  spoken: [strings.instruction, strings.thisWay],
+  instruction: strings.instruction,
   load: () => import('./MazesActivity.tsx'),
 });

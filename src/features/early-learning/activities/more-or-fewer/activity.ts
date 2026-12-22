@@ -23,6 +23,6 @@ export default defineActivity<MoreLevel>({
       .map((group) => group.count)
       .toSorted((a, b) => a - b)
       .join(' ')}`,
-  spoken: [strings.more, strings.fewer, strings.most, strings.fewest],
+  instruction: strings.more,
   load: () => import('./MoreOrFewerActivity.tsx'),
 });

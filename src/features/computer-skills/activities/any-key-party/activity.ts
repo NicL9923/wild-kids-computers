@@ -15,6 +15,6 @@ export default defineActivity<PartyLevel>({
   difficulty: { 'band-3-5': { min: 1, max: MAX_PARTY_DIFFICULTY } },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [strings.instruction, strings.tapInstruction, strings.useKeys, strings.useScreenKeys],
+  instruction: strings.instruction,
   load: () => import('./AnyKeyPartyActivity.tsx'),
 });

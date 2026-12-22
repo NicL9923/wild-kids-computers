@@ -37,7 +37,7 @@ function definition(change: Partial<Record<string, unknown>> = {}): ActivityDefi
     title: strings.title,
     icon: { emoji: 'basket' },
     inputs: ['drag'],
-    spoken: [strings.instruction],
+    instruction: strings.instruction,
     load: () => Promise.resolve({ default: () => null }),
     kind: 'rounds',
     difficulty: { 'band-3-5': { min: 1, max: 3 } },

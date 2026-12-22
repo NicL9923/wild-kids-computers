@@ -18,14 +18,6 @@ export default defineActivity<ZoomLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [
-    strings.instruction,
-    strings.findTiny,
-    strings.tooSmall,
-    strings.zoomOut,
-    strings.spreadFind,
-    strings.tooSmallTouch,
-    strings.zoomOutTouch,
-  ],
+  instruction: strings.instruction,
   load: () => import('./ZoomExplorerActivity.tsx'),
 });

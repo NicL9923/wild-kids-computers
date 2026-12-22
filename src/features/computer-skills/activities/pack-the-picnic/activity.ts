@@ -18,6 +18,6 @@ export default defineActivity<PicnicLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [strings.instruction, strings.spots],
+  instruction: strings.instruction,
   load: () => import('./PackThePicnicActivity.tsx'),
 });

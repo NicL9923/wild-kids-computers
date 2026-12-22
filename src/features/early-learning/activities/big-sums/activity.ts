@@ -16,6 +16,6 @@ export default defineActivity<SumLevel>({
   roundsPerSession: 4,
   generateLevel,
   questionKey: ({ operation, top, bottom }) => `${operation} ${String(top)} ${String(bottom)}`,
-  spoken: [strings.add, strings.and, strings.take, strings.awayFrom, strings.startOnes],
+  instruction: strings.add,
   load: () => import('./BigSumsActivity.tsx'),
 });

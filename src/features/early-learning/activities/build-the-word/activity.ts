@@ -19,6 +19,6 @@ export default defineActivity<BuildTheWordLevel>({
   roundsPerSession: 4,
   generateLevel,
   questionKey: (level) => level.word,
-  spoken: [strings.instruction],
+  instruction: strings.instruction,
   load: () => import('./BuildTheWordActivity.tsx'),
 });

@@ -19,6 +19,6 @@ export default defineActivity<SudokuLevel>({
   },
   roundsPerSession: 3,
   generateLevel,
-  spoken: [strings.instruction, strings.boxes],
+  instruction: strings.instruction,
   load: () => import('./PictureSudokuActivity.tsx'),
 });

@@ -23,6 +23,6 @@ export default defineActivity<RhymingPairsLevel>({
       .map((card) => card.word)
       .toSorted()
       .join(' '),
-  spoken: [strings.instruction],
+  instruction: strings.instruction,
   load: () => import('./RhymingPairsActivity.tsx'),
 });

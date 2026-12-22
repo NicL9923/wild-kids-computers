@@ -18,17 +18,6 @@ export default defineActivity<FilesFoldersLevel>({
   },
   roundsPerSession: 3,
   generateLevel,
-  spoken: [
-    strings.instruction,
-    strings.goHome,
-    strings.movePicture,
-    strings.moveTune,
-    strings.moveNote,
-    strings.openPictures,
-    strings.openMusic,
-    strings.openNotes,
-    strings.newFolder,
-    strings.nameFolder,
-  ],
+  instruction: strings.instruction,
   load: () => import('./FilesAndFoldersActivity.tsx'),
 });

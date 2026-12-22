@@ -15,6 +15,6 @@ export default defineActivity<PodsLevel>({
   difficulty: { 'band-3-5': { min: 1, max: MAX_POD_DIFFICULTY } },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [strings.instruction, strings.tapInstruction],
+  instruction: strings.instruction,
   load: () => import('./PopTheSeedPodsActivity.tsx'),
 });

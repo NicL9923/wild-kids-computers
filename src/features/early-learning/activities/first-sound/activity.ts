@@ -20,6 +20,6 @@ export default defineActivity<FirstSoundLevel>({
   generateLevel,
   questionKey: (level) => level.word,
   review: true,
-  spoken: [strings.instruction],
+  instruction: strings.instruction,
   load: () => import('./FirstSoundActivity.tsx'),
 });

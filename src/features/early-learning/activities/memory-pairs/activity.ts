@@ -24,6 +24,6 @@ export default defineActivity<MemoryPairsLevel>({
       .map((card) => card.picture)
       .toSorted()
       .join(' '),
-  spoken: [strings.instruction],
+  instruction: strings.instruction,
   load: () => import('./MemoryPairsActivity.tsx'),
 });

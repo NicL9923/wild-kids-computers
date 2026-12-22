@@ -17,6 +17,6 @@ export default defineActivity<Puzzle, never, Puzzle>({
   steps,
   stepsDirectory: '../../puzzles/tier-3',
   generateLevel,
-  spoken: [strings.instruction],
+  instruction: strings.instruction,
   load: () => import('./RobotInventorActivity.tsx'),
 });

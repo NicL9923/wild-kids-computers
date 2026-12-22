@@ -19,6 +19,6 @@ export default defineActivity<BigAndSmallLevel>({
   roundsPerSession: 5,
   generateLevel,
   questionKey: (level) => `${level.mode} ${level.direction} ${level.kind}`,
-  spoken: [strings.bigger, strings.smaller, strings.biggest, strings.smallest, strings.smallToBig, strings.bigToSmall],
+  instruction: strings.bigger,
   load: () => import('./BigAndSmallActivity.tsx'),
 });

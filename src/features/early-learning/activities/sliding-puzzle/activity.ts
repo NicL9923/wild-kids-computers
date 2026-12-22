@@ -19,6 +19,6 @@ export default defineActivity<SlidingLevel>({
   },
   roundsPerSession: 3,
   generateLevel,
-  spoken: [strings.instruction, strings.canMove],
+  instruction: strings.instruction,
   load: () => import('./SlidingPuzzleActivity.tsx'),
 });

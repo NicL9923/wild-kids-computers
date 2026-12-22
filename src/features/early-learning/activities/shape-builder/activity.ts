@@ -19,6 +19,6 @@ export default defineActivity<ShapeBuilderLevel>({
   roundsPerSession: 4,
   generateLevel,
   questionKey: (level) => level.picture.name,
-  spoken: [strings.instruction, strings.robot],
+  instruction: strings.instruction,
   load: () => import('./ShapeBuilderActivity.tsx'),
 });

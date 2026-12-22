@@ -18,14 +18,6 @@ export default defineActivity<OpenCloseLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [
-    strings.instruction,
-    strings.openNotepad,
-    strings.openPictureViewer,
-    strings.openFileExplorer,
-    strings.openMusicBox,
-    strings.openCalculator,
-    strings.close,
-  ],
+  instruction: strings.instruction,
   load: () => import('./OpenAndCloseActivity.tsx'),
 });

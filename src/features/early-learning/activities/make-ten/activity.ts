@@ -20,6 +20,6 @@ export default defineActivity<TenLevel>({
   generateLevel,
   questionKey: (level) => `${String(level.filled)} of ${String(level.whole)}`,
   review: true,
-  spoken: [strings.ten, strings.five],
+  instruction: strings.ten,
   load: () => import('./MakeTenActivity.tsx'),
 });

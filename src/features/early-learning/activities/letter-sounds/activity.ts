@@ -20,6 +20,6 @@ export default defineActivity<LetterSoundsLevel>({
   generateLevel,
   questionKey: (level) => level.answer,
   review: true,
-  spoken: [strings.instruction],
+  instruction: strings.instruction,
   load: () => import('./LetterSoundsActivity.tsx'),
 });

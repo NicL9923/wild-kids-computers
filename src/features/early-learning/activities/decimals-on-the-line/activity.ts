@@ -17,6 +17,6 @@ export default defineActivity<DecimalLevel>({
   generateLevel,
   questionKey: ({ mode, answer }) => `${mode} ${String(answer)}`,
   review: true,
-  spoken: [strings.atArrow, strings.clickMark],
+  instruction: strings.atArrow,
   load: () => import('./DecimalsOnTheLineActivity.tsx'),
 });
