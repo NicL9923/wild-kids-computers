@@ -99,3 +99,75 @@ describe('the native drag lint rule', () => {
     },
   );
 });
+
+const BOUNDARY_PROBE = [
+  "import { readFileSync } from 'node:fs';",
+  "import { ipcRenderer } from 'electron';",
+  "import type { BrowserWindow } from 'electron/main';",
+  "import path from 'path';",
+  "export { join } from 'node:path';",
+  "export const lazy = () => import('fs/promises');",
+  'export const env = process.env;',
+  'export const chunk = Buffer.alloc(1);',
+  'export const root = globalThis.process;',
+  "export const get = () => fetch('./a.txt');",
+  "export const get2 = () => window.fetch('./a.txt');",
+  "export const socket = () => new WebSocket('ws://x');",
+  "export const beacon = () => navigator.sendBeacon('/x');",
+  'export { readFileSync, ipcRenderer, path };',
+  'export type W = BrowserWindow;',
+].join('\n');
+
+const HONEST_PROBE = [
+  "import { z } from 'zod';",
+  'export const record = { process: 1, fetch: 2, Buffer: 3 };',
+  'export const read = (source: { fetch(): void; require: number }) => source.fetch() ?? source.require;',
+  'export function local(fetch: () => void, process: number) {',
+  '  fetch();',
+  '  return process;',
+  '}',
+  'export { z };',
+].join('\n');
+
+/** The lines the boundary rule reports in `relative`. */
+function boundary(relative: string, text = BOUNDARY_PROBE): number[] {
+  return lint(relative, text)
+    .filter((d) => d.rule === 'wkc(renderer-boundary)')
+    .map((d) => d.line);
+}
+
+describe('the renderer boundary', () => {
+  it.each(['src/app/probe.ts', 'src/core/storage/probe.ts', 'src/features/robot-painter/probe.ts'])(
+    'bans Node, Electron, and network access in %s',
+    (file) => {
+      expect(boundary(file)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+    },
+  );
+
+  it('allows fetch, and only fetch, in a file that reads bundled files', () => {
+    const file = 'src/audio/createAppAudio.ts';
+    expect(boundary(file)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13]);
+  });
+
+  it('leaves names that only look like globals alone', () => {
+    expect(boundary('src/app/honest.ts', HONEST_PROBE)).toEqual([]);
+  });
+
+  it('leaves tests, which run in Node, and the main process alone', () => {
+    for (const file of ['src/app/probe.test.ts', 'src/app/testing/probe.ts', 'electron/main/probe.ts']) {
+      expect(boundary(file), file).toEqual([]);
+    }
+  });
+});
+
+const SOUND_AND_TIMER_PROBE = [
+  "export const sound = () => new Audio('./a.ogg');",
+  'export const later = () => self.setTimeout(() => undefined, 1);',
+  'export const frame = () => self.requestAnimationFrame(() => undefined);',
+].join('\n');
+
+describe('activity sound and timer rules', () => {
+  it('ban a sound element and timers on self under src/features', () => {
+    expect(lint('src/features/x/probe.ts', SOUND_AND_TIMER_PROBE).map((d) => d.line)).toEqual([1, 2, 3]);
+  });
+});

@@ -26,19 +26,66 @@ export const CONTENT_RULES = {
   'level-up': { category: 'reward', words: ['level up', 'levelled up', 'leveled up', 'next level'] },
   trophy: { category: 'reward', words: ['trophy', 'trophies', 'medal', 'medals'] },
   prize: { category: 'reward', words: ['prize', 'prizes', 'reward', 'rewards', 'bonus', 'jackpot'] },
+  // Phrases, not single words: "earn" is honest in the money lessons.
+  winning: {
+    category: 'reward',
+    words: [
+      'you win',
+      'you won',
+      'you have won',
+      "you've won",
+      'winner',
+      'champion',
+      'you earned',
+      "you've earned",
+      'you have earned',
+    ],
+  },
   currency: { category: 'reward', words: ['coin', 'coins', 'gem', 'gems', 'xp'] },
   unlock: { category: 'reward', words: ['unlock', 'unlocked', 'unlocks'] },
   // Pressure to hurry or to keep playing.
   countdown: { category: 'pressure', words: ['countdown', 'time is up', "time's up", 'times up', 'hurry'] },
+  // A clock running against the child. "Twenty seconds" of hand washing is not one.
+  'time-pressure': {
+    category: 'pressure',
+    words: [
+      'seconds left',
+      'minutes left',
+      'time left',
+      'running out of time',
+      'time is running out',
+      'beat the clock',
+      'last chance',
+    ],
+  },
   'keep-playing': {
     category: 'pressure',
     words: ['keep playing', 'keep going', "don't stop", 'dont stop', 'one more', 'play more', 'come back'],
+  },
+  // Holding a child who is leaving. "Play again" stays: it is one of two equal choices.
+  'stay-longer': {
+    category: 'pressure',
+    words: [
+      'leave yet',
+      'go yet',
+      "don't leave me",
+      'do not leave me',
+      'stay and play',
+      'play tomorrow',
+      'play again tomorrow',
+      'see you tomorrow',
+      'miss you',
+    ],
   },
   // Scolding, disappointment, and verdicts on the child.
   wrong: { category: 'scolding', words: ['wrong', 'incorrect', 'mistake', 'fail', 'failed', 'failure'] },
   disappointment: {
     category: 'scolding',
     words: ['oh no', 'uh oh', 'too bad', 'too slow', 'bad', 'try harder', 'not good', 'disappointed', 'sad'],
+  },
+  losing: {
+    category: 'scolding',
+    words: ['you lose', 'you lost', 'loser', 'game over', 'you missed', 'silly', 'stupid'],
   },
   // Hard rule 2: the two apps this one must not copy, and their mascot.
   'reference-app': { category: 'reference-app', words: ['gcompris', 'tux paint', 'tuxpaint', 'tux'] },

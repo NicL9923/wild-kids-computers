@@ -1,6 +1,13 @@
 import { appendFileSync } from 'node:fs';
 import path from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 import type { FullConfig, Reporter, Suite, TestCase } from '@playwright/test/reporter';
+
+/** One line of plain text: a table cell and an annotation both break on newlines and colors. */
+function plain(text: string): string {
+  const [first = ''] = stripVTControlCharacters(text).split('\n');
+  return first.replaceAll('|', '/');
+}
 
 /**
  * A retry turns a flaky test into a green run, so CI would never say it happened. This reporter
@@ -50,16 +57,9 @@ export default class FlakyReporter implements Reporter {
     return false;
   }
 
-  /** One line of plain text each: a table cell and an annotation both break on newlines. */
   private describe(test: TestCase): { file: string; line: number; title: string; error: string } {
     const failed = test.results.find((result) => result.status !== 'passed' && result.status !== 'skipped');
     const message = failed?.error?.message ?? failed?.status ?? '';
-    const plain = (text: string) =>
-      text
-        // oxlint-disable-next-line no-control-regex -- Playwright colors its error messages.
-        .replaceAll(/\u001b\[[\d;]*m/g, '')
-        .split('\n')[0]
-        ?.replaceAll('|', '/') ?? '';
     return {
       file: path.relative(this.rootDir, test.location.file).split(path.sep).join('/'),
       line: test.location.line,

@@ -51,9 +51,9 @@ describe('the flaky test report', () => {
     expect(summary).toContain('### 1 flaky');
     expect(summary).toMatch(/\| sample\.spec\.ts:2 \| sometimes \/ fails \| Error: first try \|/);
     // The attempt that failed, not the retry, is the one worth reading.
-    expect(results.filter((file) => file.endsWith('trace.zip'))).toEqual([
-      expect.not.stringContaining('retry') as string,
-    ]);
+    const traces = results.filter((file) => file.endsWith('trace.zip'));
+    expect(traces).toHaveLength(1);
+    expect(traces[0]).not.toContain('retry');
   }, 60_000);
 
   it('says nothing when every test passes the first time', async () => {
