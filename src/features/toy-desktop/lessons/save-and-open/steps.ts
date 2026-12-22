@@ -37,7 +37,11 @@ export function saveOpenSteps(level: SaveOpenLevel): LessonStep[] {
   const savePlace = (state: DesktopState): HighlightTarget => {
     const dialog = notepads(state).find(({ app }) => app.dialog?.mode === 'save-as')?.app.dialog;
     if (dialog === undefined || dialog === null) return { kind: 'menu', menu: 'file' };
-    if (folderId !== null && dialog.folderId !== folderId) return { kind: 'key', key: `item:${folderId}` };
+    if (folderId !== null && dialog.folderId !== folderId) {
+      const target = state.fs.nodes[folderId];
+      if (target?.parentId === dialog.folderId) return { kind: 'key', key: `item:${folderId}` };
+      return { kind: 'key', key: 'dialog:home' };
+    }
     return { kind: 'key', key: 'dialog:confirm' };
   };
 
@@ -52,7 +56,11 @@ export function saveOpenSteps(level: SaveOpenLevel): LessonStep[] {
       .find((node) => node !== undefined);
     if (note === undefined) return { kind: 'menu', menu: 'file' };
     if (note.parentId === dialog.folderId) return { kind: 'key', key: `item:${note.id}` };
-    return { kind: 'key', key: `item:${note.parentId ?? ''}` };
+    const parent = note.parentId === null ? undefined : state.fs.nodes[note.parentId];
+    if (parent !== undefined && parent.parentId === dialog.folderId) {
+      return { kind: 'key', key: `item:${parent.id}` };
+    }
+    return { kind: 'key', key: 'dialog:home' };
   };
 
   return [

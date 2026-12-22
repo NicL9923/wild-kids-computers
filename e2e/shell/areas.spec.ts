@@ -34,6 +34,7 @@ for (const band of BANDS) {
         const tiles = page.locator('[data-activity-tile]');
         await expect(tiles.first()).toBeVisible();
         await settle(page);
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText(strings[area].text);
         if (band !== 'band-3-5') {
           // The heading names the area; the instruction line says only what to do.
           await expect(page.locator('.wk-instruction')).toHaveText(strings.pickAGame.text);

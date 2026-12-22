@@ -1,6 +1,14 @@
 import type { Band } from '../../../core/bands.ts';
 import { canonicalDrawing, compareDrawings, type WrongColor } from './drawing.ts';
-import { insideCanvas, normalizeHeading, samePoint, type Canvas, type Point, type Segment } from './geometry.ts';
+import {
+  insideCanvas,
+  normalizeHeading,
+  samePoint,
+  TOLERANCE,
+  type Canvas,
+  type Point,
+  type Segment,
+} from './geometry.ts';
 import { runProgram, stepProgram, type RobotState, type RunResult, type RunStep, type World } from './interpreter.ts';
 import type { PenColor } from './program.ts';
 import { checkFit, type ToolboxItem } from './toolbox.ts';
@@ -140,6 +148,23 @@ export function runPuzzle(puzzle: Puzzle, program: ValidProgram): RunResult {
 
 export function stepPuzzle(puzzle: Puzzle, program: ValidProgram): Generator<RunStep, RunResult> {
   return stepProgram(program, puzzle.world);
+}
+
+/**
+ * Whether a robot at `from` can still reach a direct puzzle's goal using only the arrow moves in
+ * `puzzle.toolbox`. Always true for non-direct puzzles.
+ */
+export function canReachGoal(puzzle: Puzzle, from: Point): boolean {
+  if (puzzle.goal.kind !== 'reach') return true;
+  const dx = puzzle.goal.at.x - from.x;
+  const dy = puzzle.goal.at.y - from.y;
+  const has = (direction: 'up' | 'down' | 'left' | 'right') =>
+    puzzle.toolbox.some((item) => item.kind === 'move' && item.direction === direction);
+  if (dx > TOLERANCE && !has('right')) return false;
+  if (dx < -TOLERANCE && !has('left')) return false;
+  if (dy > TOLERANCE && !has('down')) return false;
+  if (dy < -TOLERANCE && !has('up')) return false;
+  return true;
 }
 
 /**

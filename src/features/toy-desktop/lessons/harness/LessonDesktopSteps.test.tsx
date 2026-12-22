@@ -118,4 +118,27 @@ describe('lesson steps', () => {
     const mark = view.container.querySelector('.td-desktop > [data-testid="mark"]');
     expect(mark?.getAttribute('data-windows')).toBe('1');
   });
+
+  it('recomputes an active hint after subsequent non-wrong navigation actions', () => {
+    const { kit } = fakeKit();
+    const dynamicSteps: LessonStep[] = [
+      {
+        done: (state) => isAppOpen(state, 'notepad'),
+        wrong: (_transition, action) => action.type === 'open-app' && action.app === 'music-box',
+        hint: (state) => (isAppOpen(state, 'calculator') ? { kind: 'icon', index: 0 } : { kind: 'icon', index: 1 }),
+      },
+    ];
+    const view = render(<LessonDesktop level={level} band='band-9-12' kit={kit} steps={dynamicSteps} />);
+    // Two wrong tries trigger the hint, initially pointing at calculator.
+    click(view.container, 'music-box');
+    click(view.container, 'music-box');
+    expect(view.container.querySelector('[data-desktop-icon="app:calculator"]')?.getAttribute('data-highlight')).toBe(
+      'true',
+    );
+    // Opening calculator is a non-wrong action that must recompute the active highlight to notepad.
+    click(view.container, 'calculator');
+    expect(view.container.querySelector('[data-desktop-icon="app:notepad"]')?.getAttribute('data-highlight')).toBe(
+      'true',
+    );
+  });
 });

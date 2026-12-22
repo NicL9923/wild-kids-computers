@@ -14,7 +14,8 @@ export const topics = catalogSchema.parse([
         id: 'five-senses-band-3-5',
         band: 'band-3-5',
         title: 'Five senses',
-        demo: 'Use your eyes to see and your ears to hear. Your nose smells, your tongue tastes and your skin feels.',
+        demoIcon: 'eye',
+        demo: 'Your eyes see and your ears hear. Your nose smells, your tongue tastes and your skin feels.',
         question: 'What helps you hear a bird?',
         choices: [
           ['ear', 'Ears'],
@@ -40,6 +41,7 @@ export const topics = catalogSchema.parse([
         id: 'muscles-band-6-8',
         band: 'band-6-8',
         title: 'Muscles that pull',
+        demoIcon: 'person',
         demo: 'Bend your elbow. A muscle in your upper arm gets shorter and pulls on a bone.',
         question: 'What pulls the bone?',
         choices: [
@@ -73,6 +75,7 @@ export const topics = catalogSchema.parse([
         id: 'animal-helper-band-3-5',
         band: 'band-3-5',
         title: 'Helping animals',
+        demoIcon: 'dog',
         demo: 'An animal helper fills a water bowl for a thirsty dog.',
         question: 'What goes in the water bowl?',
         choices: [
@@ -86,6 +89,7 @@ export const topics = catalogSchema.parse([
         id: 'animal-care-band-6-8',
         band: 'band-6-8',
         title: 'Animal doctors',
+        demoIcon: 'cat',
         demo: 'People who like helping animals can study to be vets. A vet is a doctor for animals.',
         question: 'Who checks a sick cat?',
         choices: [
@@ -99,8 +103,9 @@ export const topics = catalogSchema.parse([
         id: 'farm-vet-band-9-12',
         band: 'band-9-12',
         title: 'Large animal vets',
+        demoIcon: 'icon-stethoscope',
         demo: 'A vet can focus on large animals. A farm vet may travel to see a horse in its barn.',
-        question: 'Who might visit a large animal vet?',
+        question: 'Which animal might a large animal vet care for?',
         choices: [
           ['horse', 'A horse'],
           ['hamster', 'A hamster'],
@@ -112,8 +117,9 @@ export const topics = catalogSchema.parse([
         id: 'helping-hands-band-3-5',
         band: 'band-3-5',
         title: 'Who makes bread?',
+        demoIcon: 'bread',
         demo: 'A baker mixes dough and bakes it into bread. A farmer grows food.',
-        question: 'Who bakes a loaf?',
+        question: 'Who bakes bread?',
         choices: [
           ['cook', 'A baker'],
           ['farmer', 'A farmer'],
@@ -125,6 +131,7 @@ export const topics = catalogSchema.parse([
         id: 'bakery-team-band-6-8',
         band: 'band-6-8',
         title: 'A bakery team',
+        demoIcon: 'bread',
         demo: 'An apprentice learns from a skilled baker. Today they practice shaping rolls together.',
         question: 'Who is learning the job?',
         choices: [
@@ -158,6 +165,7 @@ export const topics = catalogSchema.parse([
         id: 'round-lines-band-3-5',
         band: 'band-3-5',
         title: 'A round line',
+        demoIcon: 'pencil',
         demo: 'I draw a line around and around. I close it to make a circle.',
         question: 'Which shape is round?',
         choices: [
@@ -184,6 +192,7 @@ export const topics = catalogSchema.parse([
         id: 'shading-band-9-12',
         band: 'band-9-12',
         title: 'Light and shade',
+        demoIcon: 'sun',
         demo: 'Light falls on a ball from the left. The left side looks bright and the right side looks darker.',
         question: 'If light comes from above, which part do you shade most?',
         choices: [
@@ -263,7 +272,7 @@ export const topics = catalogSchema.parse([
         id: 'map-key-band-6-8',
         band: 'band-6-8',
         title: 'A map key',
-        demo: 'A map key tells you what symbols mean. This key uses a tent for a campsite and a fish for a pond.',
+        demo: 'A map key tells you what symbols mean. This key shows a tent for a campsite and a fish for a pond.',
         question: 'Where can you find water on this map?',
         choices: [
           ['fish', 'At the fish'],
@@ -276,6 +285,7 @@ export const topics = catalogSchema.parse([
         id: 'map-scale-band-9-12',
         band: 'band-9-12',
         title: 'Map scale',
+        demoIcon: 'map',
         demo: 'On this map, each square is two miles wide. Two squares across means four miles.',
         question: 'How many miles are three squares across?',
         choices: [
@@ -289,6 +299,7 @@ export const topics = catalogSchema.parse([
         id: 'land-and-water-band-3-5',
         band: 'band-3-5',
         title: 'Land and water',
+        demoIcon: 'earth',
         demo: 'Earth has big areas of land and huge oceans of water. On a globe, blue shows water and green or brown shows land.',
         question: 'What does blue show on a globe?',
         choices: [
@@ -302,10 +313,11 @@ export const topics = catalogSchema.parse([
         id: 'warm-and-snowy-places-band-3-5',
         band: 'band-3-5',
         title: 'Warm and snowy places',
+        demoIcon: 'snowflake',
         demo: 'Some parts of the world stay snowy and icy all year. Other parts stay warm and sunny with leafy trees.',
         question: 'Which place stays icy and snowy?',
         choices: [
-          ['penguin', 'An icy pole'],
+          ['penguin', 'A snowy pole'],
           ['palm-tree', 'A warm beach'],
         ],
         answer: 0,
@@ -329,19 +341,20 @@ export const topics = catalogSchema.parse([
         id: 'landforms-band-6-8',
         band: 'band-6-8',
         title: 'Mountains, rivers and islands',
-        demo: 'Land takes different shapes around the world. A river is fresh water flowing toward the sea, and an island is land surrounded by water.',
+        demo: 'Land takes different shapes around the world. A river is fresh water flowing toward a lake or sea, and an island is land surrounded by water.',
         question: 'Which landform has water all the way around it?',
         choices: [
           ['island', 'An island'],
           ['mountain', 'A mountain'],
         ],
         answer: 0,
-        practice: 'Shape an island, a mountain and a river out of clay, sand or paper. Name each landform for someone.',
+        practice: 'Shape an island, a mountain and a river out of clay, sand or paper. Name each feature for someone.',
       },
       {
         id: 'equator-and-climate-band-9-12',
         band: 'band-9-12',
         title: 'Equator and climate',
+        demoIcon: 'earth',
         demo: 'The equator is an imaginary line around the middle of Earth. Places near the equator receive direct sunlight and stay warm, while places near the poles stay much colder.',
         question: 'Which region receives more direct sunlight during the year?',
         choices: [
@@ -377,6 +390,7 @@ export const topics = catalogSchema.parse([
         id: 'day-and-night-band-3-5',
         band: 'band-3-5',
         title: 'Day and night',
+        demoIcon: 'earth',
         demo: 'Earth spins slowly around and around. The side facing the Sun has daytime. The side turned away has nighttime.',
         question: 'What shines on Earth to make daytime?',
         choices: [
@@ -391,6 +405,7 @@ export const topics = catalogSchema.parse([
         id: 'earth-and-moon-band-3-5',
         band: 'band-3-5',
         title: 'Our Moon',
+        demoIcon: 'earth',
         demo: 'The Moon travels in a big circle around Earth. It does not make its own light. Sunlight bounces off the Moon so we can see it in the sky.',
         question: 'What travels around Earth?',
         choices: [
@@ -404,8 +419,9 @@ export const topics = catalogSchema.parse([
         id: 'solar-system-band-6-8',
         band: 'band-6-8',
         title: 'Our solar system',
+        demoIcon: 'icon-telescope',
         demo: 'Our Sun is a star at the center of the solar system. Eight planets orbit the Sun, including rocky worlds like Earth and Mars and giant gas worlds like Jupiter and Saturn.',
-        question: 'Which object sits at the center of our solar system?',
+        question: 'What sits at the center of our solar system?',
         choices: [
           ['sun', 'The Sun'],
           ['planet', 'Saturn'],
@@ -421,7 +437,7 @@ export const topics = catalogSchema.parse([
         demo: 'Gravity is an invisible pull between objects with mass. Earth pulls us gently toward the ground, and the Sun pulls on the planets to keep them moving in curved paths called orbits.',
         question: 'What invisible pull keeps planets orbiting the Sun?',
         choices: [
-          ['wind', 'Wind'],
+          ['wind', 'Blowing wind'],
           ['arrow-down', 'Gravity'],
         ],
         answer: 1,
@@ -432,6 +448,7 @@ export const topics = catalogSchema.parse([
         id: 'stars-and-galaxies-band-9-12',
         band: 'band-9-12',
         title: 'Stars and galaxies',
+        demoIcon: 'icon-telescope',
         demo: 'Stars are giant glowing spheres of hot gas. Billions of stars gather in huge systems called galaxies, and our solar system orbits inside the Milky Way galaxy.',
         question: 'What is a giant system of billions of stars called?',
         choices: [
@@ -440,7 +457,7 @@ export const topics = catalogSchema.parse([
         ],
         answer: 1,
         practice:
-          'Sketch a spiral galaxy and mark a spot far from the center for our solar system. Write two questions you have about deep space.',
+          'Sketch a spiral galaxy and mark a spot about halfway out from the center for our solar system. Write two questions you have about deep space.',
         allow: { title: ['star'], demo: ['star'], question: ['star'] },
       },
       {
@@ -468,6 +485,7 @@ export const topics = catalogSchema.parse([
         id: 'shared-rules-band-3-5',
         band: 'band-3-5',
         title: 'Rules keep us safe',
+        demoIcon: 'traffic-light',
         demo: 'A group makes rules so everyone can stay safe and fair. Cars stop at a red light so people can cross the street.',
         question: 'Why do cars stop at a red light?',
         choices: [
@@ -481,6 +499,7 @@ export const topics = catalogSchema.parse([
         id: 'voting-together-band-3-5',
         band: 'band-3-5',
         title: 'Voting together',
+        demoIcon: 'book',
         demo: 'Our group wants to pick one story. Each person raises a hand to vote. The choice with the most votes is picked.',
         question: 'How does each person share their choice in a vote?',
         choices: [
@@ -494,6 +513,7 @@ export const topics = catalogSchema.parse([
         id: 'community-services-band-6-8',
         band: 'band-6-8',
         title: 'How a town works',
+        demoIcon: 'park',
         demo: 'A local government cares for shared places like parks, roads, libraries and fire stations. Grown-ups pay taxes together to help fund these services.',
         question: 'Which place is cared for by a town for everyone to share?',
         choices: [
@@ -540,7 +560,7 @@ export const topics = catalogSchema.parse([
         question:
           'One group wants a quiet garden and another wants a playground in the same park. Which step is a compromise?',
         choices: [
-          ['icon-ban', 'Close the whole park'],
+          ['icon-ban', 'Shut the whole park'],
           ['icon-handshake', 'Build both in separate areas'],
         ],
         answer: 1,
@@ -571,6 +591,7 @@ export const topics = catalogSchema.parse([
         id: 'saving-band-6-8',
         band: 'band-6-8',
         title: 'Save for later',
+        demoIcon: 'kite',
         demo: 'A kite costs five dollars. I saved three. I need two more to buy it.',
         question: 'If I save two more dollars, how many will I have?',
         choices: [
@@ -584,11 +605,12 @@ export const topics = catalogSchema.parse([
         id: 'tradeoffs-band-9-12',
         band: 'band-9-12',
         title: 'A budget tradeoff',
+        demoIcon: 'present',
         demo: 'My budget is ten dollars. I set aside four for a gift. A book costs six and a puzzle costs eight.',
         question: 'What fits without spending the gift money?',
         choices: [
           ['puzzle-piece', 'The puzzle'],
-          ['books', 'The book'],
+          ['book', 'The book'],
         ],
         answer: 1,
         practice: 'Plan two ways to spend ten pretend dollars. Say what you give up with each choice.',
@@ -630,6 +652,7 @@ export const topics = catalogSchema.parse([
         id: 'melody-band-9-12',
         band: 'band-9-12',
         title: 'Trace a melody',
+        demoIcon: 'trend-up',
         demo: 'A melody is a line of notes. Low, middle, high makes a rising tune.',
         question: 'Which line follows high, middle, low?',
         choices: [
@@ -650,6 +673,7 @@ export const topics = catalogSchema.parse([
         id: 'hour-band-3-5',
         band: 'band-3-5',
         title: "Three o'clock",
+        demoIcon: 'clock-3-00',
         demo: "The long hand is at twelve. The short hand is at three. It is three o'clock.",
         question: 'Where is the short hand?',
         choices: [
@@ -663,6 +687,7 @@ export const topics = catalogSchema.parse([
         id: 'half-past-band-6-8',
         band: 'band-6-8',
         title: 'Half past',
+        demoIcon: 'clock-2-30',
         demo: 'At half past two, the long hand is on six. The short hand is halfway from two to three.',
         question: 'Where does the long hand land at half past four?',
         choices: [
@@ -670,7 +695,7 @@ export const topics = catalogSchema.parse([
           ['digit-4', 'Four'],
         ],
         answer: 0,
-        practice: 'Use paper hands to show half past four. Check where both hands sit.',
+        practice: 'Move paper hands to show half past four. Check where both hands sit.',
       },
       {
         id: 'quarter-hours-band-9-12',
@@ -697,7 +722,8 @@ export const topics = catalogSchema.parse([
         id: 'wash-hands-band-3-5',
         band: 'band-3-5',
         title: 'Clean hands',
-        demo: 'Wet your hands. Use soap. Scrub for at least twenty seconds. Rinse and dry.',
+        demoIcon: 'bubbles',
+        demo: 'Wet your hands. Add soap. Scrub for at least twenty seconds. Rinse and dry.',
         question: 'What makes bubbles on wet hands?',
         choices: [
           ['soap', 'Soap'],
@@ -710,6 +736,7 @@ export const topics = catalogSchema.parse([
         id: 'food-groups-band-6-8',
         band: 'band-6-8',
         title: 'A colorful lunch',
+        demoIcon: 'apple',
         demo: 'Rice is a grain. Carrots are vegetables. An apple adds fruit to my lunch.',
         question: 'Which would add a different fruit?',
         choices: [
@@ -723,6 +750,7 @@ export const topics = catalogSchema.parse([
         id: 'sleep-routine-band-6-8',
         band: 'band-6-8',
         title: 'Ready for sleep',
+        demoIcon: 'bed',
         demo: 'Doing the same quiet things before bed helps me settle down. I put on pajamas and listen to a story.',
         question: 'Which fits a quiet bedtime routine?',
         choices: [
@@ -757,6 +785,7 @@ export const topics = catalogSchema.parse([
         id: 'wipe-spill-band-3-5',
         band: 'band-3-5',
         title: 'A little spill',
+        demoIcon: 'water-drop',
         demo: 'Water spilled on my table. I soak it up with a cloth.',
         question: 'What soaks up water?',
         choices: [
@@ -804,6 +833,7 @@ export const topics = catalogSchema.parse([
         id: 'match-socks-band-3-5',
         band: 'band-3-5',
         title: 'Sock pairs',
+        demoIcon: 'socks',
         demo: 'I put a striped sock with another striped sock. They make a pair.',
         question: 'How many socks make a pair?',
         choices: [
@@ -830,11 +860,12 @@ export const topics = catalogSchema.parse([
         id: 'household-budget-band-9-12',
         band: 'band-9-12',
         title: 'Household budget',
+        demoIcon: 'icon-wallet',
         demo: 'We have twenty dollars for supplies. We need twelve for soap and towels. That leaves eight for other things.',
-        question: 'How much could we set aside for repairs?',
+        question: 'What is the most we could set aside for repairs?',
         choices: [
           ['digit-8', 'Eight'],
-          ['digit-2', 'Two'],
+          ['digit-9', 'Nine'],
         ],
         answer: 0,
         practice: 'Plan a pretend supply list. Price the needs first, then share what the budget leaves.',
@@ -863,11 +894,12 @@ export const topics = catalogSchema.parse([
         id: 'take-turns-band-3-5',
         band: 'band-3-5',
         title: 'Take turns',
-        demo: 'We share a blue crayon. I draw a wave. Then I pass the crayon to you.',
-        question: 'Whose turn comes after mine?',
+        demoIcon: 'crayon',
+        demo: 'Fern and Bear share a blue crayon. Fern draws a wave. Then Fern passes the crayon to Bear.',
+        question: 'Whose turn is next?',
         choices: [
-          ['icon-point-you', 'Yours'],
-          ['icon-raised-hand', 'Mine'],
+          ['bear', 'Bear'],
+          ['fox', 'Fern'],
         ],
         answer: 0,
         practice: 'Draw with a friend. Take turns adding one line each.',
@@ -879,7 +911,7 @@ export const topics = catalogSchema.parse([
         demo: 'I give two steps in order. First put the book on the desk. Then put the pencil on the book.',
         question: 'What goes on the desk first?',
         choices: [
-          ['books', 'The book'],
+          ['book', 'The book'],
           ['pencil', 'The pencil'],
         ],
         answer: 0,
@@ -909,6 +941,7 @@ export const topics = catalogSchema.parse([
         id: 'open-hand-band-3-5',
         band: 'band-3-5',
         title: 'A waving hand',
+        demoIcon: 'person',
         demo: 'I open my hand and wave it gently from side to side.',
         question: 'Which hand is waving?',
         choices: [
@@ -955,6 +988,7 @@ export const topics = catalogSchema.parse([
         id: 'shape-hunt-band-3-5',
         band: 'band-3-5',
         title: 'Shape hunt',
+        demoIcon: 'alarm-clock',
         demo: 'My clock is round. My book has corners. I look for things shaped like my clock.',
         question: 'Which one is round?',
         choices: [
@@ -981,6 +1015,7 @@ export const topics = catalogSchema.parse([
         id: 'bedtime-checklist-band-3-5',
         band: 'band-3-5',
         title: 'Bedtime checklist',
+        demoIcon: 'bed',
         demo: 'My list has two pictures. A toothbrush for brushing teeth. A book for story time.',
         question: 'Which picture means brush your teeth?',
         choices: [
@@ -1001,7 +1036,7 @@ export const topics = catalogSchema.parse([
           ['house', 'The roof'],
         ],
         answer: 1,
-        practice: 'Build a model birdhouse with a grown-up. Use a paper box and add a folded roof.',
+        practice: 'Build a model birdhouse with a grown-up. Start with a paper box and add a folded roof.',
       },
       {
         id: 'garden-band-6-8',
@@ -1081,7 +1116,7 @@ export const topics = catalogSchema.parse([
           ['page', 'Match the edges'],
         ],
         answer: 1,
-        practice: 'With permission, mend a torn notebook page. Open and close the book to check the repair.',
+        practice: 'With permission, mend a torn notebook page. Open and shut the book to check the repair.',
       },
       {
         id: 'coded-game-band-9-12',
@@ -1094,7 +1129,7 @@ export const topics = catalogSchema.parse([
           ['dog', 'A dog'],
         ],
         answer: 0,
-        practice: 'Write a game rule with two possible outcomes. Use paper pieces to run your code and test both.',
+        practice: 'Write a game rule with two possible outcomes. Move paper pieces to run your code and test both.',
       },
       {
         id: 'sewn-plush-band-9-12',
@@ -1160,7 +1195,8 @@ export const topics = catalogSchema.parse([
         id: 'family-event-band-3-5',
         band: 'band-3-5',
         title: 'A family picnic',
-        demo: 'Two people are coming to my picnic. I put out one cup for each person.',
+        demoIcon: 'person',
+        demo: 'Two people are at my picnic. I put out one cup for each person.',
         question: 'How many cups do I need?',
         choices: [
           ['digit-1', 'One'],
@@ -1173,6 +1209,7 @@ export const topics = catalogSchema.parse([
         id: 'garden-to-table-band-3-5',
         band: 'band-3-5',
         title: 'From garden to table',
+        demoIcon: 'carrot',
         demo: 'We grow a carrot. A grown-up pulls it from the soil. We rinse it under running water.',
         question: 'Where did the carrot grow?',
         choices: [
@@ -1238,6 +1275,7 @@ export const topics = catalogSchema.parse([
         id: 'garden-to-table-band-6-8',
         band: 'band-6-8',
         title: 'Grow a salad',
+        demoIcon: 'salad',
         demo: 'We plant lettuce. When the leaves are ready, a grown-up helps pick them. We rinse the leaves under running water.',
         question: 'What gets the leaves ready for our salad after picking?',
         choices: [
@@ -1259,7 +1297,7 @@ export const topics = catalogSchema.parse([
           ['book-narrow', 'The narrowest book'],
         ],
         answer: 0,
-        practice: 'With a grown-up, turn a sturdy box into a book bin. Test the fit, decorate it and put it to use.',
+        practice: 'With a grown-up, turn a sturdy box into a book bin. Test the fit, decorate it and try it out.',
       },
       {
         id: 'big-creative-project-band-6-8',
@@ -1291,6 +1329,7 @@ export const topics = catalogSchema.parse([
         id: 'family-event-band-9-12',
         band: 'band-9-12',
         title: 'Host a family event',
+        demoIcon: 'alarm-clock',
         demo: 'Our family concert starts at three. Setup takes half an hour. We work backward to plan when to begin.',
         question: 'When should setup begin?',
         choices: [
@@ -1353,6 +1392,7 @@ export const topics = catalogSchema.parse([
         id: 'feelings-band-3-5',
         band: 'band-3-5',
         title: 'Name a feeling',
+        demoIcon: 'hug',
         demo: 'I miss my friend. I feel lonely. I tell a grown-up and ask for a hug.',
         question: 'How do I feel?',
         choices: [
@@ -1367,6 +1407,7 @@ export const topics = catalogSchema.parse([
         id: 'water-safety-band-3-5',
         band: 'band-3-5',
         title: 'Safe near water',
+        demoIcon: 'wave',
         demo: 'I wait for a grown-up before going near water. They watch me and stay close enough to reach me.',
         question: 'Who must be close enough to reach you?',
         choices: [
@@ -1422,6 +1463,7 @@ export const topics = catalogSchema.parse([
         id: 'pet-care-band-6-8',
         band: 'band-6-8',
         title: 'Give pets space',
+        demoIcon: 'dog',
         demo: 'My dog has fresh water and a quiet bed. When the dog sleeps or eats, I give it space.',
         question: 'What does a sleeping dog need?',
         choices: [
@@ -1437,6 +1479,7 @@ export const topics = catalogSchema.parse([
         id: 'emergency-numbers-band-9-12',
         band: 'band-9-12',
         title: 'Emergency numbers',
+        demoIcon: 'telephone',
         demo: 'For emergencies, call nine one one in the United States or one one two in the European Union. Say where you are and what happened. Follow instructions.',
         question: 'Which situation needs an emergency call?',
         choices: [
@@ -1445,7 +1488,7 @@ export const topics = catalogSchema.parse([
         ],
         answer: 0,
         practice:
-          'Ask a grown-up for your local emergency number. Use a paper phone to practice giving your location. Never make a real practice call.',
+          'Ask a grown-up for your local emergency number. Pretend with a paper phone to practice giving your location. Never make a real practice call.',
       },
       {
         id: 'gratitude-band-9-12',

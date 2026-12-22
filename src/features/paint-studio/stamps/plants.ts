@@ -10,6 +10,7 @@ export default defineStampCategory({
     'seedling',
     'potted-plant',
     'clover',
+    'mushroom',
     'leaf',
     'tree',
     'pine-tree',

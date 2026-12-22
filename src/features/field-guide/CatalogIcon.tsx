@@ -17,7 +17,6 @@ import {
   MapPin,
   MoveHorizontal,
   Pause,
-  Pointer,
   Scale,
   ScrollText,
   ShoppingBag,
@@ -33,7 +32,42 @@ import type { ReactNode } from 'react';
 import { Emoji } from '../../components/ui/Emoji.tsx';
 import { isEmojiId, type CatalogIconId, type FieldGuideGlyphId } from '../../core/curriculum/catalog/icons.ts';
 
+const DIGIT_PIPS: Readonly<Record<string, readonly (readonly [number, number])[]>> = {
+  '1': [[32, 48]],
+  '2': [
+    [26, 48],
+    [38, 48],
+  ],
+  '3': [
+    [22, 48],
+    [32, 48],
+    [42, 48],
+  ],
+  '4': [
+    [25, 44],
+    [39, 44],
+    [25, 52],
+    [39, 52],
+  ],
+  '5': [
+    [22, 44],
+    [32, 44],
+    [42, 44],
+    [27, 52],
+    [37, 52],
+  ],
+  '6': [
+    [22, 44],
+    [32, 44],
+    [42, 44],
+    [22, 52],
+    [32, 52],
+    [42, 52],
+  ],
+};
+
 function DigitGlyph({ value, className }: { value: string; className?: string }) {
+  const pips = DIGIT_PIPS[value];
   return (
     <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
       <rect
@@ -46,12 +80,24 @@ function DigitGlyph({ value, className }: { value: string; className?: string })
         stroke='var(--wk-color-primary-base)'
         strokeWidth='4'
       />
-      <text x='32' y='43' textAnchor='middle' fontSize='34' fontWeight='700' fill='var(--wk-color-primary-base)'>
+      <text
+        x='32'
+        y={pips ? '36' : '43'}
+        textAnchor='middle'
+        fontSize={pips ? '28' : '34'}
+        fontWeight='700'
+        fill='var(--wk-color-primary-base)'
+      >
         {value}
       </text>
+      {pips?.map(([cx, cy], index) => (
+        <circle key={index} data-pip='' cx={cx} cy={cy} r='2.5' fill='var(--wk-color-primary-base)' />
+      ))}
     </svg>
   );
 }
+
+const CLOCK_TICKS = [0, 90, 180, 270] as const;
 
 function ClockGlyph({ hour, minute, className }: { hour: number; minute: number; className?: string }) {
   const minuteAngle = minute * 6;
@@ -66,6 +112,20 @@ function ClockGlyph({ hour, minute, className }: { hour: number; minute: number;
         stroke='var(--wk-color-primary-base)'
         strokeWidth='4'
       />
+      {CLOCK_TICKS.map((angle) => (
+        <line
+          key={angle}
+          data-tick={angle}
+          x1='32'
+          y1='7'
+          x2='32'
+          y2='12'
+          stroke='var(--wk-color-text)'
+          strokeWidth='2.5'
+          strokeLinecap='round'
+          transform={`rotate(${angle} 32 32)`}
+        />
+      ))}
       <line
         x1='32'
         y1='32'
@@ -130,6 +190,8 @@ function renderGlyph(id: FieldGuideGlyphId, className?: string): ReactNode {
       );
     case 'clock-2-30':
       return <ClockGlyph hour={2} minute={30} className={className} />;
+    case 'clock-3-00':
+      return <ClockGlyph hour={3} minute={0} className={className} />;
     case 'clock-3-30':
       return <ClockGlyph hour={3} minute={30} className={className} />;
     case 'organ-lungs':
@@ -297,8 +359,6 @@ function renderGlyph(id: FieldGuideGlyphId, className?: string): ReactNode {
       return <Hand className={className} aria-hidden='true' />;
     case 'icon-shopping-bag':
       return <ShoppingBag className={className} aria-hidden='true' />;
-    case 'icon-point-you':
-      return <Pointer className={className} aria-hidden='true' />;
     case 'icon-handshake':
       return <Handshake className={className} aria-hidden='true' />;
     default: {

@@ -42,7 +42,7 @@ import { EmojiPicture, Glyph, SizeDot, StudioButton } from './controls.tsx';
 import { Palette } from './Palette.tsx';
 import { EffectPanel, PagePanel, ShapePanel, StampPanel, TipPanel } from './panels.tsx';
 import { decodePicture, encodePicture } from './pictureFile.ts';
-import { fillPreview, shapePreview, tipPreview } from './previews.ts';
+import { effectPreview, effectUsesColor, fillPreview, sampleScene, shapePreview, tipPreview } from './previews.ts';
 import { StudioCanvas, type StudioCanvasHandle, type ToolDriver } from './StudioCanvas.tsx';
 import { StudioDocument } from './studioDocument.ts';
 import {
@@ -228,6 +228,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
   /** The newest save failed. The picture stays, and the screen says so. */
   const [saveFailed, setSaveFailed] = useState(false);
   const [penIsDown, setPenIsDown] = useState(false);
+  const [penIsSticky, setPenIsSticky] = useState(false);
   const [text, setText] = useState<{ at: ToolPoint; content: string } | null>(null);
   const [font, setFont] = useState<GlyphTable | null>(null);
   const strokeSessionRef = useRef<StrokeSession | null>(null);
@@ -238,6 +239,13 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
   const effects = useMemo(() => effectsFor(band), [band]);
 
   const say = useCallback((handle: SpokenHandle) => void audio.speak(handle), [audio]);
+  const handleStickyChange = useCallback(
+    (sticky: boolean) => {
+      setPenIsSticky(sticky);
+      if (sticky) say(strings.penDown);
+    },
+    [say],
+  );
   const acquireLock = useCallback(
     (reason: LockReason): (() => void) => {
       const counts = locksRef.current;
@@ -812,6 +820,12 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
     () => new Map(FILL_STYLE_IDS.map((id) => [id, fillPreview(fillStyle(id, color), color, 56, 36)])),
     [color],
   );
+  const effectOptionBase = useMemo(() => sampleScene(80, 50), []);
+  const effectOptionColor = effect !== undefined && effectUsesColor(effect) ? color : undefined;
+  const effectOptionPreview = useMemo(
+    () => (effect === undefined ? null : effectPreview(effect, effectOptionBase, effectOptionColor)),
+    [effect, effectOptionBase, effectOptionColor],
+  );
 
   if (openState === 'failed') {
     return <TryAgainScreen message={NOT_OPENED} exit={<PictureExit />} onTryAgain={() => setOpenState('opening')} />;
@@ -1001,7 +1015,13 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
             <StudioButton
               className='wk-paint-wide'
               label={t(strings.chooseEffect)}
-              picture={<EmojiPicture id='sparkles' />}
+              picture={
+                effectOptionPreview === null ? (
+                  <EmojiPicture id='sparkles' />
+                ) : (
+                  <SurfaceImage surface={effectOptionPreview} />
+                )
+              }
               aria-expanded={panel === 'effects'}
               onClick={() => {
                 setPanel(panel === 'effects' ? null : 'effects');
@@ -1059,7 +1079,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
           <IconButton
             label={t(strings.replay)}
             icon={<InterfaceIcon name='replay' />}
-            onClick={() => say(strings.instruction)}
+            onClick={() => say(penIsSticky ? strings.penDown : strings.instruction)}
           />
         }
         end={
@@ -1113,6 +1133,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
                 scope={scope}
                 busy={locked || !ready}
                 onPenChange={setPenIsDown}
+                onStickyChange={handleStickyChange}
                 handleRef={canvasRef}
                 overlay={
                   <>

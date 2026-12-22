@@ -26,7 +26,7 @@ export const strings = defineStrings('fractions', {
   '2-5': { text: 'two fifths' },
   '3-5': { text: 'three fifths' },
   '4-5': { text: 'four fifths' },
-  '1-6': { text: 'one sixth' },
+  '1-6': { text: 'one sixth', speech: '/wˈʌn sˈɪksθː/' },
   '2-6': { text: 'two sixths' },
   '3-6': { text: 'three sixths' },
   '4-6': { text: 'four sixths' },

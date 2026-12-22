@@ -153,4 +153,5 @@ export const HOMOPHONES: readonly (readonly SightWord[])[] = [
   ['to', 'two', 'too'],
   ['for', 'four'],
   ['no', 'know'],
+  ['are', 'our'],
 ];

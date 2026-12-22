@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { puzzlesForTier, robotPuzzleModules, robotPuzzles } from '../../../registry/robotPuzzles.ts';
 import { checkRun, runPuzzle, TIERS, type Puzzle } from '../engine/puzzle.ts';
-import { allBlocks, countBlocks, toDraft, type BlockDraft, type Program } from '../engine/program.ts';
+import { allBlocks, countBlocks, draft as d, toDraft, type BlockDraft, type Program } from '../engine/program.ts';
 import { checkFit } from '../engine/toolbox.ts';
-import { validateProgram } from '../engine/validate.ts';
+import { buildProgram, validateProgram } from '../engine/validate.ts';
+import petalFlower from './tier-3/petalFlower.ts';
+import flowerGarden from './tier-3/flowerGarden.ts';
 
 const EMPTY = (() => {
   const result = validateProgram({ blocks: [], definitions: [] });
@@ -150,5 +152,54 @@ describe('what each tier teaches', () => {
     expect(blocks.some((b) => b.kind === 'repeat' && b.body.some((inner) => inner.kind === 'repeat'))).toBe(true);
     const angles = new Set(blocks.flatMap((b) => (b.kind === 'turn' && b.angle !== 90 ? [b.angle] : [])));
     expect(angles.size).toBeGreaterThanOrEqual(3);
+  });
+
+  it('solves petalFlower and flowerGarden whether the stems or petals are drawn first', () => {
+    const petalFlowerDef = toDraft(petalFlower.solution).definitions;
+    const petalFlowerPetals = toDraft(petalFlower.solution).blocks.find((block) => block.kind === 'repeat');
+    if (petalFlowerPetals === undefined) throw new Error('petalFlower repeats a petal');
+    const petalFlowerStemFirst = buildProgram(
+      [
+        d.color('green'),
+        d.turnRight(180),
+        d.forward(7),
+        d.penUp(),
+        d.turnRight(180),
+        d.forward(7),
+        d.penDown(),
+        d.color('red'),
+        petalFlowerPetals,
+      ],
+      petalFlowerDef,
+    );
+    expect(checkRun(petalFlower, runPuzzle(petalFlower, petalFlower.solution))).toEqual({ solved: true });
+    expect(checkRun(petalFlower, runPuzzle(petalFlower, petalFlowerStemFirst))).toEqual({ solved: true });
+
+    const gardenDefs = toDraft(flowerGarden.solution).definitions;
+    const gardenStemFirst = buildProgram(
+      [
+        d.color('green'),
+        d.turnRight(180),
+        d.forward(9),
+        d.penUp(),
+        d.turnLeft(90),
+        d.forward(12),
+        d.turnLeft(90),
+        d.penDown(),
+        d.forward(9),
+        d.color('purple'),
+        d.call('flower'),
+        d.penUp(),
+        d.turnLeft(90),
+        d.forward(12),
+        d.turnRight(90),
+        d.penDown(),
+        d.color('red'),
+        d.call('flower'),
+      ],
+      gardenDefs,
+    );
+    expect(checkRun(flowerGarden, runPuzzle(flowerGarden, flowerGarden.solution))).toEqual({ solved: true });
+    expect(checkRun(flowerGarden, runPuzzle(flowerGarden, gardenStemFirst))).toEqual({ solved: true });
   });
 });

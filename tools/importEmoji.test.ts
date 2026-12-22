@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { EMOJI_CATEGORIES, strings as committedEmojiStrings } from '../src/core/strings/shared/emoji.ts';
 import { EMOJI_SELECTION } from './emoji/selection.ts';
 import {
   colorSvgPath,
@@ -70,6 +71,26 @@ describe('emojiStringsSource', () => {
     expect(source).toContain(`  'duck': { text: "duck", speech: "/dˈʌk/" },`);
     expect(source).toContain(`  'star': { text: "star", allow: ['star'] },`);
     expect(source).toContain(`  animals: ['dog', 'duck'],`);
+  });
+
+  it('matches the committed src/core/strings/shared/emoji.ts entries and categories', () => {
+    const resolved = resolveSelection(EMOJI_SELECTION);
+    const committedById = new Map(Object.entries(committedEmojiStrings));
+    expect(committedById.size).toBe(resolved.length);
+
+    for (const entry of resolved) {
+      const committed = committedById.get(entry.id);
+      expect(committed, entry.id).toBeDefined();
+      expect(committed?.text, `${entry.id}.text`).toBe(entry.name);
+      expect(committed?.speech, `${entry.id}.speech`).toBe(entry.speech ?? entry.name);
+      expect(committed?.allow ?? [], `${entry.id}.allow`).toEqual(entry.allow);
+    }
+
+    const expectedCategories: Record<string, string[]> = {};
+    for (const entry of resolved) {
+      (expectedCategories[entry.category] ??= []).push(entry.id);
+    }
+    expect(EMOJI_CATEGORIES).toEqual(expectedCategories);
   });
 });
 

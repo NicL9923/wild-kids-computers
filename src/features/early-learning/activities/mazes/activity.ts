@@ -5,7 +5,7 @@ import { strings } from './strings.ts';
 export default defineActivity<MazeLevel>({
   id: 'mazes',
   area: 'early-learning',
-  order: 360,
+  order: 460,
   bands: ['band-3-5', 'band-6-8', 'band-9-12'],
   goal: strings.goal,
   title: strings.title,

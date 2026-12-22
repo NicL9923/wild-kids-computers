@@ -15,7 +15,7 @@ export const strings = defineStrings('activity-shell', {
   notOpened: { text: 'This game did not open. Try again, or go back.' },
   // Area names, spoken when an area screen opens.
   'computer-skills': { text: 'Computer skills' },
-  'toy-desktop': { text: 'Toy desktop' },
-  'early-learning': { text: 'Early learning' },
+  'toy-desktop': { text: 'Toy computer' },
+  'early-learning': { text: 'Letters and numbers' },
   'robot-painter': { text: 'Robot painter' },
 });

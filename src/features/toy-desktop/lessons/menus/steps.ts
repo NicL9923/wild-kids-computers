@@ -22,8 +22,13 @@ export function menuSteps({ tasks, named }: MenusLevel): LessonStep[] {
   return tasks.map((task, index) => ({
     instruction: taskInstruction(task, named, index === 0),
     done: (_state, events) => hasEvent(events, 'command-run', (event) => event.command === task.command),
-    wrong: ({ events }) => hasEvent(events, 'command-run', (event) => event.command !== task.command),
-    nudge: strings.otherCommand,
+    wrong: ({ events }, action) =>
+      hasEvent(events, 'command-run', (event) => event.command !== task.command) ||
+      (task.command === 'clear' && action.type === 'calculator' && action.key.type === 'clear'),
+    nudge: (action) =>
+      task.command === 'clear' && action.type === 'calculator' && action.key.type === 'clear'
+        ? strings.useMenu
+        : strings.otherCommand,
     hint: () => ({ kind: 'menu', menu: task.menu }),
   }));
 }

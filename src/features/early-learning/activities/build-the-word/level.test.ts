@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Band } from '../../../../core/bands.ts';
 import { lookAlike, sameSound, similarSound, type Letter } from '../../reading/alphabet.ts';
 import { generateLevel, lettersOfWord, MAX_DIFFICULTY, spareLetters, type BuildTheWordLevel } from './level.ts';
+import { hasDigraph, LONGER_WORDS, SHORT_WORDS } from './words.ts';
 
 const SEEDS = Array.from({ length: 300 }, (_, index) => index * 2_861 + 31);
 
@@ -117,5 +118,15 @@ describe('spareLetters', () => {
     expect(spareLetters(['b', 'e', 'd'], true).near).toEqual(expect.arrayContaining(['p', 'q', 'i', 't']));
     expect(spareLetters(['b', 'e', 'd'], false).near).toEqual([]);
     expect(spareLetters(['b', 'e', 'd'], false).far).not.toContain('p');
+  });
+});
+
+describe('hasDigraph', () => {
+  it('flags digraph and ck words so they speak letter names instead of misleading isolated sounds', () => {
+    for (const word of SHORT_WORDS) expect(hasDigraph(word), word).toBe(false);
+    const flagged = LONGER_WORDS.filter((word) => hasDigraph(word));
+    expect(flagged).toEqual(['fish', 'duck', 'ship', 'lock', 'shell', 'truck', 'socks', 'chick', 'sloth', 'shrimp']);
+    const regular = LONGER_WORDS.filter((word) => !hasDigraph(word));
+    expect(regular).toEqual(['frog', 'crab', 'drum', 'milk', 'nest', 'tent', 'hand', 'sled', 'bell']);
   });
 });

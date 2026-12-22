@@ -16,9 +16,13 @@ import { runProgram } from '../engine/interpreter.ts';
 import { draft as d } from '../engine/program.ts';
 import type { Puzzle } from '../engine/puzzle.ts';
 import { buildProgram } from '../engine/validate.ts';
+import pickTheArrow from '../puzzles/tier-1/pickTheArrow.ts';
+import firstStep from '../puzzles/tier-1/firstStep.ts';
+import keepGoing from '../puzzles/tier-1/keepGoing.ts';
+import planTwoSteps from '../puzzles/tier-1/planTwoSteps.ts';
 import fixTheSlide from '../puzzles/tier-2/fixTheSlide.ts';
 import { strings } from '../strings.ts';
-import { stepPause } from '../timing.ts';
+import { RESULT_PAUSE_MS, stepPause } from '../timing.ts';
 import { RobotPainter } from './RobotPainter.tsx';
 
 afterEach(cleanup);
@@ -27,8 +31,16 @@ afterEach(cleanup);
 async function renderScreen(
   mode: { readonly kind: 'free' } | { readonly kind: 'puzzle'; readonly puzzle: Puzzle },
   band: Band,
-): Promise<{ fake: FakeKit<never>; view: ReturnType<typeof render> }> {
+): Promise<{ fake: FakeKit<never>; view: ReturnType<typeof render>; stepsSolved: () => number }> {
   const fake = createFakeKit();
+  let solvedCount = 0;
+  if (mode.kind === 'puzzle') {
+    Object.defineProperty(fake.kit, 'stepSolved', {
+      value: () => {
+        solvedCount += 1;
+      },
+    });
+  }
   const rootRoute = createRootRoute({ component: Outlet });
   const play = createRoute({
     getParentRoute: () => rootRoute,
@@ -47,7 +59,7 @@ async function renderScreen(
   });
   const view = render(<RouterProvider router={router} />);
   await waitFor(() => expect(view.container.querySelector('.rp-screen')).not.toBeNull());
-  return { fake, view };
+  return { fake, view, stepsSolved: () => solvedCount };
 }
 
 async function renderFree(band: Band): Promise<{ fake: FakeKit<never>; view: ReturnType<typeof render> }> {
@@ -243,5 +255,76 @@ describe('robot free draw and the session length', () => {
     const spoken = fake.calls.filter((call) => call.call === 'say').flatMap((call) => call.ids);
     expect(spoken).not.toContain(strings.boardFull.id);
     expect(pick(container, '.rp-paper').getAttribute('data-lines')).toBe('205');
+  });
+
+  it('recovers automatically after a dead-end move on pickTheArrow and offers Start over', async () => {
+    const { fake, view, stepsSolved } = await renderScreen({ kind: 'puzzle', puzzle: pickTheArrow }, 'band-3-5');
+    const { container } = view;
+    // Direct puzzle layout includes a Start over button.
+    const startOverButton = pick(container, '[data-control="start-over"]');
+    fireEvent.click(pick(container, '[data-arrow="right"]'));
+    expect(pick(container, '.rp-paper').getAttribute('data-robot-x')).toBe('3.000');
+    expect(fake.calls.some((call) => call.call === 'play' && call.name === 'nudge')).toBe(true);
+
+    // After RESULT_PAUSE_MS the robot resets to start so pressing down solves immediately.
+    await act(async () => {
+      fake.scheduler.advance(RESULT_PAUSE_MS);
+    });
+    expect(pick(container, '.rp-paper').getAttribute('data-robot-x')).toBe('2.000');
+    expect(pick(container, '.rp-paper').getAttribute('data-robot-y')).toBe('1.000');
+    expect(pick(container, '.rp-paper').getAttribute('data-lines')).toBe('0');
+
+    // Manual Start over also resets immediately after a wrong move.
+    fireEvent.click(pick(container, '[data-arrow="right"]'));
+    expect(pick(container, '.rp-paper').getAttribute('data-robot-x')).toBe('3.000');
+    fireEvent.click(startOverButton);
+    expect(pick(container, '.rp-paper').getAttribute('data-robot-x')).toBe('2.000');
+
+    // Now pressing down solves the puzzle.
+    fireEvent.click(pick(container, '[data-arrow="down"]'));
+    expect(pick(container, '.rp-screen').getAttribute('data-solved')).toBe('true');
+    expect(stepsSolved()).toBe(1);
+  });
+
+  it('resets a direct puzzle after bumping into the edge', async () => {
+    const { fake, view } = await renderScreen({ kind: 'puzzle', puzzle: keepGoing }, 'band-3-5');
+    const { container } = view;
+    // Move right off start first so reset is observable, then bump down at the bottom edge.
+    fireEvent.click(pick(container, '[data-arrow="right"]'));
+    expect(pick(container, '.rp-paper').getAttribute('data-robot-x')).toBe('2.000');
+    fireEvent.click(pick(container, '[data-arrow="down"]'));
+    expect(fake.calls.some((call) => call.call === 'play' && call.name === 'nudge')).toBe(true);
+    await act(async () => {
+      fake.scheduler.advance(RESULT_PAUSE_MS);
+    });
+    expect(pick(container, '.rp-paper').getAttribute('data-robot-x')).toBe('1.000');
+    expect(pick(container, '.rp-paper').getAttribute('data-robot-y')).toBe('3.000');
+    expect(pick(container, '.rp-paper').getAttribute('data-lines')).toBe('0');
+  });
+
+  it('hints with arrows wording instead of blocks when a plan is empty', async () => {
+    const { fake, view } = await renderScreen({ kind: 'puzzle', puzzle: planTwoSteps }, 'band-3-5');
+    fireEvent.click(pick(view.container, '[data-control="go"]'));
+    const spoken = fake.calls.flatMap((call) =>
+      call.call === 'hint' && call.say !== null ? [call.say] : call.call === 'say' ? [...call.ids] : [],
+    );
+    expect(spoken).not.toContain(strings.hintNothingDrawn.id);
+    expect(spoken).toContain(strings.hintNoArrows.id);
+  });
+
+  it('clears the direct program on Stay so pressing an arrow again starts from the beginning', async () => {
+    const { view } = await renderScreen({ kind: 'puzzle', puzzle: firstStep }, 'band-3-5');
+    const { container } = view;
+    fireEvent.click(pick(container, '[data-arrow="right"]'));
+    expect(pick(container, '.rp-screen').getAttribute('data-solved')).toBe('true');
+    expect(pick(container, '.rp-paper').getAttribute('data-robot-x')).toBe('2.000');
+
+    fireEvent.click(pick(container, '[data-choice="stay"]'));
+    expect(pick(container, '.rp-screen').getAttribute('data-solved')).toBe('false');
+    expect(pick(container, '.rp-paper').getAttribute('data-robot-x')).toBe('1.000');
+
+    fireEvent.click(pick(container, '[data-arrow="right"]'));
+    expect(pick(container, '.rp-paper').getAttribute('data-robot-x')).toBe('2.000');
+    expect(pick(container, '.rp-screen').getAttribute('data-solved')).toBe('true');
   });
 });

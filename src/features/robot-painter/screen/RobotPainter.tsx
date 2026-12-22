@@ -12,7 +12,7 @@ import type { FreeMode } from '../engine/freeMode.ts';
 import type { Segment } from '../engine/geometry.ts';
 import { stepProgram, type RobotState, type RunResult, type World } from '../engine/interpreter.ts';
 import { MOVE_DIRECTIONS, PEN_COLORS, type BlockDraft, type Program } from '../engine/program.ts';
-import { checkRun, DIRECT_PRESS_LIMIT, type Hint, type Puzzle } from '../engine/puzzle.ts';
+import { canReachGoal, checkRun, DIRECT_PRESS_LIMIT, type Hint, type Puzzle } from '../engine/puzzle.ts';
 import { validateProgram } from '../engine/validate.ts';
 import { clearProgram, commit, startEditor, undo, type EditorState } from '../editor/editorState.ts';
 import { ProgramEditor } from '../editor/ProgramEditor.tsx';
@@ -166,7 +166,9 @@ export function RobotPainter({ mode, band, kit }: RobotPainterProps) {
     }
     failures.current += 1;
     const first = check.hints[0];
-    if (first !== undefined) kit.hint(hintSpeech(first));
+    if (first !== undefined) {
+      kit.hint(layout === 'plan' && first.kind === 'nothing-drawn' ? strings.hintNoArrows : hintSpeech(first));
+    }
     if (failures.current >= VISUAL_HINT_AFTER) setVisualHints(check.hints);
     // The child sees where the robot ended, then it goes back to the start. The program stays.
     cancelResult.current = kit.scope.setTimeout(() => {
@@ -249,8 +251,25 @@ export function RobotPainter({ mode, band, kit }: RobotPainterProps) {
     if (program === null) return;
     kit.play('tap');
     const run = runner.show(program);
-    if (puzzle === null) kit.checkpoint();
-    else if (checkRun(puzzle, run).solved) markSolved();
+    if (puzzle === null) {
+      kit.checkpoint();
+      return;
+    }
+    if (checkRun(puzzle, run).solved) {
+      markSolved();
+      return;
+    }
+    const addedId = result.program.blocks.at(-1)?.id;
+    const bumpedNow = addedId !== undefined && run.bumps.some((bump) => bump.blockId === addedId);
+    const stuck = !canReachGoal(puzzle, run.robot);
+    if (bumpedNow || stuck) {
+      if (!bumpedNow) kit.play('nudge');
+      cancelResult.current = kit.scope.setTimeout(() => {
+        cancelResult.current = null;
+        setEditor(startEditor(EMPTY_PROGRAM));
+        runner.reset();
+      }, RESULT_PAUSE_MS);
+    }
   };
 
   /** The youngest children's plan: an arrow goes into the next place. */
@@ -267,7 +286,13 @@ export function RobotPainter({ mode, band, kit }: RobotPainterProps) {
 
   const paintIt = () => {
     if (stageDrawing.length === 0) {
-      void kit.speak(layout === 'direct' ? strings.doFreeDirect : strings.hintNothingDrawn);
+      const emptyHint =
+        layout === 'direct'
+          ? strings.doFreeDirect
+          : layout === 'plan'
+            ? strings.hintNoArrows
+            : strings.hintNothingDrawn;
+      void kit.speak(emptyHint);
       return;
     }
     void navigate({ to: openPaintStudioWith({ kind: 'lines', ...toPaintPicture(stageDrawing, world.canvas) }) });
@@ -287,6 +312,9 @@ export function RobotPainter({ mode, band, kit }: RobotPainterProps) {
   const stay = () => {
     setSolved(false);
     setVisualHints(null);
+    if (layout === 'direct') {
+      setEditor(clearProgram(editor, puzzle?.startingProgram ?? EMPTY_PROGRAM));
+    }
     runner.reset();
   };
 
@@ -414,6 +442,17 @@ export function RobotPainter({ mode, band, kit }: RobotPainterProps) {
               onArrow={(direction) => (layout === 'direct' ? press : plan)({ kind: 'move', direction })}
               center={layout === 'plan' ? goButton : undefined}
             />
+            {layout === 'direct' && mode.kind === 'puzzle' && (
+              <ControlButton
+                kit={kit}
+                speech={[strings.startOver]}
+                picture={<StartOverPicture />}
+                showLabel={false}
+                data-control='start-over'
+                disabled={solved}
+                onClick={startOver}
+              />
+            )}
             {mode.kind === 'free' && (
               <>
                 <ColorChoices

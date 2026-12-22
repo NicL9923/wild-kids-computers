@@ -60,6 +60,7 @@ export function AppSettings() {
       </div>
       {settingPin && (
         <PinDialog
+          title={t(hasPin ? strings.changePin : strings.setPin)}
           onSave={(parentPin) => {
             updateApp({ parentPin });
             setSettingPin(false);
@@ -84,7 +85,15 @@ export function AppSettings() {
 type PinRecord = Awaited<ReturnType<typeof hashParentPin>>;
 
 /** Asks for a new PIN twice. Only its salted hash is saved; the PIN itself never is. */
-function PinDialog({ onSave, onCancel }: { onSave: (record: PinRecord) => void; onCancel: () => void }) {
+function PinDialog({
+  title,
+  onSave,
+  onCancel,
+}: {
+  title: string;
+  onSave: (record: PinRecord) => void;
+  onCancel: () => void;
+}) {
   const [pin, setPin] = useState('');
   const [repeat, setRepeat] = useState('');
   const [problem, setProblem] = useState<ReturnType<typeof pinProblem>>(null);
@@ -115,7 +124,7 @@ function PinDialog({ onSave, onCancel }: { onSave: (record: PinRecord) => void; 
       onOpenChange={(open) => {
         if (!open && !saving) onCancel();
       }}
-      title={t(strings.setPin)}
+      title={title}
       closeLabel={t(strings.close)}
       actions={
         <>

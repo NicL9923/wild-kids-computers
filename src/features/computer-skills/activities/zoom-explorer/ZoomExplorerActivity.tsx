@@ -120,9 +120,11 @@ export default function ZoomExplorerActivity({ level, kit }: ActivityProps<ZoomL
     );
   }, [kit.scope, zoomBy]);
 
+  // Plain +/- keys work everywhere; Ctrl/Cmd +/- also works in the browser build (Electron cancels
+  // browser page-zoom shortcuts before the renderer to preserve windowFit).
   useActivityKeys(kit, (event) => {
     const delta = event.key === '+' || event.key === '=' ? 1 : event.key === '-' || event.key === '_' ? -1 : 0;
-    if (delta === 0 || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (delta === 0 || event.altKey) return;
     event.preventDefault();
     // Zoom around the focused thing, so a keyboard user keeps it in view.
     const focused = document.activeElement;

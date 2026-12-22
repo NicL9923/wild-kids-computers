@@ -116,6 +116,19 @@
   background: var(--wk-color-selected);
 }
 
+.flowers-choice[data-hint='true'] {
+  border-width: calc(var(--wk-border-width) * 3);
+  border-color: var(--wk-color-primary);
+  background: var(--wk-color-selected);
+  animation: flowers-hint calc(var(--wk-duration-calm) * 2) var(--wk-ease-in-out) 4 alternate;
+}
+
+@keyframes flowers-hint {
+  to {
+    scale: calc(1 + 0.06 * var(--wk-motion-scale));
+  }
+}
+
 .flowers-choice:disabled:not([data-tried='true'], [data-answer='true']) {
   opacity: 0.6;
   cursor: default;

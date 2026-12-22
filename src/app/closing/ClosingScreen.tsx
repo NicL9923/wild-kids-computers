@@ -75,6 +75,15 @@ export default function ClosingScreen() {
     void navigate({ to: PARENT_CORNER_PATH, replace: true });
   };
 
+  const hasManyProfiles = profiles.length > 1;
+  const choicesAbout = isElectron
+    ? hasManyProfiles
+      ? strings.choicesAboutMany
+      : strings.choicesAbout
+    : hasManyProfiles
+      ? strings.choicesAboutBrowserMany
+      : strings.choicesAboutBrowser;
+
   return (
     <div className='wk-closing'>
       <CalmPanel picture='closing' heading={t(strings.heading)} />
@@ -89,14 +98,14 @@ export default function ClosingScreen() {
         open={choosing}
         onOpenChange={setChoosing}
         title={t(strings.choicesTitle)}
-        description={t(isElectron ? strings.choicesAbout : strings.choicesAboutBrowser)}
+        description={t(choicesAbout)}
         closeLabel={t(strings.close)}
         actions={
           <>
             <Button icon={<Clock className='wk-lucide' aria-hidden='true' />} onClick={moreTime}>
               {t(strings.moreTime)}
             </Button>
-            {profiles.length > 1 && (
+            {hasManyProfiles && (
               <Button icon={<Users className='wk-lucide' aria-hidden='true' />} onClick={switchPlayer}>
                 {t(strings.switchPlayer)}
               </Button>

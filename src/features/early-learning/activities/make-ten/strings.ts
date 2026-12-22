@@ -6,6 +6,7 @@ export const strings = defineStrings('make-ten', {
   ten: { text: 'How many more make ten? Click the number.' },
   five: { text: 'How many more make five? Click the number.' },
   frame: { text: 'Ten frame', silent: 'decorative' },
+  fiveFrame: { text: 'Five frame', silent: 'decorative' },
   counter: { text: 'Counter', silent: 'decorative' },
   space: { text: 'Empty space', silent: 'decorative' },
   added: { text: 'Added counter', silent: 'decorative' },

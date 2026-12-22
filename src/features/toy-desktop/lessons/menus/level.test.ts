@@ -149,10 +149,28 @@ describe('menus steps', () => {
     // Running the right command earlier does not count again: the check needs this action's event.
     expect(step.done(transition.state, [])).toBe(false);
   });
+
+  it('nudges and points at Edit when the child clicks keypad C during calculator-clear', () => {
+    const level = SEEDS.map((seed) => generateLevel(seed, 1, 'band-6-8')).find(
+      (each) => each.caseId === 'calculator-clear',
+    );
+    if (level === undefined) throw new Error('no calculator-clear round');
+    const [step] = menuSteps(level);
+    if (step === undefined) throw new Error('no step');
+    const env = { clipboard: createToyClipboard() };
+    const keypadClear: DesktopAction = { type: 'calculator', windowId: 'w1', key: { type: 'clear' } };
+    const transition = reduce(level.desktop, keypadClear, env);
+    expect(step.done(transition.state, transition.events)).toBe(false);
+    expect(step.wrong?.(transition, keypadClear)).toBe(true);
+    expect(typeof step.nudge === 'function' ? step.nudge(keypadClear) : step.nudge).toBe(strings.useMenu);
+    const otherMenuCommand: DesktopAction = { type: 'command', windowId: 'w1', command: 'copy' };
+    expect(typeof step.nudge === 'function' ? step.nudge(otherMenuCommand) : step.nudge).toBe(strings.otherCommand);
+    expect(step.hint?.(transition.state)).toEqual({ kind: 'menu', menu: 'edit' });
+  });
 });
 
 describe('menus cases', () => {
-  it('asks for commands the app buttons do not offer, each in the menu that holds it', () => {
+  it('asks for commands in each app menu, including calculator clear via Edit', () => {
     const cases = new Map(DIFFICULTY.flatMap((row) => row.cases).map((each) => [each.id, each]));
     const asked = [...cases.values()].map(
       (each) => `${each.app}: ${each.tasks.map((task) => `${task.command} in ${task.menu}`).join(', then ')}`,

@@ -8,7 +8,7 @@ export const strings = defineStrings('controls', {
   },
   instruction: { text: 'Change the settings to match the card.' },
   card: { text: 'Make it like this', silent: 'decorative' },
-  namesOn: { text: 'Tick the box so names show under the icons.' },
+  namesOn: { text: 'Check the box so names show under the icons.' },
   namesOff: { text: 'Clear the box so names hide under the icons.' },
   chooseBackground: { text: 'Choose this background:' },
   chooseIconSize: { text: 'Open the icon size list and choose:' },

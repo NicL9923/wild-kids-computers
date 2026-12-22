@@ -13,7 +13,7 @@
   },
   {
     "files": "meadow-sans.glyphs.json",
-    "source": "Glyph outlines and kerning from Andika-Bold.ttf, subset to printable ASCII and a few punctuation marks by tools/buildGlyphTables.ts. Renamed Meadow Sans because \"Andika\" is a Reserved Font Name under the OFL.",
+    "source": "Glyph outlines and kerning from Andika-Bold.ttf, subset to printable ASCII, Latin-1 Supplement, and curly quotes/dashes (197 glyphs) by tools/buildGlyphTables.ts. Renamed Meadow Sans because \"Andika\" is a Reserved Font Name under the OFL.",
     "author": "SIL Global",
     "license": "OFL-1.1"
   }

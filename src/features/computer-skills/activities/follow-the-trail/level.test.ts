@@ -124,6 +124,10 @@ describe('generateLevel', () => {
   });
 
   it('sends every bug to its own flower across rounds, and bends both ways first', () => {
+    const flowers = new Set(['flower', 'sunflower', 'tulip', 'rose', 'cherry-blossom']);
+    for (const traveler of TRAVELERS) {
+      expect(flowers.has(traveler.home), `${traveler.bug} -> ${traveler.home}`).toBe(true);
+    }
     const travelers = new Set(SEEDS.map((seed) => generateLevel(seed, 2, 'band-3-5').traveler.bug));
     expect([...travelers].toSorted()).toEqual(TRAVELERS.map((each) => each.bug).toSorted());
     const firstBend = new Set(

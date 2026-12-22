@@ -14,7 +14,7 @@ export const strings = defineStrings('profiles', {
   'avatar-bear': { text: 'Bear' },
   'avatar-turtle': { text: 'Turtle' },
   'avatar-snail': { text: 'Snail' },
-  'avatar-duck': { text: 'Duck' },
+  'avatar-duck': { text: 'Duck', speech: '/dˈək/' },
   'avatar-deer': { text: 'Deer' },
   'avatar-squirrel': { text: 'Squirrel' },
   'avatar-bee': { text: 'Bee' },

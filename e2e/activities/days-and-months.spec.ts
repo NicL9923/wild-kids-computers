@@ -43,6 +43,14 @@ function orderSeed(difficulty: number): { seed: number; level: OrderRound } {
 async function expectRoundShows(page: Page, level: DaysAndMonthsLevel): Promise<void> {
   await expect(page.locator('.dm-stage')).toHaveAttribute('data-mode', level.mode);
   if (level.mode === 'order') {
+    await expect(page.locator('.dm-stage')).toHaveAttribute('data-anchored', String(level.anchored));
+    if (level.anchored) {
+      const anchor = level.run[0];
+      if (anchor === undefined) throw new Error('An order round always has a first item');
+      await expect(page.locator('[data-shown]')).toHaveText([t(nameOf(level.cycle, anchor))]);
+    } else {
+      await expect(page.locator('[data-shown]')).toHaveCount(0);
+    }
     await expect(page.locator('[data-tile]')).toHaveText(level.tiles.map((index) => t(nameOf(level.cycle, index))));
   } else {
     await expect(page.locator('[data-choice]')).toHaveText(level.choices.map((index) => t(nameOf(level.cycle, index))));
@@ -105,11 +113,13 @@ forEachBand(activity.bands, (band) => {
     launched = await openActivity({ activity: activity.id, band, seed, difficulty: 4 });
     const { page } = launched;
     await expectRoundShows(page, level);
-    for (const [place, index] of level.run.entries()) {
+    const offset = level.anchored ? 1 : 0;
+    const toPlace = level.anchored ? level.run.slice(1) : level.run;
+    for (const [place, index] of toPlace.entries()) {
       await page.locator(tile(index)).click();
       await expect(page.locator(tile(index))).toHaveAttribute('data-carried', 'true');
-      await page.locator(box(place)).click();
-      await expect(page.locator(box(place))).toHaveText(t(nameOf(level.cycle, index)));
+      await page.locator(box(offset + place)).click();
+      await expect(page.locator(box(offset + place))).toHaveText(t(nameOf(level.cycle, index)));
     }
     await expect(page.locator('.wk-feedback-mark[data-kind="correct"]')).toBeVisible();
   });

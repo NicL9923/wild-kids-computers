@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sameSound, similarSound, VOWELS } from '../../reading/alphabet.ts';
 import { firstLetter, generateLevel, MAX_DIFFICULTY, type FirstSoundLevel } from './level.ts';
+import { WORDS } from './words.ts';
 
 const SEEDS = Array.from({ length: 300 }, (_, index) => index * 5_381 + 17);
 
@@ -95,6 +96,17 @@ describe('generateLevel', () => {
 
   it('repeats a round for the same seed', () => {
     expect(generateLevel(31, 4, 'band-3-5')).toEqual(generateLevel(31, 4, 'band-3-5'));
+  });
+
+  it('excludes words starting with digraphs such as whale', () => {
+    expect(WORDS).not.toContain('whale');
+    const digraphStarts = ['wh', 'sh', 'ch', 'th', 'ph'];
+    for (const word of WORDS) {
+      expect(
+        digraphStarts.some((prefix) => word.startsWith(prefix)),
+        word,
+      ).toBe(false);
+    }
   });
 
   it.each([0, MAX_DIFFICULTY + 1, 0.5])('rejects difficulty %s', (difficulty) => {

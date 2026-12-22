@@ -16,8 +16,9 @@ export interface MenuTask {
 }
 
 /**
- * A round's window and the commands to run in it, in order. Every command here is one the app's
- * own buttons do not offer, so the child has to find it in a menu.
+ * A round's window and the commands to run in it, in order. Most commands are absent from the
+ * app's own buttons; calculator clear also sits on the keypad, so the lesson nudges the child
+ * toward the Edit menu if they click C instead.
  */
 interface MenuCase {
   readonly id: string;

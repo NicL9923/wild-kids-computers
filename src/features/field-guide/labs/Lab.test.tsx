@@ -65,7 +65,7 @@ describe('field guide labs', () => {
     expect(speak).toHaveBeenCalledTimes(1);
     rerender(<Lab {...props} topic='time' />);
     flushSpeech();
-    expect(speak).toHaveBeenLastCalledWith(strings.twelveHalf);
+    expect(speak).toHaveBeenLastCalledWith(strings.one);
   });
 
   it('snaps clicks, keyboard presses and a drag into the same runnable program, then edits it', () => {
@@ -203,8 +203,38 @@ describe('field guide labs', () => {
     expect(time()).toBe('12:00');
   });
 
-  it('moves by half hours for young children and sets both hands between hour marks', () => {
-    const { speak } = open('time');
+  it('keeps coding prompts aligned with the Run button label', () => {
+    expect(strings.coding.text.toLowerCase()).toContain('press run');
+    expect(strings.coding.text.toLowerCase()).not.toContain('press play');
+    expect(strings.codingRocks.text.toLowerCase()).toContain('press run');
+    expect(strings.codingRocks.text.toLowerCase()).not.toContain('press play');
+    expect(strings.full.text.toLowerCase()).toContain('press run');
+  });
+
+  it('moves by whole hours only for ages 3 to 5', () => {
+    const { speak } = open('time', 'band-3-5');
+    expect(screen.queryByRole('button', { name: strings.half.text })).toBeNull();
+    expect(screen.queryByRole('button', { name: strings.quarter.text })).toBeNull();
+    expect(screen.queryByRole('button', { name: strings.back.text })).toBeNull();
+    click(strings.hour);
+    expect(time()).toBe('1:00');
+    flushSpeech();
+    expect(speak).toHaveBeenLastCalledWith(strings.clockMatch);
+    click(strings.nextTime);
+    expect(time()).toBe('1:00');
+    click(strings.hour);
+    click(strings.hour);
+    expect(time()).toBe('3:00');
+    flushSpeech();
+    expect(speak).toHaveBeenLastCalledWith(strings.clockMatch);
+    click(strings.reset);
+    expect(time()).toBe('1:00');
+  });
+
+  it('moves by hours and half hours for ages 6 to 8 and sets both hands between hour marks', () => {
+    const { speak } = open('time', 'band-6-8');
+    expect(screen.queryByRole('button', { name: strings.quarter.text })).toBeNull();
+    expect(screen.queryByRole('button', { name: strings.back.text })).toBeNull();
     click(strings.half);
     expect(screen.getByRole('status').textContent).toBe('12:30');
     flushSpeech();
@@ -216,6 +246,9 @@ describe('field guide labs', () => {
     expect(screen.getByRole('status').textContent).toBe('1:00');
     click(strings.reset);
     expect(screen.getByRole('status').textContent).toBe('12:30');
+    click(strings.nextTime);
+    click(strings.half);
+    expect(time()).toBe('3:30');
   });
 
   it('crosses twelve both ways, including a quarter to and a quarter past', () => {
@@ -235,6 +268,16 @@ describe('field guide labs', () => {
     expect(speak).toHaveBeenLastCalledWith(strings.clockMatch);
     click(strings.hour);
     expect(time()).toBe('1:15');
+    click(strings.nextTime);
+    expect(time()).toBe('4:00');
+    click(strings.quarter);
+    expect(time()).toBe('4:15');
+    click(strings.nextTime);
+    expect(time()).toBe('4:30');
+    click(strings.quarter);
+    expect(time()).toBe('4:45');
+    click(strings.nextTime);
+    expect(time()).toBe('12:15');
   });
 
   it('speaks Time controls on focus and deduplicates pointermove followed by focus', () => {

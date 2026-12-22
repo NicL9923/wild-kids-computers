@@ -44,7 +44,7 @@ export const strings = defineStrings('paint-effects', {
   honeycomb: { text: 'Honeycomb' },
   fireflyGlow: { text: 'Fireflies' },
   // Whole picture
-  mirror: { text: 'Mirror' },
+  mirror: { text: 'Mirror', speech: '/mˈɪɹəɹ/' },
   flipSideways: { text: 'Flip' },
   flipUpsideDown: { text: 'Upside down' },
   fourCorners: { text: 'Four corners' },

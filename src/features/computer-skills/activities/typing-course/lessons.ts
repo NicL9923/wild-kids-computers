@@ -30,7 +30,7 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'q-and-p', newKeys: ['q', 'p'], line: 'aqa ;p; quit pie paper equip quite' },
   { id: 'v-and-m', newKeys: ['v', 'm'], line: 'fvf jmj move more vote mime him have' },
   { id: 'c-and-comma', newKeys: ['c', ','], line: 'dcd k,k cat, cup, car, cook, rice' },
-  { id: 'n-and-b', newKeys: ['n', 'b'], line: 'fbf jnj bin nab bun brown banana' },
+  { id: 'n-and-b', newKeys: ['b', 'n'], line: 'fbf jnj bin nab bun brown banana' },
   { id: 'x-and-period', newKeys: ['x', '.'], line: 'sxs l.l fox. box. six. next. exit.' },
   { id: 'z-and-slash', newKeys: ['z', '/'], line: 'aza ;/; zoo zip zebra lazy and/or' },
   { id: 'shift', newKeys: [SHIFT], line: 'Ann and Bob. Kim and Zoe. Lee met Max.' },

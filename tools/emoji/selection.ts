@@ -3,7 +3,7 @@ import type { ContentRuleId } from '../../src/core/strings/contentRules.ts';
 /**
  * The Fluent Emoji the app bundles, by category. `tools/importEmoji.ts` reads this list.
  *
- * Each entry is `[upstream folder, spoken name, id?, allow?]`. `allow` lists content rules the name
+ * Each entry is `[upstream folder, spoken name, id?, allow?, speech?]`. `allow` lists content rules the name
  * breaks honestly, such as the star shape. The id
  * defaults to the kebab-case spoken name and becomes the file name, `assets/emoji/<id>.svg`. People
  * use the upstream "Default" tone, which is not a human skin color.
@@ -206,7 +206,7 @@ export const EMOJI_SELECTION = {
     ['Cloud with snow', 'snow'],
     ['High voltage', 'lightning'],
     ['Snowflake', 'snowflake'],
-    ['Snowman', 'snowman'],
+    ['Snowman', 'snowman', undefined, undefined, '/snˈO mˌæn/'],
     ['Rainbow', 'rainbow'],
     ['Umbrella with rain drops', 'umbrella in the rain'],
     ['Wind face', 'wind'],
@@ -255,7 +255,7 @@ export const EMOJI_SELECTION = {
     ['Puzzle piece', 'puzzle piece'],
     ['Game die', 'dice'],
     ['Wrapped gift', 'present'],
-    ['Magic wand', 'magic wand'],
+    ['Magic wand', 'magic wand', undefined, ['reference-tool']],
     ['Carousel horse', 'carousel'],
     ['Video game', 'game controller'],
     ['Abacus', 'abacus'],
@@ -333,7 +333,7 @@ export const EMOJI_SELECTION = {
     ['Crown', 'crown'],
     ['Running shoe', 'sneaker'],
     ['Hiking boot', 'boot'],
-    ['Womans boot', 'rain boot', undefined, undefined, '/ɹˈAn bˈut/'],
+    ['Womans boot', 'tall boot', 'rain-boot'],
     ['Thong sandal', 'flip-flop'],
     ['Glasses', 'glasses'],
     ['Sunglasses', 'sunglasses'],

@@ -175,7 +175,7 @@
     background: var(--wk-color-focus);
     border-radius: var(--wk-radius-round);
     box-shadow: 0 0 0 var(--wk-border-width) var(--wk-color-surface);
-    transform: translate(-50%, -80%);
+    transform: translate(-50%, -50%);
     pointer-events: none;
   }
 

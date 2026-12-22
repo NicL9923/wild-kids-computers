@@ -3,7 +3,7 @@
  * dark outline; shaded parts are the primary color and the rest are white.
  */
 
-.fraction-stage {
+.math-stage.fraction-stage {
   grid-template-rows: auto minmax(0, 1fr);
 }
 

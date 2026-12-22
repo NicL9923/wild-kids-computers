@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useActiveProfile, useBand, usePictures, useSessionStatus } from '../../../app/session/sessionHooks.ts';
 import type { ProfilePictures } from '../../../app/session/sessionStore.ts';
 import { PICTURE_CALL_DEADLINE_MS, useBoundedPictures } from '../boundedPictures.ts';
-import { strings as shellStrings } from '../../../app/shell/strings.ts';
 import { comparePictureSummaries, type PictureSummary } from '../../../core/platform/bridge.ts';
 import { newPictureId } from '../../../core/storage/ids.ts';
 import { useAudio, useMute } from '../../../audio/AudioProvider.tsx';
@@ -94,7 +93,7 @@ function GalleryScreen() {
         if (scope.disposed) return false;
         if (!restored) {
           setOutputFailed(true);
-          void audio.speak(shellStrings.tryAgain);
+          void audio.speak(strings.outputFailed);
           return false;
         }
         setItems((current) => includePicture(current, restored));
@@ -109,8 +108,11 @@ function GalleryScreen() {
       // previous visit's late delete must land before we check for unacknowledged trash.
       const [gallery, trash] = await Promise.all([list('gallery'), list('trash')]);
       if (scope.disposed) return;
-      setLoadFailed(!gallery.ok || !trash.ok);
+      const failed = !gallery.ok || !trash.ok;
+      setLoadFailed(failed);
       setItems(gallery.ok ? gallery.value : []);
+      if (failed) void audio.speak(strings.galleryLoadFailed);
+      else if (gallery.ok && gallery.value.length === 0) void audio.speak(strings.noPictures);
       if (trash.ok) for (const entry of trash.value) trashUndo.trashed(entry.id, false, entry.deletionId);
     })();
     return () => {
@@ -196,7 +198,7 @@ function GalleryScreen() {
         }
       }
       setOutputFailed(true);
-      void audio.speak(shellStrings.tryAgain);
+      void audio.speak(strings.outputFailed);
     } finally {
       pending.current.delete(id);
       if (mounted.current) setBusy(new Set(pending.current));

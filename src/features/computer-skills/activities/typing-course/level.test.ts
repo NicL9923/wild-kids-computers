@@ -45,6 +45,11 @@ describe('the lessons', () => {
     expect(Array.from('abcdefghijklmnopqrstuvwxyz').filter((letter) => !known.has(letter))).toEqual([]);
   });
 
+  it('orders the b and n lesson left hand first to match its drill', () => {
+    const lesson = LESSONS.find((entry) => entry.id === 'n-and-b');
+    expect(lesson?.newKeys).toEqual(['b', 'n']);
+  });
+
   it('keep each line short and tidy, with every key on the keyboard picture', () => {
     for (const lesson of LESSONS) {
       expect(lesson.line.length, lesson.id).toBeGreaterThan(0);

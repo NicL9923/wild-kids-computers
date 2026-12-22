@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts';
-import { sameSound, VOWELS } from '../../reading/alphabet.ts';
-import { confusable, generateLevel, MAX_DIFFICULTY, type MissingLetterLevel } from './level.ts';
+import { lettersOf, sameSound, VOWELS } from '../../reading/alphabet.ts';
+import {
+  confusable,
+  digraphIndices,
+  generateLevel,
+  MAX_DIFFICULTY,
+  selectableGaps,
+  type MissingLetterLevel,
+} from './level.ts';
+import { FOUR_LETTER_WORDS, LONG_WORDS, SHORT_WORDS } from './words.ts';
 
 const SEEDS = Array.from({ length: 300 }, (_, index) => index * 1_597 + 41);
 
@@ -114,6 +122,31 @@ describe('generateLevel', () => {
 
   it('repeats a round for the same seed', () => {
     expect(generateLevel(13, 6, 'band-6-8')).toEqual(generateLevel(13, 6, 'band-6-8'));
+  });
+
+  it('never drops a gap on a digraph letter across seeds and difficulties', () => {
+    for (let difficulty = 1; difficulty <= MAX_DIFFICULTY; difficulty += 1) {
+      for (const seed of SEEDS) {
+        const level = generateLevel(seed, difficulty, 'band-6-8');
+        expect(digraphIndices(level.letters).has(level.gap), `${level.word} gap ${String(level.gap)}`).toBe(false);
+        expect(selectableGaps(level.letters)).toContain(level.gap);
+      }
+    }
+  });
+
+  it('replaces unstressed schwa words and keeps every word tied to its matching emoji name', () => {
+    const removed = ['lemon', 'camel', 'panda', 'salad', 'magnet', 'basket'];
+    const all = [...SHORT_WORDS, ...FOUR_LETTER_WORDS, ...LONG_WORDS];
+    for (const word of removed) expect(all).not.toContain(word);
+    for (const word of all) {
+      expect(emojiNames[word].text).toBe(word);
+      expect(selectableGaps(lettersOf(word)).length).toBeGreaterThan(0);
+    }
+    expect(selectableGaps(lettersOf('fish'))).toEqual([0, 1]);
+    expect(selectableGaps(lettersOf('chick'))).toEqual([2]);
+    expect(selectableGaps(lettersOf('shrimp'))).toEqual([2, 3, 4, 5]);
+    expect(selectableGaps(lettersOf('truck'))).toEqual([0, 1, 2]);
+    expect(selectableGaps(lettersOf('sloth'))).toEqual([0, 1, 2]);
   });
 
   it.each([0, MAX_DIFFICULTY + 1, 1.5])('rejects difficulty %s', (difficulty) => {

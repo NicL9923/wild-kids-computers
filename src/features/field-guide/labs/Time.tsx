@@ -9,24 +9,26 @@ import { strings } from './strings.ts';
 // Count quarters from twelve so the short hand advances with the long one.
 const goals = {
   'band-3-5': [
-    [0, 2, strings.twelveHalf],
-    [2, 4, strings.one],
+    [0, 4, strings.one],
+    [4, 12, strings.three],
   ],
   'band-6-8': [
+    [0, 2, strings.twelveHalf],
+    [2, 4, strings.one],
     [12, 14, strings.threeHalf],
-    [16, 17, strings.fourQuarter],
-    [18, 19, strings.fiveTo],
   ],
   'band-9-12': [
     [45, 47, strings.noonTo],
     [47, 1, strings.noonQuarter],
+    [16, 17, strings.fourQuarter],
+    [18, 19, strings.fiveTo],
     [1, 10, strings.twoHalf],
   ],
 } as const;
 const adjustments = [
+  { amount: 4, label: strings.hour },
   { amount: 2, label: strings.half },
   { amount: 1, label: strings.quarter },
-  { amount: 4, label: strings.hour },
   { amount: -1, label: strings.back },
 ];
 

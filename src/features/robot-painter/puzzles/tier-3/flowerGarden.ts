@@ -36,7 +36,7 @@ export default definePuzzle({
     ],
     [
       d.define('petal', [d.repeat(2, [d.forward(2), d.turnRight(30), d.forward(2), d.turnRight(150)])]),
-      d.define('flower', [d.repeat(8, [d.call('petal'), d.turnRight(45)])]),
+      d.define('flower', [d.repeat(5, [d.call('petal'), d.turnRight(72)])]),
     ],
   ),
 });

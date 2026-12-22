@@ -2,9 +2,9 @@ import { defineStrings } from '../../../core/strings/defineStrings.ts';
 
 export const strings = defineStrings('field-guide-labs', {
   replay: { text: 'Hear it again' },
-  coding: { text: 'Tap arrows to take the bee to the flower. Press play. Tap a step to remove it.' },
+  coding: { text: 'Tap arrows to take the bee to the flower. Press run. Tap a step to remove it.' },
   codingRocks: {
-    text: 'Avoid the rocks. Tap or drag arrows into the box. Tap a step to remove it. Press play.',
+    text: 'Tap or drag arrows into the box to go around the rocks. Tap a step to remove it. Press run.',
   },
   run: { text: 'Run' },
   stop: { text: 'Stop' },
@@ -21,7 +21,7 @@ export const strings = defineStrings('field-guide-labs', {
   reached: { text: 'The bee landed on the flower.' },
   blocked: { text: 'The bee stopped here. Tap the marked step to take it out.' },
   short: { text: 'The bee landed here. Which way is the flower?' },
-  full: { text: 'The box is full. Tap a step to take it out.' },
+  full: { text: 'The box is full. Press run, or tap a step to take it out.' },
   clap: { text: 'Clap' },
   pointLeft: { text: 'Point left', allow: ['point'] },
   pointRight: { text: 'Point right', allow: ['point'] },
@@ -35,7 +35,9 @@ export const strings = defineStrings('field-guide-labs', {
   newPattern: { text: 'New pattern' },
   rhythm: { text: 'Rhythm' },
   melody: { text: 'Melody' },
-  rhythmPrompt: { text: 'Tap a box to change the drumbeat or leave a quiet space. Press play to hear the rhythm.' },
+  rhythmPrompt: {
+    text: 'Tap a box to change the drum, bell, or quiet space. Press play to hear the rhythm.',
+  },
   melodyPrompt: { text: 'Tap a box to change the note. Taller bars sound higher. Press play to hear your tune.' },
   play: { text: 'Play' },
   beat: { text: 'Beat' },
@@ -51,7 +53,8 @@ export const strings = defineStrings('field-guide-labs', {
   back: { text: '−15 min', speech: 'Go back a quarter of an hour.' },
   reset: { text: 'Start over' },
   twelveHalf: { text: 'Make half past twelve. Move the long hand to six.' },
-  one: { text: 'Make one o’clock. Move the long hand to twelve.' },
+  one: { text: "Make one o'clock. Move the long hand to twelve." },
+  three: { text: "Make three o'clock. Move the long hand to twelve." },
   threeHalf: { text: 'Make half past three. The long hand goes to six.' },
   fourQuarter: { text: 'Make a quarter past four. The long hand goes to three.' },
   fiveTo: { text: 'Make a quarter to five. The long hand goes to nine.' },

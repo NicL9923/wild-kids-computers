@@ -128,7 +128,6 @@ export const WORDS = [
   'violin',
   'volcano',
   // w
-  'whale',
   'worm',
   'wolf',
   'watch',

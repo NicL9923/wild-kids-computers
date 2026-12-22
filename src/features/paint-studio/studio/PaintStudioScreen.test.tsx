@@ -29,6 +29,7 @@ const fox = { id: 'fox-kid', avatarId: 'fox', colorId: 'sky', band: 'band-6-8' }
 let encodeHere: 'works' | 'hangs' = 'works';
 
 const firstPixels = new WeakMap<HTMLCanvasElement, number[]>();
+const canvasPixels = new WeakMap<HTMLCanvasElement, Uint8ClampedArray>();
 
 class StubOffscreenCanvas {
   readonly width: number;
@@ -92,8 +93,14 @@ beforeEach(() => {
   vi.stubGlobal('Worker', SilentWorker);
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {
     const context = {
-      putImageData: (image: ImageData) => firstPixels.set(this, Array.from(image.data.subarray(0, 4))),
-      clearRect: () => firstPixels.delete(this),
+      putImageData: (image: ImageData) => {
+        firstPixels.set(this, Array.from(image.data.subarray(0, 4)));
+        canvasPixels.set(this, new Uint8ClampedArray(image.data));
+      },
+      clearRect: () => {
+        firstPixels.delete(this);
+        canvasPixels.delete(this);
+      },
     };
     // jsdom has no 2D canvas. The studio only puts pixels and clears.
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion
@@ -508,5 +515,63 @@ describe('single open panel including the color mixer', { timeout: 20_000 }, () 
 
     fireEvent.click(screen.getByRole('button', { name: colorNames.blue.text }));
     expect(screen.getByRole('dialog', { name: strings.chooseEffect.text })).toBeDefined();
+  });
+});
+
+function readChooseEffectPixels(): number[] {
+  const button = screen.getByRole('button', { name: strings.chooseEffect.text });
+  const canvas = button.querySelector('canvas');
+  if (!(canvas instanceof HTMLCanvasElement)) throw new Error('Expected a preview canvas on chooseEffect.');
+  const pixels = canvasPixels.get(canvas);
+  if (pixels === undefined) throw new Error('Expected painted preview pixels on chooseEffect.');
+  return Array.from(pixels);
+}
+
+describe('active effect preview in the options bar', { timeout: 20_000 }, () => {
+  it('updates the chooseEffect preview thumbnail when a youngest-band child picks another effect', async () => {
+    const young = { id: 'cub-kid', avatarId: 'bear', colorId: 'sky', band: 'band-3-5' } as const;
+    await renderShell(PAINT_STUDIO_PATH, { documents: savedProfiles([young], young.id) });
+    await waitFor(() => expect(document.querySelector('[data-ready="true"]')).not.toBeNull());
+
+    fireEvent.click(screen.getByRole('button', { name: strings['tool-effects'].text }));
+
+    const initialPixels = readChooseEffectPixels();
+    // Pick swirl (different from the default first effect, confetti) from the already-open panel.
+    const swirlButton = document.querySelector<HTMLButtonElement>('button[data-effect="swirl"]');
+    if (swirlButton === null) throw new Error('Expected swirl effect button for band-3-5.');
+    fireEvent.click(swirlButton);
+
+    await waitFor(() => expect(readChooseEffectPixels()).not.toEqual(initialPixels));
+  });
+});
+
+describe('sticky pen speech and replay', { timeout: 20_000 }, () => {
+  it('speaks penDown when entering sticky mode and on replay, but not during ordinary dragging', async () => {
+    const shell = await renderShell(PAINT_STUDIO_PATH, { documents: savedProfiles([fox], fox.id) });
+    const canvas = await screen.findByRole('application', { name: strings.canvas.text });
+    await waitFor(() => expect(canvas.getAttribute('aria-busy')).toBe('false'));
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 800, 500));
+
+    // Ordinary press-drag-release must not speak penDown.
+    fireEvent.pointerDown(canvas, { button: 0, clientX: 50, clientY: 50, pointerId: 1, pointerType: 'mouse' });
+    fireEvent.pointerMove(canvas, { buttons: 1, clientX: 120, clientY: 50, pointerId: 1, pointerType: 'mouse' });
+    fireEvent.pointerUp(canvas, { button: 0, clientX: 120, clientY: 50, pointerId: 1, pointerType: 'mouse' });
+    expect(shell.spoken()).not.toContain(strings.penDown.id);
+
+    // Click without dragging enters sticky mode and speaks penDown.
+    fireEvent.pointerDown(canvas, { button: 0, clientX: 200, clientY: 200, pointerId: 2, pointerType: 'mouse' });
+    fireEvent.pointerUp(canvas, { button: 0, clientX: 200, clientY: 200, pointerId: 2, pointerType: 'mouse' });
+    expect(shell.spoken().filter((id) => id === strings.penDown.id)).toHaveLength(1);
+
+    // Replay reflects sticky mode while active.
+    fireEvent.click(screen.getByRole('button', { name: strings.replay.text }));
+    expect(shell.spoken().filter((id) => id === strings.penDown.id)).toHaveLength(2);
+
+    // Clicking again lifts the pen so Replay returns to the main instruction.
+    fireEvent.pointerDown(canvas, { button: 0, clientX: 240, clientY: 200, pointerId: 3, pointerType: 'mouse' });
+    fireEvent.pointerUp(canvas, { button: 0, clientX: 240, clientY: 200, pointerId: 3, pointerType: 'mouse' });
+    const before = shell.spoken().filter((id) => id === strings.instruction.id).length;
+    fireEvent.click(screen.getByRole('button', { name: strings.replay.text }));
+    expect(shell.spoken().filter((id) => id === strings.instruction.id).length).toBe(before + 1);
   });
 });

@@ -15,11 +15,11 @@ export default defineStampCategory({
     'tent',
     'ferris-wheel',
     'roller-coaster',
+    'carousel',
     'circus-tent',
     'slide',
     'beach',
     'park',
     'city',
-    'map',
   ],
 });

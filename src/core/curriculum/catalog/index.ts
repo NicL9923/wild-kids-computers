@@ -7,6 +7,7 @@ export interface Lesson {
   readonly id: string;
   readonly band: Band;
   readonly title: SpokenHandle;
+  readonly demoIcon?: CatalogIconId;
   readonly demo: SpokenHandle;
   readonly question: SpokenHandle;
   readonly choices: readonly { readonly label: SpokenHandle; readonly icon: CatalogIconId }[];
@@ -36,6 +37,7 @@ export const modules: readonly Topic[] = topics.map(({ id, icon, lessons }) => (
     id: lesson.id,
     band: lesson.band,
     title: spoken(lesson.id),
+    ...(lesson.demoIcon ? { demoIcon: lesson.demoIcon } : {}),
     demo: spoken(`${lesson.id}_demo`),
     question: spoken(`${lesson.id}_question`),
     choices: lesson.choices.map(([picture], index) => ({

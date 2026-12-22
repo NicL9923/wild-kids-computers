@@ -6,7 +6,7 @@ import { strings } from './strings.ts';
 export default defineActivity<ColorMatchLevel, ColorMatchState>({
   id: 'color-match',
   area: 'early-learning',
-  order: 200,
+  order: 300,
   bands: ['band-3-5'],
   goal: strings.goal,
   title: strings.title,
@@ -18,6 +18,6 @@ export default defineActivity<ColorMatchLevel, ColorMatchState>({
   generateLevel,
   // Whether colors also show patterns, for a child who sees some colors alike.
   state: { schema: colorMatchStateSchema, defaults: colorMatchDefaults },
-  spoken: [strings.instruction],
+  spoken: [strings.instruction, strings.patterns],
   load: () => import('./ColorMatchActivity.tsx'),
 });

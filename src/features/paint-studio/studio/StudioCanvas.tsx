@@ -60,6 +60,8 @@ interface StudioCanvasProps {
   /** True while a whole-picture effect runs. Input waits. */
   readonly busy: boolean;
   readonly onPenChange: (down: boolean) => void;
+  /** Fires only when sticky click-to-paint mode turns on or off, never during ordinary dragging. */
+  readonly onStickyChange?: (sticky: boolean) => void;
   readonly handleRef: { current: StudioCanvasHandle | null };
   /** Shown on top of the picture, in a place fixed to its corner, such as the pen-down badge. */
   readonly overlay?: ReactNode;
@@ -103,7 +105,16 @@ function mapClient(clientX: number, clientY: number, box: DOMRect | undefined): 
   };
 }
 
-export function StudioCanvas({ studio, driver, scope, busy, onPenChange, handleRef, overlay }: StudioCanvasProps) {
+export function StudioCanvas({
+  studio,
+  driver,
+  scope,
+  busy,
+  onPenChange,
+  onStickyChange,
+  handleRef,
+  overlay,
+}: StudioCanvasProps) {
   const paintRef = useRef<HTMLCanvasElement>(null);
   const maskRef = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -122,6 +133,7 @@ export function StudioCanvas({ studio, driver, scope, busy, onPenChange, handleR
   const keyboardActiveRef = useRef(keyboardActive);
   const [down, setDown] = useState(false);
   const downRef = useRef(down);
+  const stickyRef = useRef(false);
   const keysId = useId();
 
   const frameScheduler = useRef<() => void>(() => undefined);
@@ -240,6 +252,11 @@ export function StudioCanvas({ studio, driver, scope, busy, onPenChange, handleR
       downRef.current = nowDown;
       setDown(nowDown);
       onPenChange(nowDown);
+    }
+    const nowSticky = result.state.mode === 'sticky';
+    if (nowSticky !== stickyRef.current) {
+      stickyRef.current = nowSticky;
+      onStickyChange?.(nowSticky);
     }
   }
 

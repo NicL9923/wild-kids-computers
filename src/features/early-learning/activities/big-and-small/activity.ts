@@ -5,7 +5,7 @@ import { strings } from './strings.ts';
 export default defineActivity<BigAndSmallLevel>({
   id: 'big-and-small',
   area: 'early-learning',
-  order: 220,
+  order: 320,
   bands: ['band-3-5', 'band-6-8'],
   goal: strings.goal,
   title: strings.title,

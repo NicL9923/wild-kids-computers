@@ -152,6 +152,24 @@ describe('save and open steps', () => {
     expect(steps[1]?.hint?.(inNotes.state)).toEqual({ kind: 'key', key: 'dialog:confirm' });
   });
 
+  it('points at Home when either file dialog is navigated into a different folder', () => {
+    const otherFolder = listFolder(level.desktop.fs, HOME_ID).find(
+      (node) => node.kind === 'folder' && node.id !== notesId,
+    );
+    if (otherFolder === undefined) throw new Error('difficulty 6 has another folder beside Notes');
+    const inOtherWhileSaving = playSteps(level.desktop, steps, [
+      () => ({ type: 'command', windowId: 'w1', command: 'save' }),
+      dialog('w1', { type: 'open-folder', folderId: otherFolder.id }),
+    ]);
+    expect(steps[1]?.hint?.(inOtherWhileSaving.state)).toEqual({ kind: 'key', key: 'dialog:home' });
+
+    const upToOpen = playSteps(level.desktop, steps, [
+      ...childActions(level).slice(0, 7),
+      dialog('w2', { type: 'open-folder', folderId: otherFolder.id }),
+    ]);
+    expect(steps[3]?.hint?.(upToOpen.state)).toEqual({ kind: 'key', key: 'dialog:home' });
+  });
+
   it('counts opening another note as a try, and points the way to the right one', () => {
     const upToClose = childActions(level).slice(0, 5);
     const played = playSteps(level.desktop, steps, [

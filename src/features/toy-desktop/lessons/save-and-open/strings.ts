@@ -6,7 +6,10 @@ export const strings = defineStrings('save-and-open', {
     text: 'Saves work in the notepad with a name, closes it, and finds and opens it again.',
     silent: 'parent',
   },
-  instruction: { text: 'Save your note, close it, then open it again.' },
+  instruction: {
+    text: 'Save your note, close it, then open it again.',
+    speech: '/sˈAv jʊɹ nˈOt, klˈOz ɪt, ðˈɛn ˈOpən ɪɾ əɡˈɛn./',
+  },
   save: { text: 'Save your note. Click File, then Save.' },
   name: { text: 'Type a name for your note, then click Save.' },
   nameInNotes: { text: 'Click the Notes folder. Then type a name for your note, and click Save.' },

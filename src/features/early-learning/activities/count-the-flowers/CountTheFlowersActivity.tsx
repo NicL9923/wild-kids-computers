@@ -3,42 +3,30 @@ import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { feedback, numberHandle } from '../../../../core/strings/shared/index.ts';
+import { useChoiceRound } from '../../math/useChoiceRound.ts';
 import './countTheFlowers.css';
 import { BED, type FlowersLevel } from './level.ts';
 import { strings } from './strings.ts';
 
-/** The wait after the right number, so the child hears it before the next round. */
-const ANSWER_PAUSE_MS = 1400;
-
 /**
  * Flowers in a bed and a row of numbers. Touching a flower counts it out loud and puts its number
  * on it, which helps a child keep track. Picking the matching number ends the round. A wrong
- * number is set aside with a neutral "Try another one" and the round goes on.
+ * number is set aside with a neutral "Try another one" and the round goes on; after two wrong
+ * tries the right number stands out as a hint.
  */
 export default function CountTheFlowersActivity({ level, kit }: ActivityProps<FlowersLevel>) {
   const [counted, setCounted] = useState<readonly string[]>([]);
-  const [tried, setTried] = useState<ReadonlySet<number>>(new Set());
-  const [answered, setAnswered] = useState(false);
+  const round = useChoiceRound(kit, {
+    answer: level.count,
+    sayCorrect: [numberHandle(level.count), feedback.thatsIt],
+  });
 
   function count(id: string): void {
-    if (counted.includes(id) || answered) return;
+    if (counted.includes(id) || round.answered) return;
     const next = [...counted, id];
     setCounted(next);
     kit.play('tap');
     void kit.speak(numberHandle(next.length));
-  }
-
-  function choose(choice: number, element: HTMLElement): void {
-    if (answered || tried.has(choice)) return;
-    if (choice === level.count) {
-      setAnswered(true);
-      kit.feedback.correct({ at: element });
-      void kit.speakSequence([numberHandle(choice), feedback.thatsIt]);
-      kit.scope.setTimeout(() => kit.roundComplete(), ANSWER_PAUSE_MS);
-      return;
-    }
-    setTried(new Set(tried).add(choice));
-    kit.feedback.wrong({ at: element, say: feedback.tryAnother });
   }
 
   return (
@@ -75,20 +63,20 @@ export default function CountTheFlowersActivity({ level, kit }: ActivityProps<Fl
       <fieldset className='flowers-choices' aria-label={t(strings.numbers)}>
         {level.choices.map((choice) => {
           const handle = numberHandle(choice);
-          const isTried = tried.has(choice);
-          const isAnswer = answered && choice === level.count;
+          const look = round.lookOf(choice);
           return (
             <button
               key={choice}
               type='button'
               className='flowers-choice'
               data-choice={choice}
-              data-tried={isTried}
-              data-answer={isAnswer}
-              disabled={isTried || (answered && !isAnswer)}
+              data-tried={look === 'tried'}
+              data-answer={look === 'answer'}
+              data-hint={look === 'hint'}
+              disabled={look === 'tried' || look === 'done'}
               onPointerEnter={() => void kit.speak(handle)}
               onFocus={() => void kit.speak(handle)}
-              onClick={(event) => choose(choice, event.currentTarget)}
+              onClick={(event) => round.choose(choice, event.currentTarget)}
             >
               {t(handle)}
             </button>

@@ -5,7 +5,7 @@ import { strings } from './strings.ts';
 export default defineActivity<MoreLevel>({
   id: 'more-or-fewer',
   area: 'early-learning',
-  order: 210,
+  order: 220,
   bands: ['band-3-5', 'band-6-8'],
   goal: strings.goal,
   title: strings.title,

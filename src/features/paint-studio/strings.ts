@@ -13,7 +13,7 @@ export const strings = defineStrings('paint-studio', {
     text: 'Move the paint cursor with the arrow keys. Press Enter to paint or to put something down.',
     silent: 'decorative',
   },
-  penDown: { text: 'The brush is painting. Click again to stop.' },
+  penDown: { text: 'Painting now. Click again to stop.' },
 
   // The top bar
   exit: { text: 'Back to the meadow' },
@@ -88,8 +88,7 @@ export const strings = defineStrings('paint-studio', {
   textEntry: { text: 'Type your words' },
   placeText: { text: 'Put the words on' },
   textHint: { text: 'Click the paper where the words go.' },
-  close: { text: 'Close' },
-  blankPaper: { text: 'Blank paper' },
+  close: { text: 'Close', speech: '/klˈOz/' },
 
   // Gallery
   galleryTitle: { text: 'My pictures' },
@@ -102,8 +101,8 @@ export const strings = defineStrings('paint-studio', {
   pictureGone: { text: 'The picture is in the trash.' },
   exportPicture: { text: 'Save to the computer', silent: 'parent' },
   printPicture: { text: 'Print', silent: 'parent' },
-  outputFailed: { text: 'That did not work. Try again.', silent: 'parent' },
-  galleryLoadFailed: { text: 'Your pictures could not be loaded right now. Try again in a moment.', silent: 'parent' },
+  outputFailed: { text: 'That did not work. Try again.' },
+  galleryLoadFailed: { text: 'Your pictures could not be loaded right now. Try again in a moment.' },
   pictureNotSaved: { text: 'This picture could not be saved yet. It is still here. Please get a grown-up.' },
   effectWorking: { text: 'Adding the effect', silent: 'decorative' },
   loading: { text: 'Getting the paper ready', silent: 'decorative' },

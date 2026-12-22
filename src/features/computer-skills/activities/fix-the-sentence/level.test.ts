@@ -202,6 +202,10 @@ describe('generateLevel', () => {
       'dick',
       'dck',
       'cock',
+      'coke',
+      'frig',
+      'frigs',
+      'fux',
       'tit',
       'tits',
       'shit',
@@ -222,6 +226,20 @@ describe('generateLevel', () => {
       'gun',
     ];
     expect(rude.filter((word) => made.has(word))).toEqual([]);
+  });
+
+  it('drops profanity-adjacent vowel swaps across every sentence', () => {
+    const blocked = ['fux', 'frig', 'frigs', 'coke'];
+    for (const word of blocked) expect(DENIED_SLIP_WORDS.has(word), word).toBe(true);
+    for (const sentence of SENTENCES) {
+      for (const candidate of slipCandidates('changed-letter', sentence)) {
+        const words = wordsOf(candidate).map((word) => word.text.toLowerCase());
+        expect(
+          blocked.filter((word) => words.includes(word)),
+          candidate,
+        ).toEqual([]);
+      }
+    }
   });
 
   it('gives each band a range inside the steps', () => {
@@ -305,6 +323,11 @@ describe('tips', () => {
     ['delete', 'mac', strings.capDeleteMac],
   ] as const)('labels the %s key on %s as the keyboard prints it', (key, os, label) => {
     expect(capLabel(key, os)).toBe(label);
+  });
+
+  it('refers to the cursor in Delete tips', () => {
+    expect(strings.tipDelete.text).toContain('after the cursor.');
+    expect(strings.tipDeleteMac.text).toContain('after the cursor.');
   });
 
   it('lights each key cap for the KeyboardEvent key it stands for', () => {

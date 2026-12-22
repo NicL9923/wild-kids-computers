@@ -20,6 +20,7 @@ import { strings } from './strings.ts';
 export default function TimesTablesActivity({ level, kit }: ActivityProps<TimesLevel>) {
   const rows = numberHandle(level.rows);
   const columns = numberHandle(level.columns);
+  const rowWord = level.rows === 1 ? strings.rowOf : strings.rowsOf;
   const round = useChoiceRound(kit, {
     answer: level.answer,
     sayCorrect: [rows, math.times, columns, math.equals, numberHandle(level.answer)],
@@ -27,11 +28,9 @@ export default function TimesTablesActivity({ level, kit }: ActivityProps<TimesL
 
   useEffect(() => {
     const instruction =
-      level.show === 'array'
-        ? [rows, strings.rowsOf, columns, strings.howMany]
-        : [strings.whatIs, rows, math.times, columns];
+      level.show === 'array' ? [rows, rowWord, columns, strings.howMany] : [strings.whatIs, rows, math.times, columns];
     kit.setInstruction(instruction);
-  }, [kit, level.show, rows, columns]);
+  }, [kit, level.show, rows, rowWord, columns]);
 
   const showArray = level.show !== 'fact' || round.hinted || round.answered;
   const showFact = level.show !== 'array';
@@ -57,7 +56,7 @@ export default function TimesTablesActivity({ level, kit }: ActivityProps<TimesL
               ))}
             </div>
             <span className='wk-visually-hidden'>
-              {t(rows)} {t(strings.rowsOf)} {t(columns)}
+              {t(rows)} {t(rowWord)} {t(columns)}
             </span>
           </div>
         )}

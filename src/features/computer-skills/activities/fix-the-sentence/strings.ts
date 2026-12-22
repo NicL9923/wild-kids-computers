@@ -14,8 +14,8 @@ export const strings = defineStrings('fix-the-sentence', {
   // Tips, one per kind of slip. Mac keyboards call Backspace "delete".
   tipBackspace: { text: 'Press Backspace once to take out the extra letter.' },
   tipBackspaceMac: { text: 'Press delete once to take out the extra letter.' },
-  tipDelete: { text: 'Press Delete once to take out the extra letter after the line.' },
-  tipDeleteMac: { text: 'Hold fn and press delete to take out the extra letter after the line.' },
+  tipDelete: { text: 'Press Delete once to take out the extra letter after the cursor.' },
+  tipDeleteMac: { text: 'Hold fn and press delete to take out the extra letter after the cursor.' },
   tipExtraLetter: { text: 'Move with the arrow keys, then take out the extra letter.' },
   tipMissing: { text: 'Move with the arrow keys to the gap and type the letter that belongs there.' },
   tipChangedLetter: { text: 'Move to the letter that does not belong and change it.' },

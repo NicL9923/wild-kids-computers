@@ -11,6 +11,9 @@ const hand =
 export const outlines: Readonly<Record<string, readonly string[]>> = {
   anatomy: [
     'M228 93 C118 0 19 164 160 223 C48 324 228 425 270 296 L535 350 C538 491 729 470 649 343 C804 284 676 138 579 252 L307 194 C404 52 228 6 228 93Z',
+    circle(423, 273, 32),
+    circle(615, 105, 42),
+    circle(145, 415, 34),
   ],
   careers: [
     'M207 347 C191 281 291 274 332 195 Q400 123 468 195 C509 274 609 281 593 347 C564 445 490 368 400 371 C310 368 236 445 207 347Z',
@@ -108,5 +111,10 @@ export const outlines: Readonly<Record<string, readonly string[]>> = {
     circle(400, 161, 121),
     circle(400, 161, 64),
   ],
-  'life-skills': [heart],
+  'life-skills': [
+    heart,
+    'M400 347 Q227 237 298 170 Q351 127 400 198 Q450 127 502 170 Q573 237 400 347Z',
+    'M135 80L148 112L180 125L148 138L135 170L122 138L90 125L122 112Z',
+    'M665 80L678 112L710 125L678 138L665 170L652 138L620 125L652 112Z',
+  ],
 };

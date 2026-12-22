@@ -52,5 +52,5 @@ export interface LessonStep {
   /** The control to point at after a couple of wrong tries. Counted as a hint. */
   readonly hint?: (state: DesktopState) => HighlightTarget | null;
   /** What a wrong try says. Defaults to "Try another one.", which suits a choice among things. */
-  readonly nudge?: SpokenHandle;
+  readonly nudge?: SpokenHandle | ((action: DesktopAction) => SpokenHandle);
 }

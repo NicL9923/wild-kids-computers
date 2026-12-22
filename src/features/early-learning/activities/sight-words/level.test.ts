@@ -70,6 +70,19 @@ describe('generateLevel', () => {
     expect([...asked].toSorted()).toEqual(['to', 'too', 'two']);
   });
 
+  it('never offers are and our together, and asks for each of them', () => {
+    const homophones = ['are', 'our'];
+    const asked = new Set<string>();
+    for (let difficulty = 1; difficulty <= MAX_DIFFICULTY; difficulty += 1) {
+      for (const seed of SEEDS) {
+        const level = generateLevel(seed, difficulty, 'band-6-8');
+        expect(level.choices.filter((word) => homophones.includes(word)).length).toBeLessThan(2);
+        if (homophones.includes(level.answer)) asked.add(level.answer);
+      }
+    }
+    expect([...asked].toSorted()).toEqual(['are', 'our']);
+  });
+
   it('puts the answer in every position over many rounds', () => {
     const positions = new Set(
       SEEDS.map((seed) => {
@@ -101,6 +114,7 @@ describe('lookAlike and soundAlike', () => {
     ['to', 'two', true],
     ['for', 'four', true],
     ['no', 'know', true],
+    ['are', 'our', true],
     ['no', 'on', false],
     ['to', 'to', false],
   ] as const)('%s and %s sound alike: %s', (a, b, expected) => {

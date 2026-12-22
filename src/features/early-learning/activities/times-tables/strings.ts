@@ -7,6 +7,7 @@ export const strings = defineStrings('times-tables', {
     silent: 'parent',
   },
   instruction: { text: 'How many are there in all? Click the number.' },
+  rowOf: { text: 'row of' },
   rowsOf: { text: 'rows of' },
   howMany: { text: 'How many in all?' },
   whatIs: { text: 'What is' },
