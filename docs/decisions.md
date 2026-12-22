@@ -9,6 +9,7 @@ Choices the [product spec](spec.md) left open, with the reason for each. "Human"
 - The license is MIT and the app is free.
 - Radix primitives for parent-corner dialogs, camelCase module names, TanStack Router, and Zod for saved data.
 - After milestone 1: a GitHub release with downloads, and the app must run well on Omarchy and on Linux generally.
+- The Field guide is frozen at 18 topics (agreed 2026-12-22). The app's promise is learning to use a computer by playing and painting, and more subjects pull away from it. The topic IDs are a fixed list, so adding one is a deliberate change.
 
 ## Decided by agent
 
@@ -88,6 +89,10 @@ Choices the [product spec](spec.md) left open, with the reason for each. "Human"
 - **Robot painter is one sequence activity per tier plus a free mode.** Each puzzle is a step with a unit-tested reference solution.
 - **A robot program is saved per child as it changes** (agent decision). Each puzzle and each band's free play keeps its last program, and the youngest band keeps its arrow drawing, so leaving, "Paint it", or a restart loses nothing. A saved program that no longer fits its blocks is dropped alone. A walk that reached the flower, or can no longer reach it, starts fresh.
 - **A long robot run takes about twelve seconds, and Go becomes Stop** (agent decision). A run over 200 steps shows several steps per pause without the glide. Stop keeps the drawing and Go continues from there.
+- **A coloring goes to the gallery as a new picture once per visit** (agent decision). A later visit never overwrites a picture the child may have painted on in the studio.
+- **The Field guide's demo sync is gone** (agent decision). It copied data between two objects in memory and told families about a sync that does not exist. The saved journal keeps its format.
+- **Each Field guide check has three choices and one because line** (agent decision). Two choices in a fixed order could be passed by position or a coin flip.
+- **Lesson text has a word budget per band** (agent decision), in `wordBudget.ts`, checked with the strings, one idea per sentence.
 - **Each toy desktop lesson is its own activity.**
 - **A session of a rounds activity ends on a calm finish screen with two equal choices**, play again or go back. A neutral choice is not a prompt to keep playing.
 - **Strings have no interpolation.** Sentences are composed from clips, so letters and numbers sound the same everywhere.
