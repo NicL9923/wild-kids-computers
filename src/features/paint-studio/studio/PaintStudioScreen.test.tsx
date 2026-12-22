@@ -575,3 +575,16 @@ describe('sticky pen speech and replay', { timeout: 20_000 }, () => {
     expect(shell.spoken().filter((id) => id === strings.instruction.id).length).toBe(before + 1);
   });
 });
+
+describe('the keyboard pen', () => {
+  it('presses once for a held key', async () => {
+    const shell = await openStudioAndPaint();
+    const canvas = screen.getByRole('application', { name: strings.canvas.text });
+    const penLines = () => shell.spoken().filter((id) => id === strings.penDown.id).length;
+    const before = penLines();
+    fireEvent.keyDown(canvas, { key: 'Enter', repeat: true });
+    fireEvent.keyDown(canvas, { key: ' ', repeat: true });
+    expect(penLines()).toBe(before);
+    expect(canvas.dataset.pen).toBe('down');
+  });
+});

@@ -9,6 +9,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
+import { isHeldPress } from '../../../activityShell/heldKey.ts';
 import { DOCUMENT_HEIGHT, DOCUMENT_WIDTH } from '../../../core/paint/document.ts';
 import { isEmptyRect } from '../../../core/paint/rect.ts';
 import type { ToolPoint } from '../../../core/paint/types.ts';
@@ -393,6 +394,7 @@ export function StudioCanvas({
     }
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
+      if (isHeldPress(event)) return;
       keyboardActiveRef.current = true;
       setKeyboardActive(true);
       apply(penKey(penRef.current, cursorRef.current, driverRef.current.behavior), identity);
