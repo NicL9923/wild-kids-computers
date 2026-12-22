@@ -42,6 +42,8 @@ async function openHash(page: Page, hash: string): Promise<void> {
 
 for (const band of BANDS) {
   test(`shell screens at ${band}: targets meet the band minimum, axe passes, and screens are saved`, async () => {
+    // Nine screens at each window size, each with an axe pass and a screenshot or two.
+    test.slow();
     launched = await launchApp({ band });
     const { page } = launched;
     await waitForHome(page);
