@@ -372,7 +372,7 @@ test('an unacknowledged delete survives a restart with its original bytes', asyn
   expect(await pictureDigest(launched.page, id)).toEqual(original);
 });
 
-test('a picture left in the trash is gone for good once the gallery closes', async () => {
+test('a picture left in the trash moves to recently deleted once the gallery closes', async () => {
   const page = await start('band-6-8');
   await chooseTool(page, strings['tool-fill'].text);
   const at = await screenPoint(page, 800, 500);
@@ -389,6 +389,7 @@ test('a picture left in the trash is gone for good once the gallery closes', asy
   await page.getByRole('banner').getByRole('button', { name: strings.backToPainting.text }).click();
   await expect(page.locator('.wk-paint-screen[data-ready="true"] canvas[data-layer="paint"]')).toBeVisible();
   await expect.poll(() => galleryIds(page, 'trash')).toEqual([]);
+  expect(await galleryIds(page, 'deleted')).toHaveLength(1);
 });
 
 test('band-3-5 shows only brush, stamps, fill, eraser, and effects, as pictures', async () => {

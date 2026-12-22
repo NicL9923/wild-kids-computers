@@ -69,10 +69,12 @@ async function holdTrashReply(page: Page) {
   });
 }
 
-test('an expired Undo permanently removes its own deletion', async ({ page }) => {
+test('an expired Undo empties its own deletion from the trash and keeps the picture recoverable', async ({ page }) => {
   await expireUndo(page);
+  expect(await galleryIds(page)).toEqual([]);
   expect(await galleryIds(page, 'trash')).toEqual([]);
-  expect(await readPicture(page)).toMatchObject({ ok: false, code: 'not-found' });
+  expect(await galleryIds(page, 'deleted')).toEqual([id]);
+  expect(await readPicture(page)).toEqual({ ok: true, value: png });
 });
 
 for (const reply of ['delivered', 'held'] as const) {
