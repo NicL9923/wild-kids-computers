@@ -120,7 +120,7 @@ forEachBand(activity.bands, (band) => {
     await expect(page.locator('[data-tile]')).toHaveCount(level.tiles.filter((each) => each.piece === null).length);
   });
 
-  test('fits the hardest round of the band at both review sizes', async () => {
+  test('fits the hardest round of the band at both review sizes and the smallest window', async () => {
     const { max } = rangeOf(activity, band);
     const level = generateLevel(roundSeed(SEED, 0), max, band);
     await expectTargetsFit(
@@ -131,6 +131,7 @@ forEachBand(activity.bands, (band) => {
         difficulty: max,
         targets: ['[data-tile]', '[data-outline]'],
         ready: (page) => expectRoundShows(page, level),
+        smallest: true,
       },
       (opened) => {
         launched = opened;

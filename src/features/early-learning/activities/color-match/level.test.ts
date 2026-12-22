@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { areNear, generateLevel, MATCH_COLORS, MAX_DIFFICULTY, TOY_KINDS, type ColorMatchLevel } from './level.ts';
+import { hardToTellApart } from './testing/colorVision.ts';
+import { PAINT } from './paint.ts';
 
 const byText = (a: string, b: string) => a.localeCompare(b);
 
@@ -76,6 +78,15 @@ describe('generateLevel', () => {
 });
 
 describe('areNear', () => {
+  it('counts every pair that looks alike to a child with red-green color blindness', () => {
+    const missing = MATCH_COLORS.flatMap((a, index) =>
+      MATCH_COLORS.slice(index + 1)
+        .filter((b) => hardToTellApart(PAINT[a], PAINT[b]) && !areNear(a, b))
+        .map((b) => `${a} and ${b}`),
+    );
+    expect(missing).toEqual([]);
+  });
+
   it('pairs colors either way round and keeps far colors apart', () => {
     expect(areNear('red', 'orange')).toBe(true);
     expect(areNear('orange', 'red')).toBe(true);
@@ -86,13 +97,15 @@ describe('areNear', () => {
     );
     expect(near.toSorted((a, b) => a.localeCompare(b))).toEqual([
       'blue-purple',
+      'brown-green',
       'brown-orange',
       'brown-red',
+      'green-orange',
+      'green-red',
       'orange-red',
       'orange-yellow',
       'pink-purple',
       'pink-red',
     ]);
-    expect(MATCH_COLORS.filter((color) => areNear('green', color))).toEqual([]);
   });
 });

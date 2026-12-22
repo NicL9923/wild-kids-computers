@@ -11,11 +11,17 @@ import { createRandom, type Random } from '../../../../core/activityKit/random.t
 export const MATCH_COLORS = ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'brown'] as const;
 export type MatchColor = (typeof MATCH_COLORS)[number];
 
-/** Neighbors on the color wheel, or colors close in lightness, that young children mix up. */
+/**
+ * Colors that are easy to mix up: neighbors on the color wheel or close in lightness, which young
+ * children confuse, and pairs that look alike with red-green color blindness.
+ */
 const NEAR_COLORS: readonly (readonly [MatchColor, MatchColor])[] = [
   ['red', 'orange'],
   ['red', 'pink'],
   ['red', 'brown'],
+  ['red', 'green'],
+  ['green', 'brown'],
+  ['orange', 'green'],
   ['orange', 'yellow'],
   ['orange', 'brown'],
   ['blue', 'purple'],
@@ -74,19 +80,18 @@ function tierFor(difficulty: number): Tier {
   return tier;
 }
 
-/**
- * `count` colors. With `near`, at least two of them are easy to mix up; without, none are. Green
- * is near nothing, so three colors with no close pair can always be found.
- */
+/** Every way to choose `count` of the colors. */
+function choices(colors: readonly MatchColor[], count: number): MatchColor[][] {
+  if (count === 0) return [[]];
+  return colors.flatMap((color, index) => choices(colors.slice(index + 1), count - 1).map((rest) => [color, ...rest]));
+}
+
+const hasNearPair = (colors: readonly MatchColor[]) =>
+  colors.some((color, index) => colors.slice(index + 1).some((other) => areNear(color, other)));
+
+/** `count` colors in screen order. With `near`, at least two are easy to mix up; without, none are. */
 function pickColors(random: Random, count: number, near: boolean): MatchColor[] {
-  const chosen: MatchColor[] = near ? [...random.pick(NEAR_COLORS)] : [];
-  for (const color of random.shuffle(MATCH_COLORS)) {
-    if (chosen.length === count) break;
-    if (chosen.includes(color)) continue;
-    if (!near && chosen.some((other) => areNear(other, color))) continue;
-    chosen.push(color);
-  }
-  return random.shuffle(chosen);
+  return random.shuffle(random.pick(choices(MATCH_COLORS, count).filter((set) => hasNearPair(set) === near)));
 }
 
 /** Pure: the same seed and difficulty give the same round in every band. */
