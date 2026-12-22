@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { toyClipboard } from '../../../app/inputGuards.ts';
+import type { Band } from '../../../core/bands.ts';
 import { reduce, type DesktopAction, type DesktopEnv, type Transition } from '../model/desktop.ts';
 import type { DesktopState } from '../model/state.ts';
 
@@ -23,15 +24,21 @@ export interface DesktopHandle {
   readonly listen: (listener: DesktopListener) => () => void;
 }
 
-/** The app's one toy clipboard. Nothing in the toy desktop ever reaches the system clipboard. */
-const APP_ENV: DesktopEnv = { clipboard: toyClipboard };
+/**
+ * How the desktop behaves for a band. The clipboard is the app's one toy clipboard, so nothing
+ * reaches the system clipboard. A closing note is kept for the youngest, who cannot yet answer
+ * "Save your note?", and asked about for everyone older.
+ */
+export function desktopEnv(band: Band): DesktopEnv {
+  return { clipboard: toyClipboard, unsavedNotes: band === 'band-3-5' ? 'keep' : 'ask' };
+}
 
-export function useDesktop(initial: () => DesktopState, env: DesktopEnv = APP_ENV): DesktopHandle {
+export function useDesktop(initial: () => DesktopState, band: Band): DesktopHandle {
   const [state, setState] = useState(initial);
   // The newest state, so two dispatches in one handler build on each other.
   const live = useRef(state);
   const listeners = useRef(new Set<DesktopListener>());
-  const envRef = useRef(env);
+  const envRef = useRef(desktopEnv(band));
 
   const dispatch = useCallback((action: DesktopAction): Transition => {
     const transition = reduce(live.current, action, envRef.current);

@@ -8,7 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { createToyClipboard } from '../../../../app/inputGuards.ts';
 import { createRandom } from '../../../../core/activityKit/random.ts';
 import { withDefaults } from '../../desktop/parts.ts';
-import { reduce, type DesktopAction } from '../../model/desktop.ts';
+import { desktopEnv } from '../../desktop/useDesktop.ts';
+import { reduce, type DesktopAction, type DesktopEnv } from '../../model/desktop.ts';
 import type { Rect } from '../../model/geometry.ts';
 import { topVisibleWindow, type DesktopState } from '../../model/state.ts';
 import { childActions, type Screen } from './childActions.ts';
@@ -58,6 +59,8 @@ interface Node {
   readonly progress: StepProgress;
   /** What the toy clipboard holds, which copy and paste read and write as part of the world. */
   readonly clip: string | null;
+  /** What closing an unsaved note does for this round's band. */
+  readonly unsavedNotes: DesktopEnv['unsavedNotes'];
 }
 
 function clipboardWith(clip: string | null) {
@@ -69,10 +72,11 @@ function clipboardWith(clip: string | null) {
 /** One action from a node, walked through the steps as the harness walks them. */
 function advance(steps: readonly LessonStep[], node: Node, action: DesktopAction): Node {
   const clipboard = clipboardWith(node.clip);
-  const transition = reduce(node.state, action, { clipboard });
+  const { unsavedNotes } = node;
+  const transition = reduce(node.state, action, { clipboard, unsavedNotes });
   const result = stepAfter(steps, node.progress, transition, action, clipboard);
   const state = putsBack(result) ? result.progress.start : transition.state;
-  return { state, progress: result.progress, clip: clipboard.read()?.text ?? null };
+  return { state, progress: result.progress, clip: clipboard.read()?.text ?? null, unsavedNotes };
 }
 
 /**
@@ -160,7 +164,8 @@ describe('toy desktop lessons have no dead ends', () => {
         const search: Screen = { ...base, mode: 'search' };
         const random = createRandom(seed * 7_919 + difficulty);
         const pick = (low: number, high: number) => random.int(low, high);
-        let node: Node = { state: level.desktop, progress: startSteps(level.desktop), clip: null };
+        const { unsavedNotes } = desktopEnv(band);
+        let node: Node = { state: level.desktop, progress: startSteps(level.desktop), clip: null, unsavedNotes };
         const trail: string[] = [];
         for (let count = 1; count <= WALK && node.progress.step < steps.length; count += 1) {
           const action = random.pick(childActions(node.state, play, clipboardWith(node.clip), pick));

@@ -836,6 +836,15 @@ button.td-resize[data-carry-item] {
   box-shadow: var(--wk-shadow-overlay);
 }
 
+/* A question needs only the room its answers take. */
+.td-ask {
+  height: auto;
+}
+
+.td-ask .td-dialog-actions {
+  justify-content: center;
+}
+
 .td-dialog-heading {
   margin: 0;
   font-size: var(--wk-text-title);

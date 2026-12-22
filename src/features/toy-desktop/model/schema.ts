@@ -127,7 +127,8 @@ const fileSystemSchema = z.object({ nodes: z.record(id, nodeSchema) }).superRefi
 });
 
 const dialogSchema = z.object({
-  mode: z.enum(['save-as', 'open']),
+  mode: z.enum(['save-as', 'open', 'save-changes']),
+  closing: z.boolean().optional(),
   folderId: id,
   selectedId: id.nullable(),
   name: editorSchema,
@@ -246,6 +247,7 @@ export const desktopStateSchema = z
     lastCommand: z.object({ command: z.enum(COMMAND_IDS), app: z.enum(APP_KINDS) }).nullable(),
     nextId: z.int().min(1),
     nextWindowId: z.int().min(1),
+    keptNote: z.object({ fileId: id.nullable(), editor: editorSchema, savedText: noteText }).nullable().optional(),
   })
   .transform(repairLoaded) satisfies z.ZodType<DesktopState>;
 

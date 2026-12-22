@@ -11,7 +11,7 @@ import { createToyClipboard } from '../../../../app/inputGuards.ts';
 import { createRandom } from '../../../../core/activityKit/random.ts';
 import { withDefaults, type DesktopParts, type HighlightTarget } from '../../desktop/parts.ts';
 import { ToyDesktop } from '../../desktop/ToyDesktop.tsx';
-import { useDesktop } from '../../desktop/useDesktop.ts';
+import { desktopEnv, useDesktop } from '../../desktop/useDesktop.ts';
 import { hasDialog, reduce } from '../../model/desktop.ts';
 import type { DesktopState } from '../../model/state.ts';
 import { childActions, type Screen } from './childActions.ts';
@@ -37,7 +37,7 @@ function HintScreen({
   readonly parts: DesktopParts | undefined;
   readonly highlight: HighlightTarget;
 }) {
-  const desktop = useDesktop(() => start);
+  const desktop = useDesktop(() => start, 'band-6-8');
   const { replace } = desktop;
   useLayoutEffect(() => replace(state), [replace, state]);
   return <ToyDesktop desktop={desktop} kit={fakeLessonKit().kit} band='band-6-8' parts={parts} highlight={highlight} />;
@@ -139,7 +139,7 @@ describe('toy desktop lesson hints', () => {
           }
           const actions = childActions(state, screen, clipboard, pick);
           const action = random.pick(actions);
-          const transition = reduce(state, action, { clipboard });
+          const transition = reduce(state, action, { clipboard, unsavedNotes: desktopEnv(band).unsavedNotes });
           const result = stepAfter(steps, progress, transition, action, clipboard);
           progress = result.progress;
           state = putsBack(result) ? result.progress.start : transition.state;

@@ -19,9 +19,14 @@ export const MAX_WINDOWS = 8;
 export const APP_KINDS = ['notepad', 'picture-viewer', 'file-explorer', 'music-box', 'calculator', 'settings'] as const;
 export type AppKind = (typeof APP_KINDS)[number];
 
-/** A save or open dialog inside a window. Single click opens a folder; a file is selected, then confirmed. */
+/**
+ * A dialog inside a window: save as or open, where a single click opens a folder and a file is
+ * selected then confirmed, or the question whether to save a note before it closes.
+ */
 export interface FileDialog {
-  mode: 'save-as' | 'open';
+  mode: 'save-as' | 'open' | 'save-changes';
+  /** True for a save as that closes its window once the note is saved. */
+  closing?: boolean;
   folderId: string;
   selectedId: string | null;
   /** The name field. Used by save-as. */
@@ -89,6 +94,9 @@ export interface SystemState {
   muted: boolean;
 }
 
+/** A note closed without saving, kept for a child too young to be asked about it. */
+export type NoteDraft = Pick<NotepadState, 'fileId' | 'editor' | 'savedText'>;
+
 export interface DesktopState {
   /** The desktop area windows live in, without the task strip. */
   size: Size;
@@ -104,6 +112,8 @@ export interface DesktopState {
   nextId: number;
   /** The next number for a new window id, such as "w3". Ids are never reused. */
   nextWindowId: number;
+  /** The unsaved note to bring back when the notepad opens again. */
+  keptNote?: NoteDraft | null;
 }
 
 export function findWindow(state: DesktopState, windowId: string): WindowState | undefined {

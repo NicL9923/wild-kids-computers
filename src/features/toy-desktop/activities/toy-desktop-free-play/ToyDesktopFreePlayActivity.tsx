@@ -27,7 +27,7 @@ export default function ToyDesktopFreePlayActivity({ level, band, kit }: Props) 
 }
 
 function FreePlay({ level, band, kit }: Props) {
-  const desktop = useDesktop(() => fitForParts(kit.state.value, withDefaults(level.parts)));
+  const desktop = useDesktop(() => fitForParts(kit.state.value, withDefaults(level.parts)), band);
   const { listen, replace, current: currentState } = desktop;
   const latest = useRef<DesktopState | null>(null);
   const update = kit.state.update;

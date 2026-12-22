@@ -184,6 +184,9 @@ function dialogActions(state: DesktopState, window: WindowState, screen: Screen,
   const app = window.app;
   if (!('dialog' in app) || app.dialog === null) return [];
   const windowId = window.id;
+  if (app.dialog.mode === 'save-changes') {
+    return (['confirm', 'discard', 'cancel'] as const).map((type) => ({ type: 'dialog', windowId, action: { type } }));
+  }
   const kind = app.kind === 'notepad' ? 'note' : app.kind === 'music-box' ? 'tune' : 'picture';
   const items = listFolder(state.fs, app.dialog.folderId).filter(
     (node) => node.kind === 'folder' || node.kind === kind,

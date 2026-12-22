@@ -14,6 +14,8 @@ export interface ToyTextFieldProps {
   /** Enter in a one-line field, such as saving from the name field. */
   readonly onEnter?: () => void;
   readonly onEscape?: () => void;
+  /** The keyboard moved somewhere else, such as a click elsewhere. */
+  readonly onBlur?: () => void;
   /** Takes keyboard focus when it appears, such as a name field that opens for typing. */
   readonly focusOnMount?: boolean;
 }
@@ -64,6 +66,7 @@ export function ToyTextField({
   className,
   onEnter,
   onEscape,
+  onBlur,
   focusOnMount,
 }: ToyTextFieldProps) {
   const { desktop, os } = useDesktopContext();
@@ -188,6 +191,7 @@ export function ToyTextField({
     autoComplete: 'off',
     autoCapitalize: 'off',
     onKeyDown,
+    onBlur,
     onSelect,
     onCopy,
     onChange,

@@ -41,6 +41,17 @@ export function FileExplorerApp({ windowId, app }: { readonly windowId: string; 
   const items = explorerItems(state.fs, app);
   const inTrash = app.folderId === TRASH_ID || isTrashed(state.fs, app.folderId);
   const send = (action: ExplorerAction) => dispatch({ type: 'explorer', windowId, action });
+  /**
+   * The child moved away from a name box: the name typed is kept. One that cannot be used is
+   * said, and the old name stays.
+   */
+  function keepName(nodeId: string): void {
+    // Enter and Escape close the box themselves, and leaving it then changes nothing.
+    const window = desktop.current().windows.find((each) => each.id === windowId);
+    if (window?.app.kind !== 'file-explorer' || window.app.rename?.nodeId !== nodeId) return;
+    const { events } = send({ type: 'commit-rename' });
+    if (events.some((event) => event.type === 'rejected')) send({ type: 'cancel-rename' });
+  }
   // The click that places an item lands on the folder or place under it. It puts the item there
   // and does nothing more, so a drop never also opens the folder. That click comes from the same
   // press as the drop: the drop marks it, and the next press clears the mark, so no timer decides
@@ -185,6 +196,7 @@ export function FileExplorerApp({ windowId, app }: { readonly windowId: string; 
                       focusOnMount
                       onEnter={() => send({ type: 'commit-rename' })}
                       onEscape={() => send({ type: 'cancel-rename' })}
+                      onBlur={() => keepName(node.id)}
                     />
                   </div>
                 )}

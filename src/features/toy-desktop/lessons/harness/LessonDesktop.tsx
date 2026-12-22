@@ -46,7 +46,7 @@ export interface LessonView {
  * is done.
  */
 export function LessonDesktop({ level, band, kit, steps, backdrop }: LessonDesktopProps) {
-  const desktop = useDesktop(() => level.desktop);
+  const desktop = useDesktop(() => level.desktop, band);
   const [step, setStep] = useState(0);
   const [highlight, setHighlight] = useState<HighlightTarget | null>(null);
   const progress = useRef(startSteps(level.desktop));

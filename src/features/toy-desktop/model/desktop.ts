@@ -65,6 +65,7 @@ import {
   type AppState,
   type DesktopState,
   type FileDialog,
+  type NoteDraft,
   type FileExplorerState,
   type MusicBoxState,
   type NotepadState,
@@ -87,6 +88,11 @@ import {
 export interface DesktopEnv {
   /** The app's `toyClipboard`, or `createToyClipboard()` in a test. */
   clipboard: TextClipboard;
+  /**
+   * What closing a note with unsaved text does: `ask` whether to save it, or `keep` it and bring
+   * it back when the notepad opens again. Without either, the text is dropped.
+   */
+  unsavedNotes?: 'ask' | 'keep';
 }
 
 export interface Transition {
@@ -112,7 +118,10 @@ export type DialogAction =
   | { type: 'go-up' }
   /** Single click on an item. A folder opens; a file is selected. */
   | { type: 'select'; nodeId: string }
+  /** Saves, opens, or answers "Save your note?" with yes. */
   | { type: 'confirm' }
+  /** Answers "Save your note?" with no: the window closes without saving. */
+  | { type: 'discard' }
   | { type: 'cancel' };
 
 /** @public */
@@ -246,6 +255,17 @@ function withApp(state: DesktopState, window: WindowState, app: AppState): Deskt
   return replaceWindow(state, { ...window, app });
 }
 
+/** The window's dialog, changed. */
+function replaceDialog(
+  state: DesktopState,
+  windowId: string,
+  change: (dialog: FileDialog) => FileDialog,
+): DesktopState {
+  const window = findWindow(state, windowId);
+  if (window === undefined || !('dialog' in window.app) || window.app.dialog === null) return state;
+  return withApp(state, window, { ...window.app, dialog: change(window.app.dialog) });
+}
+
 /** Brings a window to the front and focuses it. Pass the window as it is in `state`. */
 function bringToFront(state: DesktopState, window: WindowState): Transition {
   const windows = [...state.windows.filter((other) => other.id !== window.id), window];
@@ -300,7 +320,10 @@ function openFile(state: DesktopState, fileId: string, size?: Size, maximized = 
   if (isTrashed(state.fs, fileId)) return 'in-trash';
   const showing = state.windows.find((window) => 'fileId' in window.app && window.app.fileId === fileId);
   if (showing !== undefined) return activate(state, showing);
-  const opened = openWindow(state, appForFile(file), size, maximized);
+  const draft = state.keptNote?.fileId === fileId ? state.keptNote : null;
+  const opened = draft
+    ? openWindow({ ...state, keptNote: null }, keptNotepad(state.fs, draft), size, maximized)
+    : openWindow(state, appForFile(file), size, maximized);
   if (typeof opened === 'string') return opened;
   return { ...opened, events: [...opened.events, ...openedEvents(`w${state.nextWindowId}`, file)] };
 }
@@ -328,6 +351,43 @@ function closeWindow(state: DesktopState, window: WindowState): Transition {
   };
   const refocused = refocus({ ...state, windows: state.windows.filter((other) => other.id !== window.id) });
   return { state: refocused.state, events: [closed, ...refocused.events] };
+}
+
+/** The child asked to close a window: at once, or first looking after an unsaved note. */
+function requestClose(state: DesktopState, window: WindowState, env: DesktopEnv): Step {
+  const { app } = window;
+  if (app.kind !== 'notepad' || !hasUnsavedChanges(app) || env.unsavedNotes === undefined) {
+    return closeWindow(state, window);
+  }
+  if (env.unsavedNotes === 'keep') {
+    const { fileId, editor, savedText } = app;
+    return closeWindow({ ...state, keptNote: { fileId, editor, savedText } }, window);
+  }
+  if (app.dialog?.mode === 'save-changes') return done(state);
+  return then(activate(state, window), (current) =>
+    openDialog(current, { ...window, minimized: false }, app, 'save-changes'),
+  );
+}
+
+/** The kept note as an app, forgetting a file that is gone, so saving it asks for a name again. */
+function keptNotepad(fs: FileSystem, draft: NoteDraft): NotepadState {
+  const file = getNode(fs, draft.fileId);
+  const there = file !== undefined && !isTrashed(fs, file.id);
+  return {
+    kind: 'notepad',
+    fileId: there ? file.id : null,
+    editor: draft.editor,
+    savedText: there ? draft.savedText : '',
+    dialog: null,
+  };
+}
+
+/** Opens a new window of an app. A notepad comes back with the note that was kept. */
+function openApp(state: DesktopState, kind: AppKind, size?: Size, maximized = false): Step {
+  const draft = kind === 'notepad' ? state.keptNote : null;
+  return draft
+    ? openWindow({ ...state, keptNote: null }, keptNotepad(state.fs, draft), size, maximized)
+    : openWindow(state, createApp(kind, state), size, maximized);
 }
 
 function moveWindow(state: DesktopState, window: WindowState, x: number, y: number): Step {
@@ -523,12 +583,14 @@ function confirmSave(state: DesktopState, window: WindowState, app: SavableApp, 
   if (!check.ok) return check.problem;
   const existing = listFolder(state.fs, dialog.folderId).find((node) => sameName(node.name, check.name));
   const windowId = window.id;
-  const saved = (fs: FileSystem, nodeId: string, how: 'new' | 'update' | 'replace', nextId: number): Transition =>
-    done(
+  const saved = (fs: FileSystem, nodeId: string, how: 'new' | 'update' | 'replace', nextId: number): Step => {
+    const next = done(
       withApp({ ...state, fs, nextId }, window, markSaved(app, nodeId)),
       { type: 'file-saved', windowId, nodeId, folderId: dialog.folderId, kind: content.kind, how },
       { type: 'dialog-closed', windowId },
     );
+    return dialog.closing === true ? then(next, (current) => closeWindow(current, window)) : next;
+  };
   if (existing === undefined) {
     const nodeId = `n${state.nextId}`;
     const created = saveNewFile(state.fs, dialog.folderId, check.name, content, nodeId);
@@ -559,11 +621,54 @@ function confirmOpen(state: DesktopState, window: WindowState, app: DocumentApp,
   return then(closed, (current) => openFile(current, file.id));
 }
 
+/** "Save your note?" answered with yes: save over its file, or ask for a name, then close. */
+function saveThenClose(state: DesktopState, window: WindowState, app: NotepadState): Step {
+  const saved = overwriteFile(state.fs, app.fileId ?? '', documentContent(app));
+  if (!saved.ok) {
+    const asking = openDialog(state, window, app, 'save-as');
+    return {
+      ...asking,
+      state: replaceDialog(asking.state, window.id, (dialog) => ({ ...dialog, closing: true })),
+    };
+  }
+  const written = done(
+    withApp({ ...state, fs: saved.fs }, window, markSaved(app, saved.node.id)),
+    {
+      type: 'file-saved',
+      windowId: window.id,
+      nodeId: saved.node.id,
+      folderId: saved.node.parentId ?? HOME_ID,
+      kind: 'note',
+      how: 'update',
+    },
+    { type: 'dialog-closed', windowId: window.id },
+  );
+  return then(written, (current) => closeWindow(current, window));
+}
+
+/** The answers to "Save your note?". */
+function answerSaveQuestion(state: DesktopState, window: WindowState, app: AppState, action: DialogAction): Step {
+  if (app.kind !== 'notepad') return 'no-dialog';
+  const closed: DesktopEvent = { type: 'dialog-closed', windowId: window.id };
+  switch (action.type) {
+    case 'confirm':
+      return saveThenClose(state, window, app);
+    case 'discard':
+      return then(done(state, closed), (current) => closeWindow(current, window));
+    case 'cancel':
+      return done(withApp(state, window, { ...app, dialog: null }), closed);
+    default:
+      return 'no-dialog';
+  }
+}
+
 function dialogAction(state: DesktopState, window: WindowState, action: DialogAction): Step {
   const { app } = window;
   if (!isDocumentApp(app) || app.dialog === null) return 'no-dialog';
   const dialog = app.dialog;
   const windowId = window.id;
+  if (dialog.mode === 'save-changes') return answerSaveQuestion(state, window, app, action);
+  if (action.type === 'discard') return 'no-dialog';
   const update = (next: FileDialog, ...events: DesktopEvent[]): Transition =>
     done(withApp(state, window, { ...app, dialog: next }), ...events);
   const enter = (folderId: string): Step => {
@@ -674,23 +779,58 @@ function startRename(state: DesktopState, window: WindowState, explorer: FileExp
   );
 }
 
+/**
+ * Finishes a rename because the child picked something else: the name typed is kept, as real
+ * file managers keep it, and a name that cannot be used is dropped.
+ */
+function finishRename(state: DesktopState, window: WindowState, explorer: FileExplorerState): Transition {
+  const { rename } = explorer;
+  if (rename === null) return done(state);
+  const next = { ...explorer, rename: null };
+  const renamed = renameNode(state.fs, rename.nodeId, rename.field.text);
+  if (!renamed.ok) return done(withApp(state, window, next));
+  const { nodeId } = rename;
+  return done(
+    withApp({ ...state, fs: renamed.fs }, window, next),
+    renamed.from === renamed.node.name
+      ? { type: 'name-kept', nodeId }
+      : { type: 'node-renamed', nodeId, from: renamed.from, to: renamed.node.name },
+  );
+}
+
+/** Picks an item in the explorer's list, finishing any rename of another. */
+function selectItem(
+  state: DesktopState,
+  window: WindowState,
+  explorer: FileExplorerState,
+  nodeId: string | null,
+): Step {
+  if (nodeId !== null && getNode(state.fs, nodeId) === undefined) return 'not-found';
+  if (nodeId === explorer.selectedId) return done(state);
+  return then(finishRename(state, window, explorer), (current) => {
+    const now = findWindow(current, window.id);
+    if (now === undefined || now.app.kind !== 'file-explorer') return 'no-window';
+    return done(withApp(current, now, { ...now.app, selectedId: nodeId }), {
+      type: 'selection-changed',
+      windowId: window.id,
+      nodeId,
+    });
+  });
+}
+
 function explorerAction(state: DesktopState, window: WindowState, action: ExplorerAction): Step {
   const explorer = window.app;
   if (explorer.kind !== 'file-explorer') return 'wrong-app';
   const windowId = window.id;
   switch (action.type) {
     case 'open-node':
-      return explorerOpen(state, window, explorer, action.nodeId);
-    case 'select': {
-      if (action.nodeId !== null && getNode(state.fs, action.nodeId) === undefined) return 'not-found';
-      if (action.nodeId === explorer.selectedId) return done(state);
-      // Picking something else leaves a rename unfinished, as Escape does.
-      return done(withApp(state, window, { ...explorer, selectedId: action.nodeId, rename: null }), {
-        type: 'selection-changed',
-        windowId,
-        nodeId: action.nodeId,
+      return then(finishRename(state, window, explorer), (current) => {
+        const now = findWindow(current, windowId);
+        if (now === undefined || now.app.kind !== 'file-explorer') return 'no-window';
+        return explorerOpen(current, now, now.app, action.nodeId);
       });
-    }
+    case 'select':
+      return selectItem(state, window, explorer, action.nodeId);
     case 'move': {
       const moved = moveNode(state.fs, action.nodeId, action.toId);
       if (!moved.ok) return moved.problem;
@@ -924,7 +1064,7 @@ const TEXT_COMMANDS: Readonly<Partial<Record<CommandId, TextCommandOp>>> = {
 function runCommand(state: DesktopState, window: WindowState, command: CommandId, env: DesktopEnv): Step {
   const { app } = window;
   if (window.minimized || !appHasCommand(app.kind, command)) return 'command-disabled';
-  if (command === 'close') return closeWindow(state, window);
+  if (command === 'close') return requestClose(state, window, env);
   const field = activeField(app);
   const textOp = TEXT_COMMANDS[command];
   if (textOp !== undefined && field !== null) return textCommand(state, window, field, textOp, env);
@@ -982,7 +1122,7 @@ export function repairWindows(state: DesktopState): DesktopState {
 function handle(state: DesktopState, action: DesktopAction, env: DesktopEnv): Step {
   switch (action.type) {
     case 'open-app':
-      return openWindow(state, createApp(action.app, state), action.size, action.maximized);
+      return openApp(state, action.app, action.size, action.maximized);
     case 'open-file':
       return openFile(state, action.fileId, action.size, action.maximized);
     case 'open-folder':
@@ -1009,7 +1149,7 @@ function windowAction(state: DesktopState, action: WindowAction, env: DesktopEnv
   if (window === undefined) return 'no-window';
   switch (action.type) {
     case 'close-window':
-      return closeWindow(state, window);
+      return requestClose(state, window, env);
     case 'focus-window':
       return window.minimized ? 'minimized' : bringToFront(state, window);
     case 'move-window':

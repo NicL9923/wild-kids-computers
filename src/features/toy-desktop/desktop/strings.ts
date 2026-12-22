@@ -88,6 +88,8 @@ export const strings = defineStrings('toy-desktop', {
   cancel: { text: 'Cancel' },
   replace: { text: 'Replace' },
   replaceQuestion: { text: 'Something here has that name. Replace it?' },
+  saveQuestion: { text: 'Save your note?' },
+  dontSave: { text: "Don't save" },
   emptyFolder: { text: 'Nothing is in this folder yet.' },
 
   // Gentle words when something cannot happen.

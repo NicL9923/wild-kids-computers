@@ -447,3 +447,32 @@ describe('explorer commands and repairs', () => {
     expect(app?.kind === 'notepad' && app.dialog?.selectedId).toBe(pathId(state, 'Notes/Fox facts'));
   });
 });
+
+/** Types a new name for Toys, then picks Notes. */
+const clickAway = (name: string) => {
+  const state = start();
+  const toys = pathId(state, 'Toys');
+  const notes = pathId(state, 'Notes');
+  const { state: next } = act(
+    state,
+    ex({ type: 'select', nodeId: toys }),
+    run('rename'),
+    ...typeInto('rename', name),
+    ex({ type: 'select', nodeId: notes }),
+  );
+  return { next, toys, notes };
+};
+
+describe('clicking away from a rename', () => {
+  it('keeps a valid name and picks what was clicked', () => {
+    const { next, toys, notes } = clickAway('Blocks');
+    expect(getNode(next.fs, toys)?.name).toBe('Blocks');
+    expect(explorer(next)).toMatchObject({ rename: null, selectedId: notes });
+  });
+
+  it('drops a name already taken', () => {
+    const { next, toys } = clickAway('Notes');
+    expect(getNode(next.fs, toys)?.name).toBe('Toys');
+    expect(explorer(next).rename).toBeNull();
+  });
+});

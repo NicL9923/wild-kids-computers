@@ -187,6 +187,9 @@ export function ToyDesktop({ desktop, kit, band, parts: partsIn, highlight = nul
         const focused = events.findLast((event) => event.type === 'window-focused');
         // A save or open dialog that opened takes the keyboard, from a menu or a shortcut alike.
         const openedDialog = events.find((event) => event.type === 'dialog-opened');
+        if (openedDialog?.type === 'dialog-opened' && openedDialog.mode === 'save-changes') {
+          void kit.speak(strings.saveQuestion);
+        }
         // A save or open dialog that closed hands the keyboard back to its window.
         const closedDialog = events.find((event) => event.type === 'dialog-closed');
         if (openedDialog !== undefined && openedDialog.type === 'dialog-opened') {
