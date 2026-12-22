@@ -23,6 +23,7 @@ import { MenuBar } from './MenuBar.tsx';
 import { withDefaults, type DesktopParts, type HighlightTarget } from './parts.ts';
 import { strings } from './strings.ts';
 import { TaskStrip } from './TaskStrip.tsx';
+import { useDoubleClickGuard } from './useDoubleClickGuard.ts';
 import { ToyKeys } from './ToyKeys.tsx';
 import './toyDesktop.css';
 import type { DesktopHandle } from './useDesktop.ts';
@@ -246,13 +247,6 @@ export function ToyDesktop({ desktop, kit, band, parts: partsIn, highlight = nul
   const open = useCallback(
     (action: OpenAction) => {
       const now = desktop.current();
-      // When every window fills the screen, a second window of an app would hide the first
-      // exactly, and closing one would show another just like it. The open one comes forward.
-      const shown =
-        parts.openMaximized && action.type === 'open-app'
-          ? now.windows.findLast((window) => window.app.kind === action.app)
-          : undefined;
-      if (shown !== undefined) return dispatch({ type: 'activate-window', windowId: shown.id });
       const app =
         action.type === 'open-app'
           ? action.app
@@ -262,9 +256,12 @@ export function ToyDesktop({ desktop, kit, band, parts: partsIn, highlight = nul
       const targetPx = screen.current === null ? Number.NaN : measureTarget(screen.current);
       const size =
         app === null || !(targetPx > 0) ? undefined : comfortableSize(app, targetPx, fitDesktop(spaceRef.current));
+      // When every window fills the screen, a second window of an app would hide the first
+      // exactly, and closing one would show another just like it. The open one comes forward.
+      const full = parts.openMaximized && action.type === 'open-app' ? { reuse: true } : {};
       // One dispatch: a window that opens maximized is one action for a lesson, never an open
       // followed by a maximize the child did not ask for.
-      return dispatch({ ...action, size, maximized: parts.openMaximized });
+      return dispatch({ ...action, ...full, size, maximized: parts.openMaximized });
     },
     [desktop, dispatch, parts.openMaximized],
   );
@@ -334,6 +331,8 @@ export function ToyDesktop({ desktop, kit, band, parts: partsIn, highlight = nul
     return kit.scope.listen(element, 'keydown', (event: KeyboardEvent) => keys.current(event));
   }, [kit.scope]);
 
+  const doubleClickGuard = useDoubleClickGuard();
+
   const showMenuBar = parts.menuBar || parts.systemSound;
   const layers = new Map(state.windows.map((window, index) => [window.id, index + 1]));
   return (
@@ -344,6 +343,7 @@ export function ToyDesktop({ desktop, kit, band, parts: partsIn, highlight = nul
           aria-label={t(strings.screen)}
           data-wallpaper={state.settings.wallpaper}
           ref={screen}
+          {...doubleClickGuard}
         >
           {showMenuBar && <MenuBar />}
           <div className='td-viewport' ref={viewport}>

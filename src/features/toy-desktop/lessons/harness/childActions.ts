@@ -74,33 +74,32 @@ function clickable(state: DesktopState, window: WindowState): boolean {
   return false;
 }
 
-/** An app icon or launcher entry. With maximized windows, an app already open comes forward. */
-function openApp(state: DesktopState, app: AppKind, maximized: boolean): DesktopAction {
-  const shown = maximized ? state.windows.findLast((window) => window.app.kind === app) : undefined;
-  return shown === undefined ? { type: 'open-app', app, maximized } : { type: 'activate-window', windowId: shown.id };
+/** A launcher entry. With maximized windows, an app already open comes forward. */
+function launchEntry(app: AppKind, maximized: boolean): DesktopAction {
+  return { type: 'open-app', app, maximized, reuse: maximized };
 }
 
 function iconActions(state: DesktopState, screen: Screen): DesktopAction[] {
   const maximized = screen.parts.openMaximized;
   return screen.parts.icons.flatMap((spec): DesktopAction[] => {
-    if ('trash' in spec) return [{ type: 'open-folder', folderId: TRASH_ID, maximized }];
+    if ('trash' in spec) return [{ type: 'open-folder', folderId: TRASH_ID, maximized, reuse: true }];
     if ('app' in spec) {
       const target = spec.file === undefined ? undefined : nodeAtPath(state.fs, spec.file);
       if (target !== undefined && target.kind !== 'folder')
         return [{ type: 'open-file', fileId: target.id, maximized }];
-      return [openApp(state, spec.app, maximized)];
+      return [{ type: 'open-app', app: spec.app, maximized, reuse: true }];
     }
     const node = nodeAtPath(state.fs, spec.file);
     if (node === undefined) return [];
     return node.kind === 'folder'
-      ? [{ type: 'open-folder', folderId: node.id, maximized }]
+      ? [{ type: 'open-folder', folderId: node.id, maximized, reuse: true }]
       : [{ type: 'open-file', fileId: node.id, maximized }];
   });
 }
 
 function taskStripActions(state: DesktopState, screen: Screen): DesktopAction[] {
   if (!screen.parts.taskStrip) return [];
-  const launch = screen.parts.launcher.map((app) => openApp(state, app, screen.parts.openMaximized));
+  const launch = screen.parts.launcher.map((app) => launchEntry(app, screen.parts.openMaximized));
   const tasks = state.windows.map((window): DesktopAction =>
     window.id === state.focusedWindowId && !window.minimized
       ? { type: 'minimize-window', windowId: window.id }
@@ -333,6 +332,16 @@ function opensApp(action: DesktopAction): AppKind | null {
   return null;
 }
 
+/** True for an open action that only brings an open window forward. */
+function bringsForward(state: DesktopState, action: DesktopAction): boolean {
+  if (action.type === 'open-app') return action.reuse === true;
+  return (
+    action.type === 'open-folder' &&
+    action.reuse === true &&
+    state.windows.some((window) => window.app.kind === 'file-explorer' && window.app.folderId === action.folderId)
+  );
+}
+
 /**
  * Every action a child can take on this screen now. A search never opens a second window of an
  * app that already has one: the first one does anything the second could.
@@ -348,7 +357,7 @@ export function childActions(
   const open = new Set(state.windows.map((window) => window.app.kind));
   return all.filter((action) => {
     const app = opensApp(action);
-    if (app !== null) return !open.has(app);
+    if (app !== null) return !open.has(app) || bringsForward(state, action);
     return !(action.type === 'command' && action.command === 'new');
   });
 }

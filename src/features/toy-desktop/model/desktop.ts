@@ -133,11 +133,15 @@ export type DesktopAction =
    * the screen; it is clamped to the desktop. With `maximized`, the new window opens filling the
    * desktop, in the same transition, so a lesson sees one action and not an open and a maximize.
    */
-  | { type: 'open-app'; app: AppKind; size?: Size; maximized?: boolean }
+  /**
+   * With `reuse`, a window that already shows the app, or the folder, comes forward in place of a
+   * new one, as a desktop icon does.
+   */
+  | { type: 'open-app'; app: AppKind; size?: Size; maximized?: boolean; reuse?: boolean }
   /** Opens a file in its app, or brings forward the window that already shows it. `size` and `maximized` as for open-app. */
   | { type: 'open-file'; fileId: string; size?: Size; maximized?: boolean }
   /** Opens a folder or the trash in a new file explorer. `size` and `maximized` as for open-app. */
-  | { type: 'open-folder'; folderId: string; size?: Size; maximized?: boolean }
+  | { type: 'open-folder'; folderId: string; size?: Size; maximized?: boolean; reuse?: boolean }
   | { type: 'close-window'; windowId: string }
   /** A click on a window that is not minimized. */
   | { type: 'focus-window'; windowId: string }
@@ -1121,12 +1125,21 @@ export function repairWindows(state: DesktopState): DesktopState {
 
 function handle(state: DesktopState, action: DesktopAction, env: DesktopEnv): Step {
   switch (action.type) {
-    case 'open-app':
-      return openApp(state, action.app, action.size, action.maximized);
+    case 'open-app': {
+      const shown = action.reuse === true ? state.windows.findLast((each) => each.app.kind === action.app) : undefined;
+      return shown === undefined ? openApp(state, action.app, action.size, action.maximized) : activate(state, shown);
+    }
     case 'open-file':
       return openFile(state, action.fileId, action.size, action.maximized);
-    case 'open-folder':
-      return openFolder(state, action.folderId, action.size, action.maximized);
+    case 'open-folder': {
+      const shown =
+        action.reuse === true
+          ? state.windows.findLast((each) => each.app.kind === 'file-explorer' && each.app.folderId === action.folderId)
+          : undefined;
+      return shown === undefined
+        ? openFolder(state, action.folderId, action.size, action.maximized)
+        : activate(state, shown);
+    }
     case 'focus-next-window': {
       const back = state.windows[0];
       return back === undefined ? done(state) : activate(state, back);

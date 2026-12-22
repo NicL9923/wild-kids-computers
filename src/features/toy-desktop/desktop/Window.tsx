@@ -166,6 +166,7 @@ export function DesktopWindow({ window, layer, focused, area }: DesktopWindowPro
                 type='button'
                 className='td-window-control'
                 data-window-control={kind}
+                data-once
                 data-highlight={isHighlighted(highlight, { kind: 'window-control', windowId, control: kind })}
                 aria-label={t(label)}
                 {...sayName(label)}

@@ -86,6 +86,7 @@ export function FileExplorerApp({ windowId, app }: { readonly windowId: string; 
             type='button'
             className='td-tool td-tool-text'
             data-explorer-command={command}
+            data-once
             data-highlight={isHighlighted(highlight, { kind: 'command', command })}
             disabled={!isCommandEnabled(state, windowId, command, toyClipboard)}
             {...sayName(COMMAND_NAMES[command])}
@@ -151,6 +152,7 @@ export function FileExplorerApp({ windowId, app }: { readonly windowId: string; 
                     type='button'
                     className='td-item-select'
                     data-item-select={node.id}
+                    data-once
                     aria-pressed={selected}
                     aria-labelledby={`${windowId}-${node.id}-name ${windowId}-${node.id}-kind`}
                     onClick={unlessPlacing(() => send({ type: 'select', nodeId: selected ? null : node.id }))}

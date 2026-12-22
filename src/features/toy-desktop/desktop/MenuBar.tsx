@@ -166,6 +166,7 @@ export function MenuBar() {
               type='button'
               className='td-menu-button'
               data-menu={menu.id}
+              data-once
               data-highlight={isHighlighted(highlight, { kind: 'menu', menu: menu.id })}
               aria-haspopup='menu'
               aria-expanded={open === menu.id}

@@ -112,6 +112,7 @@ export function FileDialogView({ window, layer }: { readonly window: WindowState
         <button
           type='button'
           className='td-tool'
+          data-once
           aria-label={t(strings.goUp)}
           disabled={dialog.folderId === HOME_ID}
           {...sayName(strings.goUp)}

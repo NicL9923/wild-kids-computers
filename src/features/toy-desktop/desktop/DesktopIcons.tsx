@@ -18,7 +18,7 @@ export function DesktopIcons() {
   const { iconSize, showNames } = state.settings;
 
   function openFolder(folderId: string): void {
-    open({ type: 'open-folder', folderId });
+    open({ type: 'open-folder', folderId, reuse: true });
   }
 
   return (
@@ -32,6 +32,7 @@ export function DesktopIcons() {
               type='button'
               className='td-icon'
               data-desktop-icon={icon.key}
+              data-once
               data-highlight={isHighlighted(highlight, { kind: 'icon', index })}
               aria-label={icon.name}
               {...(icon.handle === null ? {} : sayName(icon.handle))}
@@ -68,7 +69,7 @@ export function DesktopIcons() {
         run: () =>
           open(
             target === undefined || target.kind === 'folder'
-              ? { type: 'open-app', app: spec.app }
+              ? { type: 'open-app', app: spec.app, reuse: true }
               : { type: 'open-file', fileId: target.id },
           ),
       };
