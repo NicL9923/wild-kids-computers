@@ -103,6 +103,10 @@ private struct GuideWebView: UIViewRepresentable {
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
+        #if DEBUG
+        // Web Inspector attaches only when asked. A release build stays closed.
+        webView.isInspectable = true
+        #endif
         webView.allowsLinkPreview = false
         webView.allowsBackForwardNavigationGestures = false
         webView.isMultipleTouchEnabled = true
