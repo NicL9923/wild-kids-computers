@@ -33,6 +33,11 @@ export interface CalculatorState {
   kind: 'calculator';
   /** The number on the display, such as "0", "12.5", or "-3". */
   display: string;
+  /**
+   * The full number behind a result the display shows rounded, so 2 ÷ 3 × 3 is 2. Null while the
+   * display is what was typed or pasted.
+   */
+  exact: number | null;
   /** An operation waiting for its second number, with the number on its left. */
   pending: { operator: Operator; left: number } | null;
   /** True when the next digit starts a new number instead of adding to the display. */
@@ -43,7 +48,7 @@ export interface CalculatorState {
 }
 
 export function createCalculator(): CalculatorState {
-  return { kind: 'calculator', display: '0', pending: null, fresh: true, repeat: null, problem: null };
+  return { kind: 'calculator', display: '0', exact: null, pending: null, fresh: true, repeat: null, problem: null };
 }
 
 function digitCount(display: string): number {
@@ -82,23 +87,30 @@ export function formatNumber(value: number): string | null {
   return value < 0 && trimmed !== '0' ? `-${trimmed}` : trimmed;
 }
 
+/** The number the display stands for. */
+function valueOf(state: CalculatorState): number {
+  return state.exact ?? Number(state.display);
+}
+
 /** Shows a result and gets ready for a new number, or shows a problem and starts over. */
 function showResult(state: CalculatorState, result: number | CalculatorProblem): CalculatorState {
   if (typeof result === 'string') return { ...createCalculator(), problem: result };
-  const display = formatNumber(result);
+  // Fifteen digits keep five past the display and drop binary noise, so 0.1 + 0.2 − 0.3 is 0.
+  const exact = Number(result.toPrecision(15));
+  const display = formatNumber(exact);
   if (display === null) return { ...createCalculator(), problem: 'too-big' };
-  return { ...state, display, fresh: true };
+  return { ...state, display, exact, fresh: true };
 }
 
 function typeDigit(state: CalculatorState, digit: number): CalculatorState {
   const text = String(digit);
-  if (state.fresh) return { ...state, display: text, fresh: false };
+  if (state.fresh) return { ...state, display: text, exact: null, fresh: false };
   if (digitCount(state.display) >= CALCULATOR_MAX_DIGITS) return state;
   return { ...state, display: state.display === '0' ? text : state.display + text };
 }
 
 function typePoint(state: CalculatorState): CalculatorState {
-  if (state.fresh) return { ...state, display: '0.', fresh: false };
+  if (state.fresh) return { ...state, display: '0.', exact: null, fresh: false };
   if (state.display.includes('.') || digitCount(state.display) >= CALCULATOR_MAX_DIGITS) return state;
   return { ...state, display: `${state.display}.` };
 }
@@ -107,21 +119,20 @@ function chooseOperator(state: CalculatorState, operator: Operator): CalculatorS
   const { pending } = state;
   // Pressing a second operator before a new number changes the operation.
   if (pending !== null && state.fresh) return { ...state, pending: { ...pending, operator } };
-  const shown =
-    pending === null ? state : showResult(state, compute(pending.left, pending.operator, Number(state.display)));
+  const shown = pending === null ? state : showResult(state, compute(pending.left, pending.operator, valueOf(state)));
   if (shown.problem !== null) return shown;
-  return { ...shown, pending: { operator, left: Number(shown.display) }, fresh: true, repeat: null };
+  return { ...shown, pending: { operator, left: valueOf(shown) }, fresh: true, repeat: null };
 }
 
 function equals(state: CalculatorState): CalculatorState {
   const { pending, repeat } = state;
   if (pending !== null) {
-    const operand = Number(state.display);
+    const operand = valueOf(state);
     const shown = showResult(state, compute(pending.left, pending.operator, operand));
     if (shown.problem !== null) return shown;
     return { ...shown, pending: null, repeat: { operator: pending.operator, operand } };
   }
-  if (repeat !== null) return showResult(state, compute(Number(state.display), repeat.operator, repeat.operand));
+  if (repeat !== null) return showResult(state, compute(valueOf(state), repeat.operator, repeat.operand));
   return { ...state, fresh: true };
 }
 
@@ -162,7 +173,7 @@ export function pasteNumber(state: CalculatorState, text: string): CalculatorSta
   const display = formatNumber(Number(trimmed));
   if (display === null) return null;
   const base = state.problem === null ? state : createCalculator();
-  return { ...base, display, fresh: false };
+  return { ...base, display, exact: null, fresh: false };
 }
 
 /** The text copy takes from the display, or null while a problem shows. */

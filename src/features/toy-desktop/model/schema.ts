@@ -140,6 +140,8 @@ const calculatorSchema = z.object({
     .string()
     .regex(/^-?\d+(\.\d*)?$/)
     .refine((display) => display.replace(/\D/g, '').length <= CALCULATOR_MAX_DIGITS, 'too many digits'),
+  // Desktops saved before results kept their full number have none.
+  exact: z.number().finite().nullable().default(null),
   pending: z.object({ operator: z.enum(OPERATORS), left: z.number().finite() }).nullable(),
   fresh: z.boolean(),
   repeat: z.object({ operator: z.enum(OPERATORS), operand: z.number().finite() }).nullable(),
