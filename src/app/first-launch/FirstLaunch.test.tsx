@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { describeDevice } from '../../core/platform/device.ts';
 import { appDocument, MAX_PROFILE_NAME_LENGTH, profilesDocument } from '../../core/storage/schemas.ts';
+import { strings as platformStrings } from '../../platform/strings.ts';
 import { strings as homeStrings } from '../home/strings.ts';
 import { strings as profileStrings } from '../profiles/strings.ts';
 import { json, renderShell } from '../testing/shellHarness.tsx';
@@ -15,6 +17,10 @@ const heading = (text: string) => screen.findByRole('heading', { level: 1, name:
 function savedJson(harness: Awaited<ReturnType<typeof renderShell>>, name: 'app' | 'profiles'): unknown {
   return JSON.parse(harness.fake.documents.get(name) ?? 'null');
 }
+
+const FOX = { id: 'fox-kid', avatarId: 'fox', colorId: 'sky', band: 'band-3-5' } as const;
+/** A first launch closed after the profile was saved: it comes back at the sound check. */
+const resumed = () => ({ app: json(appDocument.defaults()), profiles: json({ version: 1, profiles: [FOX] }) });
 
 describe('first launch', () => {
   it('walks a new install from an animal to the home map, speaking each step, and saves the choices', async () => {
@@ -45,7 +51,13 @@ describe('first launch', () => {
     // One way forward, which works whether or not the computer made a sound. The replay control
     // has a picture and no text.
     const labelled = screen.getAllByRole('button').flatMap((button) => button.textContent || []);
-    expect(labelled).toEqual([strings.playSound.text, strings.heardNo.text, strings.back.text, strings.next.text]);
+    expect(labelled).toEqual([
+      strings.playSound.text,
+      strings.heardYes.text,
+      strings.heardNo.text,
+      strings.back.text,
+      strings.next.text,
+    ]);
     next();
 
     await heading(strings.kioskHeading.text);
@@ -78,6 +90,50 @@ describe('first launch', () => {
     expect(strings.nameLabel.kind).toBe('silent');
     expect(strings.nameHint.kind).toBe('silent');
     expect(strings.kioskLabel.kind).toBe('silent');
+  });
+
+  it('goes on to the last step when the grown-up answers yes', async () => {
+    await renderShell('/', { documents: resumed() });
+    await heading(strings.soundHeading.text);
+    expect(screen.queryByRole('button', { name: strings.heardYes.text })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: strings.playSound.text }));
+    fireEvent.click(screen.getByRole('button', { name: strings.heardYes.text }));
+    await heading(strings.kioskHeading.text);
+  });
+
+  it('ends a computer setup in plain words and points to the padlock', async () => {
+    const harness = await renderShell('/', { documents: resumed() });
+    await heading(strings.soundHeading.text);
+    next();
+    await heading(strings.kioskHeading.text);
+    for (const line of [strings.kioskAbout, strings.kioskLimit, strings.padlockAbout, strings.pinAdvice]) {
+      expect(screen.getByText(line.text)).toBeTruthy();
+    }
+    // The child hears what the lock does and where the grown-ups' way in is.
+    expect(harness.spoken()).toEqual(
+      expect.arrayContaining([strings.kioskHeading.id, strings.kioskAbout.id, strings.padlockAbout.id]),
+    );
+    expect(document.body.textContent).not.toMatch(/kiosk|best effort/i);
+  });
+
+  it('describes Guided Access on an iPhone or iPad, step by step, and points to the padlock', async () => {
+    const ios = describeDevice({
+      host: 'ios',
+      touchPrimary: true,
+      anyFinePointer: false,
+      screenShortSide: 820,
+      typedOnKeys: false,
+    });
+    const harness = await renderShell('/', { documents: resumed(), traits: ios });
+    await heading(strings.soundHeading.text);
+    next();
+    await heading(platformStrings.guidedHeading.text);
+    expect(screen.getByText(platformStrings.guidedSteps.text)).toBeTruthy();
+    expect(screen.getByText(strings.padlockAbout.text)).toBeTruthy();
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(harness.spoken()).toEqual(
+      expect.arrayContaining([platformStrings.guidedAbout.id, strings.padlockAbout.id]),
+    );
   });
 
   it('changes the saved profile instead of adding another when the adult goes back after the band', async () => {
@@ -121,17 +177,14 @@ describe('first launch', () => {
   });
 
   it('resumes at the sound check with the saved profile when the app closed midway', async () => {
-    const fox = { id: 'fox-kid', avatarId: 'fox', colorId: 'sky', band: 'band-3-5' } as const;
-    const harness = await renderShell('/', {
-      documents: { app: json(appDocument.defaults()), profiles: json({ version: 1, profiles: [fox] }) },
-    });
+    const harness = await renderShell('/', { documents: resumed() });
     await heading(strings.soundHeading.text);
     expect(screen.queryByRole('button', { name: strings.back.text })).toBeNull();
     next();
     await heading(strings.kioskHeading.text);
     fireEvent.click(screen.getByRole('button', { name: strings.finish.text }));
     await screen.findByRole('navigation', { name: homeStrings.title.text });
-    expect(profilesDocument.schema.parse(savedJson(harness, 'profiles')).profiles).toEqual([fox]);
+    expect(profilesDocument.schema.parse(savedJson(harness, 'profiles')).profiles).toEqual([FOX]);
     expect(harness.windowCalls).not.toContain('kiosk true');
   });
 

@@ -37,11 +37,15 @@ const INSTRUCTION: Record<FirstLaunchStep, readonly SpokenHandle[]> = {
   color: [strings.colorHeading],
   band: [strings.bandHeading, strings.bandIntro],
   sound: [strings.soundHeading],
-  kiosk: [strings.kioskHeading, strings.kioskAbout],
+  kiosk: [strings.kioskHeading, strings.kioskAbout, strings.padlockAbout],
 };
 
 /** The last step on a device with no kiosk lock, such as an iPad: how to use Guided Access. */
-const GUIDED_ACCESS: readonly SpokenHandle[] = [platformStrings.guidedHeading, platformStrings.guidedAbout];
+const GUIDED_ACCESS: readonly SpokenHandle[] = [
+  platformStrings.guidedHeading,
+  platformStrings.guidedAbout,
+  strings.padlockAbout,
+];
 
 const MISSING: Record<'animal' | 'color' | 'band', SpokenHandle> = {
   animal: strings.pickAnimalFirst,
@@ -60,8 +64,9 @@ type StepStatus =
 
 /**
  * First launch, for a parent and child together: an animal and a color, an optional name, the
- * age band, a sound check, and kiosk lock. Every step is spoken and has a replay control. The
- * start screen leaves this flow on its own once `firstLaunchDone` is saved.
+ * age band, a sound check, and keeping the child in the app. Every step is spoken and has a replay
+ * control, and the last one shows the grown-ups' way back in. The start screen leaves this flow on
+ * its own once `firstLaunchDone` is saved.
  */
 export default function FirstLaunch() {
   const audio = useAudio();
@@ -229,6 +234,9 @@ export default function FirstLaunch() {
               <fieldset className='wk-setup-question'>
                 <legend className='wk-setup-question-text'>{t(strings.heardQuestion)}</legend>
                 <div className='wk-setup-actions'>
+                  <Button disabled={busy} onClick={() => void next()}>
+                    {t(strings.heardYes)}
+                  </Button>
                   <Button
                     onClick={() => {
                       setHearing('not-heard');
@@ -244,16 +252,31 @@ export default function FirstLaunch() {
           </div>
         )}
 
-        {step === 'kiosk' && !platform.kioskLock && <p className='wk-setup-intro'>{t(platformStrings.guidedAbout)}</p>}
-
-        {step === 'kiosk' && platform.kioskLock && (
+        {step === 'kiosk' && (
           <div className='wk-setup-stack wk-setup-kiosk'>
-            <Switch
-              label={t(strings.kioskLabel)}
-              description={t(strings.kioskAbout)}
-              checked={kiosk}
-              onCheckedChange={setKiosk}
-            />
+            {platform.kioskLock ? (
+              <>
+                <Switch
+                  label={t(strings.kioskLabel)}
+                  description={t(strings.kioskAbout)}
+                  checked={kiosk}
+                  onCheckedChange={setKiosk}
+                />
+                <p className='wk-setup-detail'>{t(strings.kioskLimit)}</p>
+              </>
+            ) : (
+              <>
+                <p className='wk-setup-intro'>{t(platformStrings.guidedAbout)}</p>
+                <p className='wk-setup-detail'>{t(platformStrings.guidedSteps)}</p>
+              </>
+            )}
+            <div className='wk-setup-grown-ups'>
+              <InterfaceIcon name='parent-corner' />
+              <div>
+                <p className='wk-setup-hint'>{t(strings.padlockAbout)}</p>
+                <p className='wk-setup-detail'>{t(strings.pinAdvice)}</p>
+              </div>
+            </div>
           </div>
         )}
       </main>

@@ -24,7 +24,7 @@ export const strings = defineStrings('parent-gate', {
   continue: { text: 'Continue', silent: 'parent' },
   forgotPin: { text: 'Forgot the PIN?', silent: 'parent' },
   forgotPinSteps: {
-    text: 'Close the app. If kiosk lock keeps it open, use Task Manager on Windows, Force Quit (Option, Command, Esc) on a Mac, or the system monitor on Linux. Then delete the file app.json in the folder below. Profiles, settings, and pictures stay. The app opens with the word gate and asks about sound and kiosk lock again.',
+    text: 'Close the app. If it will not close, use Task Manager on Windows, Force Quit (Option, Command, Esc) on a Mac, or the system monitor on Linux. Then delete the file app.json in the folder below. Profiles, settings, and pictures stay. The app opens with the word gate and asks about sound and closing again.',
     silent: 'parent',
   },
   'folder-linux': { text: '~/.config/Wild Kids - Computers/data', silent: 'parent' },

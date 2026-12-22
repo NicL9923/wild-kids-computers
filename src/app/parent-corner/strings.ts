@@ -112,12 +112,12 @@ export const strings = defineStrings('parent-corner', {
   },
 
   wholeApp: { text: 'Whole app', silent: 'parent' },
-  kiosk: { text: 'Kiosk lock', silent: 'parent' },
+  kiosk: { text: 'Ask a grown-up before closing', silent: 'parent' },
   kioskAbout: {
-    text: 'Keeps the app on the whole screen and asks a grown-up before it closes. It is best effort: the computer can still use its own shortcuts.',
+    text: "Keeps the app on the whole screen and asks a grown-up before it closes. The computer's own shortcuts can still leave the app.",
     silent: 'parent',
   },
-  kioskProblem: { text: 'Kiosk lock could not be changed on this computer.', silent: 'parent' },
+  kioskProblem: { text: 'That could not be changed on this computer.', silent: 'parent' },
   pin: { text: 'Parent PIN', silent: 'parent' },
   pinOff: { text: 'The gate asks for three numbers written as words.', silent: 'parent' },
   pinOn: { text: 'The gate asks for your PIN.', silent: 'parent' },
