@@ -18,6 +18,25 @@ html[data-device='phone'] .flowers-stage[data-crowded='true'] .el-choices {
   --el-size: max(var(--wk-target-min), var(--wk-target-large) * 0.85);
 }
 
+/*
+ * A phone with the words shown is too short for a bed wide enough for twenty flowers above the
+ * numbers, so the numbers stand in a column beside it.
+ */
+:root[data-captions][data-device='phone'] .flowers-stage[data-crowded='true'] {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr) auto;
+  align-items: center;
+
+  .flowers-bed-area {
+    height: 100%;
+  }
+
+  .el-choices {
+    --el-size: var(--wk-target-min);
+    flex-direction: column;
+    gap: var(--wk-space-item);
+  }
+}
+
 .flowers-bed-area {
   display: grid;
   place-items: center;

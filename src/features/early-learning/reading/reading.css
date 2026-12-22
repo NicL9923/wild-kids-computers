@@ -348,6 +348,16 @@
     flex-wrap: nowrap;
   }
 
+  /* A phone with the words shown closes the gaps, so the picture stays whole above the places. */
+  :root[data-captions][data-device='phone'] .rd-stage:has(.rd-prompt-stack) {
+    gap: var(--wk-space-item);
+    padding-bottom: var(--wk-space-item);
+
+    .rd-prompt-stack {
+      gap: var(--wk-space-item);
+    }
+  }
+
   /* What an explanation writes out, beside the button that asks. */
   .rd-explain {
     padding-inline: var(--wk-space-container);

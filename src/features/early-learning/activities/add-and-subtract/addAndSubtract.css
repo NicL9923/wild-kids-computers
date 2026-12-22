@@ -2,7 +2,7 @@
  * One card of things, or two with a plus between them. Each thing is a square cell sized so the
  * cards fill the board: --col-total cells across all cards, --cols in each, and --rows rows. A cell
  * is never larger than a big button, so one or two things do not swell to fill the screen. A board
- * taller than it is wide, as in a narrow split on an iPad, puts one card above the other, in rows
+ * not much wider than it is tall, as in a split on an iPad, puts one card above the other, in rows
  * of five. A thing taken away fades and is struck through, so it is not color alone.
  */
 
@@ -22,8 +22,8 @@
   font-size: calc(var(--wk-target-min) * 1.4);
 }
 
-/* Where the things join a sentence on its own, a phone closes the space around them. */
-.add-board[data-show='sentence'] {
+/* Where a number sentence shares the board with the things, a phone closes the space around them. */
+.add-board:not([data-show='things']) {
   gap: max(var(--wk-space-unit), var(--wk-space-container) - var(--wk-phone-floor, 0px));
 }
 
@@ -58,11 +58,11 @@
   background: var(--wk-color-surface-sunken);
 }
 
-.add-board[data-show='sentence'] .add-card {
+.add-board:not([data-show='things']) .add-card {
   padding: max(var(--wk-space-unit), var(--add-cell) * 0.4 - var(--wk-phone-floor, 0px));
 }
 
-@container (max-aspect-ratio: 1) {
+@container (max-aspect-ratio: 5 / 4) {
   .add-cards,
   .add-card-slot {
     flex-direction: column;

@@ -24,7 +24,8 @@ function trayColumns(count: number): number {
 
 /** Tray columns where the stage is too short for six rows of pieces large enough to touch. */
 function shortColumns(count: number): number {
-  return count > 20 ? 5 : trayColumns(count);
+  if (count > 20) return 5;
+  return count > 15 ? 4 : trayColumns(count);
 }
 
 /**

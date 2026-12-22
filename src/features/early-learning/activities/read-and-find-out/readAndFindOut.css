@@ -14,10 +14,14 @@
   gap: var(--wk-space-item);
   padding-bottom: var(--wk-space-container);
   overflow: auto;
-  container-type: size;
   /* A phone shows the page smaller, so the story keeps at least 11 points on the glass. */
   font-size: max(var(--wk-text-body), var(--wk-phone-floor, 0px) * 0.28);
   line-height: var(--wk-line-height);
+}
+
+/* The container is around the stage, so the rules for a short one can change the stage itself. */
+.wk-activity-stage:has(.rf-stage) {
+  container-type: size;
 }
 
 .rf-story {
