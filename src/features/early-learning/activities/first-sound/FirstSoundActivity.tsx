@@ -22,6 +22,8 @@ export default function FirstSoundActivity({ level, kit }: ActivityProps<FirstSo
     answer: level.answer,
     onRight: [letterSound(level.answer), word],
     onWrong: (letter) => [letterName(letter)],
+    // The sound, then the word that starts with it, written with that letter pointed out.
+    explain: [[letterSound(level.answer)], [word]],
   });
 
   return (
@@ -36,6 +38,14 @@ export default function FirstSoundActivity({ level, kit }: ActivityProps<FirstSo
         >
           <Emoji id={level.word} decorative />
         </button>
+        {round.explaining !== null && (
+          <span className='rd-shown rd-explain' data-explain>
+            <span>
+              <span data-lit='true'>{t(word).slice(0, 1)}</span>
+              {t(word).slice(1)}
+            </span>
+          </span>
+        )}
       </div>
       <ChoiceRow
         items={level.choices.map((letter) => ({ key: letter, content: letter, say: [letterName(letter)] }))}

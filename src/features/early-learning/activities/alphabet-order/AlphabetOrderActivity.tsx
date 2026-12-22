@@ -43,19 +43,21 @@ function NextLetter({
     answer,
     onRight: [...names, letterName(answer)],
     onWrong: (letter) => [letterName(letter)],
+    // Says the run through to the missing letter.
+    explain: [...names, letterName(answer)].map((handle) => [handle]),
   });
 
   return (
     <div className='rd-stage' data-mode='next'>
       <div className='rd-prompt'>
         <ol className='rd-slots rd-sequence' aria-label={t(strings.sequence)}>
-          {run.map((letter) => (
-            <li key={letter} className='rd-shown' data-shown={letter}>
+          {run.map((letter, index) => (
+            <li key={letter} className='rd-shown' data-shown={letter} data-lit={round.explaining === index}>
               {letter}
             </li>
           ))}
-          <li className='rd-slot' data-filled={round.answered} data-gap>
-            {round.answered ? answer : null}
+          <li className='rd-slot' data-filled={round.answered} data-gap data-lit={round.explaining === run.length}>
+            {round.answered || round.explaining === run.length ? answer : null}
           </li>
         </ol>
       </div>

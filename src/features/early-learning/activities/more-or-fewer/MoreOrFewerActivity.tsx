@@ -1,3 +1,4 @@
+import '../../choice/choice.css';
 import { useEffect, type CSSProperties } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import type { SpokenHandle } from '../../../../core/strings/defineStrings.ts';
@@ -28,6 +29,8 @@ export default function MoreOrFewerActivity({ level, kit }: ActivityProps<MoreLe
     choices: level.groups.length,
     answer: level.answer,
     onRight: [numberHandle(answer?.count ?? 0), feedback.thatsIt],
+    // Each group's number in turn, so the child hears which is more.
+    explain: level.groups.map((group) => [numberHandle(group.count)]),
   });
   const largest = Math.max(...level.groups.map((group) => group.count));
   // A scattered card is nearly square, like its board; rows keep the shape of five across.
@@ -47,13 +50,14 @@ export default function MoreOrFewerActivity({ level, kit }: ActivityProps<MoreLe
   return (
     <div className='math-stage'>
       <fieldset className='math-groups' aria-label={t(math.groups)} style={shape} data-ask={level.ask}>
-        {level.groups.map((group) => {
+        {level.groups.map((group, index) => {
           return (
             <button
               key={group.id}
               type='button'
               className='math-group'
               data-group={group.id}
+              data-lit={round.explaining === index}
               {...round.button(group.id)}
             >
               <ObjectGroup kind={level.kind} count={group.count} spots={group.spots ?? undefined} size={level.size} />

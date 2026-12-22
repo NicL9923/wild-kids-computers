@@ -8,15 +8,17 @@ import { nextDifficulty, type DifficultyRange } from '../core/activityKit/diffic
 import { createRandom } from '../core/activityKit/random.ts';
 import type { Band } from '../core/bands.ts';
 import type { RoundOutcome } from '../core/storage/schemas.ts';
+import { strings as feedback } from '../core/strings/shared/feedback.ts';
 import { triesBeforeHint } from '../features/early-learning/choice/rules.ts';
-import { allActivityModules } from './activities.ts';
+import { activityById, allActivityModules } from './activities.ts';
 
 /**
  * The difficulty model against every pick-one activity, played as it renders. A choice activity
  * is any rounds activity that shows the choice buttons, so a new one is covered without listing
  * it here. Each must tell the model how many answers it offered, and with those counts a child
  * who taps at random must stay near the bottom, a child who is nearly always right must reach
- * the top, and a child who is mostly wrong must be moved down.
+ * the top, and a child who is mostly wrong must be moved down. Once a round's tries run out it
+ * must also say why the answer is the answer.
  */
 
 interface Setting {
@@ -140,6 +142,56 @@ function failing(
     }))
     .filter(({ value, range }) => !ok(value, range));
 }
+
+/** Activities whose picture is the whole explanation. */
+const SEEN_NOT_SAID = new Set(['big-and-small', 'what-comes-next']);
+
+/**
+ * Renders rounds, tapping answers from each end, until one runs out of tries, and returns what
+ * was said then. A tap on the answer first ends the round, so another seed is tried.
+ */
+async function saidWhenTriesRunOut(activity: ChoiceActivity): Promise<readonly string[] | null> {
+  const definition = activityById(activity.id);
+  if (definition?.kind !== 'rounds') throw new Error(`${activity.id} is a rounds activity`);
+  const { default: Component }: { default: unknown } = await definition.load();
+  if (!isComponent(Component)) throw new TypeError(`${activity.id} must default-export a component.`);
+  const [difficulty] = [...activity.counts.keys()].slice(-1);
+  for (let seed = 1; seed <= 40; seed += 1) {
+    const fake = createFakeKit({
+      state: { value: definition.state?.defaults(), loaded: true, update: () => undefined },
+    });
+    const level: unknown = definition.generateLevel(seed, difficulty ?? activity.range.max, activity.band);
+    const view = render(<Component level={level} band={activity.band} kit={fake.kit} />);
+    const offered = buttons(view.container).length;
+    for (let index = 0; index < offered; index += 1) {
+      const button = buttons(view.container)[seed % 2 === 0 ? index : offered - 1 - index];
+      if (button !== undefined && !button.disabled) fireEvent.click(button);
+      const hint = fake.calls.findIndex((call) => call.call === 'hint');
+      if (hint >= 0) {
+        const after = fake.calls.slice(hint).find((call) => call.call === 'say');
+        view.unmount();
+        return after?.ids ?? [];
+      }
+      if (fake.calls.some((call) => call.call === 'correct')) break;
+    }
+    view.unmount();
+  }
+  return null;
+}
+
+describe('every pick-one activity once the tries run out', () => {
+  it('says "Here it is" and then why, unless the picture is the whole explanation', async () => {
+    const wrong: string[] = [];
+    for (const activity of found) {
+      const said = await saidWhenTriesRunOut(activity);
+      const explains = (said?.length ?? 0) > 1;
+      if (said?.[0] !== feedback.hereItIs.id || explains === SEEN_NOT_SAID.has(activity.id)) {
+        wrong.push(`${activity.id} ${activity.band}: ${JSON.stringify(said)}`);
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+});
 
 describe('the difficulty model in every pick-one activity', () => {
   it('finds the choice activities, two-answer ones among them', () => {

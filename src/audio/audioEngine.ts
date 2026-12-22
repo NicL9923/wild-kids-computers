@@ -84,8 +84,12 @@ export interface AudioEngineOptions {
 export interface AudioEngine {
   /** Speaks one string. Resolves when the clip ends, is cancelled or muted, or cannot play. */
   speak(handle: SpokenHandle): Promise<void>;
-  /** Speaks strings one after another, such as "Find the letter" then "b". */
-  speakSequence(handles: readonly SpokenHandle[]): Promise<void>;
+  /**
+   * Speaks strings one after another, such as "Find the letter" then "b". `onStart` is told each
+   * string's index as its turn comes, so a screen can point at what is being said. It is not
+   * called again once the sequence is cancelled.
+   */
+  speakSequence(handles: readonly SpokenHandle[], onStart?: (index: number) => void): Promise<void>;
   /** Stops the voice that is speaking and any sequence in progress, a clip still loading included. */
   cancelSpeech(): void;
   /**
@@ -364,15 +368,16 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
       return engine.speakSequence([handle]);
     },
 
-    async speakSequence(handles) {
+    async speakSequence(handles, onStart) {
       silence();
       const generation = speechGeneration;
       const aborted = new Promise<void>((resolve) => {
         abortSpeech = resolve;
       });
       const run = (async () => {
-        for (const handle of handles) {
+        for (const [index, handle] of handles.entries()) {
           if (generation !== speechGeneration) return;
+          onStart?.(index);
           // A clip still loading when speech stops is left to finish on its own; it sees the newer
           // generation and plays nothing.
           await Promise.race([speakOne(handle, generation, aborted), aborted]);

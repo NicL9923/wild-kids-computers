@@ -35,14 +35,28 @@ function Question({ level, kit }: { level: QuestionRound; kit: ActivityKit }) {
     answer: level.answer,
     onRight: level.mode === 'after' ? [given, answer] : [answer, given],
     onWrong: (choice) => [nameOf(level.cycle, choice)],
+    // The two in their order, as the sequence shows them.
+    explain: level.mode === 'after' ? [[given], [answer]] : [[answer], [given]],
   });
   const gap = (
-    <li key='gap' className='rd-slot dm-name' data-look='word' data-gap data-filled={round.answered}>
-      {round.answered ? t(answer) : null}
+    <li
+      key='gap'
+      className='rd-slot dm-name'
+      data-look='word'
+      data-gap
+      data-filled={round.answered}
+      data-lit={round.explaining === (level.mode === 'after' ? 1 : 0)}
+    >
+      {round.answered || round.explaining !== null ? t(answer) : null}
     </li>
   );
   const shown = (
-    <li key='given' className='rd-shown dm-name' data-shown={level.given}>
+    <li
+      key='given'
+      className='rd-shown dm-name'
+      data-shown={level.given}
+      data-lit={round.explaining === (level.mode === 'after' ? 0 : 1)}
+    >
       {t(given)}
     </li>
   );

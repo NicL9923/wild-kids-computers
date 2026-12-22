@@ -290,6 +290,21 @@ describe('speakSequence', () => {
     ]);
   });
 
+  it('tells the caller each string as its turn comes, and no more once cancelled', async () => {
+    const { context, environment } = harness();
+    const engine = createAudioEngine({ environment, sfx, testLog: false });
+    const turns: number[] = [];
+    void engine.speakSequence([strings.find, strings.b, strings.done], (index) => turns.push(index));
+    await settle();
+    expect(turns).toEqual([0]);
+    finish(context.sources[0]);
+    await settle();
+    expect(turns).toEqual([0, 1]);
+    engine.cancelSpeech();
+    await settle();
+    expect(turns).toEqual([0, 1]);
+  });
+
   it('stops the whole sequence on cancel', async () => {
     const { context, environment } = harness();
     const engine = createAudioEngine({ environment, sfx, testLog: true });

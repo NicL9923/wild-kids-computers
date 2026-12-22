@@ -1,3 +1,4 @@
+import { countingUp, numberSteps } from '../../choice/explain.ts';
 import { useState } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
@@ -18,11 +19,16 @@ import { strings } from './strings.ts';
  */
 export default function CountTheFlowersActivity({ level, kit }: ActivityProps<FlowersLevel>) {
   const [counted, setCounted] = useState<readonly string[]>([]);
+  const counts = countingUp(level.count);
   const round = useChoiceRound(kit, {
     choices: level.choices.length,
     answer: level.count,
     onRight: [numberHandle(level.count), feedback.thatsIt],
+    explain: numberSteps(counts),
   });
+
+  // How many flowers the explanation has counted so far.
+  const lit = round.explaining === null ? 0 : (counts[round.explaining] ?? 0);
 
   function count(id: string): void {
     if (counted.includes(id) || round.answered) return;
@@ -36,7 +42,7 @@ export default function CountTheFlowersActivity({ level, kit }: ActivityProps<Fl
     <div className='flowers-stage' data-count={level.count}>
       <div className='flowers-bed-area'>
         <div className='flowers-bed' data-arrangement={level.arrangement}>
-          {level.flowers.map((flower) => {
+          {level.flowers.map((flower, index) => {
             const order = counted.indexOf(flower.id);
             return (
               <button
@@ -45,6 +51,7 @@ export default function CountTheFlowersActivity({ level, kit }: ActivityProps<Fl
                 className='flowers-flower'
                 data-flower={flower.id}
                 aria-pressed={order !== -1}
+                data-lit={index < lit}
                 style={{
                   left: `${String((flower.x / BED.width) * 100)}%`,
                   top: `${String((flower.y / BED.height) * 100)}%`,

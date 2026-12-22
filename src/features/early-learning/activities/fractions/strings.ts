@@ -16,6 +16,8 @@ export const strings = defineStrings('fractions', {
   equalParts: { text: 'equal parts', silent: 'decorative' },
   unequalParts: { text: 'parts that are not the same size', silent: 'decorative' },
   shaded: { text: 'shaded', silent: 'decorative' },
+  partShaded: { text: 'part is shaded, out of' },
+  partsShaded: { text: 'parts are shaded, out of' },
   '1-2': { text: 'one half' },
   '1-3': { text: 'one third' },
   '2-3': { text: 'two thirds' },

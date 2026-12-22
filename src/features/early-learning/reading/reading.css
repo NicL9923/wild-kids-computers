@@ -345,3 +345,14 @@
 .rd-prompt-stack .rd-slots {
   flex-wrap: nowrap;
 }
+
+/* What an explanation writes out, beside the button that asks. */
+.rd-explain {
+  padding-inline: var(--wk-space-container);
+  white-space: pre;
+}
+
+.rd-explain img {
+  width: calc(var(--rd-size) * 0.8);
+  height: calc(var(--rd-size) * 0.8);
+}

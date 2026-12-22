@@ -1,3 +1,4 @@
+import '../../choice/choice.css';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t } from '../../../../core/strings/defineStrings.ts';
@@ -23,6 +24,8 @@ export default function MissingLetterActivity({ level, kit }: ActivityProps<Miss
     answer,
     onRight: [letterSound(answer), word],
     onWrong: (letter) => [letterSound(letter)],
+    // Sounds the word out letter by letter, then says it whole.
+    explain: [...level.letters.map((letter) => [letterSound(letter)]), [word]],
   });
 
   return (
@@ -41,11 +44,17 @@ export default function MissingLetterActivity({ level, kit }: ActivityProps<Miss
           {level.letters.map((letter, index) =>
             index === level.gap ? (
               // A word's letters repeat, so the position is each box's identity.
-              <li key={index} className='rd-slot' data-gap data-filled={round.answered}>
-                {round.answered ? letter : null}
+              <li
+                key={index}
+                className='rd-slot'
+                data-gap
+                data-filled={round.answered}
+                data-lit={round.explaining === index}
+              >
+                {round.answered || (round.explaining ?? -1) >= index ? letter : null}
               </li>
             ) : (
-              <li key={index} className='rd-shown' data-shown={letter}>
+              <li key={index} className='rd-shown' data-shown={letter} data-lit={round.explaining === index}>
                 {letter}
               </li>
             ),

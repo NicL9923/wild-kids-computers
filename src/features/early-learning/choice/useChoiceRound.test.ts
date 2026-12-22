@@ -21,15 +21,18 @@ const unexpected = (name: string) => () => {
 
 const said = (options?: FeedbackOptions) => options?.say?.id ?? null;
 
-function fakeKit(scheduler: ManualScheduler): { kit: ActivityKit; calls: KitCall[] } {
+/** `turns` holds each sequence's `onStart`, so a test can say when a string's turn comes. */
+function fakeKit(scheduler: ManualScheduler) {
   const calls: KitCall[] = [];
+  const turns: ((index: number) => void)[] = [];
   const kit: ActivityKit = {
     scope: createScope(scheduler),
     clock: scheduler,
     reducedMotion: false,
     speak: unexpected('speak'),
-    speakSequence: (handles: readonly SpokenHandle[]) => {
+    speakSequence: (handles, onStart) => {
       calls.push({ call: 'say', ids: handles.map((handle) => handle.id) });
+      if (onStart !== undefined) turns.push(onStart);
       return Promise.resolve();
     },
     setInstruction: unexpected('setInstruction'),
@@ -49,23 +52,29 @@ function fakeKit(scheduler: ManualScheduler): { kit: ActivityKit; calls: KitCall
     },
     pictures: { list: unexpected('pictures.list'), read: unexpected('pictures.read') },
   };
-  return { kit, calls };
+  return { kit, calls, turns };
 }
 
 const button = () => document.createElement('button');
 const onRight = [numberHandle(4), feedback.thatsIt];
 
-function setup(onWrong?: (choice: number) => SpokenHandle[], choices = 3) {
+function setup({
+  onWrong,
+  choices = 3,
+  explain = [],
+}: { onWrong?: (choice: number) => SpokenHandle[]; choices?: number; explain?: SpokenHandle[][] } = {}) {
   const scheduler = createManualScheduler({ wall: 0 });
-  const { kit, calls } = fakeKit(scheduler);
-  const hook = renderHook(() => useChoiceRound(kit, { answer: 4, choices, onRight, ...(onWrong && { onWrong }) }));
+  const { kit, calls, turns } = fakeKit(scheduler);
+  const hook = renderHook(() =>
+    useChoiceRound(kit, { answer: 4, choices, onRight, explain, ...(onWrong && { onWrong }) }),
+  );
   const choose = (choice: number) => act(() => hook.result.current.choose(choice, button()));
   /** What the buttons of the three choices carry, as data attributes and `disabled`. */
   const marks = (choice: number) => {
     const { onClick: _click, ...shown } = hook.result.current.button(choice);
     return shown;
   };
-  return { scheduler, calls, hook, choose, marks };
+  return { scheduler, calls, turns, hook, choose, marks };
 }
 
 const open = { 'data-tried': false, 'data-answer': false, 'data-hint': false, disabled: false };
@@ -81,7 +90,7 @@ describe('useChoiceRound', () => {
   });
 
   it('names what was picked before it asks for another, when the activity says how', () => {
-    const { calls, choose } = setup((choice) => [numberHandle(choice)]);
+    const { calls, choose } = setup({ onWrong: (choice) => [numberHandle(choice)] });
     choose(3);
     expect(calls).toEqual([
       { call: 'wrong', say: null },
@@ -104,7 +113,8 @@ describe('useChoiceRound', () => {
     expect(calls).toEqual([
       { call: 'wrong', say: feedback.tryAnother.id },
       { call: 'wrong', say: null },
-      { call: 'hint', say: feedback.hereItIs.id },
+      { call: 'hint', say: null },
+      { call: 'say', ids: [feedback.hereItIs.id] },
     ]);
     expect(hook.result.current.hinted).toBe(true);
     expect(marks(4)).toEqual({ ...open, 'data-hint': true });
@@ -113,14 +123,35 @@ describe('useChoiceRound', () => {
   });
 
   it('shows the answer after one wrong try when only two were offered', () => {
-    const { calls, hook, choose, marks } = setup(undefined, 2);
+    const { calls, hook, choose, marks } = setup({ choices: 2 });
     choose(3);
     expect(calls).toEqual([
       { call: 'wrong', say: null },
-      { call: 'hint', say: feedback.hereItIs.id },
+      { call: 'hint', say: null },
+      { call: 'say', ids: [feedback.hereItIs.id] },
     ]);
     expect(hook.result.current.hinted).toBe(true);
     expect(marks(4)).toEqual({ ...open, 'data-hint': true });
+  });
+
+  it('explains the answer after "Here it is", naming the step being said', () => {
+    const explain = [[numberHandle(1)], [numberHandle(2), numberHandle(3)]];
+    const { calls, turns, hook, choose } = setup({ explain });
+    choose(3);
+    choose(5);
+    expect(calls.at(-1)).toEqual({
+      call: 'say',
+      ids: [feedback.hereItIs, ...explain.flat()].map((handle) => handle.id),
+    });
+    const [turn] = turns;
+    const stepAt = (index: number) => {
+      act(() => turn?.(index));
+      return hook.result.current.explaining;
+    };
+    expect([0, 1, 2, 3].map(stepAt)).toEqual([null, 0, 1, 1]);
+    // Tapping the answer ends the explanation.
+    choose(4);
+    expect(hook.result.current.explaining).toBeNull();
   });
 
   it('confirms the right choice, says it, and ends the round after a pause', () => {

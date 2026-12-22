@@ -32,6 +32,8 @@ export default function WhatComesNextActivity({ level, kit }: ActivityProps<What
     answer: level.answer,
     onRight: tail,
     onWrong: (choice) => nameOf(choice),
+    // The pattern itself is on screen, so seeing the answer in its place explains it.
+    explain: [],
   });
   const slots = level.shown.length + 1;
   return (

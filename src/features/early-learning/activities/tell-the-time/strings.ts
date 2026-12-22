@@ -11,6 +11,8 @@ export const strings = defineStrings('tell-the-time', {
   quarterPast: { text: 'quarter past' },
   quarterTo: { text: 'quarter to' },
   oh: { text: 'oh' },
+  shortHand: { text: 'The short hand shows the hour.' },
+  longHand: { text: 'The long hand shows the minutes.' },
   hourBack: { text: 'Hour hand back' },
   hourForward: { text: 'Hour hand forward' },
   minuteBack: { text: 'Minute hand back' },

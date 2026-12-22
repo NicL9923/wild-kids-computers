@@ -129,3 +129,10 @@
   opacity: 0.6;
   cursor: default;
 }
+
+/* What an explanation is pointing at, as it counts or sounds it out. */
+[data-lit='true'] {
+  outline: calc(var(--wk-focus-width) * 1.5) solid var(--wk-color-accent);
+  outline-offset: var(--wk-focus-offset);
+  border-radius: var(--wk-radius-control);
+}

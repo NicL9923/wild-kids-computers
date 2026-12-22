@@ -4,6 +4,9 @@ import type { SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { strings as feedback } from '../../../core/strings/shared/feedback.ts';
 import { ANSWER_PAUSE_MS, triesBeforeHint } from './rules.ts';
 
+/** One step of an explanation: what to say while the stage points at one thing. */
+export type ExplainStep = readonly SpokenHandle[];
+
 type RoundKit = Pick<ActivityKit<unknown>, 'feedback' | 'hint' | 'speakSequence' | 'scope' | 'roundComplete'>;
 
 export interface ChoiceRoundOptions<K> {
@@ -14,6 +17,12 @@ export interface ChoiceRoundOptions<K> {
   readonly onRight: readonly SpokenHandle[];
   /** What to say before "Try another one." after a wrong pick, such as the name of what was picked. */
   readonly onWrong?: (choice: K) => readonly SpokenHandle[];
+  /**
+   * Why the answer is the answer, said after "Here it is." once the tries run out, such as
+   * counting the flowers one by one. The child may tap the answer at any point, which ends it.
+   * Empty when seeing the answer is all there is to it.
+   */
+  readonly explain: readonly ExplainStep[];
 }
 
 /** What every choice button carries, whatever it shows. Spread it on the button. */
@@ -29,6 +38,8 @@ export interface ChoiceRound<K> {
   readonly answered: boolean;
   /** True once the right answer stands out. */
   readonly hinted: boolean;
+  /** The index of the step being explained, or null when none is. */
+  readonly explaining: number | null;
   readonly choose: (choice: K, element: HTMLElement) => void;
   readonly button: (choice: K) => ChoiceButtonProps;
 }
@@ -37,11 +48,12 @@ export interface ChoiceRound<K> {
  * One round of "pick the right one". The right answer gets the kit's check mark and ends the
  * round after a pause. A wrong pick is set aside with the kit's neutral nudge and the round goes
  * on. Once the tries run out, after TRIES_BEFORE_HINT wrong picks or when only the answer is
- * left, the answer stands out and the kit counts a hint.
+ * left, the answer stands out, the kit counts a hint, and the explanation is said.
  */
 export function useChoiceRound<K>(kit: RoundKit, options: ChoiceRoundOptions<K>): ChoiceRound<K> {
   const [tried, setTried] = useState<ReadonlySet<K>>(() => new Set());
   const [answered, setAnswered] = useState(false);
+  const [explaining, setExplaining] = useState<number | null>(null);
   const { answer, choices } = options;
   const tries = triesBeforeHint(choices);
   const hinted = !answered && tried.size >= tries;
@@ -50,6 +62,7 @@ export function useChoiceRound<K>(kit: RoundKit, options: ChoiceRoundOptions<K>)
     if (answered || tried.has(choice)) return;
     if (choice === answer) {
       setAnswered(true);
+      setExplaining(null);
       kit.feedback.correct({ at: element });
       void kit.speakSequence(options.onRight);
       kit.scope.setTimeout(() => kit.roundComplete({ choices }), ANSWER_PAUSE_MS);
@@ -61,7 +74,8 @@ export function useChoiceRound<K>(kit: RoundKit, options: ChoiceRoundOptions<K>)
     // the activity names its choices, and move on.
     if (next.size === tries) {
       kit.feedback.wrong({ at: element });
-      kit.hint(feedback.hereItIs);
+      kit.hint();
+      explain();
       return;
     }
     const named = options.onWrong?.(choice) ?? [];
@@ -71,6 +85,14 @@ export function useChoiceRound<K>(kit: RoundKit, options: ChoiceRoundOptions<K>)
       kit.feedback.wrong({ at: element });
       void kit.speakSequence([...named, feedback.tryAnother]);
     }
+  }
+
+  function explain(): void {
+    // Which step each string belongs to. "Here it is." comes first and belongs to none.
+    const stepOf = [null, ...options.explain.flatMap((step, index) => step.map(() => index))];
+    void kit.speakSequence([feedback.hereItIs, ...options.explain.flat()], (index) =>
+      setExplaining(stepOf[index] ?? null),
+    );
   }
 
   function button(choice: K): ChoiceButtonProps {
@@ -85,5 +107,5 @@ export function useChoiceRound<K>(kit: RoundKit, options: ChoiceRoundOptions<K>)
     };
   }
 
-  return { answered, hinted, choose, button };
+  return { answered, hinted, explaining, choose, button };
 }

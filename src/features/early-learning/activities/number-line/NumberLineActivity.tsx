@@ -1,3 +1,4 @@
+import '../../choice/choice.css';
 import { useEffect } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
@@ -40,6 +41,17 @@ function placeName(marks: readonly Mark[], mark: Mark): string {
   return [t(numberHandle(distance)), t(words), t(numberHandle(from.value))].join(' ');
 }
 
+/** The marks counted from the nearest written number to the answer's place, both included. */
+function walkTo({ marks, target }: LineLevel): readonly Mark[] {
+  const written = marks.filter((mark) => mark.labeled);
+  const from = written.findLast((mark) => mark.index < target) ?? written.find((mark) => mark.index > target);
+  if (from === undefined) return [];
+  const step = from.index < target ? 1 : -1;
+  return Array.from({ length: Math.abs(target - from.index) + 1 }, (_, hop) => from.index + hop * step).flatMap(
+    (index) => marks[index] ?? [],
+  );
+}
+
 /**
  * A number line. In a "missing" round one label is blank and the child picks its number from a
  * row of choices. In a "place" round a number sits above the line and the child clicks its mark.
@@ -48,10 +60,12 @@ function placeName(marks: readonly Mark[], mark: Mark): string {
 export default function NumberLineActivity({ level, kit }: ActivityProps<LineLevel>) {
   const placing = level.mode === 'place';
   const number = numberHandle(level.answer);
+  const walk = walkTo(level);
   const round = useChoiceRound(kit, {
     choices: placing ? level.marks.filter((mark) => !mark.labeled).length : level.choices.length,
     answer: placing ? level.target : level.answer,
     onRight: [number, feedback.thatsIt],
+    explain: walk.map((mark) => [numberHandle(mark.value)]),
   });
 
   // The shell asks for the missing number as the round starts; a place round asks for its number.
@@ -60,6 +74,7 @@ export default function NumberLineActivity({ level, kit }: ActivityProps<LineLev
     kit.setInstruction([strings.placeFor, number]);
   }, [kit, placing, number]);
 
+  const litMark = round.explaining === null ? null : (walk[round.explaining]?.index ?? null);
   const count = level.marks.length;
   // A mark's spacing, as a share of the board, sizes the buttons on it.
   const spacing = `${String((LINE_LENGTH / (count - 1) / 1000) * 100)}%`;
@@ -80,7 +95,17 @@ export default function NumberLineActivity({ level, kit }: ActivityProps<LineLev
               <polyline points='0,70 25,55 25,85' className='line-arrow' />
               {level.marks.map((mark) => {
                 const x = LINE_START + (mark.index * LINE_LENGTH) / (count - 1);
-                return <line key={mark.index} x1={x} y1={40} x2={x} y2={100} className='line-tick' />;
+                return (
+                  <line
+                    key={mark.index}
+                    x1={x}
+                    y1={40}
+                    x2={x}
+                    y2={100}
+                    className='line-tick'
+                    data-lit={mark.index === litMark}
+                  />
+                );
               })}
             </svg>
             {level.marks.map((mark) => {

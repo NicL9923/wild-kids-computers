@@ -124,3 +124,12 @@
 .tt-check:hover {
   background: var(--wk-color-primary-hover);
 }
+
+/* The hand an explanation is pointing at. */
+.tt-hand[data-lit='true'] line {
+  stroke: var(--wk-color-accent);
+}
+
+.tt-hand[data-lit='true'] {
+  outline: none;
+}

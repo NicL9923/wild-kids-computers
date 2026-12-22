@@ -56,7 +56,13 @@ export default function BigAndSmallActivity({ level, kit }: ActivityProps<BigAnd
 
 function Pick({ level, kit }: { level: BigAndSmallLevel; kit: ActivityKit }) {
   const [answer] = level.answer;
-  const round = useChoiceRound<ItemId>(kit, { choices: level.items.length, answer, onRight: [feedback.thatsIt] });
+  const round = useChoiceRound<ItemId>(kit, {
+    choices: level.items.length,
+    answer,
+    onRight: [feedback.thatsIt],
+    // Seeing the sizes side by side is the whole explanation.
+    explain: [],
+  });
   return (
     <div className='bs-stage' data-mode='pick' style={rowStyle(level.items)}>
       <ul className='bs-row' aria-label={t(strings.pictures)}>

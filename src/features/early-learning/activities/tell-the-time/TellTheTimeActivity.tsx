@@ -33,6 +33,8 @@ function ReadTheClock({ level, kit }: { level: TellTheTimeLevel; kit: ActivityKi
     choices: level.choices.length,
     answer,
     onRight: sayTime(level.time),
+    // Which hand shows what, then the time they make.
+    explain: [[strings.shortHand], [strings.longHand], sayTime(level.time)],
     onWrong: (choice) => {
       const time = level.choices.find((each) => digital(each) === choice);
       return time === undefined ? [] : sayTime(time);
@@ -40,7 +42,7 @@ function ReadTheClock({ level, kit }: { level: TellTheTimeLevel; kit: ActivityKi
   });
   return (
     <div className='tt-stage' data-mode='read'>
-      <ClockFace time={level.time} />
+      <ClockFace time={level.time} lit={round.explaining === 0 ? 'hour' : round.explaining === 1 ? 'minute' : null} />
       <ChoiceRow
         kind='time'
         label={t(strings.times)}

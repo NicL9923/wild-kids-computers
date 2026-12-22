@@ -38,6 +38,12 @@ function describePicture(picture: Picture): string {
   return `${cut.join(' ')}, ${t(numberHandle(picture.shaded.length))} ${t(strings.shaded)}`;
 }
 
+/** The answer's shaded parts counted out of all its parts, then the fraction's name. */
+function whyOf({ target }: FractionLevel) {
+  const shaded = target.numerator === 1 ? strings.partShaded : strings.partsShaded;
+  return [[numberHandle(target.numerator), shaded, numberHandle(target.denominator)], [fractionName(target)]];
+}
+
 /**
  * Either a fraction and pictures to choose from, or a picture and fractions to choose from. Each
  * written fraction says its name when the pointer rests on it or it gets focus. A wrong choice is
@@ -50,6 +56,7 @@ export default function FractionsActivity({ level, kit }: ActivityProps<Fraction
     choices: pickPicture ? level.pictures.length : level.fractions.length,
     answer: level.answer,
     onRight: [name, feedback.thatsIt],
+    explain: whyOf(level),
   });
 
   // Names the fraction to find, or asks the other way.

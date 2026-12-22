@@ -26,7 +26,13 @@ const COUNT_BY: Readonly<Record<Step, SpokenHandle>> = {
  */
 export default function SkipCountingActivity({ level, kit }: ActivityProps<SkipLevel>) {
   const handles = level.numbers.map(numberHandle);
-  const round = useChoiceRound(kit, { choices: level.choices.length, answer: level.answer, onRight: handles });
+  const round = useChoiceRound(kit, {
+    choices: level.choices.length,
+    answer: level.answer,
+    onRight: handles,
+    // The count again, stone by stone, up to the missing one.
+    explain: handles.slice(0, level.blank + 1).map((handle) => [handle]),
+  });
 
   useEffect(() => {
     const atEnd = level.blank === level.numbers.length - 1;
@@ -54,10 +60,14 @@ export default function SkipCountingActivity({ level, kit }: ActivityProps<SkipL
           {level.numbers.map((value, index) => {
             const isBlank = index === level.blank;
             return (
-              <li key={index} className='skip-slot' data-stone={index}>
+              <li key={index} className='skip-slot' data-stone={index} data-lit={round.explaining === index}>
                 {level.hops && index > 0 && hop}
                 {isBlank ? (
-                  <Blank className='skip-stone' value={value} filled={round.answered} />
+                  <Blank
+                    className='skip-stone'
+                    value={value}
+                    filled={round.answered || round.explaining === level.blank}
+                  />
                 ) : (
                   <span className='skip-stone'>{t(numberHandle(value))}</span>
                 )}

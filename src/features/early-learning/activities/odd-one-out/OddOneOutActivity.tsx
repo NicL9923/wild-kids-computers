@@ -36,6 +36,7 @@ export default function OddOneOutActivity({ level, kit }: ActivityProps<OddOneOu
     answer: level.odd,
     onRight: reason === undefined ? [emojiNames[level.odd]] : [emojiNames[level.odd], reason],
     onWrong: (choice) => [emojiNames[choice]],
+    explain: reason === undefined ? [] : [[emojiNames[level.odd]], [reason]],
   });
   return (
     <div className='oo-stage'>

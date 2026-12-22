@@ -74,8 +74,11 @@ export interface ActivityKit<S = never> {
   readonly reducedMotion: boolean;
   /** Speaks one string. A new speak stops the one playing. Leaving stops it. */
   readonly speak: (handle: SpokenHandle) => Promise<void>;
-  /** Speaks strings one after another, such as a sentence and a number. */
-  readonly speakSequence: (handles: readonly SpokenHandle[]) => Promise<void>;
+  /**
+   * Speaks strings one after another, such as a sentence and a number. `onStart` is told each
+   * string's index as its turn comes.
+   */
+  readonly speakSequence: (handles: readonly SpokenHandle[], onStart?: (index: number) => void) => Promise<void>;
   /**
    * Changes what the replay control says for the rest of the round, and speaks it unless
    * `speak: false`. The round starts with the definition's first spoken string.
@@ -252,8 +255,8 @@ export function createKit<S>(parts: KitParts<S>): ActivityKit<S> {
   const rest = parts.rest ?? createRestGate();
   const isResting = (): boolean => tally.complete || rest.isResting();
   const isInactive = (): boolean => scope.disposed || isResting();
-  const speakSequence = (handles: readonly SpokenHandle[]): Promise<void> =>
-    isInactive() ? Promise.resolve() : host.audio.speakSequence(handles);
+  const speakSequence = (handles: readonly SpokenHandle[], onStart?: (index: number) => void): Promise<void> =>
+    isInactive() ? Promise.resolve() : host.audio.speakSequence(handles, onStart);
 
   const kit: ActivityKit<S> = {
     scope,

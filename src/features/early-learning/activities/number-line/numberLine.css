@@ -106,3 +106,9 @@
   font-weight: var(--wk-font-weight-bold);
   line-height: 1;
 }
+
+/* The mark an explanation is counting. */
+.line-art .line-tick[data-lit='true'] {
+  stroke: var(--wk-color-accent);
+  stroke-width: 14;
+}
