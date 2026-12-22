@@ -41,7 +41,10 @@ history.replaceDocument(blankPaper, coloringPageMask); // "open a coloring page"
 | `dab.ts`                      | The dab pipeline: `DabTrail` places dabs, `DabCanvas` paints them with max coverage per stroke  |
 | `session.ts`, `preview.ts`    | `startStroke`, `applyPictureEffect`, and helpers for tools that redraw as the pointer moves     |
 | `types.ts`                    | The tool, tip, and effect interfaces and their settings                                         |
-| `glyphs.ts`                   | Glyph tables for the text tool                                                                  |
+| `glyphs.ts`                   | Glyph tables for the text tool, and fitting typed words on the paper                            |
+| `tooth.ts`                    | The paper grain that crayon and chalk catch on, and that rubbing fills                          |
+| `mirror.ts`                   | `mirrored`, which paints a stroke and its reflection as one undo step                           |
+| `tools/fill/memory.ts`        | The regions the bucket poured on blank paper, so a patterned fill can be filled again           |
 | `patterns.ts`, `sample.ts`    | Patterns for pattern tips and fills, and bilinear sampling                                      |
 | `sampleMap.ts`                | The precomputed sample map for whole-picture effects that move pixels                           |
 | `warp.ts`                     | `warpDab`, which moves the pixels under one dab for distort effects                             |
