@@ -91,7 +91,7 @@ export const strings = defineStrings('parent-corner', {
   playTime: { text: 'Play time', silent: 'parent' },
   sessionLength: { text: 'Session length', silent: 'parent' },
   sessionLengthAbout: {
-    text: 'When the time is up, your child finishes the round they are on, then sees a calm closing screen. No clock is ever shown. Time counts per child, each day, only while they play.',
+    text: 'Once they have played this long, your child finishes the round they are on, then sees a calm closing screen. No clock is ever shown. Time counts per child, each day, only while they play.',
     silent: 'parent',
   },
   sessionMoreAbout: {
@@ -296,12 +296,12 @@ export const strings = defineStrings('parent-corner', {
     silent: 'parent',
   },
   qrName: { text: 'QR code for the address of newer versions', silent: 'parent' },
-  qrAbout: { text: 'Point a phone camera at the code to open the address there.', silent: 'parent' },
+  qrAbout: { text: 'Scan the code with a phone camera to open the address there.', silent: 'parent' },
   oldBefore: { text: 'This version is', silent: 'parent' },
   oldAfter: { text: 'months old.', silent: 'parent' },
   support: { text: 'Help with a problem', silent: 'parent' },
   supportAbout: {
-    text: 'If something goes wrong, copy these details and send them to whoever helps you. They name the app and what failed, never your children or pictures.',
+    text: 'If something does not work, copy these details and send them to whoever helps you. They name the app and what stopped working, never your children or pictures.',
     silent: 'parent',
   },
   copyDetails: { text: 'Copy details for support', silent: 'parent' },

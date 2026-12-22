@@ -20,7 +20,7 @@ export const strings = defineStrings('together-toy-desktop', {
   trash: { text: 'Delete a test note together, then get it back from the trash.', silent: 'parent' },
   'undo-and-redo': { text: 'Type something together, undo it, and bring it back with redo.', silent: 'parent' },
   'fix-it': { text: 'Next time something is not working, ask what they would check first.', silent: 'parent' },
-  'parts-of-a-computer': { text: 'Point to each part of a real computer and ask what it does.', silent: 'parent' },
+  'parts-of-a-computer': { text: 'Touch each part of a real computer and ask what it does.', silent: 'parent' },
   'secrets-stay-secret': { text: 'Talk about which family facts are private, and why.', silent: 'parent' },
   'messages-and-strangers': { text: 'Agree on who they can answer, and when to come and get you.', silent: 'parent' },
   'pop-ups-and-tricks': {

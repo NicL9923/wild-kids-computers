@@ -11,6 +11,7 @@ Read this with the "Activity kit" section of [architecture.md](architecture.md).
 | `.../<id>/level.test.ts`                               | Fairness tests with fixed seeds                              |
 | `.../<id>/strings.ts`                                  | `defineStrings('<id>', ...)`                                 |
 | `.../<id>/<Name>Activity.tsx`                          | The component, default export, plus its own `.css` if needed |
+| `src/features/<area>/together/strings.ts`              | One silent line for grown-ups, keyed by the activity id      |
 | `e2e/activities/<id>.spec.ts`                          | The one end-to-end spec                                      |
 | `assets/art/activities/<id>/*.svg` and `LICENSES.json` | Original art, only if the activity needs it                  |
 
@@ -155,6 +156,7 @@ forEachBand(activity.bands, (band) => {
 
 - [ ] The definition states one learning goal and the bands it serves.
 - [ ] Every instruction is a spoken string; replay works. Missing clips are listed by `check:voice` for the coordinator.
+- [ ] The area's `together/strings.ts` has one thing a grown-up can do with the child after this activity.
 - [ ] Nothing from hard rule 4: no stars, points, badges, streaks, leaderboards, countdowns, or prompts to keep playing.
 - [ ] Timers, listeners, and sounds go through `kit.scope`; leaving cancels them.
 - [ ] Every drag uses `useCarry` and has a runnable `@click-to-place` test. Everything except pointer teaching works with the keyboard alone.

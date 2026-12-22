@@ -18,7 +18,7 @@ export const strings = defineStrings('together-early-learning', {
   'add-and-subtract': { text: 'At snack time, add or take away a few pieces and count again.', silent: 'parent' },
   'make-ten': { text: 'Hold up some fingers and ask how many more make ten.', silent: 'parent' },
   'big-sums': { text: 'Add up two prices from a shop receipt together.', silent: 'parent' },
-  'skip-counting': { text: 'Count socks by twos, or small coins by fives.', silent: 'parent' },
+  'skip-counting': { text: 'Count socks by twos, or fingers by fives.', silent: 'parent' },
   'times-tables': { text: 'Lay out blocks in rows and count them one row at a time.', silent: 'parent' },
   'share-it-out': { text: 'Share a handful of crackers so everyone gets the same.', silent: 'parent' },
   fractions: { text: 'Cut a sandwich into halves or quarters and name the pieces.', silent: 'parent' },

@@ -32,7 +32,7 @@ export const strings = defineStrings('together-computer-skills', {
   'zoom-explorer': { text: 'Zoom in on a family photo together and find a small detail.', silent: 'parent' },
   'sliders-and-dials': { text: 'Let them turn a volume or light dimmer to the spot you name.', silent: 'parent' },
   'any-key-party': { text: 'Say a letter from their name and help them find it on a keyboard.', silent: 'parent' },
-  'find-the-key': { text: 'Point at a letter on a sign, then find it together on a keyboard.', silent: 'parent' },
+  'find-the-key': { text: 'Show them a letter on a sign, then find it together on a keyboard.', silent: 'parent' },
   'arrow-key-maze': { text: 'Call out up, down, left, or right and let them step that way.', silent: 'parent' },
   'space-and-enter': {
     text: 'Type a short message together and let them press Space between words.',
@@ -41,7 +41,7 @@ export const strings = defineStrings('together-computer-skills', {
   'big-letters': { text: 'Let them type their name with a capital first letter.', silent: 'parent' },
   'type-the-word': { text: 'Name something in the room and spell it together on a keyboard.', silent: 'parent' },
   'typing-course': { text: 'Let them type a short note to someone in the family.', silent: 'parent' },
-  'fix-the-sentence': { text: 'Type a sentence with one mistake and let them fix it.', silent: 'parent' },
+  'fix-the-sentence': { text: 'Type a sentence with one letter out of place and let them fix it.', silent: 'parent' },
   'shortcut-workshop': {
     text: 'Show them one keyboard shortcut you use every day and let them try it.',
     silent: 'parent',
