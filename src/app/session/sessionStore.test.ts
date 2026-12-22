@@ -675,6 +675,24 @@ describe('a write that failed', () => {
     expect(store.hasPendingWork()).toBe(false);
   });
 
+  it('is tried again for a child who is no longer playing', async () => {
+    const { fake, timers, store } = await startTimed([FOX, OWL]);
+    store.chooseProfile(OWL.id);
+    await settle();
+    fake.failNext('write', PROGRESS, full());
+    // A round that ended as the players changed. Fox's document is opened again just for it.
+    round(store);
+    await settle();
+    expect(savedRounds(fake)).toBe(0);
+    expect(store.hasPendingWork()).toBe(true);
+
+    timers.advance(1_000);
+    await settle();
+    expect(savedRounds(fake)).toBe(1);
+    expect(store.getSnapshot().saveProblem).toBeNull();
+    expect(store.hasPendingWork()).toBe(false);
+  });
+
   it('is tried once more before quitting', async () => {
     const { fake, store } = await startTimed();
     fake.failNext('write', PROGRESS, full());

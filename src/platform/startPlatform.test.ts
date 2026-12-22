@@ -122,6 +122,31 @@ describe('startPlatform', () => {
     expect(held.finish).toHaveBeenCalledTimes(2);
   });
 
+  it.each([
+    { finished: true, saves: 2, name: 'once more after the first save, for what was added in between' },
+    { finished: false, saves: 1, name: 'not straight after a save that failed' },
+  ])('saves $name, when hidden again before it ends', async ({ finished, saves }) => {
+    const visibility: { value: DocumentVisibilityState } = { value: 'visible' };
+    view(visibility);
+    const store = session();
+    const ends: Array<(finished: boolean) => void> = [];
+    const held = { finish: vi.fn<() => Promise<boolean>>(() => new Promise((resolve) => ends.push(resolve))) };
+    stop = startPlatform(window, createDeviceTraitsStore(window), store, held, documents());
+    for (const value of ['hidden', 'visible', 'hidden', 'visible', 'hidden'] as const) {
+      visibility.value = value;
+      document.dispatchEvent(new Event('visibilitychange'));
+    }
+    await settle();
+    expect(held.finish).toHaveBeenCalledOnce();
+    ends[0]?.(finished);
+    await settle();
+    expect(held.finish).toHaveBeenCalledTimes(saves);
+    ends[1]?.(true);
+    await settle();
+    expect(held.finish).toHaveBeenCalledTimes(saves);
+    expect(store.flush).toHaveBeenCalledTimes(saves);
+  });
+
   it('saves when a page is unloaded in view, and again after it is restored', async () => {
     const store = session();
     const held = work();

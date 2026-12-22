@@ -931,14 +931,20 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
         cell.early.length = 0;
         return;
       }
+      let changed = false;
       for (const early of cell.early.splice(0)) {
         try {
           cell.value = cell.spec.schema.parse(early.apply(cell.value));
+          changed = true;
         } catch (error) {
           // A bad value can no longer throw to the caller, so it is logged as the bug it is.
           console.error(error);
         }
       }
+      if (!changed || isRemoved(cell.name)) return;
+      // Unsaved until it lands, as in queueWrite, so a write that fails is tried again.
+      cell.revision += 1;
+      unsaved.set(cell.name, cell);
       emit();
       await writeNow(cell);
     });

@@ -126,17 +126,30 @@ export function startPlatform(
   const stopWaiting = session.subscribe(lookWhenOpen);
   lookForPinReset();
 
-  const save = async () => {
-    await work.finish();
-    await session.flush();
-  };
   // Hiding and unloading tell of one trip away with up to two events. A second save while the
   // first is still running, or after it failed, would only repeat its work and its words.
   let away = false;
+  let saving = false;
+  let saveAgain = false;
+  const save = async () => {
+    saving = true;
+    try {
+      let finished: boolean;
+      do {
+        saveAgain = false;
+        finished = await work.finish();
+        await session.flush();
+        // Away again since this save began, perhaps with something new.
+      } while (finished && saveAgain);
+    } finally {
+      saving = false;
+    }
+  };
   const leave = () => {
     if (away) return;
     away = true;
-    void save();
+    if (saving) saveAgain = true;
+    else void save();
   };
   const comeBack = () => {
     away = false;
