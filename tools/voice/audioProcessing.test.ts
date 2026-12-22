@@ -210,6 +210,9 @@ describe('synthesisInput', () => {
     'Find the zebra': 'fˈaɪnd ðə zˈiːbɹə',
     'What pulls the bone': 'wˌʌt pˈʊlz ðə bˈoʊn',
     'A full pool': 'ɐ fˈʊl pˈuːl',
+    'Push and pull': 'pˈʊʃ ænd pˈʊl',
+    'Swipe and find the': 'swˈaɪp ænd fˈaɪnd ðə',
+    the: 'ðə',
   };
   const phonemize = (text: string) => {
     const phonemes = espeak[text];
@@ -225,6 +228,12 @@ describe('synthesisInput', () => {
     ['/mːː/', 'sˈA. . mːː.'],
   ])('reads %j after the lead-in, in Kokoro phonemes, with end punctuation', async (speech, expected) => {
     await expect(synthesisInput(speech, phonemize)).resolves.toBe(expected);
+  });
+
+  // A period closed the phrase, and "find the" was heard as "find that".
+  it('puts a comma after a phrase that another clip finishes', async () => {
+    await expect(synthesisInput('Swipe and find the', phonemize)).resolves.toBe('ɹˈɛdi? swˈIp ænd fˈInd ðə,.');
+    await expect(synthesisInput('the', phonemize)).resolves.toBe('ɹˈɛdi? ðə.');
   });
 
   it('uses only Kokoro single-symbol diphthongs and affricates in the lead-in before sounds', async () => {
@@ -262,9 +271,14 @@ describe('synthesisInput', () => {
   });
 
   // Inside a sentence the model says "pull" as "pole". Two recognizers heard it.
-  it('says "pull" and its forms with a vowel the model does not turn into "pole"', async () => {
+  it('says a "pull" with a word after it with a vowel the model does not turn into "pole"', async () => {
     await expect(synthesisInput('What pulls the bone?', phonemize)).resolves.toBe('ɹˈɛdi? wˌʌt pˈʌlz ðə bˈOn?');
     await expect(synthesisInput('A full pool.', phonemize)).resolves.toBe('ɹˈɛdi? ə fˈʊl pˈul.');
+  });
+
+  // Said last, the other vowel came out as "Paul".
+  it('leaves a "pull" that ends a phrase as espeak writes it', async () => {
+    await expect(synthesisInput('Push and pull', phonemize)).resolves.toBe('ɹˈɛdi? pˈʊʃ ænd pˈʊl.');
   });
 
   it.each([

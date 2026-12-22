@@ -3,11 +3,11 @@ import { defineStrings } from '../defineStrings.ts';
 /**
  * Letter sounds, a to z: the sound a letter makes at the start of a simple word, not its name.
  *
- * Each speech is Kokoro phonemes between slashes. Spelled as text, "mmm" reaches the model as
- * "em em em". Stop sounds carry a short, light vowel ("buh"), because the model cannot release a
- * stop on its own. Sounds that can be held ("mmm", "sss") are held. Vowels are the short sound,
- * as in apple, egg, itch, octopus, up. C and k share the hard sound; c says "kuh" as in cat.
- * The round trip in docs/voice-round-trip.md checks each one.
+ * Each speech is Kokoro phonemes between slashes and names the clip. The consonants are not read
+ * from it as written: the model cannot say one on its own, so tools/voice/letterSounds.ts builds
+ * each from a recipe. Sounds that can be held ("mmm", "sss") are lengthened to 700 ms and checked
+ * for a vowel after them. Stop sounds keep a very short, light vowel ("buh"). Vowels are the short
+ * sound, as in apple, egg, itch, octopus, up. C and k share the hard sound.
  */
 export const strings = defineStrings('letter-sounds', {
   a: { text: 'a', speech: '/ˈæ/' },

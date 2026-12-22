@@ -4,17 +4,18 @@ import { checkClips, readAccepted, type ClipToCheck } from './verify.ts';
 
 /**
  * A recognizer that hears what each file is said to hold. A window holds its files' words in
- * order, like the joined audio.
+ * order, like the joined audio. `file@250` is what a file is heard as when 250 ms of it are
+ * run into the next one.
  */
 function fakeRecognizer(heard: Record<string, string>) {
-  const calls: { model: string; windows: string[][] }[] = [];
+  const calls: { model: string; windows: string[][]; consonantMs: number | undefined }[] = [];
   const recognizer: Recognizer = {
-    transcribe(model, windows) {
-      calls.push({ model, windows: windows.map((files) => [...files]) });
+    transcribe(model, windows, _gapMs, consonantMs) {
+      calls.push({ model, windows: windows.map((files) => [...files]), consonantMs });
       return Promise.resolve(
         windows.map((files) =>
           files
-            .map((file) => heard[file] ?? '')
+            .map((file) => heard[`${file}@${String(consonantMs)}`] ?? heard[file] ?? '')
             .join(' ')
             .trim(),
         ),
@@ -72,15 +73,35 @@ describe('checkClips', () => {
     expect(results(verdicts)).toEqual({ a: 'ok', b: 'different', c: 'ok' });
   });
 
-  it('judges a letter sound by its first sound, and says a vowel after a held one', async () => {
-    const { recognizer, calls } = fakeRecognizer({ m: 'm', b: 'p ə', vowel: 'aː' });
-    const verdicts = await checkClips([clip('m', '/mːː/', 'letter-sounds.m'), clip('b', '/bə/', 'letter-sounds.b')], {
+  it('judges a lone letter sound by its first sound', async () => {
+    const { recognizer, calls } = fakeRecognizer({ b: 'p ə', d: 'd ə' });
+    const verdicts = await checkClips([clip('b', '/bə/', 'letter-sounds.b'), clip('d', '/də/', 'letter-sounds.d')], {
       recognizer,
       accepted: [],
       vowelFile: 'vowel',
     });
-    expect(calls).toEqual([{ model: 'sounds', windows: [['m', 'vowel'], ['b']] }]);
-    expect(results(verdicts)).toEqual({ m: 'ok', b: 'different' });
+    expect(calls).toEqual([{ model: 'sounds', windows: [['b'], ['d']], consonantMs: undefined }]);
+    expect(results(verdicts)).toEqual({ b: 'different', d: 'ok' });
+  });
+
+  it('runs a held consonant into the vowel, at more than one length, and takes any that names it', async () => {
+    const { recognizer, calls } = fakeRecognizer({ m: 'n', 'm@250': 'm', r: 'l', vowel: 'aː' });
+    const verdicts = await checkClips([clip('m', '/mːː/', 'letter-sounds.m'), clip('r', '/ɹːː/', 'letter-sounds.r')], {
+      recognizer,
+      accepted: [],
+      vowelFile: 'vowel',
+    });
+    expect(calls.map((call) => [call.windows, call.consonantMs])).toEqual(
+      [150, 250, 400].map((ms) => [
+        [
+          ['m', 'vowel'],
+          ['r', 'vowel'],
+        ],
+        ms,
+      ]),
+    );
+    expect(results(verdicts)).toEqual({ m: 'ok', r: 'different' });
+    expect(verdicts.find((verdict) => verdict.clip.file === 'r')?.heard).toBe('l aː | l aː | l aː');
   });
 
   it('reports each batch as it is judged, so a long run can resume', async () => {

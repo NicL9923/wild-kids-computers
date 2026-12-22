@@ -73,12 +73,14 @@ function vowelFile(list: SpokenList): string {
 
 /** Makes one clip in the staging folder, with the lead-in at `attempt` or a later one. */
 async function stage(clip: Clip, synthesizer: Synthesizer, attempt: number): Promise<{ attempt: number } | string> {
-  const leadIns = leadInsFor(clip.speech);
+  const kind = recipeFor(clip.ids)?.kind;
+  // A consonant drawn out comes from its recipe, so another lead-in would make the same clip.
+  const leadIns =
+    kind === undefined || kind === 'clipped' ? leadInsFor(clip.speech) : leadInsFor(clip.speech).slice(0, 1);
   let reason = 'No lead-in is left to try.';
   for (let next = attempt; next < leadIns.length; next += 1) {
     try {
       const { samples, sampleRate } = await renderClip(clip, synthesizer, leadIns[next]);
-      const kind = recipeFor(clip.ids)?.kind;
       if (kind === 'held' || kind === 'buzz') {
         const problems = heldSoundProblems(samples, sampleRate);
         if (problems.length > 0) return problems.join(' ');

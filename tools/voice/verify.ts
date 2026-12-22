@@ -15,6 +15,12 @@ const WINDOW_MS = 27_000;
 const GAP_MS = 600;
 /** Windows sent to the recognizer at once. It transcribes four in parallel. */
 const BATCH = 8;
+/**
+ * How much of a held consonant is run into the vowel "a", in ms. The phoneme recognizer cannot
+ * name most consonants alone or with a silence after them. Run into a vowel it names them, but not
+ * at every length, so one of these is enough.
+ */
+const CONSONANT_MS = [150, 250, 400];
 
 export interface ClipToCheck {
   readonly speech: string;
@@ -41,6 +47,12 @@ export function readAccepted(file = new URL('accepted.json', import.meta.url)): 
 /** The letter of a letter-sound clip, or undefined for any other clip. */
 function letterOf(clip: ClipToCheck): string | undefined {
   return clip.ids.every((id) => id.startsWith('letter-sounds.')) ? clip.ids[0]?.split('.')[1] : undefined;
+}
+
+/** Whether a clip is a consonant drawn out, alone or after a burst, as in x. */
+function isHeld(clip: ClipToCheck): boolean {
+  const kind = recipeFor(clip.ids)?.kind;
+  return kind !== undefined && kind !== 'clipped';
 }
 
 function expectedText(clip: ClipToCheck): string {
@@ -81,19 +93,36 @@ export async function checkClips<T extends ClipToCheck>(
     result: matches ? 'ok' : isAccepted(accepted, clip.speech, heard) ? 'accepted' : 'different',
   });
 
+  const judgeSound = (clip: T, takes: readonly string[]) => {
+    const letter = letterOf(clip) ?? '';
+    return judge(
+      clip,
+      takes.join(' | '),
+      takes.some((take) => soundMatches(letter, take)),
+      letter,
+    );
+  };
   const sounds = clips.filter((clip) => letterOf(clip) !== undefined);
-  for (const batch of batches(sounds, BATCH)) {
-    const windows = batch.map((clip) => {
-      const kind = recipeFor(clip.ids)?.kind;
-      return kind === 'held' || kind === 'buzz' ? [clip.file, options.vowelFile] : [clip.file];
-    });
-    const heard = await recognizer.transcribe('sounds', windows, 0);
+  const lone = sounds.filter((clip) => !isHeld(clip));
+  for (const batch of batches(lone, BATCH)) {
+    const heard = await recognizer.transcribe(
+      'sounds',
+      batch.map((clip) => [clip.file]),
+      0,
+    );
+    report(batch.map((clip, index) => judgeSound(clip, [heard[index] ?? ''])));
+  }
+  for (const batch of batches(sounds.filter(isHeld), BATCH)) {
+    const windows = batch.map((clip) => [clip.file, options.vowelFile]);
+    const takes: string[][] = [];
+    for (const consonantMs of CONSONANT_MS) takes.push(await recognizer.transcribe('sounds', windows, 0, consonantMs));
     report(
-      batch.map((clip, index) => {
-        const letter = letterOf(clip) ?? '';
-        const said = heard[index] ?? '';
-        return judge(clip, said, soundMatches(letter, said), letter);
-      }),
+      batch.map((clip, index) =>
+        judgeSound(
+          clip,
+          takes.map((heard) => heard[index] ?? ''),
+        ),
+      ),
     );
   }
 

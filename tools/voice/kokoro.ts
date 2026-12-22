@@ -169,12 +169,19 @@ function voiceSpokenZ(text: string, phonemes: string): string {
   return SPOKEN_Z.test(text) ? phonemes.replace(/ zˈi(?!\p{L})/u, ', zˈiː') : phonemes;
 }
 
+/** A phrase that ends in an article, such as "find the", which a name said next finishes. */
+const OPEN_PHRASE = /\S\s+(?:a|an|the)$/iu;
+
+/** A "pull", "pulls", or "pulling" with another word after it. */
+const PULL_BEFORE_A_WORD = /\bpull\p{L}*[^\S\n]+\p{L}/iu;
+
 /**
- * Inside a sentence the model says espeak's "pull" as "pole", which two recognizers heard. The
- * vowel of "dull", which many Americans use before an l, comes out as "pull".
+ * With a word after it, the model says espeak's "pull" as "pole", which two recognizers heard. The
+ * vowel of "dull", which many Americans use before an l, comes out as "pull" there. At the end of
+ * a phrase it comes out as "Paul", and espeak's own vowel is right.
  */
 function keepPull(text: string, phonemes: string): string {
-  return /\bpull/iu.test(text) ? phonemes.replaceAll(/p([ˈˌ])ʊl/gu, 'p$1ʌl') : phonemes;
+  return PULL_BEFORE_A_WORD.test(text) ? phonemes.replaceAll(/p([ˈˌ])ʊl/gu, 'p$1ʌl') : phonemes;
 }
 
 async function phonemesForPiece(piece: string, phonemize: Phonemize): Promise<string> {
@@ -187,7 +194,8 @@ async function phonemesForPiece(piece: string, phonemize: Phonemize): Promise<st
  * with its punctuation kept, as kokoro-js does, then mapped to Kokoro's alphabet. A speech in
  * slashes is already phonemes and is used as written. A speech without end punctuation gets a
  * period: without one Kokoro clips the last sound of a short word, and a recognizer hears "bed"
- * as "bad" and "worm" as "wham". None of this changes the clip name; bump the profile revision.
+ * as "bad" and "worm" as "wham". A phrase left open for another clip gets a comma first. None of
+ * this changes the clip name; make those clips again, or bump the profile revision.
  */
 export async function synthesisInput(speech: string, phonemize: Phonemize, leadIn?: string): Promise<string> {
   const given = phonemesOf(speech);
@@ -203,6 +211,7 @@ export async function synthesisInput(speech: string, phonemize: Phonemize, leadI
   } else {
     body = given.trim();
   }
+  if (OPEN_PHRASE.test(speech.trim())) body = `${body},`;
   const ended = /[.!?…]$/u.test(body) ? body : `${body}.`;
   return `${leadIn ?? (given === undefined ? LEAD_BEFORE_WORDS : LEAD_BEFORE_SOUNDS)}${ended}`;
 }

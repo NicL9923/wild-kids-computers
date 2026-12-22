@@ -6,7 +6,8 @@ Each request is one JSON line on stdin and gets one JSON line on stdout:
     {"texts": ["heard in the first window", "heard in the second"]}
 
 The clips of a window are joined with `gapMs` of silence between them and transcribed together,
-which is many times faster than one at a time. "words" is Whisper large-v3-turbo (MIT), run by
+which is many times faster than one at a time. A request with `consonantMs` holds a consonant and
+a vowel in each window, and runs that much of the consonant straight into the vowel. "words" is Whisper large-v3-turbo (MIT), run by
 CTranslate2 (MIT) with 8-bit weights, several times faster on a CPU than PyTorch. "sounds" is a
 wav2vec2 phoneme recognizer (Apache-2.0) for the letter sounds, because Whisper writes words, not
 sounds. All comparing happens in Node (transcripts.ts), where it is unit-tested.
@@ -31,6 +32,9 @@ SOUNDS = ("facebook/wav2vec2-lv-60-espeak-cv-ft", "ae45363bf3413b374fecd9dc8bc1d
 RATE = 16000
 PAD = np.zeros(RATE // 4, np.float32)
 BATCH = 4
+# Anything quieter than this is the silence around a clip.
+SILENCE = 0.01
+OVERLAP = RATE * 30 // 1000
 
 
 def decode(path: str) -> np.ndarray:
@@ -51,6 +55,25 @@ def join(paths: list[str], gap_ms: int) -> np.ndarray:
         parts.append(decode(path))
     parts.append(PAD)
     return np.concatenate(parts)
+
+
+def sound(path: str, peak: float) -> np.ndarray:
+    """A clip without the silence around it, at the given peak."""
+    samples = decode(path)
+    loud = np.flatnonzero(np.abs(samples) > SILENCE)
+    if not loud.size:
+        return np.zeros(OVERLAP, np.float32)
+    samples = samples[loud[0] : loud[-1] + 1]
+    return samples * np.float32(peak / np.abs(samples).max())
+
+
+def run_into(consonant: str, vowel: str, consonant_ms: int) -> np.ndarray:
+    """The start of a consonant crossfaded into a vowel, a little louder than it."""
+    head = sound(consonant, 0.3)[: RATE * consonant_ms // 1000]
+    tail = sound(vowel, 0.5)
+    ramp = np.linspace(0, 1, OVERLAP, dtype=np.float32)
+    middle = head[-OVERLAP:] * (1 - ramp) + tail[:OVERLAP] * ramp
+    return np.concatenate([PAD, head[:-OVERLAP], middle, tail[OVERLAP:], PAD])
 
 
 class Words:
@@ -108,7 +131,11 @@ def main() -> None:
         name = request["model"]
         if name not in loaded:
             loaded[name] = Words(threads) if name == "words" else Sounds()
-        audio = [join(paths, request["gapMs"]) for paths in request["windows"]]
+        consonant_ms = request.get("consonantMs")
+        audio = [
+            join(paths, request["gapMs"]) if consonant_ms is None else run_into(paths[0], paths[1], consonant_ms)
+            for paths in request["windows"]
+        ]
         print(json.dumps({"texts": loaded[name].transcribe(audio)}), file=reply, flush=True)
 
 

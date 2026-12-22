@@ -9,8 +9,16 @@ import { MODEL_THREADS } from './kokoro.ts';
 /** Runs transcribe.py, the recognizers, and talks to it in JSON lines. */
 
 export interface Recognizer {
-  /** One transcript per window. The clips of a window are joined with `gapMs` of silence. */
-  transcribe(model: 'words' | 'sounds', windows: readonly (readonly string[])[], gapMs: number): Promise<string[]>;
+  /**
+   * One transcript per window. The clips of a window are joined with `gapMs` of silence. With
+   * `consonantMs`, a window of two clips is instead that much of the first run into the second.
+   */
+  transcribe(
+    model: 'words' | 'sounds',
+    windows: readonly (readonly string[])[],
+    gapMs: number,
+    consonantMs?: number,
+  ): Promise<string[]>;
   close(): void;
 }
 
@@ -57,9 +65,9 @@ export function startRecognizer(): Recognizer {
   };
   const ready = next();
   return {
-    async transcribe(model, windows, gapMs) {
+    async transcribe(model, windows, gapMs, consonantMs) {
       await ready;
-      child.stdin.write(`${JSON.stringify({ model, windows, gapMs })}\n`);
+      child.stdin.write(`${JSON.stringify({ model, windows, gapMs, consonantMs })}\n`);
       const answer = await next();
       if (!('texts' in answer) || answer.texts.length !== windows.length) {
         throw new Error('The recognizer answered out of turn.');

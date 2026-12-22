@@ -63,6 +63,7 @@ const HOMOPHONES = new Set([
   'lama llama',
   'peas piece',
   'our hour',
+  'too two',
 ]);
 
 /** Spellings that differ only on paper. */

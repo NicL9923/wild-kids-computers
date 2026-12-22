@@ -81,7 +81,7 @@ export const LETTER_RECIPES: Readonly<Record<string, LetterRecipe>> = Object.fre
   },
   'letter-sounds.x': {
     kind: 'ks',
-    burst: { source: '/kə/', speed: 0.9, fromMs: 0, toMs: 70, voiced: false },
+    burst: { source: '/kˈʌ/', speed: 0.9, fromMs: 26, toMs: 76, voiced: false },
     hiss: S,
     levelDb: -23,
   },
