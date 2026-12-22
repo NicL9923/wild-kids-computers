@@ -303,21 +303,23 @@ export function useKeptPicture({ pictureId, scopeLifetime, locks, canvasRef, clo
   useEffect(
     () =>
       quitWork.hold({
-        pending: () => saverRef.current?.hasUnsavedChanges ?? false,
+        // A magic effect still being worked out has not changed the picture yet, but it will.
+        pending: () => pendingWorkRef.current !== null || (saverRef.current?.hasUnsavedChanges ?? false),
         finish: keepPicture,
       }),
     [keepPicture],
   );
 
   // A tablet or phone can close an app in the background without another word, so save as it goes.
+  // Typed letters go on the picture too, where undo takes them off again: nothing open can be saved.
   useEffect(
     () =>
       scope.listen(document, 'visibilitychange', () => {
         if (document.visibilityState !== 'hidden') return;
-        canvasRef.current?.lift();
+        settle();
         void saverRef.current?.flush();
       }),
-    [scope, canvasRef],
+    [scope, settle],
   );
 
   const leave = useCallback((to: string) => void navigate({ to }), [navigate]);

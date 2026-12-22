@@ -3,6 +3,7 @@ import { PNG } from 'pngjs';
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HOME_PATH } from '../../../app/paths.ts';
+import { quitWork } from '../../../app/kiosk/quitWork.ts';
 import { renderShell, savedProfiles, type ShellHarness } from '../../../app/testing/shellHarness.tsx';
 import { strings as shellStrings } from '../../../app/shell/strings.ts';
 import { strings as startStrings } from '../../../app/start/strings.ts';
@@ -782,6 +783,75 @@ describe('undo, redo, start over, and leaving', { timeout: 20_000 }, () => {
     fireEvent(document, new Event('visibilitychange'));
     // Well inside the pause that autosave waits for, and with the stroke still being painted.
     await waitFor(async () => expect(Object.values(await galleryInk(shell))).toEqual([painted]), { timeout: 500 });
+  });
+
+  it('puts typed letters on the picture and saves them when the app goes to the background', async () => {
+    const shell = await freshStudio();
+    stroke();
+    await waitFor(() => expect(onScreen()).toBeGreaterThan(0));
+    const painted = onScreen();
+    press(strings['tool-text'].text);
+    // The letters load on first need, and a press before then does nothing.
+    await waitFor(() => {
+      fireEvent.keyDown(canvasElement(), { key: 'Enter' });
+      expect(screen.queryByRole('textbox')).not.toBeNull();
+    });
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'WOW' } });
+    await waitFor(() => expect(onScreen()).toBeGreaterThan(painted));
+    const lettered = onScreen();
+
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    fireEvent(document, new Event('visibilitychange'));
+
+    await waitFor(async () => expect(Object.values(await galleryInk(shell))).toEqual([lettered]), { timeout: 500 });
+    expect(screen.queryByRole('textbox')).toBeNull();
+    // The child can still take the letters off.
+    press(strings.undo.text);
+    await waitFor(() => expect(onScreen()).toBe(painted));
+  });
+
+  it('waits for a running effect on a saved picture before the app quits', async () => {
+    const reply = Promise.withResolvers<void>();
+    class SlowEffectWorker extends CountingWorker {
+      override postMessage(request: EffectRequest): void {
+        if (request.kind === 'apply') {
+          const pixels = new Uint8ClampedArray(request.pixels.length).fill(80);
+          void reply.promise.then(() =>
+            this.dispatchEvent(new MessageEvent('message', { data: { kind: 'result', id: request.id, pixels } })),
+          );
+          // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker, which takes no origin
+        } else super.postMessage(request);
+      }
+    }
+    const effect = effectsFor(fox.band).find((item) => item.group === 'whole-picture');
+    if (effect === undefined) throw new Error('Expected a whole-picture effect.');
+    vi.stubGlobal('Worker', SlowEffectWorker);
+    const shell = await renderShell(PAINT_STUDIO_PATH, { documents: savedProfiles([fox], fox.id) });
+    await waitFor(() => expect(document.querySelector('[data-ready="true"]')).not.toBeNull());
+    stroke();
+    await waitFor(() => expect(onScreen()).toBeGreaterThan(0));
+    // Save it, so only the effect is outstanding.
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    fireEvent(document, new Event('visibilitychange'));
+    await waitFor(() => expect(shell.fake.pictureIds(fox.id, 'gallery')).toHaveLength(1));
+    expect(quitWork.pending()).toBe(false);
+    press(strings['tool-effects'].text);
+    const choice = document.querySelector<HTMLButtonElement>(`button[data-effect="${effect.id}"]`);
+    if (choice === null) throw new Error(`Missing effect button ${effect.id}.`);
+    fireEvent.click(choice);
+    await screen.findByTestId('effect-busy');
+
+    expect(quitWork.pending()).toBe(true);
+    let finished = false;
+    const quitting = quitWork.finish().then((ok) => {
+      finished = true;
+      return ok;
+    });
+    await act(() => Promise.resolve());
+    expect(finished).toBe(false);
+    await act(async () => reply.resolve());
+    await act(async () => expect(await quitting).toBe(true));
+    expect(Object.values(await galleryInk(shell))).toEqual([DOCUMENT_WIDTH * DOCUMENT_HEIGHT]);
   });
 
   it('says so when an effect fails, keeps the picture, and gives painting back', async () => {
