@@ -16,7 +16,7 @@ interface Props {
 }
 
 export function ColoringScreen({ topic, page, save, checkpoint, keepRef }: Props) {
-  const { change, keep, failed } = useColoringKeeper(topic);
+  const { change, hold, keep, failed } = useColoringKeeper(topic);
   useEffect(() => {
     keepRef.current = keep;
     return () => {
@@ -30,6 +30,7 @@ export function ColoringScreen({ topic, page, save, checkpoint, keepRef }: Props
         topic={topic}
         page={page}
         checkpoint={checkpoint}
+        holdLine={hold}
         save={(next) => {
           save(next);
           change(next);

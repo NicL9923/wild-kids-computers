@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ParentGateProvider } from '../../app/parent-gate/ParentGate.tsx';
 import { SessionProvider } from '../../app/session/SessionProvider.tsx';
+import { quitWork } from '../../app/kiosk/quitWork.ts';
 import { createSessionStore } from '../../app/session/sessionStore.ts';
 import { createFakeBridge } from '../../app/session/testing/fakeBridge.ts';
 import { strings as studio } from '../paint-studio/strings.ts';
@@ -25,7 +26,10 @@ import { strings as controls } from '../../core/strings/shared/controls.ts';
 vi.mock('./coloringPicture.ts', () => ({ encodeColoring: vi.fn<typeof encodeColoring>() }));
 const PNG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
 beforeEach(() => vi.mocked(encodeColoring).mockResolvedValue({ png: PNG, thumbnail: PNG }));
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 const PROFILE: Profile = { id: 'fox-kid', avatarId: 'fox', colorId: 'sky', band: 'band-3-5' };
 
@@ -313,5 +317,52 @@ describe('a finished coloring', () => {
       save.mock.calls[0]?.[1].id,
     ]);
     expect(keepRef.current).toBeNull();
+  });
+});
+
+const mouseAt = (clientX: number) => ({ pointerId: 1, pointerType: 'mouse', button: 0, clientX, clientY: 100 });
+/** The point count of every line on the page last drawn for the gallery. */
+const savedLines = () => vi.mocked(encodeColoring).mock.lastCall?.[1].lines.map((line) => line.points.length);
+
+/** Clicks once with the brush and moves the mouse away, leaving a line that follows the pointer. */
+async function startLine() {
+  const guide = await openGuide();
+  await press(lessonOf('anatomy', PROFILE.band).topic.title.text);
+  await press(strings.paint.text);
+  await press(strings.brush.text);
+  const svg = guide.container.querySelector('.fg-sheet svg');
+  if (!(svg instanceof SVGSVGElement)) throw new Error('Missing coloring page');
+  vi.spyOn(svg, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 800, 500));
+  fireEvent.pointerDown(svg, mouseAt(100));
+  fireEvent.pointerUp(svg, mouseAt(100));
+  fireEvent.pointerMove(svg, mouseAt(300));
+  const gallery = () => guide.fake.bridge.pictures.list(PROFILE.id, 'gallery');
+  return { ...guide, gallery };
+}
+
+describe('a line still following the pointer', () => {
+  it('is put down and saved when the child leaves the page', async () => {
+    const { gallery } = await startLine();
+    await press(controls.goBack.text);
+    await screen.findByRole('button', { name: strings.paint.text });
+    expect(await gallery()).toHaveLength(1);
+    expect(savedLines()).toEqual([2]);
+  });
+
+  it('is put down and saved before the app quits', async () => {
+    const { gallery } = await startLine();
+    expect(quitWork.pending()).toBe(true);
+    await act(async () => expect(await quitWork.finish()).toBe(true));
+    expect(await gallery()).toHaveLength(1);
+    expect(savedLines()).toEqual([2]);
+  });
+
+  it('is put down and saved at once when the app goes to the background', async () => {
+    const { gallery } = await startLine();
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    fireEvent(document, new Event('visibilitychange'));
+    // Well inside the pause that autosave waits for.
+    await waitFor(async () => expect(await gallery()).toHaveLength(1), { timeout: 500 });
+    expect(savedLines()).toEqual([2]);
   });
 });
