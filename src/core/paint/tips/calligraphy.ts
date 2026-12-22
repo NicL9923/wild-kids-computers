@@ -16,10 +16,26 @@ export default defineTip({
     const longSq = long * long;
     const shortSq = short * short;
     const { r, g, b, a } = dab.color;
-    forEachInDisc(dab.x, dab.y, long, (x, y, _distance, dx, dy) => {
+    // Sweep the nib from where it was to where it is, so its sharp ends leave no teeth. Seen with
+    // the short axis stretched, the nib is a circle and the sweep is a straight segment.
+    const stretch = long / short;
+    const backX = dab.fromX - dab.x;
+    const backY = dab.fromY - dab.y;
+    const backU = (backX + backY) * SLANT;
+    const backV = (backY - backX) * SLANT;
+    const backLengthSq = backU * backU + backV * stretch * (backV * stretch);
+    const reach = long + Math.sqrt(backX * backX + backY * backY) / 2;
+    forEachInDisc(dab.x + backX / 2, dab.y + backY / 2, reach, (x, y) => {
       if (canvas.coverageAt(x, y) === 255) return;
-      const u = (dx + dy) * SLANT;
-      const v = (dy - dx) * SLANT;
+      const dx = x + 0.5 - dab.x;
+      const dy = y + 0.5 - dab.y;
+      let u = (dx + dy) * SLANT;
+      let v = (dy - dx) * SLANT;
+      if (backLengthSq > 0) {
+        const along = clamp((u * backU + v * stretch * (backV * stretch)) / backLengthSq, 0, 1);
+        u -= along * backU;
+        v -= along * backV;
+      }
       // Distance to the ellipse edge, from the implicit function and its gradient.
       const f = (u * u) / longSq + (v * v) / shortSq - 1;
       const gu = u / longSq;

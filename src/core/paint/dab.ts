@@ -245,6 +245,9 @@ export class DabTrail {
   private untilNext = 0;
   private distance = 0;
   private index = 0;
+  /** Where the last dab landed. */
+  private fromX = 0;
+  private fromY = 0;
   private dirX = 1;
   private dirY = 0;
 
@@ -257,6 +260,8 @@ export class DabTrail {
     this.untilNext = this.spacing;
     this.distance = 0;
     this.index = 0;
+    this.fromX = at.x;
+    this.fromY = at.y;
     emit(this.place(this.last));
   }
 
@@ -293,6 +298,8 @@ export class DabTrail {
     const place = {
       x: point.x,
       y: point.y,
+      fromX: this.fromX,
+      fromY: this.fromY,
       index: this.index,
       distance: this.distance,
       dirX: this.dirX,
@@ -300,6 +307,8 @@ export class DabTrail {
       pressure: point.pressure,
     };
     this.index += 1;
+    this.fromX = point.x;
+    this.fromY = point.y;
     return place;
   }
 }
