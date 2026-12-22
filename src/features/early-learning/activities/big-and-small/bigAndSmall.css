@@ -89,7 +89,7 @@
   cursor: default;
 }
 
-/* After two tries the answer stands out with a thick edge and a slow, small grow. */
+/* Once the tries run out the answer stands out with a thick edge and a slow color pulse. */
 .bs-item[data-hint='true'] {
   border-width: calc(var(--wk-border-width) * 3);
   border-color: var(--wk-color-primary);
