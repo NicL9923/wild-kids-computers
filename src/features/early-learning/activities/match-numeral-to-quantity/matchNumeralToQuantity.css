@@ -1,6 +1,6 @@
 /* The numeral card on top, and the groups below it. */
 
-.match-stage {
+.math-stage.match-stage {
   container-type: size;
   grid-template-rows: auto minmax(0, 1fr);
 }
