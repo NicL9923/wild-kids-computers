@@ -1,0 +1,32 @@
+/*
+ * The fraction shown, and beside it the same amount once it is found, each a picture over its
+ * written fraction. Picture choices take a row below.
+ */
+
+.math-stage.same-stage[data-mode='picture'] {
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.same-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-container);
+  font-size: calc(var(--wk-target-large) * 0.38);
+}
+
+.same-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--wk-space-item);
+}
+
+.same-picture {
+  width: min(30cqw, 55cqh);
+  aspect-ratio: 1;
+}
+
+.same-sign {
+  font-weight: var(--wk-font-weight-bold);
+}

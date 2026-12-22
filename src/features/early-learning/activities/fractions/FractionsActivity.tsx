@@ -7,36 +7,11 @@ import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
 import { FractionPicture } from './FractionPicture.tsx';
 import './fractions.css';
-import { fractionKey, type Fraction, type FractionLevel, type Picture } from './level.ts';
+import { fractionKey, type FractionLevel } from './level.ts';
 import { fractionName } from './names.ts';
+import { describePicture } from './describe.ts';
+import { Written } from './Written.tsx';
 import { strings } from './strings.ts';
-
-/**
- * A fraction written with the numerator over the denominator. Assistive technology reads its
- * name, "two thirds", instead of two separate numbers.
- */
-function Written({ fraction }: { fraction: Fraction }) {
-  return (
-    <>
-      <span className='fraction-written' aria-hidden='true'>
-        <span>{t(numberHandle(fraction.numerator))}</span>
-        <span className='fraction-line' />
-        <span>{t(numberHandle(fraction.denominator))}</span>
-      </span>
-      <span className='wk-visually-hidden'>{t(fractionName(fraction))}</span>
-    </>
-  );
-}
-
-/**
- * What a screen reader hears for a picture: "A circle cut into 3 equal parts, 2 shaded". It
- * says what the picture shows, as a child sees it, and never the fraction, which is the answer.
- */
-function describePicture(picture: Picture): string {
-  const parts = picture.fraction === null ? strings.unequalParts : strings.equalParts;
-  const cut = [t(strings[picture.shape]), t(strings.cutInto), t(numberHandle(picture.parts.length)), t(parts)];
-  return `${cut.join(' ')}, ${t(numberHandle(picture.shaded.length))} ${t(strings.shaded)}`;
-}
 
 /** The answer's shaded parts counted out of all its parts, then the fraction's name. */
 function whyOf({ target }: FractionLevel) {
@@ -69,7 +44,7 @@ export default function FractionsActivity({ level, kit }: ActivityProps<Fraction
     return (
       <div className='math-stage fraction-stage'>
         <button type='button' className='fraction-card' onClick={() => void kit.speak(name)}>
-          <Written fraction={level.target} />
+          <Written fraction={level.target} name={name} />
         </button>
         <fieldset
           className='math-groups'
@@ -113,7 +88,7 @@ export default function FractionsActivity({ level, kit }: ActivityProps<Fraction
         label={t(strings.fractions)}
         items={level.fractions.map((fraction) => ({
           key: fractionKey(fraction),
-          content: <Written fraction={fraction} />,
+          content: <Written fraction={fraction} name={fractionName(fraction)} />,
           say: [fractionName(fraction)],
         }))}
         round={round}
