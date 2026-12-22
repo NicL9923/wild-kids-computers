@@ -169,6 +169,25 @@ for (const [device, size] of Object.entries(DEVICES)) {
   });
 }
 
+test.describe('the paint colors on a phone', () => {
+  test.use({ ...DEVICES['iPhone landscape'], hasTouch: true, isMobile: true });
+
+  for (const band of ['band-6-8', 'band-9-12'] as const) {
+    test(`${band}: every color, the mixer, and the dropper are whole on the screen`, async ({ context, page }) => {
+      const app = await openTouchApp(context, page, databaseWith(savedProfiles([{ ...child, band }], child.id)));
+      await expect(homeMap(page)).toBeVisible();
+      await goTo(page, `#${PAINT_STUDIO_PATH}`);
+      await expect(page.locator('.wk-paint-screen[data-ready="true"]')).toBeVisible();
+
+      const swatches = page.getByRole('group', { name: paint.colors.text }).getByRole('button');
+      await expect(swatches.first()).toBeVisible();
+      // No scrolling first: a clipped column can still be scrolled to by a script, not by a child.
+      for (const swatch of await swatches.all()) await expect(swatch).toBeInViewport({ ratio: 0.99 });
+      clean(app);
+    });
+  }
+});
+
 test.describe('data from version 0.2.0', () => {
   test.use({ ...DEVICES['iPhone landscape'], hasTouch: true, isMobile: true });
 
