@@ -161,6 +161,28 @@ describe('find it steps', () => {
     expect(steps[1]?.hint?.(front)).toEqual({ kind: 'key', key: `item:${level.fileId}` });
   });
 
+  /** A letter of the name that many names share, so the file shows among a long list. */
+  const broadLetter = () => {
+    const found = Array.from(new Intl.Segmenter().segment(nameOf(level).toLowerCase()), (part) => part.segment).find(
+      (letter) => searchByName(level.desktop.fs, letter).length > 3,
+    );
+    if (found === undefined) throw new Error('difficulty 6 has a letter that many names share');
+    return found;
+  };
+
+  it('does not say it is found while a letter still lists many files', () => {
+    const broad = broadLetter();
+    expect(searchByName(level.desktop.fs, broad).map((node) => node.id)).toContain(level.fileId);
+    const played = playSteps(level.desktop, steps, childActions(level, broad).slice(0, 1));
+    expect(played.done).toBe(0);
+    expect(steps[0]?.hint?.(played.state)).toEqual({ kind: 'key', key: 'search' });
+  });
+
+  it('takes opening the file from a long list of results as finding it', () => {
+    const played = playSteps(level.desktop, steps, childActions(level, broadLetter()));
+    expect(played).toMatchObject({ done: 2, wrong: 0 });
+  });
+
   it('does not take opening the file by browsing for a search', () => {
     const played = playSteps(level.desktop, steps, [() => ({ type: 'open-file', fileId: level.fileId })]);
     expect(played.done).toBe(0);

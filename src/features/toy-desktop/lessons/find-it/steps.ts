@@ -22,17 +22,23 @@ export const FIND: readonly SpokenHandle[] = [
   strings.findFoxDen,
 ];
 
-/** Two steps: search until the file shows, then open it from the results. */
+/** A search this short has been narrowed down: the file and its two look-alikes. */
+const NARROWED = 3;
+
+/** Two steps: search until the file shows among a few, then open it from the results. */
 export function findItSteps({ target, fileId, parts }: FindItLevel): LessonStep[] {
   const showsFile = (state: DesktopState, windowId: string) => {
     const app = findWindow(state, windowId)?.app;
     return app !== undefined && 'fileId' in app && app.fileId === fileId;
   };
-  const found = (state: DesktopState) =>
-    explorers(state).some(
-      (explorer) =>
-        explorer.search.text.trim() !== '' && explorerItems(state.fs, explorer).some((node) => node.id === fileId),
-    );
+  const listed = (state: DesktopState, limit: number) =>
+    explorers(state).some((explorer) => {
+      if (explorer.search.text.trim() === '') return false;
+      const results = explorerItems(state.fs, explorer);
+      return results.length <= limit && results.some((node) => node.id === fileId);
+    });
+  /** The results are short enough to pick the file out of. A letter or two lists far more. */
+  const found = (state: DesktopState) => listed(state, NARROWED);
   /** With no explorer open, its icon. Otherwise whatever is in its way, then `point`. */
   const inExplorer = (state: DesktopState, point: () => HighlightTarget) => {
     const window = windowsOf(state, 'file-explorer').at(-1);
@@ -45,14 +51,19 @@ export function findItSteps({ target, fileId, parts }: FindItLevel): LessonStep[
   return [
     {
       instruction: FIND[target] ?? strings.instruction,
-      done: found,
+      // Picking the file out of a longer list and opening it is finding it too.
+      done: (state, events) =>
+        found(state) ||
+        (listed(state, Number.POSITIVE_INFINITY) &&
+          hasEvent(events, 'file-opened', (event) => event.nodeId === fileId)),
       possible: onDesk,
       hint: (state) => inExplorer(state, () => ({ kind: 'key', key: 'search' })),
     },
     {
       instruction: strings.openIt,
-      // Opened, or brought forward when it was open already.
+      // In front already, opened, or brought forward when it was open behind.
       done: (state, events) =>
+        (state.focusedWindowId !== null && showsFile(state, state.focusedWindowId)) ||
         hasEvent(events, 'file-opened', (event) => event.nodeId === fileId) ||
         hasEvent(events, 'window-focused', (event) => showsFile(state, event.windowId)),
       wrong: ({ events }) => hasEvent(events, 'file-opened', (event) => event.nodeId !== fileId),
