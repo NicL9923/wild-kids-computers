@@ -2,7 +2,9 @@ import { useState } from 'react';
 import type { ActivityKit, ActivityProps } from '../../../../activityShell/kit.ts';
 import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
-import { ANSWER_PAUSE_MS, HINT_AFTER_TRIES, useChoiceRound } from '../../reading/useChoiceRound.ts';
+import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
+import { ANSWER_PAUSE_MS, TRIES_BEFORE_HINT } from '../../choice/rules.ts';
+import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import { useRoundInstruction } from '../../reading/useRoundInstruction.ts';
 import { ClockFace } from './ClockFace.tsx';
 import { addMinutes, digital, sameTime, type ClockTime, type TellTheTimeLevel } from './level.ts';
@@ -27,7 +29,8 @@ export default function TellTheTimeActivity({ level, kit }: ActivityProps<TellTh
 function ReadTheClock({ level, kit }: { level: TellTheTimeLevel; kit: ActivityKit }) {
   useRoundInstruction(kit, [strings.whatTime]);
   const answer = digital(level.time);
-  const round = useChoiceRound(kit, answer, {
+  const round = useChoiceRound(kit, {
+    answer,
     onRight: sayTime(level.time),
     onWrong: (choice) => {
       const time = level.choices.find((each) => digital(each) === choice);
@@ -37,29 +40,13 @@ function ReadTheClock({ level, kit }: { level: TellTheTimeLevel; kit: ActivityKi
   return (
     <div className='tt-stage' data-mode='read'>
       <ClockFace time={level.time} />
-      <fieldset className='tt-choices' aria-label={t(strings.times)}>
-        {level.choices.map((time) => {
-          const shown = digital(time);
-          const isAnswer = round.answered && shown === answer;
-          return (
-            <button
-              key={shown}
-              type='button'
-              className='tt-choice'
-              data-choice={shown}
-              data-tried={round.tried.has(shown)}
-              data-answer={isAnswer}
-              data-hint={round.hinted && shown === answer}
-              disabled={round.tried.has(shown) || (round.answered && !isAnswer)}
-              onPointerEnter={() => void kit.speakSequence(sayTime(time))}
-              onFocus={() => void kit.speakSequence(sayTime(time))}
-              onClick={(event) => round.choose(shown, event.currentTarget)}
-            >
-              {shown}
-            </button>
-          );
-        })}
-      </fieldset>
+      <ChoiceRow
+        kind='time'
+        label={t(strings.times)}
+        items={level.choices.map((time) => ({ key: digital(time), content: digital(time), say: sayTime(time) }))}
+        round={round}
+        kit={kit}
+      />
     </div>
   );
 }
@@ -70,7 +57,7 @@ function SetTheClock({ level, start, kit }: { level: TellTheTimeLevel; start: Cl
   const [time, setTime] = useState(start);
   const [tries, setTries] = useState(0);
   const [done, setDone] = useState(false);
-  const hinted = !done && tries >= HINT_AFTER_TRIES;
+  const hinted = !done && tries >= TRIES_BEFORE_HINT;
 
   function turn(minutes: number): void {
     if (done) return;
@@ -90,7 +77,7 @@ function SetTheClock({ level, start, kit }: { level: TellTheTimeLevel; start: Cl
     const nextTries = tries + 1;
     setTries(nextTries);
     kit.feedback.wrong({ at: element });
-    if (nextTries === HINT_AFTER_TRIES) kit.hint(feedback.hereItIs);
+    if (nextTries === TRIES_BEFORE_HINT) kit.hint(feedback.hereItIs);
     else void kit.speakSequence([feedback.lookAgain, ...words]);
   }
 

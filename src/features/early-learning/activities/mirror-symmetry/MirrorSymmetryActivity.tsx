@@ -2,7 +2,7 @@ import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { feedback, numberHandle } from '../../../../core/strings/shared/index.ts';
-import { ANSWER_PAUSE_MS, HINT_AFTER_TRIES } from '../../reading/useChoiceRound.ts';
+import { ANSWER_PAUSE_MS, TRIES_BEFORE_HINT } from '../../choice/rules.ts';
 import { cellsToFill, inChildHalf, isFilled, type Cell, type MirrorLevel } from './level.ts';
 import './mirrorSymmetry.css';
 import { strings } from './strings.ts';
@@ -39,7 +39,7 @@ export default function MirrorSymmetryActivity({ level, kit }: ActivityProps<Mir
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const done = filled.size === targets.length;
   const next = targets.find((cell) => !filled.has(key(cell)));
-  const hinted = !done && tries >= HINT_AFTER_TRIES && next !== undefined ? key(next) : null;
+  const hinted = !done && tries >= TRIES_BEFORE_HINT && next !== undefined ? key(next) : null;
 
   function press(cell: Cell, element: HTMLElement): void {
     if (done || filled.has(key(cell))) return;
@@ -59,7 +59,7 @@ export default function MirrorSymmetryActivity({ level, kit }: ActivityProps<Mir
     const nextTries = tries + 1;
     setTries(nextTries);
     kit.feedback.wrong({ at: element });
-    if (nextTries === HINT_AFTER_TRIES) kit.hint(feedback.hereItIs);
+    if (nextTries === TRIES_BEFORE_HINT) kit.hint(feedback.hereItIs);
     else void kit.speak(feedback.lookAgain);
   }
 

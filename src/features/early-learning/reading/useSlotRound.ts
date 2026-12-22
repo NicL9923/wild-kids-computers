@@ -3,7 +3,7 @@ import { useCarry, type Carry } from '../../../activityShell/carry/useCarry.ts';
 import type { ActivityKit } from '../../../activityShell/kit.ts';
 import type { SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { strings as feedback } from '../../../core/strings/shared/feedback.ts';
-import { ANSWER_PAUSE_MS, HINT_AFTER_TRIES } from './useChoiceRound.ts';
+import { ANSWER_PAUSE_MS, TRIES_BEFORE_HINT } from '../choice/rules.ts';
 
 export type SlotId = `slot-${number}`;
 
@@ -95,7 +95,7 @@ export function useSlotRound<T extends string>(kit: RoundKit, options: SlotRound
         live.current = { ...live.current, misses: nextMisses };
         setMisses(nextMisses);
         kit.feedback.wrong({ at });
-        if (nextMisses === HINT_AFTER_TRIES) kit.hint(feedback.hereItIs);
+        if (nextMisses === TRIES_BEFORE_HINT) kit.hint(feedback.hereItIs);
         else void kit.speakSequence([...options.onMiss(tile.value), feedback.tryAnother]);
         return;
       }
@@ -116,7 +116,7 @@ export function useSlotRound<T extends string>(kit: RoundKit, options: SlotRound
   const placed = new Set(filled);
   const nextSlot = filled.indexOf(null);
   const hintTile =
-    !done && misses >= HINT_AFTER_TRIES
+    !done && misses >= TRIES_BEFORE_HINT
       ? tiles.find((tile) => !placed.has(tile.id) && tile.value === answers[nextSlot])
       : undefined;
   return {

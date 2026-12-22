@@ -86,12 +86,12 @@
   background: color-mix(in srgb, var(--wk-color-selected) 70%, transparent);
 }
 
-.line-stage .line-spot[data-look='tried'] {
+.line-stage .line-spot[data-tried='true'] {
   border-color: var(--wk-color-border);
   background: transparent;
 }
 
-.line-stage .line-spot[data-look='answer'] {
+.line-stage .line-spot[data-answer='true'] {
   border-style: solid;
   border-color: var(--wk-color-primary);
 }

@@ -5,9 +5,10 @@ import { t } from '../../../../core/strings/defineStrings.ts';
 import { numberHandle } from '../../../../core/strings/shared/index.ts';
 import '../../math/math.css';
 import { Blank } from '../../math/Blank.tsx';
-import { NumberChoices } from '../../math/NumberChoices.tsx';
+import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
+import { numberItems } from '../../math/numberItems.ts';
 import { strings as math } from '../../math/strings.ts';
-import { useChoiceRound } from '../../math/useChoiceRound.ts';
+import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import type { SkipLevel, Step } from './level.ts';
 import './skipCounting.css';
 import { strings } from './strings.ts';
@@ -25,7 +26,7 @@ const COUNT_BY: Readonly<Record<Step, SpokenHandle>> = {
  */
 export default function SkipCountingActivity({ level, kit }: ActivityProps<SkipLevel>) {
   const handles = level.numbers.map(numberHandle);
-  const round = useChoiceRound(kit, { answer: level.answer, sayCorrect: handles });
+  const round = useChoiceRound(kit, { answer: level.answer, onRight: handles });
 
   useEffect(() => {
     const atEnd = level.blank === level.numbers.length - 1;
@@ -65,7 +66,7 @@ export default function SkipCountingActivity({ level, kit }: ActivityProps<SkipL
           })}
         </ol>
       </div>
-      <NumberChoices choices={level.choices} round={round} kit={kit} />
+      <ChoiceRow kind='number' label={t(math.numbers)} items={numberItems(level.choices)} round={round} kit={kit} />
     </div>
   );
 }

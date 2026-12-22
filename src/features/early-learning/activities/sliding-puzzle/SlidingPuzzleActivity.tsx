@@ -4,7 +4,7 @@ import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { feedback, numberHandle } from '../../../../core/strings/shared/index.ts';
 import { PictureCrop, type PictureSource } from '../../logic/PictureCrop.tsx';
-import { ANSWER_PAUSE_MS, HINT_AFTER_TRIES } from '../../reading/useChoiceRound.ts';
+import { ANSWER_PAUSE_MS, TRIES_BEFORE_HINT } from '../../choice/rules.ts';
 import { isSolved, neighborsOf, slide, TILE, type Board, type SlidingLevel } from './level.ts';
 import { strings } from './strings.ts';
 import './slidingPuzzle.css';
@@ -34,7 +34,7 @@ export default function SlidingPuzzleActivity({ level, band, kit }: ActivityProp
   const done = isSolved(board);
   const space = board.indexOf(null);
   const movable = new Set(neighborsOf(space, level.columns, level.rows));
-  const hinted = !done && stuck >= HINT_AFTER_TRIES;
+  const hinted = !done && stuck >= TRIES_BEFORE_HINT;
   const source: PictureSource = { kind: 'scene', scene: level.scene };
   const numbered = band !== 'band-3-5';
 
@@ -49,7 +49,7 @@ export default function SlidingPuzzleActivity({ level, band, kit }: ActivityProp
       const count = stuckSoFar + 1;
       live.current = { ...live.current, stuck: count };
       setStuck(count);
-      if (count === HINT_AFTER_TRIES) kit.hint(strings.canMove);
+      if (count === TRIES_BEFORE_HINT) kit.hint(strings.canMove);
       return;
     }
     live.current = { board: next, stuck: 0 };

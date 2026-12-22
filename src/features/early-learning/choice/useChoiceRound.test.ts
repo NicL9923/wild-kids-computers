@@ -53,24 +53,40 @@ function fakeKit(scheduler: ManualScheduler): { kit: ActivityKit; calls: KitCall
 }
 
 const button = () => document.createElement('button');
-const sayCorrect = [numberHandle(4), feedback.thatsIt];
+const onRight = [numberHandle(4), feedback.thatsIt];
 
-function setup() {
+function setup(onWrong?: (choice: number) => SpokenHandle[]) {
   const scheduler = createManualScheduler({ wall: 0 });
   const { kit, calls } = fakeKit(scheduler);
-  const hook = renderHook(() => useChoiceRound(kit, { answer: 4, sayCorrect }));
+  const hook = renderHook(() => useChoiceRound(kit, { answer: 4, onRight, ...(onWrong && { onWrong }) }));
   const choose = (choice: number) => act(() => hook.result.current.choose(choice, button()));
-  return { scheduler, calls, hook, choose };
+  /** What the buttons of the three choices carry, as data attributes and `disabled`. */
+  const marks = (choice: number) => {
+    const { onClick: _click, ...shown } = hook.result.current.button(choice);
+    return shown;
+  };
+  return { scheduler, calls, hook, choose, marks };
 }
+
+const open = { 'data-tried': false, 'data-answer': false, 'data-hint': false, disabled: false };
 
 describe('useChoiceRound', () => {
   it('sets a wrong choice aside with a neutral line and keeps the round going', () => {
-    const { calls, hook, choose } = setup();
+    const { calls, hook, choose, marks } = setup();
     choose(3);
     expect(calls).toEqual([{ call: 'wrong', say: feedback.tryAnother.id }]);
-    expect(hook.result.current.lookOf(3)).toBe('tried');
-    expect(hook.result.current.lookOf(4)).toBe('open');
+    expect(marks(3)).toEqual({ ...open, 'data-tried': true, disabled: true });
+    expect(marks(4)).toEqual(open);
     expect(hook.result.current.answered).toBe(false);
+  });
+
+  it('names what was picked before it asks for another, when the activity says how', () => {
+    const { calls, choose } = setup((choice) => [numberHandle(choice)]);
+    choose(3);
+    expect(calls).toEqual([
+      { call: 'wrong', say: null },
+      { call: 'say', ids: [numberHandle(3).id, feedback.tryAnother.id] },
+    ]);
   });
 
   it('ignores a choice already tried, so one mistake is counted once', () => {
@@ -81,7 +97,7 @@ describe('useChoiceRound', () => {
   });
 
   it('shows the answer more plainly after two wrong tries, and counts that as a hint', () => {
-    const { calls, hook, choose } = setup();
+    const { calls, hook, choose, marks } = setup();
     choose(3);
     choose(5);
     // The second wrong try says nothing itself, so "Here it is" is not cut off.
@@ -91,22 +107,22 @@ describe('useChoiceRound', () => {
       { call: 'hint', say: feedback.hereItIs.id },
     ]);
     expect(hook.result.current.hinted).toBe(true);
-    expect(hook.result.current.lookOf(4)).toBe('hint');
+    expect(marks(4)).toEqual({ ...open, 'data-hint': true });
     choose(6);
     expect(calls.filter((entry) => entry.call === 'hint')).toHaveLength(1);
   });
 
   it('confirms the right choice, says it, and ends the round after a pause', () => {
-    const { scheduler, calls, hook, choose } = setup();
+    const { scheduler, calls, hook, choose, marks } = setup();
     choose(3);
     choose(4);
     expect(calls.slice(1)).toEqual([
       { call: 'correct', say: null },
-      { call: 'say', ids: sayCorrect.map((handle) => handle.id) },
+      { call: 'say', ids: onRight.map((handle) => handle.id) },
     ]);
-    expect(hook.result.current.lookOf(4)).toBe('answer');
-    expect(hook.result.current.lookOf(3)).toBe('tried');
-    expect(hook.result.current.lookOf(5)).toBe('done');
+    expect(marks(4)).toEqual({ ...open, 'data-answer': true });
+    expect(marks(3)).toEqual({ ...open, 'data-tried': true, disabled: true });
+    expect(marks(5)).toEqual({ ...open, disabled: true });
     expect(hook.result.current.hinted).toBe(false);
     scheduler.advance(1399);
     expect(calls.at(-1)?.call).toBe('say');

@@ -2,8 +2,8 @@ import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import { strings as emojiNames, type EmojiId } from '../../../../core/strings/shared/emoji.ts';
-import { PictureChoices } from '../../logic/PictureChoices.tsx';
-import { useChoiceRound } from '../../reading/useChoiceRound.ts';
+import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
+import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import type { GroupId, OddOneOutLevel } from './level.ts';
 import { strings } from './strings.ts';
 import './oddOneOut.css';
@@ -31,15 +31,16 @@ const REASONS: Partial<Record<GroupId, SpokenHandle>> = {
  */
 export default function OddOneOutActivity({ level, kit }: ActivityProps<OddOneOutLevel>) {
   const reason = REASONS[level.group];
-  const round = useChoiceRound<EmojiId>(kit, level.odd, {
+  const round = useChoiceRound<EmojiId>(kit, {
+    answer: level.odd,
     onRight: reason === undefined ? [emojiNames[level.odd]] : [emojiNames[level.odd], reason],
     onWrong: (choice) => [emojiNames[choice]],
   });
   return (
     <div className='oo-stage'>
-      <PictureChoices
-        items={level.items.map((item) => ({ key: item, picture: <Emoji id={item} />, say: [emojiNames[item]] }))}
-        answer={level.odd}
+      <ChoiceRow
+        kind='picture'
+        items={level.items.map((item) => ({ key: item, content: <Emoji id={item} />, say: [emojiNames[item]] }))}
         round={round}
         kit={kit}
         label={t(strings.pictures)}

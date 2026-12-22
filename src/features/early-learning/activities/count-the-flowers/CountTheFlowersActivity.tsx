@@ -3,7 +3,9 @@ import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { feedback, numberHandle } from '../../../../core/strings/shared/index.ts';
-import { useChoiceRound } from '../../math/useChoiceRound.ts';
+import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
+import { useChoiceRound } from '../../choice/useChoiceRound.ts';
+import { numberItems } from '../../math/numberItems.ts';
 import './countTheFlowers.css';
 import { BED, type FlowersLevel } from './level.ts';
 import { strings } from './strings.ts';
@@ -18,7 +20,7 @@ export default function CountTheFlowersActivity({ level, kit }: ActivityProps<Fl
   const [counted, setCounted] = useState<readonly string[]>([]);
   const round = useChoiceRound(kit, {
     answer: level.count,
-    sayCorrect: [numberHandle(level.count), feedback.thatsIt],
+    onRight: [numberHandle(level.count), feedback.thatsIt],
   });
 
   function count(id: string): void {
@@ -60,29 +62,7 @@ export default function CountTheFlowersActivity({ level, kit }: ActivityProps<Fl
           })}
         </div>
       </div>
-      <fieldset className='flowers-choices' aria-label={t(strings.numbers)}>
-        {level.choices.map((choice) => {
-          const handle = numberHandle(choice);
-          const look = round.lookOf(choice);
-          return (
-            <button
-              key={choice}
-              type='button'
-              className='flowers-choice'
-              data-choice={choice}
-              data-tried={look === 'tried'}
-              data-answer={look === 'answer'}
-              data-hint={look === 'hint'}
-              disabled={look === 'tried' || look === 'done'}
-              onPointerEnter={() => void kit.speak(handle)}
-              onFocus={() => void kit.speak(handle)}
-              onClick={(event) => round.choose(choice, event.currentTarget)}
-            >
-              {t(handle)}
-            </button>
-          );
-        })}
-      </fieldset>
+      <ChoiceRow kind='number' label={t(strings.numbers)} items={numberItems(level.choices)} round={round} kit={kit} />
     </div>
   );
 }

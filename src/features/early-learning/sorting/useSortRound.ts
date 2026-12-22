@@ -3,7 +3,7 @@ import { useCarry, type Carry } from '../../../activityShell/carry/useCarry.ts';
 import type { ActivityKit } from '../../../activityShell/kit.ts';
 import type { SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { strings as feedback } from '../../../core/strings/shared/feedback.ts';
-import { ANSWER_PAUSE_MS, HINT_AFTER_TRIES } from '../reading/useChoiceRound.ts';
+import { ANSWER_PAUSE_MS, TRIES_BEFORE_HINT } from '../choice/rules.ts';
 
 export interface SortRoundOptions<I extends string, T extends string> {
   /** The items the child must place. An item left out, such as a spare shape, never fits. */
@@ -115,12 +115,12 @@ export function useSortRound<I extends string, T extends string>(
       if (!options.fits(item, target)) {
         const count = nowMisses.count + 1;
         // The hint is chosen here, so "Here it is" and the counted hint always come with it on screen.
-        const hint = count >= HINT_AFTER_TRIES ? hintFor(item, nowPlaced) : null;
+        const hint = count >= TRIES_BEFORE_HINT ? hintFor(item, nowPlaced) : null;
         const nextMisses = { count, hint };
         live.current = { ...live.current, misses: nextMisses };
         setMisses(nextMisses);
         kit.feedback.wrong({ at });
-        if (count === HINT_AFTER_TRIES && hint !== null) kit.hint(feedback.hereItIs);
+        if (count === TRIES_BEFORE_HINT && hint !== null) kit.hint(feedback.hereItIs);
         else void kit.speakSequence([...options.onMiss(item), feedback.tryAnother]);
         return;
       }

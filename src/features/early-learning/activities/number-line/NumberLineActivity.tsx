@@ -4,8 +4,10 @@ import { t } from '../../../../core/strings/defineStrings.ts';
 import { feedback, numberHandle } from '../../../../core/strings/shared/index.ts';
 import '../../math/math.css';
 import { Blank } from '../../math/Blank.tsx';
-import { NumberChoices } from '../../math/NumberChoices.tsx';
-import { useChoiceRound } from '../../math/useChoiceRound.ts';
+import { strings as math } from '../../math/strings.ts';
+import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
+import { numberItems } from '../../math/numberItems.ts';
+import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import type { LineLevel, Mark } from './level.ts';
 import './numberLine.css';
 import { strings } from './strings.ts';
@@ -48,7 +50,7 @@ export default function NumberLineActivity({ level, kit }: ActivityProps<LineLev
   const number = numberHandle(level.answer);
   const round = useChoiceRound(kit, {
     answer: placing ? level.target : level.answer,
-    sayCorrect: [number, feedback.thatsIt],
+    onRight: [number, feedback.thatsIt],
   });
 
   // The shell asks for the missing number as the round starts; a place round asks for its number.
@@ -102,7 +104,6 @@ export default function NumberLineActivity({ level, kit }: ActivityProps<LineLev
                   />
                 );
               }
-              const look = round.lookOf(mark.index);
               return (
                 <button
                   key={mark.index}
@@ -110,10 +111,8 @@ export default function NumberLineActivity({ level, kit }: ActivityProps<LineLev
                   className='line-spot'
                   style={{ left, width: spacing }}
                   data-mark={mark.index}
-                  data-look={look}
                   aria-label={placeName(level.marks, mark)}
-                  disabled={look === 'tried' || look === 'done'}
-                  onClick={(event) => round.choose(mark.index, event.currentTarget)}
+                  {...round.button(mark.index)}
                 >
                   {isTarget && round.answered && <span className='line-placed'>{t(number)}</span>}
                 </button>
@@ -122,7 +121,9 @@ export default function NumberLineActivity({ level, kit }: ActivityProps<LineLev
           </div>
         </div>
       </div>
-      {!placing && <NumberChoices choices={level.choices} round={round} kit={kit} />}
+      {!placing && (
+        <ChoiceRow kind='number' label={t(math.numbers)} items={numberItems(level.choices)} round={round} kit={kit} />
+      )}
     </div>
   );
 }

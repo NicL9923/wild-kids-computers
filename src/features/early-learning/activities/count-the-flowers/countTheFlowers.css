@@ -1,6 +1,6 @@
 /*
- * The flower bed on top keeps its 25:11 shape and fits the space above the numbers. The numbers
- * sit in one row of big, equal buttons. Every value is a token.
+ * The flower bed keeps its 25:11 shape and fits the space above the numbers. Every value is a
+ * token.
  */
 
 .flowers-stage {
@@ -71,65 +71,4 @@
   font-size: var(--wk-text-body);
   font-weight: var(--wk-font-weight-bold);
   line-height: 1;
-}
-
-.flowers-choices {
-  margin: 0;
-  border: 0;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--wk-space-container);
-  padding-bottom: var(--wk-press-depth);
-}
-
-.flowers-choice {
-  min-width: calc(var(--wk-target-large) * 1.1);
-  min-height: calc(var(--wk-target-large) * 1.1);
-  border: var(--wk-border-width) solid var(--wk-color-primary-base);
-  border-radius: var(--wk-radius-card);
-  background: var(--wk-color-surface);
-  color: var(--wk-color-text);
-  box-shadow: 0 var(--wk-press-depth) 0 var(--wk-color-primary-base);
-  font: inherit;
-  font-size: calc(var(--wk-target-large) * 0.5);
-  font-weight: var(--wk-font-weight-bold);
-  line-height: 1;
-  cursor: pointer;
-}
-
-.flowers-choice:hover:not(:disabled) {
-  background: var(--wk-color-selected);
-}
-
-/* A number already tried steps back: dashed edge and lighter text, so it is not color alone. */
-.flowers-choice[data-tried='true'] {
-  border-style: dashed;
-  box-shadow: none;
-  color: var(--wk-color-text-muted);
-  cursor: default;
-  opacity: 0.6;
-}
-
-.flowers-choice[data-answer='true'] {
-  border-width: calc(var(--wk-border-width) * 2);
-  background: var(--wk-color-selected);
-}
-
-.flowers-choice[data-hint='true'] {
-  border-width: calc(var(--wk-border-width) * 3);
-  border-color: var(--wk-color-primary);
-  background: var(--wk-color-selected);
-  animation: flowers-hint calc(var(--wk-duration-calm) * 2) var(--wk-ease-in-out) 4 alternate;
-}
-
-@keyframes flowers-hint {
-  to {
-    scale: calc(1 + 0.06 * var(--wk-motion-scale));
-  }
-}
-
-.flowers-choice:disabled:not([data-tried='true'], [data-answer='true']) {
-  opacity: 0.6;
-  cursor: default;
 }

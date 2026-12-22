@@ -3,8 +3,11 @@ import type { ActivityKit, ActivityProps } from '../../../../activityShell/kit.t
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { strings as feedback } from '../../../../core/strings/shared/feedback.ts';
 import { letterName, type Letter } from '../../reading/alphabet.ts';
-import { ChoiceRow } from '../../reading/ChoiceRow.tsx';
-import { ANSWER_PAUSE_MS, HINT_AFTER_TRIES, useChoiceRound } from '../../reading/useChoiceRound.ts';
+import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
+import { ANSWER_PAUSE_MS, TRIES_BEFORE_HINT } from '../../choice/rules.ts';
+import { useChoiceRound } from '../../choice/useChoiceRound.ts';
+import '../../choice/choice.css';
+import '../../reading/reading.css';
 import { useRoundInstruction } from '../../reading/useRoundInstruction.ts';
 import type { AlphabetOrderLevel } from './level.ts';
 import { strings } from './strings.ts';
@@ -35,7 +38,8 @@ function NextLetter({
 }) {
   const names = run.map(letterName);
   useRoundInstruction(kit, [strings.whatComesNext, ...names]);
-  const round = useChoiceRound(kit, answer, {
+  const round = useChoiceRound(kit, {
+    answer,
     onRight: [...names, letterName(answer)],
     onWrong: (letter) => [letterName(letter)],
   });
@@ -55,12 +59,11 @@ function NextLetter({
         </ol>
       </div>
       <ChoiceRow
-        items={choices.map((letter) => ({ key: letter, label: letter, say: letterName(letter) }))}
-        answer={answer}
+        items={choices.map((letter) => ({ key: letter, content: letter, say: [letterName(letter)] }))}
         round={round}
         kit={kit}
         label={t(strings.letters)}
-        look='letter'
+        kind='letter'
       />
     </div>
   );
@@ -81,7 +84,7 @@ function PutInOrder({
   const [tries, setTries] = useState(0);
   const done = placed === letters.length;
   const wanted = letters[placed];
-  const hinted = !done && tries >= HINT_AFTER_TRIES;
+  const hinted = !done && tries >= TRIES_BEFORE_HINT;
   const pool = useRef<HTMLFieldSetElement | null>(null);
 
   // A placed letter leaves the row. When it had focus, focus moves to the first letter left, so
@@ -111,7 +114,7 @@ function PutInOrder({
     const nextTries = tries + 1;
     setTries(nextTries);
     kit.feedback.wrong({ at: element });
-    if (nextTries === HINT_AFTER_TRIES) kit.hint(feedback.hereItIs);
+    if (nextTries === TRIES_BEFORE_HINT) kit.hint(feedback.hereItIs);
     else void kit.speakSequence([letterName(letter), feedback.tryAnother]);
   }
 
@@ -126,7 +129,7 @@ function PutInOrder({
           ))}
         </ol>
       </div>
-      <fieldset ref={pool} className='rd-choices' aria-label={t(strings.letters)}>
+      <fieldset ref={pool} className='el-choices' data-kind='letter' aria-label={t(strings.letters)}>
         {shuffled.map((letter) => {
           const isPlaced = letters.indexOf(letter) < placed;
           return isPlaced ? (
@@ -135,8 +138,7 @@ function PutInOrder({
             <button
               key={letter}
               type='button'
-              className='rd-choice'
-              data-look='letter'
+              className='el-choice'
               data-choice={letter}
               data-hint={hinted && letter === wanted}
               onPointerEnter={() => void kit.speak(letterName(letter))}

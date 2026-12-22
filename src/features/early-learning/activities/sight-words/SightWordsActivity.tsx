@@ -1,8 +1,8 @@
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t } from '../../../../core/strings/defineStrings.ts';
-import { ChoiceRow } from '../../reading/ChoiceRow.tsx';
-import { useChoiceRound } from '../../reading/useChoiceRound.ts';
+import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
+import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import { useRoundInstruction } from '../../reading/useRoundInstruction.ts';
 import type { SightWordsLevel } from './level.ts';
 import { strings, wordHandle } from './strings.ts';
@@ -15,7 +15,8 @@ import { strings, wordHandle } from './strings.ts';
 export default function SightWordsActivity({ level, kit }: ActivityProps<SightWordsLevel>) {
   const word = wordHandle(level.answer);
   useRoundInstruction(kit, [strings.instruction, word], [strings.instruction]);
-  const round = useChoiceRound(kit, level.answer, {
+  const round = useChoiceRound(kit, {
+    answer: level.answer,
     onRight: [word],
     onWrong: (choice) => [wordHandle(choice)],
   });
@@ -34,12 +35,11 @@ export default function SightWordsActivity({ level, kit }: ActivityProps<SightWo
         </button>
       </div>
       <ChoiceRow
-        items={level.choices.map((choice) => ({ key: choice, label: t(wordHandle(choice)) }))}
-        answer={level.answer}
+        items={level.choices.map((choice) => ({ key: choice, content: t(wordHandle(choice)) }))}
         round={round}
         kit={kit}
         label={t(strings.words)}
-        look='word'
+        kind='word'
       />
     </div>
   );

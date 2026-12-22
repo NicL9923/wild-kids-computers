@@ -63,18 +63,6 @@
   height: 62%;
 }
 
-.rd-choices {
-  margin: 0;
-  padding: 0 0 var(--wk-press-depth);
-  border: 0;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--wk-space-container);
-  max-width: 100%;
-}
-
-.rd-choice,
 .rd-tile {
   min-width: var(--rd-size);
   min-height: var(--rd-size);
@@ -91,27 +79,15 @@
   cursor: pointer;
 }
 
-.rd-choice[data-look='word'],
 .rd-tile[data-look='word'] {
   font-size: calc(var(--rd-size) * 0.28);
 }
 
-.rd-choice:hover:not(:disabled),
 .rd-tile:hover {
   background: var(--wk-color-selected);
 }
 
-/* A choice already tried steps back: dashed edge and lighter text, so it is not color alone. */
-.rd-choice[data-tried='true'] {
-  border-style: dashed;
-  box-shadow: none;
-  color: var(--wk-color-text-muted);
-  cursor: default;
-  opacity: 0.6;
-}
-
-/* After two tries the answer stands out with a thick edge and a slow, small grow. */
-.rd-choice[data-hint='true'],
+/* After two tries the right card or tile stands out with a thick edge and a slow, small grow. */
 .rd-card[data-hint='true'],
 .rd-tile[data-hint='true'] {
   border-width: calc(var(--wk-border-width) * 3);
@@ -124,16 +100,6 @@
   to {
     scale: calc(1 + 0.08 * var(--wk-motion-scale));
   }
-}
-
-.rd-choice[data-answer='true'] {
-  border-width: calc(var(--wk-border-width) * 2);
-  background: var(--wk-color-selected);
-}
-
-.rd-choice:disabled:not([data-tried='true'], [data-answer='true']) {
-  opacity: 0.6;
-  cursor: default;
 }
 
 /* Places for letters or words: a dashed box until filled, then a solid one. */

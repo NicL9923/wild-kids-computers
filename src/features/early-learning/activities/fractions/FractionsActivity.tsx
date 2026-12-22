@@ -3,7 +3,8 @@ import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { feedback, numberHandle } from '../../../../core/strings/shared/index.ts';
 import '../../math/math.css';
-import { useChoiceRound } from '../../math/useChoiceRound.ts';
+import { useChoiceRound } from '../../choice/useChoiceRound.ts';
+import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
 import { FractionPicture } from './FractionPicture.tsx';
 import './fractions.css';
 import { fractionKey, type Fraction, type FractionLevel, type Picture } from './level.ts';
@@ -44,7 +45,7 @@ function describePicture(picture: Picture): string {
  */
 export default function FractionsActivity({ level, kit }: ActivityProps<FractionLevel>) {
   const name = fractionName(level.target);
-  const round = useChoiceRound(kit, { answer: level.answer, sayCorrect: [name, feedback.thatsIt] });
+  const round = useChoiceRound(kit, { answer: level.answer, onRight: [name, feedback.thatsIt] });
   const pickPicture = level.mode === 'pick-picture';
 
   // Names the fraction to find, or asks the other way.
@@ -65,17 +66,14 @@ export default function FractionsActivity({ level, kit }: ActivityProps<Fraction
           style={{ '--cols': 1, '--rows': 1 } as CSSProperties}
         >
           {level.pictures.map((picture) => {
-            const look = round.lookOf(picture.id);
             return (
               <button
                 key={picture.id}
                 type='button'
                 className='math-group fraction-choice-picture'
                 data-picture={picture.id}
-                data-look={look}
                 aria-label={describePicture(picture)}
-                disabled={look === 'tried' || look === 'done'}
-                onClick={(event) => round.choose(picture.id, event.currentTarget)}
+                {...round.button(picture.id)}
               >
                 <FractionPicture picture={picture} />
               </button>
@@ -99,28 +97,17 @@ export default function FractionsActivity({ level, kit }: ActivityProps<Fraction
           </div>
         )}
       </div>
-      <fieldset className='math-choices' aria-label={t(strings.fractions)}>
-        {level.fractions.map((fraction) => {
-          const key = fractionKey(fraction);
-          const handle = fractionName(fraction);
-          const look = round.lookOf(key);
-          return (
-            <button
-              key={key}
-              type='button'
-              className='math-choice fraction-choice'
-              data-fraction={key}
-              data-look={look}
-              disabled={look === 'tried' || look === 'done'}
-              onPointerEnter={() => void kit.speak(handle)}
-              onFocus={() => void kit.speak(handle)}
-              onClick={(event) => round.choose(key, event.currentTarget)}
-            >
-              <Written fraction={fraction} />
-            </button>
-          );
-        })}
-      </fieldset>
+      <ChoiceRow
+        kind='fraction'
+        label={t(strings.fractions)}
+        items={level.fractions.map((fraction) => ({
+          key: fractionKey(fraction),
+          content: <Written fraction={fraction} />,
+          say: [fractionName(fraction)],
+        }))}
+        round={round}
+        kit={kit}
+      />
     </div>
   );
 }

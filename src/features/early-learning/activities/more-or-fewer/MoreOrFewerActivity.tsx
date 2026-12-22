@@ -6,7 +6,7 @@ import { feedback, numberHandle } from '../../../../core/strings/shared/index.ts
 import '../../math/math.css';
 import { ObjectGroup, PER_ROW } from '../../math/ObjectGroup.tsx';
 import { strings as math } from '../../math/strings.ts';
-import { useChoiceRound } from '../../math/useChoiceRound.ts';
+import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import type { Ask, MoreLevel } from './level.ts';
 import { strings } from './strings.ts';
 
@@ -26,7 +26,7 @@ export default function MoreOrFewerActivity({ level, kit }: ActivityProps<MoreLe
   const answer = level.groups.find((group) => group.id === level.answer);
   const round = useChoiceRound(kit, {
     answer: level.answer,
-    sayCorrect: [numberHandle(answer?.count ?? 0), feedback.thatsIt],
+    onRight: [numberHandle(answer?.count ?? 0), feedback.thatsIt],
   });
   const largest = Math.max(...level.groups.map((group) => group.count));
   // A scattered card is nearly square, like its board; rows keep the shape of five across.
@@ -47,16 +47,13 @@ export default function MoreOrFewerActivity({ level, kit }: ActivityProps<MoreLe
     <div className='math-stage'>
       <fieldset className='math-groups' aria-label={t(math.groups)} style={shape} data-ask={level.ask}>
         {level.groups.map((group) => {
-          const look = round.lookOf(group.id);
           return (
             <button
               key={group.id}
               type='button'
               className='math-group'
               data-group={group.id}
-              data-look={look}
-              disabled={look === 'tried' || look === 'done'}
-              onClick={(event) => round.choose(group.id, event.currentTarget)}
+              {...round.button(group.id)}
             >
               <ObjectGroup kind={level.kind} count={group.count} spots={group.spots ?? undefined} size={level.size} />
             </button>

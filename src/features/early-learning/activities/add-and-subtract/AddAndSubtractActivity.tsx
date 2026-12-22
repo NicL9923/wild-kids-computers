@@ -5,10 +5,11 @@ import { t } from '../../../../core/strings/defineStrings.ts';
 import { numberHandle } from '../../../../core/strings/shared/index.ts';
 import '../../math/math.css';
 import { Blank } from '../../math/Blank.tsx';
-import { NumberChoices } from '../../math/NumberChoices.tsx';
+import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
+import { numberItems } from '../../math/numberItems.ts';
 import { PER_ROW } from '../../math/ObjectGroup.tsx';
 import { strings as math } from '../../math/strings.ts';
-import { useChoiceRound } from '../../math/useChoiceRound.ts';
+import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import './addAndSubtract.css';
 import type { AddLevel } from './level.ts';
 import { strings } from './strings.ts';
@@ -43,7 +44,7 @@ export default function AddAndSubtractActivity({ level, kit }: ActivityProps<Add
   const second = numberHandle(level.second);
   const round = useChoiceRound(kit, {
     answer: level.answer,
-    sayCorrect: [first, sign, second, math.equals, numberHandle(level.answer)],
+    onRight: [first, sign, second, math.equals, numberHandle(level.answer)],
   });
 
   // The shell starts with the adding instruction; taking away and the number sentence replace it.
@@ -129,7 +130,7 @@ export default function AddAndSubtractActivity({ level, kit }: ActivityProps<Add
           </div>
         )}
       </div>
-      <NumberChoices choices={level.choices} round={round} kit={kit} />
+      <ChoiceRow kind='number' label={t(math.numbers)} items={numberItems(level.choices)} round={round} kit={kit} />
     </div>
   );
 }

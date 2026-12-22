@@ -4,9 +4,10 @@ import { t } from '../../../../core/strings/defineStrings.ts';
 import { numberHandle } from '../../../../core/strings/shared/index.ts';
 import '../../math/math.css';
 import { Blank } from '../../math/Blank.tsx';
-import { NumberChoices } from '../../math/NumberChoices.tsx';
+import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
+import { numberItems } from '../../math/numberItems.ts';
 import { strings as math } from '../../math/strings.ts';
-import { useChoiceRound } from '../../math/useChoiceRound.ts';
+import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import type { TenLevel } from './level.ts';
 import './makeTen.css';
 import { strings } from './strings.ts';
@@ -20,7 +21,7 @@ export default function MakeTenActivity({ level, kit }: ActivityProps<TenLevel>)
   const [added, setAdded] = useState<readonly number[]>([]);
   const round = useChoiceRound(kit, {
     answer: level.answer,
-    sayCorrect: [
+    onRight: [
       numberHandle(level.filled),
       math.plus,
       numberHandle(level.answer),
@@ -92,7 +93,7 @@ export default function MakeTenActivity({ level, kit }: ActivityProps<TenLevel>)
           </p>
         )}
       </div>
-      <NumberChoices choices={level.choices} round={round} kit={kit} />
+      <ChoiceRow kind='number' label={t(math.numbers)} items={numberItems(level.choices)} round={round} kit={kit} />
     </div>
   );
 }

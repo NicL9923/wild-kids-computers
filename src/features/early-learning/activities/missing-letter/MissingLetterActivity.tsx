@@ -3,8 +3,8 @@ import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts';
 import { letterSound } from '../../reading/alphabet.ts';
-import { ChoiceRow } from '../../reading/ChoiceRow.tsx';
-import { useChoiceRound } from '../../reading/useChoiceRound.ts';
+import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
+import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import { useRoundInstruction } from '../../reading/useRoundInstruction.ts';
 import type { MissingLetterLevel } from './level.ts';
 import { strings } from './strings.ts';
@@ -18,7 +18,8 @@ export default function MissingLetterActivity({ level, kit }: ActivityProps<Miss
   const word = emojiNames[level.word];
   const { answer } = level;
   useRoundInstruction(kit, [strings.instruction, word], [strings.instruction]);
-  const round = useChoiceRound(kit, answer, {
+  const round = useChoiceRound(kit, {
+    answer,
     onRight: [letterSound(answer), word],
     onWrong: (letter) => [letterSound(letter)],
   });
@@ -51,12 +52,11 @@ export default function MissingLetterActivity({ level, kit }: ActivityProps<Miss
         </ol>
       </div>
       <ChoiceRow
-        items={level.choices.map((letter) => ({ key: letter, label: letter, say: letterSound(letter) }))}
-        answer={answer}
+        items={level.choices.map((letter) => ({ key: letter, content: letter, say: [letterSound(letter)] }))}
         round={round}
         kit={kit}
         label={t(strings.letters)}
-        look='letter'
+        kind='letter'
       />
     </div>
   );

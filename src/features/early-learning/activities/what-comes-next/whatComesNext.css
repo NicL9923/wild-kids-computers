@@ -74,8 +74,8 @@
   stroke: none;
 }
 
-.wn-stage .lg-choices {
-  --lg-choice: max(var(--wk-target-large), min(26vh, 220px));
+.wn-stage .el-choices {
+  --el-picture: max(var(--wk-target-large), min(26vh, 220px));
 }
 
 /* Shape colors, each named the way the voice says it. */

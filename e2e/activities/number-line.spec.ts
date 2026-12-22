@@ -49,7 +49,7 @@ forEachBand(activity.bands, (band: Band) => {
     const wrong = level.choices.find((choice) => choice !== level.answer);
     if (wrong === undefined) throw new Error('A round always offers a wrong number');
     await page.locator(`[data-choice="${String(wrong)}"]`).click();
-    await expect(page.locator(`[data-choice="${String(wrong)}"]`)).toHaveAttribute('data-look', 'tried');
+    await expect(page.locator(`[data-choice="${String(wrong)}"]`)).toHaveAttribute('data-tried', 'true');
     await expect.poll(() => spokenIds(page)).toContain(feedback.tryAnother.id);
 
     await page.locator(`[data-choice="${String(level.answer)}"]`).click();
@@ -73,7 +73,7 @@ forEachBand(activity.bands, (band: Band) => {
 
     const wrong = level.marks.filter((mark) => !mark.labeled && mark.index !== level.target).slice(0, 2);
     for (const mark of wrong) await page.locator(`[data-mark="${String(mark.index)}"]`).click();
-    await expect(page.locator(`[data-mark="${String(level.target)}"]`)).toHaveAttribute('data-look', 'hint');
+    await expect(page.locator(`[data-mark="${String(level.target)}"]`)).toHaveAttribute('data-hint', 'true');
     await expect.poll(() => spokenIds(page)).toContain(feedback.hereItIs.id);
 
     await page.locator(`[data-mark="${String(level.target)}"]`).click();
@@ -87,7 +87,7 @@ forEachBand(activity.bands, (band: Band) => {
     const { page } = launched;
     const level = generateLevel(roundSeed(SEED + 1, 0), difficulty, band);
     await tabToAndPress(page, `[data-mark="${String(level.target)}"]`);
-    await expect(page.locator(`[data-mark="${String(level.target)}"]`)).toHaveAttribute('data-look', 'answer');
+    await expect(page.locator(`[data-mark="${String(level.target)}"]`)).toHaveAttribute('data-answer', 'true');
   });
 
   test('fits the hardest round of the band at both review sizes', async () => {
@@ -96,7 +96,7 @@ forEachBand(activity.bands, (band: Band) => {
       launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: max, size });
       const { page } = launched;
       const level = generateLevel(roundSeed(SEED, 0), max, band);
-      await expectTargetsFit(page, band, size, level.mode === 'place' ? ['[data-look]'] : ['[data-choice]']);
+      await expectTargetsFit(page, band, size, level.mode === 'place' ? ['.line-spot'] : ['[data-choice]']);
       await saveBandScreenshot(page, band, activity.id, `${String(size.width)}x${String(size.height)}`);
       await launched.close();
       launched = undefined;

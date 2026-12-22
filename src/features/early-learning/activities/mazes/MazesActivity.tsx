@@ -3,7 +3,7 @@ import { useActivityKeys } from '../../../../activityShell/activityKeys.ts';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { feedback } from '../../../../core/strings/shared/index.ts';
-import { ANSWER_PAUSE_MS, HINT_AFTER_TRIES } from '../../reading/useChoiceRound.ts';
+import { ANSWER_PAUSE_MS, TRIES_BEFORE_HINT } from '../../choice/rules.ts';
 import { keyOf, neighbor, OPEN, straightRun, waysFrom, type Cell, type Direction, type MazeLevel } from './level.ts';
 import { strings } from './strings.ts';
 import './mazes.css';
@@ -43,7 +43,7 @@ export default function MazesActivity({ level, kit }: ActivityProps<MazeLevel>) 
 
   const nextStep = waysFrom(level.cells, at).get(keyOf(level.goal))?.[0] ?? null;
   const nextCell = nextStep === null ? null : neighbor(at, nextStep, level.columns, level.rows);
-  const hint = bumps >= HINT_AFTER_TRIES && !arrived ? nextCell : null;
+  const hint = bumps >= TRIES_BEFORE_HINT && !arrived ? nextCell : null;
 
   function walk(run: readonly Cell[]): void {
     const last = run.at(-1);
@@ -69,7 +69,7 @@ export default function MazesActivity({ level, kit }: ActivityProps<MazeLevel>) 
     live.current = { ...live.current, bumps: count };
     setBumps(count);
     const here = keyOf(live.current.at);
-    if (count >= HINT_AFTER_TRIES && helpedAt.current !== here) {
+    if (count >= TRIES_BEFORE_HINT && helpedAt.current !== here) {
       helpedAt.current = here;
       kit.hint(strings.thisWay);
     }

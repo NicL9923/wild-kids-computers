@@ -5,9 +5,10 @@ import { t } from '../../../../core/strings/defineStrings.ts';
 import { numberHandle } from '../../../../core/strings/shared/index.ts';
 import '../../math/math.css';
 import { Blank } from '../../math/Blank.tsx';
-import { NumberChoices } from '../../math/NumberChoices.tsx';
+import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
+import { numberItems } from '../../math/numberItems.ts';
 import { strings as math } from '../../math/strings.ts';
-import { useChoiceRound } from '../../math/useChoiceRound.ts';
+import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import type { TimesLevel } from './level.ts';
 import './timesTables.css';
 import { strings } from './strings.ts';
@@ -23,7 +24,7 @@ export default function TimesTablesActivity({ level, kit }: ActivityProps<TimesL
   const rowWord = level.rows === 1 ? strings.rowOf : strings.rowsOf;
   const round = useChoiceRound(kit, {
     answer: level.answer,
-    sayCorrect: [rows, math.times, columns, math.equals, numberHandle(level.answer)],
+    onRight: [rows, math.times, columns, math.equals, numberHandle(level.answer)],
   });
 
   useEffect(() => {
@@ -61,7 +62,7 @@ export default function TimesTablesActivity({ level, kit }: ActivityProps<TimesL
           </div>
         )}
       </div>
-      <NumberChoices choices={level.choices} round={round} kit={kit} />
+      <ChoiceRow kind='number' label={t(math.numbers)} items={numberItems(level.choices)} round={round} kit={kit} />
     </div>
   );
 }
