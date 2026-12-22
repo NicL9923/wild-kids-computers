@@ -18,6 +18,11 @@ export default defineActivity<MoreLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
+  questionKey: (level) =>
+    `${level.ask} ${level.groups
+      .map((group) => group.count)
+      .toSorted((a, b) => a - b)
+      .join(' ')}`,
   spoken: [strings.more, strings.fewer, strings.most, strings.fewest],
   load: () => import('./MoreOrFewerActivity.tsx'),
 });

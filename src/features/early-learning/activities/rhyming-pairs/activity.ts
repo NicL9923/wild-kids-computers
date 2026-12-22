@@ -18,6 +18,11 @@ export default defineActivity<RhymingPairsLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
+  questionKey: (level) =>
+    level.cards
+      .map((card) => card.word)
+      .toSorted()
+      .join(' '),
   spoken: [strings.instruction],
   load: () => import('./RhymingPairsActivity.tsx'),
 });

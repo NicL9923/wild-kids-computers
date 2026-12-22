@@ -12,6 +12,7 @@ import {
   openActivity,
   REVIEW_SIZES,
   saveBandScreenshot,
+  secondLevel,
   spokenIds,
 } from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -64,7 +65,7 @@ forEachBand(activity.bands, (band) => {
       await expect(stage(page)).toHaveAttribute('data-done', 'true');
     }
     await expect(page.locator('.wk-activity-stage')).toHaveAttribute('data-resting', 'true');
-    const next = generateLevel(roundSeed(SEED, 1), min, band);
+    const next = secondLevel(activity, SEED, min, band);
     await expect(stage(page)).toHaveAttribute('data-word', next.words[0]?.id ?? '');
   });
 

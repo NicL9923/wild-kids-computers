@@ -13,6 +13,7 @@ import {
   forEachBand,
   openActivity,
   saveBandScreenshot,
+  secondLevel,
   spokenIds,
 } from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -70,7 +71,7 @@ forEachBand(activity.bands, (band) => {
     await page.locator(item(answer)).click();
     await expect(page.locator(item(answer))).toHaveAttribute('data-answer', 'true');
     await expect(page.locator('.wk-feedback-mark[data-kind="correct"]')).toBeVisible();
-    await expectRoundShows(page, generateLevel(roundSeed(SEED, 1), min, band));
+    await expectRoundShows(page, secondLevel(activity, SEED, min, band));
   });
 
   test('lines the pictures up by size, one click at a time', async () => {

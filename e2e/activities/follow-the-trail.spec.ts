@@ -17,6 +17,7 @@ import {
   openActivity,
   REVIEW_SIZES,
   saveBandScreenshot,
+  secondLevel,
 } from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
 
@@ -60,7 +61,7 @@ forEachBand(activity.bands, (band) => {
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: min });
     const { page } = launched;
     const level = generateLevel(roundSeed(SEED, 0), min, band);
-    const next = generateLevel(roundSeed(SEED, 1), min, band);
+    const next = secondLevel(activity, SEED, min, band);
 
     await expectInstructionSpoken(page, strings.instruction);
     await expect(field(page)).toHaveAttribute('data-traveler', level.traveler.bug);

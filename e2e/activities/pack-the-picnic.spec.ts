@@ -18,6 +18,7 @@ import {
   openActivity,
   REVIEW_SIZES,
   saveBandScreenshot,
+  secondLevel,
   spokenIds,
 } from '../support/activity.ts';
 import { expectVisibleFocus, tabTo } from '../support/keyboard.ts';
@@ -65,7 +66,7 @@ forEachBand(activity.bands, (band) => {
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: min });
     const { page } = launched;
     const level = generateLevel(roundSeed(SEED, 0), min, band);
-    const next = generateLevel(roundSeed(SEED, 1), min, band);
+    const next = secondLevel(activity, SEED, min, band);
     expect(level.mode).toBe('basket');
 
     await expectInstructionSpoken(page, strings.instruction);

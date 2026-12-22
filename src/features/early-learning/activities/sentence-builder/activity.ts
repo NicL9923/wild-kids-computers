@@ -19,6 +19,7 @@ export default defineActivity<SentenceBuilderLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
+  questionKey: (level) => level.sentence,
   spoken: [strings.instruction],
   load: () => import('./SentenceBuilderActivity.tsx'),
 });

@@ -18,6 +18,8 @@ export default defineActivity<FirstSoundLevel>({
   },
   roundsPerSession: 5,
   generateLevel,
+  questionKey: (level) => level.word,
+  review: true,
   spoken: [strings.instruction],
   load: () => import('./FirstSoundActivity.tsx'),
 });

@@ -18,6 +18,8 @@ export default defineActivity<AddLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
+  questionKey: (level) => `${level.operation} ${String(level.first)} ${String(level.second)}`,
+  review: true,
   spoken: [strings.add, strings.subtract, strings.whatIs],
   load: () => import('./AddAndSubtractActivity.tsx'),
 });

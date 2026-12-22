@@ -16,6 +16,7 @@ import {
   openActivity,
   REVIEW_SIZES,
   saveBandScreenshot,
+  secondLevel,
   spokenIds,
 } from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -46,7 +47,7 @@ forEachBand(activity.bands, (band) => {
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: start });
     const { page } = launched;
     const level = generateLevel(roundSeed(SEED, 0), start, band);
-    const next = generateLevel(roundSeed(SEED, 1), start, band);
+    const next = secondLevel(activity, SEED, start, band);
 
     await expectInstructionSpoken(page, strings.instruction);
     await expectRoundShows(page, level);

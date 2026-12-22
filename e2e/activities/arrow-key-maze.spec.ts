@@ -15,6 +15,7 @@ import {
   openActivity,
   REVIEW_SIZES,
   saveBandScreenshot,
+  secondLevel,
   spokenIds,
 } from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -62,7 +63,7 @@ forEachBand(activity.bands, (band) => {
     await expect(board(page)).toHaveAttribute('data-arrived', 'true');
     await expect(page.locator('.wk-feedback-mark[data-kind="correct"]')).toBeVisible();
     // Two clean rounds raise the level; one keeps it, so round two is the same size from its own seed.
-    const second = generateLevel(roundSeed(SEED, 1), min, band);
+    const second = secondLevel(activity, SEED, min, band);
     await expect(board(page)).toHaveAttribute('data-at', at(second.start));
   });
 

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_MISSED } from '../activityKit/review.ts';
 import { BANDS } from '../bands.ts';
 import { isSafeId } from '../platform/names.ts';
 import { defineDocument, type DocumentSpec, type Migration } from './document.ts';
@@ -205,6 +206,15 @@ export const activityProgressSchema = z.object({
   daysPracticed: z.array(localDateSchema).transform((days) => [...new Set(days)].toSorted().slice(-MAX_DAYS_PRACTICED)),
   /** Sequence activities only: the furthest step index the child reached. */
   furthestStep: z.int().min(0).optional(),
+  /**
+   * Questions the child missed, to bring back, oldest first. See review.ts. A bad list is dropped
+   * instead of resetting the whole document.
+   */
+  missed: z
+    .array(z.string().min(1).max(100))
+    .transform((keys) => keys.slice(-MAX_MISSED))
+    .optional()
+    .catch(undefined),
 });
 
 export type ActivityProgress = z.infer<typeof activityProgressSchema>;

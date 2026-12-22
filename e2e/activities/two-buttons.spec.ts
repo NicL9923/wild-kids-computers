@@ -12,6 +12,7 @@ import {
   openActivity,
   REVIEW_SIZES,
   saveBandScreenshot,
+  secondLevel,
   spokenIds,
 } from '../support/activity.ts';
 import { expectFocused, tabTo } from '../support/keyboard.ts';
@@ -41,7 +42,7 @@ forEachBand(activity.bands, (band) => {
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: min });
     const { page } = launched;
     const level = generateLevel(roundSeed(SEED, 0), min, band);
-    const next = generateLevel(roundSeed(SEED, 1), min, band);
+    const next = secondLevel(activity, SEED, min, band);
 
     // Replay says the instruction and how to right-click on a trackpad.
     await expect(page.locator('.wk-instruction-text')).toContainText(strings.trackpad.text);

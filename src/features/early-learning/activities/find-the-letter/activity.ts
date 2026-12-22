@@ -18,6 +18,8 @@ export default defineActivity<FindTheLetterLevel>({
   },
   roundsPerSession: 5,
   generateLevel,
+  questionKey: (level) => `${level.letterCase} ${level.answer}`,
+  review: true,
   spoken: [strings.instruction],
   load: () => import('./FindTheLetterActivity.tsx'),
 });

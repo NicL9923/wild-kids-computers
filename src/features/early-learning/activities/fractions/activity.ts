@@ -1,5 +1,5 @@
 import { defineActivity } from '../../../../core/activityKit/defineActivity.ts';
-import { generateLevel, MAX_FRACTION_DIFFICULTY, type FractionLevel } from './level.ts';
+import { fractionKey, generateLevel, MAX_FRACTION_DIFFICULTY, type FractionLevel } from './level.ts';
 import { strings } from './strings.ts';
 
 export default defineActivity<FractionLevel>({
@@ -18,6 +18,8 @@ export default defineActivity<FractionLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
+  questionKey: (level) => `${level.mode} ${fractionKey(level.target)}`,
+  review: true,
   spoken: [strings.findPicture, strings.whichFraction],
   load: () => import('./FractionsActivity.tsx'),
 });

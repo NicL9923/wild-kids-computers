@@ -18,6 +18,8 @@ export default defineActivity<TimesLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
+  questionKey: (level) => `${String(level.rows)}x${String(level.columns)}`,
+  review: true,
   spoken: [strings.instruction, strings.rowOf, strings.rowsOf, strings.howMany, strings.whatIs],
   load: () => import('./TimesTablesActivity.tsx'),
 });

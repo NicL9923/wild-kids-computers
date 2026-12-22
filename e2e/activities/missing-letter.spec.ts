@@ -15,6 +15,7 @@ import {
   forEachBand,
   openActivity,
   saveBandScreenshot,
+  secondLevel,
   spokenIds,
 } from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -59,7 +60,7 @@ forEachBand(activity.bands, (band) => {
     await expect(page.locator('[data-gap]')).toHaveText(level.answer);
     await expect.poll(() => spokenIds(page)).toContain(letterSound(level.answer).id);
     await saveBandScreenshot(page, band, `${activity.id}-answered`);
-    await expectRoundShows(page, generateLevel(roundSeed(SEED, 1), min, band));
+    await expectRoundShows(page, secondLevel(activity, SEED, min, band));
   });
 
   test('can be played with the keyboard alone', async () => {

@@ -14,8 +14,11 @@ function problems(level: SkipLevel, difficulty: number): string[] {
     if (index > 0 && value - (level.numbers[index - 1] ?? 0) !== level.step) found.push(`uneven at ${String(index)}`);
   });
   const first = level.numbers[0] ?? -1;
+  const onStep = first % level.step === 0;
   const startsRight =
-    tier.start === 'zero' ? first === 0 : first > 0 && (first % level.step === 0) === (tier.start === 'multiple');
+    tier.start === 'near'
+      ? onStep && first >= 0 && first <= 5 * level.step
+      : first > 0 && onStep === (tier.start === 'multiple');
   if (!startsRight) found.push(`starts at ${String(first)}`);
   if ((level.numbers.at(-1) ?? 101) > 100) found.push('the count passes 100');
   if (level.blank < 1 || level.blank >= level.numbers.length) found.push('the blank is first or outside');
@@ -30,11 +33,11 @@ function problems(level: SkipLevel, difficulty: number): string[] {
   return found;
 }
 
-/** Where a count starts: at zero, at a multiple of its step, or off the multiples. */
+/** Where a count starts: within five steps of zero, farther on the step, or off the multiples. */
 function startOf(level: SkipLevel): string {
   const first = level.numbers[0] ?? -1;
-  if (first === 0) return 'zero';
-  return first % level.step === 0 ? 'multiple' : 'offset';
+  if (first % level.step !== 0) return 'offset';
+  return first <= 5 * level.step ? 'near' : 'far';
 }
 
 describe('generateLevel', () => {
@@ -65,11 +68,11 @@ describe('generateLevel', () => {
   // The design of each difficulty, read from the rounds it makes: the steps, where counts start,
   // how many numbers show, where the blank goes, the choices, and the hops.
   it.each<[number, string, string, number, string, number, boolean]>([
-    [1, '10', 'zero', 5, 'end', 3, true],
-    [2, '5', 'zero', 5, 'end', 3, true],
-    [3, '2', 'zero', 5, 'end', 3, true],
-    [4, '2 5 10', 'multiple', 6, 'end', 3, true],
-    [5, '2 5 10', 'multiple', 6, 'inside', 4, false],
+    [1, '10', 'near', 5, 'end', 3, true],
+    [2, '5', 'near', 5, 'end', 3, true],
+    [3, '2', 'near', 5, 'end', 3, true],
+    [4, '2 5 10', 'far near', 6, 'end', 3, true],
+    [5, '2 5 10', 'far near', 6, 'inside', 4, false],
     [6, '10', 'offset', 6, 'end', 4, false],
     [7, '2 5', 'offset', 6, 'end', 4, false],
     [8, '2 5 10', 'offset', 7, 'inside', 4, false],
@@ -78,7 +81,7 @@ describe('generateLevel', () => {
     (difficulty, steps, start, length, blank, choices, hops) => {
       const levels = SEEDS.map((seed) => generateLevel(seed, difficulty, 'band-9-12'));
       expect([...new Set(levels.map((level) => level.step))].toSorted((a, b) => a - b).join(' ')).toBe(steps);
-      expect(new Set(levels.map(startOf))).toEqual(new Set([start]));
+      expect([...new Set(levels.map(startOf))].toSorted().join(' ')).toBe(start);
       expect(new Set(levels.map((level) => level.numbers.length))).toEqual(new Set([length]));
       const atEnd = levels.every((level) => level.blank === level.numbers.length - 1);
       expect(atEnd ? 'end' : 'inside').toBe(blank);
@@ -107,8 +110,12 @@ describe('generateLevel', () => {
     expect(levels.some((level) => level.choices.includes(100) && level.answer !== 100)).toBe(true);
   });
 
-  it('starts with tens from zero, the easiest count', () => {
-    expect(generateLevel(3, 1, 'band-6-8').numbers).toEqual([0, 10, 20, 30, 40]);
+  it('asks six different questions at each of the three easiest levels', () => {
+    for (const difficulty of [1, 2, 3]) {
+      const counts = new Set(SEEDS.map((seed) => generateLevel(seed, difficulty, 'band-6-8').numbers.join(' ')));
+      expect(counts.size).toBe(6);
+    }
+    expect(SEEDS.map((seed) => generateLevel(seed, 1, 'band-6-8').numbers.join(' '))).toContain('0 10 20 30 40');
   });
 
   it('puts the blank anywhere but first once it moves inside', () => {
@@ -132,8 +139,9 @@ describe('generateLevel', () => {
 });
 
 describe('startsFor', () => {
-  it('starts at zero, at a multiple, or off the multiples, and leaves room to reach 100', () => {
-    expect(startsFor('zero', 5, 6)).toEqual([0]);
+  it('starts near zero, at a multiple, or off the multiples, and leaves room to reach 100', () => {
+    expect(startsFor('near', 5, 6)).toEqual([0, 5, 10, 15, 20, 25]);
+    expect(startsFor('near', 10, 7)).toEqual([0, 10, 20, 30, 40]);
     expect(startsFor('multiple', 10, 6)).toEqual([10, 20, 30, 40, 50]);
     expect(startsFor('offset', 10, 6).slice(0, 10)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 11]);
     expect(startsFor('offset', 10, 6).at(-1)).toBe(49);

@@ -5,7 +5,14 @@ import activity from '../../src/features/toy-desktop/lessons/move-and-resize/act
 import { generateLevel } from '../../src/features/toy-desktop/lessons/move-and-resize/level.ts';
 import { strings } from '../../src/features/toy-desktop/lessons/move-and-resize/strings.ts';
 import { expectAccessible } from '../support/accessibility.ts';
-import { expectInstructionSpoken, forEachBand, openActivity, REVIEW_SIZES, spokenIds } from '../support/activity.ts';
+import {
+  expectInstructionSpoken,
+  forEachBand,
+  openActivity,
+  REVIEW_SIZES,
+  secondLevel,
+  spokenIds,
+} from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
 import { rangeOf } from '../support/reading.ts';
 import { saveReviewScreenshot, titleBar, windowOf } from '../support/toyDesktop.ts';
@@ -55,7 +62,7 @@ forEachBand(activity.bands, (band) => {
     await expect.poll(() => spokenIds(page)).toContain(feedback.youDidIt.id);
 
     // The next round starts with its own box, from the next round seed.
-    const next = generateLevel(roundSeed(SEED, 1), min, band);
+    const next = secondLevel(activity, SEED, min, band);
     await expect(page.locator('[data-lesson-step="0"] [data-mark="place"]')).toBeVisible();
     await expect
       .poll(async () => Math.round((await windowCorner(page, windowOf(page, 'picture-viewer'))).x))
