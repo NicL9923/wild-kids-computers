@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import definition from './activity.ts';
 import { decimalDigits, generateLevel, MARKS, MAX_DECIMAL_DIFFICULTY, walkTo, type DecimalLevel } from './level.ts';
 
 const SEEDS = Array.from({ length: 500 }, (_, index) => index * 7_919 + 11);
@@ -71,6 +72,20 @@ describe('walkTo', () => {
       expect(walk.at(-1)?.value).toBe(level.answer);
       expect(walk[0]?.labeled).toBe(true);
       expect(walk.length).toBeLessThanOrEqual(4);
+    }
+  });
+});
+
+describe('the question a level asks', () => {
+  it('tells tenths from hundredths', () => {
+    const keys = new Map<string, number>();
+    for (let difficulty = 1; difficulty <= MAX_DECIMAL_DIFFICULTY; difficulty += 1) {
+      for (const level of levels(difficulty)) {
+        const key = definition.kind === 'rounds' ? definition.questionKey?.(level) : undefined;
+        if (key === undefined) throw new Error('Decimals on the line names its questions');
+        expect(keys.get(key) ?? level.places, key).toBe(level.places);
+        keys.set(key, level.places);
+      }
     }
   });
 });

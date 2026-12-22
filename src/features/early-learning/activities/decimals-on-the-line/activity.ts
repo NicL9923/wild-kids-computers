@@ -15,7 +15,8 @@ export default defineActivity<DecimalLevel>({
   difficulty: { 'band-9-12': { min: 1, max: MAX_DECIMAL_DIFFICULTY } },
   roundsPerSession: 4,
   generateLevel,
-  questionKey: ({ mode, answer }) => `${mode} ${String(answer)}`,
+  // The answer counts tenths or hundredths, so the places tell 0.1 from 0.01.
+  questionKey: ({ mode, places, answer }) => `${mode} ${String(places)} ${String(answer)}`,
   review: true,
   instruction: strings.atArrow,
   load: () => import('./DecimalsOnTheLineActivity.tsx'),
