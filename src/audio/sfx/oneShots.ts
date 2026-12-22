@@ -37,7 +37,7 @@ export const ONE_SHOTS: Readonly<Record<SfxName, SfxPlayer>> = {
 
   // Something moving away: filtered noise that sweeps up and fades.
   whoosh: (context, out) =>
-    noise(context, out, { filter: 'bandpass', from: 300, to: 2400, q: 0.8, duration: 0.28, peak: 0.14, attack: 0.08 }),
+    noise(context, out, { filter: 'bandpass', from: 300, to: 2400, q: 0.8, duration: 0.28, peak: 0.55, attack: 0.08 }),
 
   // A little shimmer for paint-on glitter: three quick high notes.
   sparkle: (context, out) => {
@@ -52,7 +52,7 @@ export const ONE_SHOTS: Readonly<Record<SfxName, SfxPlayer>> = {
 
   // A keyboard key: a very short click.
   'key-tap': (context, out) =>
-    noise(context, out, { filter: 'bandpass', from: 3000, q: 2, duration: 0.03, peak: 0.12 }),
+    noise(context, out, { filter: 'bandpass', from: 3000, q: 2, duration: 0.03, peak: 0.52 }),
 
   // A window or folder opening: a quick rising pair.
   open: (context, out) => {
@@ -78,12 +78,12 @@ export const ONE_SHOTS: Readonly<Record<SfxName, SfxPlayer>> = {
 
   // The fill bucket pouring: a short liquid downward sweep.
   fill: (context, out) =>
-    noise(context, out, { filter: 'bandpass', from: 1600, to: 400, q: 3, duration: 0.22, peak: 0.12, attack: 0.02 }),
+    noise(context, out, { filter: 'bandpass', from: 1600, to: 400, q: 3, duration: 0.22, peak: 0.5, attack: 0.02 }),
 
   // A piece snapping into place: a crisp double tick.
   snap: (context, out) => {
-    tone(context, out, { type: 'square', from: 1400, duration: 0.025, peak: 0.06 });
-    tone(context, out, { type: 'square', from: 1800, duration: 0.025, peak: 0.06, delay: 0.035 });
+    tone(context, out, { type: 'square', from: 1400, duration: 0.025, peak: 0.24 });
+    tone(context, out, { type: 'square', from: 1800, duration: 0.025, peak: 0.24, delay: 0.035 });
   },
 
   // The toy desktop's music box: soft plucked notes of a C major pentatonic scale.

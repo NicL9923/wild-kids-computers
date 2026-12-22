@@ -18,7 +18,7 @@ Every speech promise ends, and `speechSettled()` with it, because activities wai
 - Use `chime` to confirm a right action and `nudge` for a wrong one. Neither celebrates or scolds.
 - A sound an action drives: `const brush = audio.startContinuous('brush')`, then `brush.set(speed)` with a value from 0 to 1 on each move, and `brush.stop()` on release. Intensity 0 is silent.
 
-To add an effect, add its name to `SFX_NAMES` and its recipe to [sfx/oneShots.ts](sfx/oneShots.ts). The type check fails until both exist. Keep it under half a second and under `MAX_PEAK`.
+To add an effect, add its name to `SFX_NAMES` and its recipe to [sfx/oneShots.ts](sfx/oneShots.ts). The type check fails until both exist. Keep it under half a second. `e2e/browser/sfxLevels.spec.ts` checks that it is loud enough to hear and stays under speech.
 
 ## Wire it into the app
 
