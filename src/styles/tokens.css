@@ -14,25 +14,19 @@
  */
 
 :root {
-  /* ---- color: surfaces ---- */
-  --wk-color-page: #eef5e6;
+  /* ---- color: surfaces. The page, wells, dividers, borders, and button bases are set per band. ---- */
   --wk-color-surface: #ffffff;
-  --wk-color-surface-sunken: #dfebd3;
-  --wk-color-divider: #c9d9c0;
   --wk-color-scrim: rgb(29 49 36 / 0.55);
 
   /* ---- color: text and lines ---- */
   --wk-color-text: #1d3124;
   --wk-color-text-muted: #4a5d4f;
-  /* A boundary that identifies a control. Needs 3:1 against what it sits on. */
-  --wk-color-border: #6f8873;
 
   /* ---- color: actions ---- */
   --wk-color-primary: #2c5fae;
   --wk-color-primary-hover: #234d8f;
   --wk-color-primary-base: #1a3a6e;
   --wk-color-on-primary: #ffffff;
-  --wk-color-secondary-base: #a9bba6;
   --wk-color-selected: #dce8f8;
   --wk-color-accent: #f5c542;
   --wk-color-on-accent: #1d3124;
@@ -116,6 +110,9 @@
  * another band's page, such as the parent corner's text preview, gets all of its own values.
  * --wk-press-depth: buttons stand on a darker base, like a key, and press down into it.
  * --wk-tile-grow: how large an area tile's picture may grow with the window.
+ * Surfaces grow up with the child: meadow green for the youngest, a quieter sage for ages 6 to 8,
+ * and a plain slate for ages 9 to 12. --wk-color-border identifies a control, so it needs 3:1
+ * against what it sits on.
  * --wk-zoom, unset everywhere but a scene that scales with the window, such as the toy desktop at
  * band-9-12, multiplies the target and text sizes of the element that sets it with its band.
  */
@@ -131,6 +128,11 @@
   --wk-radius-card: 28px;
   --wk-press-depth: 4px;
   --wk-tile-grow: 14vmin;
+  --wk-color-page: #eef5e6;
+  --wk-color-surface-sunken: #dfebd3;
+  --wk-color-divider: #c9d9c0;
+  --wk-color-border: #6f8873;
+  --wk-color-secondary-base: #a9bba6;
 }
 
 [data-band='band-6-8'] {
@@ -144,6 +146,11 @@
   --wk-radius-card: 28px;
   --wk-press-depth: 4px;
   --wk-tile-grow: 11vmin;
+  --wk-color-page: #edf4f0;
+  --wk-color-surface-sunken: #d9e8e1;
+  --wk-color-divider: #c2d6cd;
+  --wk-color-border: #66857a;
+  --wk-color-secondary-base: #a3bab1;
 }
 
 [data-band='band-9-12'] {
@@ -157,6 +164,11 @@
   --wk-radius-card: 22px;
   --wk-press-depth: 3px;
   --wk-tile-grow: 9vmin;
+  --wk-color-page: #eef0f4;
+  --wk-color-surface-sunken: #dfe3ea;
+  --wk-color-divider: #c7cdd8;
+  --wk-color-border: #68758a;
+  --wk-color-secondary-base: #abb4c3;
 }
 
 /*
