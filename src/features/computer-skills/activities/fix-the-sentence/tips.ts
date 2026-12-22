@@ -49,8 +49,7 @@ export function tipFor(
       return strings.tipChangedLetter;
     case 'extra-word':
       return screen ? strings.tipExtraWordTouch : strings.tipExtraWord;
-    // 'changed-word', the last case.
-    default:
+    case 'changed-word':
       return screen ? strings.tipChangedWordTouch : strings.tipChangedWord;
   }
 }
@@ -67,8 +66,7 @@ export function capLabel(key: EditKey, os: OsFamily) {
       return strings.capShift;
     case 'backspace':
       return mac ? strings.capBackspaceMac : strings.capBackspace;
-    // 'delete', the last case.
-    default:
+    case 'delete':
       return mac ? strings.capDeleteMac : strings.capDelete;
   }
 }

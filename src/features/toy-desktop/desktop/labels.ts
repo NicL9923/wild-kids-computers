@@ -112,7 +112,20 @@ export function rejectionSentence(reason: RejectReason): SpokenHandle | null {
     case 'not-a-folder':
     case 'wrong-kind':
       return strings.cannotHere;
-    default:
+    case 'command-disabled':
+    case 'dialog-open':
+    case 'maximized':
+    case 'minimized':
+    case 'no-dialog':
+    case 'no-text-field':
+    case 'no-window':
+    case 'not-a-file':
+    case 'not-a-number':
+    case 'not-an-option':
+    case 'not-found':
+    case 'not-in-trash':
+    case 'nothing-selected':
+    case 'wrong-app':
       return null;
   }
 }
@@ -201,7 +214,7 @@ export function nodePicture(node: FsNode): EmojiId {
       return 'note';
     case 'tune':
       return 'music-note';
-    default: {
+    case 'picture': {
       const source = pictureSource(node.pictureId);
       return source.kind === 'emoji' ? source.id : 'picture';
     }
@@ -217,7 +230,7 @@ export function nodeKindName(node: FsNode): SpokenHandle {
       return strings.note;
     case 'tune':
       return strings.tune;
-    default:
+    case 'picture':
       return strings.picture;
   }
 }

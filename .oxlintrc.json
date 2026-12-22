@@ -23,6 +23,8 @@
     "typescript/no-floating-promises": "error",
     "typescript/no-misused-promises": "error",
     "typescript/await-thenable": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+    "consistent-return": "off",
     "typescript/consistent-type-imports": "error",
     "react/rules-of-hooks": "error",
     "react/exhaustive-deps": "error",

@@ -681,7 +681,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
           move: () => undefined,
           end: () => undefined,
         };
-      default:
+      case 'effects':
         if (effect === undefined)
           return { behavior, ringSize: 0, begin: () => undefined, move: () => undefined, end: () => undefined };
         if (effect.group === 'whole-picture') {
@@ -1011,7 +1011,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
             </fieldset>
           </>
         );
-      default:
+      case 'effects':
         return (
           <>
             <StudioButton

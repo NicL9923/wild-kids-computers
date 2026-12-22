@@ -201,8 +201,7 @@ function createApp(kind: AppKind, state: DesktopState): AppState {
       return { ...createGrid(), kind, fileId: null, savedTune: emptyTune(), dialog: null };
     case 'calculator':
       return createCalculator();
-    // 'settings', the last case.
-    default:
+    case 'settings':
       return createSettingsPanel(state.settings);
   }
 }
@@ -221,8 +220,7 @@ function appForFile(file: FileNode): AppState {
     }
     case 'picture':
       return { kind: 'picture-viewer', fileId: file.id, dialog: null };
-    // 'tune', the last case.
-    default:
+    case 'tune':
       return { ...createGrid(file.tune), kind: 'music-box', fileId: file.id, savedTune: file.tune, dialog: null };
   }
 }
@@ -599,14 +597,14 @@ function dialogAction(state: DesktopState, window: WindowState, action: DialogAc
       if (dialog.mode === 'open') return confirmOpen(state, window, app, dialog);
       // The picture viewer has no save command, so only a notepad or music box gets here.
       return app.kind === 'picture-viewer' ? 'no-dialog' : confirmSave(state, window, app, dialog);
-    // 'cancel', the last case.
-    default:
+    case 'cancel':
       return done(withApp(state, window, { ...app, dialog: null }), { type: 'dialog-closed', windowId });
   }
 }
 
 /** New, open, save, and save as, which the notepad and the music box share. Null for any other command. */
 function documentCommand(state: DesktopState, window: WindowState, app: SavableApp, command: CommandId): Step | null {
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- null hands every other command back to the caller
   switch (command) {
     case 'new':
       return openWindow(state, createApp(app.kind, state));
@@ -714,8 +712,7 @@ function explorerAction(state: DesktopState, window: WindowState, action: Explor
     }
     case 'cancel-rename':
       return done(withApp(state, window, { ...explorer, rename: null }));
-    // 'clear-search', the last case.
-    default: {
+    case 'clear-search': {
       if (explorer.search.text === '') return done(state);
       return done(withApp(state, window, { ...explorer, search: nameEditor() }), {
         type: 'text-changed',
@@ -735,6 +732,7 @@ function explorerCommand(
 ): Step {
   const { selectedId, rename } = explorer;
   const selected = getNode(state.fs, selectedId);
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- `appHasCommand` already limits this to explorer commands
   switch (command) {
     case 'open':
       return selected === undefined ? 'command-disabled' : explorerOpen(state, window, explorer, selected.id);
@@ -794,6 +792,7 @@ function musicCommand(state: DesktopState, window: WindowState, app: MusicBoxSta
   if (document !== null) return document;
   const windowId = window.id;
   const withGrid = (grid: ReturnType<typeof createGrid>) => withApp(state, window, { ...app, ...grid });
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- `appHasCommand` already limits this to music box commands
   switch (command) {
     case 'undo':
       return app.undo.length === 0 ? 'command-disabled' : done(withGrid(undoGrid(app)), { type: 'undone', windowId });
@@ -869,6 +868,7 @@ function calculatorCommand(
   env: DesktopEnv,
 ): Step {
   const windowId = window.id;
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- `appHasCommand` already limits this to calculator commands
   switch (command) {
     case 'copy': {
       const text = copyableNumber(app);
@@ -942,7 +942,7 @@ function runCommand(state: DesktopState, window: WindowState, command: CommandId
     case 'calculator':
       return calculatorCommand(state, window, app, command, env);
     // 'settings', whose menus hold only Close and the edit commands, both handled above.
-    default:
+    case 'settings':
       return 'command-disabled';
   }
 }
@@ -980,6 +980,7 @@ export function repairWindows(state: DesktopState): DesktopState {
 }
 
 function handle(state: DesktopState, action: DesktopAction, env: DesktopEnv): Step {
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- the compiler checks the rest: `windowAction` takes only window actions
   switch (action.type) {
     case 'open-app':
       return openWindow(state, createApp(action.app, state), action.size, action.maximized);
@@ -1052,8 +1053,7 @@ function windowAction(state: DesktopState, action: WindowAction, env: DesktopEnv
       return musicAction(state, window, action.action);
     case 'calculator':
       return calculatorKey(state, window, action.key);
-    // 'settings', the last case.
-    default:
+    case 'settings':
       return settingsAction(state, window, action.action);
   }
 }

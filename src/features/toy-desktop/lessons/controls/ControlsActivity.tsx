@@ -64,8 +64,7 @@ function TargetRow({ target }: { readonly target: ControlTarget }) {
           <span className='ctl-value ctl-typed'>{target.value}</span>
         </span>
       );
-    // 'list', the last case.
-    default:
+    case 'list':
       return (
         <span className='ctl-text'>
           <span className='ctl-label'>{t(desktopStrings.alertSound)}</span>

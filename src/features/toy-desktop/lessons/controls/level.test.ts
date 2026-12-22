@@ -63,7 +63,7 @@ function solve(target: ControlTarget): DesktopAction[] {
         field: 'computer-name',
         op: { type: 'insert', text: letter },
       }));
-    default:
+    case 'list':
       return [
         settings({ type: 'scroll-list', firstRow: LIST_VISIBLE_ROWS }),
         settings({ type: 'set-alert-sound', value: target.value }),

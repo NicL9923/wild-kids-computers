@@ -53,7 +53,8 @@ function intro(view: View): SpokenHandle[] {
       return [view.lesson.question, ...view.lesson.choices.map((c) => c.label)];
     case 'practice':
       return [strings.practice, view.lesson.practice];
-    default:
+    case 'lab':
+    case 'notes':
       return [];
   }
 }
@@ -232,7 +233,7 @@ export function FieldGuide({ profile, exit, closeIfLimitReached }: Props) {
           </div>
         );
       }
-      default:
+      case 'practice':
         return (
           <div className='fg-center'>
             <HandHeart className='fg-example' aria-hidden='true' />

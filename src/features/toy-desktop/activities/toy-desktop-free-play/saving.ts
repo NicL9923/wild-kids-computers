@@ -32,7 +32,8 @@ function appForSaving(app: AppState): AppState {
       };
     case 'settings':
       return { ...app, nameField: withoutHistory(app.nameField) };
-    default:
+    case 'calculator':
+    case 'picture-viewer':
       return app;
   }
 }

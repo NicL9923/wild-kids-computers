@@ -49,6 +49,7 @@ const NOTE_SOUNDS: readonly SfxName[] = ['note-1', 'note-2', 'note-3', 'note-4',
 
 /** The toy computer's sound for an event, if it makes one. */
 function eventSound(event: DesktopEvent): SfxName | null {
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- most events are silent
   switch (event.type) {
     case 'window-opened':
     case 'window-restored':
@@ -77,7 +78,8 @@ function appForNode(node: FsNode | undefined): AppKind | null {
       return 'picture-viewer';
     case 'tune':
       return 'music-box';
-    default:
+    case undefined:
+    case 'folder':
       return null;
   }
 }

@@ -313,7 +313,7 @@ function appActions(state: DesktopState, window: WindowState, screen: Screen, pi
         ...textActions(window, 'computer-name', screen, pick),
       ];
     }
-    default:
+    case 'picture-viewer':
       return [];
   }
 }

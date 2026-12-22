@@ -116,7 +116,8 @@ function windowFor(app: AppKind): WindowSpec {
       return { file: 'Music/Song', ...WINDOW };
     case 'file-explorer':
       return { app, folder: 'Pictures', ...WINDOW };
-    default:
+    case 'calculator':
+    case 'settings':
       return { app: 'calculator', ...WINDOW, size: { width: 400, height: 580 } };
   }
 }

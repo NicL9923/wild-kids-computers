@@ -95,6 +95,7 @@ function collectAttributeLiterals(
   filePath: string,
   findings: Finding[],
 ): void {
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- only nodes that can carry a literal matter, out of every syntax node
   switch (node.type) {
     case 'Literal': {
       if (typeof node.value === 'string' && node.value.trim() !== '') {

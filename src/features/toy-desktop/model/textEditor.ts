@@ -229,8 +229,7 @@ function moveCaret(editor: TextEditorState, move: CaretMove, extend: boolean): n
       return lineEnd(text, caret);
     case 'text-start':
       return 0;
-    // 'text-end', the last case.
-    default:
+    case 'text-end':
       return text.length;
   }
 }
@@ -336,8 +335,7 @@ export function applyTextOp(editor: TextEditorState, op: TextOp, clipboard: Text
     }
     case 'undo':
       return restore(editor, 'undo');
-    // 'redo', the last case.
-    default:
+    case 'redo':
       return restore(editor, 'redo');
   }
 }

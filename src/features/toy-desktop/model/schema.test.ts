@@ -126,7 +126,7 @@ function withoutHistory(state: DesktopState): DesktopState {
         return { ...window, app: { ...app, dialog, playing: false, position: 0, undo: [], redo: [] } };
       case 'settings':
         return { ...window, app: { ...app, nameField: noHistory(app.nameField) } };
-      default:
+      case 'calculator':
         return window;
     }
   });

@@ -62,7 +62,10 @@ function blockKey(block: Block | Definition): string {
       return `color ${block.color}`;
     case 'call':
       return 'define';
-    default:
+    case 'define':
+    case 'pen-down':
+    case 'pen-up':
+    case 'repeat':
       return block.kind;
   }
 }
@@ -78,7 +81,10 @@ function itemKeys(item: ToolboxItem): string[] {
       return item.angles.map((angle) => `turn ${item.direction} ${angle}`);
     case 'color':
       return [`color ${item.color}`];
-    default:
+    case 'define':
+    case 'pen-down':
+    case 'pen-up':
+    case 'repeat':
       return [item.kind];
   }
 }

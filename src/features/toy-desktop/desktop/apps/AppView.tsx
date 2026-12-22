@@ -20,7 +20,7 @@ export function AppView({ window, focused }: { readonly window: WindowState; rea
       return <MusicBoxApp windowId={window.id} app={app} />;
     case 'calculator':
       return <CalculatorApp windowId={window.id} app={app} focused={focused} />;
-    default:
+    case 'settings':
       return <SettingsApp windowId={window.id} app={app} />;
   }
 }

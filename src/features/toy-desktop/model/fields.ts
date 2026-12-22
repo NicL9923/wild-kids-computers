@@ -36,8 +36,7 @@ export function fieldAccess(app: AppState, field: TextFieldId): FieldAccess | un
       const rename = app.rename;
       return { editor: rename.field, set: (editor) => ({ ...app, rename: { ...rename, field: editor } }) };
     }
-    // 'computer-name', the last case.
-    default:
+    case 'computer-name':
       return app.kind === 'settings'
         ? { editor: app.nameField, set: (editor) => ({ ...app, nameField: editor }) }
         : undefined;
@@ -58,7 +57,9 @@ export function activeField(app: AppState): TextFieldId | null {
       return app.rename === null ? 'search' : 'rename';
     case 'settings':
       return 'computer-name';
-    default:
+    case 'calculator':
+    case 'music-box':
+    case 'picture-viewer':
       return null;
   }
 }

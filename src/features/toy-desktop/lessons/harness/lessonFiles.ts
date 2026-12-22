@@ -86,8 +86,7 @@ export function filesOfKind(kind: LessonFileKind): NamedFile[] {
       return LESSON_PICTURES.map(({ id, name }) => ({ name, kind, spec: picture(id) }));
     case 'tune':
       return LESSON_TUNES.map(({ name, on }) => ({ name, kind, spec: tune(on) }));
-    // 'note', the last kind.
-    default:
+    case 'note':
       return LESSON_NOTES.map(({ name, text }) => ({ name, kind, spec: note(text) }));
   }
 }
