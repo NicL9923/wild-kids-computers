@@ -179,6 +179,10 @@ export type Hint =
   /** Direct puzzles: the robot has not reached the place yet. */
   | { readonly kind: 'not-there-yet'; readonly at: Point; readonly goal: Point }
   | { readonly kind: 'nothing-drawn' }
+  /** The robot moved only with the pen up. */
+  | { readonly kind: 'pen-up' }
+  /** The program has blocks, but none of them moved the robot. */
+  | { readonly kind: 'did-not-move' }
   | { readonly kind: 'wrong-color'; readonly stretches: readonly WrongColor[] }
   | { readonly kind: 'missing-line'; readonly segments: readonly Segment[] }
   | { readonly kind: 'extra-line'; readonly segments: readonly Segment[] }
@@ -186,6 +190,14 @@ export type Hint =
   | { readonly kind: 'wrong-end'; readonly at: Point; readonly goal: Point };
 
 export type CheckResult = { readonly solved: true } | { readonly solved: false; readonly hints: readonly Hint[] };
+
+/** Why a run left the paper blank, said as what is missing. */
+export function whyBlank(run: RunResult): Extract<Hint, { kind: 'nothing-drawn' | 'pen-up' | 'did-not-move' }> {
+  if (run.penUpMoves > 0) return { kind: 'pen-up' };
+  // A bump says its own hint first, so what is left is a program that never moved.
+  if (run.steps > 0 && run.bumps.length === 0) return { kind: 'did-not-move' };
+  return { kind: 'nothing-drawn' };
+}
 
 /**
  * Whether a run solves the puzzle. Any correct program counts the same as the reference,
@@ -207,7 +219,7 @@ export function checkRun(puzzle: Puzzle, run: RunResult): CheckResult {
 
   const difference = compareDrawings(run.segments, puzzle.target);
   const pictureHints: Hint[] = [];
-  if (run.segments.length === 0) pictureHints.push({ kind: 'nothing-drawn' });
+  if (run.segments.length === 0) pictureHints.push(whyBlank(run));
   else {
     if (difference.wrongColor.length > 0) pictureHints.push({ kind: 'wrong-color', stretches: difference.wrongColor });
     if (difference.missing.length > 0) pictureHints.push({ kind: 'missing-line', segments: difference.missing });

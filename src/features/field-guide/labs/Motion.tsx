@@ -90,7 +90,7 @@ function Guide({ move }: { move: Move }) {
   );
 }
 
-export function Motion({ input, ...props }: LabProps & { input?: MotionInput }) {
+export function Motion({ motionInput: input, ...props }: LabProps) {
   const scope = useScope();
   const sayControl = useSpeakControl(props.speakLabel, props.muted);
   const available = choices[props.band];

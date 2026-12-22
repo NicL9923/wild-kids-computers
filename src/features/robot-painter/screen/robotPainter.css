@@ -167,6 +167,16 @@
     gap: var(--wk-space-item);
   }
 
+  /* Free drawing adds two rows under the arrows. On a phone, where targets grow, the arrows give
+     them the height. */
+  .rp-controls:has(.rp-free-actions) {
+    gap: var(--wk-space-item);
+  }
+
+  .rp-controls:has(.rp-free-actions) .rp-pad {
+    --rp-pad-cell: clamp(var(--wk-target-min), 8vw, calc(var(--wk-target-min) * 1.25));
+  }
+
   .rp-pad .rp-control,
   .rp-pad-center {
     width: var(--rp-pad-cell);
@@ -341,6 +351,21 @@
     font-size: var(--wk-text-small);
     font-weight: var(--wk-font-weight-bold);
     line-height: 1.1;
+  }
+
+  /* A short window, such as a phone held sideways, packs three smaller blocks across, so every
+     block a puzzle offers is on screen without scrolling. */
+  @media (max-height: 700px) {
+    .rp-toolbox-list,
+    .rp-names {
+      grid-template-columns: repeat(3, var(--wk-target-min));
+      gap: calc(var(--wk-space-unit) * 2);
+    }
+
+    .rp-tool {
+      width: var(--wk-target-min);
+      height: var(--wk-target-min);
+    }
   }
 
   /* ---- the program ---- */

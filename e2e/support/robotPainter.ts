@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { BETWEEN_ROUNDS_MS } from '../../src/activityShell/timing.ts';
 import type { Band } from '../../src/core/bands.ts';
 import { documentNames } from '../../src/core/platform/names.ts';
@@ -121,6 +121,10 @@ function keyOf(block: BlockDraft): string {
   }
 }
 
+/** How a child presses a control: a mouse click, or a finger's tap on a touch screen. */
+export type Press = (target: Locator) => Promise<void>;
+const click: Press = (target) => target.click();
+
 /** The placed block a toolbox block lands as, before the child changes its value. */
 function startingDraft(toolbox: readonly ToolboxItem[], program: Program, wanted: BlockDraft): BlockDraft {
   const entry = paletteFor(toolbox, program).find((each) => each.key === keyOf(wanted));
@@ -134,7 +138,7 @@ function lastBlock(page: Page, list: string) {
 }
 
 /**
- * Enters blocks at the end of a list with real clicks: choose the list, click each toolbox
+ * Enters blocks at the end of a list with real presses: choose the list, click each toolbox
  * block, press plus or minus until the value matches, and fill a repeat's body. `program` is
  * the program on screen before, so the toolbox's call blocks are known.
  */
@@ -144,19 +148,20 @@ export async function enterBlocks(
   program: Program,
   list: string,
   blocks: readonly BlockDraft[],
+  press: Press = click,
 ): Promise<void> {
   for (const wanted of blocks) {
     const endSlot = page.locator(`[data-end-slot="${list}"]`);
-    if ((await endSlot.getAttribute('data-selected')) !== 'true') await endSlot.click();
+    if ((await endSlot.getAttribute('data-selected')) !== 'true') await press(endSlot);
     await expect(endSlot).toHaveAttribute('data-selected', 'true');
     const before = await page.locator(`[data-list="${list}"] > li > .rp-block`).count();
-    await page.locator(`[data-tool="${keyOf(wanted)}"]`).click();
+    await press(page.locator(`[data-tool="${keyOf(wanted)}"]`));
     await expect(page.locator(`[data-list="${list}"] > li > .rp-block`)).toHaveCount(before + 1);
     const added = lastBlock(page, list);
     const id = await added.getAttribute('data-block-id');
     if (id === null) throw new Error('A placed block has an id');
-    await stepTo(page, toolbox, id, startingDraft(toolbox, program, wanted), wanted);
-    if (wanted.kind === 'repeat') await enterBlocks(page, toolbox, program, id, wanted.body);
+    await stepTo(page, toolbox, id, startingDraft(toolbox, program, wanted), wanted, press);
+    if (wanted.kind === 'repeat') await enterBlocks(page, toolbox, program, id, wanted.body, press);
   }
 }
 
@@ -167,6 +172,7 @@ async function stepTo(
   id: string,
   placed: BlockDraft,
   wanted: BlockDraft,
+  press: Press,
 ): Promise<void> {
   const choices = valueChoices(placed, toolbox);
   const from = blockValue(placed);
@@ -174,7 +180,7 @@ async function stepTo(
   if (choices === null || from === null || to === null) return;
   const moves = choices.indexOf(to) - choices.indexOf(from);
   const button = page.locator(`[data-block-id="${id}"] > .rp-block-row [data-step="${moves > 0 ? 'more' : 'fewer'}"]`);
-  for (let i = 0; i < Math.abs(moves); i++) await button.click();
+  for (let i = 0; i < Math.abs(moves); i++) await press(button);
 }
 
 /** The one block where a fix puzzle's starting program differs from its solution. */

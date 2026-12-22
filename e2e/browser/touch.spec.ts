@@ -178,7 +178,7 @@ test.describe('data from version 0.2.0', () => {
     // The same child is still chosen, so the app goes straight to the meadow.
     await expect(homeMap(page)).toBeVisible();
     await page.getByRole('button', { name: fieldGuide.title.text }).tap();
-    await page.locator(`[data-topic="${saved.region.topic}"] button`).tap();
+    await page.locator(`[data-key="${saved.region.topic}"] button`).tap();
     await page.getByRole('button', { name: fieldGuide.paint.text, exact: true }).tap();
     await expect(page.locator(`svg [data-region="${String(saved.region.index)}"]`).first()).toHaveAttribute(
       'fill',

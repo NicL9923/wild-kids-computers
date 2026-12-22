@@ -1,4 +1,6 @@
+import type { ComponentType } from 'react';
 import type { Band } from '../../../core/bands.ts';
+import type { TopicId } from '../../../core/curriculum/topicIds.ts';
 import type { SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { Coding } from './Coding.tsx';
 import { Motion, type MotionInput } from './Motion.tsx';
@@ -8,25 +10,34 @@ import './labs.css';
 
 export interface LabProps {
   readonly band: Band;
+  /** Fixes what a lab makes up, such as the Coding lab's gardens. */
+  readonly seed: number;
   readonly speak: (handle: SpokenHandle) => void;
   /** Names a control under the pointer or focus, without cutting off what is being said. */
   readonly speakLabel: (handle: SpokenHandle) => void;
+  /** Gives the host the instruction to show, with its replay control. Must be stable. */
+  readonly show: (prompt: SpokenHandle) => void;
   readonly muted: boolean;
   readonly effects?: number;
-  readonly checkpoint?: () => boolean;
+  readonly checkpoint?: (() => boolean) | undefined;
+  readonly motionInput?: MotionInput | undefined;
 }
 
-export function Lab({ topic, motionInput, ...props }: LabProps & { topic: string; motionInput?: MotionInput }) {
-  switch (topic) {
-    case 'coding':
-      return <Coding key={props.band} {...props} />;
-    case 'motion':
-      return <Motion key={props.band} {...props} input={motionInput} />;
-    case 'music':
-      return <Music key={props.band} {...props} />;
-    case 'time':
-      return <Time key={props.band} {...props} />;
-    default:
-      return null;
-  }
+/** The topics with something to play with. A misspelled id does not compile. */
+export const labs = {
+  coding: Coding,
+  motion: Motion,
+  music: Music,
+  time: Time,
+} satisfies Partial<Record<TopicId, ComponentType<LabProps>>>;
+
+export type LabTopic = keyof typeof labs;
+
+export function hasLab(topic: TopicId): topic is TopicId & LabTopic {
+  return Object.hasOwn(labs, topic);
+}
+
+export function Lab({ topic, ...props }: LabProps & { topic: LabTopic }) {
+  const Play = labs[topic];
+  return <Play key={props.band} {...props} />;
 }

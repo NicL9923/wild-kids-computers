@@ -32,6 +32,7 @@ export const strings = defineStrings('robot-painter', {
   angle180: { text: '180 degrees' },
   // Controls.
   go: { text: 'Go' },
+  stop: { text: 'Stop' },
   stepOnce: { text: 'One step' },
   robotToStart: { text: 'Robot back to the start' },
   startOver: { text: 'Start over' },
@@ -62,6 +63,9 @@ export const strings = defineStrings('robot-painter', {
   hintNotThereYet: { text: 'The flower is still a little way off.' },
   hintNothingDrawn: { text: 'Add some blocks, then press go.' },
   hintNoArrows: { text: 'Press some arrows, then press go.' },
+  hintPenUp: { text: 'The pen is up. Put the pen down to draw.' },
+  hintNoMove: { text: 'The robot did not move. Add a block that moves it.' },
+  hintPressGo: { text: 'Press go first, then paint it.' },
   hintWrongColor: { text: 'One line wants another color.' },
   hintMissingLine: { text: 'One line is missing.' },
   hintExtraLine: { text: 'There is an extra line.' },

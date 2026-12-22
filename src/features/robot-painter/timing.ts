@@ -21,6 +21,14 @@ export function stepPause(steps: number, band: Band): number {
   return Math.max(FASTEST_STEP_MS, Math.min(calm, Math.floor(LONGEST_RUN_MS / steps)));
 }
 
+/**
+ * How many steps one pause of a run covers. A run too long to show step by step in the time a
+ * long run takes shows several at once, so every program finishes.
+ */
+export function stepsPerTick(steps: number, band: Band): number {
+  return Math.max(1, Math.ceil((steps * stepPause(steps, band)) / LONGEST_RUN_MS));
+}
+
 /** How long the robot stays where a run ended before it goes back to the start. */
 export const RESULT_PAUSE_MS = 1600;
 

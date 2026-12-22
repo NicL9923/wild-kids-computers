@@ -80,6 +80,8 @@ interface ListContext {
 export function ProgramEditor(props: ProgramEditorProps) {
   const { kit, editor, toolbox, limit, locked, onChange, onRefused } = props;
   const [naming, setNaming] = useState(false);
+  const [shelf, setShelf] = useState<HTMLElement | null>(null);
+  const scrolls = useOverflows(shelf);
   const wasCarrying = useRef(false);
   const palette = useMemo(() => paletteFor(toolbox, editor.program), [toolbox, editor.program]);
   // The newest program and toolbox, for carry callbacks that outlive a render.
@@ -171,12 +173,12 @@ export function ProgramEditor(props: ProgramEditorProps) {
         wasCarrying.current = false;
       }}
     >
-      <section className='rp-toolbox' aria-label={t(strings.blocks)}>
+      <section ref={setShelf} className='rp-toolbox' aria-label={t(strings.blocks)}>
         <ul className='rp-toolbox-list'>
           {palette.map((entry) => (
             <li key={entry.key}>
               {entry.kind === 'block' ? (
-                <ToolButton entry={entry} carry={carry} kit={kit} />
+                <ToolButton entry={entry} carry={carry} kit={kit} scrolls={scrolls} />
               ) : (
                 <SpokenButton
                   kit={kit}
@@ -248,6 +250,23 @@ export function ProgramEditor(props: ProgramEditorProps) {
   );
 }
 
+/** Whether the element holds more than it shows, so that it scrolls. */
+function useOverflows(element: HTMLElement | null): boolean {
+  const [overflows, setOverflows] = useState(false);
+  useLayoutEffect(() => {
+    if (element === null) return undefined;
+    const measure = () => setOverflows(element.scrollHeight > element.clientHeight + 1);
+    measure();
+    // A window that changes size, or a list that grows, changes the answer.
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    for (const child of element.children) observer.observe(child);
+    return () => observer.disconnect();
+  });
+  return overflows;
+}
+
 /** A button that says its name when the pointer comes onto it or it gets focus. */
 function SpokenButton({
   kit,
@@ -271,10 +290,13 @@ function ToolButton({
   entry,
   carry,
   kit,
+  scrolls,
 }: {
   entry: PaletteEntry & { kind: 'block' };
   carry: Carry<CarryItem, CarryTarget>;
   kit: ProgramEditorProps['kit'];
+  /** The blocks do not all fit, so a finger needs to scroll them. */
+  scrolls: boolean;
 }) {
   const speech = blockSpeech(entry.draft);
   const say = () => void kit.speakLabel(speech);
@@ -288,6 +310,9 @@ function ToolButton({
       onPointerEnter={say}
       onFocus={say}
       {...item}
+      // While the blocks overflow, a finger moving up or down scrolls them; moving across still
+      // drags one out. Otherwise a drag may go any way.
+      style={scrolls ? { ...item.style, touchAction: 'pan-y' } : item.style}
     >
       <BlockPicture block={entry.draft} />
       <BlockValue block={entry.draft} />

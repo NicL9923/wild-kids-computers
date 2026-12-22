@@ -22,14 +22,10 @@ import { decodePngUrl, fitOnPaper } from './browserPixels.ts';
 import { decodePicture, encodePicture } from './pictureFile.ts';
 import type { StudioCanvasHandle } from './StudioCanvas.tsx';
 import { StudioDocument } from './studioDocument.ts';
-import { SESSION_CHECK_MS } from './timing.ts';
+import { AUTOSAVE_DELAY_MS, AUTOSAVE_MAX_WAIT_MS, SESSION_CHECK_MS } from './timing.ts';
 import { unflattenUnderMask } from './unflatten.ts';
 import type { Locks } from './useLocks.ts';
 
-/** How long painting must pause before the picture saves itself. */
-const AUTOSAVE_DELAY_MS = 1500;
-/** The longest a change waits to be saved when painting never pauses. */
-const AUTOSAVE_MAX_WAIT_MS = 10_000;
 /** How long input waits after a save for leaving, in case the route change that asked for it never came. */
 const STALLED_LEAVE_MS = 2000;
 /**

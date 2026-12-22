@@ -190,6 +190,14 @@ export function GoPicture() {
   );
 }
 
+export function StopPicture() {
+  return (
+    <Svg>
+      <rect x='11' y='11' width='26' height='26' rx='4' fill='currentColor' />
+    </Svg>
+  );
+}
+
 export function StepPicture() {
   return (
     <Svg>

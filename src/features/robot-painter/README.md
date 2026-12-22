@@ -97,6 +97,8 @@ const picture = toPaintPicture(next.value.segments, puzzle.world.canvas);
 | `bumped`        | "The robot bumped the edge."          | `blockIds`                  |
 | `not-there-yet` | "Keep going to the flower."           | `at`, `goal`                |
 | `nothing-drawn` | "Add some blocks, then press go."     |                             |
+| `pen-up`        | "The pen is up."                      |                             |
+| `did-not-move`  | "The robot did not move."             |                             |
 | `wrong-color`   | "This line wants another color."      | `stretches` with `expected` |
 | `missing-line`  | "A line is missing here."             | `segments`                  |
 | `extra-line`    | "The drawing has an extra line here." | `segments`                  |
@@ -119,13 +121,16 @@ Four activities under `activities/`: `robot-first-steps` (tier 1, `band-3-5` and
 | `editor/palette.ts`        | What the toolbox shows for a puzzle's toolbox items, and stepping a block's value with plus and minus            |
 | `editor/ProgramEditor.tsx` | Toolbox and program for older bands, with `useCarry` for every move                                              |
 | `stage/RobotStage.tsx`     | The paper in SVG: dots, faint target, drawing, hints, flower, and the robot                                      |
-| `stage/useRobotRun.ts`     | Runs a program one step at a time through the kit scope                                                          |
+| `stage/useRobotRun.ts`     | Runs a program through the kit scope: each step of a short run, several at a time for a long one, and stop       |
 | `stage/useGlide.ts`        | Glides the robot on the kit's frames, so a pinned test clock steps it and reduced motion jumps                   |
 | `screen/RobotPainter.tsx`  | The screen for a puzzle or free play, its three layouts, checking, hints, and "paint it"                         |
 | `blocks/`                  | Block pictures and the spoken name of every block and hint                                                       |
-| `timing.ts`                | Step pauses and the pause after a run, for the screen and the end-to-end tests                                   |
+| `savedWork.ts`             | The saved programs and arrow drawing per child, and their schema                                                 |
+| `timing.ts`                | Step pauses, steps per pause for long runs, and the pause after a run, for the screen and the end-to-end tests   |
 
 - **Layouts.** `direct` for direct puzzles and the youngest free play: arrows that move the robot at once. `plan` for the youngest build puzzles: four arrows with go in the middle and a row of places; pressing a placed arrow takes it out. `editor` for every older band: toolbox, program, and the controls go, one step, robot back to the start, undo, and start over.
 - **Editing.** A click on a toolbox block adds it at the end of the chosen list; a new repeat or defined block becomes the chosen list. Dragging a toolbox block puts it into any gap. A placed block is picked up by a click or a drag and put into a gap or onto "take the block out". Enter does the same from the keyboard. `useCarry`'s `onClick` option lets the toolbox click add instead of picking up.
 - **Checking.** After a run the engine checks the picture. Solved: the kit's confirmation, then two equal choices, next picture or stay here; "next" ends the step. Not solved: the first hint is spoken, the robot goes back to the start after `RESULT_PAUSE_MS`, and the program stays. From the second unsolved run the paper also shows where the drawing differs.
+- **Keeping work.** Each activity declares `savedWork.ts` as its state. The screen starts from what is saved and saves as the program changes. A puzzle's paper stays clean until go; free play and arrow walks show their drawing at once.
+- **Running.** Go turns into Stop while the robot moves. A run over 200 steps covers several steps per pause, so any program ends in about twelve seconds. A held key counts as one press.
 - **Paint it.** Free mode sends the drawing with `toPaintPicture` and `openPaintStudioWith`, and the studio opens with it.

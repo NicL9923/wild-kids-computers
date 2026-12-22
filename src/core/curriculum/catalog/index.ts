@@ -1,5 +1,6 @@
 import type { Band } from '../../bands.ts';
 import type { SpokenHandle } from '../../strings/defineStrings.ts';
+import type { TopicId } from '../topicIds.ts';
 import type { CatalogIconId } from './icons.ts';
 import { strings, topics } from './strings.ts';
 
@@ -13,11 +14,12 @@ export interface Lesson {
   readonly choices: readonly { readonly label: SpokenHandle; readonly icon: CatalogIconId }[];
   /** Zero-based index into choices. */
   readonly answer: number;
+  readonly because: SpokenHandle;
   readonly practice: SpokenHandle;
 }
 
 export interface Topic {
-  readonly id: string;
+  readonly id: TopicId;
   readonly title: SpokenHandle;
   readonly icon: CatalogIconId;
   readonly lessons: readonly Lesson[];
@@ -45,6 +47,7 @@ export const modules: readonly Topic[] = topics.map(({ id, icon, lessons }) => (
       label: spoken(`${lesson.id}_${index}`),
     })),
     answer: lesson.answer,
+    because: spoken(`${lesson.id}_because`),
     practice: spoken(`${lesson.id}_practice`),
   })),
 }));

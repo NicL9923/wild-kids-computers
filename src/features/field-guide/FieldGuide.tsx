@@ -1,33 +1,29 @@
-import {
-  ArrowLeft,
-  ArrowRight,
-  BookOpen,
-  HandHeart,
-  Paintbrush,
-  Play,
-  RotateCcw,
-  Users,
-  Volume2,
-  VolumeX,
-} from 'lucide-react';
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ArrowRight, BookOpen, HandHeart, Paintbrush, Play, Users } from 'lucide-react';
+import { useCallback, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { InstructionControl, MuteControl } from '../../activityShell/ShellControls.tsx';
+import '../../activityShell/activityShell.css';
 import { useParentGate } from '../../app/parent-gate/ParentGate.tsx';
-import { useActivityState, useStorageProblems } from '../../app/session/sessionHooks.ts';
+import { useActivityState, useStorageProblems, useTestInfo } from '../../app/session/sessionHooks.ts';
 import { useSpeakOnShow } from '../../app/shell/Instruction.tsx';
 import { useAudio, useMute } from '../../audio/AudioProvider.tsx';
 import { Avatar } from '../../components/ui/Avatar.tsx';
 import { Button } from '../../components/ui/Button.tsx';
+import { IconButton } from '../../components/ui/IconButton.tsx';
+import { InterfaceIcon } from '../../components/ui/InterfaceIcon.tsx';
+import { Screen } from '../../components/ui/Screen.tsx';
 import { modules, type Lesson, type Topic } from '../../core/curriculum/catalog/index.ts';
-import { journalDocument } from '../../core/curriculum/sync.ts';
+import { choiceOrder } from '../../core/curriculum/checks.ts';
+import { completeLesson, journalDocument } from '../../core/curriculum/journal.ts';
 import type { Profile } from '../../core/storage/schemas.ts';
 import { t, type SpokenHandle } from '../../core/strings/defineStrings.ts';
-import { useGuideSync } from './useGuideSync.ts';
 import { CatalogIcon } from './CatalogIcon.tsx';
-import { ColorPage } from './ColorPage.tsx';
-import { GuideArt } from './GuideArt.tsx';
-import { Lab } from './labs/Lab.tsx';
+import { ColoringScreen } from './ColoringScreen.tsx';
+import { GuideArt, PAGE_HEIGHT, PAGE_WIDTH } from './GuideArt.tsx';
+import { hasLab, Lab } from './labs/Lab.tsx';
+import { PagedGrid } from './PagedGrid.tsx';
 import { ParentNotes } from './ParentNotes.tsx';
 import { strings } from './strings.ts';
+import type { KeepColoring } from './useColoringKeeper.ts';
 import { useSpeakControl } from './useSpeakControl.ts';
 import './guide.css';
 import { ScreenHeading } from '../../components/ui/ScreenHeading.tsx';
@@ -38,41 +34,58 @@ type View =
   | { kind: 'topic' | 'paint' | 'lab'; topic: Topic }
   | { kind: 'demo' | 'check' | 'practice'; topic: Topic; lesson: Lesson }
   | { kind: 'notes' };
-const labTopics = new Set(['coding', 'motion', 'music', 'time']);
-function intro(view: View): SpokenHandle[] {
+
+const same = (...handles: SpokenHandle[]) => ({ shown: handles, spoken: handles });
+
+/** What a view says when it opens, and replay says again, and which part the instruction line shows. */
+function instruction(view: View, seed: number): { shown: SpokenHandle[]; spoken: SpokenHandle[] } {
   switch (view.kind) {
     case 'shelf':
-      return [strings.welcome];
+      return same(strings.welcome);
     case 'topic':
-      return [view.topic.title, strings.choose];
+      return { shown: [strings.choose], spoken: [view.topic.title, strings.choose] };
     case 'paint':
-      return [strings.drawing];
+      return same(strings.drawing);
     case 'demo':
-      return [view.lesson.title, view.lesson.demo];
-    case 'check':
-      return [view.lesson.question, ...view.lesson.choices.map((c) => c.label)];
+      return { shown: [view.lesson.title], spoken: [view.lesson.title, view.lesson.demo] };
+    case 'check': {
+      const { question, choices, id } = view.lesson;
+      const labels = choiceOrder(id, seed, choices.length).flatMap((i) => choices[i]?.label ?? []);
+      return { shown: [question], spoken: [question, ...labels] };
+    }
     case 'practice':
-      return [strings.practice, view.lesson.practice];
+      return { shown: [strings.practice], spoken: [view.lesson.because, strings.practice, view.lesson.practice] };
     default:
-      return [];
+      return same();
   }
+}
+
+function freshSeed(): number {
+  return crypto.getRandomValues(new Uint32Array(1))[0] ?? 0;
 }
 
 interface Props {
   profile: Profile;
   exit: () => void;
   closeIfLimitReached?: () => boolean;
+  /** Set while there is work to save. Whoever leaves the guide calls it and stays if it says so. */
+  keepRef: RefObject<KeepColoring | null>;
 }
-export function FieldGuide({ profile, exit, closeIfLimitReached }: Props) {
+export function FieldGuide({ profile, exit, closeIfLimitReached, keepRef }: Props) {
   const [view, setView] = useState<View>({ kind: 'shelf' });
   const [retry, setRetry] = useState(false);
+  const [shelfPage, setShelfPage] = useState(0);
+  const [lessonPage, setLessonPage] = useState(0);
+  const [labPrompt, setLabPrompt] = useState<SpokenHandle | null>(null);
   const { state, update, loaded, unreadable, reopen } = useActivityState('field-guide', journalDocument);
-  const { request, message } = useGuideSync(profile.id, update);
   const { saveProblem } = useStorageProblems();
   const { band } = profile;
   const audio = useAudio();
-  const [muted, toggle] = useMute();
+  const [muted] = useMute();
   const gate = useParentGate();
+  const test = useTestInfo();
+  const [fresh] = useState(freshSeed);
+  const seed = test?.seed ?? fresh;
   const speak = useCallback(
     (handle: SpokenHandle) => {
       void audio.speak(handle);
@@ -85,17 +98,29 @@ export function FieldGuide({ profile, exit, closeIfLimitReached }: Props) {
     },
     [audio],
   );
+  const current = useMemo(() => instruction(view, seed), [view, seed]);
   const handles = useMemo(
-    () => (unreadable ? [strings.trouble] : loaded ? intro(view) : []),
-    [view, loaded, unreadable],
+    () => (unreadable ? [strings.trouble] : loaded ? current.spoken : []),
+    [current, loaded, unreadable],
   );
   useSpeakOnShow(handles);
+  const shown = unreadable ? [strings.trouble] : view.kind === 'lab' && labPrompt ? [labPrompt] : current.shown;
+  const replay = view.kind === 'lab' && labPrompt ? [labPrompt] : handles;
   const go = (next: View) => {
     if (closeIfLimitReached?.()) return;
     setRetry(false);
+    setLabPrompt(null);
+    if (view.kind === 'shelf') setLessonPage(0);
     setView(next);
   };
-  const back = () => {
+  const leaving = useRef(false);
+  const back = async () => {
+    if (leaving.current) return;
+    // A coloring page is let go only once the gallery has it.
+    leaving.current = true;
+    const kept = (await keepRef.current?.()) ?? true;
+    leaving.current = false;
+    if (!kept) return;
     if (view.kind === 'shelf') exit();
     else if (view.kind === 'topic' || view.kind === 'notes') go({ kind: 'shelf' });
     else go({ kind: 'topic', topic: view.topic });
@@ -105,7 +130,7 @@ export function FieldGuide({ profile, exit, closeIfLimitReached }: Props) {
   const ask = async () => {
     if (await gate('field-guide')) go({ kind: 'notes' });
   };
-  const headingLabel =
+  const heading =
     'lesson' in view
       ? view.lesson.title
       : 'topic' in view
@@ -117,7 +142,9 @@ export function FieldGuide({ profile, exit, closeIfLimitReached }: Props) {
   function tile(label: SpokenHandle, picture: ReactNode, onClick: () => void) {
     return (
       <Button className='fg-tile' {...sayControl(label)} onClick={onClick}>
-        {picture}
+        <span className='fg-picture' aria-hidden='true'>
+          {picture}
+        </span>
         {t(label)}
       </Button>
     );
@@ -128,131 +155,153 @@ export function FieldGuide({ profile, exit, closeIfLimitReached }: Props) {
     switch (view.kind) {
       case 'shelf':
         return (
-          <div className='fg-tiles'>
-            {modules.map((topic) => (
-              <div key={topic.id} data-topic={topic.id}>
-                {tile(
-                  topic.title,
-                  <svg aria-hidden='true' viewBox='0 0 800 500'>
-                    <GuideArt topic={topic.id} preview />
-                  </svg>,
-                  () => go({ kind: 'topic', topic }),
-                )}
-              </div>
-            ))}
-          </div>
+          <PagedGrid
+            page={shelfPage}
+            onPage={setShelfPage}
+            sayControl={sayControl}
+            items={modules.map((topic) => ({
+              key: topic.id,
+              node: tile(
+                topic.title,
+                <svg viewBox={`0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}`}>
+                  <GuideArt topic={topic.id} preview />
+                </svg>,
+                () => go({ kind: 'topic', topic }),
+              ),
+            }))}
+          />
         );
       case 'notes':
-        return <ParentNotes onSync={request} message={message} journal={state} update={update} />;
+        return <ParentNotes journal={state} update={update} />;
       case 'topic': {
         const { topic } = view;
+        const lessons = topic.lessons
+          .filter((lesson) => lesson.band === band)
+          .map((lesson) => ({
+            key: lesson.id,
+            node: tile(
+              lesson.title,
+              lesson.choices.map((c) => <CatalogIcon key={c.label.id} id={c.icon} />),
+              () => go({ kind: 'demo', topic, lesson }),
+            ),
+          }));
+        const play = hasLab(topic.id)
+          ? [{ key: 'lab', node: tile(strings.lab, <Play className='wk-lucide' />, () => go({ kind: 'lab', topic })) }]
+          : [];
+        const paint = {
+          key: 'paint',
+          node: tile(strings.paint, <Paintbrush className='wk-lucide' />, () => go({ kind: 'paint', topic })),
+        };
         return (
-          <div className='fg-tiles'>
-            {topic.lessons
-              .filter((lesson) => lesson.band === band)
-              .map((lesson) => (
-                <div key={lesson.id} data-lesson={lesson.id}>
-                  {tile(
-                    lesson.title,
-                    <span className='fg-icon-row' aria-hidden='true'>
-                      {lesson.choices.map((c) => (
-                        <CatalogIcon key={c.label.id} id={c.icon} />
-                      ))}
-                    </span>,
-                    () => go({ kind: 'demo', topic, lesson }),
-                  )}
-                </div>
-              ))}
-            {labTopics.has(topic.id) &&
-              tile(strings.lab, <Play aria-hidden='true' />, () => go({ kind: 'lab', topic }))}
-            {tile(strings.paint, <Paintbrush aria-hidden='true' />, () => go({ kind: 'paint', topic }))}
-          </div>
+          <PagedGrid
+            page={lessonPage}
+            onPage={setLessonPage}
+            sayControl={sayControl}
+            items={[...lessons, ...play, paint]}
+          />
         );
       }
       case 'lab':
         return (
-          <Lab
-            band={band}
-            topic={view.topic.id}
-            speak={speak}
-            speakLabel={speakLabel}
-            muted={muted}
-            effects={audio.volume.effects}
-            checkpoint={closeIfLimitReached}
-          />
+          hasLab(view.topic.id) && (
+            <Lab
+              band={band}
+              seed={seed}
+              topic={view.topic.id}
+              speak={speak}
+              speakLabel={speakLabel}
+              show={setLabPrompt}
+              muted={muted}
+              effects={audio.volume.effects}
+              checkpoint={closeIfLimitReached}
+            />
+          )
         );
       case 'paint': {
         const key = view.topic.id;
         return (
-          <ColorPage
+          <ColoringScreen
+            key={key}
             topic={key}
             page={state.pages[key]}
             checkpoint={closeIfLimitReached}
+            keepRef={keepRef}
             save={(page) => update((prev) => ({ ...prev, pages: { ...prev.pages, [key]: page } }))}
           />
         );
       }
-      case 'demo': {
+      case 'demo':
         return (
           <div className='fg-center'>
             <div className='fg-example' aria-hidden='true'>
               <CatalogIcon id={view.lesson.demoIcon ?? view.topic.icon} />
             </div>
+            <p className='fg-lesson-text'>{t(view.lesson.demo)}</p>
             <Button variant='primary' {...sayControl(strings.check)} onClick={() => go({ ...view, kind: 'check' })}>
               {t(strings.check)}
               <ArrowRight />
             </Button>
           </div>
         );
-      }
       case 'check': {
         const { lesson } = view;
+        const choose = (index: number) => {
+          if (lesson.answer !== index) {
+            setRetry(true);
+            void audio.speakSequence([strings.retry, lesson.demo, lesson.because]);
+            return;
+          }
+          update((prev) => completeLesson(prev, lesson.id, new Date()));
+          go({ ...view, kind: 'practice' });
+        };
         return (
-          <div>
-            <div className='fg-tiles'>
-              {lesson.choices.map(({ label, icon }, i) => (
-                <div key={label.id}>
-                  {tile(label, <CatalogIcon id={icon} />, () => {
-                    if (lesson.answer !== i) {
-                      setRetry(true);
-                      void audio.speakSequence([strings.retry, lesson.demo, lesson.question]);
-                      return;
-                    }
-                    update((prev) => ({ ...prev, completed: [...new Set([...prev.completed, lesson.id])] }));
-                    go({ ...view, kind: 'practice' });
-                  })}
-                </div>
-              ))}
-            </div>
-            {retry && (
-              <output>
-                {t(strings.retry)} {t(lesson.demo)}
-              </output>
-            )}
-          </div>
+          <>
+            <PagedGrid
+              page={0}
+              onPage={() => undefined}
+              sayControl={sayControl}
+              items={choiceOrder(lesson.id, seed, lesson.choices.length).flatMap((index) => {
+                const choice = lesson.choices[index];
+                if (!choice) return [];
+                const node = tile(choice.label, <CatalogIcon id={choice.icon} />, () => choose(index));
+                return [{ key: choice.label.id, node }];
+              })}
+            />
+            <output className='fg-clue'>
+              {retry && (
+                <>
+                  <span>{t(strings.retry)}</span> <span>{t(lesson.because)}</span>
+                </>
+              )}
+            </output>
+          </>
         );
       }
       default:
         return (
           <div className='fg-center'>
             <HandHeart className='fg-example' aria-hidden='true' />
-            <Button variant='primary' {...sayControl(view.topic.title)} onClick={back}>
-              <BookOpen />
-              {t(view.topic.title)}
-            </Button>
-            <Button {...sayControl(strings.parents)} onClick={() => void ask()}>
-              <Users />
-              {t(strings.parents)}
-            </Button>
+            <p className='fg-lesson-text'>{t(view.lesson.because)}</p>
+            <p className='fg-lesson-text'>{t(view.lesson.practice)}</p>
+            <div className='fg-row'>
+              <Button variant='primary' {...sayControl(view.topic.title)} onClick={() => void back()}>
+                <BookOpen />
+                {t(view.topic.title)}
+              </Button>
+              <Button {...sayControl(strings.parents)} onClick={() => void ask()}>
+                <Users />
+                {t(strings.parents)}
+              </Button>
+            </div>
           </div>
         );
     }
   }
 
   return (
-    <main
+    <div
       className='fg'
-      key={view.kind}
+      data-view={view.kind}
       onTouchStart={(e) => {
         swipe.current =
           e.touches.length === 1 && view.kind !== 'lab' && view.kind !== 'paint'
@@ -261,54 +310,57 @@ export function FieldGuide({ profile, exit, closeIfLimitReached }: Props) {
       }}
       onTouchEnd={(e) => {
         const end = e.changedTouches[0]?.clientX;
-        if (swipe.current !== null && swipe.current < 40 && end !== undefined && end - swipe.current > 100) back();
+        if (swipe.current !== null && swipe.current < 40 && end !== undefined && end - swipe.current > 100) void back();
         swipe.current = null;
       }}
     >
-      <div className='fg-body'>
-        <header className='fg-bar'>
-          <Button aria-label={t(controls.goBack)} {...sayControl(controls.goBack)} onClick={back}>
-            <ArrowLeft />
-          </Button>
-          <ScreenHeading key={`${view.kind} ${headingLabel.id}`}>{t(headingLabel)}</ScreenHeading>
-          {view.kind === 'shelf' && (
-            <Button aria-label={t(strings.parents)} {...sayControl(strings.parents)} onClick={() => void ask()}>
-              <Users />
-            </Button>
-          )}
-          <Button
-            aria-label={t(controls.soundOff)}
-            aria-pressed={muted}
-            {...sayControl(controls.soundOff)}
-            onClick={toggle}
-          >
-            {muted ? <VolumeX /> : <Volume2 />}
-          </Button>
-        </header>
-        {saveProblem && <p role='alert'>{t(strings.trouble)}</p>}
-        <div className={'lesson' in view ? 'fg-split' : 'fg-stack'}>
-          {handles.length > 0 && (
-            <div className='fg-guide'>
-              <Avatar avatarId='fox' size='var(--wk-target-min)' />
-              <p>
-                {view.kind === 'check'
-                  ? t(view.lesson.question)
-                  : handles
-                      .filter((handle) => handle !== headingLabel)
-                      .map((handle) => <span key={handle.id}>{t(handle)}</span>)}
-              </p>
-              <Button
-                aria-label={t(controls.replay)}
-                {...sayControl(controls.replay)}
-                onClick={() => void audio.speakSequence(handles)}
-              >
-                <RotateCcw />
-              </Button>
-            </div>
-          )}
+      <Screen
+        exit={
+          <IconButton
+            label={t(view.kind === 'shelf' ? controls.backToMeadow : controls.goBack)}
+            icon={<InterfaceIcon name='exit' />}
+            data-control='exit'
+            onClick={() => void back()}
+          />
+        }
+        instruction={
+          shown.length > 0 && (
+            <>
+              {view.kind === 'shelf' && <Avatar avatarId='fox' size='var(--wk-target-min)' />}
+              <InstructionControl instruction={shown} onReplay={() => void audio.speakSequence(replay)} />
+            </>
+          )
+        }
+        end={
+          <>
+            {view.kind === 'shelf' && (
+              <IconButton
+                label={t(strings.parents)}
+                icon={<InterfaceIcon name='parent-corner' />}
+                {...sayControl(strings.parents)}
+                onClick={() => void ask()}
+              />
+            )}
+            <MuteControl />
+          </>
+        }
+      >
+        <ScreenHeading
+          className={
+            view.kind === 'shelf' || view.kind === 'check' || view.kind === 'paint' || view.kind === 'lab'
+              ? 'wk-visually-hidden'
+              : 'fg-title'
+          }
+          key={`${view.kind} ${heading.id}`}
+        >
+          {t(heading)}
+        </ScreenHeading>
+        {/* A picture that would not save says so itself, on the coloring screen. */}
+        {saveProblem && saveProblem.operation !== 'save-picture' && <p role='alert'>{t(strings.trouble)}</p>}
+        <div className='fg-stage' key={view.kind}>
           {content()}
         </div>
-      </div>
-    </main>
+      </Screen>
+    </div>
   );
 }
