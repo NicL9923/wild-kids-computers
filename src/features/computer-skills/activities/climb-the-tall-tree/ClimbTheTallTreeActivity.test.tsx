@@ -55,6 +55,11 @@ describe('climb the tall tree', () => {
     });
   });
 
+  it('does not let a held Enter click an animal again and again', () => {
+    const { level, animal } = show();
+    expect(fireEvent.keyDown(animal(level.finds[0] ?? ''), { key: 'Enter', repeat: true })).toBe(false);
+  });
+
   it('does not count the second tap of a double tap against the next animal', () => {
     const { level, animal, found, wrongs } = show();
     const first = animal(level.finds[0] ?? '');

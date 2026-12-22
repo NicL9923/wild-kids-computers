@@ -54,6 +54,13 @@ describe('zoom explorer', () => {
     expect(stage.dataset.zoomStep).toBe('0');
   });
 
+  it('does not let a held Enter click a thing again and again', () => {
+    const { stage } = show();
+    const thing = stage.querySelector('.zoom-thing');
+    if (thing === null) throw new Error('No thing');
+    expect(fireEvent.keyDown(thing, { key: 'Enter', repeat: true })).toBe(false);
+  });
+
   it('uses only singular target items (no cherries)', () => {
     expect(TINY as readonly string[]).not.toContain('cherries');
   });

@@ -157,6 +157,12 @@ describe('two buttons with a mouse', () => {
     expect(shown.sorted()).toBe(before + 1);
   });
 
+  it('presses once for a held Enter, not once for every key repeat', () => {
+    const shown = show();
+    expect(fireEvent.keyDown(shown.card(), { key: 'Enter' })).toBe(true);
+    expect(fireEvent.keyDown(shown.card(), { key: 'Enter', repeat: true })).toBe(false);
+  });
+
   it('takes the second click of a double-click as the same answer', () => {
     const shown = show();
     while (shown.wanted() !== 'left') rightClick(shown.card());

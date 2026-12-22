@@ -4,6 +4,7 @@ import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { emojiNames, feedback } from '../../../../core/strings/shared/index.ts';
+import { ignoreHeldEnter } from '../../shared/heldKey.ts';
 import { useInputKind } from '../../shared/inputKind.ts';
 import { useInstruction } from '../../shared/instruction.ts';
 import { usePinch } from './pinch.ts';
@@ -221,6 +222,7 @@ export default function ZoomExplorerActivity({ level, kit }: ActivityProps<ZoomL
                 aria-label={t(emojiNames[thing.kind])}
                 style={{ ...place(thing.x, thing.y), width: unit(level.size) }}
                 onClick={(event) => choose(thing, event.currentTarget, event.detail)}
+                onKeyDown={ignoreHeldEnter}
               >
                 <Emoji id={thing.kind} decorative />
               </button>

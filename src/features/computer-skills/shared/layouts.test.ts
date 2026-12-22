@@ -84,6 +84,15 @@ describe('the layout the app builds from what the browser reports', () => {
     expect(layout.placeOf('"')).toEqual({ code: 'Digit2', shift: true, alt: false });
   });
 
+  it('learns nothing from the number pad, which is not the number row', () => {
+    const layout = buildLayout({
+      map: null,
+      mac: false,
+      learned: [{ key: '1', code: 'Numpad1', shiftKey: false, altKey: false }],
+    });
+    expect(layout.placeOf('1')).toEqual({ code: 'Digit1', shift: false, alt: false });
+  });
+
   it('places no sign on a layout it does not know, unless the key types it plain', () => {
     const spanish = new Map(US.map);
     spanish.set('Semicolon', 'ñ');

@@ -4,6 +4,7 @@ import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { emojiNames } from '../../../../core/strings/shared/index.ts';
 import type { Cancel } from '../../../../core/activityKit/scheduler.ts';
+import { ignoreHeldEnter } from '../../shared/heldKey.ts';
 import { useDeviceInstruction } from '../../shared/instruction.ts';
 import { liftedInside } from '../../shared/pointer.ts';
 import { DOUBLE_TAP_MS, HOLD_MS, SAME_CLICK_MS } from './press.ts';
@@ -196,6 +197,7 @@ export default function TwoButtonsActivity({ level, kit }: ActivityProps<Buttons
               onPointerCancel={lift}
               onClick={clicked}
               onContextMenu={contextMenu}
+              onKeyDown={ignoreHeldEnter}
             >
               <Emoji id={current.picture} decorative className='buttons-picture' />
               <span className='buttons-badge' data-side={current.button}>
