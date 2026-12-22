@@ -17,7 +17,8 @@ concurrency:
   cancel-in-progress: true
 
 # The changes job decides whether the heavy jobs run. Docs-only changes skip them. Lint,
-# format, and type check always run, because they also check Markdown formatting.
+# format, and type check always run, because they also check Markdown formatting. Any file under
+# assets/ counts as code, a Markdown one too, because the license check reads every one.
 #
 # Make "CI passed" the required check on main, and no other. A skipped matrix job never reports
 # its shard names, so requiring a shard would leave a docs-only pull request waiting forever.
@@ -30,13 +31,14 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      # A manual run and a release tag run everything.
-      code: ${{ (github.event_name == 'workflow_dispatch' || github.ref_type == 'tag') && 'true' || steps.filter.outputs.code }}
+      # A manual run and a release tag run everything. A filter that answered nothing stays
+      # empty, which fails the "CI passed" check.
+      code: ${{ (github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' || steps.filter.outputs.code == 'true' || steps.assets.outputs.assets == 'true') && 'true' || steps.filter.outputs.code }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Detect changed paths
-        if: github.ref_type != 'tag'
+        if: github.event_name != 'workflow_dispatch' && github.ref_type != 'tag'
         id: filter
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
@@ -47,6 +49,15 @@ jobs:
               - '**'
               - '!**/*.md'
               - '!docs/**'
+      # A second step, because the one above needs every pattern to match.
+      - name: Detect changed assets
+        if: github.event_name != 'workflow_dispatch' && github.ref_type != 'tag'
+        id: assets
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: |
+            assets:
+              - 'assets/**'
 
   static:
     name: Lint, format, and type check
@@ -393,21 +404,24 @@ jobs:
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    permissions: {}
     steps:
-      - name: Fail if any job failed or was cancelled
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: Fail unless every job that had to run passed
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
-        run: |
-          echo "$RESULTS"
-          if [[ "$RESULTS" == *failure* || "$RESULTS" == *cancelled* ]]; then exit 1; fi
+          NEEDS: ${{ toJSON(needs) }}
+        run: node tools/ciGate.ts
 
-  # Runs only for a pushed v* tag, after every other job passed. It checks that the tag names the
+  # Runs only for a pushed v* tag, after "CI passed", so every other job passed. It checks that the tag names the
   # package.json version, writes SHA256SUMS over every installer, and creates a draft release. A
   # person reviews the draft and publishes it. This is the only job that can write to the repo.
   release:
     name: Draft the GitHub release
-    needs: [static, unit, check, e2e, browser, webkit, ios, installers]
+    needs: [ci-passed]
     if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
     runs-on: ubuntu-24.04
     timeout-minutes: 15

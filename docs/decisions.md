@@ -20,7 +20,7 @@ Choices the [product spec](spec.md) left open, with the reason for each. "Human"
 - **Type-aware lint runs on `tsrs-lint`, and `oxlint-tsgolint` is not installed.** Oxlint prefers `tsrs-lint` over `tsgolint`, and a missing `tsrs` then fails lint loudly instead of falling back to a second backend. `npm run typecheck` stays separate from `oxlint --type-check`: Oxlint checks each file under one tsconfig, so `src/core/paint` and `src/core/platform` are never checked against the Node-only and preload projects, and a DOM global there would pass lint but fail `tsrs -b`.
 - **`@types/node` follows the pinned Node major version**, not the newest types, so code cannot type check against an API the runtime lacks.
 - **electron-builder's `electronFuses` option sets the fuses.** No separate fuses package.
-- **CI has one required check, `CI passed`.** A skipped matrix job never reports its shard names, so requiring shards would leave a docs-only pull request waiting. Agent decision.
+- **CI has one required check, `CI passed`.** A skipped matrix job never reports its shard names, so requiring shards would leave a docs-only pull request waiting. The check passes a skipped job only for a docs-only change (`tools/ciGate.ts`), anything under `assets/` counts as code, and the release job waits for the check. Agent decision.
 - **Electron tests run in eight shards.** Timings from one CI run put the slowest of four shards at 7.5 minutes of tests, and of eight at about 4. Agent decision.
 - **The iOS app builds for the simulator in CI, unsigned, and the touch specs also run in Playwright's WebKit.** Signing and stores stay out of scope. Agent decision.
 - **Mutation tests run weekly, in three scopes.** They are too slow for a pull request. The storage scope passes at 65 because it measured 69.8 when added; the others keep 80. Agent decision.
@@ -135,7 +135,7 @@ Choices the [product spec](spec.md) left open, with the reason for each. "Human"
 - **Find it hides Rename.** A renamed file no longer answers to the name the child hears, and renaming is not the lesson.
 - **A step left 20 seconds gets its hint, once.** A quiet child is shown the next control without being asked to hurry. Two wrong tries do the same sooner.
 - **A double-click or double-tap does one thing.** The second click is dropped when it lands on another control, or on one that would act again, so a habit from real computers never opens two windows or presses what appeared underneath. Calculator keys still count every press.
-- **Closing a note with unsaved text asks first from age 6, and keeps the note for ages 3 to 5,** who cannot read the question and lose work to it.
+- **Closing a note or tune with unsaved changes asks first from age 6, and keeps it for ages 3 to 5,** who cannot read the question and lose work to it. Every kept one comes back, the newest first (agent, 2026-12-22).
 - **A whole file or folder drags; its dots also pick it up with a click.** A press on the item without a drag still opens it.
 - **Find it praises the search only once three files or fewer are left,** so a single letter does not count as finding it.
 - **A window is never smaller than what is in it, and stacked or resizable windows scroll instead.** Large text must not cut controls off, but a minimum must not cover the window below or stop the resize the lesson asks for. A browser test holds both.
@@ -246,7 +246,7 @@ Choices the [product spec](spec.md) left open, with the reason for each. "Human"
 - **Each area screen keeps the scenery of its place on the home map**, paler for older bands, and page, well, and divider colors differ by band. Ages 9 to 12 see the home places as plain cards with older words, because the meadow reads as a preschool game.
 - **The Field guide button sits in the home screen's top bar**, which no place reaches, so it cannot cover a name at any text size.
 - **No two activities share a tile picture**, so a child who cannot read can tell every game apart. A registry test enforces it.
-- **The desktop build has a startup budget** set a little above what it measured when added: 55 script files and 900,000 bytes for the home screen, and 110 more files for the first area screen. Raise it on purpose when the app grows.
+- **Both renderer builds have a startup budget** set a little above what the desktop one measured when added: 55 script files and 900,000 bytes for the home screen, and 110 more files for the first area screen. Raise it on purpose when the app grows.
 
 - **macOS kiosk lock is fullscreen plus the close gate (agent, 2026-12-22).** Electron's kiosk mode on macOS also disables Force Quit, the Apple menu, and process switching, which can trap a family.
 - **A system shutdown skips the parent gate (agent, 2026-12-22).** The app holds the shutdown for at most 2 seconds to save. Windows documents do not say whether a held shutdown resumes on its own after the app quits, so this needs one check on a real Windows machine.

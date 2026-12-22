@@ -40,15 +40,12 @@ function appForSaving(app: AppState): AppState {
   }
 }
 
-/** How long the desktop waits after the last change before it saves, so typing is one save. */
-export const SAVE_PAUSE_MS = 600;
-
 export function forSaving(state: DesktopState): DesktopState {
   const windows = state.windows.map((window) => ({ ...window, app: appForSaving(window.app) }));
-  const { keptNote } = state;
-  return keptNote
-    ? { ...state, windows, keptNote: { ...keptNote, editor: withoutHistory(keptNote.editor) } }
-    : { ...state, windows };
+  const keptDrafts = state.keptDrafts?.map((draft) =>
+    draft.kind === 'notepad' ? { ...draft, editor: withoutHistory(draft.editor) } : draft,
+  );
+  return keptDrafts === undefined ? { ...state, windows } : { ...state, windows, keptDrafts };
 }
 
 /** The folder that holds the child's paintings. A file system name, like "New folder", not interface text. */

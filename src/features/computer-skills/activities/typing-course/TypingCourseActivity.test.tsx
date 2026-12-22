@@ -43,6 +43,7 @@ function show(step = SHIFT_LESSON, missed = typingDefaults().missed) {
       ...fake.kit,
       stepSolved: solved,
       state: {
+        ...fake.kit.state,
         value: state,
         loaded: true,
         update: (change) => {

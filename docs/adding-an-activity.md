@@ -115,7 +115,7 @@ The other kinds are `{ kind: 'free', area: ref, position, onPlace, keyStep? }` f
 
 ## Saved state
 
-For state that outlives a session, such as the furthest lesson, add `state: { schema, defaults }` to the definition. Read `kit.state.value` and change it with `kit.state.update((current) => next)`. The session saves it to `profile/<id>/activity/<activity-id>`. Never edit a shared schema for it. `kit.pictures.list('gallery')` and `kit.pictures.read(id, 'thumbnail')` read the child's gallery.
+For state that outlives a session, such as the furthest lesson, add `state: { schema, defaults }` to the definition. Read `kit.state.value` and change it with `kit.state.update((current) => next)`. The session saves it to `profile/<id>/activity/<activity-id>`. Never edit a shared schema for it. To save once the child pauses, such as after typing, call `kit.state.saveSoon(() => next)`: the shell also saves it when the child leaves and when the app quits or is hidden. Never time a save yourself. `kit.pictures.list('gallery')` and `kit.pictures.read(id, 'thumbnail')` read the child's gallery.
 
 ## The end-to-end spec
 

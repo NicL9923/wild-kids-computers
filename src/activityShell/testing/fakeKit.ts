@@ -1,6 +1,8 @@
+import { createQuitWorkRegistry, type QuitWorkRegistry } from '../../app/kiosk/quitWork.ts';
 import { createManualScheduler, type ManualScheduler } from '../../core/activityKit/scheduler.ts';
 import { createScope, type OwnedScope } from '../../core/activityKit/scope.ts';
 import type { SpokenHandle } from '../../core/strings/defineStrings.ts';
+import { createHeldSave } from '../heldSave.ts';
 import type { ActivityKit, KitState, RoundOutcomeInput } from '../kit.ts';
 
 /** What an activity asked the kit to do, in order. The kit is the activity's edge to the shell. */
@@ -23,7 +25,12 @@ export interface FakeKit<S> {
   readonly scope: OwnedScope;
   /** How many session holds are on now, such as while something is carried or a robot runs. */
   readonly holds: () => number;
+  /** What quitting and app hide finish, such as a state save that is waiting. */
+  readonly work: QuitWorkRegistry;
 }
+
+/** The saved state a test gives the kit, which adds `saveSoon` as the shell does. */
+export type FakeKitState<S> = Omit<KitState<S>, 'saveSoon'>;
 
 const unexpected = (name: string) => () => {
   throw new Error(`This test did not expect kit.${name}`);
@@ -36,12 +43,15 @@ const ids = (handles: SpokenHandle | readonly SpokenHandle[]) =>
  * A kit for component tests: it records every call, runs on a manual clock, and throws on what
  * the test did not set up, such as saved state or the gallery, so a surprise fails loudly.
  */
-export function createFakeKit<S = never>(options: { state?: KitState<S> } = {}): FakeKit<S> {
+export function createFakeKit<S = never>(options: { state?: FakeKitState<S> } = {}): FakeKit<S> {
   const calls: KitCall[] = [];
   const scheduler = createManualScheduler({ wall: 0 });
   const scope = createScope(scheduler);
   const { state } = options;
   let holds = 0;
+  const work = createQuitWorkRegistry();
+  const saver = state === undefined ? null : createHeldSave<S>(state.update, scheduler, work);
+  if (saver !== null) scope.own(saver.hold());
   const kit: ActivityKit<S> = {
     scope,
     clock: scheduler,
@@ -85,10 +95,17 @@ export function createFakeKit<S = never>(options: { state?: KitState<S> } = {}):
       };
     },
     get state(): KitState<S> {
-      if (state === undefined) throw new Error('This test gave the kit no saved state');
-      return state;
+      if (state === undefined || saver === null) throw new Error('This test gave the kit no saved state');
+      return {
+        get value() {
+          return state.value;
+        },
+        loaded: state.loaded,
+        update: state.update,
+        saveSoon: saver.saveSoon,
+      };
     },
     pictures: { list: unexpected('pictures.list'), read: unexpected('pictures.read') },
   };
-  return { kit, calls, scheduler, scope, holds: () => holds };
+  return { kit, calls, scheduler, scope, holds: () => holds, work };
 }

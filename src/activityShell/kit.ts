@@ -64,6 +64,13 @@ export interface KitState<S> {
   readonly loaded: boolean;
   /** Changes the state. The session saves it. */
   readonly update: (change: (current: S) => S) => void;
+  /**
+   * Saves what `read` returns once the child pauses, so typing is one save. A later call
+   * replaces the one waiting, and `read` runs at save time, so the newest state is saved. The
+   * shell also saves it when the child leaves and when the app quits or is hidden, so use this
+   * and never a timer of your own. `saved` runs only after a save the pause made.
+   */
+  readonly saveSoon: (read: () => S, saved?: () => void) => void;
 }
 
 export interface ActivityKit<S = never> {

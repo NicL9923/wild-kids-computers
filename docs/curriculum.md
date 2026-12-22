@@ -14,7 +14,7 @@ The copy game uses no camera. It shows a movement, invites the child to copy it,
 
 ## What is in it
 
-Open **Field guide** at the lower left of the meadow. It uses the same exit, replay and mute controls as the activities. Topics and lessons are picture tiles that fill the screen and turn pages when they do not fit. On the topic shelf, the grown-ups button opens a gate before showing the active player's age band, completed lessons and tasks awaiting confirmation. The default gate asks for three digits written as words. It deters pre-readers, but older children can read it. Desktop families can configure a PIN in the parent corner.
+Open **Field guide** at the lower left of the meadow. It uses the same exit, replay and mute controls as the activities. Topics and lessons are picture tiles that fill the screen and turn pages when they do not fit. On the topic shelf, the grown-ups button opens a gate before showing the active player's age band, completed lessons and tasks awaiting confirmation. The default gate asks for three digits written as words. It deters pre-readers, but older children can read it. Families can configure a PIN in the parent corner.
 
 | Section           | Try it                                                                                                       |
 | ----------------- | ------------------------------------------------------------------------------------------------------------ |

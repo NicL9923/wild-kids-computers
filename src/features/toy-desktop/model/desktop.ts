@@ -65,7 +65,7 @@ import {
   type AppState,
   type DesktopState,
   type FileDialog,
-  type NoteDraft,
+  type KeptDraft,
   type FileExplorerState,
   type MusicBoxState,
   type NotepadState,
@@ -89,8 +89,8 @@ export interface DesktopEnv {
   /** The app's `toyClipboard`, or `createToyClipboard()` in a test. */
   clipboard: TextClipboard;
   /**
-   * What closing a note with unsaved text does: `ask` whether to save it, or `keep` it and bring
-   * it back when the notepad opens again. Without either, the text is dropped.
+   * What closing a note or tune with unsaved changes does: `ask` whether to save it, or `keep`
+   * it and bring it back when its app or file opens again. Without either, it is dropped.
    */
   unsavedNotes?: 'ask' | 'keep';
 }
@@ -118,9 +118,9 @@ export type DialogAction =
   | { type: 'go-up' }
   /** Single click on an item. A folder opens; a file is selected. */
   | { type: 'select'; nodeId: string }
-  /** Saves, opens, or answers "Save your note?" with yes. */
+  /** Saves, opens, or answers "Save your note?" or "Save your tune?" with yes. */
   | { type: 'confirm' }
-  /** Answers "Save your note?" with no: the window closes without saving. */
+  /** Answers that question with no: the window closes without saving. */
   | { type: 'discard' }
   | { type: 'cancel' };
 
@@ -170,6 +170,9 @@ export type DesktopAction =
 
 /** The name a new folder gets before the child types one. A file system name, not interface text. */
 export const NEW_FOLDER_NAME = 'New folder';
+
+/** How many unsaved notes and tunes are kept; the oldest goes first. */
+const MAX_KEPT_DRAFTS = MAX_WINDOWS;
 
 /** The size each app's window opens at. */
 const DEFAULT_WINDOW_SIZES: Readonly<Record<AppKind, Size>> = {
@@ -326,10 +329,8 @@ function openFile(state: DesktopState, fileId: string, size?: Size, maximized = 
   if (isTrashed(state.fs, fileId)) return 'in-trash';
   const showing = state.windows.find((window) => 'fileId' in window.app && window.app.fileId === fileId);
   if (showing !== undefined) return activate(state, showing);
-  const draft = state.keptNote?.fileId === fileId ? state.keptNote : null;
-  const opened = draft
-    ? openWindow({ ...state, keptNote: null }, keptNotepad(state.fs, draft), size, maximized)
-    : openWindow(state, appForFile(file), size, maximized);
+  const { app, rest } = appToShow(state, file);
+  const opened = openWindow(rest, app, size, maximized);
   if (typeof opened === 'string') return opened;
   return { ...opened, events: [...opened.events, ...openedEvents(`w${state.nextWindowId}`, file)] };
 }
@@ -348,7 +349,10 @@ function openFolder(state: DesktopState, folderId: string, size?: Size, maximize
     : { ...opened, events: [...opened.events, { type: 'folder-opened', windowId, folderId }] };
 }
 
-function closeWindow(state: DesktopState, window: WindowState): Transition {
+function closeWindow(state: DesktopState, { id }: WindowState): Step {
+  // Read again: the caller may hold the window from before it saved.
+  const window = findWindow(state, id);
+  if (window === undefined) return 'no-window';
   const closed: DesktopEvent = {
     type: 'window-closed',
     windowId: window.id,
@@ -359,41 +363,76 @@ function closeWindow(state: DesktopState, window: WindowState): Transition {
   return { state: refocused.state, events: [closed, ...refocused.events] };
 }
 
-/** The child asked to close a window: at once, or first looking after an unsaved note. */
+/** The child asked to close a window: at once, or first looking after unsaved work. */
 function requestClose(state: DesktopState, window: WindowState, env: DesktopEnv): Step {
   const { app } = window;
-  if (app.kind !== 'notepad' || !hasUnsavedChanges(app) || env.unsavedNotes === undefined) {
+  if (!isSavableApp(app) || !hasUnsavedChanges(app) || env.unsavedNotes === undefined) {
     return closeWindow(state, window);
   }
-  if (env.unsavedNotes === 'keep') {
-    const { fileId, editor, savedText } = app;
-    return closeWindow({ ...state, keptNote: { fileId, editor, savedText } }, window);
-  }
+  if (env.unsavedNotes === 'keep') return closeWindow(keepDraft(state, app), window);
   if (app.dialog?.mode === 'save-changes') return done(state);
-  return then(activate(state, window), (current) =>
-    openDialog(current, { ...window, minimized: false }, app, 'save-changes'),
-  );
+  return then(activate(state, window), (current) => askToSave(current, window.id));
 }
 
-/** The kept note as an app, forgetting a file that is gone, so saving it asks for a name again. */
-function keptNotepad(fs: FileSystem, draft: NoteDraft): NotepadState {
+/** Asks about the unsaved work before closing. A tune stops, so the question can be heard. */
+function askToSave(state: DesktopState, windowId: string): Step {
+  const window = findWindow(state, windowId);
+  if (window === undefined || !isSavableApp(window.app)) return 'no-window';
+  const { app } = window;
+  if (app.kind !== 'music-box' || !app.playing) return openDialog(state, window, app, 'save-changes');
+  const quiet = { ...app, ...stop(app) };
+  const asked = openDialog(state, window, quiet, 'save-changes');
+  return { state: asked.state, events: [{ type: 'playback-changed', windowId, playing: false }, ...asked.events] };
+}
+
+/** Keeps the unsaved work of a closing window. A file has one kept version, the newest. */
+function keepDraft(state: DesktopState, app: SavableApp): DesktopState {
+  const draft: KeptDraft =
+    app.kind === 'notepad'
+      ? { kind: app.kind, fileId: app.fileId, editor: app.editor, savedText: app.savedText }
+      : { kind: app.kind, fileId: app.fileId, tune: app.tune, savedTune: app.savedTune };
+  const others = (state.keptDrafts ?? []).filter((other) => app.fileId === null || other.fileId !== app.fileId);
+  return { ...state, keptDrafts: [...others, draft].slice(-MAX_KEPT_DRAFTS) };
+}
+
+/** A kept draft as an app, forgetting a file that is gone, so saving it asks for a name again. */
+function draftApp(fs: FileSystem, draft: KeptDraft): SavableApp {
   const file = getNode(fs, draft.fileId);
   const there = file !== undefined && !isTrashed(fs, file.id);
-  return {
-    kind: 'notepad',
-    fileId: there ? file.id : null,
-    editor: draft.editor,
-    savedText: there ? draft.savedText : '',
-    dialog: null,
-  };
+  const fileId = there ? file.id : null;
+  return draft.kind === 'notepad'
+    ? { ...draft, fileId, savedText: there ? draft.savedText : '', dialog: null }
+    : {
+        ...createGrid(draft.tune),
+        kind: draft.kind,
+        fileId,
+        savedTune: there ? draft.savedTune : emptyTune(),
+        dialog: null,
+      };
 }
 
-/** Opens a new window of an app. A notepad comes back with the note that was kept. */
+/** The app that shows a kept draft, or `fresh` without one, and the state with the draft taken. */
+function takeDraft(
+  state: DesktopState,
+  draft: KeptDraft | undefined,
+  fresh: () => AppState,
+): { app: AppState; rest: DesktopState } {
+  if (draft === undefined) return { app: fresh(), rest: state };
+  const keptDrafts = state.keptDrafts?.filter((other) => other !== draft);
+  return { app: draftApp(state.fs, draft), rest: { ...state, keptDrafts } };
+}
+
+/** What a window opening this file shows: the unsaved changes kept for it, or the file. */
+function appToShow(state: DesktopState, file: FileNode): { app: AppState; rest: DesktopState } {
+  const draft = state.keptDrafts?.find((other) => other.fileId === file.id);
+  return takeDraft(state, draft, () => appForFile(file));
+}
+
+/** Opens a new window of an app, with the newest work kept from it. */
 function openApp(state: DesktopState, kind: AppKind, size?: Size, maximized = false): Step {
-  const draft = kind === 'notepad' ? state.keptNote : null;
-  return draft
-    ? openWindow({ ...state, keptNote: null }, keptNotepad(state.fs, draft), size, maximized)
-    : openWindow(state, createApp(kind, state), size, maximized);
+  const draft = state.keptDrafts?.findLast((other) => other.kind === kind);
+  const { app, rest } = takeDraft(state, draft, () => createApp(kind, state));
+  return openWindow(rest, app, size, maximized);
 }
 
 function moveWindow(state: DesktopState, window: WindowState, x: number, y: number): Step {
@@ -527,6 +566,10 @@ function isDocumentApp(app: AppState): app is DocumentApp {
   return 'dialog' in app;
 }
 
+function isSavableApp(app: AppState): app is SavableApp {
+  return app.kind === 'notepad' || app.kind === 'music-box';
+}
+
 /** True while a save or open dialog is up in this window. */
 export function hasDialog(app: AppState): boolean {
   return isDocumentApp(app) && app.dialog !== null;
@@ -621,15 +664,16 @@ function confirmOpen(state: DesktopState, window: WindowState, app: DocumentApp,
   const closed = done(withApp(state, window, { ...app, dialog: null }), { type: 'dialog-closed', windowId: window.id });
   const showing = state.windows.some((other) => 'fileId' in other.app && other.app.fileId === file.id);
   if (!showing && isBlank(app)) {
-    const loaded = withApp(closed.state, window, appForFile(file));
-    return done(loaded, ...closed.events, ...openedEvents(window.id, file));
+    const { app: shown, rest } = appToShow(closed.state, file);
+    return done(withApp(rest, window, shown), ...closed.events, ...openedEvents(window.id, file));
   }
   return then(closed, (current) => openFile(current, file.id));
 }
 
-/** "Save your note?" answered with yes: save over its file, or ask for a name, then close. */
-function saveThenClose(state: DesktopState, window: WindowState, app: NotepadState): Step {
-  const saved = overwriteFile(state.fs, app.fileId ?? '', documentContent(app));
+/** The save question answered with yes: save over its file, or ask for a name, then close. */
+function saveThenClose(state: DesktopState, window: WindowState, app: SavableApp): Step {
+  const content = documentContent(app);
+  const saved = overwriteFile(state.fs, app.fileId ?? '', content);
   if (!saved.ok) {
     const asking = openDialog(state, window, app, 'save-as');
     return {
@@ -644,7 +688,7 @@ function saveThenClose(state: DesktopState, window: WindowState, app: NotepadSta
       windowId: window.id,
       nodeId: saved.node.id,
       folderId: saved.node.parentId ?? HOME_ID,
-      kind: 'note',
+      kind: content.kind,
       how: 'update',
     },
     { type: 'dialog-closed', windowId: window.id },
@@ -652,9 +696,9 @@ function saveThenClose(state: DesktopState, window: WindowState, app: NotepadSta
   return then(written, (current) => closeWindow(current, window));
 }
 
-/** The answers to "Save your note?". */
+/** The answers to the save question. */
 function answerSaveQuestion(state: DesktopState, window: WindowState, app: AppState, action: DialogAction): Step {
-  if (app.kind !== 'notepad') return 'no-dialog';
+  if (!isSavableApp(app)) return 'no-dialog';
   const closed: DesktopEvent = { type: 'dialog-closed', windowId: window.id };
   switch (action.type) {
     case 'confirm':

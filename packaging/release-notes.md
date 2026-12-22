@@ -4,7 +4,7 @@ Wild Kids - Computers is a free, offline app where children aged 3 to 12 learn t
 
 - **iPhone and iPad:** the app now holds everything the desktop app does: the games, the paint studio, the robot painter, the toy desktop, and the field guide. It was the field guide alone before. It is not in the App Store yet.
 - **More for ages 9 to 12:** Big sums, Share it out, Same amount, Decimals on the line, and Read and find out.
-- **Online safety, for ages 6 to 12:** Pop-ups and tricks, and Messages and strangers, on the toy desktop. It has a calculator now too.
+- **Online safety, for ages 6 to 12:** Pop-ups and tricks, and Messages and strangers, on the toy desktop.
 - **More for ages 3 to 5:** Find the part and Build a body.
 - **Games explain:** after two tries a game shows the answer and says why. A question a child missed comes back later.
 - **Nothing lost:** deleted pictures wait 30 days in the parent corner, damaged files are repaired from a copy, and a grown-up can back up a family to one file and restore it.

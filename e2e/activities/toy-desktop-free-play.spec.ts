@@ -4,9 +4,8 @@ import { strings } from '../../src/features/toy-desktop/activities/toy-desktop-f
 import { generateLevel } from '../../src/features/toy-desktop/activities/toy-desktop-free-play/level.ts';
 import { SAMPLE_PICTURE_IDS } from '../../src/features/toy-desktop/model/sampleContent.ts';
 import { expectAccessible } from '../support/accessibility.ts';
-import { BETWEEN_ROUNDS_MS } from '../../src/activityShell/timing.ts';
+import { BETWEEN_ROUNDS_MS, SAVE_PAUSE_MS } from '../../src/activityShell/timing.ts';
 import { strings as closingStrings } from '../../src/app/closing/strings.ts';
-import { SAVE_PAUSE_MS } from '../../src/features/toy-desktop/activities/toy-desktop-free-play/saving.ts';
 import {
   expectInstructionSpoken,
   forEachBand,

@@ -94,8 +94,10 @@ export interface SystemState {
   muted: boolean;
 }
 
-/** A note closed without saving, kept for a child too young to be asked about it. */
-export type NoteDraft = Pick<NotepadState, 'fileId' | 'editor' | 'savedText'>;
+/** A note or tune closed without saving, kept for a child too young to be asked about it. */
+export type KeptDraft =
+  | Pick<NotepadState, 'kind' | 'fileId' | 'editor' | 'savedText'>
+  | Pick<MusicBoxState, 'kind' | 'fileId' | 'tune' | 'savedTune'>;
 
 export interface DesktopState {
   /** The desktop area windows live in, without the task strip. */
@@ -112,8 +114,8 @@ export interface DesktopState {
   nextId: number;
   /** The next number for a new window id, such as "w3". Ids are never reused. */
   nextWindowId: number;
-  /** The unsaved note to bring back when the notepad opens again. */
-  keptNote?: NoteDraft | null;
+  /** Unsaved notes and tunes to bring back when their app or file opens again, newest last. */
+  keptDrafts?: KeptDraft[];
 }
 
 export function findWindow(state: DesktopState, windowId: string): WindowState | undefined {

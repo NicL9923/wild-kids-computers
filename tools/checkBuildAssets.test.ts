@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -98,8 +98,10 @@ describe('checkBuildAssets CLI', () => {
     expect(result.stderr).toContain(`${dir}/stray.png`);
   });
 
-  it('fails a build whose startup it cannot keep to the budget', () => {
-    const dir = makeTempBuildDir();
+  // The iPhone and iPad build in dist/touch starts the same way as the desktop one.
+  it.each(['renderer', 'touch'])('fails a %s build whose startup it cannot keep to the budget', (name) => {
+    const dir = path.join(makeTempBuildDir(), name);
+    mkdirSync(dir);
     writeFileSync(path.join(dir, 'index.html'), '<script src="./index.js"></script>');
     writeFileSync(path.join(dir, 'index.js'), 'export {};');
     const result = spawnSync(process.execPath, ['tools/checkBuildAssets.ts', dir], { encoding: 'utf8' });

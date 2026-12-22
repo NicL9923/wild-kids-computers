@@ -30,9 +30,19 @@ function jobIds(workflow: string): string[] {
   return [...jobs.matchAll(/^ {2}([\w-]+):$/gm)].map((match) => match[1] ?? '');
 }
 
+/** The jobs a job names in its own `needs` list. */
+export function jobNeeds(workflow: string, job: string): string[] {
+  const from = workflow.indexOf(`\n  ${job}:\n`);
+  if (from === -1) return [];
+  // The job ends where the next one starts, so it never borrows that job's list.
+  const rest = workflow.slice(from + job.length + 5);
+  const next = rest.search(/^ {2}[\w-]+:$/m);
+  const body = next === -1 ? rest : rest.slice(0, next);
+  return /^ {4}needs: \[(.*)\]$/m.exec(body)?.[1]?.split(', ') ?? [];
+}
+
 /** Jobs that `gate` does not wait for, and so would pass without them. */
 export function jobsOutsideGate(workflow: string, gate: string, after: readonly string[]): string[] {
-  const body = workflow.slice(workflow.indexOf(`\n  ${gate}:\n`));
-  const needs = /^ {4}needs: \[(.*)\]$/m.exec(body)?.[1]?.split(', ') ?? [];
+  const needs = jobNeeds(workflow, gate);
   return jobIds(workflow).filter((job) => job !== gate && !after.includes(job) && !needs.includes(job));
 }

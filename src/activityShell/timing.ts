@@ -22,3 +22,6 @@ export const IDLE_CHECK_MS = 20_000;
  * passes only when something is wrong. Counted in real time, not on the kit clock a test pins.
  */
 export const ACTIVITY_LOAD_DEADLINE_MS = 10_000;
+
+/** How long after the last `kit.state.saveSoon` the state is saved, so typing is one save. */
+export const SAVE_PAUSE_MS = 600;

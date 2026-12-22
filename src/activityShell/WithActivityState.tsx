@@ -4,6 +4,7 @@ import type { ActivityDefinition } from '../core/activityKit/defineActivity.ts';
 import type { DocumentSpec } from '../core/storage/document.ts';
 import type { ActivityStateDocument } from '../core/storage/schemas.ts';
 import { ActivityNotOpened } from './ActivityNotOpened.tsx';
+import { useSaveSoon } from './heldSave.ts';
 import type { KitState } from './kit.ts';
 
 /**
@@ -38,7 +39,11 @@ function OpenState({
   children: (state: KitState<unknown>) => ReactNode;
 }) {
   const { state, loaded, unreadable, update, reopen } = useActivityState(definition.id, spec);
-  const kitState = useMemo<KitState<unknown>>(() => ({ value: state, loaded, update }), [state, loaded, update]);
+  const saveSoon = useSaveSoon(update);
+  const kitState = useMemo<KitState<unknown>>(
+    () => ({ value: state, loaded, update, saveSoon }),
+    [state, loaded, update, saveSoon],
+  );
   if (unreadable) return <ActivityNotOpened definition={definition} onTryAgain={reopen} />;
   return children(kitState);
 }
