@@ -126,6 +126,7 @@ About 30 activities. Each one scales its difficulty within the bands it serves.
 - **Shapes, colors, and space.** Color match, shape sorter, big and small, shape builder, mirror symmetry.
 - **Memory and logic.** Memory pairs, what comes next, odd one out, jigsaw puzzles that can use gallery pictures, picture sudoku, sliding puzzle, mazes.
 - **World.** Tell the time, days and months, animal homes.
+- **The body, for ages 3 to 5.** Find the part and build a body.
 
 ### Robot painter
 
