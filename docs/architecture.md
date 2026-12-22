@@ -181,7 +181,7 @@ export const strings = defineStrings('pop-the-seed-pods', {
 
 ## Assets and licenses
 
-- Each directory under `assets/` has a `LICENSES.json` file. An entry has `files` (an exact name or a glob within that directory), `source`, `author`, and `license`.
+- Each directory under `assets/` has a `LICENSES.json` file. An entry has `files` (an exact name or a list of names within that directory), `source`, `author`, and `license`. A wildcard would license a file nobody looked at, so only the generated folders in `GENERATED_GLOBS` (`tools/licenseManifest.ts`) may use one.
 - `npm run check:licenses` walks every file under `assets/`. It fails when a file matches no entry, when an entry matches no file, or when a license is outside the allowed set: MIT, Apache-2.0, CC0-1.0, CC-BY-4.0, OFL-1.1.
 - The production build runs this check first.
 - Fluent Emoji files live in `assets/emoji/`. Import them with `tools/importEmoji.ts`, which copies from a local clone of the upstream repository and keeps the upstream MIT notice in `assets/emoji/LICENSE`.

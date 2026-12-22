@@ -33,7 +33,7 @@ The spec lists eight hard rules. These are the ones a code change breaks most ea
 
 1. **No network.** Do not add a dependency that makes a network request at runtime. Do not add an HTTP client, analytics, crash reporting, or an updater. `npm run check` fails on a denied package.
 2. **Original work only.** Copy no code, art, sound, text, or names from GCompris or Tux Paint. Do not open their source or assets while working here.
-3. **Every asset has a license entry.** Add the `LICENSES.json` entry in the same change as the file. Allowed licenses are MIT, Apache-2.0, CC0-1.0, CC-BY-4.0, and OFL-1.1.
+3. **Every asset has a license entry.** Add the `LICENSES.json` entry, by file name, in the same change as the file. Allowed licenses are MIT, Apache-2.0, CC0-1.0, CC-BY-4.0, and OFL-1.1.
 4. **No manipulative design.** No stars, points, badges, streaks, leaderboards, countdown clocks, or prompts to keep playing. No character nags or shows disappointment.
 5. **Every instruction is spoken.** No activity for ages 3 to 5 requires reading. Each instruction has a replay control.
 6. **One learning goal per activity.** Remove animation and sound that do not serve the goal or give feedback on the child's action.

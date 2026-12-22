@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { MANIFEST_NAME, parseLicenseManifest } from './licenseManifest.ts';
+import { entryFiles, MANIFEST_NAME, parseLicenseManifest } from './licenseManifest.ts';
 
 /**
  * The third-party notices the app ships, from "Assets and licenses" in docs/architecture.md. The
@@ -165,18 +165,22 @@ function assetSections(root: string, problems: NoticeProblem[]): { credits: Sect
     );
     for (const file of folderTexts) textFiles.add(file);
     for (const entry of entries) {
-      if (LICENSE_TEXT_FILE.test(entry.files)) continue;
+      const names = entryFiles(entry);
+      if (names.every((name) => LICENSE_TEXT_FILE.test(name))) continue;
+      const [first = ''] = names;
+      const covers = names.length === 1 ? first : `${String(names.length)} files`;
       const own = entry.author === PROJECT_AUTHOR;
       if (!own && folderTexts.length === 0) {
         problems.push({
-          where: `${manifest} "${entry.files}"`,
+          where: `${manifest} "${first}"`,
           detail: `is by ${entry.author}, and its folder holds no license text file to ship with it`,
         });
       }
       const covered = [...(own ? ['the Wild Kids - Computers license at the end'] : []), ...folderTexts].join(', ');
       credits.push({
-        title: `${folder}/${entry.files}`,
+        title: `${folder}/${covers}`,
         body: [
+          ...(names.length === 1 ? [] : [`Files: ${names.join(', ')}`]),
           `Author: ${entry.author}`,
           `License: ${entry.license}`,
           `Source: ${entry.source}`,

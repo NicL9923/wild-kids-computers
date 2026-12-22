@@ -4,18 +4,33 @@ import { z } from 'zod';
  * The asset license check from "Assets and licenses" in docs/architecture.md, as pure functions
  * over a file list. tools/checkLicenses.ts reads the disk and calls `checkAssetLicenses`.
  *
- * A LICENSES.json file is a JSON array of entries. Each entry's `files` is an exact path or a
- * glob relative to the folder that holds the LICENSES.json. A file is covered by the nearest
- * LICENSES.json in its own folder or a parent folder below `assets/`.
+ * A LICENSES.json file is a JSON array of entries. Each entry's `files` is an exact path, or a
+ * list of them, relative to the folder that holds the LICENSES.json. A file is covered by the
+ * nearest LICENSES.json in its own folder or a parent folder below `assets/`.
+ *
+ * A wildcard would license a file nobody has looked at, so only the generated folders in
+ * GENERATED_GLOBS may use one.
  */
 
 export const ALLOWED_ASSET_LICENSES = ['MIT', 'Apache-2.0', 'CC0-1.0', 'CC-BY-4.0', 'OFL-1.1'] as const;
 
 export const MANIFEST_NAME = 'LICENSES.json';
 
+/**
+ * The wildcards an entry may use, as `folder/glob` under assets/. Each covers files a tool
+ * writes, and each names the check that fails on a file the tool did not write.
+ */
+export const GENERATED_GLOBS: Readonly<Record<string, string>> = {
+  'coloring/*.png': 'coloringPages.test.ts fails on a mask with no coloring page',
+  'emoji/*.svg': 'src/registry/emoji.test.ts fails on a file with no emoji id',
+  'voice/en/*.ogg': 'check:voice fails on a clip that matches no string',
+};
+
+const fileName = z.string().trim().min(1);
+
 const entrySchema = z
   .object({
-    files: z.string().trim().min(1),
+    files: z.union([fileName, z.array(fileName).min(1)]),
     source: z.string().trim().min(1),
     author: z.string().trim().min(1),
     license: z.enum(ALLOWED_ASSET_LICENSES),
@@ -25,6 +40,11 @@ const entrySchema = z
 const manifestSchema = z.array(entrySchema).min(1);
 
 export type LicenseEntry = z.infer<typeof entrySchema>;
+
+/** The names and globs an entry covers. */
+export function entryFiles(entry: LicenseEntry): readonly string[] {
+  return typeof entry.files === 'string' ? [entry.files] : entry.files;
+}
 
 /** The entries of one LICENSES.json, or null when it is not a valid manifest. check:licenses reports why. */
 export function parseLicenseManifest(text: string): LicenseEntry[] | null {
@@ -117,12 +137,21 @@ export function checkAssetLicenses(tree: AssetTree): LicenseProblem[] {
   const manifestPaths = tree.files.filter((file) => file.endsWith(`/${MANIFEST_NAME}`));
   const manifestFolders = new Set(manifestPaths.map(folderOf));
 
-  const entriesByFolder = new Map<string, Array<{ entry: LicenseEntry; matcher: RegExp; used: boolean }>>();
+  const patternsByFolder = new Map<string, Array<{ pattern: string; matcher: RegExp; used: boolean }>>();
   for (const manifestPath of manifestPaths) {
-    const entries = parseManifest(manifestPath, tree.read(manifestPath), problems);
-    entriesByFolder.set(
-      folderOf(manifestPath),
-      entries.map((entry) => ({ entry, matcher: globToRegExp(entry.files), used: false })),
+    const folder = folderOf(manifestPath);
+    const patterns = parseManifest(manifestPath, tree.read(manifestPath), problems).flatMap(entryFiles);
+    for (const pattern of patterns) {
+      if (/[*?]/.test(pattern) && !Object.hasOwn(GENERATED_GLOBS, `${folder}/${pattern}`)) {
+        problems.push({
+          path: manifestPath,
+          detail: `entry "${pattern}" is a wildcard, so a new file would need no entry of its own. List the files by name.`,
+        });
+      }
+    }
+    patternsByFolder.set(
+      folder,
+      patterns.map((pattern) => ({ pattern, matcher: globToRegExp(pattern), used: false })),
     );
   }
 
@@ -134,18 +163,17 @@ export function checkAssetLicenses(tree: AssetTree): LicenseProblem[] {
       continue;
     }
     const relative = file.slice(folder.length + 1);
-    const entries = entriesByFolder.get(folder) ?? [];
-    const matching = entries.filter((candidate) => candidate.matcher.test(relative));
+    const patterns = patternsByFolder.get(folder) ?? [];
+    const matching = patterns.filter((candidate) => candidate.matcher.test(relative));
     for (const candidate of matching) candidate.used = true;
     if (matching.length === 0) {
       problems.push({ path: file, detail: `matches no entry in ${folder}/${MANIFEST_NAME}` });
     }
   }
 
-  for (const [folder, entries] of entriesByFolder) {
-    for (const { entry, used } of entries) {
-      if (!used)
-        problems.push({ path: `${folder}/${MANIFEST_NAME}`, detail: `entry "${entry.files}" matches no file` });
+  for (const [folder, patterns] of patternsByFolder) {
+    for (const { pattern, used } of patterns) {
+      if (!used) problems.push({ path: `${folder}/${MANIFEST_NAME}`, detail: `entry "${pattern}" matches no file` });
     }
   }
 
