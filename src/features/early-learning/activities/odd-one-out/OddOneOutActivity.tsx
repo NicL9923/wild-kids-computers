@@ -32,6 +32,7 @@ const REASONS: Partial<Record<GroupId, SpokenHandle>> = {
 export default function OddOneOutActivity({ level, kit }: ActivityProps<OddOneOutLevel>) {
   const reason = REASONS[level.group];
   const round = useChoiceRound<EmojiId>(kit, {
+    choices: level.items.length,
     answer: level.odd,
     onRight: reason === undefined ? [emojiNames[level.odd]] : [emojiNames[level.odd], reason],
     onWrong: (choice) => [emojiNames[choice]],

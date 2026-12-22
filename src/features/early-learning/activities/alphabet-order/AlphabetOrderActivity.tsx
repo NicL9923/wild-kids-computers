@@ -39,6 +39,7 @@ function NextLetter({
   const names = run.map(letterName);
   useRoundInstruction(kit, [strings.whatComesNext, ...names]);
   const round = useChoiceRound(kit, {
+    choices: choices.length,
     answer,
     onRight: [...names, letterName(answer)],
     onWrong: (letter) => [letterName(letter)],

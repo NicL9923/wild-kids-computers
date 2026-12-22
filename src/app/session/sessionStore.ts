@@ -30,6 +30,7 @@ import {
   type ProfilesDocument,
   type ProgressDocument,
   type Settings,
+  type RoundOutcome,
 } from '../../core/storage/schemas.ts';
 import type { ThemeSettings } from '../theme/theme.ts';
 import { createSerialQueues } from './serialQueues.ts';
@@ -213,11 +214,7 @@ export interface SessionStore {
 
   readonly progressOf: (activityId: string) => ActivityProgress | undefined;
   /** Records a finished round. `difficulty` is the next level, from the activity kit. */
-  readonly recordRound: (
-    activityId: string,
-    outcome: { mistakes: number; hintsUsed: number; level?: number },
-    difficulty?: number,
-  ) => void;
+  readonly recordRound: (activityId: string, outcome: Omit<RoundOutcome, 'at'>, difficulty?: number) => void;
   /** Records that the child reached a step of a sequence activity. */
   readonly recordStep: (activityId: string, reachedStep: number) => void;
 

@@ -182,6 +182,11 @@ const roundOutcomeSchema = z.object({
    * instead of resetting the whole document.
    */
   level: z.int().min(MIN_DIFFICULTY).max(MAX_DIFFICULTY).optional().catch(undefined),
+  /**
+   * How many answers a pick-one round offered, so the difficulty model knows how much a guess
+   * could win. Absent for other rounds and for rounds saved before it existed.
+   */
+  choices: z.int().min(2).optional().catch(undefined),
 });
 
 /**

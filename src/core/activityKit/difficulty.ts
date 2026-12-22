@@ -7,6 +7,9 @@ import { MAX_DIFFICULTY, MIN_DIFFICULTY, type ActivityProgress, type RoundOutcom
  *   current level. A clean round has no mistakes and no hints.
  * - It lowers the level by one right after a round with STRUGGLE_THRESHOLD or more mistakes and
  *   hints together, so a child who struggles gets help at once.
+ * - A round that offered two answers is half won by guessing and can never reach that many
+ *   slips. So it takes TWO_CHOICE_CLEAN_ROUNDS_TO_RAISE clean rounds to raise, and the level
+ *   lowers when the last round and one more of the last TWO_CHOICE_WINDOW were not clean.
  * - It moves one step at a time, so a child never notices a jump, and never leaves the range the
  *   activity gives for the band.
  */
@@ -21,6 +24,10 @@ export interface DifficultyRange {
 export const CLEAN_ROUNDS_TO_RAISE = 2;
 /** Mistakes plus hints in one round at which the level goes down. */
 export const STRUGGLE_THRESHOLD = 3;
+/** Clean rounds in a row before the level goes up, when a round offers two answers. */
+export const TWO_CHOICE_CLEAN_ROUNDS_TO_RAISE = 4;
+/** How far back a two-answer round looks for a second slip before the level goes down. */
+export const TWO_CHOICE_WINDOW = 3;
 
 /** Throws when a range is not whole numbers with 1 <= min <= max <= 10. */
 export function assertDifficultyRange(range: DifficultyRange, where = 'A difficulty range'): void {
@@ -56,22 +63,27 @@ function struggled(round: Pick<RoundOutcome, 'mistakes' | 'hintsUsed'>): boolean
   return round.mistakes + round.hintsUsed >= STRUGGLE_THRESHOLD;
 }
 
+type Played = Pick<RoundOutcome, 'mistakes' | 'hintsUsed' | 'level' | 'choices'>;
+
 /**
  * The level for the next round. `rounds` is the recent history, oldest first, ending with the
  * round just played. Each round's `level` says where it was played; a round without one never
  * counts toward a raise.
  */
-export function nextDifficulty(
-  current: number,
-  rounds: readonly Pick<RoundOutcome, 'mistakes' | 'hintsUsed' | 'level'>[],
-  range: DifficultyRange,
-): number {
+export function nextDifficulty(current: number, rounds: readonly Played[], range: DifficultyRange): number {
   const level = clampDifficulty(current, range);
   const last = rounds.at(-1);
   if (last === undefined) return level;
-  if (struggled(last)) return Math.max(range.min, level - 1);
 
-  const recent = rounds.slice(-CLEAN_ROUNDS_TO_RAISE);
-  const ready = recent.length === CLEAN_ROUNDS_TO_RAISE && recent.every((r) => r.level === level && isClean(r));
+  const twoChoices = last.choices === 2;
+  const slipsAgain =
+    twoChoices &&
+    !isClean(last) &&
+    rounds.slice(-TWO_CHOICE_WINDOW).filter((r) => r.level === level && !isClean(r)).length >= 2;
+  if (struggled(last) || slipsAgain) return Math.max(range.min, level - 1);
+
+  const needed = twoChoices ? TWO_CHOICE_CLEAN_ROUNDS_TO_RAISE : CLEAN_ROUNDS_TO_RAISE;
+  const recent = rounds.slice(-needed);
+  const ready = recent.length === needed && recent.every((r) => r.level === level && isClean(r));
   return ready ? Math.min(range.max, level + 1) : level;
 }

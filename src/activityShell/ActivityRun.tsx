@@ -39,6 +39,7 @@ import {
   type KitState,
   type RestGate,
   type RoundCompleteHandler,
+  type RoundResult,
 } from './kit.ts';
 import { kitScheduler } from './kitTime.ts';
 import { CLOSING_PATH } from '../app/paths.ts';
@@ -566,7 +567,7 @@ type RoundsPhase =
       readonly kind: 'resting';
       readonly round: number;
       readonly difficulty: number;
-      readonly outcome: { readonly mistakes: number; readonly hintsUsed: number };
+      readonly outcome: RoundResult;
     }
   | { readonly kind: 'finished'; readonly round: number; readonly difficulty: number };
 
@@ -600,7 +601,7 @@ function RoundsRun({
   );
 
   // Stable, so the round's kit is made once. The effect below does the work.
-  const onRoundComplete = useCallback((outcome: { mistakes: number; hintsUsed: number }) => {
+  const onRoundComplete = useCallback((outcome: RoundResult) => {
     setPhase((current) =>
       current.kind === 'playing'
         ? { kind: 'resting', round: current.round, difficulty: current.difficulty, outcome }
@@ -608,7 +609,7 @@ function RoundsRun({
     );
   }, []);
 
-  const onRoundEnded = useEffectEvent((outcome: { readonly mistakes: number; readonly hintsUsed: number }) => {
+  const onRoundEnded = useEffectEvent((outcome: RoundResult) => {
     if (phase.kind !== 'resting') return;
     const played = phase.difficulty;
     const history = progress.progressOf(definition.id)?.recentRounds ?? [];

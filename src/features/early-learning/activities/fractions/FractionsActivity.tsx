@@ -45,8 +45,12 @@ function describePicture(picture: Picture): string {
  */
 export default function FractionsActivity({ level, kit }: ActivityProps<FractionLevel>) {
   const name = fractionName(level.target);
-  const round = useChoiceRound(kit, { answer: level.answer, onRight: [name, feedback.thatsIt] });
   const pickPicture = level.mode === 'pick-picture';
+  const round = useChoiceRound(kit, {
+    choices: pickPicture ? level.pictures.length : level.fractions.length,
+    answer: level.answer,
+    onRight: [name, feedback.thatsIt],
+  });
 
   // Names the fraction to find, or asks the other way.
   useEffect(() => {

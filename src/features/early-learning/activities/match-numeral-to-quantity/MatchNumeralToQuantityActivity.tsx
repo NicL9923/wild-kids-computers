@@ -17,7 +17,11 @@ import { strings } from './strings.ts';
  */
 export default function MatchNumeralToQuantityActivity({ level, kit }: ActivityProps<MatchLevel>) {
   const number = numberHandle(level.target);
-  const round = useChoiceRound(kit, { answer: level.answer, onRight: [number, feedback.thatsIt] });
+  const round = useChoiceRound(kit, {
+    choices: level.groups.length,
+    answer: level.answer,
+    onRight: [number, feedback.thatsIt],
+  });
   // Every card has room for the largest group, so the things are one size in every card.
   const rows = Math.max(2, Math.ceil(Math.max(...level.groups.map((group) => group.count)) / PER_ROW));
   const shape = { '--cols': PER_ROW, '--rows': rows } as CSSProperties;

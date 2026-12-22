@@ -20,6 +20,7 @@ import { strings } from './strings.ts';
 export default function MakeTenActivity({ level, kit }: ActivityProps<TenLevel>) {
   const [added, setAdded] = useState<readonly number[]>([]);
   const round = useChoiceRound(kit, {
+    choices: level.choices.length,
     answer: level.answer,
     onRight: [
       numberHandle(level.filled),

@@ -25,6 +25,7 @@ const QUESTION: Readonly<Record<Ask, SpokenHandle>> = {
 export default function MoreOrFewerActivity({ level, kit }: ActivityProps<MoreLevel>) {
   const answer = level.groups.find((group) => group.id === level.answer);
   const round = useChoiceRound(kit, {
+    choices: level.groups.length,
     answer: level.answer,
     onRight: [numberHandle(answer?.count ?? 0), feedback.thatsIt],
   });

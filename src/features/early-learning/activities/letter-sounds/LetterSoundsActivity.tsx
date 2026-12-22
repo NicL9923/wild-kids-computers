@@ -17,6 +17,7 @@ export default function LetterSoundsActivity({ level, kit }: ActivityProps<Lette
   const sound = letterSound(level.answer);
   useRoundInstruction(kit, [strings.instruction, sound], [strings.instruction]);
   const round = useChoiceRound(kit, {
+    choices: level.choices.length,
     answer: level.answer,
     onRight: [letterName(level.answer), sound],
     onWrong: (letter) => [letterName(letter), letterSound(letter)],

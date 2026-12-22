@@ -17,6 +17,7 @@ export default function FindTheLetterActivity({ level, kit }: ActivityProps<Find
   const name = letterName(level.answer);
   useRoundInstruction(kit, [strings.instruction, name], [strings.instruction]);
   const round = useChoiceRound(kit, {
+    choices: level.choices.length,
     answer: level.answer,
     onRight: [name],
     onWrong: (letter) => [letterName(letter)],

@@ -54,6 +54,8 @@ export interface InstructionOptions {
 export interface RoundOutcomeInput {
   readonly mistakes?: number;
   readonly hintsUsed?: number;
+  /** How many answers the round offered, for a pick-one round. */
+  readonly choices?: number;
 }
 
 export interface KitState<S> {
@@ -136,7 +138,14 @@ export interface KitHost {
 }
 
 /** Called once when a round ends, with the outcome the difficulty model reads. */
-export type RoundCompleteHandler = (outcome: { mistakes: number; hintsUsed: number }) => void;
+/** What a finished round tells the shell. */
+export interface RoundResult {
+  readonly mistakes: number;
+  readonly hintsUsed: number;
+  readonly choices?: number;
+}
+
+export type RoundCompleteHandler = (outcome: RoundResult) => void;
 
 /**
  * What one round has counted so far. It outlives a kit rebuilt within the round, such as when
@@ -313,6 +322,7 @@ export function createKit<S>(parts: KitParts<S>): ActivityKit<S> {
       const result = {
         mistakes: count(outcome?.mistakes, tally.mistakes, 'mistakes'),
         hintsUsed: count(outcome?.hintsUsed, tally.hintsUsed, 'hintsUsed'),
+        ...(outcome?.choices === undefined ? {} : { choices: count(outcome.choices, 0, 'choices') }),
       };
       tally.complete = true;
       rest.beginRest();

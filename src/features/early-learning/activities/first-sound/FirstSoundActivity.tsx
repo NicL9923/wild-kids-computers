@@ -18,6 +18,7 @@ export default function FirstSoundActivity({ level, kit }: ActivityProps<FirstSo
   const word = emojiNames[level.word];
   useRoundInstruction(kit, [strings.instruction, word], [strings.instruction]);
   const round = useChoiceRound(kit, {
+    choices: level.choices.length,
     answer: level.answer,
     onRight: [letterSound(level.answer), word],
     onWrong: (letter) => [letterName(letter)],

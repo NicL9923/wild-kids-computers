@@ -49,6 +49,7 @@ export default function NumberLineActivity({ level, kit }: ActivityProps<LineLev
   const placing = level.mode === 'place';
   const number = numberHandle(level.answer);
   const round = useChoiceRound(kit, {
+    choices: placing ? level.marks.filter((mark) => !mark.labeled).length : level.choices.length,
     answer: placing ? level.target : level.answer,
     onRight: [number, feedback.thatsIt],
   });

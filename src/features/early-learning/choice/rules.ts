@@ -7,3 +7,11 @@ export const TRIES_BEFORE_HINT = 2;
 
 /** The wait after the right answer, so the child hears it land before the next round. */
 export const ANSWER_PAUSE_MS = 1400;
+
+/**
+ * Wrong picks before the answer is shown: TRIES_BEFORE_HINT, or fewer when only the answer would
+ * be left.
+ */
+export function triesBeforeHint(choices: number): number {
+  return Math.min(TRIES_BEFORE_HINT, choices - 1);
+}

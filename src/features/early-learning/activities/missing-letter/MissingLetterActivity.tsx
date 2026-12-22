@@ -19,6 +19,7 @@ export default function MissingLetterActivity({ level, kit }: ActivityProps<Miss
   const { answer } = level;
   useRoundInstruction(kit, [strings.instruction, word], [strings.instruction]);
   const round = useChoiceRound(kit, {
+    choices: level.choices.length,
     answer,
     onRight: [letterSound(answer), word],
     onWrong: (letter) => [letterSound(letter)],

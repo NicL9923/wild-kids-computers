@@ -30,6 +30,7 @@ function ReadTheClock({ level, kit }: { level: TellTheTimeLevel; kit: ActivityKi
   useRoundInstruction(kit, [strings.whatTime]);
   const answer = digital(level.time);
   const round = useChoiceRound(kit, {
+    choices: level.choices.length,
     answer,
     onRight: sayTime(level.time),
     onWrong: (choice) => {

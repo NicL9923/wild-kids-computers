@@ -43,6 +43,7 @@ export default function AddAndSubtractActivity({ level, kit }: ActivityProps<Add
   const first = numberHandle(level.first);
   const second = numberHandle(level.second);
   const round = useChoiceRound(kit, {
+    choices: level.choices.length,
     answer: level.answer,
     onRight: [first, sign, second, math.equals, numberHandle(level.answer)],
   });

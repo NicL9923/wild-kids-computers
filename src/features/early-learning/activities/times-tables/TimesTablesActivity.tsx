@@ -23,6 +23,7 @@ export default function TimesTablesActivity({ level, kit }: ActivityProps<TimesL
   const columns = numberHandle(level.columns);
   const rowWord = level.rows === 1 ? strings.rowOf : strings.rowsOf;
   const round = useChoiceRound(kit, {
+    choices: level.choices.length,
     answer: level.answer,
     onRight: [rows, math.times, columns, math.equals, numberHandle(level.answer)],
   });

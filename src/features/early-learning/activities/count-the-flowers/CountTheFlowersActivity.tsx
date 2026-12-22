@@ -19,6 +19,7 @@ import { strings } from './strings.ts';
 export default function CountTheFlowersActivity({ level, kit }: ActivityProps<FlowersLevel>) {
   const [counted, setCounted] = useState<readonly string[]>([]);
   const round = useChoiceRound(kit, {
+    choices: level.choices.length,
     answer: level.count,
     onRight: [numberHandle(level.count), feedback.thatsIt],
   });

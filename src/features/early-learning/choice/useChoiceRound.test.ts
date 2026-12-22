@@ -13,7 +13,7 @@ type KitCall =
   | { call: 'correct' | 'wrong'; say: string | null }
   | { call: 'hint'; say: string | null }
   | { call: 'say'; ids: string[] }
-  | { call: 'round-complete' };
+  | { call: 'round-complete'; choices: number | undefined };
 
 const unexpected = (name: string) => () => {
   throw new Error(`The choice round should not call kit.${name}`);
@@ -40,7 +40,7 @@ function fakeKit(scheduler: ManualScheduler): { kit: ActivityKit; calls: KitCall
       wrong: (options) => calls.push({ call: 'wrong', say: said(options) }),
     },
     hint: (say) => calls.push({ call: 'hint', say: say?.id ?? null }),
-    roundComplete: () => calls.push({ call: 'round-complete' }),
+    roundComplete: (outcome) => calls.push({ call: 'round-complete', choices: outcome?.choices }),
     stepSolved: unexpected('stepSolved'),
     checkpoint: unexpected('checkpoint'),
     holdCheckpoint: () => () => undefined,
@@ -55,10 +55,10 @@ function fakeKit(scheduler: ManualScheduler): { kit: ActivityKit; calls: KitCall
 const button = () => document.createElement('button');
 const onRight = [numberHandle(4), feedback.thatsIt];
 
-function setup(onWrong?: (choice: number) => SpokenHandle[]) {
+function setup(onWrong?: (choice: number) => SpokenHandle[], choices = 3) {
   const scheduler = createManualScheduler({ wall: 0 });
   const { kit, calls } = fakeKit(scheduler);
-  const hook = renderHook(() => useChoiceRound(kit, { answer: 4, onRight, ...(onWrong && { onWrong }) }));
+  const hook = renderHook(() => useChoiceRound(kit, { answer: 4, choices, onRight, ...(onWrong && { onWrong }) }));
   const choose = (choice: number) => act(() => hook.result.current.choose(choice, button()));
   /** What the buttons of the three choices carry, as data attributes and `disabled`. */
   const marks = (choice: number) => {
@@ -112,6 +112,17 @@ describe('useChoiceRound', () => {
     expect(calls.filter((entry) => entry.call === 'hint')).toHaveLength(1);
   });
 
+  it('shows the answer after one wrong try when only two were offered', () => {
+    const { calls, hook, choose, marks } = setup(undefined, 2);
+    choose(3);
+    expect(calls).toEqual([
+      { call: 'wrong', say: null },
+      { call: 'hint', say: feedback.hereItIs.id },
+    ]);
+    expect(hook.result.current.hinted).toBe(true);
+    expect(marks(4)).toEqual({ ...open, 'data-hint': true });
+  });
+
   it('confirms the right choice, says it, and ends the round after a pause', () => {
     const { scheduler, calls, hook, choose, marks } = setup();
     choose(3);
@@ -127,10 +138,10 @@ describe('useChoiceRound', () => {
     scheduler.advance(1399);
     expect(calls.at(-1)?.call).toBe('say');
     scheduler.advance(1);
-    expect(calls.at(-1)).toEqual({ call: 'round-complete' });
+    expect(calls.at(-1)).toEqual({ call: 'round-complete', choices: 3 });
     // Nothing more happens once the answer is found.
     choose(5);
     choose(4);
-    expect(calls.at(-1)).toEqual({ call: 'round-complete' });
+    expect(calls.at(-1)).toEqual({ call: 'round-complete', choices: 3 });
   });
 });

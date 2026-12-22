@@ -31,6 +31,7 @@ function Question({ level, kit }: { level: QuestionRound; kit: ActivityKit }) {
   const answer = nameOf(level.cycle, level.answer);
   useRoundInstruction(kit, [QUESTIONS[level.cycle][level.mode], given]);
   const round = useChoiceRound(kit, {
+    choices: level.choices.length,
     answer: level.answer,
     onRight: level.mode === 'after' ? [given, answer] : [answer, given],
     onWrong: (choice) => [nameOf(level.cycle, choice)],

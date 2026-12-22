@@ -28,6 +28,7 @@ export default function WhatComesNextActivity({ level, kit }: ActivityProps<What
   // The last unit and the answer, said after the answer, so the child hears the pattern go on.
   const tail = [...level.shown.slice(-level.unit.length), level.answer].flatMap(nameOf);
   const round = useChoiceRound<PatternItem>(kit, {
+    choices: level.choices.length,
     answer: level.answer,
     onRight: tail,
     onWrong: (choice) => nameOf(choice),

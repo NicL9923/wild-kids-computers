@@ -16,6 +16,7 @@ export default function SightWordsActivity({ level, kit }: ActivityProps<SightWo
   const word = wordHandle(level.answer);
   useRoundInstruction(kit, [strings.instruction, word], [strings.instruction]);
   const round = useChoiceRound(kit, {
+    choices: level.choices.length,
     answer: level.answer,
     onRight: [word],
     onWrong: (choice) => [wordHandle(choice)],

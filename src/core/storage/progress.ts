@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { isSafeId } from '../platform/names.ts';
-import { activityProgressSchema, type ActivityProgress, type ProgressDocument } from './schemas.ts';
+import { activityProgressSchema, type ActivityProgress, type ProgressDocument, type RoundOutcome } from './schemas.ts';
 
 const reachedStepSchema = z.object({ furthestStep: z.int().min(0) });
 
@@ -31,7 +31,7 @@ function currentActivityProgress(progress: ProgressDocument, activityId: string)
 export function recordRound(
   progress: ProgressDocument,
   activityId: string,
-  outcome: { mistakes: number; hintsUsed: number; level?: number },
+  outcome: Omit<RoundOutcome, 'at'>,
   finishedAt: Date,
   difficulty?: number,
 ): ProgressDocument {
