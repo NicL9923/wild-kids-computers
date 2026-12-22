@@ -10,7 +10,14 @@ import { PAINT_STUDIO_PATH } from '../../src/features/paint-studio/paths.ts';
 import { strings as effects } from '../../src/features/paint-studio/effects/strings.ts';
 import { strings as paint } from '../../src/features/paint-studio/strings.ts';
 import { strings as platform } from '../../src/platform/strings.ts';
-import { answerGate, homeMap, openParentCorner, savedProfiles, wordGateAnswer } from '../shell/shellSupport.ts';
+import {
+  answerGate,
+  homeMap,
+  openCornerTab,
+  openParentCorner,
+  savedProfiles,
+  wordGateAnswer,
+} from '../shell/shellSupport.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import {
   databaseWith,
@@ -66,8 +73,10 @@ for (const [device, size] of Object.entries(DEVICES)) {
       await next.tap();
       await page.getByRole('button', { name: firstLaunch.playSound.text }).tap();
       await page.getByRole('button', { name: firstLaunch.heardNo.text }).tap();
-      await next.tap();
+      await page.getByRole('button', { name: firstLaunch.heardYes.text }).tap();
       await expect(page.getByRole('heading', { name: platform.guidedHeading.text })).toBeVisible();
+      await expect(page.getByText(platform.guidedSteps.text)).toBeVisible();
+      await expect(page.getByText(firstLaunch.padlockAbout.text)).toBeVisible();
       await expect(page.getByRole('heading', { name: firstLaunch.kioskHeading.text })).toHaveCount(0);
       await page.getByRole('button', { name: firstLaunch.finish.text }).tap();
 
@@ -162,7 +171,8 @@ for (const [device, size] of Object.entries(DEVICES)) {
       const app = await openTouchApp(context, page, readyChild());
       await expect(homeMap(page)).toBeVisible();
       await openParentCorner(page);
-      await expect(page.getByRole('heading', { name: platform.guidedTitle.text })).toBeAttached();
+      await openCornerTab(page, 'app');
+      await expect(page.getByRole('heading', { name: platform.guidedTitle.text })).toBeVisible();
       await expect(page.getByRole('switch', { name: corner.kiosk.text })).toHaveCount(0);
       clean(app);
     });

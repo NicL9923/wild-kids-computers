@@ -14,6 +14,7 @@ import {
   answerGate,
   gateDialog,
   grownUps,
+  openCornerTab,
   openParentCorner,
   parentCornerHeading,
   smallestVisibleText,
@@ -77,6 +78,7 @@ test('a parent PIN replaces the word gate, and a forgotten PIN is removed by del
   await waitForHome(page);
   await openParentCorner(page);
 
+  await openCornerTab(page, 'app');
   await page.getByRole('button', { name: cornerStrings.setPin.text }).click();
   const pinDialog = page.getByRole('dialog', { name: cornerStrings.setPin.text });
   await pinDialog.getByLabel(cornerStrings.newPin.text).fill('482916');
