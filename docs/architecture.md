@@ -187,7 +187,7 @@ export const strings = defineStrings('pop-the-seed-pods', {
 - Sound effects are synthesized at runtime with the Web Audio API in `src/audio/sfx/`. They are original work and add no files.
 - Original art is SVG, authored in this repository, and licensed MIT.
 - The app ships third-party notices. `tools/notices.ts` collects the license text of every production dependency and of Electron, every `LICENSES.json` entry with its license text, and the project's own license into one plain text file. A license text file in an asset folder covers that folder and the folders below it, so `assets/voice/NOTICE.txt` carries the Kokoro-82M attribution for the clips in `assets/voice/en/`. The renderer build writes the file as `third-party-notices.txt`, the parent corner shows it, and electron-builder puts a copy beside the program files. `npm run check:notices` fails when a shipped package or an asset entry by someone else has no license text, and `npm run check:packaged-notices` checks a packaged app for both copies.
-- A build check fails when a non-code file in the renderer output did not come from `assets/`. The generated notices file is the one exception. `npm run build` runs it as `check:build-assets` after the renderer build. It matches files by content, because Vite renames them.
+- A build check fails when a non-code file in the renderer output did not come from `assets/`. The generated notices file is the one exception. `npm run build` runs it as `check:build-assets` after the renderer build. It matches files by content, because Vite renames them. The same check holds the desktop build to a startup budget: the script files and bytes the home screen loads, and the files the first area screen adds.
 
 ## Platform bridge
 
