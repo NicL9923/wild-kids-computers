@@ -91,6 +91,23 @@
     min-height: var(--wk-screen-height);
   }
 
+  /*
+   * A dragged or double-clicked picture, label, or icon never turns blue: a small hand selects
+   * by accident all the time. Text is selected only where that is the point, in text fields,
+   * which the lessons about selecting use too, and in the parent corner.
+   */
+  html {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  input,
+  textarea {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
   /* One focus ring for every focusable element. Components never remove it. */
   :focus-visible {
     outline: var(--wk-focus-width) solid var(--wk-color-focus);

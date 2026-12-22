@@ -13,6 +13,9 @@
     min-height: var(--wk-screen-height);
     padding: var(--wk-space-screen-edge);
     background: var(--wk-color-page);
+    /* A grown-up may copy what is written here. */
+    -webkit-user-select: text;
+    user-select: text;
   }
 
   .wk-parent-head,

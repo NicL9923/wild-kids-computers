@@ -6,10 +6,3 @@ html .wk-gate {
 .wk-gate .wk-dialog-actions {
   flex-wrap: wrap;
 }
-html {
-  -webkit-touch-callout: none;
-  -webkit-user-select: none;
-}
-input {
-  -webkit-user-select: text;
-}
