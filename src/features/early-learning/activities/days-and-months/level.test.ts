@@ -80,6 +80,20 @@ describe('generateLevel', () => {
     expect(new Set(orders)).toEqual(new Set(['120', '201', '021', '102', '210']));
   });
 
+  it('has one right order whether the child starts the week on Sunday or on Monday', () => {
+    // With no first day shown, "Sunday, Friday, Saturday" is as right as "Friday, Saturday,
+    // Sunday" to a child whose week starts on Sunday.
+    for (let difficulty = 1; difficulty <= MAX_DIFFICULTY; difficulty += 1) {
+      for (const seed of SEEDS) {
+        const level = generateLevel(seed, difficulty, 'band-6-8');
+        if (level.mode !== 'order' || level.anchored) continue;
+        const sundayFirst = (item: number) => (level.cycle === 'days' ? (item + 1) % 7 : item);
+        const orders = [byNumber, (a: number, b: number) => sundayFirst(a) - sundayFirst(b)];
+        for (const order of orders) expect(level.tiles.toSorted(order), `seed ${String(seed)}`).toEqual(level.run);
+      }
+    }
+  });
+
   it('repeats a round for the same seed and changes it for another', () => {
     expect(generateLevel(3, 5, 'band-6-8')).toEqual(generateLevel(3, 5, 'band-6-8'));
     expect(generateLevel(3, 5, 'band-6-8')).not.toEqual(generateLevel(4, 5, 'band-6-8'));
