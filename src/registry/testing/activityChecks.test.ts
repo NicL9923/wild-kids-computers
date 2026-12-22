@@ -8,6 +8,7 @@ import { defineStrings } from '../../core/strings/defineStrings.ts';
 import {
   checkActivity,
   checkActivityLoad,
+  checkNotHollow,
   findTaughtPointerHandlers,
   importedSources,
   orphanSpecs,
@@ -90,6 +91,62 @@ function sequence(steps: readonly string[]): ActivityDefinition {
     generateLevel: (_seed: number, step: number) => step,
   });
 }
+
+describe('checkNotHollow', () => {
+  const SPEC = `
+    await expectInstructionSpoken(page, strings.instruction);
+    await saveBandScreenshot(page, band, activity.id);
+    await expectAccessible(page);
+    await expect(stage).toHaveAttribute('data-resting', 'true');
+  `;
+  const component = { path: `${DIR}/PackItActivity.tsx`, text: 'const done = () => kit.roundComplete();' };
+  const check = (change: Partial<Parameters<typeof checkNotHollow>[0]> = {}) =>
+    checkNotHollow({
+      definition: definition(),
+      components: [component],
+      readSource: () => null,
+      e2eSpec: SPEC,
+      ...change,
+    });
+
+  it('passes a spec with every check and a component that ends its rounds', () => {
+    expect(check()).toEqual([]);
+  });
+
+  it.each([
+    ['await expectAccessible(page);', /never checks accessibility/],
+    ['await saveBandScreenshot(page, band, activity.id);', /never saves a review screenshot/],
+    ['await expectInstructionSpoken(page, strings.instruction);', /never checks what was spoken/],
+    ["await expect(stage).toHaveAttribute('data-resting', 'true');", /never finishes a round/],
+  ])('fails a spec without %s, even when a comment holds it', (line, reason) => {
+    for (const e2eSpec of [SPEC.replace(line, ''), SPEC.replace(line, `// ${line}`)]) {
+      expect(check({ e2eSpec })).toEqual([expect.stringMatching(reason)]);
+    }
+  });
+
+  it('fails an activity whose component never ends a round', () => {
+    const text = '// kit.roundComplete()';
+    expect(check({ components: [{ ...component, text }] })).toEqual([expect.stringContaining('kit.roundComplete')]);
+  });
+
+  it('follows the component’s imports to the code that ends the round', () => {
+    const shared = {
+      path: 'src/features/computer-skills/desk/useDesk.ts',
+      text: 'export const useDesk = (kit) => () => kit.roundComplete();',
+    };
+    const components = [{ ...component, text: "import { useDesk } from '../../desk/useDesk.ts';" }];
+    expect(check({ components, readSource: (at) => (at === shared.path ? shared : null) })).toEqual([]);
+  });
+
+  it('asks no finished round of free play', () => {
+    const base = definition();
+    if (base.kind !== 'rounds') throw new Error('The fixture is a rounds activity');
+    const { difficulty: _d, roundsPerSession: _r, ...rest } = base;
+    const free = defineActivity({ ...rest, kind: 'free', generateLevel: () => null });
+    const e2eSpec = SPEC.replace("await expect(stage).toHaveAttribute('data-resting', 'true');", '');
+    expect(check({ definition: free, components: [], e2eSpec })).toEqual([]);
+  });
+});
 
 describe('checkActivity', () => {
   it('passes a well-formed activity', () => {
