@@ -124,13 +124,14 @@ accepts(["type": "takePinReset"], .takePinReset)
 refuses("openBackup", .invalidArgument)
 refuses(["type": "eraseEverything"], .invalidArgument)
 refuses(["type": "openBackup", "path": "/etc/passwd"], .invalidArgument)
-refuses(["type": "savePictures", "pictures": [Any]()], .invalidArgument)
-refuses(["type": "savePictures", "pictures": [["name": "a.png", "data": encoded], ["name": "A.png", "data": encoded]]], .invalidArgument)
+refuses(["type": "savePictures", "pictures": [Any]()] as [String: Any], .invalidArgument)
+let sameName = [["name": "a.png", "data": encoded], ["name": "A.png", "data": encoded]]
+refuses(["type": "savePictures", "pictures": sameName] as [String: Any], .invalidArgument)
 refuses(["type": "printPicture", "data": "AAE="], .invalidArgument)
 refuses(["type": "printPicture", "data": "not base64!"], .invalidArgument)
 refuses(["type": "printPicture", "data": String(repeating: "A", count: HostMessage.maxPictureBytes * 2)], .tooLarge)
 for name in ["../a.png", "a/b.png", ".png", " a.png", "a.png\n", "a.sh", "a.wkbackup", "a.png.sh", ""] {
-    refuses(["type": "savePictures", "pictures": [["name": name, "data": encoded]]], .invalidArgument)
+    refuses(["type": "savePictures", "pictures": [["name": name, "data": encoded]]] as [String: Any], .invalidArgument)
 }
 refuses(["type": "saveBackup", "name": "a.png", "data": "AAE="], .invalidArgument)
 precondition(HostRefusal.invalid("x").message == "invalid-argument: x")
