@@ -78,6 +78,8 @@
   inset: 0;
   overflow: hidden;
   color: transparent;
+  /* The field centers its text when the box is taller than the line, so the copy does too. */
+  align-content: center;
 }
 
 .fix-input {
@@ -167,6 +169,8 @@
 
   .fix-column:has(.screen-keys) .fix-target {
     display: flex;
+    flex-wrap: wrap;
+    align-content: center;
     align-items: baseline;
     gap: var(--wk-space-container);
     padding: var(--wk-space-item) var(--wk-space-container);

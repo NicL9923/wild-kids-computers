@@ -238,3 +238,27 @@ test.describe('with a mouse and keyboard at 1366 by 768', () => {
     await expect(board).toHaveAttribute('data-sorted', '3');
   });
 });
+
+/** Pairs a font may draw as one joined shape. */
+const JOINED_PAIRS = ['ff', 'fi', 'fl', 'tt'];
+
+test('letters are never joined, so each one a child types or a mark points at stands alone', async ({ page }) => {
+  await start(page, 'band-9-12');
+  await goToActivity(page, 'fix-the-sentence');
+  for (const selector of ['.fix-input', '.fix-backdrop', '.wk-activity-stage']) {
+    await expect(page.locator(selector)).toHaveCSS('font-variant-ligatures', 'none');
+  }
+  // A letter keeps its own width inside every pair the font could join.
+  const widths = await page.locator('.fix-backdrop').evaluate((backdrop, pairs) => {
+    const kept = backdrop.innerHTML;
+    const measured = pairs.map((pair) => {
+      const mark = document.createElement('mark');
+      mark.textContent = pair.slice(1);
+      backdrop.replaceChildren(pair.slice(0, 1), mark);
+      return mark.getBoundingClientRect().width;
+    });
+    backdrop.innerHTML = kept;
+    return measured;
+  }, JOINED_PAIRS);
+  for (const width of widths) expect(width).toBeGreaterThan(4);
+});

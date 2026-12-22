@@ -81,6 +81,9 @@
     line-height: var(--wk-line-height);
     letter-spacing: var(--wk-letter-spacing);
     word-spacing: var(--wk-word-spacing);
+    /* The font joins "ff" and "fi" into one shape. A child learning letters sees each one, and a
+       mark on one letter of the pair would have no width. */
+    font-variant-ligatures: none;
     color: var(--wk-color-text);
     background: var(--wk-color-page);
     -webkit-font-smoothing: antialiased;

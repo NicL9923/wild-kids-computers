@@ -26,7 +26,8 @@
 .tc-top {
   display: grid;
   justify-items: center;
-  gap: var(--wk-space-unit);
+  /* Clear of the line's focus ring, which is there whenever a child types. */
+  gap: var(--wk-space-item);
   min-width: 0;
   max-width: 100%;
 }
