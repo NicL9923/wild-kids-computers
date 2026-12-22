@@ -380,6 +380,37 @@ describe('Autosaver', () => {
   });
 
   describe('when saving fails', () => {
+    it('stops saying so once the unsaved work is undone back to blank paper', async () => {
+      const picture = blank();
+      const { saver, timers, failing, failSaves } = await setup(picture);
+      failSaves(new Error('disk full'));
+      paintAll(picture.studio, 7);
+      expect(await saver.keep()).toBe(false);
+      expect(saver.failing).toBe(true);
+
+      picture.studio.undo();
+
+      expect(saver.failing).toBe(false);
+      expect(failing).toEqual([true, false]);
+      expect(timers.pending()).toBe(0);
+      expect(await saver.keep()).toBe(true);
+    });
+
+    it('does not call it failing when the paper went blank while the failing save ran', async () => {
+      const picture = blank();
+      const reply = Promise.withResolvers<never>();
+      const { saver, failing } = await setup(picture, { save: () => reply.promise });
+      paintAll(picture.studio, 7);
+      const kept = saver.flush();
+      await settle();
+      picture.studio.undo();
+      reply.reject(new Error('disk full'));
+
+      expect(await kept).toBe(true);
+      expect(saver.failing).toBe(false);
+      expect(failing).toEqual([]);
+    });
+
     it('keeps the picture and its changes, says so once, and saves them when saving works again', async () => {
       const picture = blank();
       const { saver, gallery, failing, failSaves, store } = await setup(picture);

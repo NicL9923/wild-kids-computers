@@ -18,6 +18,7 @@ import { strings as colors } from '../../core/strings/shared/colors.ts';
 import { GuideArt, PAGE_HEIGHT, PAGE_WIDTH, palette, paletteInk } from './GuideArt.tsx';
 import { strings } from './strings.ts';
 import { useCheckpoint } from './useCheckpoint.ts';
+import type { HoldLine } from './useColoringKeeper.ts';
 import { useSpeakControl } from './useSpeakControl.ts';
 
 const empty: Page = { modified: 0, lines: [], fills: [] };
@@ -42,8 +43,11 @@ export function ColorPage({
   page = empty,
   save,
   checkpoint,
+  holdLine,
 }: {
   checkpoint?: () => boolean;
+  /** Hears of a line following the pointer, so leaving can put it down first. */
+  holdLine?: HoldLine;
   topic: TopicId;
   page?: Page | undefined;
   save: (page: Page) => void;
@@ -90,6 +94,11 @@ export function ColorPage({
     setHistory(undo ? history.slice(0, -1) : [...history.slice(-29), page]);
     save({ ...next, modified: Math.max(Date.now(), page.modified + 1) });
     checkpoint?.();
+  }
+  function putDownSticky() {
+    if (!sticky) return;
+    setSticky(undefined);
+    commit({ ...page, lines: [...page.lines, sticky] });
   }
   function fillRegion(region: number) {
     setSticky(undefined);
@@ -139,10 +148,19 @@ export function ColorPage({
   }
   const finishRef = useRef(finish);
   const clearRef = useRef(clearActive);
+  const putDownRef = useRef(putDownSticky);
   useLayoutEffect(() => {
     finishRef.current = finish;
     clearRef.current = clearActive;
+    putDownRef.current = putDownSticky;
   });
+  // A click alone is only where a line starts. Once the pointer has drawn from there, there is work to keep.
+  const following = sticky !== undefined && sticky.points.length > 1;
+  useLayoutEffect(() => {
+    if (!following) return undefined;
+    holdLine?.(() => putDownRef.current());
+    return () => holdLine?.(null);
+  }, [following, holdLine]);
 
   function ensureListeners() {
     if (listenerStops.current.length) return;

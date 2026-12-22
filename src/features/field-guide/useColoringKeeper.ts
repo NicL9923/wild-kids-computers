@@ -16,6 +16,8 @@ class ColoringSource implements SavablePicture {
   version = 0;
   readonly stroking = false;
   readonly sheet = 0;
+  /** Puts down the line still following the pointer, or null when there is none. */
+  private putDown: (() => void) | null = null;
   private page: Page | null = null;
   private readonly listeners = new Set<() => void>();
 
@@ -35,13 +37,30 @@ class ColoringSource implements SavablePicture {
     for (const listener of this.listeners) listener();
   }
 
-  end(): void {}
+  /** Whether a line is still to be put down on the page. */
+  get holding(): boolean {
+    return this.putDown !== null;
+  }
+
+  hold(putDown: (() => void) | null): void {
+    this.putDown = putDown;
+  }
+
+  /** Puts the line down, so it is on the page before it saves. */
+  end(): void {
+    const putDown = this.putDown;
+    this.putDown = null;
+    putDown?.();
+  }
 
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
 }
+
+/** Takes how to put down the line being drawn, or null once there is none. */
+export type HoldLine = (putDown: (() => void) | null) => void;
 
 /** Saves everything now. False means the gallery could not take it, so stay on the page. */
 export type KeepColoring = () => Promise<boolean>;
@@ -86,13 +105,21 @@ export function useColoringKeeper(topic: TopicId) {
       { studio: source, id: null, savedVersion: source.version },
     );
     saver.current = next;
-    const release = quitWork.hold({ pending: () => next.hasUnsavedChanges, finish: keep });
+    const release = quitWork.hold({ pending: () => source.holding || next.hasUnsavedChanges, finish: keep });
+    // A tablet or phone can close an app in the background without another word.
+    const stopHearing = scope.listen(document, 'visibilitychange', () => {
+      if (document.visibilityState !== 'hidden') return;
+      source.end();
+      void next.flush();
+    });
     return () => {
+      stopHearing();
       release();
       next.dispose();
     };
   }, [audio, keep, pictures, scope, source, topic]);
 
   const change = useCallback((page: Page) => source.change(page), [source]);
-  return { change, keep, failed };
+  const hold = useCallback<HoldLine>((putDown) => source.hold(putDown), [source]);
+  return { change, hold, keep, failed };
 }

@@ -1632,7 +1632,7 @@ export const topics = catalogSchema.parse([
         demo: 'Before going with anyone, I ask my trusted grown-up. If a stranger asks, I say no.',
         question: 'Who do you check with before going anywhere?',
         choices: [
-          ['dog', 'The puppy'],
+          ['dog', 'A puppy'],
           ['person', 'My trusted grown-up'],
           ['icon-raised-hand', 'The stranger'],
         ],

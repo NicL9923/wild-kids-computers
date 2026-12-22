@@ -366,3 +366,91 @@ describe('zooming the picture', () => {
     expect(driver.begins).toEqual([]);
   });
 });
+
+/** The app goes to the background. */
+function hide(): void {
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+  fireEvent(document, new Event('visibilitychange'));
+}
+
+const interruptions = [
+  ['the window loses focus', () => fireEvent.blur(window)],
+  ['the app is hidden', hide],
+] as const;
+
+/** Twice as close, moving around. */
+function movingAround() {
+  const canvas = setup(noopScheduler, true, true);
+  act(() => canvas.handleRef.current?.zoom(1));
+  act(() => canvas.handleRef.current?.zoom(1));
+  expect(canvas.frame.style.transform).toBe('translate(-400px, -250px) scale(2)');
+  return canvas;
+}
+
+describe('fingers whose end never arrives', () => {
+  it.each(interruptions)('paints again after %s during a pinch', (_name, interrupt) => {
+    const { frame, driver } = setup(noopScheduler, true);
+    fireEvent.pointerDown(frame, finger(1, 300, 250));
+    fireEvent.pointerDown(frame, finger(2, 500, 250));
+    act(() => void interrupt());
+    fireEvent.pointerDown(frame, finger(3, 100, 100));
+    fireEvent.pointerMove(frame, finger(3, 200, 100));
+    expect(driver.begins).toHaveLength(2);
+    expect(driver.moves).toHaveLength(1);
+  });
+
+  it.each(interruptions)('hears the pointer again after %s during a pan', (_name, interrupt) => {
+    const { frame, cursor } = movingAround();
+    fireEvent.pointerDown(frame, finger(1, 400, 250));
+    act(() => void interrupt());
+    fireEvent.pointerMove(frame, { pointerId: 9, pointerType: 'mouse', clientX: 10, clientY: 10 });
+    expect(cursor.hidden).toBe(false);
+    fireEvent.pointerDown(frame, finger(2, 400, 250));
+    fireEvent.pointerMove(frame, finger(2, 450, 280));
+    expect(frame.style.transform).toBe('translate(-350px, -220px) scale(2)');
+  });
+
+  it('forgets a pan the system cancels outside the picture', () => {
+    const { frame, cursor } = movingAround();
+    fireEvent.pointerDown(frame, finger(1, 400, 250));
+    fireEvent.pointerCancel(window, finger(1, 400, 250));
+    fireEvent.pointerMove(frame, { pointerId: 9, pointerType: 'mouse', clientX: 10, clientY: 10 });
+    expect(cursor.hidden).toBe(false);
+    fireEvent.pointerDown(frame, finger(2, 400, 250));
+    fireEvent.pointerMove(frame, finger(2, 450, 280));
+    expect(frame.style.transform).toBe('translate(-350px, -220px) scale(2)');
+  });
+
+  it('takes a first finger as proof that no other is still down', () => {
+    const { frame, driver } = setup(noopScheduler, true);
+    fireEvent.pointerDown(frame, finger(1, 300, 250));
+    fireEvent.pointerDown(frame, finger(2, 500, 250));
+    fireEvent.pointerDown(frame, { ...finger(3, 100, 100), isPrimary: true });
+    expect(driver.begins).toHaveLength(2);
+  });
+});
+
+describe('two fingers while moving around', () => {
+  it('pinches, though the first finger was already moving the view', () => {
+    const { frame, driver } = movingAround();
+    fireEvent.pointerDown(frame, finger(1, 300, 250));
+    fireEvent.pointerMove(frame, finger(1, 320, 250));
+    fireEvent.pointerDown(frame, finger(2, 520, 250));
+    fireEvent.pointerMove(frame, finger(1, 370, 250));
+    fireEvent.pointerMove(frame, finger(2, 470, 250));
+    // Half as far apart is half as close: all of the paper again.
+    expect(frame.style.transform).toBe('');
+    fireEvent.pointerUp(frame, finger(1, 370, 250));
+    fireEvent.pointerUp(frame, finger(2, 470, 250));
+    expect(driver.begins).toEqual([]);
+  });
+
+  it('leaves the pan with the pointer that started it when another joins without pinching', () => {
+    const { frame } = movingAround();
+    const mouse = { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 400, clientY: 250 };
+    fireEvent.pointerDown(frame, mouse);
+    fireEvent.pointerDown(frame, finger(2, 100, 100));
+    fireEvent.pointerMove(frame, { ...mouse, clientX: 450, clientY: 280 });
+    expect(frame.style.transform).toBe('translate(-350px, -220px) scale(2)');
+  });
+});

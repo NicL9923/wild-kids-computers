@@ -350,6 +350,28 @@ export function StudioCanvas({
     apply(penLift(penRef.current), screenToDoc);
   }
 
+  function stopSliding(): void {
+    releaseCapture(sliding.current?.pointerId ?? null);
+    sliding.current = null;
+  }
+
+  /** Forgets every finger, pan, and pinch, and lifts the pen: for when their ends may never arrive. */
+  function forgetPointers(): void {
+    fingers.current.clear();
+    pinching.current = null;
+    forgetFreshTouch();
+    stopSliding();
+    lift();
+  }
+
+  /** The system took one pointer away, so whatever it was doing ends here. */
+  function cancelPointer(pointerId: number): void {
+    if (sliding.current?.pointerId === pointerId) stopSliding();
+    if (fingerUp(pointerId)) return;
+    if (activePointerId.current !== null && pointerId !== activePointerId.current) return;
+    lift();
+  }
+
   useLayoutEffect(() => {
     liftRef.current = lift;
   });
@@ -388,22 +410,33 @@ export function StudioCanvas({
     freshTouch.current = null;
   }
 
+  /** The finger already down that a second one may pinch with, or null when it is busy painting. */
+  function firstOfPinch(): number | null {
+    const slide = sliding.current;
+    if (slide !== null && fingers.current.has(slide.pointerId)) return slide.pointerId;
+    const fresh = freshTouch.current;
+    const painting = activePointerId.current;
+    if (fresh === null || painting === null || activeKind.current !== 'touch') return null;
+    const at = fingers.current.get(painting);
+    if (at === undefined || (fresh.settled && distance(fresh.from, at) > PINCH_SLOP)) return null;
+    return painting;
+  }
+
   /** Tracks a finger, and turns two of them into a pinch. True when the finger is not for painting. */
   function fingerDown(event: ReactPointerEvent): boolean {
     const at = { x: event.clientX, y: event.clientY };
     fingers.current.set(event.pointerId, at);
     if (pinching.current !== null) return true;
-    const fresh = freshTouch.current;
-    if (fingers.current.size === 2 && fresh !== null && activeKind.current === 'touch') {
-      const first = activePointerId.current;
-      const firstAt = first === null ? undefined : fingers.current.get(first);
-      if (first !== null && firstAt !== undefined && (!fresh.settled || distance(fresh.from, firstAt) <= PINCH_SLOP)) {
-        dropStroke();
-        forgetFreshTouch();
-        pinching.current = [first, event.pointerId];
-        pinchStart(spreadOf(firstAt, at));
-        return true;
-      }
+    const first = fingers.current.size === 2 ? firstOfPinch() : null;
+    const firstAt = first === null ? undefined : fingers.current.get(first);
+    if (first !== null && firstAt !== undefined) {
+      // A pan gives way to the pinch at any time: it has painted nothing to lose.
+      stopSliding();
+      dropStroke();
+      forgetFreshTouch();
+      pinching.current = [first, event.pointerId];
+      pinchStart(spreadOf(firstAt, at));
+      return true;
     }
     if (fingers.current.size === 1) {
       forgetFreshTouch();
@@ -439,10 +472,19 @@ export function StudioCanvas({
     if (event.pointerType === 'pen') {
       seePen();
       if (activeKind.current === 'touch' && activePointerId.current !== null) dropStroke();
+      // The pen takes over a pan from the hand that holds it.
+      if (sliding.current !== null && fingers.current.has(sliding.current.pointerId)) stopSliding();
     }
     if (busyRef.current || event.button !== 0 || isPalm(event)) return;
+    // A first finger is alone on the screen, so any finger still remembered lost its end.
+    const touchStroke = activePointerId.current !== null && activeKind.current === 'touch';
+    if (event.pointerType === 'touch' && event.isPrimary && (fingers.current.size > 0 || touchStroke)) {
+      forgetPointers();
+    }
     if (zoomable && event.pointerType === 'touch' && fingerDown(event)) return;
     if (activePointerId.current !== null && activePointerId.current !== event.pointerId) return;
+    // One pointer moves the view at a time.
+    if (sliding.current !== null && sliding.current.pointerId !== event.pointerId) return;
     if (moving) {
       event.preventDefault();
       const at = { x: event.clientX, y: event.clientY };
@@ -547,10 +589,7 @@ export function StudioCanvas({
   }
 
   function onPointerCancel(event: ReactPointerEvent<HTMLDivElement>): void {
-    if (sliding.current?.pointerId === event.pointerId) sliding.current = null;
-    if (fingerUp(event.pointerId)) return;
-    if (activePointerId.current !== null && event.pointerId !== activePointerId.current) return;
-    lift();
+    cancelPointer(event.pointerId);
   }
 
   function onPointerLeave(): void {
@@ -608,37 +647,40 @@ export function StudioCanvas({
     }
   }
 
-  // Lift when the window loses focus, or if a held pointer is released outside the canvas without capture.
-  const finishPointerUpRef = useRef(finishPointerUp);
+  // Forget every pointer when the app loses focus or is hidden, since the system may keep their ends
+  // to itself. Also hear a held pointer released or cancelled outside the canvas without capture.
+  const windowRefs = useRef({ finishPointerUp, cancelPointer, forgetPointers });
   useLayoutEffect(() => {
-    finishPointerUpRef.current = finishPointerUp;
+    windowRefs.current = { finishPointerUp, cancelPointer, forgetPointers };
   });
   useEffect(() => {
-    const onBlur = (): void => handleRef.current?.lift();
+    const onBlur = (): void => windowRefs.current.forgetPointers();
+    const onVisibility = (): void => {
+      if (document.visibilityState === 'hidden') windowRefs.current.forgetPointers();
+    };
+    const tracked = (pointerId: number): boolean =>
+      pointerId === activePointerId.current ||
+      pointerId === sliding.current?.pointerId ||
+      fingers.current.has(pointerId);
     const onWindowUp = (event: PointerEvent): void => {
-      const tracked =
-        event.pointerId === activePointerId.current ||
-        event.pointerId === sliding.current?.pointerId ||
-        fingers.current.has(event.pointerId);
-      if (!tracked) return;
+      if (!tracked(event.pointerId)) return;
       const kind: PointerKind = event.pointerType === 'touch' ? 'touch' : event.pointerType === 'pen' ? 'pen' : 'mouse';
-      finishPointerUpRef.current(event.clientX, event.clientY, event.pointerId, kind);
+      windowRefs.current.finishPointerUp(event.clientX, event.clientY, event.pointerId, kind);
     };
     const onWindowCancel = (event: PointerEvent): void => {
-      fingers.current.delete(event.pointerId);
-      if (fingers.current.size === 0) pinching.current = null;
-      if (activePointerId.current === null || event.pointerId !== activePointerId.current) return;
-      handleRef.current?.lift();
+      if (tracked(event.pointerId)) windowRefs.current.cancelPointer(event.pointerId);
     };
     window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pointerup', onWindowUp);
     window.addEventListener('pointercancel', onWindowCancel);
     return () => {
       window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pointerup', onWindowUp);
       window.removeEventListener('pointercancel', onWindowCancel);
     };
-  }, [handleRef]);
+  }, []);
 
   const ringPercent = (driver.ringSize / DOCUMENT_WIDTH) * 100;
 
