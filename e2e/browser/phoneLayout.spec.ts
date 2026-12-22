@@ -25,8 +25,8 @@ import { databaseWith, DEVICES, openTouchApp } from '../support/touchApp.ts';
  * Every early-learning and computer-skills activity on the tightest screens the app has: the
  * iPhone and iPad build on two iPhones held sideways and a narrow iPad split, and the desktop build
  * in its smallest window. A child sees and reaches everything, at 44 points or more, without
- * scrolling. Each activity plays the fullest round its level can make, picked by the level
- * generator.
+ * scrolling. Each activity plays the fullest round of each layout it can show, at whichever
+ * difficulty makes it, picked by the level generator.
  */
 
 const FEATURES = path.join(import.meta.dirname, '../../src/features');
@@ -79,6 +79,14 @@ type Level = Readonly<Record<string, unknown>>;
 /** How full a round's screen is: the higher, the fuller. */
 type Measure = (level: Level) => number;
 
+/** Parts that change with something other than one of those fields, by activity. */
+const LAYOUTS: Readonly<Record<string, (level: Level) => unknown>> = {
+  // The number sentence stands beside the frame.
+  'make-ten': (level) => level.sentence,
+  // Things left over make the answers pairs of words.
+  'share-it-out': (level) => Number(level.left) > 0,
+};
+
 /** By default, everything the round holds: the longest text and the most things. */
 const everything: Measure = (level) => JSON.stringify(level).length;
 
@@ -93,13 +101,14 @@ const listAt = (level: Level, field: string): unknown[] => {
  * gets its own round, so a screen that can fill two ways is checked both ways.
  */
 const MEASURES: Readonly<Record<string, readonly Measure[]>> = {
-  // A round holds only the story's name, so its length is that of everything it says.
-  'read-and-find-out': [
-    (level) =>
+  // A round holds only the story's name, so each part is measured by what it says. Each takes its
+  // own room on screen.
+  'read-and-find-out': [['1', '2', '3'], ['q'], ['why'], ['a', 'x', 'y']].map(
+    (parts) => (level: Level) =>
       Object.entries(stories)
-        .filter(([key]) => key.startsWith(`${String(level.passage)}-`))
+        .filter(([key]) => parts.some((part) => key === `${String(level.passage)}-${part}`))
         .reduce((sum, [, sentence]) => sum + sentence.text.length, 0),
-  ],
+  ),
   // The largest card sets the rows and columns of things, and the sum sets the sentence.
   'add-and-subtract': [
     (level) => {
@@ -156,7 +165,6 @@ const SCREENS = [
   {
     name: 'iPhone',
     use: { ...DEVICES['iPhone landscape'], hasTouch: true, isMobile: true },
-    ends: ['min', 'max'],
     open: openPhone,
     allow: {},
   },
@@ -170,7 +178,6 @@ const SCREENS = [
       hasTouch: true,
       isMobile: true,
     },
-    ends: ['max'],
     open: openPhone,
     allow: {},
   },
@@ -187,16 +194,14 @@ const SCREENS = [
       hasTouch: true,
       isMobile: true,
     },
-    ends: ['max'],
     open: openPhone,
     allow: { targetPoints: 35, picturePoints: 11 },
     only: WITH_EQUATIONS,
   },
-  // The desktop window is never smaller. The hardest level has the most on screen.
+  // The desktop window is never smaller.
   {
     name: 'smallest window',
     use: { viewport: { width: 1024, height: 640 } },
-    ends: ['max'],
     open: openWindow,
     allow: {},
   },
@@ -225,49 +230,63 @@ const definitions = (await Promise.all(AREAS.map(definitionsOf))).flat();
 interface Round {
   readonly id: string;
   readonly band: Band;
-  readonly difficulty: number;
-  readonly generate: (seed: number) => unknown;
+  /** Every difficulty the band plays. */
+  readonly difficulties: readonly number[];
+  readonly generate: (seed: number, difficulty: number) => unknown;
 }
 
-/** The rounds activities of a band, each at one end of its difficulty range. */
-function roundsOf(area: string, band: Band, end: 'min' | 'max'): Round[] {
+/** One round to play: the difficulty and session seed that show it. */
+interface Pick {
+  readonly difficulty: number;
+  readonly seed: number;
+}
+
+/** The rounds activities of a band, over their whole difficulty range. */
+function roundsOf(area: string, band: Band): Round[] {
   return definitions.flatMap((definition) => {
     if (definition.area !== area || definition.kind !== 'rounds') return [];
     const range = definition.difficulty[band];
     if (range === undefined) return [];
-    const difficulty = range[end];
-    const generate = (seed: number) => definition.generateLevel(seed, difficulty, band);
-    return [{ id: definition.id, band, difficulty, generate }];
+    const difficulties = Array.from({ length: range.max - range.min + 1 }, (_, index) => range.min + index);
+    const generate = (seed: number, difficulty: number) => definition.generateLevel(seed, difficulty, band);
+    return [{ id: definition.id, band, difficulties, generate }];
   });
 }
 
-const found = new Map<string, number[]>();
+const found = new Map<string, Pick[]>();
 
-/** The session seeds whose first round is the fullest of each layout the level can make. */
-function fullestSeeds({ id, band, difficulty, generate }: Round): number[] {
-  const key = `${id} ${band} ${String(difficulty)}`;
-  let seeds = found.get(key);
-  if (seeds !== undefined) return seeds;
-  const best = new Map<string, { readonly seed: number; readonly size: number }>();
-  for (let seed = 0; seed < SEEDS_SEARCHED; seed++) {
-    // The level the child's first round shows for this session seed (roundDraw.ts).
-    const level: Level = Object(generate(roundSeed(seed, 0)));
-    const layout = LAYOUT_FIELDS.map((field) => String(level[field])).join(' ');
-    for (const [index, measure] of (MEASURES[id] ?? [everything]).entries()) {
-      const slot = `${layout} ${String(index)}`;
-      const size = measure(level);
-      if (size > (best.get(slot)?.size ?? -Infinity)) best.set(slot, { seed, size });
+/** The fullest first round of each layout the activity can show at this band. */
+function fullestRounds({ id, band, difficulties, generate }: Round): Pick[] {
+  const key = `${id} ${band}`;
+  let picks = found.get(key);
+  if (picks !== undefined) return picks;
+  const best = new Map<string, Pick & { readonly size: number }>();
+  for (const difficulty of difficulties) {
+    for (let seed = 0; seed < SEEDS_SEARCHED; seed++) {
+      // The level the child's first round shows for this session seed (roundDraw.ts).
+      const level: Level = Object(generate(roundSeed(seed, 0), difficulty));
+      const layout = [...LAYOUT_FIELDS.map((field) => level[field]), LAYOUTS[id]?.(level)].map(String).join(' ');
+      for (const [index, measure] of (MEASURES[id] ?? [everything]).entries()) {
+        const slot = `${layout} ${String(index)}`;
+        const size = measure(level);
+        // Of rounds as full, the hardest.
+        if (size >= (best.get(slot)?.size ?? -Infinity)) best.set(slot, { difficulty, seed, size });
+      }
     }
   }
-  seeds = [...new Set([...best.values()].map(({ seed }) => seed))];
-  found.set(key, seeds);
-  return seeds;
+  picks = [
+    ...new Map([...best.values()].map((pick) => [`${String(pick.difficulty)} ${String(pick.seed)}`, pick])).values(),
+  ];
+  found.set(key, picks);
+  return picks;
 }
 
-const progressFor = (rounds: readonly Round[]) =>
-  Object.fromEntries(rounds.map(({ id, difficulty }) => [id, { difficulty, recentRounds: [], daysPracticed: [] }]));
+const progressFor = (visits: readonly (Pick & { readonly id: string })[]) =>
+  Object.fromEntries(visits.map(({ id, difficulty }) => [id, { difficulty, recentRounds: [], daysPracticed: [] }]));
 
 const shownIn = (id: string) => `[data-activity="${id}"] .wk-activity-stage :is(button, input, svg, img):visible`;
+
+type Visit = Pick & { readonly id: string };
 
 /**
  * Opens each activity in turn, at the fullest round of each of its layouts, and calls `look` with
@@ -277,15 +296,15 @@ async function playRounds(
   rounds: readonly Round[],
   page: Page,
   open: (progress: Child['progress'], seeds: Readonly<Record<string, number>>) => Promise<void>,
-  look: (round: Round & { readonly seed: number }, state: string) => Promise<void>,
+  look: (visit: Visit, state: string) => Promise<void>,
 ): Promise<void> {
-  const planned = rounds.map((round) => ({ round, seeds: fullestSeeds(round) }));
+  const planned = rounds.map((round) => ({ id: round.id, picks: fullestRounds(round) }));
   // The app reads its test seeds as it starts, so an activity with more than one layout needs the
   // app opened again for each more.
-  for (let pass = 0; planned.some(({ seeds }) => pass < seeds.length); pass++) {
-    const visits = planned.flatMap(({ round, seeds }) => {
-      const seed = seeds[pass];
-      return seed === undefined ? [] : [{ ...round, seed }];
+  for (let pass = 0; planned.some(({ picks }) => pass < picks.length); pass++) {
+    const visits = planned.flatMap(({ id, picks }) => {
+      const pick = picks[pass];
+      return pick === undefined ? [] : [{ ...pick, id }];
     });
     await open(progressFor(visits), Object.fromEntries(visits.map(({ id, seed }) => [id, seed])));
     for (const visit of visits) {
@@ -323,19 +342,17 @@ for (const screen of SCREENS) {
 
     for (const area of AREAS) {
       for (const band of BANDS) {
-        for (const end of screen.ends) {
-          const only = 'only' in screen ? screen.only : null;
-          const played = roundsOf(area, band, end).filter(({ id }) => only === null || only.includes(id));
-          for (const [index, rounds] of chunks(played).entries()) {
-            test(`${area} fits at ${band}, ${end} level, part ${String(index + 1)}`, async ({ context, page }) => {
-              await checkRounds(
-                page,
-                rounds,
-                (progress, seeds) => screen.open(context, page, { band, progress, seeds }),
-                screen.allow,
-              );
-            });
-          }
+        const only = 'only' in screen ? screen.only : null;
+        const played = roundsOf(area, band).filter(({ id }) => only === null || only.includes(id));
+        for (const [index, rounds] of chunks(played).entries()) {
+          test(`${area} fits at ${band}, part ${String(index + 1)}`, async ({ context, page }) => {
+            await checkRounds(
+              page,
+              rounds,
+              (progress, seeds) => screen.open(context, page, { band, progress, seeds }),
+              screen.allow,
+            );
+          });
         }
       }
     }
@@ -376,17 +393,18 @@ test.describe('iPhone with captions', () => {
   test.use(phone.use);
 
   for (const area of AREAS) {
-    for (const [index, rounds] of chunks(roundsOf(area, 'band-3-5', 'max')).entries()) {
-      test(`${area} fits at band-3-5 with the words shown, part ${String(index + 1)}`, async ({ context, page }) => {
-        await checkRounds(
-          page,
-          rounds,
-          (progress, seeds) =>
-            phone.open(context, page, { band: 'band-3-5', progress, seeds, settings: { captions: true } }),
-          { keyPoints: KEY_POINTS_WITH_WORDS },
-          ALLOWED_WITH_WORDS,
-        );
-      });
+    for (const band of ['band-3-5', 'band-6-8'] as const) {
+      for (const [index, rounds] of chunks(roundsOf(area, band)).entries()) {
+        test(`${area} fits at ${band} with the words shown, part ${String(index + 1)}`, async ({ context, page }) => {
+          await checkRounds(
+            page,
+            rounds,
+            (progress, seeds) => phone.open(context, page, { band, progress, seeds, settings: { captions: true } }),
+            { keyPoints: KEY_POINTS_WITH_WORDS },
+            ALLOWED_WITH_WORDS,
+          );
+        });
+      }
     }
   }
 });
@@ -397,7 +415,7 @@ test.describe('iPhone with captions and larger text', () => {
   test.use(phone.use);
 
   for (const area of AREAS) {
-    for (const [index, rounds] of chunks(roundsOf(area, 'band-9-12', 'max')).entries()) {
+    for (const [index, rounds] of chunks(roundsOf(area, 'band-9-12')).entries()) {
       test(`${area} fits at band-9-12 with larger words, part ${String(index + 1)}`, async ({ context, page }) => {
         const settings = { captions: true, textSize: 'larger' } as const;
         await checkRounds(
@@ -410,6 +428,29 @@ test.describe('iPhone with captions and larger text', () => {
       });
     }
   }
+});
+
+// Half of an iPad is wide enough to set two cards side by side, and too narrow for a sum over ten.
+test.describe('half iPad split with captions', () => {
+  test.use({
+    viewport: { width: 560, height: 744 },
+    screen: { width: 1180, height: 820 },
+    deviceScaleFactor: 2,
+    hasTouch: true,
+    isMobile: true,
+  });
+
+  test('both cards of the largest sum fit', async ({ context, page }) => {
+    const band = 'band-6-8';
+    const rounds = roundsOf('early-learning', band).filter(({ id }) => id === 'add-and-subtract');
+    const settings = { captions: true };
+    await checkRounds(
+      page,
+      rounds,
+      (progress, seeds) => openPhone(context, page, { band, progress, seeds, settings }),
+      { targetPoints: 35, picturePoints: 11 },
+    );
+  });
 });
 
 /** Each equation smaller than body text, by what it says and its size in CSS pixels. */
@@ -448,7 +489,7 @@ for (const screen of ROOMY) {
     for (const band of ['band-6-8', 'band-9-12'] as const) {
       test(`equations stay at least body size and the board fits at ${band}`, async ({ context, page }) => {
         const settings = { captions: true, textSize: 'larger' } as const;
-        const rounds = roundsOf('early-learning', band, 'max').filter(({ id }) => WITH_EQUATIONS.includes(id));
+        const rounds = roundsOf('early-learning', band).filter(({ id }) => WITH_EQUATIONS.includes(id));
         const problems: Record<string, string[]> = {};
         const seen = new Set<string>();
         await playRounds(
@@ -469,7 +510,7 @@ for (const screen of ROOMY) {
 
     test('the longest story and its answers fit', async ({ context, page }) => {
       const band = 'band-9-12';
-      const rounds = roundsOf('early-learning', band, 'max').filter(({ id }) => id === 'read-and-find-out');
+      const rounds = roundsOf('early-learning', band).filter(({ id }) => id === 'read-and-find-out');
       const settings = { captions: true, textSize: 'larger' } as const;
       await checkRounds(page, rounds, (progress, seeds) =>
         screen.open(context, page, { band, progress, seeds, settings }),
@@ -487,12 +528,14 @@ test.describe('iPhone reading and counting', () => {
   test.use(phone.use);
 
   const openAt = async (context: BrowserContext, page: Page, id: string) => {
-    const round = roundsOf('early-learning', 'band-9-12', 'max').find((each) => each.id === id);
-    if (round === undefined) throw new Error(`${id} has no rounds at band-9-12.`);
-    const seed = fullestSeeds(round)[0] ?? SEED;
-    await phone.open(context, page, { band: 'band-9-12', progress: progressFor([round]), seeds: { [id]: seed } });
+    const round = roundsOf('early-learning', 'band-9-12').find((each) => each.id === id);
+    const pick = round && fullestRounds(round)[0];
+    if (round === undefined || pick === undefined) throw new Error(`${id} has no rounds at band-9-12.`);
+    const { difficulty, seed } = pick;
+    const progress = progressFor([{ id, difficulty, seed }]);
+    await phone.open(context, page, { band: 'band-9-12', progress, seeds: { [id]: seed } });
     await goTo(page, ACTIVITY_PATH(id), shownIn(id));
-    const level: Level = Object(round.generate(roundSeed(seed, 0)));
+    const level: Level = Object(round.generate(roundSeed(seed, 0), difficulty));
     return level;
   };
 

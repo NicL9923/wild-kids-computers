@@ -163,5 +163,5 @@ forEachBand(activity.bands, (band) => {
 - [ ] `level.test.ts` covers the lowest and highest difficulty of every band; `npm run mutation` leaves no unexplained survivor in `level.ts`.
 - [ ] The spec completes a round with real input, asserts something a child would notice, runs `expectAccessible`, and saves a screenshot per band.
 - [ ] You looked at the screenshot of every band at 1920 by 1080 and 1280 by 800, and fixed clipped art, small targets, crowding, low contrast, and text a 3-year-old must read.
-- [ ] `e2e/browser/phoneLayout.spec.ts` passes. It checks each early-learning and computer-skills activity on iPhones at the fullest round of each layout. When the longest level as JSON is not the fullest, add a measure to `MEASURES`. An exception goes in `ALLOWED` with a reason.
+- [ ] `e2e/browser/phoneLayout.spec.ts` passes. It checks each early-learning and computer-skills activity on iPhones at the fullest round of each layout, across the difficulty range. Name a layout that no level field shows in `LAYOUTS`. When the longest level as JSON is not the fullest, add a measure to `MEASURES`. An exception goes in `ALLOWED` with a reason.
 - [ ] `npm run lint`, `format:check`, `typecheck`, `test`, and `check` pass, apart from the clips the coordinator generates.
