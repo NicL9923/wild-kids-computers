@@ -4,6 +4,8 @@ import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HOME_PATH } from '../../../app/paths.ts';
 import { quitWork } from '../../../app/kiosk/quitWork.ts';
+import { systemScheduler } from '../../../core/activityKit/scheduler.ts';
+import { platformFor } from '../../../platform/testing/appVisibility.ts';
 import { renderShell, savedProfiles, type ShellHarness } from '../../../app/testing/shellHarness.tsx';
 import { strings as shellStrings } from '../../../app/shell/strings.ts';
 import { strings as startStrings } from '../../../app/start/strings.ts';
@@ -120,7 +122,17 @@ beforeEach(() => {
   );
 });
 
+let platform: ReturnType<typeof platformFor> | undefined;
+
+/** Starts the platform over the shell, so the app can be hidden and shown again. */
+function onDevice(shell: ShellHarness) {
+  platform = platformFor(shell.store, shell.fake.bridge.documents);
+  return platform;
+}
+
 afterEach(() => {
+  platform?.stop();
+  platform = undefined;
   cleanup();
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -779,8 +791,7 @@ describe('undo, redo, start over, and leaving', { timeout: 20_000 }, () => {
     fireEvent.keyDown(canvasElement(), { key: 'ArrowRight' });
     await waitFor(() => expect(onScreen()).toBeGreaterThan(0));
     const painted = onScreen();
-    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
-    fireEvent(document, new Event('visibilitychange'));
+    onDevice(shell).hide();
     // Well inside the pause that autosave waits for, and with the stroke still being painted.
     await waitFor(async () => expect(Object.values(await galleryInk(shell))).toEqual([painted]), { timeout: 500 });
   });
@@ -800,8 +811,7 @@ describe('undo, redo, start over, and leaving', { timeout: 20_000 }, () => {
     await waitFor(() => expect(onScreen()).toBeGreaterThan(painted));
     const lettered = onScreen();
 
-    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
-    fireEvent(document, new Event('visibilitychange'));
+    onDevice(shell).hide();
 
     await waitFor(async () => expect(Object.values(await galleryInk(shell))).toEqual([lettered]), { timeout: 500 });
     expect(screen.queryByRole('textbox')).toBeNull();
@@ -831,8 +841,7 @@ describe('undo, redo, start over, and leaving', { timeout: 20_000 }, () => {
     stroke();
     await waitFor(() => expect(onScreen()).toBeGreaterThan(0));
     // Save it, so only the effect is outstanding.
-    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
-    fireEvent(document, new Event('visibilitychange'));
+    onDevice(shell).hide();
     await waitFor(() => expect(shell.fake.pictureIds(fox.id, 'gallery')).toHaveLength(1));
     expect(quitWork.pending()).toBe(false);
     press(strings['tool-effects'].text);
@@ -852,6 +861,91 @@ describe('undo, redo, start over, and leaving', { timeout: 20_000 }, () => {
     await act(async () => reply.resolve());
     await act(async () => expect(await quitting).toBe(true));
     expect(Object.values(await galleryInk(shell))).toEqual([DOCUMENT_WIDTH * DOCUMENT_HEIGHT]);
+  });
+
+  it('saves once when the app is hidden with an effect running, after the effect is done', async () => {
+    const reply = Promise.withResolvers<void>();
+    class SlowEffectWorker extends CountingWorker {
+      override postMessage(request: EffectRequest): void {
+        if (request.kind === 'apply') {
+          const pixels = new Uint8ClampedArray(request.pixels.length).fill(80);
+          void reply.promise.then(() =>
+            this.dispatchEvent(new MessageEvent('message', { data: { kind: 'result', id: request.id, pixels } })),
+          );
+          // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker, which takes no origin
+        } else super.postMessage(request);
+      }
+    }
+    const effect = effectsFor(fox.band).find((item) => item.group === 'whole-picture');
+    if (effect === undefined) throw new Error('Expected a whole-picture effect.');
+    vi.stubGlobal('Worker', SlowEffectWorker);
+    const shell = await renderShell(PAINT_STUDIO_PATH, { documents: savedProfiles([fox], fox.id) });
+    await waitFor(() => expect(document.querySelector('[data-ready="true"]')).not.toBeNull());
+    const save = vi.spyOn(shell.fake.bridge.pictures, 'save');
+    // The stroke has not been saved yet when the effect starts.
+    stroke();
+    await waitFor(() => expect(onScreen()).toBeGreaterThan(0));
+    press(strings['tool-effects'].text);
+    const choice = document.querySelector<HTMLButtonElement>(`button[data-effect="${effect.id}"]`);
+    if (choice === null) throw new Error(`Missing effect button ${effect.id}.`);
+    fireEvent.click(choice);
+    await screen.findByTestId('effect-busy');
+
+    const device = onDevice(shell);
+    device.hide();
+    device.pageHide();
+    await act(() => Promise.resolve());
+    expect(save).not.toHaveBeenCalled();
+    await act(async () => reply.resolve());
+    await waitFor(async () =>
+      expect(Object.values(await galleryInk(shell))).toEqual([DOCUMENT_WIDTH * DOCUMENT_HEIGHT]),
+    );
+    await act(() => shell.store.flush());
+    expect(save).toHaveBeenCalledOnce();
+  });
+
+  it('tries a failing save once for one trip to the background, and says so once', async () => {
+    const shell = await freshStudio();
+    const save = vi.spyOn(shell.fake.bridge.pictures, 'save').mockRejectedValue(new Error('disk full'));
+    stroke();
+    await waitFor(() => expect(onScreen()).toBeGreaterThan(0));
+    const device = onDevice(shell);
+    device.hide();
+    device.pageHide();
+    await screen.findByText(strings.pictureNotSaved.text);
+    // Real time for a second try to start, which is what must not happen.
+    await act(() => new Promise<void>((resolve) => systemScheduler().setTimeout(resolve, 50)));
+    expect(save).toHaveBeenCalledOnce();
+    expect(shell.spoken().filter((id) => id === strings.pictureNotSaved.id)).toHaveLength(1);
+  });
+
+  it('paints at once when the child comes straight back, even while the save is still running', async () => {
+    const shell = await freshStudio();
+    const release = Promise.withResolvers<void>();
+    const store = shell.fake.bridge.pictures;
+    const real = store.save.bind(store);
+    vi.spyOn(store, 'save').mockImplementation(async (...args) => {
+      await release.promise;
+      return real(...args);
+    });
+    stroke();
+    await waitFor(() => expect(onScreen()).toBeGreaterThan(0));
+    const painted = onScreen();
+    const device = onDevice(shell);
+    device.hide();
+    device.show();
+    await act(() => Promise.resolve());
+    expect(canvasElement().getAttribute('aria-busy')).toBe('false');
+    // A stroke held down as the save lands is not cut off.
+    fireEvent.keyDown(canvasElement(), { key: 'ArrowDown' });
+    fireEvent.keyDown(canvasElement(), { key: 'Enter' });
+    fireEvent.keyDown(canvasElement(), { key: 'ArrowRight' });
+    await waitFor(() => expect(onScreen()).toBeGreaterThan(painted));
+    const first = onScreen();
+    await act(async () => release.resolve());
+    await act(() => shell.store.flush());
+    fireEvent.keyDown(canvasElement(), { key: 'ArrowRight' });
+    await waitFor(() => expect(onScreen()).toBeGreaterThan(first));
   });
 
   it('says so when an effect fails, keeps the picture, and gives painting back', async () => {

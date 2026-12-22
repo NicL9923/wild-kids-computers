@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFakeBridge, type FakeBridge } from '../app/session/testing/fakeBridge.ts';
 import { createSessionStore } from '../app/session/sessionStore.ts';
+import { createManualScheduler } from '../core/activityKit/scheduler.ts';
 import { BridgeError } from '../core/platform/bridge.ts';
 import { hashParentPin } from '../core/storage/parentPin.ts';
 import { appDocument } from '../core/storage/schemas.ts';
@@ -17,14 +18,17 @@ function view(visibility: { value: DocumentVisibilityState }) {
 const typeOf = (message: unknown): unknown =>
   typeof message === 'object' && message !== null ? Reflect.get(message, 'type') : undefined;
 
+/** The native app: its "Remove parent PIN" switch stays as set until the page turns it off. */
 function ipad(pinReset: boolean, onMessage: (message: unknown) => void = () => {}) {
+  const settings = { removeParentPin: pinReset };
   const postMessage = vi.fn<(message: unknown) => Promise<{ reset: boolean }>>(async (message) => {
     onMessage(message);
-    return { reset: pinReset };
+    if (typeOf(message) === 'finishPinReset') settings.removeParentPin = false;
+    return { reset: settings.removeParentPin };
   });
   vi.stubGlobal('webkit', { messageHandlers: { wkHost: { postMessage } } });
   vi.stubGlobal('screen', { width: 820, height: 1180 });
-  return postMessage;
+  return { postMessage, settings };
 }
 
 function session() {
@@ -32,12 +36,20 @@ function session() {
     start: vi.fn<() => Promise<void>>(async () => undefined),
     updateApp: vi.fn<(patch: unknown) => void>(),
     flush: vi.fn<() => Promise<void>>(async () => undefined),
+    subscribe: () => () => undefined,
+    getSnapshot: () => ({ status: 'ready' as const, app: { parentPin: null } }),
   };
 }
 
 const work = () => ({ finish: vi.fn<() => Promise<boolean>>(async () => true) });
 
 const documents = () => createFakeBridge().bridge.documents;
+
+const newPin = () => hashParentPin('1357', 100_000);
+
+/** Real time for whatever is under way to finish, for checks that something did not happen. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+const full = () => new BridgeError('storage-full', 'No room.');
 
 /** Starts a session over a bridge that holds a parent PIN, then the platform, as main.tsx does. */
 async function ipadWithPin(prepare: (fake: FakeBridge) => void = () => {}) {
@@ -50,19 +62,17 @@ async function ipadWithPin(prepare: (fake: FakeBridge) => void = () => {}) {
   const savedPin = () => appDocument.schema.parse(JSON.parse(fake.documents.get('app') ?? '{}')).parentPin;
   /** Whether the PIN was gone from disk each time the app was told to turn the switch off. */
   const pinGoneWhenSwitchedOff: boolean[] = [];
-  const postMessage = ipad(true, (message) => {
+  const { postMessage, settings } = ipad(true, (message) => {
     if (typeOf(message) === 'finishPinReset') pinGoneWhenSwitchedOff.push(savedPin() === null);
   });
-  const store = createSessionStore({ bridge: fake.bridge });
+  // A failed write is tried again only when a test moves this.
+  const timers = createManualScheduler({ wall: 0 });
+  const store = createSessionStore({ bridge: fake.bridge, timers });
   void store.start();
   stop = startPlatform(window, createDeviceTraitsStore(window), store, work(), fake.bridge.documents);
   const asked = () => postMessage.mock.calls.filter(([message]) => typeOf(message) === 'pinResetAsked');
-  /** Waits until the app has read its document back to see whether the PIN is gone. */
-  const checked = async (reads: number) => {
-    await vi.waitFor(() => expect(fake.calls.filter((call) => call === 'documents.read app')).toHaveLength(reads));
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  };
-  return { fake, store, savedPin, pinGoneWhenSwitchedOff, asked, checked };
+  const writeFailed = () => vi.waitFor(() => expect(store.getSnapshot().saveProblem).not.toBeNull());
+  return { fake, store, timers, settings, savedPin, pinGoneWhenSwitchedOff, postMessage, asked, writeFailed };
 }
 let stop: (() => void) | undefined;
 
@@ -85,20 +95,55 @@ describe('startPlatform', () => {
     expect(audioSession.type).toBe('playback');
   });
 
-  it('saves unfinished work and queued writes when the app goes to the background', async () => {
+  it('saves unfinished work and queued writes once for each trip to the background', async () => {
     const visibility: { value: DocumentVisibilityState } = { value: 'visible' };
     view(visibility);
     const store = session();
     const held = work();
     stop = startPlatform(window, createDeviceTraitsStore(window), store, held, documents());
+    const hide = () => {
+      visibility.value = 'hidden';
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
     document.dispatchEvent(new Event('visibilitychange'));
     expect(held.finish).not.toHaveBeenCalled();
-    visibility.value = 'hidden';
+    hide();
+    window.dispatchEvent(new Event('pagehide'));
+    hide();
+    await vi.waitFor(() => expect(store.flush).toHaveBeenCalledOnce());
+    // Still away, however late the second word comes.
+    window.dispatchEvent(new Event('pagehide'));
+    expect(held.finish).toHaveBeenCalledOnce();
+
+    visibility.value = 'visible';
+    document.dispatchEvent(new Event('visibilitychange'));
+    hide();
+    await vi.waitFor(() => expect(store.flush).toHaveBeenCalledTimes(2));
+    expect(held.finish).toHaveBeenCalledTimes(2);
+  });
+
+  it('saves when a page is unloaded in view, and again after it is restored', async () => {
+    const store = session();
+    const held = work();
+    stop = startPlatform(window, createDeviceTraitsStore(window), store, held, documents());
+    window.dispatchEvent(new Event('pagehide'));
+    window.dispatchEvent(new Event('pageshow'));
+    window.dispatchEvent(new Event('pagehide'));
+    await vi.waitFor(() => expect(store.flush).toHaveBeenCalledTimes(2));
+  });
+
+  it('saves a hidden desktop window too', async () => {
+    const visibility: { value: DocumentVisibilityState } = { value: 'hidden' };
+    view(visibility);
+    vi.stubGlobal('wkBridge', {});
+    const store = session();
+    const held = work();
+    const traits = createDeviceTraitsStore(window);
+    stop = startPlatform(window, traits, store, held, documents());
+    expect(traits.get().host).toBe('electron');
     document.dispatchEvent(new Event('visibilitychange'));
     await vi.waitFor(() => expect(store.flush).toHaveBeenCalledOnce());
     expect(held.finish).toHaveBeenCalledOnce();
-    window.dispatchEvent(new Event('pagehide'));
-    await vi.waitFor(() => expect(store.flush).toHaveBeenCalledTimes(2));
   });
 
   it('removes the parent PIN when an adult asked for that, then turns the switch off', async () => {
@@ -109,35 +154,92 @@ describe('startPlatform', () => {
     expect(store.getSnapshot().loadProblems).toEqual([]);
   });
 
-  it('leaves the switch on when the PIN could not be saved away, and finishes on a later look', async () => {
-    const visibility: { value: DocumentVisibilityState } = { value: 'visible' };
-    view(visibility);
-    const { savedPin, pinGoneWhenSwitchedOff, checked } = await ipadWithPin((fake) =>
-      fake.failNext('write', 'app', new BridgeError('storage-full', 'No room.')),
+  it('turns the switch off as soon as a second try has saved the PIN away', async () => {
+    const { savedPin, pinGoneWhenSwitchedOff, settings, timers, writeFailed } = await ipadWithPin((fake) =>
+      fake.failNext('write', 'app', full()),
     );
-    await checked(2);
+    await writeFailed();
+    await settle();
     expect(savedPin()).not.toBeNull();
-    expect(pinGoneWhenSwitchedOff).toEqual([]);
-
-    document.dispatchEvent(new Event('visibilitychange'));
+    expect(settings.removeParentPin).toBe(true);
+    timers.advance(1_000);
     await vi.waitFor(() => expect(pinGoneWhenSwitchedOff).toEqual([true]));
+    expect(savedPin()).toBeNull();
   });
 
-  it('leaves the switch on while the app document cannot be read', async () => {
-    const { savedPin, pinGoneWhenSwitchedOff, asked, store } = await ipadWithPin((fake) =>
+  it('never takes a PIN a parent sets while the old one is still waiting to be saved away', async () => {
+    const visibility: { value: DocumentVisibilityState } = { value: 'visible' };
+    view(visibility);
+    const { store, savedPin, settings, timers, writeFailed } = await ipadWithPin((fake) => {
+      fake.failNext('write', 'app', full());
+      fake.failNext('write', 'app', full());
+    });
+    await writeFailed();
+    const parentPin = await newPin();
+    store.updateApp({ parentPin });
+    // Off at once: nothing about the old request is left to carry out.
+    await vi.waitFor(() => expect(settings.removeParentPin).toBe(false));
+    await settle();
+    timers.advance(60_000);
+    await store.flush();
+    document.dispatchEvent(new Event('visibilitychange'));
+    await settle();
+    await store.flush();
+    expect(savedPin()).toEqual(parentPin);
+  });
+
+  it('only turns the switch off when that failed once, without taking a PIN set since', async () => {
+    const visibility: { value: DocumentVisibilityState } = { value: 'visible' };
+    view(visibility);
+    const { store, savedPin, settings, postMessage } = await ipadWithPin();
+    let refused = false;
+    const answer = postMessage.getMockImplementation();
+    postMessage.mockImplementation(async (message) => {
+      if (typeOf(message) === 'finishPinReset' && !refused) {
+        refused = true;
+        throw new Error('io: busy');
+      }
+      return answer?.(message) ?? { reset: false };
+    });
+    await vi.waitFor(() => expect(refused).toBe(true));
+    const parentPin = await newPin();
+    store.updateApp({ parentPin });
+    await store.flush();
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.waitFor(() => expect(settings.removeParentPin).toBe(false));
+    await settle();
+    await store.flush();
+    expect(savedPin()).toEqual(parentPin);
+  });
+
+  it('asks only once the app document is open, so a request taken back is not carried out', async () => {
+    const { store, savedPin, settings, asked } = await ipadWithPin((fake) =>
       fake.failNext('read', 'app', new BridgeError('io', 'Busy.')),
     );
     await vi.waitFor(() => expect(store.getSnapshot().status).toBe('unavailable'));
-    expect(asked()).toHaveLength(1);
+    await settle();
+    expect(asked()).toHaveLength(0);
+    // The adult turns the switch off again before trying once more.
+    settings.removeParentPin = false;
+    await store.retryStart();
+    await vi.waitFor(() => expect(asked()).toHaveLength(1));
+    await settle();
+    await store.flush();
     expect(savedPin()).not.toBeNull();
-    expect(pinGoneWhenSwitchedOff).toEqual([]);
+  });
 
+  it('carries the request out once the app document can be read', async () => {
+    const { savedPin, pinGoneWhenSwitchedOff, store } = await ipadWithPin((fake) =>
+      fake.failNext('read', 'app', new BridgeError('io', 'Busy.')),
+    );
+    await vi.waitFor(() => expect(store.getSnapshot().status).toBe('unavailable'));
+    expect(savedPin()).not.toBeNull();
     await store.retryStart();
     await vi.waitFor(() => expect(pinGoneWhenSwitchedOff).toEqual([true]));
   });
 
   it('keeps the PIN when nobody asked, and asks again on coming back to the app', async () => {
-    const postMessage = ipad(false);
+    const { postMessage } = ipad(false);
     const visibility: { value: DocumentVisibilityState } = { value: 'visible' };
     view(visibility);
     const store = session();

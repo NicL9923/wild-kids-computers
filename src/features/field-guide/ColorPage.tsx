@@ -90,15 +90,23 @@ export function ColorPage({
 
   useEffect(() => stopListeners, [stopListeners]);
 
-  function commit(next: Page, undo = false) {
+  function record(next: Page, undo = false) {
     setHistory(undo ? history.slice(0, -1) : [...history.slice(-29), page]);
     save({ ...next, modified: Math.max(Date.now(), page.modified + 1) });
+  }
+  /** A change the child finished, which is a calm moment for the session length. */
+  function commit(next: Page, undo = false) {
+    record(next, undo);
     checkpoint?.();
   }
+  /**
+   * Whoever calls this is saving the page to leave it, hide, or quit, so it is no moment for the
+   * closing screen: that would start a second way out in the middle of the first.
+   */
   function putDownSticky() {
     if (!sticky) return;
     setSticky(undefined);
-    commit({ ...page, lines: [...page.lines, sticky] });
+    record({ ...page, lines: [...page.lines, sticky] });
   }
   function fillRegion(region: number) {
     setSticky(undefined);

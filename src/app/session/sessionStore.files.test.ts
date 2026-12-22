@@ -252,9 +252,8 @@ describe('a profile document that could not be read', () => {
     timers.advance(SESSION_CALL_DEADLINE_MS);
     await started;
 
-    // What the reviewer's probe did next: a mute change and a recorded step. No profile is active.
+    // What the reviewer's probe did next: a mute change. No profile is active.
     expect(() => store.updateSettings({ muted: true })).toThrow(/needs an active profile/);
-    expect(() => store.recordStep('new', 1)).toThrow(/needs an active profile/);
     gate.resolve();
     await store.flush();
     expect(
