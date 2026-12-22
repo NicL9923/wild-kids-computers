@@ -94,17 +94,17 @@ const across = (pressure: number | undefined) => [
   { x: 170, y: 60, pressure },
 ];
 
-describe('pressing harder with a pen', () => {
-  /** How much ink lands on the paper in all. */
-  const ink = (tip: typeof round, pressure: number | undefined, painter = brush): number => {
-    const { doc, history } = newPicture();
-    if (painter === eraser) drawStroke(history, brush, testSettings({ size: 80, color: BLACK }), across(undefined));
-    drawStroke(history, painter, testSettings({ tip, size: 40, color: BLACK }), across(pressure));
-    let total = 0;
-    for (let p = 0; p < doc.width * doc.height; p++) total += 255 - (doc.paint.data[p * 4] ?? 0);
-    return total / 255;
-  };
+/** How much ink lands on the paper in all. */
+const ink = (tip: typeof round, pressure: number | undefined, painter = brush): number => {
+  const { doc, history } = newPicture();
+  if (painter === eraser) drawStroke(history, brush, testSettings({ size: 80, color: BLACK }), across(undefined));
+  drawStroke(history, painter, testSettings({ tip, size: 40, color: BLACK }), across(pressure));
+  let total = 0;
+  for (let p = 0; p < doc.width * doc.height; p++) total += 255 - (doc.paint.data[p * 4] ?? 0);
+  return total / 255;
+};
 
+describe('pressing harder with a pen', () => {
   it.each([round, soft, calligraphy])('widens the $id line', (tip) => {
     expect(ink(tip, 0.1)).toBeLessThan(ink(tip, 0.5) * 0.9);
     expect(ink(tip, 0.5)).toBeLessThan(ink(tip, 1) * 0.95);
