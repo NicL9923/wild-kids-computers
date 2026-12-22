@@ -1,0 +1,6 @@
+// MARKETING_VERSION copies the version in package.json: `npm version` rewrites it, and
+// `npm run check` fails when the two differ.
+MARKETING_VERSION = 0.3.0
+// The build number. App Store Connect needs a new one for each upload, so set it on the command
+// line: xcodebuild archive ... CURRENT_PROJECT_VERSION=42
+CURRENT_PROJECT_VERSION = 1
