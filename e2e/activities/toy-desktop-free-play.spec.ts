@@ -17,6 +17,7 @@ import {
 } from '../support/activity.ts';
 import { advanceClock } from '../support/clock.ts';
 import { restartApp, type LaunchedApp } from '../support/launchApp.ts';
+import { tabTo } from '../support/keyboard.ts';
 import { readSystemClipboard, withSystemClipboard, writeSystemClipboard } from '../support/systemClipboard.ts';
 import {
   clickCenter,
@@ -286,6 +287,9 @@ for (const band of ['band-6-8', 'band-9-12'] as const) {
       await expect(page.locator('[data-command="new"]')).toBeFocused();
       await page.keyboard.press('End');
       await expect(page.locator('[data-command="close"]')).toBeFocused();
+      await page.keyboard.press('Enter');
+      // The typed text is not saved, so it asks first. Not saving closes the window.
+      await tabTo(page, page.locator('[data-dialog-action="discard"]'));
       await page.keyboard.press('Enter');
       await expect(page.locator('[data-window][data-app="notepad"]')).toHaveCount(0);
     });
