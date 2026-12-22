@@ -255,8 +255,8 @@ describe('pictures', () => {
     expect(await rejection(pictures.purge('p1', 'pic-a'))).toMatchObject({ code: 'not-found' });
     await pictures.trash('p1', 'pic-a');
     await pictures.purge('p1', 'pic-a');
-    expect(await rejection(pictures.read('p1', 'pic-a', 'picture'))).toMatchObject({ code: 'not-found' });
     expect(await readdir(path.join(root, 'profile', 'p1', 'pictures', 'trash'))).toEqual([]);
+    expect((await pictures.list('p1', 'deleted')).map((p) => p.id)).toEqual(['pic-a']);
   });
 
   it.each([

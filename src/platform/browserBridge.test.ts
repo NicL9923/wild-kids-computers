@@ -313,11 +313,12 @@ describe('createBrowserBridge', () => {
     await bridge.pictures.purge('p1', 'art');
     expect(await bridge.pictures.list('p1', 'trash')).toHaveLength(1);
 
-    // Matching deletionId removes both metadata and blobs.
+    // The matching deletionId moves it out of the trash. It stays recently deleted, without the id.
     await bridge.pictures.purge('p1', 'art', 'del-1');
     expect(await bridge.pictures.list('p1', 'trash')).toEqual([]);
-    expect((await bridgeRejection(bridge.pictures.read('p1', 'art', 'picture'))).code).toBe('not-found');
-    expect((await bridgeRejection(bridge.pictures.read('p1', 'art', 'thumbnail'))).code).toBe('not-found');
+    expect(await bridge.pictures.list('p1', 'deleted')).toEqual([{ id: 'art', updatedAt: 5_000, deletedAt: 5_000 }]);
+    expect(await bridge.pictures.read('p1', 'art', 'picture')).toEqual(makePng(1));
+    expect(await bridge.pictures.read('p1', 'art', 'thumbnail')).toEqual(makePng(2));
   });
 
   it('normalizes image.decode() failures in printPicture to BridgeError("io") and always cleans up', async () => {

@@ -8,10 +8,12 @@ import {
 } from '../../../core/platform/bridge.ts';
 import {
   isDocumentName,
+  PICTURE_PLACES,
   profileDocumentPrefix,
   type DocumentName,
   type PicturePlace,
 } from '../../../core/platform/names.ts';
+import { expiredDeletions, keepsReplacedVersion } from '../../../core/platform/retention.ts';
 import {
   assertStoredDocumentText,
   assertStoredPng,
@@ -73,8 +75,10 @@ export interface FakeBridgeOptions {
   window?: Partial<PlatformBridge['window']>;
   /** Whether `info()` reports Electron (default true). */
   isElectron?: boolean;
-  /** The clock pictures use for `updatedAt`. */
+  /** The clock pictures use for `updatedAt` and `deletedAt`. */
   now?: () => number;
+  /** The recently deleted size cap per profile. */
+  maxDeletedBytes?: number;
   /**
    * Enforce strict PNG signature, byte caps, and input shape checks on pictures (matches real
    * bridges). Defaults to false so session/UI unit tests can pass minimal byte fixtures.
@@ -86,6 +90,8 @@ interface StoredPicture {
   png: Uint8Array;
   thumbnail: Uint8Array;
   updatedAt: number;
+  /** Set while recently deleted. */
+  deletedAt?: number;
 }
 
 function notConfigured(name: string): never {
@@ -107,6 +113,8 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
   let holding = false;
   const heldWaiters: Array<{ count: number; resolve: () => void }> = [];
   let nextPictureId = 1;
+  let nextKeptId = 1;
+  const opened = new Set<string>();
 
   function takeFailure(operation: string, target: string): Error | undefined {
     const key = `${operation} ${target}`;
@@ -126,7 +134,25 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
   }
 
   function summary(id: string, picture: StoredPicture): PictureSummary {
-    return { id, updatedAt: picture.updatedAt };
+    return {
+      id,
+      updatedAt: picture.updatedAt,
+      ...(picture.deletedAt === undefined ? {} : { deletedAt: picture.deletedAt }),
+    };
+  }
+
+  function isDeleted(profileId: string, id: string): boolean {
+    return place(profileId, 'trash').has(id) || place(profileId, 'deleted').has(id);
+  }
+
+  function pruneDeleted(profileId: string): void {
+    const deleted = place(profileId, 'deleted');
+    const sized = [...deleted].map(([id, picture]) => ({
+      id,
+      deletedAt: picture.deletedAt ?? now(),
+      bytes: picture.png.length + picture.thumbnail.length,
+    }));
+    for (const id of expiredDeletions(sized, now(), options.maxDeletedBytes)) deleted.delete(id);
   }
 
   function take(profileId: string, where: PicturePlace, id: string): StoredPicture {
@@ -215,8 +241,7 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
         for (const name of documents.keys()) {
           if (name.startsWith(prefix)) documents.delete(name);
         }
-        pictures.delete(`${pid}/gallery`);
-        pictures.delete(`${pid}/trash`);
+        for (const where of PICTURE_PLACES) pictures.delete(`${pid}/${where}`);
       },
     },
     pictures: {
@@ -225,8 +250,17 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
         const pid = requireSafeId(profileId, 'profileId');
         const checked = options.strictPng === true ? requireSavePictureInput(input) : input;
         const id = checked.id === undefined ? `picture-${nextPictureId++}` : requireSafeId(checked.id, 'id');
-        if (checked.id !== undefined && place(pid, 'trash').has(id)) {
-          throw new BridgeError('not-found', `Picture ${id} is in the trash.`);
+        if (checked.id !== undefined && isDeleted(pid, id)) {
+          throw new BridgeError('not-found', `Picture ${id} was deleted.`);
+        }
+        const replaced = place(pid, 'gallery').get(id);
+        const wasOpened = opened.delete(`${pid}/${id}`);
+        if (
+          replaced !== undefined &&
+          keepsReplacedVersion({ opened: wasOpened, before: replaced.png, after: checked.png })
+        ) {
+          place(pid, 'deleted').set(`kept-${nextKeptId++}`, { ...replaced, deletedAt: now() });
+          pruneDeleted(pid);
         }
         const picture = { png: checked.png.slice(), thumbnail: checked.thumbnail.slice(), updatedAt: now() };
         place(pid, 'gallery').set(id, picture);
@@ -236,6 +270,7 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
         calls.push(`pictures.list ${profileId}`);
         const pid = requireSafeId(profileId, 'profileId');
         const validPlace = requirePicturePlace(where);
+        if (validPlace === 'deleted') pruneDeleted(pid);
         const found = [...place(pid, validPlace)].map(([id, picture]) => summary(id, picture));
         return found.toSorted(comparePictureSummaries);
       },
@@ -245,7 +280,8 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
         const picId = requireSafeId(id, 'id');
         const kind = requirePictureFile(file);
         const gallery = place(pid, 'gallery').get(picId);
-        const picture = gallery ?? take(pid, 'trash', picId);
+        const picture = gallery ?? place(pid, 'trash').get(picId) ?? take(pid, 'deleted', picId);
+        if (gallery !== undefined && kind === 'picture') opened.add(`${pid}/${picId}`);
         const bytes = kind === 'picture' ? picture.png : picture.thumbnail;
         return (options.strictPng === true ? assertStoredPng(bytes, kind, picId) : bytes).slice();
       },
@@ -256,8 +292,8 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
         const copyId = requireCopyId(picId, destinationId);
         const existing = place(pid, 'gallery').get(copyId);
         if (existing !== undefined) return summary(copyId, existing);
-        if (place(pid, 'trash').has(copyId)) {
-          throw new BridgeError('not-found', `Picture ${copyId} is in the trash.`);
+        if (isDeleted(pid, copyId)) {
+          throw new BridgeError('not-found', `Picture ${copyId} was deleted.`);
         }
         const source = take(pid, 'gallery', picId);
         const png = options.strictPng === true ? assertStoredPng(source.png, 'picture', picId) : source.png;
@@ -280,8 +316,9 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
         calls.push(`pictures.restore ${profileId}`);
         const pid = requireSafeId(profileId, 'profileId');
         const picId = requireSafeId(id, 'id');
-        const picture = take(pid, 'trash', picId);
-        place(pid, 'trash').delete(picId);
+        const from = place(pid, 'trash').has(picId) ? 'trash' : 'deleted';
+        const { deletedAt: _, ...picture } = take(pid, from, picId);
+        place(pid, from).delete(picId);
         place(pid, 'gallery').set(picId, picture);
         return summary(picId, picture);
       },
@@ -290,8 +327,10 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
         const pid = requireSafeId(profileId, 'profileId');
         const picId = requireSafeId(id, 'id');
         if (deletionId !== undefined) requireSafeId(deletionId, 'deletionId');
-        take(pid, 'trash', picId);
+        const picture = take(pid, 'trash', picId);
         place(pid, 'trash').delete(picId);
+        place(pid, 'deleted').set(picId, { ...picture, deletedAt: now() });
+        pruneDeleted(pid);
       },
     },
     window,

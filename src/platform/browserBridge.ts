@@ -8,6 +8,7 @@ import {
   type WindowState,
 } from '../core/platform/bridge.ts';
 import { isPicturePlace, profileDocumentPrefix, setAsideFileName, type PicturePlace } from '../core/platform/names.ts';
+import { expiredDeletions, keepsReplacedVersion, MAX_RECENTLY_DELETED_BYTES } from '../core/platform/retention.ts';
 import {
   assertStoredDocumentText,
   assertStoredPng,
@@ -64,6 +65,9 @@ interface PictureMetaRecord {
   id: string;
   place: PicturePlace;
   updatedAt: number;
+  /** Set while recently deleted, with the picture and thumbnail bytes it holds. */
+  deletedAt?: number;
+  size?: number;
 }
 
 interface PictureBlobRecord {
@@ -80,6 +84,8 @@ export interface BrowserBridgeOptions {
   appVersion: string;
   now?: () => number;
   newId?: () => string;
+  /** The recently deleted size cap per profile. Tests lower it. */
+  maxDeletedBytes?: number;
 }
 
 function idbError(error: DOMException | null | undefined, fallback: string): BridgeError {
@@ -205,7 +211,13 @@ function osFamilyFromPlatform(platform: string): OsFamily {
 function toSummary(record: PictureMetaRecord): PictureSummary {
   const summary: PictureSummary = { id: record.id, updatedAt: record.updatedAt };
   if (record.deletionId !== undefined) summary.deletionId = record.deletionId;
+  if (record.deletedAt !== undefined) summary.deletedAt = record.deletedAt;
   return summary;
+}
+
+/** A trashed or recently deleted picture: saving under its id would undo the delete. */
+function isDeleted(record: PictureMetaRecord | undefined): boolean {
+  return record?.place === 'trash' || record?.place === 'deleted';
 }
 
 function generateId(crypto: Crypto): string {
@@ -237,6 +249,9 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
   let database: Promise<IDBDatabase> | undefined;
   let persistenceRequested = false;
   let kioskLock = false;
+  const maxDeletedBytes = options.maxDeletedBytes ?? MAX_RECENTLY_DELETED_BYTES;
+  /** Gallery pictures read in full since their last save, as `<profile>/<id>`. */
+  const opened = new Set<string>();
 
   function clearDatabase(expected?: Promise<IDBDatabase>): void {
     if (expected === undefined || database === expected) database = undefined;
@@ -268,6 +283,59 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
       }
     }
     throw new BridgeError('io', 'IndexedDB transaction could not start.');
+  }
+
+  /** Destroys what is past the age limit or the size cap, and returns what stays. */
+  async function pruneDeleted(pid: string): Promise<PictureSummary[]> {
+    const tx = await transaction([PICTURE_META, PICTURE_BLOBS], 'readwrite');
+    const metaStore = tx.objectStore(PICTURE_META);
+    const records = await request<PictureMetaRecord[]>(metaStore.index(BY_PROFILE).getAll(pid));
+    const deleted = records.filter((record) => record.place === 'deleted');
+    const time = now();
+    const expired = new Set(
+      expiredDeletions(
+        deleted.map((record) => ({ id: record.id, deletedAt: record.deletedAt ?? time, bytes: record.size ?? 0 })),
+        time,
+        maxDeletedBytes,
+      ),
+    );
+    const blobs = tx.objectStore(PICTURE_BLOBS);
+    for (const id of expired) {
+      metaStore.delete([pid, id]);
+      blobs.delete([pid, id, 'picture']);
+      blobs.delete([pid, id, 'thumbnail']);
+    }
+    await done(tx);
+    return deleted.filter((record) => !expired.has(record.id)).map(toSummary);
+  }
+
+  /**
+   * Before a save overwrites a gallery picture, copies the version worth keeping to recently
+   * deleted. It commits on its own, so a full quota here never stops the new save.
+   */
+  async function keepReplacedVersion(pid: string, picId: string, png: Uint8Array): Promise<void> {
+    const tx = await transaction([PICTURE_META, PICTURE_BLOBS], 'readwrite');
+    const metaStore = tx.objectStore(PICTURE_META);
+    const blobs = tx.objectStore(PICTURE_BLOBS);
+    const current = await request<PictureMetaRecord | undefined>(metaStore.get([pid, picId]));
+    if (current?.place !== 'gallery') return;
+    const before = await request<PictureBlobRecord | undefined>(blobs.get([pid, picId, 'picture']));
+    const wasOpened = opened.has(`${pid}/${picId}`);
+    if (before === undefined || !keepsReplacedVersion({ opened: wasOpened, before: before.bytes, after: png })) return;
+    const thumbnail = await request<PictureBlobRecord | undefined>(blobs.get([pid, picId, 'thumbnail']));
+    const id = newId();
+    metaStore.put({
+      profileId: pid,
+      id,
+      place: 'deleted',
+      updatedAt: current.updatedAt,
+      deletedAt: now(),
+      size: before.bytes.length + (thumbnail?.bytes.length ?? 0),
+    } satisfies PictureMetaRecord);
+    blobs.put({ ...before, id } satisfies PictureBlobRecord);
+    if (thumbnail !== undefined) blobs.put({ ...thumbnail, id } satisfies PictureBlobRecord);
+    await done(tx);
+    await pruneDeleted(pid);
   }
 
   function windowState(): WindowState {
@@ -326,6 +394,9 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
       async removeProfile(profileId) {
         const id = requireSafeId(profileId, 'profileId');
         const prefix = profileDocumentPrefix(id);
+        for (const key of opened) {
+          if (key.startsWith(`${id}/`)) opened.delete(key);
+        }
         const tx = await transaction([DOCUMENTS, PICTURE_META, PICTURE_BLOBS], 'readwrite');
         tx.objectStore(DOCUMENTS).delete(IDBKeyRange.bound(prefix, `${prefix}\uFFFF`));
         const meta = tx.objectStore(PICTURE_META);
@@ -343,14 +414,22 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
         const pid = requireSafeId(profileId, 'profileId');
         const checked = requireSavePictureInput(input);
         const pictureId = requireSafeId(checked.id ?? newId(), 'id');
+        if (checked.id !== undefined) {
+          try {
+            await keepReplacedVersion(pid, pictureId, checked.png);
+          } catch (error) {
+            // Keeping the old version is extra. The new painting must still be saved.
+            console.error('Could not keep the replaced picture.', errorMessage(error, 'Unknown error.'));
+          }
+        }
         // Check and write in one readwrite transaction so a concurrent trash cannot race with save.
         const tx = await transaction([PICTURE_META, PICTURE_BLOBS], 'readwrite');
         const metaStore = tx.objectStore(PICTURE_META);
         if (checked.id !== undefined) {
           const existing = await request<PictureMetaRecord | undefined>(metaStore.get([pid, pictureId]));
-          if (existing?.place === 'trash') {
+          if (isDeleted(existing)) {
             tx.abort();
-            throw new BridgeError('not-found', `Picture ${pictureId} is in the trash.`);
+            throw new BridgeError('not-found', `Picture ${pictureId} was deleted.`);
           }
         }
         const meta: PictureMetaRecord = { profileId: pid, id: pictureId, place: 'gallery', updatedAt: now() };
@@ -369,12 +448,14 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
           bytes: checked.thumbnail.slice(),
         } satisfies PictureBlobRecord);
         await done(tx);
+        opened.delete(`${pid}/${pictureId}`);
         return toSummary(meta);
       },
 
       async list(profileId, place) {
         const id = requireSafeId(profileId, 'profileId');
         const where = requirePicturePlace(place);
+        if (where === 'deleted') return (await pruneDeleted(id)).toSorted(comparePictureSummaries);
         const tx = await transaction([PICTURE_META], 'readonly');
         const records = await request<PictureMetaRecord[]>(tx.objectStore(PICTURE_META).index(BY_PROFILE).getAll(id));
         return records
@@ -392,7 +473,9 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
           tx.objectStore(PICTURE_BLOBS).get([pid, picId, kind]),
         );
         if (record === undefined) throw new BridgeError('not-found', `No ${kind} for picture ${picId}.`);
-        return assertStoredPng(record.bytes, kind, picId).slice();
+        const bytes = assertStoredPng(record.bytes, kind, picId).slice();
+        if (kind === 'picture') opened.add(`${pid}/${picId}`);
+        return bytes;
       },
 
       async copy(profileId, id, destinationId = newId()) {
@@ -407,7 +490,7 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
         if (existing?.place === 'gallery') return toSummary(existing);
         if (existing !== undefined) {
           tx.abort();
-          throw new BridgeError('not-found', `Picture ${copyId} is in the trash.`);
+          throw new BridgeError('not-found', `Picture ${copyId} was deleted.`);
         }
         const source = await request<PictureMetaRecord | undefined>(metaStore.get([pid, picId]));
         if (source?.place !== 'gallery') {
@@ -474,9 +557,9 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
         const tx = await transaction([PICTURE_META], 'readwrite');
         const metaStore = tx.objectStore(PICTURE_META);
         const record = await request<PictureMetaRecord | undefined>(metaStore.get([pid, picId]));
-        if (record?.place !== 'trash') {
+        if (record === undefined || !isDeleted(record)) {
           tx.abort();
-          throw new BridgeError('not-found', `No picture ${picId} in the trash.`);
+          throw new BridgeError('not-found', `No deleted picture ${picId}.`);
         }
         const restored: PictureMetaRecord = {
           profileId: pid,
@@ -503,11 +586,21 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
         // Another tab can restore and delete the same picture before this offer expires.
         // Compare inside the write transaction. An untagged offer matches only untagged trash.
         if (record.deletionId !== deletionId) return;
-        metaStore.delete([pid, picId]);
         const blobStore = tx.objectStore(PICTURE_BLOBS);
-        blobStore.delete([pid, picId, 'picture']);
-        blobStore.delete([pid, picId, 'thumbnail']);
+        const [picture, thumbnail] = await Promise.all([
+          request<PictureBlobRecord | undefined>(blobStore.get([pid, picId, 'picture'])),
+          request<PictureBlobRecord | undefined>(blobStore.get([pid, picId, 'thumbnail'])),
+        ]);
+        metaStore.put({
+          profileId: pid,
+          id: picId,
+          place: 'deleted',
+          updatedAt: record.updatedAt,
+          deletedAt: now(),
+          size: (picture?.bytes.length ?? 0) + (thumbnail?.bytes.length ?? 0),
+        } satisfies PictureMetaRecord);
         await done(tx);
+        await pruneDeleted(pid);
       },
     },
 

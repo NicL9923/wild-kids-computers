@@ -74,7 +74,7 @@ export function requireCopyId(sourceId: string, destinationId: unknown): string 
 }
 
 export function requirePicturePlace(value: unknown): PicturePlace {
-  if (!isPicturePlace(value)) throw new BridgeError('invalid-argument', 'place must be gallery or trash.');
+  if (!isPicturePlace(value)) throw new BridgeError('invalid-argument', 'place must be gallery, trash, or deleted.');
   return value;
 }
 

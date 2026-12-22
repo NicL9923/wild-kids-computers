@@ -79,18 +79,22 @@ export function profileDocumentPrefix(profileId: string): string {
   return `profile/${requireId(profileId)}/`;
 }
 
-export const PICTURE_PLACES = ['gallery', 'trash'] as const;
+/**
+ * `trash` holds a child's deletions while Undo is offered. `deleted` is "recently deleted", where
+ * purged and replaced pictures wait for an adult, as retention.ts says.
+ */
+export const PICTURE_PLACES = ['gallery', 'trash', 'deleted'] as const;
 export type PicturePlace = (typeof PICTURE_PLACES)[number];
 
 export function isPicturePlace(value: unknown): value is PicturePlace {
-  return value === 'gallery' || value === 'trash';
+  return (PICTURE_PLACES as readonly unknown[]).includes(value);
 }
 
-/** Path segments of a profile's gallery or trash directory. */
+/** Path segments of a profile's gallery, trash, or recently deleted directory. */
 export function pictureDirSegments(profileId: string, place: PicturePlace): string[] {
   if (!isPicturePlace(place)) throw new TypeError(`Not a picture place: ${JSON.stringify(place)}`);
   const gallery = [...profileDirSegments(profileId), 'pictures'];
-  return place === 'gallery' ? gallery : [...gallery, 'trash'];
+  return place === 'gallery' ? gallery : [...gallery, place];
 }
 
 /** The file a document is set aside to. The stamp has no characters Windows forbids. */

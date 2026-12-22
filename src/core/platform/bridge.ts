@@ -47,18 +47,25 @@ export interface PictureSummary {
   deletionId?: string;
   /** Milliseconds since the epoch of the last save. */
   updatedAt: number;
+  /** When it left the trash or was replaced. Only recently deleted pictures have it. */
+  deletedAt?: number;
 }
 
-/** Canonical gallery/trash listing order: newest first, breaking ties by id ascending. */
+/**
+ * Canonical listing order: newest first, breaking ties by id ascending. Recently deleted pictures
+ * go by when they were deleted, the others by when they were saved.
+ */
 export function comparePictureSummaries(a: PictureSummary, b: PictureSummary): number {
-  return b.updatedAt - a.updatedAt || a.id.localeCompare(b.id);
+  return (b.deletedAt ?? b.updatedAt) - (a.deletedAt ?? a.updatedAt) || a.id.localeCompare(b.id);
 }
 
 export interface SavePictureInput {
   /**
    * Saves under this id: overwrites the gallery picture with it, or creates it. A retry of a save
    * whose answer never came is then the same save. Refused with `not-found` while a picture with
-   * this id is in the trash. Omit it to create a new picture under an id the bridge picks.
+   * this id is in the trash or recently deleted. Omit it to create a new picture under an id the
+   * bridge picks. When keepsReplacedVersion says so, the overwritten version moves to recently
+   * deleted under a new id.
    */
   id?: string;
   png: Uint8Array;
@@ -74,21 +81,25 @@ export function isPictureFile(value: unknown): value is PictureFile {
 
 export interface PictureStore {
   save(profileId: string, input: SavePictureInput): Promise<PictureSummary>;
-  /** Pictures in the gallery or in the trash, newest first. An unknown profile has none. */
+  /** The pictures in one place, newest first. An unknown profile has none. */
   list(profileId: string, place: PicturePlace): Promise<PictureSummary[]>;
-  /** Reads a picture from the gallery or the trash. */
+  /** Reads a picture from any place. */
   read(profileId: string, id: string, file: PictureFile): Promise<Uint8Array>;
   /**
    * Copies a gallery picture. Pick a fresh destination per intent and reuse it on retries.
    * An existing destination returns its current summary without overwriting any edits.
-   * A trashed destination stays trashed and fails with not-found. Omit to allocate a new id.
+   * A trashed or deleted destination stays so and fails with not-found. Omit to allocate a new id.
    */
   copy(profileId: string, id: string, destinationId?: string): Promise<PictureSummary>;
   /** Moves a gallery picture to the trash. Restore undoes it. */
   trash(profileId: string, id: string, deletionId?: string): Promise<void>;
-  /** Moves a trashed picture back to the gallery. */
+  /** Moves a trashed or recently deleted picture back to the gallery, with its date. */
   restore(profileId: string, id: string): Promise<PictureSummary>;
-  /** A browser Undo timer may purge only the deletion it offered, including legacy untagged trash. */
+  /**
+   * Moves a trashed picture to recently deleted, where it stays for 30 days, size permitting. No
+   * call here destroys a picture. A browser Undo timer may purge only the deletion it offered,
+   * including legacy untagged trash.
+   */
   purge(profileId: string, id: string, deletionId?: string): Promise<void>;
 }
 

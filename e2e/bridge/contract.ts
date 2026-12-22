@@ -108,7 +108,7 @@ async function savePicture(page: Page, png = PICTURE): Promise<z.infer<typeof pi
   );
 }
 
-async function pictureIds(page: Page, place: 'gallery' | 'trash'): Promise<string[]> {
+async function pictureIds(page: Page, place: 'gallery' | 'trash' | 'deleted'): Promise<string[]> {
   return z
     .array(pictureSummary)
     .parse(unwrap(await call(page, 'pictures.list', 'p1', place)))
@@ -293,13 +293,38 @@ export function defineBridgeContract(target: BridgeTarget): void {
         expect(await call(page, 'pictures.restore', 'p1', saved.id)).toEqual(failure('not-found'));
       });
 
-      test('purge deletes only from the trash', async () => {
+      test('purge takes only from the trash, and the picture stays recently deleted', async () => {
         const saved = await savePicture(page);
         expect(await call(page, 'pictures.purge', 'p1', saved.id)).toEqual(failure('not-found'));
         unwrap(await call(page, 'pictures.trash', 'p1', saved.id));
         unwrap(await call(page, 'pictures.purge', 'p1', saved.id));
         expect(await pictureIds(page, 'trash')).toEqual([]);
-        expect(await call(page, 'pictures.read', 'p1', saved.id, 'picture')).toEqual(failure('not-found'));
+        expect(await pictureIds(page, 'deleted')).toEqual([saved.id]);
+        expect(await call(page, 'pictures.read', 'p1', saved.id, 'picture')).toEqual({ ok: true, value: PICTURE });
+        expect(
+          await call(page, 'pictures.save', 'p1', {
+            id: saved.id,
+            png: bytes(OTHER_PICTURE),
+            thumbnail: bytes(THUMBNAIL),
+          }),
+        ).toEqual(failure('not-found'));
+        expect(unwrap(await call(page, 'pictures.restore', 'p1', saved.id))).toMatchObject({ id: saved.id });
+        expect(await pictureIds(page, 'gallery')).toEqual([saved.id]);
+        expect(await pictureIds(page, 'deleted')).toEqual([]);
+      });
+
+      test('saving over a picture that was opened again keeps the version it replaces', async () => {
+        const saved = await savePicture(page);
+        unwrap(await call(page, 'pictures.read', 'p1', saved.id, 'picture'));
+        unwrap(
+          await call(page, 'pictures.save', 'p1', {
+            id: saved.id,
+            png: bytes(OTHER_PICTURE),
+            thumbnail: bytes(THUMBNAIL),
+          }),
+        );
+        const [kept = ''] = await pictureIds(page, 'deleted');
+        expect(await call(page, 'pictures.read', 'p1', kept, 'picture')).toEqual({ ok: true, value: PICTURE });
       });
 
       test('a missing picture fails every call that needs it', async () => {
