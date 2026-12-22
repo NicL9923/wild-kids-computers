@@ -32,10 +32,15 @@ describe('closing screen', () => {
     await screen.findByRole('heading', { level: 1, name: strings.heading.text });
     expect(harness.router.state.location.pathname).toBe('/closing');
     expect(harness.spoken()).toContain(strings.heading.id);
-    // Only the grown-ups' control: no way back for the child, and nothing that counts.
+    // Replay and the grown-ups' control: no way back for the child, and nothing that counts.
     expect(screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual([
+      shellStrings.replay.text,
       shellStrings.grownUps.text,
     ]);
+    const said = () => harness.spoken().filter((id) => id === strings.heading.id).length;
+    const before = said();
+    fireEvent.click(screen.getByRole('button', { name: shellStrings.replay.text }));
+    await waitFor(() => expect(said()).toBe(before + 1));
 
     act(() => harness.router.history.back());
     await waitFor(() => expect(harness.router.state.location.pathname).toBe('/closing'));

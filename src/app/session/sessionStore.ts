@@ -207,6 +207,11 @@ export interface SessionStore {
    * and `profileNotOpened` names it.
    */
   readonly chooseProfile: (profileId: string | null) => void;
+  /**
+   * Plays at the default volume, for a screen where no child's settings apply, until the returned
+   * release is called. A volume change made meanwhile is not saved to anyone.
+   */
+  readonly holdDefaultVolume: () => () => void;
 
   /** Throws when no profile is active, because there are no settings to save. */
   readonly updateSettings: (update: Update<Settings>) => void;
@@ -459,6 +464,9 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   let testInfo: TestInfo | null = null;
   let saveProblem: SaveProblem | null = null;
   let loadProblems: LoadProblem[] = [];
+  /** Whether the engine plays at a child's saved volume, and how many screens hold the default one. */
+  let childVolume = false;
+  let defaultVolumeHolds = 0;
   let snapshot = buildSnapshot();
 
   function activeProfile(): ActiveProfile | null {
@@ -522,17 +530,44 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
 
   // ---- audio ------------------------------------------------------------------------------
 
-  /** Pushes the active profile's volume to the engine once its settings are loaded. */
+  /**
+   * Pushes the active profile's volume to the engine once its settings are loaded. When the
+   * profile is left, the default volume comes back once, so one child's mute never silences the
+   * next screen, and a mute made there stays.
+   */
   function syncAudio(): void {
-    if (audio === undefined) return;
+    if (audio === undefined || defaultVolumeHolds > 0) return;
     const active = activeProfile();
-    if (active === null || !active.settings.loaded) return;
-    const wanted = volumeOf(active.settings.value);
-    if (!sameVolume(audio.volume, wanted)) audio.setVolume(wanted);
+    if (active === null) {
+      if (childVolume) putVolume(volumeOf(DEFAULT_SETTINGS));
+      childVolume = false;
+      return;
+    }
+    if (!active.settings.loaded) return;
+    childVolume = true;
+    putVolume(volumeOf(active.settings.value));
+  }
+
+  function putVolume(wanted: VolumeSettings): void {
+    if (audio !== undefined && !sameVolume(audio.volume, wanted)) audio.setVolume(wanted);
+  }
+
+  function holdDefaultVolume(): () => void {
+    defaultVolumeHolds += 1;
+    if (defaultVolumeHolds === 1) putVolume(volumeOf(DEFAULT_SETTINGS));
+    let held = true;
+    return () => {
+      if (!held) return;
+      held = false;
+      defaultVolumeHolds -= 1;
+      syncAudio();
+    };
   }
 
   /** Saves a volume or mute change made on the engine, such as the mute control. */
   function onEngineVolume(volume: VolumeSettings): void {
+    // A change made while no child's settings apply belongs to nobody.
+    if (defaultVolumeHolds > 0) return;
     const active = activeProfile();
     if (active === null || !active.settings.loaded) return;
     if (sameVolume(volume, volumeOf(active.settings.value))) return;
@@ -1008,6 +1043,8 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
 
     deleteProfile,
     chooseProfile,
+
+    holdDefaultVolume,
     updateSettings,
 
     progressOf: (activityId) => snapshot.progress.activities[activityId],

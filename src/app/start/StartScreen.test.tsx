@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { strings as activityStrings } from '../../activityShell/strings.ts';
 import { strings as homeStrings } from '../home/strings.ts';
 import { strings as choiceStrings } from '../profile-choice/strings.ts';
 import { strings as profileStrings } from '../profiles/strings.ts';
@@ -46,6 +47,13 @@ function tabOrder(): HTMLElement[] {
   return [...focusable].filter(
     (element) => element.tabIndex >= 0 && !element.hasAttribute('disabled') && element.closest('[inert]') === null,
   );
+}
+
+/** The home map plays at the child's own volume until "change player" leaves it. */
+async function changePlayerFromHome(harness: Awaited<ReturnType<typeof renderShell>>): Promise<void> {
+  await screen.findByRole('navigation', { name: homeStrings.title.text });
+  expect(harness.audio.volume).toMatchObject({ voice: 0.2, muted: true });
+  fireEvent.click(screen.getByRole('button', { name: homeStrings.changePlayer.text }));
 }
 
 describe('start screen', () => {
@@ -137,6 +145,27 @@ describe('start screen', () => {
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`${profileStrings['avatar-owl'].text}.*Ada`) }));
     await screen.findByRole('navigation', { name: homeStrings.title.text });
     expect(harness.store.getSnapshot()).toMatchObject({ activeProfile: OWL, profileNotOpened: null });
+  });
+
+  it.each([
+    ['from the home map', '/home'],
+    ['at start', '/'],
+  ])('asks at the default volume with its own mute, whatever the last child muted, %s', async (_from, path) => {
+    const documents = savedProfiles([FOX, OWL], FOX.id, { muted: true, voiceVolume: 0.2 });
+    const harness = await renderShell(path, { documents });
+    if (path === '/home') await changePlayerFromHome(harness);
+    await screen.findByRole('heading', { level: 1, name: choiceStrings.heading.text });
+    expect(harness.audio.volume).toEqual({ voice: 1, effects: 0.6, muted: false });
+
+    const mute = screen.getByRole('button', { name: activityStrings.soundOff.text });
+    expect(mute.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(mute);
+    expect(mute.getAttribute('aria-pressed')).toBe('true');
+    expect(harness.audio.volume.muted).toBe(true);
+    // Choosing gives the child's own sound back, and the chooser's mute is nobody's setting.
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(profileStrings['avatar-owl'].text) }));
+    await screen.findByRole('navigation', { name: homeStrings.title.text });
+    expect(harness.audio.volume).toMatchObject({ voice: 0.2, muted: true });
   });
 
   it('gets a child from the home map back to the profile choice in one click', async () => {

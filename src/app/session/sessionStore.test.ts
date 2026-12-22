@@ -857,6 +857,32 @@ describe('audio settings', () => {
     expect(saved(fake, documentNames.settings(FOX.id), settingsDocument).muted).toBe(true);
   });
 
+  it('returns to the default volume when the child is left, whatever they muted', async () => {
+    const { store, audio } = await startSession({
+      documents: savedApp([FOX], FOX.id, { voiceVolume: 0.2, muted: true }),
+    });
+    store.chooseProfile(null);
+    expect(audio.volume).toEqual({ voice: 1, effects: 0.6, muted: false });
+  });
+
+  it('holds the default volume for a screen with no child, and saves nothing changed there', async () => {
+    const { store, fake, audio } = await startSession({ documents: savedApp([FOX], FOX.id, { muted: true }) });
+    const release = store.holdDefaultVolume();
+    expect(audio.volume.muted).toBe(false);
+    store.updateApp({ kioskLock: false });
+    audio.setVolume({ voice: 0.3 });
+    await store.flush();
+    expect(audio.volume).toEqual({ voice: 0.3, effects: 0.6, muted: false });
+    expect(saved(fake, documentNames.settings(FOX.id), settingsDocument)).toMatchObject({
+      voiceVolume: 1,
+      muted: true,
+    });
+
+    release();
+    release();
+    expect(audio.volume).toEqual({ voice: 1, effects: 0.6, muted: true });
+  });
+
   it('keeps a mute made with no profile, and replaces it with the profile setting once one is chosen', async () => {
     const { store, audio } = await startSession({ documents: savedApp([FOX], null, { voiceVolume: 0.7 }) });
     expect(audio.volume).toEqual({ voice: 1, effects: 0.6, muted: false });

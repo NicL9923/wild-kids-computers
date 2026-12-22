@@ -292,6 +292,12 @@
     background: var(--wk-color-page);
   }
 
+  .wk-choose-mute {
+    position: fixed;
+    top: var(--wk-space-screen-edge);
+    right: var(--wk-space-screen-edge);
+  }
+
   .wk-choose-head {
     display: flex;
     align-items: center;
@@ -400,6 +406,12 @@
 
   .wk-closing {
     position: relative;
+  }
+
+  .wk-closing-replay {
+    position: fixed;
+    top: var(--wk-space-screen-edge);
+    left: var(--wk-space-screen-edge);
   }
 
   /* ---- Not found ---- */
