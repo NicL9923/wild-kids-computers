@@ -46,10 +46,13 @@ final class HostHandler: NSObject, WKScriptMessageHandlerWithReply {
     }
 
     private func perform(_ request: HostMessage, in webView: WKWebView) async throws -> [String: Any] {
-        if request == .takePinReset {
-            let asked = UserDefaults.standard.bool(forKey: Self.pinResetKey)
-            if asked { UserDefaults.standard.set(false, forKey: Self.pinResetKey) }
-            return ["reset": asked]
+        // The switch is read and turned off separately, so it stays on until the PIN is gone.
+        if request == .pinResetAsked {
+            return ["reset": UserDefaults.standard.bool(forKey: Self.pinResetKey)]
+        }
+        if request == .finishPinReset {
+            UserDefaults.standard.set(false, forKey: Self.pinResetKey)
+            return [:]
         }
 
         guard !busy, let presenter = webView.window?.rootViewController, presenter.presentedViewController == nil
@@ -76,7 +79,7 @@ final class HostHandler: NSObject, WKScriptMessageHandlerWithReply {
             let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
             guard size <= HostMessage.maxTransferBytes else { throw HostRefusal.tooLarge("That file is too large.") }
             return ["data": try Data(contentsOf: url).base64EncodedString()]
-        case .takePinReset:
+        case .pinResetAsked, .finishPinReset:
             return [:]
         }
     }

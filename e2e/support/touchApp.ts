@@ -92,7 +92,7 @@ export async function openTouchApp(
     const messages: unknown[] = [];
     const postMessage = async (message: { type: string }) => {
       messages.push(message);
-      if (message.type === 'takePinReset') return { reset: false };
+      if (message.type === 'pinResetAsked') return { reset: false };
       if (message.type === 'openBackup') return { data: null };
       return { result: message.type === 'printPicture' ? 'printed' : 'saved' };
     };

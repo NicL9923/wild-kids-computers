@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import { BridgeError } from '../core/platform/bridge.ts';
-import { MAX_PICTURE_BYTES } from '../core/platform/limits.ts';
+import { IOS_MAX_EXPORT_PICTURES, IOS_MAX_TRANSFER_BYTES, MAX_PICTURE_BYTES } from '../core/platform/limits.ts';
 import { createIosBridge } from './iosBridge.ts';
 import type { IosHost } from './iosHost.ts';
 
@@ -13,7 +13,8 @@ function setup() {
     printPicture: vi.fn<IosHost['printPicture']>(async () => 'printed'),
     saveBackup: vi.fn<IosHost['saveBackup']>(async () => 'cancelled'),
     openBackup: vi.fn<IosHost['openBackup']>(async () => png(9)),
-    takePinReset: vi.fn<IosHost['takePinReset']>(async () => false),
+    pinResetAsked: vi.fn<IosHost['pinResetAsked']>(async () => false),
+    finishPinReset: vi.fn<IosHost['finishPinReset']>(async () => undefined),
   };
   const bridge = createIosBridge({ host, indexedDB: window.indexedDB, window, appVersion: '9.9.9' });
   return { host, bridge };
@@ -83,6 +84,34 @@ describe('the iOS bridge', () => {
     await expect(bridge.output.exportPicture(bytes, stem)).rejects.toMatchObject({ code });
     await expect(bridge.output.exportPictures([{ png: bytes, fileStem: stem }])).rejects.toMatchObject({ code });
     expect(host.savePictures).not.toHaveBeenCalled();
+  });
+
+  // Sent anyway, the page would hold the whole thing again as base64 before the app refused it,
+  // which can end the page on a small device.
+  it('says a backup or a share is too large before sending the host any of it', async () => {
+    const { bridge, host } = setup();
+    const over = new Uint8Array(IOS_MAX_TRANSFER_BYTES + 1);
+    await expect(bridge.backup.save(over, 'Family')).rejects.toMatchObject({ code: 'too-large' });
+    const large = new Uint8Array(MAX_PICTURE_BYTES);
+    large.set(png(1));
+    const heavy = Array.from({ length: IOS_MAX_TRANSFER_BYTES / MAX_PICTURE_BYTES + 1 }, () => ({
+      png: large,
+      fileStem: 'Painting',
+    }));
+    await expect(bridge.output.exportPictures(heavy)).rejects.toMatchObject({ code: 'too-large' });
+    const many = Array.from({ length: IOS_MAX_EXPORT_PICTURES + 1 }, () => ({ png: png(1), fileStem: 'Painting' }));
+    await expect(bridge.output.exportPictures(many)).rejects.toMatchObject({ code: 'too-large' });
+    expect(host.saveBackup).not.toHaveBeenCalled();
+    expect(host.savePictures).not.toHaveBeenCalled();
+  });
+
+  it('sends a backup and a share that are exactly as large as the app takes', async () => {
+    const { bridge, host } = setup();
+    expect(await bridge.backup.save(new Uint8Array(IOS_MAX_TRANSFER_BYTES), 'Family')).toBe('cancelled');
+    const many = Array.from({ length: IOS_MAX_EXPORT_PICTURES }, () => ({ png: png(1), fileStem: 'Painting' }));
+    expect(await bridge.output.exportPictures(many)).toBe('saved');
+    expect(host.saveBackup).toHaveBeenCalledOnce();
+    expect(host.savePictures).toHaveBeenCalledOnce();
   });
 
   it('refuses a batch with nothing in it', async () => {

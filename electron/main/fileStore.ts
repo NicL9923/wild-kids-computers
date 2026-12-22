@@ -14,6 +14,7 @@ import {
 import { MAX_DOCUMENT_BYTES } from '../../src/core/platform/limits.ts';
 import {
   documentFileSegments,
+  documentIds,
   isSafeId,
   lastGoodFileName,
   newerFileToTakeBack,
@@ -57,7 +58,8 @@ const STAGED_SUFFIX = '.staged';
 const TEMPORARY_SUFFIX = '.tmp';
 
 async function sizeOf(file: string): Promise<number> {
-  return (await fileInfo(file))?.size ?? 0;
+  const info = await fileInfo(file);
+  return info?.isFile() === true ? info.size : 0;
 }
 
 /**
@@ -213,6 +215,11 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
     return unlinked(path.join(pictureDirName(profileId, 'deleted'), `${requireSafeId(id, 'id')}${DELETED_SUFFIX}`));
   }
 
+  /** Removes a plain file. Anything else under the name, such as a link, stays where it is. */
+  async function removeFile(file: string): Promise<void> {
+    if (await isPlainFile(file)) await io.remove(file);
+  }
+
   async function writeDeletionStamp(profileId: string, id: string): Promise<number> {
     const at = now();
     await io.write(await deletionStamp(profileId, id), String(at));
@@ -221,6 +228,9 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
 
   /** A stamp that is missing or unreadable counts from now, so nothing is destroyed early. */
   async function readDeletionStamp(profileId: string, id: string): Promise<number> {
+    const stamp = path.join(pictureDirName(profileId, 'deleted'), `${id}${DELETED_SUFFIX}`);
+    // Nothing is read or written through a link: it stays, and the picture counts from now.
+    if ((await fileInfo(stamp))?.isSymbolicLink() === true) return now();
     try {
       const bytes = await io.read(await deletionStamp(profileId, id), 32, 'deletion date');
       const at = Number(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length).toString('utf8'));
@@ -238,22 +248,20 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
   async function pruneDeleted(profileId: string): Promise<PictureSummary[]> {
     const dir = await unlinked(pictureDirName(profileId, 'deleted'));
     const found: Array<PictureSummary & { deletedAt: number; bytes: number }> = [];
+    const fileOf = (id: string, suffix: string) => path.join(dir, `${id}${suffix}`);
     for (const id of pictureIdsOf(await listOrEmpty(dir))) {
-      const files = await pictureFiles(profileId, 'deleted', id);
-      const picture = await listed(files.picture, id);
+      // A link under a picture's name is not listed, as in the gallery.
+      const picture = await listed(fileOf(id, PICTURE_SUFFIX), id);
       if (picture === null) continue;
       found.push({
         ...picture,
         deletedAt: await readDeletionStamp(profileId, id),
-        bytes: (await sizeOf(files.picture)) + (await sizeOf(files.thumbnail)),
+        bytes: (await sizeOf(fileOf(id, PICTURE_SUFFIX))) + (await sizeOf(fileOf(id, THUMBNAIL_SUFFIX))),
       });
     }
     const expired = new Set(expiredDeletions(found, now(), options.maxDeletedBytes));
     for (const id of expired) {
-      const files = await pictureFiles(profileId, 'deleted', id);
-      await io.remove(files.thumbnail);
-      await io.remove(files.picture);
-      await io.remove(await deletionStamp(profileId, id));
+      for (const suffix of [THUMBNAIL_SUFFIX, PICTURE_SUFFIX, DELETED_SUFFIX]) await removeFile(fileOf(id, suffix));
     }
     return found
       .filter((picture) => !expired.has(picture.id))
@@ -341,26 +349,32 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
     const folders: PictureFolder[] = [];
     for (const place of PICTURE_PLACES) {
       const dir = await unlinked(pictureDirName(profileId, place));
-      const names = new Set(await listOrEmpty(dir));
+      // Recovery changes only plain files. A link another program left stays as it is, so it
+      // never stops the child's other pictures from working.
+      const names = new Set<string>();
+      const others = new Set<string>();
+      for (const name of await listOrEmpty(dir)) {
+        ((await isPlainFile(path.join(dir, name))) ? names : others).add(name);
+      }
       for (const name of names) {
         if (!name.endsWith(TEMPORARY_SUFFIX)) continue;
         await io.remove(path.join(dir, name));
         names.delete(name);
       }
-      folders.push({ place, dir, names, changed: false });
+      folders.push({ place, dir, names, others, changed: false });
     }
     const gallery = folders[0];
     if (gallery !== undefined) await finishStagedSaves(gallery);
-    await reconcileThumbnails(io, unlinked, folders);
+    await reconcileThumbnails(io, folders);
     for (const folder of folders) {
       if (folder.changed) await syncDirectory(folder.dir);
     }
     const deleted = folders.find((folder) => folder.place === 'deleted');
     if (deleted !== undefined) {
-      const pictureIds = pictureIdsOf(deleted.names);
+      const pictureIds = pictureIdsOf([...deleted.names, ...deleted.others]);
       for (const name of deleted.names) {
         if (name.endsWith(DELETED_SUFFIX) && !pictureIds.has(name.slice(0, -DELETED_SUFFIX.length))) {
-          await io.remove(await unlinked(path.join(deleted.dir, name)));
+          await io.remove(path.join(deleted.dir, name));
         }
       }
     }
@@ -368,7 +382,7 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
     recovered.add(profileId);
   }
 
-  async function finishStagedSaves({ dir, names }: PictureFolder): Promise<void> {
+  async function finishStagedSaves({ dir, names, others }: PictureFolder): Promise<void> {
     for (const name of names) {
       if (!name.endsWith(PICTURE_SUFFIX + STAGED_SUFFIX) || name.endsWith(THUMBNAIL_SUFFIX + STAGED_SUFFIX)) continue;
       const id = name.slice(0, -(PICTURE_SUFFIX + STAGED_SUFFIX).length);
@@ -378,11 +392,9 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
       names.delete(stagedThumb);
     }
     for (const name of names) {
-      if (!name.endsWith(THUMBNAIL_SUFFIX + STAGED_SUFFIX)) continue;
-      const file = path.join(dir, name);
       const finalName = name.slice(0, -STAGED_SUFFIX.length);
-      await unlinked(file);
-      await io.rename(file, path.join(dir, finalName));
+      if (!name.endsWith(THUMBNAIL_SUFFIX + STAGED_SUFFIX) || others.has(finalName)) continue;
+      await io.rename(path.join(dir, name), path.join(dir, finalName));
       names.delete(name);
       names.add(finalName);
     }
@@ -477,10 +489,7 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
     async activities(profileId) {
       const dir = inside([...profileDirSegments(requireSafeId(profileId, 'profileId')), 'activity']);
       if ((await fileInfo(await unlinked(dir))) === null) return [];
-      return (await io.list(dir))
-        .filter((name) => name.endsWith('.json') && isSafeId(name.slice(0, -'.json'.length)))
-        .map((name) => name.slice(0, -'.json'.length))
-        .toSorted();
+      return documentIds(await io.list(dir), '.json');
     },
 
     async removeProfile(profileId) {
@@ -608,7 +617,7 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
       return inPictureQueue(profileId, async () => {
         const from = (await holds(profileId, 'trash', id)) ? 'trash' : 'deleted';
         const file = await move(profileId, id, from, 'gallery');
-        if (from === 'deleted') await io.remove(await deletionStamp(profileId, id));
+        if (from === 'deleted') await removeFile(path.join(pictureDirName(profileId, 'deleted'), id + DELETED_SUFFIX));
         return summary(file, id);
       });
     },
@@ -646,7 +655,10 @@ interface CheckedIo {
 interface PictureFolder {
   readonly place: PicturePlace;
   readonly dir: string;
+  /** The plain files. */
   readonly names: Set<string>;
+  /** Everything else there, such as a link or a folder. */
+  readonly others: ReadonlySet<string>;
   changed: boolean;
 }
 
@@ -707,26 +719,21 @@ function pictureIdsOf(names: Iterable<string>): Set<string> {
  * Reconciles thumbnails that have no picture beside them: moves one whose picture lives in another
  * folder, unless that folder already has its own thumbnail, and removes orphans.
  */
-async function reconcileThumbnails(
-  io: CheckedIo,
-  unlinked: (target: string) => Promise<string>,
-  folders: readonly PictureFolder[],
-): Promise<void> {
-  const pictures = new Map(folders.map((folder) => [folder, pictureIdsOf(folder.names)]));
+async function reconcileThumbnails(io: CheckedIo, folders: readonly PictureFolder[]): Promise<void> {
+  const pictures = new Map(folders.map((folder) => [folder, pictureIdsOf([...folder.names, ...folder.others])]));
   for (const folder of folders) {
     for (const name of folder.names) {
       if (!name.endsWith(THUMBNAIL_SUFFIX)) continue;
       const id = name.slice(0, -THUMBNAIL_SUFFIX.length);
       if (!isSafeId(id) || pictures.get(folder)?.has(id) === true) continue;
       const file = path.join(folder.dir, name);
-      await unlinked(file);
-      const owner = folders.find((other) => pictures.get(other)?.has(id) === true && !other.names.has(name));
+      const owner = folders.find(
+        (other) => pictures.get(other)?.has(id) === true && !other.names.has(name) && !other.others.has(name),
+      );
       if (owner === undefined) {
         await io.remove(file);
       } else {
-        const target = path.join(owner.dir, name);
-        await unlinked(target);
-        await io.rename(file, target);
+        await io.rename(file, path.join(owner.dir, name));
         owner.names.add(name);
         owner.changed = true;
       }
@@ -775,6 +782,10 @@ async function fileInfo(file: string) {
     if (errorCode(error) === 'ENOENT') return null;
     throw error;
   }
+}
+
+async function isPlainFile(file: string): Promise<boolean> {
+  return (await fileInfo(file))?.isFile() === true;
 }
 
 async function summary(file: string, id: string): Promise<PictureSummary> {

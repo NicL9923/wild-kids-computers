@@ -295,6 +295,7 @@ Facts checked 2026-11-14 against Omarchy v4.5.0, Electron 45.3.2, electron-build
 - **The iPhone is landscape only.** Portrait would need its own layouts.
 - **On phones, controls grow past their band's size to stay 44 points, up to 96 page pixels.** A narrow iPad split reaches about 35 points, because the paint screen no longer fits at a larger floor.
 - **A forgotten PIN is removed with a switch in the Settings app.** An iPad has no `app.json` to delete. A child who can open Settings can use it, which Guided Access prevents.
+- **The switch turns off only after the PIN is gone from disk (agent, 2026-12-22).** The page asks, saves, reads `app.json` back, and only then tells the app to turn it off. A stop in between repeats the reset, which changes nothing.
 - **The message host is the only native door.** It takes five checked messages from the app's main frame. The network block is unchanged.
 
 ### Process

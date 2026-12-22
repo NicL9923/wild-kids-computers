@@ -16,10 +16,13 @@ export interface IosHost {
   /** The bytes of the file the adult picks, or null when they cancel. */
   openBackup(): Promise<Uint8Array | null>;
   /**
-   * Whether an adult turned on "Remove parent PIN" in the Settings app. Answers true once: the
-   * app turns the switch back off as it answers. The desktop's counterpart is deleting app.json.
+   * Whether an adult turned on "Remove parent PIN" in the Settings app. The switch stays on until
+   * finishPinReset, so a reset that did not finish happens again. The desktop's counterpart is
+   * deleting app.json.
    */
-  takePinReset(): Promise<boolean>;
+  pinResetAsked(): Promise<boolean>;
+  /** Turns that switch off. Call it only once the PIN is gone from disk. */
+  finishPinReset(): Promise<void>;
 }
 
 export interface HostFile {
@@ -33,7 +36,8 @@ type HostRequest =
   | { type: 'printPicture'; data: string }
   | { type: 'saveBackup'; name: string; data: string }
   | { type: 'openBackup' }
-  | { type: 'takePinReset' };
+  | { type: 'pinResetAsked' }
+  | { type: 'finishPinReset' };
 
 interface MessageHandler {
   postMessage(message: HostRequest): Promise<unknown>;
@@ -90,10 +94,13 @@ export function findIosHost(page: Window): IosHost | null {
       ),
     printPicture: (png) => outcome({ type: 'printPicture', data: png.toBase64() }, 'printed'),
     saveBackup: (name, bytes) => outcome({ type: 'saveBackup', name, data: bytes.toBase64() }, 'saved'),
-    async takePinReset() {
-      const reset = field(await send({ type: 'takePinReset' }), 'reset');
+    async pinResetAsked() {
+      const reset = field(await send({ type: 'pinResetAsked' }), 'reset');
       if (typeof reset !== 'boolean') throw badReply();
       return reset;
+    },
+    async finishPinReset() {
+      await send({ type: 'finishPinReset' });
     },
     async openBackup() {
       const data = field(await send({ type: 'openBackup' }), 'data');

@@ -193,6 +193,15 @@ describe.each(STACKS)('PlatformBridge shared contract (%s)', (_name, open) => {
     expect(await rejection(documents.removeProfile('../p1'))).toMatchObject({ code: 'invalid-argument' });
   });
 
+  it('names an activity whose document is gone while its last good copy remains', async () => {
+    const { documents } = harness.bridge;
+    await documents.write('profile/p1/activity/maze', '{"version":1,"state":1}');
+    await documents.write('profile/p1/activity/typing-course', '{"version":1,"state":2}');
+    await documents.setAside('profile/p1/activity/maze');
+    expect(await documents.read('profile/p1/activity/maze')).toBeNull();
+    expect(await documents.activities('p1')).toEqual(['maze', 'typing-course']);
+  });
+
   it('enforces strict picture save validation, caps, and buffer isolation', async () => {
     const { pictures } = harness.bridge;
     expect(await rejection(callRaw(pictures, 'save', 'p1', null))).toMatchObject({ code: 'invalid-argument' });

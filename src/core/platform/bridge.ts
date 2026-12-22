@@ -61,7 +61,7 @@ export interface DocumentStore {
    * read returns null. Returns false when there was no document to move. The last good copy stays.
    */
   setAside(name: DocumentName, newerVersion?: number): Promise<boolean>;
-  /** The ids of the activities that have a saved document for a profile. */
+  /** The ids of the activities that have a saved document, or a last good copy of one, for a profile. */
   activities(profileId: string): Promise<string[]>;
   /** Deletes every document and picture of a profile. Missing data is not an error. */
   removeProfile(profileId: string): Promise<void>;

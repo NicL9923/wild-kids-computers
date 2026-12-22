@@ -1,3 +1,7 @@
+import type { DocumentStore } from '../core/platform/bridge.ts';
+import { documentNames } from '../core/platform/names.ts';
+import { parseDocument } from '../core/storage/document.ts';
+import { appDocument } from '../core/storage/schemas.ts';
 import { playThroughSilentSwitch } from './audioSession.ts';
 import type { DeviceTraitsStore } from './deviceTraits.ts';
 import { findIosHost } from './iosHost.ts';
@@ -13,6 +17,14 @@ interface PlatformSession {
 /** What startup needs of the unsaved work screens hold, such as a picture. */
 interface UnsavedWork {
   finish(): Promise<boolean>;
+}
+
+/** Whether the saved app document, as it is on disk now, holds no parent PIN. */
+async function pinRemoved(documents: Pick<DocumentStore, 'read'>): Promise<boolean> {
+  const text = await documents.read(documentNames.app);
+  if (text === null) return true;
+  const saved = parseDocument(text, appDocument);
+  return saved.ok && saved.value.parentPin === null;
 }
 
 /**
@@ -32,6 +44,7 @@ export function startPlatform(
   traits: DeviceTraitsStore,
   session: PlatformSession,
   work: UnsavedWork,
+  documents: Pick<DocumentStore, 'read'>,
 ): () => void {
   const { document } = page;
   playThroughSilentSwitch(page.navigator);
@@ -49,7 +62,11 @@ export function startPlatform(
   const host = findIosHost(page);
   const resetPinIfAsked = async () => {
     try {
-      if (await host?.takePinReset()) session.updateApp({ parentPin: null });
+      if (host === null || !(await host.pinResetAsked())) return;
+      session.updateApp({ parentPin: null });
+      // A flush also ends when a write failed, so the disk says whether the PIN is gone.
+      await session.flush();
+      if (await pinRemoved(documents)) await host.finishPinReset();
     } catch {
       // The switch stays on in Settings, so the next start asks again.
     }

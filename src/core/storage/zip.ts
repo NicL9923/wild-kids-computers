@@ -22,6 +22,14 @@ const END_SIZE = 22;
 /** ZIP format 2.0, the lowest every tool reads. */
 const ZIP_VERSION = 20;
 
+/** What a ZIP takes besides its entries. */
+export const ZIP_END_BYTES = END_SIZE;
+
+/** What one entry takes in a ZIP, with its two headers and both copies of its ASCII name. */
+export function zipEntryBytes(nameLength: number, byteLength: number): number {
+  return LOCAL_SIZE + CENTRAL_SIZE + 2 * nameLength + byteLength;
+}
+
 const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, index) => {
   let value = index;
   for (let bit = 0; bit < 8; bit += 1) value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
@@ -52,10 +60,7 @@ export function writeZip(entries: readonly ZipEntry[], time: number): Uint8Array
   if (entries.length > MAX_ZIP_ENTRIES) throw new RangeError(`A ZIP holds at most ${MAX_ZIP_ENTRIES} entries.`);
   const encoder = new TextEncoder();
   const named = entries.map((entry) => ({ name: encoder.encode(entry.name), bytes: entry.bytes }));
-  const total = named.reduce(
-    (sum, entry) => sum + LOCAL_SIZE + CENTRAL_SIZE + 2 * entry.name.length + entry.bytes.length,
-    END_SIZE,
-  );
+  const total = named.reduce((sum, entry) => sum + zipEntryBytes(entry.name.length, entry.bytes.length), END_SIZE);
   const zip = new Uint8Array(total);
   const view = new DataView(zip.buffer);
   const u16 = (at: number, value: number) => view.setUint16(at, value, true);

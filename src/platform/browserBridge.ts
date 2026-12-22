@@ -9,8 +9,8 @@ import {
   type WindowState,
 } from '../core/platform/bridge.ts';
 import {
+  documentIds,
   isPicturePlace,
-  isSafeId,
   lastGoodFileName,
   newerFileToTakeBack,
   numberedFileName,
@@ -531,12 +531,9 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
         const prefix = `${profileDocumentPrefix(requireSafeId(profileId, 'profileId'))}activity/`;
         const tx = await transaction([DOCUMENTS], 'readonly');
         const keys = await request(tx.objectStore(DOCUMENTS).getAllKeys(IDBKeyRange.bound(prefix, `${prefix}\uFFFF`)));
-        // The last good copies and set-aside files share the prefix. Their names hold a dot.
-        return keys
-          .flatMap((key) =>
-            typeof key === 'string' && isSafeId(key.slice(prefix.length)) ? [key.slice(prefix.length)] : [],
-          )
-          .toSorted();
+        // Set-aside records share the prefix. documentIds leaves their names out.
+        const names = keys.flatMap((key) => (typeof key === 'string' ? [key.slice(prefix.length)] : []));
+        return documentIds(names, '');
       },
 
       async removeProfile(profileId) {

@@ -44,7 +44,7 @@ if (clock !== undefined) exposeTestClock(clock);
 
 const session = createSessionStore({ bridge, audio, clock });
 void session.start();
-startPlatform(window, deviceTraitsStore(), session, quitWork);
+startPlatform(window, deviceTraitsStore(), session, quitWork, bridge.documents);
 
 reportFirstScreen(container);
 createRoot(container).render(

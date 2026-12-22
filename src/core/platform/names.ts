@@ -119,6 +119,20 @@ export function lastGoodFileName(fileName: string): string {
 }
 
 /**
+ * The ids that have a document or its last good copy, sorted, given the names in one place and
+ * what follows the id in a document's name. A copy alone still counts: a read brings it back.
+ */
+export function documentIds(names: readonly string[], suffix: string): string[] {
+  const ids = names.flatMap((name) => {
+    const document = name.endsWith(lastGoodFileName('')) ? name.slice(0, -lastGoodFileName('').length) : name;
+    if (!document.endsWith(suffix)) return [];
+    const id = document.slice(0, document.length - suffix.length);
+    return isSafeId(id) ? [id] : [];
+  });
+  return [...new Set(ids)].toSorted();
+}
+
+/**
  * Among the names beside a document, the set-aside file a version that reads up to `upTo` takes
  * back: the highest version it can read, then the latest. Null when there is none.
  */
