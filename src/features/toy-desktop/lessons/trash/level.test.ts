@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Band } from '../../../../core/bands.ts';
 import { withDefaults } from '../../desktop/parts.ts';
-import type { DesktopAction } from '../../model/desktop.ts';
+import { createToyClipboard } from '../../../../app/inputGuards.ts';
+import { reduce, type DesktopAction } from '../../model/desktop.ts';
 import { HOME_ID, listFolder, TRASH_ID } from '../../model/fileSystem.ts';
 import { LESSON_DESKTOP_SIZE } from '../harness/lesson.ts';
 import { playSteps } from '../harness/playSteps.ts';
@@ -82,6 +83,8 @@ describe.each(['band-6-8', 'band-9-12'] as const)('trash for %s', (band) => {
   });
 });
 
+const env = () => ({ clipboard: createToyClipboard() });
+
 describe('trash difficulty', () => {
   // The design: [pictures to choose from, in a Pictures folder, notes and tunes already in the trash].
   it.each([
@@ -127,13 +130,17 @@ describe('trash steps', () => {
     expect(steps.slice(1).map((step) => step.instruction)).toEqual([strings.openTrash, strings.restore]);
   });
 
-  it('counts another picture in the trash as a try, then points at the right one', () => {
+  it('counts another picture in the trash as a try, then points at what hides the right one', () => {
     const played = playSteps(level.desktop, steps, [
       explorer({ type: 'move', nodeId: other.id, toId: TRASH_ID }),
       () => ({ type: 'open-file', fileId: level.fileId }),
     ]);
     expect(played).toMatchObject({ done: 0, wrong: 2 });
-    expect(played.hints).toEqual([{ kind: 'key', key: `move:${level.fileId}` }]);
+    // The opened picture lies over the explorer, and without a task strip it has to be closed.
+    const opened = played.state.windows.at(-1)?.id ?? '';
+    expect(played.hints).toEqual([{ kind: 'window-control', windowId: opened, control: 'close' }]);
+    const closed = reduce(played.state, { type: 'close-window', windowId: opened }, env()).state;
+    expect(steps[0]?.hint?.(closed)).toEqual({ kind: 'key', key: `move:${level.fileId}` });
   });
 
   it('counts restoring something else as a try, and points at the picture, then at Restore', () => {
@@ -190,6 +197,7 @@ describe('trash layout', () => {
       resize: false,
       openMaximized: false,
       systemSound: false,
+      toyKeys: false,
       hiddenCommands: ['empty-trash'],
     });
   });

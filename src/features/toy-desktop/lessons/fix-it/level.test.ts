@@ -144,6 +144,7 @@ describe('fix it difficulty', () => {
       icons: [],
       menuBar: false,
       taskStrip: true,
+      toyKeys: false,
       launcher: [],
       windowControls: [],
       move: true,

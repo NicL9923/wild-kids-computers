@@ -174,7 +174,7 @@ export function FileExplorerApp({ windowId, app }: { readonly windowId: string; 
                     {inTrash && selected && <ControlGlyph glyph='check' className='td-item-check' />}
                   </button>
                 ) : (
-                  <div className='td-item-open' data-renaming>
+                  <div className='td-item-open' data-renaming data-highlight-key='rename'>
                     <Emoji id={nodePicture(node)} decorative className='td-item-picture' />
                     <ToyTextField
                       windowId={windowId}

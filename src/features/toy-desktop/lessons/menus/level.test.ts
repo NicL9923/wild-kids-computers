@@ -204,6 +204,7 @@ describe('menus cases', () => {
       resize: false,
       openMaximized: false,
       systemSound: false,
+      toyKeys: false,
     });
   });
 

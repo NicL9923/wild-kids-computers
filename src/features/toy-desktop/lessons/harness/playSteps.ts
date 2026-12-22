@@ -8,7 +8,7 @@ import { reduce, type DesktopAction, type DesktopEnv } from '../../model/desktop
 import type { DesktopState } from '../../model/state.ts';
 import type { HighlightTarget } from '../../desktop/parts.ts';
 import type { LessonStep } from './lesson.ts';
-import { startSteps, stepAfter } from './stepWalk.ts';
+import { putsBack, startSteps, stepAfter } from './stepWalk.ts';
 
 export interface StepsPlayed {
   /** The desktop after the last action. */
@@ -47,8 +47,8 @@ export function playSteps(
     }
     const result = stepAfter(steps, progress, transition, action, env.clipboard);
     progress = result.progress;
+    if (putsBack(result)) state = progress.start;
     if (result.kind === 'restore') {
-      state = progress.start;
       restored += 1;
     } else if (result.kind === 'wrong') {
       wrong += 1;

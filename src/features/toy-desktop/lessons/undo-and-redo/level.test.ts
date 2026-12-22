@@ -173,8 +173,8 @@ describe('undo and redo steps', () => {
       strings.undoDotNextCtrl,
       strings.redoCtrl,
     ]);
-    // With shortcuts there is no menu to point at once the right window is in front.
-    expect(undoRedoSteps(level, 'windows')[0]?.hint?.(level.desktop)).toBeNull();
+    // With shortcuts there is no menu, so the hint draws the keys.
+    expect(undoRedoSteps(level, 'windows')[0]?.hint?.(level.desktop)).toEqual({ kind: 'shortcut', command: 'undo' });
   });
 
   it.each([
@@ -214,6 +214,7 @@ describe('undo and redo layout', () => {
       resize: false,
       openMaximized: false,
       systemSound: false,
+      toyKeys: false,
       hiddenCommands: ['clear', 'close'],
     });
   });

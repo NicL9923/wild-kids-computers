@@ -1485,3 +1485,40 @@ button.td-resize[data-carry-item] {
     outline-offset: calc(var(--wk-focus-width) * -2.5 - 3px * var(--wk-motion-scale));
   }
 }
+
+/* Keys on the screen for the shortcut lessons. */
+.td-toy-keys {
+  position: relative;
+  z-index: 40;
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--td-gap);
+  margin: 0;
+  padding: var(--td-gap);
+  border: 0;
+  border-top: var(--wk-border-width) solid var(--wk-color-divider);
+  background: var(--td-chrome);
+}
+
+.td-toy-key {
+  min-width: var(--wk-target-min);
+  min-height: var(--wk-target-min);
+  padding: 0 var(--td-gap);
+  border: var(--wk-border-width) solid var(--wk-color-divider);
+  border-bottom-width: calc(var(--wk-border-width) * 2);
+  border-radius: var(--td-radius);
+  background: var(--wk-color-surface);
+  font: inherit;
+  touch-action: manipulation;
+}
+
+.td-toy-key-wide {
+  min-width: calc(var(--wk-target-min) * 2);
+}
+
+.td-toy-key[aria-pressed='true'] {
+  background: var(--wk-color-primary);
+  color: var(--wk-color-on-primary);
+}

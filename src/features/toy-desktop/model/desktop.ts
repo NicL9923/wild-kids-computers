@@ -709,7 +709,7 @@ function explorerAction(state: DesktopState, window: WindowState, action: Explor
       const renamed = renameNode(state.fs, nodeId, field.text);
       if (!renamed.ok) return renamed.problem;
       const next = withApp({ ...state, fs: renamed.fs }, window, { ...explorer, rename: null });
-      if (renamed.from === renamed.node.name) return done(next);
+      if (renamed.from === renamed.node.name) return done(next, { type: 'name-kept', nodeId });
       return done(next, { type: 'node-renamed', nodeId, from: renamed.from, to: renamed.node.name });
     }
     case 'cancel-rename':

@@ -70,6 +70,8 @@ export type DesktopEvent =
   | { type: 'folder-created'; nodeId: string; parentId: string; name: string }
   | { type: 'rename-started'; windowId: string; nodeId: string }
   | { type: 'node-renamed'; nodeId: string; from: string; to: string }
+  /** A rename finished with the name unchanged, such as keeping "New folder". */
+  | { type: 'name-kept'; nodeId: string }
   | { type: 'node-moved'; nodeId: string; fromId: string; toId: string }
   | { type: 'node-trashed'; nodeId: string; fromId: string }
   /** `renamedTo` is set when the old name was taken and the item got the next free one. */

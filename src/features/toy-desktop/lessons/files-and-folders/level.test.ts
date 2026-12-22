@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { reduce } from '../../model/desktop.ts';
+import { createToyClipboard } from '../../../../app/inputGuards.ts';
 import type { Band } from '../../../../core/bands.ts';
 import { withDefaults } from '../../desktop/parts.ts';
 import type { DesktopAction } from '../../model/desktop.ts';
@@ -183,7 +185,7 @@ describe('files and folders steps', () => {
     expect(played).toMatchObject({ done: 0, wrong: 1 });
   });
 
-  it('points at Home when the explorer is somewhere else', () => {
+  it('points at what hides the explorer, then at Home when it is somewhere else', () => {
     const inside = listFolder(level.desktop.fs, otherFolder.id)[0];
     if (inside === undefined) throw new Error('every folder holds a file');
     const played = playSteps(level.desktop, steps, [
@@ -192,7 +194,11 @@ describe('files and folders steps', () => {
       () => ({ type: 'open-file', fileId: level.fileId }),
     ]);
     expect(played).toMatchObject({ done: 0, wrong: 2 });
-    expect(played.hints).toEqual([{ kind: 'key', key: `place:${HOME_ID}` }]);
+    const opened = played.state.windows.at(-1)?.id ?? '';
+    expect(played.hints).toEqual([{ kind: 'window-control', windowId: opened, control: 'close' }]);
+    const env = { clipboard: createToyClipboard() };
+    const closed = reduce(played.state, { type: 'close-window', windowId: opened }, env).state;
+    expect(steps[0]?.hint?.(closed)).toEqual({ kind: 'key', key: `place:${HOME_ID}` });
   });
 
   it('does not count renaming a folder that was already there', () => {
@@ -234,6 +240,7 @@ describe('files and folders layout', () => {
       resize: false,
       openMaximized: false,
       systemSound: false,
+      toyKeys: false,
       hiddenCommands: ['empty-trash'],
     });
   });

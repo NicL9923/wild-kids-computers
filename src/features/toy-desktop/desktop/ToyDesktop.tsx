@@ -23,6 +23,7 @@ import { MenuBar } from './MenuBar.tsx';
 import { withDefaults, type DesktopParts, type HighlightTarget } from './parts.ts';
 import { strings } from './strings.ts';
 import { TaskStrip } from './TaskStrip.tsx';
+import { ToyKeys } from './ToyKeys.tsx';
 import './toyDesktop.css';
 import type { DesktopHandle } from './useDesktop.ts';
 import { usePlatformOs } from './usePlatformOs.ts';
@@ -371,6 +372,7 @@ export function ToyDesktop({ desktop, kit, band, parts: partsIn, highlight = nul
                 ))}
             </div>
           </div>
+          {parts.toyKeys && <ToyKeys />}
           {parts.taskStrip && <TaskStrip />}
           <div
             className='td-dim'

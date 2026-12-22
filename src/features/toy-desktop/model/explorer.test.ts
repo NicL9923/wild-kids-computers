@@ -172,7 +172,7 @@ describe('making and renaming folders', () => {
     expect(explorer(state).rename?.field.text).toBe('toys');
   });
 
-  it('closes the rename without an event when the name stays the same', () => {
+  it('closes the rename and says the name was kept when it stays the same', () => {
     const state = start();
     const { state: next, events } = act(
       state,
@@ -180,7 +180,7 @@ describe('making and renaming folders', () => {
       ex({ type: 'commit-rename' }),
     );
     expect(explorer(next).rename).toBeNull();
-    expect(events.map((event) => event.type)).toEqual(['rename-started']);
+    expect(events.map((event) => event.type)).toEqual(['rename-started', 'name-kept']);
   });
 
   it('renames the selected item from the menu and cancels without changes', () => {

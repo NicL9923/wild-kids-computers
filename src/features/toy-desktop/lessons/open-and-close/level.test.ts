@@ -106,6 +106,7 @@ describe('open and close parts', () => {
       resize: false,
       openMaximized: true,
       systemSound: false,
+      toyKeys: false,
       hiddenCommands: [],
     });
     expect(level.desktop.settings.iconSize).toBe('large');
@@ -123,6 +124,7 @@ describe('open and close parts', () => {
       resize: false,
       openMaximized: false,
       systemSound: false,
+      toyKeys: false,
       hiddenCommands: [],
     });
     expect(level.desktop.settings.iconSize).toBe('medium');

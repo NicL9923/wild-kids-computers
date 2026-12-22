@@ -227,6 +227,7 @@ describe('save and open layout', () => {
       resize: false,
       openMaximized: false,
       systemSound: false,
+      toyKeys: false,
       hiddenCommands: [],
     });
   });

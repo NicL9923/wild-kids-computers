@@ -1,8 +1,10 @@
 import type { OsFamily } from '../../../../core/platform/bridge.ts';
 import type { SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import type { HighlightTarget } from '../../desktop/parts.ts';
-import { hasEvent, isWindowFocused } from '../../model/goals.ts';
-import type { DesktopState } from '../../model/state.ts';
+import { hasDialog } from '../../model/desktop.ts';
+import { hasEvent } from '../../model/goals.ts';
+import { findWindow, type DesktopState } from '../../model/state.ts';
+import { bringForward } from '../harness/hints.ts';
 import type { LessonStep } from '../harness/lesson.ts';
 import type { Route, UndoRedoLevel } from './level.ts';
 import { strings } from './strings.ts';
@@ -38,19 +40,36 @@ const elsewhere =
     hasEvent(events, 'undone', (event) => event.windowId !== windowId) ||
     hasEvent(events, 'redone', (event) => event.windowId !== windowId);
 
+// A new change empties Redo, and New empties Undo. With nothing to take back or bring back,
+// the step starts over with its change there again.
+const canStill = (state: DesktopState, windowId: string, history: 'undo' | 'redo'): boolean => {
+  const app = findWindow(state, windowId)?.app;
+  if (app?.kind === 'notepad') return app.editor[history].length > 0;
+  return app?.kind === 'music-box' && app[history].length > 0;
+};
+
+/** True when this window took the change back or brought it back, not a name box in its dialog. */
+const tookEffect = (
+  state: DesktopState,
+  events: Parameters<LessonStep['done']>[1],
+  type: 'undone' | 'redone',
+  windowId: string,
+) => {
+  const app = findWindow(state, windowId)?.app;
+  return app !== undefined && !hasDialog(app) && hasEvent(events, type, (event) => event.windowId === windowId);
+};
+
 /**
  * Undo then redo in each app of the round, in order. Each step is done by the event from the
  * right window, whether the child used the menu or the keys.
  */
-export function undoRedoSteps({ apps, route, windows }: UndoRedoLevel, os: OsFamily): LessonStep[] {
+export function undoRedoSteps({ apps, route, windows, parts }: UndoRedoLevel, os: OsFamily): LessonStep[] {
   const say = (which: Say) => undoRedoSay(which, route, os);
   const pointIn =
-    (windowId: string) =>
-    (state: DesktopState): HighlightTarget | null => {
-      if (!isWindowFocused(state, windowId)) return { kind: 'title-bar', windowId };
-      return route === 'menu' ? { kind: 'menu', menu: 'edit' } : null;
-    };
-
+    (windowId: string, command: 'undo' | 'redo') =>
+    (state: DesktopState): HighlightTarget =>
+      bringForward(state, parts, windowId) ??
+      (route === 'menu' ? { kind: 'menu', menu: 'edit' } : { kind: 'shortcut', command });
   return apps.flatMap((app, index): LessonStep[] => {
     const windowId = windows[app];
     if (windowId === undefined) throw new Error(`undo-and-redo: no window for ${app}`);
@@ -58,15 +77,17 @@ export function undoRedoSteps({ apps, route, windows }: UndoRedoLevel, os: OsFam
     return [
       {
         instruction: say(undo),
-        done: (_state, events) => hasEvent(events, 'undone', (event) => event.windowId === windowId),
+        done: (state, events) => tookEffect(state, events, 'undone', windowId),
         wrong: elsewhere(windowId),
-        hint: pointIn(windowId),
+        possible: (state) => canStill(state, windowId, 'undo'),
+        hint: pointIn(windowId, 'undo'),
       },
       {
         instruction: say('redo'),
-        done: (_state, events) => hasEvent(events, 'redone', (event) => event.windowId === windowId),
+        done: (state, events) => tookEffect(state, events, 'redone', windowId),
         wrong: elsewhere(windowId),
-        hint: pointIn(windowId),
+        possible: (state) => canStill(state, windowId, 'redo'),
+        hint: pointIn(windowId, 'redo'),
       },
     ];
   });

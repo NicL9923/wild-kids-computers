@@ -64,6 +64,7 @@ function parts(route: Route): DesktopParts {
     move: false,
     resize: false,
     systemSound: false,
+    toyKeys: route === 'keys',
     // Clear would wipe the tune in one go, which is not the change this round undoes.
     hiddenCommands: ['clear'],
   };

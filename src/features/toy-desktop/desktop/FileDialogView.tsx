@@ -125,6 +125,7 @@ export function FileDialogView({ window, layer }: { readonly window: WindowState
           type='button'
           className='wk-button'
           data-dialog-action='cancel'
+          data-highlight-key='dialog:cancel'
           {...sayName(strings.cancel)}
           onClick={() => run({ type: 'cancel' })}
         >
