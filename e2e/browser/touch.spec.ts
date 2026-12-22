@@ -160,6 +160,19 @@ for (const [device, size] of Object.entries(DEVICES)) {
       clean(app);
     });
 
+    test('a grown-up reads the field notes, with the chosen age readable', async ({ context, page }) => {
+      const app = await openTouchApp(context, page, readyChild());
+      await expect(homeMap(page)).toBeVisible();
+      await tap(page.getByRole('button', { name: fieldGuide.title.text }));
+      await tap(page.getByRole('button', { name: fieldGuide.parents.text }));
+      await answerGate(page, await wordGateAnswer(page));
+      const age = page.getByRole('button', { name: profiles['band-band-3-5'].text });
+      await expect(age).toHaveAttribute('aria-pressed', 'true');
+      // As on the first launch, the app locks the page at its fitted size.
+      await expectAccessible(page, { except: ['meta-viewport'] });
+      clean(app);
+    });
+
     test('the parent corner has no desktop-only controls', async ({ context, page }) => {
       const app = await openTouchApp(context, page, readyChild());
       await expect(homeMap(page)).toBeVisible();
