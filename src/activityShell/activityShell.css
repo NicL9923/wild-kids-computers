@@ -7,7 +7,7 @@
 @layer components {
   /* An activity fills the window exactly; nothing scrolls. */
   .wk-activity-screen > .wk-screen {
-    height: 100dvh;
+    height: var(--wk-screen-height);
     min-height: 0;
   }
 
@@ -98,7 +98,7 @@
   /* ---- area and step choices ---- */
 
   .wk-area-screen .wk-screen {
-    min-height: 100dvh;
+    min-height: var(--wk-screen-height);
   }
 
   .wk-area-title {

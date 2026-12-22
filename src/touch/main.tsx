@@ -1,5 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { CaptionLine } from '../app/captions/CaptionLine.tsx';
 import { installInputGuards } from '../app/inputGuards.ts';
 import { ParentGateProvider } from '../app/parent-gate/ParentGate.tsx';
 import { SessionProvider } from '../app/session/SessionProvider.tsx';
@@ -28,6 +29,7 @@ function TouchApp() {
         ) : (
           <Players />
         )}
+        <CaptionLine />
       </ParentGateProvider>
     </ThemeRoot>
   );

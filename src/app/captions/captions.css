@@ -1,0 +1,19 @@
+@layer components {
+  /* Its height is the room every screen leaves for it: --wk-caption-space in tokens.css. */
+  .wk-caption-line {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    box-sizing: border-box;
+    height: var(--wk-caption-space);
+    margin: 0;
+    padding: var(--wk-space-item) var(--wk-space-screen-edge)
+      calc(var(--wk-space-item) + env(safe-area-inset-bottom, 0px));
+    overflow: auto;
+    border-top: var(--wk-border-width) solid var(--wk-color-divider);
+    background: var(--wk-color-surface);
+    line-height: var(--wk-line-height);
+    text-align: center;
+  }
+}

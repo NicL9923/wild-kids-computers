@@ -4,6 +4,7 @@ import {
   findHoverSpeech,
   findJsxAttributeLiterals,
   findRouteLiterals,
+  findViewportHeights,
   importSpecifiers,
   isRouteOwner,
   readSourceTree,
@@ -189,6 +190,22 @@ describe('findHoverSpeech', () => {
   });
 });
 
+const viewportHeights = (path: string, text: string) => findViewportHeights([{ path, text }]).length;
+
+describe('findViewportHeights', () => {
+  it.each(['100dvh', '100vh', '100svh', 'calc(100lvh - 4px)'])('flags a height of %s', (height) => {
+    expect(viewportHeights('src/features/x/x.css', `.x { height: ${height}; }`)).toBe(1);
+  });
+
+  it('allows the screen height token, other viewport units, comments, and the file that defines it', () => {
+    expect(viewportHeights('src/features/x/x.css', '.x { height: var(--wk-screen-height); max-width: 100vw; }')).toBe(
+      0,
+    );
+    expect(viewportHeights('src/features/x/x.css', '/* not 100dvh */ .x { max-height: 90vh; }')).toBe(0);
+    expect(viewportHeights('src/styles/tokens.css', ':root { --wk-screen-height: calc(100dvh - 0px); }')).toBe(0);
+  });
+});
+
 describe('the source tree', () => {
   const files = readSourceTree(process.cwd(), 'src');
 
@@ -198,6 +215,12 @@ describe('the source tree', () => {
 
   it('names what is hovered without cutting off other speech', () => {
     expect(findHoverSpeech(files)).toEqual([]);
+  });
+
+  it('sizes screens so they leave room for captions', () => {
+    const styles = readSourceTree(process.cwd(), 'src', /\.css$/);
+    expect(styles.length).toBeGreaterThan(0);
+    expect(findViewportHeights(styles)).toEqual([]);
   });
 
   it('has no user-facing JSX attribute literals', () => {

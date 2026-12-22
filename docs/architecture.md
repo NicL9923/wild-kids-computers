@@ -225,14 +225,14 @@ Rules:
 
 Documents:
 
-| Document                              | Contents                                                                                                                    |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `app`                                 | Schema version, first-launch state, kiosk lock, parent PIN hash and salt, last active profile                               |
-| `profiles`                            | List of profiles: id, avatar, color, band, optional name                                                                    |
-| `profile/<id>/settings`               | Voice volume, effects volume, mute, text size, letter spacing, reduced motion, session length, export and print gate        |
-| `profile/<id>/progress`               | Per activity: difficulty, recent outcomes, days practiced                                                                   |
-| `profile/<id>/play`                   | Today's active play and granted time, for the session length                                                                |
-| `profile/<id>/activity/<activity-id>` | State that one activity owns, such as the furthest typing lesson. The activity definition supplies the schema and defaults. |
+| Document                              | Contents                                                                                                                       |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `app`                                 | Schema version, first-launch state, kiosk lock, parent PIN hash and salt, last active profile                                  |
+| `profiles`                            | List of profiles: id, avatar, color, band, optional name                                                                       |
+| `profile/<id>/settings`               | Voice volume, effects volume, mute, text size, letter spacing, reduced motion, session length, captions, export and print gate |
+| `profile/<id>/progress`               | Per activity: difficulty, recent outcomes, days practiced                                                                      |
+| `profile/<id>/play`                   | Today's active play and granted time, for the session length                                                                   |
+| `profile/<id>/activity/<activity-id>` | State that one activity owns, such as the furthest typing lesson. The activity definition supplies the schema and defaults.    |
 
 Screens read and write these documents through the session in `src/app/session/`, never through the bridge. Its [README](../src/app/session/README.md) lists the hooks and what they guarantee: writes to one document land in order, a read never brings back an older value, and a failed write becomes a state a screen can show.
 
@@ -294,7 +294,7 @@ The seed for a round comes from `roundSeed(sessionSeed, roundIndex)` in core. Te
 ### What the kit supplies
 
 - **Instruction player.** Speaks the main instruction when a round starts and shows a replay control that is always visible. Bands above `band-3-5` also show the text. An activity whose instruction changes within a round calls `kit.setInstruction(handleOrSequence)` directly in its mount effect or handler, and the shell preserves it without overwriting it with the default instruction. Pass `{ shown }` when the instruction line must show less than the voice says, such as a sound the child is asked to match to its letter. The `kit` handle stays referentially stable across `state`, `reducedMotion`, and `pictures` updates during a round so active checkpoint holds and effects are never disrupted.
-- **Speech.** `kit.speak(handle)` and `kit.speakSequence([...])` play clips through the scope, so leaving cancels them. Hover and focus names use `kit.speakLabel`, which never cuts off an instruction or feedback. `kit.hint(say?)` counts a hint. `kit.play(name)` and `kit.startSound(name)` play effects.
+- **Speech.** `kit.speak(handle)` and `kit.speakSequence([...])` play clips through the scope, so leaving cancels them. Hover and focus names use `kit.speakLabel`, which never cuts off an instruction or feedback. `kit.hint(say?)` counts a hint. `kit.play(name)` and `kit.startSound(name)` play effects. With the child's captions on, `src/app/captions/` shows the words of what is spoken, so screens size themselves with `--wk-screen-height`, never `100dvh`.
 - **Feedback.** `kit.feedback.correct({ at, say, silent })` gives a soft chime and a check mark. `kit.feedback.wrong(...)` gives a low nudge and an open ring in a quiet color, and counts a mistake. No character shows disappointment. A wrong action never ends the round.
 - **Difficulty adjustment.** `src/core/activityKit/difficulty.ts` is a pure model. It raises the level by one after two clean rounds in a row at the current level, and lowers it by one right after a round with three or more mistakes and hints together, within the range for the band. Each saved round records the level it was played at. A test's difficulty is clamped into the band's range.
 - **Exit control.** A fixed place on every activity screen. It returns to the area screen.

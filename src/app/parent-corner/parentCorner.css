@@ -10,7 +10,7 @@
     --wk-text-small: max(var(--wk-adult-text-min), calc(var(--wk-font-small) * var(--wk-text-scale)));
 
     box-sizing: border-box;
-    min-height: 100dvh;
+    min-height: var(--wk-screen-height);
     padding: var(--wk-space-screen-edge);
     background: var(--wk-color-page);
   }

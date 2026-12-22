@@ -304,9 +304,24 @@ export function findRouteLiterals(files: readonly SourceFile[]): Finding[] {
   return findings;
 }
 
-export function readSourceTree(root: string, dir: string): SourceFile[] {
+/**
+ * Full-screen heights that ignore the caption strip. A screen sized to the window would sit under
+ * the captions, so stylesheets use --wk-screen-height, which tokens.css alone works out.
+ */
+export function findViewportHeights(files: readonly SourceFile[]): Finding[] {
+  return files
+    .filter((file) => !file.path.endsWith('src/styles/tokens.css'))
+    .flatMap((file) =>
+      [...withoutComments(file.text).matchAll(/\b100[dsl]?vh\b/g)].map((match) => ({
+        path: file.path,
+        detail: `${match[0]} goes under the captions: use var(--wk-screen-height)`,
+      })),
+    );
+}
+
+export function readSourceTree(root: string, dir: string, extension = /\.(ts|tsx)$/): SourceFile[] {
   return readdirSync(path.join(root, dir), { recursive: true, encoding: 'utf8' })
-    .filter((file) => /\.(ts|tsx)$/.test(file))
+    .filter((file) => extension.test(file))
     .map((file) => {
       const relative = path.posix.join(dir, file.split(path.sep).join('/'));
       return { path: relative, text: readFileSync(path.join(root, relative), 'utf8') };

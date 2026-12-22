@@ -6,7 +6,7 @@
 
 @layer components {
   .wk-paint-screen .wk-screen {
-    height: 100dvh;
+    height: var(--wk-screen-height);
     min-height: 0;
   }
 

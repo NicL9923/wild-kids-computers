@@ -355,7 +355,7 @@
   .wk-screen {
     display: grid;
     grid-template-rows: auto 1fr;
-    min-height: 100dvh;
+    min-height: var(--wk-screen-height);
     background: var(--wk-color-page);
   }
 
@@ -392,7 +392,7 @@
 
   .wk-calm-panel {
     box-sizing: border-box;
-    height: 100dvh;
+    height: var(--wk-screen-height);
     padding: var(--wk-space-section) var(--wk-space-screen-edge);
     background: var(--wk-color-page);
   }
@@ -436,7 +436,7 @@
   .wk-dialog-scrim {
     position: fixed;
     z-index: var(--wk-z-scrim);
-    inset: 0;
+    inset: 0 0 var(--wk-caption-space);
     background: var(--wk-color-scrim);
   }
 
@@ -445,14 +445,14 @@
 
     position: fixed;
     z-index: var(--wk-z-dialog);
-    top: 50%;
+    top: calc(var(--wk-screen-height) / 2);
     left: 50%;
     display: flex;
     flex-direction: column;
     gap: var(--wk-space-container);
     box-sizing: border-box;
     width: min(calc(100vw - var(--wk-space-screen-edge) * 2), 640px);
-    max-height: calc(100dvh - var(--wk-space-screen-edge) * 2);
+    max-height: calc(var(--wk-screen-height) - var(--wk-space-screen-edge) * 2);
     overflow: auto;
     padding: var(--wk-space-container);
     border-radius: var(--wk-radius-card);
