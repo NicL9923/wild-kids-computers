@@ -100,8 +100,8 @@ export interface LeadCutOptions {
   /** A 10 ms frame quieter than this, in dBFS, counts as part of a pause. */
   readonly silenceThresholdDb: number;
   /**
-   * A pause at least this long, in ms, is surely the break after the lead-in when it is the first
-   * one in the window. A shorter first pause is taken only when no other pause follows it there.
+   * The break after the lead-in lasts at least this long, in ms. A shorter first pause is a gap
+   * inside the speech, such as the closure of a stop, and means the break is missing.
    */
   readonly minPauseMs: number;
   /**
@@ -119,7 +119,7 @@ export interface LeadCutOptions {
 export const DEFAULT_LEAD_CUT: LeadCutOptions = {
   sampleRate: 24_000,
   silenceThresholdDb: -40,
-  minPauseMs: 120,
+  minPauseMs: 100,
   shortestPauseMs: 30,
   earliestPauseMs: 400,
   latestPauseMs: 1_600,
@@ -192,29 +192,26 @@ function mergeClicks(pauses: readonly Pause[], options: LeadCutOptions): Pause[]
 /**
  * The pause after the lead-in: the earliest pause of at least `shortestPauseMs` that starts
  * inside the window. A later pause is never taken for it, because cutting there would drop the
- * first words. Throws when there is no such pause, and when the cut is ambiguous: the earliest
- * pause is shorter than `minPauseMs` and a longer one follows it in the window, so the longer one
- * could as well be the break. In every clip generated so far the break started 810 to 1300 ms in;
- * a later, shorter gap is the closure of a stop inside the speech, which is no rival.
+ * first words. Throws when there is no such pause, and when it is too short to be the break: the
+ * model sometimes runs the lead-in into the speech, and then the first gap is inside a word. In
+ * clips generated so far the break started 810 to 1300 ms in and, after a stronger lead-in, lasted
+ * 150 ms or more.
  */
 function leadPause(samples: Float32Array, options: LeadCutOptions = DEFAULT_LEAD_CUT): Pause {
-  const inWindow = mergeClicks(findPauses(samples, options), options).filter(
+  const first = mergeClicks(findPauses(samples, options), options).find(
     (pause) =>
       pause.lengthMs >= options.shortestPauseMs &&
       pause.startMs >= options.earliestPauseMs &&
       pause.startMs <= options.latestPauseMs,
   );
-  const [first, ...later] = inWindow;
   if (first === undefined) {
     throw new Error(
       `No pause of ${String(options.shortestPauseMs)} ms or more starts between ${String(options.earliestPauseMs)} and ${String(options.latestPauseMs)} ms, after the lead-in.`,
     );
   }
-  const rival =
-    first.lengthMs < options.minPauseMs ? later.find((pause) => pause.lengthMs > first.lengthMs) : undefined;
-  if (rival !== undefined) {
+  if (first.lengthMs < options.minPauseMs) {
     throw new Error(
-      `The pause after the lead-in is ambiguous: the first one, at ${String(first.startMs)} ms, lasts only ${String(first.lengthMs)} ms, and one of ${String(rival.lengthMs)} ms follows at ${String(rival.startMs)} ms.`,
+      `The break after the lead-in is missing: the first pause, at ${String(first.startMs)} ms, lasts only ${String(first.lengthMs)} ms.`,
     );
   }
   return first;
@@ -225,13 +222,26 @@ function leadPause(samples: Float32Array, options: LeadCutOptions = DEFAULT_LEAD
  * to the start of a short utterance that begins with a vowel ("egg" comes out "lag"), so the
  * generator says "Ready? egg" and keeps only what follows the pause after the lead-in.
  *
- * Throws when that pause is missing or ambiguous; see leadPause. A clip that kept its lead-in, or
+ * Throws when that pause is missing or too short; see leadPause. A clip that kept its lead-in, or
  * lost its first word, must never be written.
  */
 export function cutAfterLead(samples: Float32Array, options: LeadCutOptions = DEFAULT_LEAD_CUT): Float32Array {
   const pause = leadPause(samples, options);
   const keep = Math.round((options.keepBeforeMs / 1000) * options.sampleRate);
   return samples.slice(Math.max(0, pause.resumeAt - keep));
+}
+
+/**
+ * Finishes a built sound, such as a held consonant: sets its loudness first, because a quiet hiss
+ * would be trimmed away as silence, then adds the same silence at each end as spoken clips have.
+ */
+export function finishSound(samples: Float32Array, options: ProcessOptions): Float32Array {
+  const even = normalizeLoudness(samples, options);
+  const lead = Math.round((options.padStartMs / 1000) * options.sampleRate);
+  const tail = Math.round((options.padEndMs / 1000) * options.sampleRate);
+  const out = new Float32Array(lead + even.length + tail);
+  out.set(fadeEdges(even, options), lead);
+  return out;
 }
 
 /** Trim, then even out loudness, then fade. Throws when the model produced only silence. */

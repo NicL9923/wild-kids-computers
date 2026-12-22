@@ -12,6 +12,9 @@ import path from 'node:path';
 /** Where every run on this machine caches downloaded models, so later runs reuse them. */
 const MODEL_CACHE_DIR = path.join(os.homedir(), '.cache', 'wkc', 'transformers');
 
+/** CPU threads for the speech model and the recognizers, so other work keeps running. */
+export const MODEL_THREADS = Math.min(12, os.availableParallelism());
+
 const MODEL_REPOSITORIES: Readonly<Record<string, string>> = {
   'kokoro-82m-v1.0': 'onnx-community/Kokoro-82M-v1.0-ONNX',
 };
@@ -27,9 +30,7 @@ interface KokoroLike {
 }
 
 interface KokoroModule {
-  KokoroTTS: {
-    from_pretrained(repository: string, options: { dtype: string; device: string }): Promise<KokoroLike>;
-  };
+  KokoroTTS: new (model: unknown, tokenizer: unknown) => KokoroLike;
 }
 
 interface PhonemizerModule {
@@ -40,30 +41,41 @@ function isPhonemizer(value: unknown): value is PhonemizerModule {
   return typeof value === 'object' && value !== null && 'phonemize' in value && typeof value.phonemize === 'function';
 }
 
+interface PretrainedLoader {
+  from_pretrained(repository: string, options?: object): Promise<unknown>;
+}
+
 interface TransformersModule {
   env: { cacheDir: string };
+  StyleTextToSpeech2Model: PretrainedLoader;
+  AutoTokenizer: PretrainedLoader;
+}
+
+function isLoader(value: unknown): value is PretrainedLoader {
+  return typeof value === 'function' && 'from_pretrained' in value && typeof value.from_pretrained === 'function';
 }
 
 function isTransformers(value: unknown): value is TransformersModule {
   return (
-    typeof value === 'object' && value !== null && 'env' in value && typeof value.env === 'object' && value.env !== null
+    typeof value === 'object' &&
+    value !== null &&
+    'env' in value &&
+    typeof value.env === 'object' &&
+    value.env !== null &&
+    'StyleTextToSpeech2Model' in value &&
+    isLoader(value.StyleTextToSpeech2Model) &&
+    'AutoTokenizer' in value &&
+    isLoader(value.AutoTokenizer)
   );
 }
 
 function isKokoro(value: unknown): value is KokoroModule {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'KokoroTTS' in value &&
-    typeof value.KokoroTTS === 'function' &&
-    'from_pretrained' in value.KokoroTTS &&
-    typeof value.KokoroTTS.from_pretrained === 'function'
-  );
+  return typeof value === 'object' && value !== null && 'KokoroTTS' in value && typeof value.KokoroTTS === 'function';
 }
 
 export interface Synthesizer {
   /** Mono PCM samples and their rate, still starting with the lead-in. */
-  synthesize(speech: string): Promise<{ samples: Float32Array; sampleRate: number }>;
+  synthesize(speech: string, leadIn?: string, speed?: number): Promise<{ samples: Float32Array; sampleRate: number }>;
 }
 
 /**
@@ -84,6 +96,21 @@ export function phonemesOf(speech: string): string | undefined {
  */
 const LEAD_BEFORE_WORDS = 'ɹˈɛdi? ';
 const LEAD_BEFORE_SOUNDS = 'sˈA. . ';
+/**
+ * The same question with a longer break. Kokoro sometimes runs "Ready?" straight into the speech,
+ * and then a stop inside the first word looks like the break.
+ */
+const LONG_LEAD_BEFORE_WORDS = 'ɹˈɛdi? . . ';
+
+/**
+ * The lead-ins to try for a speech, best first. The generator moves to the next one when the cut
+ * finds no clear break or the recognizer does not hear the whole speech.
+ */
+export function leadInsFor(speech: string): readonly string[] {
+  return phonemesOf(speech) === undefined
+    ? [LEAD_BEFORE_WORDS, LONG_LEAD_BEFORE_WORDS, LEAD_BEFORE_SOUNDS]
+    : [LEAD_BEFORE_SOUNDS, LONG_LEAD_BEFORE_WORDS];
+}
 
 /** Turns English text into espeak-ng phonemes, one string per input. */
 export type Phonemize = (text: string) => Promise<string>;
@@ -138,7 +165,7 @@ function keepOpeningI(text: string, phonemes: string): string {
  * period: without one Kokoro clips the last sound of a short word, and a recognizer hears "bed"
  * as "bad" and "worm" as "wham". None of this changes the clip name; bump the profile revision.
  */
-export async function synthesisInput(speech: string, phonemize: Phonemize): Promise<string> {
+export async function synthesisInput(speech: string, phonemize: Phonemize, leadIn?: string): Promise<string> {
   const given = phonemesOf(speech);
   let body: string;
   if (given === undefined) {
@@ -155,7 +182,7 @@ export async function synthesisInput(speech: string, phonemize: Phonemize): Prom
     body = given.trim();
   }
   const ended = /[.!?…]$/u.test(body) ? body : `${body}.`;
-  return `${given === undefined ? LEAD_BEFORE_WORDS : LEAD_BEFORE_SOUNDS}${ended}`;
+  return `${leadIn ?? (given === undefined ? LEAD_BEFORE_WORDS : LEAD_BEFORE_SOUNDS)}${ended}`;
 }
 
 export async function loadKokoro(profile: { model: string; voice: string; speed: number }): Promise<Synthesizer> {
@@ -180,14 +207,20 @@ export async function loadKokoro(profile: { model: string; voice: string; speed:
   }
   const toPhonemes: Phonemize = async (text) => (await phonemizer.phonemize(text, 'en-us')).join(' ');
   transformers.env.cacheDir = MODEL_CACHE_DIR;
-  const { KokoroTTS } = kokoro;
-  const tts = await KokoroTTS.from_pretrained(repository, { dtype: 'fp32', device: 'cpu' });
-  const options = { voice: profile.voice, speed: profile.speed };
+  // Built by hand because KokoroTTS.from_pretrained passes no session options, and the runtime
+  // otherwise takes every core of the machine.
+  const model = await transformers.StyleTextToSpeech2Model.from_pretrained(repository, {
+    dtype: 'fp32',
+    device: 'cpu',
+    session_options: { intraOpNumThreads: MODEL_THREADS },
+  });
+  const tts = new kokoro.KokoroTTS(model, await transformers.AutoTokenizer.from_pretrained(repository));
 
   return {
-    async synthesize(speech) {
-      const input = await synthesisInput(speech, toPhonemes);
-      const audio = await tts.generate_from_ids(tts.tokenizer(input, { truncation: true }).input_ids, options);
+    async synthesize(speech, leadIn, speed = profile.speed) {
+      const input = await synthesisInput(speech, toPhonemes, leadIn);
+      const ids = tts.tokenizer(input, { truncation: true }).input_ids;
+      const audio = await tts.generate_from_ids(ids, { voice: profile.voice, speed });
       return { samples: audio.audio, sampleRate: audio.sampling_rate };
     },
   };

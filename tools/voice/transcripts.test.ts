@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest';
+import {
+  isAccepted,
+  normalizeWords,
+  oggDurationMs,
+  planWindows,
+  soundMatches,
+  suspectsIn,
+  wordsMatch,
+} from './transcripts.ts';
+
+describe('wordsMatch', () => {
+  it.each([
+    ['Sixth.', '6th'],
+    ['I see a bee.', 'I see a bee'],
+    ['Each costs two dollars.', 'Each costs $2.'],
+    ['Twenty-one', '21'],
+    ['The sun is up.', 'The son is up.'],
+    ['Circus tent', 'circustent'],
+    ['b', 'Bee.'],
+    ['apple', 'apple, apple, apple'],
+  ])('treats %j and %j as the same words', (expected, heard) => {
+    expect(wordsMatch(expected, heard)).toBe(true);
+  });
+
+  it.each([
+    ['I see a bee.', 'See a bee.'],
+    ['Now click the music box.', 'The music box.'],
+    ['We make bookmarks.', 'Bookmarks.'],
+    ['Hold Command and press Z.', 'Hold command and press C.'],
+    ['with', 'Whiz.'],
+    ['I see a bee.', 'I see a bee. Now.'],
+    ['one', ''],
+  ])('finds the lost or wrong word between %j and %j', (expected, heard) => {
+    expect(wordsMatch(expected, heard)).toBe(false);
+  });
+
+  it('writes out numbers, percents, and the recognizer spellings of keys', () => {
+    expect(normalizeWords('Press Ctrl, 39% of 100.')).toEqual([
+      'press',
+      'control',
+      'thirty',
+      'nine',
+      'percent',
+      'of',
+      'one',
+      'hundred',
+    ]);
+  });
+});
+
+describe('suspectsIn', () => {
+  const clips = ['Look again.', 'I see a bee.', 'Volleyball.'];
+
+  it('finds nothing when every word of every clip was heard', () => {
+    expect(suspectsIn(clips, 'Look again. I see a bee. Volleyball!')).toEqual([]);
+  });
+
+  it('blames the clip that lost a word', () => {
+    expect(suspectsIn(clips, 'Look again. See a bee. Volleyball.')).toEqual([1]);
+  });
+
+  it('blames the clip with a wrong word', () => {
+    expect(suspectsIn(clips, 'Look again. I see a tree. Volleyball.')).toEqual([1]);
+  });
+
+  it('rechecks both neighbors of an extra word between two clips', () => {
+    expect(suspectsIn(clips, 'Look again. Uh I see a bee. Volleyball.')).toEqual([0, 1]);
+  });
+
+  it('blames every clip the recognizer missed altogether', () => {
+    expect(suspectsIn(clips, 'Look again.')).toEqual([1, 2]);
+  });
+});
+
+describe('isAccepted', () => {
+  const accepted = [{ speech: 'Checks', heard: 'Chacks.', why: 'a paint pattern name' }];
+
+  it('accepts only the recorded difference of that clip', () => {
+    expect(isAccepted(accepted, 'Checks', 'chacks')).toBe(true);
+    expect(isAccepted(accepted, 'Checks', 'Jacks.')).toBe(false);
+    expect(isAccepted(accepted, 'Chacks', 'Chacks.')).toBe(false);
+  });
+});
+
+describe('soundMatches', () => {
+  it.each([
+    ['s', 's ɑ5', true],
+    ['b', 'ʔ b a', true],
+    ['m', 'n aː', false],
+    ['s', '', false],
+  ])('judges letter %s heard as %j', (letter, heard, expected) => {
+    expect(soundMatches(letter, heard)).toBe(expected);
+  });
+});
+
+describe('planWindows', () => {
+  it('fills each window up to its limit, counting the gaps between clips', () => {
+    expect(planWindows([10, 10, 10, 10], (length) => length, 25, 2)).toEqual([
+      [10, 10],
+      [10, 10],
+    ]);
+  });
+
+  it('gives a clip longer than the limit a window of its own', () => {
+    expect(planWindows([40, 5], (length) => length, 25, 0)).toEqual([[40], [5]]);
+  });
+});
+
+/** A last page of an Ogg stream holding only what the length is read from. */
+function page(granule: bigint): Uint8Array {
+  const bytes = new Uint8Array(27);
+  bytes.set(new TextEncoder().encode('OggS'));
+  new DataView(bytes.buffer).setBigUint64(6, granule, true);
+  return bytes;
+}
+
+describe('oggDurationMs', () => {
+  it('reads the sample count of the last page, at 48 kHz', () => {
+    expect(oggDurationMs(Uint8Array.from([...page(0n), ...page(96_000n)]))).toBe(2000);
+  });
+
+  it('refuses a file that is not Ogg', () => {
+    expect(() => oggDurationMs(new Uint8Array(40))).toThrow('Not an Ogg file.');
+  });
+});

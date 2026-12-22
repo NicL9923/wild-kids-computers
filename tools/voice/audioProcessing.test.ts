@@ -11,7 +11,7 @@ import {
   trimSilence,
   voicedRms,
 } from './audioProcessing.ts';
-import { phonemesOf, synthesisInput, toKokoroPhonemes } from './kokoro.ts';
+import { leadInsFor, phonemesOf, synthesisInput, toKokoroPhonemes } from './kokoro.ts';
 
 const RATE = 1000;
 const options = { ...DEFAULT_PROCESS_OPTIONS, sampleRate: RATE, padStartMs: 10, padEndMs: 20, fadeMs: 5 };
@@ -111,13 +111,7 @@ describe('cutAfterLead', () => {
     expect(cutAfterLead(clip, lead).length).toBe(250 + 300 + 250 + lead.keepBeforeMs);
   });
 
-  it('takes the earlier of two short pauses of the same length', () => {
-    // As in "Help the animal get home.": a 50 ms break, then a 50 ms gap inside the speech.
-    const clip = samples(segment(860, 0.5), segment(50, 0), segment(170, 0.4), segment(50, 0), segment(300, 0.3));
-    expect(cutAfterLead(clip, lead).length).toBe(170 + 50 + 300 + lead.keepBeforeMs);
-  });
-
-  it('takes a break shorter than 120 ms when only shorter gaps follow it', () => {
+  it('takes a break of 110 ms when only shorter gaps follow it', () => {
     // As in "What number comes next? Click it.": a 110 ms break, then a 30 ms stop closure.
     const clip = samples(segment(860, 0.5), segment(110, 0), segment(270, 0.4), segment(30, 0), segment(300, 0.3));
     expect(cutAfterLead(clip, lead).length).toBe(270 + 30 + 300 + lead.keepBeforeMs);
@@ -142,13 +136,16 @@ describe('cutAfterLead', () => {
     expect(() => cutAfterLead(clip, lead)).toThrow(/No pause of 30 ms or more starts between 400 and 1600 ms/);
   });
 
+  it('refuses a short first pause, so a stop inside the first word is never taken for the break', () => {
+    // "Ready? Now click the music box": the model left no break after "Ready?", and the 70 ms
+    // closure of the k in "click" was cut at. The child heard "the music box".
+    const clip = samples(segment(1260, 0.5), segment(70, 0), segment(900, 0.4));
+    expect(() => cutAfterLead(clip, lead)).toThrow(/lasts only 70 ms/);
+  });
+
   it('refuses a short first pause with a longer one after it, rather than guess and lose a word', () => {
-    // A 90 ms break after the lead-in, then a 150 ms pause after the first word. Trying 120 ms
-    // first used to cut at the second pause and drop the first word without a sound.
     const clip = samples(segment(800, 0.5), segment(90, 0), segment(300, 0.4), segment(150, 0), segment(300, 0.3));
-    expect(() => cutAfterLead(clip, lead)).toThrow(
-      /ambiguous: the first one, at 800 ms, lasts only 90 ms, and one of 150 ms follows at 1190 ms/,
-    );
+    expect(() => cutAfterLead(clip, lead)).toThrow(/at 800 ms, lasts only 90 ms/);
   });
 });
 
@@ -247,5 +244,17 @@ describe('synthesisInput', () => {
     ['Ice melts.', 'ɹˈɛdi? ˈIs mˈɛlts.'],
   ])('adds no stress mark to any other sound in %j', async (speech, expected) => {
     await expect(synthesisInput(speech, phonemize)).resolves.toBe(expected);
+  });
+});
+
+describe('leadInsFor', () => {
+  it('gives words a second lead-in with a longer break, for when the first is run into the speech', () => {
+    const [first, second] = leadInsFor('Now click the music box.');
+    expect(first).toBe('ɹˈɛdi? ');
+    expect(second).toBe('ɹˈɛdi? . . ');
+  });
+
+  it('starts a sound with the lead-in for sounds', () => {
+    expect(leadInsFor('/bə/')[0]).toBe('sˈA. . ');
   });
 });

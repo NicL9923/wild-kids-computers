@@ -1,0 +1,137 @@
+import { readFileSync } from 'node:fs';
+import { z } from 'zod';
+import { phonemesOf } from './kokoro.ts';
+import { recipeFor } from './render.ts';
+import type { Recognizer } from './recognizer.ts';
+import { isAccepted, planWindows, soundMatches, suspectsIn, wordsMatch, type Accepted } from './transcripts.ts';
+
+/**
+ * Checks that clips say what they should. The generator runs it on every new clip before it
+ * writes it, and the round trip runs it on every committed clip.
+ */
+
+/** Longest window of joined clips. Whisper hears 30 s at once. */
+const WINDOW_MS = 27_000;
+const GAP_MS = 600;
+/** Windows sent to the recognizer at once. It transcribes four in parallel. */
+const BATCH = 8;
+
+export interface ClipToCheck {
+  readonly speech: string;
+  /** What a phoneme override should be heard as. */
+  readonly text?: string;
+  readonly ids: readonly string[];
+  /** The audio file. */
+  readonly file: string;
+}
+
+export interface Verdict<T extends ClipToCheck = ClipToCheck> {
+  readonly clip: T;
+  readonly expected: string;
+  readonly heard: string;
+  readonly result: 'ok' | 'accepted' | 'different';
+}
+
+const acceptedSchema = z.array(z.object({ speech: z.string(), heard: z.string(), why: z.string().min(1) }));
+
+export function readAccepted(file = new URL('accepted.json', import.meta.url)): Accepted[] {
+  return acceptedSchema.parse(JSON.parse(readFileSync(file, 'utf8')));
+}
+
+/** The letter of a letter-sound clip, or undefined for any other clip. */
+function letterOf(clip: ClipToCheck): string | undefined {
+  return clip.ids.every((id) => id.startsWith('letter-sounds.')) ? clip.ids[0]?.split('.')[1] : undefined;
+}
+
+function expectedText(clip: ClipToCheck): string {
+  return phonemesOf(clip.speech) === undefined ? clip.speech : (clip.text ?? clip.speech);
+}
+
+export interface CheckOptions<T extends ClipToCheck> {
+  readonly recognizer: Recognizer;
+  readonly accepted: readonly Accepted[];
+  /** The clip of the sound "a", said after a held consonant so the recognizer can name it. */
+  readonly vowelFile: string;
+  /** Transcribe many clips together. Those that differ are transcribed again, alone. */
+  readonly windows?: { readonly durationMs: (clip: T) => number };
+  /** Called with the verdicts of each batch, so a long run can report and resume. */
+  readonly onVerdicts?: (verdicts: readonly Verdict<T>[]) => void;
+}
+
+function batches<T>(items: readonly T[], size: number): T[][] {
+  return Array.from({ length: Math.ceil(items.length / size) }, (_, index) =>
+    items.slice(index * size, (index + 1) * size),
+  );
+}
+
+export async function checkClips<T extends ClipToCheck>(
+  clips: readonly T[],
+  options: CheckOptions<T>,
+): Promise<Verdict<T>[]> {
+  const { recognizer, accepted } = options;
+  const verdicts: Verdict<T>[] = [];
+  const report = (batch: Verdict<T>[]) => {
+    verdicts.push(...batch);
+    options.onVerdicts?.(batch);
+  };
+  const judge = (clip: T, heard: string, matches: boolean, expected: string): Verdict<T> => ({
+    clip,
+    expected,
+    heard,
+    result: matches ? 'ok' : isAccepted(accepted, clip.speech, heard) ? 'accepted' : 'different',
+  });
+
+  const sounds = clips.filter((clip) => letterOf(clip) !== undefined);
+  for (const batch of batches(sounds, BATCH)) {
+    const windows = batch.map((clip) => {
+      const kind = recipeFor(clip.ids)?.kind;
+      return kind === 'held' || kind === 'buzz' ? [clip.file, options.vowelFile] : [clip.file];
+    });
+    const heard = await recognizer.transcribe('sounds', windows, 0);
+    report(
+      batch.map((clip, index) => {
+        const letter = letterOf(clip) ?? '';
+        const said = heard[index] ?? '';
+        return judge(clip, said, soundMatches(letter, said), letter);
+      }),
+    );
+  }
+
+  const words = clips.filter((clip) => letterOf(clip) === undefined);
+  const alone: T[] = [];
+  if (options.windows === undefined) alone.push(...words);
+  else {
+    const windows = planWindows(words, options.windows.durationMs, WINDOW_MS, GAP_MS);
+    for (const batch of batches(windows, BATCH)) {
+      const heard = await recognizer.transcribe(
+        'words',
+        batch.map((window) => window.map((clip) => clip.file)),
+        GAP_MS,
+      );
+      for (const [index, window] of batch.entries()) {
+        const suspects = new Set(suspectsIn(window.map(expectedText), heard[index] ?? ''));
+        report(
+          window
+            .filter((_, position) => !suspects.has(position))
+            .map((clip) => ({ clip, expected: expectedText(clip), heard: expectedText(clip), result: 'ok' as const })),
+        );
+        alone.push(...window.filter((_, position) => suspects.has(position)));
+      }
+    }
+  }
+  for (const batch of batches(alone, BATCH)) {
+    const heard = await recognizer.transcribe(
+      'words',
+      batch.map((clip) => [clip.file]),
+      GAP_MS,
+    );
+    report(
+      batch.map((clip, index) => {
+        const said = heard[index] ?? '';
+        const expected = expectedText(clip);
+        return judge(clip, said, wordsMatch(expected, said), expected);
+      }),
+    );
+  }
+  return verdicts;
+}

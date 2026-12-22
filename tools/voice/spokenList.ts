@@ -9,6 +9,8 @@ import { z } from 'zod';
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..');
 // Under node_modules so git ignores it without a new ignore rule.
 export const SPOKEN_LIST_PATH = path.join(REPO_ROOT, 'node_modules', '.cache', 'wkc-voice', 'spoken.json');
+/** New clips wait here until the recognizer has heard them. */
+export const STAGING_DIR = path.join(path.dirname(SPOKEN_LIST_PATH), 'staging');
 export const CLIP_DIR = path.join(REPO_ROOT, 'assets', 'voice', 'en');
 
 export const spokenListSchema = z.object({
