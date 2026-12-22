@@ -148,7 +148,9 @@ function stylesheetsOf(entry: string, seen = new Set<string>(), sheets = new Set
   seen.add(entry);
   const source = readFileSync(entry, 'utf8');
   // Type-only imports are erased from the build, so they carry no stylesheet.
-  const specifiers = source.matchAll(/(?:^|\n)\s*(?:import|export)(?!\s+type\b)[^'";]*?['"](\.[^'"]+)['"]|import\(\s*['"](\.[^'"]+)['"]/g);
+  const specifiers = source.matchAll(
+    /(?:^|\n)\s*(?:import|export)(?!\s+type\b)[^'";]*?['"](\.[^'"]+)['"]|import\(\s*['"](\.[^'"]+)['"]/g,
+  );
   for (const match of specifiers) {
     const target = resolve(dirname(entry), match[1] ?? match[2] ?? '');
     if (target.endsWith('.css')) sheets.add(target);
