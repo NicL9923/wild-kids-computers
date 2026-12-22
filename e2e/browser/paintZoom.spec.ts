@@ -136,15 +136,17 @@ test('a pan the system cancels lets go of the paper', async ({ page }) => {
  * ends from the app, as that does, until `hear` is called.
  */
 async function loseTouchEnds(page: Page): Promise<() => Promise<void>> {
-  const handle = await page.evaluateHandle(() => {
-    const swallow = (event: Event): void => event.stopImmediatePropagation();
-    const types = ['pointerup', 'pointercancel'];
-    for (const type of types) window.addEventListener(type, swallow, true);
-    return () => {
-      for (const type of types) window.removeEventListener(type, swallow, true);
-    };
+  const lost = await page.evaluateHandle(() => {
+    const hearing = new AbortController();
+    for (const type of ['pointerup', 'pointercancel']) {
+      window.addEventListener(type, (event) => event.stopImmediatePropagation(), {
+        capture: true,
+        signal: hearing.signal,
+      });
+    }
+    return hearing;
   });
-  return () => handle.evaluate((hear) => hear());
+  return () => lost.evaluate((hearing) => hearing.abort());
 }
 
 for (const { leaving, leave } of [
