@@ -99,6 +99,40 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/** A page whose clipboard the test controls, and whose copy event it can fire by execCommand. */
+function supportPage(clipboard: Pick<Clipboard, 'writeText'> | undefined, copyWorks = true) {
+  stubFakeKeyRange();
+  const page = createFakeWindow();
+  Object.defineProperty(page.window.navigator, 'clipboard', { configurable: true, value: clipboard });
+  page.window.addEventListener = window.addEventListener.bind(window);
+  page.window.removeEventListener = window.removeEventListener.bind(window);
+  const copied: string[] = [];
+  const appGuard = vi.fn<() => void>();
+  document.addEventListener('copy', appGuard, true);
+  Object.defineProperty(document, 'execCommand', {
+    configurable: true,
+    value: () => {
+      if (!copyWorks) return false;
+      const event = new Event('copy', { bubbles: true, cancelable: true });
+      Object.assign(event, {
+        clipboardData: { setData: (_type: string, text: string) => copied.push(text) },
+      });
+      document.body.dispatchEvent(event);
+      return true;
+    },
+  });
+  const bridge = createBrowserBridge({
+    indexedDB: createFakeIdb().factory,
+    window: page.window,
+    appVersion: '9.8.7',
+  });
+  const restore = () => {
+    document.removeEventListener('copy', appGuard, true);
+    Reflect.deleteProperty(document, 'execCommand');
+  };
+  return { bridge, copied, appGuard, restore };
+}
+
 describe('createBrowserBridge', () => {
   it('falls back to crypto.getRandomValues hex IDs when randomUUID is undefined', async () => {
     stubFakeKeyRange();
@@ -382,5 +416,34 @@ describe('createBrowserBridge', () => {
     expect(page.revokedUrls).toEqual([]);
     vi.advanceTimersByTime(60_000);
     expect(page.revokedUrls).toEqual(page.createdUrls);
+  });
+
+  it('copies the support details, and nothing else, with the clipboard of the page', async () => {
+    const writeText = vi.fn<Clipboard['writeText']>(async () => undefined);
+    const { bridge, restore } = supportPage({ writeText });
+    expect(await bridge.support.copyDetails()).toBe('copied');
+    expect(writeText).toHaveBeenCalledWith(await bridge.support.details());
+    expect(writeText.mock.lastCall?.[0]).toContain('9.8.7');
+    restore();
+  });
+
+  it('copies through the copy event, past the app guard, where the page has no clipboard object', async () => {
+    const { bridge, copied, appGuard, restore } = supportPage(undefined);
+    // The call must write before it yields: WebKit allows this only straight from the tap.
+    const pending = bridge.support.copyDetails();
+    expect(copied).toEqual([await bridge.support.details()]);
+    expect(await pending).toBe('copied');
+    expect(appGuard).not.toHaveBeenCalled();
+    restore();
+  });
+
+  it('says the copy failed when neither way works', async () => {
+    const { bridge, copied, restore } = supportPage(
+      { writeText: async () => Promise.reject(new DOMException('Denied', 'NotAllowedError')) },
+      false,
+    );
+    expect(await bridge.support.copyDetails()).toBe('failed');
+    expect(copied).toEqual([]);
+    restore();
   });
 });

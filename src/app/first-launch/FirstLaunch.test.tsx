@@ -131,9 +131,7 @@ describe('first launch', () => {
     expect(screen.getByText(platformStrings.guidedSteps.text)).toBeTruthy();
     expect(screen.getByText(strings.padlockAbout.text)).toBeTruthy();
     expect(screen.queryByRole('switch')).toBeNull();
-    expect(harness.spoken()).toEqual(
-      expect.arrayContaining([platformStrings.guidedAbout.id, strings.padlockAbout.id]),
-    );
+    expect(harness.spoken()).toEqual(expect.arrayContaining([platformStrings.guidedAbout.id, strings.padlockAbout.id]));
   });
 
   it('changes the saved profile instead of adding another when the adult goes back after the band', async () => {
