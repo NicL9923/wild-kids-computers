@@ -4,18 +4,16 @@ import { Avatar } from '../../components/ui/Avatar.tsx';
 import { BANDS } from '../../core/bands.ts';
 import { Button } from '../../components/ui/Button.tsx';
 import { modules } from '../../core/curriculum/catalog/index.ts';
-import type { Journal } from '../../core/curriculum/sync.ts';
+import type { Journal } from '../../core/curriculum/journal.ts';
 import { t } from '../../core/strings/defineStrings.ts';
 import { strings } from './strings.ts';
 
 interface Props {
-  onSync: () => void;
-  message: 'synced' | 'failed' | undefined;
   journal: Journal;
   update: (change: (current: Journal) => Journal) => void;
 }
 
-export function ParentNotes({ onSync, message, journal, update }: Props) {
+export function ParentNotes({ journal, update }: Props) {
   const profile = useActiveProfile();
   const { updateProfile } = useProfiles();
   if (!profile) return null;
@@ -35,9 +33,6 @@ export function ParentNotes({ onSync, message, journal, update }: Props) {
           </Button>
         ))}
       </div>
-      <p>{t(strings.local)}</p>
-      <Button onClick={onSync}>{t(strings.sync)}</Button>
-      {message && <output>{t(strings[message])}</output>}
       {!journal.completed.length && <p>{t(strings.empty)}</p>}
       {modules.map((topic) => {
         const lessons = topic.lessons.filter((l) => journal.completed.includes(l.id));

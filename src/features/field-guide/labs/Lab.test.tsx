@@ -4,8 +4,9 @@ import { useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { kitScheduler } from '../../../activityShell/kitTime.ts';
 import { FakeAudioContext } from '../../../audio/testing/fakeAudioContext.ts';
+import { makeGarden, solveGarden, walkGarden, type Move } from '../../../core/curriculum/garden.ts';
 import type { SpokenHandle } from '../../../core/strings/defineStrings.ts';
-import { Lab, type LabProps } from './Lab.tsx';
+import { Lab, type LabProps, type LabTopic } from './Lab.tsx';
 import type { MotionInput } from './Motion.tsx';
 import { strings } from './strings.ts';
 
@@ -14,13 +15,24 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function open(topic: string, band: LabProps['band'] = 'band-3-5', motionInput?: MotionInput) {
+/** The first seed whose garden passes. Gardens are made from the seed, so a test picks its own. */
+function seedWhere(band: LabProps['band'], passes: (program: Move[], blockedRight: boolean) => boolean): number {
+  for (let seed = 0; seed < 10_000; seed += 1) {
+    const garden = makeGarden(band, seed);
+    if (passes(solveGarden(garden) ?? [], walkGarden(garden, ['right']).length === 1)) return seed;
+  }
+  throw new Error('No such garden.');
+}
+const twoRightThenUp = seedWhere('band-3-5', (program) => program.join() === 'right,right,up');
+
+function open(topic: LabTopic, band: LabProps['band'] = 'band-3-5', motionInput?: MotionInput, seed = twoRightThenUp) {
   const speak = vi.fn<(handle: SpokenHandle) => void>();
+  const show = vi.fn<(handle: SpokenHandle) => void>();
   const clock = kitScheduler.pin(0);
-  const props = { topic, band, muted: false, speak, motionInput };
+  const props = { topic, band, seed, muted: false, speak, show, motionInput };
   const view = render(<Lab {...props} />);
   act(() => clock.advance(0));
-  return { ...view, props, speak, clock, advance: (ms: number) => act(() => clock.advance(ms)) };
+  return { ...view, props, speak, show, clock, advance: (ms: number) => act(() => clock.advance(ms)) };
 }
 
 const bee = () => screen.getByRole('img', { name: strings.bee.text }).parentElement;
@@ -32,6 +44,8 @@ const flushSpeech = () =>
 const button = (name: SpokenHandle) => screen.getByRole('button', { name: name.text });
 const click = (name: SpokenHandle) => fireEvent.click(button(name));
 
+const gardenOnScreen = () => screen.getByLabelText(strings.flower.text).closest('.wk-lab-garden')?.innerHTML;
+
 describe('field guide labs', () => {
   it('starts after the host clears the previous lesson speech and cancels on rapid exit', () => {
     const clock = kitScheduler.pin(0);
@@ -40,7 +54,16 @@ describe('field guide labs', () => {
       useEffect(() => {
         speech.length = 0;
       }, []);
-      return <Lab band='band-3-5' topic='coding' speak={(handle) => speech.push(handle)} muted={false} />;
+      return (
+        <Lab
+          band='band-3-5'
+          topic='coding'
+          seed={twoRightThenUp}
+          speak={(handle) => speech.push(handle)}
+          show={() => undefined}
+          muted={false}
+        />
+      );
     }
     const view = render(<Host />);
     act(() => clock.advance(0));
@@ -51,21 +74,34 @@ describe('field guide labs', () => {
     expect(speech).toEqual([]);
   });
 
-  it('speaks once per instruction, can replay, and respects mute and a changed host callback', () => {
-    const { props, speak, rerender } = open('coding');
+  it('speaks once per instruction, hands it to the host to replay, and respects mute', () => {
+    const { props, speak, show, rerender } = open('coding');
     expect(speak).toHaveBeenCalledWith(strings.coding);
+    expect(show).toHaveBeenLastCalledWith(strings.coding);
     const replacement = vi.fn<LabProps['speak']>();
     rerender(<Lab {...props} speak={replacement} />);
     flushSpeech();
     expect(replacement).not.toHaveBeenCalled();
-    click(strings.replay);
-    expect(replacement).toHaveBeenCalledWith(strings.coding);
     rerender(<Lab {...props} topic='time' muted />);
-    click(strings.replay);
+    flushSpeech();
+    expect(show).toHaveBeenLastCalledWith(strings.one);
     expect(speak).toHaveBeenCalledTimes(1);
     rerender(<Lab {...props} topic='time' />);
     flushSpeech();
     expect(speak).toHaveBeenLastCalledWith(strings.one);
+  });
+
+  it('grows a new garden after the bee reaches the flower', () => {
+    const { advance, clock } = open('coding');
+    expect(screen.queryByRole('button', { name: strings.newGarden.text })).toBeNull();
+    const first = gardenOnScreen();
+    for (const move of [strings.right, strings.right, strings.up]) click(move);
+    click(strings.run);
+    for (let step = 0; step < 3; step += 1) advance(600);
+    click(strings.newGarden);
+    expect(within(screen.getByRole('group')).queryAllByRole('button')).toHaveLength(0);
+    expect(gardenOnScreen()).not.toBe(first);
+    expect(clock.pending()).toBeLessThanOrEqual(1);
   });
 
   it('snaps clicks, keyboard presses and a drag into the same runnable program, then edits it', () => {
@@ -102,11 +138,11 @@ describe('field guide labs', () => {
   });
 
   it.each([
-    ['band-3-5', [strings.up, strings.up]],
-    ['band-6-8', [strings.right, strings.up]],
-    ['band-9-12', [strings.right]],
-  ] as const)('stops before a border or a rock in %s', (band, moves) => {
-    const { advance, speak } = open('coding', band);
+    ['a border', 'band-3-5', [strings.up, strings.up, strings.up], 0],
+    ['a border', 'band-6-8', [strings.left], 0],
+    ['a rock', 'band-9-12', [strings.right], seedWhere('band-9-12', (_program, blockedRight) => blockedRight)],
+  ] as const)('stops before %s in %s', (_what, band, moves, seed) => {
+    const { advance, speak } = open('coding', band, undefined, seed);
     for (const move of moves) click(move);
     click(strings.run);
     moves.forEach(() => advance(600));

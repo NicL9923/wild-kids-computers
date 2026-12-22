@@ -74,7 +74,7 @@ export const appDocument = defineDocument<AppDocument>({
 export const MAX_PROFILES = 24;
 export const MAX_PROFILE_NAME_LENGTH = 40;
 
-export const profileSchema = z.object({
+const profileSchema = z.object({
   id: safeId,
   avatarId: safeId,
   colorId: safeId,
@@ -160,7 +160,7 @@ export const MIN_DIFFICULTY = 1;
 export const MAX_DIFFICULTY = 10;
 
 /** A local calendar date, YYYY-MM-DD, that exists. A day past the end of a month rolls over and fails. */
-const localDateSchema = z
+export const localDateSchema = z
   .string()
   // abort stops the refinement below from seeing a malformed value.
   .regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'must be YYYY-MM-DD', abort: true })
