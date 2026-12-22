@@ -76,7 +76,12 @@ export const LESSONS: readonly LessonCase[] = [
 ];
 
 /** Toy desktop lessons that draw no desktop, so nothing in them can close, delete, or hide. */
-export const NOT_A_DESKTOP = new Set(['parts-of-a-computer', 'secrets-stay-secret']);
+export const NOT_A_DESKTOP = new Set([
+  'parts-of-a-computer',
+  'secrets-stay-secret',
+  'pop-ups-and-tricks',
+  'messages-and-strangers',
+]);
 
 /** Each band's easiest and hardest difficulty, with a few seeds each. */
 export function rounds(definition: LessonCase['definition'], seeds: readonly number[]) {

@@ -1,0 +1,17 @@
+.ms-choices {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--wk-space-section);
+}
+
+/* A sender the child does not know has no picture of a person, only a question. */
+.ms-unknown {
+  display: inline-grid;
+  place-items: center;
+  border: var(--wk-border-width) dashed var(--wk-color-border);
+  border-radius: 50%;
+  font-size: var(--wk-text-title);
+  font-weight: 700;
+}

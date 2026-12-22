@@ -1,0 +1,131 @@
+/*
+ * The toy screen of the lessons that draw their own: a window on a plain desktop, and big
+ * buttons. Everything wraps and scrolls, so large text on a small screen never cuts a word.
+ */
+
+.sl-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: var(--wk-space-section);
+  padding: var(--wk-space-item) var(--wk-space-section);
+  overflow: auto;
+}
+
+.sl-window {
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: min(100%, 48rem);
+  border: var(--wk-border-width) solid var(--wk-color-border);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface);
+  box-shadow: var(--wk-shadow-raised);
+}
+
+.sl-title-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wk-space-item);
+  min-height: var(--wk-target-min);
+  padding: var(--wk-space-unit) var(--wk-space-unit) var(--wk-space-unit) var(--wk-space-item);
+  border-bottom: var(--wk-border-width) solid var(--wk-color-border);
+  font-size: var(--wk-text-body);
+  font-weight: 700;
+}
+
+.sl-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--wk-space-item);
+  padding: var(--wk-space-item);
+}
+
+/* A picture and words, tapped to hear the words again. */
+.sl-words {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-item);
+  width: 100%;
+  min-height: var(--wk-target-min);
+  padding: var(--wk-space-item);
+  border: 0;
+  border-radius: var(--wk-radius-control);
+  background: var(--wk-color-surface-sunken);
+  color: inherit;
+  font: inherit;
+  font-size: var(--wk-text-title);
+  text-align: start;
+}
+
+.sl-picture {
+  flex: none;
+  width: var(--wk-target-min);
+  height: var(--wk-target-min);
+}
+
+.sl-button {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-item);
+  min-width: var(--wk-target-min);
+  min-height: var(--wk-target-min);
+  padding: var(--wk-space-unit) var(--wk-space-section);
+  border: var(--wk-border-width) solid var(--wk-color-border);
+  border-radius: var(--wk-radius-control);
+  background: var(--wk-color-surface);
+  box-shadow: var(--wk-shadow-raised);
+  color: inherit;
+  font: inherit;
+  font-size: var(--wk-text-body);
+  font-weight: 700;
+}
+
+.sl-button-picture {
+  flex: none;
+  width: calc(var(--wk-target-min) * 0.6);
+  height: calc(var(--wk-target-min) * 0.6);
+}
+
+.sl-button:disabled {
+  opacity: 0.5;
+}
+
+/* A short screen with large text spends its height on words and buttons, not the space between. */
+@media (max-height: 45rem) {
+  .sl-stage {
+    gap: var(--wk-space-item);
+    padding-block: var(--wk-space-unit);
+  }
+
+  .sl-body,
+  .sl-words {
+    padding: var(--wk-space-unit);
+  }
+
+  .sl-words {
+    font-size: var(--wk-text-body);
+  }
+}
+
+.sl-stage button:focus-visible {
+  outline: var(--wk-focus-width) solid var(--wk-color-focus);
+  outline-offset: var(--wk-focus-offset);
+}
+
+.sl-stage [data-highlight='true'] {
+  outline: calc(var(--wk-focus-width) * 1.5) solid var(--wk-color-accent);
+  outline-offset: var(--wk-focus-offset);
+  box-shadow: 0 0 0 calc(var(--wk-focus-width) * 2.5) var(--wk-profile-night);
+}
