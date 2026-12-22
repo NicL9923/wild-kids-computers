@@ -1,6 +1,6 @@
 import { Navigate, useNavigate, useParams } from '@tanstack/react-router';
-import { useEffect, useMemo } from 'react';
-import { useBand, useSessionStatus } from '../app/session/sessionHooks.ts';
+import { useEffect, useMemo, useState } from 'react';
+import { useActiveProfile, useBand, useProgress, useSessionStatus } from '../app/session/sessionHooks.ts';
 import { useAudio } from '../audio/AudioProvider.tsx';
 import { isArea, type ActivityDefinition, type AreaId } from '../core/activityKit/defineActivity.ts';
 import { t } from '../core/strings/defineStrings.ts';
@@ -9,16 +9,20 @@ import { Tile } from '../components/ui/Tile.tsx';
 import { activitiesFor } from '../registry/activities.ts';
 import { activityIconUrl } from './activityIcon.ts';
 import './activityShell.css';
+import './place.css';
 import { HOME_PATH, START_PATH } from '../app/paths.ts';
+import { placeInArea, rememberPlaceInArea } from './areaMemory.ts';
+import { ChoicePages } from './ChoicePages.tsx';
 import { ACTIVITY_PATH } from './paths.ts';
+import { playedLately } from './playedLately.ts';
 import { ExitControl, InstructionControl, MuteControl } from './ShellControls.tsx';
 import { strings } from './strings.ts';
 import { useSpokenLabel } from './useSpokenLabel.ts';
 
 /**
  * `/area/$areaId`: the activities of one area that serve the active profile's band, as big
- * picture tiles. It is the only step between the home map and an activity, so every activity is
- * two clicks from the map.
+ * picture tiles in pages that need no scrolling. It is the only step between the home map and an
+ * activity, so every activity is two clicks from the map.
  */
 export default function AreaScreen() {
   const params: Record<string, unknown> = useParams({ strict: false });
@@ -30,14 +34,26 @@ export default function AreaScreen() {
   return <Area key={areaId} area={areaId} />;
 }
 
+/** More activities than this, and the child's last ones get a row of their own. */
+const FEW_ACTIVITIES = 3;
+
 function Area({ area }: { area: AreaId }) {
   const audio = useAudio();
   const band = useBand();
+  const navigate = useNavigate();
+  const profileId = useActiveProfile()?.id ?? '';
+  const { progress } = useProgress();
   const activities = useMemo(() => activitiesFor(area, band), [area, band]);
-  const prompt = useMemo(
-    () => [strings[area], activities.length === 0 ? strings.nothingHereYet : strings.pickAGame],
-    [area, activities],
-  );
+  const [anchor, setAnchor] = useState(() => placeInArea(profileId, area));
+  const lately = useMemo(() => {
+    if (activities.length <= FEW_ACTIVITIES) return [];
+    const byId = new Map(activities.map((activity) => [activity.id, activity]));
+    return playedLately([...byId.keys()], progress.activities).flatMap((id) => byId.get(id) ?? []);
+  }, [activities, progress]);
+  const prompt = useMemo(() => {
+    const choose = band === 'band-9-12' ? strings.chooseActivity : strings.pickAGame;
+    return [strings[area], activities.length === 0 ? strings.nothingHereYet : choose];
+  }, [area, activities, band]);
 
   // Spoken on arrival; the replay control repeats it.
   useEffect(() => {
@@ -45,8 +61,17 @@ function Area({ area }: { area: AreaId }) {
     return () => audio.cancelSpeech();
   }, [audio, prompt]);
 
+  const remember = (activityId: string) => {
+    rememberPlaceInArea(profileId, area, activityId);
+    setAnchor(activityId);
+  };
+  const open = (activityId: string) => {
+    remember(activityId);
+    void navigate({ to: ACTIVITY_PATH(activityId) });
+  };
+
   return (
-    <div className='wk-area-screen' data-area={area}>
+    <div className='wk-area-screen wk-place' data-area={area}>
       <Screen
         exit={<ExitControl to={HOME_PATH} label={strings.exitToMeadow} />}
         // The heading already shows the area's name, so the line shows only what to do.
@@ -55,31 +80,64 @@ function Area({ area }: { area: AreaId }) {
         }
         end={<MuteControl />}
       >
-        <h1 className='wk-area-title wk-reading-text'>{t(strings[area])}</h1>
-        {activities.length > 0 && (
-          <ul className='wk-choice-grid'>
-            {activities.map((activity) => (
-              <li key={activity.id}>
-                <ActivityTile activity={activity} />
-              </li>
-            ))}
-          </ul>
-        )}
+        <div className='wk-area'>
+          <h1 className='wk-area-title wk-reading-text'>{t(strings[area])}</h1>
+          {lately.length > 0 && (
+            <ul className='wk-lately' aria-label={t(strings.playedLately)}>
+              {lately.map((activity) => (
+                <li key={activity.id}>
+                  <RecentTile activity={activity} onOpen={open} />
+                </li>
+              ))}
+            </ul>
+          )}
+          {activities.length > 0 && (
+            <ChoicePages
+              anchor={anchor}
+              onAnchorChange={remember}
+              items={activities.map((activity) => ({
+                key: activity.id,
+                content: <ActivityTile activity={activity} onOpen={open} />,
+              }))}
+            />
+          )}
+        </div>
       </Screen>
     </div>
   );
 }
 
-function ActivityTile({ activity }: { activity: ActivityDefinition }) {
-  const navigate = useNavigate();
+interface TileProps {
+  activity: ActivityDefinition;
+  onOpen: (activityId: string) => void;
+}
+
+function ActivityTile({ activity, onOpen }: TileProps) {
   const spoken = useSpokenLabel(activity.title);
   return (
     <Tile
       picture={activityIconUrl(activity.icon)}
       label={t(activity.title)}
       data-activity-tile={activity.id}
-      onClick={() => void navigate({ to: ACTIVITY_PATH(activity.id) })}
+      onClick={() => onOpen(activity.id)}
       {...spoken}
     />
+  );
+}
+
+/** A game played lately: its picture alone, so there is nothing to read or count. */
+function RecentTile({ activity, onOpen }: TileProps) {
+  const spoken = useSpokenLabel(activity.title);
+  return (
+    <button
+      type='button'
+      className='wk-lately-tile'
+      aria-label={t(activity.title)}
+      data-recent-tile={activity.id}
+      onClick={() => onOpen(activity.id)}
+      {...spoken}
+    >
+      <img src={activityIconUrl(activity.icon)} alt='' draggable={false} />
+    </button>
   );
 }

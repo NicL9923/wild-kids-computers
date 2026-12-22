@@ -115,6 +115,7 @@
  * Every band sets every value that differs between bands, so an element marked with a band inside
  * another band's page, such as the parent corner's text preview, gets all of its own values.
  * --wk-press-depth: buttons stand on a darker base, like a key, and press down into it.
+ * --wk-tile-grow: how large an area tile's picture may grow with the window.
  * --wk-zoom, unset everywhere but a scene that scales with the window, such as the toy desktop at
  * band-9-12, multiplies the target and text sizes of the element that sets it with its band.
  */
@@ -129,6 +130,7 @@
   --wk-radius-control: 18px;
   --wk-radius-card: 28px;
   --wk-press-depth: 4px;
+  --wk-tile-grow: 14vmin;
 }
 
 [data-band='band-6-8'] {
@@ -141,6 +143,7 @@
   --wk-radius-control: 18px;
   --wk-radius-card: 28px;
   --wk-press-depth: 4px;
+  --wk-tile-grow: 11vmin;
 }
 
 [data-band='band-9-12'] {
@@ -153,6 +156,7 @@
   --wk-radius-control: 14px;
   --wk-radius-card: 22px;
   --wk-press-depth: 3px;
+  --wk-tile-grow: 9vmin;
 }
 
 /*

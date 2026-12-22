@@ -97,33 +97,251 @@
 
   /* ---- area and step choices ---- */
 
-  .wk-area-screen .wk-screen {
-    min-height: 100dvh;
+  /* The screen is exactly the window, and the tiles page inside it. Nothing scrolls. */
+  .wk-place > .wk-screen {
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    height: 100dvh;
+    min-height: 0;
+  }
+
+  .wk-place .wk-screen-main {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding-block: var(--wk-space-item);
+  }
+
+  .wk-area {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--wk-space-item);
+    min-width: 0;
+    min-height: 0;
   }
 
   .wk-area-title {
-    margin: 0 0 var(--wk-space-container);
+    margin: 0;
+    padding: 0 var(--wk-space-container);
+    border-radius: var(--wk-radius-round);
+    background: var(--wk-color-surface);
     font-size: var(--wk-text-display);
+    line-height: var(--wk-line-height-tight);
     text-align: center;
   }
 
-  .wk-choice-grid {
+  .wk-lately {
     display: flex;
+    flex: none;
+    gap: var(--wk-space-item);
+    margin: 0;
+    padding: calc(var(--wk-space-unit) * 1) var(--wk-space-item);
+    border-radius: var(--wk-radius-round);
+    background: var(--wk-color-surface-sunken);
+    list-style: none;
+  }
+
+  .wk-lately-tile {
+    display: grid;
+    place-items: center;
+    width: max(var(--wk-target-min), calc(var(--wk-tile-grow) * 0.5));
+    height: max(var(--wk-target-min), calc(var(--wk-tile-grow) * 0.5));
+    padding: 0;
+    border: var(--wk-border-width) solid var(--wk-color-border);
+    border-radius: var(--wk-radius-round);
+    background: var(--wk-color-surface);
+    cursor: pointer;
+  }
+
+  .wk-lately-tile img {
+    width: 70%;
+    height: 70%;
+    object-fit: contain;
+  }
+
+  /* A page of tiles. The arrows stand at its two sides and the page marks under it. */
+  .wk-pages {
+    --wk-pages-gap: calc(var(--wk-space-unit) * 4);
+
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    align-self: stretch;
+    min-height: 0;
+    /* Room for the focus ring of a tile at the edge. */
+    padding: calc(var(--wk-space-unit) * 2);
+    overflow: clip;
+    touch-action: pan-y;
+  }
+
+  .wk-pages-list {
+    display: flex;
+    flex: none;
     flex-wrap: wrap;
     justify-content: center;
     align-content: center;
-    gap: var(--wk-space-container);
+    gap: var(--wk-pages-gap);
+    width: 100%;
     margin: 0;
-    padding: var(--wk-space-container) 0;
+    padding: 0;
     list-style: none;
+  }
+
+  /* A paged grid keeps one shape, so tiles and arrows stay put from page to page. */
+  .wk-pages[data-paged='true'] .wk-pages-list {
+    justify-content: flex-start;
+    align-content: flex-start;
+    width: fit-content;
+    max-width: calc(var(--wk-page-columns) * var(--wk-tile-width) + (var(--wk-page-columns) - 1) * var(--wk-pages-gap));
+    min-height: calc(
+      var(--wk-page-rows) * var(--wk-page-tile-height) + (var(--wk-page-rows) - 1) * var(--wk-pages-gap)
+    );
+  }
+
+  .wk-pages-list > li[data-off='true'] {
+    position: absolute;
+    top: 0;
+    left: 0;
+    visibility: hidden;
+  }
+
+  .wk-pages-list > li:not([data-off='true']) {
+    animation: wk-page-in var(--wk-duration-base) var(--wk-ease-out);
+  }
+
+  @keyframes wk-page-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  .wk-pages .wk-pages-arrow {
+    position: absolute;
+    top: 50%;
+    height: var(--wk-target-large);
+    margin: 0;
+    translate: 0 -50%;
+  }
+
+  .wk-pages-arrow[data-pages='back'] {
+    left: calc(var(--wk-space-unit) * 2);
+  }
+
+  .wk-pages-arrow[data-pages='next'] {
+    right: calc(var(--wk-space-unit) * 2);
+  }
+
+  .wk-pages-arrow[aria-disabled='true'] {
+    cursor: default;
+    opacity: 0.35;
+  }
+
+  .wk-pages:not([data-paged='true']) .wk-pages-arrow,
+  .wk-pages:not([data-paged='true']) .wk-pages-marks {
+    visibility: hidden;
+  }
+
+  /* Which page this is, by size as well as fill, with no number to read. */
+  .wk-pages-marks {
+    display: flex;
+    flex: none;
+    justify-content: center;
+    align-items: center;
+    gap: var(--wk-space-unit);
+    height: calc(var(--wk-space-unit) * 6);
+  }
+
+  .wk-pages-marks > span {
+    width: calc(var(--wk-space-unit) * 3);
+    height: calc(var(--wk-space-unit) * 3);
+    border: var(--wk-border-width) solid var(--wk-color-border);
+    border-radius: var(--wk-radius-round);
+    background: var(--wk-color-surface);
+  }
+
+  .wk-pages-marks > span[data-current='true'] {
+    width: calc(var(--wk-space-unit) * 7);
+    border-color: var(--wk-color-primary);
+    background: var(--wk-color-primary);
+  }
+
+  .wk-pages:not([data-paged='true']) .wk-pages-marks {
+    height: 0;
+  }
+
+  /*
+   * Tiles keep today's size in a laptop window and grow with a larger one. The label takes a
+   * second line before the tile grows past its width, so large text still fits several tiles.
+   */
+  .wk-pages .wk-tile {
+    width: var(--wk-tile-width);
+    min-height: var(--wk-page-tile-height, var(--wk-target-large));
+    font-size: max(var(--wk-text-body), calc(var(--wk-tile-grow) * 0.14));
+  }
+
+  .wk-pages {
+    --wk-tile-picture: max(calc(var(--wk-target-large) * 0.9), var(--wk-tile-grow));
+    --wk-tile-width: max(
+      calc(var(--wk-target-large) * 1.3),
+      min(calc(var(--wk-text-body) * 9), 240px),
+      calc(var(--wk-tile-picture) * 1.65)
+    );
+  }
+
+  .wk-pages .wk-tile-picture,
+  .wk-pages .wk-step-number {
+    width: var(--wk-tile-picture);
+    height: var(--wk-tile-picture);
+  }
+
+  /* A phone on its side has little height: the area's scenery names it, and tiles sit closer. */
+  @media (max-height: 520px) {
+    .wk-area-title {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .wk-place .wk-screen-bar {
+      padding-top: var(--wk-space-item);
+    }
+
+    .wk-place .wk-screen-main {
+      padding-block: calc(var(--wk-space-unit) * 1);
+    }
+
+    .wk-area {
+      gap: calc(var(--wk-space-unit) * 1);
+    }
+
+    .wk-lately {
+      padding-block: 0;
+    }
+
+    .wk-pages {
+      --wk-pages-gap: var(--wk-space-item);
+    }
+
+    /* The youngest band's names are only spoken, so their tiles can be as narrow as pictures. */
+    [data-band='band-3-5'] .wk-pages {
+      --wk-tile-picture: calc(var(--wk-target-large) * 0.75);
+      --wk-tile-width: var(--wk-target-large);
+    }
   }
 
   .wk-step-number {
     display: grid;
     place-items: center;
-    width: calc(var(--wk-target-large) * 0.9);
-    height: calc(var(--wk-target-large) * 0.9);
-    font-size: calc(var(--wk-target-large) * 0.5);
+    font-size: calc(var(--wk-tile-picture) * 0.55);
     font-weight: var(--wk-font-weight-bold);
     line-height: 1;
     color: var(--wk-color-primary);
