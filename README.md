@@ -6,7 +6,7 @@ The app has no accounts, ads, purchases, telemetry, or network requests.
 
 ## Status
 
-The source tree includes the [Field guide](docs/curriculum.md) and an [iPhone and iPad app scaffold](docs/ios.md). Both share 100 lessons and projects, 18 coloring pages, four interactive labs and a parent view. Progress stays on the device. The sync adapter is a local test double. See [credits](CREDITS.md).
+The source tree includes the [Field guide](docs/curriculum.md) and an [iPhone and iPad app](docs/ios.md) that runs the same app as the desktop. The Field guide has 100 lessons and projects, 18 coloring pages, four interactive labs and a parent view. Progress stays on the device. The sync adapter is a local test double. See [credits](CREDITS.md).
 
 Milestone 1 is complete. Installers for Linux, macOS, and Windows are on the [releases page](https://github.com/NicL9923/wild-kids-computers/releases).
 
@@ -104,6 +104,8 @@ The parent corner holds profiles, sound, text, session length, kiosk lock, and t
 
 `app.json` holds only the PIN hash, kiosk lock, whether setup is done, and the last child who played. The gate's "Forgot the PIN?" link shows the same steps.
 
+On an iPhone or iPad, open the Settings app, tap Wild Kids, turn on **Remove parent PIN**, and open Wild Kids again.
+
 ## Read more
 
 - [docs/spec.md](docs/spec.md): what the app does and its hard rules
@@ -112,7 +114,7 @@ The parent corner holds profiles, sound, text, session length, kiosk lock, and t
 - [docs/decisions.md](docs/decisions.md): choices the spec left open, and why
 - [docs/research.md](docs/research.md): the evidence behind the design rules
 - [docs/curriculum.md](docs/curriculum.md): the Field guide lessons, coloring pages, and labs
-- [docs/ios.md](docs/ios.md): the iPhone and iPad touch app scaffold
+- [docs/ios.md](docs/ios.md): the iPhone and iPad app
 - [AGENTS.md](AGENTS.md): the repository index and every command
 
 ## Develop

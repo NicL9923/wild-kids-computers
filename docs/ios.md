@@ -1,6 +1,6 @@
 # Wild Kids on iPhone and iPad
 
-The SwiftUI app runs the shared [field guide](curriculum.md) in one WKWebView. It requires iOS or iPadOS 18.4 or later for [Ogg Opus audio in WebKit](https://webkit.org/blog/16574/webkit-features-in-safari-18-4/). There are no native package dependencies.
+The SwiftUI app runs the whole desktop app, from the same renderer, in one WKWebView. It requires iOS or iPadOS 18.4 or later for [Ogg Opus audio in WebKit](https://webkit.org/blog/16574/webkit-features-in-safari-18-4/). There are no native package dependencies.
 
 ## Build
 
@@ -10,12 +10,11 @@ Use the Node version in `.node-version`. From the repository root, run the follo
 npm ci
 node node_modules/electron/install.js
 npm run build:touch
-test -s dist/touch/index.html
 ```
 
-Rebuild the touch entry after changing the web app, clips or assets. Open `ios/WildKids.xcodeproj` in Xcode and run the shared `WildKids` scheme on an iPhone or iPad simulator. The Copy Bundle Resources phase includes `dist/touch` as a folder, preserving Vite's hashed names and relative paths inside `WildKids.app/touch`. Keep generated files out of Git.
+Rebuild after changing the web app, clips, or assets. Open `ios/WildKids.xcodeproj` and run the shared `WildKids` scheme. The project bundles `dist/touch` as a folder. Keep generated files out of Git.
 
-For an unsigned simulator build on a Mac with Xcode, use the following command.
+For an unsigned simulator build on a Mac with Xcode:
 
 ```sh
 xcodebuild build -project ios/WildKids.xcodeproj -scheme WildKids \
@@ -23,7 +22,7 @@ xcodebuild build -project ios/WildKids.xcodeproj -scheme WildKids \
   -derivedDataPath "${TMPDIR}/WildKidsDerivedData" CODE_SIGNING_ALLOWED=NO
 ```
 
-On LaptopServer, run the following from the checkout under `/home/nic`. The build compares the bundled resources with the Vite output.
+On LaptopServer, run from the checkout under `/home/nic`. The last line compares the bundled resources with the Vite output.
 
 ```sh
 eval "$(x86sim dev env)"
@@ -35,19 +34,35 @@ derived="$HOME/scratch/WildKids-$(basename "$PWD")"
 diff -qr dist/touch "$derived/Build/Products/Debug-iphonesimulator/WildKids.app/touch"
 ```
 
-For a device or distribution build, use a signing team and a provisioned app ID on the signing Mac. The project defaults to `tech.wildflowers.wildkids.computers`. It has no signing identity configured. Keep simulator signing overrides out of archives.
+The version comes from `package.json`: `npm version` rewrites [`ios/Version.xcconfig`](../ios/Version.xcconfig), and `npm run check` fails when they differ. Give each upload its own build number with `xcodebuild archive ... CURRENT_PROJECT_VERSION=42`. A device or distribution build needs a signing team on the signing Mac. The app ID is `tech.wildflowers.wildkids.computers`.
+
+## What differs from the desktop
+
+`PlatformInfo` says which device runs the app, and screens ask `usePlatform()` before showing a control.
+
+- There is no kiosk lock, fullscreen, or quit. Setup and the parent corner explain [Guided Access](https://support.apple.com/en-ca/111795) instead.
+- A forgotten parent PIN is removed with **Remove parent PIN** in the Settings app under Wild Kids.
+- The layout is never smaller than 1024 by 640. A smaller view asks for a wider page through its viewport meta and shows it smaller, with zoom locked. Controls grow to stay 44 points on the glass, up to 96 page pixels. A narrow iPad split reaches only about 35 points.
+- The iPhone is landscape only. The iPad rotates and splits.
+- A hardware keyboard or trackpad is detected when present.
+
+## Native host
+
+The page reaches the system only through one [message handler](../ios/WildKids/HostHandler.swift), `wkHost`, which answers the app's own main frame. [`HostMessage.swift`](../ios/WildKids/HostMessage.swift) accepts five messages and refuses anything else: share PNGs to Photos or Files, print one PNG, save a backup, open a backup, and take the PIN reset. The page's side is [`iosHost.ts`](../src/platform/iosHost.ts). Sharing, printing, and backups sit behind the parent gate.
 
 ## Web contract
 
-- The [scheme handler](../ios/WildKids/BundleHandler.swift) answers GET requests at `wkc://localhost/index.html` and its relative resource URLs. [WKURLSchemeHandler](https://developer.apple.com/documentation/webkit/wkurlschemehandler) reads the signed bundle without opening a socket. The [loader](../ios/WildKids/TouchBundle.swift) restricts paths to the touch directory and assigns MIME types for modules, CSS, fonts, images, audio and text. Add a type and a loader test together when introducing a new file format.
-- Use same-origin ES modules and `fetch` with relative URLs. Audio uses whole-file reads and Web Audio decoding. The handler has no range or streaming API. Keep instructions replayable after an interruption or a suspended audio context.
-- Keep navigation in memory or use fragments on the entry URL. There is no history fallback to another HTML page. New windows, external navigation, downloads, file selection, camera, microphone, motion and location access are disabled. The host installs a network blocking rule list before loading the entry and adds a restrictive response policy to the HTML's own CSP. There is no native message bridge, Electron preload or remote content. The current policy does not enable web workers.
-- Use the browser storage adapter. The fixed origin and [persistent WebKit store](https://developer.apple.com/documentation/webkit/wkwebsitedatastore) let IndexedDB and localStorage survive normal relaunches. One scene keeps two windows from editing the same profile concurrently. Changing the app ID, host or scheme can strand saved progress. Deleting the app or [WebKit storage eviction](https://webkit.org/blog/14403/updates-to-storage-policy/) can remove data. There is no cloud backup in the app. A terminated web process restarts at the entry, so save completed changes as they happen.
-- SwiftUI keeps the web view inside the safe area. Use a device-width viewport and normal scrolling for lists. The host disables native history swipes and page pinch zoom. Handle back swipes in the guide and two-pointer zoom on the drawing surface. Apply `touch-action: none` to that surface so WebKit delivers finger and Pencil pointer events during gestures.
+- The [scheme handler](../ios/WildKids/BundleHandler.swift) answers GET requests for `wkc://localhost/index.html` and its relative resources, without opening a socket. The [loader](../ios/WildKids/TouchBundle.swift) keeps paths inside the bundle and assigns MIME types. Add a type and a loader test together.
+- A network blocking rule list loads before the page, with a dead proxy behind it and a restrictive response policy. New windows, external navigation, downloads, file selection, camera, microphone, motion, and location are disabled.
+- Picture effects and encoding run in a worker (`worker-src 'self'`). If WebKit refuses it, the studio does the same work on the main thread. A worker that hangs silently delays the studio by ten seconds first.
+- Data is in the web view's IndexedDB under the fixed origin, in the same documents as earlier releases, so a 0.2.0 player carries over. Changing the app ID, host, or scheme strands saved progress. Deleting the app or [WebKit eviction](https://webkit.org/blog/14403/updates-to-storage-policy/) removes it.
+- The page sets the audio session to `playback`, so the silent switch does not silence spoken instructions. It saves when it goes to the background, and restarts from the entry if the web process ends.
+
+[`PrivacyInfo.xcprivacy`](../ios/WildKids/PrivacyInfo.xcprivacy) declares no tracking and no collected data, and one use of `UserDefaults` for the PIN switch.
 
 ## Verify
 
-Run the standalone resource and navigation checks with Swift 6 on Linux or macOS. These exercise binary delivery, MIME types, invalid origins, path traversal, symlink escapes and missing files. The final argument also checks every file from the touch build. Omit it to test just the loader fixtures.
+The standalone checks run with Swift 6 on Linux or macOS. They cover resource delivery, navigation, and host messages, and with the last argument every file of the build.
 
 ```sh
 (
@@ -59,10 +74,12 @@ Run the standalone resource and navigation checks with Swift 6 on Linux or macOS
 )
 ```
 
-Before release, check the real touch bundle on both device sizes. Compilation and loader checks alone cannot verify WebKit behavior.
+`npm run e2e:browser` runs the build in Chromium at iPad and iPhone sizes with a stand-in host. Chromium is not WebKit, so check the following on a simulator, and on devices before release.
 
-1. Launch offline, play and replay a spoken lesson, and inspect the illustrations and fonts. Check the first tap after returning from the background.
-2. Change profiles, complete a lesson and draw a picture. Relaunch, then install an update over the existing app. Verify the right child still owns each save.
-3. Rotate both ways, open the keyboard and resize an iPad window. Check the edges, finger drawing, Apple Pencil pressure on supported hardware, two-finger zoom, scrolling and the guide's back swipe.
-4. In a diagnostic build, attempt an external navigation, popup, download, remote image, fetch and camera request. Verify no outbound traffic, system picker, permission prompt or external app opens.
-5. A grown-up can use [Guided Access](https://support.apple.com/en-ca/111795) to keep the device in the app. Leave touch enabled, and allow the software keyboard if the parent gate needs it. Check that the adult can end the session. The app hides system overlays during play. Only the operating system can enforce a single-app session.
+1. Launch offline, replay a spoken instruction, and check the first tap after returning from the background. On an iPhone, turn the silent switch on.
+2. Update over an earlier release. Verify each child's progress and pictures.
+3. Rotate and resize an iPad window. Check the edges, finger and Pencil drawing, and that nothing zooms or rubber-bands.
+4. Run a picture effect. In Web Inspector, check that a worker exists.
+5. Save one and several pictures, print, save a backup, open it, and cancel each. Turn on Remove parent PIN.
+6. In a diagnostic build, attempt an outside navigation, popup, fetch, and camera request. Nothing leaves and no prompt appears.
+7. Turn on Guided Access, type at the parent gate, and check that the adult can end the session.
