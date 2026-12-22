@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MUTATION_SCOPES } from './mutationScopes.ts';
-import { jobsOutsideGate, otherRunners, unpinnedActions } from './workflowRules.ts';
+import { jobNeeds, jobsOutsideGate, otherRunners, unpinnedActions } from './workflowRules.ts';
 
 const directory = path.resolve(import.meta.dirname, '..', '.github', 'workflows');
 const read = (name: string) => readFileSync(path.join(directory, name), 'utf8');
@@ -16,8 +16,12 @@ describe('the GitHub workflows', () => {
   });
 
   it('gathers every CI job under the one required check', () => {
-    // The release job runs after the gate's jobs, only for a tag.
+    // The release job runs after the gate itself, only for a tag.
     expect(jobsOutsideGate(read('ci.yml'), 'ci-passed', ['release'])).toEqual([]);
+  });
+
+  it('drafts a release only after the required check passed', () => {
+    expect(jobNeeds(read('ci.yml'), 'release')).toEqual(['ci-passed']);
   });
 
   it('runs every mutation scope', () => {
@@ -64,5 +68,18 @@ jobs:
     needs: [lint]
 `;
     expect(jobsOutsideGate(workflow, 'gate', ['release'])).toEqual(['forgotten']);
+  });
+
+  it('do not lend a gate without needs the needs of the job after it', () => {
+    const workflow = `
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+  gate:
+    runs-on: ubuntu-24.04
+  release:
+    needs: [lint]
+`;
+    expect(jobsOutsideGate(workflow, 'gate', ['release'])).toEqual(['lint']);
   });
 });
