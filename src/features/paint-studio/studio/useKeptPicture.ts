@@ -260,22 +260,34 @@ export function useKeptPicture({ pictureId, scopeLifetime, locks, canvasRef, clo
   useEffect(() => studio.subscribe(() => setRenderCount((count) => count + 1)), [studio]);
 
   /**
-   * Saves everything, the stroke in progress too, before the studio lets go of the picture.
-   * Input waits meanwhile, so nothing new lands after the save. Resolves to whether the picture
-   * is safe; on false it stays on screen and the child heard why.
+   * Saves everything, the stroke in progress and typed letters too, where undo takes them off
+   * again: nothing open can be saved. A running effect is waited for. It takes no lock, so a
+   * child who comes straight back paints at once. Resolves to whether the picture is safe; when a
+   * save failed, the child heard why.
    */
-  const keepPicture = useCallback(async (): Promise<boolean> => {
+  const savePicture = useCallback(async (): Promise<boolean> => {
     const saver = saverRef.current;
     if (saver === null) return true;
+    const pending = pendingWorkRef.current;
+    if (pending !== null) await pending.catch(() => undefined);
+    // With no effect running this is still the event that asked, so what is open goes on now.
+    settle();
+    const wasFailing = saver.failing;
+    // Not `keep`, which would cut off a stroke the child starts while this save runs.
+    const kept = await saver.flush();
+    if (!kept) repeatNotSaved(wasFailing);
+    return kept;
+  }, [settle, repeatNotSaved]);
+
+  /**
+   * `savePicture` before the studio lets go of the picture. Input waits meanwhile, so nothing new
+   * lands after the save. On false the picture stays on screen.
+   */
+  const keepPicture = useCallback(async (): Promise<boolean> => {
     const release = acquireLock('leaving');
     let kept = false;
     try {
-      const pending = pendingWorkRef.current;
-      if (pending !== null) await pending.catch(() => undefined);
-      settle();
-      const wasFailing = saver.failing;
-      kept = await saver.keep();
-      if (!kept) repeatNotSaved(wasFailing);
+      kept = await savePicture();
     } finally {
       if (!kept) {
         release();
@@ -285,7 +297,7 @@ export function useKeptPicture({ pictureId, scopeLifetime, locks, canvasRef, clo
       }
     }
     return kept;
-  }, [acquireLock, settle, repeatNotSaved, scope]);
+  }, [acquireLock, savePicture, scope]);
 
   // Every way out of the studio is a route change: the exit and gallery controls, browser history,
   // the session limit, another feature's link. Each one waits here until the picture is saved,
@@ -299,27 +311,15 @@ export function useKeptPicture({ pictureId, scopeLifetime, locks, canvasRef, clo
     enableBeforeUnload: false,
   });
 
-  // Quitting the app finishes the same save first; see src/app/kiosk/closeRequest.ts.
+  // Quitting the app and hiding it finish the same save; see src/app/kiosk/quitWork.ts.
   useEffect(
     () =>
       quitWork.hold({
         // A magic effect still being worked out has not changed the picture yet, but it will.
         pending: () => pendingWorkRef.current !== null || (saverRef.current?.hasUnsavedChanges ?? false),
-        finish: keepPicture,
+        finish: savePicture,
       }),
-    [keepPicture],
-  );
-
-  // A tablet or phone can close an app in the background without another word, so save as it goes.
-  // Typed letters go on the picture too, where undo takes them off again: nothing open can be saved.
-  useEffect(
-    () =>
-      scope.listen(document, 'visibilitychange', () => {
-        if (document.visibilityState !== 'hidden') return;
-        settle();
-        void saverRef.current?.flush();
-      }),
-    [scope, settle],
+    [savePicture],
   );
 
   const leave = useCallback((to: string) => void navigate({ to }), [navigate]);

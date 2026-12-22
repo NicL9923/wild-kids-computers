@@ -105,15 +105,9 @@ export function useColoringKeeper(topic: TopicId) {
       { studio: source, id: null, savedVersion: source.version },
     );
     saver.current = next;
+    // Quitting and hiding the app finish this; see src/app/kiosk/quitWork.ts.
     const release = quitWork.hold({ pending: () => source.holding || next.hasUnsavedChanges, finish: keep });
-    // A tablet or phone can close an app in the background without another word.
-    const stopHearing = scope.listen(document, 'visibilitychange', () => {
-      if (document.visibilityState !== 'hidden') return;
-      source.end();
-      void next.flush();
-    });
     return () => {
-      stopHearing();
       release();
       next.dispose();
     };

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ParentGateProvider } from '../../app/parent-gate/ParentGate.tsx';
 import { SessionProvider } from '../../app/session/SessionProvider.tsx';
 import { quitWork } from '../../app/kiosk/quitWork.ts';
+import { platformFor } from '../../platform/testing/appVisibility.ts';
 import { createSessionStore } from '../../app/session/sessionStore.ts';
 import { createFakeBridge } from '../../app/session/testing/fakeBridge.ts';
 import { strings as studio } from '../paint-studio/strings.ts';
@@ -26,14 +27,18 @@ import { strings as controls } from '../../core/strings/shared/controls.ts';
 vi.mock('./coloringPicture.ts', () => ({ encodeColoring: vi.fn<typeof encodeColoring>() }));
 const PNG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
 beforeEach(() => vi.mocked(encodeColoring).mockResolvedValue({ png: PNG, thumbnail: PNG }));
+let platform: ReturnType<typeof platformFor> | undefined;
+
 afterEach(() => {
+  platform?.stop();
+  platform = undefined;
   cleanup();
   vi.restoreAllMocks();
 });
 
 const PROFILE: Profile = { id: 'fox-kid', avatarId: 'fox', colorId: 'sky', band: 'band-3-5' };
 
-async function openGuide(profile: Profile = PROFILE) {
+async function openGuide(profile: Profile = PROFILE, closeIfLimitReached?: () => boolean) {
   const fake = createFakeBridge({
     documents: {
       app: JSON.stringify({ ...appDocument.defaults(), firstLaunchDone: true, lastActiveProfileId: profile.id }),
@@ -61,7 +66,7 @@ async function openGuide(profile: Profile = PROFILE) {
     <SessionProvider store={store}>
       <AudioProvider engine={engine}>
         <ParentGateProvider>
-          <FieldGuide profile={profile} exit={exit} keepRef={keepRef} />
+          <FieldGuide profile={profile} exit={exit} keepRef={keepRef} closeIfLimitReached={closeIfLimitReached} />
         </ParentGateProvider>
       </AudioProvider>
     </SessionProvider>,
@@ -325,8 +330,8 @@ const mouseAt = (clientX: number) => ({ pointerId: 1, pointerType: 'mouse', butt
 const savedLines = () => vi.mocked(encodeColoring).mock.lastCall?.[1].lines.map((line) => line.points.length);
 
 /** Clicks once with the brush and moves the mouse away, leaving a line that follows the pointer. */
-async function startLine() {
-  const guide = await openGuide();
+async function startLine(closeIfLimitReached?: () => boolean) {
+  const guide = await openGuide(PROFILE, closeIfLimitReached);
   await press(lessonOf('anatomy', PROFILE.band).topic.title.text);
   await press(strings.paint.text);
   await press(strings.brush.text);
@@ -358,11 +363,47 @@ describe('a line still following the pointer', () => {
   });
 
   it('is put down and saved at once when the app goes to the background', async () => {
-    const { gallery } = await startLine();
-    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
-    fireEvent(document, new Event('visibilitychange'));
+    const { gallery, store, fake } = await startLine();
+    platform = platformFor(store, fake.bridge.documents);
+    platform.hide();
     // Well inside the pause that autosave waits for.
     await waitFor(async () => expect(await gallery()).toHaveLength(1), { timeout: 500 });
     expect(savedLines()).toEqual([2]);
+  });
+
+  it('is saved in one try when hiding the app fails to save it', async () => {
+    const { store, fake, speak } = await startLine();
+    const save = vi.spyOn(fake.bridge.pictures, 'save').mockRejectedValue(new Error('disk full'));
+    platform = platformFor(store, fake.bridge.documents);
+    platform.hide();
+    platform.pageHide();
+    await screen.findByRole('alert');
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(save).toHaveBeenCalledOnce();
+    expect(speak.mock.calls.filter(([handle]) => handle === studio.pictureNotSaved)).toHaveLength(1);
+  });
+
+  it('does not turn to the closing screen in the middle of saving it, hidden or quitting', async () => {
+    const closeIfLimitReached = vi.fn<() => boolean>(() => false);
+    const { store, fake, gallery } = await startLine(closeIfLimitReached);
+    closeIfLimitReached.mockReturnValue(true);
+    closeIfLimitReached.mockClear();
+    platform = platformFor(store, fake.bridge.documents);
+    platform.hide();
+    await waitFor(async () => expect(await gallery()).toHaveLength(1));
+    expect(closeIfLimitReached).not.toHaveBeenCalled();
+  });
+
+  it('is saved before the closing screen when the child leaves with the time used up', async () => {
+    let savedAtCheck: number | undefined;
+    let timeUp = false;
+    const guide = await startLine(() => {
+      if (timeUp) savedAtCheck ??= guide.fake.pictureIds(PROFILE.id, 'gallery').length;
+      return timeUp;
+    });
+    timeUp = true;
+    await press(controls.goBack.text);
+    await waitFor(() => expect(savedAtCheck).toBeDefined());
+    expect(savedAtCheck).toBe(1);
   });
 });

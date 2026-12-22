@@ -33,8 +33,9 @@ async function pinRemoved(documents: Pick<DocumentStore, 'read'>): Promise<boole
  * - marks <html> with data-host and data-device for the styles;
  * - on a phone or tablet, fits the viewport to the layout;
  * - plays sound even with an iPhone's silent switch on;
- * - saves when the page leaves the screen, since a phone may then end it without a word. The
- *   desktop app has its own quit flow;
+ * - saves when the app is hidden or the page is unloaded, once for each trip away, since a phone
+ *   may then end it without a word. This is the only listener that saves on hide: screens hold
+ *   their unsaved work in quitWork and this asks for it, on every device;
  * - on iOS, removes the parent PIN when an adult asked for that in the Settings app.
  *
  * Returns a function that undoes the listeners. Call it after the session has started.
@@ -74,22 +75,34 @@ export function startPlatform(
   void resetPinIfAsked();
 
   const save = async () => {
-    if (traits.get().host === 'electron') return;
     await work.finish();
     await session.flush();
   };
-  const onVisibility = () => {
-    if (document.visibilityState === 'hidden') void save();
-    else void resetPinIfAsked();
+  // Hiding and unloading tell of one trip away with up to two events. A second save while the
+  // first is still running, or after it failed, would only repeat its work and its words.
+  let away = false;
+  const leave = () => {
+    if (away) return;
+    away = true;
+    void save();
   };
-  const onPageHide = () => void save();
+  const comeBack = () => {
+    away = false;
+  };
+  const onVisibility = () => {
+    if (document.visibilityState === 'hidden') return leave();
+    comeBack();
+    void resetPinIfAsked();
+  };
   document.addEventListener('visibilitychange', onVisibility);
-  page.addEventListener('pagehide', onPageHide);
+  page.addEventListener('pagehide', leave);
+  page.addEventListener('pageshow', comeBack);
 
   return () => {
     stopMarking();
     stopFitting?.();
     document.removeEventListener('visibilitychange', onVisibility);
-    page.removeEventListener('pagehide', onPageHide);
+    page.removeEventListener('pagehide', leave);
+    page.removeEventListener('pageshow', comeBack);
   };
 }

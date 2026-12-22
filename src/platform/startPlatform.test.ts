@@ -85,20 +85,55 @@ describe('startPlatform', () => {
     expect(audioSession.type).toBe('playback');
   });
 
-  it('saves unfinished work and queued writes when the app goes to the background', async () => {
+  it('saves unfinished work and queued writes once for each trip to the background', async () => {
     const visibility: { value: DocumentVisibilityState } = { value: 'visible' };
     view(visibility);
     const store = session();
     const held = work();
     stop = startPlatform(window, createDeviceTraitsStore(window), store, held, documents());
+    const hide = () => {
+      visibility.value = 'hidden';
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
     document.dispatchEvent(new Event('visibilitychange'));
     expect(held.finish).not.toHaveBeenCalled();
-    visibility.value = 'hidden';
+    hide();
+    window.dispatchEvent(new Event('pagehide'));
+    hide();
+    await vi.waitFor(() => expect(store.flush).toHaveBeenCalledOnce());
+    // Still away, however late the second word comes.
+    window.dispatchEvent(new Event('pagehide'));
+    expect(held.finish).toHaveBeenCalledOnce();
+
+    visibility.value = 'visible';
+    document.dispatchEvent(new Event('visibilitychange'));
+    hide();
+    await vi.waitFor(() => expect(store.flush).toHaveBeenCalledTimes(2));
+    expect(held.finish).toHaveBeenCalledTimes(2);
+  });
+
+  it('saves when a page is unloaded in view, and again after it is restored', async () => {
+    const store = session();
+    const held = work();
+    stop = startPlatform(window, createDeviceTraitsStore(window), store, held, documents());
+    window.dispatchEvent(new Event('pagehide'));
+    window.dispatchEvent(new Event('pageshow'));
+    window.dispatchEvent(new Event('pagehide'));
+    await vi.waitFor(() => expect(store.flush).toHaveBeenCalledTimes(2));
+  });
+
+  it('saves a hidden desktop window too', async () => {
+    const visibility: { value: DocumentVisibilityState } = { value: 'hidden' };
+    view(visibility);
+    vi.stubGlobal('wkBridge', {});
+    const store = session();
+    const held = work();
+    const traits = createDeviceTraitsStore(window);
+    stop = startPlatform(window, traits, store, held, documents());
+    expect(traits.get().host).toBe('electron');
     document.dispatchEvent(new Event('visibilitychange'));
     await vi.waitFor(() => expect(store.flush).toHaveBeenCalledOnce());
     expect(held.finish).toHaveBeenCalledOnce();
-    window.dispatchEvent(new Event('pagehide'));
-    await vi.waitFor(() => expect(store.flush).toHaveBeenCalledTimes(2));
   });
 
   it('removes the parent PIN when an adult asked for that, then turns the switch off', async () => {
