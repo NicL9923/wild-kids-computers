@@ -13,6 +13,9 @@ const config = {
   vitest: { configFile: 'vite.config.ts' },
   mutate: scopes.flatMap((scope) => [...scope.mutate]),
   coverageAnalysis: 'perTest',
+  // The first pass runs every related test instrumented. For the core scope that takes longer
+  // than Stryker's default of five minutes, and the run stops before testing any mutant.
+  dryRunTimeoutMinutes: 40,
   reporters: ['clear-text', 'progress', 'html'],
   htmlReporter: { fileName: 'reports/mutation/index.html' },
   // All scopes together pass at the usual score. One scope alone passes at its own.
