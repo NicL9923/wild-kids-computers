@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Picture sudoku: a grid of nine squares, each shape once in a row, with one left to fill. -->
+  <rect x="10" y="10" width="180" height="180" rx="16" fill="#2c5fae" stroke="#2d3b45" stroke-width="6"/>
+  <rect x="20" y="20" width="50" height="50" rx="8" fill="#fdfbf3" stroke="#fdfbf3" stroke-width="2"/>
+  <rect x="75" y="20" width="50" height="50" rx="8" fill="#fdfbf3" stroke="#fdfbf3" stroke-width="2"/>
+  <rect x="130" y="20" width="50" height="50" rx="8" fill="#fdfbf3" stroke="#fdfbf3" stroke-width="2"/>
+  <rect x="20" y="75" width="50" height="50" rx="8" fill="#fdfbf3" stroke="#fdfbf3" stroke-width="2"/>
+  <rect x="75" y="75" width="50" height="50" rx="8" fill="#fdfbf3" stroke="#fdfbf3" stroke-width="2"/>
+  <rect x="130" y="75" width="50" height="50" rx="8" fill="#fdfbf3" stroke="#fdfbf3" stroke-width="2"/>
+  <rect x="20" y="130" width="50" height="50" rx="8" fill="#fdfbf3" stroke="#fdfbf3" stroke-width="2"/>
+  <rect x="75" y="130" width="50" height="50" rx="8" fill="#fdfbf3" stroke="#fdfbf3" stroke-width="2"/>
+  <rect x="130" y="130" width="50" height="50" rx="8" fill="#dce8f8" stroke="#f5c542" stroke-width="6" stroke-dasharray="9 7"/>
+  <circle cx="45" cy="45" r="15" fill="#c8372d"/>
+  <circle cx="155" cy="100" r="15" fill="#c8372d"/>
+  <circle cx="100" cy="155" r="15" fill="#c8372d"/>
+  <rect x="86" y="31" width="28" height="28" rx="4" fill="#2f7a45" stroke="#2f7a45" stroke-width="2"/>
+  <rect x="31" y="86" width="28" height="28" rx="4" fill="#2f7a45" stroke="#2f7a45" stroke-width="2"/>
+  <path d="M155 29l17 30h-34z" fill="#e07b00" stroke="#e07b00" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M100 84l17 30h-34z" fill="#e07b00" stroke="#e07b00" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M45 139l17 30h-34z" fill="#e07b00" stroke="#e07b00" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

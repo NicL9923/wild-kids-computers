@@ -9,7 +9,7 @@ export default defineActivity<SudokuLevel>({
   bands: ['band-3-5', 'band-6-8', 'band-9-12'],
   goal: strings.goal,
   title: strings.title,
-  icon: { emoji: 'abacus' },
+  icon: { art: 'tiles/picture-sudoku' },
   kind: 'rounds',
   inputs: ['click', 'keyboard'],
   difficulty: {

@@ -9,7 +9,7 @@ export default defineActivity<LineLevel>({
   bands: ['band-6-8', 'band-9-12'],
   goal: strings.goal,
   title: strings.title,
-  icon: { emoji: 'ruler' },
+  icon: { art: 'tiles/number-line' },
   kind: 'rounds',
   inputs: ['click', 'keyboard'],
   difficulty: {

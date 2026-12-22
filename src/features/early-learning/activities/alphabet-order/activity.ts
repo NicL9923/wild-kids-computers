@@ -9,7 +9,7 @@ export default defineActivity<AlphabetOrderLevel>({
   bands: ['band-3-5', 'band-6-8'],
   goal: strings.goal,
   title: strings.title,
-  icon: { emoji: 'books' },
+  icon: { art: 'tiles/alphabet-order' },
   kind: 'rounds',
   inputs: ['click', 'keyboard'],
   difficulty: {

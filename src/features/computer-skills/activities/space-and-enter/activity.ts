@@ -9,7 +9,7 @@ export default defineActivity<JumpLevel>({
   bands: ['band-3-5', 'band-6-8'],
   goal: strings.goal,
   title: strings.title,
-  icon: { emoji: 'frog' },
+  icon: { art: 'tiles/space-and-enter' },
   kind: 'rounds',
   inputs: ['keyboard'],
   difficulty: {

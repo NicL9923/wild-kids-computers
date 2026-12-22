@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Trackpad moves: two fingers sliding on a trackpad. -->
+  <rect x="12" y="40" width="176" height="132" rx="18" fill="#d8dde3" stroke="#2d3b45" stroke-width="6"/>
+  <path d="M12 140h176" fill="none" stroke="#2d3b45" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M100 140v32" fill="none" stroke="#2d3b45" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M46 76h64" fill="none" stroke="#2c5fae" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M96 62l16 14l-16 14" fill="none" stroke="#2c5fae" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M92 196v-70a13 13 0 0 1 26 0v18v-30a13 13 0 0 1 26 0v34l8 6q10 8 8 20l-4 22z" fill="#f0c08a" stroke="#2d3b45" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

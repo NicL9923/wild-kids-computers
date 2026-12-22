@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Switch windows: one window in front of another, and arrows to swap them. -->
+  <rect x="12" y="16" width="116" height="96" rx="12" fill="#dce8f8" stroke="#2d3b45" stroke-width="6"/>
+  <path d="M12 44h116" fill="none" stroke="#2d3b45" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="72" y="82" width="116" height="100" rx="12" fill="#fdfbf3" stroke="#2d3b45" stroke-width="6"/>
+  <path d="M72 110h116" fill="none" stroke="#2d3b45" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="89" cy="97" r="5" fill="#c8372d"/>
+  <path d="M94 140h70M94 160h46" fill="none" stroke="#2d3b45" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M144 30q34 6 34 42" fill="none" stroke="#e07b00" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M166 62l12 13l11 -15" fill="none" stroke="#e07b00" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M56 170q-34 -4 -36 -40" fill="none" stroke="#e07b00" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M9 143l11 -14l13 12" fill="none" stroke="#e07b00" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

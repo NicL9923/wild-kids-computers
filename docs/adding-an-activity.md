@@ -145,7 +145,7 @@ forEachBand(activity.bands, (band) => {
 
 ## What the registry test checks
 
-`src/registry/activities.test.ts` fails when an activity's id is not its directory, it sits under another area, its spec, component, or `level.test.ts` is missing, a drag activity lacks `useCarry` or a runnable `@click-to-place` test, `activity.ts`, `level.ts`, or `strings.ts` imports something Playwright cannot load, its icon art is missing, a step file is not listed, or `generateLevel` gives two levels for one seed. Double-click and right-click handlers fail anywhere outside `knock-knock` and `two-buttons`. `npm run check:strings` scans every string for reward, pressure, and scolding words, and `npm run check:voice` fails until the coordinator generates the clips.
+`src/registry/activities.test.ts` fails when an activity's id is not its directory, it sits under another area, its spec, component, or `level.test.ts` is missing, a drag activity lacks `useCarry` or a runnable `@click-to-place` test, `activity.ts`, `level.ts`, or `strings.ts` imports something Playwright cannot load, its icon art is missing, another activity has the same picture, a step file is not listed, or `generateLevel` gives two levels for one seed. Double-click and right-click handlers fail anywhere outside `knock-knock` and `two-buttons`. `npm run check:strings` scans every string for reward, pressure, and scolding words, and `npm run check:voice` fails until the coordinator generates the clips.
 
 ## Definition of done
 

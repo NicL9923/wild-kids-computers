@@ -149,18 +149,15 @@ describe('every activity', () => {
 });
 
 describe('area screens', () => {
-  // A child who cannot read finds a game by its picture, so no two tiles on one area screen may
-  // share one. The check covers every band, because each band sees its own set of tiles.
-  it('give every activity an area shows a band its own picture', () => {
-    const shared: string[] = [];
-    for (const band of BANDS) {
-      for (const area of AREAS) {
-        const byPicture = Map.groupBy(activitiesFor(area, band), (definition) => JSON.stringify(definition.icon));
-        for (const [picture, sharing] of byPicture) {
-          if (sharing.length > 1) shared.push(`${band} ${area} ${picture}: ${sharing.map((d) => d.id).join(', ')}`);
-        }
-      }
-    }
+  // A child who cannot read finds a game by its picture, so no two games anywhere may share one.
+  it('give every activity its own picture', () => {
+    const byPicture = Map.groupBy(
+      allActivityModules.map((module) => module.definition),
+      (definition) => JSON.stringify(definition.icon),
+    );
+    const shared = [...byPicture]
+      .filter(([, sharing]) => sharing.length > 1)
+      .map(([picture, sharing]) => `${picture}: ${sharing.map((definition) => definition.id).join(', ')}`);
     expect(shared).toEqual([]);
   });
 

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Type the word: three keys that spell a word. -->
+  <rect x="8" y="58" width="56" height="64" rx="14" fill="#c9ced6" stroke="#2d3b45" stroke-width="6"/>
+  <rect x="72" y="58" width="56" height="64" rx="14" fill="#c9ced6" stroke="#2d3b45" stroke-width="6"/>
+  <rect x="136" y="58" width="56" height="64" rx="14" fill="#c9ced6" stroke="#2d3b45" stroke-width="6"/>
+  <rect x="8" y="52" width="56" height="60" rx="14" fill="#fdfbf3" stroke="#2d3b45" stroke-width="6"/>
+  <rect x="72" y="52" width="56" height="60" rx="14" fill="#fdfbf3" stroke="#2d3b45" stroke-width="6"/>
+  <rect x="136" y="52" width="56" height="60" rx="14" fill="#f5c542" stroke="#2d3b45" stroke-width="6"/>
+  <path d="M45.6 76.0a12.0 12.8 0 1 0 0 16.0" fill="none" stroke="#2d3b45" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M111.2 71.2v25.6M111.2 84a11.200000000000001 12.0 0 1 0 -22.400000000000002 0a11.200000000000001 12.0 0 1 0 22.400000000000002 0" fill="none" stroke="#2d3b45" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M152.8 63.599999999999994v35.2M152.8 86.8a11.200000000000001 12.0 0 1 1 22.400000000000002 0a11.200000000000001 12.0 0 1 1 -22.400000000000002 0" fill="none" stroke="#2d3b45" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M40 158h120" fill="none" stroke="#2d3b45" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

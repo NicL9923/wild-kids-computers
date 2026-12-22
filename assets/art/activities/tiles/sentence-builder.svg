@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Sentence builder: word cards lining up in order. -->
+  <rect x="10" y="108" width="54" height="40" rx="10" fill="#dce8f8" stroke="#2d3b45" stroke-width="6"/>
+  <rect x="72" y="108" width="56" height="40" rx="10" fill="#f5c542" stroke="#2d3b45" stroke-width="6"/>
+  <rect x="136" y="108" width="54" height="40" rx="10" fill="none" stroke="#2c5fae" stroke-width="6" stroke-dasharray="10 9"/>
+  <path d="M24 128h26M86 128h28" fill="none" stroke="#2d3b45" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="rotate(10 144 56)"><rect x="114" y="36" width="60" height="40" rx="10" fill="#cdeac0" stroke="#2d3b45" stroke-width="6"/><path d="M128 56h32" fill="none" stroke="#2d3b45" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <path d="M172 80q8 14 -6 24" fill="none" stroke="#c8372d" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M160 96l5 10l12 -2" fill="none" stroke="#c8372d" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M16 172h168" fill="none" stroke="#2d3b45" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

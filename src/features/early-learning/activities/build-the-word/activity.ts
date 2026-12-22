@@ -9,7 +9,7 @@ export default defineActivity<BuildTheWordLevel>({
   bands: ['band-3-5', 'band-6-8'],
   goal: strings.goal,
   title: strings.title,
-  icon: { emoji: 'pencil' },
+  icon: { art: 'tiles/build-the-word' },
   kind: 'rounds',
   inputs: ['click', 'drag', 'keyboard'],
   difficulty: {
