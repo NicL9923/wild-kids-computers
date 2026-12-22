@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
@@ -12,7 +12,13 @@ import {
 } from '../../src/core/platform/names.ts';
 import { testInfoSchema, type TestInfo } from '../../src/core/platform/testInfo.ts';
 import { saveDocument, type DocumentSpec } from '../../src/core/storage/document.ts';
-import { appDocument, profilesDocument, progressDocument, settingsDocument } from '../../src/core/storage/schemas.ts';
+import {
+  appDocument,
+  playDocument,
+  profilesDocument,
+  progressDocument,
+  settingsDocument,
+} from '../../src/core/storage/schemas.ts';
 
 const projectRoot = path.resolve(import.meta.dirname, '..', '..');
 
@@ -76,11 +82,23 @@ export async function launchApp(options?: LaunchOptions, setup: LaunchSetup = {}
 }
 
 /**
- * Closes the app and starts it again on the same saved data, the way a child comes back the next
- * day. The returned app's `close()` deletes the directory as before.
+ * Closes the app and starts it again on the same saved data. The returned app's `close()` deletes
+ * the directory as before.
  */
 export async function restartApp(launched: LaunchedApp, testInfo: TestInfo = {}): Promise<LaunchedApp> {
   await closeQuietly(launched.app);
+  return startApp(launched.userDataDir, testInfoSchema.parse(testInfo));
+}
+
+/**
+ * Restarts the app the way a child comes back the next day: the ready profile's saved play time
+ * belongs to a day that is over, so a session length starts again.
+ */
+export async function restartNextDay(launched: LaunchedApp, testInfo: TestInfo = {}): Promise<LaunchedApp> {
+  await closeQuietly(launched.app);
+  const file = documentFile(launched.dataDir, documentNames.play(FIXTURE_PROFILE.id));
+  const saved = playDocument.schema.parse(JSON.parse(await readFile(file, 'utf8')));
+  await writeFile(file, JSON.stringify({ ...saved, day: '2000-01-01' }));
   return startApp(launched.userDataDir, testInfoSchema.parse(testInfo));
 }
 
@@ -148,11 +166,15 @@ async function writeReadyProfile(dataDir: string, band: Band): Promise<void> {
   await save(documentNames.progress(FIXTURE_PROFILE.id), progressDocument, progressDocument.defaults());
 }
 
-/** Writes a document where the main process reads it, using the shared name-to-file mapping. */
-async function writeDocumentFile(dataDir: string, name: DocumentName, text: string): Promise<void> {
+/** Where the main process keeps a document, by the shared name-to-file mapping. */
+function documentFile(dataDir: string, name: DocumentName): string {
   const parsed = parseDocumentName(name);
   if (parsed === null) throw new Error(`Not a document name: ${name}`);
-  const file = path.join(dataDir, ...documentFileSegments(parsed));
+  return path.join(dataDir, ...documentFileSegments(parsed));
+}
+
+async function writeDocumentFile(dataDir: string, name: DocumentName, text: string): Promise<void> {
+  const file = documentFile(dataDir, name);
   await mkdir(path.dirname(file), { recursive: true });
   await writeFile(file, text);
 }

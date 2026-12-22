@@ -19,6 +19,7 @@ import {
   openActivity,
   saveBandScreenshot,
   secondLevel,
+  speechSettled,
   spokenIds,
 } from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -64,6 +65,7 @@ forEachBand(activity.bands, (band) => {
     const wrong = level.choices.find((item) => item !== level.answer);
     if (wrong === undefined) throw new Error('A round always offers a wrong choice');
     // A choice says its name under the pointer, so a child who cannot read knows what it is.
+    await speechSettled(page);
     await choice(page, wrong).hover();
     await expect.poll(() => spokenIds(page)).toContain(nameIds(wrong)[0]);
 
@@ -87,6 +89,7 @@ forEachBand(activity.bands, (band) => {
     const { page } = launched;
     const level = generateLevel(roundSeed(SEED + 1, 0), min, band);
     await expectRoundShows(page, level);
+    await speechSettled(page);
     await tabTo(page, `[data-choice="${level.answer}"]`);
     await expect.poll(() => spokenIds(page)).toContain(nameIds(level.answer)[0]);
     await page.keyboard.press('Enter');

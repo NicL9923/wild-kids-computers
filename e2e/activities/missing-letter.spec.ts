@@ -16,6 +16,7 @@ import {
   openActivity,
   saveBandScreenshot,
   secondLevel,
+  speechSettled,
   spokenIds,
 } from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -69,6 +70,7 @@ forEachBand(activity.bands, (band) => {
     const { page } = launched;
     const level = generateLevel(roundSeed(SEED + 1, 0), min, band);
     await expectRoundShows(page, level);
+    await speechSettled(page);
     await tabTo(page, `[data-choice="${level.answer}"]`);
     // Focus says the letter's sound, so the child can sound the word out.
     await expect.poll(() => spokenIds(page)).toContain(letterSound(level.answer).id);

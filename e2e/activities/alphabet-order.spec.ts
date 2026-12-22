@@ -11,6 +11,7 @@ import { strings } from '../../src/features/early-learning/activities/alphabet-o
 import { letterName } from '../../src/features/early-learning/reading/alphabet.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import {
+  expectFirstMissSpoken,
   expectInstructionSpoken,
   forEachBand,
   openActivity,
@@ -68,7 +69,7 @@ forEachBand(activity.bands, (band) => {
     if (wrong === undefined) throw new Error('A round always offers a wrong letter');
     await page.locator(`[data-choice="${wrong}"]`).click();
     await expect(page.locator(`[data-choice="${wrong}"]`)).toHaveAttribute('data-tried', 'true');
-    await expect.poll(() => spokenIds(page)).toContain(feedback.tryAnother.id);
+    await expectFirstMissSpoken(page, level.choices.length);
     await expect(page.locator('[data-gap]')).toHaveText('');
 
     await page.locator(`[data-choice="${level.answer}"]`).click();

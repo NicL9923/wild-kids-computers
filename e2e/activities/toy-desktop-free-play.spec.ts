@@ -16,7 +16,7 @@ import {
   REVIEW_SIZES,
 } from '../support/activity.ts';
 import { advanceClock } from '../support/clock.ts';
-import { restartApp, type LaunchedApp } from '../support/launchApp.ts';
+import { restartNextDay, type LaunchedApp } from '../support/launchApp.ts';
 import { tabTo } from '../support/keyboard.ts';
 import { readSystemClipboard, withSystemClipboard, writeSystemClipboard } from '../support/systemClipboard.ts';
 import {
@@ -112,7 +112,7 @@ test.describe('band-3-5', () => {
     await expect(closing).toBeVisible();
 
     // The next day the music box is open again with the note.
-    launched = await restartApp(launched, { band, seed: SEED, activity: activity.id });
+    launched = await restartNextDay(launched, { band, seed: SEED, activity: activity.id });
     await goToActivity(launched.page, activity.id);
     await expect(windowOf(launched.page, 'music-box').locator('[data-step="0"][data-note="2"]')).toHaveAttribute(
       'aria-pressed',

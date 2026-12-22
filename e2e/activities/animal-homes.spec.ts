@@ -15,6 +15,7 @@ import {
   openActivity,
   saveBandScreenshot,
   secondLevel,
+  speechSettled,
   spokenIds,
 } from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -54,6 +55,7 @@ forEachBand(activity.bands, (band) => {
 
     const [first] = level.animals;
     if (first === undefined) throw new Error('A round always has animals');
+    await speechSettled(page);
     await page.locator(animal(first.id)).hover();
     await expect.poll(() => spokenIds(page)).toContain(emojiNames[first.id].id);
     const other = level.homes.find((each) => each !== first.home);
@@ -95,6 +97,7 @@ forEachBand(activity.bands, (band) => {
     await expectRoundShows(page, level);
     const free = [...level.homes];
     for (const each of level.animals) {
+      await speechSettled(page);
       await tabTo(page, animal(each.id));
       await expect.poll(() => spokenIds(page)).toContain(emojiNames[each.id].id);
       // The arrow keys move over the homes still empty, in screen order.

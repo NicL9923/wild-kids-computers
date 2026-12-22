@@ -16,6 +16,7 @@ import {
   openActivity,
   saveBandScreenshot,
   secondLevel,
+  speechSettled,
   spokenIds,
 } from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -100,6 +101,7 @@ forEachBand(activity.bands, (band) => {
     await page.keyboard.press('Enter');
     await expect(square(page, last[0], last[1])).toHaveAttribute('data-active', 'true');
     const answer = answerAt(level, last[0], last[1]);
+    await speechSettled(page);
     await tabTo(page, `[data-animal="${answer}"]`);
     // Focus says the animal's name, so a child who cannot read knows which it is.
     await expect.poll(() => spokenIds(page)).toContain(emojiNames[answer].id);

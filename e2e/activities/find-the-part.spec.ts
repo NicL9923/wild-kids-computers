@@ -64,7 +64,8 @@ forEachBand(activity.bands, (band) => {
     const { page } = launched;
     const [first] = generateLevel(roundSeed(SEED, 0), min, band).targets;
     if (first === undefined) throw new Error('The round has no question.');
-    await tabTo(page, part(first));
+    // A pair, such as the feet, is one part at two places. Either answers.
+    await tabTo(page, `${part(first)} >> nth=0`);
     await page.keyboard.press('Enter');
     await expect(page.locator('.body-board')).toHaveAttribute('data-progress', '2/3');
   });

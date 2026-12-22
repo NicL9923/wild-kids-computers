@@ -18,6 +18,7 @@ import {
   openActivity,
   saveBandScreenshot,
   secondLevel,
+  speechSettled,
   spokenIds,
 } from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -117,6 +118,7 @@ forEachBand(activity.bands, (band) => {
     const level = generateLevel(roundSeed(SEED + 1, 0), min, band);
     await expectRoundShows(page, level);
     for (const [index, each] of tilesInOrder(level).entries()) {
+      await speechSettled(page);
       await tabTo(page, `[data-tile="${each.id}"]`);
       await expect.poll(() => spokenIds(page)).toContain(letterSound(each.letter).id);
       // Enter picks the tile up over the first empty box, which is its box when filling left to

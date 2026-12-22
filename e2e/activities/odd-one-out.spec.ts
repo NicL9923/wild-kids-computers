@@ -12,6 +12,7 @@ import {
   openActivity,
   saveBandScreenshot,
   secondLevel,
+  speechSettled,
   spokenIds,
 } from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -58,6 +59,7 @@ forEachBand(activity.bands, (band) => {
     // A picture says its name under the pointer, so a child who cannot read knows what it is.
     const same = level.items.find((item) => item !== level.odd);
     if (same === undefined) throw new Error('A round always has pictures from the group');
+    await speechSettled(page);
     await choice(page, same).hover();
     await expect.poll(() => spokenIds(page)).toContain(emojiNames[same].id);
 
@@ -81,6 +83,7 @@ forEachBand(activity.bands, (band) => {
     const { page } = launched;
     const level = generateLevel(roundSeed(SEED + 1, 0), min, band);
     await expectRoundShows(page, level);
+    await speechSettled(page);
     await tabTo(page, `[data-choice="${level.odd}"]`);
     await expect.poll(() => spokenIds(page)).toContain(emojiNames[level.odd].id);
     await page.keyboard.press('Enter');

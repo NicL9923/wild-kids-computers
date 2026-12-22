@@ -15,6 +15,7 @@ import {
   openActivity,
   saveBandScreenshot,
   secondLevel,
+  speechSettled,
   spokenIds,
 } from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -54,6 +55,7 @@ forEachBand(activity.bands, (band) => {
 
     const [first] = level.pieces;
     if (first === undefined) throw new Error('A round always has shapes');
+    await speechSettled(page);
     await page.locator(piece(first.id)).hover();
     await expect.poll(() => spokenIds(page)).toContain(shapes[first.shape].id);
     const other = level.holes.find((shape) => shape !== first.shape);
@@ -95,6 +97,7 @@ forEachBand(activity.bands, (band) => {
     await expectRoundShows(page, level);
     const free = [...level.holes];
     for (const each of level.pieces) {
+      await speechSettled(page);
       await tabTo(page, piece(each.id));
       await expect.poll(() => spokenIds(page)).toContain(shapes[each.shape].id);
       // The arrow keys move over the holes still empty, in screen order.

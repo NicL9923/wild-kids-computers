@@ -16,6 +16,7 @@ import {
   openActivity,
   saveBandScreenshot,
   secondLevel,
+  speechSettled,
   spokenIds,
 } from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -98,6 +99,7 @@ forEachBand(activity.bands, (band) => {
     await expectBoardShows(page, level);
     const [[a, b] = []] = pairsOf(level);
     if (a === undefined || b === undefined) throw new Error('Every board has a pair');
+    await speechSettled(page);
     await tabTo(page, `[data-card="${a.word}"]`);
     // Focus says the picture's name, so a child who cannot read knows what it is.
     await expect.poll(() => spokenIds(page)).toContain(emojiNames[a.word].id);

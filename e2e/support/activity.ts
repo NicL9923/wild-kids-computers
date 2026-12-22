@@ -4,6 +4,8 @@ import { expect, test, type Page } from '@playwright/test';
 import type { ActivityDefinition } from '../../src/core/activityKit/defineActivity.ts';
 import { drawRound, questionOf } from '../../src/core/activityKit/roundDraw.ts';
 import type { Band } from '../../src/core/bands.ts';
+import { strings as feedback } from '../../src/core/strings/shared/feedback.ts';
+import { triesBeforeHint } from '../../src/features/early-learning/choice/rules.ts';
 import type { SpokenHandle } from '../../src/core/strings/defineStrings.ts';
 import { readAudioLog } from './audioLog.ts';
 import { documentNames } from '../../src/core/platform/names.ts';
@@ -159,6 +161,29 @@ export async function expectInstructionSpoken(page: Page, handle: SpokenHandle):
 /** The voice strings spoken so far, by string id, in order. */
 export async function spokenIds(page: Page): Promise<string[]> {
   return (await readAudioLog(page)).filter((entry) => entry.kind === 'voice').map((entry) => entry.name);
+}
+
+/**
+ * Waits until the round has said something and nothing is speaking. The app drops a name asked for
+ * by the pointer or focus while an instruction speaks, so wait here before pointing at a thing or
+ * tabbing to it to hear what it is.
+ */
+export async function speechSettled(page: Page): Promise<void> {
+  await expect.poll(async () => (await spokenIds(page)).length).toBeGreaterThan(0);
+  await page.evaluate(async () => {
+    const wait: unknown = Reflect.get(window, 'wkcSpeechSettled');
+    if (typeof wait !== 'function') throw new Error('The speech hook is missing. Is WKC_TEST set?');
+    await Reflect.apply(wait, undefined, []);
+  });
+}
+
+/**
+ * Asserts what the first wrong pick of a round says. With two answers only the right one is left,
+ * so the round shows it at once instead of asking for another try.
+ */
+export async function expectFirstMissSpoken(page: Page, choices: number): Promise<void> {
+  const line = triesBeforeHint(choices) === 1 ? feedback.hereItIs : feedback.tryAnother;
+  await expect.poll(() => spokenIds(page)).toContain(line.id);
 }
 
 /**

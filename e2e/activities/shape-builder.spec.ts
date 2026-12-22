@@ -17,6 +17,7 @@ import {
   openActivity,
   saveBandScreenshot,
   secondLevel,
+  speechSettled,
   spokenIds,
 } from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -70,6 +71,7 @@ forEachBand(activity.bands, (band) => {
     await expectAccessible(page);
 
     const wrong = wrongPair(level);
+    await speechSettled(page);
     await page.locator(tile(wrong.tile.id)).hover();
     await expect.poll(() => spokenIds(page)).toContain(shapes[wrong.tile.shape].id);
     await dragTo(page, tile(wrong.tile.id), outline(wrong.outline));

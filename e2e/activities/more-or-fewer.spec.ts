@@ -7,6 +7,7 @@ import { generateLevel } from '../../src/features/early-learning/activities/more
 import { strings } from '../../src/features/early-learning/activities/more-or-fewer/strings.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import {
+  expectFirstMissSpoken,
   expectInstructionSpoken,
   forEachBand,
   openActivity,
@@ -46,7 +47,7 @@ forEachBand(activity.bands, (band: Band) => {
     if (wrong === undefined) throw new Error('A round always has a wrong group');
     await page.locator(`[data-group="${wrong.id}"]`).click();
     await expect(page.locator(`[data-group="${wrong.id}"]`)).toHaveAttribute('data-tried', 'true');
-    await expect.poll(() => spokenIds(page)).toContain(feedback.tryAnother.id);
+    await expectFirstMissSpoken(page, level.groups.length);
 
     await page.locator(`[data-group="${level.answer}"]`).click();
     await expect(page.locator(`[data-group="${level.answer}"]`)).toHaveAttribute('data-answer', 'true');

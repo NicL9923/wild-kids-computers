@@ -1,17 +1,18 @@
 import { expect, test } from '@playwright/test';
 import { roundSeed } from '../../src/core/activityKit/random.ts';
-import { strings as feedback } from '../../src/core/strings/shared/feedback.ts';
 import { letterName, letterSound } from '../../src/features/early-learning/reading/alphabet.ts';
 import activity from '../../src/features/early-learning/activities/letter-sounds/activity.ts';
 import { generateLevel } from '../../src/features/early-learning/activities/letter-sounds/level.ts';
 import { strings } from '../../src/features/early-learning/activities/letter-sounds/strings.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import {
+  expectFirstMissSpoken,
   expectInstructionSpoken,
   forEachBand,
   openActivity,
   saveBandScreenshot,
   secondLevel,
+  speechSettled,
   spokenIds,
 } from '../support/activity.ts';
 import { expectTargetsFit, rangeOf, tabTo } from '../support/reading.ts';
@@ -51,8 +52,9 @@ forEachBand(activity.bands, (band) => {
     if (wrong === undefined) throw new Error('A round always offers a wrong letter');
     await page.locator(`[data-choice="${wrong}"]`).click();
     await expect(page.locator(`[data-choice="${wrong}"]`)).toHaveAttribute('data-tried', 'true');
-    await expect.poll(() => spokenIds(page)).toContain(feedback.tryAnother.id);
-    await expect.poll(() => spokenIds(page)).toContain(letterName(wrong).id);
+    await expectFirstMissSpoken(page, level.choices.length);
+    // The name comes with the ask to try again. With two letters the round goes on to the answer.
+    if (level.choices.length > 2) await expect.poll(() => spokenIds(page)).toContain(letterName(wrong).id);
 
     await page.locator(`[data-choice="${level.answer}"]`).click();
     await expect(page.locator(`[data-choice="${level.answer}"]`)).toHaveAttribute('data-answer', 'true');
@@ -67,6 +69,7 @@ forEachBand(activity.bands, (band) => {
     launched = await openActivity({ activity: activity.id, band, seed: SEED + 1, difficulty: min });
     const { page } = launched;
     const level = generateLevel(roundSeed(SEED + 1, 0), min, band);
+    await speechSettled(page);
     await tabTo(page, `[data-choice="${level.answer}"]`);
     // Focus says the letter's name, for a child who cannot read it yet.
     await expect.poll(() => spokenIds(page)).toContain(letterName(level.answer).id);

@@ -10,6 +10,7 @@ import { strings } from '../../src/features/early-learning/activities/find-the-l
 import { letterName, shown } from '../../src/features/early-learning/reading/alphabet.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import {
+  expectFirstMissSpoken,
   expectInstructionSpoken,
   forEachBand,
   openActivity,
@@ -55,8 +56,9 @@ forEachBand(activity.bands, (band) => {
     if (wrong === undefined) throw new Error('A round always offers a wrong letter');
     await page.locator(`[data-choice="${wrong}"]`).click();
     await expect(page.locator(`[data-choice="${wrong}"]`)).toHaveAttribute('data-tried', 'true');
-    await expect.poll(() => spokenIds(page)).toContain(letterName(wrong).id);
-    await expect.poll(() => spokenIds(page)).toContain(feedback.tryAnother.id);
+    // The name comes with the ask to try again. With two letters the round goes on to the answer.
+    if (level.choices.length > 2) await expect.poll(() => spokenIds(page)).toContain(letterName(wrong).id);
+    await expectFirstMissSpoken(page, level.choices.length);
 
     await page.locator(`[data-choice="${level.answer}"]`).click();
     await expect(page.locator(`[data-choice="${level.answer}"]`)).toHaveAttribute('data-answer', 'true');

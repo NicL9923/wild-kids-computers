@@ -9,6 +9,7 @@ import {
 import { strings } from '../../src/features/early-learning/activities/big-and-small/strings.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import {
+  expectFirstMissSpoken,
   expectInstructionSpoken,
   forEachBand,
   openActivity,
@@ -66,7 +67,7 @@ forEachBand(activity.bands, (band) => {
     if (wrong === undefined) throw new Error('A round always has two pictures');
     await page.locator(item(wrong.id)).click();
     await expect(page.locator(item(wrong.id))).toHaveAttribute('data-tried', 'true');
-    await expect.poll(() => spokenIds(page)).toContain(feedback.tryAnother.id);
+    await expectFirstMissSpoken(page, level.items.length);
 
     await page.locator(item(answer)).click();
     await expect(page.locator(item(answer))).toHaveAttribute('data-answer', 'true');

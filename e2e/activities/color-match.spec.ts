@@ -12,6 +12,7 @@ import {
   openActivity,
   saveBandScreenshot,
   secondLevel,
+  speechSettled,
   spokenIds,
 } from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -54,6 +55,7 @@ forEachBand(activity.bands, (band) => {
     const [first] = level.toys;
     if (first === undefined) throw new Error('A round always has toys');
     // A toy says its color under the pointer.
+    await speechSettled(page);
     await page.locator(toy(first.id)).hover();
     await expect.poll(() => spokenIds(page)).toContain(colors[first.color].id);
 
@@ -95,6 +97,7 @@ forEachBand(activity.bands, (band) => {
     const level = generateLevel(roundSeed(SEED + 1, 0), min, band);
     await expectRoundShows(page, level);
     for (const each of level.toys) {
+      await speechSettled(page);
       await tabTo(page, toy(each.id));
       await expect.poll(() => spokenIds(page)).toContain(colors[each.color].id);
       await carryWithKeys(page, level.boxes.indexOf(each.color));
