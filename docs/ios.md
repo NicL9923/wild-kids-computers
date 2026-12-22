@@ -50,7 +50,7 @@ The version comes from `package.json`: `npm version` rewrites [`ios/Version.xcco
 
 ## Native host
 
-The page reaches the system only through one [message handler](../ios/WildKids/HostHandler.swift), `wkHost`, which answers the app's own main frame. [`HostMessage.swift`](../ios/WildKids/HostMessage.swift) accepts five messages and refuses anything else: share PNGs to Photos or Files, print one PNG, save a backup, open a backup, and take the PIN reset. The page's side is [`iosHost.ts`](../src/platform/iosHost.ts). Sharing, printing, and backups sit behind the parent gate.
+The page reaches the system only through one [message handler](../ios/WildKids/HostHandler.swift), `wkHost`, which answers the app's own main frame. [`HostMessage.swift`](../ios/WildKids/HostMessage.swift) accepts six messages and refuses anything else: share PNGs to Photos or Files, print one PNG, save a backup, open a backup, ask whether a PIN reset is on, and turn that switch off once the PIN is gone. The page's side is [`iosHost.ts`](../src/platform/iosHost.ts). Sharing, printing, and backups sit behind the parent gate.
 
 ## Web contract
 

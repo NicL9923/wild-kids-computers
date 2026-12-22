@@ -29,20 +29,23 @@ describe('the iOS host', () => {
       const type = typeOf(message);
       if (type === 'printPicture') return { result: 'printed' };
       if (type === 'openBackup') return { data: base64 };
-      if (type === 'takePinReset') return { reset: true };
+      if (type === 'pinResetAsked') return { reset: true };
+      if (type === 'finishPinReset') return {};
       return { result: 'saved' };
     });
     expect(await host.savePictures([{ name: 'One.png', bytes }])).toBe('saved');
     expect(await host.printPicture(bytes)).toBe('printed');
     expect(await host.saveBackup('Family.zip', bytes)).toBe('saved');
     expect(await host.openBackup()).toEqual(bytes);
-    expect(await host.takePinReset()).toBe(true);
+    expect(await host.pinResetAsked()).toBe(true);
+    await host.finishPinReset();
     expect(postMessage.mock.calls.map(([message]) => message)).toEqual([
       { type: 'savePictures', pictures: [{ name: 'One.png', data: base64 }] },
       { type: 'printPicture', data: base64 },
       { type: 'saveBackup', name: 'Family.zip', data: base64 },
       { type: 'openBackup' },
-      { type: 'takePinReset' },
+      { type: 'pinResetAsked' },
+      { type: 'finishPinReset' },
     ]);
   });
 
@@ -63,7 +66,7 @@ describe('the iOS host', () => {
     const { host } = hostAnswering(() => reply);
     await expect(host.savePictures([])).rejects.toBeInstanceOf(BridgeError);
     await expect(host.openBackup()).rejects.toBeInstanceOf(BridgeError);
-    await expect(host.takePinReset()).rejects.toBeInstanceOf(BridgeError);
+    await expect(host.pinResetAsked()).rejects.toBeInstanceOf(BridgeError);
   });
 
   it.each([

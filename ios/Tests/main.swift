@@ -119,10 +119,12 @@ accepts(
     .saveBackup(HostFile(name: "Family.zip", bytes: Data([0, 1])))
 )
 accepts(["type": "openBackup"], .openBackup)
-accepts(["type": "takePinReset"], .takePinReset)
+accepts(["type": "pinResetAsked"], .pinResetAsked)
+accepts(["type": "finishPinReset"], .finishPinReset)
 
 refuses("openBackup", .invalidArgument)
 refuses(["type": "eraseEverything"], .invalidArgument)
+refuses(["type": "takePinReset"], .invalidArgument)
 refuses(["type": "openBackup", "path": "/etc/passwd"], .invalidArgument)
 refuses(["type": "savePictures", "pictures": [Any]()] as [String: Any], .invalidArgument)
 let sameName = [["name": "a.png", "data": encoded], ["name": "A.png", "data": encoded]]

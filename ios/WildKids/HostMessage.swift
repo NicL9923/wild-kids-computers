@@ -32,7 +32,8 @@ enum HostMessage: Equatable, Sendable {
     case printPicture(Data)
     case saveBackup(HostFile)
     case openBackup
-    case takePinReset
+    case pinResetAsked
+    case finishPinReset
 
     static let maxPictureBytes = 16 * 1024 * 1024
     static let maxPictures = 2000
@@ -82,9 +83,12 @@ enum HostMessage: Equatable, Sendable {
         case "openBackup":
             try expect(fields, ["type"])
             return .openBackup
-        case "takePinReset":
+        case "pinResetAsked":
             try expect(fields, ["type"])
-            return .takePinReset
+            return .pinResetAsked
+        case "finishPinReset":
+            try expect(fields, ["type"])
+            return .finishPinReset
         default:
             throw .invalid("The message type is unknown.")
         }
