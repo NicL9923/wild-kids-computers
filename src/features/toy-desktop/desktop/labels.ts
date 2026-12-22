@@ -203,10 +203,12 @@ export function nodePicture(node: FsNode): EmojiId {
       return 'note';
     case 'tune':
       return 'music-note';
-    default: {
+    case 'picture': {
       const source = pictureSource(node.pictureId);
       return source.kind === 'emoji' ? source.id : 'picture';
     }
+    default:
+      return node satisfies never;
   }
 }
 
@@ -219,7 +221,9 @@ export function nodeKindName(node: FsNode): SpokenHandle {
       return strings.note;
     case 'tune':
       return strings.tune;
-    default:
+    case 'picture':
       return strings.picture;
+    default:
+      return node satisfies never;
   }
 }

@@ -81,8 +81,11 @@ function appForNode(node: FsNode | undefined): AppKind | null {
       return 'picture-viewer';
     case 'tune':
       return 'music-box';
-    default:
+    case 'folder':
+    case undefined:
       return null;
+    default:
+      return node satisfies never;
   }
 }
 

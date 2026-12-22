@@ -538,8 +538,12 @@
 
   min-width: var(--td-least-w);
   min-height: var(--td-least-h);
-  margin-left: calc(-1 * max(0px, min(var(--td-least-w) - var(--wk-window-w), var(--wk-window-x) + var(--td-least-w) - 100cqw)));
-  margin-top: calc(-1 * max(0px, min(var(--td-least-h) - var(--wk-window-h), var(--wk-window-y) + var(--td-least-h) - 100cqh)));
+  margin-left: calc(
+    -1 * max(0px, min(var(--td-least-w) - var(--wk-window-w), var(--wk-window-x) + var(--td-least-w) - 100cqw))
+  );
+  margin-top: calc(
+    -1 * max(0px, min(var(--td-least-h) - var(--wk-window-h), var(--wk-window-y) + var(--td-least-h) - 100cqh))
+  );
 }
 
 .td-window[data-app='notepad'] {

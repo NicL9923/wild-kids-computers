@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactElement } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { ControlGlyph } from '../../desktop/glyphs.tsx';
@@ -11,7 +11,7 @@ import { strings } from './strings.ts';
 import './controls.css';
 
 /** The setting's name and the value to choose, drawn the way the panel draws it. */
-function TargetRow({ target }: { readonly target: ControlTarget }) {
+function TargetRow({ target }: { readonly target: ControlTarget }): ReactElement {
   switch (target.kind) {
     case 'checkbox':
       return (
@@ -64,8 +64,7 @@ function TargetRow({ target }: { readonly target: ControlTarget }) {
           <span className='ctl-value ctl-typed'>{target.value}</span>
         </span>
       );
-    // 'list', the last case.
-    default:
+    case 'list':
       return (
         <span className='ctl-text'>
           <span className='ctl-label'>{t(desktopStrings.alertSound)}</span>

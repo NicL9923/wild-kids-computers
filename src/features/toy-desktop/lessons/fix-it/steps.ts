@@ -16,8 +16,11 @@ export function faultInstruction(fault: Fault): SpokenHandle {
       return strings.minimized;
     case 'window-behind':
       return strings.behind;
-    default:
+    case 'window-off-side':
+    case 'wrong-app-in-front':
       return strings.offSide;
+    default:
+      return fault satisfies never;
   }
 }
 
@@ -27,8 +30,12 @@ function hintFor(fault: Fault): HighlightTarget {
       return { kind: 'key', key: 'system-sound' };
     case 'window-off-side':
       return { kind: 'title-bar', windowId: fault.windowId };
-    default:
+    case 'window-minimized':
+    case 'window-behind':
+    case 'wrong-app-in-front':
       return { kind: 'task', windowId: fault.windowId };
+    default:
+      return fault satisfies never;
   }
 }
 
@@ -41,11 +48,15 @@ function isWrongTry(fault: Fault, { events }: Transition, action: DesktopAction)
     case 'window-off-side':
       // A carry keeps the whole window inside the desktop, so any move of it is the fix.
       return false;
-    default:
+    case 'window-minimized':
+    case 'window-behind':
+    case 'wrong-app-in-front':
       // Choosing another window in the task strip, or putting the front window away. Choosing the
       // hidden window itself fixes it, and a fix is never a try. The hidden window is never in
       // front, so it is never the one put away.
       return action.type === 'activate-window' || hasEvent(events, 'window-minimized');
+    default:
+      return fault satisfies never;
   }
 }
 

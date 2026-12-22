@@ -26,9 +26,10 @@ export function targetInstruction(target: ControlTarget): SpokenHandle[] {
       return [target.value === 'lowest' ? strings.brightnessLowest : strings.brightnessMiddle];
     case 'text':
       return [strings.typeName, NAME_HANDLES[target.value]];
-    // 'list', the last case.
-    default:
+    case 'list':
       return [strings.chooseSound, ALERT_SOUND_NAMES[target.value]];
+    default:
+      return target satisfies never;
   }
 }
 

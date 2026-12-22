@@ -115,11 +115,13 @@ export function LessonDesktop({ level, band, kit, steps, backdrop }: LessonDeskt
             }
             return;
           }
-          default:
+          case 'none':
             if (result.progress.hinted) {
               setHighlight(stepsNow[result.progress.step]?.hint?.(transition.state) ?? null);
             }
             return;
+          default:
+            result satisfies never;
         }
       }),
     [listen, replace],

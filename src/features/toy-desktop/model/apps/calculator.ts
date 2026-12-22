@@ -63,9 +63,10 @@ function compute(left: number, operator: Operator, right: number): number | Calc
       return left - right;
     case 'multiply':
       return left * right;
-    // 'divide', the last case.
-    default:
+    case 'divide':
       return right === 0 ? 'divide-by-zero' : left / right;
+    default:
+      return operator satisfies never;
   }
 }
 
@@ -157,9 +158,10 @@ export function pressKey(state: CalculatorState, key: CalculatorKey): Calculator
       return equals(start);
     case 'clear':
       return createCalculator();
-    // 'backspace', the last case.
-    default:
+    case 'backspace':
       return backspace(start);
+    default:
+      return key satisfies never;
   }
 }
 

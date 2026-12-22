@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import type { WindowState } from '../../model/state.ts';
 import { CalculatorApp } from './CalculatorApp.tsx';
 import { FileExplorerApp } from './FileExplorerApp.tsx';
@@ -7,7 +8,13 @@ import { PictureViewerApp } from './PictureViewerApp.tsx';
 import { SettingsApp } from './SettingsApp.tsx';
 
 /** The app inside a window. Each app renders its own model state and dispatches its actions. */
-export function AppView({ window, focused }: { readonly window: WindowState; readonly focused: boolean }) {
+export function AppView({
+  window,
+  focused,
+}: {
+  readonly window: WindowState;
+  readonly focused: boolean;
+}): ReactElement {
   const { app } = window;
   switch (app.kind) {
     case 'notepad':
@@ -20,7 +27,7 @@ export function AppView({ window, focused }: { readonly window: WindowState; rea
       return <MusicBoxApp windowId={window.id} app={app} />;
     case 'calculator':
       return <CalculatorApp windowId={window.id} app={app} focused={focused} />;
-    default:
+    case 'settings':
       return <SettingsApp windowId={window.id} app={app} />;
   }
 }

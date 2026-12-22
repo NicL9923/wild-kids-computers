@@ -315,8 +315,11 @@ function appActions(state: DesktopState, window: WindowState, screen: Screen, pi
         ...textActions(window, 'computer-name', screen, pick),
       ];
     }
-    default:
+    // Its buttons are commands, which the toolbar offers.
+    case 'picture-viewer':
       return [];
+    default:
+      return app satisfies never;
   }
 }
 

@@ -214,9 +214,10 @@ function createApp(kind: AppKind, state: DesktopState): AppState {
       return { ...createGrid(), kind, fileId: null, savedTune: emptyTune(), dialog: null };
     case 'calculator':
       return createCalculator();
-    // 'settings', the last case.
-    default:
+    case 'settings':
       return createSettingsPanel(state.settings);
+    default:
+      return kind satisfies never;
   }
 }
 
@@ -234,9 +235,10 @@ function appForFile(file: FileNode): AppState {
     }
     case 'picture':
       return { kind: 'picture-viewer', fileId: file.id, dialog: null };
-    // 'tune', the last case.
-    default:
+    case 'tune':
       return { ...createGrid(file.tune), kind: 'music-box', fileId: file.id, savedTune: file.tune, dialog: null };
+    default:
+      return file satisfies never;
   }
 }
 
@@ -661,8 +663,12 @@ function answerSaveQuestion(state: DesktopState, window: WindowState, app: AppSt
       return then(done(state, closed), (current) => closeWindow(current, window));
     case 'cancel':
       return done(withApp(state, window, { ...app, dialog: null }), closed);
-    default:
+    case 'open-folder':
+    case 'go-up':
+    case 'select':
       return 'no-dialog';
+    default:
+      return action satisfies never;
   }
 }
 
@@ -708,9 +714,10 @@ function dialogAction(state: DesktopState, window: WindowState, action: DialogAc
       if (dialog.mode === 'open') return confirmOpen(state, window, app, dialog);
       // The picture viewer has no save command, so only a notepad or music box gets here.
       return app.kind === 'picture-viewer' ? 'no-dialog' : confirmSave(state, window, app, dialog);
-    // 'cancel', the last case.
-    default:
+    case 'cancel':
       return done(withApp(state, window, { ...app, dialog: null }), { type: 'dialog-closed', windowId });
+    default:
+      return action satisfies never;
   }
 }
 
@@ -858,8 +865,7 @@ function explorerAction(state: DesktopState, window: WindowState, action: Explor
     }
     case 'cancel-rename':
       return done(withApp(state, window, { ...explorer, rename: null }));
-    // 'clear-search', the last case.
-    default: {
+    case 'clear-search': {
       if (explorer.search.text === '') return done(state);
       return done(withApp(state, window, { ...explorer, search: nameEditor() }), {
         type: 'text-changed',
@@ -868,6 +874,8 @@ function explorerAction(state: DesktopState, window: WindowState, action: Explor
         text: '',
       });
     }
+    default:
+      return action satisfies never;
   }
 }
 
@@ -1085,9 +1093,11 @@ function runCommand(state: DesktopState, window: WindowState, command: CommandId
       return musicCommand(state, window, app, command);
     case 'calculator':
       return calculatorCommand(state, window, app, command, env);
-    // 'settings', whose menus hold only Close and the edit commands, both handled above.
-    default:
+    // Its menus hold only Close and the edit commands, both handled above.
+    case 'settings':
       return 'command-disabled';
+    default:
+      return app satisfies never;
   }
 }
 
@@ -1205,9 +1215,10 @@ function windowAction(state: DesktopState, action: WindowAction, env: DesktopEnv
       return musicAction(state, window, action.action);
     case 'calculator':
       return calculatorKey(state, window, action.key);
-    // 'settings', the last case.
-    default:
+    case 'settings':
       return settingsAction(state, window, action.action);
+    default:
+      return action satisfies never;
   }
 }
 
