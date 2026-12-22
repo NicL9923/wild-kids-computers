@@ -6,12 +6,18 @@ import { AudioProvider } from '../../audio/AudioProvider.tsx';
 import { CONTINUOUS } from '../../audio/sfx/continuous.ts';
 import { ONE_SHOTS } from '../../audio/sfx/oneShots.ts';
 import type { CloseRequest, PlatformBridge } from '../../core/platform/bridge.ts';
+import type { DeviceTraits } from '../../core/platform/device.ts';
 import { documentNames, type DocumentName } from '../../core/platform/names.ts';
 import { appDocument, settingsDocument, type Profile, type Settings } from '../../core/storage/schemas.ts';
 import { createAppRouter } from '../router.ts';
 import { SessionProvider } from '../session/SessionProvider.tsx';
 import { createSessionStore, type SessionStore } from '../session/sessionStore.ts';
-import { createFakeBridge, type FakeBridge, type FakeBridgeOptions } from '../session/testing/fakeBridge.ts';
+import {
+  createFakeBridge,
+  fakeTraits,
+  type FakeBridge,
+  type FakeBridgeOptions,
+} from '../session/testing/fakeBridge.ts';
 import { ShellPlatformProvider } from '../shell/shellPlatform.tsx';
 
 /**
@@ -61,6 +67,8 @@ export interface ShellOptions extends FakeBridgeOptions {
   beforeStart?: (fake: FakeBridge) => void;
   /** Wraps the app tree in React StrictMode, matching src/main.tsx in development. */
   strictMode?: boolean;
+  /** The device the screens see. The default is the desktop that the fake bridge says it is. */
+  traits?: DeviceTraits;
 }
 
 export async function renderShell(path: string, options: ShellOptions = {}): Promise<ShellHarness> {
@@ -107,7 +115,7 @@ export async function renderShell(path: string, options: ShellOptions = {}): Pro
   const app = (
     <SessionProvider store={store}>
       <AudioProvider engine={audio}>
-        <ShellPlatformProvider platform={fake.bridge}>
+        <ShellPlatformProvider platform={fake.bridge} traits={options.traits ?? fakeTraits(options.isElectron ?? true)}>
           <RouterProvider router={router} />
         </ShellPlatformProvider>
       </AudioProvider>

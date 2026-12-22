@@ -9,4 +9,5 @@ export const strings = defineStrings('shell', {
   backToMeadow: { text: 'Back to the meadow' },
   tryAgain: { text: 'Try again' },
   notOpened: { text: 'This place did not open. Try again, or go back to the meadow.' },
+  appNotOpened: { text: 'This did not open. Try again, or get a grown-up.' },
 });

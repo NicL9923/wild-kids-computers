@@ -112,7 +112,7 @@ describe('closing screen', () => {
     passGate();
     await screen.findByRole('button', { name: strings.moreTime.text });
     expect(screen.getByRole('dialog', { name: strings.choicesTitle.text }).textContent).toContain(
-      strings.choicesAboutBrowserMany.text,
+      strings.choicesAboutNoQuitMany.text,
     );
     expect(screen.queryByRole('button', { name: strings.closeApp.text })).toBeNull();
     expect(screen.getByRole('button', { name: strings.parentCorner.text })).toBeTruthy();

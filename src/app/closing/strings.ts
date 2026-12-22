@@ -9,8 +9,8 @@ export const strings = defineStrings('closing', {
     text: 'Give the child more time, switch player, open the parent corner, or close the app.',
     silent: 'parent',
   },
-  choicesAboutBrowser: { text: 'Give the child more time, or open the parent corner.', silent: 'parent' },
-  choicesAboutBrowserMany: {
+  choicesAboutNoQuit: { text: 'Give the child more time, or open the parent corner.', silent: 'parent' },
+  choicesAboutNoQuitMany: {
     text: 'Give the child more time, switch player, or open the parent corner.',
     silent: 'parent',
   },

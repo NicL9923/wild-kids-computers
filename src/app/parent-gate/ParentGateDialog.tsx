@@ -7,7 +7,8 @@ import type { OsFamily } from '../../core/platform/bridge.ts';
 import { verifyParentPin } from '../../core/storage/parentPin.ts';
 import { t } from '../../core/strings/defineStrings.ts';
 import { useAppDocument } from '../session/sessionHooks.ts';
-import { useShellPlatform } from '../shell/shellPlatform.tsx';
+import { strings as platformStrings } from '../../platform/strings.ts';
+import { usePlatform, useShellPlatform } from '../shell/shellPlatform.tsx';
 import { isChallengeAnswer, newChallenge, retryDelayMs, type Digit } from './challenge.ts';
 import type { ParentGateReason } from './reasons.ts';
 import { strings } from './strings.ts';
@@ -163,6 +164,7 @@ export function ParentGateDialog({ reason, opener, onSettle }: ParentGateDialogP
 /** How an adult who forgot the PIN removes it. The steps are in the README too. */
 function ForgotPin() {
   const platform = useShellPlatform();
+  const { host } = usePlatform();
   const [place, setPlace] = useState<{ os: OsFamily; isElectron: boolean } | null>(null);
   useEffect(() => {
     let live = true;
@@ -182,7 +184,9 @@ function ForgotPin() {
   return (
     <details className='wk-gate-forgot'>
       <summary>{t(strings.forgotPin)}</summary>
-      {place?.isElectron === false ? (
+      {host === 'ios' ? (
+        <p>{t(platformStrings.forgotPinIos)}</p>
+      ) : place?.isElectron === false ? (
         <p>{t(strings.forgotPinBrowser)}</p>
       ) : (
         <>

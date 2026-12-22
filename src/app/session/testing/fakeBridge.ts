@@ -1,3 +1,4 @@
+import { describeDevice, type DeviceTraits } from '../../../core/platform/device.ts';
 import {
   BridgeError,
   comparePictureSummaries,
@@ -88,6 +89,17 @@ interface StoredPicture {
   updatedAt: number;
 }
 
+/** The device a fake bridge says it is on: a desktop, in the app or in a browser. */
+export function fakeTraits(isElectron = true): DeviceTraits {
+  return describeDevice({
+    host: isElectron ? 'electron' : 'browser',
+    touchPrimary: false,
+    anyFinePointer: true,
+    screenShortSide: 1080,
+    typedOnKeys: false,
+  });
+}
+
 function notConfigured(name: string): never {
   throw new Error(`fakeBridge: ${name} was called but the test did not configure it.`);
 }
@@ -150,6 +162,7 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
     info: () => {
       calls.push('info');
       return Promise.resolve({
+        ...fakeTraits(options.isElectron ?? true),
         os: 'linux',
         appVersion: '0.0.0-test',
         isElectron: options.isElectron ?? true,
