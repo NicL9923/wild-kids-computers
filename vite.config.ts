@@ -75,30 +75,17 @@ export default defineConfig(({ mode }) => {
   // Workers inherit TZ from this process, so set it before Vitest starts them.
   if (process.env.VITEST !== undefined) process.env.TZ = timezoneForMode(mode);
 
-  const touch = mode === 'touch';
-  const touchEntry: Plugin = {
-    name: 'field-guide-touch',
-    transformIndexHtml: {
-      order: 'pre',
-      handler: (html) => html.replace('/src/main.tsx', '/src/touch/main.tsx'),
-    },
-  };
+  // The iPhone and iPad app bundles the same renderer; only its folder differs.
+  const outDir = mode === 'touch' ? 'dist/touch' : 'dist/renderer';
   return {
     // Relative asset URLs, so one build runs under app://bundle/ and as a static site.
     base: './',
-    plugins: [
-      touch && touchEntry,
-      react(),
-      tailwindcss(),
-      contentSecurityPolicyMeta(),
-      thirdPartyNotices(),
-      thirdPartyNoticesInDev(),
-    ],
+    plugins: [react(), tailwindcss(), contentSecurityPolicyMeta(), thirdPartyNotices(), thirdPartyNoticesInDev()],
     // The paint studio's effect worker imports the paint registry, whose font tables load lazily,
     // so the worker is a module that can split chunks.
     worker: { format: 'es' },
     build: {
-      outDir: touch ? 'dist/touch' : 'dist/renderer',
+      outDir,
       emptyOutDir: true,
       sourcemap: false,
     },

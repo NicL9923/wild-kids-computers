@@ -63,7 +63,8 @@ End-to-end tests run against the unpackaged build, so installer fuses never affe
 ### Window
 
 - The window shows on its first paint, and on Linux also when its page has loaded, because a hidden window under Wayland never paints (`electron/main/mainWindow.ts`).
-- Every screen lays out from 1024 by 640 CSS px. When a tiling compositor gives the window less, the main process zooms the page out until the layout is 1024 by 640 again, and the zoom guard keeps that factor (`electron/main/windowFit.ts`).
+- Every screen lays out from 1024 by 640 CSS px. When a tiling compositor gives the window less, the main process zooms the page out until the layout is 1024 by 640 again, and the zoom guard keeps that factor (`electron/main/windowFit.ts`). Phones and tablets do the same through the viewport meta (`src/platform/viewportFit.ts`), from the same math in `src/core/platform/layoutFit.ts`, and set `--wk-target-floor` so controls stay 44 points.
+- The [iPhone and iPad app](ios.md) bundles the same renderer. `npm run build:touch` only changes the output folder.
 - On Linux the app runs as a native Wayland client when the session is Wayland, and its app id and X11 class are `wild-kids-computers`, from `desktopName` in `package.json`.
 
 ## Repository layout
@@ -80,7 +81,7 @@ src/
     storage/            Zod schemas, migrations, load-or-default logic
     strings/            defineStrings, voice clip naming
     platform/           PlatformBridge contract types
-  platform/             bridge implementations: electron (IPC) and browser (browser storage)
+  platform/             bridge implementations: electron (IPC), browser (browser storage), and iOS
   audio/                voice player, sound effects synth, volume and mute
   registry/             the import.meta.glob registries: activities, strings, paint tools, tips, effects
   app/                  router, layout, providers, home map, first launch, profiles, parent corner
@@ -191,7 +192,7 @@ export const strings = defineStrings('pop-the-seed-pods', {
 
 ## Platform bridge
 
-`src/core/platform/bridge.ts` defines `PlatformBridge`. The renderer never imports Electron. It calls `getBridge()`, which returns the Electron implementation when `window.wkBridge` exists and the browser implementation otherwise.
+`src/core/platform/bridge.ts` defines `PlatformBridge`. The renderer never imports Electron. It calls `getBridge()`, which returns the Electron implementation when `window.wkBridge` exists, the iOS one when the app's `wkHost` message handler exists, and the browser one otherwise. The iOS bridge is the browser bridge plus the native share sheet, printing, and backup files.
 
 The contract covers:
 
@@ -199,7 +200,7 @@ The contract covers:
 - **Pictures.** Save a PNG with its thumbnail, list, read, copy, move to trash, restore, and purge, per profile. Purge works only on a trashed picture.
 - **Window.** Fullscreen, kiosk lock, close request, and quit. Every close attempt calls the renderer's `onCloseRequest` listener with `{ kioskLock }`. The renderer calls `acknowledgeCloseRequest()` at once and `quit()` when it is done: under kiosk lock after the parent gate passes, and without it right after saving. Without an answer within 3 seconds, the main process destroys the window, because a hung page never finishes its unload handlers. Before it calls `quit()`, the renderer's quit flow (`src/app/kiosk/closeRequest.ts`) finishes the work screens hold in its registry, such as an unsaved picture, and the session's queued writes. The browser build cannot hold a close request, so there the page holds the close back with `beforeunload` while anything is unsaved. Work that has not finished after 5 seconds no longer holds the app open.
 - **Export and print.** Save a PNG to a place the adult chooses, and print a PNG. In Electron, printing serves the page and PNG from memory on a one-time `app://bundle/__print/<token>/` route under a script-blocking `default-src 'none'` CSP in a hidden sandboxed window.
-- **Info.** Operating system family, app version, and whether the app runs in Electron. With `WKC_TEST=1` it also returns the `test` object that `launchApp` passed in `WKC_TEST_INFO`.
+- **Info.** Operating system family, app version, whether the app runs in Electron, and the device's traits from `src/core/platform/device.ts`: host, desktop, tablet, or phone, hardware keyboard, precise pointer, kiosk lock, fullscreen, and quit. A screen asks `usePlatform()` before showing a control only some devices honor. With `WKC_TEST=1` it also returns the `test` object that `launchApp` passed in `WKC_TEST_INFO`.
 
 Errors reject with a `BridgeError` whose `code` is `invalid-argument`, `too-large`, `not-found`, `forbidden`, `storage-full`, or `io`. Over IPC the main process answers with a result envelope, because Electron flattens a thrown error into a string.
 

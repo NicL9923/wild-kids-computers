@@ -1,98 +1,204 @@
-import path from 'node:path';
-import { expect, test } from '@playwright/test';
-import { appDocument } from '../../src/core/storage/schemas.ts';
-import { parseDocument } from '../../src/core/storage/document.ts';
+import { expect, test, type Page } from '@playwright/test';
+import { ACTIVITY_PATH } from '../../src/activityShell/paths.ts';
+import { strings as firstLaunch } from '../../src/app/first-launch/strings.ts';
+import { strings as home } from '../../src/app/home/strings.ts';
+import { strings as corner } from '../../src/app/parent-corner/strings.ts';
 import { strings as profiles } from '../../src/app/profiles/strings.ts';
-import { strings } from '../../src/features/field-guide/strings.ts';
+import { profilesDocument } from '../../src/core/storage/schemas.ts';
+import { strings as fieldGuide } from '../../src/features/field-guide/strings.ts';
+import { PAINT_STUDIO_PATH } from '../../src/features/paint-studio/paths.ts';
+import { strings as effects } from '../../src/features/paint-studio/effects/strings.ts';
+import { strings as paint } from '../../src/features/paint-studio/strings.ts';
+import { strings as platform } from '../../src/platform/strings.ts';
+import { answerGate, homeMap, openParentCorner, savedProfiles, wordGateAnswer } from '../shell/shellSupport.ts';
 import { expectAccessible } from '../support/accessibility.ts';
+import {
+  databaseWith,
+  DEVICES,
+  expectNoPageScroll,
+  hostMessages,
+  openTouchApp,
+  releasedData,
+  swipe,
+  targetsUnder,
+  type SavedDatabase,
+  type TouchApp,
+} from '../support/touchApp.ts';
 
-test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } });
-test.beforeEach(async ({ page }) => {
-  const root = path.resolve('dist/touch');
-  // Fulfil only files the same way the iOS scheme handler serves its bundled folder.
-  await page.route('**/*', async (route) => {
-    const url = new URL(route.request().url());
-    const file = path.resolve(root, '.' + url.pathname);
-    if (url.hostname !== '127.0.0.1' || !file.startsWith(root + path.sep)) return route.abort();
-    return route.fulfill({ path: file });
-  });
-});
-test('the bundled touch app works offline and keeps colored shapes across launches', async ({ page }) => {
-  await page.goto('/index.html');
-  const tap = (name: string) => page.getByRole('button', { name, exact: true }).tap();
-  await tap(profiles['band-band-3-5'].text);
-  const anatomy = page.locator('[data-topic="anatomy"] button');
-  await expect(anatomy).toBeVisible();
-  await expectAccessible(page);
-  const open = async () => {
-    await anatomy.tap();
-    await tap(strings.paint.text);
-  };
-  await open();
-  const bone = page.locator('svg [data-region="0"]').first();
-  const initial = await bone.getAttribute('fill');
-  await bone.tap({ position: { x: 120, y: 75 } });
-  await expect(bone).not.toHaveAttribute('fill', initial ?? '');
-  const colored = await bone.getAttribute('fill');
-  await tap(strings.back.text);
-  await tap(strings.back.text);
-  await page.reload();
-  await open();
-  await expect(bone).toHaveAttribute('fill', colored ?? '');
-  await page.setViewportSize({ width: 1024, height: 768 });
-  await expectAccessible(page);
-});
+/** The size Apple asks of a touch control, which the youngest band keeps on every device. */
+const APPLE_TARGET = 44;
 
-test('a failed profile read cannot grant permission to create a sibling', async ({ page }) => {
-  await page.goto('/index.html');
-  await page.getByRole('button', { name: profiles['band-band-3-5'].text }).tap();
-  await page.locator('[data-topic="anatomy"]').waitFor();
-  await page.getByRole('button', { name: strings.back.text }).tap();
-  await expect(page.getByText(strings.newPlayer.text)).toBeVisible();
-  // Back renders the picker before its write commits. Reloading earlier can reopen the
-  // previous player instead of exercising the sibling gate after recovery.
-  await expect
-    .poll(async () => {
-      const text = await page.evaluate(async () => {
-        // The request helper must run inside the page.
-        // oxlint-disable-next-line unicorn/consistent-function-scoping
-        function read<T>(request: IDBRequest<T>) {
-          return new Promise<T>((resolve, reject) => {
-            request.addEventListener('success', () => resolve(request.result));
-            request.addEventListener('error', () => reject(request.error ?? new Error('IndexedDB read failed.')));
-          });
-        }
-        const db = await read(indexedDB.open('wild-kids-computers'));
-        try {
-          const record: unknown = await read(db.transaction('documents').objectStore('documents').get('app'));
-          return record && typeof record === 'object' && 'text' in record && typeof record.text === 'string'
-            ? record.text
-            : '';
-        } finally {
-          db.close();
-        }
-      });
-      const saved = parseDocument(text, appDocument);
-      return saved.ok && saved.value.firstLaunchDone && saved.value.lastActiveProfileId === null;
-    })
-    .toBe(true);
-  await page.addInitScript(() => {
-    // Preserve the browser's receiver below and restore the method before retry.
-    // oxlint-disable-next-line typescript/unbound-method
-    const read = IDBObjectStore.prototype.get;
-    IDBObjectStore.prototype.get = function (key) {
-      if (key === 'profiles') {
-        IDBObjectStore.prototype.get = read;
-        throw new Error('Simulated profile read error');
+const child = { id: 'e2e-child', avatarId: 'fox', colorId: 'sky', band: 'band-3-5' } as const;
+const readyChild = () => databaseWith(savedProfiles([child], child.id));
+
+/** One activity of each area. */
+const ACTIVITIES = ['wake-the-meadow', 'count-the-flowers', 'robot-first-steps', 'toy-desktop-free-play'];
+
+const clean = (app: TouchApp) => expect(app).toEqual({ outside: [], errors: [] });
+
+/** The one player in a release's saved data. */
+function savedChildId(saved: SavedDatabase): string {
+  const record = saved.stores[0]?.records.find(({ key }) => key === 'profiles')?.value;
+  const text: unknown = typeof record === 'object' && record !== null ? Reflect.get(record, 'text') : undefined;
+  const id = profilesDocument.schema.parse(JSON.parse(String(text))).profiles[0]?.id;
+  if (id === undefined) throw new Error('The saved data has no player.');
+  return id;
+}
+
+async function goTo(page: Page, hash: string): Promise<void> {
+  await page.evaluate((target) => {
+    window.location.hash = target;
+  }, hash);
+}
+
+for (const [device, size] of Object.entries(DEVICES)) {
+  test.describe(device, () => {
+    test.use({ ...size, hasTouch: true, isMobile: true });
+
+    test('a first launch by touch reaches the whole home map, and offers Guided Access', async ({ context, page }) => {
+      const app = await openTouchApp(context, page);
+      const next = page.getByRole('button', { name: firstLaunch.next.text });
+      await page.getByRole('radio', { name: profiles['avatar-hedgehog'].text }).tap({ force: true });
+      await next.tap();
+      await page.getByRole('radio', { name: profiles['color-poppy'].text }).tap({ force: true });
+      await next.tap();
+      await page.getByRole('radio', { name: new RegExp(profiles['band-band-3-5'].text) }).tap({ force: true });
+      await next.tap();
+      await page.getByRole('button', { name: firstLaunch.playSound.text }).tap();
+      await page.getByRole('button', { name: firstLaunch.heardNo.text }).tap();
+      await next.tap();
+      await expect(page.getByRole('heading', { name: platform.guidedHeading.text })).toBeVisible();
+      await expect(page.getByRole('heading', { name: firstLaunch.kioskHeading.text })).toHaveCount(0);
+      await page.getByRole('button', { name: firstLaunch.finish.text }).tap();
+
+      await expect(homeMap(page)).toBeVisible();
+      const places = [
+        home['place-paint-studio'],
+        home['place-computer-skills'],
+        home['place-early-learning'],
+        home['place-robot-painter'],
+        home['place-toy-desktop'],
+      ];
+      for (const place of places) {
+        await expect(page.getByRole('button', { name: place.text, exact: true })).toBeInViewport({ ratio: 1 });
       }
-      return read.call(this, key);
-    };
+      await expectNoPageScroll(page);
+      expect(await targetsUnder(page, APPLE_TARGET)).toEqual([]);
+      // The app locks the page at its fitted size, as its web view does: a child's pinch must not
+      // zoom the screen away. The system's own Zoom and the text size setting still work.
+      await expectAccessible(page, { except: ['meta-viewport'] });
+      clean(app);
+    });
+
+    test('an activity of every area fits the screen with targets of 44 points', async ({ context, page }) => {
+      const app = await openTouchApp(context, page, readyChild());
+      await expect(homeMap(page)).toBeVisible();
+      for (const activity of ACTIVITIES) {
+        await goTo(page, `#${ACTIVITY_PATH(activity)}`);
+        await expect(page.locator(`[data-activity="${activity}"] .wk-activity-stage`)).toBeVisible();
+        await expectNoPageScroll(page);
+        expect(await targetsUnder(page, APPLE_TARGET), activity).toEqual([]);
+      }
+      clean(app);
+    });
+
+    test('a finger paints, an effect runs off the main thread, and a grown-up saves the picture', async ({
+      context,
+      page,
+    }) => {
+      const app = await openTouchApp(context, page, readyChild());
+      await expect(homeMap(page)).toBeVisible();
+      await goTo(page, `#${PAINT_STUDIO_PATH}`);
+      await expect(page.locator('.wk-paint-screen[data-ready="true"]')).toBeVisible();
+      await expectNoPageScroll(page);
+      expect(await targetsUnder(page, APPLE_TARGET)).toEqual([]);
+
+      const canvas = page.locator('canvas[data-layer="paint"]');
+      const redPixels = () =>
+        canvas.evaluate((element: HTMLCanvasElement) => {
+          const data = element.getContext('2d')?.getImageData(0, 0, element.width, element.height).data ?? [];
+          let count = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            if ((data[i] ?? 0) > 180 && (data[i + 1] ?? 255) < 80 && (data[i + 2] ?? 255) < 80) count++;
+          }
+          return count;
+        });
+      const box = await canvas.boundingBox();
+      if (box === null) throw new Error('The paint canvas is not on screen.');
+      const middle = box.y + box.height / 2;
+      await swipe(page, { x: box.x + box.width * 0.15, y: middle }, { x: box.x + box.width * 0.4, y: middle });
+      await expect.poll(redPixels).toBeGreaterThan(1000);
+      const stroke = await redPixels();
+
+      await page
+        .getByRole('toolbar', { name: paint.tools.text })
+        .getByRole('button', { name: paint['tool-effects'].text, exact: true })
+        .tap();
+      await page.getByRole('button', { name: effects.mirror.text, exact: true }).tap();
+      await expect.poll(redPixels).toBeGreaterThan(stroke * 1.8);
+      // Under the app's response policy the worker runs. A blocked one would leave none here.
+      expect(page.workers().map((worker) => worker.url())).toContainEqual(
+        expect.stringContaining('pictureEffect.worker'),
+      );
+
+      await page.getByRole('button', { name: paint.gallery.text }).tap();
+      await page.getByRole('button', { name: paint.exportPicture.text }).tap();
+      await answerGate(page, await wordGateAnswer(page));
+      await expect
+        .poll(() => hostMessages(page))
+        .toContainEqual({
+          type: 'savePictures',
+          pictures: [
+            {
+              name: expect.stringMatching(/^Wild Kids picture [\w-]+\.png$/),
+              data: expect.stringMatching(/^iVBORw0KGgo/),
+            },
+          ],
+        });
+      clean(app);
+    });
+
+    test('the parent corner has no desktop-only controls', async ({ context, page }) => {
+      const app = await openTouchApp(context, page, readyChild());
+      await expect(homeMap(page)).toBeVisible();
+      await openParentCorner(page);
+      await expect(page.getByRole('heading', { name: platform.guidedTitle.text })).toBeAttached();
+      await expect(page.getByRole('switch', { name: corner.kiosk.text })).toHaveCount(0);
+      clean(app);
+    });
   });
-  await page.reload();
-  await page.getByText(strings.reopen.text).tap();
-  await expect(page.getByText(strings.newPlayer.text)).toBeVisible();
-  await page.getByText(strings.newPlayer.text).tap();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await expect(page.getByText(profiles['band-band-6-8'].text)).toHaveCount(0);
-  await expectAccessible(page);
+}
+
+test.describe('data from version 0.2.0', () => {
+  test.use({ ...DEVICES['iPhone landscape'], hasTouch: true, isMobile: true });
+
+  test('opens with its player, colored page, and finished lesson', async ({ context, page }) => {
+    const saved = releasedData('v0.2.0');
+    const app = await openTouchApp(context, page, saved);
+    // The same child is still chosen, so the app goes straight to the meadow.
+    await expect(homeMap(page)).toBeVisible();
+    await page.getByRole('button', { name: fieldGuide.title.text }).tap();
+    await page.locator(`[data-topic="${saved.region.topic}"] button`).tap();
+    await page.getByRole('button', { name: fieldGuide.paint.text, exact: true }).tap();
+    await expect(page.locator(`svg [data-region="${String(saved.region.index)}"]`).first()).toHaveAttribute(
+      'fill',
+      saved.region.fill,
+    );
+    // The journal is the same document, read and kept, not set aside and started over.
+    const journalKey = `profile/${savedChildId(saved)}/activity/field-guide`;
+    const journal = await page.evaluate(async (key) => {
+      const db = await new Promise<IDBDatabase>((resolve) => {
+        const opening = indexedDB.open('wild-kids-computers');
+        opening.addEventListener('success', () => resolve(opening.result));
+      });
+      const reading = db.transaction('documents').objectStore('documents').get(key);
+      const record = await new Promise<unknown>((resolve) => {
+        reading.addEventListener('success', () => resolve(reading.result));
+      });
+      db.close();
+      return JSON.stringify(record);
+    }, journalKey);
+    expect(journal).toContain(saved.lesson);
+    clean(app);
+  });
 });

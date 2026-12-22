@@ -1,15 +1,30 @@
-import { createContext, use, type ReactNode } from 'react';
+import { createContext, use, useSyncExternalStore, type ReactNode } from 'react';
 import type { PlatformBridge } from '../../core/platform/bridge.ts';
+import type { DeviceTraits } from '../../core/platform/device.ts';
+import { deviceTraitsStore } from '../../platform/deviceTraits.ts';
 import { getBridge } from '../../platform/getBridge.ts';
 
 /** The parts of the bridge the shell uses directly: window control, picture output, and platform info. */
 export type ShellPlatform = Pick<PlatformBridge, 'window' | 'info' | 'output'>;
 
 const ShellPlatformContext = createContext<ShellPlatform | null>(null);
+const DeviceTraitsContext = createContext<DeviceTraits | null>(null);
 
-/** Unit tests pass a fake bridge here. The app uses the real bridge without a provider. */
-export function ShellPlatformProvider({ platform, children }: { platform: ShellPlatform; children: ReactNode }) {
-  return <ShellPlatformContext value={platform}>{children}</ShellPlatformContext>;
+/** Unit tests pass a fake bridge and device here. The app uses the real ones without a provider. */
+export function ShellPlatformProvider({
+  platform,
+  traits = null,
+  children,
+}: {
+  platform: ShellPlatform;
+  traits?: DeviceTraits | null;
+  children: ReactNode;
+}) {
+  return (
+    <ShellPlatformContext value={platform}>
+      <DeviceTraitsContext value={traits}>{children}</DeviceTraitsContext>
+    </ShellPlatformContext>
+  );
 }
 
 /**
@@ -18,4 +33,17 @@ export function ShellPlatformProvider({ platform, children }: { platform: ShellP
  */
 export function useShellPlatform(): ShellPlatform {
   return use(ShellPlatformContext) ?? getBridge();
+}
+
+/**
+ * The device the app runs on: desktop, tablet, or phone, and whether it has a hardware keyboard,
+ * a precise pointer, kiosk lock, fullscreen, and quit. Ask this before showing a control that
+ * only some devices can honor. It answers at once, and updates when a trackpad or keyboard shows
+ * up.
+ */
+export function usePlatform(): DeviceTraits {
+  const fixed = use(DeviceTraitsContext);
+  const store = deviceTraitsStore();
+  const live = useSyncExternalStore(store.subscribe, store.get);
+  return fixed ?? live;
 }

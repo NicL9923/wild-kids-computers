@@ -12,8 +12,12 @@ const WCAG_22_AA_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
  * injects axe through Playwright's evaluate, which runs over the DevTools protocol and is not
  * subject to the page's content security policy. The same call works in the browser project.
  */
-export async function expectAccessible(page: Page): Promise<void> {
-  const results = await new AxeBuilder({ page }).setLegacyMode(true).withTags(WCAG_22_AA_TAGS).analyze();
+export async function expectAccessible(page: Page, options: { except?: string[] } = {}): Promise<void> {
+  const results = await new AxeBuilder({ page })
+    .setLegacyMode(true)
+    .withTags(WCAG_22_AA_TAGS)
+    .disableRules(options.except ?? [])
+    .analyze();
   const summary = results.violations.map((violation) => ({
     rule: violation.id,
     impact: violation.impact,

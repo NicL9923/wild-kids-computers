@@ -8,6 +8,7 @@ import {
 } from '../../src/core/platform/ipc.ts';
 import { appMenuTemplate } from './appMenu.ts';
 import { KeyedQueue } from './atomicWrite.ts';
+import { DESKTOP_APP_TRAITS } from '../../src/core/platform/device.ts';
 import { handleBridgeCall, isTrustedSender, originOf, type BridgeImplementation } from './bridgeHandlers.ts';
 import { BUNDLE_SCHEME, createPrintStore, registerBundleProtocol } from './bundleProtocol.ts';
 import { guardContents } from './contentsGuard.ts';
@@ -129,6 +130,7 @@ async function start(): Promise<void> {
   const outputQueue = new KeyedQueue();
   const bridge: BridgeImplementation = {
     info: async () => ({
+      ...DESKTOP_APP_TRAITS,
       os,
       appVersion: app.getVersion(),
       isElectron: true,

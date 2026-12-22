@@ -210,6 +210,16 @@ Facts checked 2026-11-14 against Omarchy v4.5.0, Electron 45.3.2, electron-build
 - **Fedora installs go through `dnf`.** `rpm -U` in Fedora 45 refused the unsigned package, and `dnf install` of a local file accepted it.
 - **The app icon is drawn twice:** a full picture for 48 px and up, and a simpler cut for 16 to 32 px with outlines on whole pixels. The macOS icon sits inside Apple's 824 of 1024 grid. Chromium draws the SVG, as it does for coloring pages, and Node writes the ICO and icns files, so no image tool is added.
 
+### iPhone and iPad
+
+- **One renderer for every device.** The separate touch entry and its player screen are gone. `build:touch` differs only in its folder, so a feature cannot ship on one device and miss another.
+- **A small view shrinks a 1024 by 640 layout instead of reflowing.** The desktop already does this, so every screen has one layout to keep right. Text shrinks with it: on a small iPhone, older children's body text is about 10 points.
+- **The zoom lock in the viewport meta fails axe's `meta-viewport` rule, on purpose.** A child's pinch must not zoom the screen away. The system's Zoom and the app's text size setting still work.
+- **The iPhone is landscape only.** Portrait would need its own layouts.
+- **On phones, controls grow past their band's size to stay 44 points, up to 96 page pixels.** A narrow iPad split reaches about 35 points, because the paint screen no longer fits at a larger floor.
+- **A forgotten PIN is removed with a switch in the Settings app.** An iPad has no `app.json` to delete. A child who can open Settings can use it, which Guided Access prevents.
+- **The message host is the only native door.** It takes five checked messages from the app's main frame. The network block is unchanged.
+
 ### Process
 
 - **The single pull request opens as a draft once the foundation exists**, so the macOS and Windows installer jobs run early.

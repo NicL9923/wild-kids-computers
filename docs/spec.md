@@ -193,7 +193,7 @@ A drawing from the robot can go to the paint studio as a starting picture.
 - Teacher or classroom tools
 - Sync between computers
 
-Beyond milestone 1, the source tree also includes the [Field guide](curriculum.md) and the [iPhone and iPad touch app scaffold](ios.md).
+Beyond milestone 1, the source tree also includes the [Field guide](curriculum.md) and the [iPhone and iPad app](ios.md), which runs the same app.
 
 ## Open items for Nicolas
 

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { handleBridgeCall, type BridgeImplementation } from '../../electron/main/bridgeHandlers.ts';
 import { createFileStore } from '../../electron/main/fileStore.ts';
+import { DESKTOP_APP_TRAITS } from '../core/platform/device.ts';
 import { createFakeBridge } from '../app/session/testing/fakeBridge.ts';
 import { BridgeError, type CloseRequest, type MenuCommand, type PlatformBridge } from '../core/platform/bridge.ts';
 import { BRIDGE_METHODS, type WkBridgeIpc } from '../core/platform/ipc.ts';
@@ -62,7 +63,7 @@ async function openElectronStack(): Promise<ContractHarness> {
   const root = await mkdtemp(path.join(os.tmpdir(), 'wkc-bridge-contract-'));
   const store = createFileStore(root);
   const impl: BridgeImplementation = {
-    info: async () => ({ os: 'linux', appVersion: '0.1.0-test', isElectron: true }),
+    info: async () => ({ ...DESKTOP_APP_TRAITS, os: 'linux', appVersion: '0.1.0-test', isElectron: true }),
     documents: store.documents,
     pictures: store.pictures,
     window: {

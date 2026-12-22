@@ -16,8 +16,10 @@ import {
   colorName,
   colorOptions,
 } from '../profiles/profileChoices.tsx';
+import { strings as platformStrings } from '../../platform/strings.ts';
 import { useAppDocument, useProfiles } from '../session/sessionHooks.ts';
 import { ReplayButton, useSpeakOnShow } from '../shell/Instruction.tsx';
+import { usePlatform } from '../shell/shellPlatform.tsx';
 import {
   EMPTY_DRAFT,
   firstLaunchSteps,
@@ -36,6 +38,9 @@ const INSTRUCTION: Record<FirstLaunchStep, readonly SpokenHandle[]> = {
   sound: [strings.soundHeading],
   kiosk: [strings.kioskHeading, strings.kioskAbout],
 };
+
+/** The last step on a device with no kiosk lock, such as an iPad: how to use Guided Access. */
+const GUIDED_ACCESS: readonly SpokenHandle[] = [platformStrings.guidedHeading, platformStrings.guidedAbout];
 
 const MISSING: Record<'animal' | 'color' | 'band', SpokenHandle> = {
   animal: strings.pickAnimalFirst,
@@ -77,7 +82,9 @@ export default function FirstLaunch() {
   const busy = status.kind === 'saving' || status.kind === 'finishing';
   const step = steps[index] ?? 'kiosk';
   const isLast = index === steps.length - 1;
-  useSpeakOnShow(INSTRUCTION[step]);
+  const platform = usePlatform();
+  const instruction = step === 'kiosk' && !platform.kioskLock ? GUIDED_ACCESS : INSTRUCTION[step];
+  useSpeakOnShow(instruction);
 
   const change = (update: Partial<ProfileDraft>, spoken: readonly (SpokenHandle | null)[] = []) => {
     if (busyRef.current) return;
@@ -149,11 +156,11 @@ export default function FirstLaunch() {
   return (
     <div className='wk-setup'>
       <header className='wk-setup-head'>
-        <ReplayButton handles={INSTRUCTION[step]} />
+        <ReplayButton handles={instruction} />
         {/* A new heading per step takes focus as it appears, so keyboard and screen reader users
             begin each step at its question. */}
         <h1 key={step} ref={focusOnMount} tabIndex={-1} className='wk-setup-heading'>
-          {t(INSTRUCTION[step][0] ?? strings.animalHeading)}
+          {t(instruction[0] ?? strings.animalHeading)}
         </h1>
       </header>
 
@@ -240,7 +247,9 @@ export default function FirstLaunch() {
           </div>
         )}
 
-        {step === 'kiosk' && (
+        {step === 'kiosk' && !platform.kioskLock && <p className='wk-setup-intro'>{t(platformStrings.guidedAbout)}</p>}
+
+        {step === 'kiosk' && platform.kioskLock && (
           <div className='wk-setup-stack wk-setup-kiosk'>
             <Switch
               label={t(strings.kioskLabel)}

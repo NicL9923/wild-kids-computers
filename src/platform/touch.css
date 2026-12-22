@@ -1,0 +1,41 @@
+/*
+ * Phones and tablets. startPlatform marks <html> with the device; the desktop app gets none of
+ * this. The page never scrolls past its edges, zooms, or selects text under a child's finger.
+ * Drawing surfaces keep their own `touch-action: none`.
+ */
+html:is([data-device='phone'], [data-device='tablet']) {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  overscroll-behavior: none;
+  /* A double tap acts twice instead of zooming. */
+  touch-action: manipulation;
+}
+
+html:is([data-device='phone'], [data-device='tablet']) body {
+  overscroll-behavior: none;
+}
+
+html:is([data-device='phone'], [data-device='tablet']) :is(input, textarea, [contenteditable]) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* The parent gate is for an adult: no smaller than 60 px, so it still fits a short screen. */
+html:is([data-device='phone'], [data-device='tablet']) .wk-gate {
+  --wk-target-min: max(60px, var(--wk-target-floor, 0px));
+  --wk-space-container: var(--wk-space-item);
+  --wk-space-screen-edge: var(--wk-space-item);
+}
+
+html:is([data-device='phone'], [data-device='tablet']) .wk-gate .wk-dialog-actions {
+  flex-wrap: wrap;
+}
+
+/*
+ * A phone is short, and its 44 point floor makes each color large: the older bands' palette takes
+ * a third column so that every color and the mixer stay on the screen.
+ */
+html[data-device='phone']:is([data-band='band-6-8'], [data-band='band-9-12']) .wk-paint-colors {
+  grid-template-columns: repeat(3, var(--wk-target-min));
+}

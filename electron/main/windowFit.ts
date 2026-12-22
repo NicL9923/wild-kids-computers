@@ -1,19 +1,4 @@
-/**
- * The smallest page the app lays out for, in CSS pixels. Every screen is designed and tested
- * from this size up.
- */
-const MIN_LAYOUT = { width: 1024, height: 640 } as const;
-
-/**
- * The page zoom that keeps the layout at least MIN_LAYOUT. A tiling compositor such as Hyprland
- * gives a window whatever tile it has, often half a 1080p screen, and a smaller layout clipped
- * the paint studio's tools and colors. Below the minimum the whole page shrinks to fit instead,
- * so nothing is cut off. At or above it the zoom stays 1.
- */
-export function fitZoomFactor(size: { width: number; height: number }): number {
-  if (!(size.width > 0 && size.height > 0)) return 1;
-  return Math.min(1, size.width / MIN_LAYOUT.width, size.height / MIN_LAYOUT.height);
-}
+import { fitZoomFactor } from '../../src/core/platform/layoutFit.ts';
 
 /** The parts of BrowserWindow that fitting the page uses, so a test can supply them. */
 export interface FittableWindow {

@@ -468,6 +468,7 @@ function createFakeWindow(
         storage: { persist: async () => true },
       },
       crypto: fakeCrypto,
+      screen: { width: 1920, height: 1080 },
       print,
       close: vi.fn<() => void>(),
       setTimeout: window.setTimeout.bind(window),
@@ -769,7 +770,13 @@ describe('createBrowserBridge', () => {
     const page = createFakeWindow({ platform: 'iPad' });
     const bridge = createBrowserBridge({ indexedDB: idb.factory, window: page.window, appVersion: '0.2.0' });
 
-    expect(await bridge.info()).toEqual({ os: 'mac', appVersion: '0.2.0', isElectron: false });
+    expect(await bridge.info()).toMatchObject({
+      os: 'mac',
+      appVersion: '0.2.0',
+      isElectron: false,
+      host: 'browser',
+      quit: false,
+    });
     expect(await bridge.output.exportPicture(makePng(1), 'my_art')).toBe('saved');
     expect(page.revokedUrls).toEqual([]);
     vi.advanceTimersByTime(60_000);
