@@ -11,8 +11,9 @@
   grid-template-rows: minmax(0, 1fr) auto;
   grid-template-columns: minmax(0, 1fr);
   justify-items: center;
-  gap: var(--wk-space-container);
-  padding: var(--wk-space-container);
+  /* A phone's taller keys take the room around them. */
+  gap: max(var(--wk-space-unit), var(--wk-space-container) - var(--wk-phone-floor, 0px));
+  padding: max(var(--wk-space-unit), var(--wk-space-container) - var(--wk-phone-floor, 0px));
 }
 
 .party-meadow-area {
@@ -83,23 +84,9 @@
 }
 
 /*
- * A phone on its side: the meadow beside the keys, so the friends can be seen. Any key will do,
- * so the number row makes way.
+ * A phone shows the page shrunk, so its keys are tall. Any key will do, so the number row makes
+ * way and the friends stay large enough to see.
  */
-@media (max-height: 500px) {
-  .party-stage:has(.screen-keys) {
-    grid-template-rows: minmax(0, 1fr);
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr);
-    align-items: center;
-    gap: var(--wk-space-item);
-    padding: var(--wk-space-item);
-  }
-
-  .party-stage:has(.screen-keys) .party-meadow-area {
-    height: 100%;
-  }
-
-  .party-keyboard .screen-keys-row:first-child {
-    display: none;
-  }
+html[data-device='phone'] .party-keyboard .screen-keys-row:first-child {
+  display: none;
 }

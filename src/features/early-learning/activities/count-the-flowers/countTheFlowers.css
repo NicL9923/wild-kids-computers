@@ -8,8 +8,14 @@
   inset: 0;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
-  gap: var(--wk-space-container);
+  /* A phone's large flowers need the bed as tall as it can be, so the gap closes there. */
+  gap: max(var(--wk-space-item), var(--wk-space-container) - var(--wk-phone-floor, 0px));
   justify-items: center;
+}
+
+/* Many flowers each need their own 44 points, so a phone's numbers give the bed some height. */
+html[data-device='phone'] .flowers-stage[data-crowded='true'] .el-choices {
+  --el-size: max(var(--wk-target-min), var(--wk-target-large) * 0.85);
 }
 
 .flowers-bed-area {

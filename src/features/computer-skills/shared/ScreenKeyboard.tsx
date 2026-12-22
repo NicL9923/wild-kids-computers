@@ -236,7 +236,7 @@ export function ScreenKeyboard({
       data-set={set}
       aria-label={label}
       // React passes a custom property through; the type only knows the standard ones.
-      style={{ '--sk-units': units } as CSSProperties}
+      style={{ '--sk-units': units, '--sk-rows': SETS[set].length } as CSSProperties}
     >
       {SETS[set].map(({ row: at, slots }) => (
         <div key={at} className='screen-keys-row' data-row-hint={rowHint === at ? at : undefined}>

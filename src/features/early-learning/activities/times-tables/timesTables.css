@@ -38,3 +38,16 @@
     (100cqh - var(--wk-space-item) * 2) / var(--rows)
   );
 }
+
+/*
+ * A phone is short and wide, so the fact stands beside the array, which then takes the whole
+ * height and draws things big enough to count.
+ */
+html[data-device='phone'] .times-board:has(.times-fact):has(.times-array-area) {
+  display: grid;
+  grid-template: minmax(0, 1fr) / repeat(2, minmax(0, 1fr));
+}
+
+html[data-device='phone'] .times-board .times-array-area {
+  align-self: stretch;
+}

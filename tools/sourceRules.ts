@@ -320,6 +320,12 @@ export function findRawHeadings(files: readonly SourceFile[]): Finding[] {
     );
 }
 
+/** The text of a template literal's part, as the parser gives it. */
+const cookedText = (value: unknown): string =>
+  typeof value === 'object' && value !== null && 'cooked' in value && typeof value.cooked === 'string'
+    ? value.cooked
+    : '';
+
 /**
  * Full-screen heights that ignore the caption strip. A screen sized to the window would sit under
  * the captions, so stylesheets use --wk-screen-height, which tokens.css alone works out.
@@ -333,6 +339,86 @@ export function findViewportHeights(files: readonly SourceFile[]): Finding[] {
         detail: `${match[0]} goes under the captions: use var(--wk-screen-height)`,
       })),
     );
+}
+
+function classNamesIn(file: SourceFile): Set<string> {
+  const names = new Set<string>();
+  const add = (text: string) => {
+    for (const name of text.split(/\s+/)) if (name !== '') names.add(name);
+  };
+  const { program } = parseSync(file.path, file.text);
+  new Visitor({
+    JSXAttribute(node) {
+      if (node.name.type !== 'JSXIdentifier' || node.name.name !== 'className' || node.value === null) return;
+      const queue: AstNode[] = isAstNode(node.value) ? [node.value] : [];
+      for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
+        if (next.type === 'Literal' && typeof next['value'] === 'string') add(next['value']);
+        if (next.type === 'TemplateElement') add(cookedText(next['value']));
+        queue.push(...childNodes(next));
+      }
+    },
+  }).visit(program);
+  return names;
+}
+
+/**
+ * Class names an activity uses whose stylesheet it never imports. Each activity loads on its own,
+ * so such a screen is unstyled whenever it is the first a child opens: it only looks right after
+ * some other activity has happened to load the sheet.
+ */
+export function findUnimportedSheets(files: readonly SourceFile[]): Finding[] {
+  const byPath = new Map(files.map((file) => [file.path, file]));
+  /** The files one file imports by relative path. */
+  const importsOf = (file: SourceFile) =>
+    importSpecifiers(file.text, file.path)
+      .filter((specifier) => specifier.startsWith('.'))
+      .map((specifier) => path.posix.join(path.posix.dirname(file.path), specifier));
+  // Activities share most of what they import, so each file is parsed once.
+  const parsed = new Map<string, { imports: string[]; classNames: Set<string> }>();
+  const parse = (file: SourceFile) => {
+    let entry = parsed.get(file.path);
+    if (entry === undefined) {
+      entry = { imports: importsOf(file), classNames: classNamesIn(file) };
+      parsed.set(file.path, entry);
+    }
+    return entry;
+  };
+
+  const definedBy = new Map<string, string[]>();
+  for (const file of files) {
+    if (!file.path.endsWith('.css')) continue;
+    const selectors = withoutComments(file.text).matchAll(/(?<=^|[{};])[^{};]+(?=\{)/g);
+    for (const [selector] of selectors) {
+      for (const [, name = ''] of selector.matchAll(/\.([a-z][\w-]*)/g)) {
+        definedBy.set(name, [...(definedBy.get(name) ?? []), file.path]);
+      }
+    }
+  }
+
+  const findings: Finding[] = [];
+  for (const definition of files) {
+    if (!/\/activities\/[^/]+\/activity\.ts$/.test(definition.path)) continue;
+    const loaded = new Set<string>();
+    const queue = importsOf(definition).filter((target) => target.endsWith('.tsx'));
+    for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
+      if (loaded.has(next)) continue;
+      loaded.add(next);
+      const file = byPath.get(next);
+      if (file !== undefined && /\.tsx?$/.test(next)) queue.push(...parse(file).imports);
+    }
+    for (const component of loaded) {
+      const file = byPath.get(component);
+      if (file === undefined || !component.endsWith('.tsx')) continue;
+      for (const name of parse(file).classNames) {
+        const sheets = definedBy.get(name) ?? [];
+        // A sheet outside the features belongs to the app or its shell, which are always loaded.
+        const always = sheets.some((sheet) => !sheet.startsWith('src/features/'));
+        if (sheets.length === 0 || always || sheets.some((sheet) => loaded.has(sheet))) continue;
+        findings.push({ path: component, detail: `.${name} is styled by ${sheets[0] ?? ''}, which is not imported` });
+      }
+    }
+  }
+  return findings;
 }
 
 export function readSourceTree(root: string, dir: string, extension = /\.(ts|tsx)$/): SourceFile[] {

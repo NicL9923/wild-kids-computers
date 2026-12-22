@@ -149,7 +149,7 @@ function Order({ level, kit }: { level: BigAndSmallLevel; kit: ActivityKit }) {
           </li>
         ))}
       </ul>
-      <ol ref={line} className='bs-row bs-line' aria-label={t(strings.line)}>
+      <ol ref={line} className='bs-row' aria-label={t(strings.line)}>
         {lined.map((id) => {
           const item = byId.get(id);
           return item === undefined ? null : (

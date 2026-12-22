@@ -38,6 +38,7 @@ import {
   requireSafeId,
   requireSavePictureInput,
 } from '../core/platform/validation.ts';
+import { testInfoSchema, type TestInfo } from '../core/platform/testInfo.ts';
 import { deviceTraits } from './deviceTraits.ts';
 import { MAX_BACKUP_BYTES } from '../core/platform/limits.ts';
 import { createSupportLog, recordFailures, systemLabel } from '../core/platform/supportLog.ts';
@@ -289,6 +290,17 @@ function copyByEvent(page: Window, text: string): CopyResult {
 }
 
 /**
+ * The browser build's counterpart of WKC_TEST_INFO: `?wkc-test&wkc-seed=7` pins the round seed,
+ * so an end-to-end test sees the same question every run.
+ */
+function queryTestInfo(search: string): { test?: TestInfo } {
+  const query = new URLSearchParams(search);
+  if (!query.has('wkc-test') || !query.has('wkc-seed')) return {};
+  const parsed = testInfoSchema.safeParse({ seed: Number(query.get('wkc-seed')) });
+  return parsed.success ? { test: parsed.data } : {};
+}
+
+/**
  * The PlatformBridge over IndexedDB, for the static browser build. It enforces the same names,
  * caps, and signatures as the Electron build, so the contract suite passes against both.
  */
@@ -473,6 +485,7 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
       os: osFamilyFromPlatform(page.navigator.platform),
       appVersion: options.appVersion,
       isElectron: false,
+      ...queryTestInfo(page.location.search),
     }),
 
     documents: {

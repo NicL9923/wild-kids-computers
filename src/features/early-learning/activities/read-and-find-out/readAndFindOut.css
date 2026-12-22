@@ -14,7 +14,8 @@
   gap: var(--wk-space-item);
   padding-bottom: var(--wk-space-container);
   overflow: auto;
-  font-size: var(--wk-text-body);
+  /* A phone shows the page smaller, so the story keeps at least 11 points on the glass. */
+  font-size: max(var(--wk-text-body), var(--wk-phone-floor, 0px) * 0.28);
   line-height: var(--wk-line-height);
 }
 

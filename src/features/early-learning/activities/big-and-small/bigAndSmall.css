@@ -19,7 +19,8 @@
  * height: most of the stage for one row, a little under half for two.
  */
 .bs-row {
-  --bs-height: 62cqh;
+  /* "Show the words" shortens the stage, so the row takes more of it. */
+  --bs-height: calc(62cqh + var(--wk-caption-space) * 0.2);
   --bs-width: min(100cqw, calc(var(--bs-height) * var(--bs-units) / var(--bs-tallest)));
   display: flex;
   align-items: end;
@@ -34,7 +35,7 @@
 }
 
 .bs-stage[data-mode='order'] .bs-row {
-  --bs-height: 36cqh;
+  --bs-height: calc(36cqh + var(--wk-caption-space) * 0.15);
 }
 
 .bs-spot {

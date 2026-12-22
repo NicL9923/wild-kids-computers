@@ -7,6 +7,7 @@ import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import { useRoundInstruction } from '../../reading/useRoundInstruction.ts';
 import type { SightWordsLevel } from './level.ts';
 import { strings, wordHandle } from './strings.ts';
+import '../../reading/reading.css';
 
 /**
  * A speaker that says the word, and the written words to pick from. Reading the word is the

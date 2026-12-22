@@ -12,6 +12,7 @@ function createFakeWindow(
   overrides: {
     platform?: string;
     crypto?: Partial<Crypto>;
+    search?: string;
     decode?: () => Promise<void>;
     print?: () => void;
   } = {},
@@ -66,6 +67,7 @@ function createFakeWindow(
         storage: { persist: async () => true },
       },
       crypto: fakeCrypto,
+      location: { search: overrides.search ?? '' },
       screen: { width: 1920, height: 1080 },
       print,
       close: vi.fn<() => void>(),
@@ -445,5 +447,21 @@ describe('createBrowserBridge', () => {
     expect(await bridge.support.copyDetails()).toBe('failed');
     expect(copied).toEqual([]);
     restore();
+  });
+
+  it('pins the round seed only for a test run that asks for one', async () => {
+    stubFakeKeyRange();
+    const idb = createFakeIdb();
+    const infoFor = (search: string) =>
+      createBrowserBridge({
+        indexedDB: idb.factory,
+        window: createFakeWindow({ search }).window,
+        appVersion: '0.2.0',
+      }).info();
+
+    expect((await infoFor('?wkc-test&wkc-seed=7')).test).toEqual({ seed: 7 });
+    for (const search of ['', '?wkc-seed=7', '?wkc-test', '?wkc-test&wkc-seed=banana', '?wkc-test&wkc-seed=-1']) {
+      expect((await infoFor(search)).test, search).toBeUndefined();
+    }
   });
 });

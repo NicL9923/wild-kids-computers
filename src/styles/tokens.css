@@ -115,12 +115,13 @@
  * against what it sits on.
  * --wk-zoom, unset everywhere but a scene that scales with the window, such as the toy desktop at
  * band-9-12, multiplies the target and text sizes of the element that sets it with its band.
- * --wk-target-floor, set only on a phone or tablet that shows the page shrunk, keeps every target
- * 44 points on the glass (src/platform/viewportFit.ts).
+ * --wk-target-floor, set only on a phone or tablet, keeps every target 44 points on the glass when
+ * the page shows shrunk (src/platform/viewportFit.ts).
  */
 :root,
 [data-band='band-3-5'] {
   --wk-target-min: max(calc(72px * var(--wk-zoom, 1)), var(--wk-target-floor, 0px));
+  --wk-band-target-large: calc(144px * var(--wk-zoom, 1));
   --wk-font-small: calc(20px * var(--wk-zoom, 1));
   --wk-font-body: calc(24px * var(--wk-zoom, 1));
   --wk-font-title: calc(32px * var(--wk-zoom, 1));
@@ -139,6 +140,7 @@
 
 [data-band='band-6-8'] {
   --wk-target-min: max(calc(56px * var(--wk-zoom, 1)), var(--wk-target-floor, 0px));
+  --wk-band-target-large: calc(112px * var(--wk-zoom, 1));
   --wk-font-small: calc(18px * var(--wk-zoom, 1));
   --wk-font-body: calc(21px * var(--wk-zoom, 1));
   --wk-font-title: calc(28px * var(--wk-zoom, 1));
@@ -157,6 +159,7 @@
 
 [data-band='band-9-12'] {
   --wk-target-min: max(calc(44px * var(--wk-zoom, 1)), var(--wk-target-floor, 0px));
+  --wk-band-target-large: calc(88px * var(--wk-zoom, 1));
   --wk-font-small: calc(15px * var(--wk-zoom, 1));
   --wk-font-body: calc(17px * var(--wk-zoom, 1));
   --wk-font-title: calc(24px * var(--wk-zoom, 1));
@@ -186,9 +189,25 @@
   --wk-text-body: calc(var(--wk-font-body) * var(--wk-text-scale));
   --wk-text-title: calc(var(--wk-font-title) * var(--wk-text-scale));
   --wk-text-display: calc(var(--wk-font-display) * var(--wk-text-scale));
-  /* Picture choices such as tiles and home map places are at least twice the minimum. */
-  --wk-target-large: calc(var(--wk-target-min) * 2);
+  /*
+   * Picture choices such as tiles and home map places are twice the band's smallest target. A
+   * shrunk page's floor raises them only up to the floor: twice the floor would be 88 points,
+   * too large to fit a phone.
+   */
+  --wk-target-large: max(var(--wk-band-target-large), var(--wk-target-min));
   --wk-icon-size: calc(var(--wk-target-min) * 0.62);
+}
+
+/*
+ * The floor on a phone only, and 0 elsewhere. A tablet sets the floor too, without a short page,
+ * so a style that gives up space to make room for large targets gives it up by this.
+ */
+:root {
+  --wk-phone-floor: 0px;
+}
+
+:root[data-device='phone'] {
+  --wk-phone-floor: var(--wk-target-floor, 0px);
 }
 
 /*

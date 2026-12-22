@@ -19,8 +19,12 @@
   display: grid;
   grid-template-columns: repeat(var(--ms-size), 1fr);
   gap: var(--ms-gap);
+  /*
+   * As large as the stage, leaving room under it, and into that room if the squares need it to
+   * reach the smallest target. Never past the stage: a child must see both halves at once.
+   */
   width: max(
-    calc(var(--wk-target-min) * var(--ms-size) + var(--ms-gap) * (var(--ms-size) - 1)),
+    min(calc(var(--wk-target-min) * var(--ms-size) + var(--ms-gap) * (var(--ms-size) - 1)), 100cqw, 100cqh),
     min(100cqw, calc(100cqh - var(--wk-space-container)))
   );
   aspect-ratio: 1;

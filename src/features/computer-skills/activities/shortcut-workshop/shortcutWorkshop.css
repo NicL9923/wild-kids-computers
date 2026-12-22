@@ -35,11 +35,33 @@
   --sw-text: clamp(14px, 2.4cqh, 26px);
   --sw-note-text: clamp(18px, 3.6cqh, 36px);
   --sw-cap: clamp(32px, 6cqh, 72px);
-  padding: var(--wk-space-item) var(--wk-space-container);
+  padding: max(var(--wk-space-unit), var(--wk-space-item) - var(--wk-phone-floor, 0px)) var(--wk-space-container);
 }
 
 .sw-stage:has(.screen-keys) .sw-panel {
   gap: var(--wk-space-item);
+}
+
+/* Under tall keys on a short stage, the shortcuts and the button sit side by side. */
+@container (max-height: 520px) {
+  .sw-stage:has(.screen-keys) .sw-panel {
+    --sw-cap: 48px;
+    display: flex;
+    align-items: center;
+  }
+
+  .sw-stage:has(.screen-keys) .sw-shortcuts {
+    grid-auto-flow: column;
+  }
+
+  .sw-stage:has(.screen-keys) .sw-titlebar {
+    padding-block: var(--wk-space-unit);
+  }
+
+  .sw-stage:has(.screen-keys) .sw-note {
+    padding: var(--wk-space-unit) var(--wk-space-item);
+    line-height: var(--wk-line-height-tight);
+  }
 }
 
 .sw-keyboard {

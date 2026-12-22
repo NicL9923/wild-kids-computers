@@ -133,3 +133,8 @@
 .tt-hand[data-lit='true'] {
   outline: none;
 }
+
+/* Four times in a column fit a phone, whose buttons are large, when the gaps close there. */
+.tt-stage .el-choices[data-kind='time'] {
+  gap: max(var(--wk-space-item), var(--wk-space-container) - var(--wk-phone-floor, 0px));
+}

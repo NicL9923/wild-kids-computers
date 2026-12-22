@@ -8,7 +8,7 @@ import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
 import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import { numberItems } from '../../math/numberItems.ts';
 import './countTheFlowers.css';
-import { BED, type FlowersLevel } from './level.ts';
+import { BED, flowerSize, type FlowersLevel } from './level.ts';
 import { strings } from './strings.ts';
 
 /**
@@ -17,6 +17,9 @@ import { strings } from './strings.ts';
  * number is set aside with a neutral "Try another one" and the round goes on; after two wrong
  * tries the right number stands out as a hint.
  */
+/** The smallest flowers, for the fullest beds. */
+const CROWDED_SIZE = flowerSize(Infinity);
+
 export default function CountTheFlowersActivity({ level, kit }: ActivityProps<FlowersLevel>) {
   const [counted, setCounted] = useState<readonly string[]>([]);
   const counts = countingUp(level.count);
@@ -39,7 +42,7 @@ export default function CountTheFlowersActivity({ level, kit }: ActivityProps<Fl
   }
 
   return (
-    <div className='flowers-stage' data-count={level.count}>
+    <div className='flowers-stage' data-count={level.count} data-crowded={level.size === CROWDED_SIZE}>
       <div className='flowers-bed-area'>
         <div className='flowers-bed' data-arrangement={level.arrangement}>
           {level.flowers.map((flower, index) => {

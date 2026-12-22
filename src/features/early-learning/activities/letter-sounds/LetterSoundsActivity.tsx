@@ -10,6 +10,7 @@ import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import { useRoundInstruction } from '../../reading/useRoundInstruction.ts';
 import type { LetterSoundsLevel } from './level.ts';
 import { strings } from './strings.ts';
+import '../../reading/reading.css';
 
 /**
  * A big speaker that says the sound, and a row of letters. Each letter says its name when the

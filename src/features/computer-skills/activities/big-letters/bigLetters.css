@@ -12,8 +12,9 @@
   grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   align-items: center;
-  gap: var(--wk-space-container);
-  padding: var(--wk-space-container);
+  /* A phone's taller keys take the room around them, so the card stays large. */
+  gap: max(var(--wk-space-unit), var(--wk-space-container) - var(--wk-phone-floor, 0px));
+  padding: max(var(--wk-space-unit), var(--wk-space-container) - var(--wk-phone-floor, 0px));
   container-type: size;
 }
 
@@ -33,7 +34,7 @@
   place-items: center;
   min-width: min(64cqh, 40cqw);
   min-height: min(76cqh, 48cqw);
-  padding: var(--wk-space-container);
+  padding: max(var(--wk-space-unit), var(--wk-space-container) - var(--wk-phone-floor, 0px));
   box-sizing: border-box;
   border: calc(var(--wk-border-width) * 2) solid var(--wk-color-primary-base);
   border-radius: var(--wk-radius-card);
