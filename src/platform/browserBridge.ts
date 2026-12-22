@@ -9,8 +9,10 @@ import {
 } from '../core/platform/bridge.ts';
 import {
   isPicturePlace,
+  isSafeId,
   lastGoodFileName,
   newerFileToTakeBack,
+  numberedFileName,
   profileDocumentPrefix,
   setAsideFileName,
   type PicturePlace,
@@ -21,11 +23,13 @@ import { expiredDeletions, keepsReplacedVersion, MAX_RECENTLY_DELETED_BYTES } fr
 import {
   assertStoredDocumentText,
   assertStoredPng,
+  requireBackupBytes,
   requireBoolean,
   requireCopyId,
   requireDocumentName,
   requireDocumentText,
   requireDocumentVersion,
+  requireExportedPictures,
   requireExportFileStem,
   requireInputPng,
   requirePictureFile,
@@ -33,6 +37,9 @@ import {
   requireSafeId,
   requireSavePictureInput,
 } from '../core/platform/validation.ts';
+import { MAX_BACKUP_BYTES } from '../core/platform/limits.ts';
+import { datedFileStem } from '../core/storage/backup.ts';
+import { writeZip } from '../core/storage/zip.ts';
 
 const DATABASE_NAME = 'wild-kids-computers';
 const DATABASE_VERSION = 2;
@@ -402,6 +409,18 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
     return assertStoredDocumentText(label, record.text);
   }
 
+  /** The download has started by the time the click returns. A browser cannot report cancel. */
+  function download(bytes: Uint8Array, type: string, name: string): void {
+    const url = URL.createObjectURL(new Blob([bytes.slice()], { type }));
+    const link = page.document.createElement('a');
+    link.href = url;
+    link.download = name;
+    page.document.body.append(link);
+    link.click();
+    link.remove();
+    page.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }
+
   return {
     info: async () => ({
       os: osFamilyFromPlatform(page.navigator.platform),
@@ -445,6 +464,18 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
         return moved;
       },
 
+      async activities(profileId) {
+        const prefix = `${profileDocumentPrefix(requireSafeId(profileId, 'profileId'))}activity/`;
+        const tx = await transaction([DOCUMENTS], 'readonly');
+        const keys = await request(tx.objectStore(DOCUMENTS).getAllKeys(IDBKeyRange.bound(prefix, `${prefix}\uFFFF`)));
+        // The last good copies and set-aside files share the prefix. Their names hold a dot.
+        return keys
+          .flatMap((key) =>
+            typeof key === 'string' && isSafeId(key.slice(prefix.length)) ? [key.slice(prefix.length)] : [],
+          )
+          .toSorted();
+      },
+
       async removeProfile(profileId) {
         const id = requireSafeId(profileId, 'profileId');
         const prefix = profileDocumentPrefix(id);
@@ -486,7 +517,8 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
             throw new BridgeError('not-found', `Picture ${pictureId} was deleted.`);
           }
         }
-        const meta: PictureMetaRecord = { profileId: pid, id: pictureId, place: 'gallery', updatedAt: now() };
+        const updatedAt = checked.updatedAt ?? now();
+        const meta: PictureMetaRecord = { profileId: pid, id: pictureId, place: 'gallery', updatedAt };
         metaStore.put(meta);
         const blobStore = tx.objectStore(PICTURE_BLOBS);
         blobStore.put({
@@ -688,16 +720,22 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
     output: {
       async exportPicture(png, fileStem) {
         const bytes = requireInputPng(png, 'picture');
-        const stem = requireExportFileStem(fileStem);
-        const url = URL.createObjectURL(new Blob([bytes.slice()], { type: 'image/png' }));
-        const link = page.document.createElement('a');
-        link.href = url;
-        link.download = `${stem}.png`;
-        page.document.body.append(link);
-        link.click();
-        link.remove();
-        // The download has started by the time the click returns. A browser cannot report cancel.
-        page.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+        download(bytes, 'image/png', `${requireExportFileStem(fileStem)}.png`);
+        return 'saved';
+      },
+
+      // A browser asks about each download, so many pictures go in one ZIP.
+      async exportPictures(pictures) {
+        const taken = new Set<string>();
+        const entries = requireExportedPictures(pictures).map(({ png, fileStem }) => {
+          let attempt = 1;
+          while (taken.has(numberedFileName(fileStem, attempt, 'png'))) attempt += 1;
+          const name = numberedFileName(fileStem, attempt, 'png');
+          taken.add(name);
+          return { name, bytes: png };
+        });
+        const time = now();
+        download(writeZip(entries, time), 'application/zip', `${datedFileStem('Wild Kids pictures', time)}.zip`);
         return 'saved';
       },
 
@@ -730,6 +768,37 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
           sheet.remove();
           URL.revokeObjectURL(url);
         }
+      },
+    },
+
+    backup: {
+      async save(bytes, fileStem) {
+        download(requireBackupBytes(bytes), 'application/zip', `${requireExportFileStem(fileStem)}.zip`);
+        return 'saved';
+      },
+
+      open() {
+        // Detached, so the app's guard against file choosers never sees it.
+        const input = page.document.createElement('input');
+        input.type = 'file';
+        input.accept = '.zip,application/zip';
+        return new Promise<Uint8Array | null>((resolve, reject) => {
+          input.addEventListener('cancel', () => resolve(null));
+          input.addEventListener('change', () => {
+            const file = input.files?.[0];
+            if (file === undefined) {
+              resolve(null);
+            } else if (file.size > MAX_BACKUP_BYTES) {
+              reject(new BridgeError('too-large', `A backup is at most ${MAX_BACKUP_BYTES} bytes.`));
+            } else {
+              file.arrayBuffer().then(
+                (buffer) => resolve(new Uint8Array(buffer)),
+                (error: unknown) => reject(new BridgeError('io', errorMessage(error, 'The file could not be read.'))),
+              );
+            }
+          });
+          input.click();
+        });
       },
     },
   };

@@ -27,7 +27,7 @@ import { applyNetworkSwitches, hardenSession, sessionControls } from './networkB
 import { applyPageSwitches } from './pageSwitches.ts';
 import { resolvePicturesDir } from './outputChecks.ts';
 import { createPageRecovery, CRASH_MESSAGE, FROZEN_QUESTION } from './pageRecovery.ts';
-import { exportPicture, printPicture } from './pictureOutput.ts';
+import { exportPicture, exportPictures, openBackup, printPicture, saveBackup } from './pictureOutput.ts';
 import { osFamily } from './platformInfo.ts';
 import { claimSingleInstance } from './singleInstance.ts';
 import { sandboxOffSwitch, sandboxRefusal } from './sandboxGuard.ts';
@@ -133,6 +133,9 @@ function watchPage(window: BrowserWindow, control: { isClosing(): boolean; force
   window.on('responsive', () => recovery.answering());
 }
 
+/** Where a save or open dialog starts. */
+const folder = () => resolvePicturesDir((name) => app.getPath(name));
+
 async function start(): Promise<void> {
   await app.whenReady();
   await hardenSession(sessionControls(session.defaultSession), networkPolicy);
@@ -177,6 +180,7 @@ async function start(): Promise<void> {
   watchPage(window, windowControl);
 
   const store = createFileStore(path.join(app.getPath('userData'), 'data'));
+  // One native dialog at a time.
   const outputQueue = new KeyedQueue();
   const bridge: BridgeImplementation = {
     info: async () => ({
@@ -195,16 +199,13 @@ async function start(): Promise<void> {
       quit: async () => windowControl.allowClose(),
     },
     output: {
-      exportPicture: (png, fileStem) =>
-        outputQueue.run('output', () =>
-          exportPicture(
-            window,
-            png,
-            fileStem,
-            resolvePicturesDir((name) => app.getPath(name)),
-          ),
-        ),
+      exportPicture: (png, fileStem) => outputQueue.run('output', () => exportPicture(window, png, fileStem, folder())),
+      exportPictures: (pictures) => outputQueue.run('output', () => exportPictures(window, pictures, folder())),
       printPicture: (png) => outputQueue.run('output', () => printPicture(window, png, printStore, activePrintWindows)),
+    },
+    backup: {
+      save: (bytes, fileStem) => outputQueue.run('output', () => saveBackup(window, bytes, fileStem, folder())),
+      open: () => outputQueue.run('output', () => openBackup(window, folder())),
     },
   };
 

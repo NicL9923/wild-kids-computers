@@ -5,6 +5,7 @@ import {
   bytesSchema,
   documentNameSchema,
   documentVersionSchema,
+  exportedPicturesSchema,
   exportFileStemSchema,
   pictureFileSchema,
   picturePlaceSchema,
@@ -71,6 +72,9 @@ const HANDLERS: Record<BridgeMethod, Handler> = {
     z.tuple([documentNameSchema, documentVersionSchema.optional()]),
     (bridge, [name, newerVersion]) => bridge.documents.setAside(name, newerVersion),
   ),
+  'documents.activities': handler('documents.activities', z.tuple([safeIdSchema]), (bridge, [profileId]) =>
+    bridge.documents.activities(profileId),
+  ),
   'documents.removeProfile': handler('documents.removeProfile', z.tuple([safeIdSchema]), (bridge, [profileId]) =>
     bridge.documents.removeProfile(profileId),
   ),
@@ -122,6 +126,13 @@ const HANDLERS: Record<BridgeMethod, Handler> = {
     z.tuple([bytesSchema, exportFileStemSchema]),
     (bridge, [png, fileStem]) => bridge.output.exportPicture(png, fileStem),
   ),
+  'output.exportPictures': handler('output.exportPictures', z.tuple([exportedPicturesSchema]), (bridge, [pictures]) =>
+    bridge.output.exportPictures(pictures),
+  ),
+  'backup.save': handler('backup.save', z.tuple([bytesSchema, exportFileStemSchema]), (bridge, [bytes, fileStem]) =>
+    bridge.backup.save(bytes, fileStem),
+  ),
+  'backup.open': handler('backup.open', z.tuple([]), (bridge) => bridge.backup.open()),
   'output.printPicture': handler('output.printPicture', z.tuple([bytesSchema]), (bridge, [png]) =>
     bridge.output.printPicture(png),
   ),

@@ -474,6 +474,15 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
       return queue.run(file, async () => moveAside(file, version === undefined ? 'corrupt' : `newer-v${version}`));
     },
 
+    async activities(profileId) {
+      const dir = inside([...profileDirSegments(requireSafeId(profileId, 'profileId')), 'activity']);
+      if ((await fileInfo(await unlinked(dir))) === null) return [];
+      return (await io.list(dir))
+        .filter((name) => name.endsWith('.json') && isSafeId(name.slice(0, -'.json'.length)))
+        .map((name) => name.slice(0, -'.json'.length))
+        .toSorted();
+    },
+
     async removeProfile(profileId) {
       const pid = requireSafeId(profileId, 'profileId');
       const dir = inside(profileDirSegments(pid));
@@ -502,6 +511,7 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
         const files = await pictureFiles(pid, 'gallery', id);
         await commitPair(io, files, checked.png, checked.thumbnail);
         opened.delete(`${pid}/${id}`);
+        if (checked.updatedAt !== undefined) await io.setTime(files.picture, checked.updatedAt);
         return summary(files.picture, id);
       });
     },

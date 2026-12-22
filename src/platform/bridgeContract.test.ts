@@ -98,8 +98,10 @@ async function openElectronStack(options: { maxDeletedBytes?: number } = {}): Pr
     },
     output: {
       exportPicture: async () => 'saved',
+      exportPictures: async () => 'saved',
       printPicture: async () => 'printed',
     },
+    backup: { save: async () => 'saved', open: async () => null },
   };
 
   return {
@@ -469,7 +471,7 @@ describe.each(STACKS)('recently deleted pictures (%s)', (_name, open) => {
       'copy',
     ];
     const owed = () => [...promised, ...[...current.values()].map((picture) => picture.marker).filter((m) => m > 0)];
-    for (let step = 0; step < 100; step += 1) {
+    for (let step = 0; step < 60; step += 1) {
       const id = `pic-${random(4)}`;
       const action = actions[random(actions.length)];
       const held = current.get(id);

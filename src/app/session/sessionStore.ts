@@ -274,7 +274,7 @@ interface HeldCall<T> {
 interface SessionBridge {
   readonly info: PlatformBridge['info'];
   /** A write's answer has a deadline; the document's queue waits for `landed`. */
-  readonly documents: Omit<DocumentStore, 'write'> & {
+  readonly documents: Pick<DocumentStore, 'read' | 'readBackup' | 'setAside' | 'removeProfile'> & {
     write(name: DocumentName, text: string): HeldCall<void>;
   };
   readonly pictures: PictureStore;

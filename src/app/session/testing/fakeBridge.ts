@@ -267,6 +267,13 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
         }
         return existed;
       },
+      activities: async (profileId) => {
+        calls.push(`documents.activities ${profileId}`);
+        const prefix = `${profileDocumentPrefix(requireSafeId(profileId, 'profileId'))}activity/`;
+        return [...documents.keys()]
+          .flatMap((name) => (name.startsWith(prefix) ? [name.slice(prefix.length)] : []))
+          .toSorted();
+      },
       removeProfile: async (profileId) => {
         calls.push(`documents.removeProfile ${profileId}`);
         const pid = requireSafeId(profileId, 'profileId');
@@ -299,7 +306,8 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
           place(pid, 'deleted').set(`kept-${nextKeptId++}`, { ...replaced, deletedAt: now() });
           pruneDeleted(pid);
         }
-        const picture = { png: checked.png.slice(), thumbnail: checked.thumbnail.slice(), updatedAt: now() };
+        const updatedAt = checked.updatedAt ?? now();
+        const picture = { png: checked.png.slice(), thumbnail: checked.thumbnail.slice(), updatedAt };
         place(pid, 'gallery').set(id, picture);
         return summary(id, picture);
       },
@@ -378,7 +386,12 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
     window,
     output: {
       exportPicture: () => notConfigured('output.exportPicture'),
+      exportPictures: () => notConfigured('output.exportPictures'),
       printPicture: () => notConfigured('output.printPicture'),
+    },
+    backup: {
+      save: () => notConfigured('backup.save'),
+      open: () => notConfigured('backup.open'),
     },
   };
 

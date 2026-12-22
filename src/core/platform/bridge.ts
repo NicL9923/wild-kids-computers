@@ -14,6 +14,7 @@ export interface PlatformBridge {
   pictures: PictureStore;
   window: WindowControl;
   output: PictureOutput;
+  backup: BackupFiles;
 }
 
 export type OsFamily = 'mac' | 'windows' | 'linux';
@@ -46,6 +47,8 @@ export interface DocumentStore {
    * read returns null. Returns false when there was no document to move. The last good copy stays.
    */
   setAside(name: DocumentName, newerVersion?: number): Promise<boolean>;
+  /** The ids of the activities that have a saved document for a profile. */
+  activities(profileId: string): Promise<string[]>;
   /** Deletes every document and picture of a profile. Missing data is not an error. */
   removeProfile(profileId: string): Promise<void>;
 }
@@ -79,6 +82,8 @@ export interface SavePictureInput {
   id?: string;
   png: Uint8Array;
   thumbnail: Uint8Array;
+  /** The date to keep, when restoring a picture. Omit it to date the picture now. */
+  updatedAt?: number;
 }
 
 export const PICTURE_FILES = ['picture', 'thumbnail'] as const;
@@ -166,10 +171,33 @@ interface WindowControl {
 export type ExportResult = 'saved' | 'cancelled';
 export type PrintResult = 'printed' | 'cancelled';
 
+export interface ExportedPicture {
+  readonly png: Uint8Array;
+  readonly fileStem: string;
+}
+
 interface PictureOutput {
   /** Saves a PNG where the adult chooses. `fileStem` must pass isExportFileStem. */
   exportPicture(png: Uint8Array, fileStem: string): Promise<ExportResult>;
+  /**
+   * Saves many pictures with one question, never one per picture. The desktop app asks for a
+   * folder and writes a file for each, adding a number to a taken name instead of replacing it.
+   * A browser downloads one ZIP.
+   */
+  exportPictures(pictures: readonly ExportedPicture[]): Promise<ExportResult>;
   printPicture(png: Uint8Array): Promise<PrintResult>;
+}
+
+/** The one file that holds a whole family's backup. src/core/storage/backup.ts makes and reads it. */
+interface BackupFiles {
+  /** Saves a backup where the adult chooses. `fileStem` must pass isExportFileStem. */
+  save(bytes: Uint8Array, fileStem: string): Promise<ExportResult>;
+  /**
+   * The bytes of a file the adult chooses, or null when they cancel. Rejects with `too-large` past
+   * MAX_BACKUP_BYTES. A browser opens its chooser only straight from a click, so call it there
+   * before awaiting anything else.
+   */
+  open(): Promise<Uint8Array | null>;
 }
 
 export type BridgeErrorCode =

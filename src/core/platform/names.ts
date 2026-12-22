@@ -134,6 +134,11 @@ export function newerFileToTakeBack(fileName: string, names: readonly string[], 
   return best?.name ?? null;
 }
 
+/** The `attempt`th name for a file, so a taken name gets a number instead of being replaced. */
+export function numberedFileName(stem: string, attempt: number, extension: string): string {
+  return attempt === 1 ? `${stem}.${extension}` : `${stem} (${attempt}).${extension}`;
+}
+
 /** A file name stem for an exported picture: letters, digits, spaces, hyphens, underscores. */
 const EXPORT_STEM = /^[A-Za-z0-9][A-Za-z0-9 _-]{0,63}$/;
 

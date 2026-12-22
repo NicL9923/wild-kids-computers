@@ -1,8 +1,10 @@
+import { mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { isBridgeError } from '../../src/core/platform/bridge.ts';
 import { MAX_PICTURE_BYTES } from '../../src/core/platform/limits.ts';
-import { checkOutputPng, exportTarget, printOutcome, resolvePicturesDir } from './outputChecks.ts';
+import { checkOutputPng, exportTarget, printOutcome, resolvePicturesDir, writeNewFile } from './outputChecks.ts';
 
 const SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
@@ -14,6 +16,28 @@ describe('exportTarget', () => {
     ['/home/a/Pictures/fox.jpg', '/home/a/Pictures/fox.jpg.png'],
   ])('saves %s as %s', (chosen, target) => {
     expect(exportTarget(chosen)).toBe(target);
+  });
+});
+
+describe('writeNewFile', () => {
+  it('numbers a taken name, links included, and never replaces anything', async () => {
+    const folder = await mkdtemp(path.join(os.tmpdir(), 'wkc-export-'));
+    try {
+      await writeFile(path.join(folder, 'fox.png'), 'the family photo');
+      await symlink(path.join(folder, 'nowhere'), path.join(folder, 'fox (2).png'));
+      expect(await writeNewFile(folder, 'fox', Uint8Array.from([1]))).toBe(path.join(folder, 'fox (3).png'));
+      expect(await writeNewFile(folder, 'fox', Uint8Array.from([2]))).toBe(path.join(folder, 'fox (4).png'));
+      expect(await readFile(path.join(folder, 'fox.png'), 'utf8')).toBe('the family photo');
+      expect([...(await readFile(path.join(folder, 'fox (3).png')))]).toEqual([1]);
+      expect((await readdir(folder)).toSorted()).toEqual(['fox (2).png', 'fox (3).png', 'fox (4).png', 'fox.png']);
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
+  });
+
+  it('names a ZIP with its own extension', () => {
+    expect(exportTarget('/home/a/backup', 'zip')).toBe('/home/a/backup.zip');
+    expect(exportTarget('/home/a/backup.ZIP', 'zip')).toBe('/home/a/backup.ZIP');
   });
 });
 

@@ -18,6 +18,7 @@ function fakeBridge(): { bridge: BridgeImplementation; calls: string[] } {
       write: unexpected('documents.write'),
       setAside: unexpected('documents.setAside'),
       readBackup: unexpected('documents.readBackup'),
+      activities: unexpected('documents.activities'),
       removeProfile: unexpected('documents.removeProfile'),
     },
     pictures: {
@@ -39,8 +40,10 @@ function fakeBridge(): { bridge: BridgeImplementation; calls: string[] } {
     },
     output: {
       exportPicture: unexpected('output.exportPicture'),
+      exportPictures: unexpected('output.exportPictures'),
       printPicture: unexpected('output.printPicture'),
     },
+    backup: { save: unexpected('backup.save'), open: unexpected('backup.open') },
   };
   return { bridge, calls };
 }

@@ -35,6 +35,17 @@ export interface BridgeTarget {
     session: BridgeSession,
     run: () => Promise<Outcome>,
   ) => Promise<{ outcome: Outcome; saved: number[] | null }>;
+  /**
+   * Runs a call that saves files without a dialog, and returns what landed on disk by file name:
+   * one file for a backup, and for a picture export the folder's files or the ZIP download.
+   */
+  captureFiles: (
+    session: BridgeSession,
+    kind: 'backup' | 'pictures',
+    run: () => Promise<Outcome>,
+  ) => Promise<{ outcome: Outcome; files: Record<string, number[]> }>;
+  /** Runs `backup.open` and chooses a file with these bytes, or cancels when null. */
+  chooseBackup: (session: BridgeSession, bytes: number[] | null, run: () => Promise<Outcome>) => Promise<Outcome>;
   /** Runs a print without a dialog, and returns the width of the image the print showed. */
   capturePrint: (
     session: BridgeSession,
@@ -406,6 +417,39 @@ export function defineBridgeContract(target: BridgeTarget): void {
           failure('invalid-argument'),
         );
         expect(await call(page, 'output.exportPicture', bytes([1, 2]), 'My picture')).toEqual(
+          failure('invalid-argument'),
+        );
+      });
+
+      test('saves a backup and opens it again, byte for byte', async () => {
+        const backup = [80, 75, 3, 4, 0, 255];
+        const { outcome, files } = await target.captureFiles(session, 'backup', () =>
+          call(page, 'backup.save', bytes(backup), 'Family backup'),
+        );
+        expect(outcome).toEqual({ ok: true, value: 'saved' });
+        expect(files).toEqual({ 'Family backup.zip': backup });
+        expect(await target.chooseBackup(session, backup, () => call(page, 'backup.open'))).toEqual({
+          ok: true,
+          value: backup,
+        });
+        expect(await target.chooseBackup(session, null, () => call(page, 'backup.open'))).toEqual({
+          ok: true,
+          value: null,
+        });
+      });
+
+      test('exports many pictures at once, numbering a repeated name', async () => {
+        const list = [
+          { png: bytes(PICTURE), fileStem: 'My picture' },
+          { png: bytes(OTHER_PICTURE), fileStem: 'My picture' },
+        ];
+        const { outcome, files } = await target.captureFiles(session, 'pictures', () =>
+          call(page, 'output.exportPictures', list),
+        );
+        expect(outcome).toEqual({ ok: true, value: 'saved' });
+        expect(files).toEqual({ 'My picture.png': PICTURE, 'My picture (2).png': OTHER_PICTURE });
+        expect(await call(page, 'output.exportPictures', [])).toEqual(failure('invalid-argument'));
+        expect(await call(page, 'output.exportPictures', [{ png: bytes(PICTURE), fileStem: '../up' }])).toEqual(
           failure('invalid-argument'),
         );
       });

@@ -16,6 +16,7 @@ export function createElectronBridge(ipc: WkBridgeIpc): PlatformBridge {
       readBackup: (name) => unwrap(ipc['documents.readBackup'](name)),
       write: (name, text) => unwrap(ipc['documents.write'](name, text)),
       setAside: (name, newerVersion) => unwrap(ipc['documents.setAside'](name, newerVersion)),
+      activities: (profileId) => unwrap(ipc['documents.activities'](profileId)),
       removeProfile: (profileId) => unwrap(ipc['documents.removeProfile'](profileId)),
     },
     pictures: {
@@ -43,7 +44,12 @@ export function createElectronBridge(ipc: WkBridgeIpc): PlatformBridge {
     },
     output: {
       exportPicture: (png, fileStem) => unwrap(ipc['output.exportPicture'](png, fileStem)),
+      exportPictures: (pictures) => unwrap(ipc['output.exportPictures'](pictures)),
       printPicture: (png) => unwrap(ipc['output.printPicture'](png)),
+    },
+    backup: {
+      save: (bytes, fileStem) => unwrap(ipc['backup.save'](bytes, fileStem)),
+      open: () => unwrap(ipc['backup.open']()),
     },
   };
 }
