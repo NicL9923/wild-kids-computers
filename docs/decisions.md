@@ -191,6 +191,12 @@ Choices the [product spec](spec.md) left open, with the reason for each. "Human"
 - **`index.html` declares the cascade layer order** before any stylesheet. A CSS chunk that the first screen imports can load ahead of the Tailwind entry, and its `@layer components` would then lose to Tailwind's base reset. A unit test keeps the statement in step with Tailwind.
 - **The parent corner includes direct picture export and print, and a mute switch.** Because the parent corner is already behind the parent gate, adults can save, print, or batch-save the chosen child's paintings without re-answering the gate, and can toggle mute directly alongside the volume sliders.
 - **The closing screen lets an adult switch player or open the parent corner** without going through the meadow first, and hides "Close the app" in the browser build where closing the tab is up to the browser.
+- **Area screens and step pickers page instead of scrolling.** Young children rarely think to scroll, so a tile below the fold was a hidden activity. Large arrows turn the page, and a finger or pen swipe does too. A mouse drag does not, so a click that slips cannot turn it. The page is remembered until the app closes and is never saved.
+- **An area shows up to three activities the child played lately**, as pictures alone, from progress already saved. It has no counts or prompts, and appears only where the area has more than three activities.
+- **Each area screen keeps the scenery of its place on the home map**, paler for older bands, and page, well, and divider colors differ by band. Ages 9 to 12 see the home places as plain cards with older words, because the meadow reads as a preschool game.
+- **The Field guide button sits in the home screen's top bar**, which no place reaches, so it cannot cover a name at any text size.
+- **No two activities share a tile picture**, so a child who cannot read can tell every game apart. A registry test enforces it.
+- **The desktop build has a startup budget** set a little above what it measured when added: 55 script files and 900,000 bytes for the home screen, and 110 more files for the first area screen. Raise it on purpose when the app grows.
 
 ### Linux packages and release
 

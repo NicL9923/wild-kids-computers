@@ -57,7 +57,7 @@ async function boxesOf(page: Page, selector: string): Promise<Box[]> {
 }
 
 /**
- * Opens the round at both review sizes and checks every target: fully on screen, at least the
+ * Opens the round at every review size and checks every target: fully on screen, at least the
  * band's smallest target, and clear of the shell's top controls. Saves a screenshot per size.
  * `track` receives each launch so the spec's afterEach can close it after a failure.
  */

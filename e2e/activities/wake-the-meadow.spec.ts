@@ -96,7 +96,7 @@ forEachBand(activity.bands, (band) => {
     await expect(board(page)).toHaveAttribute('data-done', 'true');
   });
 
-  test('keeps buds large at both review sizes', async () => {
+  test('keeps buds large at every review size', async () => {
     for (const size of REVIEW_SIZES) {
       launched = await openActivity({
         activity: activity.id,

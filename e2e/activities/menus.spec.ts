@@ -126,7 +126,7 @@ forEachBand(activity.bands, (band) => {
     await expect.poll(() => spokenIds(page)).toContain(feedback.youDidIt.id);
   });
 
-  test('fits at both review sizes with every menu at the band size, and finishes the busiest round', async () => {
+  test('fits at every review size with every menu at the band size, and finishes the busiest round', async () => {
     const { max } = rangeOf(activity, band);
     for (const size of REVIEW_SIZES) {
       launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: max, size });

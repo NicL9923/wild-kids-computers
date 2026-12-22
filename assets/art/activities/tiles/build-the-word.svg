@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Build the word: letter blocks going into their boxes. -->
+  <rect x="14" y="128" width="52" height="52" rx="10" fill="none" stroke="#2c5fae" stroke-width="6" stroke-dasharray="10 9"/>
+  <rect x="74" y="128" width="52" height="52" rx="10" fill="#f5c542" stroke="#2d3b45" stroke-width="6"/>
+  <rect x="134" y="128" width="52" height="52" rx="10" fill="#dce8f8" stroke="#2d3b45" stroke-width="6"/>
+  <path d="M110.5 144.0v24.0M110.5 156a10.5 11.25 0 1 0 -21.0 0a10.5 11.25 0 1 0 21.0 0" fill="none" stroke="#2d3b45" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M169.0 146.5a11.25 12.0 0 1 0 0 15.0" fill="none" stroke="#2d3b45" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="rotate(-12 46 56)"><rect x="20" y="30" width="54" height="54" rx="10" fill="#f6a5a0" stroke="#2d3b45" stroke-width="6"/><path d="M36.5 41.0v33.0M36.5 62.75a10.5 11.25 0 1 1 21.0 0a10.5 11.25 0 1 1 -21.0 0" fill="none" stroke="#2d3b45" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <path d="M84 56q22 6 -34 56" fill="none" stroke="#c8372d" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M48 92l2 22l20 -6" fill="none" stroke="#c8372d" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

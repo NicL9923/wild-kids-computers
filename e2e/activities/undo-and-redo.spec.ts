@@ -113,7 +113,7 @@ forEachBand(activity.bands, (band) => {
     await saveReviewScreenshot(page, band, `${activity.id}-hint`);
   });
 
-  test('fits a round with both apps at both review sizes', async () => {
+  test('fits a round with both apps at every review size', async () => {
     const level = generateLevel(roundSeed(SEED, 0), 3, band);
     for (const size of REVIEW_SIZES) {
       launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: 3, size });

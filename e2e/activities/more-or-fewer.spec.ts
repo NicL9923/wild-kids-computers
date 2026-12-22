@@ -68,7 +68,7 @@ forEachBand(activity.bands, (band: Band) => {
     await expect(page.locator(`[data-group="${level.answer}"]`)).toHaveAttribute('data-look', 'answer');
   });
 
-  test('fits the hardest round of the band at both review sizes, each thing at least a target wide', async () => {
+  test('fits the hardest round of the band at every review size, each thing at least a target wide', async () => {
     const { max } = rangeOf(activity, band);
     // The busiest round of the hardest level: the seed whose largest group has the most things.
     const seed = busiestSeed((candidate) => generateLevel(roundSeed(candidate, 0), max, band).groups);

@@ -40,5 +40,17 @@
     "source": "Original SVG drawn for this repository: the firefly for Catch the fireflies",
     "author": "Wild Flowers Tech",
     "license": "MIT"
+  },
+  {
+    "files": "activities/tiles/*.svg",
+    "source": "Original SVG drawn for this repository: area screen tile pictures for single activities",
+    "author": "Wild Flowers Tech",
+    "license": "MIT"
+  },
+  {
+    "files": "places/*.svg",
+    "source": "Original SVG drawn for this repository: the scenery of the four area screens and the toy desk",
+    "author": "Wild Flowers Tech",
+    "license": "MIT"
   }
 ]

@@ -115,7 +115,7 @@ forEachBand(activity.bands, (band) => {
     await expect.poll(() => spokenIds(page)).toContain(feedback.youDidIt.id);
   });
 
-  test('keeps both boxes and the window in view at both review sizes', async () => {
+  test('keeps both boxes and the window in view at every review size', async () => {
     const { max } = rangeOf(activity, band);
     const level = generateLevel(roundSeed(SEED, 0), max, band);
     for (const size of REVIEW_SIZES) {

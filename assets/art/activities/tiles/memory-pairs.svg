@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Memory pairs: two matching cards face up and one still face down. -->
+  <rect x="10" y="26" width="70" height="94" rx="12" fill="#fdfbf3" stroke="#2d3b45" stroke-width="6"/>
+  <rect x="120" y="26" width="70" height="94" rx="12" fill="#fdfbf3" stroke="#2d3b45" stroke-width="6"/>
+  <path d="M45 50l8 16l18 3l-13 13l3 18l-16 -9l-16 9l3 -18l-13 -13l18 -3z" fill="#f5c542" stroke="#2d3b45" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M155 50l8 16l18 3l-13 13l3 18l-16 -9l-16 9l3 -18l-13 -13l18 -3z" fill="#f5c542" stroke="#2d3b45" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="65" y="98" width="70" height="94" rx="12" fill="#2c5fae" stroke="#2d3b45" stroke-width="6"/>
+  <circle cx="100" cy="145" r="18" fill="none" stroke="#fdfbf3" stroke-width="8"/>
+</svg>

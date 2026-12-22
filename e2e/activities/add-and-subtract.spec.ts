@@ -77,7 +77,7 @@ forEachBand(activity.bands, (band: Band) => {
     await expect(page.locator('.math-blank')).toHaveText(level.show === 'things' ? [] : [String(level.answer)]);
   });
 
-  test('fits the hardest round of the band at both review sizes', async () => {
+  test('fits the hardest round of the band at every review size', async () => {
     const { max } = rangeOf(activity, band);
     // The largest round with things to count, which is the most crowded screen.
     const crowded = band === 'band-3-5' ? max : 8;

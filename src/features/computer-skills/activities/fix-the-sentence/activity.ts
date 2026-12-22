@@ -9,7 +9,7 @@ export default defineActivity<FixLevel>({
   bands: ['band-6-8', 'band-9-12'],
   goal: strings.goal,
   title: strings.title,
-  icon: { emoji: 'notebook' },
+  icon: { art: 'tiles/fix-the-sentence' },
   kind: 'rounds',
   inputs: ['keyboard', 'text-entry'],
   difficulty: {

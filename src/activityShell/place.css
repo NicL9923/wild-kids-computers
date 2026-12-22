@@ -1,0 +1,68 @@
+/*
+ * Each area is a place from the home map: its own scenery behind the screen, with the place's
+ * picture in the near corner. The older bands see it paler, and words sit on their own surface,
+ * so contrast never depends on the picture.
+ */
+
+@layer components {
+  .wk-place > .wk-screen {
+    /* A wash of the band's page color over the scenery: none for the youngest, most for the oldest. */
+    --wk-place-wash: 0%;
+    --wk-place-landmark-size: min(24vmin, 260px);
+
+    background-color: var(--wk-color-page);
+    background-image:
+      linear-gradient(
+        color-mix(in srgb, var(--wk-color-page) var(--wk-place-wash), transparent),
+        color-mix(in srgb, var(--wk-color-page) var(--wk-place-wash), transparent)
+      ),
+      var(--wk-place-landmark, none), var(--wk-place-scenery, none);
+    background-position:
+      center,
+      right bottom,
+      center bottom;
+    background-size: auto, var(--wk-place-landmark-size), cover;
+    background-repeat: no-repeat;
+  }
+
+  [data-band='band-6-8'] .wk-place > .wk-screen {
+    --wk-place-wash: 30%;
+  }
+
+  [data-band='band-9-12'] .wk-place > .wk-screen {
+    --wk-place-wash: 68%;
+    --wk-place-landmark-size: min(16vmin, 160px);
+  }
+
+  .wk-place[data-area='computer-skills'] > .wk-screen {
+    --wk-place-scenery: url('../../assets/art/places/computer-skills.svg');
+    --wk-place-landmark: url('../../assets/art/home/computer-skills.svg');
+  }
+
+  .wk-place[data-area='early-learning'] > .wk-screen {
+    --wk-place-scenery: url('../../assets/art/places/early-learning.svg');
+    --wk-place-landmark: url('../../assets/art/home/early-learning.svg');
+  }
+
+  .wk-place[data-area='toy-desktop'] > .wk-screen {
+    --wk-place-scenery: url('../../assets/art/places/toy-desktop.svg');
+    --wk-place-landmark: url('../../assets/art/places/toy-desk.svg');
+  }
+
+  .wk-place[data-area='robot-painter'] > .wk-screen {
+    --wk-place-scenery: url('../../assets/art/places/robot-painter.svg');
+    --wk-place-landmark: url('../../assets/art/home/robot-painter.svg');
+  }
+
+  .wk-place .wk-instruction-text {
+    padding: calc(var(--wk-space-unit) * 1) var(--wk-space-item);
+    border-radius: var(--wk-radius-control);
+    background: var(--wk-color-surface);
+  }
+
+  /* The youngest band's words stay hidden, so they take no padding either. */
+  [data-band='band-3-5'] .wk-place .wk-instruction-text,
+  [data-band='band-3-5'] .wk-place .wk-area-title {
+    padding: 0;
+  }
+}

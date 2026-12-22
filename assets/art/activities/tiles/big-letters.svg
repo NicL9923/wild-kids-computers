@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Big letters: the Shift key held down, and a capital letter. -->
+  <rect x="86" y="16" width="102" height="108" rx="18" fill="#fdfbf3" stroke="#2d3b45" stroke-width="6"/>
+  <path d="M110.0 102.4l27.0 -64.80000000000001l27.0 64.80000000000001M120.8 80.8h32.400000000000006" fill="none" stroke="#2c5fae" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="12" y="130" width="120" height="56" rx="14" fill="#f5c542" stroke="#2d3b45" stroke-width="6"/>
+  <path d="M72 140l24 20h-13v16h-22v-16h-13z" fill="#fdfbf3" stroke="#2d3b45" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

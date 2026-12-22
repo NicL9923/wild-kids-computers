@@ -7,6 +7,7 @@ import { readAudioLog } from './audioLog.ts';
 import { documentNames } from '../../src/core/platform/names.ts';
 import { settingsDocument } from '../../src/core/storage/schemas.ts';
 import { FIXTURE_PROFILE, launchApp, type LaunchedApp, type LaunchSetup } from './launchApp.ts';
+import { ON_PAGE } from './pages.ts';
 import { SCREENS_DIR } from './screens.ts';
 import { ACTIVITY_PATH } from '../../src/activityShell/paths.ts';
 
@@ -18,10 +19,11 @@ import { ACTIVITY_PATH } from '../../src/activityShell/paths.ts';
 /** The app's own window size, and the size of the screenshots for review. */
 const DEFAULT_SIZE = { width: 1280, height: 800 } as const;
 
-/** The two window sizes every activity is reviewed at. */
+/** The window sizes every activity is reviewed at. 1366 by 768 is a common small laptop. */
 export const REVIEW_SIZES = [
   { width: 1920, height: 1080 },
   { width: 1280, height: 800 },
+  { width: 1366, height: 768 },
 ] as const;
 
 export interface OpenActivityOptions {
@@ -57,7 +59,7 @@ export function sessionLengthSetup(minutes: number | undefined): LaunchSetup {
  * changed, so the route is asked for again until the activity is on screen.
  */
 export async function goToActivity(page: Page, activityId: string): Promise<void> {
-  const arrived = page.locator(`[data-activity="${activityId}"], [data-step]`).first();
+  const arrived = page.locator(`[data-activity="${activityId}"], [data-screen="steps"] ${ON_PAGE}`).first();
   await expect
     .poll(
       async () => {

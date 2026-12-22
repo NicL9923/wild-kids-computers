@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Number line: hops along a line with marks. -->
+  <path d="M10 140h180" fill="none" stroke="#2d3b45" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M20 126v28M60 126v28M100 126v28M140 126v28M180 126v28" fill="none" stroke="#2d3b45" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M20 118q20 -46 40 0q20 -46 40 0q20 -46 40 0" fill="none" stroke="#2c5fae" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M140 118l-18 -6M140 118l3 -19" fill="none" stroke="#2c5fae" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="20" cy="170" r="9" fill="#2f7a45"/>
+  <circle cx="140" cy="170" r="9" fill="#c8372d"/>
+</svg>

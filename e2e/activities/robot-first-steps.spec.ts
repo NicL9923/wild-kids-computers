@@ -147,7 +147,7 @@ forEachBand(activity.bands, (band) => {
     await expectAccessible(page);
   });
 
-  test('fits the plan screen at both review sizes', async () => {
+  test('fits the plan screen at every review size', async () => {
     for (const size of REVIEW_SIZES) {
       launched = await openRobot({ activity: activity.id, band, step: 4, size });
       await expectTargetsFit(launched.page, band, size);

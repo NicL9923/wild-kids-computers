@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+  <!-- The desk with the toy computer, the landmark of the toy computer area. -->
+  <ellipse cx="200" cy="356" rx="174" ry="22" fill="#a86b42" opacity="0.35"/>
+  <path d="M70 262v94M330 262v94" stroke="#8a5a3b" stroke-width="22" stroke-linecap="round"/>
+  <rect x="36" y="244" width="328" height="30" rx="10" fill="#c98b5a"/>
+  <rect x="166" y="196" width="68" height="48" fill="#5f7d94"/>
+  <rect x="92" y="78" width="216" height="140" rx="16" fill="#2e4034"/>
+  <rect x="106" y="92" width="188" height="112" rx="8" fill="#bfe0ef"/>
+  <rect x="120" y="106" width="96" height="66" rx="6" fill="#ffffff"/><rect x="120" y="106" width="96" height="15" rx="6" fill="#6a8fd8"/>
+  <rect x="182" y="134" width="96" height="58" rx="6" fill="#ffffff"/><rect x="182" y="134" width="96" height="15" rx="6" fill="#f5c542"/>
+  <rect x="120" y="248" width="120" height="14" rx="6" fill="#ece7db"/>
+  <ellipse cx="274" cy="255" rx="20" ry="10" fill="#ece7db"/>
+  <path d="M60 244c0-26 8-40 22-44 14 4 22 18 22 44z" fill="#d2694e"/>
+  <path d="M82 200c-2-22-18-34-32-34 2 20 14 32 32 34zm0-6c4-24 18-36 34-38 0 22-14 36-34 38z" fill="#5aa04f"/>
+</svg>

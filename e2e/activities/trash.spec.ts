@@ -137,7 +137,7 @@ forEachBand(activity.bands, (band) => {
     await expect.poll(() => spokenIds(page)).toContain(feedback.youDidIt.id);
   });
 
-  test('fits the busiest round of the band at both review sizes', async () => {
+  test('fits the busiest round of the band at every review size', async () => {
     const { max } = lessonRange(activity, band);
     const level = generateLevel(roundSeed(SEED, 0), max, band);
     for (const size of REVIEW_SIZES) {

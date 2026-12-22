@@ -106,7 +106,7 @@ forEachBand(activity.bands, (band) => {
     await expect(card(page, a.word)).toHaveAttribute('data-matched', 'true');
   });
 
-  test('fits the biggest board of the band at both review sizes', async () => {
+  test('fits the biggest board of the band at every review size', async () => {
     const { max } = rangeOf(activity, band);
     const level = generateLevel(roundSeed(SEED, 0), max, band);
     await expectTargetsFit(

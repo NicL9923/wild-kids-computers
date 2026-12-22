@@ -2,27 +2,44 @@ import { BookOpen } from 'lucide-react';
 import { Button } from '../../components/ui/Button.tsx';
 import { GUIDE_PATH } from '../../features/field-guide/paths.ts';
 import { strings as guide } from '../../features/field-guide/strings.ts';
-import { Navigate, useNavigate } from '@tanstack/react-router';
-import { useRef, type FocusEvent, type PointerEvent } from 'react';
+import { Navigate, useNavigate, useRouter } from '@tanstack/react-router';
+import { useEffect, useRef, type FocusEvent, type PointerEvent } from 'react';
 import { useAudio, useMute } from '../../audio/AudioProvider.tsx';
 import { Avatar } from '../../components/ui/Avatar.tsx';
 import { HomeMap, type HomeMapPlace } from '../../components/ui/HomeMap.tsx';
 import { HOME_PLACE_IDS, type HomePlaceId } from '../../components/ui/homePlaces.ts';
+import { systemScheduler } from '../../core/activityKit/scheduler.ts';
 import { IconButton } from '../../components/ui/IconButton.tsx';
 import { InterfaceIcon } from '../../components/ui/InterfaceIcon.tsx';
 import { t } from '../../core/strings/defineStrings.ts';
 import { useSessionLimit } from '../closing/useSessionLimit.ts';
 import { PARENT_CORNER_PATH, placePath, START_PATH } from '../paths.ts';
-import { useActiveProfile, useProfiles, useSessionStatus } from '../session/sessionHooks.ts';
+import { useActiveProfile, useBand, useProfiles, useSessionStatus } from '../session/sessionHooks.ts';
 import { ReplayButton, useSpeakOnShow } from '../shell/Instruction.tsx';
 import { strings as shellStrings } from '../shell/strings.ts';
 import { strings } from './strings.ts';
 import '../shell/shell.css';
 
 const INSTRUCTION = [strings.instruction];
+const OLDER_INSTRUCTION = [strings.choosePlace];
+const PRELOAD_DELAY_MS = 200;
 
 function isPlaceId(value: string | undefined): value is HomePlaceId {
   return (HOME_PLACE_IDS as readonly (string | undefined)[]).includes(value);
+}
+
+/**
+ * Loads the area screen's code once the meadow has painted and the app is idle, so the first
+ * place opens at once. WebKit has no idle callback, so it waits a moment there instead.
+ */
+function useAreaScreenPreload(): void {
+  const router = useRouter();
+  useEffect(() => {
+    const preload = () => void router.preloadRoute({ to: placePath('early-learning') });
+    if (!('requestIdleCallback' in globalThis)) return systemScheduler().setTimeout(preload, PRELOAD_DELAY_MS);
+    const id = globalThis.requestIdleCallback(preload, { timeout: PRELOAD_DELAY_MS * 10 });
+    return () => globalThis.cancelIdleCallback(id);
+  }, [router]);
 }
 
 /** The home map for the active child. Without one ready, the start screen decides what comes first. */
@@ -39,10 +56,12 @@ function Meadow() {
   const [muted, toggleMute] = useMute();
   const { profiles } = useProfiles();
   const profile = useActiveProfile();
+  const instruction = useBand() === 'band-9-12' ? OLDER_INSTRUCTION : INSTRUCTION;
   const { closeIfLimitReached } = useSessionLimit();
   const spokenPlace = useRef<HomePlaceId | null>(null);
   const spokenGuide = useRef(false);
-  useSpeakOnShow(INSTRUCTION);
+  useSpeakOnShow(instruction);
+  useAreaScreenPreload();
 
   const go = (to: string) => {
     if (closeIfLimitReached()) return;
@@ -95,9 +114,21 @@ function Meadow() {
               onClick={() => void navigate({ to: START_PATH })}
             />
           )}
+          {/* In the top bar, which no place reaches, so it can never cover a place's name. */}
+          <Button
+            className='wk-guide-launch'
+            icon={<BookOpen className='wk-lucide' aria-hidden='true' />}
+            onClick={() => go(GUIDE_PATH)}
+            onFocus={speakGuide}
+            onBlur={forgetGuide}
+            onPointerEnter={speakGuide}
+            onPointerLeave={forgetGuide}
+          >
+            {t(guide.title)}
+          </Button>
         </div>
         <div className='wk-screen-slot' data-slot='instruction'>
-          <ReplayButton handles={INSTRUCTION} />
+          <ReplayButton handles={instruction} />
         </div>
         <div className='wk-screen-slot' data-slot='end'>
           <IconButton
@@ -119,17 +150,6 @@ function Meadow() {
           <HomeMap label={t(strings.title)} places={places} />
         </div>
       </main>
-      <Button
-        className='wk-guide-launch'
-        icon={<BookOpen className='wk-lucide' aria-hidden='true' />}
-        onClick={() => go(GUIDE_PATH)}
-        onFocus={speakGuide}
-        onBlur={forgetGuide}
-        onPointerEnter={speakGuide}
-        onPointerLeave={forgetGuide}
-      >
-        {t(guide.title)}
-      </Button>
       <div className='wk-corner-control'>
         <IconButton
           label={t(shellStrings.grownUps)}

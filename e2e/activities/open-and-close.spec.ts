@@ -131,7 +131,7 @@ forEachBand(activity.bands, (band) => {
     await expect(page.locator(`[data-window][data-app="${level.app}"]`)).toHaveCount(0);
   });
 
-  test('fits the busiest round of the band at both review sizes', async () => {
+  test('fits the busiest round of the band at every review size', async () => {
     const { max } = range(band);
     const level = generateLevel(roundSeed(SEED, 0), max, band);
     for (const size of REVIEW_SIZES) {

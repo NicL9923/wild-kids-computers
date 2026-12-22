@@ -10,13 +10,14 @@ import { DOCUMENT_HEIGHT, DOCUMENT_WIDTH } from '../../src/core/paint/document.t
 import type { PaintEffect } from '../../src/core/paint/types.ts';
 
 /**
- * Paint studio timings in the real Electron app at 1920 by 1080: npm run perf, after the engine
+ * Startup and paint studio timings in the real Electron app at 1920 by 1080: npm run perf, after the engine
  * benchmark. It lives with the end-to-end tests because it drives the app the same way.
  *
  * - Frame pacing while a long, fast brush stroke runs.
  * - Time from a fill click to the filled pixels being on the canvas.
  * - Renderer and total memory each minute of continuous strokes, for WKC_PERF_MINUTES (default 5).
- * - Time from process start to the studio being ready.
+ * - Time from process start to the home map, from a click on a place to its area screen's
+ *   pictures, and from process start to the studio being ready.
  * - Round trips to the picture worker: starting it, each whole-picture effect, and encoding a
  *   picture for the gallery. The worker's deadlines in worker/effectRunner.ts come from these.
  *
@@ -70,6 +71,19 @@ async function resize(launched: LaunchedApp): Promise<string> {
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   return launched.page.evaluate(() => `${window.innerWidth} by ${window.innerHeight}`);
+}
+
+/** Time from a click on the first place to its area screen's pictures, then back to the map. */
+async function measureFirstArea(page: Page): Promise<number> {
+  // The map loads the area screen's code while idle, and a child takes a moment to choose.
+  await page.waitForTimeout(1000);
+  const clicked = performance.now();
+  await page.locator('[data-place="early-learning"]').click();
+  await page.locator('[data-activity-tile]').first().waitFor();
+  await page.evaluate(() => Promise.all([...document.images].map((image) => image.decode().catch(() => undefined))));
+  const painted = performance.now() - clicked;
+  await page.locator('[data-control="exit"]').click();
+  return painted;
 }
 
 async function openStudio(page: Page): Promise<void> {
@@ -328,8 +342,12 @@ const started = performance.now();
 const launched = await launchApp({ band: 'band-6-8' });
 try {
   const firstWindow = performance.now() - started;
+  await launched.page.locator('[data-place]').first().waitFor();
+  const homeMap = performance.now() - started;
+  const firstArea = await measureFirstArea(launched.page);
+  const studioStarted = performance.now();
   await openStudio(launched.page);
-  const studioReady = performance.now() - started;
+  const studioReady = homeMap + (performance.now() - studioStarted);
   const reached = await resize(launched);
   const { page } = launched;
   const electronVersion = await launched.app.evaluate(() => process.versions.electron);
@@ -343,6 +361,8 @@ try {
   }
   console.log('');
   console.log(`Start to first window: ${ms(firstWindow)}`);
+  console.log(`Start to home map: ${ms(homeMap)}`);
+  console.log(`First place click to its area screen's pictures: ${ms(firstArea)}`);
   console.log(`Start to studio ready (studio open, effect worker warm): ${ms(studioReady)}`);
 
   const pacing = await measureFramePacing(page);

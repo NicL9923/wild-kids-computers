@@ -9,7 +9,7 @@ export default defineActivity<OddOneOutLevel>({
   bands: ['band-3-5', 'band-6-8'],
   goal: strings.goal,
   title: strings.title,
-  icon: { emoji: 'magnifying-glass' },
+  icon: { art: 'tiles/odd-one-out' },
   kind: 'rounds',
   inputs: ['click', 'keyboard'],
   difficulty: {

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Mazes: walls with a way through from the dot to the flag. -->
+  <rect x="16" y="16" width="168" height="168" rx="14" fill="#fdfbf3" stroke="#2d3b45" stroke-width="8"/>
+  <path d="M16 66h80v40M140 16v50h-44M184 116h-48v34M56 106v44h80M56 106h40" fill="none" stroke="#2d3b45" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="42" cy="42" r="13" fill="#c8372d"/>
+  <path d="M162 170v-34" fill="none" stroke="#2d3b45" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M162 136l-22 8l22 9z" fill="#2f7a45" stroke="#2f7a45" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

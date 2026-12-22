@@ -147,7 +147,7 @@ forEachBand(activity.bands, (band) => {
     }
   });
 
-  test('keeps the hardest picnic large and on screen at both review sizes', async () => {
+  test('keeps the hardest picnic large and on screen at every review size', async () => {
     const { max } = range(band);
     const level = generateLevel(roundSeed(SEED, 0), max, band);
     for (const size of REVIEW_SIZES) {

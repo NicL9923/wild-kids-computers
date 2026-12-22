@@ -1,5 +1,7 @@
 import exit from '../../../assets/art/interface/exit.svg';
 import meadow from '../../../assets/art/interface/meadow.svg';
+import pageBack from '../../../assets/art/interface/page-back.svg';
+import pageNext from '../../../assets/art/interface/page-next.svg';
 import parentCorner from '../../../assets/art/interface/parent-corner.svg';
 import playAgain from '../../../assets/art/interface/play-again.svg';
 import redo from '../../../assets/art/interface/redo.svg';
@@ -18,6 +20,8 @@ export const INTERFACE_ICON_NAMES = [
   'undo',
   'redo',
   'parent-corner',
+  'page-back',
+  'page-next',
 ] as const;
 
 export type InterfaceIconName = (typeof INTERFACE_ICON_NAMES)[number];
@@ -33,4 +37,6 @@ export const INTERFACE_ICONS: Record<InterfaceIconName, string> = {
   undo,
   redo,
   'parent-corner': parentCorner,
+  'page-back': pageBack,
+  'page-next': pageNext,
 };

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice">
+  <!-- The letter garden: a picket fence and flower rows around the sunflower bed. -->
+  <rect width="1600" height="1000" fill="#fdeec9"/>
+  <circle cx="1270" cy="200" r="90" fill="#fbdc7a"/>
+  <path d="M0 640c260-110 520-20 800-50s520-110 800-20v430H0z" fill="#cfe3a4"/>
+  <g fill="#ffffff" stroke="#d9d3c4" stroke-width="4">
+    <path d="M20 660l24-30 24 30v110H20zM100 660l24-30 24 30v110h-48zM180 660l24-30 24 30v110h-48zM260 660l24-30 24 30v110h-48zM340 660l24-30 24 30v110h-48z"/>
+    <path d="M1220 660l24-30 24 30v110h-48zM1300 660l24-30 24 30v110h-48zM1380 660l24-30 24 30v110h-48zM1460 660l24-30 24 30v110h-48zM1540 660l24-30 24 30v110h-48z"/>
+  </g>
+  <path d="M0 696h430v16H0zM1200 696h400v16h-400z" fill="#ece7db"/>
+  <path d="M0 760c300-40 520 20 820 0s520-30 780 0v240H0z" fill="#a5cf7f"/>
+  <g fill="#b07c55">
+    <path d="M0 850c250-30 500-10 700 10l-10 44C480 890 240 880 0 900z"/>
+    <path d="M900 862c220-26 470-30 700-8v46c-230-16-470-14-690 8z"/>
+  </g>
+  <g stroke="#4f9147" stroke-width="7" stroke-linecap="round">
+    <path d="M80 860v-46M200 852v-52M320 852v-44M440 858v-50M1060 858v-46M1180 852v-52M1320 850v-44M1480 854v-50"/>
+  </g>
+  <g fill="#e8664a"><circle cx="80" cy="806" r="18"/><circle cx="440" cy="800" r="18"/><circle cx="1180" cy="792" r="18"/></g>
+  <g fill="#c98bc9"><circle cx="200" cy="792" r="18"/><circle cx="1060" cy="806" r="18"/><circle cx="1480" cy="796" r="18"/></g>
+  <g fill="#f5c542"><circle cx="320" cy="800" r="18"/><circle cx="1320" cy="798" r="18"/></g>
+  <g fill="#ffffff"><circle cx="80" cy="806" r="6"/><circle cx="200" cy="792" r="6"/><circle cx="320" cy="800" r="6"/><circle cx="440" cy="800" r="6"/><circle cx="1060" cy="806" r="6"/><circle cx="1180" cy="792" r="6"/><circle cx="1320" cy="798" r="6"/><circle cx="1480" cy="796" r="6"/></g>
+  <g fill="#ece7db"><ellipse cx="640" cy="960" rx="54" ry="24"/><ellipse cx="780" cy="940" rx="50" ry="22"/><ellipse cx="910" cy="968" rx="54" ry="24"/></g>
+</svg>

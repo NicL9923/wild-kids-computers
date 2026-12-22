@@ -120,7 +120,7 @@ forEachBand(activity.bands, (band) => {
     await expect(page.locator('.jg-stage')).toHaveAttribute('data-done', 'true');
   });
 
-  test('fits the most pieces of the band at both review sizes', async () => {
+  test('fits the most pieces of the band at every review size', async () => {
     const { max } = rangeOf(activity, band);
     const level = generateLevel(roundSeed(SEED, 0), max, band);
     await expectTargetsFit(

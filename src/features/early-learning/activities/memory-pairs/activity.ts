@@ -9,7 +9,7 @@ export default defineActivity<MemoryPairsLevel>({
   bands: ['band-3-5', 'band-6-8', 'band-9-12'],
   goal: strings.goal,
   title: strings.title,
-  icon: { emoji: 'thinking-face' },
+  icon: { art: 'tiles/memory-pairs' },
   kind: 'rounds',
   inputs: ['click', 'keyboard'],
   difficulty: {

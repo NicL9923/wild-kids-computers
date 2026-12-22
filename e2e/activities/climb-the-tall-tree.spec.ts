@@ -194,7 +194,7 @@ forEachBand(activity.bands, (band) => {
     await expect(page.locator('.tree-arrow')).toHaveCount(0);
   });
 
-  test('fits the tallest tree at both review sizes', async () => {
+  test('fits the tallest tree at every review size', async () => {
     const level = generateLevel(roundSeed(SEED, 0), MAX_TREE_DIFFICULTY, band);
     for (const size of REVIEW_SIZES) {
       launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: MAX_TREE_DIFFICULTY, size });

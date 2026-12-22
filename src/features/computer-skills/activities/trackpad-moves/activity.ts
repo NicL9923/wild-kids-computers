@@ -9,7 +9,7 @@ export default defineActivity<TrackpadLevel>({
   bands: ['band-6-8', 'band-9-12'],
   goal: strings.goal,
   title: strings.title,
-  icon: { emoji: 'laptop' },
+  icon: { art: 'tiles/trackpad-moves' },
   kind: 'rounds',
   inputs: ['scroll', 'click', 'keyboard'],
   difficulty: {

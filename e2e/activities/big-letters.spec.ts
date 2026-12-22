@@ -103,7 +103,7 @@ forEachBand(activity.bands, (band) => {
     await expect(stage(page)).toHaveAttribute('data-typed', '1');
   });
 
-  test('shows the card, the key caps, and the keyboard large enough at both review sizes', async () => {
+  test('shows the card, the key caps, and the keyboard large enough at every review size', async () => {
     const { max } = rangeOf(band);
     for (const size of REVIEW_SIZES) {
       launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: max, size });

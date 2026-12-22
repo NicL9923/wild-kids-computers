@@ -9,7 +9,7 @@ export default defineActivity<TypeWordLevel>({
   bands: ['band-6-8'],
   goal: strings.goal,
   title: strings.title,
-  icon: { emoji: 'pencil' },
+  icon: { art: 'tiles/type-the-word' },
   kind: 'rounds',
   inputs: ['keyboard', 'text-entry'],
   difficulty: { 'band-6-8': { min: 1, max: MAX_WORD_DIFFICULTY } },

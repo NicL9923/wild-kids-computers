@@ -36,6 +36,8 @@ export const strings = defineStrings('component-gallery', {
   'icon-undo': { text: 'Undo', silent: 'parent' },
   'icon-redo': { text: 'Redo', silent: 'parent' },
   'icon-parent-corner': { text: 'Parent corner', silent: 'parent' },
+  'icon-page-back': { text: 'Page before', silent: 'parent' },
+  'icon-page-next': { text: 'Next page', silent: 'parent' },
   tiles: { text: 'Tiles', silent: 'parent' },
   'place-paint-studio': { text: 'Paint studio', silent: 'parent' },
   'place-computer-skills': { text: 'Computer skills', silent: 'parent' },

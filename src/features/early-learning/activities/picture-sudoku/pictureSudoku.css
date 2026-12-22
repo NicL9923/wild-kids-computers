@@ -1,6 +1,6 @@
 /*
- * Picture sudoku: the grid fills the space on the left and the animals stand in a column on the
- * right, each as big as a square. On the 4 by 4 grid, thicker lines mark the boxes of four.
+ * Picture sudoku: the grid and, to its right, the animals in a column, each as big as a square.
+ * The two stand together in the middle of the stage. On the 4 by 4 grid, thicker lines mark the boxes of four.
  * Every value is a token.
  */
 
@@ -9,7 +9,9 @@
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto auto;
+  grid-template-rows: minmax(0, 1fr);
+  justify-content: center;
   align-items: center;
   gap: var(--wk-space-section);
   padding: 0 var(--wk-space-section) var(--wk-space-container);
@@ -18,8 +20,9 @@
 
 .ps-board-area {
   display: grid;
-  place-items: center end;
-  width: 100%;
+  place-items: center;
+  /* As wide as the square grid: the stage's height, or what the animals' column leaves. */
+  width: min(100cqh, calc(100cqw - 200px - var(--wk-space-section)));
   height: 100%;
   min-height: 0;
   container-type: size;

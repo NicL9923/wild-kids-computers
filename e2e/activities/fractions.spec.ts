@@ -68,7 +68,7 @@ forEachBand(activity.bands, (band: Band) => {
     await expect.poll(() => spokenIds(page)).toContain(fractionName(level.target).id);
   });
 
-  test('fits the most crowded round of the band at both review sizes', async () => {
+  test('fits the most crowded round of the band at every review size', async () => {
     // Four pictures at difficulty 7 for band-9-12; band-6-8 tops out at fractions to choose from.
     const { max } = rangeOf(activity, band);
     const difficulty = Math.min(max, 7);

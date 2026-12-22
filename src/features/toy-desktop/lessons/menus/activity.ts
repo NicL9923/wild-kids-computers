@@ -9,7 +9,7 @@ export default defineActivity<MenusLevel>({
   bands: ['band-6-8', 'band-9-12'],
   goal: strings.goal,
   title: strings.title,
-  icon: { emoji: 'notebook' },
+  icon: { art: 'tiles/menus' },
   kind: 'rounds',
   inputs: ['click', 'keyboard'],
   difficulty: {

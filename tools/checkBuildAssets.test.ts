@@ -3,9 +3,10 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { findForeignBuildFiles } from './checkBuildAssets.ts';
+import { findForeignBuildFiles, findStartupOverBudget } from './checkBuildAssets.ts';
 
 const bytes = (text: string) => new TextEncoder().encode(text);
+const file = (name: string, text: string) => ({ path: name, bytes: bytes(text) });
 const tempDirs: string[] = [];
 
 afterEach(() => {
@@ -50,6 +51,39 @@ describe('findForeignBuildFiles', () => {
   });
 });
 
+describe('findStartupOverBudget', () => {
+  // The home screen loads the entry and one preload; the area screen adds two chunks of its own.
+  const build = [
+    file(
+      'index.html',
+      '<script type="module" src="./assets/index-a1.js"></script><link rel="modulepreload" href="./assets/shared-b2.js">',
+    ),
+    file('assets/index-a1.js', 'import"./shared-b2.js";const later=()=>import("./Paint-e5.js");'),
+    file('assets/shared-b2.js', 'export const x=1;'),
+    file('assets/AreaScreen-c3.js', 'import{x}from"./shared-b2.js";import{t}from"./Tile-d4.js";'),
+    file('assets/Tile-d4.js', 'export const t=1;'),
+    file('assets/Paint-e5.js', 'export const p=1;'),
+  ];
+  const roomy = { homeFiles: 2, homeBytes: 1000, areaFiles: 2 };
+
+  it('counts static imports only, and the area screen only for what the home screen lacks', () => {
+    expect(findStartupOverBudget(build, roomy)).toEqual([]);
+  });
+
+  it('reports each budget the build goes over', () => {
+    expect(findStartupOverBudget(build, { homeFiles: 1, homeBytes: 10, areaFiles: 1 })).toEqual([
+      'The home screen loads 2 script files; the budget is 1.',
+      expect.stringMatching(/^The home screen loads \d+ bytes of script; the budget is 10\.$/),
+      'The first area screen loads 2 more script files; the budget is 1.',
+    ]);
+  });
+
+  it('reports a build with no area screen chunk, rather than measure nothing', () => {
+    const renamed = build.filter((entry) => !entry.path.includes('AreaScreen'));
+    expect(findStartupOverBudget(renamed, roomy)).toEqual(['The build has no AreaScreen chunk to measure.']);
+  });
+});
+
 describe('checkBuildAssets CLI', () => {
   it('checks a custom build directory passed as an argument', () => {
     const dir = makeTempBuildDir();
@@ -62,5 +96,14 @@ describe('checkBuildAssets CLI', () => {
     const result = spawnSync(process.execPath, ['tools/checkBuildAssets.ts', dir], { encoding: 'utf8' });
     expect(result.status).toBe(1);
     expect(result.stderr).toContain(`${dir}/stray.png`);
+  });
+
+  it('fails a build whose startup it cannot keep to the budget', () => {
+    const dir = makeTempBuildDir();
+    writeFileSync(path.join(dir, 'index.html'), '<script src="./index.js"></script>');
+    writeFileSync(path.join(dir, 'index.js'), 'export {};');
+    const result = spawnSync(process.execPath, ['tools/checkBuildAssets.ts', dir], { encoding: 'utf8' });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('The build has no AreaScreen chunk to measure.');
   });
 });

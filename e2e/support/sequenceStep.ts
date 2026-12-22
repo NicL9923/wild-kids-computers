@@ -7,6 +7,7 @@ import { saveDocument } from '../../src/core/storage/document.ts';
 import { progressDocument } from '../../src/core/storage/schemas.ts';
 import { goToActivity, kitTime, resizeWindow } from './activity.ts';
 import { FIXTURE_PROFILE, launchApp, type LaunchedApp } from './launchApp.ts';
+import { turnTo } from './pages.ts';
 
 /**
  * Helpers for sequence activities, such as the typing course and the shortcut workshop: open an
@@ -50,7 +51,11 @@ export async function openSequenceStep(options: OpenStepOptions): Promise<Launch
     await resizeWindow(launched, options.size ?? { width: 1280, height: 800 });
     if (options.pinClockAt !== undefined) await kitTime(launched.page).pin(options.pinClockAt);
     await goToActivity(launched.page, options.activity);
-    if (options.step > 0) await launched.page.locator(`[data-step="${String(options.step)}"]`).click();
+    if (options.step > 0) {
+      const step = launched.page.locator(`[data-step="${String(options.step)}"]`);
+      await turnTo(launched.page, step);
+      await step.click();
+    }
     await expect(launched.page.locator(`[data-activity="${options.activity}"] .wk-activity-stage`)).toBeVisible();
     await expect(launched.page.locator('html')).toHaveAttribute('data-band', options.band);
     return launched;

@@ -9,7 +9,7 @@ export default defineActivity<FindItLevel>({
   bands: ['band-9-12'],
   goal: strings.goal,
   title: strings.title,
-  icon: { emoji: 'magnifying-glass' },
+  icon: { art: 'tiles/find-it' },
   kind: 'rounds',
   inputs: ['click', 'keyboard', 'text-entry'],
   difficulty: {

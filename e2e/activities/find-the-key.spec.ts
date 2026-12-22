@@ -103,7 +103,7 @@ forEachBand(activity.bands, (band) => {
       .toBeGreaterThan(0);
   });
 
-  test('shows the letter and the keyboard picture large enough at both review sizes', async () => {
+  test('shows the letter and the keyboard picture large enough at every review size', async () => {
     const { min } = rangeOf(band);
     for (const size of REVIEW_SIZES) {
       launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: min, size });

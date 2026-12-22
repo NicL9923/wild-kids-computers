@@ -131,7 +131,7 @@ forEachBand(activity.bands, (band) => {
     await expect(page.locator('[data-choice="next"]')).toBeVisible();
   });
 
-  test('fits the hardest fix at both review sizes', async () => {
+  test('fits the hardest fix at every review size', async () => {
     const { index } = stepOf('fixTheWindows');
     for (const size of REVIEW_SIZES) {
       launched = await openRobot({ activity: activity.id, band, step: index, size });

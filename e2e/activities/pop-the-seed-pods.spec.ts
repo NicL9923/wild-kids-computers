@@ -148,7 +148,7 @@ forEachBand(activity.bands, (band) => {
     expect(sounds).not.toContain('nudge');
   });
 
-  test('keeps pods large and away from the exit at both review sizes', async () => {
+  test('keeps pods large and away from the exit at every review size', async () => {
     const level = generateLevel(roundSeed(SEED, 0), 6, band);
     for (const size of REVIEW_SIZES) {
       launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: 6, size });

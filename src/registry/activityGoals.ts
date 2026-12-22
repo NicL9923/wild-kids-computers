@@ -1,12 +1,8 @@
 /**
  * The learning goal of every activity, for the parent corner's "skills practiced" view. It reads
- * the same `src/features/**\/activity.ts` files the activity kit's registry does, but only the
- * fields the parent needs, and loads them only when the parent corner asks.
- *
- * It checks each definition's shape instead of importing the kit's types, so the parent corner
- * keeps working while the kit's definition grows. A file that does not look like a definition is
- * skipped; the registry test in the kit is the place that fails on a bad definition.
+ * the registry the app already holds, so asking for goals loads no further files.
  */
+import { allActivityModules } from './activities.ts';
 
 export interface ActivityGoal {
   readonly id: string;
@@ -15,8 +11,6 @@ export interface ActivityGoal {
   /** The one learning goal, in plain words a parent can read. */
   readonly goal: string;
 }
-
-const loaders = import.meta.glob<unknown>('/src/features/**/activity.ts', { import: 'default' });
 
 function field(value: object, key: string): unknown {
   return Reflect.get(value, key);
@@ -35,7 +29,7 @@ export function toActivityGoal(definition: unknown): ActivityGoal | null {
 }
 
 /** Every activity's goal. Resolves to an empty list before any activity exists. */
-export async function loadActivityGoals(): Promise<ActivityGoal[]> {
-  const definitions = await Promise.all(Object.values(loaders).map((load) => load()));
-  return definitions.map(toActivityGoal).filter((goal): goal is ActivityGoal => goal !== null);
+export function loadActivityGoals(): Promise<ActivityGoal[]> {
+  const goals = allActivityModules.map((module) => toActivityGoal(module.definition));
+  return Promise.resolve(goals.filter((goal): goal is ActivityGoal => goal !== null));
 }

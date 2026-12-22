@@ -116,7 +116,7 @@ forEachBand(activity.bands, (band) => {
     expect(after).toBeGreaterThan(0);
   });
 
-  test('keeps the hardest fireflies large enough at both review sizes', async () => {
+  test('keeps the hardest fireflies large enough at every review size', async () => {
     const { max } = range(band);
     for (const size of REVIEW_SIZES) {
       launched = await openActivity({

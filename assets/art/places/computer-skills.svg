@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice">
+  <!-- Burrow hill: the grassy mounds with round doors around the computer skills place. -->
+  <rect width="1600" height="1000" fill="#cfe8f3"/>
+  <g fill="#ffffff" opacity="0.8">
+    <path d="M230 190c0-24 20-40 44-36 9-20 40-28 58-11 20-6 40 9 40 29 16 2 28 13 28 26H230z"/>
+    <path d="M1150 250c0-18 16-31 34-27 7-16 32-22 47-9 16-5 33 7 33 23 13 2 23 11 23 20h-137z"/>
+  </g>
+  <path d="M0 610C160 470 340 470 520 600s340 40 500-60 360-90 580 70v390H0z" fill="#c3e0a9"/>
+  <path d="M0 740C220 620 430 690 620 760s330-10 520-90 320-40 460 50v280H0z" fill="#a5d287"/>
+  <path d="M0 850c300-70 560 0 820 10s520-70 780-20v160H0z" fill="#8cc372"/>
+  <path d="M790 1000c0-60 60-90 40-150s-90-60-60-110" fill="none" stroke="#f1e5c1" stroke-width="34" stroke-linecap="round"/>
+  <g>
+    <circle cx="190" cy="790" r="34" fill="#8a5a3b"/><circle cx="190" cy="790" r="26" fill="#c98b5a"/><circle cx="204" cy="792" r="4" fill="#f5c542"/>
+    <circle cx="1310" cy="760" r="30" fill="#8a5a3b"/><circle cx="1310" cy="760" r="22" fill="#c98b5a"/><circle cx="1322" cy="762" r="4" fill="#f5c542"/>
+    <circle cx="520" cy="690" r="22" fill="#8a5a3b"/><circle cx="520" cy="690" r="16" fill="#c98b5a"/>
+  </g>
+  <g fill="#ffffff"><circle cx="90" cy="930" r="9"/><circle cx="380" cy="880" r="8"/><circle cx="1090" cy="940" r="9"/><circle cx="1500" cy="900" r="8"/></g>
+  <g fill="#f3c74f"><circle cx="90" cy="930" r="4"/><circle cx="380" cy="880" r="3"/><circle cx="1090" cy="940" r="4"/><circle cx="1500" cy="900" r="3"/></g>
+  <g fill="#e98a73"><circle cx="270" cy="960" r="8"/><circle cx="960" cy="890" r="7"/><circle cx="1400" cy="960" r="8"/></g>
+</svg>
