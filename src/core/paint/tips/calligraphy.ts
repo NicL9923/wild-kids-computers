@@ -1,4 +1,4 @@
-import { forEachInDisc } from '../dab.ts';
+import { forEachInDisc, pressedWidth } from '../dab.ts';
 import { clamp } from '../math.ts';
 import { defineTip } from '../types.ts';
 
@@ -11,8 +11,9 @@ export default defineTip({
   order: 7,
   spacing: 0.05,
   paint(canvas, dab) {
-    const long = dab.size / 2;
-    const short = Math.max(1, dab.size / 8);
+    const size = dab.size * pressedWidth(dab.pressure);
+    const long = size / 2;
+    const short = Math.max(1, size / 8);
     const longSq = long * long;
     const shortSq = short * short;
     const { r, g, b, a } = dab.color;

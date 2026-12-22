@@ -43,6 +43,8 @@ export interface ToolDriver {
   begin(at: ToolPoint): void;
   move(points: readonly ToolPoint[]): void;
   end(): void;
+  /** Takes back the stroke in progress, as if it never happened. */
+  cancel(): void;
 }
 
 export interface StudioCanvasHandle {
@@ -86,6 +88,16 @@ function pointerKind(event: ReactPointerEvent): PointerKind {
 
 const identity = (point: ScreenPoint): ToolPoint => point;
 
+/** How hard a pen presses, or undefined: a mouse, a finger, and a lifting pen have no say. */
+function pressureOf(event: { readonly pointerType: string; readonly pressure: number }): number | undefined {
+  return event.pointerType === 'pen' && event.pressure > 0 ? event.pressure : undefined;
+}
+
+const pressed = (at: ToolPoint, pressure: number | undefined): ToolPoint =>
+  pressure === undefined ? at : { ...at, pressure };
+
+/** How long after a pen was last seen touches are taken for the hand that holds it. */
+const PALM_GUARD_MS = 700;
 /** How long the pointer may stay off the canvas before the pen lifts by itself. */
 const LEAVE_LIFT_MS = 700;
 /** Keyboard cursor steps, in document pixels. Shift moves farther. */
@@ -122,6 +134,11 @@ export function StudioCanvas({
   const rectRef = useRef<DOMRect | null>(null);
   const penRef = useRef<PenState>(PEN_UP);
   const activePointerId = useRef<number | null>(null);
+  const activeKind = useRef<PointerKind>('mouse');
+  const penNear = useRef(false);
+  const penGone = useRef<() => void>(() => undefined);
+  /** The last pressure the pen in hand reported. */
+  const lastPressure = useRef<number | undefined>(undefined);
   const pointerPosRef = useRef<ToolPoint | null>(null);
   const pointerFocusing = useRef(false);
   const driverRef = useRef(driver);
@@ -140,7 +157,11 @@ export function StudioCanvas({
 
   const scopeRef = useRef(scope);
 
+  // A pen stuck down would go on in the old color or tool. A new pick ends that stroke, with
+  // what it started with, so the next one has what the child just chose.
+  const liftRef = useRef<() => void>(() => undefined);
   useLayoutEffect(() => {
+    if (driverRef.current !== driver && penRef.current.mode === 'sticky') liftRef.current();
     driverRef.current = driver;
     busyRef.current = busy;
     scopeRef.current = scope;
@@ -280,6 +301,10 @@ export function StudioCanvas({
     apply(penLift(penRef.current), screenToDoc);
   }
 
+  useLayoutEffect(() => {
+    liftRef.current = lift;
+  });
+
   useEffect(() => {
     handleRef.current = {
       lift,
@@ -288,8 +313,32 @@ export function StudioCanvas({
     };
   });
 
+  function seePen(): void {
+    penNear.current = true;
+    penGone.current();
+    penGone.current = scope.setTimeout(() => {
+      penNear.current = false;
+    }, PALM_GUARD_MS);
+  }
+
+  /** A touch while the pen is about is most likely the side of the hand. */
+  const isPalm = (event: ReactPointerEvent): boolean => event.pointerType === 'touch' && penNear.current;
+
+  /** Takes back the stroke a resting hand began, for the pen to start its own. */
+  function dropPalm(): void {
+    releaseCapture(activePointerId.current);
+    activePointerId.current = null;
+    if (!isPenDown(penRef.current)) return;
+    driverRef.current.cancel();
+    penRef.current = PEN_UP;
+  }
+
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>): void {
-    if (busyRef.current || event.button !== 0) return;
+    if (event.pointerType === 'pen') {
+      seePen();
+      if (activeKind.current === 'touch' && activePointerId.current !== null) dropPalm();
+    }
+    if (busyRef.current || event.button !== 0 || isPalm(event)) return;
     if (activePointerId.current !== null && activePointerId.current !== event.pointerId) return;
     pointerFocusing.current = true;
     queueMicrotask(() => {
@@ -299,6 +348,8 @@ export function StudioCanvas({
     leaveTimer.current();
     setKeyboardActive(false);
     activePointerId.current = event.pointerId;
+    activeKind.current = pointerKind(event);
+    lastPressure.current = pressureOf(event);
     try {
       event.currentTarget.setPointerCapture?.(event.pointerId);
     } catch {
@@ -308,27 +359,38 @@ export function StudioCanvas({
     const at = mapClient(event.clientX, event.clientY, box);
     pointerPosRef.current = at;
     syncCursorElement(at);
-    apply(penDown(penRef.current, { x: event.clientX, y: event.clientY }), (point) => mapClient(point.x, point.y, box));
+    const pressure = lastPressure.current;
+    apply(penDown(penRef.current, { x: event.clientX, y: event.clientY }), (point) =>
+      pressed(mapClient(point.x, point.y, box), pressure),
+    );
   }
 
   function onPointerMove(event: ReactPointerEvent<HTMLDivElement>): void {
+    if (event.pointerType === 'pen') seePen();
+    if (isPalm(event)) return;
     if (activePointerId.current !== null && event.pointerId !== activePointerId.current) return;
     const box = cachedRect();
     const at = mapClient(event.clientX, event.clientY, box);
     pointerPosRef.current = at;
     if (!keyboardActiveRef.current) syncCursorElement(at);
     if (busyRef.current || !isPenDown(penRef.current)) return;
+    const pressure = pressureOf(event);
+    if (pressure !== undefined) lastPressure.current = pressure;
+    const latest = pressed(at, pressure);
     // Preview tools (line, shapes) only draw to the latest endpoint; skip intermediate coalesced points.
     let points: readonly ToolPoint[];
     if (driverRef.current.coalesce === false) {
-      points = [at];
+      points = [latest];
     } else {
       const coalesced = event.nativeEvent.getCoalescedEvents?.() ?? [];
-      points = coalesced.length > 0 ? coalesced.map((e) => mapClient(e.clientX, e.clientY, box)) : [at];
+      points =
+        coalesced.length > 0
+          ? coalesced.map((e) => pressed(mapClient(e.clientX, e.clientY, box), pressureOf(e)))
+          : [latest];
     }
     apply(
       penMove(penRef.current, { x: event.clientX, y: event.clientY }),
-      (point) => mapClient(point.x, point.y, box),
+      (point) => pressed(mapClient(point.x, point.y, box), pressure),
       points,
     );
   }
@@ -338,10 +400,14 @@ export function StudioCanvas({
     releaseCapture(pointerId);
     activePointerId.current = null;
     if (busyRef.current) return;
-    apply(penUp(penRef.current, { x: clientX, y: clientY }, kind, driverRef.current.behavior), screenToDoc);
+    const pressure = lastPressure.current;
+    apply(penUp(penRef.current, { x: clientX, y: clientY }, kind, driverRef.current.behavior), (point) =>
+      pressed(screenToDoc(point), pressure),
+    );
   }
 
   function onPointerUp(event: ReactPointerEvent<HTMLDivElement>): void {
+    if (event.pointerType === 'pen') seePen();
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     finishPointerUp(event.clientX, event.clientY, event.pointerId, pointerKind(event));
   }

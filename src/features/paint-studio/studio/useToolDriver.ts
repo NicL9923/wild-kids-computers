@@ -129,6 +129,7 @@ export function useToolDriver(options: ToolDriverOptions): ToolDriver {
       begin: () => undefined,
       move: () => undefined,
       end: () => undefined,
+      cancel: () => undefined,
     };
     const makeSettings = (): ToolSettings => {
       const seed = strokeSessionRef.current?.nextSeed() ?? 1;
@@ -179,6 +180,10 @@ export function useToolDriver(options: ToolDriverOptions): ToolDriver {
           studioRef.current.end();
           strokeSessionRef.current?.end();
           onEnd?.(studioRef.current.version !== versionBefore);
+        },
+        cancel() {
+          studioRef.current.cancel();
+          strokeSessionRef.current?.end();
         },
       };
     };

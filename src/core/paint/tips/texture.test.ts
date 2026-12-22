@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { rgba } from '../color.ts';
 import brush from '../tools/brush/index.ts';
+import eraser from '../tools/eraser/index.ts';
 import { drawStroke, newPicture, testSettings } from '../testing/golden.ts';
 import calligraphy from './calligraphy.ts';
 import chalk from './chalk.ts';
 import crayon from './crayon.ts';
+import round from './round.ts';
+import soft from './soft.ts';
 
 const BLACK = rgba(0, 0, 0);
 /** A pixel this light still reads as bare paper. */
@@ -83,5 +86,39 @@ describe('the ribbon pen', () => {
       });
       expect(Math.max(...reds)).toBeLessThan(40);
     }
+  });
+});
+
+const across = (pressure: number | undefined) => [
+  { x: 30, y: 60, pressure },
+  { x: 170, y: 60, pressure },
+];
+
+describe('pressing harder with a pen', () => {
+  /** How much ink lands on the paper in all. */
+  const ink = (tip: typeof round, pressure: number | undefined, painter = brush): number => {
+    const { doc, history } = newPicture();
+    if (painter === eraser) drawStroke(history, brush, testSettings({ size: 80, color: BLACK }), across(undefined));
+    drawStroke(history, painter, testSettings({ tip, size: 40, color: BLACK }), across(pressure));
+    let total = 0;
+    for (let p = 0; p < doc.width * doc.height; p++) total += 255 - (doc.paint.data[p * 4] ?? 0);
+    return total / 255;
+  };
+
+  it.each([round, soft, calligraphy])('widens the $id line', (tip) => {
+    expect(ink(tip, 0.1)).toBeLessThan(ink(tip, 0.5) * 0.9);
+    expect(ink(tip, 0.5)).toBeLessThan(ink(tip, 1) * 0.95);
+  });
+
+  it.each([crayon, chalk])('lays down more $id', (tip) => {
+    expect(ink(tip, 0.1)).toBeLessThan(ink(tip, 1) * 0.7);
+  });
+
+  it.each([round, soft, calligraphy, crayon, chalk])('counts a mouse or finger as full pressure with $id', (tip) => {
+    expect(ink(tip, undefined)).toBe(ink(tip, 1));
+  });
+
+  it('leaves the eraser its full size', () => {
+    expect(ink(round, 0.1, eraser)).toBe(ink(round, 1, eraser));
   });
 });

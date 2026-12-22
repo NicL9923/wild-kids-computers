@@ -31,6 +31,7 @@ function createDriver(): ToolDriver & {
   begins: ToolPoint[];
   moves: (readonly ToolPoint[])[];
   ends: number;
+  cancels: number;
 } {
   const begins: ToolPoint[] = [];
   const moves: (readonly ToolPoint[])[] = [];
@@ -40,6 +41,10 @@ function createDriver(): ToolDriver & {
     begins,
     moves,
     ends: 0,
+    cancels: 0,
+    cancel() {
+      this.cancels += 1;
+    },
     begin(at) {
       begins.push(at);
     },
@@ -66,10 +71,10 @@ function rectOf(left: number, top: number, width: number, height: number): DOMRe
   };
 }
 
-function setup() {
+function setup(scheduler: Scheduler = noopScheduler) {
   const studio = new StudioDocument();
   const driver = createDriver();
-  const scope = createScope(noopScheduler);
+  const scope = createScope(scheduler);
   const handleRef: { current: StudioCanvasHandle | null } = { current: null };
   const onPenChange = vi.fn<(down: boolean) => void>();
   const view = render(
@@ -87,7 +92,18 @@ function setup() {
   if (!(paint instanceof HTMLCanvasElement)) throw new Error('Expected paint canvas.');
   const cursor = frame.querySelector('.wk-paint-cursor');
   if (!(cursor instanceof HTMLDivElement)) throw new Error('Expected cursor element.');
-  return { frame, paint, cursor, driver, handleRef, scope, onPenChange, ...view };
+  const redraw = (next: ToolDriver) =>
+    view.rerender(
+      <StudioCanvas
+        studio={studio}
+        driver={next}
+        scope={scope}
+        busy={false}
+        onPenChange={onPenChange}
+        handleRef={handleRef}
+      />,
+    );
+  return { frame, paint, cursor, driver, handleRef, scope, onPenChange, redraw, ...view };
 }
 
 beforeEach(() => {
@@ -167,5 +183,96 @@ describe('StudioCanvas', () => {
       y: DOCUMENT_HEIGHT / 2 + 100,
     };
     expect(driver.begins).toEqual([expected]);
+  });
+});
+
+/** A scheduler whose timeouts run when the test says so. */
+function handTimers(): Scheduler & { run(): void } {
+  const waiting = new Set<() => void>();
+  return {
+    ...noopScheduler,
+    setTimeout(callback) {
+      waiting.add(callback);
+      return () => void waiting.delete(callback);
+    },
+    run() {
+      for (const callback of waiting) callback();
+      waiting.clear();
+    },
+  };
+}
+
+/** Puts the picture on screen at its own size, so screen and document pixels match. */
+function onScreen(paint: HTMLCanvasElement): void {
+  vi.spyOn(paint, 'getBoundingClientRect').mockReturnValue(rectOf(0, 0, DOCUMENT_WIDTH, DOCUMENT_HEIGHT));
+}
+
+const palm = { pointerId: 1, pointerType: 'touch', button: 0, clientX: 900, clientY: 800 };
+const stylus = { pointerId: 2, pointerType: 'pen', button: 0, clientX: 100, clientY: 100 };
+
+describe('a pen and a resting palm', () => {
+  it('takes over from a palm that landed first, and takes back what the palm painted', () => {
+    const { frame, paint, driver } = setup();
+    onScreen(paint);
+    fireEvent.pointerDown(frame, palm);
+    fireEvent.pointerDown(frame, stylus);
+    expect(driver.cancels).toBe(1);
+    expect(driver.begins).toEqual([
+      { x: 900, y: 800 },
+      { x: 100, y: 100 },
+    ]);
+    fireEvent.pointerMove(frame, { ...palm, clientX: 950 });
+    fireEvent.pointerUp(frame, palm);
+    expect(driver.moves).toEqual([]);
+    expect(driver.ends).toBe(0);
+    fireEvent.pointerUp(frame, stylus);
+    expect(driver.ends).toBe(1);
+  });
+
+  it('ignores a palm while the pen is near, and hears a finger again after it has gone', () => {
+    const timers = handTimers();
+    const { frame, paint, driver } = setup(timers);
+    onScreen(paint);
+    fireEvent.pointerMove(frame, { ...stylus, button: -1 });
+    fireEvent.pointerDown(frame, palm);
+    fireEvent.pointerUp(frame, palm);
+    expect(driver.begins).toEqual([]);
+    act(() => timers.run());
+    fireEvent.pointerDown(frame, palm);
+    expect(driver.begins).toEqual([{ x: 900, y: 800 }]);
+  });
+
+  it('passes how hard the pen presses, and nothing for a mouse or a finger', () => {
+    const { frame, paint, driver } = setup();
+    onScreen(paint);
+    fireEvent.pointerDown(frame, { ...stylus, pressure: 0.25 });
+    fireEvent.pointerMove(frame, { ...stylus, clientX: 300, pressure: 0.75 });
+    // A lifting pen reports no pressure. The last real one stands, so the line keeps its width.
+    fireEvent.pointerUp(frame, { ...stylus, clientX: 320, pressure: 0 });
+    expect(driver.begins).toEqual([{ x: 100, y: 100, pressure: 0.25 }]);
+    expect(driver.moves.flat()).toEqual([
+      { x: 300, y: 100, pressure: 0.75 },
+      { x: 320, y: 100, pressure: 0.75 },
+    ]);
+    fireEvent.pointerDown(frame, { ...palm, pointerId: 3, pointerType: 'mouse', pressure: 0.5 });
+    expect(driver.begins.at(-1)).toEqual({ x: 900, y: 800 });
+  });
+});
+
+describe('a new pick while the pen is stuck down', () => {
+  it('ends the old stroke with the old tool, so the next stroke has the new one', () => {
+    const { frame, paint, driver, redraw, onPenChange } = setup();
+    onScreen(paint);
+    const click = { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 100, clientY: 100 };
+    fireEvent.pointerDown(frame, click);
+    fireEvent.pointerUp(frame, click);
+    expect(driver.ends).toBe(0);
+    const next = createDriver();
+    redraw(next);
+    expect(driver.ends).toBe(1);
+    expect(next.ends).toBe(0);
+    expect(onPenChange).toHaveBeenLastCalledWith(false);
+    fireEvent.pointerDown(frame, click);
+    expect(next.begins).toHaveLength(1);
   });
 });

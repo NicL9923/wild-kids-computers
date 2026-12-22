@@ -1,6 +1,7 @@
 import { blendPixel, div255 } from './color.ts';
 import type { PaintDocument } from './document.ts';
 import { tileOffset, type Change } from './history.ts';
+import { clamp } from './math.ts';
 import { EMPTY_RECT, unionRect, type Rect } from './rect.ts';
 import type { Dab, StrokeContext, ToolPoint, ToolStroke } from './types.ts';
 
@@ -219,6 +220,19 @@ export function forEachInDisc(
       visit(x, y, Math.sqrt(squared), dx, dy);
     }
   }
+}
+
+/**
+ * How wide a tip draws at this pressure, as a share of its size. Full pressure, which is what a
+ * mouse or a finger counts as, gives the whole size; the lightest touch still leaves a third.
+ */
+export function pressedWidth(pressure: number): number {
+  return 0.35 + 0.65 * Math.sqrt(clamp(pressure, 0, 1));
+}
+
+/** How much wax or dust a dry tip leaves at this pressure, as a share of its most. */
+export function pressedFlow(pressure: number): number {
+  return 0.2 + 0.8 * clamp(pressure, 0, 1);
 }
 
 /** Antialiased coverage, 0 to 255, of a hard-edged disc at a pixel this far from its center. */

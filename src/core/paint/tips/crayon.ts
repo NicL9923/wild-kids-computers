@@ -1,4 +1,4 @@
-import { discCoverage, forEachInDisc } from '../dab.ts';
+import { discCoverage, forEachInDisc, pressedFlow } from '../dab.ts';
 import { clamp } from '../math.ts';
 import { hash2 } from '../random.ts';
 import { rubOn, toothAt } from '../tooth.ts';
@@ -17,7 +17,8 @@ export default defineTip({
       const lane = hash2(Math.floor((x + y * 2) / 3), 0, 21);
       const tooth = toothAt(x, y);
       // All but the deepest hollows take the wax at once.
-      const share = (0.022 + 0.6 * clamp((tooth - 0.15) * 1.6, 0, 1)) * (lane < 0.3 ? 0.5 : 1);
+      const wax = (0.022 + 0.6 * clamp((tooth - 0.15) * 1.6, 0, 1)) * (lane < 0.3 ? 0.5 : 1);
+      const share = wax * pressedFlow(dab.pressure);
       const edge = discCoverage(radius * (0.9 + 0.1 * lane), distance);
       rubOn(canvas, x, y, edge, share, dab.index === 0, dab.color);
     });
