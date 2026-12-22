@@ -11,7 +11,7 @@ import type { KeyMark } from '../../shared/KeyboardPicture.tsx';
 import { US_LAYOUT } from '../../shared/layouts.ts';
 import { useTyping, type Stroke } from '../../shared/stroke.ts';
 import { Hands } from './Hands.tsx';
-import { codeFor, fingerAt, LESSONS, LINE_DONE_PAUSE_MS, shiftFor, type Finger } from './lessons.ts';
+import { fingerFor, LESSONS, LINE_DONE_PAUSE_MS, shiftFor, type Finger } from './lessons.ts';
 import type { TypingLevel } from './level.ts';
 import { readyForNext, reviewLine, updateMissed } from './review.ts';
 import type { TypingState } from './state.ts';
@@ -140,7 +140,7 @@ export default function TypingCourseActivity({ level, kit }: ActivityProps<Typin
       const withoutShift = at?.shift === true && stroke.code === at.code && !stroke.shiftKey;
       const needsShift = withoutShift || (capital && stroke.char === char.toLowerCase());
       if (needsShift && wrong === 1) kit.hint(face.screen ? strings.holdShiftTouch : strings.holdShift);
-      else if (wrong === WRONG_BEFORE_HELP) kit.hint(FINGER_NAMES[fingerAt(at?.code ?? codeFor(char))]);
+      else if (wrong === WRONG_BEFORE_HELP) kit.hint(FINGER_NAMES[fingerFor(char, at?.code)]);
       return;
     }
     tally.current.right += 1;
@@ -170,8 +170,7 @@ export default function TypingCourseActivity({ level, kit }: ActivityProps<Typin
   const marks: Record<string, KeyMark> = {};
   if (want !== undefined) {
     const at = face.layout.placeOf(want);
-    // A layout the app cannot place still gets the finger of the usual place.
-    const finger = fingerAt(at?.code ?? codeFor(want));
+    const finger = fingerFor(want, at?.code);
     fingers.push(finger);
     if (at !== null) marks[at.code] = 'target';
     const capital = want !== want.toLowerCase();
