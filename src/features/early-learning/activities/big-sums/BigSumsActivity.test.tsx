@@ -50,6 +50,16 @@ describe('BigSumsActivity', () => {
     expect(boxes()).toEqual(['', '']);
   });
 
+  it.each([
+    { level: { operation: 'add', top: 748, bottom: 183, answer: 931 }, read: '7 hundred 48 + 1 hundred 83 =' },
+    { level: { operation: 'subtract', top: 748, bottom: 483, answer: 265 }, read: '7 hundred 48 − 4 hundred 83 =' },
+    { level: { operation: 'subtract', top: 500, bottom: 300, answer: 200 }, read: '5 hundred − 3 hundred =' },
+    { level: SUM, read: '47 + 38 =' },
+  ] as const)('reads out $read, with no part of the answer', ({ level, read }) => {
+    const { container } = play(level);
+    expect(container.querySelector('.wk-visually-hidden')?.textContent).toBe(read);
+  });
+
   it('takes the number keys, but not held ones', () => {
     const { boxes } = play();
     fireEvent.keyDown(window, { key: '5', repeat: true });
