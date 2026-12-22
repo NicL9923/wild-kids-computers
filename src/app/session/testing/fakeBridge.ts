@@ -400,7 +400,10 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
       exportPictures: () => notConfigured('output.exportPictures'),
       printPicture: () => notConfigured('output.printPicture'),
     },
-    support: { details: async () => 'Wild Kids - Computers 0.0.0, linux\n' },
+    support: {
+      details: async () => 'Wild Kids - Computers 0.0.0, linux\n',
+      copyDetails: () => notConfigured('support.copyDetails'),
+    },
     backup: {
       save: () => notConfigured('backup.save'),
       open: () => notConfigured('backup.open'),

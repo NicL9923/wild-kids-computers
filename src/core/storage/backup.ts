@@ -193,7 +193,7 @@ interface CheckedChild {
 }
 
 /** Checks every part of a backup and returns what to write. Throws BackupError. */
-function readBackupFile(bytes: Uint8Array): CheckedChild[] {
+function readBackupFile(bytes: Uint8Array): { createdAt: number; children: CheckedChild[] } {
   if (bytes.length > MAX_BACKUP_BYTES) throw new BackupError('too-large');
   const files = readZip(bytes);
   const manifestBytes = files?.get(MANIFEST);
@@ -268,7 +268,19 @@ function readBackupFile(bytes: Uint8Array): CheckedChild[] {
     return { profile: entry.profile, documents, pictures };
   });
   if (used.size !== files.size) throw new BackupError('damaged');
-  return children;
+  return { createdAt: manifest.data.createdAt, children };
+}
+
+/** What a backup holds, for an adult to read before anything is restored. */
+export interface BackupContents {
+  readonly createdAt: number;
+  readonly children: ReadonlyArray<{ readonly profile: Profile; readonly pictures: number }>;
+}
+
+/** Checks the whole file as restoring does, and writes nothing. Throws BackupError. */
+export function inspectBackup(bytes: Uint8Array): BackupContents {
+  const { createdAt, children } = readBackupFile(bytes);
+  return { createdAt, children: children.map(({ profile, pictures }) => ({ profile, pictures: pictures.length })) };
 }
 
 export interface RestoreTarget {
@@ -305,7 +317,7 @@ export async function restoreBackup(
   bytes: Uint8Array,
   options: RestoreOptions,
 ): Promise<RestoreResult> {
-  const children = readBackupFile(bytes);
+  const { children } = readBackupFile(bytes);
   const room = Math.max(MAX_PROFILES - options.profileCount, 0);
   const added: Profile[] = [];
   const skipped = Math.max(children.length - room, 0);

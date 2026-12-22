@@ -20,6 +20,8 @@ import {
   type PicturePlace,
 } from '../../core/platform/names.ts';
 import type { TestInfo } from '../../core/platform/testInfo.ts';
+import { findOrphanedFolders, type OrphanedFolder } from '../../core/storage/adoption.ts';
+import { createBackup, restoreBackup, type Backup, type RestoreResult } from '../../core/storage/backup.ts';
 import { loadDocument, saveDocument, type DocumentSpec, type LoadResult } from '../../core/storage/document.ts';
 import { newProfileId } from '../../core/storage/ids.ts';
 import { localDateKey, recordRound, recordStep } from '../../core/storage/progress.ts';
@@ -114,6 +116,24 @@ export function isEntryOf<S>(
   return entry.spec === spec;
 }
 
+/**
+ * The child the parent corner is looking at, who need not be the one playing. Looking never
+ * changes who is playing, or what the next launch opens.
+ */
+export interface ChildInView {
+  readonly profileId: string;
+  readonly settings: Settings;
+  readonly progress: ProgressDocument;
+  readonly activityStates: Readonly<Record<string, ActivityStateEntry>>;
+  /** Settings and progress are read, so they can be shown and changed. */
+  readonly loaded: boolean;
+  /** Settings or progress could not be read. Nothing is written; `viewProfile` reads them again. */
+  readonly unreadable: boolean;
+}
+
+/** A backup, with whether some change on screen is not on disk and so may not be in it. */
+type FamilyBackup = Backup & { readonly unsavedChanges: boolean };
+
 export interface SessionSnapshot {
   readonly status: SessionStatus;
   readonly app: AppDocument;
@@ -132,6 +152,8 @@ export interface SessionSnapshot {
   readonly theme: ThemeSettings;
   /** Activity state documents of the active profile, by activity id. */
   readonly activityStates: Readonly<Record<string, ActivityStateEntry>>;
+  /** The child `viewProfile` named, or null. */
+  readonly inView: ChildInView | null;
   /** Present only when the app runs under an end-to-end test. */
   readonly testInfo: TestInfo | null;
   /** The newest failed write. A later successful write of the same target clears it. */
@@ -257,8 +279,34 @@ export interface SessionStore {
     update: (state: S) => S,
   ) => void;
 
-  /** The active profile's pictures. Throws when no profile is active. */
-  readonly pictures: () => ProfilePictures;
+  /** The pictures of a profile id, or of the active profile. Throws with neither. */
+  readonly pictures: (profileId?: string) => ProfilePictures;
+
+  // ---- the parent corner --------------------------------------------------
+
+  /**
+   * Opens a child's settings and progress to look at them, or closes them with null. The player
+   * stays the player. While a child is in view the engine plays at their volume. Calling it again
+   * for a child whose documents could not be read reads them again.
+   */
+  readonly viewProfile: (profileId: string | null) => void;
+  /** `updateSettings` for the child in view. Throws when there is none. */
+  readonly updateViewedSettings: (update: Update<Settings>) => void;
+  /** `openActivityState` for the child in view. Throws when there is none. */
+  readonly openViewedActivityState: <S>(activityId: string, spec: DocumentSpec<ActivityStateDocument<S>>) => void;
+
+  /** Waits for queued writes, then packs every listed child. Never rejects. */
+  readonly createBackup: (appVersion: string) => Promise<BridgeResult<FamilyBackup>>;
+  /**
+   * Adds a backup's children next to the ones here; see core/storage/backup.ts. Rejects with a
+   * BackupError, before writing anything, for a file it cannot restore.
+   */
+  readonly restoreBackup: (bytes: Uint8Array) => Promise<RestoreResult>;
+  /**
+   * Picture folders that belong to no listed child, which `adoptProfile` can give back to one.
+   * A child deleted this session is left out.
+   */
+  readonly findOrphanedFolders: () => Promise<BridgeResult<OrphanedFolder[]>>;
 
   /** The child did something on a child screen, so the time around it is play. */
   readonly notePlay: () => void;
@@ -428,7 +476,8 @@ class Cell<T> {
   }
 }
 
-interface ActiveProfile {
+/** One profile's documents, held for the player or for the child in view. */
+interface OpenProfile {
   readonly profileId: string;
   readonly settings: Cell<Settings>;
   readonly progress: Cell<ProgressDocument>;
@@ -443,7 +492,7 @@ interface ActiveProfile {
 /** Mutually exclusive profile selection state: active, failed-to-open, or none. */
 type ProfileSlot =
   | { readonly kind: 'none' }
-  | { readonly kind: 'active'; readonly profile: ActiveProfile }
+  | { readonly kind: 'active'; readonly profile: OpenProfile }
   | { readonly kind: 'unopened'; readonly profileId: string };
 
 /** Explicit startup lifecycle: initial open never races retryStart, and finalization runs once. */
@@ -455,6 +504,28 @@ type StartupState =
 
 function isCellOf<T, S extends T>(cell: Cell<T>, spec: DocumentSpec<S>): cell is Cell<S> {
   return cell.spec === spec;
+}
+
+/** Every document is read, or the play record failed, which only makes it count from zero. */
+function isOpen({ settings, progress, play }: OpenProfile): boolean {
+  return settings.loaded && progress.loaded && (play.loaded || play.unreadable);
+}
+
+function isUnreadable({ settings, progress }: OpenProfile): boolean {
+  return settings.unreadable || progress.unreadable;
+}
+
+function activityEntries(profile: OpenProfile | null): Record<string, ActivityStateEntry> {
+  const entries: Record<string, ActivityStateEntry> = {};
+  for (const [activityId, cell] of profile?.activityStates ?? []) {
+    entries[activityId] = {
+      loaded: cell.loaded,
+      unreadable: cell.unreadable,
+      state: cell.value.state,
+      spec: cell.spec,
+    };
+  }
+  return entries;
 }
 
 function toBridgeError(error: unknown): BridgeError {
@@ -506,6 +577,10 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   const busyCells = new Map<DocumentName, Cell<unknown>>();
   let startup: StartupState = { kind: 'idle' };
   let profileSlot: ProfileSlot = { kind: 'none' };
+  /** The child the parent corner looks at. */
+  let viewId: string | null = null;
+  /** Their documents, while they are not the player. Never set for the active profile. */
+  let viewed: OpenProfile | null = null;
   let testInfo: TestInfo | null = null;
   /** What has failed and not yet worked again, by target, newest last. */
   const problems = new Map<string, SaveProblem>();
@@ -517,8 +592,13 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   let defaultVolumeHolds = 0;
   let snapshot = buildSnapshot();
 
-  function activeProfile(): ActiveProfile | null {
+  function activeProfile(): OpenProfile | null {
     return profileSlot.kind === 'active' ? profileSlot.profile : null;
+  }
+
+  function profileInView(): OpenProfile | null {
+    const active = activeProfile();
+    return viewId !== null && active?.profileId === viewId ? active : viewed;
   }
 
   function unopenedProfileId(): string | null {
@@ -531,15 +611,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       active === null ? null : (profiles.value.profiles.find((p) => p.id === active.profileId) ?? null);
     const settings = active?.settings.value ?? DEFAULT_SETTINGS;
     const band: Band = currentProfile?.band ?? DEFAULT_BAND;
-    const activityStates: Record<string, ActivityStateEntry> = {};
-    for (const [activityId, cell] of active?.activityStates ?? []) {
-      activityStates[activityId] = {
-        loaded: cell.loaded,
-        unreadable: cell.unreadable,
-        state: cell.value.state,
-        spec: cell.spec,
-      };
-    }
+    const shown = profileInView();
     return {
       status: statusOf(),
       app: app.value,
@@ -554,7 +626,18 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
         letterSpacing: settings.letterSpacing,
         reducedMotion: settings.reducedMotion,
       },
-      activityStates,
+      activityStates: activityEntries(active),
+      inView:
+        shown === null
+          ? null
+          : {
+              profileId: shown.profileId,
+              settings: shown.settings.value,
+              progress: shown.progress.value,
+              activityStates: activityEntries(shown),
+              loaded: isOpen(shown),
+              unreadable: isUnreadable(shown),
+            },
       testInfo,
       saveProblem: [...problems.values()].at(-1) ?? null,
       loadProblems,
@@ -566,10 +649,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     if (startup.kind === 'unavailable') return 'unavailable';
     if (!app.value.firstLaunchDone || profiles.value.profiles.length === 0) return 'needs-first-launch';
     if (profileSlot.kind !== 'active') return 'needs-profile';
-    const { settings, progress, play } = profileSlot.profile;
-    // A play record that cannot be read does not keep the child out; it only counts from zero.
-    if (!settings.loaded || !progress.loaded || !(play.loaded || play.unreadable)) return 'loading';
-    return 'ready';
+    return isOpen(profileSlot.profile) ? 'ready' : 'loading';
   }
 
   function emit(): void {
@@ -580,22 +660,27 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
 
   // ---- audio ------------------------------------------------------------------------------
 
+  /** Whose settings the engine plays at: the child in view, or else the player. */
+  function volumeProfile(): OpenProfile | null {
+    return profileInView() ?? activeProfile();
+  }
+
   /**
-   * Pushes the active profile's volume to the engine once its settings are loaded. When the
-   * profile is left, the default volume comes back once, so one child's mute never silences the
-   * next screen, and a mute made there stays.
+   * Pushes that profile's volume to the engine once its settings are loaded. When there is none
+   * any more, the default volume comes back once, so one child's mute never silences the next
+   * screen, and a mute made there stays.
    */
   function syncAudio(): void {
     if (audio === undefined || defaultVolumeHolds > 0) return;
-    const active = activeProfile();
-    if (active === null) {
+    const profile = volumeProfile();
+    if (profile === null) {
       if (childVolume) putVolume(volumeOf(DEFAULT_SETTINGS));
       childVolume = false;
       return;
     }
-    if (!active.settings.loaded) return;
+    if (!profile.settings.loaded) return;
     childVolume = true;
-    putVolume(volumeOf(active.settings.value));
+    putVolume(volumeOf(profile.settings.value));
   }
 
   function putVolume(wanted: VolumeSettings): void {
@@ -618,10 +703,10 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   function onEngineVolume(volume: VolumeSettings): void {
     // A change made while no child's settings apply belongs to nobody.
     if (defaultVolumeHolds > 0) return;
-    const active = activeProfile();
-    if (active === null || !active.settings.loaded) return;
-    if (sameVolume(volume, volumeOf(active.settings.value))) return;
-    updateSettings({ voiceVolume: volume.voice, effectsVolume: volume.effects, muted: volume.muted });
+    const profile = volumeProfile();
+    if (profile === null || !profile.settings.loaded) return;
+    if (sameVolume(volume, volumeOf(profile.settings.value))) return;
+    updateSettingsOf(profile, { voiceVolume: volume.voice, effectsVolume: volume.effects, muted: volume.muted });
   }
 
   // ---- documents --------------------------------------------------------------------------
@@ -676,6 +761,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   function leaveUnopened(cell: Cell<unknown>): void {
     const active = activeProfile();
     if (active === null || (active.settings !== cell && active.progress !== cell)) return;
+    if (viewId === active.profileId) viewed = active;
     profileSlot = { kind: 'unopened', profileId: active.profileId };
   }
 
@@ -864,25 +950,44 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
 
   // ---- profiles ---------------------------------------------------------------------------
 
+  function openProfile(profileId: string): OpenProfile {
+    return {
+      profileId,
+      settings: openCell(documentNames.settings(profileId), settingsDocument),
+      progress: openCell(documentNames.progress(profileId), progressDocument),
+      activityStates: new Map(),
+      play: openCell(documentNames.play(profileId), playDocument),
+      meter: createPlayMeter(),
+      unsavedPlayMs: 0,
+    };
+  }
+
   function activate(profileId: string | null): void {
     pausePlay();
     writeUnsaved();
-    if (profileId === null) {
-      profileSlot = { kind: 'none' };
-      return;
-    }
-    profileSlot = {
-      kind: 'active',
-      profile: {
-        profileId,
-        settings: openCell(documentNames.settings(profileId), settingsDocument),
-        progress: openCell(documentNames.progress(profileId), progressDocument),
-        activityStates: new Map(),
-        play: openCell(documentNames.play(profileId), playDocument),
-        meter: createPlayMeter(),
-        unsavedPlayMs: 0,
-      },
-    };
+    const left = activeProfile();
+    // The child in view becomes the player with the documents already held for them, so the
+    // two never hold different copies.
+    const held = viewed !== null && viewed.profileId === profileId && !isUnreadable(viewed) ? viewed : null;
+    profileSlot = profileId === null ? { kind: 'none' } : { kind: 'active', profile: held ?? openProfile(profileId) };
+    if (viewId === null) return;
+    if (viewId === profileId) viewed = null;
+    else if (left?.profileId === viewId) viewed = left;
+  }
+
+  function viewProfile(profileId: string | null): void {
+    if (profileId !== null && !isListed(profileId)) throw new Error(`No profile with id ${profileId}.`);
+    const shown = profileInView();
+    if (profileId === viewId && (shown === null || !isUnreadable(shown))) return;
+    viewId = profileId;
+    viewed = profileId === null || activeProfile()?.profileId === profileId ? null : openProfile(profileId);
+    emit();
+  }
+
+  function requireInView(what: string): OpenProfile {
+    const shown = profileInView();
+    if (shown === null) throw new Error(`${what} needs a child in view.`);
+    return shown;
   }
 
   function chooseProfile(profileId: string | null): void {
@@ -895,21 +1000,24 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     emit();
   }
 
-  function requireActive(what: string): ActiveProfile {
+  function requireActive(what: string): OpenProfile {
     const active = activeProfile();
     if (active === null) throw new Error(`${what} needs an active profile.`);
     return active;
   }
 
   function updateSettings(update: Update<Settings>): void {
-    const active = requireActive('updateSettings');
-    const unlimited = active.settings.loaded && active.settings.value.sessionLengthMinutes === null;
-    change(active.settings, update);
+    updateSettingsOf(requireActive('updateSettings'), update);
+  }
+
+  function updateSettingsOf(profile: OpenProfile, update: Update<Settings>): void {
+    const unlimited = profile.settings.loaded && profile.settings.value.sessionLengthMinutes === null;
+    change(profile.settings, update);
     // A limit set partway through a day counts from now, not from what was played without one.
-    if (unlimited && active.settings.value.sessionLengthMinutes !== null) {
-      countPlay(active, active.meter.stop(clock.monotonic()));
-      active.play.value = { ...active.play.value, day: today(), playedMs: 0, grantedMs: 0 };
-      savePlay(active, true);
+    if (unlimited && profile.settings.value.sessionLengthMinutes !== null) {
+      countPlay(profile, profile.meter.stop(clock.monotonic()));
+      profile.play.value = { ...profile.play.value, day: today(), playedMs: 0, grantedMs: 0 };
+      savePlay(profile, true);
     }
   }
 
@@ -920,13 +1028,13 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   }
 
   /** The play document's totals as they stand today: those of another day are spent. */
-  function playToday(active: ActiveProfile): PlayDocument {
+  function playToday(active: OpenProfile): PlayDocument {
     const { value } = active.play;
     const day = today();
     return value.day === day ? value : { ...value, day, playedMs: 0, grantedMs: 0 };
   }
 
-  function countPlay(active: ActiveProfile, ms: number): void {
+  function countPlay(active: OpenProfile, ms: number): void {
     const { play, settings } = active;
     if (ms <= 0 || settings.value.sessionLengthMinutes === null) return;
     // A load in progress would replace what is counted now. One that failed counts in memory only.
@@ -938,7 +1046,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   }
 
   /** Queues the play document. No snapshot shows it, so nothing re-renders. */
-  function savePlay(active: ActiveProfile, changed = active.unsavedPlayMs > 0): void {
+  function savePlay(active: OpenProfile, changed = active.unsavedPlayMs > 0): void {
     if (!changed || !active.play.loaded) return;
     active.unsavedPlayMs = 0;
     queueWrite(active.play);
@@ -957,7 +1065,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   }
 
   /** The active profile with the play up to now counted, or null. */
-  function countedProfile(): ActiveProfile | null {
+  function countedProfile(): OpenProfile | null {
     const active = activeProfile();
     if (active !== null) countPlay(active, active.meter.upTo(clock.monotonic()));
     return active;
@@ -1029,6 +1137,10 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       profiles.value = without(profiles.value);
       removed.add(profileId);
       dropProfileWrites(profileId);
+      if (viewId === profileId) {
+        viewId = null;
+        viewed = null;
+      }
       if (activeProfile()?.profileId === profileId) chooseProfile(null);
       if (profileSlot.kind === 'unopened' && profileSlot.profileId === profileId) profileSlot = { kind: 'none' };
       if (app.value.lastActiveProfileId === profileId) change(app, { lastActiveProfileId: null });
@@ -1070,8 +1182,12 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   // ---- activity state ---------------------------------------------------------------------
 
   /** `reopen` reads a state whose last read failed again, for the activity's "try again". */
-  function activityCell<S>(activityId: string, spec: DocumentSpec<ActivityStateDocument<S>>, reopen = false) {
-    const profile = requireActive('Activity state');
+  function activityCell<S>(
+    profile: OpenProfile,
+    activityId: string,
+    spec: DocumentSpec<ActivityStateDocument<S>>,
+    reopen = false,
+  ) {
     const existing = profile.activityStates.get(activityId);
     if (existing !== undefined) {
       if (!isCellOf(existing, spec)) {
@@ -1136,6 +1252,84 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     };
   }
 
+  function openStateOf<S>(
+    profile: OpenProfile,
+    activityId: string,
+    spec: DocumentSpec<ActivityStateDocument<S>>,
+  ): void {
+    const before = profile.activityStates.get(activityId);
+    if (activityCell(profile, activityId, spec, true) !== before) emit();
+  }
+
+  // ---- backup -----------------------------------------------------------------------------
+
+  /** A read of the backup's, with the deadline every other read of the session has. */
+  function timed<A extends unknown[], T>(what: string, call: (...args: A) => Promise<T>): (...args: A) => Promise<T> {
+    return (...args) => withDeadline(call(...args), SESSION_CALL_DEADLINE_MS, timers, `The bridge call ${what}`);
+  }
+
+  const stored = {
+    documents: {
+      read: timed('documents.read', (name: DocumentName) => options.bridge.documents.read(name)),
+      readBackup: timed('documents.readBackup', (name: DocumentName) => options.bridge.documents.readBackup(name)),
+      activities: timed('documents.activities', (id: string) => options.bridge.documents.activities(id)),
+    },
+    pictures: {
+      profiles: timed('pictures.profiles', () => options.bridge.pictures.profiles()),
+      list: timed('pictures.list', (id: string, place: PicturePlace) => options.bridge.pictures.list(id, place)),
+      read: timed('pictures.read', (profileId: string, id: string, file: PictureFile) =>
+        options.bridge.pictures.read(profileId, id, file),
+      ),
+    },
+  };
+
+  async function createFamilyBackup(appVersion: string): Promise<BridgeResult<FamilyBackup>> {
+    await flush();
+    const family = { profiles: profiles.value.profiles, appVersion, now: clock.now() };
+    try {
+      const backup = await createBackup(stored, family);
+      return { ok: true, value: { ...backup, unsavedChanges: unsaved.size > 0 } };
+    } catch (error) {
+      return { ok: false, error: toBridgeError(error) };
+    }
+  }
+
+  /** In a queue of its own, so quitting and a search for lost pictures wait for it. */
+  function restoreFamilyBackup(bytes: Uint8Array): Promise<RestoreResult> {
+    const { documents, pictures } = options.bridge;
+    return queues.run('restore', () =>
+      restoreBackup(
+        {
+          documents: {
+            write: (name, text) => documents.write(name, text),
+            removeProfile: (profileId) => documents.removeProfile(profileId),
+          },
+          pictures: { save: (profileId, input) => pictures.save(profileId, input) },
+        },
+        bytes,
+        { profileCount: profiles.value.profiles.length, addProfile },
+      ),
+    );
+  }
+
+  function findOrphans(): Promise<BridgeResult<OrphanedFolder[]>> {
+    return queues.run('restore', async (): Promise<BridgeResult<OrphanedFolder[]>> => {
+      try {
+        const found = await findOrphanedFolders(stored.pictures, profiles.value.profiles);
+        return { ok: true, value: found.filter((folder) => !removed.has(folder.profileId)) };
+      } catch (error) {
+        return { ok: false, error: toBridgeError(error) };
+      }
+    });
+  }
+
+  function flush(): Promise<void> {
+    const active = countedProfile();
+    if (active !== null) savePlay(active);
+    writeUnsaved();
+    return queues.settled();
+  }
+
   // ---- the store --------------------------------------------------------------------------
 
   /**
@@ -1197,12 +1391,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       return promise;
     },
 
-    flush() {
-      const active = countedProfile();
-      if (active !== null) savePlay(active);
-      writeUnsaved();
-      return queues.settled();
-    },
+    flush,
     hasPendingWork: () => queues.busy() || unsaved.size > 0 || (activeProfile()?.unsavedPlayMs ?? 0) > 0,
 
     updateApp: (update) => change(app, update),
@@ -1246,15 +1435,25 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     },
 
     openActivityState(activityId, spec) {
-      const before = activeProfile()?.activityStates.get(activityId);
-      if (activityCell(activityId, spec, true) !== before) emit();
+      openStateOf(requireActive('Activity state'), activityId, spec);
     },
 
     updateActivityState(activityId, spec, update) {
-      change(activityCell(activityId, spec), (current) => ({ ...current, state: update(current.state) }));
+      const cell = activityCell(requireActive('Activity state'), activityId, spec);
+      change(cell, (current) => ({ ...current, state: update(current.state) }));
     },
 
-    pictures: () => picturesFor(requireActive('pictures').profileId),
+    pictures: (profileId) => picturesFor(profileId ?? requireActive('pictures').profileId),
+
+    viewProfile,
+    updateViewedSettings: (update) => updateSettingsOf(requireInView('updateViewedSettings'), update),
+    openViewedActivityState(activityId, spec) {
+      openStateOf(requireInView('Activity state'), activityId, spec);
+    },
+
+    createBackup: createFamilyBackup,
+    restoreBackup: restoreFamilyBackup,
+    findOrphanedFolders: findOrphans,
 
     notePlay,
     pausePlay,
