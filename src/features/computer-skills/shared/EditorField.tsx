@@ -16,6 +16,8 @@ import {
   type TextOpResult,
 } from '../../toy-desktop/model/textEditor.ts';
 import { editorKeyAction } from './editorKeys.ts';
+import { strokeOf } from './stroke.ts';
+import type { KeyPress } from '../../toy-desktop/model/commands.ts';
 
 /** What an activity can ask of the field from outside it. */
 export interface EditorFieldHandle {
@@ -23,8 +25,11 @@ export interface EditorFieldHandle {
    * A key pressed while focus was somewhere else, such as on the replay control after a click.
    * The field takes focus and runs the key, so the child's key is never lost.
    */
-  readonly takeKey: (event: KeyboardEvent) => void;
+  readonly takeKey: (press: EditorKeyEvent) => void;
 }
+
+/** A key from a real keyboard or an on-screen one. */
+type EditorKeyEvent = KeyPress & { preventDefault(): void };
 
 export interface EditorFieldProps {
   readonly editor: TextEditorState;
@@ -90,7 +95,7 @@ export function EditorField({ editor, os, label, onEdit, onSave, className, focu
   }, [focusOnMount]);
 
   /** Runs a key press. Returns false for a key the editor leaves alone. */
-  function key(event: KeyboardEvent): boolean {
+  function key(event: EditorKeyEvent): boolean {
     const action = editorKeyAction(event, os, latest.current.multiline);
     if (action === null) return false;
     event.preventDefault();
@@ -110,7 +115,8 @@ export function EditorField({ editor, os, label, onEdit, onSave, className, focu
 
   function onKeyDown(event: ReactKeyboardEvent<TextControl>): void {
     if (composing.current || event.nativeEvent.isComposing) return;
-    key(event.nativeEvent);
+    // A letter key of another script types the letter the lessons use.
+    key(strokeOf(event.nativeEvent));
   }
 
   /**
@@ -144,6 +150,8 @@ export function EditorField({ editor, os, label, onEdit, onSave, className, focu
     spellCheck: false,
     autoComplete: 'off',
     autoCapitalize: 'off',
+    // The system's on-screen keyboard stays away: the activity draws its own, with the keys it uses.
+    inputMode: 'none' as const,
     onKeyDown,
     onSelect,
     onChange: (event: SyntheticEvent<TextControl>) => {

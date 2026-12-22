@@ -63,6 +63,8 @@ export interface PictureKey {
   readonly face: KeyFace;
   /** For an arrow key, which way it points, in degrees clockwise from up. */
   readonly turn?: number;
+  /** For a key taller than one row, how many rows it takes. */
+  readonly rows?: number;
 }
 
 type Spec = readonly [code: string, width: number, face?: KeyFace];
@@ -117,9 +119,18 @@ const ROWS: readonly (readonly Spec[])[] = [
   ],
 ];
 
-function layout(): PictureKey[] {
+/** An ISO keyboard: a tall Enter, a key beside it, and one more beside the left Shift. */
+const ISO_ROWS: typeof ROWS = [
+  ROWS[0] ?? [],
+  [symbol('Tab', 1.75, 'tab'), ...(ROWS[1] ?? []).slice(1, -1)],
+  [...(ROWS[2] ?? []).slice(0, -1), ['Backslash', 1]],
+  [symbol('ShiftLeft', 1.25, 'shift'), ['IntlBackslash', 1], ...(ROWS[3] ?? []).slice(1)],
+  ROWS[4] ?? [],
+];
+
+function layout(rows: typeof ROWS): PictureKey[] {
   const keys: PictureKey[] = [];
-  ROWS.forEach((specs, row) => {
+  rows.forEach((specs, row) => {
     let x = 0;
     for (const [code, width, face = blank] of specs) {
       keys.push({ code, row, x, width, face });
@@ -137,7 +148,12 @@ function layout(): PictureKey[] {
   return keys;
 }
 
-export const PICTURE_KEYS: readonly PictureKey[] = layout();
+export const PICTURE_KEYS: readonly PictureKey[] = layout(ROWS);
+
+export const ISO_PICTURE_KEYS: readonly PictureKey[] = [
+  ...layout(ISO_ROWS),
+  { code: 'Enter', row: 1, x: 13.75, width: 1.25, rows: 2, face: { kind: 'symbol', symbol: 'enter' } },
+];
 
 /** The code of the key that carries a letter in the picture, such as `KeyB` for b. */
 export function letterCode(value: Letter): string {
