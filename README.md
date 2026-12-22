@@ -94,7 +94,7 @@ The parent corner holds profiles, sound, text, session length, kiosk lock, and t
 
 ### Forgot the parent PIN?
 
-1. Close the app. With kiosk lock on, the close asks for the gate, so close it from the operating system instead: Force Quit on macOS, Task Manager on Windows, or your desktop's system monitor on Linux.
+1. Close the app. With kiosk lock on, the close asks for the gate, so close it from the operating system instead: Force Quit on macOS (Option + Command + Esc), Task Manager on Windows, or your desktop's system monitor on Linux.
 2. Open the app's data folder:
    - Linux: `~/.config/Wild Kids - Computers/data`
    - macOS: `~/Library/Application Support/Wild Kids - Computers/data`

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { MAX_MISSED } from '../activityKit/review.ts';
 import { BANDS } from '../bands.ts';
 import { isSafeId } from '../platform/names.ts';
-import { defineDocument, type DocumentSpec, type Migration } from './document.ts';
+import { defineDocument, type DocumentSpec, type JsonObject, type Migration } from './document.ts';
 
 /**
  * The saved documents from "Storage" in docs/architecture.md. Every schema starts at version 1.
@@ -61,6 +61,8 @@ export const appDocument = defineDocument<AppDocument>({
   version: 1,
   schema: appSchema,
   migrations: {},
+  // The documented way to remove a forgotten PIN is to delete app.json.
+  deletable: true,
   defaults: () => ({
     version: 1,
     firstLaunchDone: false,
@@ -75,7 +77,7 @@ export const appDocument = defineDocument<AppDocument>({
 export const MAX_PROFILES = 24;
 export const MAX_PROFILE_NAME_LENGTH = 40;
 
-const profileSchema = z.object({
+export const profileSchema = z.object({
   id: safeId,
   avatarId: safeId,
   colorId: safeId,
@@ -95,10 +97,24 @@ const profilesSchema = z.object({
 
 export type ProfilesDocument = z.infer<typeof profilesSchema>;
 
+/** Keeps every entry that is still good, so one damaged profile never hides the others. */
+function salvageProfiles(saved: JsonObject, lastGood: ProfilesDocument | null): ProfilesDocument | null {
+  if (!Array.isArray(saved.profiles)) return null;
+  const kept = new Map<string, Profile>();
+  for (const entry of saved.profiles as unknown[]) {
+    const parsed = profileSchema.safeParse(entry);
+    const id: unknown = typeof entry === 'object' && entry !== null ? Reflect.get(entry, 'id') : undefined;
+    const profile = parsed.success ? parsed.data : lastGood?.profiles.find((good) => good.id === id);
+    if (profile !== undefined && !kept.has(profile.id) && kept.size < MAX_PROFILES) kept.set(profile.id, profile);
+  }
+  return kept.size === 0 ? null : { version: 1, profiles: [...kept.values()] };
+}
+
 export const profilesDocument = defineDocument<ProfilesDocument>({
   version: 1,
   schema: profilesSchema,
   migrations: {},
+  salvage: salvageProfiles,
   defaults: () => ({ version: 1, profiles: [] }),
 });
 

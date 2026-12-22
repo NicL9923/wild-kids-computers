@@ -10,10 +10,13 @@ export const BRIDGE_METHODS = [
   'info',
   'documents.read',
   'documents.write',
+  'documents.readBackup',
   'documents.setAside',
+  'documents.activities',
   'documents.removeProfile',
   'pictures.save',
   'pictures.list',
+  'pictures.profiles',
   'pictures.read',
   'pictures.copy',
   'pictures.trash',
@@ -25,7 +28,11 @@ export const BRIDGE_METHODS = [
   'window.acknowledgeCloseRequest',
   'window.quit',
   'output.exportPicture',
+  'output.exportPictures',
   'output.printPicture',
+  'backup.save',
+  'backup.open',
+  'support.details',
 ] as const;
 
 export type BridgeMethod = (typeof BRIDGE_METHODS)[number];

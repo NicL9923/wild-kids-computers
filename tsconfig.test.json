@@ -22,6 +22,7 @@
     "electron/main/shortcuts.ts",
     "electron/main/fileStore.ts",
     "electron/main/atomicWrite.ts",
+    "electron/main/appLog.ts",
     "electron/main/bridgeHandlers.ts"
   ]
 }

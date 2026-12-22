@@ -1,8 +1,17 @@
 import { z } from 'zod';
-import { BridgeError, isPictureFile, PICTURE_FILES, type PictureFile, type SavePictureInput } from './bridge.ts';
+import {
+  BridgeError,
+  isPictureFile,
+  PICTURE_FILES,
+  type ExportedPicture,
+  type PictureFile,
+  type SavePictureInput,
+} from './bridge.ts';
 import {
   hasPngSignature,
+  MAX_BACKUP_BYTES,
   MAX_DOCUMENT_BYTES,
+  MAX_EXPORT_PICTURES,
   MAX_PICTURE_BYTES,
   MAX_THUMBNAIL_BYTES,
   utf8ByteLength,
@@ -26,14 +35,26 @@ import {
 
 export const documentNameSchema = z.string().refine(isDocumentName, 'not a known document name');
 export const safeIdSchema = z.string().refine(isSafeId, 'not a safe id');
+export const documentVersionSchema = z.int().min(0).max(1_000_000);
 export const bytesSchema = z.instanceof(Uint8Array, { message: 'expected bytes' });
 export const picturePlaceSchema = z.enum(PICTURE_PLACES);
 export const pictureFileSchema = z.enum(PICTURE_FILES);
 export const exportFileStemSchema = z.string().refine(isExportFileStem, 'not an allowed file name');
 
+/** The range of a JavaScript date, past the epoch. */
+export const timestampSchema = z.int().min(0).max(8_640_000_000_000_000);
 export const savePictureInputSchema = z
-  .object({ id: safeIdSchema.optional(), png: bytesSchema, thumbnail: bytesSchema })
+  .object({
+    id: safeIdSchema.optional(),
+    png: bytesSchema,
+    thumbnail: bytesSchema,
+    updatedAt: timestampSchema.optional(),
+  })
   .strict();
+export const exportedPicturesSchema = z
+  .array(z.object({ png: bytesSchema, fileStem: exportFileStemSchema }).strict())
+  .min(1)
+  .max(MAX_EXPORT_PICTURES);
 
 export function pictureByteLimit(file: PictureFile): number {
   return file === 'picture' ? MAX_PICTURE_BYTES : MAX_THUMBNAIL_BYTES;
@@ -74,13 +95,20 @@ export function requireCopyId(sourceId: string, destinationId: unknown): string 
 }
 
 export function requirePicturePlace(value: unknown): PicturePlace {
-  if (!isPicturePlace(value)) throw new BridgeError('invalid-argument', 'place must be gallery or trash.');
+  if (!isPicturePlace(value)) throw new BridgeError('invalid-argument', 'place must be gallery, trash, or deleted.');
   return value;
 }
 
 export function requirePictureFile(value: unknown): PictureFile {
   if (!isPictureFile(value)) throw new BridgeError('invalid-argument', 'file must be picture or thumbnail.');
   return value;
+}
+
+/** An optional document version, as `read` and `setAside` take one. */
+export function requireDocumentVersion(value: unknown): number | undefined {
+  const parsed = documentVersionSchema.optional().safeParse(value);
+  if (!parsed.success) throw new BridgeError('invalid-argument', 'version must be a whole number.');
+  return parsed.data;
 }
 
 export function requireBoolean(value: unknown, label: string): boolean {
@@ -112,6 +140,24 @@ export function requireSavePictureInput(input: unknown): SavePictureInput {
   requireInputPng(parsed.data.png, 'picture');
   requireInputPng(parsed.data.thumbnail, 'thumbnail');
   return parsed.data;
+}
+
+/** The pictures of one export: some, not too many or too large together, each a PNG with a name. */
+export function requireExportedPictures(input: unknown): ExportedPicture[] {
+  const parsed = exportedPicturesSchema.safeParse(input);
+  if (!parsed.success) throw new BridgeError('invalid-argument', 'Invalid list of pictures to export.');
+  let total = 0;
+  for (const { png } of parsed.data) total += requireInputPng(png, 'picture').length;
+  if (total > MAX_BACKUP_BYTES) throw new BridgeError('too-large', 'The pictures are too large to export at once.');
+  return parsed.data;
+}
+
+export function requireBackupBytes(value: unknown): Uint8Array {
+  if (!(value instanceof Uint8Array)) throw new BridgeError('invalid-argument', 'A backup must be bytes.');
+  if (value.length > MAX_BACKUP_BYTES) {
+    throw new BridgeError('too-large', `A backup is at most ${MAX_BACKUP_BYTES} bytes.`);
+  }
+  return value;
 }
 
 export function assertStoredPng(bytes: unknown, file: PictureFile, id: string): Uint8Array {

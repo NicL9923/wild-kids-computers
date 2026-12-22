@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
-import { lstat, mkdir, open, readdir as readdirUnchecked, realpath, rm as rmUnchecked } from 'node:fs/promises';
+import { lstat, mkdir, open, readdir as readdirUnchecked, realpath, rm as rmUnchecked, utimes } from 'node:fs/promises';
 import path from 'node:path';
 import {
   BridgeError,
@@ -15,6 +15,8 @@ import { MAX_DOCUMENT_BYTES } from '../../src/core/platform/limits.ts';
 import {
   documentFileSegments,
   isSafeId,
+  lastGoodFileName,
+  newerFileToTakeBack,
   parseDocumentName,
   PICTURE_PLACES,
   pictureDirSegments,
@@ -22,12 +24,15 @@ import {
   setAsideFileName,
   type DocumentName,
   type PicturePlace,
+  type SetAsideTag,
 } from '../../src/core/platform/names.ts';
+import { expiredDeletions, keepsReplacedVersion } from '../../src/core/platform/retention.ts';
 import {
   assertStoredPng,
   pictureByteLimit,
   requireCopyId,
   requireDocumentText,
+  requireDocumentVersion,
   requirePictureFile,
   requirePicturePlace,
   requireSafeId,
@@ -38,14 +43,22 @@ import { errorCode, KeyedQueue, renameWithRetry, writeFileAtomic, type PathCheck
 export interface FileStoreOptions {
   now?: () => number;
   newId?: () => string;
+  /** The size cap of one profile's recently deleted pictures. A test lowers it. */
+  maxDeletedBytes?: number;
 }
 
 const PICTURE_SUFFIX = '.png';
 const THUMBNAIL_SUFFIX = '.thumb.png';
+/** Beside a recently deleted picture: when it was deleted, in milliseconds since the epoch. */
+const DELETED_SUFFIX = '.deleted';
 /** A complete new file waiting to replace the file named before this suffix. */
 const STAGED_SUFFIX = '.staged';
 /** What writeFileAtomic leaves behind when the app stops during a write. */
 const TEMPORARY_SUFFIX = '.tmp';
+
+async function sizeOf(file: string): Promise<number> {
+  return (await fileInfo(file))?.size ?? 0;
+}
 
 /**
  * Documents and pictures as files under one root directory. Every path comes from
@@ -66,6 +79,8 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
   const queue = new KeyedQueue();
   /** Profiles whose picture folder has had leftovers from an interrupted save cleared. */
   const recovered = new Set<string>();
+  /** Pictures read in full since their last save, as `<profile>/<picture>`. See keepsReplacedVersion. */
+  const opened = new Set<string>();
   /** Where the root really is, fixed at the first check so a later swap of the root shows too. */
   let realRoot: string | undefined;
 
@@ -114,6 +129,11 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
     async read(file, max, label) {
       await confirmParent(file);
       return readCappedUnchecked(file, max, label);
+    },
+    async setTime(file, ms) {
+      await confirmParent(file);
+      const date = new Date(ms);
+      await utimes(file, date, date);
     },
   };
 
@@ -178,6 +198,97 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
     return files;
   }
 
+  async function holds(profileId: string, place: PicturePlace, id: string): Promise<boolean> {
+    return (await fileInfo((await pictureFiles(profileId, place, id)).picture)) !== null;
+  }
+
+  /** Refuses an id whose picture was deleted, so no save or copy puts a second one beside it. */
+  async function refuseDeleted(profileId: string, id: string): Promise<void> {
+    if (await holds(profileId, 'trash', id)) throw new BridgeError('not-found', `Picture ${id} is in the trash.`);
+    if (await holds(profileId, 'deleted', id)) throw new BridgeError('not-found', `Picture ${id} was deleted.`);
+  }
+
+  /** The file holding when a recently deleted picture was deleted. */
+  async function deletionStamp(profileId: string, id: string): Promise<string> {
+    return unlinked(path.join(pictureDirName(profileId, 'deleted'), `${requireSafeId(id, 'id')}${DELETED_SUFFIX}`));
+  }
+
+  async function writeDeletionStamp(profileId: string, id: string): Promise<number> {
+    const at = now();
+    await io.write(await deletionStamp(profileId, id), String(at));
+    return at;
+  }
+
+  /** A stamp that is missing or unreadable counts from now, so nothing is destroyed early. */
+  async function readDeletionStamp(profileId: string, id: string): Promise<number> {
+    try {
+      const bytes = await io.read(await deletionStamp(profileId, id), 32, 'deletion date');
+      const at = Number(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length).toString('utf8'));
+      if (Number.isSafeInteger(at) && at > 0) return at;
+    } catch (error) {
+      if (errorCode(error) !== 'ENOENT' && !(error instanceof BridgeError && error.code === 'too-large')) throw error;
+    }
+    return writeDeletionStamp(profileId, id);
+  }
+
+  /**
+   * Destroys the recently deleted pictures that are past their age or over the size cap, and
+   * returns the rest. This and removeProfile are the only places a picture is destroyed.
+   */
+  async function pruneDeleted(profileId: string): Promise<PictureSummary[]> {
+    const dir = await unlinked(pictureDirName(profileId, 'deleted'));
+    const found: Array<PictureSummary & { deletedAt: number; bytes: number }> = [];
+    for (const id of pictureIdsOf(await listOrEmpty(dir))) {
+      const files = await pictureFiles(profileId, 'deleted', id);
+      const picture = await listed(files.picture, id);
+      if (picture === null) continue;
+      found.push({
+        ...picture,
+        deletedAt: await readDeletionStamp(profileId, id),
+        bytes: (await sizeOf(files.picture)) + (await sizeOf(files.thumbnail)),
+      });
+    }
+    const expired = new Set(expiredDeletions(found, now(), options.maxDeletedBytes));
+    for (const id of expired) {
+      const files = await pictureFiles(profileId, 'deleted', id);
+      await io.remove(files.thumbnail);
+      await io.remove(files.picture);
+      await io.remove(await deletionStamp(profileId, id));
+    }
+    return found
+      .filter((picture) => !expired.has(picture.id))
+      .map(({ id, updatedAt, deletedAt }) => ({ id, updatedAt, deletedAt }));
+  }
+
+  /**
+   * Before a save overwrites a gallery picture, puts a copy of the old one in recently deleted
+   * when keepsReplacedVersion says so. A failure here never blocks the save, because the
+   * child's newest work matters most.
+   */
+  async function keepReplacedVersion(profileId: string, id: string, png: Uint8Array): Promise<void> {
+    try {
+      const files = await pictureFiles(profileId, 'gallery', id);
+      const info = await fileInfo(files.picture);
+      if (info === null) return;
+      const before = await io.read(files.picture, pictureByteLimit('picture'), 'saved picture');
+      if (!keepsReplacedVersion({ opened: opened.has(`${profileId}/${id}`), before, after: png })) return;
+      const versionId = newId();
+      const target = await pictureFiles(profileId, 'deleted', versionId);
+      await writeDeletionStamp(profileId, versionId);
+      try {
+        const thumbnail = await io.read(files.thumbnail, pictureByteLimit('thumbnail'), 'saved thumbnail');
+        await io.write(target.thumbnail, thumbnail);
+      } catch (error) {
+        if (errorCode(error) !== 'ENOENT') throw error;
+      }
+      await io.write(target.picture, before);
+      await io.setTime(target.picture, info.mtimeMs);
+      await pruneDeleted(profileId);
+    } catch (error) {
+      console.error('The replaced version of a picture could not be kept.', errorCode(error));
+    }
+  }
+
   async function move(profileId: string, id: string, from: PicturePlace, to: PicturePlace): Promise<string> {
     const source = await requirePicture(profileId, from, id);
     const target = await pictureFiles(profileId, to, id);
@@ -218,80 +329,63 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
   }
 
   /**
-   * Clears what an interrupted save or copy left in a profile's gallery folder: a staged
+   * Clears what an interrupted save, copy, or move left in a profile's picture folders: a staged
    * thumbnail whose picture already committed is renamed into place, staged files of a save that
-   * never reached its commit are removed, and so are temporary files. Also inspects both gallery
-   * and trash to reunite misplaced thumbnails with their picture and remove orphaned thumbnails.
-   * Runs inside the gallery queue, so no save or move of this process is in flight.
+   * never reached its commit are removed, and so are temporary files. A thumbnail or deletion date
+   * without its picture moves to the folder that has the picture, or is removed. Also destroys the
+   * deleted pictures whose time is up. Runs inside the gallery queue, so no save or move of this
+   * process is in flight.
    */
   async function recoverPictures(profileId: string): Promise<void> {
     if (recovered.has(profileId)) return;
-    const galleryDir = await unlinked(pictureDirName(profileId, 'gallery'));
-    const trashDir = await unlinked(pictureDirName(profileId, 'trash'));
-    const galleryNames = await listOrEmpty(galleryDir);
-    const trashNames = await listOrEmpty(trashDir);
-
-    const galleryPresent = new Set(galleryNames);
-    for (const name of galleryNames) {
-      if (name.endsWith(TEMPORARY_SUFFIX)) {
-        await io.remove(path.join(galleryDir, name));
-        galleryPresent.delete(name);
+    const folders: PictureFolder[] = [];
+    for (const place of PICTURE_PLACES) {
+      const dir = await unlinked(pictureDirName(profileId, place));
+      const names = new Set(await listOrEmpty(dir));
+      for (const name of names) {
+        if (!name.endsWith(TEMPORARY_SUFFIX)) continue;
+        await io.remove(path.join(dir, name));
+        names.delete(name);
+      }
+      folders.push({ place, dir, names, changed: false });
+    }
+    const gallery = folders[0];
+    if (gallery !== undefined) await finishStagedSaves(gallery);
+    await reconcileThumbnails(io, unlinked, folders);
+    for (const folder of folders) {
+      if (folder.changed) await syncDirectory(folder.dir);
+    }
+    const deleted = folders.find((folder) => folder.place === 'deleted');
+    if (deleted !== undefined) {
+      const pictureIds = pictureIdsOf(deleted.names);
+      for (const name of deleted.names) {
+        if (name.endsWith(DELETED_SUFFIX) && !pictureIds.has(name.slice(0, -DELETED_SUFFIX.length))) {
+          await io.remove(await unlinked(path.join(deleted.dir, name)));
+        }
       }
     }
-    for (const name of galleryNames) {
+    await pruneDeleted(profileId);
+    recovered.add(profileId);
+  }
+
+  async function finishStagedSaves({ dir, names }: PictureFolder): Promise<void> {
+    for (const name of names) {
       if (!name.endsWith(PICTURE_SUFFIX + STAGED_SUFFIX) || name.endsWith(THUMBNAIL_SUFFIX + STAGED_SUFFIX)) continue;
       const id = name.slice(0, -(PICTURE_SUFFIX + STAGED_SUFFIX).length);
       const stagedThumb = `${id}${THUMBNAIL_SUFFIX}${STAGED_SUFFIX}`;
-      await discardStaged(io, {
-        picture: path.join(galleryDir, name),
-        thumbnail: path.join(galleryDir, stagedThumb),
-      });
-      galleryPresent.delete(name);
-      galleryPresent.delete(stagedThumb);
+      await discardStaged(io, { picture: path.join(dir, name), thumbnail: path.join(dir, stagedThumb) });
+      names.delete(name);
+      names.delete(stagedThumb);
     }
-    for (const name of galleryPresent) {
+    for (const name of names) {
       if (!name.endsWith(THUMBNAIL_SUFFIX + STAGED_SUFFIX)) continue;
-      const file = path.join(galleryDir, name);
+      const file = path.join(dir, name);
       const finalName = name.slice(0, -STAGED_SUFFIX.length);
       await unlinked(file);
-      await io.rename(file, path.join(galleryDir, finalName));
-      galleryPresent.delete(name);
-      galleryPresent.add(finalName);
+      await io.rename(file, path.join(dir, finalName));
+      names.delete(name);
+      names.add(finalName);
     }
-
-    const trashPresent = new Set(trashNames);
-    for (const name of trashNames) {
-      if (name.endsWith(TEMPORARY_SUFFIX)) {
-        await io.remove(path.join(trashDir, name));
-        trashPresent.delete(name);
-      }
-    }
-
-    const galleryPictures = pictureIdsOf(galleryPresent);
-    const trashPictures = pictureIdsOf(trashPresent);
-    const fromGallery = await reconcileThumbnails(
-      io,
-      unlinked,
-      galleryDir,
-      galleryPresent,
-      galleryPictures,
-      trashDir,
-      trashPresent,
-      trashPictures,
-    );
-    const fromTrash = await reconcileThumbnails(
-      io,
-      unlinked,
-      trashDir,
-      trashPresent,
-      trashPictures,
-      galleryDir,
-      galleryPresent,
-      galleryPictures,
-    );
-    if (fromGallery.removed || fromGallery.moved || fromTrash.moved) await syncDirectory(galleryDir);
-    if (fromTrash.removed || fromTrash.moved || fromGallery.moved) await syncDirectory(trashDir);
-    recovered.add(profileId);
   }
 
   /** Runs a picture operation in the profile's queue, after recovery, and recovers again after a failure. */
@@ -307,44 +401,86 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
     });
   }
 
+  /** A document file's text, or null when it does not exist. */
+  async function readText(file: string, label: string): Promise<string | null> {
+    await unlinked(file);
+    const info = await fileInfo(file);
+    if (info === null) return null;
+    if (info.size > MAX_DOCUMENT_BYTES) {
+      throw new BridgeError('too-large', `The ${label} is over ${MAX_DOCUMENT_BYTES} bytes.`);
+    }
+    // The file can grow between the size check and the read, so the read is capped as well.
+    const bytes = await io.read(file, MAX_DOCUMENT_BYTES, label);
+    return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length).toString('utf8');
+  }
+
+  /** Moves a document file to a set-aside name beside it that is not taken yet. */
+  async function moveAside(file: string, tag: SetAsideTag): Promise<boolean> {
+    if ((await fileInfo(await unlinked(file))) === null) return false;
+    const stamp = now();
+    const beside = (attempt: number) =>
+      path.join(path.dirname(file), setAsideFileName(path.basename(file), stamp, attempt, tag));
+    let attempt = 0;
+    while ((await fileInfo(beside(attempt))) !== null) attempt += 1;
+    await io.rename(file, beside(attempt));
+    return true;
+  }
+
+  /** Puts back a set-aside newer file this version can now read, keeping what it replaces. */
+  async function takeBackNewer(file: string, upTo: number): Promise<void> {
+    const dir = await unlinked(path.dirname(file));
+    if ((await fileInfo(dir)) === null) return;
+    const newer = newerFileToTakeBack(path.basename(file), await io.list(dir), upTo);
+    if (newer === null) return;
+    const source = await unlinked(path.join(dir, newer));
+    await moveAside(file, 'replaced');
+    await io.rename(source, file);
+  }
+
   const documents: DocumentStore = {
-    async read(name) {
+    async read(name, upTo) {
       const file = documentPath(name);
+      const version = requireDocumentVersion(upTo);
       // In the file's queue, so a read never passes a write called before it, even one the
       // renderer stopped waiting for.
       return queue.run(file, async () => {
-        await unlinked(file);
-        const info = await fileInfo(file);
-        if (info === null) return null;
-        if (info.size > MAX_DOCUMENT_BYTES) {
-          throw new BridgeError('too-large', `The saved ${name} document is over ${MAX_DOCUMENT_BYTES} bytes.`);
-        }
-        // The file can grow between the size check and the read, so the read is capped as well.
-        const bytes = await io.read(file, MAX_DOCUMENT_BYTES, `saved ${name} document`);
-        return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length).toString('utf8');
+        if (version !== undefined) await takeBackNewer(file, version);
+        return readText(file, `saved ${name} document`);
       });
     },
 
     async write(name, text) {
       const file = documentPath(name);
       const checked = requireDocumentText(name, text);
-      await queue.run(file, async () => io.write(await unlinked(file), checked));
+      await queue.run(file, async () => {
+        await io.write(await unlinked(file), checked);
+        try {
+          await io.write(await unlinked(lastGoodFileName(file)), checked);
+        } catch (error) {
+          // The document itself is saved. Only the spare is missing.
+          console.error(`Could not keep a copy of ${name}.`, errorCode(error));
+        }
+      });
     },
 
-    async setAside(name) {
+    async readBackup(name) {
       const file = documentPath(name);
-      return queue.run(file, async () => {
-        if ((await fileInfo(await unlinked(file))) === null) return false;
-        const stamp = now();
-        let attempt = 0;
-        let target = path.join(path.dirname(file), setAsideFileName(path.basename(file), stamp));
-        while ((await fileInfo(target)) !== null) {
-          attempt += 1;
-          target = path.join(path.dirname(file), setAsideFileName(path.basename(file), stamp, attempt));
-        }
-        await io.rename(file, target);
-        return true;
-      });
+      return queue.run(file, async () => readText(lastGoodFileName(file), `copy of ${name}`));
+    },
+
+    async setAside(name, newerVersion) {
+      const file = documentPath(name);
+      const version = requireDocumentVersion(newerVersion);
+      return queue.run(file, async () => moveAside(file, version === undefined ? 'corrupt' : `newer-v${version}`));
+    },
+
+    async activities(profileId) {
+      const dir = inside([...profileDirSegments(requireSafeId(profileId, 'profileId')), 'activity']);
+      if ((await fileInfo(await unlinked(dir))) === null) return [];
+      return (await io.list(dir))
+        .filter((name) => name.endsWith('.json') && isSafeId(name.slice(0, -'.json'.length)))
+        .map((name) => name.slice(0, -'.json'.length))
+        .toSorted();
     },
 
     async removeProfile(profileId) {
@@ -353,6 +489,9 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
       await queue.runBarrier(dir, async () => {
         await io.remove(await unlinked(dir), { recursive: true });
         recovered.delete(pid);
+        for (const key of opened) {
+          if (key.startsWith(`${pid}/`)) opened.delete(key);
+        }
       });
     },
   };
@@ -365,11 +504,14 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
         const id = checked.id ?? newId();
         // A save under a known id creates or overwrites that picture, so a retry after an answer
         // that came too late replaces the first save instead of adding a second picture.
-        if (checked.id !== undefined && (await fileInfo((await pictureFiles(pid, 'trash', id)).picture)) !== null) {
-          throw new BridgeError('not-found', `Picture ${id} is in the trash.`);
+        if (checked.id !== undefined) {
+          await refuseDeleted(pid, id);
+          await keepReplacedVersion(pid, id, checked.png);
         }
         const files = await pictureFiles(pid, 'gallery', id);
         await commitPair(io, files, checked.png, checked.thumbnail);
+        opened.delete(`${pid}/${id}`);
+        if (checked.updatedAt !== undefined) await io.setTime(files.picture, checked.updatedAt);
         return summary(files.picture, id);
       });
     },
@@ -378,6 +520,7 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
       const pid = requireSafeId(profileId, 'profileId');
       const where = requirePicturePlace(place);
       return inPictureQueue(pid, async () => {
+        if (where === 'deleted') return (await pruneDeleted(pid)).toSorted(comparePictureSummaries);
         const dir = await unlinked(pictureDirName(pid, where));
         let names: string[];
         try {
@@ -395,6 +538,18 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
       });
     },
 
+    async profiles() {
+      const dir = inside(['profile']);
+      if ((await fileInfo(await unlinked(dir))) === null) return [];
+      const found: string[] = [];
+      for (const id of await io.list(dir)) {
+        // A link or a stray file is not a profile's folder, so it is left alone.
+        if (!isSafeId(id) || (await fileInfo(path.join(dir, id)))?.isDirectory() !== true) continue;
+        if ((await fileInfo(path.join(dir, id, 'pictures')))?.isDirectory() === true) found.push(id);
+      }
+      return found.toSorted();
+    },
+
     async read(profileId, id, file) {
       const pid = requireSafeId(profileId, 'profileId');
       const picId = requireSafeId(id, 'id');
@@ -409,7 +564,9 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
             if (errorCode(error) === 'ENOENT') continue;
             throw error;
           }
-          return assertStoredPng(bytes, kind, picId);
+          const checked = assertStoredPng(bytes, kind, picId);
+          if (place === 'gallery' && kind === 'picture') opened.add(`${pid}/${picId}`);
+          return checked;
         }
         throw new BridgeError('not-found', `No ${kind} for picture ${picId}.`);
       });
@@ -423,9 +580,7 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
         const target = await pictureFiles(pid, 'gallery', copyId);
         const existing = await listed(target.picture, copyId);
         if (existing !== null) return existing;
-        if ((await fileInfo((await pictureFiles(pid, 'trash', copyId)).picture)) !== null) {
-          throw new BridgeError('not-found', `Picture ${copyId} is in the trash.`);
-        }
+        await refuseDeleted(pid, copyId);
         const source = await requirePicture(pid, 'gallery', picId);
         const png = assertStoredPng(
           await io.read(source.picture, pictureByteLimit('picture'), 'saved picture'),
@@ -451,7 +606,9 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
 
     async restore(profileId, id) {
       return inPictureQueue(profileId, async () => {
-        const file = await move(profileId, id, 'trash', 'gallery');
+        const from = (await holds(profileId, 'trash', id)) ? 'trash' : 'deleted';
+        const file = await move(profileId, id, from, 'gallery');
+        if (from === 'deleted') await io.remove(await deletionStamp(profileId, id));
         return summary(file, id);
       });
     },
@@ -459,9 +616,13 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
     async purge(profileId, id, deletionId) {
       if (deletionId !== undefined) requireSafeId(deletionId, 'deletionId');
       await inPictureQueue(profileId, async () => {
-        const files = await requirePicture(profileId, 'trash', id);
-        await io.remove(files.thumbnail);
-        await io.remove(files.picture);
+        await requirePicture(profileId, 'trash', id);
+        // Dated before the move, so a picture is never in the folder without its date.
+        const stamp = await deletionStamp(profileId, id);
+        await mkdir(path.dirname(stamp), { recursive: true });
+        await writeDeletionStamp(profileId, id);
+        await move(profileId, id, 'trash', 'deleted');
+        await pruneDeleted(profileId);
       });
     },
   };
@@ -477,6 +638,16 @@ interface CheckedIo {
   remove(file: string, options?: { recursive?: boolean }): Promise<void>;
   list(dir: string): Promise<string[]>;
   read(file: string, max: number, label: string): Promise<Uint8Array>;
+  /** Sets a file's saved time, which listings show. */
+  setTime(file: string, ms: number): Promise<void>;
+}
+
+/** One of a profile's picture folders, and the names in it, during recovery. */
+interface PictureFolder {
+  readonly place: PicturePlace;
+  readonly dir: string;
+  readonly names: Set<string>;
+  changed: boolean;
 }
 
 /**
@@ -533,40 +704,36 @@ function pictureIdsOf(names: Iterable<string>): Set<string> {
 }
 
 /**
- * Reconciles thumbnails in `dir` that have no matching picture in `dir`: moves any whose picture
- * lives in `oppositeDir` (unless `oppositeDir` already has its own thumbnail) and removes orphans.
+ * Reconciles thumbnails that have no picture beside them: moves one whose picture lives in another
+ * folder, unless that folder already has its own thumbnail, and removes orphans.
  */
 async function reconcileThumbnails(
   io: CheckedIo,
   unlinked: (target: string) => Promise<string>,
-  dir: string,
-  present: Set<string>,
-  ownPictures: Set<string>,
-  oppositeDir: string,
-  oppositePresent: Set<string>,
-  oppositePictures: Set<string>,
-): Promise<{ moved: boolean; removed: boolean }> {
-  let moved = false;
-  let removed = false;
-  for (const name of present) {
-    if (!name.endsWith(THUMBNAIL_SUFFIX)) continue;
-    const id = name.slice(0, -THUMBNAIL_SUFFIX.length);
-    if (!isSafeId(id) || ownPictures.has(id)) continue;
-    const file = path.join(dir, name);
-    await unlinked(file);
-    if (oppositePictures.has(id) && !oppositePresent.has(name)) {
-      const target = path.join(oppositeDir, name);
-      await unlinked(target);
-      await io.rename(file, target);
-      oppositePresent.add(name);
-      moved = true;
-    } else {
-      await io.remove(file);
-      removed = true;
+  folders: readonly PictureFolder[],
+): Promise<void> {
+  const pictures = new Map(folders.map((folder) => [folder, pictureIdsOf(folder.names)]));
+  for (const folder of folders) {
+    for (const name of folder.names) {
+      if (!name.endsWith(THUMBNAIL_SUFFIX)) continue;
+      const id = name.slice(0, -THUMBNAIL_SUFFIX.length);
+      if (!isSafeId(id) || pictures.get(folder)?.has(id) === true) continue;
+      const file = path.join(folder.dir, name);
+      await unlinked(file);
+      const owner = folders.find((other) => pictures.get(other)?.has(id) === true && !other.names.has(name));
+      if (owner === undefined) {
+        await io.remove(file);
+      } else {
+        const target = path.join(owner.dir, name);
+        await unlinked(target);
+        await io.rename(file, target);
+        owner.names.add(name);
+        owner.changed = true;
+      }
+      folder.names.delete(name);
+      folder.changed = true;
     }
-    present.delete(name);
   }
-  return { moved, removed };
 }
 
 /** Filesystems such as FUSE, exFAT, or SMB may not support fsync on a directory handle. */

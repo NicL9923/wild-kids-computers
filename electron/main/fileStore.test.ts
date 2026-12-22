@@ -57,7 +57,7 @@ describe('documents', () => {
   it('leaves no temporary file behind', async () => {
     const { documents } = store();
     await documents.write('app', '{}');
-    expect(await readdir(root)).toEqual(['app.json']);
+    expect((await readdir(root)).toSorted()).toEqual(['app.json', 'app.json.last-good']);
   });
 
   it('keeps two writes to one document in call order', async () => {
@@ -114,6 +114,7 @@ describe('documents', () => {
     expect((await readdir(dir)).toSorted()).toEqual([
       'progress.json.corrupt-20261113T201500000Z',
       'progress.json.corrupt-20261113T201500000Z-1',
+      'progress.json.last-good',
     ]);
     expect(await readFile(path.join(dir, 'progress.json.corrupt-20261113T201500000Z'), 'utf8')).toBe('bad one');
   });
@@ -255,8 +256,8 @@ describe('pictures', () => {
     expect(await rejection(pictures.purge('p1', 'pic-a'))).toMatchObject({ code: 'not-found' });
     await pictures.trash('p1', 'pic-a');
     await pictures.purge('p1', 'pic-a');
-    expect(await rejection(pictures.read('p1', 'pic-a', 'picture'))).toMatchObject({ code: 'not-found' });
     expect(await readdir(path.join(root, 'profile', 'p1', 'pictures', 'trash'))).toEqual([]);
+    expect((await pictures.list('p1', 'deleted')).map((p) => p.id)).toEqual(['pic-a']);
   });
 
   it.each([

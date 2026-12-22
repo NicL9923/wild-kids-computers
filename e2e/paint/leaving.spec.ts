@@ -127,11 +127,20 @@ test('opening a coloring page keeps the picture painted before it', async () => 
   await expectNewestHasLine(500);
 });
 
-test('going back in history keeps an open stroke', async () => {
+// The desktop keeps no history, so a mouse back button or browser key cannot leave a picture. A
+// browser or tablet can go back, and e2e/browser/leaving.spec.ts covers saving there.
+test('going back in history does nothing, and the open stroke stays', async () => {
   const page = await start();
   await paintLine(page, 500, { lift: false });
+  await expect
+    .poll(() =>
+      launched.app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()[0]?.webContents.navigationHistory.canGoBack(),
+      ),
+    )
+    .toBe(false);
   await page.evaluate(() => window.history.back());
-  await expect(page.locator('.wk-paint-screen')).toHaveCount(0);
+  await expect(page.locator('.wk-paint-frame')).toHaveAttribute('data-pen', 'down');
   expect(await relaunchAndCount()).toBe(1);
   await expectNewestHasLine(500);
 });

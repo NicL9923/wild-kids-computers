@@ -3,7 +3,7 @@ import { smokeProblems, type SmokeObservation } from './smokeLaunch.ts';
 
 const RUNNING: SmokeObservation = {
   exitCode: null,
-  output: '[123:ERROR:dbus/bus.cc:406] Failed to connect to the bus\n',
+  output: '[123:ERROR:dbus/bus.cc:406] Failed to connect to the bus\nThe first screen painted.\n',
   processes: ['/opt/app/wild-kids-computers', '/opt/app/wild-kids-computers --type=renderer --lang=en-US'],
   rendererSeccomp: [2],
 };
@@ -24,6 +24,18 @@ describe('smokeProblems', () => {
       'the main process threw',
       { output: 'A JavaScript error occurred in the main process\nUncaught Exception:\n' },
       'main process',
+    ],
+    ['no screen ever painted', { output: '' }, 'no first screen'],
+    ['the page failed to load', { output: `${RUNNING.output}The page failed to load: -6.\n` }, 'failed to load'],
+    [
+      'Electron could not load the URL',
+      { output: `${RUNNING.output}electron: Failed to load URL: app://bundle/index.html\n` },
+      'Failed to load URL',
+    ],
+    [
+      'the page threw and nothing caught it',
+      { output: `${RUNNING.output}The page had an uncaught error: Uncaught TypeError: x is null\n` },
+      'uncaught error',
     ],
     ['no renderer started', { processes: ['/opt/app/wild-kids-computers'] }, 'no renderer process'],
     [

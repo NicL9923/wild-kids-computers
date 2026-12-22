@@ -1,17 +1,19 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { FIRST_SCREEN_LINE, PAGE_ERROR_LINE } from '../../src/core/platform/firstScreen.ts';
 
 /**
- * Starts a packaged build the way a person would, with no test hook, and fails when it dies or
- * logs a fatal error before the wait is over. CI runs it on every system after `npm run dist`.
+ * Starts a packaged build the way a person would, with no test hook, and fails when it dies,
+ * logs a fatal error, or shows no first screen before the wait is over. CI runs it on every system after `npm run dist`.
  *
  *   node tools/packaging/smokeLaunch.ts <executable> [seconds]
  *
  * It proves the program starts, opens its app archive under the packaged fuses, runs the main
  * process without a fatal error, and starts at least one renderer with the sandbox on. On Linux
  * the sandbox check reads each renderer's seccomp mode; on macOS and Windows it checks that no
- * process was started with a switch that turns the sandbox off. It does not look at the window.
+ * process was started with a switch that turns the sandbox off. The app itself reports the first
+ * screen; nothing here looks at the window.
  */
 
 /** Output that means the app is broken even while its process stays alive. */
@@ -22,6 +24,11 @@ const FATAL_PATTERNS = [
   /App threw an error during load/,
   /Uncaught Exception/,
   /Segmentation fault/,
+  /Failed to load URL/,
+  /The page failed to load/,
+  /The page process is gone/,
+  /Unable to load preload script/,
+  new RegExp(PAGE_ERROR_LINE),
 ];
 
 const SANDBOX_OFF = /--no-sandbox|--disable-seccomp-filter-sandbox|--disable-gpu-sandbox|--in-process-gpu/;
@@ -43,6 +50,7 @@ export function smokeProblems(observation: SmokeObservation): string[] {
     const line = observation.output.split('\n').find((text) => pattern.test(text));
     if (line !== undefined) problems.push(`the app logged a fatal error: ${line.trim()}`);
   }
+  if (!observation.output.includes(FIRST_SCREEN_LINE)) problems.push('no first screen rendered during the wait');
   if (observation.exitCode === null) {
     const renderers = observation.processes.filter((command) => command.includes('--type=renderer'));
     if (renderers.length === 0) problems.push('no renderer process started');

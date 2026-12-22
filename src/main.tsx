@@ -1,5 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { reportFirstScreen } from './app/firstScreen.ts';
 import { installInputGuards } from './app/inputGuards.ts';
 import { App } from './app/App.tsx';
 import { quitWork } from './app/kiosk/quitWork.ts';
@@ -45,6 +46,7 @@ const session = createSessionStore({ bridge, audio, clock });
 void session.start();
 startPlatform(window, deviceTraitsStore(), session, quitWork);
 
+reportFirstScreen(container);
 createRoot(container).render(
   <StrictMode>
     <App session={session} audio={audio} createRouter={() => createAppRouter()} />

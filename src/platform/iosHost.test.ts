@@ -34,13 +34,13 @@ describe('the iOS host', () => {
     });
     expect(await host.savePictures([{ name: 'One.png', bytes }])).toBe('saved');
     expect(await host.printPicture(bytes)).toBe('printed');
-    expect(await host.saveBackup('Family.wkbackup', bytes)).toBe('saved');
+    expect(await host.saveBackup('Family.zip', bytes)).toBe('saved');
     expect(await host.openBackup()).toEqual(bytes);
     expect(await host.takePinReset()).toBe(true);
     expect(postMessage.mock.calls.map(([message]) => message)).toEqual([
       { type: 'savePictures', pictures: [{ name: 'One.png', data: base64 }] },
       { type: 'printPicture', data: base64 },
-      { type: 'saveBackup', name: 'Family.wkbackup', data: base64 },
+      { type: 'saveBackup', name: 'Family.zip', data: base64 },
       { type: 'openBackup' },
       { type: 'takePinReset' },
     ]);

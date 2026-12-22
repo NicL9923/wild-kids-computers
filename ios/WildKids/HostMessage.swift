@@ -39,7 +39,7 @@ enum HostMessage: Equatable, Sendable {
     /// The most one message carries, for a backup or for all the pictures of one share.
     static let maxTransferBytes = 256 * 1024 * 1024
     static let pictureExtension = "png"
-    static let backupExtension = "wkbackup"
+    static let backupExtension = "zip"
 
     private static let pngSignature = Data([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 

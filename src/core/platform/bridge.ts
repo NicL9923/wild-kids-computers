@@ -15,6 +15,9 @@ export interface PlatformBridge {
   pictures: PictureStore;
   window: WindowControl;
   output: PictureOutput;
+  backup: BackupFiles;
+  /** The local support log, for an adult to copy. It holds no names and no pictures. */
+  support: { details(): Promise<string> };
 }
 
 export type OsFamily = 'mac' | 'windows' | 'linux';
@@ -29,15 +32,26 @@ interface PlatformInfo extends DeviceTraits {
 }
 
 export interface DocumentStore {
-  /** The document's text, or null when it was never written. */
-  read(name: DocumentName): Promise<string | null>;
-  /** Replaces the document atomically. Rejects with `too-large` past MAX_DOCUMENT_BYTES. */
-  write(name: DocumentName, text: string): Promise<void>;
   /**
-   * Moves the document out of the way under a `.corrupt-<timestamp>` name so the next read
-   * returns null. Returns false when there was no document to move.
+   * The document's text, or null when there is none. `upTo` is the newest version the caller
+   * reads: a file set aside as newer that is no newer than this goes back in place first.
    */
-  setAside(name: DocumentName): Promise<boolean>;
+  read(name: DocumentName, upTo?: number): Promise<string | null>;
+  /**
+   * Replaces the document atomically, and keeps a copy of it as the last good one. Rejects with
+   * `too-large` past MAX_DOCUMENT_BYTES.
+   */
+  write(name: DocumentName, text: string): Promise<void>;
+  /** The copy the last write kept, or null when there is none. */
+  readBackup(name: DocumentName): Promise<string | null>;
+  /**
+   * Moves the document out of the way under a `.corrupt-<timestamp>` name, or a
+   * `.newer-v<version>-<timestamp>` name when `newerVersion` says a newer app wrote it, so the next
+   * read returns null. Returns false when there was no document to move. The last good copy stays.
+   */
+  setAside(name: DocumentName, newerVersion?: number): Promise<boolean>;
+  /** The ids of the activities that have a saved document for a profile. */
+  activities(profileId: string): Promise<string[]>;
   /** Deletes every document and picture of a profile. Missing data is not an error. */
   removeProfile(profileId: string): Promise<void>;
 }
@@ -48,22 +62,31 @@ export interface PictureSummary {
   deletionId?: string;
   /** Milliseconds since the epoch of the last save. */
   updatedAt: number;
+  /** When it left the trash or was replaced. Only recently deleted pictures have it. */
+  deletedAt?: number;
 }
 
-/** Canonical gallery/trash listing order: newest first, breaking ties by id ascending. */
+/**
+ * Canonical listing order: newest first, breaking ties by id ascending. Recently deleted pictures
+ * go by when they were deleted, the others by when they were saved.
+ */
 export function comparePictureSummaries(a: PictureSummary, b: PictureSummary): number {
-  return b.updatedAt - a.updatedAt || a.id.localeCompare(b.id);
+  return (b.deletedAt ?? b.updatedAt) - (a.deletedAt ?? a.updatedAt) || a.id.localeCompare(b.id);
 }
 
 export interface SavePictureInput {
   /**
    * Saves under this id: overwrites the gallery picture with it, or creates it. A retry of a save
    * whose answer never came is then the same save. Refused with `not-found` while a picture with
-   * this id is in the trash. Omit it to create a new picture under an id the bridge picks.
+   * this id is in the trash or recently deleted. Omit it to create a new picture under an id the
+   * bridge picks. When keepsReplacedVersion says so, the overwritten version moves to recently
+   * deleted under a new id.
    */
   id?: string;
   png: Uint8Array;
   thumbnail: Uint8Array;
+  /** The date to keep, when restoring a picture. Omit it to date the picture now. */
+  updatedAt?: number;
 }
 
 export const PICTURE_FILES = ['picture', 'thumbnail'] as const;
@@ -75,21 +98,27 @@ export function isPictureFile(value: unknown): value is PictureFile {
 
 export interface PictureStore {
   save(profileId: string, input: SavePictureInput): Promise<PictureSummary>;
-  /** Pictures in the gallery or in the trash, newest first. An unknown profile has none. */
+  /** The pictures in one place, newest first. An unknown profile has none. */
   list(profileId: string, place: PicturePlace): Promise<PictureSummary[]>;
-  /** Reads a picture from the gallery or the trash. */
+  /** The ids of the profiles that have pictures stored, listed in the profile list or not. */
+  profiles(): Promise<string[]>;
+  /** Reads a picture from any place. */
   read(profileId: string, id: string, file: PictureFile): Promise<Uint8Array>;
   /**
    * Copies a gallery picture. Pick a fresh destination per intent and reuse it on retries.
    * An existing destination returns its current summary without overwriting any edits.
-   * A trashed destination stays trashed and fails with not-found. Omit to allocate a new id.
+   * A trashed or deleted destination stays so and fails with not-found. Omit to allocate a new id.
    */
   copy(profileId: string, id: string, destinationId?: string): Promise<PictureSummary>;
   /** Moves a gallery picture to the trash. Restore undoes it. */
   trash(profileId: string, id: string, deletionId?: string): Promise<void>;
-  /** Moves a trashed picture back to the gallery. */
+  /** Moves a trashed or recently deleted picture back to the gallery, with its date. */
   restore(profileId: string, id: string): Promise<PictureSummary>;
-  /** A browser Undo timer may purge only the deletion it offered, including legacy untagged trash. */
+  /**
+   * Moves a trashed picture to recently deleted, where it stays for 30 days, size permitting. No
+   * call here destroys a picture. A browser Undo timer may purge only the deletion it offered,
+   * including legacy untagged trash.
+   */
   purge(profileId: string, id: string, deletionId?: string): Promise<void>;
 }
 
@@ -145,10 +174,33 @@ interface WindowControl {
 export type ExportResult = 'saved' | 'cancelled';
 export type PrintResult = 'printed' | 'cancelled';
 
+export interface ExportedPicture {
+  readonly png: Uint8Array;
+  readonly fileStem: string;
+}
+
 interface PictureOutput {
   /** Saves a PNG where the adult chooses. `fileStem` must pass isExportFileStem. */
   exportPicture(png: Uint8Array, fileStem: string): Promise<ExportResult>;
+  /**
+   * Saves many pictures with one question, never one per picture. The desktop app asks for a
+   * folder and writes a file for each, adding a number to a taken name instead of replacing it.
+   * A browser downloads one ZIP.
+   */
+  exportPictures(pictures: readonly ExportedPicture[]): Promise<ExportResult>;
   printPicture(png: Uint8Array): Promise<PrintResult>;
+}
+
+/** The one file that holds a whole family's backup. src/core/storage/backup.ts makes and reads it. */
+interface BackupFiles {
+  /** Saves a backup where the adult chooses. `fileStem` must pass isExportFileStem. */
+  save(bytes: Uint8Array, fileStem: string): Promise<ExportResult>;
+  /**
+   * The bytes of a file the adult chooses, or null when they cancel. Rejects with `too-large` past
+   * MAX_BACKUP_BYTES. A browser opens its chooser only straight from a click, so call it there
+   * before awaiting anything else.
+   */
+  open(): Promise<Uint8Array | null>;
 }
 
 export type BridgeErrorCode =

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
+import { BridgeError } from '../core/platform/bridge.ts';
 import { MAX_PICTURE_BYTES } from '../core/platform/limits.ts';
 import { createIosBridge } from './iosBridge.ts';
 import type { IosHost } from './iosHost.ts';
@@ -90,10 +91,19 @@ describe('the iOS bridge', () => {
     expect(host.savePictures).not.toHaveBeenCalled();
   });
 
+  it('notes a failure of the native host in the support log, without its message', async () => {
+    const { bridge, host } = setup();
+    host.savePictures.mockRejectedValue(new BridgeError('io', 'Ada and her secret picture'));
+    await expect(bridge.output.exportPicture(png(1), 'Ada')).rejects.toMatchObject({ code: 'io' });
+    const details = await bridge.support.details();
+    expect(details).toContain('output.exportPicture');
+    expect(details).not.toContain('Ada');
+  });
+
   it('saves and opens a backup through the document picker', async () => {
     const { bridge, host } = setup();
     expect(await bridge.backup.save(png(4), 'Wild Kids backup')).toBe('cancelled');
-    expect(host.saveBackup).toHaveBeenCalledWith('Wild Kids backup.wkbackup', png(4));
+    expect(host.saveBackup).toHaveBeenCalledWith('Wild Kids backup.zip', png(4));
     expect(await bridge.backup.open()).toEqual(png(9));
     await expect(bridge.backup.save(png(4), 'a/b')).rejects.toMatchObject({ code: 'invalid-argument' });
   });

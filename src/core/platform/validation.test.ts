@@ -103,9 +103,10 @@ describe('requireSafeId, requirePicturePlace, requirePictureFile, requireBoolean
 
     expect(requirePicturePlace('gallery')).toBe('gallery');
     expect(requirePicturePlace('trash')).toBe('trash');
+    expect(requirePicturePlace('deleted')).toBe('deleted');
     expect(caughtBridgeError(() => requirePicturePlace('recycle'))).toEqual({
       code: 'invalid-argument',
-      message: 'place must be gallery or trash.',
+      message: 'place must be gallery, trash, or deleted.',
     });
 
     expect(requirePictureFile('picture')).toBe('picture');

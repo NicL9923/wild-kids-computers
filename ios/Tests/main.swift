@@ -115,8 +115,8 @@ accepts(
 )
 accepts(["type": "printPicture", "data": encoded], .printPicture(png))
 accepts(
-    ["type": "saveBackup", "name": "Family.wkbackup", "data": "AAE="],
-    .saveBackup(HostFile(name: "Family.wkbackup", bytes: Data([0, 1])))
+    ["type": "saveBackup", "name": "Family.zip", "data": "AAE="],
+    .saveBackup(HostFile(name: "Family.zip", bytes: Data([0, 1])))
 )
 accepts(["type": "openBackup"], .openBackup)
 accepts(["type": "takePinReset"], .takePinReset)
@@ -130,7 +130,7 @@ refuses(["type": "savePictures", "pictures": sameName] as [String: Any], .invali
 refuses(["type": "printPicture", "data": "AAE="], .invalidArgument)
 refuses(["type": "printPicture", "data": "not base64!"], .invalidArgument)
 refuses(["type": "printPicture", "data": String(repeating: "A", count: HostMessage.maxPictureBytes * 2)], .tooLarge)
-for name in ["../a.png", "a/b.png", ".png", " a.png", "a.png\n", "a.sh", "a.wkbackup", "a.png.sh", ""] {
+for name in ["../a.png", "a/b.png", ".png", " a.png", "a.png\n", "a.sh", "a.zip", "a.png.sh", ""] {
     refuses(["type": "savePictures", "pictures": [["name": name, "data": encoded]]] as [String: Any], .invalidArgument)
 }
 refuses(["type": "saveBackup", "name": "a.png", "data": "AAE="], .invalidArgument)

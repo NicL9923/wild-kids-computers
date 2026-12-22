@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto';
-import { createReadStream, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 /**
  * The release job's two checks, run from .github/workflows/ci.yml:
  *
  *   node tools/packaging/release.ts tag <tag>          fails unless the tag is v<package.json version>
+ *                                                      and that version has a saved-data fixture
  *   node tools/packaging/release.ts checksums <dir>    writes <dir>/SHA256SUMS for every installer in it
  *
  * SHA256SUMS uses the format `sha256sum --check` reads: the hex digest, two spaces, the file name.
@@ -15,6 +16,16 @@ import path from 'node:path';
 const INSTALLER_SUFFIXES = ['.AppImage', '.pkg.tar.zst', '.deb', '.rpm', '.tar.gz', '.dmg', '.zip', '.exe'];
 
 const CHECKSUMS_FILE = 'SHA256SUMS';
+
+/** One folder of saved data for each release, which the tests open with every later version. */
+const FIXTURES = 'src/core/storage/fixtures';
+
+/** Why this version must not be released yet, or null. `exists` answers for a repository path. */
+export function fixtureProblem(version: string, exists: (file: string) => boolean): string | null {
+  const folder = `${FIXTURES}/${version}`;
+  if (exists(`${folder}/profiles.json`)) return null;
+  return `no saved data for ${version} in ${folder}; add it so later versions are tested against it`;
+}
 
 /** Why the tag does not name this version, or null when it does. */
 export function tagProblem(tag: string, version: string): string | null {
@@ -57,12 +68,12 @@ if (import.meta.main) {
   if (command === 'tag' && argument !== undefined) {
     const pkg: unknown = JSON.parse(readFileSync('package.json', 'utf8'));
     const version = typeof pkg === 'object' && pkg !== null ? Reflect.get(pkg, 'version') : undefined;
-    const problem = tagProblem(argument, String(version));
+    const problem = tagProblem(argument, String(version)) ?? fixtureProblem(String(version), existsSync);
     if (problem !== null) {
       console.error(`release tag check failed: ${problem}`);
       process.exit(1);
     }
-    console.log(`The tag ${argument} matches package.json.`);
+    console.log(`The tag ${argument} matches package.json, and ${String(version)} has saved data.`);
   } else if (command === 'checksums' && argument !== undefined) {
     const names = installerNames(readdirSync(argument));
     const entries = [];
