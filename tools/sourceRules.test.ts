@@ -223,13 +223,14 @@ describe('findViewportHeights', () => {
   });
 });
 
+const component = (text: string) => ({ path: 'src/features/x/activities/a/A.tsx', text });
+
 describe('findUnimportedSheets', () => {
   const activity = {
     path: 'src/features/x/activities/a/activity.ts',
     text: "export default { load: () => import('./A.tsx') };",
   };
   const sheet = { path: 'src/features/x/shared/look.css', text: '@layer components {\n  .look-card { gap: 1px; }\n}' };
-  const component = (text: string) => ({ path: 'src/features/x/activities/a/A.tsx', text });
   const uses = 'export default () => <div className="look-card" />;';
 
   it('reports a class whose sheet the activity never imports', () => {

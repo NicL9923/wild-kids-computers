@@ -319,6 +319,12 @@ export function findRawHeadings(files: readonly SourceFile[]): Finding[] {
     );
 }
 
+/** The text of a template literal's part, as the parser gives it. */
+const cookedText = (value: unknown): string =>
+  typeof value === 'object' && value !== null && 'cooked' in value && typeof value.cooked === 'string'
+    ? value.cooked
+    : '';
+
 /**
  * Full-screen heights that ignore the caption strip. A screen sized to the window would sit under
  * the captions, so stylesheets use --wk-screen-height, which tokens.css alone works out.
@@ -346,7 +352,7 @@ function classNamesIn(file: SourceFile): Set<string> {
       const queue: AstNode[] = isAstNode(node.value) ? [node.value] : [];
       for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
         if (next.type === 'Literal' && typeof next['value'] === 'string') add(next['value']);
-        if (next.type === 'TemplateElement') add(String((next['value'] as { cooked?: unknown }).cooked ?? ''));
+        if (next.type === 'TemplateElement') add(cookedText(next['value']));
         queue.push(...childNodes(next));
       }
     },
