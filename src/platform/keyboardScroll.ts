@@ -8,11 +8,18 @@ export const EDITABLE = 'input, textarea, [contenteditable]';
  */
 const LOOKS = [0, 100, 300, 600, 1000, 1500];
 
+/** The box a tap or the focus reaches, also through the box's label. */
+function boxOf(target: EventTarget | null): Element | null {
+  if (!(target instanceof Element)) return null;
+  const box = target.closest(EDITABLE) ?? target.closest('label')?.control ?? null;
+  return box?.matches(EDITABLE) === true ? box : null;
+}
+
 /**
  * WebKit slides the page up to show a text box above the software keyboard. When the keyboard
  * leaves, the page is drawn back in place, but WebKit can go on answering touches as though it
  * were still slid up, so each tap lands on what is lower down. It can also keep where it slid to as
- * the page's own scroll. Asking for the scroll position from before the keyboard fixes both.
+ * the page's own scroll. Asking for the scroll position the reader left it at fixes both.
  *
  * Returns a function that stops.
  */
@@ -21,22 +28,28 @@ export function keepPageInPlaceAfterTyping(page: Window): () => void {
   if (viewport === null || viewport === undefined) return () => undefined;
   const { document } = page;
   let looks: number[] = [];
-  // The page's own scroll from before the keyboard, and whether one has come up since.
-  let before: number | null = null;
+  /** Where the reader has the page, whatever the keyboard does to it. */
+  let place = page.scrollY;
+  /** The keyboard has been up, and the page is not back in its place yet. */
   let came = false;
+  /** The box that was tapped or focused, until its keyboard comes. */
+  let asked: Element | null = null;
 
   // The zoom is locked, so a view shorter than the page means a keyboard is up. The box can keep
   // the focus after its keyboard has gone, as with the iPad's hide key, so the focus says nothing.
   const keyboardUp = () => viewport.height < document.documentElement.clientHeight - 2;
+  /** The page may already slide for a keyboard that has not shown yet. */
+  const opening = () => asked !== null && asked === document.activeElement;
+  const slid = () => viewport.offsetTop >= 1;
 
   const putBack = () => {
-    if (keyboardUp()) return;
+    if (keyboardUp() || opening()) return;
     // The scroll is compared once, as the keyboard leaves. Later scrolling is the reader's own.
-    const moved = came && before !== null && page.scrollY !== before;
+    const moved = came && page.scrollY !== place;
     came = false;
-    if (viewport.offsetTop < 1 && !moved) return;
+    if (!slid() && !moved) return;
     const lowest = Math.max(0, document.documentElement.scrollHeight - viewport.height);
-    page.scrollTo(page.scrollX, Math.min(before ?? viewport.pageTop, lowest));
+    page.scrollTo(page.scrollX, Math.min(place, lowest));
   };
   const cancel = () => {
     for (const look of looks) page.clearTimeout(look);
@@ -46,28 +59,40 @@ export function keepPageInPlaceAfterTyping(page: Window): () => void {
     cancel();
     looks = LOOKS.map((delay) => page.setTimeout(putBack, delay));
   };
+  const keepPlace = () => {
+    if (!came && !slid()) place = page.scrollY;
+  };
+  const onPageScroll = () => {
+    if (!keyboardUp() && !opening()) keepPlace();
+  };
   // Before the keyboard comes: a tap or the focus reaching a box.
-  const remember = (event: Event) => {
-    if (keyboardUp() || !(event.target instanceof Element) || !event.target.matches(EDITABLE)) return;
+  const onAsked = (event: Event) => {
+    const box = boxOf(event.target);
+    if (box === null || keyboardUp()) return;
     cancel();
-    before = page.scrollY;
-    came = false;
+    keepPlace();
+    asked = box;
   };
   const onResize = () => {
-    if (keyboardUp()) came = true;
+    if (keyboardUp()) {
+      came = true;
+      asked = null;
+    }
     lookForAWhile();
   };
 
-  document.addEventListener('focusin', remember);
-  document.addEventListener('pointerdown', remember, true);
+  document.addEventListener('focusin', onAsked);
+  document.addEventListener('pointerdown', onAsked, true);
   document.addEventListener('focusout', lookForAWhile);
+  page.addEventListener('scroll', onPageScroll);
   viewport.addEventListener('resize', onResize);
   viewport.addEventListener('scroll', lookForAWhile);
   return () => {
     cancel();
-    document.removeEventListener('focusin', remember);
-    document.removeEventListener('pointerdown', remember, true);
+    document.removeEventListener('focusin', onAsked);
+    document.removeEventListener('pointerdown', onAsked, true);
     document.removeEventListener('focusout', lookForAWhile);
+    page.removeEventListener('scroll', onPageScroll);
     viewport.removeEventListener('resize', onResize);
     viewport.removeEventListener('scroll', lookForAWhile);
   };

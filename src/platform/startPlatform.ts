@@ -157,6 +157,9 @@ export function startPlatform(
   };
   const comeBack = () => {
     away = false;
+    // The save asked for by a second trip away is moot: it would lift the pen of a child who is
+    // drawing again. New work saves itself, and the next trip away saves too.
+    saveAgain = false;
   };
   const onVisibility = () => {
     if (document.visibilityState === 'hidden') return leave();

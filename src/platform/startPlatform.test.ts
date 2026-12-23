@@ -147,6 +147,21 @@ describe('startPlatform', () => {
     expect(store.flush).toHaveBeenCalledTimes(saves);
   });
 
+  it('does not save a second time under a child who is already back', async () => {
+    const visibility: { value: DocumentVisibilityState } = { value: 'visible' };
+    view(visibility);
+    const ends: Array<(finished: boolean) => void> = [];
+    const held = { finish: vi.fn<() => Promise<boolean>>(() => new Promise((resolve) => ends.push(resolve))) };
+    stop = startPlatform(window, createDeviceTraitsStore(window), session(), held, documents());
+    for (const value of ['hidden', 'visible', 'hidden', 'visible'] as const) {
+      visibility.value = value;
+      document.dispatchEvent(new Event('visibilitychange'));
+    }
+    ends[0]?.(true);
+    await settle();
+    expect(held.finish).toHaveBeenCalledOnce();
+  });
+
   it('saves when a page is unloaded in view, and again after it is restored', async () => {
     const store = session();
     const held = work();

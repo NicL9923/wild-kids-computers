@@ -26,7 +26,11 @@ function webKit(contentHeight: number, scrolled = 0) {
     viewport.height = VIEW - height;
     viewport.dispatchEvent(new Event('resize'));
   };
-  return { state, viewport, scrollTo, field, keyboard };
+  const scrollByHand = (y: number) => {
+    state.scrolled = y;
+    window.dispatchEvent(new Event('scroll'));
+  };
+  return { state, viewport, scrollTo, field, keyboard, scrollByHand };
 }
 
 beforeEach(() => vi.useFakeTimers());
@@ -161,6 +165,63 @@ it('keeps the scroll after a box that opened no keyboard', () => {
   keyboard(0);
   vi.runAllTimers();
   expect(state.scrolled).toBe(328);
+});
+
+it('returns to where the reader has scrolled since when a slide shows late', () => {
+  const { state, viewport, field, keyboard, scrollByHand } = webKit(3000, 328);
+  stop = keepPageInPlaceAfterTyping(window);
+  field.focus();
+  keyboard(402);
+  field.blur();
+  keyboard(0);
+  vi.runAllTimers();
+  scrollByHand(1200);
+  state.slide = 169;
+  viewport.dispatchEvent(new Event('scroll'));
+  vi.runAllTimers();
+  expect(state).toEqual({ slide: 0, scrolled: 1200 });
+});
+
+it('holds a long page where it is when a slide shows with no box touched before', () => {
+  const { state, viewport } = webKit(3000, 500);
+  stop = keepPageInPlaceAfterTyping(window);
+  state.slide = 169;
+  viewport.dispatchEvent(new Event('scroll'));
+  vi.runAllTimers();
+  expect(state).toEqual({ slide: 0, scrolled: 500 });
+});
+
+it('remembers the place again when the label brings the keyboard back', () => {
+  const { state, field, keyboard, scrollByHand } = webKit(3000, 328);
+  field.id = 'name';
+  const label = document.createElement('label');
+  label.htmlFor = 'name';
+  document.body.append(label);
+  stop = keepPageInPlaceAfterTyping(window);
+  field.focus();
+  keyboard(402);
+  keyboard(0);
+  vi.runAllTimers();
+  scrollByHand(900);
+  label.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+  // WebKit slides the page before the view says that a keyboard is there.
+  scrollByHand(1183);
+  keyboard(402);
+  keyboard(0);
+  vi.runAllTimers();
+  expect(state.scrolled).toBe(900);
+});
+
+it('lets the page slide for a keyboard that is on its way', () => {
+  const { state, viewport, scrollTo, field, keyboard } = webKit(VIEW);
+  stop = keepPageInPlaceAfterTyping(window);
+  field.focus();
+  state.slide = 169;
+  viewport.dispatchEvent(new Event('scroll'));
+  vi.runAllTimers();
+  keyboard(402);
+  vi.runAllTimers();
+  expect(scrollTo).not.toHaveBeenCalled();
 });
 
 it('stops when told to', () => {
