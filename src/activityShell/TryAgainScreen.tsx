@@ -8,6 +8,7 @@ import { strings as appShellStrings } from '../app/shell/strings.ts';
 import { MuteControl } from './ShellControls.tsx';
 import { useSpokenLabel } from './useSpokenLabel.ts';
 import './activityShell.css';
+import { ScreenHeading } from '../components/ui/ScreenHeading.tsx';
 
 /**
  * The calm screen for something that did not open: one spoken sentence, its replay control, the
@@ -33,7 +34,7 @@ export function TryAgainScreen({
     <div className='wk-try-again' data-screen='try-again'>
       <Screen exit={exit} instruction={<ReplayButton handles={message} />} end={<MuteControl />}>
         <div className='wk-try-again-body'>
-          <h1 className='wk-try-again-heading'>{t(message[0])}</h1>
+          <ScreenHeading className='wk-try-again-heading'>{t(message[0])}</ScreenHeading>
           <Button
             variant='primary'
             icon={<InterfaceIcon name='play-again' />}

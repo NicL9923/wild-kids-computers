@@ -14,7 +14,11 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
  * The flow with a real work registry. The window and the parent gate are the I/O edge, and the
  * held work is a picture whose save the test controls.
  */
-function harness({ gatePasses = true }: { gatePasses?: boolean } = {}) {
+function harness({
+  gatePasses = true,
+  canQuit = true,
+  quitFails = false,
+}: { gatePasses?: boolean; canQuit?: boolean; quitFails?: boolean } = {}) {
   const calls: string[] = [];
   const timers = createManualScheduler({ wall: 0 });
   const work = createQuitWorkRegistry();
@@ -26,8 +30,10 @@ function harness({ gatePasses = true }: { gatePasses?: boolean } = {}) {
       },
       quit: async () => {
         calls.push('quit');
+        if (quitFails) throw new Error('The window did not quit.');
       },
     },
+    canQuit,
     askParent: async (reason) => {
       calls.push(`gate ${reason}`);
       return gatePasses;
@@ -155,6 +161,7 @@ describe('quitting with unsaved work', () => {
           calls.push('quit');
         },
       },
+      canQuit: true,
       askParent: async () => true,
       work: createQuitWorkRegistry(),
       session,
@@ -216,6 +223,29 @@ describe('a close without kiosk lock', () => {
     timers.advance(QUIT_DEADLINE_MS);
     await settle();
     expect(calls).toEqual(['save hang', 'quit']);
+  });
+});
+
+describe('a close that does not close the window', () => {
+  it('saves in a browser without quitting, and holds the unload again for newer work', async () => {
+    const { flow, calls, holdPicture } = harness({ canQuit: false });
+    const release = holdPicture([true]);
+    expect(flow.unloadRequested()).toBe(true);
+    await settle();
+    // A browser tab the adult chose to keep must not be closed under them.
+    expect(calls).toEqual(['save true', 'session flush']);
+    release();
+    holdPicture([true]);
+    expect(flow.unloadRequested()).toBe(true);
+    await settle();
+    expect(calls).toEqual(['save true', 'session flush', 'save true', 'session flush']);
+  });
+
+  it('holds the unload again for newer work after a quit that failed', async () => {
+    const { flow, holdPicture } = harness({ quitFails: true });
+    expect(await flow.quit()).toBe(false);
+    holdPicture([true]);
+    expect(flow.unloadRequested()).toBe(true);
   });
 });
 

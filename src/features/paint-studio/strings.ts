@@ -7,7 +7,6 @@ import { defineStrings } from '../../core/strings/defineStrings.ts';
 export const strings = defineStrings('paint-studio', {
   title: { text: 'Paint studio' },
   instruction: { text: 'Pick a color, then paint on the paper.' },
-  replay: { text: 'Say it again' },
   canvas: { text: 'Your picture' },
   canvasKeys: {
     text: 'Move the paint cursor with the arrow keys. Press Enter to paint or to put something down.',
@@ -16,15 +15,12 @@ export const strings = defineStrings('paint-studio', {
   penDown: { text: 'Painting now. Click again to stop.' },
 
   // The top bar
-  exit: { text: 'Back to the meadow' },
   gallery: { text: 'My pictures' },
   newPicture: { text: 'New paper' },
   coloringPages: { text: 'Coloring pages' },
   undo: { text: 'Undo' },
   redo: { text: 'Redo' },
   startOver: { text: 'Start over' },
-  soundOn: { text: 'Sound is on' },
-  soundOff: { text: 'Sound is off' },
 
   // Tools
   tools: { text: 'Tools' },
@@ -43,6 +39,14 @@ export const strings = defineStrings('paint-studio', {
   mixColor: { text: 'Mix a color' },
   hue: { text: 'Color', silent: 'decorative' },
   lightness: { text: 'Light or dark', silent: 'decorative' },
+  saturation: { text: 'Soft or bright', silent: 'decorative' },
+  usedColors: { text: 'Colors you used', silent: 'decorative' },
+  skinColor: { text: 'Skin color' },
+  pickColor: { text: 'Color picker' },
+  mirrorDrawing: { text: 'Mirror drawing' },
+  zoomIn: { text: 'Zoom in' },
+  zoomOut: { text: 'Zoom out' },
+  moveAround: { text: 'Move around' },
   size: { text: 'Size' },
   'size-tiny': { text: 'Tiny' },
   'size-small': { text: 'Small' },
@@ -83,11 +87,11 @@ export const strings = defineStrings('paint-studio', {
   smaller: { text: 'Smaller' },
   flip: { text: 'Flip' },
   turn: { text: 'Turn' },
-  chooseEffect: { text: 'Pick an effect' },
+  chooseEffect: { text: 'Pick one effect' },
   chooseTip: { text: 'Pick a brush' },
   textEntry: { text: 'Type your words' },
   placeText: { text: 'Put the words on' },
-  textHint: { text: 'Click the paper where the words go.' },
+  textHint: { text: 'Pick a spot on the paper for the words.' },
   close: { text: 'Close', speech: '/klˈOz/' },
 
   // Gallery
@@ -99,11 +103,12 @@ export const strings = defineStrings('paint-studio', {
   deletePicture: { text: 'Put in the trash' },
   bringBack: { text: 'Bring it back' },
   pictureGone: { text: 'The picture is in the trash.' },
-  exportPicture: { text: 'Save to the computer', silent: 'parent' },
+  exportPicture: { text: 'Save a copy', silent: 'parent' },
   printPicture: { text: 'Print', silent: 'parent' },
   outputFailed: { text: 'That did not work. Try again.' },
   galleryLoadFailed: { text: 'Your pictures could not be loaded right now. Try again in a moment.' },
   pictureNotSaved: { text: 'This picture could not be saved yet. It is still here. Please get a grown-up.' },
+  effectFailed: { text: 'That did not work. Your picture is safe.' },
   effectWorking: { text: 'Adding the effect', silent: 'decorative' },
   loading: { text: 'Getting the paper ready', silent: 'decorative' },
 });

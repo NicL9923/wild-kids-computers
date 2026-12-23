@@ -14,6 +14,7 @@ export type Cycle = 'days' | 'months';
 type Mode = 'after' | 'before' | 'order';
 
 export const CYCLE_LENGTH: Readonly<Record<Cycle, number>> = { days: 7, months: 12 };
+const SUNDAY = 6;
 
 interface Variant {
   readonly cycle: Cycle;
@@ -126,7 +127,10 @@ function question(random: Random, variant: Variant & { mode: 'after' | 'before' 
 
 function order(random: Random, variant: Variant): OrderRound {
   const length = CYCLE_LENGTH[variant.cycle];
-  const start = random.int(0, variant.wrap ? length - 1 : length - variant.count);
+  // A run with no first day shown stays in Monday to Saturday. With Sunday in it, a child whose
+  // week starts on Sunday would rightly put Sunday first.
+  const last = variant.cycle === 'days' ? SUNDAY : length;
+  const start = random.int(0, variant.wrap ? length - 1 : last - variant.count);
   const run = Array.from({ length: variant.count }, (_, index) => step(variant.cycle, start, index));
   const anchored = variant.wrap;
   const movable = anchored ? run.slice(1) : run;

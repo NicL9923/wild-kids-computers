@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import { MAX_MISSED } from '../activityKit/review.ts';
 import { BANDS } from '../bands.ts';
 import { isSafeId } from '../platform/names.ts';
-import { defineDocument, type DocumentSpec, type Migration } from './document.ts';
+import { defineDocument, type DocumentSpec, type JsonObject, type Migration } from './document.ts';
 
 /**
  * The saved documents from "Storage" in docs/architecture.md. Every schema starts at version 1.
@@ -60,6 +61,8 @@ export const appDocument = defineDocument<AppDocument>({
   version: 1,
   schema: appSchema,
   migrations: {},
+  // The documented way to remove a forgotten PIN is to delete app.json.
+  deletable: true,
   defaults: () => ({
     version: 1,
     firstLaunchDone: false,
@@ -94,10 +97,24 @@ const profilesSchema = z.object({
 
 export type ProfilesDocument = z.infer<typeof profilesSchema>;
 
+/** Keeps every entry that is still good, so one damaged profile never hides the others. */
+function salvageProfiles(saved: JsonObject, lastGood: ProfilesDocument | null): ProfilesDocument | null {
+  if (!Array.isArray(saved.profiles)) return null;
+  const kept = new Map<string, Profile>();
+  for (const entry of saved.profiles as unknown[]) {
+    const parsed = profileSchema.safeParse(entry);
+    const id: unknown = typeof entry === 'object' && entry !== null ? Reflect.get(entry, 'id') : undefined;
+    const profile = parsed.success ? parsed.data : lastGood?.profiles.find((good) => good.id === id);
+    if (profile !== undefined && !kept.has(profile.id) && kept.size < MAX_PROFILES) kept.set(profile.id, profile);
+  }
+  return kept.size === 0 ? null : { version: 1, profiles: [...kept.values()] };
+}
+
 export const profilesDocument = defineDocument<ProfilesDocument>({
   version: 1,
   schema: profilesSchema,
   migrations: {},
+  salvage: salvageProfiles,
   defaults: () => ({ version: 1, profiles: [] }),
 });
 
@@ -112,7 +129,7 @@ const MAX_SESSION_MINUTES = 240;
 const volume = z.number().min(0).max(1);
 
 const settingsSchema = z.object({
-  version: z.literal(1),
+  version: z.literal(2),
   voiceVolume: volume,
   effectsVolume: volume,
   muted: z.boolean(),
@@ -124,16 +141,21 @@ const settingsSchema = z.object({
   sessionLengthMinutes: z.int().min(MIN_SESSION_MINUTES).max(MAX_SESSION_MINUTES).nullable(),
   /** Whether export and print sit behind the parent gate. */
   outputNeedsParentGate: z.boolean(),
+  /** "Show the words": what is being said also appears in a line along the bottom of the screen. */
+  captions: z.boolean(),
 });
 
 export type Settings = z.infer<typeof settingsSchema>;
 
 export const settingsDocument = defineDocument<Settings>({
-  version: 1,
+  version: 2,
   schema: settingsSchema,
-  migrations: {},
+  migrations: {
+    // Version 2 added "Show the words", off until a parent turns it on.
+    1: (document) => ({ ...document, captions: false }),
+  },
   defaults: () => ({
-    version: 1,
+    version: 2,
     voiceVolume: 1,
     effectsVolume: 0.6,
     muted: false,
@@ -142,6 +164,7 @@ export const settingsDocument = defineDocument<Settings>({
     reducedMotion: 'system',
     sessionLengthMinutes: null,
     outputNeedsParentGate: true,
+    captions: false,
   }),
 });
 
@@ -160,7 +183,7 @@ export const MIN_DIFFICULTY = 1;
 export const MAX_DIFFICULTY = 10;
 
 /** A local calendar date, YYYY-MM-DD, that exists. A day past the end of a month rolls over and fails. */
-const localDateSchema = z
+export const localDateSchema = z
   .string()
   // abort stops the refinement below from seeing a malformed value.
   .regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'must be YYYY-MM-DD', abort: true })
@@ -182,6 +205,11 @@ const roundOutcomeSchema = z.object({
    * instead of resetting the whole document.
    */
   level: z.int().min(MIN_DIFFICULTY).max(MAX_DIFFICULTY).optional().catch(undefined),
+  /**
+   * How many answers a pick-one round offered, so the difficulty model knows how much a guess
+   * could win. Absent for other rounds and for rounds saved before it existed.
+   */
+  choices: z.int().min(2).optional().catch(undefined),
 });
 
 /**
@@ -200,6 +228,15 @@ export const activityProgressSchema = z.object({
   daysPracticed: z.array(localDateSchema).transform((days) => [...new Set(days)].toSorted().slice(-MAX_DAYS_PRACTICED)),
   /** Sequence activities only: the furthest step index the child reached. */
   furthestStep: z.int().min(0).optional(),
+  /**
+   * Questions the child missed, to bring back, oldest first. See review.ts. A bad list is dropped
+   * instead of resetting the whole document.
+   */
+  missed: z
+    .array(z.string().min(1).max(100))
+    .transform((keys) => keys.slice(-MAX_MISSED))
+    .optional()
+    .catch(undefined),
 });
 
 export type ActivityProgress = z.infer<typeof activityProgressSchema>;
@@ -216,6 +253,27 @@ export const progressDocument = defineDocument<ProgressDocument>({
   schema: progressSchema,
   migrations: {},
   defaults: () => ({ version: 1, activities: {} }),
+});
+
+// ---- profile/<id>/play --------------------------------------------------------------------
+
+const playSchema = z.object({
+  version: z.literal(1),
+  /** The local day the two totals belong to. On another day they start again from zero. */
+  day: localDateSchema,
+  /** Active play that day, counted while the child has a session length. */
+  playedMs: z.int().min(0),
+  /** Extra time a grown-up gave that day, added to the session length. */
+  grantedMs: z.int().min(0),
+});
+
+export type PlayDocument = z.infer<typeof playSchema>;
+
+export const playDocument = defineDocument<PlayDocument>({
+  version: 1,
+  schema: playSchema,
+  migrations: {},
+  defaults: () => ({ version: 1, day: '1970-01-01', playedMs: 0, grantedMs: 0 }),
 });
 
 // ---- profile/<id>/activity/<activity-id> --------------------------------------------------

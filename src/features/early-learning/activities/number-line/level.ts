@@ -1,6 +1,6 @@
 import type { Band } from '../../../../core/bands.ts';
 import { createRandom } from '../../../../core/activityKit/random.ts';
-import { pickChoices } from '../../math/choices.ts';
+import { nearby, pickChoices } from '../../math/choices.ts';
 
 /**
  * Number line: marks at equal steps, and either one label missing, with numbers to choose from,
@@ -37,6 +37,9 @@ export const TIERS: readonly Tier[] = [
 ];
 
 export const MAX_LINE_DIFFICULTY = TIERS.length;
+
+/** The largest number with a clip. */
+const LARGEST = 100;
 
 export interface Mark {
   readonly index: number;
@@ -94,7 +97,8 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Li
           random,
           answer,
           tier.choices,
-          wrongAnswers(answer, tier.step).filter((value) => value >= 0),
+          wrongAnswers(answer, tier.step).filter((value) => value >= 0 && value <= LARGEST),
+          nearby(answer, tier.choices - 1, 0, LARGEST),
         );
   return { mode: tier.mode, step: tier.step, marks, target, answer, choices };
 }

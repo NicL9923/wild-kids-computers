@@ -19,7 +19,8 @@
  * height: most of the stage for one row, a little under half for two.
  */
 .bs-row {
-  --bs-height: 62cqh;
+  /* "Show the words" shortens the stage, so the row takes more of it. */
+  --bs-height: calc(62cqh + var(--wk-caption-space) * 0.2);
   --bs-width: min(100cqw, calc(var(--bs-height) * var(--bs-units) / var(--bs-tallest)));
   display: flex;
   align-items: end;
@@ -34,7 +35,7 @@
 }
 
 .bs-stage[data-mode='order'] .bs-row {
-  --bs-height: 36cqh;
+  --bs-height: calc(36cqh + var(--wk-caption-space) * 0.15);
 }
 
 .bs-spot {
@@ -89,7 +90,7 @@
   cursor: default;
 }
 
-/* After two tries the answer stands out with a thick edge and a slow, small grow. */
+/* Once the tries run out the answer stands out with a thick edge and a slow color pulse. */
 .bs-item[data-hint='true'] {
   border-width: calc(var(--wk-border-width) * 3);
   border-color: var(--wk-color-primary);
@@ -97,8 +98,9 @@
   animation: bs-hint calc(var(--wk-duration-calm) * 3) var(--wk-ease-in-out) infinite alternate;
 }
 
+/* Only the color moves. A picture that grew would change the very thing the child compares. */
 @keyframes bs-hint {
   to {
-    scale: calc(1 + 0.05 * var(--wk-motion-scale));
+    background: var(--wk-color-surface);
   }
 }

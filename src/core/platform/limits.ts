@@ -23,3 +23,15 @@ export function hasPngSignature(bytes: Uint8Array): boolean {
 export function utf8ByteLength(text: string): number {
   return new TextEncoder().encode(text).length;
 }
+
+/** The most a backup of the whole family holds. It is read into memory in one piece. */
+export const MAX_BACKUP_BYTES = 512 * 1024 * 1024;
+/** The most pictures one export to a folder writes. */
+export const MAX_EXPORT_PICTURES = 5_000;
+
+/**
+ * What the iPhone and iPad app takes in one message, for a backup or one share of pictures.
+ * ios/WildKids/HostMessage.swift has the same numbers, and tools/iosLimits.test.ts compares them.
+ */
+export const IOS_MAX_TRANSFER_BYTES = 256 * 1024 * 1024;
+export const IOS_MAX_EXPORT_PICTURES = 2_000;

@@ -9,33 +9,169 @@ import type { ActivityStep } from '../../../../core/activityKit/defineActivity.t
 export interface Lesson extends ActivityStep {
   /** The keys this lesson brings in, characters or Shift, in the order they are named. Empty for practice. */
   readonly newKeys: readonly string[];
-  /** The line to type. */
-  readonly line: string;
+  /** The lines to type, in order. */
+  readonly lines: readonly string[];
 }
 
 export const SHIFT = 'Shift';
 
 export const LESSONS: readonly Lesson[] = [
-  { id: 'f-and-j', newKeys: ['f', 'j'], line: 'fff jjj ff jj fj jf fjf jfj' },
-  { id: 'd-and-k', newKeys: ['d', 'k'], line: 'ddd kkk dk kd fd jk dkf kjd' },
-  { id: 's-and-l', newKeys: ['s', 'l'], line: 'sss lll sl ls sdf lkj fds jkl' },
-  { id: 'a-and-semicolon', newKeys: ['a', ';'], line: 'aaa ;;; a; ;a asdf jkl; fdsa ;lkj' },
-  { id: 'home-row-words', newKeys: [], line: 'add all; ask dad; a flask; salads' },
-  { id: 'g-and-h', newKeys: ['g', 'h'], line: 'fgf jhj had glad half flag hall' },
-  { id: 'e-and-i', newKeys: ['e', 'i'], line: 'ded kik see fed lid kid hike side' },
-  { id: 'r-and-u', newKeys: ['r', 'u'], line: 'frf juj red rug full sure ride fudge' },
-  { id: 't-and-y', newKeys: ['t', 'y'], line: 'ftf jyj try yet the yard tidy treat' },
-  { id: 'top-row-words', newKeys: [], line: 'the dark sky; she rides; tea is here' },
-  { id: 'w-and-o', newKeys: ['w', 'o'], line: 'sws lol wow low owl word slow world' },
-  { id: 'q-and-p', newKeys: ['q', 'p'], line: 'aqa ;p; quit pie paper equip quite' },
-  { id: 'v-and-m', newKeys: ['v', 'm'], line: 'fvf jmj move more vote mime him have' },
-  { id: 'c-and-comma', newKeys: ['c', ','], line: 'dcd k,k cat, cup, car, cook, rice' },
-  { id: 'n-and-b', newKeys: ['b', 'n'], line: 'fbf jnj bin nab bun brown banana' },
-  { id: 'x-and-period', newKeys: ['x', '.'], line: 'sxs l.l fox. box. six. next. exit.' },
-  { id: 'z-and-slash', newKeys: ['z', '/'], line: 'aza ;/; zoo zip zebra lazy and/or' },
-  { id: 'shift', newKeys: [SHIFT], line: 'Ann and Bob. Kim and Zoe. Lee met Max.' },
-  { id: 'sentence-park', newKeys: [], line: 'My dog likes to run in the park.' },
-  { id: 'sentence-picnic', newKeys: [], line: 'We packed six jugs of juice for a big picnic.' },
+  {
+    id: 'f-and-j',
+    newKeys: ['f', 'j'],
+    lines: ['fff jjj ff jj fj jf fjf jfj', 'jjj fff jj ff jf fj jfj fjf', 'fj fj jf jf ffj jjf fjj jff'],
+  },
+  {
+    id: 'd-and-k',
+    newKeys: ['d', 'k'],
+    lines: ['ddd kkk dk kd fd jk dkf kjd', 'djd kfk dj kf df kj fdk jkd', 'kkk ddd fkd jdk dkj kdf'],
+  },
+  {
+    id: 's-and-l',
+    newKeys: ['s', 'l'],
+    lines: ['sss lll sl ls sdf lkj fds jkl', 'sks lfl sk lf sj ld slf ksd', 'lsl sls dsl ksl fls jls'],
+  },
+  {
+    id: 'a-and-semicolon',
+    newKeys: ['a', ';'],
+    lines: ['aaa ;;; a; ;a asdf jkl; fdsa ;lkj', 'as ad ak al aj af la ka; sa;', 'fad; lad; sad; ask; all;'],
+  },
+  {
+    id: 'home-row-words',
+    newKeys: [],
+    lines: ['add all; ask dad; a flask; salads', 'a lad; a lass; a fall; dads ask', 'alas; a sad dad; flasks fall'],
+  },
+  {
+    id: 'g-and-h',
+    newKeys: ['g', 'h'],
+    lines: [
+      'fgf jhj had glad half flag hall',
+      'gag has hash dash gash lash sash',
+      'a glass; a shall; had a gag; ha ha',
+    ],
+  },
+  {
+    id: 'e-and-i',
+    newKeys: ['e', 'i'],
+    lines: [
+      'ded kik see fed lid kid hike side',
+      'led fig did dig hid like life edge',
+      'she hid a fig; he likes his sled',
+    ],
+  },
+  {
+    id: 'r-and-u',
+    newKeys: ['r', 'u'],
+    lines: [
+      'frf juj red rug full sure ride fudge',
+      'fur jar rush hard huge dark fire rules',
+      'a large red jug; her dark fur',
+    ],
+  },
+  {
+    id: 't-and-y',
+    newKeys: ['t', 'y'],
+    lines: [
+      'ftf jyj try yet the yard tidy treat',
+      'sit that try stay jet yell fifty year',
+      'they say the little kitty is tired',
+    ],
+  },
+  {
+    id: 'top-row-words',
+    newKeys: [],
+    lines: [
+      'the dark sky; she rides; tea is here',
+      'a fresh fruit salad; just right; ready',
+      'they tidy the yard; it is a great day',
+    ],
+  },
+  {
+    id: 'w-and-o',
+    newKeys: ['w', 'o'],
+    lines: [
+      'sws lol wow low owl word slow world',
+      'how show two toy root good food wood',
+      'we would look for the old wood door',
+    ],
+  },
+  {
+    id: 'q-and-p',
+    newKeys: ['q', 'p'],
+    lines: [
+      'aqa ;p; quit pie paper equip quite',
+      'pup top help quiet quail pepper squid',
+      'a happy puppy; a purple quilt',
+    ],
+  },
+  {
+    id: 'v-and-m',
+    newKeys: ['v', 'm'],
+    lines: [
+      'fvf jmj move more vote mime him have',
+      'very warm love give from them mud',
+      'the merry mole moved a pile of mud',
+    ],
+  },
+  {
+    id: 'c-and-comma',
+    newKeys: ['c', ','],
+    lines: [
+      'dcd k,k cat, cup, car, cook, rice',
+      'mice, ducks, cows, cats, chicks, calf',
+      'we chose ice cream, a cake, a peach',
+    ],
+  },
+  {
+    id: 'n-and-b',
+    newKeys: ['b', 'n'],
+    lines: [
+      'fbf jnj bin nab bun brown banana',
+      'ten nine seven moon noon barn bird',
+      'a brave bunny can bounce and bound',
+    ],
+  },
+  {
+    id: 'x-and-period',
+    newKeys: ['x', '.'],
+    lines: [
+      'sxs l.l fox. box. six. next. exit.',
+      'mix. wax. fix. tax. ox. flex. taxi.',
+      'the fox hid in a box. it is six.',
+    ],
+  },
+  {
+    id: 'z-and-slash',
+    newKeys: ['z', '/'],
+    lines: [
+      'aza ;/; zoo zip zebra lazy and/or',
+      'buzz fizz jazz maze size doze cozy',
+      'yes/no in/out up/down hot/cold.',
+    ],
+  },
+  {
+    id: 'shift',
+    newKeys: [SHIFT],
+    lines: [
+      'Ann and Bob. Kim and Zoe. Lee met Max.',
+      'Sam has a Hat. Jo has a Top. Uma ran.',
+      'We can. You can. Dad can. Pat can.',
+    ],
+  },
+  {
+    id: 'sentence-park',
+    newKeys: [],
+    lines: ['My dog likes to run in the park.', 'We fed the ducks at the pond.', 'Sam and I ride bikes up the hill.'],
+  },
+  {
+    id: 'sentence-picnic',
+    newKeys: [],
+    lines: [
+      'We packed six jugs of juice for a big picnic.',
+      'The lazy fox jumps over a quick brown dog.',
+      'Zoe saw a very big quilt on the grass.',
+    ],
+  },
 ];
 
 /**
@@ -53,30 +189,44 @@ export type Finger =
   | 'right-little'
   | 'thumb';
 
-const FINGER_KEYS: readonly (readonly [finger: Exclude<Finger, 'thumb'>, keys: string])[] = [
-  ['left-little', 'qaz'],
-  ['left-ring', 'wsx'],
-  ['left-middle', 'edc'],
-  ['left-pointer', 'rfvtgb'],
-  ['right-pointer', 'yhnujm'],
-  ['right-middle', 'ik,'],
-  ['right-ring', 'ol.'],
-  ['right-little', 'p;/'],
+/** The keys each finger presses, by their place on the keyboard, whatever they print. */
+const FINGER_PLACES: readonly (readonly [finger: Finger, codes: string])[] = [
+  ['left-little', 'Backquote Digit1 KeyQ KeyA KeyZ IntlBackslash'],
+  ['left-ring', 'Digit2 KeyW KeyS KeyX'],
+  ['left-middle', 'Digit3 KeyE KeyD KeyC'],
+  ['left-pointer', 'Digit4 Digit5 KeyR KeyT KeyF KeyG KeyV KeyB'],
+  ['right-pointer', 'Digit6 Digit7 KeyY KeyU KeyH KeyJ KeyN KeyM'],
+  ['right-middle', 'Digit8 KeyI KeyK Comma'],
+  ['right-ring', 'Digit9 KeyO KeyL Period'],
+  ['right-little', 'Digit0 Minus Equal KeyP BracketLeft BracketRight Semicolon Quote Backslash Slash IntlRo IntlYen'],
+  ['thumb', 'Space'],
 ];
 
-/** The finger for a character. A capital uses its letter's finger. */
-export function fingerFor(char: string): Finger {
-  if (char === ' ') return 'thumb';
-  const lower = char.toLowerCase();
-  const found = FINGER_KEYS.find(([, keys]) => keys.includes(lower));
-  if (found !== undefined) return found[0];
-  throw new RangeError(`The typing course has no finger for "${char}".`);
+const fingerOnKey = (code: string): Finger | undefined =>
+  FINGER_PLACES.find(([, codes]) => codes.split(' ').includes(code))?.[0];
+
+/**
+ * The finger for a character: that of `code`, the key the child's keyboard types it on. With no
+ * such key, or one with no usual finger, the finger of its place on a US keyboard. A capital uses
+ * its letter's finger.
+ */
+export function fingerFor(char: string, code?: string): Finger {
+  if (char !== ' ' && !/^[a-z;,./]$/i.test(char)) {
+    throw new RangeError(`The typing course has no finger for "${char}".`);
+  }
+  const finger = (code === undefined ? undefined : fingerOnKey(code)) ?? fingerOnKey(codeFor(char));
+  if (finger === undefined) throw new RangeError(`The typing course has no finger for the key of "${char}".`);
+  return finger;
 }
 
-/** The Shift a capital needs: the one on the other hand from the letter. */
+/** The Shift for a key: the one on the other hand. */
+export function shiftFor(finger: Finger): 'left-little' | 'right-little' {
+  return finger.startsWith('left') ? 'right-little' : 'left-little';
+}
+
+/** The Shift a capital needs on a US keyboard. */
 export function shiftFingerFor(char: string): Finger | null {
-  if (char === char.toLowerCase()) return null;
-  return fingerFor(char).startsWith('left') ? 'right-little' : 'left-little';
+  return char === char.toLowerCase() ? null : shiftFor(fingerFor(char));
 }
 
 /** The `KeyboardEvent.code` of the key for a character on the keyboard picture. */

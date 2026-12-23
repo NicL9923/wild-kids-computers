@@ -15,6 +15,8 @@ import {
   forEachBand,
   openActivity,
   saveBandScreenshot,
+  secondLevel,
+  speechSettled,
   spokenIds,
 } from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -86,7 +88,7 @@ forEachBand(activity.bands, (band) => {
       await expect(card(page, b.word)).toHaveAttribute('data-matched', 'true');
     }
     await expect(page.locator('[data-card][data-matched="true"]')).toHaveCount(level.cards.length);
-    await expectBoardShows(page, generateLevel(roundSeed(SEED, 1), min, band));
+    await expectBoardShows(page, secondLevel(activity, SEED, min, band));
   });
 
   test('can be played with the keyboard alone', async () => {
@@ -97,6 +99,7 @@ forEachBand(activity.bands, (band) => {
     await expectBoardShows(page, level);
     const [[a, b] = []] = pairsOf(level);
     if (a === undefined || b === undefined) throw new Error('Every board has a pair');
+    await speechSettled(page);
     await tabTo(page, `[data-card="${a.word}"]`);
     // Focus says the picture's name, so a child who cannot read knows what it is.
     await expect.poll(() => spokenIds(page)).toContain(emojiNames[a.word].id);
@@ -106,7 +109,7 @@ forEachBand(activity.bands, (band) => {
     await expect(card(page, a.word)).toHaveAttribute('data-matched', 'true');
   });
 
-  test('fits the biggest board of the band at both review sizes', async () => {
+  test('fits the biggest board of the band at every review size', async () => {
     const { max } = rangeOf(activity, band);
     const level = generateLevel(roundSeed(SEED, 0), max, band);
     await expectTargetsFit(

@@ -75,6 +75,8 @@ async function setup(picture: KeptPicture = blank(), overrides: Partial<Autosave
     {
       scope: createScope(timers),
       delayMs: 1500,
+      maxWaitMs: 10_000,
+      now: () => timers.monotonic(),
       encode: fakeEncode,
       save: pictures.save,
       onFailingChange: (now) => failing.push(now),
@@ -105,6 +107,16 @@ async function setup(picture: KeptPicture = blank(), overrides: Partial<Autosave
   };
 }
 
+async function savedThenStartedOver() {
+  const picture = blank();
+  const tools = await setup(picture);
+  paintAll(picture.studio, 7);
+  expect(await tools.saver.keep()).toBe(true);
+  const oldId = tools.saver.pictureId;
+  expect(await tools.saver.turnPage(() => picture.studio.startOver())).toBe(true);
+  return { ...tools, studio: picture.studio, oldId };
+}
+
 describe('Autosaver', () => {
   it('saves after painting pauses, creating the picture first and overwriting it after', async () => {
     const picture = blank();
@@ -123,6 +135,84 @@ describe('Autosaver', () => {
     expect(await saver.keep()).toBe(true);
     expect(await gallery()).toEqual([{ id: saver.pictureId, red: 9 }]);
     expect(saver.hasUnsavedChanges).toBe(false);
+  });
+
+  it('saves during nonstop painting: a stroke every second still reaches the gallery within the longest wait', async () => {
+    const picture = blank();
+    const { saver, timers, gallery } = await setup(picture);
+    const dab = (red: number) => {
+      picture.studio.begin(brush, { color: rgba(red, 0, 0), size: 8, tip: round, seed: 1 }, { x: red, y: 4 });
+      picture.studio.end();
+    };
+    for (let second = 1; second <= 9; second++) {
+      dab(second);
+      timers.advance(1000);
+      await settle();
+    }
+    expect(await gallery()).toEqual([]);
+    for (let second = 10; second <= 12; second++) {
+      dab(second);
+      timers.advance(1000);
+      await settle();
+    }
+    expect(await gallery()).toHaveLength(1);
+    expect(saver.pictureId).not.toBeNull();
+  });
+
+  it('saves at the pen lift when the longest wait ran out while the pen was down', async () => {
+    const picture = blank();
+    const { timers, gallery } = await setup(picture);
+    paintAll(picture.studio, 5);
+    openStroke(picture.studio);
+    timers.advance(30_000);
+    await settle();
+    // Never mid-stroke: a half-drawn line or shape preview is not the picture.
+    expect(await gallery()).toEqual([]);
+    picture.studio.end();
+    await settle();
+    expect(await gallery()).toHaveLength(1);
+  });
+
+  it('starts the longest wait again after each save, so a quiet pause still decides', async () => {
+    const picture = blank();
+    let saves = 0;
+    const { timers } = await setup(picture, {
+      encode: (studio) => {
+        saves += 1;
+        return fakeEncode(studio);
+      },
+    });
+    paintAll(picture.studio, 1);
+    timers.advance(1500);
+    await settle();
+    expect(saves).toBe(1);
+    timers.advance(20_000);
+    paintAll(picture.studio, 2);
+    await settle();
+    expect(saves).toBe(1);
+    timers.advance(1500);
+    await settle();
+    expect(saves).toBe(2);
+  });
+
+  it('does not retry a failing save at every pen lift', async () => {
+    const picture = blank();
+    let saves = 0;
+    const { timers, failSaves } = await setup(picture, {
+      encode: (studio) => {
+        saves += 1;
+        return fakeEncode(studio);
+      },
+    });
+    failSaves(new BridgeError('io', 'disk full'));
+    for (let second = 1; second <= 40; second++) {
+      paintAll(picture.studio, second);
+      timers.advance(1000);
+      await settle();
+    }
+    // About one try for each longest wait, not one for each of the forty strokes.
+    expect(saves).toBeGreaterThanOrEqual(2);
+    expect(saves).toBeLessThanOrEqual(5);
   });
 
   it('saves a picture opened from the gallery only after it changes', async () => {
@@ -217,7 +307,110 @@ describe('Autosaver', () => {
     expect(await reds(gallery)).toEqual([11, 22]);
   });
 
+  describe('starting over', () => {
+    it('keeps the old picture and puts the fresh paper in a new one', async () => {
+      const { saver, studio, gallery, timers, oldId } = await savedThenStartedOver();
+      // Blank paper is not a picture yet.
+      expect(saver.pictureId).toBeNull();
+      expect(saver.hasUnsavedChanges).toBe(false);
+      timers.advance(20_000);
+      await settle();
+      expect(await saver.keep()).toBe(true);
+      expect(await gallery()).toEqual([{ id: oldId, red: 7 }]);
+
+      paintAll(studio, 9);
+      expect(await saver.keep()).toBe(true);
+      expect(saver.pictureId).not.toBe(oldId);
+      expect(await gallery()).toEqual(expect.arrayContaining([{ id: oldId, red: 7 }]));
+      expect(await reds(gallery)).toEqual([7, 9]);
+    });
+
+    it('saves what was painted a moment ago before the paper goes away', async () => {
+      const picture = blank();
+      const { saver, gallery } = await setup(picture);
+      paintAll(picture.studio, 4);
+      expect(await saver.turnPage(() => picture.studio.startOver())).toBe(true);
+      expect(await reds(gallery)).toEqual([4]);
+    });
+
+    it('returns to the old picture on undo and to the new one on redo', async () => {
+      const { saver, studio, gallery, oldId } = await savedThenStartedOver();
+      paintAll(studio, 9);
+      expect(await saver.keep()).toBe(true);
+      const newId = saver.pictureId;
+      studio.undo();
+      expect(studio.undoTurnsPage).toBe(true);
+      expect(await saver.turnPage(() => studio.undo())).toBe(true);
+      expect(saver.pictureId).toBe(oldId);
+      paintAll(studio, 8);
+      expect(await saver.keep()).toBe(true);
+      expect(await gallery()).toEqual(expect.arrayContaining([{ id: oldId, red: 8 }]));
+      expect(await gallery()).toHaveLength(2);
+      expect(newId).not.toBe(oldId);
+    });
+
+    it('goes back to the fresh paper on redo', async () => {
+      const { saver, studio, gallery, oldId } = await savedThenStartedOver();
+      expect(await saver.turnPage(() => studio.undo())).toBe(true);
+      expect(saver.pictureId).toBe(oldId);
+      expect(studio.redoTurnsPage).toBe(true);
+      expect(await saver.turnPage(() => studio.redo())).toBe(true);
+      expect(saver.pictureId).toBeNull();
+      expect(await saver.keep()).toBe(true);
+      expect(await gallery()).toEqual([{ id: oldId, red: 7 }]);
+    });
+
+    it('does not start over while the old picture cannot be saved', async () => {
+      const picture = blank();
+      const { saver, failSaves } = await setup(picture);
+      paintAll(picture.studio, 5);
+      failSaves(new BridgeError('io', 'disk full'));
+      expect(await saver.turnPage(() => picture.studio.startOver())).toBe(false);
+      expect(picture.studio.doc.paint.data[0]).toBe(5);
+    });
+
+    it('does nothing on paper that is already blank', async () => {
+      const { saver, studio, gallery, oldId } = await savedThenStartedOver();
+      const version = studio.version;
+      studio.startOver();
+      expect(studio.version).toBe(version);
+      expect(await saver.keep()).toBe(true);
+      expect(await gallery()).toEqual([{ id: oldId, red: 7 }]);
+    });
+  });
+
   describe('when saving fails', () => {
+    it('stops saying so once the unsaved work is undone back to blank paper', async () => {
+      const picture = blank();
+      const { saver, timers, failing, failSaves } = await setup(picture);
+      failSaves(new Error('disk full'));
+      paintAll(picture.studio, 7);
+      expect(await saver.keep()).toBe(false);
+      expect(saver.failing).toBe(true);
+
+      picture.studio.undo();
+
+      expect(saver.failing).toBe(false);
+      expect(failing).toEqual([true, false]);
+      expect(timers.pending()).toBe(0);
+      expect(await saver.keep()).toBe(true);
+    });
+
+    it('does not call it failing when the paper went blank while the failing save ran', async () => {
+      const picture = blank();
+      const reply = Promise.withResolvers<never>();
+      const { saver, failing } = await setup(picture, { save: () => reply.promise });
+      paintAll(picture.studio, 7);
+      const kept = saver.flush();
+      await settle();
+      picture.studio.undo();
+      reply.reject(new Error('disk full'));
+
+      expect(await kept).toBe(true);
+      expect(saver.failing).toBe(false);
+      expect(failing).toEqual([]);
+    });
+
     it('keeps the picture and its changes, says so once, and saves them when saving works again', async () => {
       const picture = blank();
       const { saver, gallery, failing, failSaves, store } = await setup(picture);
@@ -287,6 +480,8 @@ describe('Autosaver', () => {
         {
           scope,
           delayMs: 10,
+          maxWaitMs: 10_000,
+          now: () => 0,
           encode: () => Promise.reject(new Error('must not encode')),
           save: () => Promise.reject(new Error('must not save')),
         },
@@ -340,6 +535,8 @@ async function chain(options: { worker: 'silent' | 'none'; encodeHere: 'works' |
     {
       scope: createScope(createManualScheduler({ wall: 0 })),
       delayMs: 1500,
+      maxWaitMs: 10_000,
+      now: () => 0,
       encode: (owner, encodeOptions) => runner.encode(owner.doc, owner.pageId, encodeOptions),
       save: pictures.save,
       onFailingChange: (now) => failing.push(now),
@@ -470,6 +667,8 @@ describe('a save whose worker or main process never answers', () => {
       {
         scope: createScope(createManualScheduler({ wall: 0 })),
         delayMs: 1500,
+        maxWaitMs: 10_000,
+        now: () => 0,
         encode: (owner, encodeOptions) => runner.encode(owner.doc, owner.pageId, encodeOptions),
         save: pictures.save,
         onFailingChange: (now) => failing.push(now),
@@ -545,6 +744,8 @@ describe('a save whose worker or main process never answers', () => {
       {
         scope: createScope(createManualScheduler({ wall: 0 })),
         delayMs: 1500,
+        maxWaitMs: 10_000,
+        now: () => 0,
         encode: (owner, encodeOptions) => runner.encode(owner.doc, owner.pageId, encodeOptions),
         save: pictures.save,
         onFailingChange: (now) => failing.push(now),

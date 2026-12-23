@@ -18,6 +18,7 @@ export default defineActivity<MirrorLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [strings.instruction],
+  questionKey: (level) => `${level.name} ${level.axis} ${level.given}`,
+  instruction: strings.instruction,
   load: () => import('./MirrorSymmetryActivity.tsx'),
 });

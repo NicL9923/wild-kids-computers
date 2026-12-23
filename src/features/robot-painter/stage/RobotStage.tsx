@@ -222,7 +222,11 @@ function HintMarks({ hints, line, canvas }: { hints: readonly Hint[]; line: numb
               />
             );
           }
-          default:
+          case 'bumped':
+          case 'did-not-move':
+          case 'nothing-drawn':
+          case 'pen-up':
+          case 'step-limit':
             return null;
         }
       })}

@@ -11,8 +11,9 @@ Read this with the "Activity kit" section of [architecture.md](architecture.md).
 | `.../<id>/level.test.ts`                               | Fairness tests with fixed seeds                              |
 | `.../<id>/strings.ts`                                  | `defineStrings('<id>', ...)`                                 |
 | `.../<id>/<Name>Activity.tsx`                          | The component, default export, plus its own `.css` if needed |
+| `src/features/<area>/together/strings.ts`              | One silent line for grown-ups, keyed by the activity id      |
 | `e2e/activities/<id>.spec.ts`                          | The one end-to-end spec                                      |
-| `assets/art/activities/<id>/*.svg` and `LICENSES.json` | Original art, only if the activity needs it                  |
+| `assets/art/activities/<id>/*.svg` and `LICENSES.json` | Original art, if needed, each file listed by name            |
 
 The id is kebab-case and equals the directory name. Nothing else changes: the registry, the area screen, and `/activity/<id>` find the activity by file name. `activity.ts`, `level.ts`, and `strings.ts` import no React, no `.tsx`, no CSS, no assets, and no registry, so Playwright can import them.
 
@@ -44,7 +45,7 @@ export default defineActivity<PicnicLevel>({
   difficulty: { 'band-3-5': { min: 1, max: 4 }, 'band-6-8': { min: 3, max: 8 } }, // one range per band served
   roundsPerSession: 4,
   generateLevel, // (seed, difficulty, band) => PicnicLevel
-  spoken: [strings.instruction], // the first is the main instruction
+  instruction: strings.instruction, // said when a round starts
   load: () => import('./PackThePicnicActivity.tsx'),
 });
 ```
@@ -62,7 +63,9 @@ The registry test fails when a file in `stepsDirectory` is not in `steps`, so a 
 
 Kind `free`, for open play: `kind: 'free'` and `generateLevel: (seed, band) => startingState`. It has no rounds, no finish screen, and `kit.roundComplete` throws. The session length has no round to wait for, so call `kit.checkpoint()` at each calm moment, such as a finished action, and hold it with `const release = kit.holdCheckpoint()` while something the child started is still going. A carry holds it on its own. The shell also checks after a while with no input, so the session still ends if a checkpoint is missed. Save state before a checkpoint; leaving unmounts the activity.
 
-`defineActivity` throws at import on a missing goal, a silent title, an empty `spoken`, a band without a difficulty range, a range outside 1 to 10, or state defaults its schema rejects. `npm test` imports every definition, so these fail before a child sees them.
+Two more `rounds` fields: `questionKey(level)` names what a level asks, so one question never runs twice in a row, and `review: true` brings missed questions back. Every early learning level needs at least three questions.
+
+`defineActivity` throws at import on a missing goal, a silent title, a silent instruction, a band without a difficulty range, a range outside 1 to 10, or state defaults its schema rejects. `npm test` imports every definition, so these fail before a child sees them.
 
 ## The level generator
 
@@ -83,7 +86,7 @@ export default function PackThePicnicActivity({ level, band, kit }: ActivityProp
 }
 ```
 
-The shell already supplies the exit (top left, to the area screen), the replay control and the instruction text from `band-6-8` (top center), and the mute control (top right). It speaks `spoken[0]` when each round starts. You cannot leave them out, so do not draw your own.
+The shell already supplies the exit (top left, to the area screen), the replay control and the instruction text from `band-6-8` (top center), and the mute control (top right). It speaks `instruction` when each round starts. You cannot leave them out, so do not draw your own.
 
 - **Speech.** `kit.speak(handle)` and `kit.speakSequence([strings.find, numberHandle(3)])`. Strings have no interpolation; use the shared sets in `src/core/strings/shared/` for numbers, letters, colors, and shapes. `kit.setInstruction(handle)` changes what replay says until the round ends; `{ shown }` limits the text line when the spoken part would give the answer away. `kit.hint(say?)` counts a hint.
 - **Time.** Only `kit.scope.setTimeout`, `setInterval`, `requestFrame`, and `listen`. Leaving the round cancels them. A lint rule bans the global timer functions under `src/features/`. `kit.clock.now()` and `monotonic()` read time.
@@ -91,6 +94,8 @@ The shell already supplies the exit (top left, to the area screen), the replay c
 - **Outcome.** `kit.roundComplete()` uses the mistakes counted by `feedback.wrong` and the hints counted by `hint`. Pass `{ mistakes, hintsUsed }` only to override. A second call in a round does nothing.
 - **Look.** Real `<button>` elements with labels, `Emoji` for Fluent Emoji, original SVG for the rest. Sizes, colors, and durations from tokens; multiply movement by `--wk-motion-scale`. Color is never the only signal. No string literals in JSX: `t(strings.x)`. No stars, points, counts, timers, or praise that ranks the child.
 - **Feedback** never ends a round on a wrong action, never scolds, and never shows disappointment.
+
+For a pick-one round use `useChoiceRound` and `ChoiceRow` from `src/features/early-learning/choice/`. Pass `choices`, the number offered, and `explain`, the short steps said once the tries run out.
 
 ## Moving things: useCarry
 
@@ -110,7 +115,7 @@ The other kinds are `{ kind: 'free', area: ref, position, onPlace, keyStep? }` f
 
 ## Saved state
 
-For state that outlives a session, such as the furthest lesson, add `state: { schema, defaults }` to the definition. Read `kit.state.value` and change it with `kit.state.update((current) => next)`. The session saves it to `profile/<id>/activity/<activity-id>`. Never edit a shared schema for it. `kit.pictures.list('gallery')` and `kit.pictures.read(id, 'thumbnail')` read the child's gallery.
+For state that outlives a session, such as the furthest lesson, add `state: { schema, defaults }` to the definition. Read `kit.state.value` and change it with `kit.state.update((current) => next)`. The session saves it to `profile/<id>/activity/<activity-id>`. Never edit a shared schema for it. To save once the child pauses, such as after typing, call `kit.state.saveSoon(() => next)`: the shell also saves it when the child leaves and when the app quits or is hidden. Never time a save yourself. `kit.pictures.list('gallery')` and `kit.pictures.read(id, 'thumbnail')` read the child's gallery.
 
 ## The end-to-end spec
 
@@ -145,16 +150,18 @@ forEachBand(activity.bands, (band) => {
 
 ## What the registry test checks
 
-`src/registry/activities.test.ts` fails when an activity's id is not its directory, it sits under another area, its spec, component, or `level.test.ts` is missing, a drag activity lacks `useCarry` or a runnable `@click-to-place` test, `activity.ts`, `level.ts`, or `strings.ts` imports something Playwright cannot load, its icon art is missing, a step file is not listed, or `generateLevel` gives two levels for one seed. Double-click and right-click handlers fail anywhere outside `knock-knock` and `two-buttons`. `npm run check:strings` scans every string for reward, pressure, and scolding words, and `npm run check:voice` fails until the coordinator generates the clips.
+`src/registry/activities.test.ts` fails when an activity's id is not its directory, it sits under another area, its spec, component, or `level.test.ts` is missing, a drag activity lacks `useCarry` or a runnable `@click-to-place` test, `activity.ts`, `level.ts`, or `strings.ts` imports something Playwright cannot load, its spec lacks an accessibility check, a screenshot, a check of what was spoken, or a finished round, nothing calls `kit.roundComplete`, its icon art is missing, another activity has the same picture, a step file is not listed, or `generateLevel` gives two levels for one seed. Double-click and right-click handlers fail anywhere outside `knock-knock` and `two-buttons`. `npm run check:strings` scans every string for reward, pressure, and scolding words, and `npm run check:voice` fails until the coordinator generates the clips.
 
 ## Definition of done
 
 - [ ] The definition states one learning goal and the bands it serves.
 - [ ] Every instruction is a spoken string; replay works. Missing clips are listed by `check:voice` for the coordinator.
+- [ ] The area's `together/strings.ts` has one thing a grown-up can do with the child after this activity.
 - [ ] Nothing from hard rule 4: no stars, points, badges, streaks, leaderboards, countdowns, or prompts to keep playing.
 - [ ] Timers, listeners, and sounds go through `kit.scope`; leaving cancels them.
 - [ ] Every drag uses `useCarry` and has a runnable `@click-to-place` test. Everything except pointer teaching works with the keyboard alone.
 - [ ] `level.test.ts` covers the lowest and highest difficulty of every band; `npm run mutation` leaves no unexplained survivor in `level.ts`.
 - [ ] The spec completes a round with real input, asserts something a child would notice, runs `expectAccessible`, and saves a screenshot per band.
 - [ ] You looked at the screenshot of every band at 1920 by 1080 and 1280 by 800, and fixed clipped art, small targets, crowding, low contrast, and text a 3-year-old must read.
+- [ ] `e2e/browser/phoneLayout.spec.ts` passes. It checks each early-learning and computer-skills activity on iPhones at the fullest round of each layout, across the difficulty range. Name a layout that no level field shows in `LAYOUTS`. When the longest level as JSON is not the fullest, add a measure to `MEASURES`. An exception goes in `ALLOWED` with a reason.
 - [ ] `npm run lint`, `format:check`, `typecheck`, `test`, and `check` pass, apart from the clips the coordinator generates.

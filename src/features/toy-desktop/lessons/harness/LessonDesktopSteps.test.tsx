@@ -20,6 +20,7 @@ function fakeKit(): { kit: LessonKit; calls: Call[] } {
     scope: createScope(createManualScheduler({ wall: Date.UTC(2026, 10, 14) })),
     play: () => undefined,
     speak: () => Promise.resolve(),
+    speakLabel: () => Promise.resolve(),
     pictures: {
       list: () => Promise.reject(new Error('no pictures')),
       read: () => Promise.reject(new Error('no pictures')),

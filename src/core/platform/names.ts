@@ -19,6 +19,7 @@ export type DocumentName =
   | 'profiles'
   | `profile/${string}/settings`
   | `profile/${string}/progress`
+  | `profile/${string}/play`
   | `profile/${string}/activity/${string}`;
 
 export type ParsedDocumentName =
@@ -26,6 +27,7 @@ export type ParsedDocumentName =
   | { kind: 'profiles' }
   | { kind: 'settings'; profileId: string }
   | { kind: 'progress'; profileId: string }
+  | { kind: 'play'; profileId: string }
   | { kind: 'activity'; profileId: string; activityId: string };
 
 export const documentNames = {
@@ -33,6 +35,7 @@ export const documentNames = {
   profiles: 'profiles',
   settings: (profileId: string): DocumentName => `profile/${requireId(profileId)}/settings`,
   progress: (profileId: string): DocumentName => `profile/${requireId(profileId)}/progress`,
+  play: (profileId: string): DocumentName => `profile/${requireId(profileId)}/play`,
   activity: (profileId: string, activityId: string): DocumentName =>
     `profile/${requireId(profileId)}/activity/${requireId(activityId)}`,
 } as const;
@@ -52,6 +55,7 @@ export function parseDocumentName(name: unknown): ParsedDocumentName | null {
   if (head !== 'profile' || !isSafeId(profileId)) return null;
   if (parts.length === 3 && kind === 'settings') return { kind: 'settings', profileId };
   if (parts.length === 3 && kind === 'progress') return { kind: 'progress', profileId };
+  if (parts.length === 3 && kind === 'play') return { kind: 'play', profileId };
   if (parts.length === 4 && kind === 'activity' && isSafeId(activityId)) {
     return { kind: 'activity', profileId, activityId };
   }
@@ -79,24 +83,78 @@ export function profileDocumentPrefix(profileId: string): string {
   return `profile/${requireId(profileId)}/`;
 }
 
-export const PICTURE_PLACES = ['gallery', 'trash'] as const;
+/**
+ * `trash` holds a child's deletions while Undo is offered. `deleted` is "recently deleted", where
+ * purged and replaced pictures wait for an adult, as retention.ts says.
+ */
+export const PICTURE_PLACES = ['gallery', 'trash', 'deleted'] as const;
 export type PicturePlace = (typeof PICTURE_PLACES)[number];
 
 export function isPicturePlace(value: unknown): value is PicturePlace {
-  return value === 'gallery' || value === 'trash';
+  return (PICTURE_PLACES as readonly unknown[]).includes(value);
 }
 
-/** Path segments of a profile's gallery or trash directory. */
+/** Path segments of a profile's gallery, trash, or recently deleted directory. */
 export function pictureDirSegments(profileId: string, place: PicturePlace): string[] {
   if (!isPicturePlace(place)) throw new TypeError(`Not a picture place: ${JSON.stringify(place)}`);
   const gallery = [...profileDirSegments(profileId), 'pictures'];
-  return place === 'gallery' ? gallery : [...gallery, 'trash'];
+  return place === 'gallery' ? gallery : [...gallery, place];
 }
 
+/**
+ * Why a document was moved out of the way: it failed a check, a newer version of the app wrote it,
+ * or a newer version's file took its place again.
+ */
+export type SetAsideTag = 'corrupt' | 'replaced' | `newer-v${number}`;
+
 /** The file a document is set aside to. The stamp has no characters Windows forbids. */
-export function setAsideFileName(fileName: string, now: number, attempt = 0): string {
+export function setAsideFileName(fileName: string, now: number, attempt = 0, tag: SetAsideTag = 'corrupt'): string {
   const stamp = new Date(now).toISOString().replaceAll(/[-:.]/g, '');
-  return attempt === 0 ? `${fileName}.corrupt-${stamp}` : `${fileName}.corrupt-${stamp}-${attempt}`;
+  return attempt === 0 ? `${fileName}.${tag}-${stamp}` : `${fileName}.${tag}-${stamp}-${attempt}`;
+}
+
+/** The copy of a document as it was last written, for when the file itself goes bad. */
+export function lastGoodFileName(fileName: string): string {
+  return `${fileName}.last-good`;
+}
+
+/**
+ * The ids that have a document or its last good copy, sorted, given the names in one place and
+ * what follows the id in a document's name. A copy alone still counts: a read brings it back.
+ */
+export function documentIds(names: readonly string[], suffix: string): string[] {
+  const ids = names.flatMap((name) => {
+    const document = name.endsWith(lastGoodFileName('')) ? name.slice(0, -lastGoodFileName('').length) : name;
+    if (!document.endsWith(suffix)) return [];
+    const id = document.slice(0, document.length - suffix.length);
+    return isSafeId(id) ? [id] : [];
+  });
+  return [...new Set(ids)].toSorted();
+}
+
+/**
+ * Among the names beside a document, the set-aside file a version that reads up to `upTo` takes
+ * back: the highest version it can read, then the latest. Null when there is none.
+ */
+export function newerFileToTakeBack(fileName: string, names: readonly string[], upTo: number): string | null {
+  const prefix = `${fileName}.newer-v`;
+  let best: { name: string; version: number; stamp: string } | null = null;
+  for (const name of names) {
+    if (!name.startsWith(prefix)) continue;
+    const [, digits, stamp] = /^(\d+)-(.+)$/.exec(name.slice(prefix.length)) ?? [];
+    if (digits === undefined || stamp === undefined) continue;
+    const version = Number(digits);
+    if (version > upTo) continue;
+    if (best === null || version > best.version || (version === best.version && stamp > best.stamp)) {
+      best = { name, version, stamp };
+    }
+  }
+  return best?.name ?? null;
+}
+
+/** The `attempt`th name for a file, so a taken name gets a number instead of being replaced. */
+export function numberedFileName(stem: string, attempt: number, extension: string): string {
+  return attempt === 1 ? `${stem}.${extension}` : `${stem} (${attempt}).${extension}`;
 }
 
 /** A file name stem for an exported picture: letters, digits, spaces, hyphens, underscores. */

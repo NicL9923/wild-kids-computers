@@ -7,7 +7,14 @@ import { generateLevel, type TrashLevel } from '../../src/features/toy-desktop/l
 import { trashSteps } from '../../src/features/toy-desktop/lessons/trash/steps.ts';
 import { strings } from '../../src/features/toy-desktop/lessons/trash/strings.ts';
 import { expectAccessible } from '../support/accessibility.ts';
-import { expectInstructionSpoken, forEachBand, openActivity, REVIEW_SIZES, spokenIds } from '../support/activity.ts';
+import {
+  expectInstructionSpoken,
+  forEachBand,
+  openActivity,
+  REVIEW_SIZES,
+  secondLevel,
+  spokenIds,
+} from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
 import { clickCenter, saveReviewScreenshot, windowOf } from '../support/toyDesktop.ts';
 import { expectHitArea, expectTargetsAtLeast, lessonRange } from '../support/toyLessons.ts';
@@ -50,7 +57,7 @@ forEachBand(activity.bands, (band) => {
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: min });
     const { page } = launched;
     const level = generateLevel(roundSeed(SEED, 0), min, band);
-    const next = generateLevel(roundSeed(SEED, 1), min, band);
+    const next = secondLevel(activity, SEED, min, band);
     const name = pictureName(level);
     const explorer = windowOf(page, 'file-explorer');
 
@@ -137,7 +144,7 @@ forEachBand(activity.bands, (band) => {
     await expect.poll(() => spokenIds(page)).toContain(feedback.youDidIt.id);
   });
 
-  test('fits the busiest round of the band at both review sizes', async () => {
+  test('fits the busiest round of the band at every review size', async () => {
     const { max } = lessonRange(activity, band);
     const level = generateLevel(roundSeed(SEED, 0), max, band);
     for (const size of REVIEW_SIZES) {

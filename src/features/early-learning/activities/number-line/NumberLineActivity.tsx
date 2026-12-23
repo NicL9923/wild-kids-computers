@@ -1,21 +1,18 @@
+import '../../choice/choice.css';
 import { useEffect } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { feedback, numberHandle } from '../../../../core/strings/shared/index.ts';
 import '../../math/math.css';
 import { Blank } from '../../math/Blank.tsx';
-import { NumberChoices } from '../../math/NumberChoices.tsx';
-import { useChoiceRound } from '../../math/useChoiceRound.ts';
+import { strings as math } from '../../math/strings.ts';
+import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
+import { numberItems } from '../../math/numberItems.ts';
+import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import type { LineLevel, Mark } from './level.ts';
-import './numberLine.css';
+import '../../math/line.css';
+import { LineArt, percentAlong, spacingOf } from '../../math/LineArt.tsx';
 import { strings } from './strings.ts';
-
-/** The line runs across a board 1000 units wide, with a margin at each end. */
-const LINE_START = 60;
-const LINE_LENGTH = 880;
-
-const percentAlong = (mark: Mark, count: number) =>
-  `${String(((LINE_START + (mark.index * LINE_LENGTH) / (count - 1)) / 1000) * 100)}%`;
 
 /**
  * What a screen reader hears for a place on the line: how many marks it is from the nearest
@@ -38,6 +35,17 @@ function placeName(marks: readonly Mark[], mark: Mark): string {
   return [t(numberHandle(distance)), t(words), t(numberHandle(from.value))].join(' ');
 }
 
+/** The marks counted from the nearest written number to the answer's place, both included. */
+function walkTo({ marks, target }: LineLevel): readonly Mark[] {
+  const written = marks.filter((mark) => mark.labeled);
+  const from = written.findLast((mark) => mark.index < target) ?? written.find((mark) => mark.index > target);
+  if (from === undefined) return [];
+  const step = from.index < target ? 1 : -1;
+  return Array.from({ length: Math.abs(target - from.index) + 1 }, (_, hop) => from.index + hop * step).flatMap(
+    (index) => marks[index] ?? [],
+  );
+}
+
 /**
  * A number line. In a "missing" round one label is blank and the child picks its number from a
  * row of choices. In a "place" round a number sits above the line and the child clicks its mark.
@@ -46,9 +54,12 @@ function placeName(marks: readonly Mark[], mark: Mark): string {
 export default function NumberLineActivity({ level, kit }: ActivityProps<LineLevel>) {
   const placing = level.mode === 'place';
   const number = numberHandle(level.answer);
+  const walk = walkTo(level);
   const round = useChoiceRound(kit, {
+    choices: placing ? level.marks.filter((mark) => !mark.labeled).length : level.choices.length,
     answer: placing ? level.target : level.answer,
-    sayCorrect: [number, feedback.thatsIt],
+    onRight: [number, feedback.thatsIt],
+    explain: walk.map((mark) => [numberHandle(mark.value)]),
   });
 
   // The shell asks for the missing number as the round starts; a place round asks for its number.
@@ -57,9 +68,10 @@ export default function NumberLineActivity({ level, kit }: ActivityProps<LineLev
     kit.setInstruction([strings.placeFor, number]);
   }, [kit, placing, number]);
 
+  const litMark = round.explaining === null ? null : (walk[round.explaining]?.index ?? null);
   const count = level.marks.length;
   // A mark's spacing, as a share of the board, sizes the buttons on it.
-  const spacing = `${String((LINE_LENGTH / (count - 1) / 1000) * 100)}%`;
+  const spacing = spacingOf(count);
 
   return (
     <div className='math-stage line-stage' data-mode={level.mode}>
@@ -71,17 +83,9 @@ export default function NumberLineActivity({ level, kit }: ActivityProps<LineLev
             </button>
           )}
           <div className='line-board'>
-            <svg className='line-art' viewBox='0 0 1000 200' aria-hidden='true' focusable='false'>
-              <line x1={LINE_START - 30} y1={70} x2={LINE_START + LINE_LENGTH + 30} y2={70} />
-              <polyline points='1000,70 975,55 975,85' className='line-arrow' />
-              <polyline points='0,70 25,55 25,85' className='line-arrow' />
-              {level.marks.map((mark) => {
-                const x = LINE_START + (mark.index * LINE_LENGTH) / (count - 1);
-                return <line key={mark.index} x1={x} y1={40} x2={x} y2={100} className='line-tick' />;
-              })}
-            </svg>
+            <LineArt count={count} litIndex={litMark} />
             {level.marks.map((mark) => {
-              const left = percentAlong(mark, count);
+              const left = percentAlong(mark.index, count);
               const isTarget = mark.index === level.target;
               if (mark.labeled) {
                 return (
@@ -102,7 +106,6 @@ export default function NumberLineActivity({ level, kit }: ActivityProps<LineLev
                   />
                 );
               }
-              const look = round.lookOf(mark.index);
               return (
                 <button
                   key={mark.index}
@@ -110,10 +113,8 @@ export default function NumberLineActivity({ level, kit }: ActivityProps<LineLev
                   className='line-spot'
                   style={{ left, width: spacing }}
                   data-mark={mark.index}
-                  data-look={look}
                   aria-label={placeName(level.marks, mark)}
-                  disabled={look === 'tried' || look === 'done'}
-                  onClick={(event) => round.choose(mark.index, event.currentTarget)}
+                  {...round.button(mark.index)}
                 >
                   {isTarget && round.answered && <span className='line-placed'>{t(number)}</span>}
                 </button>
@@ -122,7 +123,9 @@ export default function NumberLineActivity({ level, kit }: ActivityProps<LineLev
           </div>
         </div>
       </div>
-      {!placing && <NumberChoices choices={level.choices} round={round} kit={kit} />}
+      {!placing && (
+        <ChoiceRow kind='number' label={t(math.numbers)} items={numberItems(level.choices)} round={round} kit={kit} />
+      )}
     </div>
   );
 }

@@ -11,7 +11,7 @@ import {
   trimSilence,
   voicedRms,
 } from './audioProcessing.ts';
-import { phonemesOf, synthesisInput, toKokoroPhonemes } from './kokoro.ts';
+import { leadInsFor, phonemesOf, synthesisInput, toKokoroPhonemes } from './kokoro.ts';
 
 const RATE = 1000;
 const options = { ...DEFAULT_PROCESS_OPTIONS, sampleRate: RATE, padStartMs: 10, padEndMs: 20, fadeMs: 5 };
@@ -111,13 +111,7 @@ describe('cutAfterLead', () => {
     expect(cutAfterLead(clip, lead).length).toBe(250 + 300 + 250 + lead.keepBeforeMs);
   });
 
-  it('takes the earlier of two short pauses of the same length', () => {
-    // As in "Help the animal get home.": a 50 ms break, then a 50 ms gap inside the speech.
-    const clip = samples(segment(860, 0.5), segment(50, 0), segment(170, 0.4), segment(50, 0), segment(300, 0.3));
-    expect(cutAfterLead(clip, lead).length).toBe(170 + 50 + 300 + lead.keepBeforeMs);
-  });
-
-  it('takes a break shorter than 120 ms when only shorter gaps follow it', () => {
+  it('takes a break of 110 ms when only shorter gaps follow it', () => {
     // As in "What number comes next? Click it.": a 110 ms break, then a 30 ms stop closure.
     const clip = samples(segment(860, 0.5), segment(110, 0), segment(270, 0.4), segment(30, 0), segment(300, 0.3));
     expect(cutAfterLead(clip, lead).length).toBe(270 + 30 + 300 + lead.keepBeforeMs);
@@ -142,13 +136,16 @@ describe('cutAfterLead', () => {
     expect(() => cutAfterLead(clip, lead)).toThrow(/No pause of 30 ms or more starts between 400 and 1600 ms/);
   });
 
+  it('refuses a short first pause, so a stop inside the first word is never taken for the break', () => {
+    // "Ready? Now click the music box": the model left no break after "Ready?", and the 70 ms
+    // closure of the k in "click" was cut at. The child heard "the music box".
+    const clip = samples(segment(1260, 0.5), segment(70, 0), segment(900, 0.4));
+    expect(() => cutAfterLead(clip, lead)).toThrow(/lasts only 70 ms/);
+  });
+
   it('refuses a short first pause with a longer one after it, rather than guess and lose a word', () => {
-    // A 90 ms break after the lead-in, then a 150 ms pause after the first word. Trying 120 ms
-    // first used to cut at the second pause and drop the first word without a sound.
     const clip = samples(segment(800, 0.5), segment(90, 0), segment(300, 0.4), segment(150, 0), segment(300, 0.3));
-    expect(() => cutAfterLead(clip, lead)).toThrow(
-      /ambiguous: the first one, at 800 ms, lasts only 90 ms, and one of 150 ms follows at 1190 ms/,
-    );
+    expect(() => cutAfterLead(clip, lead)).toThrow(/at 800 ms, lasts only 90 ms/);
   });
 });
 
@@ -198,6 +195,24 @@ describe('synthesisInput', () => {
     'All done': 'ˈɔːl dˈʌn',
     Yes: 'jˈɛs',
     'Find the boy': 'fˈaɪnd ðə bˈɔɪ',
+    'I like apples': 'aɪ lˈaɪk ˈæpəlz',
+    "I'm Fern": 'aɪm fˈɜːn',
+    'We draw': 'wiː dɹˈɔː',
+    'I draw': 'aɪ dɹˈɔː',
+    'May I go': 'mˈeɪ aɪ ɡˈoʊ',
+    I: 'ˈaɪ',
+    'Ice melts': 'ˈaɪs mˈɛlts',
+    'Which did I tap': 'wˌɪtʃ dˈɪd aɪ tˈæp',
+    'Hold Control and press Z': 'hˈoʊld kəntɹˈoʊl ænd pɹˈɛs zˈiː',
+    'then tap Z': 'ðˈɛn tˈæp zˈiː',
+    'Tap Control': 'tˈæp kəntɹˈoʊl',
+    Z: 'zˈiː',
+    'Find the zebra': 'fˈaɪnd ðə zˈiːbɹə',
+    'What pulls the bone': 'wˌʌt pˈʊlz ðə bˈoʊn',
+    'A full pool': 'ɐ fˈʊl pˈuːl',
+    'Push and pull': 'pˈʊʃ ænd pˈʊl',
+    'Swipe and find the': 'swˈaɪp ænd fˈaɪnd ðə',
+    the: 'ðə',
   };
   const phonemize = (text: string) => {
     const phonemes = espeak[text];
@@ -215,9 +230,73 @@ describe('synthesisInput', () => {
     await expect(synthesisInput(speech, phonemize)).resolves.toBe(expected);
   });
 
+  // A period closed the phrase, and "find the" was heard as "find that".
+  it('puts a comma after a phrase that another clip finishes', async () => {
+    await expect(synthesisInput('Swipe and find the', phonemize)).resolves.toBe('ɹˈɛdi? swˈIp ænd fˈInd ðə,.');
+    await expect(synthesisInput('the', phonemize)).resolves.toBe('ɹˈɛdi? ðə.');
+  });
+
   it('uses only Kokoro single-symbol diphthongs and affricates in the lead-in before sounds', async () => {
     const input = await synthesisInput('/mːː/', phonemize);
     const lead = input.slice(0, input.indexOf('mːː'));
     expect(lead).not.toMatch(/aɪ|aʊ|eɪ|oʊ|ɔɪ|dʒ|tʃ|ɐ|ɜː/u);
+  });
+
+  // The model skips an "I" with no stress mark at the start of a sentence, so "I see a bee" was
+  // spoken as "See a bee".
+  it.each([
+    ['I like apples.', 'ɹˈɛdi? ˌI lˈIk ˈæpəlz.'],
+    ["I'm Fern.", 'ɹˈɛdi? ˌIm fˈɜɹn.'],
+    ['We draw. I draw.', 'ɹˈɛdi? wi dɹˈɔ. ˌI dɹˈɔ.'],
+    ['"I draw"', 'ɹˈɛdi? "ˌI dɹˈɔ".'],
+  ])('keeps the "I" that starts a sentence in %j', async (speech, expected) => {
+    await expect(synthesisInput(speech, phonemize)).resolves.toBe(expected);
+  });
+
+  it.each([
+    ['May I go?', 'ɹˈɛdi? mˈA I ɡˈO?'],
+    ['Which did I tap?', 'ɹˈɛdi? wˌɪʧ dˈɪd I tˈæp?'],
+    ['I', 'ɹˈɛdi? ˈI.'],
+    ['Ice melts.', 'ɹˈɛdi? ˈIs mˈɛlts.'],
+  ])('adds no stress mark to any other sound in %j', async (speech, expected) => {
+    await expect(synthesisInput(speech, phonemize)).resolves.toBe(expected);
+  });
+
+  // Run into the word before it, the "z" loses its voice: "press Z" was heard as "press C".
+  it.each([
+    ['Hold Control and press Z.', 'ɹˈɛdi? hˈOld kəntɹˈOl ænd pɹˈɛs, zˈiː.'],
+    ['Tap Control, then tap Z.', 'ɹˈɛdi? tˈæp kəntɹˈOl, ðˈɛn tˈæp, zˈiː.'],
+  ])('pauses before a spoken letter Z and holds its vowel in %j', async (speech, expected) => {
+    await expect(synthesisInput(speech, phonemize)).resolves.toBe(expected);
+  });
+
+  // Inside a sentence the model says "pull" as "pole". Two recognizers heard it.
+  it('says a "pull" with a word after it with a vowel the model does not turn into "pole"', async () => {
+    await expect(synthesisInput('What pulls the bone?', phonemize)).resolves.toBe('ɹˈɛdi? wˌʌt pˈʌlz ðə bˈOn?');
+    await expect(synthesisInput('A full pool.', phonemize)).resolves.toBe('ɹˈɛdi? ə fˈʊl pˈul.');
+  });
+
+  // Said last, the other vowel came out as "Paul".
+  it('leaves a "pull" that ends a phrase as espeak writes it', async () => {
+    await expect(synthesisInput('Push and pull', phonemize)).resolves.toBe('ɹˈɛdi? pˈʊʃ ænd pˈʊl.');
+  });
+
+  it.each([
+    ['Z', 'ɹˈɛdi? zˈi.'],
+    ['Find the zebra.', 'ɹˈɛdi? fˈInd ðə zˈibɹə.'],
+  ])('adds no pause in %j', async (speech, expected) => {
+    await expect(synthesisInput(speech, phonemize)).resolves.toBe(expected);
+  });
+});
+
+describe('leadInsFor', () => {
+  it('gives words a second lead-in with a longer break, for when the first is run into the speech', () => {
+    const [first, second] = leadInsFor('Now click the music box.');
+    expect(first).toBe('ɹˈɛdi? ');
+    expect(second).toBe('ɹˈɛdi? . . ');
+  });
+
+  it('starts a sound with the lead-in for sounds', () => {
+    expect(leadInsFor('/bə/')[0]).toBe('sˈA. . ');
   });
 });

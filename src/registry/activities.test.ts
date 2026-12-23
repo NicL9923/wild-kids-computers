@@ -5,7 +5,6 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { AREAS, defineActivity } from '../core/activityKit/defineActivity.ts';
-import { BANDS } from '../core/bands.ts';
 import { defineStrings } from '../core/strings/defineStrings.ts';
 import { activitiesFor, activityById, allActivityModules, collectActivities } from './activities.ts';
 import { activityArtIds } from './activityArt.ts';
@@ -13,6 +12,7 @@ import { allStrings, spokenStrings } from './strings.ts';
 import {
   checkActivity,
   checkActivityLoad,
+  checkNotHollow,
   findTaughtPointerHandlers,
   orphanSpecs,
   type SourceText,
@@ -100,6 +100,20 @@ describe('every activity', () => {
     },
   );
 
+  it('is not hollow: its spec checks what matters, and a round can be finished', () => {
+    const problems = allActivityModules.flatMap(({ path: modulePath, definition }) => {
+      const directory = path.posix.dirname(modulePath).slice(1);
+      const specPath = path.join(specDir, `${definition.id}.spec.ts`);
+      return checkNotHollow({
+        definition,
+        components: readTree(directory).filter((file) => file.path.endsWith('Activity.tsx')),
+        readSource,
+        e2eSpec: existsSync(specPath) ? readFileSync(specPath, 'utf8') : '',
+      });
+    });
+    expect(problems).toEqual([]);
+  });
+
   it('has an end-to-end spec for every spec file, and no spec without an activity', () => {
     const specs = readdirSync(specDir).filter((name) => name.endsWith('.spec.ts'));
     expect(
@@ -110,7 +124,7 @@ describe('every activity', () => {
     ).toEqual([]);
   });
 
-  it('registers its title, goal, and spoken handles in the string registry', () => {
+  it('registers its title, goal, and instruction in the string registry', () => {
     const allById = new Map(allStrings.map((handle) => [handle.id, handle]));
     const spokenById = new Map(spokenStrings.map((handle) => [handle.id, handle]));
     const missing: string[] = [];
@@ -124,14 +138,12 @@ describe('every activity', () => {
           missing.push(`${definition.id}: ${label} (${handle.id}) is not in allStrings`);
         }
       }
-      for (const handle of definition.spoken) {
-        const registered = allById.get(handle.id);
-        if (registered === undefined || registered.text !== handle.text) {
-          missing.push(`${definition.id}: spoken (${handle.id}) is not in allStrings`);
-        }
-        if (!spokenById.has(handle.id)) {
-          missing.push(`${definition.id}: spoken (${handle.id}) is not in spokenStrings`);
-        }
+      const { instruction } = definition;
+      if (allById.get(instruction.id)?.text !== instruction.text) {
+        missing.push(`${definition.id}: instruction (${instruction.id}) is not in allStrings`);
+      }
+      if (!spokenById.has(instruction.id)) {
+        missing.push(`${definition.id}: instruction (${instruction.id}) is not in spokenStrings`);
       }
     }
     expect(missing).toEqual([]);
@@ -149,18 +161,15 @@ describe('every activity', () => {
 });
 
 describe('area screens', () => {
-  // A child who cannot read finds a game by its picture, so no two tiles on one area screen may
-  // share one. The check covers every band, because each band sees its own set of tiles.
-  it('give every activity an area shows a band its own picture', () => {
-    const shared: string[] = [];
-    for (const band of BANDS) {
-      for (const area of AREAS) {
-        const byPicture = Map.groupBy(activitiesFor(area, band), (definition) => JSON.stringify(definition.icon));
-        for (const [picture, sharing] of byPicture) {
-          if (sharing.length > 1) shared.push(`${band} ${area} ${picture}: ${sharing.map((d) => d.id).join(', ')}`);
-        }
-      }
-    }
+  // A child who cannot read finds a game by its picture, so no two games anywhere may share one.
+  it('give every activity its own picture', () => {
+    const byPicture = Map.groupBy(
+      allActivityModules.map((module) => module.definition),
+      (definition) => JSON.stringify(definition.icon),
+    );
+    const shared = [...byPicture]
+      .filter(([, sharing]) => sharing.length > 1)
+      .map(([picture, sharing]) => `${picture}: ${sharing.map((definition) => definition.id).join(', ')}`);
     expect(shared).toEqual([]);
   });
 
@@ -200,7 +209,7 @@ describe('collectActivities', () => {
     title: strings.title,
     icon: { emoji: 'flower' },
     inputs: ['click'],
-    spoken: [strings.say],
+    instruction: strings.say,
     load: () => Promise.resolve({ default: () => null }),
     kind: 'free',
     generateLevel: () => null,

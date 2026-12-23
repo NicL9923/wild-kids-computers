@@ -48,7 +48,7 @@ describe('defaults', () => {
   // behind the parent gate by default.
   it('gives a new profile the documented settings', () => {
     expect(settingsDocument.defaults()).toEqual({
-      version: 1,
+      version: 2,
       voiceVolume: 1,
       effectsVolume: 0.6,
       muted: false,
@@ -57,6 +57,16 @@ describe('defaults', () => {
       reducedMotion: 'system',
       sessionLengthMinutes: null,
       outputNeedsParentGate: true,
+      captions: false,
+    });
+  });
+
+  it('keeps everything a version 1 settings file saved, with the words off', () => {
+    const { captions: _, ...old } = { ...settingsDocument.defaults(), version: 1, muted: true, textSize: 'large' };
+    expect(parseDocument(JSON.stringify(old), settingsDocument)).toEqual({
+      ok: true,
+      migrated: true,
+      value: { ...old, version: 2, captions: false },
     });
   });
 

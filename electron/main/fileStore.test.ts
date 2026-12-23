@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, symlink, utimes, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, readdir, readFile, rm, symlink, utimes, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -57,7 +57,7 @@ describe('documents', () => {
   it('leaves no temporary file behind', async () => {
     const { documents } = store();
     await documents.write('app', '{}');
-    expect(await readdir(root)).toEqual(['app.json']);
+    expect((await readdir(root)).toSorted()).toEqual(['app.json', 'app.json.last-good']);
   });
 
   it('keeps two writes to one document in call order', async () => {
@@ -114,6 +114,7 @@ describe('documents', () => {
     expect((await readdir(dir)).toSorted()).toEqual([
       'progress.json.corrupt-20261113T201500000Z',
       'progress.json.corrupt-20261113T201500000Z-1',
+      'progress.json.last-good',
     ]);
     expect(await readFile(path.join(dir, 'progress.json.corrupt-20261113T201500000Z'), 'utf8')).toBe('bad one');
   });
@@ -255,8 +256,8 @@ describe('pictures', () => {
     expect(await rejection(pictures.purge('p1', 'pic-a'))).toMatchObject({ code: 'not-found' });
     await pictures.trash('p1', 'pic-a');
     await pictures.purge('p1', 'pic-a');
-    expect(await rejection(pictures.read('p1', 'pic-a', 'picture'))).toMatchObject({ code: 'not-found' });
     expect(await readdir(path.join(root, 'profile', 'p1', 'pictures', 'trash'))).toEqual([]);
+    expect((await pictures.list('p1', 'deleted')).map((p) => p.id)).toEqual(['pic-a']);
   });
 
   it.each([
@@ -483,6 +484,60 @@ describe('links under the data directory', () => {
     expect((await pictures.list('p1', 'gallery')).map((p) => p.id)).toEqual(['pic-a']);
     expect(await rejection(pictures.read('p1', 'linked', 'picture'))).toMatchObject({ code: 'forbidden' });
     expect(await rejection(pictures.copy('p1', 'linked'))).toMatchObject({ code: 'forbidden' });
+    await outsideUntouched();
+  });
+
+  // One stray link must cost that one file, never the child's whole gallery.
+  it.each([
+    ['a picture in recently deleted', 'deleted', 'stray.png'],
+    ['a thumbnail with no picture in the gallery', 'gallery', 'stray.thumb.png'],
+    ['a thumbnail with no picture in the trash', 'trash', 'stray.thumb.png'],
+    ['a thumbnail with no picture in recently deleted', 'deleted', 'stray.thumb.png'],
+    ['a deletion date with no picture', 'deleted', 'stray.deleted'],
+    ['a staged picture', 'gallery', 'stray.png.staged'],
+    ['a staged thumbnail', 'gallery', 'stray.thumb.png.staged'],
+  ])('keeps every picture working beside a link that is %s', async (_label, place, name) => {
+    const pictureDir = path.join(root, 'profile', 'p1', ...(place === 'gallery' ? ['pictures'] : ['pictures', place]));
+    await mkdir(pictureDir, { recursive: true });
+    await symlink(path.join(outside, 'app.json'), path.join(pictureDir, name), 'file');
+    const { pictures } = store();
+    await pictures.save('p1', { id: 'sun', png: png(1), thumbnail: png(2) });
+    await pictures.copy('p1', 'sun', 'sun-two');
+    await pictures.trash('p1', 'sun');
+    await pictures.purge('p1', 'sun');
+    expect((await pictures.list('p1', 'deleted')).map((p) => p.id)).toEqual(['sun']);
+    expect(await pictures.read('p1', 'sun', 'picture')).toEqual(png(1));
+    await pictures.restore('p1', 'sun');
+    expect((await pictures.list('p1', 'gallery')).map((p) => p.id).toSorted()).toEqual(['sun', 'sun-two']);
+    expect(await pictures.list('p1', 'trash')).toEqual([]);
+    await outsideUntouched();
+  });
+
+  it.each([
+    ['thumbnail', 'old.thumb.png'],
+    ['deletion date', 'old.deleted'],
+  ])('leaves a linked %s of a deleted picture alone, even once the picture expires', async (_label, name) => {
+    const deleted = path.join(root, 'profile', 'p1', 'pictures', 'deleted');
+    await mkdir(deleted, { recursive: true });
+    await writeFile(path.join(deleted, 'old.png'), png(7));
+    await symlink(path.join(outside, 'app.json'), path.join(deleted, name), 'file');
+    const { pictures } = store();
+    expect((await pictures.list('p1', 'deleted')).map((p) => p.id)).toEqual(['old']);
+    clock += 400 * 24 * 60 * 60 * 1000;
+    await pictures.list('p1', 'deleted');
+    await pictures.save('p1', { id: 'sun', png: png(1), thumbnail: png(2) });
+    expect((await lstat(path.join(deleted, name))).isSymbolicLink()).toBe(true);
+    await outsideUntouched();
+  });
+
+  it('brings back a deleted picture whose deletion date is a link', async () => {
+    const deleted = path.join(root, 'profile', 'p1', 'pictures', 'deleted');
+    await mkdir(deleted, { recursive: true });
+    await writeFile(path.join(deleted, 'old.png'), png(7));
+    await symlink(path.join(outside, 'app.json'), path.join(deleted, 'old.deleted'), 'file');
+    const { pictures } = store();
+    await pictures.restore('p1', 'old');
+    expect((await pictures.list('p1', 'gallery')).map((p) => p.id)).toEqual(['old']);
     await outsideUntouched();
   });
 

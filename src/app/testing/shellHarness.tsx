@@ -1,17 +1,23 @@
 import { StrictMode } from 'react';
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
-import { act, configure, render } from '@testing-library/react';
+import { act, configure, fireEvent, render } from '@testing-library/react';
 import { createAudioEngine, type AudioEngine } from '../../audio/audioEngine.ts';
 import { AudioProvider } from '../../audio/AudioProvider.tsx';
 import { CONTINUOUS } from '../../audio/sfx/continuous.ts';
 import { ONE_SHOTS } from '../../audio/sfx/oneShots.ts';
 import type { CloseRequest, PlatformBridge } from '../../core/platform/bridge.ts';
+import type { DeviceTraits } from '../../core/platform/device.ts';
 import { documentNames, type DocumentName } from '../../core/platform/names.ts';
 import { appDocument, settingsDocument, type Profile, type Settings } from '../../core/storage/schemas.ts';
 import { createAppRouter } from '../router.ts';
 import { SessionProvider } from '../session/SessionProvider.tsx';
 import { createSessionStore, type SessionStore } from '../session/sessionStore.ts';
-import { createFakeBridge, type FakeBridge, type FakeBridgeOptions } from '../session/testing/fakeBridge.ts';
+import {
+  createFakeBridge,
+  fakeTraits,
+  type FakeBridge,
+  type FakeBridgeOptions,
+} from '../session/testing/fakeBridge.ts';
 import { ShellPlatformProvider } from '../shell/shellPlatform.tsx';
 
 /**
@@ -25,6 +31,10 @@ export interface ShellHarness {
   audio: AudioEngine;
   router: ReturnType<typeof createAppRouter>;
   clock: { wall: number; mono: number };
+  /** The child plays for `ms` on the screen shown, touching it at least once a minute. */
+  play: (ms: number) => void;
+  /** Takes the app off the page, such as before starting it again over the same saved documents. */
+  unmount: () => void;
   /** The ids of the strings spoken so far. */
   spoken: () => string[];
   /** Calls the close request listener the shell registered, as the main process would. Kiosk lock by default. */
@@ -37,7 +47,7 @@ export const json = (value: unknown): string => JSON.stringify(value);
 
 // Lazy screens such as the parent corner load a chunk that Vitest transforms on first use, which
 // can pass the 1 second default while the whole suite runs with coverage.
-configure({ asyncUtilTimeout: 5_000 });
+configure({ asyncUtilTimeout: 12_000 });
 
 /** Saved documents for profiles that exist, first launch done, and `active` chosen last time. */
 export function savedProfiles(
@@ -61,6 +71,8 @@ export interface ShellOptions extends FakeBridgeOptions {
   beforeStart?: (fake: FakeBridge) => void;
   /** Wraps the app tree in React StrictMode, matching src/main.tsx in development. */
   strictMode?: boolean;
+  /** The device the screens see. The default is the desktop that the fake bridge says it is. */
+  traits?: DeviceTraits;
 }
 
 export async function renderShell(path: string, options: ShellOptions = {}): Promise<ShellHarness> {
@@ -107,13 +119,13 @@ export async function renderShell(path: string, options: ShellOptions = {}): Pro
   const app = (
     <SessionProvider store={store}>
       <AudioProvider engine={audio}>
-        <ShellPlatformProvider platform={fake.bridge}>
+        <ShellPlatformProvider platform={fake.bridge} traits={options.traits ?? fakeTraits(options.isElectron ?? true)}>
           <RouterProvider router={router} />
         </ShellPlatformProvider>
       </AudioProvider>
     </SessionProvider>
   );
-  render(options.strictMode === true ? <StrictMode>{app}</StrictMode> : app);
+  const view = render(options.strictMode === true ? <StrictMode>{app}</StrictMode> : app);
   await act(() => store.start());
   return {
     fake,
@@ -121,6 +133,15 @@ export async function renderShell(path: string, options: ShellOptions = {}): Pro
     audio,
     router,
     clock,
+    play: (ms) => {
+      fireEvent.pointerDown(document.body);
+      for (let left = ms; left > 0; left -= 60_000) {
+        clock.wall += Math.min(left, 60_000);
+        clock.mono += Math.min(left, 60_000);
+        fireEvent.pointerDown(document.body);
+      }
+    },
+    unmount: view.unmount,
     windowCalls,
     spoken: () => (audio.testLog ?? []).filter((entry) => entry.kind === 'voice').map((entry) => entry.name),
     requestClose: (request = { kioskLock: true }) => {

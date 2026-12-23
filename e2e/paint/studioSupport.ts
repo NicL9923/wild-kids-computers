@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import path from 'node:path';
 import type { Band } from '../../src/core/bands.ts';
+import type { PicturePlace } from '../../src/core/platform/names.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
 import { PAINT_STUDIO_PATH } from '../../src/features/paint-studio/paths.ts';
 
@@ -112,7 +113,7 @@ export async function frames(page: Page): Promise<void> {
 const PROFILE_ID = 'e2e-child';
 
 /** Gallery picture ids of the test profile, newest first, read through the app's own bridge. */
-export async function galleryIds(page: Page, place: 'gallery' | 'trash' = 'gallery'): Promise<string[]> {
+export async function galleryIds(page: Page, place: PicturePlace = 'gallery'): Promise<string[]> {
   return page.evaluate(
     async ({ profileId, where }) => {
       const bridge = window.wkcTest?.bridge;

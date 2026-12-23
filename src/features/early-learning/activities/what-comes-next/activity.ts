@@ -18,6 +18,7 @@ export default defineActivity<WhatComesNextLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [strings.instruction],
+  questionKey: (level) => `${level.kind} ${level.unit} ${JSON.stringify(level.shown)}`,
+  instruction: strings.instruction,
   load: () => import('./WhatComesNextActivity.tsx'),
 });

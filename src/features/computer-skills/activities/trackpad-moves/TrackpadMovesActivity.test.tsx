@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
-import { generateLevel } from './level.ts';
+import { emojiNames } from '../../../../core/strings/shared/index.ts';
+import { resetInputKind } from '../../shared/inputKind.ts';
+import { pointerIsCoarse } from '../../shared/testing/inputKind.ts';
+import { generateLevel, type Direction } from './level.ts';
 import { strings } from './strings.ts';
 import TrackpadMovesActivity from './TrackpadMovesActivity.tsx';
 
@@ -132,5 +135,36 @@ describe('trackpad moves live scroll direction guidance', () => {
     placeAt(target, 435, 900, 130, 130);
     fireEvent.scroll(scene);
     expect(instructions()).toHaveLength(countAfterSeen);
+  });
+});
+
+describe('trackpad moves on a touch screen', () => {
+  beforeEach(() => {
+    resetInputKind();
+    pointerIsCoarse();
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** The finger moves against the way the scene is to go. */
+  const SWIPE: Readonly<Record<Direction, string>> = {
+    down: strings.swipeUp.id,
+    up: strings.swipeDown.id,
+    right: strings.swipeLeft.id,
+    left: strings.swipeRight.id,
+  };
+
+  it('says which way to swipe from the first find, and draws one finger moving that way', () => {
+    const find = LEVEL.finds[0];
+    if (find === undefined) throw new Error('No find');
+    const fake = createFakeKit();
+    const view = render(<TrackpadMovesActivity level={LEVEL} band='band-6-8' kit={fake.kit} />);
+    expect(fake.calls).toContainEqual({
+      call: 'instruction',
+      ids: [SWIPE[find.direction], emojiNames[find.kind].id],
+      speak: true,
+    });
+    expect(view.container.querySelectorAll('.trackpad-finger')).toHaveLength(1);
+    expect(view.container.textContent).not.toMatch(/trackpad|two fingers|click/i);
   });
 });

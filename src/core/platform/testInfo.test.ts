@@ -17,6 +17,7 @@ describe('testInfoSchema', () => {
   it('accepts every option at its limits', () => {
     expect(failingPaths({ band: 'band-9-12', seed: 0, difficulty: 1, activity: 'find-the-key' })).toEqual([]);
     expect(failingPaths({ seed: 2 ** 32 - 1, difficulty: 10 })).toEqual([]);
+    expect(failingPaths({ seeds: { 'find-the-key': 0, 'share-it-out': 2 ** 32 - 1 } })).toEqual([]);
     expect(failingPaths({})).toEqual([]);
   });
 
@@ -29,6 +30,8 @@ describe('testInfoSchema', () => {
     ['difficulty 11', { difficulty: 11 }, 'difficulty'],
     ['an unknown band', { band: 'band-1-2' }, 'band'],
     ['an activity route with a slash', { activity: 'a/b' }, 'activity'],
+    ['a seed past 32 bits for one activity', { seeds: { 'make-ten': 2 ** 32 } }, 'seeds.make-ten'],
+    ['a seed for a bad activity id', { seeds: { 'a/b': 1 } }, 'seeds.a/b'],
   ])('rejects %s', (_label, value, path) => {
     expect(failingPaths(value)).toEqual([path]);
   });

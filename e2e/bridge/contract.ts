@@ -35,11 +35,24 @@ export interface BridgeTarget {
     session: BridgeSession,
     run: () => Promise<Outcome>,
   ) => Promise<{ outcome: Outcome; saved: number[] | null }>;
+  /**
+   * Runs a call that saves files without a dialog, and returns what landed on disk by file name:
+   * one file for a backup, and for a picture export the folder's files or the ZIP download.
+   */
+  captureFiles: (
+    session: BridgeSession,
+    kind: 'backup' | 'pictures',
+    run: () => Promise<Outcome>,
+  ) => Promise<{ outcome: Outcome; files: Record<string, number[]> }>;
+  /** Runs `backup.open` and chooses a file with these bytes, or cancels when null. */
+  chooseBackup: (session: BridgeSession, bytes: number[] | null, run: () => Promise<Outcome>) => Promise<Outcome>;
   /** Runs a print without a dialog, and returns the width of the image the print showed. */
   capturePrint: (
     session: BridgeSession,
     run: () => Promise<Outcome>,
   ) => Promise<{ outcome: Outcome; printedWidth: number | null }>;
+  /** Runs a call that copies, and returns the text the system clipboard then holds. */
+  captureCopy: (session: BridgeSession, run: () => Promise<Outcome>) => Promise<{ outcome: Outcome; copied: string }>;
   /** Replaces the stored thumbnail of a gallery picture behind the bridge, as damage on disk would. */
   damageThumbnail: (session: BridgeSession, profileId: string, id: string, stored: number[]) => Promise<void>;
 }
@@ -108,7 +121,7 @@ async function savePicture(page: Page, png = PICTURE): Promise<z.infer<typeof pi
   );
 }
 
-async function pictureIds(page: Page, place: 'gallery' | 'trash'): Promise<string[]> {
+async function pictureIds(page: Page, place: 'gallery' | 'trash' | 'deleted'): Promise<string[]> {
   return z
     .array(pictureSummary)
     .parse(unwrap(await call(page, 'pictures.list', 'p1', place)))
@@ -138,6 +151,25 @@ export function defineBridgeContract(target: BridgeTarget): void {
       });
     });
 
+    test('support details name the app and what failed, never what the call carried', async () => {
+      unwrap(await call(page, 'documents.write', 'profiles', '{"version":1,"profiles":[{"name":"Zelda"}]}'));
+      expect(await call(page, 'pictures.list', 'Zelda Secretname', 'gallery')).toEqual(failure('invalid-argument'));
+      const details = unwrap(await call(page, 'support.details'));
+      expect(details).toContain(`Wild Kids - Computers ${packageVersion}, `);
+      expect(details).toContain('bridge-failed method=pictures.list code=invalid-argument');
+      expect(details).not.toContain('Zelda');
+    });
+
+    test('copying for support puts the details, and nothing else, on the clipboard', async () => {
+      const details = unwrap(await call(page, 'support.details'));
+      const { outcome, copied } = await target.captureCopy(session, () => call(page, 'support.copyDetails'));
+      expect(outcome).toEqual({ ok: true, value: 'copied' });
+      expect(copied).toBe(details);
+      // The method takes no text, so a page cannot choose what lands on the clipboard.
+      const again = await target.captureCopy(session, () => call(page, 'support.copyDetails', 'chosen by the page'));
+      expect(again.copied).not.toContain('chosen by the page');
+    });
+
     test.describe('documents', () => {
       test('a document never written reads as null, and a write reads back', async () => {
         expect(await call(page, 'documents.read', 'profile/p1/settings')).toEqual({ ok: true, value: null });
@@ -148,6 +180,14 @@ export function defineBridgeContract(target: BridgeTarget): void {
           ok: true,
           value: '{"version":1,"muted":true}',
         });
+      });
+
+      test('keeps the last written copy, and takes a newer file back for a version that reads it', async () => {
+        unwrap(await call(page, 'documents.write', 'profiles', '{"version":2}'));
+        unwrap(await call(page, 'documents.setAside', 'profiles', 2));
+        expect(await call(page, 'documents.readBackup', 'profiles')).toEqual({ ok: true, value: '{"version":2}' });
+        expect(await call(page, 'documents.read', 'profiles', 1)).toEqual({ ok: true, value: null });
+        expect(await call(page, 'documents.read', 'profiles', 2)).toEqual({ ok: true, value: '{"version":2}' });
       });
 
       test('setting a document aside empties its name and reports whether there was one', async () => {
@@ -280,6 +320,11 @@ export function defineBridgeContract(target: BridgeTarget): void {
         expect(await copy(saved.id)).toEqual(failure('invalid-argument'));
       });
 
+      test('names the profiles that have pictures', async () => {
+        await savePicture(page);
+        expect(await call(page, 'pictures.profiles')).toEqual({ ok: true, value: ['p1'] });
+      });
+
       test('trash then restore puts a picture back, and a second restore fails', async () => {
         const saved = await savePicture(page);
         unwrap(await call(page, 'pictures.trash', 'p1', saved.id));
@@ -293,13 +338,38 @@ export function defineBridgeContract(target: BridgeTarget): void {
         expect(await call(page, 'pictures.restore', 'p1', saved.id)).toEqual(failure('not-found'));
       });
 
-      test('purge deletes only from the trash', async () => {
+      test('purge takes only from the trash, and the picture stays recently deleted', async () => {
         const saved = await savePicture(page);
         expect(await call(page, 'pictures.purge', 'p1', saved.id)).toEqual(failure('not-found'));
         unwrap(await call(page, 'pictures.trash', 'p1', saved.id));
         unwrap(await call(page, 'pictures.purge', 'p1', saved.id));
         expect(await pictureIds(page, 'trash')).toEqual([]);
-        expect(await call(page, 'pictures.read', 'p1', saved.id, 'picture')).toEqual(failure('not-found'));
+        expect(await pictureIds(page, 'deleted')).toEqual([saved.id]);
+        expect(await call(page, 'pictures.read', 'p1', saved.id, 'picture')).toEqual({ ok: true, value: PICTURE });
+        expect(
+          await call(page, 'pictures.save', 'p1', {
+            id: saved.id,
+            png: bytes(OTHER_PICTURE),
+            thumbnail: bytes(THUMBNAIL),
+          }),
+        ).toEqual(failure('not-found'));
+        expect(unwrap(await call(page, 'pictures.restore', 'p1', saved.id))).toMatchObject({ id: saved.id });
+        expect(await pictureIds(page, 'gallery')).toEqual([saved.id]);
+        expect(await pictureIds(page, 'deleted')).toEqual([]);
+      });
+
+      test('saving over a picture that was opened again keeps the version it replaces', async () => {
+        const saved = await savePicture(page);
+        unwrap(await call(page, 'pictures.read', 'p1', saved.id, 'picture'));
+        unwrap(
+          await call(page, 'pictures.save', 'p1', {
+            id: saved.id,
+            png: bytes(OTHER_PICTURE),
+            thumbnail: bytes(THUMBNAIL),
+          }),
+        );
+        const [kept = ''] = await pictureIds(page, 'deleted');
+        expect(await call(page, 'pictures.read', 'p1', kept, 'picture')).toEqual({ ok: true, value: PICTURE });
       });
 
       test('a missing picture fails every call that needs it', async () => {
@@ -368,6 +438,39 @@ export function defineBridgeContract(target: BridgeTarget): void {
           failure('invalid-argument'),
         );
         expect(await call(page, 'output.exportPicture', bytes([1, 2]), 'My picture')).toEqual(
+          failure('invalid-argument'),
+        );
+      });
+
+      test('saves a backup and opens it again, byte for byte', async () => {
+        const backup = [80, 75, 3, 4, 0, 255];
+        const { outcome, files } = await target.captureFiles(session, 'backup', () =>
+          call(page, 'backup.save', bytes(backup), 'Family backup'),
+        );
+        expect(outcome).toEqual({ ok: true, value: 'saved' });
+        expect(files).toEqual({ 'Family backup.zip': backup });
+        expect(await target.chooseBackup(session, backup, () => call(page, 'backup.open'))).toEqual({
+          ok: true,
+          value: backup,
+        });
+        expect(await target.chooseBackup(session, null, () => call(page, 'backup.open'))).toEqual({
+          ok: true,
+          value: null,
+        });
+      });
+
+      test('exports many pictures at once, numbering a repeated name', async () => {
+        const list = [
+          { png: bytes(PICTURE), fileStem: 'My picture' },
+          { png: bytes(OTHER_PICTURE), fileStem: 'My picture' },
+        ];
+        const { outcome, files } = await target.captureFiles(session, 'pictures', () =>
+          call(page, 'output.exportPictures', list),
+        );
+        expect(outcome).toEqual({ ok: true, value: 'saved' });
+        expect(files).toEqual({ 'My picture.png': PICTURE, 'My picture (2).png': OTHER_PICTURE });
+        expect(await call(page, 'output.exportPictures', [])).toEqual(failure('invalid-argument'));
+        expect(await call(page, 'output.exportPictures', [{ png: bytes(PICTURE), fileStem: '../up' }])).toEqual(
           failure('invalid-argument'),
         );
       });

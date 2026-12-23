@@ -1,8 +1,8 @@
 import type { ActivityKit, ActivityProps } from '../../../../activityShell/kit.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { feedback, numberHandle } from '../../../../core/strings/shared/index.ts';
-import { ChoiceRow } from '../../reading/ChoiceRow.tsx';
-import { useChoiceRound } from '../../reading/useChoiceRound.ts';
+import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
+import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import { useRoundInstruction } from '../../reading/useRoundInstruction.ts';
 import { slotId, useSlotRound } from '../../reading/useSlotRound.ts';
 import '../../reading/reading.css';
@@ -30,18 +30,33 @@ function Question({ level, kit }: { level: QuestionRound; kit: ActivityKit }) {
   const given = nameOf(level.cycle, level.given);
   const answer = nameOf(level.cycle, level.answer);
   useRoundInstruction(kit, [QUESTIONS[level.cycle][level.mode], given]);
-  // Choice keys are the indexes as text, as the shared choice row expects.
-  const round = useChoiceRound(kit, String(level.answer), {
+  const round = useChoiceRound(kit, {
+    choices: level.choices.length,
+    answer: level.answer,
     onRight: level.mode === 'after' ? [given, answer] : [answer, given],
-    onWrong: (choice) => [nameOf(level.cycle, Number(choice))],
+    onWrong: (choice) => [nameOf(level.cycle, choice)],
+    // The two in their order, as the sequence shows them.
+    explain: level.mode === 'after' ? [[given], [answer]] : [[answer], [given]],
   });
   const gap = (
-    <li key='gap' className='rd-slot dm-name' data-look='word' data-gap data-filled={round.answered}>
-      {round.answered ? t(answer) : null}
+    <li
+      key='gap'
+      className='rd-slot dm-name'
+      data-look='word'
+      data-gap
+      data-filled={round.answered}
+      data-lit={round.explaining === (level.mode === 'after' ? 1 : 0)}
+    >
+      {round.answered || round.explaining !== null ? t(answer) : null}
     </li>
   );
   const shown = (
-    <li key='given' className='rd-shown dm-name' data-shown={level.given}>
+    <li
+      key='given'
+      className='rd-shown dm-name'
+      data-shown={level.given}
+      data-lit={round.explaining === (level.mode === 'after' ? 0 : 1)}
+    >
       {t(given)}
     </li>
   );
@@ -54,15 +69,14 @@ function Question({ level, kit }: { level: QuestionRound; kit: ActivityKit }) {
       </div>
       <ChoiceRow
         items={level.choices.map((choice) => ({
-          key: String(choice),
-          label: t(nameOf(level.cycle, choice)),
-          say: nameOf(level.cycle, choice),
+          key: choice,
+          content: t(nameOf(level.cycle, choice)),
+          say: [nameOf(level.cycle, choice)],
         }))}
-        answer={String(level.answer)}
         round={round}
         kit={kit}
         label={t(strings.choices)}
-        look='word'
+        kind='word'
       />
     </div>
   );
@@ -129,8 +143,8 @@ function PutInOrder({ level, kit }: { level: OrderRound; kit: ActivityKit }) {
               data-look='word'
               data-tile={index}
               data-hint={hint?.tile === id}
-              onPointerEnter={() => void kit.speak(nameOf(level.cycle, index))}
-              onFocus={() => void kit.speak(nameOf(level.cycle, index))}
+              onPointerEnter={() => void kit.speakLabel(nameOf(level.cycle, index))}
+              onFocus={() => void kit.speakLabel(nameOf(level.cycle, index))}
               {...carry.item(id)}
             >
               {label(index)}

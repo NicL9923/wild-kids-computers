@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "voiceVolume": 0.8,
+  "effectsVolume": 0.25,
+  "muted": false,
+  "textSize": "standard",
+  "letterSpacing": "wide",
+  "reducedMotion": "on",
+  "sessionLengthMinutes": 60,
+  "outputNeedsParentGate": false,
+  "captions": false
+}

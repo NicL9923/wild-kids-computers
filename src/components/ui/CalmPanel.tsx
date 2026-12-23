@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import closingPicture from '../../../assets/art/pictures/closing.svg';
 import finishPicture from '../../../assets/art/pictures/finish.svg';
+import { ScreenHeading } from './ScreenHeading.tsx';
 
 const PICTURES = { finish: finishPicture, closing: closingPicture } as const;
 
@@ -22,7 +23,7 @@ export function CalmPanel({ picture, heading, actions }: CalmPanelProps) {
     <main className='wk-calm-panel'>
       <div className='wk-calm-panel-body'>
         <img className='wk-calm-panel-picture' src={PICTURES[picture]} alt='' draggable={false} />
-        {heading !== undefined && <h1 className='wk-calm-panel-heading'>{heading}</h1>}
+        {heading !== undefined && <ScreenHeading className='wk-calm-panel-heading'>{heading}</ScreenHeading>}
         {actions !== undefined && <div className='wk-calm-panel-actions'>{actions}</div>}
       </div>
     </main>

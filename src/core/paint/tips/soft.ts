@@ -1,3 +1,4 @@
+import { pressedWidth } from '../dab.ts';
 import { smoothstep } from '../math.ts';
 import { defineTip } from '../types.ts';
 
@@ -7,7 +8,7 @@ export default defineTip({
   order: 2,
   spacing: 0.08,
   paint(canvas, dab) {
-    const radius = dab.size / 2;
+    const radius = (dab.size / 2) * pressedWidth(dab.pressure);
     const { r, g, b, a } = dab.color;
     const solid = radius * 0.25;
     canvas.disc(

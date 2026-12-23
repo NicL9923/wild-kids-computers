@@ -14,6 +14,8 @@ import {
   forEachBand,
   openActivity,
   saveBandScreenshot,
+  secondLevel,
+  speechSettled,
   spokenIds,
 } from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -53,6 +55,7 @@ forEachBand(activity.bands, (band) => {
 
     const [first] = level.animals;
     if (first === undefined) throw new Error('A round always has animals');
+    await speechSettled(page);
     await page.locator(animal(first.id)).hover();
     await expect.poll(() => spokenIds(page)).toContain(emojiNames[first.id].id);
     const other = level.homes.find((each) => each !== first.home);
@@ -68,7 +71,7 @@ forEachBand(activity.bands, (band) => {
     }
     await expect(page.locator('.wk-feedback-mark[data-kind="correct"]')).toBeVisible();
     await saveBandScreenshot(page, band, `${activity.id}-home`);
-    await expectRoundShows(page, generateLevel(roundSeed(SEED, 1), min, band));
+    await expectRoundShows(page, secondLevel(activity, SEED, min, band));
   });
 
   test('@click-to-place clicks an animal to pick it up and clicks its home to put it down', async () => {
@@ -94,6 +97,7 @@ forEachBand(activity.bands, (band) => {
     await expectRoundShows(page, level);
     const free = [...level.homes];
     for (const each of level.animals) {
+      await speechSettled(page);
       await tabTo(page, animal(each.id));
       await expect.poll(() => spokenIds(page)).toContain(emojiNames[each.id].id);
       // The arrow keys move over the homes still empty, in screen order.
@@ -104,7 +108,7 @@ forEachBand(activity.bands, (band) => {
     await expect(page.locator('.wk-feedback-mark[data-kind="correct"]')).toBeVisible();
   });
 
-  test('fits the hardest round of the band at both review sizes', async () => {
+  test('fits the hardest round of the band at every review size', async () => {
     const { max } = rangeOf(activity, band);
     const level = generateLevel(roundSeed(SEED, 0), max, band);
     await expectTargetsFit(

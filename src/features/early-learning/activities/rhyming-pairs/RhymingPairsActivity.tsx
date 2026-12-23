@@ -3,11 +3,11 @@ import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts';
-import { strings as feedback } from '../../../../core/strings/shared/feedback.ts';
 import { CheckMark } from '../../reading/CheckMark.tsx';
-import { ANSWER_PAUSE_MS, HINT_AFTER_TRIES } from '../../reading/useChoiceRound.ts';
+import { ANSWER_PAUSE_MS, TRIES_BEFORE_HINT } from '../../choice/rules.ts';
 import type { Card, RhymingPairsLevel } from './level.ts';
 import { strings } from './strings.ts';
+import { missLine } from '../../missLine.ts';
 import '../../reading/reading.css';
 
 /**
@@ -21,7 +21,7 @@ export default function RhymingPairsActivity({ level, kit }: ActivityProps<Rhymi
   const [matched, setMatched] = useState<ReadonlySet<string>>(() => new Set());
   const [misses, setMisses] = useState(0);
   // After two misses, the card that rhymes with the picked one stands out.
-  const hintFor = picked !== null && misses >= HINT_AFTER_TRIES ? picked : null;
+  const hintFor = picked !== null && misses >= TRIES_BEFORE_HINT ? picked : null;
   const columns = level.cards.length <= 4 ? level.cards.length : Math.ceil(level.cards.length / 2);
   const rows = Math.ceil(level.cards.length / columns);
 
@@ -48,8 +48,8 @@ export default function RhymingPairsActivity({ level, kit }: ActivityProps<Rhymi
     const nextMisses = misses + 1;
     setMisses(nextMisses);
     kit.feedback.wrong({ at: element });
-    if (nextMisses === HINT_AFTER_TRIES) kit.hint(feedback.hereItIs);
-    else void kit.speakSequence([name, feedback.tryAnother]);
+    if (nextMisses === TRIES_BEFORE_HINT) kit.hint();
+    void kit.speakSequence(missLine([name], nextMisses === TRIES_BEFORE_HINT));
   }
 
   const layout = { '--rd-columns': columns, '--rd-rows': rows } as CSSProperties;
@@ -71,8 +71,8 @@ export default function RhymingPairsActivity({ level, kit }: ActivityProps<Rhymi
                   }
                   aria-pressed={picked?.word === card.word}
                   aria-disabled={isMatched}
-                  onPointerEnter={() => void kit.speak(emojiNames[card.word])}
-                  onFocus={() => void kit.speak(emojiNames[card.word])}
+                  onPointerEnter={() => void kit.speakLabel(emojiNames[card.word])}
+                  onFocus={() => void kit.speakLabel(emojiNames[card.word])}
                   onClick={(event) => press(card, event.currentTarget)}
                 >
                   <Emoji id={card.word} />

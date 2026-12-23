@@ -24,6 +24,7 @@ function fakeContents(zoomLimits: () => Promise<void>) {
       },
       on: () => undefined,
     },
+    navigationHistory: { clear: () => void calls.push('clear history') },
     on(event: string, listener: Listener) {
       listeners.set(event, [...(listeners.get(event) ?? []), listener]);
     },
@@ -59,6 +60,16 @@ describe('guardContents Bluetooth', () => {
       (id: string) => steps.push(`chose ${JSON.stringify(id)}`),
     );
     expect(steps).toEqual(['prevented', 'chose ""']);
+  });
+});
+
+describe('guardContents history', () => {
+  // The hash router adds an entry per screen, and going back through them skips every guard.
+  it.each([false, true])('keeps no history to go back through, dev run %s', (devRun) => {
+    const { contents, calls, emit } = fakeContents(() => Promise.resolve());
+    guardContents(contents, { os: 'linux', devRun });
+    emit('did-navigate-in-page');
+    expect(calls).toContain('clear history');
   });
 });
 

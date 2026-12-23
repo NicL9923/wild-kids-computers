@@ -17,6 +17,7 @@ import {
   openActivity,
   REVIEW_SIZES,
   saveBandScreenshot,
+  secondLevel,
 } from '../support/activity.ts';
 import { readAudioLog } from '../support/audioLog.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -52,7 +53,7 @@ forEachBand(activity.bands, (band) => {
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: 1 });
     const { page } = launched;
     const level = generateLevel(roundSeed(SEED, 0), 1, band);
-    const next = generateLevel(roundSeed(SEED, 1), 1, band);
+    const next = secondLevel(activity, SEED, 1, band);
 
     await expectInstructionSpoken(page, strings.instruction);
     await expect(page.locator('[data-bud]')).toHaveCount(level.buds.length);
@@ -96,7 +97,7 @@ forEachBand(activity.bands, (band) => {
     await expect(board(page)).toHaveAttribute('data-done', 'true');
   });
 
-  test('keeps buds large at both review sizes', async () => {
+  test('keeps buds large at every review size', async () => {
     for (const size of REVIEW_SIZES) {
       launched = await openActivity({
         activity: activity.id,

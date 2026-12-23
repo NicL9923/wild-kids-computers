@@ -1,14 +1,17 @@
 import { defineStrings, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import { ALL_WORDS, type SightWord } from './words.ts';
 
+/** Words the voice reads wrong from their spelling. It said "with" as "wiz". */
+const SPOKEN: Partial<Record<SightWord, string>> = { with: '/wˈɪθ/' };
+
 export const strings = defineStrings('sight-words', {
   title: { text: 'Sight words' },
   goal: { text: 'Hears a common word and finds it written among others.', silent: 'parent' },
-  instruction: { text: 'Click the word you hear.' },
+  instruction: { text: 'Pick the word you hear.' },
   hearAgain: { text: 'Hear the word again', silent: 'decorative' },
   words: { text: 'Words to choose from', silent: 'decorative' },
   // One spoken string per sight word, keyed by the word, so the voice says each word alone.
-  ...Object.fromEntries(ALL_WORDS.map((word) => [`word-${word}`, { text: word }])),
+  ...Object.fromEntries(ALL_WORDS.map((word) => [`word-${word}`, { text: word, speech: SPOKEN[word] ?? word }])),
 });
 
 /** The spoken strings by key, for the lookup below. */

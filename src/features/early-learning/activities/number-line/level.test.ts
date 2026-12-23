@@ -100,11 +100,11 @@ describe('generateLevel', () => {
   });
 
   it('offers each kind of mistake when counting by fives: one off and a step or two away, both ways', () => {
+    // Away from 0 and 100, where each side of the answer holds every mistake.
     const offsets = new Set(
-      SEEDS.flatMap((seed) => {
-        const level = generateLevel(seed, 7, 'band-9-12');
-        return level.choices.map((choice) => choice - level.answer);
-      }),
+      SEEDS.map((seed) => generateLevel(seed, 7, 'band-9-12'))
+        .filter((level) => level.answer > 10 && level.answer < 90)
+        .flatMap((level) => level.choices.map((choice) => choice - level.answer)),
     );
     expect([...offsets].toSorted((a, b) => a - b)).toEqual([-10, -5, -1, 0, 1, 5, 10]);
   });

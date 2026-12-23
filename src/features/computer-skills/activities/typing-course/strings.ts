@@ -12,10 +12,17 @@ export const strings = defineStrings('typing-course', {
   newKeyShift: {
     text: 'Type the line. New key: Shift. Hold it with the little finger of your other hand for a capital letter.',
   },
+  newKeyShiftTouch: { text: 'Type the line. New key: Shift. Tap Shift, then the letter, for a capital.' },
   practice: { text: 'Type the line with the keys you know.' },
   holdShift: { text: 'Hold Shift with the little finger of your other hand.' },
+  holdShiftTouch: { text: 'Tap Shift, then the letter.' },
   capsLock: { text: 'Caps Lock is on. Press Caps Lock to turn it off.' },
   lineDone: { text: 'The whole line is typed.' },
+  lessonDone: { text: 'The lesson is typed. Go on, or practice more.' },
+  lessonShaky: { text: 'Practice these keys more, or go on if you like.' },
+  nextLesson: { text: 'Next lesson' },
+  allDone: { text: 'All done' },
+  practiceMore: { text: 'Practice more' },
   line: { text: 'The line to type', silent: 'decorative' },
   shiftKey: { text: 'Shift' },
   // Keys that are not letters.

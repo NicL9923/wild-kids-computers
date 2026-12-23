@@ -9,9 +9,11 @@
   container-type: size;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
-  gap: var(--wk-space-container);
-  padding: var(--wk-space-container);
+  /* A phone's taller keys take the room around them. */
+  gap: max(var(--wk-space-unit), var(--wk-space-container) - var(--wk-phone-floor, 0px));
+  padding: max(var(--wk-space-unit), var(--wk-space-container) - var(--wk-phone-floor, 0px));
 }
 
 .party-meadow-area {
@@ -75,4 +77,16 @@
 .party-keyboard {
   /* Grows with the window, so a pressed key is easy to see, and leaves the meadow most of it. */
   width: min(100%, max(calc(var(--wk-target-min) * 9), 45cqw), calc(var(--wk-target-min) * 15));
+}
+
+.party-keyboard[data-screen='true'] {
+  width: 100%;
+}
+
+/*
+ * A phone shows the page shrunk, so its keys are tall. Any key will do, so the number row makes
+ * way and the friends stay large enough to see.
+ */
+html[data-device='phone'] .party-keyboard .screen-keys-row:first-child {
+  display: none;
 }

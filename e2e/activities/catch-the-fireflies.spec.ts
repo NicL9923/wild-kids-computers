@@ -20,6 +20,7 @@ import {
   openActivity,
   REVIEW_SIZES,
   saveBandScreenshot,
+  secondLevel,
 } from '../support/activity.ts';
 import { readAudioLog } from '../support/audioLog.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -61,7 +62,7 @@ forEachBand(activity.bands, (band) => {
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: min, pinClockAt: PINNED });
     const { page } = launched;
     const level = generateLevel(roundSeed(SEED, 0), min, band);
-    const next = generateLevel(roundSeed(SEED, 1), min, band);
+    const next = secondLevel(activity, SEED, min, band);
 
     await expectInstructionSpoken(page, strings.instruction);
     await expect(page.locator('[data-firefly]')).toHaveCount(level.fireflies.length);
@@ -116,7 +117,7 @@ forEachBand(activity.bands, (band) => {
     expect(after).toBeGreaterThan(0);
   });
 
-  test('keeps the hardest fireflies large enough at both review sizes', async () => {
+  test('keeps the hardest fireflies large enough at every review size', async () => {
     const { max } = range(band);
     for (const size of REVIEW_SIZES) {
       launched = await openActivity({

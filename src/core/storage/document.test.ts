@@ -4,7 +4,8 @@ import { BridgeError, type DocumentStore } from '../platform/bridge.ts';
 import { MAX_DOCUMENT_BYTES } from '../platform/limits.ts';
 import type { DocumentName } from '../platform/names.ts';
 import { defineDocument, loadDocument, parseDocument, saveDocument } from './document.ts';
-import { appDocument, progressDocument } from './schemas.ts';
+import { appDocument, profilesDocument, progressDocument } from './schemas.ts';
+import { requireDocumentVersion } from '../platform/validation.ts';
 
 const NAME: DocumentName = 'app';
 
@@ -126,22 +127,83 @@ describe('parseDocument', () => {
 });
 
 /** An in-memory document store. Anything a test did not set up reads as missing. */
-function memoryStore(initial: Partial<Record<DocumentName, string>> = {}) {
+function memoryStore(
+  initial: Partial<Record<DocumentName, string>> = {},
+  copies: Partial<Record<DocumentName, string>> = {},
+) {
   const entries = Object.entries(initial).filter((entry): entry is [string, string] => entry[1] !== undefined);
   const files = new Map<string, string>(entries);
   const setAside: string[] = [];
-  const store: Pick<DocumentStore, 'read' | 'setAside' | 'write'> = {
+  const newer: Array<number | undefined> = [];
+  const backups = new Map<string, string>(
+    Object.entries(copies).filter((entry): entry is [string, string] => entry[1] !== undefined),
+  );
+  const store: Pick<DocumentStore, 'read' | 'readBackup' | 'setAside' | 'write'> = {
     read: async (name) => files.get(name) ?? null,
+    readBackup: async (name) => backups.get(name) ?? null,
     write: async (name, text) => {
       files.set(name, text);
+      backups.set(name, text);
     },
-    setAside: async (name) => {
+    setAside: async (name, newerVersion) => {
       setAside.push(name);
+      newer.push(newerVersion);
       return files.delete(name);
     },
   };
-  return { store, files, setAside };
+  return { store, files, setAside, newer };
 }
+
+const ADA = { id: 'ada', avatarId: 'fox', colorId: 'sky', band: 'band-6-8', name: 'Ada' } as const;
+const BO = { id: 'bo', avatarId: 'owl', colorId: 'fern', band: 'band-3-5' } as const;
+const list = (...profiles: unknown[]) => JSON.stringify({ version: 1, profiles });
+
+const loadProfiles = (store: ReturnType<typeof memoryStore>['store']) =>
+  loadDocument(store, 'profiles', profilesDocument);
+
+describe('loadDocument with a last good copy', () => {
+  it('brings the copy back when the file is damaged', async () => {
+    const { store } = memoryStore({ profiles: '{"version":1,"prof' }, { profiles: list(ADA, BO) });
+    expect(await loadProfiles(store)).toMatchObject({ status: 'restored', value: { profiles: [ADA, BO] } });
+  });
+
+  it('brings the copy back when the file is gone, except one an adult may delete', async () => {
+    const app = JSON.stringify({ ...appDocument.defaults(), firstLaunchDone: true });
+    const { store } = memoryStore({}, { profiles: list(ADA), app });
+    expect(await loadProfiles(store)).toMatchObject({ status: 'restored', value: { profiles: [ADA] } });
+    expect(await loadDocument(store, NAME, appDocument)).toEqual({ value: appDocument.defaults(), status: 'missing' });
+  });
+
+  it('keeps every good profile and takes a damaged one from the copy', async () => {
+    const renamed = { ...ADA, name: 'Ada Lou' };
+    const { store, setAside } = memoryStore(
+      { profiles: list(renamed, { ...BO, band: 'band-99' }, { nonsense: true }) },
+      { profiles: list(ADA, BO) },
+    );
+    expect(await loadProfiles(store)).toMatchObject({ status: 'restored', value: { profiles: [renamed, BO] } });
+    expect(setAside).toEqual(['profiles']);
+  });
+
+  it('keeps the good profiles when there is no copy, and drops a repeated id', async () => {
+    const { store } = memoryStore({ profiles: list(ADA, { ...BO, avatarId: '../x' }, ADA) });
+    expect(await loadProfiles(store)).toMatchObject({ status: 'restored', value: { profiles: [ADA] } });
+  });
+
+  it('sets a newer file aside as newer, with its version', async () => {
+    const { store, newer } = memoryStore({ profiles: '{"version":7,"profiles":[]}' }, { profiles: list(ADA) });
+    expect(await loadProfiles(store)).toMatchObject({ status: 'restored', value: { profiles: [ADA] } });
+    expect(newer).toEqual([7]);
+  });
+
+  it('is unreadable, so nothing is saved over it, when the copy cannot be read', async () => {
+    const { store } = memoryStore({ profiles: '{' });
+    store.readBackup = async () => {
+      throw new BridgeError('io', 'disk busy');
+    };
+    expect(await loadProfiles(store)).toMatchObject({ status: 'unreadable' });
+    expect(await loadProfiles(store)).toMatchObject({ status: 'unreadable' });
+  });
+});
 
 describe('loadDocument', () => {
   it('returns defaults for a document that was never saved and moves nothing', async () => {
@@ -241,5 +303,24 @@ describe('loadDocument with a hostile value', () => {
     const { store, setAside } = memoryStore({ 'profile/p1/progress': text });
     expect(await loadDocument(store, 'profile/p1/progress', progressDocument)).toMatchObject({ status: 'reset' });
     expect(setAside).toEqual(['profile/p1/progress']);
+  });
+});
+
+// A damaged file can hold any number, and every platform call refuses a version past its limit.
+// The file must still be set aside, or it stays unreadable on every start.
+describe('a saved version past what the platform accepts', () => {
+  it('is set aside as corrupt, and the last good copy comes back', async () => {
+    const asides: Array<number | undefined> = [];
+    const store: Pick<DocumentStore, 'read' | 'readBackup' | 'setAside'> = {
+      read: async () => JSON.stringify({ ...appDocument.defaults(), version: 20_261_222 }),
+      readBackup: async () => JSON.stringify({ ...appDocument.defaults(), kioskLock: true }),
+      setAside: async (_name, newerVersion) => {
+        asides.push(requireDocumentVersion(newerVersion));
+        return true;
+      },
+    };
+    const result = await loadDocument(store, NAME, appDocument);
+    expect(result).toMatchObject({ status: 'restored', value: { kioskLock: true } });
+    expect(asides).toEqual([undefined]);
   });
 });

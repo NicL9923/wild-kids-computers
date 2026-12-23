@@ -7,7 +7,7 @@
 .ten-board {
   grid-auto-flow: row;
   align-content: center;
-  gap: var(--wk-space-container);
+  gap: max(var(--wk-space-item), var(--wk-space-container) - var(--wk-phone-floor, 0px));
 }
 
 .ten-frame {
@@ -16,8 +16,9 @@
   margin: 0;
   --ten-space: min(100cqw / 5.6, (100cqh - var(--wk-target-min) * 1.8) / var(--ten-rows) * 0.85);
   display: grid;
-  grid-template-columns: repeat(5, var(--ten-space));
-  grid-auto-rows: var(--ten-space);
+  /* A space never shrinks under the smallest target, or the buttons would overlap. */
+  grid-template-columns: repeat(5, max(var(--ten-space), var(--wk-target-min)));
+  grid-auto-rows: max(var(--ten-space), var(--wk-target-min));
   padding: var(--wk-space-item);
   border: calc(var(--wk-border-width) * 2) solid var(--wk-color-primary-base);
   border-radius: var(--wk-radius-control);

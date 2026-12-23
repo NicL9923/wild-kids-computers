@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkAssetLicenses, globToRegExp } from './licenseManifest.ts';
 
-const entry = (files: string, license = 'MIT') => ({
+const entry = (files: string | string[], license = 'MIT') => ({
   files,
   source: 'drawn here',
   author: 'Wild Flowers Tech',
@@ -23,26 +23,64 @@ describe('checkAssetLicenses', () => {
   it('passes when every file matches an entry in the nearest manifest', () => {
     const problems = checkAssetLicenses(
       tree({
-        'art/LICENSES.json': [entry('home/*.svg'), entry('logo.svg')],
+        'art/LICENSES.json': [entry(['home/meadow.svg', 'home/fox.svg']), entry('logo.svg')],
         'art/home/meadow.svg': '',
         'art/home/fox.svg': '',
         'art/logo.svg': '',
-        'art/coloring/LICENSES.json': [entry('*.svg', 'CC0-1.0')],
+        'art/coloring/LICENSES.json': [entry('cat.svg', 'CC0-1.0')],
         'art/coloring/cat.svg': '',
+        'emoji/LICENSES.json': [entry('*.svg')],
+        'emoji/fox.svg': '',
       }),
     );
     expect(problems).toEqual([]);
   });
 
+  it.each(['*.svg', 'home/*.svg', '**/*.svg', 'fox?.svg'])(
+    'rejects the wildcard %s for hand-made files, so a new one needs its own entry',
+    (glob) => {
+      const problems = checkAssetLicenses(
+        tree({ 'art/LICENSES.json': [entry(glob)], 'art/home/fox1.svg': '', 'art/fox1.svg': '' }),
+      );
+      expect(problems).toContainEqual({
+        path: 'art/LICENSES.json',
+        detail: `entry "${glob}" is a wildcard, so a new file would need no entry of its own. List the files by name.`,
+      });
+    },
+  );
+
+  it('rejects a wildcard inside a list', () => {
+    const problems = checkAssetLicenses(tree({ 'art/LICENSES.json': [entry(['a.svg', '*.png'])], 'art/a.svg': '' }));
+    expect(problems.map((problem) => problem.detail.split(',')[0])).toEqual([
+      'entry "*.png" is a wildcard',
+      'entry "*.png" matches no file',
+    ]);
+  });
+
+  it('allows a wildcard only in the folder it was made for', () => {
+    const problems = checkAssetLicenses(tree({ 'art/emoji/LICENSES.json': [entry('*.svg')], 'art/emoji/a.svg': '' }));
+    expect(problems).toHaveLength(1);
+  });
+
   it.each([
     {
+      name: 'a new file beside listed ones',
+      contents: { 'art/LICENSES.json': [entry(['a.svg'])], 'art/a.svg': '', 'art/b.svg': '' },
+      expected: [{ path: 'art/b.svg', detail: 'matches no entry in art/LICENSES.json' }],
+    },
+    {
+      name: 'a listed name that matches no file',
+      contents: { 'art/LICENSES.json': [entry(['a.svg', 'gone.svg'])], 'art/a.svg': '' },
+      expected: [{ path: 'art/LICENSES.json', detail: 'entry "gone.svg" matches no file' }],
+    },
+    {
       name: 'a file no entry matches',
-      contents: { 'art/LICENSES.json': [entry('*.svg')], 'art/a.svg': '', 'art/b.png': '' },
+      contents: { 'art/LICENSES.json': [entry('a.svg')], 'art/a.svg': '', 'art/b.png': '' },
       expected: [{ path: 'art/b.png', detail: 'matches no entry in art/LICENSES.json' }],
     },
     {
       name: 'an entry that matches no file',
-      contents: { 'art/LICENSES.json': [entry('*.svg'), entry('gone.png')], 'art/a.svg': '' },
+      contents: { 'art/LICENSES.json': [entry('a.svg'), entry('gone.png')], 'art/a.svg': '' },
       expected: [{ path: 'art/LICENSES.json', detail: 'entry "gone.png" matches no file' }],
     },
     {

@@ -21,6 +21,7 @@ import {
   openActivity,
   REVIEW_SIZES,
   saveBandScreenshot,
+  secondLevel,
   spokenIds,
 } from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -118,7 +119,7 @@ forEachBand(activity.bands, (band) => {
     await settle(page);
     await saveBandScreenshot(page, band, `${activity.id}-arrived`);
 
-    await expectRoundShows(page, generateLevel(roundSeed(SEED, 1), min, band));
+    await expectRoundShows(page, secondLevel(activity, SEED, min, band));
   });
 
   test('can be played with the arrow keys alone', async () => {
@@ -159,7 +160,7 @@ forEachBand(activity.bands, (band) => {
     await expect(board(page)).toHaveAttribute('data-at', keyOf(target));
   });
 
-  test('fits the biggest maze of the band at both review sizes', async () => {
+  test('fits the biggest maze of the band at every review size', async () => {
     const { max } = rangeOf(activity, band);
     const level = generateLevel(roundSeed(SEED, 0), max, band);
     for (const size of REVIEW_SIZES) {

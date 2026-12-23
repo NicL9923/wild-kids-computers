@@ -24,7 +24,10 @@ function blocksOf(item: ToolboxItem): (Block | Definition)[] {
         { id, kind: 'define', name: 'box', body: [] },
         { id, kind: 'call', name: 'box' },
       ];
-    default:
+    case 'color':
+    case 'move':
+    case 'pen-down':
+    case 'pen-up':
       return [{ id, ...item }];
   }
 }

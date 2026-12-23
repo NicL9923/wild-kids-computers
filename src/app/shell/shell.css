@@ -119,10 +119,12 @@
   /* ---- First launch ---- */
 
   .wk-setup {
+    --wk-setup-avatar: var(--wk-target-large);
+    --wk-setup-swatch: calc(var(--wk-target-min) * 1.5);
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto;
     box-sizing: border-box;
-    height: 100dvh;
+    height: var(--wk-screen-height);
     padding: var(--wk-space-screen-edge);
     gap: var(--wk-space-container);
     background: var(--wk-color-page);
@@ -167,6 +169,18 @@
     display: flex;
     flex-direction: column;
     gap: var(--wk-space-section);
+  }
+
+  /* A phone, or the smallest window: every picture and the name box show without scrolling. */
+  @media (height < 700px) {
+    .wk-setup {
+      --wk-setup-avatar: calc(var(--wk-target-large) - var(--wk-space-item));
+      --wk-setup-swatch: var(--wk-target-min);
+    }
+
+    .wk-setup-stack {
+      gap: var(--wk-space-container);
+    }
   }
 
   .wk-setup-name {
@@ -225,6 +239,22 @@
     max-width: 40rem;
     margin: 0;
     font-weight: var(--wk-font-weight-bold);
+  }
+
+  .wk-setup-detail {
+    max-width: 44rem;
+    margin: 0;
+    color: var(--wk-color-text-muted);
+    font-size: var(--wk-text-small);
+  }
+
+  /* Where grown-ups go afterwards: the padlock's picture beside what it opens. */
+  .wk-setup-grown-ups {
+    display: flex;
+    align-items: center;
+    gap: var(--wk-space-container);
+    max-width: 44rem;
+    text-align: start;
   }
 
   .wk-setup-hint:empty,
@@ -287,9 +317,15 @@
     justify-content: center;
     gap: var(--wk-space-section);
     box-sizing: border-box;
-    min-height: 100dvh;
+    min-height: var(--wk-screen-height);
     padding: var(--wk-space-screen-edge);
     background: var(--wk-color-page);
+  }
+
+  .wk-choose-mute {
+    position: fixed;
+    top: var(--wk-space-screen-edge);
+    right: var(--wk-space-screen-edge);
   }
 
   .wk-choose-head {
@@ -360,7 +396,7 @@
   .wk-home {
     position: relative;
     isolation: isolate;
-    height: 100dvh;
+    height: var(--wk-screen-height);
     overflow: hidden;
   }
 
@@ -393,7 +429,7 @@
   .wk-corner-control {
     position: fixed;
     right: var(--wk-space-screen-edge);
-    bottom: var(--wk-space-screen-edge);
+    bottom: calc(var(--wk-space-screen-edge) + var(--wk-caption-space));
   }
 
   /* ---- Closing screen ---- */
@@ -402,13 +438,19 @@
     position: relative;
   }
 
+  .wk-closing-replay {
+    position: fixed;
+    top: var(--wk-space-screen-edge);
+    left: var(--wk-space-screen-edge);
+  }
+
   /* ---- Not found ---- */
 
   .wk-not-found {
     display: grid;
     place-items: center;
     box-sizing: border-box;
-    min-height: 100dvh;
+    min-height: var(--wk-screen-height);
     padding: var(--wk-space-screen-edge);
     background: var(--wk-color-page);
   }
@@ -428,9 +470,73 @@
 }
 
 @layer components {
-  .wk-guide-launch {
-    position: fixed;
-    left: var(--wk-space-screen-edge);
-    bottom: var(--wk-space-screen-edge);
+  /* Its words stay on one line beside the other top controls. */
+  .wk-home-bar .wk-guide-launch {
+    align-self: start;
+    white-space: nowrap;
+  }
+
+  /* A short window: the pictures give up a little height so the lower names stay inside it. */
+  @container (max-height: 700px) {
+    .wk-home-place-picture {
+      width: min(100%, 30cqh);
+    }
+  }
+
+  /* A phone on its side: the names shrink a step so the places keep their room. */
+  @media (max-height: 520px) {
+    .wk-home-place-label {
+      font-size: var(--wk-text-small);
+    }
+  }
+
+  /*
+   * The oldest band gets a calmer meadow: the picture fades back, and the places are plain cards
+   * with their names, in two centered rows under the top bar.
+   */
+  [data-band='band-9-12'] .wk-home-map {
+    background: var(--wk-color-page);
+  }
+
+  [data-band='band-9-12'] .wk-home-map-art {
+    opacity: 0.18;
+  }
+
+  [data-band='band-9-12'] .wk-home-map-layout {
+    top: calc(50% + (var(--wk-target-min) + var(--wk-space-screen-edge)) / 2);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--wk-space-container);
+    width: min(100cqw - var(--wk-space-screen-edge) * 2, max(1100px, 60cqw));
+    aspect-ratio: auto;
+  }
+
+  [data-band='band-9-12'] .wk-home-place {
+    position: static;
+    justify-content: center;
+    gap: var(--wk-space-item);
+    width: min(max(300px, 16cqw), 29cqw);
+    padding: var(--wk-space-item);
+    border: var(--wk-border-width) solid var(--wk-color-border);
+    background: var(--wk-color-surface);
+    box-shadow: var(--wk-shadow-raised);
+  }
+
+  [data-band='band-9-12'] .wk-home-place:hover {
+    transform: translateY(calc(-3px * var(--wk-motion-scale)));
+  }
+
+  [data-band='band-9-12'] .wk-home-place-picture {
+    width: min(max(160px, 9cqw), 22cqh, 60%);
+  }
+
+  [data-band='band-9-12'] .wk-home-place-label {
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
   }
 }

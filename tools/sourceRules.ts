@@ -95,6 +95,7 @@ function collectAttributeLiterals(
   filePath: string,
   findings: Finding[],
 ): void {
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- only nodes that can carry a literal matter, out of every syntax node
   switch (node.type) {
     case 'Literal': {
       if (typeof node.value === 'string' && node.value.trim() !== '') {
@@ -181,6 +182,93 @@ export function findJsxAttributeLiterals(files: readonly SourceFile[]): Finding[
   return findings;
 }
 
+// Handlers that run because something is merely pointed at or focused. Their speech is a label:
+// speakLabel stays quiet while an instruction or feedback plays, and speak would cut it off. A
+// pointer move is not here: it can be the child's own action, such as walking a maze.
+const HOVER_HANDLERS = new Set(['onPointerEnter', 'onPointerOver', 'onMouseEnter', 'onMouseOver', 'onFocus']);
+const CUTTING_SPEECH = new Set(['speak', 'speakSequence']);
+
+type AstNode = Readonly<Record<string, unknown>> & { readonly type: string; readonly start: number };
+
+function isAstNode(value: unknown): value is AstNode {
+  return typeof value === 'object' && value !== null && 'type' in value && typeof value.type === 'string';
+}
+
+/** The nodes directly under `node`, leaving out names that are not references: `a.name`, `{ name: }`. */
+function childNodes(node: AstNode): AstNode[] {
+  return Object.entries(node).flatMap(([key, value]) => {
+    if (node['computed'] !== true) {
+      if (node.type === 'MemberExpression' && key === 'property') return [];
+      if (node.type === 'Property' && key === 'key') return [];
+    }
+    return (Array.isArray(value) ? value : [value]).filter(isAstNode);
+  });
+}
+
+function calledName(callee: unknown): string | null {
+  if (!isAstNode(callee)) return null;
+  const name = callee.type === 'MemberExpression' ? callee['property'] : callee;
+  return isAstNode(name) && typeof name['name'] === 'string' ? name['name'] : null;
+}
+
+/**
+ * Hover and focus handlers that call `speak` or `speakSequence`, directly or through a function
+ * declared in the same file. They must call `speakLabel`.
+ */
+export function findHoverSpeech(files: readonly SourceFile[]): Finding[] {
+  const findings: Finding[] = [];
+  for (const file of files) {
+    if (/\.test\.tsx?$/.test(file.path)) continue;
+    const { program } = parseSync(file.path, file.text);
+    const declared = new Map<string, unknown[]>();
+    const declare = (id: unknown, value: unknown) => {
+      if (!isAstNode(id) || typeof id['name'] !== 'string') return;
+      declared.set(id['name'], [...(declared.get(id['name']) ?? []), value]);
+    };
+    const handlers: { name: string; value: unknown }[] = [];
+    new Visitor({
+      VariableDeclarator(node) {
+        declare(node.id, node.init);
+      },
+      FunctionDeclaration(node) {
+        declare(node.id, node.body);
+      },
+      JSXAttribute(node) {
+        if (node.name.type === 'JSXIdentifier' && HOVER_HANDLERS.has(node.name.name)) {
+          handlers.push({ name: node.name.name, value: node.value });
+        }
+      },
+      Property(node) {
+        if (node.key.type === 'Identifier' && HOVER_HANDLERS.has(node.key.name)) {
+          handlers.push({ name: node.key.name, value: node.value });
+        }
+      },
+    }).visit(program);
+
+    for (const handler of handlers) {
+      const seen = new Set<unknown>();
+      const queue = [handler.value];
+      for (let node = queue.pop(); node !== undefined; node = queue.pop()) {
+        if (!isAstNode(node) || seen.has(node)) continue;
+        seen.add(node);
+        const called = node.type === 'CallExpression' ? calledName(node['callee']) : null;
+        if (called !== null && CUTTING_SPEECH.has(called)) {
+          findings.push({
+            path: file.path,
+            detail: `${handler.name} calls ${called}, which cuts off instructions: use speakLabel`,
+          });
+          break;
+        }
+        if (node.type === 'Identifier' && typeof node['name'] === 'string') {
+          queue.push(...(declared.get(node['name']) ?? []));
+        }
+        queue.push(...childNodes(node));
+      }
+    }
+  }
+  return findings;
+}
+
 const ROUTE_OWNER_PATTERN = /^src\/(?:.*\/)?paths\.ts$/;
 
 /** True when a file matches the route-owner convention (`src/**\/paths.ts`). */
@@ -217,9 +305,125 @@ export function findRouteLiterals(files: readonly SourceFile[]): Finding[] {
   return findings;
 }
 
-export function readSourceTree(root: string, dir: string): SourceFile[] {
+/**
+ * A plain `<h1>` takes no focus on arrival, so a keyboard or screen reader would start on the
+ * page. Screens use ScreenHeading, which is the only place the element is written.
+ */
+export function findRawHeadings(files: readonly SourceFile[]): Finding[] {
+  return files
+    .filter((file) => !file.path.endsWith('src/components/ui/ScreenHeading.tsx') && !/\.test\.tsx?$/.test(file.path))
+    .flatMap((file) =>
+      [...withoutComments(file.text).matchAll(/<h1[\s>]/g)].map(() => ({
+        path: file.path,
+        detail: '<h1>: use ScreenHeading from src/components/ui/ScreenHeading.tsx',
+      })),
+    );
+}
+
+/** The text of a template literal's part, as the parser gives it. */
+const cookedText = (value: unknown): string =>
+  typeof value === 'object' && value !== null && 'cooked' in value && typeof value.cooked === 'string'
+    ? value.cooked
+    : '';
+
+/**
+ * Full-screen heights that ignore the caption strip. A screen sized to the window would sit under
+ * the captions, so stylesheets use --wk-screen-height, which tokens.css alone works out.
+ */
+export function findViewportHeights(files: readonly SourceFile[]): Finding[] {
+  return files
+    .filter((file) => !file.path.endsWith('src/styles/tokens.css'))
+    .flatMap((file) =>
+      [...withoutComments(file.text).matchAll(/\b100[dsl]?vh\b/g)].map((match) => ({
+        path: file.path,
+        detail: `${match[0]} goes under the captions: use var(--wk-screen-height)`,
+      })),
+    );
+}
+
+function classNamesIn(file: SourceFile): Set<string> {
+  const names = new Set<string>();
+  const add = (text: string) => {
+    for (const name of text.split(/\s+/)) if (name !== '') names.add(name);
+  };
+  const { program } = parseSync(file.path, file.text);
+  new Visitor({
+    JSXAttribute(node) {
+      if (node.name.type !== 'JSXIdentifier' || node.name.name !== 'className' || node.value === null) return;
+      const queue: AstNode[] = isAstNode(node.value) ? [node.value] : [];
+      for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
+        if (next.type === 'Literal' && typeof next['value'] === 'string') add(next['value']);
+        if (next.type === 'TemplateElement') add(cookedText(next['value']));
+        queue.push(...childNodes(next));
+      }
+    },
+  }).visit(program);
+  return names;
+}
+
+/**
+ * Class names an activity uses whose stylesheet it never imports. Each activity loads on its own,
+ * so such a screen is unstyled whenever it is the first a child opens: it only looks right after
+ * some other activity has happened to load the sheet.
+ */
+export function findUnimportedSheets(files: readonly SourceFile[]): Finding[] {
+  const byPath = new Map(files.map((file) => [file.path, file]));
+  /** The files one file imports by relative path. */
+  const importsOf = (file: SourceFile) =>
+    importSpecifiers(file.text, file.path)
+      .filter((specifier) => specifier.startsWith('.'))
+      .map((specifier) => path.posix.join(path.posix.dirname(file.path), specifier));
+  // Activities share most of what they import, so each file is parsed once.
+  const parsed = new Map<string, { imports: string[]; classNames: Set<string> }>();
+  const parse = (file: SourceFile) => {
+    let entry = parsed.get(file.path);
+    if (entry === undefined) {
+      entry = { imports: importsOf(file), classNames: classNamesIn(file) };
+      parsed.set(file.path, entry);
+    }
+    return entry;
+  };
+
+  const definedBy = new Map<string, string[]>();
+  for (const file of files) {
+    if (!file.path.endsWith('.css')) continue;
+    const selectors = withoutComments(file.text).matchAll(/(?<=^|[{};])[^{};]+(?=\{)/g);
+    for (const [selector] of selectors) {
+      for (const [, name = ''] of selector.matchAll(/\.([a-z][\w-]*)/g)) {
+        definedBy.set(name, [...(definedBy.get(name) ?? []), file.path]);
+      }
+    }
+  }
+
+  const findings: Finding[] = [];
+  for (const definition of files) {
+    if (!/\/activities\/[^/]+\/activity\.ts$/.test(definition.path)) continue;
+    const loaded = new Set<string>();
+    const queue = importsOf(definition).filter((target) => target.endsWith('.tsx'));
+    for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
+      if (loaded.has(next)) continue;
+      loaded.add(next);
+      const file = byPath.get(next);
+      if (file !== undefined && /\.tsx?$/.test(next)) queue.push(...parse(file).imports);
+    }
+    for (const component of loaded) {
+      const file = byPath.get(component);
+      if (file === undefined || !component.endsWith('.tsx')) continue;
+      for (const name of parse(file).classNames) {
+        const sheets = definedBy.get(name) ?? [];
+        // A sheet outside the features belongs to the app or its shell, which are always loaded.
+        const always = sheets.some((sheet) => !sheet.startsWith('src/features/'));
+        if (sheets.length === 0 || always || sheets.some((sheet) => loaded.has(sheet))) continue;
+        findings.push({ path: component, detail: `.${name} is styled by ${sheets[0] ?? ''}, which is not imported` });
+      }
+    }
+  }
+  return findings;
+}
+
+export function readSourceTree(root: string, dir: string, extension = /\.(ts|tsx)$/): SourceFile[] {
   return readdirSync(path.join(root, dir), { recursive: true, encoding: 'utf8' })
-    .filter((file) => /\.(ts|tsx)$/.test(file))
+    .filter((file) => extension.test(file))
     .map((file) => {
       const relative = path.posix.join(dir, file.split(path.sep).join('/'));
       return { path: relative, text: readFileSync(path.join(root, relative), 'utf8') };

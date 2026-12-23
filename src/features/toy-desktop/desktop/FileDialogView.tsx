@@ -5,7 +5,7 @@ import { getNode, HOME_ID, listFolder, type FileKind } from '../model/fileSystem
 import type { AppKind, WindowState } from '../model/state.ts';
 import { useDesktopContext } from './desktopContext.ts';
 import { ControlGlyph } from './glyphs.tsx';
-import { nodeKindName, nodePicture } from './labels.ts';
+import { nodeKindName, nodePicture, saveQuestionFor } from './labels.ts';
 import { strings } from './strings.ts';
 import { ToyTextField } from './ToyTextField.tsx';
 import { WindowNotice } from './WindowNotice.tsx';
@@ -19,6 +19,57 @@ const FILE_KIND: Readonly<Partial<Record<AppKind, FileKind>>> = {
   'music-box': 'tune',
 };
 
+/** "Save your note?" or "Save your tune?", asked as a window with something new in it closes. */
+function SaveQuestion({ window, layer }: { readonly window: WindowState; readonly layer: number }) {
+  const windowId = window.id;
+  const { desktop, sayName } = useDesktopContext();
+  const run = (type: 'confirm' | 'discard' | 'cancel') =>
+    desktop.dispatch({ type: 'dialog', windowId, action: { type } });
+  const headingId = `${windowId}-dialog-heading`;
+  const answers = [
+    { ask: 'save', type: 'confirm', label: strings.save, highlight: 'dialog:confirm' },
+    { ask: 'discard', type: 'discard', label: strings.dontSave, highlight: 'dialog:discard' },
+    { ask: 'cancel', type: 'cancel', label: strings.cancel, highlight: 'dialog:cancel' },
+  ] as const;
+  return (
+    <dialog
+      open
+      className='td-dialog td-ask'
+      aria-labelledby={headingId}
+      data-file-dialog='save-changes'
+      data-dialog-window={windowId}
+      style={{ zIndex: DIALOG_LAYER + layer }}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        run('cancel');
+      }}
+    >
+      <h2 id={headingId} className='td-dialog-heading'>
+        {t(saveQuestionFor(window.app.kind))}
+      </h2>
+      <div className='td-dialog-actions'>
+        {answers.map(({ ask, type, label, highlight }) => (
+          <button
+            key={ask}
+            type='button'
+            className='wk-button'
+            data-variant={ask === 'save' ? 'primary' : undefined}
+            data-dialog-action={type}
+            data-ask-action={ask}
+            data-highlight-key={highlight}
+            {...sayName(label)}
+            onClick={() => run(type)}
+          >
+            {t(label)}
+          </button>
+        ))}
+      </div>
+    </dialog>
+  );
+}
+
 /**
  * The save and open dialog of a window, in the middle of the desktop and big enough for its list,
  * whatever the size of the window that opened it. Folders open with one click; a file is picked with
@@ -30,6 +81,7 @@ export function FileDialogView({ window, layer }: { readonly window: WindowState
   if (!('dialog' in app) || app.dialog === null) return null;
   const dialog = app.dialog;
   const windowId = window.id;
+  if (dialog.mode === 'save-changes') return <SaveQuestion window={window} layer={layer} />;
   const kind = FILE_KIND[app.kind];
   const folder = getNode(desktop.state.fs, dialog.folderId);
   const items = listFolder(desktop.state.fs, dialog.folderId).filter(
@@ -61,6 +113,7 @@ export function FileDialogView({ window, layer }: { readonly window: WindowState
         <button
           type='button'
           className='td-tool'
+          data-once
           aria-label={t(strings.goUp)}
           disabled={dialog.folderId === HOME_ID}
           {...sayName(strings.goUp)}
@@ -125,6 +178,7 @@ export function FileDialogView({ window, layer }: { readonly window: WindowState
           type='button'
           className='wk-button'
           data-dialog-action='cancel'
+          data-highlight-key='dialog:cancel'
           {...sayName(strings.cancel)}
           onClick={() => run({ type: 'cancel' })}
         >

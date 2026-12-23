@@ -5,13 +5,20 @@ import { clamp } from '../../math.ts';
 import { patternCoverage } from '../../patterns.ts';
 import { EMPTY_RECT, clipRect, growRect, type Rect } from '../../rect.ts';
 import type { FillStyle } from '../../types.ts';
+import { pouredAt, remember, stillPoured, type Shader } from './memory.ts';
 
 /**
  * Flood fill.
  *
- * The region is every pixel connected to the clicked one, through its four sides, whose color
- * is close to the clicked color and that is not a wall in the line-art mask. Four-way
- * connection means a diagonal line one pixel thick still holds the paint in.
+ * The region is every pixel connected to the clicked one through its four sides. Four-way
+ * connection means a diagonal line one pixel thick still holds the paint in. What counts as
+ * part of it depends on the paper:
+ *
+ * - On a coloring page, everything up to the lines of the mask, whatever is painted there. The
+ *   bucket colors a whole shape, over crayon, spray, or an earlier pattern. A press on a line
+ *   takes the nearest shape.
+ * - On a fade or pattern the bucket poured before, that shape as it was poured; see memory.ts.
+ * - Otherwise, the pixels whose color is close to the clicked color.
  *
  * Two touches keep edges clean. Under the line art, the fill grows one pixel into the wall,
  * so no paper shows between the paint and a line. Next to an antialiased painted edge, the
@@ -21,6 +28,8 @@ import type { FillStyle } from '../../types.ts';
 
 /** Largest sum of the red, green, and blue differences from the clicked color that still fills. */
 export const FILL_TOLERANCE = 96;
+/** How far, in pixels, a press on a line looks for open paper: a little more than the widest line. */
+const NEAR_LINE = 24;
 
 interface RegionScratch {
   readonly stamps: Uint32Array;
@@ -42,9 +51,6 @@ function regionScratch(doc: PaintDocument): { stamps: Uint32Array; inStamp: numb
   entry.gen += 2;
   return { stamps: entry.stamps, inStamp: entry.gen, edgeStamp: entry.gen + 1 };
 }
-
-/** Writes the fill color for pixel (x, y) into out[0..2]. */
-type Shader = (x: number, y: number, out: Int32Array) => void;
 
 function shaderFor(style: FillStyle, color: Color, seedX: number, seedY: number, bounds: Rect): Shader {
   switch (style.kind) {
@@ -73,7 +79,7 @@ function shaderFor(style: FillStyle, color: Color, seedX: number, seedY: number,
         out[2] = Math.round(color.b + (to.b - color.b) * t);
       };
     }
-    default: {
+    case 'pattern': {
       const { background, pattern } = style;
       return (x, y, out) => {
         const t = patternCoverage(pattern, x, y);
@@ -85,9 +91,24 @@ function shaderFor(style: FillStyle, color: Color, seedX: number, seedY: number,
   }
 }
 
+/** The pixel closest to (x, y) that is not part of a line, if one is near. */
+function nearestOpen(mask: Uint8ClampedArray, width: number, height: number, x: number, y: number): number | null {
+  let best: number | null = null;
+  let bestDistance = NEAR_LINE * NEAR_LINE + 1;
+  for (let py = Math.max(0, y - NEAR_LINE); py <= Math.min(height - 1, y + NEAR_LINE); py++) {
+    for (let px = Math.max(0, x - NEAR_LINE); px <= Math.min(width - 1, x + NEAR_LINE); px++) {
+      const distance = (px - x) * (px - x) + (py - y) * (py - y);
+      if (distance >= bestDistance || (mask[(py * width + px) * 4 + 3] ?? 0) >= MASK_WALL_ALPHA) continue;
+      best = py * width + px;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+
 /**
- * Fills the region around (x, y) and returns the changed rectangle. Clicking a wall, clicking
- * off the picture, or a solid fill in the color already there changes nothing.
+ * Fills the region around (x, y) and returns the changed rectangle. Clicking off the picture or
+ * deep inside a line changes nothing, and so does a fill that leaves every pixel as it was.
  */
 export function floodFill(
   doc: PaintDocument,
@@ -103,21 +124,29 @@ export function floodFill(
   if (seedX < 0 || seedY < 0 || seedX >= width || seedY >= height) return EMPTY_RECT;
   const data = doc.paint.data;
   const wall = doc.mask?.data;
-  const seed = seedY * width + seedX;
-  if (wall !== undefined && (wall[seed * 4 + 3] ?? 0) >= MASK_WALL_ALPHA) return EMPTY_RECT;
+  let seed = seedY * width + seedX;
+  if (wall !== undefined && (wall[seed * 4 + 3] ?? 0) >= MASK_WALL_ALPHA) {
+    const open = nearestOpen(wall, width, height, seedX, seedY);
+    if (open === null) return EMPTY_RECT;
+    seed = open;
+  }
+  const poured = wall === undefined ? pouredAt(doc, seedX, seedY) : undefined;
   const sr = data[seed * 4] ?? 0;
   const sg = data[seed * 4 + 1] ?? 0;
   const sb = data[seed * 4 + 2] ?? 0;
-  if (style.kind === 'solid' && color.a === 255 && color.r === sr && color.g === sg && color.b === sb) {
-    return EMPTY_RECT;
-  }
+  // On open paper a plain color already there needs no work. A coloring page or a remembered
+  // shape can hold other colors beyond the press, so those are poured and then compared.
+  const plain = wall === undefined && poured === undefined && style.kind === 'solid' && color.a === 255;
+  if (plain && color.r === sr && color.g === sg && color.b === sb) return EMPTY_RECT;
 
   const { stamps, inStamp, edgeStamp } = regionScratch(doc);
+  const before = new Int32Array(3);
   // Lazily test pixels as the scanline flood visits them, using generation stamps so no full-canvas
   // scan or trailing clear is needed.
   const canFill = (p: number): boolean => {
     const i = p * 4;
-    if (wall !== undefined && (wall[i + 3] ?? 0) >= MASK_WALL_ALPHA) return false;
+    if (wall !== undefined) return (wall[i + 3] ?? 0) < MASK_WALL_ALPHA;
+    if (poured !== undefined) return stillPoured(doc, poured, p % width, Math.floor(p / width), before);
     let dr = (data[i] ?? 0) - sr;
     if (dr < 0) dr = -dr;
     let dg = (data[i + 1] ?? 0) - sg;
@@ -133,10 +162,10 @@ export function floodFill(
   };
 
   // Scanline flood: fill a whole run, then look for runs in the rows above and below it.
-  let minX = seedX;
-  let maxX = seedX;
-  let minY = seedY;
-  let maxY = seedY;
+  let minX = seed % width;
+  let maxX = minX;
+  let minY = Math.floor(seed / width);
+  let maxY = minY;
   const stack: number[] = [seed];
   while (stack.length > 0) {
     const start = stack.pop() ?? 0;
@@ -211,6 +240,16 @@ export function floodFill(
     }
     // The pixel is the old color S blended with some edge color L by an unknown amount c.
     // Take L from the neighbor least like S, and c from where the pixel sits between them.
+    // In a remembered shape the old color differs from pixel to pixel.
+    let or = sr;
+    let og = sg;
+    let ob = sb;
+    if (poured !== undefined) {
+      poured.shade(px, py, before);
+      or = before[0] ?? 0;
+      og = before[1] ?? 0;
+      ob = before[2] ?? 0;
+    }
     const i = p * 4;
     const pr = data[i] ?? 0;
     const pg = data[i + 1] ?? 0;
@@ -227,7 +266,7 @@ export function floodFill(
         const q = ny * width + nx;
         if (stamps[q] === inStamp) continue;
         const j = q * 4;
-        const d = Math.abs((data[j] ?? 0) - sr) + Math.abs((data[j + 1] ?? 0) - sg) + Math.abs((data[j + 2] ?? 0) - sb);
+        const d = Math.abs((data[j] ?? 0) - or) + Math.abs((data[j + 1] ?? 0) - og) + Math.abs((data[j + 2] ?? 0) - ob);
         if (d > farthest) {
           farthest = d;
           lr = data[j] ?? 0;
@@ -236,19 +275,19 @@ export function floodFill(
         }
       }
     }
-    const er = lr - sr;
-    const eg = lg - sg;
-    const eb = lb - sb;
+    const er = lr - or;
+    const eg = lg - og;
+    const eb = lb - ob;
     const lengthSquared = er * er + eg * eg + eb * eb;
     if (lengthSquared === 0) continue;
-    const c = clamp(((pr - sr) * er + (pg - sg) * eg + (pb - sb) * eb) / lengthSquared, 0, 1);
+    const c = clamp(((pr - or) * er + (pg - og) * eg + (pb - ob) * eb) / lengthSquared, 0, 1);
     if (c >= 1) continue;
     const keep = 1 - c;
     edges.push(
       p,
-      clamp(Math.round(pr + (fr - sr) * keep), 0, 255),
-      clamp(Math.round(pg + (fg - sg) * keep), 0, 255),
-      clamp(Math.round(pb + (fb - sb) * keep), 0, 255),
+      clamp(Math.round(pr + (fr - or) * keep), 0, 255),
+      clamp(Math.round(pg + (fg - og) * keep), 0, 255),
+      clamp(Math.round(pb + (fb - ob) * keep), 0, 255),
       alpha === 255 ? 255 : Math.round(alpha * keep),
     );
   }
@@ -278,6 +317,16 @@ export function floodFill(
   for (let k = 0; k < edges.length; k += 5) {
     const p = edges[k] ?? 0;
     blendPixel(data, p * 4, edges[k + 1] ?? 0, edges[k + 2] ?? 0, edges[k + 3] ?? 0, edges[k + 4] ?? 0);
+  }
+  if (wall === undefined && style.kind !== 'solid' && alpha === 255) {
+    const inside = new Uint8Array(bounds.width * bounds.height);
+    for (let row = 0; row < bounds.height; row++) {
+      const start = (bounds.y + row) * width + bounds.x;
+      for (let column = 0; column < bounds.width; column++) {
+        if (stamps[start + column] === inStamp) inside[row * bounds.width + column] = 1;
+      }
+    }
+    remember(doc, { bounds, inside, shade });
   }
   return area;
 }

@@ -1,12 +1,22 @@
 # Wild Kids - Computers
 
-A free, offline desktop app where children aged 3 to 12 learn to use a computer by playing and painting. It is a current take on the idea behind GCompris and Tux Paint.
+A free, offline app where children aged 3 to 12 learn to use a computer by playing and painting.
 
-The app has no accounts, ads, purchases, telemetry, or network requests.
+## For parents
+
+- **What it is.** A first computer inside one app: painting, letters and numbers, mouse and keyboard practice, a toy desktop with files and windows, a robot to program, and a field guide to the world. Every instruction is spoken aloud.
+- **Who it is for.** Children aged 3 to 12. You choose an age band for each child, and the activities follow it.
+- **Free.** No price, ads, purchases, accounts, or subscriptions.
+- **Offline.** The app makes no network requests and collects nothing. Pictures and progress stay on your device.
+- **Calm.** No stars, points, streaks, or countdowns. You can set how long a session lasts, and a parent gate guards the settings.
+
+It runs on Linux, macOS, and Windows. [Install](#install) says how. The installers are not signed, so your computer warns you the first time. The [iPhone and iPad app](docs/ios.md) has to be built from source.
+
+It is a current take on the idea behind GCompris and Tux Paint.
 
 ## Status
 
-The source tree includes the [Field guide](docs/curriculum.md) and an [iPhone and iPad app scaffold](docs/ios.md). Both share 100 lessons and projects, 18 coloring pages, four interactive labs and a parent view. Progress stays on the device. The sync adapter is a local test double. See [credits](CREDITS.md).
+The source tree includes the [Field guide](docs/curriculum.md) and an [iPhone and iPad app](docs/ios.md) that runs the same app as the desktop. The Field guide has 100 lessons and projects, 18 coloring pages, four interactive labs and a parent view. Progress stays on the device. See [credits](CREDITS.md).
 
 Milestone 1 is complete. Installers for Linux, macOS, and Windows are on the [releases page](https://github.com/NicL9923/wild-kids-computers/releases).
 
@@ -14,26 +24,26 @@ Milestone 1 is complete. Installers for Linux, macOS, and Windows are on the [re
 
 Download the file for your system from the [releases page](https://github.com/NicL9923/wild-kids-computers/releases). The installers are not signed, so each system warns before it opens the app the first time; the steps below say what you will see. To check a download, put it beside the release's `SHA256SUMS` file and run `sha256sum --check --ignore-missing SHA256SUMS`.
 
-Replace `0.3.0` below with the version you downloaded. The app never needs the internet after it is installed.
+Replace `0.4.0` below with the version you downloaded. The app never needs the internet after it is installed.
 
 ### Omarchy and Arch Linux
 
 Install the Arch package:
 
 ```sh
-sudo pacman -U ./wild-kids-computers-0.3.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./wild-kids-computers-0.4.0-1-x86_64.pkg.tar.zst
 ```
 
 Open it from the app launcher (Super + Space on Omarchy) as Wild Kids - Computers, or run `wild-kids-computers`. Remove it with `sudo pacman -R wild-kids-computers`.
 
 Once the AUR package is published, `yay -S wild-kids-computers-bin` or Omarchy's menu, Install > AUR, installs it and keeps it updated with the rest of the system.
 
-On Omarchy the app runs as a native Wayland window, with no setting needed. Super + W asks the app to close, which goes through the parent gate when kiosk lock is on. Kiosk lock makes the window fullscreen, but Hyprland's own shortcuts, such as switching workspaces, still work. No Hyprland window rule is needed. If you want one, the window's class is `wild-kids-computers`.
+On Omarchy the app runs as a native Wayland window, with no setting needed. Super + W asks the app to close, which goes through the parent gate when kiosk lock is on. The app calls this setting "Ask a grown-up before closing". Kiosk lock makes the window fullscreen, but Hyprland's own shortcuts, such as switching workspaces, still work. No Hyprland window rule is needed. If you want one, the window's class is `wild-kids-computers`.
 
 ### Debian and Ubuntu
 
 ```sh
-sudo apt install ./wild-kids-computers-0.3.0-linux-amd64.deb
+sudo apt install ./wild-kids-computers-0.4.0-linux-amd64.deb
 ```
 
 This works on Debian 12 and 13 and Ubuntu 22.04 and later. On Ubuntu 24.04 and later, the package also installs the AppArmor permission the app's sandbox needs. Remove it with `sudo apt remove wild-kids-computers`.
@@ -41,7 +51,7 @@ This works on Debian 12 and 13 and Ubuntu 22.04 and later. On Ubuntu 24.04 and l
 ### Fedora
 
 ```sh
-sudo dnf install ./wild-kids-computers-0.3.0-linux-x86_64.rpm
+sudo dnf install ./wild-kids-computers-0.4.0-linux-x86_64.rpm
 ```
 
 Use `dnf`. Plain `rpm -i` refuses an unsigned package on current Fedora. Remove it with `sudo dnf remove wild-kids-computers`. The package names libraries rather than Fedora package names, so it may also install on openSUSE with `zypper`, which has not been tested.
@@ -49,8 +59,8 @@ Use `dnf`. Plain `rpm -i` refuses an unsigned package on current Fedora. Remove 
 ### AppImage, for other Linux systems
 
 ```sh
-chmod +x wild-kids-computers-0.3.0-linux-x86_64.AppImage
-./wild-kids-computers-0.3.0-linux-x86_64.AppImage
+chmod +x wild-kids-computers-0.4.0-linux-x86_64.AppImage
+./wild-kids-computers-0.4.0-linux-x86_64.AppImage
 ```
 
 It needs FUSE 3 (`fusermount3`, from the `fuse3` package), which most desktops already have. Without FUSE, add `--appimage-extract-and-run`. Remove it by deleting the file.
@@ -60,8 +70,8 @@ Do not use the AppImage on Ubuntu 24.04 or later. Ubuntu blocks the sandbox the 
 ### Tarball
 
 ```sh
-tar -xzf wild-kids-computers-0.3.0-linux-x64.tar.gz
-./wild-kids-computers-0.3.0-linux-x64/wild-kids-computers
+tar -xzf wild-kids-computers-0.4.0-linux-x64.tar.gz
+./wild-kids-computers-0.4.0-linux-x64/wild-kids-computers
 ```
 
 It needs the same libraries as any desktop browser, which a desktop system already has. Remove it by deleting the folder.
@@ -90,19 +100,21 @@ Removing the app leaves each child's profiles, settings, and pictures. Delete th
 
 ### The parent corner and the parent gate
 
-The parent corner holds profiles, sound, text, session length, kiosk lock, and the skills each child has practiced. Open it with the padlock button in the bottom right corner of the meadow. The parent gate asks you to type three numbers that it shows as words, such as "four seven two". You can set a PIN of 4 to 8 digits in the parent corner to use instead. The app stores only a salted hash of the PIN.
+The parent corner holds profiles, sound, text, session length, kiosk lock, and what each child has practiced. It also brings back deleted pictures and backs up the family. Open it with the padlock button in the bottom right corner of the meadow. The parent gate asks you to type three numbers that it shows as words, such as "four seven two". You can set a PIN of 4 to 8 digits in the parent corner to use instead. The app stores only a salted hash of the PIN.
 
 ### Forgot the parent PIN?
 
-1. Close the app. With kiosk lock on, the close asks for the gate, so close it from the operating system instead: Force Quit on macOS, Task Manager on Windows, or your desktop's system monitor on Linux.
+1. Close the app. With kiosk lock on, the close asks for the gate, so close it from the operating system instead: Force Quit on macOS (Option + Command + Esc), Task Manager on Windows, or your desktop's system monitor on Linux.
 2. Open the app's data folder:
    - Linux: `~/.config/Wild Kids - Computers/data`
    - macOS: `~/Library/Application Support/Wild Kids - Computers/data`
    - Windows: `%APPDATA%\Wild Kids - Computers\data`
 3. Delete the file `app.json`. Leave everything else.
-4. Start the app. It keeps every profile, setting, and picture. It asks you to check the sound and choose kiosk lock again, and the gate goes back to the three numbers.
+4. Start the app. It keeps every profile, setting, and picture. It asks you to check the sound and choose whether closing asks a grown-up again, and the gate goes back to the three numbers.
 
 `app.json` holds only the PIN hash, kiosk lock, whether setup is done, and the last child who played. The gate's "Forgot the PIN?" link shows the same steps.
+
+On an iPhone or iPad, open the Settings app, tap Wild Kids, turn on **Remove parent PIN**, and open Wild Kids again.
 
 ## Read more
 
@@ -112,12 +124,12 @@ The parent corner holds profiles, sound, text, session length, kiosk lock, and t
 - [docs/decisions.md](docs/decisions.md): choices the spec left open, and why
 - [docs/research.md](docs/research.md): the evidence behind the design rules
 - [docs/curriculum.md](docs/curriculum.md): the Field guide lessons, coloring pages, and labs
-- [docs/ios.md](docs/ios.md): the iPhone and iPad touch app scaffold
+- [docs/ios.md](docs/ios.md): the iPhone and iPad app
 - [AGENTS.md](AGENTS.md): the repository index and every command
 
 ## Develop
 
-Use the Node version pinned in [`.node-version`](.node-version). npm refuses other versions.
+Use the Node version pinned in [`.node-version`](.node-version). npm will not install with another version, and warns when a script runs under one.
 
 ```sh
 npm ci              # install exact dependency versions
@@ -125,7 +137,8 @@ node node_modules/electron/install.js   # download the Electron binary once
 npm run dev         # Vite and Electron together, with hot reload for the renderer
 npm run lint        # Oxlint with type-aware rules
 npm run typecheck   # type check every project
-npm test            # unit tests with coverage
+npm test            # unit tests; npm run test:watch reruns them on change
+npm run test:coverage   # unit tests with coverage, as CI runs them
 npm run e2e         # build, then Playwright against Electron
 npm run check       # licenses, voice clips, strings, and dependency rules
 npm run dist        # unsigned installer for this operating system, written to release/

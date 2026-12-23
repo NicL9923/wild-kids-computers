@@ -1,141 +1,289 @@
-.fg {
-  --fg-target: max(var(--wk-target-min), 60px);
-  --fg-max: calc(52 * var(--wk-space-container));
-  --fg-gutter: clamp(var(--wk-space-item), 3vw, var(--wk-space-section));
-  height: 100dvh;
+/* The guide fills the window like an activity: nothing scrolls on the way to a picture. */
+.fg > .wk-screen {
+  height: var(--wk-screen-height);
+  min-height: 0;
+  overflow-wrap: anywhere;
+  background: linear-gradient(var(--wk-color-meadow-sky), var(--wk-color-page) 40%);
+}
+
+.fg .wk-screen-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wk-space-item);
+  overflow: hidden;
+  padding-top: var(--wk-space-item);
+}
+
+.fg-stage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--wk-space-item);
+  min-height: 0;
+  /* Very large text, long grown-up notes, and tall labs may still need to scroll. */
   overflow: auto;
   overscroll-behavior: contain;
-  background: linear-gradient(var(--wk-color-meadow-sky), var(--wk-color-page) 40%);
-  color: var(--wk-color-text);
-  padding: var(--fg-gutter);
-  overflow-wrap: anywhere;
 }
-.fg-body {
-  max-width: var(--fg-max);
-  margin: auto;
-  padding-bottom: var(--wk-space-section);
+
+.fg-title {
+  margin: 0;
+  text-align: center;
+  font-size: var(--wk-text-title);
+  font-weight: var(--wk-font-weight-bold);
+  line-height: var(--wk-line-height-tight);
 }
-.fg .wk-button {
-  min-width: var(--fg-target);
-  min-height: var(--fg-target);
+
+.fg-title:focus {
+  outline: none;
+}
+
+.fg .wk-button:not([data-shape='icon']) {
   white-space: normal;
   padding: var(--wk-space-item);
   text-align: center;
 }
-.fg .wk-button[aria-label] {
-  padding: 0;
-}
-.fg-bar,
-.fg-row,
-.fg-guide,
-.fg-center {
+
+/* ---- Paged tiles ---- */
+
+.fg-paged {
+  position: relative;
   display: flex;
-  align-items: center;
+  flex: 1;
+  flex-direction: column;
   gap: var(--wk-space-item);
+  min-height: 0;
+  row-gap: var(--wk-space-item);
 }
-.fg-bar {
-  flex-wrap: wrap;
-  margin-bottom: var(--wk-space-container);
+
+/* Measures the smallest tile, and in its padding the height the page arrows need. */
+.fg-probe {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+  box-sizing: content-box;
+  width: calc(var(--wk-target-min) * 2.2);
+  height: calc(var(--wk-target-min) * 1.4 + var(--wk-text-body) * 2);
+  padding-bottom: calc(var(--wk-target-min) + var(--wk-press-depth));
 }
-.fg h1,
-.fg h2 {
-  font-size: var(--wk-text-title);
-  font-weight: var(--wk-font-weight-bold);
-  line-height: var(--wk-line-height-tight);
-  flex: 1;
-}
-.fg h1:focus {
-  outline: none;
-}
-.fg-stack,
-.fg-split,
-.fg-notes,
-.fg-notes article,
-.fg-paint {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--wk-space-container);
-}
-.fg-guide,
-.fg-notes,
-.fg-center {
-  background: var(--wk-color-surface);
-  padding: var(--wk-space-container);
-  border-radius: var(--wk-radius-card);
-  box-shadow: var(--wk-shadow-raised);
-}
-.fg-guide {
-  align-self: start;
-}
-.fg-guide p {
-  flex: 1;
-}
+
 .fg-tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(10 * var(--wk-space-container))), 1fr));
-  gap: var(--wk-space-container);
-  align-items: stretch;
+  flex: 1;
+  gap: var(--wk-space-item);
+  min-height: 0;
 }
+
+.fg-cell {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
 .fg .fg-tile {
+  flex: 1;
   flex-direction: column;
-  width: 100%;
-  height: 100%;
-  font-size: var(--wk-text-body);
-  padding: var(--wk-space-container) var(--wk-space-item);
+  min-width: 0;
+  min-height: 0;
   border-radius: var(--wk-radius-card);
 }
-.fg-tile > svg,
-.fg-tile > span:not(.wk-avatar) {
-  height: calc(var(--fg-target) * 1.5);
-  max-width: 100%;
-  font-size: var(--wk-icon-size);
-  display: grid;
-  place-content: center;
-}
-.fg-tile > svg:not([viewBox='0 0 800 500']) {
-  width: var(--fg-target);
-  color: var(--wk-color-primary);
-}
-.fg-tile > .fg-icon {
-  width: calc(var(--fg-target) * 1.1);
-  height: calc(var(--fg-target) * 1.1);
-  object-fit: contain;
-  color: var(--wk-color-primary);
-}
-.fg-icon-row {
-  display: inline-flex;
+
+.fg-picture {
+  display: flex;
+  flex: 1;
   align-items: center;
   justify-content: center;
   gap: var(--wk-space-item);
-  height: calc(var(--fg-target) * 1.5);
-}
-.fg-icon-row .fg-icon {
-  width: calc(var(--fg-target) * 0.85);
-  height: calc(var(--fg-target) * 0.85);
-  object-fit: contain;
+  width: 100%;
+  min-height: 0;
   color: var(--wk-color-primary);
+  container-type: size;
 }
-.fg-center {
+
+.fg-picture > svg[viewBox='0 0 800 500'] {
+  width: 100%;
+  height: 100%;
+}
+
+.fg-picture > .fg-icon,
+.fg .fg-picture > .wk-lucide {
+  flex: 0 1 auto;
+  width: min(80cqh, 80cqw);
+  height: min(80cqh, 80cqw);
+  object-fit: contain;
+}
+
+/* Three pictures share a lesson tile. */
+.fg-picture > .fg-icon:not(:only-child) {
+  width: min(70cqh, 27cqw);
+  height: min(70cqh, 27cqw);
+}
+
+.fg-pager {
+  display: flex;
+  align-items: center;
   justify-content: center;
-  flex-direction: column;
+  gap: var(--wk-space-container);
 }
+
+.fg-dots {
+  display: flex;
+  gap: var(--wk-space-item);
+}
+
+.fg-dots span {
+  width: var(--wk-space-item);
+  height: var(--wk-space-item);
+  border: var(--wk-border-width) solid var(--wk-color-primary);
+  border-radius: var(--wk-radius-round);
+}
+
+.fg-dots span[data-current='true'] {
+  background: var(--wk-color-primary);
+}
+
+/* ---- Lesson steps ---- */
+
+.fg-center {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-item);
+  min-height: 0;
+  padding: var(--wk-space-item);
+  background: var(--wk-color-surface);
+  border-radius: var(--wk-radius-card);
+  box-shadow: var(--wk-shadow-raised);
+  text-align: center;
+}
+
 .fg-example {
   display: grid;
+  flex: 1 1 0;
   place-items: center;
-  width: calc(var(--fg-target) * 3);
-  height: calc(var(--fg-target) * 2.2);
+  width: 100%;
+  min-height: var(--wk-target-min);
   color: var(--wk-color-success);
+  container-type: size;
 }
+
 .fg-example .fg-icon {
-  width: calc(var(--fg-target) * 2);
-  height: calc(var(--fg-target) * 2);
+  width: min(90cqh, 60cqw);
+  height: min(90cqh, 60cqw);
   object-fit: contain;
   color: var(--wk-color-primary);
 }
+
+.fg-lesson-text {
+  margin: 0;
+  max-width: 34ch;
+  font-size: var(--wk-text-title);
+  line-height: var(--wk-line-height-tight);
+}
+
+.fg-clue {
+  display: block;
+  min-height: calc(var(--wk-text-body) * 2.6);
+  text-align: center;
+  font-weight: var(--wk-font-weight-bold);
+}
+
 .fg-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-item);
+}
+
+/* ---- Coloring ---- */
+
+/* The words stay for screen readers; the picture gets the room. */
+.fg[data-view='paint'] .wk-instruction-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.fg[data-view='paint'] .wk-screen-main {
+  padding: var(--wk-space-item);
+}
+
+.fg[data-view='paint'] .fg-stage {
+  overflow: hidden;
+  touch-action: none;
+}
+
+.fg-paint {
+  flex: 1;
+  min-height: 0;
+  container: fg-paint / size;
+}
+
+.fg-paint-layout {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--wk-space-item);
+  height: 100%;
+}
+
+.fg-tools {
+  display: flex;
   flex-wrap: wrap;
   justify-content: center;
+  gap: var(--wk-space-unit) var(--wk-space-item);
 }
+
+/* These are a child's tools, so their pictures match the swatches. */
+.fg .fg-tools button > svg {
+  width: var(--wk-icon-size);
+  height: var(--wk-icon-size);
+}
+
+.fg-sheet-area {
+  position: relative;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+}
+
+.fg-sheet {
+  width: min(100cqw, 160cqh);
+  aspect-ratio: 8 / 5;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--wk-color-surface);
+  box-shadow: var(--wk-shadow-raised);
+}
+
+.fg-sheet svg {
+  display: block;
+  user-select: none;
+  touch-action: none;
+}
+
+.fg-sheet path:focus-visible {
+  stroke: var(--wk-color-focus);
+  stroke-width: 12;
+}
+
+.fg-full {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  padding: var(--wk-space-unit) var(--wk-space-item);
+  background: var(--wk-color-selected);
+  text-align: center;
+  pointer-events: none;
+}
+
 .fg-swatch {
   display: grid;
   place-items: center;
@@ -144,73 +292,49 @@
   border: var(--wk-border-width) solid var(--wk-color-text);
   border-radius: var(--wk-radius-round);
 }
-.fg-sheet {
-  width: min(100%, calc(36 * var(--wk-space-container)));
-  margin: auto;
+
+/* Wide: tools stand beside the picture, two across. */
+@container fg-paint (min-aspect-ratio: 13 / 10) {
+  .fg-paint-layout {
+    flex-direction: row;
+  }
+
+  .fg-tools {
+    display: grid;
+    grid-template-columns: repeat(2, var(--wk-target-min));
+    align-content: center;
+    gap: var(--wk-space-unit) var(--wk-space-item);
+  }
+}
+
+/* Wide and short: three across, so every tool is in view. */
+@container fg-paint (min-aspect-ratio: 13 / 10) and (max-height: 520px) {
+  .fg-tools {
+    grid-template-columns: repeat(3, var(--wk-target-min));
+  }
+}
+
+/* ---- Grown-up notes ---- */
+
+.fg-notes,
+.fg-notes article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--wk-space-container);
+}
+
+.fg-notes {
+  padding: var(--wk-space-container);
   background: var(--wk-color-surface);
   border-radius: var(--wk-radius-card);
-  box-shadow: var(--wk-shadow-raised);
-  max-height: 70dvh;
-  overflow: auto;
 }
-.fg-sheet svg {
-  max-width: none;
-  user-select: none;
-  touch-action: none;
+
+.fg-notes h2 {
+  font-size: var(--wk-text-title);
+  font-weight: var(--wk-font-weight-bold);
 }
+
 .fg-notes article {
   border-top: var(--wk-border-width) solid var(--wk-color-divider);
   padding-block: var(--wk-space-container);
-}
-@media (min-width: 700px) {
-  .fg-split {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  }
-  .fg-split .fg-guide {
-    flex-direction: column;
-    align-items: start;
-  }
-}
-@media (max-width: 600px) {
-  .fg-guide {
-    flex-wrap: wrap;
-    padding: var(--wk-space-item);
-  }
-  .fg-guide p {
-    flex-basis: 100%;
-    order: 1;
-  }
-  .fg-guide .wk-button {
-    margin-left: auto;
-  }
-  .fg h1 {
-    flex-basis: 100%;
-    order: 1;
-  }
-  .fg-tiles {
-    gap: var(--wk-space-item);
-  }
-  .fg [data-topic] .fg-tile {
-    flex-direction: row;
-    justify-content: flex-start;
-    padding: var(--wk-space-item);
-  }
-  .fg [data-topic] svg {
-    width: calc(1.5 * var(--fg-target));
-    height: var(--fg-target);
-    flex: none;
-  }
-}
-.fg-guide p span {
-  display: block;
-}
-.fg-guide p span + span {
-  margin-top: var(--wk-space-item);
-}
-.fg-bar > .wk-button:last-child {
-  margin-inline-start: auto;
-}
-.fg-sheet path:focus-visible {
-  stroke: var(--wk-color-focus);
-  stroke-width: 12;
 }

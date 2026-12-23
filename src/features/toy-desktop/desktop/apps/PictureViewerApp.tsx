@@ -76,6 +76,7 @@ function useGalleryPicture(
  * the file opened from an icon or a folder, which brings this window forward.
  */
 function asksForPicture(action: DesktopAction, windowId: string, fileId: string | null): boolean {
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- only these three actions open a picture
   switch (action.type) {
     case 'dialog':
       return action.windowId === windowId && action.action.type === 'confirm';

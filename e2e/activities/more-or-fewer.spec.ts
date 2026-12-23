@@ -7,11 +7,13 @@ import { generateLevel } from '../../src/features/early-learning/activities/more
 import { strings } from '../../src/features/early-learning/activities/more-or-fewer/strings.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import {
+  expectFirstMissSpoken,
   expectInstructionSpoken,
   forEachBand,
   openActivity,
   REVIEW_SIZES,
   saveBandScreenshot,
+  secondLevel,
   spokenIds,
 } from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -32,7 +34,7 @@ forEachBand(activity.bands, (band: Band) => {
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: min });
     const { page } = launched;
     const level = generateLevel(roundSeed(SEED, 0), min, band);
-    const next = generateLevel(roundSeed(SEED, 1), min, band);
+    const next = secondLevel(activity, SEED, min, band);
 
     await expectInstructionSpoken(page, strings[level.ask]);
     for (const group of level.groups) {
@@ -44,11 +46,11 @@ forEachBand(activity.bands, (band: Band) => {
     const wrong = level.groups.find((group) => group.id !== level.answer);
     if (wrong === undefined) throw new Error('A round always has a wrong group');
     await page.locator(`[data-group="${wrong.id}"]`).click();
-    await expect(page.locator(`[data-group="${wrong.id}"]`)).toHaveAttribute('data-look', 'tried');
-    await expect.poll(() => spokenIds(page)).toContain(feedback.tryAnother.id);
+    await expect(page.locator(`[data-group="${wrong.id}"]`)).toHaveAttribute('data-tried', 'true');
+    await expectFirstMissSpoken(page, level.groups.length);
 
     await page.locator(`[data-group="${level.answer}"]`).click();
-    await expect(page.locator(`[data-group="${level.answer}"]`)).toHaveAttribute('data-look', 'answer');
+    await expect(page.locator(`[data-group="${level.answer}"]`)).toHaveAttribute('data-answer', 'true');
     await expect(page.locator('.wk-feedback-mark[data-kind="correct"]')).toBeVisible();
     await expect.poll(() => spokenIds(page)).toContain(feedback.thatsIt.id);
 
@@ -65,10 +67,10 @@ forEachBand(activity.bands, (band: Band) => {
     const level = generateLevel(roundSeed(SEED + 1, 0), max, band);
     await expectInstructionSpoken(page, strings[level.ask]);
     await tabToAndPress(page, `[data-group="${level.answer}"]`);
-    await expect(page.locator(`[data-group="${level.answer}"]`)).toHaveAttribute('data-look', 'answer');
+    await expect(page.locator(`[data-group="${level.answer}"]`)).toHaveAttribute('data-answer', 'true');
   });
 
-  test('fits the hardest round of the band at both review sizes, each thing at least a target wide', async () => {
+  test('fits the hardest round of the band at every review size, each thing at least a target wide', async () => {
     const { max } = rangeOf(activity, band);
     // The busiest round of the hardest level: the seed whose largest group has the most things.
     const seed = busiestSeed((candidate) => generateLevel(roundSeed(candidate, 0), max, band).groups);

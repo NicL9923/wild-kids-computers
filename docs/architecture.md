@@ -29,7 +29,8 @@ Inline styles are allowed because Radix adds `<style>` tags for scroll locking. 
 ### Keyboard and clipboard ownership
 
 - The main process sets an application menu with only the edit commands, which macOS needs for text fields. On macOS, Undo and Redo from the menu bar go to the page over `MENU_COMMAND_CHANNEL`, and `src/app/menuCommands.ts` replays them as the shortcut on the focused element, so an activity's own text model handles them instead of the browser's undo. Windows and Linux hide the menu bar and keep the plain edit role. It blocks reload, quit, zoom, developer tools, and the Windows close keys Alt+F4 and Ctrl+F4 in `before-input-event` unless the app runs unpackaged in dev. Ctrl or Command plus W reaches the page, because the toy desktop teaches it as Close; the menu has no close accelerator, so the real window never closes from it. A unit test checks every shortcut the toy desktop menus show against the block on each system. The zoom guard preserves the [window fit](#window). Pinch zoom is limited to 1 after each page load because Electron needs a frame before accepting the limit.
-- The app never reads or writes the system clipboard. `src/app/` handles `copy`, `cut`, and `paste` events at the document root and routes them to an in-app toy clipboard. An adult's copied password cannot land in a toy app, and a child's text cannot leave the app. Text inside an element marked `data-no-copy`, such as the pretend password in Secrets stay secret, is never copied or cut, even by a Select all that reaches over it.
+- The app never reads the system clipboard, and copy, cut, and paste never write it. `src/app/` handles `copy`, `cut`, and `paste` events at the document root and routes them to an in-app toy clipboard. An adult's copied password cannot land in a toy app, and a child's text cannot leave the app. Text inside an element marked `data-no-copy`, such as the pretend password in Secrets stay secret, is never copied or cut, even by a Select all that reaches over it.
+- The one write is `support.copyDetails`, behind the parent gate. It takes no argument and copies the bridge's support log.
 - The app root cancels every `dragstart`, so images do not produce ghost drags.
 - Spellcheck is off.
 
@@ -63,7 +64,8 @@ End-to-end tests run against the unpackaged build, so installer fuses never affe
 ### Window
 
 - The window shows on its first paint, and on Linux also when its page has loaded, because a hidden window under Wayland never paints (`electron/main/mainWindow.ts`).
-- Every screen lays out from 1024 by 640 CSS px. When a tiling compositor gives the window less, the main process zooms the page out until the layout is 1024 by 640 again, and the zoom guard keeps that factor (`electron/main/windowFit.ts`).
+- Every screen lays out from 1024 by 640 CSS px. When a tiling compositor gives the window less, the main process zooms the page out until the layout is 1024 by 640 again, and the zoom guard keeps that factor (`electron/main/windowFit.ts`). Phones and tablets do the same through the viewport meta (`src/platform/viewportFit.ts`), from the same math in `src/core/platform/layoutFit.ts`, and set `--wk-target-floor` so controls stay 44 points.
+- The [iPhone and iPad app](ios.md) bundles the same renderer. `npm run build:touch` only changes the output folder.
 - On Linux the app runs as a native Wayland client when the session is Wayland, and its app id and X11 class are `wild-kids-computers`, from `desktopName` in `package.json`.
 
 ## Repository layout
@@ -80,7 +82,7 @@ src/
     storage/            Zod schemas, migrations, load-or-default logic
     strings/            defineStrings, voice clip naming
     platform/           PlatformBridge contract types
-  platform/             bridge implementations: electron (IPC) and browser (browser storage)
+  platform/             bridge implementations: electron (IPC), browser (browser storage), and iOS
   audio/                voice player, sound effects synth, volume and mute
   registry/             the import.meta.glob registries: activities, strings, paint tools, tips, effects
   app/                  router, layout, providers, home map, first launch, profiles, parent corner
@@ -143,6 +145,7 @@ Load each screen with `lazyScreen` from `src/app/lazyScreen.ts`, because the reg
 | Stamp category      | `src/features/paint-studio/stamps/<categoryId>.ts`                                                       |
 | Coloring page       | `assets/coloring/src/<page-id>.svg` plus its entry `src/features/paint-studio/coloringPages/<pageId>.ts` |
 | Robot puzzle        | `src/features/robot-painter/puzzles/<tier>/<puzzleId>.ts`                                                |
+| Together line       | `src/features/<area>/together/strings.ts`, one entry per activity id of the area                         |
 
 Each item carries an explicit `order` number where display order matters. A test fails on a duplicate id.
 
@@ -172,34 +175,36 @@ export const strings = defineStrings('pop-the-seed-pods', {
 - Clips live in `assets/voice/en/`. The file name is a hash of the voice profile and the speech text: `voiceClipName(speech)` in `src/core/strings/voice.ts`. The generator and the runtime share that one function.
 - The hash is a synchronous pure TypeScript hash of at least 64 bits. The text is normalized first: Unicode NFC, collapsed whitespace, straight quotes.
 - Because the name comes from the text, a changed string has no clip until someone generates it. Two strings with the same speech share one clip.
-- `npm run voice:generate` creates missing clips with Kokoro-82M and encodes them as mono Opus in an Ogg container. The generator lives in `tools/voice/` with its own `package.json`, so its dependencies stay out of the app. It reads the list of spoken strings from a file that a Vitest task writes.
-- `src/registry/voiceClips.ts` finds the clips. It imports them with `?no-inline`, because the content security policy blocks fetching a `data:` URL.
+- `npm run voice:generate` creates missing clips with Kokoro-82M and encodes them as mono Opus in an Ogg container. The generator lives in `tools/voice/` with its own `package.json`, so its dependencies stay out of the app. It reads the list of spoken strings from a file that a Vitest task writes. It writes a clip only after a speech recognizer hears all of its words.
+- `tools/voiceClipsPlugin.ts` copies the clips into a build under their own names and lists those names. `src/registry/voiceClips.ts` makes a clip's URL from its name, so the first script holds no URL table. Clips stay files, because the content security policy blocks fetching a `data:` URL.
 - `npm run check:voice` fails when a spoken string has no clip. It also fails when a clip matches no string, so the folder holds no stale audio. It fails on a hash collision between two different texts.
 - The voice profile records the model, voice, and speed. Changing it renames every clip, which forces regeneration.
 - During parallel work, feature branches do not generate clips. The coordinator generates clips on the integration branch after each merge. `check:voice` gates the integration branch and CI, not a feature branch. A missing clip at runtime plays nothing and still records the string in the test log.
 
 ## Assets and licenses
 
-- Each directory under `assets/` has a `LICENSES.json` file. An entry has `files` (an exact name or a glob within that directory), `source`, `author`, and `license`.
+- Each directory under `assets/` has a `LICENSES.json` file. An entry has `files` (an exact name or a list of names within that directory), `source`, `author`, and `license`. A wildcard would license a file nobody looked at, so only the generated folders in `GENERATED_GLOBS` (`tools/licenseManifest.ts`) may use one.
 - `npm run check:licenses` walks every file under `assets/`. It fails when a file matches no entry, when an entry matches no file, or when a license is outside the allowed set: MIT, Apache-2.0, CC0-1.0, CC-BY-4.0, OFL-1.1.
 - The production build runs this check first.
 - Fluent Emoji files live in `assets/emoji/`. Import them with `tools/importEmoji.ts`, which copies from a local clone of the upstream repository and keeps the upstream MIT notice in `assets/emoji/LICENSE`.
 - Sound effects are synthesized at runtime with the Web Audio API in `src/audio/sfx/`. They are original work and add no files.
 - Original art is SVG, authored in this repository, and licensed MIT.
 - The app ships third-party notices. `tools/notices.ts` collects the license text of every production dependency and of Electron, every `LICENSES.json` entry with its license text, and the project's own license into one plain text file. A license text file in an asset folder covers that folder and the folders below it, so `assets/voice/NOTICE.txt` carries the Kokoro-82M attribution for the clips in `assets/voice/en/`. The renderer build writes the file as `third-party-notices.txt`, the parent corner shows it, and electron-builder puts a copy beside the program files. `npm run check:notices` fails when a shipped package or an asset entry by someone else has no license text, and `npm run check:packaged-notices` checks a packaged app for both copies.
-- A build check fails when a non-code file in the renderer output did not come from `assets/`. The generated notices file is the one exception. `npm run build` runs it as `check:build-assets` after the renderer build. It matches files by content, because Vite renames them.
+- A build check fails when a non-code file in the renderer output did not come from `assets/`. The generated notices file is the one exception. `npm run build` runs it as `check:build-assets` after the renderer build. It matches files by content, because Vite renames them. The same check holds both renderer builds to a startup budget: the script files and bytes the home screen loads, and the files the first area screen adds.
 
 ## Platform bridge
 
-`src/core/platform/bridge.ts` defines `PlatformBridge`. The renderer never imports Electron. It calls `getBridge()`, which returns the Electron implementation when `window.wkBridge` exists and the browser implementation otherwise.
+`src/core/platform/bridge.ts` defines `PlatformBridge`. The renderer never imports Electron. It calls `getBridge()`, which returns the Electron implementation when `window.wkBridge` exists, the iOS one when the app's `wkHost` message handler exists, and the browser one otherwise. The iOS bridge is the browser bridge plus the native share sheet, printing, and backup files.
 
 The contract covers:
 
-- **Documents.** Read, write, and set aside a named JSON document, and remove everything of one profile. Names come from a fixed set of patterns in `src/core/platform/names.ts`, such as `profiles` and `profile/<id>/progress`.
-- **Pictures.** Save a PNG with its thumbnail, list, read, copy, move to trash, restore, and purge, per profile. Purge works only on a trashed picture.
-- **Window.** Fullscreen, kiosk lock, close request, and quit. Every close attempt calls the renderer's `onCloseRequest` listener with `{ kioskLock }`. The renderer calls `acknowledgeCloseRequest()` at once and `quit()` when it is done: under kiosk lock after the parent gate passes, and without it right after saving. Without an answer within 3 seconds, the main process destroys the window, because a hung page never finishes its unload handlers. Before it calls `quit()`, the renderer's quit flow (`src/app/kiosk/closeRequest.ts`) finishes the work screens hold in its registry, such as an unsaved picture, and the session's queued writes. The browser build cannot hold a close request, so there the page holds the close back with `beforeunload` while anything is unsaved. Work that has not finished after 5 seconds no longer holds the app open.
-- **Export and print.** Save a PNG to a place the adult chooses, and print a PNG. In Electron, printing serves the page and PNG from memory on a one-time `app://bundle/__print/<token>/` route under a script-blocking `default-src 'none'` CSP in a hidden sandboxed window.
-- **Info.** Operating system family, app version, and whether the app runs in Electron. With `WKC_TEST=1` it also returns the `test` object that `launchApp` passed in `WKC_TEST_INFO`.
+- **Documents.** Read, write, set aside, and read the last good copy of a named JSON document, name a profile's activities with saved state, and remove everything of one profile. Names come from a fixed set of patterns in `src/core/platform/names.ts`, such as `profiles` and `profile/<id>/progress`.
+- **Pictures.** Save a PNG with its thumbnail, list, name the profiles that have them, read, copy, move to trash, restore, and purge, per profile. Purge works only on a trashed picture and moves it to recently deleted. No call destroys a picture: `src/core/platform/retention.ts` alone decides that, after 30 days or past 100 MiB per profile, and removing the profile.
+- **Window.** Fullscreen, kiosk lock, close request, and quit. Every close attempt calls the renderer's `onCloseRequest` listener with `{ kioskLock }`. The renderer calls `acknowledgeCloseRequest()` at once and `quit()` when it is done: under kiosk lock after the parent gate passes, and without it right after saving. Without an answer within 3 seconds, the main process destroys the window, because a hung page never finishes its unload handlers. Before it calls `quit()`, the renderer's quit flow (`src/app/kiosk/closeRequest.ts`) finishes the work screens hold in its registry, such as an unsaved picture, and the session's queued writes. The browser build cannot hold a close request, so there the page holds the close back with `beforeunload` while anything is unsaved, saves it, and leaves closing to the person. Work that has not finished after 5 seconds no longer holds the app open.
+- **Kiosk lock and endings.** Windows and Linux use kiosk mode. macOS uses fullscreen, returned to when left, because kiosk mode there disables Force Quit, the Apple menu, and app switching. A system shutdown or session end sends the close request with `kioskLock: false`, holds the system, and closes after 2 seconds. A crashed or unloadable page is loaded once more in the same window, and a second failure within a minute shows a native message and closes. A page unresponsive for 10 seconds gets a native question to wait or close (`electron/main/pageRecovery.ts`).
+- **Export, backup, and print.** Save a PNG to a place the adult chooses, save many at once to one folder, save and open a backup file, and print a PNG. The browser build downloads one ZIP for many pictures and opens a backup through a file input, so `backup.open` is called straight from a click. In Electron, printing serves the page and PNG from memory on a one-time `app://bundle/__print/<token>/` route under a script-blocking `default-src 'none'` CSP in a hidden sandboxed window.
+- **Support log.** `support.details()` returns a capped local log an adult can copy: app version, system, fixed event names, and error codes (`src/core/platform/supportLog.ts`). It copies no error message, so no name or picture can reach it. The desktop app keeps it in `<userData>/support.log`, the browser build in `localStorage`. Nothing sends it anywhere.
+- **Info.** Operating system family, app version, whether the app runs in Electron, and the device's traits from `src/core/platform/device.ts`: host, desktop, tablet, or phone, hardware keyboard, precise pointer, kiosk lock, fullscreen, and quit. A screen asks `usePlatform()` before showing a control only some devices honor. With `WKC_TEST=1` it also returns the `test` object that `launchApp` passed in `WKC_TEST_INFO`.
 
 Errors reject with a `BridgeError` whose `code` is `invalid-argument`, `too-large`, `not-found`, `forbidden`, `storage-full`, or `io`. Over IPC the main process answers with a result envelope, because Electron flattens a thrown error into a string.
 
@@ -208,8 +213,8 @@ Rules:
 - The main process validates every IPC argument with Zod and rejects calls from any frame that is not the app's own page.
 - The main process writes files atomically: write a temporary file, flush it, then rename. Writes to one file run in call order.
 - A picture and its thumbnail commit as a pair. Both are staged complete and flushed, then the picture's rename commits the save and the thumbnail's rename follows. Before any picture call, the store finishes a commit that stopped after the picture's rename and discards one that stopped before it, so a listing never pairs a picture with another save's thumbnail.
-- The main process follows no link under the data directory. A path with a symbolic link or junction anywhere below `<userData>/data/` is refused with `forbidden`, and a linked picture file is left out of a listing. Reads stop at the size cap of their kind.
-- The Electron build keeps data under `<userData>/data/`: `app.json`, `profiles.json`, and `profile/<id>/` with `settings.json`, `progress.json`, `activity/<activity-id>.json`, and `pictures/` with a `trash/` folder. The browser build keeps the same names in IndexedDB (v2, storing picture metadata in `pictureMeta` separately from PNG bytes in `pictureBlobs` so gallery listings do not deserialize full images).
+- The main process follows no link under the data directory. A path with a symbolic link or junction anywhere below `<userData>/data/` is refused with `forbidden`. A linked picture file is left out of listings and backups and left in place, without stopping the profile's other pictures. Reads stop at the size cap of their kind.
+- The Electron build keeps data under `<userData>/data/`: `app.json`, `profiles.json`, and `profile/<id>/` with `settings.json`, `progress.json`, `play.json`, `activity/<activity-id>.json`, and `pictures/` with `trash/` and `deleted/` folders. The browser build keeps the same names in IndexedDB (v2, storing picture metadata in `pictureMeta` separately from PNG bytes in `pictureBlobs` so gallery listings do not deserialize full images).
 - In a test run the page exposes the bridge it uses as `window.wkcTest.bridge`. The Electron app does this only with `WKC_TEST=1`. The browser build does it with a `wkc-test` query parameter, which grants nothing the page could not already do.
 - The bridge moves bytes and text. Schema validation of documents happens in `src/core/storage/`, so both implementations share it.
 - One contract test suite, `e2e/bridge/contract.ts`, runs against the Electron app from `e2e/bridge/electron.spec.ts` and against the browser build from `e2e/browser/bridge.spec.ts`.
@@ -217,21 +222,25 @@ Rules:
 ## Storage
 
 - `src/core/storage/` holds one Zod schema per document, each with a `version` field and a migration chain.
-- `loadDocument` reads the text, parses it, migrates it, and validates it. On any failure it asks the bridge to set the file aside under a `.corrupt-<timestamp>` name and returns defaults. It never throws on bad saved data. A read the platform could not perform, or a bad document it could not set aside, returns status `unreadable` and moves nothing. The session never saves over an unreadable document.
+- `loadDocument` reads the text, parses it, migrates it, and validates it. On any failure it asks the bridge to set the file aside, under a `.corrupt-<timestamp>` name, or `.newer-v<n>-<timestamp>` when a newer app wrote it, which a later read by a version that knows it puts back. It never throws on bad saved data.
+- Every write also keeps a `.last-good` copy. A bad or missing document comes back from it with status `restored`, and the session saves it again; defaults stand in only when there is no usable copy. `app.json` is not restored when missing, because deleting it is how a forgotten PIN is removed. A damaged profile list keeps every good entry and takes bad ones from the copy. `findOrphanedFolders` in `src/core/storage/adoption.ts` names picture folders no profile lists, for an adult to adopt. A read the platform could not perform, a bad document it could not set aside, or a copy it could not read returns status `unreadable`. The session never saves over an unreadable document.
 - `migrations[n]` turns version n into n + 1, and the chain sets `version` after each step. `src/core/storage/document.test.ts` proves the chain with a test-only document that migrates from version 0 to 2.
 - Lists that grow with use, such as recent rounds and practice days, are trimmed by the schema instead of rejected, so a busy year never resets progress.
 - Each guard has a test that feeds it the bad input: invalid JSON, a wrong type, a missing field, an unknown version, an oversized document.
-- Pictures are PNG files. The gallery index is rebuilt from the files when it is missing or corrupt.
+- `src/core/storage/fixtures/` holds saved data for every release. A test opens each with the current code, and the release tag check fails until the new version has its own.
+- Pictures are PNG files, and the gallery lists the files.
+- `src/core/storage/backup.ts` puts a whole family in one file: a ZIP with a versioned manifest, each child's settings, progress, activity state, and pictures with their dates. `createBackup` and `restoreBackup` work through the bridge, so both builds share them. The caller flushes the session before backing up. Restore checks the whole file first, adds children the device does not have, and never overwrites one. The PIN, kiosk setting, trash, and recently deleted pictures stay behind.
 
 Documents:
 
-| Document                              | Contents                                                                                                                    |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `app`                                 | Schema version, first-launch state, kiosk lock, parent PIN hash and salt, last active profile                               |
-| `profiles`                            | List of profiles: id, avatar, color, band, optional name                                                                    |
-| `profile/<id>/settings`               | Voice volume, effects volume, mute, text size, letter spacing, reduced motion, session length, export and print gate        |
-| `profile/<id>/progress`               | Per activity: difficulty, recent outcomes, days practiced                                                                   |
-| `profile/<id>/activity/<activity-id>` | State that one activity owns, such as the furthest typing lesson. The activity definition supplies the schema and defaults. |
+| Document                              | Contents                                                                                                                       |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `app`                                 | Schema version, first-launch state, kiosk lock, parent PIN hash and salt, last active profile                                  |
+| `profiles`                            | List of profiles: id, avatar, color, band, optional name                                                                       |
+| `profile/<id>/settings`               | Voice volume, effects volume, mute, text size, letter spacing, reduced motion, session length, captions, export and print gate |
+| `profile/<id>/progress`               | Per activity: difficulty, recent outcomes, days practiced                                                                      |
+| `profile/<id>/play`                   | Today's active play and granted time, for the session length                                                                   |
+| `profile/<id>/activity/<activity-id>` | State that one activity owns, such as the furthest typing lesson. The activity definition supplies the schema and defaults.    |
 
 Screens read and write these documents through the session in `src/app/session/`, never through the bridge. Its [README](../src/app/session/README.md) lists the hooks and what they guarantee: writes to one document land in order, a read never brings back an older value, and a failed write becomes a state a screen can show.
 
@@ -273,7 +282,7 @@ e2e/activities/<activity-id>.spec.ts
 | `steps`            | For `sequence`: the ordered, authored steps, each with an id                                                                                              |
 | `stepsDirectory`   | For `sequence`: where the step modules live, relative to the activity's directory, or `null` for inline steps                                             |
 | `state`            | Optional `{ schema, defaults }` for state the activity saves per profile                                                                                  |
-| `spoken`           | The string handles the activity speaks. The first is the main instruction.                                                                                |
+| `instruction`      | The main instruction, a spoken string handle. Said when a round starts.                                                                                   |
 | `load`             | `() => import('./<Name>Activity')`                                                                                                                        |
 
 `activity.ts` and `level.ts` import nothing from React. `defineActivity` in `src/core/activityKit/defineActivity.ts` checks the definition and throws on a mistake. `src/registry/activities.ts` finds every definition, and `src/registry/activityArt.ts` finds the art. The component receives the level, the band, and a kit handle, typed `ActivityProps<Level>` in `src/activityShell/kit.ts`. It reports `kit.roundComplete()`, which uses the mistakes and hints the kit counted, or `kit.roundComplete({ mistakes, hintsUsed })` to override them. A component uses no randomness of its own. Anything random comes from the level. A lint rule bans `Math.random` under `src/features/` and `src/core/`.
@@ -293,19 +302,23 @@ The seed for a round comes from `roundSeed(sessionSeed, roundIndex)` in core. Te
 ### What the kit supplies
 
 - **Instruction player.** Speaks the main instruction when a round starts and shows a replay control that is always visible. Bands above `band-3-5` also show the text. An activity whose instruction changes within a round calls `kit.setInstruction(handleOrSequence)` directly in its mount effect or handler, and the shell preserves it without overwriting it with the default instruction. Pass `{ shown }` when the instruction line must show less than the voice says, such as a sound the child is asked to match to its letter. The `kit` handle stays referentially stable across `state`, `reducedMotion`, and `pictures` updates during a round so active checkpoint holds and effects are never disrupted.
-- **Speech.** `kit.speak(handle)` and `kit.speakSequence([...])` play clips through the scope, so leaving cancels them. `kit.hint(say?)` counts a hint. `kit.play(name)` and `kit.startSound(name)` play effects.
+- **Speech.** `kit.speak(handle)` and `kit.speakSequence([...])` play clips through the scope, so leaving cancels them. Hover and focus names use `kit.speakLabel`, which never cuts off an instruction or feedback. `kit.hint(say?)` counts a hint. `kit.play(name)` and `kit.startSound(name)` play effects. With the child's captions on, `src/app/captions/` shows the words of what is spoken, so screens size themselves with `--wk-screen-height`, never `100dvh`.
+- **Focus.** A screen's level 1 heading is `ScreenHeading`, which takes focus on arrival. Going back to an area focuses the tile the child came from.
 - **Feedback.** `kit.feedback.correct({ at, say, silent })` gives a soft chime and a check mark. `kit.feedback.wrong(...)` gives a low nudge and an open ring in a quiet color, and counts a mistake. No character shows disappointment. A wrong action never ends the round.
-- **Difficulty adjustment.** `src/core/activityKit/difficulty.ts` is a pure model. It raises the level by one after two clean rounds in a row at the current level, and lowers it by one right after a round with three or more mistakes and hints together, within the range for the band. Each saved round records the level it was played at. A test's difficulty is clamped into the band's range.
-- **Exit control.** A fixed place on every activity screen. It returns to the area screen.
+- **Difficulty adjustment.** `src/core/activityKit/difficulty.ts` is a pure model. It raises the level by one after two clean rounds in a row at the current level, and lowers it by one right after a round with three or more mistakes and hints together, within the range for the band. A round with two answers needs four clean rounds to raise, and lowers on a second unclean round among the last three. Each saved round records the level it was played at and, for a pick-one round, how many answers it offered. A test's difficulty is clamped into the band's range.
+- **Questions and review.** The shell draws a round again when its `questionKey` matches the last one. With `review: true`, `src/core/activityKit/review.ts` saves missed keys and the shell brings one back a few rounds later and in the next visit. `joinSpoken` in `src/core/strings` writes joined instruction clips as sentences.
+- **Pick-one rounds.** `useChoiceRound` and `ChoiceRow` in `src/features/early-learning/choice/` hold the tries, the hint, and the spoken explanation for every choice activity.
+- **Exit control.** A fixed place on every activity screen. It returns to the area screen. Replay, mute, and the ways out are named once, in `src/core/strings/shared/controls.ts`, and the catalog check rejects a second name.
 - **Finish screen.** After `roundsPerSession` rounds the child sees a calm screen with two equal choices: play again, or go back. It shows no score, star, or count.
 - **Scope.** `kit.scope` owns every timer, animation frame, listener, and sound the activity starts. Leaving the activity cancels all of them. Activities call `scope.setTimeout`, `scope.setInterval`, `scope.requestFrame`, and `scope.listen`. They never call the global timer functions. A lint rule bans the global timer functions under `src/features/`.
 - **Clock.** `kit.clock` gives wall time and monotonic time. Tests pin it.
 - **Random.** `createRandom(seed)` gives a seeded generator. Level generators receive a seed, never a generator shared across rounds.
 - **Drag with click alternative.** `useCarry` implements one interaction for moving things. The child can press, drag, and release, or click to pick up and click to place. It supports drop targets, free positions such as a window on the toy desktop, and movement limited to an axis and a range such as a slider or a resize handle. A carried item also moves with the arrow keys and drops with Enter. Every drag in the app uses it. A carried item either lands on a place that is still on screen and still takes it, or goes back: a cancelled pointer, the window losing focus, a release outside the window, or the item or its target leaving the screen puts it back. During a drag only the pointer that pressed moves and drops the item. A lint rule bans `draggable`, `onDrag*` handlers, and `setPointerCapture` outside the kit and the paint studio.
+- **Finger, mouse, and keyboard in computer skills.** `computer-skills/shared/` holds the parts: `ActivityKeyboard` (real keys plus the screen keyboard), `useInputKind` (finger or not), `useDeviceInstruction` (words that name the gesture), and `TapButton` (a wobbly tap still counts).
 - **Drag exemptions.** Native form controls and text selection are exempt, because the platform already gives them a keyboard alternative. The exemption list lives next to the lint rule.
 - **Pictures.** `kit.pictures` lists the profile's gallery pictures for activities that use them, such as the jigsaw. Activities do not call the bridge.
 - **Session length.** The kit checks the session limit between rounds, after a 1.2 second pause and the end of the speech in progress, and when it is reached routes to `CLOSING_PATH` (`/closing`) from `src/app/paths.ts`. A `free` activity has no rounds, so it calls `kit.checkpoint()` at calm moments, and the shell also checks after `IDLE_CHECK_MS` with no input, so a forgotten checkpoint still ends the session. `kit.holdCheckpoint()` keeps both checks off while something the child started is still going, such as a robot run; `useCarry` holds it while an item is carried. When the limit is reached the stage rests as it does between rounds, then the closing screen comes. `src/activityShell/paths.ts` exports `AREA_PATH(areaId)` and `ACTIVITY_PATH(id)`.
-- **Area screen.** `/area/$areaId` shows the activities of an area that serve the profile's band as picture tiles that speak their titles on hover and focus. It is the only step between the home map and an activity.
+- **Area screen.** `/area/$areaId` shows the activities of an area that serve the profile's band as picture tiles that speak their titles on hover and focus. It is the only step between the home map and an activity. The grid never scrolls: `PagedGrid` divides the tiles into pages that fit, and step pickers use it too. A row above it holds up to three activities the child played lately, read from progress.
 
 ### Hard rule checks
 
@@ -315,7 +328,7 @@ The seed for a round comes from `roundSeed(sessionSeed, roundIndex)` in core. Te
 | An end-to-end test per activity                | Registry test checks that `e2e/activities/<id>.spec.ts` exists                                                                                                                |
 | Click before drag                              | Registry checks for a `useCarry` call in the component or its imports and a runnable Playwright test tagged `@click-to-place` with an assertion                               |
 | Double-click and right-click only where taught | A test scans `src/` for double-click and context-menu handlers outside an allow list                                                                                          |
-| No manipulative design                         | A test scans every string for banned reward words, with an allow list for false positives such as the star shape                                                              |
+| No manipulative design                         | A test scans every string for reward, pressure, winning, losing, and scolding words, with an allow list                                                                       |
 | Spoken instructions                            | `check:voice`                                                                                                                                                                 |
 | Timers cancelled on exit                       | The lint rule above, plus a kit test that the scope cancels everything                                                                                                        |
 | Levels are pure                                | Registry test: `generateLevel` gives the same level twice for the same arguments, at each band's lowest and highest difficulty                                                |
@@ -379,16 +392,19 @@ Each page has an entry, `src/features/paint-studio/coloringPages/<pageId>.ts`, f
 
 ## Quality gates
 
-| Command                | What it runs                                                                                                 |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `npm run lint`         | Oxlint with type-aware rules                                                                                 |
-| `npm run format:check` | Oxfmt over TypeScript, JavaScript, CSS, JSON, Markdown, and YAML                                             |
-| `npm run typecheck`    | The type checker over `src`, `electron`, `e2e`, and `tools`                                                  |
-| `npm test`             | Vitest unit tests, including paint goldens and the registry test                                             |
-| `npm run test:tz`      | The unit tests again under a timezone east of UTC                                                            |
-| `npm run check`        | Licenses, voice, dependencies, strings, and third-party notices checks                                       |
-| `npm run e2e`          | Playwright against Electron                                                                                  |
-| `npm run e2e:browser`  | Build the desktop and touch renderers and run the Chromium project                                           |
-| `npm run mutation`     | Stryker on the [configured mutation scope](../stryker.config.mjs)                                            |
-| `npm run perf`         | Performance measurements, including the time of each whole-picture effect. Prints numbers and does not gate. |
-| `npm run dist`         | Unsigned installers for the current operating system: on Linux the Arch package, deb, rpm, tarball, AppImage |
+| Command                 | What it runs                                                                                                 |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `npm run lint`          | Oxlint with type-aware rules                                                                                 |
+| `npm run format:check`  | Oxfmt over TypeScript, JavaScript, CSS, JSON, Markdown, and YAML                                             |
+| `npm run typecheck`     | The type checker over `src`, `electron`, `e2e`, and `tools`                                                  |
+| `npm test`              | Vitest unit tests, including paint goldens and the registry test                                             |
+| `npm run test:coverage` | The same tests with coverage                                                                                 |
+| `npm run test:tz`       | The unit tests again under a timezone east of UTC                                                            |
+| `npm run check`         | Licenses, voice, dependencies, strings, and third-party notices checks                                       |
+| `npm run e2e`           | Playwright against Electron                                                                                  |
+| `npm run e2e:browser`   | Build the desktop and touch renderers and run the Chromium project                                           |
+| `npm run mutation`      | Stryker on the [mutation scopes](../tools/mutationScopes.ts). CI runs them weekly.                           |
+| `npm run perf`          | Performance measurements, including the time of each whole-picture effect. Prints numbers and does not gate. |
+| `npm run dist`          | Unsigned installers for the current operating system: on Linux the Arch package, deb, rpm, tarball, AppImage |
+
+CI builds the app once. Eight Electron shards, the Chromium and WebKit jobs, and an unsigned iOS simulator build download that one build. A test that passes only on retry is listed in the job summary and keeps its trace. Branch protection needs one required check, `CI passed`, which waits for every other job.

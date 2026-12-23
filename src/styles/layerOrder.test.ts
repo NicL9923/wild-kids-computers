@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
@@ -108,6 +108,19 @@ const ALLOWED_COMPONENT_OUTLINES = new Map<string, ReadonlySet<string>>([
   // Programmatically focused route headings (tabIndex={-1}).
   ['app/shell/shell.css', new Set(['.wk-setup-heading:focus'])],
   ['app/parent-corner/parentCorner.css', new Set(['.wk-parent-title:focus'])],
+  ['features/robot-painter/screen/robotPainter.css', new Set(['.rp-choices:focus'])],
+  // A hint around a row of keys. The row itself never takes focus; its keys do.
+  ['features/computer-skills/shared/screenKeyboard.css', new Set(['.screen-keys-row[data-row-hint]'])],
+  // The window or the copy in hand, not the title, file, or grip, shows the lift of a carried item on the toy desktop.
+  [
+    'features/toy-desktop/desktop/toyDesktop.css',
+    new Set([
+      ".td-title[data-carried='true']",
+      ".td-item[data-carried='true']",
+      ".td-item-open[data-carried='true']",
+      ".td-item-grip[data-carried='true']",
+    ]),
+  ],
   // Transient drag/carry feedback rendered only while carrying an item.
   [
     'activityShell/activityShell.css',
@@ -118,6 +131,78 @@ const ALLOWED_COMPONENT_OUTLINES = new Map<string, ReadonlySet<string>>([
     ]),
   ],
 ]);
+
+/** The text of `css` outside every `@layer name { ... }` block, without comments and `@keyframes`. */
+function unlayeredRules(css: string): StyleRule[] {
+  let rest = stripComments(css);
+  const block = /@(?:layer|keyframes)\s+[\w-]+\s*\{/;
+  for (let match = block.exec(rest); match !== null; match = block.exec(rest)) {
+    let depth = 1;
+    let end = match.index + match[0].length;
+    while (end < rest.length && depth > 0) {
+      if (rest[end] === '{') depth += 1;
+      else if (rest[end] === '}') depth -= 1;
+      end += 1;
+    }
+    rest = rest.slice(0, match.index) + rest.slice(end);
+  }
+  return extractRules(rest);
+}
+
+/** Every stylesheet a module imports, directly or through the modules it imports. */
+function stylesheetsOf(entry: string, seen = new Set<string>(), sheets = new Set<string>()): Set<string> {
+  if (seen.has(entry)) return sheets;
+  seen.add(entry);
+  const source = readFileSync(entry, 'utf8');
+  // Type-only imports are erased from the build, so they carry no stylesheet.
+  const specifiers = source.matchAll(
+    /(?:^|\n)\s*(?:import|export)(?!\s+type\b)[^'";]*?['"](\.[^'"]+)['"]|import\(\s*['"](\.[^'"]+)['"]/g,
+  );
+  for (const match of specifiers) {
+    const target = resolve(dirname(entry), match[1] ?? match[2] ?? '');
+    if (target.endsWith('.css')) sheets.add(target);
+    else if (/\.tsx?$/.test(target)) stylesheetsOf(target, seen, sheets);
+  }
+  return sheets;
+}
+
+/** Each stylesheet with the activities whose component loads it. */
+function activityStylesheets(srcDir: string): Map<string, string[]> {
+  const users = new Map<string, string[]>();
+  const definitions = readdirSync(srcDir, { recursive: true, encoding: 'utf8' })
+    .map((file) => file.replace(/\\/g, '/'))
+    .filter((file) => file.startsWith('features/') && file.endsWith('/activity.ts'));
+  for (const definition of definitions) {
+    const path = join(srcDir, definition);
+    const load = /load:\s*\(\)\s*=>\s*import\(\s*['"]([^'"]+)['"]/.exec(readFileSync(path, 'utf8'))?.[1];
+    if (load === undefined) throw new Error(`${definition} has no load: () => import(...)`);
+    for (const sheet of stylesheetsOf(resolve(dirname(path), load))) {
+      users.set(sheet, [...(users.get(sheet) ?? []), definition]);
+    }
+  }
+  return users;
+}
+
+describe('stylesheets several activities share', () => {
+  // The build links the stylesheets in the order it happens to find them, and the order stays for
+  // the whole session. An unlayered shared sheet linked after an activity's own sheet beat it:
+  // Times tables showed no pictures when it was the first math activity opened.
+  it('sit wholly in @layer components, so an activity always overrides them', () => {
+    const srcDir = fileURLToPath(new URL('../', import.meta.url));
+    const shared = [...activityStylesheets(srcDir)].filter(([, activities]) => activities.length > 1);
+    const names = shared.map(([sheet]) => relative(srcDir, sheet).replace(/\\/g, '/'));
+    // A walk that found nothing would pass for the wrong reason.
+    expect(names).toContain('features/early-learning/math/math.css');
+    expect(names).toContain('features/toy-desktop/desktop/toyDesktop.css');
+
+    const unlayered = shared.flatMap(([sheet]) =>
+      unlayeredRules(readFileSync(sheet, 'utf8')).map(
+        (rule) => `${relative(srcDir, sheet).replace(/\\/g, '/')}: ${rule.selector.replaceAll(/\s+/g, ' ')}`,
+      ),
+    );
+    expect(unlayered).toEqual([]);
+  });
+});
 
 describe('cascade layer order', () => {
   // A CSS chunk linked before the Tailwind entry would otherwise declare its layer first and lose

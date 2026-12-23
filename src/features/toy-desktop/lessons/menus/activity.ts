@@ -9,7 +9,7 @@ export default defineActivity<MenusLevel>({
   bands: ['band-6-8', 'band-9-12'],
   goal: strings.goal,
   title: strings.title,
-  icon: { emoji: 'notebook' },
+  icon: { art: 'tiles/menus' },
   kind: 'rounds',
   inputs: ['click', 'keyboard'],
   difficulty: {
@@ -18,15 +18,6 @@ export default defineActivity<MenusLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [
-    strings.instruction,
-    strings.inMenu,
-    strings.choose,
-    strings.findCommand,
-    strings.nowInMenu,
-    strings.nowFind,
-    strings.otherCommand,
-    strings.useMenu,
-  ],
+  instruction: strings.instruction,
   load: () => import('./MenusActivity.tsx'),
 });

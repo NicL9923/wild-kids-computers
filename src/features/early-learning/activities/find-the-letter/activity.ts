@@ -9,7 +9,7 @@ export default defineActivity<FindTheLetterLevel>({
   bands: ['band-3-5', 'band-6-8'],
   goal: strings.goal,
   title: strings.title,
-  icon: { emoji: 'eye' },
+  icon: { art: 'tiles/find-the-letter' },
   kind: 'rounds',
   inputs: ['click', 'keyboard'],
   difficulty: {
@@ -18,6 +18,8 @@ export default defineActivity<FindTheLetterLevel>({
   },
   roundsPerSession: 5,
   generateLevel,
-  spoken: [strings.instruction],
+  questionKey: (level) => `${level.letterCase} ${level.answer}`,
+  review: true,
+  instruction: strings.instruction,
   load: () => import('./FindTheLetterActivity.tsx'),
 });

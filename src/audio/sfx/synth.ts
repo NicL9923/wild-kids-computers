@@ -3,8 +3,15 @@
  * through a gain envelope, so it is original, adds no files, and stays soft and brief.
  */
 
-/** No effect gets louder than this before the effects volume. Keeps every sound soft. */
+/** No tone gets louder than this before the effects volume. Keeps every sound soft. */
 export const MAX_PEAK = 0.3;
+
+/**
+ * The same ceiling for filtered noise, which needs more gain than a tone for the same loudness
+ * because the filter passes only part of it. e2e/browser/sfxLevels.spec.ts holds every effect
+ * under speech.
+ */
+const MAX_NOISE_PEAK = 0.6;
 
 export interface ToneOptions {
   readonly type?: OscillatorType;
@@ -24,9 +31,8 @@ export interface ToneOptions {
 
 /** Shapes `gain` as a quick rise to `peak` then an exponential fall to silence. */
 function envelope(gain: AudioParam, start: number, options: { peak: number; attack: number; duration: number }) {
-  const peak = Math.min(options.peak, MAX_PEAK);
   gain.setValueAtTime(0, start);
-  gain.linearRampToValueAtTime(peak, start + options.attack);
+  gain.linearRampToValueAtTime(options.peak, start + options.attack);
   // Exponential ramps cannot reach zero, so fall to a level well below hearing, then stop.
   gain.exponentialRampToValueAtTime(0.0001, start + options.duration);
 }
@@ -40,7 +46,8 @@ export function tone(context: AudioContext, output: AudioNode, options: ToneOpti
   if (options.to !== undefined && options.to !== options.from) {
     oscillator.frequency.exponentialRampToValueAtTime(options.to, start + options.duration);
   }
-  envelope(gain.gain, start, { peak: options.peak, attack: options.attack ?? 0.005, duration: options.duration });
+  const peak = Math.min(options.peak, MAX_PEAK);
+  envelope(gain.gain, start, { peak, attack: options.attack ?? 0.005, duration: options.duration });
   oscillator.connect(gain);
   gain.connect(output);
   oscillator.start(start);
@@ -104,7 +111,8 @@ export function noise(context: AudioContext, output: AudioNode, options: NoiseOp
     filter.frequency.exponentialRampToValueAtTime(options.to, start + options.duration);
   }
   const gain = context.createGain();
-  envelope(gain.gain, start, { peak: options.peak, attack: options.attack ?? 0.005, duration: options.duration });
+  const peak = Math.min(options.peak, MAX_NOISE_PEAK);
+  envelope(gain.gain, start, { peak, attack: options.attack ?? 0.005, duration: options.duration });
   source.connect(filter);
   filter.connect(gain);
   gain.connect(output);

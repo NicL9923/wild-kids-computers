@@ -87,7 +87,7 @@ forEachBand(activity.bands, (band) => {
     await expect(stage(page)).toHaveAttribute('data-arrived', '0');
   });
 
-  test('a full meadow fits at both review sizes', async () => {
+  test('a full meadow fits at every review size', async () => {
     const level = generateLevel(roundSeed(SEED, 0), 4, band);
     for (const size of REVIEW_SIZES) {
       launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: 4, size });

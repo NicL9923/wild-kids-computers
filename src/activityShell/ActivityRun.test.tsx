@@ -7,7 +7,7 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useEffect, useRef, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
@@ -34,6 +34,7 @@ import { kitScheduler } from './kitTime.ts';
 import { strings as appShellStrings } from '../app/shell/strings.ts';
 import { strings as shellStrings } from './strings.ts';
 import { ACTIVITY_LOAD_DEADLINE_MS, BETWEEN_ROUNDS_MS, IDLE_CHECK_MS } from './timing.ts';
+import { strings as controls } from '../core/strings/shared/controls.ts';
 
 const strings = defineStrings('run-fixture', {
   title: { text: 'Fixture' },
@@ -70,6 +71,12 @@ function Fixture({ level, kit }: ActivityProps<string, { taps: number }>) {
       </button>
       <button type='button' onClick={() => kit.setInstruction([strings.say, strings.other], { shown: strings.other })}>
         change, showing less
+      </button>
+      <button type='button' onClick={() => void kit.speak(strings.say)}>
+        hear the hidden part
+      </button>
+      <button type='button' onClick={() => kit.feedback.correct({ say: strings.say })}>
+        right
       </button>
       <button type='button' onClick={() => kit.scope.setTimeout(() => void kit.speak(strings.other), 500)}>
         later
@@ -133,7 +140,7 @@ function roundsFields(id: string) {
     title: strings.title,
     icon: { emoji: 'flower' },
     inputs: ['click'],
-    spoken: [strings.say],
+    instruction: strings.say,
     kind: 'rounds',
     difficulty: { 'band-3-5': { min: 2, max: 5 } },
     roundsPerSession: 2,
@@ -152,7 +159,7 @@ const sequence = defineActivity<string>({
   title: strings.title,
   icon: { emoji: 'flower' },
   inputs: ['click'],
-  spoken: [strings.say],
+  instruction: strings.say,
   load,
   kind: 'sequence',
   steps: [{ id: 'a' }, { id: 'b' }, { id: 'c' }],
@@ -169,7 +176,7 @@ const withState = defineActivity<string, { taps: number }>({
   title: strings.title,
   icon: { emoji: 'flower' },
   inputs: ['click'],
-  spoken: [strings.say],
+  instruction: strings.say,
   state: { schema: z.object({ taps: z.int().min(0) }), defaults: () => ({ taps: 0 }) },
   load: () => Promise.resolve({ default: StateFixture }),
   kind: 'free',
@@ -185,7 +192,7 @@ const free = defineActivity<string, { taps: number }>({
   title: strings.title,
   icon: { emoji: 'flower' },
   inputs: ['click'],
-  spoken: [strings.say],
+  instruction: strings.say,
   state: { schema: z.object({ taps: z.int().min(0) }), defaults: () => ({ taps: 0 }) },
   load: () => Promise.resolve({ default: FreeFixture }),
   kind: 'free',
@@ -205,9 +212,13 @@ async function run(
   definition: ActivityDefinition,
   options: {
     furthestStep?: number;
+    /** Questions saved as missed by an earlier visit. */
+    missed?: string[];
     sessionMinutes?: number;
     band?: Band;
     voice?: FakeAudioContext;
+    /** A seed for one activity, ahead of the run's. */
+    seeds?: Record<string, number>;
     /** Seeds or breaks the platform before the session starts. */
     prepare?: (fake: FakeBridge) => void;
   } = {},
@@ -216,6 +227,9 @@ async function run(
   const progress = progressDocument.defaults();
   if (options.furthestStep !== undefined) {
     progress.activities[definition.id] = { recentRounds: [], daysPracticed: [], furthestStep: options.furthestStep };
+  }
+  if (options.missed !== undefined) {
+    progress.activities[definition.id] = { recentRounds: [], daysPracticed: [], missed: options.missed };
   }
   const fake = createFakeBridge({
     documents: {
@@ -227,7 +241,7 @@ async function run(
       }),
       [documentNames.progress(PROFILE.id)]: JSON.stringify(progress),
     },
-    test: { seed: SEED, difficulty: 3 },
+    test: { seed: SEED, difficulty: 3, ...(options.seeds === undefined ? {} : { seeds: options.seeds }) },
   });
   options.prepare?.(fake);
   const audio = createAudioEngine({
@@ -273,7 +287,7 @@ async function run(
       </AudioProvider>
     </SessionProvider>,
   );
-  await screen.findByRole('button', { name: shellStrings.replay.text });
+  await screen.findByRole('button', { name: controls.replay.text });
   return {
     store,
     audio,
@@ -282,6 +296,15 @@ async function run(
     spoken: () => (audio.testLog ?? []).filter((entry) => entry.kind === 'voice').map((entry) => entry.name),
     unmount: view.unmount,
   };
+}
+
+/** The child plays until the monotonic clock reads `until`, doing something at least once a minute. */
+function playUntil(h: Harness, until: number): void {
+  h.store.notePlay();
+  while (h.clock.mono < until) {
+    h.clock.mono = Math.min(until, h.clock.mono + 60_000);
+    h.store.notePlay();
+  }
 }
 
 function Landed() {
@@ -307,8 +330,13 @@ describe('a rounds activity', () => {
     const h = await run(rounds);
     expect((await level()).textContent).toBe(`seed ${String(roundSeed(SEED, 0))} at 3`);
     expect(h.spoken()).toContain(strings.say.id);
-    click(shellStrings.replay.text);
+    click(controls.replay.text);
     expect(h.spoken().filter((id) => id === strings.say.id)).toHaveLength(2);
+  });
+
+  it('takes a seed pinned for this activity ahead of the run seed, so a test can pick each question', async () => {
+    await run(rounds, { seeds: { 'run-rounds': 4, 'another-activity': 5 } });
+    expect((await level()).textContent).toBe(`seed ${String(roundSeed(4, 0))} at 3`);
   });
 
   it('records a clean round with its level, rests, then plays the next round at the next difficulty', async () => {
@@ -395,7 +423,7 @@ describe('a rounds activity', () => {
   it('lets a round finish when the session time runs out, then goes to the closing screen', async () => {
     const h = await run(rounds, { sessionMinutes: 5 });
     await level();
-    h.clock.mono = 6 * 60_000;
+    playUntil(h, 6 * 60_000);
     // Time is up during the round, and the round goes on.
     click('wrong');
     expect(h.path()).toBe('/play');
@@ -408,7 +436,7 @@ describe('a rounds activity', () => {
   it('keeps playing while time remains', async () => {
     const h = await run(rounds, { sessionMinutes: 5 });
     await level();
-    h.clock.mono = 4 * 60_000;
+    playUntil(h, 4 * 60_000);
     click('done');
     await advance(BETWEEN_ROUNDS_MS);
     expect((await level()).textContent).toBe(`seed ${String(roundSeed(SEED, 1))} at 3`);
@@ -419,12 +447,12 @@ describe('a rounds activity', () => {
     await level();
     click('change');
     expect(h.spoken().at(-1)).toBe(strings.other.id);
-    click(shellStrings.replay.text);
+    click(controls.replay.text);
     expect(h.spoken().at(-1)).toBe(strings.other.id);
     click('done');
     await advance(BETWEEN_ROUNDS_MS);
     await level();
-    click(shellStrings.replay.text);
+    click(controls.replay.text);
     expect(h.spoken().at(-1)).toBe(strings.say.id);
   });
 
@@ -435,7 +463,7 @@ describe('a rounds activity', () => {
     expect(document.querySelector('.wk-instruction-text')?.textContent).toBe(strings.other.text);
     // Replay starts the whole spoken instruction, which begins with the string the line hides.
     const before = h.spoken().length;
-    click(shellStrings.replay.text);
+    click(controls.replay.text);
     expect(h.spoken().slice(before)[0]).toBe(strings.say.id);
   });
 
@@ -455,6 +483,81 @@ describe('a rounds activity', () => {
     click('later');
     await advance(500);
     expect(h.spoken()).toContain(strings.other.id);
+  });
+});
+
+/** A round that asks one of twenty questions and brings missed ones back. */
+const reviewing = defineActivity<string>({
+  ...roundsFields('run-review'),
+  roundsPerSession: 20,
+  generateLevel: (seed: number) => `question ${String(seed % 20)}`,
+  questionKey: (question: string) => question,
+  review: true,
+  load,
+});
+
+const asked = async () => (await level()).textContent;
+const missedOf = (h: Harness) => h.store.getSnapshot().progress.activities[reviewing.id]?.missed;
+async function finishRound(): Promise<void> {
+  click('done');
+  await advance(BETWEEN_ROUNDS_MS);
+}
+
+describe('the questions of a visit', () => {
+  it('never asks the question just played again', async () => {
+    // The seeds of the first two rounds ask the same thing; every other seed asks another.
+    const same = [roundSeed(SEED, 0), roundSeed(SEED, 1)];
+    const definition = defineActivity<string>({
+      ...roundsFields('run-repeat'),
+      generateLevel: (seed: number) => (same.includes(seed) ? 'same' : 'other'),
+      questionKey: (question: string) => question,
+      load,
+    });
+    await run(definition);
+    expect(await asked()).toBe('same');
+    await finishRound();
+    expect(await asked()).toBe('other');
+  });
+
+  it('saves a missed question and brings it back three rounds later', async () => {
+    const h = await run(reviewing);
+    const missed = await asked();
+    click('wrong');
+    await finishRound();
+    expect(missedOf(h)).toEqual([missed]);
+    const between: (string | null)[] = [];
+    for (let round = 1; round < 3; round += 1) {
+      between.push(await asked());
+      await finishRound();
+    }
+    expect(between).not.toContain(missed);
+    expect(await asked()).toBe(missed);
+    await finishRound();
+    // Right later in the same visit, so it still comes back next time.
+    expect(missedOf(h)).toEqual([missed]);
+  });
+
+  it('brings a saved question back in the next visit, and forgets it once it is right', async () => {
+    const h = await run(reviewing, { missed: ['question 7'] });
+    await finishRound();
+    expect(await asked()).toBe('question 7');
+    expect(missedOf(h)).toEqual(['question 7']);
+    await finishRound();
+    expect(missedOf(h)).toEqual([]);
+  });
+
+  it('brings a later saved question back when the one before it cannot be asked here', async () => {
+    await run(reviewing, { missed: ['a question from another level', 'question 7'] });
+    for (let round = 0; round < 4; round += 1) await finishRound();
+    expect(await asked()).toBe('question 7');
+  });
+
+  it('saves nothing for an activity that does not review', async () => {
+    const h = await run(rounds);
+    await level();
+    click('wrong');
+    click('done');
+    expect(h.store.getSnapshot().progress.activities[rounds.id]?.missed).toBeUndefined();
   });
 });
 
@@ -509,7 +612,7 @@ describe('a sequence activity', () => {
   it('routes to the closing screen when picking a step after the session limit is reached', async () => {
     const h = await run(sequence, { furthestStep: 2, sessionMinutes: 5 });
     const stepButton = await screen.findByRole('button', { name: '2' });
-    h.clock.mono = 6 * 60_000;
+    playUntil(h, 6 * 60_000);
     fireEvent.click(stepButton);
     await screen.findByText('landed');
     expect(h.path()).toBe('/closing');
@@ -599,7 +702,7 @@ describe('the resting and closing input gate', () => {
       title: strings.title,
       icon: { emoji: 'flower' },
       inputs: ['click'],
-      spoken: [strings.say],
+      instruction: strings.say,
       load: () => Promise.resolve({ default: KeyFreeFixture }),
       kind: 'free',
       generateLevel: () => 'free',
@@ -616,7 +719,7 @@ describe('the resting and closing input gate', () => {
       for (const source of voice.sources) if (source.started && !source.stopped) source.end();
       await Promise.resolve();
     });
-    h.clock.mono = 5 * 60_000;
+    playUntil(h, 5 * 60_000);
     fireEvent.click(checkpointButton);
     expect(document.querySelector('.wk-activity-stage')?.getAttribute('data-resting')).toBe('true');
 
@@ -646,7 +749,7 @@ describe('the session length in free play', () => {
     ['rests, then shows the closing screen, at a checkpoint once the limit is reached', LIMIT_MS, '/closing'],
   ])('%s', async (_case, playedMs, path) => {
     const h = await playFree();
-    h.clock.mono = playedMs;
+    playUntil(h, playedMs);
     click('checkpoint');
     await advance(BETWEEN_ROUNDS_MS - 1);
     expect(h.path()).toBe('/play');
@@ -657,7 +760,7 @@ describe('the session length in free play', () => {
   it('takes no input while it rests before the closing screen, and keeps what the child saved', async () => {
     const h = await playFree();
     click('taps 0');
-    h.clock.mono = LIMIT_MS;
+    playUntil(h, LIMIT_MS);
     click('checkpoint');
     expect(screen.getByText('taps 1').closest('[inert]')).not.toBeNull();
     await advance(BETWEEN_ROUNDS_MS);
@@ -667,7 +770,7 @@ describe('the session length in free play', () => {
 
   it('checks on its own after a while with no input, for an activity that never calls the checkpoint', async () => {
     const h = await playFree();
-    h.clock.mono = LIMIT_MS;
+    playUntil(h, LIMIT_MS);
     await advance(IDLE_CHECK_MS - 1_000);
     // The child moves the pointer, so the quiet starts again.
     fireEvent.pointerMove(window, { clientX: 10, clientY: 10 });
@@ -685,7 +788,7 @@ describe('the session length in free play', () => {
     kitScheduler.pin(1_700_000_000_000);
     start.mockRestore();
     const h = await playFree();
-    h.clock.mono = LIMIT_MS;
+    playUntil(h, LIMIT_MS);
     await advance(IDLE_CHECK_MS - 1_000);
     fireEvent.keyDown(window, { key: 'a' });
     await advance(IDLE_CHECK_MS);
@@ -695,14 +798,14 @@ describe('the session length in free play', () => {
 
   it('keeps playing after a while with no input while time remains', async () => {
     const h = await playFree();
-    h.clock.mono = LIMIT_MS - 1;
+    playUntil(h, LIMIT_MS - 1);
     await advance(IDLE_CHECK_MS + BETWEEN_ROUNDS_MS);
     expect(h.path()).toBe('/play');
   });
 
   it('waits for a hold to let go, then closes', async () => {
     const h = await playFree();
-    h.clock.mono = LIMIT_MS;
+    playUntil(h, LIMIT_MS);
     click('hold');
     click('checkpoint');
     await advance(IDLE_CHECK_MS * 2 + BETWEEN_ROUNDS_MS);
@@ -757,7 +860,7 @@ describe('the kit across renders', () => {
       title: strings.title,
       icon: { emoji: 'flower' },
       inputs: ['click'],
-      spoken: [strings.say],
+      instruction: strings.say,
       load: () => Promise.resolve({ default: KitWatcher }),
     } as const;
     const definition =
@@ -808,7 +911,7 @@ describe('the kit across renders', () => {
       title: strings.title,
       icon: { emoji: 'flower' },
       inputs: ['click'],
-      spoken: [strings.say],
+      instruction: strings.say,
       state: { schema: z.object({ taps: z.int().min(0) }), defaults: () => ({ taps: 0 }) },
       load: () => Promise.resolve({ default: HoldingStateFixture }),
       kind: 'free',
@@ -816,7 +919,7 @@ describe('the kit across renders', () => {
     });
     const h = await run(definition, { sessionMinutes: 5 });
     await screen.findByRole('button', { name: 'taps 0' });
-    h.clock.mono = 5 * 60_000;
+    playUntil(h, 5 * 60_000);
     click('hold');
     click('checkpoint');
     click('taps 0');
@@ -841,7 +944,7 @@ describe('the kit across renders', () => {
     const h = await run(definition);
     await screen.findByTestId('direct');
     expect(h.spoken()).toEqual([strings.other.id]);
-    click(shellStrings.replay.text);
+    click(controls.replay.text);
     expect(h.spoken()).toEqual([strings.other.id, strings.other.id]);
   });
 
@@ -850,7 +953,7 @@ describe('the kit across renders', () => {
     await level();
     act(() => {
       click('change');
-      click(shellStrings.replay.text);
+      click(controls.replay.text);
     });
     expect(h.spoken().slice(-2)).toEqual([strings.other.id, strings.other.id]);
   });
@@ -879,7 +982,7 @@ describe('the kit across renders', () => {
       title: strings.title,
       icon: { emoji: 'flower' },
       inputs: ['click'],
-      spoken: [strings.say],
+      instruction: strings.say,
       load: () => Promise.resolve({ default: SequenceKitFixture }),
       kind: 'sequence',
       steps: [{ id: 'a' }, { id: 'b' }],
@@ -965,8 +1068,8 @@ describe('an activity whose component does not load', () => {
     });
     await screen.findByRole('heading', { name: shellStrings.notOpened.text });
     expect(h.spoken()).toContain(shellStrings.notOpened.id);
-    expect(screen.getByRole('button', { name: shellStrings.exitToArea.text })).toBeDefined();
-    expect(screen.getByRole('button', { name: shellStrings.soundOff.text })).toBeDefined();
+    expect(screen.getByRole('button', { name: controls.goBack.text })).toBeDefined();
+    expect(screen.getByRole('button', { name: controls.soundOff.text })).toBeDefined();
 
     // The load that answers after the deadline does not put a game under the screen.
     await act(async () => {
@@ -986,7 +1089,7 @@ describe('an activity whose component does not load', () => {
       slow.first.fail(new Error('chunk missing'));
     });
     await screen.findByRole('heading', { name: shellStrings.notOpened.text });
-    click(shellStrings.exitToArea.text);
+    click(controls.goBack.text);
     await screen.findByText('landed');
     expect(h.path()).toBe('/area/early-learning');
   });
@@ -1035,5 +1138,37 @@ describe('an activity whose component does not load', () => {
     await run(slow.definition);
     expect((await level()).textContent).toBe(`seed ${String(roundSeed(SEED, 0))} at 3`);
     expect(slow.calls()).toBe(2);
+  });
+});
+
+describe('the caption', () => {
+  it('shows the instruction line words, never the part it leaves out until it is answered', async () => {
+    const h = await run(rounds);
+    await level();
+    expect(h.audio.caption).toBe('Do the thing.');
+
+    click('change, showing less');
+    expect(h.audio.caption).toBe('Now the other thing.');
+    click('right');
+    expect(h.audio.caption).toBe('Do the thing.');
+    click('change, showing less');
+    click('hear the hidden part');
+    expect(h.audio.caption).toBe('Now the other thing.');
+    click(controls.replay.text);
+    expect(h.audio.caption).toBe('Now the other thing.');
+    await waitFor(() => expect(h.spoken().slice(-2)).toEqual([strings.say.id, strings.other.id]));
+
+    // Once answered, the hidden part is no secret.
+    click('right');
+    expect(h.audio.caption).toBe('Do the thing.');
+    click('hear the hidden part');
+    expect(h.audio.caption).toBe('Do the thing.');
+  });
+
+  it('is cleared when the child leaves', async () => {
+    const h = await run(rounds);
+    await level();
+    h.unmount();
+    expect(h.audio.caption).toBe('');
   });
 });

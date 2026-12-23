@@ -11,6 +11,7 @@ import {
   appDocument,
   MAX_PROFILES,
   profilesDocument,
+  playDocument,
   progressDocument,
   settingsDocument,
   type Profile,
@@ -19,6 +20,7 @@ import {
 import { createRandom } from '../../core/activityKit/random.ts';
 import { createManualScheduler } from '../../core/activityKit/scheduler.ts';
 import { createSessionStore, SESSION_CALL_DEADLINE_MS, type SessionStore } from './sessionStore.ts';
+import { findOrphanedFolders } from '../../core/storage/adoption.ts';
 import { createFakeBridge, type FakeBridge, type FakeBridgeOptions } from './testing/fakeBridge.ts';
 
 const FOX: Profile = { id: 'fox-kid', avatarId: 'fox', colorId: 'sky', band: 'band-6-8' };
@@ -64,7 +66,11 @@ interface Harness {
 }
 
 async function startSession(options: FakeBridgeOptions = {}): Promise<Harness> {
-  const fake = createFakeBridge(options);
+  return openSession(createFakeBridge(options));
+}
+
+/** Starts the app over a bridge that already holds saved documents. */
+async function openSession(fake: FakeBridge): Promise<Harness> {
   const { clock, sessionClock } = createClock();
   const audio = createTestAudio();
   const store = createSessionStore({ bridge: fake.bridge, audio, clock: sessionClock });
@@ -163,6 +169,21 @@ describe('session start', () => {
     ]);
   });
 
+  it('brings a damaged profile list back from its last good copy and saves it again', async () => {
+    const documents = savedApp([FOX], FOX.id);
+    const good = documents.profiles ?? '';
+    const { store, fake } = await startSession({
+      documents: { ...documents, profiles: '{' },
+      backups: { profiles: good },
+    });
+    expect(store.getSnapshot()).toMatchObject({ status: 'ready', profiles: [FOX] });
+    expect(store.getSnapshot().loadProblems).toEqual([
+      { document: 'profiles', status: 'restored', problem: expect.stringMatching(/^invalid-json/) },
+    ]);
+    await store.flush();
+    expect(fake.documents.get('profiles')).toBe(good);
+  });
+
   it('asks for a profile when the last active one no longer exists', async () => {
     const { store } = await startSession({ documents: savedApp([FOX], 'gone-kid') });
     expect(store.getSnapshot()).toMatchObject({ status: 'needs-profile', activeProfile: null });
@@ -206,6 +227,28 @@ describe('session start', () => {
       },
     });
     expect(turnedOn).toEqual([true]);
+  });
+});
+
+describe('adopting pictures with no profile', () => {
+  const picture = { png: Uint8Array.from([1]), thumbnail: Uint8Array.from([2]) };
+  const child = { avatarId: 'bee', colorId: 'sun', band: 'band-3-5' } as const;
+
+  it('finds them, and lists a profile under their id', async () => {
+    const { store, fake } = await startSession({ documents: savedApp([FOX], null) });
+    await fake.bridge.pictures.save(FOX.id, picture);
+    const { id } = await fake.bridge.pictures.save('lost-kid', picture);
+    const orphans = () => findOrphanedFolders(fake.bridge.pictures, store.getSnapshot().profiles);
+    expect(await orphans()).toEqual([{ profileId: 'lost-kid', pictures: [expect.objectContaining({ id })] }]);
+
+    expect(await store.adoptProfile('lost-kid', child)).toEqual({ ok: true, value: { ...child, id: 'lost-kid' } });
+    expect(store.getSnapshot().profiles.map((profile) => profile.id)).toEqual([FOX.id, 'lost-kid']);
+    expect(await orphans()).toEqual([]);
+  });
+
+  it('refuses an id the list already names', async () => {
+    const { store } = await startSession({ documents: savedApp([FOX], null) });
+    expect(() => store.adoptProfile(FOX.id, child)).toThrow(/unique/);
   });
 });
 
@@ -588,11 +631,131 @@ describe('writes', () => {
   });
 });
 
+const PROGRESS = documentNames.progress(FOX.id);
+const full = () => new BridgeError('storage-full', 'disk full');
+const round = (store: SessionStore) =>
+  store.writesFor(FOX.id).recordRound('pop-the-seed-pods', { mistakes: 0, hintsUsed: 0 });
+const savedRounds = (fake: FakeBridge) =>
+  fake.documents.has(PROGRESS)
+    ? saved(fake, PROGRESS, progressDocument).activities['pop-the-seed-pods']?.recentRounds.length
+    : 0;
+
+async function startTimed(profiles = [FOX]) {
+  const fake = createFakeBridge({ documents: savedApp(profiles, FOX.id) });
+  const timers = createManualScheduler({ wall: 0 });
+  const store = createSessionStore({ bridge: fake.bridge, timers });
+  await store.start();
+  return { fake, timers, store };
+}
+
+describe('a write that failed', () => {
+  it('is tried again, after waits that grow, until it lands', async () => {
+    const { fake, timers, store } = await startTimed();
+    const writes = () => fake.calls.filter((call) => call === `documents.write ${PROGRESS}`).length;
+    for (let i = 0; i < 3; i += 1) fake.failNext('write', PROGRESS, full());
+    round(store);
+    await settle();
+    expect(writes()).toBe(1);
+    expect(store.hasPendingWork()).toBe(true);
+
+    for (const [wait, count] of [
+      [1_000, 2],
+      [2_000, 3],
+      [4_000, 4],
+    ] as const) {
+      timers.advance(wait - 1);
+      await settle();
+      expect(writes()).toBe(count - 1);
+      timers.advance(1);
+      await settle();
+      expect(writes()).toBe(count);
+    }
+    expect(savedRounds(fake)).toBe(1);
+    expect(store.getSnapshot().saveProblem).toBeNull();
+    expect(store.hasPendingWork()).toBe(false);
+  });
+
+  it('is tried again for a child who is no longer playing', async () => {
+    const { fake, timers, store } = await startTimed([FOX, OWL]);
+    store.chooseProfile(OWL.id);
+    await settle();
+    fake.failNext('write', PROGRESS, full());
+    // A round that ended as the players changed. Fox's document is opened again just for it.
+    round(store);
+    await settle();
+    expect(savedRounds(fake)).toBe(0);
+    expect(store.hasPendingWork()).toBe(true);
+
+    timers.advance(1_000);
+    await settle();
+    expect(savedRounds(fake)).toBe(1);
+    expect(store.getSnapshot().saveProblem).toBeNull();
+    expect(store.hasPendingWork()).toBe(false);
+  });
+
+  it('is tried once more before quitting', async () => {
+    const { fake, store } = await startTimed();
+    fake.failNext('write', PROGRESS, full());
+    round(store);
+    await settle();
+    expect(savedRounds(fake)).toBe(0);
+    await store.flush();
+    expect(savedRounds(fake)).toBe(1);
+  });
+
+  it('is tried again when the child changes, and is not lost when they come back before it lands', async () => {
+    const { fake, store } = await startTimed([FOX, OWL]);
+    fake.failNext('write', PROGRESS, full());
+    fake.failNext('write', PROGRESS, full());
+    round(store);
+    await settle();
+    store.chooseProfile(OWL.id);
+    await until(store, () => store.getSnapshot().status === 'ready');
+    await settle();
+    expect(savedRounds(fake)).toBe(0);
+    store.chooseProfile(FOX.id);
+    await until(store, () => store.getSnapshot().status === 'ready');
+    expect(store.progressOf('pop-the-seed-pods')?.recentRounds).toHaveLength(1);
+    await store.flush();
+    expect(savedRounds(fake)).toBe(1);
+  });
+
+  it('stays reported when another document fails and then recovers', async () => {
+    const { fake, store } = await startTimed();
+    const settings = documentNames.settings(FOX.id);
+    fake.failNext('write', PROGRESS, full());
+    round(store);
+    await settle();
+    fake.failNext('write', settings, full());
+    store.updateSettings({ muted: true });
+    await settle();
+    expect(store.getSnapshot().saveProblem).toMatchObject({ target: settings });
+    store.updateSettings({ voiceVolume: 0.5 });
+    await settle();
+    expect(store.getSnapshot().saveProblem).toMatchObject({ target: PROGRESS });
+  });
+
+  it('is never written again once the profile is removed', async () => {
+    const { fake, timers, store } = await startTimed([FOX, OWL]);
+    for (let i = 0; i < 3; i += 1) fake.failNext('write', PROGRESS, full());
+    round(store);
+    await settle();
+    await store.deleteProfile(FOX.id);
+    await store.flush();
+    timers.advance(10 * 60_000);
+    await settle();
+    expect(fake.documents.has(PROGRESS)).toBe(false);
+    expect(store.getSnapshot().saveProblem).toBeNull();
+    expect(store.hasPendingWork()).toBe(false);
+  });
+});
+
 describe('progress', () => {
   it('records a round with the difficulty the kit computed, dated by the session clock', async () => {
     const { store, fake, clock } = await startSession({ documents: savedApp([FOX], FOX.id) });
-    store.recordRound('pop-the-seed-pods', { mistakes: 1, hintsUsed: 0 }, 4);
-    store.recordStep('typing-course', 2);
+    const writes = store.writesFor(FOX.id);
+    writes.recordRound('pop-the-seed-pods', { mistakes: 1, hintsUsed: 0 }, 4);
+    writes.recordStep('typing-course', 2);
     await store.flush();
     expect(store.progressOf('pop-the-seed-pods')).toEqual({
       difficulty: 4,
@@ -605,6 +768,31 @@ describe('progress', () => {
       daysPracticed: ['2026-11-13'],
       furthestStep: 2,
     });
+  });
+
+  it("keeps a child's writes theirs after the player changed, on top of what they had saved", async () => {
+    const { store, fake } = await startSession({ documents: savedApp([FOX, OWL], FOX.id) });
+    const writes = store.writesFor(FOX.id);
+    writes.recordStep('typing-course', 1);
+    await store.flush();
+    store.chooseProfile(OWL.id);
+    await until(store, () => store.getSnapshot().status === 'ready');
+    writes.recordRound('pop-the-seed-pods', { mistakes: 0, hintsUsed: 0 });
+    await store.flush();
+    const activities = saved(fake, documentNames.progress(FOX.id), progressDocument).activities;
+    expect(activities['typing-course']?.furthestStep).toBe(1);
+    expect(activities['pop-the-seed-pods']?.recentRounds).toHaveLength(1);
+    expect(store.progressOf('pop-the-seed-pods')).toBeUndefined();
+    expect(fake.documents.has(documentNames.progress(OWL.id))).toBe(false);
+  });
+
+  it('drops the writes of a removed child', async () => {
+    const { store, fake } = await startSession({ documents: savedApp([FOX, OWL], FOX.id) });
+    const writes = store.writesFor(FOX.id);
+    expect((await store.deleteProfile(FOX.id)).ok).toBe(true);
+    writes.recordStep('typing-course', 1);
+    await store.flush();
+    expect(fake.documents.has(documentNames.progress(FOX.id))).toBe(false);
   });
 
   it('resets progress on screen to empty when the profile changes', async () => {
@@ -640,7 +828,9 @@ describe('activity state', () => {
       loaded: false,
       state: { furthestLesson: 0 },
     });
-    store.updateActivityState('typing-course', lessonState, (state) => ({ furthestLesson: state.furthestLesson + 1 }));
+    store
+      .writesFor(FOX.id)
+      .updateActivityState('typing-course', lessonState, (state) => ({ furthestLesson: state.furthestLesson + 1 }));
     await store.flush();
     await until(store, () => store.getSnapshot().activityStates['typing-course']?.loaded === true);
 
@@ -857,6 +1047,32 @@ describe('audio settings', () => {
     expect(saved(fake, documentNames.settings(FOX.id), settingsDocument).muted).toBe(true);
   });
 
+  it('returns to the default volume when the child is left, whatever they muted', async () => {
+    const { store, audio } = await startSession({
+      documents: savedApp([FOX], FOX.id, { voiceVolume: 0.2, muted: true }),
+    });
+    store.chooseProfile(null);
+    expect(audio.volume).toEqual({ voice: 1, effects: 0.6, muted: false });
+  });
+
+  it('holds the default volume for a screen with no child, and saves nothing changed there', async () => {
+    const { store, fake, audio } = await startSession({ documents: savedApp([FOX], FOX.id, { muted: true }) });
+    const release = store.holdDefaultVolume();
+    expect(audio.volume.muted).toBe(false);
+    store.updateApp({ kioskLock: false });
+    audio.setVolume({ voice: 0.3 });
+    await store.flush();
+    expect(audio.volume).toEqual({ voice: 0.3, effects: 0.6, muted: false });
+    expect(saved(fake, documentNames.settings(FOX.id), settingsDocument)).toMatchObject({
+      voiceVolume: 1,
+      muted: true,
+    });
+
+    release();
+    release();
+    expect(audio.volume).toEqual({ voice: 1, effects: 0.6, muted: true });
+  });
+
   it('keeps a mute made with no profile, and replaces it with the profile setting once one is chosen', async () => {
     const { store, audio } = await startSession({ documents: savedApp([FOX], null, { voiceVolume: 0.7 }) });
     expect(audio.volume).toEqual({ voice: 1, effects: 0.6, muted: false });
@@ -895,107 +1111,231 @@ describe('audio settings', () => {
   });
 });
 
+const MINUTE = 60_000;
+
+/** Both clocks move on, as they do while the computer is awake. */
+function pass(clock: { wall: number; mono: number }, ms: number): void {
+  clock.wall += ms;
+  clock.mono += ms;
+}
+
+/** The child plays for `ms`, doing something at least once a minute. */
+function play(store: SessionStore, clock: { wall: number; mono: number }, ms: number): void {
+  store.notePlay();
+  for (let left = ms; left > 0; left -= MINUTE) {
+    pass(clock, Math.min(left, MINUTE));
+    store.notePlay();
+  }
+}
+
+async function choose(store: SessionStore, profileId: string): Promise<void> {
+  store.chooseProfile(profileId);
+  await until(store, () => store.getSnapshot().status === 'ready');
+}
+
+const limited = (minutes: number) => ({ sessionLengthMinutes: minutes });
+
 describe('session length', () => {
-  it('is never reached with no limit, the default', async () => {
-    const { store, clock } = await startSession({ documents: savedApp([FOX], FOX.id) });
-    clock.mono += 10 * 60 * 60_000;
+  it('is never reached with no limit, the default, and counts and writes nothing', async () => {
+    const { store, clock, fake } = await startSession({ documents: savedApp([FOX], FOX.id) });
+    play(store, clock, 10 * 60 * MINUTE);
+    store.pausePlay();
+    await store.flush();
     expect(store.isSessionLimitReached()).toBe(false);
+    expect(fake.documents.get(documentNames.play(FOX.id))).toBeUndefined();
   });
 
-  it('is reached at exactly the set length and not a millisecond before', async () => {
-    const { store, clock } = await startSession({ documents: savedApp([FOX], FOX.id, { sessionLengthMinutes: 20 }) });
-    clock.mono += 20 * 60_000 - 1;
+  it('is reached at exactly the set length of play and not a millisecond before', async () => {
+    const { store, clock } = await startSession({ documents: savedApp([FOX], FOX.id, limited(20)) });
+    play(store, clock, 20 * MINUTE - 1);
     expect(store.isSessionLimitReached()).toBe(false);
-    clock.mono += 1;
+    pass(clock, 1);
     expect(store.isSessionLimitReached()).toBe(true);
-    expect(store.playedMs()).toBe(20 * 60_000);
+    expect(store.playedMs()).toBe(20 * MINUTE);
   });
 
-  it('counts from zero again when the profile changes', async () => {
-    const { store, clock } = await startSession({
-      documents: savedApp([FOX, OWL], FOX.id, { sessionLengthMinutes: 5 }),
-    });
-    clock.mono += 5 * 60_000;
-    expect(store.isSessionLimitReached()).toBe(true);
-    store.chooseProfile(OWL.id);
-    await until(store, () => store.getSnapshot().status === 'ready');
+  it('does not count an app left alone, on the meadow or through a night asleep', async () => {
+    const { store, clock } = await startSession({ documents: savedApp([FOX], FOX.id, limited(30)) });
+    pass(clock, 14 * 60 * MINUTE);
+    expect(store.isSessionLimitReached()).toBe(false);
+    store.notePlay();
     expect(store.playedMs()).toBe(0);
+    play(store, clock, 5 * MINUTE);
+    // A computer asleep: the clocks jump with no input between.
+    pass(clock, 8 * 60 * MINUTE);
+    store.notePlay();
+    expect(store.playedMs()).toBe(5 * MINUTE);
+  });
+
+  it('counts watching for two minutes after an input, and nothing once the child has gone', async () => {
+    const { store, clock } = await startSession({ documents: savedApp([FOX], FOX.id, limited(30)) });
+    store.notePlay();
+    pass(clock, 2 * MINUTE);
+    expect(store.playedMs()).toBe(2 * MINUTE);
+    pass(clock, 1);
+    expect(store.playedMs()).toBe(2 * MINUTE);
+    pass(clock, 3 * MINUTE);
+    store.notePlay();
+    expect(store.playedMs()).toBe(2 * MINUTE);
+  });
+
+  it('does not count time after the child left for another screen', async () => {
+    const { store, clock } = await startSession({ documents: savedApp([FOX], FOX.id, limited(30)) });
+    play(store, clock, MINUTE);
+    store.pausePlay();
+    pass(clock, MINUTE);
+    store.notePlay();
+    expect(store.playedMs()).toBe(MINUTE);
+  });
+
+  it('keeps each child their own total across switching back and forth', async () => {
+    const { store, clock } = await startSession({ documents: savedApp([FOX, OWL], FOX.id, limited(15)) });
+    for (let turn = 0; turn < 3; turn += 1) {
+      await choose(store, FOX.id);
+      play(store, clock, 5 * MINUTE);
+      await choose(store, OWL.id);
+      play(store, clock, MINUTE);
+    }
+    expect(store.playedMs()).toBe(3 * MINUTE);
     expect(store.isSessionLimitReached()).toBe(false);
+    await choose(store, FOX.id);
+    expect(store.playedMs()).toBe(15 * MINUTE);
+    expect(store.isSessionLimitReached()).toBe(true);
     store.chooseProfile(null);
     expect(store.isSessionLimitReached()).toBe(false);
   });
 
-  it('moves the limit by the time a grown-up grants, until the profile changes', async () => {
-    const { store, clock } = await startSession({
-      documents: savedApp([FOX, OWL], FOX.id, { sessionLengthMinutes: 5 }),
-    });
-    clock.mono += 5 * 60_000;
-    store.grantPlayTime(10 * 60_000);
+  it('keeps a used-up limit through a restart, saved while playing and when quitting', async () => {
+    const first = await startSession({ documents: savedApp([FOX], FOX.id, limited(5)) });
+    play(first.store, first.clock, 5 * MINUTE - 4_000);
+    pass(first.clock, 4_000);
+    expect(first.store.hasPendingWork()).toBe(true);
+    await first.store.flush();
+    expect(first.store.hasPendingWork()).toBe(false);
+
+    const second = await openSession(first.fake);
+    expect(second.store.playedMs()).toBe(5 * MINUTE);
+    expect(second.store.isSessionLimitReached()).toBe(true);
+  });
+
+  it('writes during play, so a crash loses seconds, not the session', async () => {
+    const { store, clock, fake } = await startSession({ documents: savedApp([FOX], FOX.id, limited(30)) });
+    store.notePlay();
+    for (let second = 0; second < 40; second += 1) {
+      pass(clock, 1_000);
+      store.notePlay();
+    }
+    await settle();
+    expect(saved(fake, documentNames.play(FOX.id), playDocument).playedMs).toBeGreaterThanOrEqual(30_000);
+  });
+
+  it('starts again at midnight, and keeps counting across it', async () => {
+    const { store, clock } = await startSession({ documents: savedApp([FOX], FOX.id, limited(5)) });
+    clock.wall = new Date(2026, 10, 13, 23, 50).getTime();
+    play(store, clock, 5 * MINUTE);
+    expect(store.isSessionLimitReached()).toBe(true);
+    clock.wall = new Date(2026, 10, 14, 0, 0).getTime();
+    expect(store.playedMs()).toBe(0);
     expect(store.isSessionLimitReached()).toBe(false);
-    // Played time stays true to the clock; only the limit moves.
-    expect(store.playedMs()).toBe(5 * 60_000);
-    clock.mono += 10 * 60_000 - 1;
+    play(store, clock, 2 * MINUTE);
+    expect(store.playedMs()).toBe(2 * MINUTE);
+  });
+
+  it('counts real minutes when the wall clock is set forward or back an hour', async () => {
+    const { store, clock } = await startSession({ documents: savedApp([FOX], FOX.id, limited(30)) });
+    play(store, clock, 5 * MINUTE);
+    clock.wall += 60 * MINUTE;
+    play(store, clock, 5 * MINUTE);
+    clock.wall -= 120 * MINUTE;
+    play(store, clock, 5 * MINUTE);
+    expect(store.playedMs()).toBe(15 * MINUTE);
+  });
+
+  it('starts a limit set partway through from when it is set', async () => {
+    const { store, clock } = await startSession({ documents: savedApp([FOX], FOX.id) });
+    play(store, clock, 40 * MINUTE);
+    store.updateSettings(limited(30));
     expect(store.isSessionLimitReached()).toBe(false);
-    clock.mono += 1;
+    expect(store.playedMs()).toBe(0);
+    play(store, clock, 30 * MINUTE);
     expect(store.isSessionLimitReached()).toBe(true);
 
-    store.chooseProfile(OWL.id);
-    await until(store, () => store.getSnapshot().status === 'ready');
-    store.chooseProfile(FOX.id);
-    await until(store, () => store.getSnapshot().status === 'ready');
-    clock.mono += 5 * 60_000;
+    // Turning it off and on again gives the whole length again.
+    store.updateSettings({ sessionLengthMinutes: null });
+    store.updateSettings(limited(30));
+    expect(store.playedMs()).toBe(0);
+  });
+
+  it('counts against a changed length what was already played', async () => {
+    const { store, clock } = await startSession({ documents: savedApp([FOX], FOX.id, limited(30)) });
+    play(store, clock, 6 * MINUTE);
+    store.updateSettings(limited(5));
+    expect(store.isSessionLimitReached()).toBe(true);
+    store.updateSettings(limited(10));
+    expect(store.isSessionLimitReached()).toBe(false);
+    expect(store.playedMs()).toBe(6 * MINUTE);
+  });
+
+  it('moves the limit by the time a grown-up grants, for the rest of the day', async () => {
+    const { store, clock } = await startSession({ documents: savedApp([FOX, OWL], FOX.id, limited(5)) });
+    play(store, clock, 5 * MINUTE);
+    store.grantPlayTime(10 * MINUTE);
+    expect(store.isSessionLimitReached()).toBe(false);
+    // Played time stays true to the clock; only the limit moves.
+    expect(store.playedMs()).toBe(5 * MINUTE);
+    await choose(store, OWL.id);
+    await choose(store, FOX.id);
+    play(store, clock, 10 * MINUTE - 1);
+    expect(store.isSessionLimitReached()).toBe(false);
+    pass(clock, 1);
     expect(store.isSessionLimitReached()).toBe(true);
   });
 
   it.each([5, 20])(
     'grants a full block of play time when granted %i minutes past the limit',
     async (overtimeMinutes) => {
-      const moreTimeMs = 10 * 60_000;
-      const { store, clock } = await startSession({
-        documents: savedApp([FOX], FOX.id, { sessionLengthMinutes: 5 }),
-      });
-      const playedAtGrant = (5 + overtimeMinutes) * 60_000;
-      clock.mono += playedAtGrant;
+      const { store, clock } = await startSession({ documents: savedApp([FOX], FOX.id, limited(5)) });
+      const playedAtGrant = (5 + overtimeMinutes) * MINUTE;
+      play(store, clock, playedAtGrant);
       expect(store.isSessionLimitReached()).toBe(true);
 
-      store.grantPlayTime(moreTimeMs);
+      store.grantPlayTime(10 * MINUTE);
       expect(store.isSessionLimitReached()).toBe(false);
       expect(store.playedMs()).toBe(playedAtGrant);
 
-      clock.mono += moreTimeMs - 1;
+      play(store, clock, 10 * MINUTE - 1);
       expect(store.isSessionLimitReached()).toBe(false);
-      clock.mono += 1;
+      pass(clock, 1);
       expect(store.isSessionLimitReached()).toBe(true);
     },
   );
 
   it('extends the remaining time when granted before the limit is reached', async () => {
-    const moreTimeMs = 10 * 60_000;
-    const { store, clock } = await startSession({
-      documents: savedApp([FOX], FOX.id, { sessionLengthMinutes: 5 }),
-    });
-    clock.mono += 2 * 60_000;
+    const { store, clock } = await startSession({ documents: savedApp([FOX], FOX.id, limited(5)) });
+    play(store, clock, 2 * MINUTE);
+    store.grantPlayTime(10 * MINUTE);
+    play(store, clock, 13 * MINUTE - 1);
     expect(store.isSessionLimitReached()).toBe(false);
-
-    store.grantPlayTime(moreTimeMs);
-    clock.mono += 3 * 60_000 + moreTimeMs - 1;
-    expect(store.isSessionLimitReached()).toBe(false);
-    clock.mono += 1;
+    pass(clock, 1);
     expect(store.isSessionLimitReached()).toBe(true);
   });
 
   it('refuses a grant that is not a positive length of time', async () => {
-    const { store } = await startSession({ documents: savedApp([FOX], FOX.id, { sessionLengthMinutes: 5 }) });
+    const { store } = await startSession({ documents: savedApp([FOX], FOX.id, limited(5)) });
     for (const ms of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
       expect(() => store.grantPlayTime(ms)).toThrow('positive number');
     }
   });
 
-  it('follows a limit the parent changes mid-session', async () => {
-    const { store, clock } = await startSession({ documents: savedApp([FOX], FOX.id) });
-    clock.mono += 6 * 60_000;
-    store.updateSettings({ sessionLengthMinutes: 5 });
+  it('lets the child in and counts in memory when the saved play cannot be read', async () => {
+    const fake = createFakeBridge({ documents: savedApp([FOX], FOX.id, limited(5)) });
+    fake.failNext('read', documentNames.play(FOX.id), new Error('unreadable'));
+    const { store, clock } = await openSession(fake);
+    expect(store.getSnapshot().status).toBe('ready');
+    play(store, clock, 5 * MINUTE);
     expect(store.isSessionLimitReached()).toBe(true);
+    await store.flush();
+    expect(fake.documents.get(documentNames.play(FOX.id))).toBeUndefined();
   });
 });
 
@@ -1341,9 +1681,11 @@ describe('documents that could not be read', () => {
 
     store.openActivityState('typing-course', lessonState);
     // Made while the read runs, so it waits for it, and is dropped when the read fails.
-    store.updateActivityState('typing-course', lessonState, (state) => ({ furthestLesson: state.furthestLesson + 1 }));
+    store
+      .writesFor(FOX.id)
+      .updateActivityState('typing-course', lessonState, (state) => ({ furthestLesson: state.furthestLesson + 1 }));
     await until(store, () => store.getSnapshot().activityStates['typing-course']?.unreadable === true);
-    store.updateActivityState('typing-course', lessonState, () => ({ furthestLesson: 0 }));
+    store.writesFor(FOX.id).updateActivityState('typing-course', lessonState, () => ({ furthestLesson: 0 }));
     await store.flush();
     expect(store.getSnapshot().activityStates['typing-course']).toMatchObject({ loaded: false, unreadable: true });
     expect(fake.calls).not.toContain(`documents.write ${name}`);
@@ -1434,7 +1776,7 @@ describe('documents that could not be read', () => {
     await until(store, () => store.getSnapshot().activityStates['typing-course']?.unreadable === true);
 
     // An update on an already-unreadable cell must not re-mark the dead cell busy and block reopen.
-    store.updateActivityState('typing-course', lessonState, () => ({ furthestLesson: 0 }));
+    store.writesFor(FOX.id).updateActivityState('typing-course', lessonState, () => ({ furthestLesson: 0 }));
     store.openActivityState('typing-course', lessonState);
     await until(store, () => store.getSnapshot().activityStates['typing-course']?.loaded === true);
 
@@ -1515,10 +1857,12 @@ describe('documents that could not be read', () => {
         } else if (roll < 0.35 && hasProfile) {
           store.updateSettings({ voiceVolume: random.int(0, 10) / 10 });
         } else if (roll < 0.45 && hasProfile) {
-          store.recordStep('new', random.int(1, 5));
+          store.writesFor(store.getSnapshot().activeProfile?.id ?? '').recordStep('new', random.int(1, 5));
         } else if (roll < 0.55 && hasProfile) {
           store.openActivityState('typing-course', lessonState);
-          store.updateActivityState('typing-course', lessonState, (s) => ({ furthestLesson: s.furthestLesson + 1 }));
+          store
+            .writesFor(FOX.id)
+            .updateActivityState('typing-course', lessonState, (s) => ({ furthestLesson: s.furthestLesson + 1 }));
         } else if (roll < 0.7) {
           expire();
         } else if (roll < 0.85) {

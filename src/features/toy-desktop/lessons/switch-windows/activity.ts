@@ -9,7 +9,7 @@ export default defineActivity<SwitchLevel>({
   bands: ['band-6-8', 'band-9-12'],
   goal: strings.goal,
   title: strings.title,
-  icon: { emoji: 'books' },
+  icon: { art: 'tiles/switch-windows' },
   kind: 'rounds',
   inputs: ['click', 'keyboard'],
   difficulty: {
@@ -18,16 +18,6 @@ export default defineActivity<SwitchLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [
-    strings.instruction,
-    strings.findNotepad,
-    strings.findPictureViewer,
-    strings.findFileExplorer,
-    strings.findMusicBox,
-    strings.findCalculator,
-    strings.maximize,
-    strings.minimize,
-    strings.lookAtStrip,
-  ],
+  instruction: strings.instruction,
   load: () => import('./SwitchWindowsActivity.tsx'),
 });

@@ -9,7 +9,7 @@ export default defineActivity<JumpLevel>({
   bands: ['band-3-5', 'band-6-8'],
   goal: strings.goal,
   title: strings.title,
-  icon: { emoji: 'frog' },
+  icon: { art: 'tiles/space-and-enter' },
   kind: 'rounds',
   inputs: ['keyboard'],
   difficulty: {
@@ -18,17 +18,6 @@ export default defineActivity<JumpLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [
-    strings.instruction,
-    strings.instructionMac,
-    strings.pressSpace,
-    strings.pressEnterGate,
-    strings.pressEnterGateMac,
-    strings.pressEnterHome,
-    strings.pressEnterHomeMac,
-    strings.spaceIsLong,
-    strings.enterIsBig,
-    strings.enterIsBigMac,
-  ],
+  instruction: strings.instruction,
   load: () => import('./SpaceAndEnterActivity.tsx'),
 });

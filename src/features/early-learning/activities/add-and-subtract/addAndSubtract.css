@@ -1,13 +1,14 @@
 /*
  * One card of things, or two with a plus between them. Each thing is a square cell sized so the
- * cards fill the board: --cols cells across per card, up to five, and --rows rows. A cell is never
- * larger than a big button, so one or two things do not swell to fill the screen. A thing taken away fades
- * and is struck through, so it is not color alone.
+ * cards fill the board: --col-total cells across all cards, --cols in each, and --rows rows. A cell
+ * is never larger than a big button, so one or two things do not swell to fill the screen. A board
+ * not much wider than it is tall, as in a split on an iPad, puts one card above the other, in rows
+ * of five. A thing taken away fades and is struck through, so it is not color alone.
  */
 
 .add-board {
   --add-cell: min(
-    100cqw / (var(--cards) * (var(--cols) + 0.8) + (var(--cards) - 1) * 1.4),
+    100cqw / (var(--col-total) + var(--cards) * 0.8 + (var(--cards) - 1) * 1.4),
     (100cqh - var(--reserve) * var(--wk-target-min) * 2) / (var(--rows) + 0.8),
     var(--wk-target-large) * 1.2
   );
@@ -16,8 +17,14 @@
   gap: var(--wk-space-container);
 }
 
-.add-board[data-show='sentence'] .add-sentence {
+/* A sentence on its own is large. Once the things join it, it makes room for them. */
+.add-board[data-show='sentence']:not(:has(.add-cards)) .add-sentence {
   font-size: calc(var(--wk-target-min) * 1.4);
+}
+
+/* Where a number sentence shares the board with the things, a phone closes the space around them. */
+.add-board:not([data-show='things']) {
+  gap: max(var(--wk-space-unit), var(--wk-space-container) - var(--wk-phone-floor, 0px));
 }
 
 .add-cards {
@@ -42,12 +49,36 @@
 
 .add-card {
   display: grid;
-  grid-template-columns: repeat(var(--cols), var(--add-cell));
-  grid-template-rows: repeat(var(--rows), var(--add-cell));
+  /* A cell never shrinks under the smallest target, or the buttons would overlap. */
+  grid-template-columns: repeat(var(--cols), max(var(--add-cell), var(--wk-target-min)));
+  grid-template-rows: repeat(var(--rows), max(var(--add-cell), var(--wk-target-min)));
   padding: calc(var(--add-cell) * 0.4);
   border: var(--wk-border-width) solid var(--wk-color-divider);
   border-radius: var(--wk-radius-card);
   background: var(--wk-color-surface-sunken);
+}
+
+.add-board:not([data-show='things']) .add-card {
+  padding: max(var(--wk-space-unit), var(--add-cell) * 0.4 - var(--wk-phone-floor, 0px));
+}
+
+@container (max-aspect-ratio: 5 / 4) {
+  .add-cards,
+  .add-card-slot {
+    flex-direction: column;
+    --add-cell: min(
+      100cqw / (var(--tall-cols) + 0.8),
+      (100cqh - var(--reserve) * var(--wk-target-min) * 2) / (var(--tall-rows) + var(--cards) * 2),
+      var(--wk-target-large) * 1.2
+    );
+  }
+
+  /* Each card takes rows of five of its own. */
+  .add-card {
+    grid-template-columns: repeat(var(--tall-cols), max(var(--add-cell), var(--wk-target-min)));
+    grid-template-rows: none;
+    grid-auto-rows: max(var(--add-cell), var(--wk-target-min));
+  }
 }
 
 .add-thing {

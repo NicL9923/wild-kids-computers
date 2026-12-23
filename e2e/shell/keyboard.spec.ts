@@ -9,6 +9,7 @@ import { strings as shellStrings } from '../../src/app/shell/strings.ts';
 import { launchApp, type LaunchedApp } from '../support/launchApp.ts';
 import { expectFocused, expectVisibleFocus, tabTo } from '../support/keyboard.ts';
 import { homeMap, parentCornerHeading, savedProfiles, waitForHome, wordGateAnswer } from './shellSupport.ts';
+import { strings as controls } from '../../src/core/strings/shared/controls.ts';
 
 // The keyboard-only walk the contract asks for: first launch, the profile choice, the home map,
 // and the parent corner, with no mouse at all. Area screens belong to the activity kit's walk.
@@ -63,7 +64,7 @@ test('first launch, the home map, and the parent corner with the keyboard alone'
 
   await waitForHome(page);
   // Every place on the map is reachable, and the top bar comes before the map.
-  await tabTo(page, page.getByRole('button', { name: shellStrings.mute.text }));
+  await tabTo(page, page.getByRole('button', { name: controls.soundOff.text }));
   for (const place of ['place-paint-studio', 'place-early-learning', 'place-toy-desktop'] as const) {
     await tabTo(page, homeMap(page).getByRole('button', { name: homeStrings[place].text }), 1);
     await expectVisibleFocus(page);
@@ -75,6 +76,18 @@ test('first launch, the home map, and the parent corner with the keyboard alone'
   await page.keyboard.type(await wordGateAnswer(page));
   await page.keyboard.press('Enter');
   await expect(parentCornerHeading(page)).toBeVisible();
+
+  // Tab reaches the open page's tab, and the arrow keys move along the tabs.
+  const tab = (name: 'overview' | 'skills' | 'pictures' | 'settings') =>
+    page.getByRole('tab', { name: cornerStrings[`tab-${name}`].text });
+  await tabTo(page, tab('overview'), 80);
+  await expectVisibleFocus(page);
+  // The focus moves just after the key, so each press waits for the one before it.
+  for (const name of ['skills', 'pictures', 'settings'] as const) {
+    await page.keyboard.press('ArrowRight');
+    await expect(tab(name)).toHaveAttribute('aria-selected', 'true');
+    await expectFocused(tab(name));
+  }
 
   const standard = page
     .getByRole('group', { name: cornerStrings.textSize.text })
@@ -88,7 +101,7 @@ test('first launch, the home map, and the parent corner with the keyboard alone'
       exact: true,
     }),
   ).toBeChecked();
-  await tabTo(page, page.getByRole('button', { name: cornerStrings.back.text }), 80, 'Shift+Tab');
+  await tabTo(page, page.getByRole('button', { name: controls.backToMeadow.text }), 80, 'Shift+Tab');
   await page.keyboard.press('Enter');
   await waitForHome(page);
   await expect(page.locator('html')).toHaveAttribute('data-text-size', 'large');

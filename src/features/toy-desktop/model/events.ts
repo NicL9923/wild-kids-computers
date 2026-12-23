@@ -61,7 +61,7 @@ export type DesktopEvent =
   | { type: 'pasted'; windowId: string; text: string }
   | { type: 'undone'; windowId: string }
   | { type: 'redone'; windowId: string }
-  | { type: 'dialog-opened'; windowId: string; mode: 'save-as' | 'open' }
+  | { type: 'dialog-opened'; windowId: string; mode: 'save-as' | 'open' | 'save-changes' }
   | { type: 'dialog-closed'; windowId: string }
   /** A save dialog found a file with that name and waits for the child to confirm the replace. */
   | { type: 'replace-asked'; windowId: string; nodeId: string }
@@ -70,6 +70,8 @@ export type DesktopEvent =
   | { type: 'folder-created'; nodeId: string; parentId: string; name: string }
   | { type: 'rename-started'; windowId: string; nodeId: string }
   | { type: 'node-renamed'; nodeId: string; from: string; to: string }
+  /** A rename finished with the name unchanged, such as keeping "New folder". */
+  | { type: 'name-kept'; nodeId: string }
   | { type: 'node-moved'; nodeId: string; fromId: string; toId: string }
   | { type: 'node-trashed'; nodeId: string; fromId: string }
   /** `renamedTo` is set when the old name was taken and the item got the next free one. */

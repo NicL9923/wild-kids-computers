@@ -1,7 +1,13 @@
 import { t } from '../../core/strings/defineStrings.ts';
 import { strings } from './strings.ts';
 import { outlines } from '../../core/curriculum/outlines.ts';
-import type { Page, Stroke } from '../../core/curriculum/sync.ts';
+import type { Page, Stroke } from '../../core/curriculum/journal.ts';
+import type { TopicId } from '../../core/curriculum/topicIds.ts';
+
+/** The size of a coloring page in its own units. Saved points are in these. */
+export const PAGE_WIDTH = 800;
+export const PAGE_HEIGHT = 500;
+export const OUTLINE_WIDTH = 7;
 
 export const palette: Record<Stroke['color'], string> = {
   red: 'var(--wk-profile-poppy)',
@@ -30,7 +36,7 @@ export function GuideArt({
   draft,
   fillRegion,
 }: {
-  topic: string;
+  topic: TopicId;
   page?: Page;
   preview?: boolean;
   draft?: Stroke;
@@ -40,8 +46,8 @@ export function GuideArt({
   const colors = Object.values(palette);
   return (
     <>
-      <g stroke='var(--wk-color-text)' strokeWidth={preview ? 16 : 7} strokeLinejoin='round'>
-        {shapes?.map((d, i) => {
+      <g stroke='var(--wk-color-text)' strokeWidth={preview ? 16 : OUTLINE_WIDTH} strokeLinejoin='round'>
+        {shapes.map((d, i) => {
           const fill = page?.fills[i];
           const base = preview ? colors[(i + topic.length) % 6] : undefined;
           const paint = fill ? palette[fill] : (base ?? palette.white);

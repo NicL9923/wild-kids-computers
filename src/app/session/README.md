@@ -10,7 +10,8 @@ The session holds the saved documents of the app and of the active profile, and 
 - **The store never writes a document it has not read.** Defaults stand in only for a document the platform said does not exist, or a corrupt one it set aside. A read that fails or passes its deadline leaves the document unreadable: it holds no value, takes no update, and is never written until a later read succeeds.
 - **Writes land in order.** Writes to one document run one after another, and a burst of updates coalesces into the fewest writes that end with the newest value. A read waits behind writes queued for the same document, so it never brings back an older value.
 - **An update before a document loads waits for it**, so it applies to the saved value and not to the defaults.
-- **A failed write never rejects.** The change stays on screen, and `useStorageProblems().saveProblem` says what failed. The next successful write of the same target clears it.
+- **A failed write never rejects.** The change stays on screen, and `useStorageProblems().saveProblem` says what failed. The next successful write of the same target clears it; problems are kept per target, so one recovery never hides another.
+- **A document stays unsaved until a write lands.** It is kept in memory, even after its profile is left, and written again after waits that double from 1 second to 1 minute, when the child changes, and in `flush()` before quitting. `hasPendingWork()` is true meanwhile. A removed profile's documents are dropped.
 - **A bad value throws at once.** Updates are checked against the document's schema before anything changes. A value the schema rejects is a bug in the caller.
 - **Picture calls resolve to a result**, `{ ok: true, value }` or `{ ok: false, error }`, and never reject.
 - **Picture writes run in order per profile.** Reads wait for earlier writes before their own deadline starts. Copy, trash, and restore return the actual outcome even when slow. A copy retry with the same destination ID keeps any later edits. A save or purge reports an `io` failure at the deadline, but the queue and profile removal wait for its actual outcome.
@@ -21,6 +22,10 @@ The session holds the saved documents of the app and of the active profile, and 
 - **Removing a profile happens at one write.** The profile list is saved without it, and `deleteProfile` resolves once that write really ends, however long it takes. Until then the profile stays as it was. When it fails, the profile stays exactly as before. When it succeeds, the profile is gone, the session leaves it, and its documents and pictures are deleted once, after any work already queued for them ends. A deletion that fails is not tried again: nothing but an adult's confirmed removal deletes stored data, and leftover files are never read.
 - **The app never guesses at the children it has.** When the app or profiles document cannot be read, the status is `unavailable`, nothing is replaced with defaults, and nothing is written until `retryStart()` reads them.
 
+- **A child's activities write to that child.** `recordRound`, `recordStep`, and an activity state `update` are bound to the child on screen when the hook rendered, so a save still waiting when the player changes goes to the right child, and one for a removed child is dropped. Outside React, use `writesFor(profileId)`.
+- **Looking is not choosing.** `viewProfile(id)` opens another child's settings and progress for the parent corner, and never changes who is playing. The engine plays at that child's volume until `viewProfile(null)`. `updateViewedSettings`, `openViewedActivityState`, and `pictures(id)` work on that child. The child in view and the player never hold two copies of one document.
+- **Backup and restore go through the store.** `createBackup` waits for queued writes and says when one could not be saved. `restoreBackup` and `findOrphanedFolders` run one at a time, and quitting waits for them.
+
 ## Hooks
 
 | Hook                                 | What it gives                                                                                                   |
@@ -29,6 +34,7 @@ The session holds the saved documents of the app and of the active profile, and 
 | `useAppDocument()`                   | `app`, `updateApp(change)`, and `setKioskLock(on)`, which saves the lock and applies it to the window           |
 | `useProfiles()`                      | `profiles`, `notOpened`, `createProfile`, `updateProfile`, `deleteProfile`, and `chooseProfile(id \| null)`     |
 | `useActiveProfile()`                 | The active `Profile`, or null                                                                                   |
+| `useChildInView()`                   | The child the parent corner looks at, or null. See below.                                                       |
 | `useBand()`                          | The active band, or `band-3-5`                                                                                  |
 | `useThemeSettings()`                 | Band, text size, letter spacing, and motion. `RootLayout` already applies them.                                 |
 | `useSettings()`                      | `settings` and `updateSettings(change)`. Settings are the defaults with no profile, and updating then throws.   |
@@ -119,7 +125,7 @@ if (!saved.ok) return; // useStorageProblems().saveProblem already says why.
 const gallery = await pictures.list('gallery');
 ```
 
-Check the session length between rounds. Play time starts when a profile is chosen and resets when the profile changes or the app restarts. It is off until a parent sets `sessionLengthMinutes`. The limit is reached at exactly the set length.
+Check the session length between rounds. Play time is active play per child per local day, saved in `profile/<id>/play`, so it survives a child switch and a restart. It counts from one input to the next and stops two minutes after the last one, so a sleeping computer adds nothing. It is off until a parent sets `sessionLengthMinutes`, and a limit set partway through the day counts from then. The limit is reached at exactly the set length.
 
 ```ts
 const { isLimitReached } = useSessionLength();

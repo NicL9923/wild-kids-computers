@@ -15,9 +15,11 @@ import { SessionContext } from './sessionContext.ts';
 import {
   isEntryOf,
   type BridgeResult,
+  type ChildInView,
   type LoadProblem,
   type NewProfile,
   type ProfilePictures,
+  type ProfileWrites,
   type SaveProblem,
   type SessionSnapshot,
   type SessionStatus,
@@ -54,6 +56,12 @@ export function useAppDocument(): {
   return useMemo(() => ({ app, updateApp: store.updateApp, setKioskLock: store.setKioskLock }), [app, store]);
 }
 
+/** Plays at the default volume while the calling screen is shown. Call it before the screen speaks. */
+export function useDefaultVolume(): void {
+  const store = useSessionStore();
+  useEffect(() => store.holdDefaultVolume(), [store]);
+}
+
 /** Every profile, and the functions that add, change, remove, and choose them. */
 export function useProfiles(): {
   profiles: readonly Profile[];
@@ -85,6 +93,14 @@ export function useActiveProfile(): Profile | null {
   return useSnapshot((s) => s.activeProfile);
 }
 
+/**
+ * The child the parent corner looks at, or null. Open and close the view with the store's
+ * `viewProfile`, and change their things with `updateViewedSettings`.
+ */
+export function useChildInView(): ChildInView | null {
+  return useSnapshot((s) => s.inView);
+}
+
 /** The active profile's band, or the youngest band when no profile is active. */
 export function useBand(): Band {
   return useSnapshot((s) => s.theme.band);
@@ -102,19 +118,34 @@ export function useSettings(): { settings: Settings; updateSettings: (update: Up
   return useMemo(() => ({ settings, updateSettings: store.updateSettings }), [settings, store]);
 }
 
+/**
+ * The writes of the child the calling screen shows. Each render binds them to that child, so one
+ * made later, after the player changed, still goes to them.
+ */
+function useProfileWrites(): () => ProfileWrites {
+  const store = useSessionStore();
+  const profileId = useSnapshot((s) => s.activeProfile?.id ?? null);
+  return useCallback(() => {
+    if (profileId === null) throw new Error('Saving for a child needs an active profile.');
+    return store.writesFor(profileId);
+  }, [store, profileId]);
+}
+
 /** The active profile's progress, and the functions that record a finished round or step. */
 export function useProgress(): {
   progress: ProgressDocument;
   progressOf: (activityId: string) => ActivityProgress | undefined;
-  recordRound: SessionStore['recordRound'];
-  recordStep: SessionStore['recordStep'];
+  recordRound: ProfileWrites['recordRound'];
+  recordStep: ProfileWrites['recordStep'];
 } {
-  const store = useSessionStore();
+  const writes = useProfileWrites();
   const progress = useSnapshot((s) => s.progress);
   const progressOf = useCallback((activityId: string) => progress.activities[activityId], [progress]);
+  const recordRound = useCallback<ProfileWrites['recordRound']>((...round) => writes().recordRound(...round), [writes]);
+  const recordStep = useCallback<ProfileWrites['recordStep']>((...step) => writes().recordStep(...step), [writes]);
   return useMemo(
-    () => ({ progress, progressOf, recordRound: store.recordRound, recordStep: store.recordStep }),
-    [progress, progressOf, store],
+    () => ({ progress, progressOf, recordRound, recordStep }),
+    [progress, progressOf, recordRound, recordStep],
   );
 }
 
@@ -132,9 +163,10 @@ export function useActivityState<S>(
   const entry = useSnapshot((s) => s.activityStates[activityId]);
   const reopen = useCallback(() => store.openActivityState(activityId, spec), [store, activityId, spec]);
   useEffect(reopen, [reopen]);
+  const writes = useProfileWrites();
   const update = useCallback(
-    (change: (state: S) => S) => store.updateActivityState(activityId, spec, change),
-    [store, activityId, spec],
+    (change: (state: S) => S) => writes().updateActivityState(activityId, spec, change),
+    [writes, activityId, spec],
   );
   return useMemo(() => {
     // Before the effect opens the state, or with an entry from another spec, which the store refuses.

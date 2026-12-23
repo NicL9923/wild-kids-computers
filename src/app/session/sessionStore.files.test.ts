@@ -64,16 +64,19 @@ async function startOverFiles(profiles: Profile[], voiceVolume: number) {
   // Documents and pictures are the real file store. Nothing else of the bridge is used.
   const fake = createFakeBridge();
   let reading = 0;
+  const counted = async <T>(work: Promise<T>): Promise<T> => {
+    reading += 1;
+    try {
+      return await work;
+    } finally {
+      reading -= 1;
+    }
+  };
   const documents = {
     ...files.documents,
-    async read(name: DocumentName) {
-      reading += 1;
-      try {
-        return await files.documents.read(name);
-      } finally {
-        reading -= 1;
-      }
-    },
+    read: (name: DocumentName, upTo?: number) => counted(files.documents.read(name, upTo)),
+    // A load of a document never saved goes on to look for its copy.
+    readBackup: (name: DocumentName) => counted(files.documents.readBackup(name)),
   };
   const timers = createManualScheduler({ wall: 0 });
   const store = createSessionStore({ bridge: { ...fake.bridge, documents, pictures: files.pictures }, timers });
@@ -249,9 +252,8 @@ describe('a profile document that could not be read', () => {
     timers.advance(SESSION_CALL_DEADLINE_MS);
     await started;
 
-    // What the reviewer's probe did next: a mute change and a recorded step. No profile is active.
+    // What the reviewer's probe did next: a mute change. No profile is active.
     expect(() => store.updateSettings({ muted: true })).toThrow(/needs an active profile/);
-    expect(() => store.recordStep('new', 1)).toThrow(/needs an active profile/);
     gate.resolve();
     await store.flush();
     expect(

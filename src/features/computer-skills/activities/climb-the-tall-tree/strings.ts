@@ -10,6 +10,9 @@ export const strings = defineStrings('climb-the-tall-tree', {
   find: { text: 'Scroll and find the' },
   higher: { text: 'It is higher up. Scroll up.' },
   lower: { text: 'It is lower down. Scroll down.' },
+  swipeFind: { text: 'Swipe and find the' },
+  higherSwipe: { text: 'It is higher up. Swipe down to climb.' },
+  lowerSwipe: { text: 'It is lower down. Swipe up.' },
   lookFor: { text: 'Find', silent: 'decorative' },
   tree: { text: 'The tall tree', silent: 'decorative' },
 });

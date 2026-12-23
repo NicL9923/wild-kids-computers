@@ -4,6 +4,7 @@ import { TryAgainScreen } from '../../activityShell/TryAgainScreen.tsx';
 import { reloadFailedScreens } from '../lazyScreen.ts';
 import { HOME_PATH } from '../paths.ts';
 import { strings } from './strings.ts';
+import { strings as controls } from '../../core/strings/shared/controls.ts';
 
 const NOT_OPENED = [strings.notOpened] as const;
 
@@ -24,7 +25,7 @@ export function ScreenNotOpened({ reset }: ErrorComponentProps) {
   return (
     <TryAgainScreen
       message={NOT_OPENED}
-      exit={<ExitControl to={HOME_PATH} label={strings.backToMeadow} />}
+      exit={<ExitControl to={HOME_PATH} label={controls.backToMeadow} />}
       onTryAgain={tryAgain}
     />
   );

@@ -8,12 +8,14 @@ import {
   Mountain,
   Play,
   Plus,
+  Shuffle,
   Square,
   X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useCarry } from '../../../activityShell/carry/useCarry.ts';
 import { useScope } from '../../../activityShell/useScope.ts';
+import { makeGarden, nextGardenSeed, walkGarden, type Move } from '../../../core/curriculum/garden.ts';
 import { t } from '../../../core/strings/defineStrings.ts';
 import { useSpeakControl } from '../useSpeakControl.ts';
 import type { LabProps } from './Lab.tsx';
@@ -21,35 +23,6 @@ import { LabFrame } from './LabFrame.tsx';
 import { strings } from './strings.ts';
 
 const arrows = { right: ArrowRight, up: ArrowUp, left: ArrowLeft, down: ArrowDown };
-type Move = keyof typeof arrows;
-interface Garden {
-  width: number;
-  height: number;
-  rocks: readonly number[];
-  limit: number;
-  moves: readonly Move[];
-}
-const gardens: Record<LabProps['band'], Garden> = {
-  'band-3-5': { width: 3, height: 2, rocks: [], limit: 4, moves: ['right', 'up'] },
-  'band-6-8': { width: 4, height: 3, rocks: [5, 6], limit: 8, moves: ['left', 'up', 'down', 'right'] },
-  'band-9-12': { width: 5, height: 4, rocks: [1, 6, 8, 13, 16], limit: 12, moves: ['left', 'up', 'down', 'right'] },
-};
-
-function trace(garden: Garden, program: readonly Move[]) {
-  const { width, height, rocks } = garden;
-  let at = width * (height - 1);
-  const path = [at];
-  for (const move of program) {
-    const x = (at % width) + (move === 'left' ? -1 : move === 'right' ? 1 : 0);
-    const y = Math.floor(at / width) + (move === 'up' ? -1 : move === 'down' ? 1 : 0);
-    const next = y * width + x;
-    if (x < 0 || x >= width || y < 0 || y >= height || rocks.includes(next)) break;
-    at = next;
-    path.push(at);
-  }
-  return path;
-}
-
 function Bee() {
   return (
     <svg
@@ -72,13 +45,14 @@ function Bee() {
 }
 
 export function Coding(props: LabProps) {
-  const garden = gardens[props.band];
-  const { width, height, rocks, limit } = garden;
+  const [seed, setSeed] = useState(props.seed);
+  const garden = useMemo(() => makeGarden(props.band, seed), [props.band, seed]);
+  const { width, height, rocks, limit, flower } = garden;
   const scope = useScope();
-  const sayControl = useSpeakControl(props.speak, props.muted);
+  const sayControl = useSpeakControl(props.speakLabel, props.muted);
   const [program, setProgram] = useState<readonly Move[]>([]);
   const [step, setStep] = useState<number | null>(null);
-  const path = trace(garden, program);
+  const path = walkGarden(garden, program);
   const blocked = path.length <= program.length;
   const end = blocked ? path.length : program.length;
   const running = step !== null && step < end;
@@ -86,7 +60,7 @@ export function Coding(props: LabProps) {
   const at = path[Math.min(step ?? 0, path.length - 1)];
   const full = program.length === limit;
   const intro = rocks.length ? strings.codingRocks : strings.coding;
-  const result = blocked ? strings.blocked : at === width - 1 ? strings.reached : strings.short;
+  const result = blocked ? strings.blocked : at === flower ? strings.reached : strings.short;
   const prompt = finished ? result : full && !running ? strings.full : intro;
 
   useEffect(() => {
@@ -119,9 +93,9 @@ export function Coding(props: LabProps) {
       <div className='wk-lab-pair'>
         <div className='wk-lab-garden' style={{ gridTemplateColumns: `repeat(${width}, 1fr)` }}>
           {Array.from({ length: width * height }, (_, cell) => (
-            <div key={cell} data-flower={cell === width - 1} data-visited={path.slice(0, step ?? 0).includes(cell)}>
+            <div key={cell} data-flower={cell === flower} data-visited={path.slice(0, step ?? 0).includes(cell)}>
               {rocks.includes(cell) && <Mountain aria-label={t(strings.rock)} />}
-              {cell === width - 1 && <Flower2 className='wk-lab-flower' aria-label={t(strings.flower)} />}
+              {cell === flower && <Flower2 className='wk-lab-flower' aria-label={t(strings.flower)} />}
               {cell === at && <Bee />}
             </div>
           ))}
@@ -198,6 +172,21 @@ export function Coding(props: LabProps) {
               <Eraser aria-hidden />
               {t(strings.clear)}
             </button>
+            {finished && at === flower && (
+              <button
+                type='button'
+                className='wk-lab-main'
+                {...sayControl(strings.newGarden)}
+                onClick={() => {
+                  if (props.checkpoint?.()) return;
+                  edit([]);
+                  setSeed(nextGardenSeed(props.band, seed));
+                }}
+              >
+                <Shuffle aria-hidden />
+                {t(strings.newGarden)}
+              </button>
+            )}
           </div>
         </div>
       </div>

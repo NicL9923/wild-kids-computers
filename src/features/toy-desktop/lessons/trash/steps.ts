@@ -1,7 +1,9 @@
 import type { SpokenHandle } from '../../../../core/strings/defineStrings.ts';
-import { ancestry, isTrashed, TRASH_ID } from '../../model/fileSystem.ts';
-import { hasEvent } from '../../model/goals.ts';
+import type { HighlightTarget } from '../../desktop/parts.ts';
+import { ancestry, HOME_ID, isTrashed, TRASH_ID } from '../../model/fileSystem.ts';
+import { hasEvent, windowsOf } from '../../model/goals.ts';
 import { explorers, explorerShows, pointToward } from '../harness/explorerGoals.ts';
+import { appIconHint, trashIconHint, windowBlock } from '../harness/hints.ts';
 import type { LessonStep } from '../harness/lesson.ts';
 import type { LessonPictureId } from '../harness/lessonFiles.ts';
 import type { TrashLevel } from './level.ts';
@@ -17,12 +19,21 @@ const DELETE: Readonly<Record<LessonPictureId, SpokenHandle>> = {
 };
 
 /** Three steps: put the named picture in the trash, open the trash, and restore the picture. */
-export function trashSteps({ pictureId, fileId, folderId }: TrashLevel): LessonStep[] {
+export function trashSteps({ pictureId, fileId, parts }: TrashLevel): LessonStep[] {
   type State = Parameters<LessonStep['done']>[0];
   // A picture in a folder that went in the trash is in the trash too, as on a real computer.
   const inTrash = (state: State) => isTrashed(state.fs, fileId);
   /** What lies in the trash holding the picture: the picture itself, or the folder it went in with. */
   const heldBy = (state: State) => ancestry(state.fs, fileId).find((node) => node.parentId === TRASH_ID)?.id ?? fileId;
+  /** With no explorer open, the icon that opens one. Otherwise whatever is in its way, then `point`. */
+  const inExplorer = (
+    state: State,
+    icon: HighlightTarget | null,
+    point: () => HighlightTarget,
+  ): HighlightTarget | null => {
+    const window = windowsOf(state, 'file-explorer').at(-1);
+    return window === undefined ? icon : (windowBlock(state, parts, window.id) ?? point());
+  };
   return [
     {
       instruction: DELETE[pictureId],
@@ -30,24 +41,30 @@ export function trashSteps({ pictureId, fileId, folderId }: TrashLevel): LessonS
       // Another picture in the trash, a move, or opening a picture instead is another try.
       wrong: ({ events }) =>
         hasEvent(events, 'node-trashed') || hasEvent(events, 'node-moved') || hasEvent(events, 'file-opened'),
-      hint: (state) => pointToward(state, `move:${fileId}`, folderId),
+      hint: (state) =>
+        inExplorer(state, appIconHint(state, parts, 'file-explorer'), () =>
+          // Where the picture is now, should the child have moved it.
+          pointToward(state, `move:${fileId}`, state.fs.nodes[fileId]?.parentId ?? HOME_ID),
+        ),
     },
     {
       instruction: strings.openTrash,
       done: (state) => explorerShows(state, TRASH_ID),
-      hint: () => ({ kind: 'key', key: `place:${TRASH_ID}` }),
+      hint: (state) =>
+        inExplorer(state, trashIconHint(state, parts), () => ({ kind: 'key', key: `place:${TRASH_ID}` })),
     },
     {
       instruction: strings.restore,
       // Out of the trash. Restore puts it back in the folder it came from.
       done: (state) => state.fs.nodes[fileId] !== undefined && !isTrashed(state.fs, fileId),
       wrong: ({ events }) => hasEvent(events, 'node-restored', (event) => event.nodeId !== fileId),
-      hint: (state) => {
-        if (!explorerShows(state, TRASH_ID)) return { kind: 'key', key: `place:${TRASH_ID}` };
-        const holder = heldBy(state);
-        const picked = explorers(state).some((explorer) => explorer.selectedId === holder);
-        return picked ? { kind: 'command', command: 'restore' } : { kind: 'key', key: `item:${holder}` };
-      },
+      hint: (state) =>
+        inExplorer(state, trashIconHint(state, parts), () => {
+          if (!explorerShows(state, TRASH_ID)) return { kind: 'key', key: `place:${TRASH_ID}` };
+          const holder = heldBy(state);
+          const picked = explorers(state).some((explorer) => explorer.selectedId === holder);
+          return picked ? { kind: 'command', command: 'restore' } : { kind: 'key', key: `item:${holder}` };
+        }),
     },
   ];
 }

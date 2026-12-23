@@ -16,7 +16,7 @@ function problems(level: TenLevel, difficulty: number): string[] {
     found.push('the answer is not offered once');
   if (new Set(level.choices).size !== level.choices.length) found.push('a choice repeats');
   if (level.choices.length !== tier.choices) found.push(`${String(level.choices.length)} choices`);
-  if (level.choices.some((choice) => choice < 1 || choice > level.whole)) found.push('a choice is out of range');
+  if (level.choices.some((choice) => choice < 0 || choice > level.whole)) found.push('a choice is out of range');
   if (level.choices.some((choice, index) => index > 0 && choice < (level.choices[index - 1] ?? 0))) {
     found.push('the choices are not in order');
   }
@@ -88,9 +88,21 @@ describe('generateLevel', () => {
     }
   });
 
-  it('offers the number already in the frame as a choice, the mistake children make most', () => {
+  it('offers the number already in the frame whenever its side of the row has room', () => {
     const levels = SEEDS.map((seed) => generateLevel(seed, 4, 'band-6-8')).filter((level) => level.filled !== 5);
-    for (const level of levels) expect(level.choices).toContain(level.filled);
+    const offered = levels.filter((level) => level.choices.includes(level.filled));
+    // It is the mistake children make most, so it takes the first place on its side.
+    expect(offered.length).toBeGreaterThan(levels.length / 2);
+    for (const level of levels) {
+      if (level.choices.includes(level.filled)) continue;
+      const side = level.choices.filter((choice) => choice < level.answer === level.filled < level.answer);
+      expect(side.filter((choice) => choice !== level.answer)).toEqual([]);
+    }
+  });
+
+  it('offers zero, so an answer of one has something smaller', () => {
+    const levels = SEEDS.map((seed) => generateLevel(seed, 4, 'band-6-8')).filter((level) => level.answer === 1);
+    expect(levels.some((level) => level.choices.includes(0))).toBe(true);
   });
 
   it('puts the answer in every position over many rounds', () => {

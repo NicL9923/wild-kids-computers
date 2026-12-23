@@ -8,7 +8,9 @@
   position: absolute;
   inset: 0;
   display: grid;
+  grid-template-rows: minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr) auto;
+  container-type: size;
   gap: var(--wk-space-container);
   padding: var(--wk-space-item) var(--wk-space-container) var(--wk-space-container);
 }
@@ -26,6 +28,11 @@
   aspect-ratio: 5 / 3;
   overflow: auto;
   overscroll-behavior: contain;
+  /* One finger moves around the picture. Two fingers zoom it, never the page. */
+  touch-action: pan-x pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   /* An outline, not a border, so the picture fills the viewport exactly and nothing scrolls at zoom 1. */
   outline: var(--wk-border-width) solid var(--wk-color-primary-base);
   border-radius: var(--wk-radius-card);
@@ -155,4 +162,24 @@
   stroke: currentcolor;
   stroke-width: 4.5;
   stroke-linecap: round;
+}
+
+/* A short stage: the two buttons side by side under what to look for. */
+@container (max-height: 440px) {
+  .zoom-panel {
+    display: grid;
+    grid-template-columns: auto auto;
+    align-content: center;
+    justify-items: center;
+    gap: var(--wk-space-item);
+  }
+
+  .zoom-look-for {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+
+  .zoom-button {
+    width: var(--wk-target-min);
+  }
 }

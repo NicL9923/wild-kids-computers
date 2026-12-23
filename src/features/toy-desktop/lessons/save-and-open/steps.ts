@@ -2,6 +2,7 @@ import type { HighlightTarget } from '../../desktop/parts.ts';
 import { isTrashed } from '../../model/fileSystem.ts';
 import { hasEvent, windowsOf } from '../../model/goals.ts';
 import type { DesktopState, NotepadState } from '../../model/state.ts';
+import { appIconHint, bringForward, DIALOG_CANCEL, windowBlock } from '../harness/hints.ts';
 import type { LessonStep } from '../harness/lesson.ts';
 import type { SaveOpenLevel } from './level.ts';
 import { strings } from './strings.ts';
@@ -34,9 +35,21 @@ export function saveOpenSteps(level: SaveOpenLevel): LessonStep[] {
     });
   const isYours = (state: DesktopState, nodeId: string | null) => nodeId !== null && yours(state).includes(nodeId);
 
+  /** The File menu of the front notepad, after whatever keeps it out of reach. */
+  const fileMenu = (state: DesktopState): HighlightTarget => {
+    const window = notepads(state).at(-1);
+    const first = window === undefined ? null : bringForward(state, level.parts, window.id);
+    return first ?? { kind: 'menu', menu: 'file' };
+  };
+  // Closing the notepad, or File then New, throws an unsaved note away for good. Text the child
+  // only erased can still be typed again or undone.
+  const stillHasNote = (state: DesktopState) =>
+    yours(state, true).length > 0 ||
+    notepads(state).some(({ app }) => app.editor.text.trim() !== '' || app.editor.undo.length > 0);
+
   const savePlace = (state: DesktopState): HighlightTarget => {
     const dialog = notepads(state).find(({ app }) => app.dialog?.mode === 'save-as')?.app.dialog;
-    if (dialog === undefined || dialog === null) return { kind: 'menu', menu: 'file' };
+    if (dialog === undefined || dialog === null) return fileMenu(state);
     if (folderId !== null && dialog.folderId !== folderId) {
       const target = state.fs.nodes[folderId];
       if (target?.parentId === dialog.folderId) return { kind: 'key', key: `item:${folderId}` };
@@ -45,16 +58,16 @@ export function saveOpenSteps(level: SaveOpenLevel): LessonStep[] {
     return { kind: 'key', key: 'dialog:confirm' };
   };
 
-  const findPlace = (state: DesktopState): HighlightTarget => {
+  const findPlace = (state: DesktopState): HighlightTarget | null => {
     const open = notepads(state);
-    if (open.length === 0) return { kind: 'icon', index: 0 };
+    if (open.length === 0) return appIconHint(state, level.parts, 'notepad');
     const dialog = open.find(({ app }) => app.dialog?.mode === 'open')?.app.dialog;
-    if (dialog === undefined || dialog === null) return { kind: 'menu', menu: 'file' };
+    if (dialog === undefined || dialog === null) return fileMenu(state);
     if (isYours(state, dialog.selectedId)) return { kind: 'key', key: 'dialog:confirm' };
     const note = yours(state)
       .map((id) => state.fs.nodes[id])
       .find((node) => node !== undefined);
-    if (note === undefined) return { kind: 'menu', menu: 'file' };
+    if (note === undefined) return DIALOG_CANCEL;
     if (note.parentId === dialog.folderId) return { kind: 'key', key: `item:${note.id}` };
     const parent = note.parentId === null ? undefined : state.fs.nodes[note.parentId];
     if (parent !== undefined && parent.parentId === dialog.folderId) {
@@ -68,21 +81,30 @@ export function saveOpenSteps(level: SaveOpenLevel): LessonStep[] {
       instruction: strings.save,
       done: (state) =>
         yours(state, true).length > 0 || notepads(state).some(({ app }) => app.dialog?.mode === 'save-as'),
-      hint: () => ({ kind: 'menu', menu: 'file' }),
+      possible: stillHasNote,
+      hint: fileMenu,
     },
     {
       instruction: folderId === null ? strings.name : strings.nameInNotes,
       done: (state) => yours(state, true).length > 0,
       // Saved, but in another folder than the one asked for.
       wrong: ({ events }) => hasEvent(events, 'file-saved'),
+      possible: stillHasNote,
       hint: savePlace,
     },
     {
       instruction: strings.close,
       done: (state) => notepads(state).length === 0,
       hint: (state) => {
-        const window = notepads(state)[0];
-        return window === undefined ? null : { kind: 'window-control', windowId: window.id, control: 'close' };
+        const window = notepads(state).at(-1);
+        if (window === undefined) return null;
+        return (
+          windowBlock(state, level.parts, window.id) ?? {
+            kind: 'window-control',
+            windowId: window.id,
+            control: 'close',
+          }
+        );
       },
     },
     {

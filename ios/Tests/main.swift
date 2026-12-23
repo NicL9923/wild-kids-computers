@@ -87,6 +87,58 @@ for (domain, code) in [
 }
 print("Bundle delivery, navigation, failure filtering and rejection checks passed.")
 
+// The native host takes exactly the messages src/platform/iosHost.ts sends, and nothing else.
+let png = Data([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])
+let encoded = png.base64EncodedString()
+
+func accepts(_ body: [String: Any], _ expected: HostMessage) {
+    do throws(HostRefusal) {
+        let parsed = try HostMessage.parse(body)
+        precondition(parsed == expected, "Parsed \(body) as \(parsed)")
+    } catch {
+        fatalError("Refused \(body): \(error.message)")
+    }
+}
+
+func refuses(_ body: Any, _ code: HostRefusal.Code) {
+    do throws(HostRefusal) {
+        _ = try HostMessage.parse(body)
+        fatalError("Accepted \(body)")
+    } catch {
+        precondition(error.code == code, "Unexpected \(error.message) for \(body)")
+    }
+}
+
+accepts(
+    ["type": "savePictures", "pictures": [["name": "Sun 1.png", "data": encoded], ["name": "Sun 1 2.png", "data": encoded]]],
+    .savePictures([HostFile(name: "Sun 1.png", bytes: png), HostFile(name: "Sun 1 2.png", bytes: png)])
+)
+accepts(["type": "printPicture", "data": encoded], .printPicture(png))
+accepts(
+    ["type": "saveBackup", "name": "Family.zip", "data": "AAE="],
+    .saveBackup(HostFile(name: "Family.zip", bytes: Data([0, 1])))
+)
+accepts(["type": "openBackup"], .openBackup)
+accepts(["type": "pinResetAsked"], .pinResetAsked)
+accepts(["type": "finishPinReset"], .finishPinReset)
+
+refuses("openBackup", .invalidArgument)
+refuses(["type": "eraseEverything"], .invalidArgument)
+refuses(["type": "takePinReset"], .invalidArgument)
+refuses(["type": "openBackup", "path": "/etc/passwd"], .invalidArgument)
+refuses(["type": "savePictures", "pictures": [Any]()] as [String: Any], .invalidArgument)
+let sameName = [["name": "a.png", "data": encoded], ["name": "A.png", "data": encoded]]
+refuses(["type": "savePictures", "pictures": sameName] as [String: Any], .invalidArgument)
+refuses(["type": "printPicture", "data": "AAE="], .invalidArgument)
+refuses(["type": "printPicture", "data": "not base64!"], .invalidArgument)
+refuses(["type": "printPicture", "data": String(repeating: "A", count: HostMessage.maxPictureBytes * 2)], .tooLarge)
+for name in ["../a.png", "a/b.png", ".png", " a.png", "a.png\n", "a.sh", "a.zip", "a.png.sh", ""] {
+    refuses(["type": "savePictures", "pictures": [["name": name, "data": encoded]]] as [String: Any], .invalidArgument)
+}
+refuses(["type": "saveBackup", "name": "a.png", "data": "AAE="], .invalidArgument)
+precondition(HostRefusal.invalid("x").message == "invalid-argument: x")
+print("Host message checks passed.")
+
 // Optionally exercise every file Vite actually emitted through the same loader.
 if let directory = CommandLine.arguments.dropFirst().first {
     let output = URL(fileURLWithPath: directory, isDirectory: true)

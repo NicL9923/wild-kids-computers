@@ -1,4 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ActivityKeyboard, offerKeysOnTouch, useKeyboardFace } from '../../shared/ActivityKeyboard.tsx';
+import { useInstruction } from '../../shared/instruction.ts';
+import type { KeyMark } from '../../shared/KeyboardPicture.tsx';
+import { emojiNames } from '../../../../core/strings/shared/index.ts';
 import { useActivityKeys } from '../../../../activityShell/activityKeys.ts';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
@@ -8,7 +12,7 @@ import { EditorField, type EditorFieldHandle } from '../../shared/EditorField.ts
 import './fixTheSentence.css';
 import { differingRange, editDistance, FIXED_PAUSE_MS, type FixLevel } from './level.ts';
 import { strings } from './strings.ts';
-import { CAP_KEYS, capLabel, SENTENCE_SPEECH, tipFor } from './tips.ts';
+import { CAP_CODES, CAP_KEYS, capLabel, SENTENCE_SPEECH, tipFor } from './tips.ts';
 
 /** Changes that move the text away from the sentence before the slip is marked and the tip said. */
 const WRONG_BEFORE_HELP = 2;
@@ -23,7 +27,8 @@ function startEditor(level: FixLevel): TextEditorState {
  * The sentence as it should be, in a card the child can listen to, and below it the sentence
  * with one small slip in a real text field. Typing, Backspace, Delete, the arrows, Shift
  * selection, and undo all work as on a real computer. A change that takes the text further from
- * the sentence gets a quiet nudge and can be undone; after two, the slip is marked.
+ * the sentence gets a quiet nudge and can be undone; after two, the slip is marked. With no real
+ * keyboard, keys to tap take the place of the row of key caps.
  *
  * Several edits can land before React draws, so the edit handler reads and writes the text, the
  * wrong count, and whether the sentence is fixed in live records, never the values of the last
@@ -41,12 +46,11 @@ export default function FixTheSentenceActivity({ level, kit }: ActivityProps<Fix
   const live = useRef({ wrong, fixed });
   const editorField = useRef<EditorFieldHandle>(null);
   const sentence = SENTENCE_SPEECH[level.sentence];
-  const tip = tipFor(level, os);
+  const face = useKeyboardFace(os === 'mac');
+  const tip = tipFor(level, os, face.screen);
 
   // The sentence and the tip.
-  useEffect(() => {
-    kit.setInstruction([strings.itSays, sentence, tip]);
-  }, [kit, sentence, tip]);
+  useInstruction(kit, level.sentence, [strings.itSays, sentence, tip]);
 
   // A key pressed while focus is elsewhere, such as on the replay control, still edits the text.
   useActivityKeys(kit, (event) => editorField.current?.takeKey(event));
@@ -99,15 +103,18 @@ export default function FixTheSentenceActivity({ level, kit }: ActivityProps<Fix
   const range = fixed ? null : differingRange(editor.text, level.target);
   const marked = range !== null && (level.marked || wrong >= WRONG_BEFORE_HELP);
   const say = () => void kit.speak(sentence);
+  const label = () => void kit.speakLabel(sentence);
+
+  const marks: Record<string, KeyMark> = Object.fromEntries(level.keys.map((key) => [CAP_CODES[key], 'target']));
 
   return (
     <div className='fix-stage' data-fixed={fixed} data-marked={marked}>
       <div className='fix-column'>
-        <button type='button' className='fix-target' onClick={say} onPointerEnter={say} onFocus={say}>
+        <button type='button' className='fix-target' onClick={say} onPointerEnter={label} onFocus={label}>
           <span className='fix-target-label'>{t(strings.shouldSay)}</span>
           <span className='fix-target-text'>{t(sentence)}</span>
         </button>
-        <div className='fix-field' ref={field}>
+        <div className='fix-field' ref={field} onPointerDown={offerKeysOnTouch}>
           <div className='fix-backdrop' aria-hidden='true' ref={backdrop}>
             {marked ? (
               <>
@@ -131,13 +138,25 @@ export default function FixTheSentenceActivity({ level, kit }: ActivityProps<Fix
             handle={editorField}
           />
         </div>
-        <ul className='fix-keys' aria-label={t(strings.keys)}>
-          {level.keys.map((key) => (
-            <li key={key} className='fix-cap' data-cap={key} data-pressed={pressed === CAP_KEYS[key]}>
-              {t(capLabel(key, os))}
-            </li>
-          ))}
-        </ul>
+        {face.screen ? (
+          <ActivityKeyboard
+            className='fix-keyboard'
+            face={face}
+            keys='edit'
+            label={t(emojiNames.keyboard)}
+            kit={kit}
+            onStroke={(stroke) => editorField.current?.takeKey(stroke)}
+            marks={marks}
+          />
+        ) : (
+          <ul className='fix-keys' aria-label={t(strings.keys)} onPointerDown={offerKeysOnTouch}>
+            {level.keys.map((key) => (
+              <li key={key} className='fix-cap' data-cap={key} data-pressed={pressed === CAP_KEYS[key]}>
+                {t(capLabel(key, os))}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </div>
   );

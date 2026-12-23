@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Build a body: a head on its way down to a t-shirt and shorts that wait for it. -->
+  <g stroke="#2d3b45" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+    <ellipse cx="100" cy="46" rx="40" ry="38" fill="#b97a4f"/>
+    <path d="M60 42C58 12 80 6 100 6s42 6 40 36c-10-4-16-10-20-16-16 10-34 8-44 2-4 6-10 11-16 14z" fill="#2b1d18"/>
+    <path d="M74 104Q48 108 34 128l18 18 12-9v29h72v-29l12 9 18-18q-14-20-40-24-26 20-52 0z" fill="#5b8fd6"/>
+    <path d="M64 166h72l4 28h-30l-10-14-10 14H60z" fill="#3d5a80"/>
+  </g>
+  <circle cx="86" cy="48" r="5.500" fill="#231c1a"/>
+  <circle cx="114" cy="48" r="5.500" fill="#231c1a"/>
+  <path d="M88 63q12 11 24 0" fill="none" stroke="#2d3b45" stroke-width="5" stroke-linecap="round"/>
+  <path d="M26 62v30M14 82l12 12 12-12M174 62v30M162 82l12 12 12-12" fill="none" stroke="#2c5fae" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

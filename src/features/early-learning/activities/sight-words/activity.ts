@@ -18,6 +18,8 @@ export default defineActivity<SightWordsLevel>({
   },
   roundsPerSession: 6,
   generateLevel,
-  spoken: [strings.instruction],
+  questionKey: (level) => level.answer,
+  review: true,
+  instruction: strings.instruction,
   load: () => import('./SightWordsActivity.tsx'),
 });

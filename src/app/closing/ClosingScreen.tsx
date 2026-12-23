@@ -1,5 +1,5 @@
 import { Clock, LogOut, Settings, Users } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { Button } from '../../components/ui/Button.tsx';
 import { CalmPanel } from '../../components/ui/CalmPanel.tsx';
@@ -11,8 +11,8 @@ import { useQuitApp } from '../kiosk/QuitGuard.tsx';
 import { useParentGate } from '../parent-gate/ParentGate.tsx';
 import { HOME_PATH, PARENT_CORNER_PATH, START_PATH } from '../paths.ts';
 import { useProfiles, useSessionLength, useSessionStatus } from '../session/sessionHooks.ts';
-import { useSpeakOnShow } from '../shell/Instruction.tsx';
-import { useShellPlatform } from '../shell/shellPlatform.tsx';
+import { ReplayButton, useSpeakOnShow } from '../shell/Instruction.tsx';
+import { usePlatform } from '../shell/shellPlatform.tsx';
 import { strings as shellStrings } from '../shell/strings.ts';
 import { strings } from './strings.ts';
 import { MORE_TIME_MS } from './useSessionLimit.ts';
@@ -29,29 +29,13 @@ const SPOKEN = [strings.heading];
 export default function ClosingScreen() {
   const status = useSessionStatus();
   const { profiles, chooseProfile } = useProfiles();
-  const platform = useShellPlatform();
+  const platform = usePlatform();
   const askParent = useParentGate();
   const navigate = useNavigate();
   const quitApp = useQuitApp();
   const { grantPlayTime } = useSessionLength();
   const [choosing, setChoosing] = useState(false);
-  const [isElectron, setIsElectron] = useState(true);
   useSpeakOnShow(SPOKEN);
-
-  useEffect(() => {
-    let live = true;
-    void (async () => {
-      try {
-        const info = await platform.info();
-        if (live) setIsElectron(info.isElectron);
-      } catch {
-        // Leave the default desktop assumption when platform info cannot be read.
-      }
-    })();
-    return () => {
-      live = false;
-    };
-  }, [platform]);
 
   const openChoices = async () => {
     if (await askParent('closing')) setChoosing(true);
@@ -76,17 +60,21 @@ export default function ClosingScreen() {
   };
 
   const hasManyProfiles = profiles.length > 1;
-  const choicesAbout = isElectron
+  // Only the desktop app can close itself. A browser closes its tab, and iOS closes its apps.
+  const choicesAbout = platform.quit
     ? hasManyProfiles
       ? strings.choicesAboutMany
       : strings.choicesAbout
     : hasManyProfiles
-      ? strings.choicesAboutBrowserMany
-      : strings.choicesAboutBrowser;
+      ? strings.choicesAboutNoQuitMany
+      : strings.choicesAboutNoQuit;
 
   return (
     <div className='wk-closing'>
       <CalmPanel picture='closing' heading={t(strings.heading)} />
+      <div className='wk-closing-replay'>
+        <ReplayButton handles={SPOKEN} />
+      </div>
       <div className='wk-corner-control'>
         <IconButton
           label={t(shellStrings.grownUps)}
@@ -113,7 +101,7 @@ export default function ClosingScreen() {
             <Button icon={<Settings className='wk-lucide' aria-hidden='true' />} onClick={openParentCorner}>
               {t(strings.parentCorner)}
             </Button>
-            {isElectron && (
+            {platform.quit && (
               <Button icon={<LogOut className='wk-lucide' aria-hidden='true' />} onClick={() => void quitApp()}>
                 {t(strings.closeApp)}
               </Button>

@@ -7,12 +7,14 @@ export interface EmojiProps {
   /** Hides the picture from assistive technology when nearby text already names it. */
   readonly decorative?: boolean;
   readonly className?: string;
+  /** Points at this picture while an explanation counts it. */
+  readonly lit?: boolean;
 }
 
 /**
  * A bundled Fluent Emoji picture. Its accessible name is the emoji's spoken name, so a screen
  * reader says the same word the voice does. Size it with `className`.
  */
-export function Emoji({ id, decorative = false, className }: EmojiProps) {
-  return <img src={emojiUrl(id)} alt={decorative ? '' : t(emojiNames[id])} className={className} />;
+export function Emoji({ id, decorative = false, className, lit }: EmojiProps) {
+  return <img src={emojiUrl(id)} alt={decorative ? '' : t(emojiNames[id])} className={className} data-lit={lit} />;
 }

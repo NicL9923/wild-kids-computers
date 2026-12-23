@@ -116,7 +116,7 @@ forEachBand(activity.bands, (band) => {
     await expect(thing).toHaveAttribute('data-tapped', 'true');
   });
 
-  test('fits the window and the gesture picture at both review sizes', async () => {
+  test('fits the window and the gesture picture at every review size', async () => {
     const { min } = rangeOf(band);
     for (const size of REVIEW_SIZES) {
       launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: min, size });

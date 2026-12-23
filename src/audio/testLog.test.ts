@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createAudioEngine } from './audioEngine.ts';
 import { CONTINUOUS } from './sfx/continuous.ts';
 import { ONE_SHOTS } from './sfx/oneShots.ts';
-import { AUDIO_LOG_GLOBAL, exposeAudioTestLog } from './testLog.ts';
+import { AUDIO_LOG_GLOBAL, exposeAudioTestLog, SPEECH_SETTLED_GLOBAL } from './testLog.ts';
 
 function engineWith(testLog: boolean) {
   return createAudioEngine({
@@ -24,6 +24,20 @@ describe('exposeAudioTestLog', () => {
     exposeAudioTestLog(engine, target);
     engine.play('tap');
     expect(Reflect.get(target, AUDIO_LOG_GLOBAL)).toEqual([{ kind: 'sfx', name: 'tap', at: 0 }]);
+  });
+
+  it('puts a wait for quiet on the target', async () => {
+    const engine = engineWith(true);
+    const target = {};
+    exposeAudioTestLog(engine, target);
+    const wait: unknown = Reflect.get(target, SPEECH_SETTLED_GLOBAL);
+    if (typeof wait !== 'function') throw new Error('The wait is missing.');
+    let quiet = false;
+    engine.speechSettled = async () => {
+      quiet = true;
+    };
+    await Reflect.apply(wait, undefined, []);
+    expect(quiet).toBe(true);
   });
 
   it('refuses an engine that was not created with the log on', () => {

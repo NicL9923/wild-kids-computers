@@ -7,7 +7,14 @@ import { strings } from '../../src/features/toy-desktop/lessons/open-and-close/s
 import type { AppKind } from '../../src/features/toy-desktop/model/state.ts';
 import type { SpokenHandle } from '../../src/core/strings/defineStrings.ts';
 import { expectAccessible } from '../support/accessibility.ts';
-import { expectInstructionSpoken, forEachBand, openActivity, REVIEW_SIZES, spokenIds } from '../support/activity.ts';
+import {
+  expectInstructionSpoken,
+  forEachBand,
+  openActivity,
+  REVIEW_SIZES,
+  secondLevel,
+  spokenIds,
+} from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
 import {
   clickCenter,
@@ -51,7 +58,7 @@ forEachBand(activity.bands, (band) => {
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: min + 1 });
     const { page } = launched;
     const level = generateLevel(roundSeed(SEED, 0), min + 1, band);
-    const next = generateLevel(roundSeed(SEED, 1), min + 1, band);
+    const next = secondLevel(activity, SEED, min + 1, band);
     const open = OPEN[level.app];
     if (open === undefined) throw new Error(`No instruction for ${level.app}`);
 
@@ -131,7 +138,7 @@ forEachBand(activity.bands, (band) => {
     await expect(page.locator(`[data-window][data-app="${level.app}"]`)).toHaveCount(0);
   });
 
-  test('fits the busiest round of the band at both review sizes', async () => {
+  test('fits the busiest round of the band at every review size', async () => {
     const { max } = range(band);
     const level = generateLevel(roundSeed(SEED, 0), max, band);
     for (const size of REVIEW_SIZES) {

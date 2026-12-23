@@ -18,6 +18,6 @@ export default defineActivity<SaveOpenLevel>({
   },
   roundsPerSession: 3,
   generateLevel,
-  spoken: [strings.instruction, strings.save, strings.name, strings.nameInNotes, strings.close, strings.reopen],
+  instruction: strings.instruction,
   load: () => import('./SaveAndOpenActivity.tsx'),
 });

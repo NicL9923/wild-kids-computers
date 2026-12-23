@@ -69,6 +69,16 @@ export async function openParentCorner(page: Page): Promise<void> {
   await settle(page);
 }
 
+export type CornerTab = 'overview' | 'skills' | 'pictures' | 'settings' | 'family' | 'app';
+
+/** Opens one page of the parent corner. */
+export async function openCornerTab(page: Page, tab: CornerTab): Promise<void> {
+  const choice = page.getByRole('tab', { name: cornerStrings[`tab-${tab}`].text, exact: true });
+  await choice.click();
+  await expect(choice).toHaveAttribute('aria-selected', 'true');
+  await settle(page);
+}
+
 /**
  * The smallest font size of any visible text on the page, in CSS px. Adult screens keep body
  * text at 16 px or more.

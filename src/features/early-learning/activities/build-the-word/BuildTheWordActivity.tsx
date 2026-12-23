@@ -76,8 +76,8 @@ export default function BuildTheWordActivity({ level, kit }: ActivityProps<Build
               data-look='letter'
               data-tile={tile.id}
               data-hint={hint?.tile === tile.id}
-              onPointerEnter={() => void kit.speak(tileCue(tile.letter))}
-              onFocus={() => void kit.speak(tileCue(tile.letter))}
+              onPointerEnter={() => void kit.speakLabel(tileCue(tile.letter))}
+              onFocus={() => void kit.speakLabel(tileCue(tile.letter))}
               {...carry.item(tile.id)}
             >
               {tile.letter}

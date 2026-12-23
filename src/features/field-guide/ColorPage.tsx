@@ -1,4 +1,4 @@
-import { Paintbrush, Check, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
+import { Paintbrush, Check, ZoomIn, ZoomOut } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -10,19 +10,22 @@ import {
 import { useScope } from '../../activityShell/useScope.ts';
 import { useAudio, useMute } from '../../audio/AudioProvider.tsx';
 import { Button } from '../../components/ui/Button.tsx';
-import { ink, type Page, type Stroke } from '../../core/curriculum/sync.ts';
+import { InterfaceIcon } from '../../components/ui/InterfaceIcon.tsx';
+import { ink, type Page, type Stroke } from '../../core/curriculum/journal.ts';
+import type { TopicId } from '../../core/curriculum/topicIds.ts';
 import { t, type SpokenHandle } from '../../core/strings/defineStrings.ts';
 import { strings as colors } from '../../core/strings/shared/colors.ts';
-import { GuideArt, palette, paletteInk } from './GuideArt.tsx';
+import { GuideArt, PAGE_HEIGHT, PAGE_WIDTH, palette, paletteInk } from './GuideArt.tsx';
 import { strings } from './strings.ts';
 import { useCheckpoint } from './useCheckpoint.ts';
+import type { HoldLine } from './useColoringKeeper.ts';
 import { useSpeakControl } from './useSpeakControl.ts';
 
 const empty: Page = { modified: 0, lines: [], fills: [] };
 /** Movement under this many CSS pixels stays a tap so wobbly hands fill instead of drawing stray dots. */
 const DRAG_THRESHOLD = 8;
 type Contact = { x: number; y: number };
-type DrawingState = { line: Stroke; region: number; origin: Contact; dragging: boolean };
+type DrawingState = { line: Stroke; region: number; origin: Contact; dragging: boolean; swiped: boolean };
 
 function distance(touches: Map<number, Contact>) {
   const [a, b] = [...touches.values()];
@@ -31,30 +34,33 @@ function distance(touches: Map<number, Contact>) {
 
 function position(event: PointerEvent, svg: SVGSVGElement): [number, number] {
   const box = svg.getBoundingClientRect();
-  const x = Math.round(((event.clientX - box.left) * 800) / box.width);
-  const y = Math.round(((event.clientY - box.top) * 500) / box.height);
-  return [Math.max(0, Math.min(800, x)), Math.max(0, Math.min(500, y))];
+  const x = Math.round(((event.clientX - box.left) * PAGE_WIDTH) / box.width);
+  const y = Math.round(((event.clientY - box.top) * PAGE_HEIGHT) / box.height);
+  return [Math.max(0, Math.min(PAGE_WIDTH, x)), Math.max(0, Math.min(PAGE_HEIGHT, y))];
 }
 export function ColorPage({
   topic,
   page = empty,
   save,
   checkpoint,
+  holdLine,
 }: {
   checkpoint?: () => boolean;
-  topic: string;
-  page?: Page;
+  /** Hears of a line following the pointer, so leaving can put it down first. */
+  holdLine?: HoldLine;
+  topic: TopicId;
+  page?: Page | undefined;
   save: (page: Page) => void;
 }) {
   const audio = useAudio();
   const [muted] = useMute();
-  const speak = useCallback(
+  const speakLabel = useCallback(
     (handle: SpokenHandle) => {
-      void audio.speak(handle);
+      void audio.speakLabel(handle);
     },
     [audio],
   );
-  const sayControl = useSpeakControl(speak, muted);
+  const sayControl = useSpeakControl(speakLabel, muted);
   const scope = useScope();
   const [color, setColor] = useState<Stroke['color']>('blue');
   const [history, setHistory] = useState<Page[]>([]);
@@ -84,10 +90,23 @@ export function ColorPage({
 
   useEffect(() => stopListeners, [stopListeners]);
 
-  function commit(next: Page, undo = false) {
+  function record(next: Page, undo = false) {
     setHistory(undo ? history.slice(0, -1) : [...history.slice(-29), page]);
     save({ ...next, modified: Math.max(Date.now(), page.modified + 1) });
+  }
+  /** A change the child finished, which is a calm moment for the session length. */
+  function commit(next: Page, undo = false) {
+    record(next, undo);
     checkpoint?.();
+  }
+  /**
+   * Whoever calls this is saving the page to leave it, hide, or quit, so it is no moment for the
+   * closing screen: that would start a second way out in the middle of the first.
+   */
+  function putDownSticky() {
+    if (!sticky) return;
+    setSticky(undefined);
+    record({ ...page, lines: [...page.lines, sticky] });
   }
   function fillRegion(region: number) {
     setSticky(undefined);
@@ -131,15 +150,25 @@ export function ColorPage({
     } else if (line.points.length > 1) commit({ ...page, lines: [...page.lines, line] });
     else if (event.type === 'pointerup' && insideSvg) {
       if (brush && !full) setSticky(line);
-      else if (region >= 0 && region < 32) fillRegion(region);
+      // A swipe that could not draw, on a full page, is still not a press on a shape.
+      else if (!current.swiped && region >= 0 && region < 32) fillRegion(region);
     }
   }
   const finishRef = useRef(finish);
   const clearRef = useRef(clearActive);
+  const putDownRef = useRef(putDownSticky);
   useLayoutEffect(() => {
     finishRef.current = finish;
     clearRef.current = clearActive;
+    putDownRef.current = putDownSticky;
   });
+  // A click alone is only where a line starts. Once the pointer has drawn from there, there is work to keep.
+  const following = sticky !== undefined && sticky.points.length > 1;
+  useLayoutEffect(() => {
+    if (!following) return undefined;
+    holdLine?.(() => putDownRef.current());
+    return () => holdLine?.(null);
+  }, [following, holdLine]);
 
   function ensureListeners() {
     if (listenerStops.current.length) return;
@@ -169,6 +198,7 @@ export function ColorPage({
       region,
       origin: { x: event.clientX, y: event.clientY },
       dragging: brush,
+      swiped: false,
     };
   }
   function move(event: ReactPointerEvent<SVGSVGElement>) {
@@ -189,97 +219,101 @@ export function ColorPage({
       return;
     }
     const current = drawing.current;
-    if (!current || full || sticky) return;
-    if (!current.dragging) {
-      if (Math.hypot(event.clientX - current.origin.x, event.clientY - current.origin.y) < DRAG_THRESHOLD) return;
-      current.dragging = true;
-    }
+    if (!current || sticky) return;
+    if (Math.hypot(event.clientX - current.origin.x, event.clientY - current.origin.y) >= DRAG_THRESHOLD)
+      current.swiped = true;
+    if (full || (!current.dragging && !current.swiped)) return;
+    current.dragging = true;
     extend(current.line, event.nativeEvent, event.currentTarget, current.line.points.length === 1 ? 1 : 3);
     setDraft({ ...current.line });
   }
   return (
     <div className='fg-paint'>
-      <div className='fg-row'>
-        <Button
-          aria-pressed={brush}
-          aria-label={t(strings.brush)}
-          disabled={full}
-          variant={brush ? 'primary' : 'secondary'}
-          {...sayControl(strings.brush)}
-          onClick={() => {
-            setSticky(undefined);
-            setBrush(!brush);
-            void audio.speak(brush ? strings.drawing : strings.brushHelp);
-          }}
-        >
-          <Paintbrush />
-        </Button>
-        {ink.options.map((key) => (
+      <div className='fg-paint-layout'>
+        <div className='fg-tools'>
           <Button
-            key={key}
-            aria-label={t(colors[key])}
-            aria-pressed={color === key}
+            aria-pressed={brush}
+            aria-label={t(strings.brush)}
+            disabled={full}
+            variant={brush ? 'primary' : 'secondary'}
+            {...sayControl(strings.brush)}
             onClick={() => {
               setSticky(undefined);
-              setColor(key);
-              void audio.speak(colors[key]);
+              setBrush(!brush);
+              void audio.speak(brush ? strings.drawing : strings.brushHelp);
             }}
           >
-            <span className='fg-swatch' style={{ background: palette[key], color: paletteInk[key] }}>
-              {color === key && <Check aria-hidden='true' />}
-            </span>
+            <Paintbrush />
           </Button>
-        ))}
-        <Button
-          disabled={!sticky && !history.length && !page.lines.length}
-          aria-label={t(strings.undo)}
-          {...sayControl(strings.undo)}
-          onClick={() => {
-            if (sticky) {
-              setSticky(undefined);
-              return;
-            }
-            const previous = history.at(-1);
-            commit(previous ?? { ...page, lines: page.lines.slice(0, -1) }, true);
-          }}
-        >
-          <Undo2 />
-        </Button>
-        <Button
-          disabled={zoom >= 3}
-          aria-label={t(strings.zoomIn)}
-          {...sayControl(strings.zoomIn)}
-          onClick={() => setZoom(Math.min(3, zoom + 0.5))}
-        >
-          <ZoomIn />
-        </Button>
-        <Button
-          disabled={zoom <= 1}
-          aria-label={t(strings.zoomOut)}
-          {...sayControl(strings.zoomOut)}
-          onClick={() => setZoom(Math.max(1, zoom - 0.5))}
-        >
-          <ZoomOut />
-        </Button>
-      </div>
-      {full && <output>{t(strings.full)}</output>}
-      <div className='fg-sheet'>
-        <svg
-          ref={svgRef}
-          viewBox='0 0 800 500'
-          style={{ width: String(zoom * 100) + '%' }}
-          aria-label={t(strings.paint)}
-          onPointerDown={start}
-          onPointerMove={move}
-          onPointerUp={(event) => finish(event.nativeEvent)}
-          onPointerCancel={(event) => finish(event.nativeEvent)}
-          onLostPointerCapture={(event) => finish(event.nativeEvent)}
-          onPointerLeave={(event) => {
-            if (event.pointerType === 'mouse') finish(event.nativeEvent);
-          }}
-        >
-          <GuideArt topic={topic} page={page} draft={sticky ?? draft} fillRegion={fillRegion} />
-        </svg>
+          {ink.options.map((key) => (
+            <Button
+              key={key}
+              aria-label={t(colors[key])}
+              aria-pressed={color === key}
+              onClick={() => {
+                setSticky(undefined);
+                setColor(key);
+                void audio.speak(colors[key]);
+              }}
+            >
+              <span className='fg-swatch' style={{ background: palette[key], color: paletteInk[key] }}>
+                {color === key && <Check aria-hidden='true' />}
+              </span>
+            </Button>
+          ))}
+          <Button
+            disabled={!sticky && !history.length && !page.lines.length}
+            aria-label={t(strings.undo)}
+            {...sayControl(strings.undo)}
+            onClick={() => {
+              if (sticky) {
+                setSticky(undefined);
+                return;
+              }
+              const previous = history.at(-1);
+              commit(previous ?? { ...page, lines: page.lines.slice(0, -1) }, true);
+            }}
+          >
+            <InterfaceIcon name='undo' />
+          </Button>
+          <Button
+            disabled={zoom >= 3}
+            aria-label={t(strings.zoomIn)}
+            {...sayControl(strings.zoomIn)}
+            onClick={() => setZoom(Math.min(3, zoom + 0.5))}
+          >
+            <ZoomIn />
+          </Button>
+          <Button
+            disabled={zoom <= 1}
+            aria-label={t(strings.zoomOut)}
+            {...sayControl(strings.zoomOut)}
+            onClick={() => setZoom(Math.max(1, zoom - 0.5))}
+          >
+            <ZoomOut />
+          </Button>
+        </div>
+        <div className='fg-sheet-area'>
+          {full && <output className='fg-full'>{t(strings.full)}</output>}
+          <div className='fg-sheet'>
+            <svg
+              ref={svgRef}
+              viewBox={`0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}`}
+              style={{ width: String(zoom * 100) + '%' }}
+              aria-label={t(strings.paint)}
+              onPointerDown={start}
+              onPointerMove={move}
+              onPointerUp={(event) => finish(event.nativeEvent)}
+              onPointerCancel={(event) => finish(event.nativeEvent)}
+              onLostPointerCapture={(event) => finish(event.nativeEvent)}
+              onPointerLeave={(event) => {
+                if (event.pointerType === 'mouse') finish(event.nativeEvent);
+              }}
+            >
+              <GuideArt topic={topic} page={page} draft={sticky ?? draft} fillRegion={fillRegion} />
+            </svg>
+          </div>
+        </div>
       </div>
     </div>
   );

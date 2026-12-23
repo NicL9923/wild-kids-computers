@@ -1,6 +1,24 @@
 import { CONTENT_RULES, contentRulesMatched, type ContentRuleId } from './contentRules.ts';
 import type { StringHandle } from './defineStrings.ts';
 
+/** The one catalog that names the shared controls. */
+const CONTROLS = 'screen-controls';
+
+/** The shared controls' names, and names they once had, so none comes back as a second name. */
+const CONTROL_NAMES = new Set(
+  [
+    'Hear it again',
+    'Say it again',
+    'Listen again',
+    'Sound off',
+    'Sound is off',
+    'Sound is on',
+    'Mute',
+    'Go back',
+    'Back to the meadow',
+  ].map((name) => name.toLowerCase()),
+);
+
 /** One catalog as the registry found it: the module path and the handles it exported. */
 export interface CatalogSource {
   readonly path: string;
@@ -10,7 +28,13 @@ export interface CatalogSource {
 export interface StringProblem {
   /** The string id, or the module path for a problem with a whole catalog. */
   readonly where: string;
-  readonly rule: 'duplicate-namespace' | 'mixed-namespace' | 'empty-catalog' | 'content' | 'stale-allow';
+  readonly rule:
+    | 'duplicate-namespace'
+    | 'mixed-namespace'
+    | 'empty-catalog'
+    | 'control-name'
+    | 'content'
+    | 'stale-allow';
   readonly detail: string;
 }
 
@@ -48,9 +72,15 @@ export function checkCatalogs(catalogs: readonly CatalogSource[]): StringProblem
         detail: `namespace "${namespace}" is already defined in ${owner}`,
       });
     }
-    for (const handle of catalog.handles) problems.push(...checkContent(handle));
+    for (const handle of catalog.handles) problems.push(...checkControlName(handle), ...checkContent(handle));
   }
   return problems;
+}
+
+function checkControlName(handle: StringHandle): StringProblem[] {
+  if (handle.namespace === CONTROLS || !CONTROL_NAMES.has(handle.text.toLowerCase())) return [];
+  const detail = `"${handle.text}" names a shared control. Use src/core/strings/shared/controls.ts.`;
+  return [{ where: handle.id, rule: 'control-name', detail }];
 }
 
 function checkContent(handle: StringHandle): StringProblem[] {

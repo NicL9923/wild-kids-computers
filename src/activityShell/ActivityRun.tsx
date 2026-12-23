@@ -18,6 +18,7 @@ import { usePictures, useProgress, useSessionLength, useTestInfo } from '../app/
 import { useReducedMotion } from '../app/theme/ThemeRoot.tsx';
 import { useAudio } from '../audio/AudioProvider.tsx';
 import type { Band } from '../core/bands.ts';
+import type { TestInfo } from '../core/platform/testInfo.ts';
 import { withDeadline } from '../core/activityKit/deadline.ts';
 import type { ActivityDefinition } from '../core/activityKit/defineActivity.ts';
 import { systemScheduler } from '../core/activityKit/scheduler.ts';
@@ -39,7 +40,10 @@ import {
   type KitState,
   type RestGate,
   type RoundCompleteHandler,
+  type RoundResult,
 } from './kit.ts';
+import { drawRound, questionOf } from '../core/activityKit/roundDraw.ts';
+import { reviewAfter, startReview, wantedKeys, type ReviewQueue } from '../core/activityKit/review.ts';
 import { kitScheduler } from './kitTime.ts';
 import { CLOSING_PATH } from '../app/paths.ts';
 import { AREA_PATH } from './paths.ts';
@@ -50,6 +54,8 @@ import { ACTIVITY_LOAD_DEADLINE_MS, BETWEEN_ROUNDS_MS, FEEDBACK_MARK_MS, IDLE_CH
 import { useScope } from './useScope.ts';
 import { WithActivityState } from './WithActivityState.tsx';
 import { ActivityNotOpened } from './ActivityNotOpened.tsx';
+import { ScreenHeading } from '../components/ui/ScreenHeading.tsx';
+import { strings as controls } from '../core/strings/shared/controls.ts';
 
 type LoadedComponent = ComponentType<{ level: unknown; band: Band; kit: ActivityKit<unknown> }>;
 
@@ -149,9 +155,9 @@ class LoadBoundary extends Component<
   }
 }
 
-/** A fresh session seed when no test pinned one. Activities never see Math.random. */
-function freshSeed(): number {
-  return crypto.getRandomValues(new Uint32Array(1))[0] ?? 0;
+/** The seed a test pinned, else a fresh one. Activities never see Math.random. */
+function sessionSeedFor(testInfo: TestInfo | null, activityId: string): number {
+  return testInfo?.seeds?.[activityId] ?? testInfo?.seed ?? crypto.getRandomValues(new Uint32Array(1))[0] ?? 0;
 }
 
 /** Runs one activity for the active profile: the frame, the instruction, feedback, rounds or steps. */
@@ -207,7 +213,7 @@ function ActivityRunWithState({
   const reducedMotion = useReducedMotion();
   const pictures = usePictures();
   const visit = useScope();
-  const mainInstruction = definition.spoken[0];
+  const mainInstruction = definition.instruction;
   const [instruction, setInstruction] = useState<Instruction>(() => ({
     spoken: [mainInstruction],
     shown: [mainInstruction],
@@ -221,12 +227,28 @@ function ActivityRunWithState({
   // Updated synchronously alongside setInstruction so replay always reads the newest instruction
   // even before React commits the re-render.
   const live = useRef(instruction);
+  // What the instruction says but its line leaves out, such as the letter to find. The caption
+  // leaves it out too, until an answer is right.
+  const unshown = useRef<ReadonlySet<string>>(new Set());
   const updateInstruction = useCallback((next: Instruction) => {
     live.current = next;
+    const shownIds = new Set(next.shown.map((handle) => handle.id));
+    unshown.current = new Set(next.spoken.filter((handle) => !shownIds.has(handle.id)).map((handle) => handle.id));
     setInstruction(next);
   }, []);
 
   const host = useMemo<KitHost>(() => {
+    // A line with a part the instruction hides shows the instruction line's words instead.
+    const captionFor = (handles: readonly SpokenHandle[]): readonly StringHandle[] =>
+      handles.some((handle) => unshown.current.has(handle.id)) ? live.current.shown : handles;
+    const speech: KitHost['audio'] = {
+      speak: (handle) => audio.speak(handle, { caption: captionFor([handle]) }),
+      speakSequence: (handles, options) => audio.speakSequence(handles, { ...options, caption: captionFor(handles) }),
+      speakLabel: (label) => audio.speakLabel(label),
+      cancelSpeech: () => audio.cancelSpeech(),
+      play: (name) => audio.play(name),
+      startContinuous: (name) => audio.startContinuous(name),
+    };
     const showMark = (kind: FeedbackMark['kind'], options: FeedbackOptions) => {
       const { x, y } = spotCenter(options.at, stage.current?.getBoundingClientRect());
       const id = nextMarkId.current;
@@ -236,23 +258,27 @@ function ActivityRunWithState({
       visit.setTimeout(() => setMarks((current) => current.filter((mark) => mark.id !== id)), FEEDBACK_MARK_MS);
     };
     return {
-      audio,
+      audio: speech,
       clock: kitScheduler,
       activityId: definition.id,
       onInstruction(handles, speak, shown) {
         updateInstruction({ spoken: handles, shown });
-        if (speak) void audio.speakSequence(handles);
+        if (speak) void audio.speakSequence(handles, { caption: shown });
       },
       onFeedback(kind, options) {
         if (options.silent !== true) audio.play(kind === 'correct' ? 'chime' : 'nudge');
-        if (options.say !== undefined) void audio.speak(options.say);
+        if (kind === 'correct') unshown.current = new Set();
+        if (options.say !== undefined) void speech.speak(options.say);
         showMark(kind, options);
       },
     };
   }, [audio, definition.id, updateInstruction, visit]);
 
   // All stay the same for the whole visit, so a round's effect never restarts the round.
-  const replay = useCallback(() => void audio.speakSequence(live.current.spoken), [audio]);
+  const replay = useCallback(
+    () => void audio.speakSequence(live.current.spoken, { caption: live.current.shown }),
+    [audio],
+  );
   const speakMainInstruction = useCallback(() => void audio.speakSequence([mainInstruction]), [audio, mainInstruction]);
   const startInstruction = useCallback(() => {
     updateInstruction({ spoken: [mainInstruction], shown: [mainInstruction] });
@@ -340,11 +366,11 @@ function Frame({
   return (
     <div className='wk-activity-screen' data-activity={definition.id}>
       <Screen
-        exit={<ExitControl to={AREA_PATH(definition.area)} label={strings.exitToArea} />}
+        exit={<ExitControl to={AREA_PATH(definition.area)} label={controls.goBack} />}
         instruction={<InstructionControl instruction={player.instruction.shown} onReplay={player.replay} />}
         end={<MuteControl />}
       >
-        <h1 className='wk-visually-hidden'>{t(definition.title)}</h1>
+        <ScreenHeading className='wk-visually-hidden'>{t(definition.title)}</ScreenHeading>
         {/* While resting between rounds the stage takes no input, so a stray click counts for nothing. */}
         <div ref={attachStage} className='wk-activity-stage' inert={resting} data-resting={resting}>
           <Suspense fallback={<p className='wk-visually-hidden'>{t(strings.loading)}</p>}>{children}</Suspense>
@@ -560,15 +586,21 @@ function useLimitOrContinue(): (next: () => void) => void {
   );
 }
 
-type RoundsPhase =
-  | { readonly kind: 'playing'; readonly round: number; readonly difficulty: number }
-  | {
-      readonly kind: 'resting';
-      readonly round: number;
-      readonly difficulty: number;
-      readonly outcome: { readonly mistakes: number; readonly hintsUsed: number };
-    }
-  | { readonly kind: 'finished'; readonly round: number; readonly difficulty: number };
+/** What carries from one round of a visit to the next. */
+interface RoundsAt {
+  readonly round: number;
+  readonly difficulty: number;
+  /** The question of the round just played, which the next one must not repeat. */
+  readonly previous: string | null;
+  readonly review: ReviewQueue;
+}
+
+type RoundsPhase = RoundsAt &
+  (
+    | { readonly kind: 'playing' }
+    | { readonly kind: 'resting'; readonly outcome: RoundResult }
+    | { readonly kind: 'finished' }
+  );
 
 function RoundsRun({
   definition,
@@ -584,7 +616,7 @@ function RoundsRun({
   const continueOrClose = useLimitOrContinue();
   const range = definition.difficulty[band];
   if (range === undefined) throw new Error(`Activity ${definition.id} has no difficulty for ${band}.`);
-  const [sessionSeed] = useState(() => testInfo?.seed ?? freshSeed());
+  const [sessionSeed] = useState(() => sessionSeedFor(testInfo, definition.id));
   const [phase, setPhase] = useState<RoundsPhase>(() => ({
     kind: 'playing',
     round: 0,
@@ -592,36 +624,49 @@ function RoundsRun({
       testInfo?.difficulty === undefined
         ? startingDifficulty(progress.progressOf(definition.id), range)
         : clampDifficulty(testInfo.difficulty, range),
+    previous: null,
+    review: startReview(definition.review === true ? (progress.progressOf(definition.id)?.missed ?? []) : []),
   }));
 
-  const level = useMemo(
-    () => definition.generateLevel(roundSeed(sessionSeed, phase.round), phase.difficulty, band),
-    [definition, sessionSeed, phase.round, phase.difficulty, band],
+  const { level, key, unreached } = useMemo(
+    () =>
+      drawRound({
+        sessionSeed,
+        round: phase.round,
+        generate: (seed) => definition.generateLevel(seed, phase.difficulty, band),
+        keyOf: (each) => questionOf(definition, each),
+        previous: phase.previous,
+        wanted: wantedKeys(phase.review, phase.round, phase.difficulty),
+      }),
+    [definition, sessionSeed, phase.round, phase.difficulty, phase.previous, phase.review, band],
   );
 
   // Stable, so the round's kit is made once. The effect below does the work.
-  const onRoundComplete = useCallback((outcome: { mistakes: number; hintsUsed: number }) => {
-    setPhase((current) =>
-      current.kind === 'playing'
-        ? { kind: 'resting', round: current.round, difficulty: current.difficulty, outcome }
-        : current,
-    );
+  const onRoundComplete = useCallback((outcome: RoundResult) => {
+    setPhase((current) => (current.kind === 'playing' ? { ...current, kind: 'resting', outcome } : current));
   }, []);
 
-  const onRoundEnded = useEffectEvent((outcome: { readonly mistakes: number; readonly hintsUsed: number }) => {
+  const onRoundEnded = useEffectEvent((outcome: RoundResult) => {
     if (phase.kind !== 'resting') return;
     const played = phase.difficulty;
     const history = progress.progressOf(definition.id)?.recentRounds ?? [];
     const next = nextDifficulty(played, [...history, { ...outcome, level: played }], range);
-    progress.recordRound(definition.id, { ...outcome, level: played }, next);
+    const reviewed =
+      definition.review === true
+        ? reviewAfter(phase.review, progress.progressOf(definition.id)?.missed ?? [], {
+            key,
+            round: phase.round,
+            clean: outcome.mistakes === 0 && outcome.hintsUsed === 0,
+            difficulty: played,
+            unreached,
+          })
+        : null;
+    progress.recordRound(definition.id, { ...outcome, level: played }, next, reviewed?.missed);
     const roundsDone = phase.round + 1;
+    const after = { round: roundsDone, difficulty: next, previous: key, review: reviewed?.queue ?? phase.review };
     player.afterRest(() => {
       continueOrClose(() => {
-        if (roundsDone % definition.roundsPerSession === 0) {
-          setPhase({ kind: 'finished', round: roundsDone, difficulty: next });
-        } else {
-          setPhase({ kind: 'playing', round: roundsDone, difficulty: next });
-        }
+        setPhase({ ...after, kind: roundsDone % definition.roundsPerSession === 0 ? 'finished' : 'playing' });
       });
     });
   });
@@ -632,8 +677,7 @@ function RoundsRun({
   }, [ended]);
 
   if (phase.kind === 'finished') {
-    const playAgain = () =>
-      continueOrClose(() => setPhase({ kind: 'playing', round: phase.round, difficulty: phase.difficulty }));
+    const playAgain = () => continueOrClose(() => setPhase({ ...phase, kind: 'playing' }));
     return <FinishScreen area={definition.area} onPlayAgain={playAgain} />;
   }
   return (
@@ -669,7 +713,7 @@ function SequenceRun({
   const continueOrClose = useLimitOrContinue();
   const lastStep = definition.steps.length - 1;
   const furthest = Math.min(progressOf(definition.id)?.furthestStep ?? 0, lastStep);
-  const [sessionSeed] = useState(() => testInfo?.seed ?? freshSeed());
+  const [sessionSeed] = useState(() => sessionSeedFor(testInfo, definition.id));
   // A child who has only reached the first step goes straight in. Otherwise they pick.
   const [phase, setPhase] = useState<SequencePhase>(() =>
     furthest === 0 ? { kind: 'playing', step: 0, visit: 0 } : { kind: 'picking' },
@@ -744,7 +788,7 @@ function FreeRun({
   player: Player;
 }) {
   const testInfo = useTestInfo();
-  const [sessionSeed] = useState(() => testInfo?.seed ?? freshSeed());
+  const [sessionSeed] = useState(() => sessionSeedFor(testInfo, definition.id));
   const level = useMemo(() => definition.generateLevel(sessionSeed, band), [definition, sessionSeed, band]);
   const onRoundComplete = useCallback(() => {
     throw new Error(`Activity ${definition.id} is free play, which has no rounds to complete.`);

@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BANDS, DEFAULT_BAND } from '../core/bands.ts';
 
@@ -12,7 +13,7 @@ function targetMinFor(selector: string): number | undefined {
     const selectors = selectorList.split(',').map((part) => part.trim());
     if (!selectors.includes(selector)) continue;
     // A band may scale its value with --wk-zoom; the px number is the base.
-    const match = /--wk-target-min:\s*(?:calc\()?(\d+)px/.exec(body);
+    const match = /--wk-target-min:\s*(?:max\()?(?:calc\()?(\d+)px/.exec(body);
     if (match?.[1] !== undefined) return Number(match[1]);
   }
   return undefined;
@@ -29,6 +30,26 @@ describe('band target sizes', () => {
     const sizes = BANDS.map((band) => targetMinFor(`[data-band='${band}']`) ?? 0);
     const sortedLargestFirst = sizes.toSorted((a, b) => b - a);
     expect(sizes).toEqual(sortedLargestFirst);
+  });
+
+  it('lets a shrunk phone or tablet page raise every band to the touch floor', () => {
+    expect(tokensCss.match(/--wk-target-min: max\([^;]*var\(--wk-target-floor, 0px\)\);/g)).toHaveLength(BANDS.length);
+  });
+
+  it('makes a large target twice the band size, which a phone floor does not double', () => {
+    const large = [...tokensCss.matchAll(/--wk-band-target-large: calc\((\d+)px/g)].map((match) => Number(match[1]));
+    expect(large).toEqual(BANDS.map((band) => (targetMinFor(`[data-band='${band}']`) ?? 0) * 2));
+    expect(tokensCss).toContain('--wk-target-large: max(var(--wk-band-target-large), var(--wk-target-min));');
+  });
+
+  it('has a sheet give up space for targets on a phone only, since a tablet sets the floor too', () => {
+    const styles = path.join(import.meta.dirname, '..');
+    const floor = String.raw`var\(--wk-target-floor(?:, 0px)?\)`;
+    const givesUp = new RegExp(String.raw`[-*]\s*${floor}|${floor}\s*\*`);
+    const sheets = globSync('**/*.css', { cwd: styles });
+    expect(sheets.length).toBeGreaterThan(10);
+    expect(sheets.filter((sheet) => givesUp.test(readFileSync(path.join(styles, sheet), 'utf8')))).toEqual([]);
+    expect(tokensCss).toMatch(/\[data-device='phone'\] \{\s*--wk-phone-floor: var\(--wk-target-floor, 0px\);/);
   });
 
   it('uses the default band size before any band is set', () => {

@@ -5,8 +5,10 @@ import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { CONTENT_SECURITY_POLICY_META } from './electron/main/contentSecurityPolicy.ts';
+import { hoverNeedsPointer } from './tools/hoverNeedsPointer.ts';
 import { buildNotices, NOTICES_FILE_NAME } from './tools/notices.ts';
 import { timezoneForMode } from './tools/test/timezones.ts';
+import { voiceClips } from './tools/voiceClipsPlugin.ts';
 
 /** Puts the content security policy into the production index.html, for the browser build. */
 function contentSecurityPolicyMeta(): Plugin {
@@ -71,25 +73,27 @@ function thirdPartyNoticesInDev(): Plugin {
   };
 }
 
+/** The day of this build, for the parent corner. A reproducible build sets SOURCE_DATE_EPOCH. */
+function buildDate(): string {
+  const epoch = process.env['SOURCE_DATE_EPOCH'];
+  const built = epoch === undefined ? new Date() : new Date(Number(epoch) * 1000);
+  return built.toISOString().slice(0, 10);
+}
+
 export default defineConfig(({ mode }) => {
   // Workers inherit TZ from this process, so set it before Vitest starts them.
   if (process.env.VITEST !== undefined) process.env.TZ = timezoneForMode(mode);
 
-  const touch = mode === 'touch';
-  const touchEntry: Plugin = {
-    name: 'field-guide-touch',
-    transformIndexHtml: {
-      order: 'pre',
-      handler: (html) => html.replace('/src/main.tsx', '/src/touch/main.tsx'),
-    },
-  };
+  // The iPhone and iPad app bundles the same renderer; only its folder differs.
+  const outDir = mode === 'touch' ? 'dist/touch' : 'dist/renderer';
   return {
     // Relative asset URLs, so one build runs under app://bundle/ and as a static site.
     base: './',
+    define: { WK_BUILD_DATE: JSON.stringify(buildDate()) },
     plugins: [
-      touch && touchEntry,
       react(),
       tailwindcss(),
+      voiceClips(),
       contentSecurityPolicyMeta(),
       thirdPartyNotices(),
       thirdPartyNoticesInDev(),
@@ -97,8 +101,9 @@ export default defineConfig(({ mode }) => {
     // The paint studio's effect worker imports the paint registry, whose font tables load lazily,
     // so the worker is a module that can split chunks.
     worker: { format: 'es' },
+    css: mode === 'touch' ? { postcss: { plugins: [hoverNeedsPointer()] } } : {},
     build: {
-      outDir: touch ? 'dist/touch' : 'dist/renderer',
+      outDir,
       emptyOutDir: true,
       sourcemap: false,
     },
@@ -117,7 +122,9 @@ export default defineConfig(({ mode }) => {
       include: ['src/**/*.test.{ts,tsx}', 'electron/**/*.test.ts', 'tools/**/*.test.ts'],
       // Stryker instruments every mutant and records coverage per test, which makes heavy level
       // tests several times slower. The mutation run sets WKC_MUTATION so they are not cut off.
-      testTimeout: process.env['WKC_MUTATION'] === '1' ? 60_000 : 5_000,
+      // Otherwise 15 seconds: the first test of a shell file loads the whole app, which takes over
+      // 5 on a machine that is busy with other work.
+      testTimeout: process.env['WKC_MUTATION'] === '1' ? 60_000 : 15_000,
       setupFiles: ['tools/test/pinTimezone.ts'],
       restoreMocks: true,
       unstubEnvs: true,

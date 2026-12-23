@@ -146,7 +146,7 @@ forEachBand(activity.bands, (band) => {
     await expect.poll(() => spokenIds(page)).toContain(feedback.youDidIt.id);
   });
 
-  test('fixes two or three problems in a row in the busiest round, at both review sizes', async () => {
+  test('fixes two or three problems in a row in the busiest round, at every review size', async () => {
     const { max } = rangeOf(activity, band);
     for (const size of REVIEW_SIZES) {
       launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: max, size });

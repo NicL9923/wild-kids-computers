@@ -23,6 +23,8 @@
     "typescript/no-floating-promises": "error",
     "typescript/no-misused-promises": "error",
     "typescript/await-thenable": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+    "consistent-return": "off",
     "typescript/consistent-type-imports": "error",
     "react/rules-of-hooks": "error",
     "react/exhaustive-deps": "error",
@@ -259,6 +261,10 @@
           {
             "name": "requestAnimationFrame",
             "message": "Use kit.scope.requestFrame so leaving the activity cancels it."
+          },
+          {
+            "name": "Audio",
+            "message": "Use kit.play or kit.speak, so mute applies and leaving the activity stops the sound."
           }
         ],
         "no-restricted-properties": [
@@ -297,6 +303,21 @@
             "object": "globalThis",
             "property": "requestAnimationFrame",
             "message": "Use kit.scope.requestFrame."
+          },
+          {
+            "object": "self",
+            "property": "setTimeout",
+            "message": "Use kit.scope.setTimeout."
+          },
+          {
+            "object": "self",
+            "property": "setInterval",
+            "message": "Use kit.scope.setInterval."
+          },
+          {
+            "object": "self",
+            "property": "requestAnimationFrame",
+            "message": "Use kit.scope.requestFrame."
           }
         ]
       }
@@ -304,7 +325,8 @@
     {
       "files": ["src/**"],
       "rules": {
-        "wkc/no-native-drag": "error"
+        "wkc/no-native-drag": "error",
+        "wkc/renderer-boundary": "error"
       }
     },
     {

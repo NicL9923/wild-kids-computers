@@ -6,7 +6,14 @@ import { generateLevel, type SwitchLevel } from '../../src/features/toy-desktop/
 import { FIND } from '../../src/features/toy-desktop/lessons/switch-windows/steps.ts';
 import { strings } from '../../src/features/toy-desktop/lessons/switch-windows/strings.ts';
 import { expectAccessible } from '../support/accessibility.ts';
-import { expectInstructionSpoken, forEachBand, openActivity, REVIEW_SIZES, spokenIds } from '../support/activity.ts';
+import {
+  expectInstructionSpoken,
+  forEachBand,
+  openActivity,
+  REVIEW_SIZES,
+  secondLevel,
+  spokenIds,
+} from '../support/activity.ts';
 import { tabTo } from '../support/keyboard.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
 import { rangeOf } from '../support/reading.ts';
@@ -45,7 +52,7 @@ forEachBand(activity.bands, (band) => {
     await expect.poll(() => spokenIds(page)).toContain(feedback.youDidIt.id);
     await saveReviewScreenshot(page, band, `${activity.id}-done`);
 
-    const next = generateLevel(roundSeed(SEED, 1), min, band);
+    const next = secondLevel(activity, SEED, min, band);
     await expect(page.locator('[data-lesson-step="0"] [data-task-window]')).toHaveCount(next.apps.length);
   });
 
@@ -90,7 +97,7 @@ forEachBand(activity.bands, (band) => {
     await expect(windowById(page, windowId)).toHaveAttribute('data-maximized', 'true');
   });
 
-  test('fits the busiest round of the band at both review sizes', async () => {
+  test('fits the busiest round of the band at every review size', async () => {
     const { max } = rangeOf(activity, band);
     const level = generateLevel(roundSeed(SEED, 0), max, band);
     for (const size of REVIEW_SIZES) {

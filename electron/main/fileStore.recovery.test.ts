@@ -85,6 +85,8 @@ async function atEveryStep(
   prepare: () => Promise<void>,
   operation: (pictures: ReturnType<typeof store>['pictures']) => Promise<unknown>,
   check: () => Promise<void>,
+  /** The operation goes on after some errors, as when keeping a replaced version fails. */
+  bestEffort = false,
 ): Promise<number> {
   for (let at = 1; ; at += 1) {
     await rm(root, { recursive: true, force: true });
@@ -114,8 +116,8 @@ async function atEveryStep(
     settled = true;
     const stopped = fault.steps >= at;
     fault.at = 0;
-    const stoppedOutcome = mode === 'crash' ? 'stalled' : 'failed';
-    expect(outcome).toBe(stopped ? stoppedOutcome : 'done');
+    const stoppedOutcomes = mode === 'crash' ? ['stalled'] : bestEffort ? ['failed', 'done'] : ['failed'];
+    expect(stopped ? stoppedOutcomes : ['done']).toContain(outcome);
     if (!stopped) return at - 1;
     await check();
   }
@@ -170,6 +172,65 @@ describe.each(['error', 'crash'] as const)('a picture save stopped by a %s at an
     );
   });
 
+  it('keeps a purged picture whole, in the trash or in recently deleted', async () => {
+    await atEveryStep(
+      mode,
+      async () => {
+        const { pictures } = store();
+        await pictures.save('p1', pair(6));
+        await pictures.trash('p1', 'pic-a');
+      },
+      (pictures) => pictures.purge('p1', 'pic-a'),
+      async () => {
+        const { pictures } = store();
+        const items = [...(await shown('trash', pictures)), ...(await shown('deleted', pictures))];
+        expect(items).toEqual([{ id: 'pic-a', picture: 6, thumbnail: 6 }]);
+      },
+    );
+  });
+
+  it('keeps a restored deleted picture whole, and one of the two places has it', async () => {
+    await atEveryStep(
+      mode,
+      async () => {
+        const { pictures } = store();
+        await pictures.save('p1', pair(7));
+        await pictures.trash('p1', 'pic-a');
+        await pictures.purge('p1', 'pic-a');
+      },
+      (pictures) => pictures.restore('p1', 'pic-a'),
+      async () => {
+        const { pictures } = store();
+        const items = [...(await shown('deleted', pictures)), ...(await shown('gallery', pictures))];
+        expect(items).toEqual([{ id: 'pic-a', picture: 7, thumbnail: 7 }]);
+      },
+    );
+  });
+
+  it('never loses the opened picture while a save keeps it and writes the new one', async () => {
+    await atEveryStep(
+      mode,
+      async () => {
+        await store().pictures.save('p1', pair(8));
+      },
+      async (pictures) => {
+        await pictures.read('p1', 'pic-a', 'picture');
+        await pictures.save('p1', { id: 'pic-a', ...pair(9) });
+      },
+      async () => {
+        const { pictures } = store();
+        const current = await shown('gallery', pictures);
+        const kept = await shown('deleted', pictures);
+        const markers = [...current, ...kept].map((item) => item.picture);
+        // Keeping the old version is best effort, so an error there may leave only the new one.
+        const gaveUpOnKeeping = mode === 'error' && current[0]?.picture === 9;
+        expect(markers.includes(8) || gaveUpOnKeeping).toBe(true);
+        for (const item of [...current, ...kept]) expect(item.thumbnail).toBe(item.picture);
+      },
+      true,
+    );
+  });
+
   it.each([
     ['trash', 'gallery', 'trash'],
     ['restore', 'trash', 'gallery'],
@@ -204,8 +265,9 @@ describe.each(['error', 'crash'] as const)('a picture save stopped by a %s at an
                 .map((item) => [item.id, item.picture, item.thumbnail]),
             }))
           : await pictures.purge('p1', 'pic-a').then(async () => ({
-              gallery: await readdir(galleryDir),
+              gallery: (await readdir(galleryDir)).toSorted(),
               trash: await readdir(trashDir),
+              deleted: (await readdir(path.join(galleryDir, 'deleted'))).toSorted(),
             }));
         expect(followUp).toEqual(
           inGallery
@@ -216,7 +278,11 @@ describe.each(['error', 'crash'] as const)('a picture save stopped by a %s at an
                   ['pic-b', 5, 5],
                 ],
               }
-            : { gallery: ['trash'], trash: [] },
+            : {
+                gallery: ['deleted', 'trash'],
+                trash: [],
+                deleted: ['pic-a.deleted', 'pic-a.png', 'pic-a.thumb.png'],
+              },
         );
       },
     );

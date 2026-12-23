@@ -23,6 +23,7 @@ import {
 } from '../support/activity.ts';
 import { readAudioLog } from '../support/audioLog.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
+import { strings as controls } from '../../src/core/strings/shared/controls.ts';
 
 const SEED = 20_261_114;
 const START = 3;
@@ -148,7 +149,7 @@ forEachBand(activity.bands, (band) => {
     expect(sounds).not.toContain('nudge');
   });
 
-  test('keeps pods large and away from the exit at both review sizes', async () => {
+  test('keeps pods large and away from the exit at every review size', async () => {
     const level = generateLevel(roundSeed(SEED, 0), 6, band);
     for (const size of REVIEW_SIZES) {
       launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: 6, size });
@@ -176,7 +177,7 @@ forEachBand(activity.bands, (band) => {
     await page.locator('[data-control="exit"]').click();
     const tile = page.locator(`[data-activity-tile="${activity.id}"]`);
     await expect(tile).toBeVisible();
-    await expect(page.getByRole('button', { name: shellStrings.exitToMeadow.text })).toBeVisible();
+    await expect(page.getByRole('button', { name: controls.backToMeadow.text })).toBeVisible();
     await expectAccessible(page);
     await saveBandScreenshot(page, band, `area-${activity.area}`);
     await tile.click();

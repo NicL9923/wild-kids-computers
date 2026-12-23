@@ -15,6 +15,6 @@ export default defineActivity<DialsLevel>({
   difficulty: { 'band-6-8': { min: 1, max: MAX_DIAL_DIFFICULTY } },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [strings.instruction, strings.lookForFlag],
+  instruction: strings.instruction,
   load: () => import('./SlidersAndDialsActivity.tsx'),
 });

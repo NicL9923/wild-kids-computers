@@ -1,20 +1,36 @@
 import {
   BridgeError,
   comparePictureSummaries,
+  type CopyResult,
   type OsFamily,
   type PictureFile,
   type PictureSummary,
   type PlatformBridge,
   type WindowState,
 } from '../core/platform/bridge.ts';
-import { isPicturePlace, profileDocumentPrefix, setAsideFileName, type PicturePlace } from '../core/platform/names.ts';
+import {
+  documentIds,
+  isPicturePlace,
+  lastGoodFileName,
+  newerFileToTakeBack,
+  numberedFileName,
+  profileDocumentPrefix,
+  setAsideFileName,
+  type PicturePlace,
+  type DocumentName,
+  type SetAsideTag,
+} from '../core/platform/names.ts';
+import { expiredDeletions, keepsReplacedVersion, MAX_RECENTLY_DELETED_BYTES } from '../core/platform/retention.ts';
 import {
   assertStoredDocumentText,
   assertStoredPng,
+  requireBackupBytes,
   requireBoolean,
   requireCopyId,
   requireDocumentName,
   requireDocumentText,
+  requireDocumentVersion,
+  requireExportedPictures,
   requireExportFileStem,
   requireInputPng,
   requirePictureFile,
@@ -22,6 +38,12 @@ import {
   requireSafeId,
   requireSavePictureInput,
 } from '../core/platform/validation.ts';
+import { testInfoSchema, type TestInfo } from '../core/platform/testInfo.ts';
+import { deviceTraits } from './deviceTraits.ts';
+import { MAX_BACKUP_BYTES } from '../core/platform/limits.ts';
+import { createSupportLog, recordFailures, systemLabel } from '../core/platform/supportLog.ts';
+import { datedFileStem } from '../core/storage/backup.ts';
+import { writeZip } from '../core/storage/zip.ts';
 
 const DATABASE_NAME = 'wild-kids-computers';
 const DATABASE_VERSION = 2;
@@ -31,6 +53,7 @@ const LEGACY_PICTURES = 'pictures';
 const PICTURE_META = 'pictureMeta';
 const PICTURE_BLOBS = 'pictureBlobs';
 const BY_PROFILE = 'byProfile';
+const SUPPORT_LOG_KEY = 'wkc-support-log';
 
 interface DocumentRecord {
   text: string;
@@ -64,6 +87,9 @@ interface PictureMetaRecord {
   id: string;
   place: PicturePlace;
   updatedAt: number;
+  /** Set while recently deleted, with the picture and thumbnail bytes it holds. */
+  deletedAt?: number;
+  size?: number;
 }
 
 interface PictureBlobRecord {
@@ -80,6 +106,10 @@ export interface BrowserBridgeOptions {
   appVersion: string;
   now?: () => number;
   newId?: () => string;
+  /** The recently deleted size cap per profile. Tests lower it. */
+  maxDeletedBytes?: number;
+  /** What a native host does instead of a browser download, chooser, or print dialog. */
+  native?: Pick<PlatformBridge, 'output' | 'backup'>;
 }
 
 function idbError(error: DOMException | null | undefined, fallback: string): BridgeError {
@@ -202,10 +232,21 @@ function osFamilyFromPlatform(platform: string): OsFamily {
   return 'linux';
 }
 
+/** The system version an iPhone, iPad, or Android browser reports. Others report none worth keeping. */
+function systemVersion(userAgent: string | undefined): string {
+  return /(?:OS|Android) (\d+(?:[._]\d+)*)/.exec(userAgent ?? '')?.[1] ?? '';
+}
+
 function toSummary(record: PictureMetaRecord): PictureSummary {
   const summary: PictureSummary = { id: record.id, updatedAt: record.updatedAt };
   if (record.deletionId !== undefined) summary.deletionId = record.deletionId;
+  if (record.deletedAt !== undefined) summary.deletedAt = record.deletedAt;
   return summary;
+}
+
+/** A trashed or recently deleted picture: saving under its id would undo the delete. */
+function isDeleted(record: PictureMetaRecord | undefined): boolean {
+  return record?.place === 'trash' || record?.place === 'deleted';
 }
 
 function generateId(crypto: Crypto): string {
@@ -227,6 +268,50 @@ function errorMessage(error: unknown, fallback: string): string {
 }
 
 /**
+ * Copies `text` through the page's own copy event. It listens first, on the window, and stops the
+ * event there, so the app's toy clipboard guard does not empty it.
+ */
+function copyByEvent(page: Window, text: string): CopyResult {
+  let copied = false;
+  const write = (event: ClipboardEvent) => {
+    if (event.clipboardData === null) return;
+    event.stopImmediatePropagation();
+    event.preventDefault();
+    event.clipboardData.setData('text/plain', text);
+    copied = true;
+  };
+  page.addEventListener('copy', write, true);
+  try {
+    page.document.execCommand('copy');
+  } finally {
+    page.removeEventListener('copy', write, true);
+  }
+  return copied ? 'copied' : 'failed';
+}
+
+/**
+ * The browser build's counterpart of WKC_TEST_INFO: `?wkc-test&wkc-seed=7` pins the round seed,
+ * so an end-to-end test sees the same question every run. `&wkc-seeds=make-ten:9,mazes:4` pins one
+ * activity's seed ahead of it.
+ */
+function queryTestInfo(search: string): { test?: TestInfo } {
+  const query = new URLSearchParams(search);
+  if (!query.has('wkc-test') || !query.has('wkc-seed')) return {};
+  const each = query
+    .get('wkc-seeds')
+    ?.split(',')
+    .map((pair) => {
+      const [id, seed] = pair.split(':');
+      return [id, Number(seed)];
+    });
+  const parsed = testInfoSchema.safeParse({
+    seed: Number(query.get('wkc-seed')),
+    ...(each === undefined ? {} : { seeds: Object.fromEntries(each) }),
+  });
+  return parsed.success ? { test: parsed.data } : {};
+}
+
+/**
  * The PlatformBridge over IndexedDB, for the static browser build. It enforces the same names,
  * caps, and signatures as the Electron build, so the contract suite passes against both.
  */
@@ -237,6 +322,22 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
   let database: Promise<IDBDatabase> | undefined;
   let persistenceRequested = false;
   let kioskLock = false;
+  const maxDeletedBytes = options.maxDeletedBytes ?? MAX_RECENTLY_DELETED_BYTES;
+  /** Gallery pictures read in full since their last save, as `<profile>/<id>`. */
+  const opened = new Set<string>();
+  const log = createSupportLog({
+    store: {
+      read: () => page.localStorage.getItem(SUPPORT_LOG_KEY) ?? '',
+      write: (text) => page.localStorage.setItem(SUPPORT_LOG_KEY, text),
+    },
+    appVersion: options.appVersion,
+    system: systemLabel(osFamilyFromPlatform(page.navigator.platform), systemVersion(page.navigator.userAgent)),
+    now,
+  });
+  log.record({ event: 'started' });
+  // Only that something failed. An error's message could quote what a child typed.
+  page.addEventListener('error', () => log.record({ event: 'page-error' }));
+  page.addEventListener('unhandledrejection', () => log.record({ event: 'page-error' }));
 
   function clearDatabase(expected?: Promise<IDBDatabase>): void {
     if (expected === undefined || database === expected) database = undefined;
@@ -270,6 +371,59 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
     throw new BridgeError('io', 'IndexedDB transaction could not start.');
   }
 
+  /** Destroys what is past the age limit or the size cap, and returns what stays. */
+  async function pruneDeleted(pid: string): Promise<PictureSummary[]> {
+    const tx = await transaction([PICTURE_META, PICTURE_BLOBS], 'readwrite');
+    const metaStore = tx.objectStore(PICTURE_META);
+    const records = await request<PictureMetaRecord[]>(metaStore.index(BY_PROFILE).getAll(pid));
+    const deleted = records.filter((record) => record.place === 'deleted');
+    const time = now();
+    const expired = new Set(
+      expiredDeletions(
+        deleted.map((record) => ({ id: record.id, deletedAt: record.deletedAt ?? time, bytes: record.size ?? 0 })),
+        time,
+        maxDeletedBytes,
+      ),
+    );
+    const blobs = tx.objectStore(PICTURE_BLOBS);
+    for (const id of expired) {
+      metaStore.delete([pid, id]);
+      blobs.delete([pid, id, 'picture']);
+      blobs.delete([pid, id, 'thumbnail']);
+    }
+    await done(tx);
+    return deleted.filter((record) => !expired.has(record.id)).map(toSummary);
+  }
+
+  /**
+   * Before a save overwrites a gallery picture, copies the version worth keeping to recently
+   * deleted. It commits on its own, so a full quota here never stops the new save.
+   */
+  async function keepReplacedVersion(pid: string, picId: string, png: Uint8Array): Promise<void> {
+    const tx = await transaction([PICTURE_META, PICTURE_BLOBS], 'readwrite');
+    const metaStore = tx.objectStore(PICTURE_META);
+    const blobs = tx.objectStore(PICTURE_BLOBS);
+    const current = await request<PictureMetaRecord | undefined>(metaStore.get([pid, picId]));
+    if (current?.place !== 'gallery') return;
+    const before = await request<PictureBlobRecord | undefined>(blobs.get([pid, picId, 'picture']));
+    const wasOpened = opened.has(`${pid}/${picId}`);
+    if (before === undefined || !keepsReplacedVersion({ opened: wasOpened, before: before.bytes, after: png })) return;
+    const thumbnail = await request<PictureBlobRecord | undefined>(blobs.get([pid, picId, 'thumbnail']));
+    const id = newId();
+    metaStore.put({
+      profileId: pid,
+      id,
+      place: 'deleted',
+      updatedAt: current.updatedAt,
+      deletedAt: now(),
+      size: before.bytes.length + (thumbnail?.bytes.length ?? 0),
+    } satisfies PictureMetaRecord);
+    blobs.put({ ...before, id } satisfies PictureBlobRecord);
+    if (thumbnail !== undefined) blobs.put({ ...thumbnail, id } satisfies PictureBlobRecord);
+    await done(tx);
+    await pruneDeleted(pid);
+  }
+
   function windowState(): WindowState {
     return { fullscreen: page.document.fullscreenElement !== null, kioskLock };
   }
@@ -284,48 +438,121 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
     }
   }
 
-  return {
+  /** Moves a record to a set-aside key beside it that is not taken yet. */
+  async function moveAside(store: IDBObjectStore, key: string, tag: SetAsideTag): Promise<boolean> {
+    const record = await request<DocumentRecord | undefined>(store.get(key));
+    if (record === undefined) return false;
+    const stamp = now();
+    let attempt = 0;
+    while ((await request(store.count(setAsideFileName(key, stamp, attempt, tag)))) > 0) attempt += 1;
+    store.put(record, setAsideFileName(key, stamp, attempt, tag));
+    store.delete(key);
+    return true;
+  }
+
+  /** Puts back a set-aside newer record this version can now read, keeping what it replaces. */
+  async function takeBackNewer(key: string, upTo: number): Promise<void> {
+    const prefix = `${key}.newer-v`;
+    const look = await transaction([DOCUMENTS], 'readonly');
+    const beside = await request(look.objectStore(DOCUMENTS).getAllKeys(IDBKeyRange.bound(prefix, `${prefix}\uFFFF`)));
+    const newer = newerFileToTakeBack(
+      key,
+      beside.filter((other) => typeof other === 'string'),
+      upTo,
+    );
+    if (newer === null) return;
+    const tx = await transaction([DOCUMENTS], 'readwrite');
+    const store = tx.objectStore(DOCUMENTS);
+    const record = await request<DocumentRecord | undefined>(store.get(newer));
+    if (record === undefined) return;
+    await moveAside(store, key, 'replaced');
+    store.put(record, key);
+    store.delete(newer);
+    await done(tx);
+  }
+
+  async function readRecord(key: string, label: DocumentName): Promise<string | null> {
+    const tx = await transaction([DOCUMENTS], 'readonly');
+    const record = await request<DocumentRecord | undefined>(tx.objectStore(DOCUMENTS).get(key));
+    if (record === undefined) return null;
+    return assertStoredDocumentText(label, record.text);
+  }
+
+  /** The download has started by the time the click returns. A browser cannot report cancel. */
+  function download(bytes: Uint8Array, type: string, name: string): void {
+    const url = URL.createObjectURL(new Blob([bytes.slice()], { type }));
+    const link = page.document.createElement('a');
+    link.href = url;
+    link.download = name;
+    page.document.body.append(link);
+    link.click();
+    link.remove();
+    page.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }
+
+  const bridge: PlatformBridge = {
     info: async () => ({
+      ...deviceTraits(page, 'browser'),
       os: osFamilyFromPlatform(page.navigator.platform),
       appVersion: options.appVersion,
       isElectron: false,
+      ...queryTestInfo(page.location.search),
     }),
 
     documents: {
-      async read(name) {
+      async read(name, upTo) {
         const key = requireDocumentName(name);
-        const tx = await transaction([DOCUMENTS], 'readonly');
-        const record = await request<DocumentRecord | undefined>(tx.objectStore(DOCUMENTS).get(key));
-        if (record === undefined) return null;
-        return assertStoredDocumentText(key, record.text);
+        const version = requireDocumentVersion(upTo);
+        if (version !== undefined) await takeBackNewer(key, version);
+        return readRecord(key, key);
+      },
+
+      async readBackup(name) {
+        const key = requireDocumentName(name);
+        return readRecord(lastGoodFileName(key), key);
       },
 
       async write(name, text) {
         const key = requireDocumentName(name);
         const checked = requireDocumentText(key, text);
         const tx = await transaction([DOCUMENTS], 'readwrite');
-        tx.objectStore(DOCUMENTS).put({ text: checked } satisfies DocumentRecord, key);
+        const store = tx.objectStore(DOCUMENTS);
+        store.put({ text: checked } satisfies DocumentRecord, key);
+        store.put({ text: checked } satisfies DocumentRecord, lastGoodFileName(key));
         await done(tx);
       },
 
-      async setAside(name) {
+      async setAside(name, newerVersion) {
         const key = requireDocumentName(name);
+        const version = requireDocumentVersion(newerVersion);
         const tx = await transaction([DOCUMENTS], 'readwrite');
-        const store = tx.objectStore(DOCUMENTS);
-        const record = await request<DocumentRecord | undefined>(store.get(key));
-        if (record === undefined) return false;
-        const stamp = now();
-        let attempt = 0;
-        while ((await request(store.count(setAsideFileName(key, stamp, attempt)))) > 0) attempt += 1;
-        store.put(record, setAsideFileName(key, stamp, attempt));
-        store.delete(key);
-        await done(tx);
-        return true;
+        const moved = await moveAside(
+          tx.objectStore(DOCUMENTS),
+          key,
+          version === undefined ? 'corrupt' : `newer-v${version}`,
+        );
+        if (moved) {
+          await done(tx);
+          log.record({ event: 'data-set-aside', document: key, newerVersion: version });
+        }
+        return moved;
+      },
+
+      async activities(profileId) {
+        const prefix = `${profileDocumentPrefix(requireSafeId(profileId, 'profileId'))}activity/`;
+        const tx = await transaction([DOCUMENTS], 'readonly');
+        const keys = await request(tx.objectStore(DOCUMENTS).getAllKeys(IDBKeyRange.bound(prefix, `${prefix}\uFFFF`)));
+        // Set-aside records share the prefix. documentIds leaves their names out.
+        const names = keys.flatMap((key) => (typeof key === 'string' ? [key.slice(prefix.length)] : []));
+        return documentIds(names, '');
       },
 
       async removeProfile(profileId) {
         const id = requireSafeId(profileId, 'profileId');
         const prefix = profileDocumentPrefix(id);
+        for (const key of opened) {
+          if (key.startsWith(`${id}/`)) opened.delete(key);
+        }
         const tx = await transaction([DOCUMENTS, PICTURE_META, PICTURE_BLOBS], 'readwrite');
         tx.objectStore(DOCUMENTS).delete(IDBKeyRange.bound(prefix, `${prefix}\uFFFF`));
         const meta = tx.objectStore(PICTURE_META);
@@ -343,17 +570,26 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
         const pid = requireSafeId(profileId, 'profileId');
         const checked = requireSavePictureInput(input);
         const pictureId = requireSafeId(checked.id ?? newId(), 'id');
+        if (checked.id !== undefined) {
+          try {
+            await keepReplacedVersion(pid, pictureId, checked.png);
+          } catch (error) {
+            // Keeping the old version is extra. The new painting must still be saved.
+            console.error('Could not keep the replaced picture.', errorMessage(error, 'Unknown error.'));
+          }
+        }
         // Check and write in one readwrite transaction so a concurrent trash cannot race with save.
         const tx = await transaction([PICTURE_META, PICTURE_BLOBS], 'readwrite');
         const metaStore = tx.objectStore(PICTURE_META);
         if (checked.id !== undefined) {
           const existing = await request<PictureMetaRecord | undefined>(metaStore.get([pid, pictureId]));
-          if (existing?.place === 'trash') {
+          if (isDeleted(existing)) {
             tx.abort();
-            throw new BridgeError('not-found', `Picture ${pictureId} is in the trash.`);
+            throw new BridgeError('not-found', `Picture ${pictureId} was deleted.`);
           }
         }
-        const meta: PictureMetaRecord = { profileId: pid, id: pictureId, place: 'gallery', updatedAt: now() };
+        const updatedAt = checked.updatedAt ?? now();
+        const meta: PictureMetaRecord = { profileId: pid, id: pictureId, place: 'gallery', updatedAt };
         metaStore.put(meta);
         const blobStore = tx.objectStore(PICTURE_BLOBS);
         blobStore.put({
@@ -369,18 +605,27 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
           bytes: checked.thumbnail.slice(),
         } satisfies PictureBlobRecord);
         await done(tx);
+        opened.delete(`${pid}/${pictureId}`);
         return toSummary(meta);
       },
 
       async list(profileId, place) {
         const id = requireSafeId(profileId, 'profileId');
         const where = requirePicturePlace(place);
+        if (where === 'deleted') return (await pruneDeleted(id)).toSorted(comparePictureSummaries);
         const tx = await transaction([PICTURE_META], 'readonly');
         const records = await request<PictureMetaRecord[]>(tx.objectStore(PICTURE_META).index(BY_PROFILE).getAll(id));
         return records
           .filter((record) => record.place === where)
           .map(toSummary)
           .toSorted(comparePictureSummaries);
+      },
+
+      async profiles() {
+        const tx = await transaction([PICTURE_META], 'readonly');
+        const keys = await request(tx.objectStore(PICTURE_META).getAllKeys());
+        const ids = keys.map((key) => (Array.isArray(key) ? key[0] : null));
+        return [...new Set(ids.filter((id) => typeof id === 'string'))].toSorted();
       },
 
       async read(profileId, id, file: PictureFile) {
@@ -392,7 +637,9 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
           tx.objectStore(PICTURE_BLOBS).get([pid, picId, kind]),
         );
         if (record === undefined) throw new BridgeError('not-found', `No ${kind} for picture ${picId}.`);
-        return assertStoredPng(record.bytes, kind, picId).slice();
+        const bytes = assertStoredPng(record.bytes, kind, picId).slice();
+        if (kind === 'picture') opened.add(`${pid}/${picId}`);
+        return bytes;
       },
 
       async copy(profileId, id, destinationId = newId()) {
@@ -407,7 +654,7 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
         if (existing?.place === 'gallery') return toSummary(existing);
         if (existing !== undefined) {
           tx.abort();
-          throw new BridgeError('not-found', `Picture ${copyId} is in the trash.`);
+          throw new BridgeError('not-found', `Picture ${copyId} was deleted.`);
         }
         const source = await request<PictureMetaRecord | undefined>(metaStore.get([pid, picId]));
         if (source?.place !== 'gallery') {
@@ -474,9 +721,9 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
         const tx = await transaction([PICTURE_META], 'readwrite');
         const metaStore = tx.objectStore(PICTURE_META);
         const record = await request<PictureMetaRecord | undefined>(metaStore.get([pid, picId]));
-        if (record?.place !== 'trash') {
+        if (record === undefined || !isDeleted(record)) {
           tx.abort();
-          throw new BridgeError('not-found', `No picture ${picId} in the trash.`);
+          throw new BridgeError('not-found', `No deleted picture ${picId}.`);
         }
         const restored: PictureMetaRecord = {
           profileId: pid,
@@ -503,11 +750,21 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
         // Another tab can restore and delete the same picture before this offer expires.
         // Compare inside the write transaction. An untagged offer matches only untagged trash.
         if (record.deletionId !== deletionId) return;
-        metaStore.delete([pid, picId]);
         const blobStore = tx.objectStore(PICTURE_BLOBS);
-        blobStore.delete([pid, picId, 'picture']);
-        blobStore.delete([pid, picId, 'thumbnail']);
+        const [picture, thumbnail] = await Promise.all([
+          request<PictureBlobRecord | undefined>(blobStore.get([pid, picId, 'picture'])),
+          request<PictureBlobRecord | undefined>(blobStore.get([pid, picId, 'thumbnail'])),
+        ]);
+        metaStore.put({
+          profileId: pid,
+          id: picId,
+          place: 'deleted',
+          updatedAt: record.updatedAt,
+          deletedAt: now(),
+          size: (picture?.bytes.length ?? 0) + (thumbnail?.bytes.length ?? 0),
+        } satisfies PictureMetaRecord);
         await done(tx);
+        await pruneDeleted(pid);
       },
     },
 
@@ -534,16 +791,22 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
     output: {
       async exportPicture(png, fileStem) {
         const bytes = requireInputPng(png, 'picture');
-        const stem = requireExportFileStem(fileStem);
-        const url = URL.createObjectURL(new Blob([bytes.slice()], { type: 'image/png' }));
-        const link = page.document.createElement('a');
-        link.href = url;
-        link.download = `${stem}.png`;
-        page.document.body.append(link);
-        link.click();
-        link.remove();
-        // The download has started by the time the click returns. A browser cannot report cancel.
-        page.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+        download(bytes, 'image/png', `${requireExportFileStem(fileStem)}.png`);
+        return 'saved';
+      },
+
+      // A browser asks about each download, so many pictures go in one ZIP.
+      async exportPictures(pictures) {
+        const taken = new Set<string>();
+        const entries = requireExportedPictures(pictures).map(({ png, fileStem }) => {
+          let attempt = 1;
+          while (taken.has(numberedFileName(fileStem, attempt, 'png'))) attempt += 1;
+          const name = numberedFileName(fileStem, attempt, 'png');
+          taken.add(name);
+          return { name, bytes: png };
+        });
+        const time = now();
+        download(writeZip(entries, time), 'application/zip', `${datedFileStem('Wild Kids pictures', time)}.zip`);
         return 'saved';
       },
 
@@ -578,5 +841,54 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
         }
       },
     },
+
+    backup: {
+      async save(bytes, fileStem) {
+        download(requireBackupBytes(bytes), 'application/zip', `${requireExportFileStem(fileStem)}.zip`);
+        return 'saved';
+      },
+
+      open() {
+        // Detached, so the app's guard against file choosers never sees it.
+        const input = page.document.createElement('input');
+        input.type = 'file';
+        input.accept = '.zip,application/zip';
+        return new Promise<Uint8Array | null>((resolve, reject) => {
+          input.addEventListener('cancel', () => resolve(null));
+          input.addEventListener('change', () => {
+            const file = input.files?.[0];
+            if (file === undefined) {
+              resolve(null);
+            } else if (file.size > MAX_BACKUP_BYTES) {
+              reject(new BridgeError('too-large', `A backup is at most ${MAX_BACKUP_BYTES} bytes.`));
+            } else {
+              file.arrayBuffer().then(
+                (buffer) => resolve(new Uint8Array(buffer)),
+                (error: unknown) => reject(new BridgeError('io', errorMessage(error, 'The file could not be read.'))),
+              );
+            }
+          });
+          input.click();
+        });
+      },
+    },
+    support: {
+      details: async () => log.details(),
+      async copyDetails() {
+        const text = log.details();
+        // The iPhone and iPad app removes navigator.clipboard, so there the copy event is the
+        // way, and it must still run straight from the tap: no await comes before it.
+        const clipboard: Clipboard | undefined = page.navigator.clipboard;
+        if (clipboard === undefined) return copyByEvent(page, text);
+        try {
+          await clipboard.writeText(text);
+          return 'copied';
+        } catch {
+          return copyByEvent(page, text);
+        }
+      },
+    },
+    ...options.native,
   };
+  return recordFailures(bridge, log);
 }

@@ -1,17 +1,23 @@
 import type { Band } from '../../../../core/bands.ts';
 import { createRandom } from '../../../../core/activityKit/random.ts';
-import { pickChoices } from '../../math/choices.ts';
+import { nearby, pickChoices } from '../../math/choices.ts';
 
 /**
  * Skip counting: a row of numbers counting by twos, fives, or tens, with one left blank. The
- * child picks the blank's number. Difficulty starts with tens from zero, the easiest pattern,
- * then fives and twos, then counts that start elsewhere, a blank in the middle, and finally
- * counts that do not start on a multiple of the step, such as 3, 13, 23.
+ * child picks the blank's number. Difficulty starts with tens near zero, the easiest pattern,
+ * then fives and twos, then counts that start anywhere on the step, a blank in the middle, and
+ * finally counts that do not start on a multiple of the step, such as 3, 13, 23.
  */
 
 export type Step = 2 | 5 | 10;
-/** Where the count starts: at zero, at a multiple of the step, or anywhere else. */
-export type Start = 'zero' | 'multiple' | 'offset';
+/**
+ * Where the count starts: at zero or one of the first few multiples of the step, at any
+ * multiple, or anywhere else.
+ */
+export type Start = 'near' | 'multiple' | 'offset';
+
+/** The farthest a `near` count starts, in steps from zero. */
+const NEAR_STEPS = 5;
 
 interface Tier {
   readonly steps: readonly Step[];
@@ -27,9 +33,9 @@ interface Tier {
 
 /** One entry per difficulty, 1 first. Every count stays at 100 or below. */
 const TIERS: readonly Tier[] = [
-  { steps: [10], start: 'zero', length: 5, blank: 'end', choices: 3, hops: true },
-  { steps: [5], start: 'zero', length: 5, blank: 'end', choices: 3, hops: true },
-  { steps: [2], start: 'zero', length: 5, blank: 'end', choices: 3, hops: true },
+  { steps: [10], start: 'near', length: 5, blank: 'end', choices: 3, hops: true },
+  { steps: [5], start: 'near', length: 5, blank: 'end', choices: 3, hops: true },
+  { steps: [2], start: 'near', length: 5, blank: 'end', choices: 3, hops: true },
   { steps: [2, 5, 10], start: 'multiple', length: 6, blank: 'end', choices: 3, hops: true },
   { steps: [2, 5, 10], start: 'multiple', length: 6, blank: 'inside', choices: 4, hops: false },
   { steps: [10], start: 'offset', length: 6, blank: 'end', choices: 4, hops: false },
@@ -67,7 +73,9 @@ export function tierFor(difficulty: number): Tier {
 /** Every first number a count can have, so the whole count stays at LARGEST or below. */
 export function startsFor(start: Start, step: Step, length: number): number[] {
   const highest = LARGEST - (length - 1) * step;
-  if (start === 'zero') return [0];
+  if (start === 'near') {
+    return Array.from({ length: NEAR_STEPS + 1 }, (_, index) => index * step).filter((first) => first <= highest);
+  }
   const found: number[] = [];
   for (let first = 1; first <= highest; first += 1) {
     if ((first % step === 0) === (start === 'multiple')) found.push(first);
@@ -88,12 +96,14 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Sk
   const blank = tier.blank === 'end' ? tier.length - 1 : random.int(1, tier.length - 1);
   const answer = first + blank * step;
   // The mistakes children make: counting on by one, and hopping a step or two too far or short.
-  // At least three of them are always in range, even when the answer is 100.
+  // At least three of them are always in range, even when the answer is 100. Numbers beside the
+  // answer fill a side the mistakes cannot.
   const choices = pickChoices(
     random,
     answer,
     tier.choices,
     inRange([answer - 1, answer + 1, answer - step, answer + step, answer - 2 * step, answer + 2 * step]),
+    nearby(answer, tier.choices - 1, 0, LARGEST),
   );
   return { step, numbers, blank, answer, choices, hops: tier.hops };
 }

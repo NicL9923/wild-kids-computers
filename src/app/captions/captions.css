@@ -1,0 +1,40 @@
+@layer components {
+  /*
+   * A screen longer than the window scrolls under the strip. This leaves room to bring its last row,
+   * and whatever takes the keyboard focus, out from behind it.
+   */
+  :root[data-captions] {
+    scroll-padding-bottom: var(--wk-caption-space);
+  }
+
+  :root[data-captions] body {
+    padding-bottom: var(--wk-caption-space);
+  }
+
+  /*
+   * The home map is the one screen that cannot scroll and places its pictures by percentage, while
+   * their names keep their size. It draws a little smaller so the bottom names stay on screen. The
+   * oldest band has cards in rows instead, which fit as they are.
+   */
+  :root[data-captions]:not([data-band='band-9-12']) .wk-home-map-layout {
+    width: min(100cqw, 144cqh);
+  }
+
+  /* Its height is the room every screen leaves for it: --wk-caption-space in tokens.css. */
+  .wk-caption-line {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    box-sizing: border-box;
+    height: var(--wk-caption-space);
+    margin: 0;
+    padding: var(--wk-space-item) var(--wk-space-screen-edge)
+      calc(var(--wk-space-item) + env(safe-area-inset-bottom, 0px));
+    overflow: auto;
+    border-top: var(--wk-border-width) solid var(--wk-color-divider);
+    background: var(--wk-color-surface);
+    line-height: var(--wk-line-height);
+    text-align: center;
+  }
+}

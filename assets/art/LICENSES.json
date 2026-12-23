@@ -1,43 +1,120 @@
 [
   {
-    "files": "home/*.svg",
+    "files": [
+      "home/computer-skills.svg",
+      "home/early-learning.svg",
+      "home/meadow.svg",
+      "home/paint-studio.svg",
+      "home/robot-painter.svg",
+      "home/toy-desktop.svg"
+    ],
     "source": "Original SVG drawn for this repository: the home map meadow and its five places",
     "author": "Wild Flowers Tech",
     "license": "MIT"
   },
   {
-    "files": "avatars/*.svg",
+    "files": [
+      "avatars/bear.svg",
+      "avatars/bee.svg",
+      "avatars/deer.svg",
+      "avatars/duck.svg",
+      "avatars/fox.svg",
+      "avatars/frog.svg",
+      "avatars/hedgehog.svg",
+      "avatars/owl.svg",
+      "avatars/rabbit.svg",
+      "avatars/snail.svg",
+      "avatars/squirrel.svg",
+      "avatars/turtle.svg"
+    ],
     "source": "Original SVG drawn for this repository: twelve animal avatars",
     "author": "Wild Flowers Tech",
     "license": "MIT"
   },
   {
-    "files": "interface/*.svg",
+    "files": [
+      "interface/exit.svg",
+      "interface/meadow.svg",
+      "interface/page-back.svg",
+      "interface/page-next.svg",
+      "interface/parent-corner.svg",
+      "interface/play-again.svg",
+      "interface/redo.svg",
+      "interface/replay.svg",
+      "interface/sound-off.svg",
+      "interface/sound-on.svg",
+      "interface/undo.svg"
+    ],
     "source": "Original SVG drawn for this repository: interface icons for young children",
     "author": "Wild Flowers Tech",
     "license": "MIT"
   },
   {
-    "files": "pictures/*.svg",
+    "files": ["pictures/closing.svg", "pictures/finish.svg"],
     "source": "Original SVG drawn for this repository: the finish and closing screen pictures",
     "author": "Wild Flowers Tech",
     "license": "MIT"
   },
   {
-    "files": "activities/pop-the-seed-pods/*.svg",
+    "files": ["activities/pop-the-seed-pods/pod.svg", "activities/pop-the-seed-pods/popped.svg"],
     "source": "Original SVG drawn for this repository: the seed pod and the popped seed pod for Pop the seed pods",
     "author": "Wild Flowers Tech",
     "license": "MIT"
   },
   {
-    "files": "activities/robot-painter/*.svg",
+    "files": [
+      "activities/robot-painter/first-steps.svg",
+      "activities/robot-painter/free-draw.svg",
+      "activities/robot-painter/inventor.svg",
+      "activities/robot-painter/patterns.svg",
+      "activities/robot-painter/robot.svg"
+    ],
     "source": "Original SVG drawn for this repository: the robot painter's robot and the pictures of its four activities",
     "author": "Wild Flowers Tech",
     "license": "MIT"
   },
   {
-    "files": "activities/catch-the-fireflies/*.svg",
+    "files": "activities/catch-the-fireflies/firefly.svg",
     "source": "Original SVG drawn for this repository: the firefly for Catch the fireflies",
+    "author": "Wild Flowers Tech",
+    "license": "MIT"
+  },
+  {
+    "files": [
+      "activities/tiles/alphabet-order.svg",
+      "activities/tiles/big-letters.svg",
+      "activities/tiles/build-a-body.svg",
+      "activities/tiles/build-the-word.svg",
+      "activities/tiles/find-it.svg",
+      "activities/tiles/find-the-letter.svg",
+      "activities/tiles/find-the-part.svg",
+      "activities/tiles/fix-the-sentence.svg",
+      "activities/tiles/mazes.svg",
+      "activities/tiles/memory-pairs.svg",
+      "activities/tiles/menus.svg",
+      "activities/tiles/move-and-resize.svg",
+      "activities/tiles/number-line.svg",
+      "activities/tiles/odd-one-out.svg",
+      "activities/tiles/picture-sudoku.svg",
+      "activities/tiles/sentence-builder.svg",
+      "activities/tiles/space-and-enter.svg",
+      "activities/tiles/switch-windows.svg",
+      "activities/tiles/trackpad-moves.svg",
+      "activities/tiles/type-the-word.svg"
+    ],
+    "source": "Original SVG drawn for this repository: area screen tile pictures for single activities",
+    "author": "Wild Flowers Tech",
+    "license": "MIT"
+  },
+  {
+    "files": [
+      "places/computer-skills.svg",
+      "places/early-learning.svg",
+      "places/robot-painter.svg",
+      "places/toy-desk.svg",
+      "places/toy-desktop.svg"
+    ],
+    "source": "Original SVG drawn for this repository: the scenery of the four area screens and the toy desk",
     "author": "Wild Flowers Tech",
     "license": "MIT"
   }

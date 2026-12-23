@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "state": {
+    "completed": ["five-senses-band-3-5", "skeleton-band-6-8"],
+    "confirmed": ["five-senses-band-3-5"],
+    "pages": {
+      "anatomy": {
+        "modified": 3,
+        "fills": ["red", null, "blue"],
+        "lines": [
+          {
+            "color": "green",
+            "width": 12,
+            "points": [
+              [10, 20],
+              [30, 40]
+            ]
+          }
+        ]
+      }
+    },
+    "days": {
+      "five-senses-band-3-5": "2026-12-20",
+      "skeleton-band-6-8": "2026-12-22"
+    }
+  }
+}

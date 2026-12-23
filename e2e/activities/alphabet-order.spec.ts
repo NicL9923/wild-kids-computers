@@ -11,10 +11,12 @@ import { strings } from '../../src/features/early-learning/activities/alphabet-o
 import { letterName } from '../../src/features/early-learning/reading/alphabet.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import {
+  expectFirstMissSpoken,
   expectInstructionSpoken,
   forEachBand,
   openActivity,
   saveBandScreenshot,
+  secondLevel,
   spokenIds,
 } from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -67,13 +69,13 @@ forEachBand(activity.bands, (band) => {
     if (wrong === undefined) throw new Error('A round always offers a wrong letter');
     await page.locator(`[data-choice="${wrong}"]`).click();
     await expect(page.locator(`[data-choice="${wrong}"]`)).toHaveAttribute('data-tried', 'true');
-    await expect.poll(() => spokenIds(page)).toContain(feedback.tryAnother.id);
+    await expectFirstMissSpoken(page, level.choices.length);
     await expect(page.locator('[data-gap]')).toHaveText('');
 
     await page.locator(`[data-choice="${level.answer}"]`).click();
     await expect(page.locator('[data-gap]')).toHaveText(level.answer);
     await saveBandScreenshot(page, band, `${activity.id}-answered`);
-    await expectRoundShows(page, generateLevel(roundSeed(SEED, 1), min, band));
+    await expectRoundShows(page, secondLevel(activity, SEED, min, band));
   });
 
   test('can be played with the keyboard alone', async () => {
@@ -87,7 +89,7 @@ forEachBand(activity.bands, (band) => {
     await expect(page.locator('[data-gap]')).toHaveText(level.answer);
   });
 
-  test('fits the hardest round of the band at both review sizes', async () => {
+  test('fits the hardest round of the band at every review size', async () => {
     const { max } = rangeOf(activity, band);
     const level = generateLevel(roundSeed(SEED, 0), max, band);
     await expectTargetsFit(
@@ -131,5 +133,5 @@ test('puts letters in order one click at a time, and a letter out of turn stays 
   }
   await expect(page.locator('[data-choice]')).toHaveCount(0);
   await saveBandScreenshot(page, band, `${activity.id}-ordered`);
-  await expectRoundShows(page, generateLevel(roundSeed(SEED, 1), difficulty, band));
+  await expectRoundShows(page, secondLevel(activity, SEED, difficulty, band));
 });

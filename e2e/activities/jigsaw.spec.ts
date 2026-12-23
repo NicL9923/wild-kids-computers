@@ -11,6 +11,7 @@ import {
   forEachBand,
   openActivity,
   saveBandScreenshot,
+  secondLevel,
   spokenIds,
 } from '../support/activity.ts';
 import { FIXTURE_PROFILE, type LaunchedApp } from '../support/launchApp.ts';
@@ -81,7 +82,7 @@ forEachBand(activity.bands, (band) => {
     await expect.poll(() => spokenIds(page)).toContain(feedback.allDone.id);
     await settle(page);
     await saveBandScreenshot(page, band, `${activity.id}-done`);
-    await expectRoundShows(page, generateLevel(roundSeed(SEED, 1), min, band));
+    await expectRoundShows(page, secondLevel(activity, SEED, min, band));
   });
 
   test('@click-to-place clicks a piece to pick it up and clicks its place to put it down', async () => {
@@ -120,7 +121,7 @@ forEachBand(activity.bands, (band) => {
     await expect(page.locator('.jg-stage')).toHaveAttribute('data-done', 'true');
   });
 
-  test('fits the most pieces of the band at both review sizes', async () => {
+  test('fits the most pieces of the band at every review size', async () => {
     const { max } = rangeOf(activity, band);
     const level = generateLevel(roundSeed(SEED, 0), max, band);
     await expectTargetsFit(

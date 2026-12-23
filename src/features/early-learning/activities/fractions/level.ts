@@ -161,7 +161,13 @@ function shade(random: Random, fraction: Fraction, shading: Tier['shading']): nu
 }
 
 /** A shape cut into equal parts, with the fraction's share shaded. */
-function equalPicture(random: Random, id: string, shape: Shape, fraction: Fraction, shading: Tier['shading']): Picture {
+export function equalPicture(
+  random: Random,
+  id: string,
+  shape: Shape,
+  fraction: Fraction,
+  shading: Tier['shading'],
+): Picture {
   const parts = Array.from({ length: fraction.denominator }, () => 1 / fraction.denominator);
   return { id, shape, parts, shaded: shade(random, fraction, shading), fraction };
 }

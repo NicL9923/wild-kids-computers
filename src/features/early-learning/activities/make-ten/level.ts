@@ -74,13 +74,14 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Te
   const taken = new Set(FILL[tier.order](random, indexes, filled));
   const spaces = indexes.map((index) => taken.has(index));
   // The mistake children make most is the number already there; then numbers near the answer.
+  // Zero is a fair guess for how many more, and gives an answer of 1 something smaller.
   const choices = pickChoices(
     random,
     answer,
     tier.choices,
     [filled],
-    nearby(answer, 2, 1, tier.whole),
-    nearby(answer, 4, 1, tier.whole),
+    nearby(answer, 2, 0, tier.whole),
+    nearby(answer, 4, 0, tier.whole),
   );
   return { whole: tier.whole, filled, spaces, answer, choices, sentence: tier.sentence };
 }

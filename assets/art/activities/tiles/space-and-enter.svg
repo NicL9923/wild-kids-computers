@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Space and Enter: the long space bar and the Enter key. -->
+  <path d="M122 24h56a10 10 0 0 1 10 10v84a10 10 0 0 1 -10 10h-34a10 10 0 0 1 -10 -10v-36h-12a10 10 0 0 1 -10 -10v-38a10 10 0 0 1 10 -10z" fill="#f5c542" stroke="#2d3b45" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M166 46v26h-36" fill="none" stroke="#2d3b45" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M142 60l-13 12l13 12" fill="none" stroke="#2d3b45" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="12" y="140" width="176" height="44" rx="14" fill="#fdfbf3" stroke="#2d3b45" stroke-width="6"/>
+  <path d="M62 156v10h76v-10" fill="none" stroke="#2d3b45" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

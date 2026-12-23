@@ -19,6 +19,7 @@ import {
   openActivity,
   REVIEW_SIZES,
   saveBandScreenshot,
+  secondLevel,
   spokenIds,
 } from '../support/activity.ts';
 import { expectVisibleFocus, tabTo } from '../support/keyboard.ts';
@@ -107,7 +108,7 @@ forEachBand(activity.bands, (band) => {
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: 1 });
     const { page } = launched;
     const level = generateLevel(roundSeed(SEED, 0), 1, band);
-    const next = generateLevel(roundSeed(SEED, 1), 1, band);
+    const next = secondLevel(activity, SEED, 1, band);
     const [target] = findsOf(level);
     if (target === undefined) throw new Error('A tree has an animal to find');
 
@@ -194,7 +195,7 @@ forEachBand(activity.bands, (band) => {
     await expect(page.locator('.tree-arrow')).toHaveCount(0);
   });
 
-  test('fits the tallest tree at both review sizes', async () => {
+  test('fits the tallest tree at every review size', async () => {
     const level = generateLevel(roundSeed(SEED, 0), MAX_TREE_DIFFICULTY, band);
     for (const size of REVIEW_SIZES) {
       launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: MAX_TREE_DIFFICULTY, size });

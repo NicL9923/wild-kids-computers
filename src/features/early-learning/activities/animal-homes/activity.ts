@@ -18,17 +18,11 @@ export default defineActivity<AnimalHomesLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [
-    strings.instruction,
-    strings.hive,
-    strings.web,
-    strings.pond,
-    strings.ocean,
-    strings.cave,
-    strings.burrow,
-    strings.barn,
-    strings.ice,
-    strings.desert,
-  ],
+  questionKey: (level) =>
+    level.animals
+      .map((animal) => animal.id)
+      .toSorted()
+      .join(' '),
+  instruction: strings.instruction,
   load: () => import('./AnimalHomesActivity.tsx'),
 });

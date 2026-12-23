@@ -5,6 +5,7 @@ function input(
   change: {
     nodeVersionFile?: string;
     engines?: unknown;
+    devEngines?: unknown;
     typesNode?: string | undefined;
     subPackages?: ReadonlyArray<{ path: string; packageJson: unknown }>;
   } = {},
@@ -14,6 +15,7 @@ function input(
     nodeVersionFile: change.nodeVersionFile ?? '26.15.1\n',
     packageJson: {
       engines: 'engines' in change ? change.engines : { node: '26.15.1' },
+      devEngines: 'devEngines' in change ? change.devEngines : { runtime: { name: 'node', version: '26.15.1' } },
       devDependencies: typesNode === undefined ? {} : { '@types/node': typesNode },
     },
     subPackages: change.subPackages ?? [
@@ -32,6 +34,8 @@ describe('findNodePinProblems', () => {
     ['engines pins another patch', { engines: { node: '26.12.1' } }, 'engines.node is "26.12.1"'],
     ['engines uses a range', { engines: { node: '>=26' } }, 'engines.node is ">=26"'],
     ['engines is missing', { engines: undefined }, 'engines.node is "undefined"'],
+    ['devEngines pins another patch', { devEngines: { runtime: { version: '26.12.1' } } }, 'version is "26.12.1"'],
+    ['devEngines is missing', { devEngines: undefined }, 'devEngines.runtime.version is "undefined"'],
     ['.node-version is a range', { nodeVersionFile: 'lts/*' }, '.node-version must hold one exact version'],
     ['@types/node is another major', { typesNode: '24.19.2' }, '@types/node is "24.19.2"'],
     ['@types/node is missing', { typesNode: undefined }, '@types/node is "undefined"'],

@@ -51,6 +51,7 @@ export const COLOR_PAIRINGS: readonly ColorPairing[] = [
   pair('--wk-color-focus', '--wk-color-meadow-sky', 'graphic', 'focus ring on the home map sky'),
   pair('--wk-color-focus', '--wk-color-meadow-grass', 'graphic', 'focus ring on the home map grass'),
   pair('--wk-color-text', '--wk-color-meadow-grass', 'text', 'anything written straight on the meadow'),
+  pair('--wk-color-text', '--wk-color-meadow-sky', 'text', 'words on a sky, such as the toy calculator display'),
   ...PROFILE_COLOR_IDS.map((id) =>
     pair(`--wk-profile-${id}-mark`, `--wk-profile-${id}`, 'graphic', `the shape on the ${id} profile color`),
   ),

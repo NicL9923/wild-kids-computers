@@ -52,7 +52,7 @@ function sound(context: AudioContext, instrument: Instrument, pattern: number[],
 export function Music(props: LabProps) {
   const { beats, notes, interval } = settings[props.band];
   const scope = useScope();
-  const sayControl = useSpeakControl(props.speak, props.muted);
+  const sayControl = useSpeakControl(props.speakLabel, props.muted);
   const audio = useRef<AudioContext | null>(null);
   const silence = useRef<Cancel | null>(null);
   const cancel = useRef<Cancel[]>([]);

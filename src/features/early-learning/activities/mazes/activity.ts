@@ -9,7 +9,7 @@ export default defineActivity<MazeLevel>({
   bands: ['band-3-5', 'band-6-8', 'band-9-12'],
   goal: strings.goal,
   title: strings.title,
-  icon: { emoji: 'footprints' },
+  icon: { art: 'tiles/mazes' },
   kind: 'rounds',
   inputs: ['pointer-move', 'click', 'keyboard'],
   difficulty: {
@@ -19,6 +19,6 @@ export default defineActivity<MazeLevel>({
   },
   roundsPerSession: 3,
   generateLevel,
-  spoken: [strings.instruction, strings.thisWay],
+  instruction: strings.instruction,
   load: () => import('./MazesActivity.tsx'),
 });

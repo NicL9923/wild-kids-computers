@@ -123,7 +123,7 @@ forEachBand(activity.bands, (band) => {
     await expect(row(page, slider)).toHaveAttribute('data-matched', 'false');
   });
 
-  test('fits the busiest round with large knobs at both review sizes', async () => {
+  test('fits the busiest round with large knobs at every review size', async () => {
     const { controls } = generateLevel(roundSeed(SEED, 0), 7, band);
     for (const size of REVIEW_SIZES) {
       launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: 7, size });

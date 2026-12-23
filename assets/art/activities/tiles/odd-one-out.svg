@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Odd one out: three circles and one star shape that does not belong. -->
+  <circle cx="52" cy="52" r="34" fill="#2c5fae" stroke="#2d3b45" stroke-width="6"/>
+  <circle cx="148" cy="52" r="34" fill="#2c5fae" stroke="#2d3b45" stroke-width="6"/>
+  <circle cx="52" cy="148" r="34" fill="#2c5fae" stroke="#2d3b45" stroke-width="6"/>
+  <path d="M148 108l13 27l29 4l-21 21l5 30l-26 -14l-26 14l5 -30l-21 -21l29 -4z" fill="#f5c542" stroke="#2d3b45" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

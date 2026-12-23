@@ -16,8 +16,13 @@ export default defineActivity<ColorMatchLevel, ColorMatchState>({
   difficulty: { 'band-3-5': { min: 1, max: MAX_DIFFICULTY } },
   roundsPerSession: 4,
   generateLevel,
+  questionKey: (level) =>
+    level.toys
+      .map((toy) => `${toy.color} ${toy.kind}`)
+      .toSorted()
+      .join(', '),
   // Whether colors also show patterns, for a child who sees some colors alike.
   state: { schema: colorMatchStateSchema, defaults: colorMatchDefaults },
-  spoken: [strings.instruction, strings.patterns],
+  instruction: strings.instruction,
   load: () => import('./ColorMatchActivity.tsx'),
 });

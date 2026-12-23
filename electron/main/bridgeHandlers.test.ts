@@ -17,11 +17,14 @@ function fakeBridge(): { bridge: BridgeImplementation; calls: string[] } {
       read: unexpected('documents.read'),
       write: unexpected('documents.write'),
       setAside: unexpected('documents.setAside'),
+      readBackup: unexpected('documents.readBackup'),
+      activities: unexpected('documents.activities'),
       removeProfile: unexpected('documents.removeProfile'),
     },
     pictures: {
       save: unexpected('pictures.save'),
       list: unexpected('pictures.list'),
+      profiles: unexpected('pictures.profiles'),
       read: unexpected('pictures.read'),
       copy: unexpected('pictures.copy'),
       trash: unexpected('pictures.trash'),
@@ -37,8 +40,11 @@ function fakeBridge(): { bridge: BridgeImplementation; calls: string[] } {
     },
     output: {
       exportPicture: unexpected('output.exportPicture'),
+      exportPictures: unexpected('output.exportPictures'),
       printPicture: unexpected('output.printPicture'),
     },
+    backup: { save: unexpected('backup.save'), open: unexpected('backup.open') },
+    support: { details: unexpected('support.details'), copyDetails: unexpected('support.copyDetails') },
   };
   return { bridge, calls };
 }
@@ -95,7 +101,7 @@ describe('handleBridgeCall', () => {
   it.each<[string, string, unknown[], string]>([
     ['a document name outside the patterns', 'documents.read', ['../app'], 'argument 0: not a known document name'],
     ['a missing argument', 'documents.read', [], 'argument (all): Too small'],
-    ['an extra argument', 'documents.read', ['app', 'more'], 'argument (all): Too big'],
+    ['an extra argument', 'documents.read', ['app', 1, 'more'], 'argument (all): Too big'],
     ['document text that is not a string', 'documents.write', ['app', 42], 'argument 1'],
     ['an unsafe profile id', 'documents.removeProfile', ['../../home'], 'argument 0: not a safe id'],
     [

@@ -15,6 +15,6 @@ export default defineActivity<TreeLevel>({
   difficulty: { 'band-6-8': { min: 1, max: MAX_TREE_DIFFICULTY } },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [strings.instruction, strings.find, strings.higher, strings.lower],
+  instruction: strings.instruction,
   load: () => import('./ClimbTheTallTreeActivity.tsx'),
 });

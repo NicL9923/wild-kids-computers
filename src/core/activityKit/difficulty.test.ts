@@ -6,17 +6,27 @@ import {
   nextDifficulty,
   startingDifficulty,
   STRUGGLE_THRESHOLD,
+  TWO_CHOICE_CLEAN_ROUNDS_TO_RAISE,
+  TWO_CHOICE_WINDOW,
 } from './difficulty.ts';
 
 const RANGE = { min: 2, max: 6 };
 const clean = (level: number) => ({ mistakes: 0, hintsUsed: 0, level });
 const round = (level: number, mistakes: number, hintsUsed = 0) => ({ mistakes, hintsUsed, level });
 
+const won = (level: number) => ({ ...clean(level), choices: 2 });
+const missed = (level: number) => ({ mistakes: 1, hintsUsed: 1, level, choices: 2 });
+const three = (level: number) => ({ mistakes: 1, hintsUsed: 0, level, choices: 3 });
+
 describe('the model constants', () => {
   it('raise after two clean rounds and lower at three mistakes and hints', () => {
     // These two numbers are the model's feel: a raise needs a short run of clean play, and a
     // round with three slips is enough to ease off. Changing them changes every activity.
     expect([CLEAN_ROUNDS_TO_RAISE, STRUGGLE_THRESHOLD]).toEqual([2, 3]);
+  });
+
+  it('ask for a longer clean run when a round is a coin toss', () => {
+    expect([TWO_CHOICE_CLEAN_ROUNDS_TO_RAISE, TWO_CHOICE_WINDOW]).toEqual([4, 3]);
   });
 });
 
@@ -92,6 +102,36 @@ describe('nextDifficulty', () => {
       levels.push(level);
     }
     expect(levels).toEqual([2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 6]);
+  });
+});
+
+describe('nextDifficulty for rounds with two answers', () => {
+  it('needs four clean rounds to raise, since a guess wins half of them', () => {
+    expect(nextDifficulty(3, [won(3), won(3), won(3)], RANGE)).toBe(3);
+    expect(nextDifficulty(3, [won(3), won(3), won(3), won(3)], RANGE)).toBe(4);
+  });
+
+  it('keeps the level after one slip', () => {
+    expect(nextDifficulty(4, [won(4), won(4), missed(4)], RANGE)).toBe(4);
+  });
+
+  it('lowers on a second slip within three rounds', () => {
+    expect(nextDifficulty(4, [missed(4), won(4), missed(4)], RANGE)).toBe(3);
+    expect(nextDifficulty(4, [missed(4), missed(4)], RANGE)).toBe(3);
+  });
+
+  it('keeps the level when the earlier slip is out of reach or at another level', () => {
+    expect(nextDifficulty(4, [missed(4), won(4), won(4), missed(4)], RANGE)).toBe(4);
+    expect(nextDifficulty(4, [missed(5), missed(4)], RANGE)).toBe(4);
+  });
+
+  it('does not lower right after a clean round', () => {
+    expect(nextDifficulty(4, [missed(4), missed(4), won(4)], RANGE)).toBe(4);
+  });
+
+  it('leaves rounds with more answers as they were', () => {
+    expect(nextDifficulty(4, [three(4), three(4)], RANGE)).toBe(4);
+    expect(nextDifficulty(3, [clean(3), { ...clean(3), choices: 3 }], RANGE)).toBe(4);
   });
 });
 

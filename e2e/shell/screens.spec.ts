@@ -5,8 +5,8 @@ import { strings as shellStrings } from '../../src/app/shell/strings.ts';
 import { BANDS, type Band } from '../../src/core/bands.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import { launchApp, type LaunchedApp } from '../support/launchApp.ts';
-import { resizeWindow, saveScreen, SCREENS_DIR, settle, WINDOW_SIZES } from '../support/screens.ts';
-import { gateDialog, grownUps, homeMap, openParentCorner, waitForHome } from './shellSupport.ts';
+import { resizeWindow, saveScreen, SCREENS_DIR, WINDOW_SIZES } from '../support/screens.ts';
+import { gateDialog, grownUps, homeMap, openCornerTab, openParentCorner, waitForHome } from './shellSupport.ts';
 import { HOME_PATH } from '../../src/app/paths.ts';
 
 /** The smallest target per band, from src/styles/tokens.css. */
@@ -42,6 +42,8 @@ async function openHash(page: Page, hash: string): Promise<void> {
 
 for (const band of BANDS) {
   test(`shell screens at ${band}: targets meet the band minimum, axe passes, and screens are saved`, async () => {
+    // Nine screens at each window size, each with an axe pass and a screenshot or two.
+    test.slow();
     launched = await launchApp({ band });
     const { page } = launched;
     await waitForHome(page);
@@ -69,16 +71,22 @@ for (const band of BANDS) {
       await waitForHome(page);
 
       await openParentCorner(page);
-      // The corner is for adults and always uses the oldest band's targets.
-      const corner = await smallestTarget(page);
-      expect(corner.size, corner.which).toBeGreaterThanOrEqual(TARGET_MIN['band-9-12']);
-      await expectAccessible(page);
-      await settle(page);
-      await saveScreen(page, band, 'shell-parent-corner');
-      await page.screenshot({
-        path: path.join(SCREENS_DIR, band, `shell-parent-corner-full-${String(size.width)}x${String(size.height)}.png`),
-        fullPage: true,
-      });
+      for (const tab of ['overview', 'skills', 'pictures', 'settings', 'family', 'app'] as const) {
+        await openCornerTab(page, tab);
+        // The corner is for adults and always uses the oldest band's targets.
+        const corner = await smallestTarget(page);
+        expect(corner.size, `${tab}: ${corner.which}`).toBeGreaterThanOrEqual(TARGET_MIN['band-9-12']);
+        await expectAccessible(page);
+        await saveScreen(page, band, `shell-parent-corner-${tab}`);
+        await page.screenshot({
+          path: path.join(
+            SCREENS_DIR,
+            band,
+            `shell-parent-${tab}-full-${String(size.width)}x${String(size.height)}.png`,
+          ),
+          fullPage: true,
+        });
+      }
 
       await openHash(page, '#/no-such-place');
       await expect(page.getByRole('heading', { level: 1, name: shellStrings.notFound.text })).toBeVisible();

@@ -4,6 +4,7 @@ import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
+import { useStallHint } from '../harness/useStallHint.ts';
 import { binOf, FACTS, strengthOf, type Bin, type FactId, type SecretsLevel, type Strength } from './level.ts';
 import { strings } from './strings.ts';
 import './secretsStaySecret.css';
@@ -45,6 +46,8 @@ export default function SecretsStaySecretActivity({ level, band, kit }: Activity
   const [phase, setPhase] = useState<'password' | 'sort'>('password');
   const [sorted, setSorted] = useState<ReadonlyMap<FactId, Bin>>(new Map());
   const [lit, setLit] = useState<Bin | null>(null);
+  // What a quiet spell points at: a piece to add, or a card to sort with its box.
+  const [pointed, setPointed] = useState<{ piece?: string; fact?: FactId } | null>(null);
   const tries = useRef(new Map<FactId, number>());
   const bins = useRef(new Map<Bin, HTMLElement>());
 
@@ -52,9 +55,27 @@ export default function SecretsStaySecretActivity({ level, band, kit }: Activity
   const strength = strengthOf(password);
   const talkative = band !== 'band-9-12';
   const sayName = (handle: SpokenHandle) =>
-    talkative ? { onPointerEnter: () => void kit.speak(handle), onFocus: () => void kit.speak(handle) } : {};
+    talkative ? { onPointerEnter: () => void kit.speakLabel(handle), onFocus: () => void kit.speakLabel(handle) } : {};
+
+  // Each stronger password and each sorted card is a step on. The last card ends the wait.
+  const waiting =
+    phase === 'password' ? strength : sorted.size < level.facts.length ? `sort-${String(sorted.size)}` : null;
+  useStallHint(kit, waiting, () => {
+    if (phase === 'password') {
+      const spare = level.pieces.filter((piece) => !used.includes(piece.id));
+      const longer = spare.find((piece) => strengthOf(password + piece.text) !== strength) ?? spare[0];
+      setPointed({ piece: longer?.id });
+    } else {
+      const fact = level.facts.find((each) => !sorted.has(each));
+      if (fact === undefined) return;
+      setPointed({ fact });
+      setLit(binOf(fact));
+    }
+    kit.hint(feedback.hereItIs);
+  });
 
   function change(next: readonly string[]): void {
+    setPointed(null);
     const before = strengthOf(password);
     const text = next.map((id) => level.pieces.find((piece) => piece.id === id)?.text ?? '').join('');
     const after = strengthOf(text);
@@ -73,7 +94,7 @@ export default function SecretsStaySecretActivity({ level, band, kit }: Activity
     kind: 'targets',
     onOverChange(bin, how) {
       if (how === 'keyboard' && bin !== null && talkative) {
-        void kit.speak(bin === 'private' ? strings.keepPrivate : strings.fineToShare);
+        void kit.speakLabel(bin === 'private' ? strings.keepPrivate : strings.fineToShare);
       }
     },
     onDrop(fact, bin) {
@@ -82,6 +103,7 @@ export default function SecretsStaySecretActivity({ level, band, kit }: Activity
         const next = new Map(sorted).set(fact, bin);
         setSorted(next);
         setLit(null);
+        setPointed(null);
         kit.feedback.correct({ at: element, silent: true });
         if (next.size === level.facts.length) {
           kit.feedback.correct({ say: feedback.youDidIt });
@@ -149,6 +171,7 @@ export default function SecretsStaySecretActivity({ level, band, kit }: Activity
                   type='button'
                   className='sss-piece'
                   data-piece={piece.id}
+                  data-hint={pointed?.piece === piece.id}
                   disabled={used.includes(piece.id)}
                   onClick={() => change([...used, piece.id])}
                 >
@@ -174,6 +197,7 @@ export default function SecretsStaySecretActivity({ level, band, kit }: Activity
                       {...carry.item(fact)}
                       className='sss-card'
                       data-fact={fact}
+                      data-hint={pointed?.fact === fact}
                       aria-label={t(FACT_NAMES[fact])}
                       {...sayName(FACT_NAMES[fact])}
                     >
@@ -203,7 +227,7 @@ export default function SecretsStaySecretActivity({ level, band, kit }: Activity
                   className='sss-bin'
                   data-bin={bin}
                   data-hint={lit === bin}
-                  {...(talkative ? { onPointerEnter: () => void kit.speak(name) } : {})}
+                  {...(talkative ? { onPointerEnter: () => void kit.speakLabel(name) } : {})}
                 >
                   <Emoji id={bin === 'private' ? 'lock' : 'open-lock'} decorative className='sss-bin-picture' />
                   <span className='sss-bin-name'>{t(name)}</span>

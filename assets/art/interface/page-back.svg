@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+  <!-- A white edge, so the picture stays whole on a primary button. -->
+  <path d="M60 18L28 48l32 30" fill="none" stroke="#ffffff" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M60 18L28 48l32 30" fill="none" stroke="#2c5fae" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

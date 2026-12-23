@@ -39,7 +39,8 @@ export function blockedShortcut(input: KeyInput, os: OsFamily): BlockedShortcut 
     return 'devtools';
   }
 
-  if (input.key === 'F5' || (primary && letter === 'r')) return 'reload';
+  // BrowserRefresh is the reload key on some keyboards.
+  if (input.key === 'F5' || input.key === 'BrowserRefresh' || (primary && letter === 'r')) return 'reload';
   if (input.key === 'F4' && (input.alt || input.control)) return 'close';
   if (primary && letter === 'q') return 'quit';
   if (primary && (ZOOM_KEYS.has(input.key) || ZOOM_CODES.has(input.code))) return 'zoom';

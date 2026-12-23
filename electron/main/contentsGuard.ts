@@ -23,6 +23,7 @@ export interface GuardedContents {
   on(event: 'will-redirect', listener: (event: Cancellable) => void): unknown;
   on(event: 'will-attach-webview', listener: (event: Cancellable) => void): unknown;
   on(event: 'did-finish-load', listener: () => void): unknown;
+  on(event: 'did-navigate-in-page', listener: () => void): unknown;
   on(event: 'zoom-changed', listener: () => void): unknown;
   on(event: 'devtools-opened', listener: () => void): unknown;
   on(event: 'before-input-event', listener: (event: Cancellable, input: KeyInput) => void): unknown;
@@ -36,6 +37,7 @@ export interface GuardedContents {
   setZoomFactor(factor: number): void;
   closeDevTools(): void;
   isDestroyed(): boolean;
+  readonly navigationHistory: { clear(): void };
   readonly debugger: ChooserDebugger;
 }
 
@@ -53,6 +55,10 @@ export function guardContents(contents: GuardedContents, options: ContentsGuardO
   contents.on('will-frame-navigate', deny);
   contents.on('will-redirect', deny);
   contents.on('will-attach-webview', deny);
+  // Moving between screens adds history, and going back through it raises none of the events
+  // above: the mouse back button, a browser key, or app-command would reopen a screen a child
+  // had left. The app never goes back through history itself, so it keeps none.
+  contents.on('did-navigate-in-page', () => contents.navigationHistory.clear());
   contents.setWindowOpenHandler(() => ({ action: 'deny' }));
   // Electron picks the first Bluetooth device in range when nothing handles this. An empty id
   // cancels the request instead.

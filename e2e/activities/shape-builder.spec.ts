@@ -16,6 +16,8 @@ import {
   forEachBand,
   openActivity,
   saveBandScreenshot,
+  secondLevel,
+  speechSettled,
   spokenIds,
 } from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -69,6 +71,7 @@ forEachBand(activity.bands, (band) => {
     await expectAccessible(page);
 
     const wrong = wrongPair(level);
+    await speechSettled(page);
     await page.locator(tile(wrong.tile.id)).hover();
     await expect.poll(() => spokenIds(page)).toContain(shapes[wrong.tile.shape].id);
     await dragTo(page, tile(wrong.tile.id), outline(wrong.outline));
@@ -82,7 +85,7 @@ forEachBand(activity.bands, (band) => {
     }
     await expect(page.locator('.wk-feedback-mark[data-kind="correct"]')).toBeVisible();
     await saveBandScreenshot(page, band, `${activity.id}-built`);
-    await expectRoundShows(page, generateLevel(roundSeed(SEED, 1), min, band));
+    await expectRoundShows(page, secondLevel(activity, SEED, min, band));
   });
 
   test('@click-to-place clicks a shape to pick it up and clicks its outline to put it down', async () => {
@@ -119,7 +122,7 @@ forEachBand(activity.bands, (band) => {
     await expect(page.locator('[data-tile]')).toHaveCount(level.tiles.filter((each) => each.piece === null).length);
   });
 
-  test('fits the hardest round of the band at both review sizes', async () => {
+  test('fits the hardest round of the band at every review size', async () => {
     const { max } = rangeOf(activity, band);
     const level = generateLevel(roundSeed(SEED, 0), max, band);
     await expectTargetsFit(
@@ -130,6 +133,7 @@ forEachBand(activity.bands, (band) => {
         difficulty: max,
         targets: ['[data-tile]', '[data-outline]'],
         ready: (page) => expectRoundShows(page, level),
+        smallest: true,
       },
       (opened) => {
         launched = opened;

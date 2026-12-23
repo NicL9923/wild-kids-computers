@@ -8,10 +8,12 @@ export interface TileProps extends Omit<ComponentProps<'button'>, 'type' | 'chil
   label: string;
   /** For a choice that stays chosen, such as an avatar. Adds a check, so color is not the only sign. */
   selected?: boolean;
+  /** For a picture that already shows the name, such as a step's number. Screen readers still read it. */
+  labelHidden?: boolean;
 }
 
 /** A big picture choice for area pickers, activity pickers, and profile choices. */
-export function Tile({ picture, label, selected, className, ...props }: TileProps) {
+export function Tile({ picture, label, selected, labelHidden, className, ...props }: TileProps) {
   return (
     <button
       {...props}
@@ -24,7 +26,7 @@ export function Tile({ picture, label, selected, className, ...props }: TileProp
       ) : (
         picture
       )}
-      <span className='wk-reading-text'>{label}</span>
+      <span className={labelHidden === true ? 'wk-visually-hidden' : 'wk-reading-text'}>{label}</span>
       {selected === true && (
         <span className='wk-tile-check' aria-hidden='true'>
           <Check strokeWidth={3.5} />

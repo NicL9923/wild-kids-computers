@@ -1,8 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { emojiNames, feedback } from '../../../../core/strings/shared/index.ts';
+import { ignoreHeldEnter } from '../../shared/heldKey.ts';
+import { useInputKind } from '../../shared/inputKind.ts';
+import { useInstruction } from '../../shared/instruction.ts';
 import {
   directionTo,
   FOUND_PAUSE_MS,
@@ -77,8 +80,8 @@ function ArrowArt() {
 
 /**
  * A tree far taller than its window, with animals on the branches. The child starts at the
- * ground and scrolls with the wheel, a trackpad, the scroll bar, or the keys, and clicks the
- * animal in the picture. A wrong animal gets "Look again"; after two, an arrow at the window's edge
+ * ground and swipes, or scrolls with the wheel, a trackpad, the scroll bar, or the keys, and
+ * clicks or taps the animal in the picture. A wrong animal gets "Look again"; after two, an arrow at the window's edge
  * shows which way to scroll and the voice says it.
  */
 export default function ClimbTheTallTreeActivity({ level, kit }: ActivityProps<TreeLevel>) {
@@ -86,8 +89,11 @@ export default function ClimbTheTallTreeActivity({ level, kit }: ActivityProps<T
   const [hint, setHint] = useState<'up' | 'down' | 'here' | null>(null);
   const tries = useRef(0);
   const scroller = useRef<HTMLElement>(null);
-  const announced = useRef(-1);
   const target = level.perches.find((perch) => perch.id === level.finds[found]);
+  const { touch } = useInputKind();
+  // The last animal stays named once all are found.
+  const named = Math.min(found, level.finds.length - 1);
+  const asked = level.perches.find((perch) => perch.id === level.finds[named]);
 
   // The climb starts at the ground.
   useLayoutEffect(() => {
@@ -95,12 +101,12 @@ export default function ClimbTheTallTreeActivity({ level, kit }: ActivityProps<T
     if (element !== null) element.scrollTop = element.scrollHeight;
   }, []);
 
-  // Each find is said as it comes up: "Scroll and find the" and the animal's name.
-  useEffect(() => {
-    if (target === undefined || announced.current === found) return;
-    announced.current = found;
-    kit.setInstruction([strings.find, emojiNames[target.animal]]);
-  }, [kit, found, target]);
+  // Each find is said as it comes up: "Scroll and find the", or "Swipe and find the" for a
+  // finger, and the animal's name.
+  useInstruction(kit, String(named), [
+    touch ? strings.swipeFind : strings.find,
+    ...(asked === undefined ? [] : [emojiNames[asked.animal]]),
+  ]);
 
   /** The top of the window, in tree units. */
   function windowTop(): number {
@@ -114,7 +120,8 @@ export default function ClimbTheTallTreeActivity({ level, kit }: ActivityProps<T
   }
 
   function choose(perch: Perch, element: HTMLElement): void {
-    if (target === undefined) return;
+    // An animal already found, say by the second tap of a double tap, is not a wrong answer.
+    if (target === undefined || level.finds.slice(0, found).includes(perch.id)) return;
     if (perch.id === target.id) {
       tries.current = 0;
       setHint(null);
@@ -128,7 +135,9 @@ export default function ClimbTheTallTreeActivity({ level, kit }: ActivityProps<T
     if (tries.current !== TRIES_BEFORE_HINT) return;
     const direction = directionTo(target, windowTop());
     setHint(direction);
-    kit.hint(direction === 'up' ? strings.higher : direction === 'down' ? strings.lower : feedback.hereItIs);
+    const higher = touch ? strings.higherSwipe : strings.higher;
+    const lower = touch ? strings.lowerSwipe : strings.lower;
+    kit.hint(direction === 'up' ? higher : direction === 'down' ? lower : feedback.hereItIs);
   }
 
   const doneIds = new Set(level.finds.slice(0, found));
@@ -166,6 +175,7 @@ export default function ClimbTheTallTreeActivity({ level, kit }: ActivityProps<T
                     width: `${String((level.size / TREE_WIDTH) * 100)}%`,
                   }}
                   onClick={(event) => choose(perch, event.currentTarget)}
+                  onKeyDown={ignoreHeldEnter}
                 >
                   <Emoji id={perch.animal} decorative className='tree-animal-picture' />
                 </button>

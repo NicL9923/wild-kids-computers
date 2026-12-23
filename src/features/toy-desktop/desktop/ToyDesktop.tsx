@@ -4,10 +4,11 @@ import type { SfxName } from '../../../audio/sfx/sfxNames.ts';
 import type { Band } from '../../../core/bands.ts';
 import { t, type SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { commandForKey } from '../model/menus.ts';
-import { focusedWindow, type AppKind } from '../model/state.ts';
+import { findWindow, focusedWindow, type AppKind } from '../model/state.ts';
 import { getNode, type FsNode } from '../model/fileSystem.ts';
 import type { DesktopEvent } from '../model/events.ts';
 import { calculatorKeyFor } from './apps/CalculatorApp.tsx';
+import { CarriedFile } from './CarriedFile.tsx';
 import {
   DesktopContext,
   type DesktopContextValue,
@@ -16,13 +17,16 @@ import {
   type OpenAction,
 } from './desktopContext.ts';
 import { DesktopIcons } from './DesktopIcons.tsx';
-import { rejectionSentence } from './labels.ts';
+import { useFileCarry } from './fileCarry.ts';
+import { rejectionSentence, saveQuestionFor } from './labels.ts';
 import { comfortableSize, contentZoom, fitDesktop } from './layout.ts';
 import { FileDialogView } from './FileDialogView.tsx';
 import { MenuBar } from './MenuBar.tsx';
 import { withDefaults, type DesktopParts, type HighlightTarget } from './parts.ts';
 import { strings } from './strings.ts';
 import { TaskStrip } from './TaskStrip.tsx';
+import { useDoubleClickGuard } from './useDoubleClickGuard.ts';
+import { ToyKeys } from './ToyKeys.tsx';
 import './toyDesktop.css';
 import type { DesktopHandle } from './useDesktop.ts';
 import { usePlatformOs } from './usePlatformOs.ts';
@@ -49,6 +53,7 @@ const NOTE_SOUNDS: readonly SfxName[] = ['note-1', 'note-2', 'note-3', 'note-4',
 
 /** The toy computer's sound for an event, if it makes one. */
 function eventSound(event: DesktopEvent): SfxName | null {
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- most events are silent
   switch (event.type) {
     case 'window-opened':
     case 'window-restored':
@@ -77,8 +82,11 @@ function appForNode(node: FsNode | undefined): AppKind | null {
       return 'picture-viewer';
     case 'tune':
       return 'music-box';
-    default:
+    case 'folder':
+    case undefined:
       return null;
+    default:
+      return node satisfies never;
   }
 }
 
@@ -186,6 +194,9 @@ export function ToyDesktop({ desktop, kit, band, parts: partsIn, highlight = nul
         const focused = events.findLast((event) => event.type === 'window-focused');
         // A save or open dialog that opened takes the keyboard, from a menu or a shortcut alike.
         const openedDialog = events.find((event) => event.type === 'dialog-opened');
+        if (openedDialog?.type === 'dialog-opened' && openedDialog.mode === 'save-changes') {
+          void kit.speak(saveQuestionFor(findWindow(transition.state, openedDialog.windowId)?.app.kind));
+        }
         // A save or open dialog that closed hands the keyboard back to its window.
         const closedDialog = events.find((event) => event.type === 'dialog-closed');
         if (openedDialog !== undefined && openedDialog.type === 'dialog-opened') {
@@ -242,13 +253,6 @@ export function ToyDesktop({ desktop, kit, band, parts: partsIn, highlight = nul
   const open = useCallback(
     (action: OpenAction) => {
       const now = desktop.current();
-      // When every window fills the screen, a second window of an app would hide the first
-      // exactly, and closing one would show another just like it. The open one comes forward.
-      const shown =
-        parts.openMaximized && action.type === 'open-app'
-          ? now.windows.findLast((window) => window.app.kind === action.app)
-          : undefined;
-      if (shown !== undefined) return dispatch({ type: 'activate-window', windowId: shown.id });
       const app =
         action.type === 'open-app'
           ? action.app
@@ -258,9 +262,12 @@ export function ToyDesktop({ desktop, kit, band, parts: partsIn, highlight = nul
       const targetPx = screen.current === null ? Number.NaN : measureTarget(screen.current);
       const size =
         app === null || !(targetPx > 0) ? undefined : comfortableSize(app, targetPx, fitDesktop(spaceRef.current));
+      // When every window fills the screen, a second window of an app would hide the first
+      // exactly, and closing one would show another just like it. The open one comes forward.
+      const full = parts.openMaximized && action.type === 'open-app' ? { reuse: true } : {};
       // One dispatch: a window that opens maximized is one action for a lesson, never an open
       // followed by a maximize the child did not ask for.
-      return dispatch({ ...action, size, maximized: parts.openMaximized });
+      return dispatch({ ...action, ...full, size, maximized: parts.openMaximized });
     },
     [desktop, dispatch, parts.openMaximized],
   );
@@ -269,11 +276,13 @@ export function ToyDesktop({ desktop, kit, band, parts: partsIn, highlight = nul
   const sayName = useCallback(
     (handle: SpokenHandle) => {
       if (!talkative) return {};
-      const say = () => void kit.speak(handle);
+      const say = () => void kit.speakLabel(handle);
       return { onPointerEnter: say, onFocus: say };
     },
     [kit, talkative],
   );
+
+  const files = useFileCarry(kit, desktop);
 
   const context = useMemo<DesktopContextValue>(
     () => ({
@@ -286,11 +295,12 @@ export function ToyDesktop({ desktop, kit, band, parts: partsIn, highlight = nul
       highlight,
       notice,
       openedHere,
+      files,
       focusContent,
       open,
       sayName,
     }),
-    [desktop, kit, band, os, parts, fit.scale, highlight, notice, openedHere, focusContent, open, sayName],
+    [desktop, kit, band, os, parts, fit.scale, highlight, notice, openedHere, files, focusContent, open, sayName],
   );
 
   /** Menu shortcuts, and typing into the calculator, for the window in front. */
@@ -316,6 +326,8 @@ export function ToyDesktop({ desktop, kit, band, parts: partsIn, highlight = nul
     }
     const command = commandForKey(state, front.id, event, os, toyClipboard);
     if (command === null || parts.hiddenCommands.includes(command)) return;
+    // In a text box, Command and Delete clears text, never the picked file.
+    if (command === 'delete' && isTextTarget(target)) return;
     event.preventDefault();
     dispatch({ type: 'command', windowId: front.id, command });
   };
@@ -330,6 +342,8 @@ export function ToyDesktop({ desktop, kit, band, parts: partsIn, highlight = nul
     return kit.scope.listen(element, 'keydown', (event: KeyboardEvent) => keys.current(event));
   }, [kit.scope]);
 
+  const doubleClickGuard = useDoubleClickGuard();
+
   const showMenuBar = parts.menuBar || parts.systemSound;
   const layers = new Map(state.windows.map((window, index) => [window.id, index + 1]));
   return (
@@ -340,6 +354,18 @@ export function ToyDesktop({ desktop, kit, band, parts: partsIn, highlight = nul
           aria-label={t(strings.screen)}
           data-wallpaper={state.settings.wallpaper}
           ref={screen}
+          onPointerDownCapture={(event) => {
+            files.guard.onPointerDownCapture();
+            doubleClickGuard.onPointerDownCapture(event);
+          }}
+          onClickCapture={(event) => {
+            if (files.guard.isPlacingClick(event.detail)) {
+              event.preventDefault();
+              event.stopPropagation();
+              return;
+            }
+            doubleClickGuard.onClickCapture(event);
+          }}
         >
           {showMenuBar && <MenuBar />}
           <div className='td-viewport' ref={viewport}>
@@ -371,7 +397,9 @@ export function ToyDesktop({ desktop, kit, band, parts: partsIn, highlight = nul
                 ))}
             </div>
           </div>
+          {parts.toyKeys && <ToyKeys />}
           {parts.taskStrip && <TaskStrip />}
+          <CarriedFile />
           <div
             className='td-dim'
             aria-hidden='true'

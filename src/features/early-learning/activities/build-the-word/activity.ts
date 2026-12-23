@@ -9,7 +9,7 @@ export default defineActivity<BuildTheWordLevel>({
   bands: ['band-3-5', 'band-6-8'],
   goal: strings.goal,
   title: strings.title,
-  icon: { emoji: 'pencil' },
+  icon: { art: 'tiles/build-the-word' },
   kind: 'rounds',
   inputs: ['click', 'drag', 'keyboard'],
   difficulty: {
@@ -18,6 +18,7 @@ export default defineActivity<BuildTheWordLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [strings.instruction],
+  questionKey: (level) => level.word,
+  instruction: strings.instruction,
   load: () => import('./BuildTheWordActivity.tsx'),
 });

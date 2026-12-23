@@ -15,6 +15,7 @@ import {
   openActivity,
   REVIEW_SIZES,
   saveBandScreenshot,
+  secondLevel,
   spokenIds,
 } from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -82,7 +83,7 @@ forEachBand(activity.bands, (band) => {
     await expect(stage(page)).toHaveAttribute('data-fixed', 'true');
     await expect(page.locator('.fix-mark')).toHaveCount(0);
     await expect(page.locator('.wk-activity-stage')).toHaveAttribute('data-resting', 'true');
-    const next = generateLevel(roundSeed(SEED, 1), min, band);
+    const next = secondLevel(activity, SEED, min, band);
     await expect(field(page)).toHaveValue(next.start);
   });
 
@@ -122,7 +123,7 @@ forEachBand(activity.bands, (band) => {
       .toContain(level.marked ? 'fix-the-sentence.tipExtraWord' : strings.showMark.id);
   });
 
-  test('shows the sentence, the field, and the keys large enough at both review sizes', async () => {
+  test('shows the sentence, the field, and the keys large enough at every review size', async () => {
     const { max } = rangeOf(band);
     for (const size of REVIEW_SIZES) {
       launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: max, size });

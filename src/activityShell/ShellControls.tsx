@@ -1,11 +1,15 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useMute } from '../audio/AudioProvider.tsx';
+import { joinSpoken } from '../core/strings/joinSpoken.ts';
 import { t, type SpokenHandle, type StringHandle } from '../core/strings/defineStrings.ts';
 import { IconButton } from '../components/ui/IconButton.tsx';
 import { InterfaceIcon } from '../components/ui/InterfaceIcon.tsx';
-import { strings } from './strings.ts';
+import { strings as controls } from '../core/strings/shared/controls.ts';
 
-/** The way out, top left on every activity and area screen. */
+/**
+ * The way out, top left on every activity and area screen. The next screen's exit is in the same
+ * place, so only the first click of a double click counts.
+ */
 export function ExitControl({ to, label }: { to: string; label: SpokenHandle }) {
   const navigate = useNavigate();
   return (
@@ -13,7 +17,9 @@ export function ExitControl({ to, label }: { to: string; label: SpokenHandle }) 
       label={t(label)}
       icon={<InterfaceIcon name='exit' />}
       data-control='exit'
-      onClick={() => void navigate({ to })}
+      onClick={(event) => {
+        if (event.detail <= 1) void navigate({ to });
+      }}
     />
   );
 }
@@ -23,7 +29,7 @@ export function MuteControl() {
   const [muted, toggle] = useMute();
   return (
     <IconButton
-      label={t(strings.soundOff)}
+      label={t(controls.soundOff)}
       pressed={muted}
       icon={<InterfaceIcon name={muted ? 'sound-off' : 'sound-on'} />}
       data-control='mute'
@@ -46,14 +52,14 @@ export function InstructionControl({
   return (
     <div className='wk-instruction'>
       <IconButton
-        label={t(strings.replay)}
+        label={t(controls.replay)}
         icon={<InterfaceIcon name='replay' />}
         variant='primary'
         data-control='replay'
         onClick={onReplay}
       />
       <p className='wk-instruction-text wk-reading-text' aria-live='polite'>
-        {instruction.map((handle) => t(handle)).join(' ')}
+        {joinSpoken(instruction.map((handle) => t(handle)))}
       </p>
     </div>
   );

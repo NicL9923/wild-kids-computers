@@ -9,7 +9,9 @@
   inset: 0;
   display: grid;
   place-items: center;
-  padding: var(--wk-space-container);
+  grid-template-columns: minmax(0, 1fr);
+  /* A phone's taller keys take the padding's room. */
+  padding: max(var(--wk-space-unit), var(--wk-space-container) - var(--wk-phone-floor, 0px));
   container-type: size;
 }
 
@@ -76,6 +78,8 @@
   inset: 0;
   overflow: hidden;
   color: transparent;
+  /* The field centers its text when the box is taller than the line, so the copy does too. */
+  align-content: center;
 }
 
 .fix-input {
@@ -150,4 +154,74 @@
   color: var(--wk-color-on-primary);
   box-shadow: none;
   translate: 0 calc(var(--wk-press-depth) * var(--wk-motion-scale));
+}
+
+.fix-keyboard {
+  width: 100%;
+}
+
+/* A short stage keeps the sentence, the box, and the keys close together. */
+@container (max-height: 640px) {
+  .fix-column:has(.screen-keys) {
+    --fix-text-size: clamp(var(--wk-text-body), 5cqh, var(--wk-text-title));
+    gap: var(--wk-space-item);
+  }
+
+  .fix-column:has(.screen-keys) .fix-target {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: center;
+    align-items: baseline;
+    gap: var(--wk-space-container);
+    padding: var(--wk-space-item) var(--wk-space-container);
+  }
+
+  .fix-column:has(.screen-keys) :is(.fix-backdrop, .fix-input) {
+    padding: var(--wk-space-item) var(--wk-space-container);
+  }
+}
+
+@container (max-height: 440px) {
+  .fix-column {
+    --fix-text-size: clamp(var(--wk-text-body), 7cqh, var(--wk-text-title));
+    gap: var(--wk-space-item);
+  }
+
+  .fix-target {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--wk-space-unit) var(--wk-space-container);
+    padding: var(--wk-space-item) var(--wk-space-container);
+  }
+
+  .fix-backdrop,
+  .fix-input {
+    padding: var(--wk-space-item) var(--wk-space-container);
+  }
+}
+
+/* With keys on a short stage, such as a phone's, the two boxes close up around them. */
+@container (max-height: 520px) {
+  .fix-column:has(.screen-keys) {
+    gap: var(--wk-space-unit);
+  }
+
+  .fix-column:has(.screen-keys) .fix-target,
+  .fix-column:has(.screen-keys) :is(.fix-backdrop, .fix-input) {
+    padding: var(--wk-space-unit) var(--wk-space-item);
+  }
+}
+
+.fix-target,
+.fix-input {
+  min-height: var(--wk-target-floor, 0px);
+}
+
+/*
+ * A phone with the words shown keeps the sentence and the box at full size, so the keys take what
+ * height is left.
+ */
+:root[data-captions][data-device='phone'] .fix-column .screen-keys {
+  --sk-height: calc((100cqh - 2 * var(--wk-phone-floor, 0px) - 8 * var(--sk-gap)) / var(--sk-rows));
 }

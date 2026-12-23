@@ -172,7 +172,7 @@ describe('making and renaming folders', () => {
     expect(explorer(state).rename?.field.text).toBe('toys');
   });
 
-  it('closes the rename without an event when the name stays the same', () => {
+  it('closes the rename and says the name was kept when it stays the same', () => {
     const state = start();
     const { state: next, events } = act(
       state,
@@ -180,7 +180,7 @@ describe('making and renaming folders', () => {
       ex({ type: 'commit-rename' }),
     );
     expect(explorer(next).rename).toBeNull();
-    expect(events.map((event) => event.type)).toEqual(['rename-started']);
+    expect(events.map((event) => event.type)).toEqual(['rename-started', 'name-kept']);
   });
 
   it('renames the selected item from the menu and cancels without changes', () => {
@@ -445,5 +445,34 @@ describe('explorer commands and repairs', () => {
     const { state: next } = act(chosen, ex({ type: 'move', nodeId: pathId(state, 'Toys'), toId: TRASH_ID }, 'w2'));
     const app = findWindow(next, 'w1')?.app;
     expect(app?.kind === 'notepad' && app.dialog?.selectedId).toBe(pathId(state, 'Notes/Fox facts'));
+  });
+});
+
+/** Types a new name for Toys, then picks Notes. */
+const clickAway = (name: string) => {
+  const state = start();
+  const toys = pathId(state, 'Toys');
+  const notes = pathId(state, 'Notes');
+  const { state: next } = act(
+    state,
+    ex({ type: 'select', nodeId: toys }),
+    run('rename'),
+    ...typeInto('rename', name),
+    ex({ type: 'select', nodeId: notes }),
+  );
+  return { next, toys, notes };
+};
+
+describe('clicking away from a rename', () => {
+  it('keeps a valid name and picks what was clicked', () => {
+    const { next, toys, notes } = clickAway('Blocks');
+    expect(getNode(next.fs, toys)?.name).toBe('Blocks');
+    expect(explorer(next)).toMatchObject({ rename: null, selectedId: notes });
+  });
+
+  it('drops a name already taken', () => {
+    const { next, toys } = clickAway('Notes');
+    expect(getNode(next.fs, toys)?.name).toBe('Toys');
+    expect(explorer(next).rename).toBeNull();
   });
 });

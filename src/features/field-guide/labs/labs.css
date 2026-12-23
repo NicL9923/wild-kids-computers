@@ -77,28 +77,6 @@
   transform: translateY(var(--wk-press-depth));
 }
 
-.wk-lab-prompt {
-  display: flex;
-  gap: var(--wk-space-item);
-  align-items: center;
-  padding: var(--wk-space-item);
-  border-radius: var(--wk-radius-card);
-  background: var(--wk-color-selected);
-  color: var(--wk-color-primary-base);
-}
-
-.wk-lab-prompt button {
-  flex: none;
-  width: var(--wk-lab-size);
-  border-radius: var(--wk-radius-round);
-}
-
-.wk-lab-prompt p {
-  margin: 0;
-  font-size: var(--wk-text-small);
-  min-width: 0;
-}
-
 .wk-lab-pair,
 .wk-lab-stack,
 .wk-lab-stage {

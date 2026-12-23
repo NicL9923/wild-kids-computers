@@ -7,6 +7,13 @@ struct WildKidsApp: App {
     var body: some Scene {
         WindowGroup {
             GuideView()
+                // The web view stays inside the safe area. The page color (--wk-color-page) fills
+                // the rest, around the notch and the home indicator.
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color(red: 0xEE / 255, green: 0xF5 / 255, blue: 0xE6 / 255).ignoresSafeArea())
+                // The keyboard covers the page instead of shrinking it. On an iPhone the shrunken
+                // view is too short to show the box being typed in, so WebKit pans to it instead.
+                .ignoresSafeArea(.keyboard)
                 .statusBarHidden()
                 .persistentSystemOverlays(.hidden)
         }
@@ -75,6 +82,8 @@ private struct GuideWebView: UIViewRepresentable {
         config.websiteDataStore = store
         config.setURLSchemeHandler(BundleHandler(), forURLScheme: TouchBundle.scheme)
         config.userContentController.add(rules)
+        // Saving, printing, and opening files. HostHandler checks who asks and what they send.
+        config.userContentController.addScriptMessageHandler(HostHandler(), contentWorld: .page, name: HostHandler.name)
         // Peer connections and streaming transports can bypass CSP fetch expectations.
         // Older iOS versions have no geolocation permission delegate.
         config.userContentController.addUserScript(WKUserScript(source: """
@@ -97,12 +106,20 @@ private struct GuideWebView: UIViewRepresentable {
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
+        #if DEBUG
+        // Web Inspector attaches only when asked. A release build stays closed.
+        webView.isInspectable = true
+        #endif
         webView.allowsLinkPreview = false
         webView.allowsBackForwardNavigationGestures = false
         webView.isMultipleTouchEnabled = true
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.scrollView.bounces = false
         webView.scrollView.pinchGestureRecognizer?.isEnabled = false
+        // The page fits its view, so nothing outside it should show through.
+        webView.isOpaque = false
+        webView.backgroundColor = .clear
+        webView.scrollView.backgroundColor = .clear
         webView.load(URLRequest(url: TouchBundle.entry))
         return webView
     }

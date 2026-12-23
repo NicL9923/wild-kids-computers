@@ -4,7 +4,7 @@ import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { feedback, numberHandle } from '../../../../core/strings/shared/index.ts';
 import { PictureCrop, type Crop } from '../../logic/PictureCrop.tsx';
-import { ANSWER_PAUSE_MS, HINT_AFTER_TRIES } from '../../reading/useChoiceRound.ts';
+import { ANSWER_PAUSE_MS, TRIES_BEFORE_HINT } from '../../choice/rules.ts';
 import { PICTURE, type JigsawLevel } from './level.ts';
 import { strings } from './strings.ts';
 import { useJigsawPicture } from './useJigsawPicture.ts';
@@ -20,6 +20,12 @@ function trayColumns(count: number): number {
   if (count <= 6) return 2;
   if (count <= 16) return 3;
   return 4;
+}
+
+/** Tray columns where the stage is too short for six rows of pieces large enough to touch. */
+function shortColumns(count: number): number {
+  if (count > 20) return 5;
+  return count > 15 ? 4 : trayColumns(count);
 }
 
 /**
@@ -70,7 +76,7 @@ export default function JigsawActivity({ level, kit }: ActivityProps<JigsawLevel
         live.current = { ...live.current, misses: missed };
         setMisses(missed);
         kit.feedback.wrong({ at });
-        if (tries === HINT_AFTER_TRIES) {
+        if (tries === TRIES_BEFORE_HINT) {
           setHinted(home);
           kit.hint(feedback.hereItIs);
         } else {
@@ -91,7 +97,7 @@ export default function JigsawActivity({ level, kit }: ActivityProps<JigsawLevel
 
   const carried = carry.carried === null ? null : indexOf(carry.carried);
   const hintPiece =
-    carried !== null && (misses.get(carried) ?? 0) >= HINT_AFTER_TRIES
+    carried !== null && (misses.get(carried) ?? 0) >= TRIES_BEFORE_HINT
       ? carried
       : hinted !== null && !placed.has(hinted)
         ? hinted
@@ -111,6 +117,8 @@ export default function JigsawActivity({ level, kit }: ActivityProps<JigsawLevel
     '--jg-rows': level.rows,
     '--jg-tray-columns': columns,
     '--jg-tray-rows': Math.ceil(count / columns),
+    '--jg-short-columns': shortColumns(count),
+    '--jg-short-rows': Math.ceil(count / shortColumns(count)),
   } as CSSProperties;
 
   return (

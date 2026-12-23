@@ -1,15 +1,28 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { cutAfterLead, DEFAULT_LEAD_CUT, DEFAULT_PROCESS_OPTIONS, processSpeech } from './audioProcessing.ts';
 import { encodeOpus } from './encode.ts';
-import { loadKokoro } from './kokoro.ts';
-import { CLIP_DIR, SPOKEN_LIST_PATH, spokenListSchema, type SpokenList } from './spokenList.ts';
+import { heldSoundProblems } from './heldSound.ts';
+import { leadInsFor, loadKokoro, type Synthesizer } from './kokoro.ts';
+import { makeClips, vowelFile } from './makeClips.ts';
+import { startRecognizer } from './recognizer.ts';
+import { recipeFor, renderClip } from './render.ts';
+import { CLIP_DIR, SPOKEN_LIST_PATH, spokenListSchema, STAGING_DIR, type SpokenList } from './spokenList.ts';
+import { checkClips, readAccepted } from './verify.ts';
 
 /**
  * `npm run voice:generate`. Reads the spoken string list that the Vitest task just wrote and
  * creates every clip that does not exist yet. It never touches an existing clip, so a run after a
- * small change generates only the new strings. `--prune` also deletes clips no string uses.
+ * small change generates only the new strings.
+ *
+ * A clip is written to assets/voice/en only after the recognizer hears all of its words. A clip
+ * that fails is made again with the next lead-in, and one that still fails is left in the staging
+ * folder to listen to. The run then fails. Running it again makes only what is still missing.
+ *
+ * `--redo <names or ids>` makes those clips again, and replaces each only if the new one passes.
+ * `--prune` also deletes clips no string uses.
  */
+
+type Clip = SpokenList['clips'][number];
 
 function readSpokenList(): SpokenList {
   if (!existsSync(SPOKEN_LIST_PATH)) {
@@ -32,12 +45,52 @@ function writeLicenseEntry(list: SpokenList): void {
   writeFileSync(manifest, `${JSON.stringify([entry], null, 2)}\n`);
 }
 
+/** The values after `--redo`, comma or space separated. */
+function redoRequests(argv: readonly string[]): string[] {
+  const start = argv.indexOf('--redo');
+  if (start === -1) return [];
+  const rest = argv.slice(start + 1);
+  const end = rest.findIndex((value) => value.startsWith('--'));
+  return rest
+    .slice(0, end === -1 ? rest.length : end)
+    .flatMap((value) => value.split(',').filter((part) => part !== ''));
+}
+
+function requested(clip: Clip, redo: readonly string[]): boolean {
+  return redo.includes(clip.clip) || clip.ids.some((id) => redo.includes(id));
+}
+
+/** Makes one clip in the staging folder, with the lead-in at `attempt` or a later one. */
+async function stage(clip: Clip, synthesizer: Synthesizer, attempt: number): Promise<{ attempt: number } | string> {
+  const kind = recipeFor(clip.ids)?.kind;
+  // A consonant drawn out comes from its recipe, so another lead-in would make the same clip.
+  const leadIns =
+    kind === undefined || kind === 'clipped' ? leadInsFor(clip.speech) : leadInsFor(clip.speech).slice(0, 1);
+  let reason = 'No lead-in is left to try.';
+  for (let next = attempt; next < leadIns.length; next += 1) {
+    try {
+      const { samples, sampleRate } = await renderClip(clip, synthesizer, leadIns[next]);
+      if (kind === 'held' || kind === 'buzz') {
+        const problems = heldSoundProblems(samples, sampleRate);
+        if (problems.length > 0) return problems.join(' ');
+      }
+      await encodeOpus(samples, sampleRate, path.join(STAGING_DIR, clip.clip));
+      return { attempt: next };
+    } catch (error) {
+      reason = error instanceof Error ? error.message : String(error);
+    }
+  }
+  return reason;
+}
+
 async function main(): Promise<void> {
   const list = readSpokenList();
   mkdirSync(CLIP_DIR, { recursive: true });
+  mkdirSync(STAGING_DIR, { recursive: true });
   writeLicenseEntry(list);
+  const redo = redoRequests(process.argv);
   const present = new Set(readdirSync(CLIP_DIR));
-  const missing = list.clips.filter((clip) => !present.has(clip.clip));
+  const missing = list.clips.filter((clip) => !present.has(clip.clip) || requested(clip, redo));
 
   if (process.argv.includes('--prune')) {
     const wanted = new Set(list.clips.map((clip) => clip.clip));
@@ -52,32 +105,38 @@ async function main(): Promise<void> {
   console.log(`${String(list.clips.length)} spoken clips, ${String(missing.length)} to generate.`);
   if (missing.length === 0) return;
 
-  const synthesizer = await loadKokoro(list.profile);
-  let done = 0;
-  const failed: string[] = [];
-  for (const clip of missing) {
-    const { samples, sampleRate } = await synthesizer.synthesize(clip.speech);
-    let spoken: Float32Array;
-    try {
-      spoken = cutAfterLead(samples, { ...DEFAULT_LEAD_CUT, sampleRate });
-    } catch (error) {
-      // One speech with no clear pause after the lead-in must not stop the other clips.
-      failed.push(clip.speech);
-      console.log(`No clip for "${clip.speech}": ${error instanceof Error ? error.message : String(error)}`);
-      continue;
-    }
-    const processed = processSpeech(spoken, { ...DEFAULT_PROCESS_OPTIONS, sampleRate });
-    // Write next to the target and rename, so an interrupted run leaves no half-written clip.
-    const target = path.join(CLIP_DIR, clip.clip);
-    const partial = `${target}.partial.ogg`;
-    await encodeOpus(processed, sampleRate, partial);
-    renameSync(partial, target);
-    done += 1;
-    console.log(`[${String(done)}/${String(missing.length)}] ${clip.clip} "${clip.speech}"`);
+  // Before the model loads, so a missing recognizer fails at once.
+  const recognizer = startRecognizer();
+  const accepted = readAccepted();
+  const vowel = vowelFile(list, CLIP_DIR);
+  let written = 0;
+  let failed: readonly string[] = [];
+  try {
+    const synthesizer = await loadKokoro(list.profile);
+    ({ failed } = await makeClips(missing, {
+      vowelFile: vowel,
+      exists: existsSync,
+      stage: async (clip, attempt) => {
+        const made = await stage(clip, synthesizer, attempt);
+        return typeof made === 'string' ? made : { ...made, file: path.join(STAGING_DIR, clip.clip) };
+      },
+      check: (staged) => checkClips(staged, { recognizer, accepted, vowelFile: vowel }),
+      promote: (file, clip) => {
+        renameSync(file, path.join(CLIP_DIR, clip.clip));
+        written += 1;
+        console.log(`[${String(written)}/${String(missing.length)}] ${clip.clip} "${clip.speech}"`);
+      },
+    }));
+  } finally {
+    recognizer.close();
   }
+
   if (failed.length > 0) {
-    console.log(`${String(failed.length)} clips were not generated. Reword the speech or add a speech override:`);
-    for (const speech of failed) console.log(`  "${speech}"`);
+    console.error(`\n${String(failed.length)} clips were NOT written. Each last attempt is in ${STAGING_DIR}.`);
+    for (const line of failed) console.error(`  ${line}`);
+    console.error(
+      'Listen to each. Reword it or add a speech override, or record a recognizer mistake in tools/voice/accepted.json. Then run npm run voice:generate again.',
+    );
     process.exitCode = 1;
   }
 }

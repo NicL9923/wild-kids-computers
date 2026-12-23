@@ -42,6 +42,7 @@ export function MusicBoxApp({ windowId, app }: { readonly windowId: string; read
           type='button'
           className='td-tool td-tool-text'
           data-music-command={playCommand}
+          data-once
           data-highlight={isHighlighted(highlight, { kind: 'command', command: playCommand })}
           aria-pressed={app.playing}
           {...sayName(app.playing ? strings.stop : strings.play)}

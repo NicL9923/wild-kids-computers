@@ -146,7 +146,7 @@ forEachBand(activity.bands, (band) => {
     await expect(stage(page)).toHaveAttribute('data-done', 'true');
   });
 
-  test('shows the note and the shortcuts large enough at both review sizes', async () => {
+  test('shows the note and the shortcuts large enough at every review size', async () => {
     const index = STEPS.length - 1;
     for (const size of REVIEW_SIZES) {
       launched = await openSequenceStep({ activity: activity.id, band, step: index, size });

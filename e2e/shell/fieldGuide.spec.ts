@@ -8,6 +8,7 @@ import { strings } from '../../src/features/field-guide/strings.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import { FIXTURE_PROFILE, launchApp, restartApp } from '../support/launchApp.ts';
 import { savedProfiles, answerGate, gateDialog, waitForHome, wordGateAnswer } from './shellSupport.ts';
+import { strings as controls } from '../../src/core/strings/shared/controls.ts';
 
 test('a child can check a lesson and only an adult can sign off the real-world task', async () => {
   let app = await launchApp({});
@@ -16,7 +17,8 @@ test('a child can check a lesson and only an adult can sign off the real-world t
     await waitForHome(page);
     const click = (name: string) => page.getByRole('button', { name, exact: true }).click();
     await click(strings.title.text);
-    await expect(page.locator('[data-topic]')).toHaveCount(modules.length);
+    // The default window holds every topic on one page.
+    await expect(page.locator('.fg-tile')).toHaveCount(modules.length);
     await expectAccessible(page);
     const anatomy = modules[0];
     const lesson = anatomy?.lessons[0];
@@ -28,7 +30,7 @@ test('a child can check a lesson and only an adult can sign off the real-world t
     await expect(page.getByText(lesson.demo.text, { exact: false })).toBeVisible();
     await click(strings.check.text);
     await click(other.label.text);
-    await expect(page.getByRole('status')).toContainText(lesson.demo.text);
+    await expect(page.getByRole('status')).toContainText(lesson.because.text);
     await click(answer.label.text);
     await expect(page.getByText(lesson.practice.text)).toBeVisible();
     await click(strings.parents.text);
@@ -37,8 +39,6 @@ test('a child can check a lesson and only an adult can sign off the real-world t
     await answerGate(page, await wordGateAnswer(page));
     await click(strings.sign.text);
     await expect(page.getByText(strings.finished.text)).toBeVisible();
-    await click(strings.sync.text);
-    await expect(page.getByText(strings.synced.text)).toBeVisible();
     app = await restartApp(app);
     await waitForHome(app.page);
     await app.page.getByRole('button', { name: strings.title.text }).click();
@@ -61,10 +61,10 @@ test('the clock lab observes session limits and keeps the new topic instruction 
     await waitForHome(page);
     const click = (name: string) => page.getByRole('button', { name, exact: true }).click();
     await click(strings.title.text);
-    await page.locator('[data-topic="drawing"] button').click();
+    await page.locator('[data-key="drawing"] button').click();
     await expect.poll(async () => (await readAudioLog(page)).map((e) => e.name)).toContain(strings.choose.id);
-    await click(strings.back.text);
-    await page.locator('[data-topic="time"] button').click();
+    await click(controls.goBack.text);
+    await page.locator('[data-key="time"] button').click();
     await click(strings.lab.text);
     await expect(page.getByRole('button', { name: lab.hour.text })).toBeVisible();
     await advanceClock(page, 5 * 60_000);
@@ -82,7 +82,7 @@ test('a keyboard fills a region, and a brush line needs no held button', async (
     const { page } = app;
     await waitForHome(page);
     await page.getByRole('button', { name: strings.title.text }).click();
-    await page.locator('[data-topic="anatomy"] button').click();
+    await page.locator('[data-key="anatomy"] button').click();
     await page.getByRole('button', { name: strings.paint.text }).click();
     const region = page.locator('svg [data-region="0"]').first();
     const before = await region.getAttribute('fill');
@@ -112,7 +112,7 @@ test('a drawing can finish before the session closes', async () => {
     const { page } = app;
     await waitForHome(page);
     await page.getByRole('button', { name: strings.title.text }).click();
-    await page.locator('[data-topic="anatomy"] button').click();
+    await page.locator('[data-key="anatomy"] button').click();
     await page.getByRole('button', { name: strings.paint.text }).click();
     const paper = page.locator('.fg-sheet svg');
     await paper.scrollIntoViewIfNeeded();

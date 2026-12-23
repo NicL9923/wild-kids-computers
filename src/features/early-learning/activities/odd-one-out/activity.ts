@@ -9,7 +9,7 @@ export default defineActivity<OddOneOutLevel>({
   bands: ['band-3-5', 'band-6-8'],
   goal: strings.goal,
   title: strings.title,
-  icon: { emoji: 'magnifying-glass' },
+  icon: { art: 'tiles/odd-one-out' },
   kind: 'rounds',
   inputs: ['click', 'keyboard'],
   difficulty: {
@@ -18,6 +18,7 @@ export default defineActivity<OddOneOutLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [strings.instruction],
+  questionKey: (level) => `${level.group} ${level.odd}`,
+  instruction: strings.instruction,
   load: () => import('./OddOneOutActivity.tsx'),
 });

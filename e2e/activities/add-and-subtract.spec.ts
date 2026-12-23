@@ -12,6 +12,7 @@ import {
   openActivity,
   REVIEW_SIZES,
   saveBandScreenshot,
+  secondLevel,
   spokenIds,
 } from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -32,7 +33,7 @@ forEachBand(activity.bands, (band: Band) => {
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: min });
     const { page } = launched;
     const level = generateLevel(roundSeed(SEED, 0), min, band);
-    const next = generateLevel(roundSeed(SEED, 1), min, band);
+    const next = secondLevel(activity, SEED, min, band);
 
     await expectInstructionSpoken(page, level.operation === 'add' ? strings.add : strings.subtract);
     const left = level.operation === 'add' ? level.answer : level.first - level.second;
@@ -52,11 +53,11 @@ forEachBand(activity.bands, (band: Band) => {
     const wrong = level.choices.find((choice) => choice !== level.answer);
     if (wrong === undefined) throw new Error('A round always offers a wrong number');
     await page.locator(`[data-choice="${String(wrong)}"]`).click();
-    await expect(page.locator(`[data-choice="${String(wrong)}"]`)).toHaveAttribute('data-look', 'tried');
+    await expect(page.locator(`[data-choice="${String(wrong)}"]`)).toHaveAttribute('data-tried', 'true');
     await expect.poll(() => spokenIds(page)).toContain(feedback.tryAnother.id);
 
     await page.locator(`[data-choice="${String(level.answer)}"]`).click();
-    await expect(page.locator(`[data-choice="${String(level.answer)}"]`)).toHaveAttribute('data-look', 'answer');
+    await expect(page.locator(`[data-choice="${String(level.answer)}"]`)).toHaveAttribute('data-answer', 'true');
     await expect(page.locator('.wk-feedback-mark[data-kind="correct"]')).toBeVisible();
     await saveBandScreenshot(page, band, `${activity.id}-answered`);
 
@@ -73,11 +74,11 @@ forEachBand(activity.bands, (band: Band) => {
       await expect(page.locator('.math-sentence')).toContainText(String(level.second));
     }
     await tabToAndPress(page, `[data-choice="${String(level.answer)}"]`);
-    await expect(page.locator(`[data-choice="${String(level.answer)}"]`)).toHaveAttribute('data-look', 'answer');
+    await expect(page.locator(`[data-choice="${String(level.answer)}"]`)).toHaveAttribute('data-answer', 'true');
     await expect(page.locator('.math-blank')).toHaveText(level.show === 'things' ? [] : [String(level.answer)]);
   });
 
-  test('fits the hardest round of the band at both review sizes', async () => {
+  test('fits the hardest round of the band at every review size', async () => {
     const { max } = rangeOf(activity, band);
     // The largest round with things to count, which is the most crowded screen.
     const crowded = band === 'band-3-5' ? max : 8;

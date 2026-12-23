@@ -31,6 +31,7 @@ function createDriver(): ToolDriver & {
   begins: ToolPoint[];
   moves: (readonly ToolPoint[])[];
   ends: number;
+  cancels: number;
 } {
   const begins: ToolPoint[] = [];
   const moves: (readonly ToolPoint[])[] = [];
@@ -40,6 +41,10 @@ function createDriver(): ToolDriver & {
     begins,
     moves,
     ends: 0,
+    cancels: 0,
+    cancel() {
+      this.cancels += 1;
+    },
     begin(at) {
       begins.push(at);
     },
@@ -66,18 +71,22 @@ function rectOf(left: number, top: number, width: number, height: number): DOMRe
   };
 }
 
-function setup() {
+function setup(scheduler: Scheduler = noopScheduler, zoomable = false, moving = false) {
   const studio = new StudioDocument();
   const driver = createDriver();
-  const scope = createScope(noopScheduler);
+  const scope = createScope(scheduler);
   const handleRef: { current: StudioCanvasHandle | null } = { current: null };
   const onPenChange = vi.fn<(down: boolean) => void>();
+  const onZoomChange = vi.fn<(scale: number) => void>();
   const view = render(
     <StudioCanvas
       studio={studio}
       driver={driver}
       scope={scope}
       busy={false}
+      zoomable={zoomable}
+      moving={moving}
+      onZoomChange={onZoomChange}
       onPenChange={onPenChange}
       handleRef={handleRef}
     />,
@@ -87,7 +96,23 @@ function setup() {
   if (!(paint instanceof HTMLCanvasElement)) throw new Error('Expected paint canvas.');
   const cursor = frame.querySelector('.wk-paint-cursor');
   if (!(cursor instanceof HTMLDivElement)) throw new Error('Expected cursor element.');
-  return { frame, paint, cursor, driver, handleRef, scope, onPenChange, ...view };
+  const redraw = (next: ToolDriver) =>
+    view.rerender(
+      <StudioCanvas
+        studio={studio}
+        driver={next}
+        scope={scope}
+        busy={false}
+        zoomable={zoomable}
+        moving={moving}
+        onPenChange={onPenChange}
+        handleRef={handleRef}
+      />,
+    );
+  const paperWindow = frame.parentElement;
+  if (paperWindow === null) throw new Error('Expected the window on the paper.');
+  vi.spyOn(paperWindow, 'getBoundingClientRect').mockReturnValue(rectOf(0, 0, 800, 500));
+  return { frame, paint, cursor, driver, handleRef, scope, onPenChange, onZoomChange, redraw, ...view };
 }
 
 beforeEach(() => {
@@ -167,5 +192,265 @@ describe('StudioCanvas', () => {
       y: DOCUMENT_HEIGHT / 2 + 100,
     };
     expect(driver.begins).toEqual([expected]);
+  });
+});
+
+/** A scheduler whose timeouts run when the test says so. */
+function handTimers(): Scheduler & { run(): void } {
+  const waiting = new Set<() => void>();
+  return {
+    ...noopScheduler,
+    setTimeout(callback) {
+      waiting.add(callback);
+      return () => void waiting.delete(callback);
+    },
+    run() {
+      for (const callback of waiting) callback();
+      waiting.clear();
+    },
+  };
+}
+
+/** Puts the picture on screen at its own size, so screen and document pixels match. */
+function onScreen(paint: HTMLCanvasElement): void {
+  vi.spyOn(paint, 'getBoundingClientRect').mockReturnValue(rectOf(0, 0, DOCUMENT_WIDTH, DOCUMENT_HEIGHT));
+}
+
+const palm = { pointerId: 1, pointerType: 'touch', button: 0, clientX: 900, clientY: 800 };
+const stylus = { pointerId: 2, pointerType: 'pen', button: 0, clientX: 100, clientY: 100 };
+
+describe('a pen and a resting palm', () => {
+  it('takes over from a palm that landed first, and takes back what the palm painted', () => {
+    const { frame, paint, driver } = setup();
+    onScreen(paint);
+    fireEvent.pointerDown(frame, palm);
+    fireEvent.pointerDown(frame, stylus);
+    expect(driver.cancels).toBe(1);
+    expect(driver.begins).toEqual([
+      { x: 900, y: 800 },
+      { x: 100, y: 100 },
+    ]);
+    fireEvent.pointerMove(frame, { ...palm, clientX: 950 });
+    fireEvent.pointerUp(frame, palm);
+    expect(driver.moves).toEqual([]);
+    expect(driver.ends).toBe(0);
+    fireEvent.pointerUp(frame, stylus);
+    expect(driver.ends).toBe(1);
+  });
+
+  it('ignores a palm while the pen is near, and hears a finger again after it has gone', () => {
+    const timers = handTimers();
+    const { frame, paint, driver } = setup(timers);
+    onScreen(paint);
+    fireEvent.pointerMove(frame, { ...stylus, button: -1 });
+    fireEvent.pointerDown(frame, palm);
+    fireEvent.pointerUp(frame, palm);
+    expect(driver.begins).toEqual([]);
+    act(() => timers.run());
+    fireEvent.pointerDown(frame, palm);
+    expect(driver.begins).toEqual([{ x: 900, y: 800 }]);
+  });
+
+  it('passes how hard the pen presses, and nothing for a mouse or a finger', () => {
+    const { frame, paint, driver } = setup();
+    onScreen(paint);
+    fireEvent.pointerDown(frame, { ...stylus, pressure: 0.25 });
+    fireEvent.pointerMove(frame, { ...stylus, clientX: 300, pressure: 0.75 });
+    // A lifting pen reports no pressure. The last real one stands, so the line keeps its width.
+    fireEvent.pointerUp(frame, { ...stylus, clientX: 320, pressure: 0 });
+    expect(driver.begins).toEqual([{ x: 100, y: 100, pressure: 0.25 }]);
+    expect(driver.moves.flat()).toEqual([
+      { x: 300, y: 100, pressure: 0.75 },
+      { x: 320, y: 100, pressure: 0.75 },
+    ]);
+    fireEvent.pointerDown(frame, { ...palm, pointerId: 3, pointerType: 'mouse', pressure: 0.5 });
+    expect(driver.begins.at(-1)).toEqual({ x: 900, y: 800 });
+  });
+});
+
+describe('a new pick while the pen is stuck down', () => {
+  it('ends the old stroke with the old tool, so the next stroke has the new one', () => {
+    const { frame, paint, driver, redraw, onPenChange } = setup();
+    onScreen(paint);
+    const click = { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 100, clientY: 100 };
+    fireEvent.pointerDown(frame, click);
+    fireEvent.pointerUp(frame, click);
+    expect(driver.ends).toBe(0);
+    const next = createDriver();
+    redraw(next);
+    expect(driver.ends).toBe(1);
+    expect(next.ends).toBe(0);
+    expect(onPenChange).toHaveBeenLastCalledWith(false);
+    fireEvent.pointerDown(frame, click);
+    expect(next.begins).toHaveLength(1);
+  });
+});
+
+const finger = (pointerId: number, clientX: number, clientY: number) => ({
+  pointerId,
+  pointerType: 'touch',
+  button: 0,
+  clientX,
+  clientY,
+});
+
+describe('zooming the picture', () => {
+  it('takes back the dot the first finger left when a second joins it to pinch', () => {
+    const { frame, driver } = setup(noopScheduler, true);
+    fireEvent.pointerDown(frame, finger(1, 300, 250));
+    fireEvent.pointerDown(frame, finger(2, 500, 250));
+    expect(driver.cancels).toBe(1);
+    fireEvent.pointerMove(frame, finger(1, 200, 250));
+    fireEvent.pointerMove(frame, finger(2, 600, 250));
+    expect(frame.style.transform).toBe('translate(-400px, -250px) scale(2)');
+    fireEvent.pointerUp(frame, finger(1, 200, 250));
+    // The finger still down neither paints nor zooms on its own.
+    fireEvent.pointerMove(frame, finger(2, 700, 300));
+    fireEvent.pointerUp(frame, finger(2, 700, 300));
+    expect(driver.begins).toHaveLength(1);
+    expect(driver.moves).toEqual([]);
+    expect(driver.ends).toBe(0);
+    expect(frame.style.transform).toBe('translate(-400px, -250px) scale(2)');
+    // Once both are up, one finger paints again.
+    fireEvent.pointerDown(frame, finger(3, 100, 100));
+    expect(driver.begins).toHaveLength(2);
+  });
+
+  it('leaves a stroke well under way alone when another finger touches', () => {
+    const timers = handTimers();
+    const { frame, driver } = setup(timers, true);
+    fireEvent.pointerDown(frame, finger(1, 100, 100));
+    act(() => timers.run());
+    fireEvent.pointerMove(frame, finger(1, 300, 100));
+    fireEvent.pointerDown(frame, finger(2, 500, 250));
+    expect(driver.cancels).toBe(0);
+    fireEvent.pointerMove(frame, finger(1, 350, 100));
+    expect(driver.moves).toHaveLength(2);
+    expect(frame.style.transform).toBe('');
+  });
+
+  it('does not pinch where zoom is not offered', () => {
+    const { frame, driver } = setup();
+    fireEvent.pointerDown(frame, finger(1, 300, 250));
+    fireEvent.pointerDown(frame, finger(2, 500, 250));
+    fireEvent.pointerMove(frame, finger(2, 700, 250));
+    expect(driver.cancels).toBe(0);
+    expect(frame.style.transform).toBe('');
+  });
+
+  it('steps closer and back with the buttons', () => {
+    const { frame, handleRef, onZoomChange } = setup(noopScheduler, true);
+    act(() => handleRef.current?.zoom(1));
+    expect(frame.style.transform).toBe('translate(-200px, -125px) scale(1.5)');
+    expect(onZoomChange).toHaveBeenLastCalledWith(1.5);
+    act(() => handleRef.current?.zoom(-1));
+    expect(frame.style.transform).toBe('');
+    expect(onZoomChange).toHaveBeenLastCalledWith(1);
+  });
+
+  it('moves the view instead of painting while moving around', () => {
+    const { frame, driver, handleRef } = setup(noopScheduler, true, true);
+    act(() => handleRef.current?.zoom(1));
+    act(() => handleRef.current?.zoom(1));
+    expect(frame.style.transform).toBe('translate(-400px, -250px) scale(2)');
+    const press = { pointerId: 1, pointerType: 'mouse', button: 0 };
+    // A drag slides the picture with the pointer.
+    fireEvent.pointerDown(frame, { ...press, clientX: 400, clientY: 250 });
+    fireEvent.pointerMove(frame, { ...press, clientX: 450, clientY: 280 });
+    fireEvent.pointerUp(frame, { ...press, clientX: 450, clientY: 280 });
+    expect(frame.style.transform).toBe('translate(-350px, -220px) scale(2)');
+    // A click brings that spot to the middle, so nothing needs a drag.
+    fireEvent.pointerDown(frame, { ...press, clientX: 500, clientY: 250 });
+    fireEvent.pointerUp(frame, { ...press, clientX: 500, clientY: 250 });
+    expect(frame.style.transform).toBe('translate(-450px, -220px) scale(2)');
+    expect(driver.begins).toEqual([]);
+  });
+});
+
+/** The app goes to the background. */
+function hide(): void {
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+  fireEvent(document, new Event('visibilitychange'));
+}
+
+const interruptions = [
+  ['the window loses focus', () => fireEvent.blur(window)],
+  ['the app is hidden', hide],
+] as const;
+
+/** Twice as close, moving around. */
+function movingAround() {
+  const canvas = setup(noopScheduler, true, true);
+  act(() => canvas.handleRef.current?.zoom(1));
+  act(() => canvas.handleRef.current?.zoom(1));
+  expect(canvas.frame.style.transform).toBe('translate(-400px, -250px) scale(2)');
+  return canvas;
+}
+
+describe('fingers whose end never arrives', () => {
+  it.each(interruptions)('paints again after %s during a pinch', (_name, interrupt) => {
+    const { frame, driver } = setup(noopScheduler, true);
+    fireEvent.pointerDown(frame, finger(1, 300, 250));
+    fireEvent.pointerDown(frame, finger(2, 500, 250));
+    act(() => void interrupt());
+    fireEvent.pointerDown(frame, finger(3, 100, 100));
+    fireEvent.pointerMove(frame, finger(3, 200, 100));
+    expect(driver.begins).toHaveLength(2);
+    expect(driver.moves).toHaveLength(1);
+  });
+
+  it.each(interruptions)('hears the pointer again after %s during a pan', (_name, interrupt) => {
+    const { frame, cursor } = movingAround();
+    fireEvent.pointerDown(frame, finger(1, 400, 250));
+    act(() => void interrupt());
+    fireEvent.pointerMove(frame, { pointerId: 9, pointerType: 'mouse', clientX: 10, clientY: 10 });
+    expect(cursor.hidden).toBe(false);
+    fireEvent.pointerDown(frame, finger(2, 400, 250));
+    fireEvent.pointerMove(frame, finger(2, 450, 280));
+    expect(frame.style.transform).toBe('translate(-350px, -220px) scale(2)');
+  });
+
+  it('forgets a pan the system cancels outside the picture', () => {
+    const { frame, cursor } = movingAround();
+    fireEvent.pointerDown(frame, finger(1, 400, 250));
+    fireEvent.pointerCancel(window, finger(1, 400, 250));
+    fireEvent.pointerMove(frame, { pointerId: 9, pointerType: 'mouse', clientX: 10, clientY: 10 });
+    expect(cursor.hidden).toBe(false);
+    fireEvent.pointerDown(frame, finger(2, 400, 250));
+    fireEvent.pointerMove(frame, finger(2, 450, 280));
+    expect(frame.style.transform).toBe('translate(-350px, -220px) scale(2)');
+  });
+
+  it('takes a first finger as proof that no other is still down', () => {
+    const { frame, driver } = setup(noopScheduler, true);
+    fireEvent.pointerDown(frame, finger(1, 300, 250));
+    fireEvent.pointerDown(frame, finger(2, 500, 250));
+    fireEvent.pointerDown(frame, { ...finger(3, 100, 100), isPrimary: true });
+    expect(driver.begins).toHaveLength(2);
+  });
+});
+
+describe('two fingers while moving around', () => {
+  it('pinches, though the first finger was already moving the view', () => {
+    const { frame, driver } = movingAround();
+    fireEvent.pointerDown(frame, finger(1, 300, 250));
+    fireEvent.pointerMove(frame, finger(1, 320, 250));
+    fireEvent.pointerDown(frame, finger(2, 520, 250));
+    fireEvent.pointerMove(frame, finger(1, 370, 250));
+    fireEvent.pointerMove(frame, finger(2, 470, 250));
+    // Half as far apart is half as close: all of the paper again.
+    expect(frame.style.transform).toBe('');
+    fireEvent.pointerUp(frame, finger(1, 370, 250));
+    fireEvent.pointerUp(frame, finger(2, 470, 250));
+    expect(driver.begins).toEqual([]);
+  });
+
+  it('leaves the pan with the pointer that started it when another joins without pinching', () => {
+    const { frame } = movingAround();
+    const mouse = { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 400, clientY: 250 };
+    fireEvent.pointerDown(frame, mouse);
+    fireEvent.pointerDown(frame, finger(2, 100, 100));
+    fireEvent.pointerMove(frame, { ...mouse, clientX: 450, clientY: 280 });
+    expect(frame.style.transform).toBe('translate(-350px, -220px) scale(2)');
   });
 });

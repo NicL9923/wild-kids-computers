@@ -1,7 +1,8 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { launchApp, type LaunchedApp } from '../support/launchApp.ts';
+import { readSystemClipboard, withSystemClipboard } from '../support/systemClipboard.ts';
 import { defineBridgeContract, type BridgeSession } from './contract.ts';
 
 const apps = new WeakMap<BridgeSession, LaunchedApp>();
@@ -44,6 +45,47 @@ defineBridgeContract({
     }
   },
 
+  // The stand-ins answer the save dialog for a backup and the folder dialog for pictures.
+  async captureFiles(session, _kind, run) {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'wkc-files-'));
+    try {
+      await appOf(session).app.evaluate(({ dialog }, folder) => {
+        // The save dialog takes the suggested name in the test's folder.
+        dialog.showSaveDialog = async (...args: unknown[]) => {
+          const options = args.at(-1);
+          const suggested: unknown =
+            typeof options === 'object' && options !== null && 'defaultPath' in options ? options.defaultPath : '';
+          const name = String(suggested).split(/[/\\]/).at(-1) ?? '';
+          return { canceled: false, filePath: `${folder}/${name}` };
+        };
+        dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] });
+      }, dir);
+      const outcome = await run();
+      const files: Record<string, number[]> = {};
+      for (const name of await readdir(dir)) files[name] = [...(await readFile(path.join(dir, name)))];
+      return { outcome, files };
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  },
+
+  async chooseBackup(session, bytes, run) {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'wkc-open-'));
+    try {
+      const file = path.join(dir, 'backup.zip');
+      if (bytes !== null) await writeFile(file, Uint8Array.from(bytes));
+      await appOf(session).app.evaluate(
+        ({ dialog }, filePaths) => {
+          dialog.showOpenDialog = async () => ({ canceled: filePaths.length === 0, filePaths });
+        },
+        bytes === null ? [] : [file],
+      );
+      return await run();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  },
+
   // The print dialog is native too. The stand-in replaces WebContents.print and, in place of
   // printing, measures the image the hidden print window loaded.
   async capturePrint(session, run) {
@@ -73,6 +115,13 @@ defineBridgeContract({
       return typeof width === 'number' ? width : null;
     });
     return { outcome, printedWidth };
+  },
+
+  captureCopy(session, run) {
+    return withSystemClipboard(async () => {
+      const outcome = await run();
+      return { outcome, copied: await readSystemClipboard(appOf(session)) };
+    });
   },
 
   async damageThumbnail(session, profileId, id, stored) {

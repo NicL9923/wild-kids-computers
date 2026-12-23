@@ -75,7 +75,7 @@ export function blockSpeech(block: BlockDraft): readonly SpokenHandle[] {
       return [strings.penDown];
     case 'color':
       return [colorSpeech(block.color)];
-    default:
+    case 'call':
       return [nameSpeech(block.name)];
   }
 }
@@ -91,13 +91,17 @@ export function hintSpeech(hint: Hint): SpokenHandle {
       return strings.hintNotThereYet;
     case 'nothing-drawn':
       return strings.hintNothingDrawn;
+    case 'pen-up':
+      return strings.hintPenUp;
+    case 'did-not-move':
+      return strings.hintNoMove;
     case 'wrong-color':
       return strings.hintWrongColor;
     case 'missing-line':
       return strings.hintMissingLine;
     case 'extra-line':
       return strings.hintExtraLine;
-    default:
+    case 'wrong-end':
       return strings.hintWrongEnd;
   }
 }

@@ -118,6 +118,23 @@ const PALETTE: readonly PaletteColor[] = [
   { id: 'white', color: rgba(255, 255, 255), name: colorNames.white },
 ];
 
+/**
+ * Skin tones for every band, light to dark: the ten of the Monk Skin Tone Scale (Ellis Monk and
+ * Google, https://skintone.google, CC BY 4.0).
+ */
+export const SKIN_TONES: readonly Color[] = [
+  rgba(246, 237, 228),
+  rgba(243, 231, 219),
+  rgba(247, 234, 208),
+  rgba(234, 218, 186),
+  rgba(215, 189, 150),
+  rgba(160, 126, 86),
+  rgba(130, 92, 67),
+  rgba(96, 65, 52),
+  rgba(58, 49, 42),
+  rgba(41, 36, 32),
+];
+
 export function paletteFor(band: Band): readonly PaletteColor[] {
   return isYoungest(band) ? PALETTE.filter((color) => color.id !== 'sky' && color.id !== 'gray') : PALETTE;
 }
@@ -166,7 +183,10 @@ export function fillStyle(id: FillStyleId, color: Color): FillStyle {
       return { kind: 'gradient', to: partnerTone(color), direction: 'vertical' };
     case 'glow':
       return { kind: 'gradient', to: partnerTone(color), direction: 'radial' };
-    default:
+    case 'checks':
+    case 'dots':
+    case 'stripes':
+    case 'zigzag':
       return { kind: 'pattern', pattern: id, background: partnerTone(color) };
   }
 }
@@ -206,11 +226,14 @@ export function missingNames(tipIds: readonly string[], effectIds: readonly stri
   return [...tipIds.filter((id) => TIP_NAMES[id] === undefined), ...effectIds.filter((id) => !isEffectName(id))];
 }
 
-/** A fully saturated mixed color from a hue in degrees and a lightness from 0 (black) to 100 (white). */
-export function mixedColor(hueDegrees: number, lightness: number): Color {
+/**
+ * A mixed color from a hue in degrees, a lightness from 0 (black) to 100 (white), and a
+ * saturation from 0 (gray) to 100 (bright).
+ */
+export function mixedColor(hueDegrees: number, lightness: number, saturation = 100): Color {
   const h = (((hueDegrees % 360) + 360) % 360) / 60;
   const l = Math.min(100, Math.max(0, lightness)) / 100;
-  const chroma = 1 - Math.abs(2 * l - 1);
+  const chroma = (1 - Math.abs(2 * l - 1)) * (Math.min(100, Math.max(0, saturation)) / 100);
   const x = chroma * (1 - Math.abs((h % 2) - 1));
   const [r, g, b] =
     h < 1

@@ -17,7 +17,7 @@ const key = (pressed: string, modifiers: Partial<Omit<KeyPress, 'key'>> = {}): K
 });
 
 function enabled(state: DesktopState, windowId: string, clipboard = createToyClipboard()): CommandId[] {
-  return menuBar(state, windowId, clipboard).flatMap((menu) =>
+  return menuBar(state, windowId, clipboard, 'linux').flatMap((menu) =>
     menu.items.filter((item) => item.enabled).map((item) => item.command),
   );
 }
@@ -67,13 +67,13 @@ describe('shortcuts', () => {
 describe('menu bars', () => {
   it('gives each menu item its shortcut', () => {
     const state = buildDesktop({ windows: [{ app: 'notepad' }] });
-    const edit = menuBar(state, 'w1', createToyClipboard()).find((menu) => menu.id === 'edit');
+    const edit = menuBar(state, 'w1', createToyClipboard(), 'linux').find((menu) => menu.id === 'edit');
     expect(edit?.items.find((item) => item.command === 'copy')?.shortcut).toEqual({
       primary: true,
       shift: false,
       key: 'C',
     });
-    expect(menuBar(state, 'w9', createToyClipboard())).toEqual([]);
+    expect(menuBar(state, 'w9', createToyClipboard(), 'linux')).toEqual([]);
   });
 
   it('turns edit commands on as the note allows them', () => {
@@ -178,7 +178,7 @@ describe('menu bars', () => {
     const state = reduceAll(base, prepared, env).state;
     let checked = 0;
     for (const window of state.windows) {
-      for (const menu of menuBar(state, window.id, clipboard)) {
+      for (const menu of menuBar(state, window.id, clipboard, 'linux')) {
         for (const item of menu.items.filter((entry) => entry.enabled)) {
           const { events } = reduce(state, { type: 'command', windowId: window.id, command: item.command }, env);
           expect(

@@ -9,7 +9,7 @@ export default defineActivity<TrackpadLevel>({
   bands: ['band-6-8', 'band-9-12'],
   goal: strings.goal,
   title: strings.title,
-  icon: { emoji: 'laptop' },
+  icon: { art: 'tiles/trackpad-moves' },
   kind: 'rounds',
   inputs: ['scroll', 'click', 'keyboard'],
   difficulty: {
@@ -18,13 +18,6 @@ export default defineActivity<TrackpadLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [
-    strings.instruction,
-    strings.scrollDown,
-    strings.scrollUp,
-    strings.scrollRight,
-    strings.scrollLeft,
-    strings.tapIt,
-  ],
+  instruction: strings.instruction,
   load: () => import('./TrackpadMovesActivity.tsx'),
 });

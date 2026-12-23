@@ -16,6 +16,7 @@ import {
   forEachBand,
   openActivity,
   saveBandScreenshot,
+  speechSettled,
   spokenIds,
 } from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -130,6 +131,7 @@ forEachBand(activity.bands, (band) => {
     const { page } = launched;
     await expectRoundShows(page, level);
     for (const [place, index] of level.run.entries()) {
+      await speechSettled(page);
       await tabTo(page, tile(index));
       await expect.poll(() => spokenIds(page)).toContain(nameOf(level.cycle, index).id);
       // Enter picks the name up over the first empty box, which is its box when filling in order.
@@ -141,7 +143,7 @@ forEachBand(activity.bands, (band) => {
     await expect(page.locator('.wk-feedback-mark[data-kind="correct"]')).toBeVisible();
   });
 
-  test('fits the hardest round of the band at both review sizes', async () => {
+  test('fits the hardest round of the band at every review size', async () => {
     const { max } = rangeOf(activity, band);
     const { seed, level } = orderSeed(max);
     await expectTargetsFit(

@@ -1,6 +1,7 @@
 import type { SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import { hasEvent, isWindowMaximized, isWindowMinimized } from '../../model/goals.ts';
 import type { AppKind } from '../../model/state.ts';
+import { windowBlock } from '../harness/hints.ts';
 import type { LessonStep } from '../harness/lesson.ts';
 import type { SwitchLevel } from './level.ts';
 import { strings } from './strings.ts';
@@ -19,7 +20,7 @@ export const FIND: Readonly<Record<AppKind, SpokenHandle>> = {
  * Find the window and bring it to the front, then make it fill the screen, and at higher
  * difficulty put it away in the task strip.
  */
-export function switchSteps({ target, targetWindow: windowId, finish }: SwitchLevel): LessonStep[] {
+export function switchSteps({ target, targetWindow: windowId, finish, parts }: SwitchLevel): LessonStep[] {
   const find: LessonStep = {
     instruction: FIND[target],
     done: (state) => state.focusedWindowId === windowId && !isWindowMinimized(state, windowId),
@@ -37,13 +38,15 @@ export function switchSteps({ target, targetWindow: windowId, finish }: SwitchLe
           // Putting it away instead is a try. Other windows coming forward as a keyboard user
           // moves through them is not.
           wrong: ({ events }) => hasEvent(events, 'window-minimized'),
-          hint: () => ({ kind: 'window-control', windowId, control: 'maximize' }),
+          hint: (state) =>
+            windowBlock(state, parts, windowId) ?? { kind: 'window-control', windowId, control: 'maximize' },
         }
       : {
           instruction: strings.minimize,
           done: (state) => isWindowMinimized(state, windowId),
           wrong: ({ events }) => hasEvent(events, 'window-unmaximized'),
-          hint: () => ({ kind: 'window-control', windowId, control: 'minimize' }),
+          hint: (state) =>
+            windowBlock(state, parts, windowId) ?? { kind: 'window-control', windowId, control: 'minimize' },
         },
   );
   return [find, ...later];

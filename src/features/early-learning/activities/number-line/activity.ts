@@ -9,7 +9,7 @@ export default defineActivity<LineLevel>({
   bands: ['band-6-8', 'band-9-12'],
   goal: strings.goal,
   title: strings.title,
-  icon: { emoji: 'ruler' },
+  icon: { art: 'tiles/number-line' },
   kind: 'rounds',
   inputs: ['click', 'keyboard'],
   difficulty: {
@@ -18,6 +18,8 @@ export default defineActivity<LineLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [strings.missing, strings.placeFor],
+  questionKey: (level) =>
+    `${level.mode} ${String(level.step)} from ${String(level.marks[0]?.value)} find ${String(level.answer)}`,
+  instruction: strings.missing,
   load: () => import('./NumberLineActivity.tsx'),
 });

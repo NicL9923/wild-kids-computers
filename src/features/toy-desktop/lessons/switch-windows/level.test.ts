@@ -132,6 +132,7 @@ describe('switch windows difficulty', () => {
       resize: false,
       openMaximized: false,
       systemSound: false,
+      toyKeys: false,
     });
   });
 

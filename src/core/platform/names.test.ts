@@ -8,6 +8,7 @@ import {
   parseDocumentName,
   pictureDirSegments,
   profileDocumentPrefix,
+  newerFileToTakeBack,
   setAsideFileName,
 } from './names.ts';
 
@@ -45,6 +46,7 @@ describe('parseDocumentName', () => {
     ['profiles', { kind: 'profiles' }],
     ['profile/p1/settings', { kind: 'settings', profileId: 'p1' }],
     ['profile/p1/progress', { kind: 'progress', profileId: 'p1' }],
+    ['profile/p1/play', { kind: 'play', profileId: 'p1' }],
     ['profile/p1/activity/find-the-key', { kind: 'activity', profileId: 'p1', activityId: 'find-the-key' }],
   ])('reads %s', (name, parsed) => {
     expect(parseDocumentName(name)).toEqual(parsed);
@@ -79,6 +81,7 @@ describe('documentNames', () => {
     });
     expect(documentNames.settings('p1')).toBe('profile/p1/settings');
     expect(documentNames.progress('p1')).toBe('profile/p1/progress');
+    expect(documentNames.play('p1')).toBe('profile/p1/play');
   });
 
   it.each([
@@ -96,6 +99,7 @@ describe('documentFileSegments', () => {
     ['profiles', ['profiles.json']],
     ['profile/p1/settings', ['profile', 'p1', 'settings.json']],
     ['profile/p1/progress', ['profile', 'p1', 'progress.json']],
+    ['profile/p1/play', ['profile', 'p1', 'play.json']],
     ['profile/p1/activity/find-the-key', ['profile', 'p1', 'activity', 'find-the-key.json']],
   ])('maps %s', (name, segments) => {
     const parsed = parseDocumentName(name);
@@ -156,5 +160,26 @@ describe('isExportFileStem', () => {
 
   it.each(['', ' leading space', '../escape', 'a/b', 'name.png', 'a'.repeat(65), 'café', 3])('rejects %j', (stem) => {
     expect(isExportFileStem(stem)).toBe(false);
+  });
+});
+
+/** The name a file of this version was set aside under at this time. */
+const newerAt = (version: number, stamp: number) => setAsideFileName('app.json', stamp, 0, `newer-v${version}`);
+
+describe('newerFileToTakeBack', () => {
+  const beside = [
+    newerAt(2, 1_000),
+    newerAt(3, 2_000),
+    newerAt(2, 3_000),
+    newerAt(4, 4_000),
+    'app.json.corrupt-x',
+    'app.json.last-good',
+  ];
+
+  it('takes the highest version the reader knows, then the latest', () => {
+    expect(newerFileToTakeBack('app.json', beside, 1)).toBeNull();
+    expect(newerFileToTakeBack('app.json', beside, 2)).toBe(newerAt(2, 3_000));
+    expect(newerFileToTakeBack('app.json', beside, 3)).toBe(newerAt(3, 2_000));
+    expect(newerFileToTakeBack('profiles.json', beside, 9)).toBeNull();
   });
 });

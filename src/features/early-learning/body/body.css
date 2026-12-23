@@ -1,0 +1,64 @@
+/*
+ * The board of the body activities: as large as the stage allows at two to one, with places to
+ * touch laid over the drawing.
+ */
+
+@layer components {
+  .body-stage {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    container-type: size;
+  }
+
+  .body-board {
+    position: relative;
+    width: min(100cqw, 200cqh);
+    aspect-ratio: 2 / 1;
+  }
+
+  .body-art {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  .body-region {
+    position: absolute;
+    box-sizing: border-box;
+    padding: 0;
+    border: 0;
+    border-radius: var(--wk-radius-card);
+    background: transparent;
+    cursor: pointer;
+  }
+
+  /*
+   * The right place after two misses, and once it is found: a ring, by shape as well as color.
+   * Only the ring moves, so the place to touch holds still under a finger.
+   */
+  .body-region[data-hint='true']::after,
+  .body-region[data-found='true']::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: calc(var(--wk-border-width) * 3) solid var(--wk-color-primary);
+    border-radius: inherit;
+  }
+
+  .body-region[data-found='true']::after {
+    border-color: var(--wk-color-success);
+  }
+
+  .body-region[data-hint='true']::after {
+    animation: body-hint calc(var(--wk-duration-calm) * 3) var(--wk-ease-in-out) infinite alternate;
+  }
+
+  @keyframes body-hint {
+    to {
+      scale: calc(1 + 0.08 * var(--wk-motion-scale));
+    }
+  }
+}

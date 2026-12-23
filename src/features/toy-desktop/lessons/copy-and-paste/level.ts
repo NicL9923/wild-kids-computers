@@ -51,6 +51,7 @@ function parts(route: Route): DesktopParts {
     move: false,
     resize: false,
     systemSound: false,
+    toyKeys: route === 'keys',
   };
 }
 

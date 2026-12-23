@@ -1,3 +1,4 @@
+import { countingUp, numberSteps } from '../../choice/explain.ts';
 import { useEffect, useState, type CSSProperties } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
@@ -5,10 +6,11 @@ import { t } from '../../../../core/strings/defineStrings.ts';
 import { numberHandle } from '../../../../core/strings/shared/index.ts';
 import '../../math/math.css';
 import { Blank } from '../../math/Blank.tsx';
-import { NumberChoices } from '../../math/NumberChoices.tsx';
+import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
+import { numberItems } from '../../math/numberItems.ts';
 import { PER_ROW } from '../../math/ObjectGroup.tsx';
 import { strings as math } from '../../math/strings.ts';
-import { useChoiceRound } from '../../math/useChoiceRound.ts';
+import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import './addAndSubtract.css';
 import type { AddLevel } from './level.ts';
 import { strings } from './strings.ts';
@@ -32,6 +34,15 @@ function cardsOf(level: AddLevel): Thing[][] {
 }
 
 /**
+ * The columns of each card and the rows they share: rows of five, like a ten frame, and never
+ * more than two rows, so a big sum still fits a short screen with a button for every thing.
+ */
+function cardLayout(sizes: readonly number[]): { rows: number; cols: number[] } {
+  const rows = Math.min(2, Math.ceil(Math.max(...sizes) / PER_ROW));
+  return { rows, cols: sizes.map((size) => Math.ceil(size / rows)) };
+}
+
+/**
  * Things to count, put together or with some taken away, and numbers to choose from. Touching a
  * thing counts it out loud and puts its number on it. From the middle of the range the number
  * sentence shows too, and at the top it shows alone.
@@ -41,9 +52,13 @@ export default function AddAndSubtractActivity({ level, kit }: ActivityProps<Add
   const sign = level.operation === 'add' ? math.plus : math.minus;
   const first = numberHandle(level.first);
   const second = numberHandle(level.second);
+  // Counting what is left, or all of both groups, gives the answer.
+  const counts = level.answer === 0 ? [0] : countingUp(level.answer);
   const round = useChoiceRound(kit, {
+    choices: level.choices.length,
     answer: level.answer,
-    sayCorrect: [first, sign, second, math.equals, numberHandle(level.answer)],
+    onRight: [first, sign, second, math.equals, numberHandle(level.answer)],
+    explain: numberSteps(counts),
   });
 
   // The shell starts with the adding instruction; taking away and the number sentence replace it.
@@ -62,13 +77,24 @@ export default function AddAndSubtractActivity({ level, kit }: ActivityProps<Add
   }
 
   const cards = cardsOf(level);
-  // Cards are only as wide as the larger group needs, up to five across, so a small sum is big.
-  const largest = Math.max(...cards.map((card) => card.length));
+  const lit = new Set(
+    cards
+      .flat()
+      .filter((thing) => !thing.gone)
+      .slice(0, round.explaining === null ? 0 : (counts[round.explaining] ?? 0))
+      .map((thing) => thing.id),
+  );
+  // A round that shows only the number sentence brings the things out to count.
+  const showCards = level.show !== 'sentence' || round.hinted || round.answered;
+  const sizes = cards.map((card) => card.length);
+  const layout = cardLayout(sizes);
   const shape = {
     '--cards': cards.length,
-    '--cols': Math.min(PER_ROW, largest),
-    '--rows': Math.ceil(largest / PER_ROW),
-    '--reserve': level.show === 'both' ? 1 : 0,
+    '--rows': layout.rows,
+    '--col-total': layout.cols.reduce((sum, cols) => sum + cols, 0),
+    '--tall-cols': Math.min(PER_ROW, Math.max(...sizes)),
+    '--tall-rows': sizes.reduce((sum, size) => sum + Math.ceil(size / PER_ROW), 0),
+    '--reserve': level.show === 'things' ? 0 : 1,
   } as CSSProperties;
 
   const sentence = (
@@ -85,7 +111,7 @@ export default function AddAndSubtractActivity({ level, kit }: ActivityProps<Add
     <div className='math-stage'>
       <div className='math-board add-board' style={shape} data-show={level.show}>
         {level.show !== 'things' && sentence}
-        {level.show !== 'sentence' && (
+        {showCards && (
           <div className='add-cards'>
             {cards.map((card, cardIndex) => (
               <div key={cardIndex} className='add-card-slot'>
@@ -94,7 +120,7 @@ export default function AddAndSubtractActivity({ level, kit }: ActivityProps<Add
                     {t(math.plus)}
                   </span>
                 )}
-                <div className='add-card'>
+                <div className='add-card' style={{ '--cols': layout.cols[cardIndex] } as CSSProperties}>
                   {card.map((thing) => {
                     if (thing.gone) {
                       return (
@@ -112,6 +138,7 @@ export default function AddAndSubtractActivity({ level, kit }: ActivityProps<Add
                         className='add-thing'
                         data-thing={thing.id}
                         aria-pressed={order !== -1}
+                        data-lit={lit.has(thing.id)}
                         onClick={() => count(thing.id)}
                       >
                         <Emoji id={level.kind} className='add-picture' />
@@ -129,7 +156,7 @@ export default function AddAndSubtractActivity({ level, kit }: ActivityProps<Add
           </div>
         )}
       </div>
-      <NumberChoices choices={level.choices} round={round} kit={kit} />
+      <ChoiceRow kind='number' label={t(math.numbers)} items={numberItems(level.choices)} round={round} kit={kit} />
     </div>
   );
 }

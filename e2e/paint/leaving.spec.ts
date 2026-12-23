@@ -7,9 +7,10 @@ import { strings } from '../../src/features/paint-studio/strings.ts';
 import { appDocument } from '../../src/core/storage/schemas.ts';
 import { readAudioLog } from '../support/audioLog.ts';
 import { advanceClock } from '../support/clock.ts';
-import { FIXTURE_PROFILE, launchApp, restartApp, type LaunchedApp } from '../support/launchApp.ts';
+import { FIXTURE_PROFILE, launchApp, restartApp, restartNextDay, type LaunchedApp } from '../support/launchApp.ts';
 import { answerGate, gateDialog, savedProfiles, waitForHome, wordGateAnswer } from '../shell/shellSupport.ts';
 import { frames, galleryIds, openRoute, openStudio, resizeWindow, screenPoint } from './studioSupport.ts';
+import { strings as controls } from '../../src/core/strings/shared/controls.ts';
 
 // Every way of leaving the studio keeps the picture. Each test paints and leaves at once, inside
 // the autosave pause, often with the pen still down, then starts the app again the way a child
@@ -53,8 +54,8 @@ async function paintLine(page: Page, y: number, { lift }: { lift: boolean }): Pr
 }
 
 /** Starts the app again on the same saved data, opens the gallery, and counts its pictures. */
-async function relaunchAndCount(): Promise<number> {
-  launched = await restartApp(launched, { band: BAND });
+async function relaunchAndCount(restart = restartApp): Promise<number> {
+  launched = await restart(launched, { band: BAND });
   await resizeWindow(launched, { width: 1920, height: 1080 });
   await openRoute(launched.page, `#${PAINT_GALLERY_PATH}`);
   const cards = launched.page.getByRole('list', { name: strings.galleryTitle.text }).getByRole('listitem');
@@ -85,7 +86,7 @@ function pixelOf(page: Page, x: number, y: number): Promise<number[]> {
 test('the exit control keeps an open stroke', async () => {
   const page = await start();
   await paintLine(page, 500, { lift: false });
-  await button(page, strings.exit.text).click();
+  await button(page, controls.backToMeadow.text).click();
   await waitForHome(page);
   expect(await relaunchAndCount()).toBe(1);
   await expectNewestHasLine(500);
@@ -106,7 +107,7 @@ test('new paper keeps the old picture and the new one', async () => {
   await button(page, strings.newPicture.text).click();
   await expect.poll(() => pixelOf(page, 600, 300)).toEqual([255, 255, 255, 255]);
   await paintLine(page, 700, { lift: true });
-  await button(page, strings.exit.text).click();
+  await button(page, controls.backToMeadow.text).click();
   await waitForHome(page);
   expect(await relaunchAndCount()).toBe(2);
   await expectNewestHasLine(700);
@@ -119,18 +120,27 @@ test('opening a coloring page keeps the picture painted before it', async () => 
   const panel = page.getByRole('dialog', { name: strings.coloringPages.text });
   await panel.getByRole('button', { name: pageNames.duck.text, exact: true }).click();
   await expect(panel).toBeHidden();
-  await button(page, strings.exit.text).click();
+  await button(page, controls.backToMeadow.text).click();
   await waitForHome(page);
   // The untouched page is not a picture yet; the painting before it is.
   expect(await relaunchAndCount()).toBe(1);
   await expectNewestHasLine(500);
 });
 
-test('going back in history keeps an open stroke', async () => {
+// The desktop keeps no history, so a mouse back button or browser key cannot leave a picture. A
+// browser or tablet can go back, and e2e/browser/leaving.spec.ts covers saving there.
+test('going back in history does nothing, and the open stroke stays', async () => {
   const page = await start();
   await paintLine(page, 500, { lift: false });
+  await expect
+    .poll(() =>
+      launched.app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()[0]?.webContents.navigationHistory.canGoBack(),
+      ),
+    )
+    .toBe(false);
   await page.evaluate(() => window.history.back());
-  await expect(page.locator('.wk-paint-screen')).toHaveCount(0);
+  await expect(page.locator('.wk-paint-frame')).toHaveAttribute('data-pen', 'down');
   expect(await relaunchAndCount()).toBe(1);
   await expectNewestHasLine(500);
 });
@@ -166,7 +176,7 @@ test('the session limit closing keeps a stroke the pause has not saved yet', asy
   await paintLine(page, 500, { lift: true });
   await advanceClock(page, 15 * 60_000);
   await expect(page.getByRole('heading', { level: 1, name: closingStrings.heading.text })).toBeVisible();
-  expect(await relaunchAndCount()).toBe(1);
+  expect(await relaunchAndCount(restartNextDay)).toBe(1);
 });
 
 test('quitting the app keeps an open stroke', async () => {
@@ -236,7 +246,7 @@ test.describe('when the picture cannot be saved', () => {
     const page = await start();
     await breakSaves(page, true);
     await paintLine(page, 500, { lift: false });
-    await button(page, strings.exit.text).click();
+    await button(page, controls.backToMeadow.text).click();
 
     // The child stays with the picture and hears and sees why.
     const problem = page.locator('.wk-paint-problem');
@@ -248,7 +258,7 @@ test.describe('when the picture cannot be saved', () => {
     expect(await pixelOf(page, 600, 500)).toEqual(RED);
 
     await breakSaves(page, false);
-    await button(page, strings.exit.text).click();
+    await button(page, controls.backToMeadow.text).click();
     await waitForHome(page);
     expect(await galleryIds(page)).toHaveLength(1);
   });

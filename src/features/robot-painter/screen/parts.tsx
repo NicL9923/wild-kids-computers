@@ -9,7 +9,7 @@ import { strings } from '../strings.ts';
 
 /** The controls the robot painter screens share: the arrow pad, the plan strip, and labelled buttons. */
 
-type SpeechKit = Pick<ActivityKit<unknown>, 'speakSequence'>;
+type SpeechKit = Pick<ActivityKit<unknown>, 'speakLabel'>;
 
 /** A button that shows a picture, says its name on hover and focus, and shows the word from band-6-8 up. */
 export function ControlButton({
@@ -25,7 +25,7 @@ export function ControlButton({
   picture: ReactNode;
   showLabel?: boolean;
 } & Omit<ComponentProps<'button'>, 'type' | 'aria-label' | 'children'>) {
-  const say = () => void kit.speakSequence(speech);
+  const say = () => void kit.speakLabel(speech);
   const label = speech.map((handle) => t(handle)).join(' ');
   return (
     <button
@@ -186,6 +186,14 @@ export function GoPicture() {
   return (
     <Svg>
       <path d='M14 8v32l28-16z' fill='currentColor' stroke='currentColor' strokeWidth='3' strokeLinejoin='round' />
+    </Svg>
+  );
+}
+
+export function StopPicture() {
+  return (
+    <Svg>
+      <rect x='11' y='11' width='26' height='26' rx='4' fill='currentColor' />
     </Svg>
   );
 }

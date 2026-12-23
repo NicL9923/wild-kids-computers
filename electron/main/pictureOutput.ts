@@ -1,12 +1,22 @@
 import { randomBytes } from 'node:crypto';
-import { access } from 'node:fs/promises';
+import { access, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { BrowserWindow, dialog } from 'electron';
-import { BridgeError, type ExportResult, type PrintResult } from '../../src/core/platform/bridge.ts';
-import { requireExportFileStem } from '../../src/core/platform/validation.ts';
+import {
+  BridgeError,
+  type ExportedPicture,
+  type ExportResult,
+  type PrintResult,
+} from '../../src/core/platform/bridge.ts';
+import { MAX_BACKUP_BYTES } from '../../src/core/platform/limits.ts';
+import {
+  requireBackupBytes,
+  requireExportedPictures,
+  requireExportFileStem,
+} from '../../src/core/platform/validation.ts';
 import { NO_PATH_CHECK, writeFileAtomic } from './atomicWrite.ts';
 import { BUNDLE_SCHEME, PRINT_PATH_PREFIX, type PrintStore } from './bundleProtocol.ts';
-import { checkOutputPng, exportTarget, printOutcome } from './outputChecks.ts';
+import { checkOutputPng, exportTarget, printOutcome, writeNewFile } from './outputChecks.ts';
 
 async function fileExists(filePath: string): Promise<boolean> {
   try {
@@ -18,25 +28,24 @@ async function fileExists(filePath: string): Promise<boolean> {
 }
 
 /**
- * Shows the save dialog and writes the PNG where the adult chose. The dialog is the only source
+ * Shows the save dialog and writes one file where the adult chose. The dialog is the only source
  * of the path. The renderer supplies only a file name stem for the suggestion.
  */
-export async function exportPicture(
+async function saveWithDialog(
   owner: BrowserWindow,
-  png: Uint8Array,
-  fileStem: string,
-  picturesDir: string,
+  data: Uint8Array,
+  folder: string,
+  stem: string,
+  extension: 'png' | 'zip',
 ): Promise<ExportResult> {
-  checkOutputPng(png);
-  const stem = requireExportFileStem(fileStem);
   if (owner.isDestroyed()) return 'cancelled';
   const result = await dialog.showSaveDialog(owner, {
-    defaultPath: path.join(picturesDir, `${stem}.png`),
-    filters: [{ name: 'PNG', extensions: ['png'] }],
+    defaultPath: path.join(folder, `${stem}.${extension}`),
+    filters: [{ name: extension.toUpperCase(), extensions: [extension] }],
     properties: ['createDirectory', 'showOverwriteConfirmation'],
   });
   if (result.canceled || result.filePath === undefined || result.filePath === '') return 'cancelled';
-  const target = exportTarget(result.filePath);
+  const target = exportTarget(result.filePath, extension);
   // On Linux/GTK, typing "fox" without ".png" checks overwrite against "fox", not "fox.png".
   if (target !== result.filePath && (await fileExists(target))) {
     if (owner.isDestroyed()) return 'cancelled';
@@ -50,8 +59,61 @@ export async function exportPicture(
     });
     if (confirm.response !== 1) return 'cancelled';
   }
-  await writeFileAtomic(target, png, NO_PATH_CHECK);
+  await writeFileAtomic(target, data, NO_PATH_CHECK);
   return 'saved';
+}
+
+export async function exportPicture(
+  owner: BrowserWindow,
+  png: Uint8Array,
+  fileStem: string,
+  picturesDir: string,
+): Promise<ExportResult> {
+  checkOutputPng(png);
+  return saveWithDialog(owner, png, picturesDir, requireExportFileStem(fileStem), 'png');
+}
+
+/** Asks for a folder once and writes every picture into it under a name not taken there. */
+export async function exportPictures(
+  owner: BrowserWindow,
+  pictures: readonly ExportedPicture[],
+  picturesDir: string,
+): Promise<ExportResult> {
+  const checked = requireExportedPictures(pictures);
+  if (owner.isDestroyed()) return 'cancelled';
+  const result = await dialog.showOpenDialog(owner, {
+    defaultPath: picturesDir,
+    buttonLabel: 'Save here',
+    properties: ['openDirectory', 'createDirectory'],
+  });
+  const [folder] = result.filePaths;
+  if (result.canceled || folder === undefined) return 'cancelled';
+  for (const { png, fileStem } of checked) await writeNewFile(folder, fileStem, png);
+  return 'saved';
+}
+
+export async function saveBackup(
+  owner: BrowserWindow,
+  bytes: Uint8Array,
+  fileStem: string,
+  documentsDir: string,
+): Promise<ExportResult> {
+  return saveWithDialog(owner, requireBackupBytes(bytes), documentsDir, requireExportFileStem(fileStem), 'zip');
+}
+
+export async function openBackup(owner: BrowserWindow, documentsDir: string): Promise<Uint8Array | null> {
+  if (owner.isDestroyed()) return null;
+  const result = await dialog.showOpenDialog(owner, {
+    defaultPath: documentsDir,
+    filters: [{ name: 'Backup', extensions: ['zip'] }],
+    properties: ['openFile'],
+  });
+  const [file] = result.filePaths;
+  if (result.canceled || file === undefined) return null;
+  if ((await stat(file)).size > MAX_BACKUP_BYTES) {
+    throw new BridgeError('too-large', `A backup is at most ${MAX_BACKUP_BYTES} bytes.`);
+  }
+  return new Uint8Array(await readFile(file));
 }
 
 const PRINT_PAGE = [

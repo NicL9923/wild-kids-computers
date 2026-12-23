@@ -38,6 +38,7 @@ export function TaskStrip() {
             type='button'
             className='td-launcher-button'
             data-launcher
+            data-once
             data-highlight={isHighlighted(highlight, { kind: 'launcher' })}
             aria-haspopup='true'
             aria-expanded={launcherOpen}
@@ -87,6 +88,7 @@ export function TaskStrip() {
                 type='button'
                 className='td-task'
                 data-task-window={window.id}
+                data-once
                 data-minimized={window.minimized}
                 data-highlight={isHighlighted(highlight, { kind: 'task', windowId: window.id })}
                 aria-current={front ? 'true' : undefined}

@@ -19,6 +19,6 @@ export default defineActivity<FreePlayLevel, DesktopState>({
   generateLevel,
   // The child's own desktop, saved per profile. Bad saved data falls back to the sample desktop.
   state: { schema: desktopStateSchema, defaults: sampleDesktop },
-  spoken: [strings.instruction],
+  instruction: strings.instruction,
   load: () => import('./ToyDesktopFreePlayActivity.tsx'),
 });

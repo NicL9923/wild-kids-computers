@@ -156,13 +156,14 @@ export function applySettingsAction(
       return change(settings, panel, 'brightness', snapBrightness(action.value));
     case 'scroll-list':
       return { settings, panel: { ...panel, listScroll: clampScroll(action.firstRow) }, changed: null };
-    // 'set-alert-sound', the last case.
-    default: {
+    case 'set-alert-sound': {
       if (!isOneOf(ALERT_SOUNDS, action.value)) return 'not-an-option';
       const row = ALERT_SOUNDS.indexOf(action.value);
       const top = Math.min(panel.listScroll, row);
       const listScroll = clampScroll(Math.max(top, row - LIST_VISIBLE_ROWS + 1));
       return change(settings, { ...panel, listScroll }, 'alertSound', action.value);
     }
+    default:
+      return action satisfies never;
   }
 }

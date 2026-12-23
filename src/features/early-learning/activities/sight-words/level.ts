@@ -45,12 +45,14 @@ export function soundAlike(a: SightWord, b: SightWord): boolean {
   return a !== b && HOMOPHONES.some((group) => group.includes(a) && group.includes(b));
 }
 
-/** Two different words a beginning reader mixes up: the same first letter, or the same letters. */
-const sortedLetters = (word: string) => word.toLowerCase().split('').toSorted().join('');
+const sortLetters = (word: string) => word.toLowerCase().split('').toSorted().join('');
+/** Each word's letters in order, sorted once: a missed word is searched for over thousands of levels. */
+const SORTED: ReadonlyMap<SightWord, string> = new Map(ALL.map((word) => [word, sortLetters(word)]));
 
+/** Two different words a beginning reader mixes up: the same first letter, or the same letters. */
 export function lookAlike(a: SightWord, b: SightWord): boolean {
   if (a === b) return false;
-  return a.charAt(0).toLowerCase() === b.charAt(0).toLowerCase() || sortedLetters(a) === sortedLetters(b);
+  return a.charAt(0).toLowerCase() === b.charAt(0).toLowerCase() || SORTED.get(a) === SORTED.get(b);
 }
 
 function tierFor(difficulty: number): Tier {

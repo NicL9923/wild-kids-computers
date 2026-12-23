@@ -16,8 +16,10 @@ import {
   colorName,
   colorOptions,
 } from '../profiles/profileChoices.tsx';
+import { strings as platformStrings } from '../../platform/strings.ts';
 import { useAppDocument, useProfiles } from '../session/sessionHooks.ts';
 import { ReplayButton, useSpeakOnShow } from '../shell/Instruction.tsx';
+import { usePlatform } from '../shell/shellPlatform.tsx';
 import {
   EMPTY_DRAFT,
   firstLaunchSteps,
@@ -28,14 +30,22 @@ import {
 } from './steps.ts';
 import { strings } from './strings.ts';
 import '../shell/shell.css';
+import { ScreenHeading } from '../../components/ui/ScreenHeading.tsx';
 
 const INSTRUCTION: Record<FirstLaunchStep, readonly SpokenHandle[]> = {
   animal: [strings.animalHeading],
   color: [strings.colorHeading],
   band: [strings.bandHeading, strings.bandIntro],
   sound: [strings.soundHeading],
-  kiosk: [strings.kioskHeading, strings.kioskAbout],
+  kiosk: [strings.kioskHeading, strings.kioskAbout, strings.padlockAbout],
 };
+
+/** The last step on a device with no kiosk lock, such as an iPad: how to use Guided Access. */
+const GUIDED_ACCESS: readonly SpokenHandle[] = [
+  platformStrings.guidedHeading,
+  platformStrings.guidedAbout,
+  strings.padlockAbout,
+];
 
 const MISSING: Record<'animal' | 'color' | 'band', SpokenHandle> = {
   animal: strings.pickAnimalFirst,
@@ -52,14 +62,11 @@ type StepStatus =
   | { readonly kind: 'save-failed' }
   | { readonly kind: 'finishing' };
 
-function focusOnMount(element: HTMLElement | null): void {
-  element?.focus();
-}
-
 /**
  * First launch, for a parent and child together: an animal and a color, an optional name, the
- * age band, a sound check, and kiosk lock. Every step is spoken and has a replay control. The
- * start screen leaves this flow on its own once `firstLaunchDone` is saved.
+ * age band, a sound check, and keeping the child in the app. Every step is spoken and has a replay
+ * control, and the last one shows the grown-ups' way back in. The start screen leaves this flow on
+ * its own once `firstLaunchDone` is saved.
  */
 export default function FirstLaunch() {
   const audio = useAudio();
@@ -77,7 +84,9 @@ export default function FirstLaunch() {
   const busy = status.kind === 'saving' || status.kind === 'finishing';
   const step = steps[index] ?? 'kiosk';
   const isLast = index === steps.length - 1;
-  useSpeakOnShow(INSTRUCTION[step]);
+  const platform = usePlatform();
+  const instruction = step === 'kiosk' && !platform.kioskLock ? GUIDED_ACCESS : INSTRUCTION[step];
+  useSpeakOnShow(instruction);
 
   const change = (update: Partial<ProfileDraft>, spoken: readonly (SpokenHandle | null)[] = []) => {
     if (busyRef.current) return;
@@ -149,12 +158,12 @@ export default function FirstLaunch() {
   return (
     <div className='wk-setup'>
       <header className='wk-setup-head'>
-        <ReplayButton handles={INSTRUCTION[step]} />
+        <ReplayButton handles={instruction} />
         {/* A new heading per step takes focus as it appears, so keyboard and screen reader users
             begin each step at its question. */}
-        <h1 key={step} ref={focusOnMount} tabIndex={-1} className='wk-setup-heading'>
-          {t(INSTRUCTION[step][0] ?? strings.animalHeading)}
-        </h1>
+        <ScreenHeading key={step} className='wk-setup-heading'>
+          {t(instruction[0] ?? strings.animalHeading)}
+        </ScreenHeading>
       </header>
 
       <main className='wk-setup-body'>
@@ -164,7 +173,7 @@ export default function FirstLaunch() {
             legendHidden
             layout='pictures'
             labels='reading'
-            options={avatarOptions()}
+            options={avatarOptions('var(--wk-setup-avatar)')}
             value={draft.avatarId}
             onValueChange={(avatarId) => change({ avatarId }, [avatarName(avatarId)])}
           />
@@ -177,7 +186,7 @@ export default function FirstLaunch() {
               legendHidden
               layout='pictures'
               labels='reading'
-              options={colorOptions('calc(var(--wk-target-min) * 1.5)')}
+              options={colorOptions('var(--wk-setup-swatch)')}
               value={draft.colorId}
               onValueChange={(colorId) => change({ colorId }, [colorName(colorId)])}
             />
@@ -188,6 +197,7 @@ export default function FirstLaunch() {
               value={draft.name}
               maxLength={MAX_PROFILE_NAME_LENGTH}
               autoComplete='off'
+              autoCorrect='off'
               spellCheck={false}
               onChange={(event) => change({ name: event.currentTarget.value })}
             />
@@ -225,6 +235,9 @@ export default function FirstLaunch() {
               <fieldset className='wk-setup-question'>
                 <legend className='wk-setup-question-text'>{t(strings.heardQuestion)}</legend>
                 <div className='wk-setup-actions'>
+                  <Button disabled={busy} onClick={() => void next()}>
+                    {t(strings.heardYes)}
+                  </Button>
                   <Button
                     onClick={() => {
                       setHearing('not-heard');
@@ -242,12 +255,29 @@ export default function FirstLaunch() {
 
         {step === 'kiosk' && (
           <div className='wk-setup-stack wk-setup-kiosk'>
-            <Switch
-              label={t(strings.kioskLabel)}
-              description={t(strings.kioskAbout)}
-              checked={kiosk}
-              onCheckedChange={setKiosk}
-            />
+            {platform.kioskLock ? (
+              <>
+                <Switch
+                  label={t(strings.kioskLabel)}
+                  description={t(strings.kioskAbout)}
+                  checked={kiosk}
+                  onCheckedChange={setKiosk}
+                />
+                <p className='wk-setup-detail'>{t(strings.kioskLimit)}</p>
+              </>
+            ) : (
+              <>
+                <p className='wk-setup-intro'>{t(platformStrings.guidedAbout)}</p>
+                <p className='wk-setup-detail'>{t(platformStrings.guidedSteps)}</p>
+              </>
+            )}
+            <div className='wk-setup-grown-ups'>
+              <InterfaceIcon name='parent-corner' />
+              <div>
+                <p className='wk-setup-hint'>{t(strings.padlockAbout)}</p>
+                <p className='wk-setup-detail'>{t(strings.pinAdvice)}</p>
+              </div>
+            </div>
           </div>
         )}
       </main>

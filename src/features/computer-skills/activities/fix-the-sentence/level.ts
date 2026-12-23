@@ -232,8 +232,7 @@ export function slipCandidates(kind: SlipKind, sentence: Sentence): string[] {
         return changedLetters(sentence);
       case 'extra-word':
         return extraWords(sentence);
-      // 'changed-word', the last case.
-      default:
+      case 'changed-word':
         return [changedWord(sentence)];
     }
   })();
@@ -260,8 +259,7 @@ function caretAt(start: CaretStart, text: string, target: string): number {
       return slip.start;
     case 'start':
       return 0;
-    // 'end', the last case.
-    default:
+    case 'end':
       return text.length;
   }
 }

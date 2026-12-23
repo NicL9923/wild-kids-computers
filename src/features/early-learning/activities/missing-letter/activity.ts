@@ -18,6 +18,8 @@ export default defineActivity<MissingLetterLevel>({
   },
   roundsPerSession: 5,
   generateLevel,
-  spoken: [strings.instruction],
+  questionKey: (level) => `${level.word} ${String(level.gap)}`,
+  review: true,
+  instruction: strings.instruction,
   load: () => import('./MissingLetterActivity.tsx'),
 });

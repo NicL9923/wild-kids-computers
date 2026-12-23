@@ -9,7 +9,7 @@ export default defineActivity<MoveResizeLevel>({
   bands: ['band-6-8', 'band-9-12'],
   goal: strings.goal,
   title: strings.title,
-  icon: { emoji: 'ruler' },
+  icon: { art: 'tiles/move-and-resize' },
   kind: 'rounds',
   inputs: ['drag', 'click', 'keyboard'],
   difficulty: {
@@ -18,6 +18,6 @@ export default defineActivity<MoveResizeLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [strings.instruction, strings.resize, strings.moveCloser, strings.resizeCloser],
+  instruction: strings.instruction,
   load: () => import('./MoveAndResizeActivity.tsx'),
 });

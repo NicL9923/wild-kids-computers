@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { strings } from '../../src/app/closing/strings.ts';
 import { strings as homeStrings } from '../../src/app/home/strings.ts';
 import { BANDS } from '../../src/core/bands.ts';
+import { strings as controls } from '../../src/core/strings/shared/controls.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import { readAudioLog } from '../support/audioLog.ts';
 import { advanceClock } from '../support/clock.ts';
@@ -31,8 +32,10 @@ for (const band of BANDS) {
     await page.getByRole('button', { name: homeStrings['place-paint-studio'].text }).click();
     await expect(closingHeading()).toBeVisible();
     await expect.poll(async () => (await readAudioLog(page)).map((entry) => entry.name)).toContain(strings.heading.id);
-    // One control, for grown-ups. No clock, no count, no way out for the child.
-    await expect(page.getByRole('button')).toHaveCount(1);
+    // Replay and the grown-ups' control. No clock, no count, no way out for the child.
+    await expect(page.getByRole('button')).toHaveCount(2);
+    await expect(page.getByRole('button', { name: controls.replay.text })).toBeVisible();
+    await expect(grownUps(page)).toBeVisible();
     await expectAccessible(page);
     for (const size of WINDOW_SIZES) {
       await resizeWindow(launched, size);

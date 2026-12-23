@@ -43,11 +43,20 @@ function describeClock(time: ClockTime): string {
 /**
  * A clock face with twelve numbers, minute marks, a short thick hour hand, and a long thin
  * minute hand. The hands differ in length, width, and color, so color is never the only way to
- * tell them apart. `ghost` draws faint dashed hands, as a hint of where the hands go. A screen
+ * tell them apart. A `lit` hand is drawn thicker, as an explanation points at it. `ghost` draws faint dashed hands, as a hint of where the hands go. A screen
  * reader hears hidden text with where the hands are, which is what the picture shows, not the
  * time it means. The text is absolutely placed, so it takes no room in the layout.
  */
-export function ClockFace({ time, ghost }: { time: ClockTime; ghost?: ClockTime | null }) {
+export function ClockFace({
+  time,
+  ghost,
+  lit = null,
+}: {
+  time: ClockTime;
+  ghost?: ClockTime | null;
+  /** The hand an explanation is pointing at. */
+  lit?: 'hour' | 'minute' | null;
+}) {
   const angles = handAngles(time);
   const ghostAngles = ghost === null || ghost === undefined ? null : handAngles(ghost);
   return (
@@ -100,10 +109,20 @@ export function ClockFace({ time, ghost }: { time: ClockTime; ghost?: ClockTime 
             />
           </g>
         )}
-        <g className='tt-hand' data-hand='hour' style={{ rotate: `${String(angles.hour)}deg` }}>
+        <g
+          className='tt-hand'
+          data-hand='hour'
+          data-lit={lit === 'hour'}
+          style={{ rotate: `${String(angles.hour)}deg` }}
+        >
           <line x1='100' y1='108' x2='100' y2='54' stroke='#2b2420' strokeWidth='9' strokeLinecap='round' />
         </g>
-        <g className='tt-hand' data-hand='minute' style={{ rotate: `${String(angles.minute)}deg` }}>
+        <g
+          className='tt-hand'
+          data-hand='minute'
+          data-lit={lit === 'minute'}
+          style={{ rotate: `${String(angles.minute)}deg` }}
+        >
           <line x1='100' y1='112' x2='100' y2='24' stroke='#2c5fae' strokeWidth='5' strokeLinecap='round' />
         </g>
         <circle cx='100' cy='100' r='6' fill='#2b2420' />

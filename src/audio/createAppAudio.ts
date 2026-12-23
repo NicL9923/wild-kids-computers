@@ -13,6 +13,18 @@ export const browserAudioEnvironment: AudioEnvironment = {
     return response.arrayBuffer();
   },
   now: () => performance.now(),
+  // A phone call or sleep can leave the device suspended, and iOS only lets a touch or key resume
+  // it, so both returning to the app and the next touch try.
+  onWake: (listener) => {
+    const stop = new AbortController();
+    const options = { capture: true, passive: true, signal: stop.signal };
+    const wake = (): void => {
+      if (document.visibilityState === 'visible') listener();
+    };
+    document.addEventListener('visibilitychange', wake, options);
+    for (const type of ['pageshow', 'focus', 'pointerdown', 'keydown']) window.addEventListener(type, wake, options);
+    return () => stop.abort();
+  },
 };
 
 export interface AppAudioOptions {

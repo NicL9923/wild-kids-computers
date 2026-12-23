@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ActivityKeyboard, offerKeysOnTouch, useKeyboardFace } from '../../shared/ActivityKeyboard.tsx';
+import { useInstruction } from '../../shared/instruction.ts';
 import { useActivityKeys } from '../../../../activityShell/activityKeys.ts';
 import { toyClipboard } from '../../../../app/inputGuards.ts';
 import type { ActivityKit, ActivityProps } from '../../../../activityShell/kit.ts';
@@ -6,7 +8,7 @@ import { useChildScope } from '../../../../activityShell/useScope.ts';
 import { Button } from '../../../../components/ui/Button.tsx';
 import type { OsFamily } from '../../../../core/platform/bridge.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
-import { feedback } from '../../../../core/strings/shared/index.ts';
+import { emojiNames, feedback } from '../../../../core/strings/shared/index.ts';
 import { usePlatformOs } from '../../../toy-desktop/desktop/usePlatformOs.ts';
 import { createEditor, type TextEditorState, type TextOpResult } from '../../../toy-desktop/model/textEditor.ts';
 import { EditorField, type EditorFieldHandle } from '../../shared/EditorField.tsx';
@@ -45,7 +47,7 @@ function ShortcutCaps({ shortcut, os }: { shortcut: ShortcutId; os: OsFamily }) 
  * One step in the note editor. The note is a real text box on the toy desktop's text model, so
  * the shortcuts work as on a real computer, with the modifier of the child's own computer. Copy,
  * cut, and paste use the app's toy clipboard, and save keeps the note inside the editor: it never
- * opens a dialog or writes a file.
+ * opens a dialog or writes a file. With no real keyboard, keys to tap sit below the note.
  */
 function WorkshopStepView({
   step,
@@ -65,6 +67,7 @@ function WorkshopStepView({
   useLayoutEffect(() => {
     latest.current = { editor, savedText, done };
   });
+  const face = useKeyboardFace(os === 'mac');
   const note = useRef<HTMLDivElement>(null);
   const editorField = useRef<EditorFieldHandle>(null);
   // This attempt's own timers and subscriptions. Starting the step again unmounts the attempt,
@@ -123,41 +126,53 @@ function WorkshopStepView({
   }
 
   const saved = savedText === editor.text;
-  const sayStartOver = () => void kit.speak(strings.startOver);
+  const sayStartOver = () => void kit.speakLabel(strings.startOver);
 
   return (
     <div className='sw-stage' data-step={step.id} data-done={done} data-saved={saved}>
-      <div className='sw-window' ref={note}>
-        <div className='sw-titlebar'>
-          <span className='sw-title'>{t(strings.noteTitle)}</span>
-          <span className='sw-status' data-saved={saved}>
-            <svg className='sw-status-icon' viewBox='0 0 24 24' aria-hidden='true'>
-              {saved ? <path d='M5 12.5 L10 17.5 L19 7' /> : <circle cx='12' cy='12' r='5' />}
-            </svg>
-            {t(saved ? strings.saved : strings.notSaved)}
-          </span>
+      <div className='sw-bench'>
+        <div className='sw-window' ref={note} onPointerDown={offerKeysOnTouch}>
+          <div className='sw-titlebar'>
+            <span className='sw-title'>{t(strings.noteTitle)}</span>
+            <span className='sw-status' data-saved={saved}>
+              <svg className='sw-status-icon' viewBox='0 0 24 24' aria-hidden='true'>
+                {saved ? <path d='M5 12.5 L10 17.5 L19 7' /> : <circle cx='12' cy='12' r='5' />}
+              </svg>
+              {t(saved ? strings.saved : strings.notSaved)}
+            </span>
+          </div>
+          <EditorField
+            className='sw-note'
+            editor={editor}
+            os={os}
+            label={t(strings.note)}
+            onEdit={onEdit}
+            onSave={onSave}
+            focusOnMount
+            handle={editorField}
+          />
         </div>
-        <EditorField
-          className='sw-note'
-          editor={editor}
-          os={os}
-          label={t(strings.note)}
-          onEdit={onEdit}
-          onSave={onSave}
-          focusOnMount
-          handle={editorField}
-        />
+        <aside className='sw-panel' aria-label={t(strings.shortcuts)}>
+          <ul className='sw-shortcuts'>
+            {step.teach.map((shortcut) => (
+              <ShortcutCaps key={shortcut} shortcut={shortcut} os={os} />
+            ))}
+          </ul>
+          <Button onClick={onStartOver} onPointerEnter={sayStartOver} onFocus={sayStartOver}>
+            {t(strings.startOver)}
+          </Button>
+        </aside>
       </div>
-      <aside className='sw-panel' aria-label={t(strings.shortcuts)}>
-        <ul className='sw-shortcuts'>
-          {step.teach.map((shortcut) => (
-            <ShortcutCaps key={shortcut} shortcut={shortcut} os={os} />
-          ))}
-        </ul>
-        <Button onClick={onStartOver} onPointerEnter={sayStartOver} onFocus={sayStartOver}>
-          {t(strings.startOver)}
-        </Button>
-      </aside>
+      {face.screen && (
+        <ActivityKeyboard
+          className='sw-keyboard'
+          face={face}
+          keys='edit'
+          label={t(emojiNames.keyboard)}
+          kit={kit}
+          onStroke={(stroke) => editorField.current?.takeKey(stroke)}
+        />
+      )}
     </div>
   );
 }
@@ -165,11 +180,10 @@ function WorkshopStepView({
 export default function ShortcutWorkshopActivity({ level, kit }: ActivityProps<WorkshopLevel>) {
   const os = usePlatformOs();
   const [attempt, setAttempt] = useState(0);
+  const face = useKeyboardFace(os === 'mac');
 
   // What to do and how to press it on this computer.
-  useEffect(() => {
-    kit.setInstruction(stepInstruction(level, os));
-  }, [kit, level, os]);
+  useInstruction(kit, level.id, stepInstruction(level, os, face.screen));
 
   return (
     <WorkshopStepView

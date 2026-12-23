@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'r
 import { systemScheduler } from '../../core/activityKit/scheduler.ts';
 import { useParentGate } from '../parent-gate/ParentGate.tsx';
 import { useSessionStore } from '../session/sessionHooks.ts';
-import { useShellPlatform } from '../shell/shellPlatform.tsx';
+import { usePlatform, useShellPlatform } from '../shell/shellPlatform.tsx';
 import { createQuitFlow, type QuitFlow } from './closeRequest.ts';
 import { quitWork } from './quitWork.ts';
 
@@ -12,10 +12,11 @@ const QuitFlowContext = createContext<QuitFlow | null>(null);
  * Owns quitting for the whole app. The main process sends a close request on every close attempt.
  * With kiosk lock on the parent gate decides; with it off the guard finishes any unsaved picture
  * or session write and then quits. The browser build cannot hold a close request, so there the
- * guard holds the page's unload while work is unsaved. Mounted once by RootLayout.
+ * guard holds the page's unload while work is unsaved, saves it, and leaves closing to the adult. Mounted once by RootLayout.
  */
 export function QuitGuard({ children }: { children: ReactNode }) {
   const platform = useShellPlatform();
+  const { quit: canQuit } = usePlatform();
   const askParent = useParentGate();
   const store = useSessionStore();
   const flow = useMemo(() => {
@@ -23,12 +24,13 @@ export function QuitGuard({ children }: { children: ReactNode }) {
     const timers = systemScheduler();
     return createQuitFlow({
       window: platform.window,
+      canQuit,
       askParent,
       work: quitWork,
       session: store,
       setTimeout: (callback, ms) => timers.setTimeout(callback, ms),
     });
-  }, [platform, askParent, store]);
+  }, [platform, canQuit, askParent, store]);
 
   useEffect(() => platform.window.onCloseRequest((request) => void flow.closeRequested(request)), [platform, flow]);
 

@@ -4,7 +4,14 @@
  * and the reducer can never disagree.
  */
 import { APP_MENUS, type MenuId } from './appMenus.ts';
-import { commandsForKey, SHORTCUTS, type CommandId, type KeyPress, type OsFamily, type Shortcut } from './commands.ts';
+import {
+  commandsForKey,
+  shortcutFor,
+  type CommandId,
+  type KeyPress,
+  type OsFamily,
+  type Shortcut,
+} from './commands.ts';
 import { reduce } from './desktop.ts';
 import { findWindow, type DesktopState } from './state.ts';
 import type { TextClipboard } from './textEditor.ts';
@@ -35,7 +42,7 @@ export function isCommandEnabled(
 }
 
 /** The menu bar of a window, with each command's state and shortcut. Empty for no such window. */
-export function menuBar(state: DesktopState, windowId: string, clipboard: TextClipboard): Menu[] {
+export function menuBar(state: DesktopState, windowId: string, clipboard: TextClipboard, os: OsFamily): Menu[] {
   const window = findWindow(state, windowId);
   if (window === undefined) return [];
   return APP_MENUS[window.app.kind].map((menu) => ({
@@ -43,7 +50,7 @@ export function menuBar(state: DesktopState, windowId: string, clipboard: TextCl
     items: menu.commands.map((command) => ({
       command,
       enabled: isCommandEnabled(state, windowId, command, clipboard),
-      shortcut: SHORTCUTS[command] ?? null,
+      shortcut: shortcutFor(command, os) ?? null,
     })),
   }));
 }

@@ -38,8 +38,7 @@
 }
 
 .sb-part,
-.sb-outline,
-.sb-tile-spot {
+.sb-spot {
   position: absolute;
 }
 
@@ -47,27 +46,33 @@
   pointer-events: none;
 }
 
-.sb-outline svg,
-.sb-tile svg {
-  display: block;
-  width: 100%;
-  height: 100%;
+/* A spot measures its shape, so the shape keeps that size inside a larger target. */
+.sb-spot {
+  container-type: size;
 }
 
-.sb-outline {
+/* A thin piece still takes a full-size press: its tile and outline grow evenly around the shape. */
+.sb-target {
+  position: absolute;
+  left: min(0px, (100% - var(--wk-target-min)) / 2);
+  top: min(0px, (100% - var(--wk-target-min)) / 2);
+  display: grid;
+  place-content: center;
+  width: max(100%, var(--wk-target-min));
+  height: max(100%, var(--wk-target-min));
   margin: 0;
   padding: 0;
   border: 0;
   border-radius: var(--wk-radius-small);
 }
 
-.sb-tile {
+.sb-target > svg {
   display: block;
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  border-radius: var(--wk-radius-small);
+  width: 100cqw;
+  height: 100cqh;
+}
+
+.sb-tile {
   background: transparent;
 }
 
@@ -87,4 +92,16 @@
   to {
     scale: calc(1 + 0.05 * var(--wk-motion-scale));
   }
+}
+
+/*
+ * With the words shown, a phone's board takes the room under it too, or the tray's full-size
+ * tiles lie on each other.
+ */
+:root[data-captions][data-device='phone'] .sb-stage {
+  padding-bottom: 0;
+}
+
+:root[data-captions][data-device='phone'] .sb-board {
+  width: min(100cqw, calc(100cqh * 1500 / 640));
 }

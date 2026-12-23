@@ -1,7 +1,7 @@
 {
   "name": "wild-kids-computers",
   "productName": "Wild Kids - Computers",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "A free, offline desktop app where children aged 3 to 12 learn to use a computer by playing and painting.",
   "license": "MIT",
@@ -17,6 +17,13 @@
   "engines": {
     "node": "26.15.1"
   },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "26.15.1",
+      "onFail": "warn"
+    }
+  },
   "scripts": {
     "dev": "node tools/dev.ts",
     "build": "npm run check:licenses && npm run build:renderer && npm run check:build-assets && npm run build:electron",
@@ -28,12 +35,16 @@
     "typecheck": "tsrs -b",
     "format": "oxfmt --write \"**/*.{ts,tsx,mts,cts,js,mjs,cjs,css,json,md,yml}\"",
     "format:check": "oxfmt --check \"**/*.{ts,tsx,mts,cts,js,mjs,cjs,css,json,md,yml}\"",
-    "test": "vitest run --coverage",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
     "test:tz": "vitest run --mode tz-east",
-    "check": "npm run check:dependencies && npm run check:node-version && npm run check:licenses && npm run check:voice && npm run check:strings && npm run check:notices",
+    "check": "npm run check:dependencies && npm run check:node-version && npm run check:ios-version && npm run check:licenses && npm run check:voice && npm run check:strings && npm run check:notices",
     "check:docs": "node tools/checkDocs.ts",
     "check:dependencies": "node tools/checkDependencies.ts",
     "check:node-version": "node tools/checkNodeVersion.ts",
+    "check:ios-version": "node tools/iosVersion.ts",
+    "version": "node tools/iosVersion.ts --write && git add ios/Version.xcconfig",
     "check:licenses": "node tools/checkLicenses.ts",
     "check:voice": "vitest run --config tools/tasks/vitest.config.ts tools/tasks/checkVoice.task.ts",
     "check:notices": "node tools/checkNotices.ts",
@@ -47,7 +58,7 @@
     "paint:goldens": "node tools/paintGoldens.ts",
     "voice:generate": "vitest run --config tools/tasks/vitest.config.ts tools/tasks/writeSpokenList.task.ts && node tools/voice/generate.ts",
     "voice:audit": "vitest run --config tools/tasks/vitest.config.ts tools/tasks/writeSpokenList.task.ts && node tools/voice/audit.ts",
-    "voice:round-trip": "vitest run --config tools/tasks/vitest.config.ts tools/tasks/writeSpokenList.task.ts && HF_HOME=\"$HOME/.cache/wkc/hf\" \"$HOME/.cache/wkc/venv-asr/bin/python\" -I tools/voice/roundTrip.py",
+    "voice:round-trip": "vitest run --config tools/tasks/vitest.config.ts tools/tasks/writeSpokenList.task.ts && node tools/voice/roundTrip.ts",
     "dist": "npm run build && electron-builder --publish never",
     "prepare": "husky",
     "coloring:render": "node tools/renderColoringPages.ts",
@@ -68,7 +79,7 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
     "@vitest/coverage-v8": "5.1.2",
-    "electron": "45.3.2",
+    "electron": "45.8.2",
     "electron-builder": "26.18.0",
     "esbuild": "0.28.2",
     "husky": "9.1.7",
@@ -79,6 +90,7 @@
     "oxfmt": "0.83.0",
     "oxlint": "1.98.0",
     "pngjs": "7.0.0",
+    "postcss": "8.5.35",
     "tailwindcss": "4.3.5",
     "tsrs": "7.1.0-rc.5",
     "typescript": "7.1.2",

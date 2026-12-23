@@ -4,8 +4,9 @@ import { useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { kitScheduler } from '../../../activityShell/kitTime.ts';
 import { FakeAudioContext } from '../../../audio/testing/fakeAudioContext.ts';
+import { makeGarden, solveGarden, walkGarden, type Move } from '../../../core/curriculum/garden.ts';
 import type { SpokenHandle } from '../../../core/strings/defineStrings.ts';
-import { Lab, type LabProps } from './Lab.tsx';
+import { Lab, type LabProps, type LabTopic } from './Lab.tsx';
 import type { MotionInput } from './Motion.tsx';
 import { strings } from './strings.ts';
 
@@ -14,13 +15,25 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function open(topic: string, band: LabProps['band'] = 'band-3-5', motionInput?: MotionInput) {
+/** The first seed whose garden passes. Gardens are made from the seed, so a test picks its own. */
+function seedWhere(band: LabProps['band'], passes: (program: Move[], blockedRight: boolean) => boolean): number {
+  for (let seed = 0; seed < 10_000; seed += 1) {
+    const garden = makeGarden(band, seed);
+    if (passes(solveGarden(garden) ?? [], walkGarden(garden, ['right']).length === 1)) return seed;
+  }
+  throw new Error('No such garden.');
+}
+const twoRightThenUp = seedWhere('band-3-5', (program) => program.join() === 'right,right,up');
+
+function open(topic: LabTopic, band: LabProps['band'] = 'band-3-5', motionInput?: MotionInput, seed = twoRightThenUp) {
   const speak = vi.fn<(handle: SpokenHandle) => void>();
+  const speakLabel = vi.fn<(handle: SpokenHandle) => void>();
+  const show = vi.fn<(handle: SpokenHandle) => void>();
   const clock = kitScheduler.pin(0);
-  const props = { topic, band, muted: false, speak, motionInput };
+  const props = { topic, band, seed, muted: false, speak, speakLabel, show, motionInput };
   const view = render(<Lab {...props} />);
   act(() => clock.advance(0));
-  return { ...view, props, speak, clock, advance: (ms: number) => act(() => clock.advance(ms)) };
+  return { ...view, props, speak, speakLabel, show, clock, advance: (ms: number) => act(() => clock.advance(ms)) };
 }
 
 const bee = () => screen.getByRole('img', { name: strings.bee.text }).parentElement;
@@ -32,15 +45,28 @@ const flushSpeech = () =>
 const button = (name: SpokenHandle) => screen.getByRole('button', { name: name.text });
 const click = (name: SpokenHandle) => fireEvent.click(button(name));
 
+const gardenOnScreen = () => screen.getByLabelText(strings.flower.text).closest('.wk-lab-garden')?.innerHTML;
+
 describe('field guide labs', () => {
   it('starts after the host clears the previous lesson speech and cancels on rapid exit', () => {
     const clock = kitScheduler.pin(0);
     const speech: SpokenHandle[] = [];
+    const speak = (handle: SpokenHandle) => speech.push(handle);
     function Host() {
       useEffect(() => {
         speech.length = 0;
       }, []);
-      return <Lab band='band-3-5' topic='coding' speak={(handle) => speech.push(handle)} muted={false} />;
+      return (
+        <Lab
+          band='band-3-5'
+          topic='coding'
+          seed={twoRightThenUp}
+          speak={speak}
+          speakLabel={speak}
+          show={() => undefined}
+          muted={false}
+        />
+      );
     }
     const view = render(<Host />);
     act(() => clock.advance(0));
@@ -51,21 +77,34 @@ describe('field guide labs', () => {
     expect(speech).toEqual([]);
   });
 
-  it('speaks once per instruction, can replay, and respects mute and a changed host callback', () => {
-    const { props, speak, rerender } = open('coding');
+  it('speaks once per instruction, hands it to the host to replay, and respects mute', () => {
+    const { props, speak, show, rerender } = open('coding');
     expect(speak).toHaveBeenCalledWith(strings.coding);
+    expect(show).toHaveBeenLastCalledWith(strings.coding);
     const replacement = vi.fn<LabProps['speak']>();
     rerender(<Lab {...props} speak={replacement} />);
     flushSpeech();
     expect(replacement).not.toHaveBeenCalled();
-    click(strings.replay);
-    expect(replacement).toHaveBeenCalledWith(strings.coding);
     rerender(<Lab {...props} topic='time' muted />);
-    click(strings.replay);
+    flushSpeech();
+    expect(show).toHaveBeenLastCalledWith(strings.one);
     expect(speak).toHaveBeenCalledTimes(1);
     rerender(<Lab {...props} topic='time' />);
     flushSpeech();
     expect(speak).toHaveBeenLastCalledWith(strings.one);
+  });
+
+  it('grows a new garden after the bee reaches the flower', () => {
+    const { advance, clock } = open('coding');
+    expect(screen.queryByRole('button', { name: strings.newGarden.text })).toBeNull();
+    const first = gardenOnScreen();
+    for (const move of [strings.right, strings.right, strings.up]) click(move);
+    click(strings.run);
+    for (let step = 0; step < 3; step += 1) advance(600);
+    click(strings.newGarden);
+    expect(within(screen.getByRole('group')).queryAllByRole('button')).toHaveLength(0);
+    expect(gardenOnScreen()).not.toBe(first);
+    expect(clock.pending()).toBeLessThanOrEqual(1);
   });
 
   it('snaps clicks, keyboard presses and a drag into the same runnable program, then edits it', () => {
@@ -102,11 +141,11 @@ describe('field guide labs', () => {
   });
 
   it.each([
-    ['band-3-5', [strings.up, strings.up]],
-    ['band-6-8', [strings.right, strings.up]],
-    ['band-9-12', [strings.right]],
-  ] as const)('stops before a border or a rock in %s', (band, moves) => {
-    const { advance, speak } = open('coding', band);
+    ['a border', 'band-3-5', [strings.up, strings.up, strings.up], 0],
+    ['a border', 'band-6-8', [strings.left], 0],
+    ['a rock', 'band-9-12', [strings.right], seedWhere('band-9-12', (_program, blockedRight) => blockedRight)],
+  ] as const)('stops before %s in %s', (_what, band, moves, seed) => {
+    const { advance, speak } = open('coding', band, undefined, seed);
     for (const move of moves) click(move);
     click(strings.run);
     moves.forEach(() => advance(600));
@@ -281,7 +320,7 @@ describe('field guide labs', () => {
   });
 
   it('speaks Time controls on focus and deduplicates pointermove followed by focus', () => {
-    const { speak } = open('time', 'band-9-12');
+    const { speakLabel: speak } = open('time', 'band-9-12');
     speak.mockClear();
     const half = button(strings.half);
     fireEvent.pointerMove(half, { pointerType: 'mouse' });
@@ -302,8 +341,23 @@ describe('field guide labs', () => {
     expect(speak).toHaveBeenLastCalledWith(strings.reset);
   });
 
+  it('names a tapped control for a finger, and does not repeat the name for a mouse click', () => {
+    const { speakLabel } = open('time', 'band-9-12');
+    speakLabel.mockClear();
+    const half = button(strings.half);
+    fireEvent.pointerMove(half, { pointerType: 'touch' });
+    expect(speakLabel).not.toHaveBeenCalled();
+    fireEvent.click(half);
+    expect(speakLabel.mock.calls).toEqual([[strings.half]]);
+
+    const quarter = button(strings.quarter);
+    fireEvent.pointerMove(quarter, { pointerType: 'mouse' });
+    fireEvent.click(quarter);
+    expect(speakLabel.mock.calls).toEqual([[strings.half], [strings.quarter]]);
+  });
+
   it('speaks Coding controls on focus/hover and keeps keyboard carry blur working', () => {
-    const { speak } = open('coding', 'band-6-8');
+    const { speakLabel: speak } = open('coding', 'band-6-8');
     speak.mockClear();
     const right = button(strings.right);
     fireEvent.pointerMove(right, { pointerType: 'mouse' });
@@ -329,39 +383,39 @@ describe('field guide labs', () => {
 
   it('speaks Motion and Music controls on focus/hover and stays silent when muted', () => {
     const motion = open('motion', 'band-9-12');
-    motion.speak.mockClear();
+    motion.speakLabel.mockClear();
     const clap = button(strings.clap);
     fireEvent.pointerMove(clap, { pointerType: 'mouse' });
     fireEvent.focus(clap);
-    expect(motion.speak).toHaveBeenCalledTimes(1);
-    expect(motion.speak).toHaveBeenLastCalledWith(strings.clap);
+    expect(motion.speakLabel).toHaveBeenCalledTimes(1);
+    expect(motion.speakLabel).toHaveBeenLastCalledWith(strings.clap);
     fireEvent.focus(button(strings.pointLeft));
-    expect(motion.speak).toHaveBeenLastCalledWith(strings.pointLeft);
+    expect(motion.speakLabel).toHaveBeenLastCalledWith(strings.pointLeft);
     fireEvent.focus(button(strings.pointRight));
-    expect(motion.speak).toHaveBeenLastCalledWith(strings.pointRight);
+    expect(motion.speakLabel).toHaveBeenLastCalledWith(strings.pointRight);
     fireEvent.focus(button(strings.pointUp));
-    expect(motion.speak).toHaveBeenLastCalledWith(strings.pointUp);
+    expect(motion.speakLabel).toHaveBeenLastCalledWith(strings.pointUp);
     motion.unmount();
 
     const music = open('music', 'band-3-5');
-    music.speak.mockClear();
+    music.speakLabel.mockClear();
     const rhythm = button(strings.rhythm);
     fireEvent.pointerMove(rhythm, { pointerType: 'mouse' });
     fireEvent.focus(rhythm);
-    expect(music.speak).toHaveBeenCalledTimes(1);
-    expect(music.speak).toHaveBeenLastCalledWith(strings.rhythm);
+    expect(music.speakLabel).toHaveBeenCalledTimes(1);
+    expect(music.speakLabel).toHaveBeenLastCalledWith(strings.rhythm);
     fireEvent.focus(button(strings.melody));
-    expect(music.speak).toHaveBeenLastCalledWith(strings.melody);
+    expect(music.speakLabel).toHaveBeenLastCalledWith(strings.melody);
     fireEvent.focus(button(strings.play));
-    expect(music.speak).toHaveBeenLastCalledWith(strings.play);
+    expect(music.speakLabel).toHaveBeenLastCalledWith(strings.play);
     fireEvent.focus(screen.getByRole('button', { name: `${strings.beat.text} 1 ${strings.drum.text}` }));
-    expect(music.speak).toHaveBeenLastCalledWith(strings.drum);
+    expect(music.speakLabel).toHaveBeenLastCalledWith(strings.drum);
     fireEvent.focus(screen.getByRole('button', { name: `${strings.beat.text} 2 ${strings.rest.text}` }));
-    expect(music.speak).toHaveBeenLastCalledWith(strings.rest);
+    expect(music.speakLabel).toHaveBeenLastCalledWith(strings.rest);
 
     music.rerender(<Lab {...music.props} muted />);
-    music.speak.mockClear();
+    music.speakLabel.mockClear();
     fireEvent.focus(button(strings.melody));
-    expect(music.speak).not.toHaveBeenCalled();
+    expect(music.speakLabel).not.toHaveBeenCalled();
   });
 });

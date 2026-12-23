@@ -9,10 +9,12 @@ import {
 import { strings } from '../../src/features/early-learning/activities/big-and-small/strings.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import {
+  expectFirstMissSpoken,
   expectInstructionSpoken,
   forEachBand,
   openActivity,
   saveBandScreenshot,
+  secondLevel,
   spokenIds,
 } from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -65,12 +67,12 @@ forEachBand(activity.bands, (band) => {
     if (wrong === undefined) throw new Error('A round always has two pictures');
     await page.locator(item(wrong.id)).click();
     await expect(page.locator(item(wrong.id))).toHaveAttribute('data-tried', 'true');
-    await expect.poll(() => spokenIds(page)).toContain(feedback.tryAnother.id);
+    await expectFirstMissSpoken(page, level.items.length);
 
     await page.locator(item(answer)).click();
     await expect(page.locator(item(answer))).toHaveAttribute('data-answer', 'true');
     await expect(page.locator('.wk-feedback-mark[data-kind="correct"]')).toBeVisible();
-    await expectRoundShows(page, generateLevel(roundSeed(SEED, 1), min, band));
+    await expectRoundShows(page, secondLevel(activity, SEED, min, band));
   });
 
   test('lines the pictures up by size, one click at a time', async () => {
@@ -109,7 +111,7 @@ forEachBand(activity.bands, (band) => {
     await expect(page.locator(item(answer))).toHaveAttribute('data-answer', 'true');
   });
 
-  test('fits the hardest round of the band at both review sizes', async () => {
+  test('fits the hardest round of the band at every review size', async () => {
     const { max } = rangeOf(activity, band);
     const level = generateLevel(roundSeed(SEED, 0), max, band);
     await expectTargetsFit(

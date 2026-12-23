@@ -1,13 +1,28 @@
 import path from 'node:path';
-import { app, dialog, ipcMain, Menu, powerMonitor, protocol, session, type BrowserWindow } from 'electron';
+import {
+  app,
+  clipboard,
+  dialog,
+  ipcMain,
+  Menu,
+  powerMonitor,
+  protocol,
+  session,
+  type BrowserWindow,
+  type MessageBoxOptions,
+} from 'electron';
 import {
   BRIDGE_METHODS,
   channelFor,
   CLOSE_REQUEST_CHANNEL,
   MENU_COMMAND_CHANNEL,
 } from '../../src/core/platform/ipc.ts';
+import { FIRST_SCREEN_LINE, FIRST_SCREEN_MARK, PAGE_ERROR_LINE } from '../../src/core/platform/firstScreen.ts';
+import { createSupportLog, recordBridgeFailure, systemLabel } from '../../src/core/platform/supportLog.ts';
+import { fileLogStore } from './appLog.ts';
 import { appMenuTemplate } from './appMenu.ts';
 import { KeyedQueue } from './atomicWrite.ts';
+import { DESKTOP_APP_TRAITS } from '../../src/core/platform/device.ts';
 import { handleBridgeCall, isTrustedSender, originOf, type BridgeImplementation } from './bridgeHandlers.ts';
 import { BUNDLE_SCHEME, createPrintStore, registerBundleProtocol } from './bundleProtocol.ts';
 import { guardContents } from './contentsGuard.ts';
@@ -16,7 +31,8 @@ import { createMainWindow } from './mainWindow.ts';
 import { applyNetworkSwitches, hardenSession, sessionControls } from './networkBlock.ts';
 import { applyPageSwitches } from './pageSwitches.ts';
 import { resolvePicturesDir } from './outputChecks.ts';
-import { exportPicture, printPicture } from './pictureOutput.ts';
+import { createPageRecovery, CRASH_MESSAGE, FROZEN_QUESTION } from './pageRecovery.ts';
+import { exportPicture, exportPictures, openBackup, printPicture, saveBackup } from './pictureOutput.ts';
 import { osFamily } from './platformInfo.ts';
 import { claimSingleInstance } from './singleInstance.ts';
 import { sandboxOffSwitch, sandboxRefusal } from './sandboxGuard.ts';
@@ -49,6 +65,14 @@ const isPrimaryInstance = sandboxOff === null && claimSingleInstance(app, () => 
 if (!isPrimaryInstance && sandboxOff === null) app.exit(0);
 
 const os = osFamily(process.platform);
+const supportLog = createSupportLog({
+  store: fileLogStore(path.join(app.getPath('userData'), 'support.log')),
+  appVersion: app.getVersion(),
+  system: systemLabel(os, process.getSystemVersion()),
+  now: Date.now,
+});
+// Watches without handling, so Electron still reports the error as it always did.
+process.on('uncaughtExceptionMonitor', (error) => supportLog.record({ event: 'main-failed', error }));
 const startUrl = resolveStartUrl({
   isPackaged: app.isPackaged,
   devServerUrl: process.env.WKC_DEV_SERVER_URL,
@@ -91,8 +115,57 @@ app.on('web-contents-created', (_event, contents) => {
 });
 app.on('window-all-closed', () => app.quit());
 
+/** Brings the page back after a crash or a failed load, and offers a way out when it hangs. */
+function watchPage(window: BrowserWindow, control: { isClosing(): boolean; forceClose(): void }): void {
+  // A hidden window cannot carry a sheet, so the message stands on its own until the page shows.
+  const show = (options: MessageBoxOptions) =>
+    window.isVisible() ? dialog.showMessageBox(window, options) : dialog.showMessageBox(options);
+  const recovery = createPageRecovery({
+    reload: () => {
+      if (!window.isDestroyed()) void window.loadURL(startUrl).catch(() => undefined);
+    },
+    explainCrash: async () => {
+      await show(CRASH_MESSAGE);
+    },
+    askToClose: async (signal) => (await show({ ...FROZEN_QUESTION, signal })).response === 1,
+    close: () => control.forceClose(),
+    isClosing: () => control.isClosing(),
+    now: Date.now,
+    setTimeout: (callback, ms) => setTimeout(callback, ms),
+    clearTimeout: (timer) => clearTimeout(timer),
+  });
+  window.webContents.on('render-process-gone', (_event, details) => {
+    console.error(`The page process is gone: ${details.reason}.`);
+    supportLog.record({ event: 'page-gone', reason: details.reason });
+    recovery.failed();
+  });
+  window.webContents.on('did-fail-load', (_event, errorCode, _description, _url, isMainFrame) => {
+    // -3 is a load that was replaced or cancelled, not one that failed.
+    if (!isMainFrame || errorCode === -3) return;
+    console.error(`The page failed to load: ${errorCode}.`);
+    supportLog.record({ event: 'page-load-failed', netError: errorCode });
+    recovery.failed();
+  });
+  window.webContents.on('console-message', ({ level, message }) => {
+    if (message === FIRST_SCREEN_MARK) console.log(FIRST_SCREEN_LINE);
+    if (level !== 'error' || !message.startsWith('Uncaught')) return;
+    console.error(`${PAGE_ERROR_LINE} ${message}`);
+    // Only that it happened. The message could quote what a child typed.
+    supportLog.record({ event: 'page-error' });
+  });
+  window.on('unresponsive', () => {
+    supportLog.record({ event: 'page-frozen' });
+    recovery.frozen();
+  });
+  window.on('responsive', () => recovery.answering());
+}
+
+/** Where a save or open dialog starts. */
+const folder = () => resolvePicturesDir((name) => app.getPath(name));
+
 async function start(): Promise<void> {
   await app.whenReady();
+  supportLog.record({ event: 'started' });
   await hardenSession(sessionControls(session.defaultSession), networkPolicy);
   const printStore = createPrintStore();
   const activePrintWindows = new Set<BrowserWindow>();
@@ -114,27 +187,45 @@ async function start(): Promise<void> {
     ),
   );
   const windowControl = createWindowControl(window, {
+    os,
     notifyCloseRequest: (request) => {
       if (!window.isDestroyed()) window.webContents.send(CLOSE_REQUEST_CHANNEL, request);
     },
     setTimeout: (callback, ms) => setTimeout(callback, ms),
     clearTimeout: (timer) => clearTimeout(timer),
   });
-  // A crashed renderer cannot show the parent gate, and the system must be able to shut down.
-  window.webContents.on('render-process-gone', () => windowControl.forceClose());
+  // Shutting down or signing out: hold the system briefly so unsaved work is saved, with no
+  // parent gate. Linux and macOS tell powerMonitor, Windows asks the window.
+  powerMonitor.on('shutdown', (event?: { preventDefault(): void }) => {
+    event?.preventDefault();
+    windowControl.shutdown();
+  });
+  window.on('query-session-end', (event) => {
+    event.preventDefault();
+    windowControl.shutdown();
+  });
   window.on('session-end', () => windowControl.forceClose());
-  powerMonitor.on('shutdown', () => windowControl.forceClose());
+  watchPage(window, windowControl);
 
   const store = createFileStore(path.join(app.getPath('userData'), 'data'));
+  // One native dialog at a time.
   const outputQueue = new KeyedQueue();
   const bridge: BridgeImplementation = {
     info: async () => ({
+      ...DESKTOP_APP_TRAITS,
       os,
       appVersion: app.getVersion(),
       isElectron: true,
       ...(testMode.info === undefined ? {} : { test: testMode.info }),
     }),
-    documents: store.documents,
+    documents: {
+      ...store.documents,
+      setAside: async (name, newerVersion) => {
+        const moved = await store.documents.setAside(name, newerVersion);
+        if (moved) supportLog.record({ event: 'data-set-aside', document: name, newerVersion });
+        return moved;
+      },
+    },
     pictures: store.pictures,
     window: {
       getState: async () => windowControl.getState(),
@@ -144,16 +235,21 @@ async function start(): Promise<void> {
       quit: async () => windowControl.allowClose(),
     },
     output: {
-      exportPicture: (png, fileStem) =>
-        outputQueue.run('output', () =>
-          exportPicture(
-            window,
-            png,
-            fileStem,
-            resolvePicturesDir((name) => app.getPath(name)),
-          ),
-        ),
+      exportPicture: (png, fileStem) => outputQueue.run('output', () => exportPicture(window, png, fileStem, folder())),
+      exportPictures: (pictures) => outputQueue.run('output', () => exportPictures(window, pictures, folder())),
       printPicture: (png) => outputQueue.run('output', () => printPicture(window, png, printStore, activePrintWindows)),
+    },
+    backup: {
+      save: (bytes, fileStem) => outputQueue.run('output', () => saveBackup(window, bytes, fileStem, folder())),
+      open: () => outputQueue.run('output', () => openBackup(window, folder())),
+    },
+    support: {
+      details: async () => supportLog.details(),
+      // The main process writes its own log, so the page never names the text.
+      copyDetails: async () => {
+        await clipboard.writeText(supportLog.details());
+        return 'copied';
+      },
     },
   };
 
@@ -170,7 +266,7 @@ async function start(): Promise<void> {
       if (!isTrustedSender(sender, trusted)) {
         return { ok: false, code: 'forbidden', message: 'The bridge answers only the app page.' };
       }
-      return handleBridgeCall(bridge, method, args);
+      return handleBridgeCall(bridge, method, args, (failed, error) => recordBridgeFailure(supportLog, failed, error));
     });
   }
 }
@@ -178,6 +274,7 @@ async function start(): Promise<void> {
 if (isPrimaryInstance) {
   void start().catch((error: unknown) => {
     console.error('Wild Kids - Computers failed to start.', error);
+    supportLog.record({ event: 'main-failed', error });
     if (app.isReady()) {
       dialog.showErrorBox('Wild Kids - Computers cannot start', error instanceof Error ? error.message : String(error));
     }

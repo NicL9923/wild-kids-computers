@@ -38,6 +38,11 @@ describe('pressKey', () => {
     ['multiplying', '6*7=', '42'],
     ['dividing', '7/2=', '3.5'],
     ['chaining runs left to right', '2+3*4=', '20'],
+    ['a third of one times three is one again', '1/3*3=', '1'],
+    ['two thirds times three is two', '2/3*3=', '2'],
+    ['a result keeps every digit for the next operation', '2/3=*3=', '2'],
+    ['a number typed after a result replaces all of it', '2/3=5*3=', '15'],
+    ['a point typed after a result replaces all of it', '2/3=.5*3=', '1.5'],
     ['an operator shows the running result', '2+3*', '5'],
     ['a second operator replaces the first', '8+-3=', '5'],
     ['equals again repeats the last operation', '2+3===', '11'],
@@ -163,6 +168,13 @@ describe('copy and paste', () => {
 describe('calculator edges', () => {
   it('starts a new number after equals with nothing to repeat', () => {
     expect(press('5=7').display).toBe('7');
+  });
+
+  it('never leaves a minus zero when backspace takes the decimals off a pasted number', () => {
+    const pasted = pasteNumber(createCalculator(), '-0.5');
+    if (pasted === null) throw new Error('paste failed');
+    expect(press('<<', pasted).display).toBe('0');
+    expect(press('<<5', pasted).display).toBe('5');
   });
 
   it('leaves no lone minus when backspace removes the last digit of a negative number', () => {

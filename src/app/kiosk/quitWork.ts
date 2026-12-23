@@ -1,7 +1,9 @@
 /**
- * Work that must finish before the app quits, such as a picture the paint studio has not saved
- * yet. A screen holds its work here while it has any, and the close flow in closeRequest.ts
- * finishes all of it before the window closes, however the close started.
+ * Work that must finish before the app quits or goes to the background, such as a picture the
+ * paint studio has not saved yet. A screen holds its work here while it has any. The close flow
+ * in closeRequest.ts finishes all of it before the window closes, however the close started, and
+ * src/platform/startPlatform.ts when the app is hidden. So a screen never listens for either
+ * itself, and `finish` must not leave the screen locked: the child may come straight back.
  *
  * ```ts
  * useEffect(() => quitWork.hold({ pending: () => saver.hasUnsavedChanges, finish: () => saver.keep() }), [saver]);

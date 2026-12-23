@@ -4,9 +4,8 @@ import { strings } from '../../src/features/toy-desktop/activities/toy-desktop-f
 import { generateLevel } from '../../src/features/toy-desktop/activities/toy-desktop-free-play/level.ts';
 import { SAMPLE_PICTURE_IDS } from '../../src/features/toy-desktop/model/sampleContent.ts';
 import { expectAccessible } from '../support/accessibility.ts';
-import { BETWEEN_ROUNDS_MS } from '../../src/activityShell/timing.ts';
+import { BETWEEN_ROUNDS_MS, SAVE_PAUSE_MS } from '../../src/activityShell/timing.ts';
 import { strings as closingStrings } from '../../src/app/closing/strings.ts';
-import { SAVE_PAUSE_MS } from '../../src/features/toy-desktop/activities/toy-desktop-free-play/saving.ts';
 import {
   expectInstructionSpoken,
   forEachBand,
@@ -16,7 +15,8 @@ import {
   REVIEW_SIZES,
 } from '../support/activity.ts';
 import { advanceClock } from '../support/clock.ts';
-import { restartApp, type LaunchedApp } from '../support/launchApp.ts';
+import { restartNextDay, type LaunchedApp } from '../support/launchApp.ts';
+import { tabTo } from '../support/keyboard.ts';
 import { readSystemClipboard, withSystemClipboard, writeSystemClipboard } from '../support/systemClipboard.ts';
 import {
   clickCenter,
@@ -59,7 +59,7 @@ forEachBand(activity.bands, (band) => {
     await expectAccessible(page);
   });
 
-  test('fits the screen with targets of the band at both review sizes', async () => {
+  test('fits the screen with targets of the band at every review size', async () => {
     for (const size of REVIEW_SIZES) {
       launched = await openActivity({ activity: activity.id, band, seed: SEED, size });
       const { page } = launched;
@@ -111,7 +111,7 @@ test.describe('band-3-5', () => {
     await expect(closing).toBeVisible();
 
     // The next day the music box is open again with the note.
-    launched = await restartApp(launched, { band, seed: SEED, activity: activity.id });
+    launched = await restartNextDay(launched, { band, seed: SEED, activity: activity.id });
     await goToActivity(launched.page, activity.id);
     await expect(windowOf(launched.page, 'music-box').locator('[data-step="0"][data-note="2"]')).toHaveAttribute(
       'aria-pressed',
@@ -286,6 +286,9 @@ for (const band of ['band-6-8', 'band-9-12'] as const) {
       await expect(page.locator('[data-command="new"]')).toBeFocused();
       await page.keyboard.press('End');
       await expect(page.locator('[data-command="close"]')).toBeFocused();
+      await page.keyboard.press('Enter');
+      // The typed text is not saved, so it asks first. Not saving closes the window.
+      await tabTo(page, page.locator('[data-dialog-action="discard"]'));
       await page.keyboard.press('Enter');
       await expect(page.locator('[data-window][data-app="notepad"]')).toHaveCount(0);
     });

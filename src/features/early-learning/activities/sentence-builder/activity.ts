@@ -10,7 +10,7 @@ export default defineActivity<SentenceBuilderLevel>({
   bands: ['band-6-8', 'band-9-12'],
   goal: strings.goal,
   title: strings.title,
-  icon: { emoji: 'notebook' },
+  icon: { art: 'tiles/sentence-builder' },
   kind: 'rounds',
   inputs: ['click', 'drag', 'keyboard'],
   difficulty: {
@@ -19,6 +19,7 @@ export default defineActivity<SentenceBuilderLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [strings.instruction],
+  questionKey: (level) => level.sentence,
+  instruction: strings.instruction,
   load: () => import('./SentenceBuilderActivity.tsx'),
 });

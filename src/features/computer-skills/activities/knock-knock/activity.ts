@@ -15,6 +15,6 @@ export default defineActivity<KnockLevel>({
   difficulty: { 'band-6-8': { min: 1, max: MAX_KNOCK_DIFFICULTY } },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [strings.instruction, strings.twoQuick],
+  instruction: strings.instruction,
   load: () => import('./KnockKnockActivity.tsx'),
 });

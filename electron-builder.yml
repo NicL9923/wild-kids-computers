@@ -25,6 +25,10 @@ extraResources:
   - from: build/icons/256x256.png
     to: icon.png
 asar: true
+# The app speaks English only, so the other Chromium and system locale files are dead weight. On
+# macOS this also keeps system file panels in English.
+electronLanguages:
+  - en-US
 npmRebuild: false
 publish: null
 
@@ -46,6 +50,14 @@ mac:
     - zip
   category: public.app-category.education
   identity: null
+  # Electron's Info.plist asks for these by default. The app uses no camera, microphone,
+  # Bluetooth, or audio capture, and null removes the key.
+  extendInfo:
+    NSAudioCaptureUsageDescription: null
+    NSBluetoothAlwaysUsageDescription: null
+    NSBluetoothPeripheralUsageDescription: null
+    NSCameraUsageDescription: null
+    NSMicrophoneUsageDescription: null
 
 win:
   target:

@@ -1,0 +1,37 @@
+# Weekly dependency updates, grouped to keep the number of pull requests small. Each one runs
+# the whole of CI, and npm run check still refuses a denied package or license.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      # The types follow the Node version in .node-version, which moves by hand.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+    groups:
+      # Electron alone, so a browser engine change is tested and reverted by itself.
+      electron:
+        patterns: ['electron', 'electron-builder']
+      npm-minor-and-patch:
+        patterns: ['*']
+        update-types: ['minor', 'patch']
+
+  # The build-time voice generator. A change in it can change how every clip sounds.
+  - package-ecosystem: npm
+    directory: /tools/voice
+    schedule:
+      interval: weekly
+    groups:
+      voice-tools:
+        patterns: ['*']
+
+  # Keeps each action pinned by SHA and updates the version comment beside it.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']

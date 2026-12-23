@@ -18,7 +18,8 @@ interface TrashUndoOptions {
 
 /**
  * One control, one restore at a time. A successful delete is only eligible for purge after
- * the screen acknowledges its offer. Unseen pictures stay in storage across visits.
+ * the screen acknowledges its offer and the offer then runs out, or a newer delete replaces it.
+ * Unseen offers, and the offer on screen when the gallery closes, stay in storage across visits.
  */
 export class TrashUndo {
   private readonly options: TrashUndoOptions;
@@ -59,10 +60,16 @@ export class TrashUndo {
     this.next();
   }
 
+  /**
+   * Stops without purging anything, not even the picture on offer: leaving the gallery must not
+   * cut the offer short. It stays in the trash, and the next visit offers it again.
+   */
   close(): void {
     this.closed = true;
     this.pending.length = 0;
-    this.next();
+    this.expiry?.();
+    this.expiry = null;
+    this.current = null;
   }
 
   private next(): void {

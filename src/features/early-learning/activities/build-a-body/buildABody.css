@@ -1,0 +1,48 @@
+/*
+ * The loose parts wait on cards at both sides of the board. The places on the outline take no
+ * clicks of their own until a part is carried.
+ */
+
+@layer components {
+  .build-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .build-place,
+  .build-slot {
+    position: absolute;
+    box-sizing: border-box;
+    border-radius: var(--wk-radius-card);
+  }
+
+  .build-place[data-hint='true'] {
+    border: calc(var(--wk-border-width) * 3) solid var(--wk-color-primary);
+  }
+
+  .build-piece {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: var(--wk-border-width) solid var(--wk-color-primary-base);
+    border-radius: var(--wk-radius-card);
+    background: var(--wk-color-surface);
+    box-shadow: 0 var(--wk-press-depth) 0 var(--wk-color-primary-base);
+  }
+
+  .build-piece svg {
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  /* While carried, the card goes and only the part moves, so it can be seen over its place. */
+  .build-piece[data-carried='true'] {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+  }
+}

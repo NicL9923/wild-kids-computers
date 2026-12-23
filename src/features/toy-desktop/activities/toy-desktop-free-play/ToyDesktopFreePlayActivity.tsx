@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { strings as shellStrings } from '../../../../activityShell/strings.ts';
@@ -7,7 +7,7 @@ import { fitForParts, withDefaults } from '../../desktop/parts.ts';
 import { ToyDesktop } from '../../desktop/ToyDesktop.tsx';
 import { useDesktop } from '../../desktop/useDesktop.ts';
 import type { FreePlayLevel } from './level.ts';
-import { forSaving, SAVE_PAUSE_MS, withPaintings } from './saving.ts';
+import { forSaving, withPaintings } from './saving.ts';
 
 type Props = ActivityProps<FreePlayLevel, DesktopState>;
 
@@ -27,37 +27,22 @@ export default function ToyDesktopFreePlayActivity({ level, band, kit }: Props) 
 }
 
 function FreePlay({ level, band, kit }: Props) {
-  const desktop = useDesktop(() => fitForParts(kit.state.value, withDefaults(level.parts)));
+  const desktop = useDesktop(() => fitForParts(kit.state.value, withDefaults(level.parts)), band);
   const { listen, replace, current: currentState } = desktop;
-  const latest = useRef<DesktopState | null>(null);
   const update = kit.state.update;
 
-  // Save a moment after the last change, and right away when the child leaves. A saved change
-  // that was not typing is a calm moment for the session length.
+  // Save once the child pauses; the shell saves what is waiting when they leave or the app
+  // closes. A saved change that was not typing is a calm moment for the session length.
+  const saveSoon = kit.state.saveSoon;
   const checkpoint = kit.checkpoint;
-  useEffect(() => {
-    let cancel: (() => void) | null = null;
-    let typing = false;
-    const save = () => {
-      const state = latest.current;
-      latest.current = null;
-      if (state !== null) update(() => forSaving(state));
-    };
-    const stop = listen((transition, action) => {
-      latest.current = transition.state;
-      typing = action.type === 'text';
-      cancel?.();
-      cancel = kit.scope.setTimeout(() => {
-        save();
-        if (!typing) checkpoint();
-      }, SAVE_PAUSE_MS);
-    });
-    return () => {
-      stop();
-      cancel?.();
-      save();
-    };
-  }, [listen, kit.scope, update, checkpoint]);
+  useEffect(
+    () =>
+      listen((_transition, action) => {
+        const typing = action.type === 'text';
+        saveSoon(() => forSaving(currentState()), typing ? undefined : checkpoint);
+      }),
+    [listen, currentState, saveSoon, checkpoint],
+  );
 
   // A save or open dialog, or a name being changed, holds the session check until it closes.
   const holdCheckpoint = kit.holdCheckpoint;

@@ -10,13 +10,15 @@ export interface SliderProps {
   /** How the value reads aloud and on screen, such as "60%". Defaults to the number. */
   valueText?: string;
   disabled?: boolean;
+  /** A CSS background for the track, such as a gradient of the values. Default: filled to the thumb. */
+  track?: string;
 }
 
 /**
  * A labelled slider. It is a native range input, so the arrow keys, Home, End, and Page keys
  * work, and a click on the track moves the thumb there: no drag is needed.
  */
-export function Slider({ label, value, min, max, step = 1, onValueChange, valueText, disabled }: SliderProps) {
+export function Slider({ label, value, min, max, step = 1, onValueChange, valueText, disabled, track }: SliderProps) {
   const id = useId();
   const fill = max === min ? 0 : ((value - min) / (max - min)) * 100;
   const shown = valueText ?? String(value);
@@ -36,7 +38,7 @@ export function Slider({ label, value, min, max, step = 1, onValueChange, valueT
           value={value}
           disabled={disabled}
           aria-valuetext={shown}
-          style={{ '--wk-slider-fill': `${fill}%` }}
+          style={{ '--wk-slider-fill': `${fill}%`, '--wk-slider-track': track }}
           onChange={(event) => onValueChange(Number(event.currentTarget.value))}
         />
         <output className='wk-slider-value' htmlFor={id} aria-hidden='true'>

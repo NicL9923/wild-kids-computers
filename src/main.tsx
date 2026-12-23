@@ -1,17 +1,19 @@
-import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { reportFirstScreen } from './app/firstScreen.ts';
 import { installInputGuards } from './app/inputGuards.ts';
+import { App } from './app/App.tsx';
+import { quitWork } from './app/kiosk/quitWork.ts';
 import { runMenuCommand } from './app/menuCommands.ts';
 import { createAppRouter } from './app/router.ts';
-import { SessionProvider } from './app/session/SessionProvider.tsx';
 import { createSessionStore } from './app/session/sessionStore.ts';
 import { createSteppableClock, exposeTestClock } from './app/testClock.ts';
-import { AudioProvider } from './audio/AudioProvider.tsx';
 import { createAppAudio } from './audio/createAppAudio.ts';
 import { exposeKitTime } from './activityShell/kitTime.ts';
 import { exposeAudioTestLog } from './audio/testLog.ts';
+import { deviceTraitsStore } from './platform/deviceTraits.ts';
 import { getBridge } from './platform/getBridge.ts';
+import { startPlatform } from './platform/startPlatform.ts';
 import { installTestHook, isTestRun } from './platform/testHook.ts';
 import './styles/index.css';
 
@@ -42,13 +44,11 @@ if (clock !== undefined) exposeTestClock(clock);
 
 const session = createSessionStore({ bridge, audio, clock });
 void session.start();
+startPlatform(window, deviceTraitsStore(), session, quitWork, bridge.documents);
 
+reportFirstScreen(container);
 createRoot(container).render(
   <StrictMode>
-    <SessionProvider store={session}>
-      <AudioProvider engine={audio}>
-        <RouterProvider router={createAppRouter()} />
-      </AudioProvider>
-    </SessionProvider>
+    <App session={session} audio={audio} createRouter={() => createAppRouter()} />
   </StrictMode>,
 );

@@ -44,7 +44,7 @@ Each activity declares which bands it serves. The band sets which activities app
 - **First launch.** A setup flow for a parent and child together: create a profile, choose an age band, check that sound works, and choose whether to turn on kiosk lock. Every step is spoken.
 - **Profiles.** Several children can share one computer. A profile has an animal avatar, a color, an age band, progress, settings, and a gallery. A name is optional.
 - **Home map.** One picture of a wildflower meadow. Each area of the app is a place on the map. Every activity is at most two clicks from the map.
-- **Parent corner.** A gate protects it. By default the gate shows three digits written as words and asks the adult to type them. A parent can set a PIN to replace the default gate. The parent corner holds profiles, age band, volume for voice and for effects, text size and letter spacing, reduced motion, kiosk lock, session length, picture export, and a view of the skills each child has practiced.
+- **Parent corner.** A gate protects it. By default the gate shows three digits written as words and asks the adult to type them. A parent can set a PIN to replace the default gate. The parent corner holds profiles, age band, volume for voice and for effects, text size and letter spacing, reduced motion, kiosk lock, session length, picture export, and a view of the skills each child has practiced. It opens on one child at a glance, brings back recently deleted pictures, backs up and restores the family, and states the app's version and privacy. Looking at a child never changes who is playing.
 - **Kiosk lock.** The app runs fullscreen and asks for the parent gate before it quits. The lock is best effort. The operating system keeps its own shortcuts.
 - **Session length.** Off by default. When a parent sets a length and the time is up, the app lets the current round finish and then shows a calm closing screen. The child never sees a clock.
 - **Progress.** The app adjusts difficulty up and down from recent results. The parent view lists skills practiced in plain words. It shows no scores.
@@ -100,32 +100,35 @@ Shortcut lessons show the modifier key of the current operating system.
 
 A pretend computer inside the app. It never touches real files. It has a free-play mode with small toy apps: a notepad, a picture viewer, a file explorer, a music box, and a calculator.
 
-| Lesson              | The child                                                                  | Bands     |
-| ------------------- | -------------------------------------------------------------------------- | --------- |
-| Open and close      | Opens and closes windows                                                   | 3-5, 6-8  |
-| Move and resize     | Moves and resizes windows                                                  | 6-8, 9-12 |
-| Switch windows      | Minimizes, maximizes, and switches between windows                         | 6-8, 9-12 |
-| Menus               | Finds a command in a menu                                                  | 6-8, 9-12 |
-| Files and folders   | Opens folders, moves a file, makes and renames a folder                    | 6-8, 9-12 |
-| Trash               | Deletes a file and restores it                                             | 6-8, 9-12 |
-| Save and open       | Saves work with a name and finds it again                                  | 6-8, 9-12 |
-| Copy and paste      | Moves content between two toy apps                                         | 6-8, 9-12 |
-| Undo and redo       | Reverses and repeats a change                                              | 6-8, 9-12 |
-| Controls            | Uses a checkbox, radio button, dropdown, slider, text field, and scrollbar | 6-8, 9-12 |
-| Find it             | Searches for a file by name                                                | 9-12      |
-| Parts of a computer | Names the screen, keyboard, mouse, trackpad, speaker, and camera           | 3-5, 6-8  |
-| Fix it              | Solves simple problems such as muted sound or a hidden window              | 6-8, 9-12 |
-| Secrets stay secret | Makes a strong toy password and sorts private from shareable facts         | 6-8, 9-12 |
+| Lesson                 | The child                                                                  | Bands     |
+| ---------------------- | -------------------------------------------------------------------------- | --------- |
+| Open and close         | Opens and closes windows                                                   | 3-5, 6-8  |
+| Move and resize        | Moves and resizes windows                                                  | 6-8, 9-12 |
+| Switch windows         | Minimizes, maximizes, and switches between windows                         | 6-8, 9-12 |
+| Menus                  | Finds a command in a menu                                                  | 6-8, 9-12 |
+| Files and folders      | Opens folders, moves a file, makes and renames a folder                    | 6-8, 9-12 |
+| Trash                  | Deletes a file and restores it                                             | 6-8, 9-12 |
+| Save and open          | Saves work with a name and finds it again                                  | 6-8, 9-12 |
+| Copy and paste         | Moves content between two toy apps                                         | 6-8, 9-12 |
+| Undo and redo          | Reverses and repeats a change                                              | 6-8, 9-12 |
+| Controls               | Uses a checkbox, radio button, dropdown, slider, text field, and scrollbar | 6-8, 9-12 |
+| Find it                | Searches for a file by name                                                | 9-12      |
+| Parts of a computer    | Names the screen, keyboard, mouse, trackpad, speaker, and camera           | 3-5, 6-8  |
+| Fix it                 | Solves simple problems such as muted sound or a hidden window              | 6-8, 9-12 |
+| Secrets stay secret    | Makes a strong toy password and sorts private from shareable facts         | 6-8, 9-12 |
+| Pop-ups and tricks     | Closes a trick pop-up without clicking inside, and tells a grown-up        | 6-8, 9-12 |
+| Messages and strangers | Answers, leaves, or shows a grown-up each message                          | 6-8, 9-12 |
 
 ### Early learning
 
-About 30 activities. Each one scales its difficulty within the bands it serves.
+About 35 activities. Each one scales its difficulty within the bands it serves.
 
-- **Letters and reading.** Letter sounds, find the letter, first sound of a pictured word, alphabet order, rhyming pairs, build the word, sight words, missing letter, sentence builder.
-- **Numbers and math.** Count the flowers, match numeral to quantity, more or fewer, number line, add and subtract with objects, make ten, skip counting, times tables, fractions.
+- **Letters and reading.** Letter sounds, find the letter, first sound of a pictured word, alphabet order, rhyming pairs, build the word, sight words, missing letter, sentence builder, read and find out.
+- **Numbers and math.** Count the flowers, match numeral to quantity, more or fewer, number line, add and subtract with objects, make ten, skip counting, times tables, fractions, big sums, share it out, same amount, decimals on the line.
 - **Shapes, colors, and space.** Color match, shape sorter, big and small, shape builder, mirror symmetry.
 - **Memory and logic.** Memory pairs, what comes next, odd one out, jigsaw puzzles that can use gallery pictures, picture sudoku, sliding puzzle, mazes.
 - **World.** Tell the time, days and months, animal homes.
+- **The body, for ages 3 to 5.** Find the part and build a body.
 
 ### Robot painter
 
@@ -193,7 +196,7 @@ A drawing from the robot can go to the paint studio as a starting picture.
 - Teacher or classroom tools
 - Sync between computers
 
-Beyond milestone 1, the source tree also includes the [Field guide](curriculum.md) and the [iPhone and iPad touch app scaffold](ios.md).
+Beyond milestone 1, the source tree also includes the [Field guide](curriculum.md) and the [iPhone and iPad app](ios.md), which runs the same app.
 
 ## Open items for Nicolas
 

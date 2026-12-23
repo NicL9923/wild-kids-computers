@@ -11,10 +11,11 @@ import { expect } from '@playwright/test';
  */
 export const SCREENS_DIR = path.resolve(import.meta.dirname, '..', '..', 'reports', 'screens');
 
-/** The two window sizes every screen is reviewed at. */
+/** The window sizes every screen is reviewed at. 1366 by 768 is a common small laptop. */
 export const WINDOW_SIZES = [
   { width: 1920, height: 1080 },
   { width: 1280, height: 800 },
+  { width: 1366, height: 768 },
 ] as const;
 
 /** Saves `reports/screens/<band>/<name>-<width>x<height>.png` once fonts and pictures are ready. */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { DesktopAction } from '../../model/desktop.ts';
+import { createToyClipboard } from '../../../../app/inputGuards.ts';
+import { reduce, type DesktopAction } from '../../model/desktop.ts';
 import { ancestry, HOME_ID, isFile, listFolder, searchByName } from '../../model/fileSystem.ts';
 import { pictureSource } from '../../desktop/labels.ts';
 import { withDefaults } from '../../desktop/parts.ts';
@@ -74,6 +75,8 @@ function childActions(level: FindItLevel, typed = nameOf(level)): (() => Desktop
   ];
 }
 
+const env = () => ({ clipboard: createToyClipboard() });
+
 describe('find it for band-9-12', () => {
   if (activity.kind !== 'rounds') throw new Error('find-it is a rounds activity');
   const range = activity.difficulty['band-9-12'];
@@ -143,7 +146,7 @@ describe('find it steps', () => {
     expect(searchByName(level.desktop.fs, first).length).toBeGreaterThan(1);
   });
 
-  it('counts opening a look-alike as a try, then points at the file in the results', () => {
+  it('counts opening a look-alike as a try, then points past its window at the file in the results', () => {
     const played = playSteps(level.desktop, steps, [
       childActions(level)[0] ?? (() => ({ type: 'focus-next-window' })),
       () => ({ type: 'open-file', fileId: alike.id }),
@@ -151,14 +154,42 @@ describe('find it steps', () => {
     ]);
     // The second click only brings the look-alike forward, which opens nothing new.
     expect(played).toMatchObject({ done: 1, wrong: 1 });
-    expect(steps[1]?.hint?.(played.state)).toEqual({ kind: 'key', key: `item:${level.fileId}` });
+    // The look-alike's window lies over the explorer, so the explorer comes forward first.
+    const [explorerWindow] = level.desktop.windows;
+    expect(steps[1]?.hint?.(played.state)).toEqual({ kind: 'task', windowId: explorerWindow?.id });
+    const front = reduce(played.state, { type: 'activate-window', windowId: explorerWindow?.id ?? '' }, env()).state;
+    expect(steps[1]?.hint?.(front)).toEqual({ kind: 'key', key: `item:${level.fileId}` });
+  });
+
+  /** A letter of the name that many names share, so the file shows among a long list. */
+  const broadLetter = () => {
+    const found = Array.from(new Intl.Segmenter().segment(nameOf(level).toLowerCase()), (part) => part.segment).find(
+      (letter) => searchByName(level.desktop.fs, letter).length > 3,
+    );
+    if (found === undefined) throw new Error('difficulty 6 has a letter that many names share');
+    return found;
+  };
+
+  it('does not say it is found while a letter still lists many files', () => {
+    const broad = broadLetter();
+    expect(searchByName(level.desktop.fs, broad).map((node) => node.id)).toContain(level.fileId);
+    const played = playSteps(level.desktop, steps, childActions(level, broad).slice(0, 1));
+    expect(played.done).toBe(0);
+    expect(steps[0]?.hint?.(played.state)).toEqual({ kind: 'key', key: 'search' });
+  });
+
+  it('takes opening the file from a long list of results as finding it', () => {
+    const played = playSteps(level.desktop, steps, childActions(level, broadLetter()));
+    expect(played).toMatchObject({ done: 2, wrong: 0 });
   });
 
   it('does not take opening the file by browsing for a search', () => {
     const played = playSteps(level.desktop, steps, [() => ({ type: 'open-file', fileId: level.fileId })]);
     expect(played.done).toBe(0);
-    expect(steps[0]?.hint?.(played.state)).toEqual({ kind: 'key', key: 'search' });
-    expect(steps[1]?.hint?.(played.state)).toEqual({ kind: 'key', key: 'search' });
+    const [explorerWindow] = level.desktop.windows;
+    const front = reduce(played.state, { type: 'activate-window', windowId: explorerWindow?.id ?? '' }, env()).state;
+    expect(steps[0]?.hint?.(front)).toEqual({ kind: 'key', key: 'search' });
+    expect(steps[1]?.hint?.(front)).toEqual({ kind: 'key', key: 'search' });
   });
 
   it('takes bringing the file forward when it was open already', () => {
@@ -191,6 +222,7 @@ describe('find it layout and files', () => {
       resize: false,
       openMaximized: false,
       systemSound: false,
+      toyKeys: false,
       hiddenCommands: ['empty-trash', 'rename'],
     });
   });

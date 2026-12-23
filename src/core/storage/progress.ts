@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { isSafeId } from '../platform/names.ts';
-import { activityProgressSchema, type ActivityProgress, type ProgressDocument } from './schemas.ts';
+import { activityProgressSchema, type ActivityProgress, type ProgressDocument, type RoundOutcome } from './schemas.ts';
 
 const reachedStepSchema = z.object({ furthestStep: z.int().min(0) });
 
@@ -26,19 +26,21 @@ function currentActivityProgress(progress: ProgressDocument, activityId: string)
  * document. The schema trims the lists, so the result always saves.
  *
  * `difficulty` is the level for the next round, which the activity kit's difficulty model
- * computes. Leave it out to keep the saved level.
+ * computes, and `missed` the questions to bring back. Leave either out to keep what is saved.
  */
 export function recordRound(
   progress: ProgressDocument,
   activityId: string,
-  outcome: { mistakes: number; hintsUsed: number; level?: number },
+  outcome: Omit<RoundOutcome, 'at'>,
   finishedAt: Date,
   difficulty?: number,
+  missed?: readonly string[],
 ): ProgressDocument {
   const current = currentActivityProgress(progress, activityId);
   return withActivity(progress, activityId, {
     ...current,
     ...(difficulty === undefined ? {} : { difficulty }),
+    ...(missed === undefined ? {} : { missed }),
     recentRounds: [...current.recentRounds, { ...outcome, at: finishedAt.getTime() }],
     daysPracticed: [...current.daysPracticed, localDateKey(finishedAt)],
   });

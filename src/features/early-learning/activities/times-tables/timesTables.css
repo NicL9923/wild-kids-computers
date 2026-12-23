@@ -25,7 +25,7 @@
 }
 
 .times-array {
-  padding: var(--wk-space-item);
+  padding: var(--array-pad, var(--wk-space-item));
   border-radius: var(--wk-radius-card);
   background: repeating-linear-gradient(
     to bottom,
@@ -34,7 +34,37 @@
   );
   background-origin: content-box;
   --math-cell: min(
-    (100cqw - var(--wk-space-item) * 2) / var(--cols),
-    (100cqh - var(--wk-space-item) * 2) / var(--rows)
+    (100cqw - var(--array-pad, var(--wk-space-item)) * 2) / var(--cols),
+    (100cqh - var(--array-pad, var(--wk-space-item)) * 2) / var(--rows)
   );
+}
+
+/*
+ * A short stage, on a phone, in the smallest window, or with the words shown, has the fact beside
+ * the array, which then takes the whole height and draws things big enough to count. The fact is
+ * as wide as it says, so none of it is cut off.
+ */
+.math-stage:has(.times-board) {
+  container-type: size;
+}
+
+@container (max-height: 600px) {
+  .times-board:has(.times-fact):has(.times-array-area) {
+    display: grid;
+    grid-template: minmax(0, 1fr) / max-content minmax(0, 1fr);
+  }
+
+  .times-board .times-array-area {
+    align-self: stretch;
+  }
+
+  /* Ten rows need every pixel of a short board. */
+  .times-array {
+    --array-pad: var(--wk-space-unit);
+  }
+
+  .times-array .math-object {
+    width: 98%;
+    height: 98%;
+  }
 }

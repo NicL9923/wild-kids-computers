@@ -1,3 +1,5 @@
+import type { TopicId } from './topicIds.ts';
+
 // Original closed shapes on an 800 by 500 page. The region order is part of saved artwork.
 function circle(x: number, y: number, r: number): string {
   return `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
@@ -8,7 +10,7 @@ function box(x: number, y: number, w: number, h: number): string {
 const heart = 'M400 426 Q85 226 214 105 Q310 27 400 156 Q490 27 586 105 Q715 226 400 426Z';
 const hand =
   'M255 406 L124 263 Q102 205 154 206 L235 256 V112 Q264 58 300 112 V64 Q336 12 367 64 V92 Q404 40 433 92 V143 Q463 92 495 143 V320 L445 406Z';
-export const outlines: Readonly<Record<string, readonly string[]>> = {
+export const outlines: Readonly<Record<TopicId, readonly string[]>> = {
   anatomy: [
     'M228 93 C118 0 19 164 160 223 C48 324 228 425 270 296 L535 350 C538 491 729 470 649 343 C804 284 676 138 579 252 L307 194 C404 52 228 6 228 93Z',
     circle(423, 273, 32),

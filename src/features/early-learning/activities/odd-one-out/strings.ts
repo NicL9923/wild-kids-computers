@@ -8,7 +8,7 @@ import { defineStrings } from '../../../../core/strings/defineStrings.ts';
 export const strings = defineStrings('odd-one-out', {
   title: { text: 'Odd one out' },
   goal: { text: 'Sorts pictures into groups and finds the one that does not belong.', silent: 'parent' },
-  instruction: { text: 'One picture does not go with the others. Click it.' },
+  instruction: { text: 'One picture does not go with the others. Pick it.' },
   pictures: { text: 'Pictures', silent: 'decorative' },
   fruit: { text: 'The others are all fruit.' },
   vegetables: { text: 'The others are all vegetables.' },

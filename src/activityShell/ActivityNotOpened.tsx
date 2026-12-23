@@ -3,6 +3,7 @@ import { AREA_PATH } from './paths.ts';
 import { ExitControl } from './ShellControls.tsx';
 import { strings } from './strings.ts';
 import { TryAgainScreen } from './TryAgainScreen.tsx';
+import { strings as controls } from '../core/strings/shared/controls.ts';
 
 const NOT_OPENED = [strings.notOpened] as const;
 
@@ -20,7 +21,7 @@ export function ActivityNotOpened({
   return (
     <TryAgainScreen
       message={NOT_OPENED}
-      exit={<ExitControl to={AREA_PATH(definition.area)} label={strings.exitToArea} />}
+      exit={<ExitControl to={AREA_PATH(definition.area)} label={controls.goBack} />}
       onTryAgain={onTryAgain}
     />
   );

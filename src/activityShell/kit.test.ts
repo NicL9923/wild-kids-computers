@@ -55,6 +55,10 @@ function setup(state: KitParts<{ n: number }>['state'] = null) {
           calls.push(`sequence ${handles.map((h) => h.id).join(' ')}`);
           return Promise.resolve();
         },
+        speakLabel: () => {
+          calls.push('label');
+          return Promise.resolve();
+        },
         cancelSpeech: () => calls.push('cancel'),
         play: (name) => calls.push(`play ${name}`),
         startContinuous: (name) => {
@@ -150,7 +154,10 @@ describe('createKit', () => {
   it('keeps the round counts in the tally, so a kit rebuilt mid-round goes on counting', () => {
     const first = setup();
     first.kit.feedback.wrong();
-    const rebuilt = createKit({ ...first.parts, state: { value: { n: 1 }, loaded: true, update: () => undefined } });
+    const rebuilt = createKit({
+      ...first.parts,
+      state: { value: { n: 1 }, loaded: true, update: () => undefined, saveSoon: () => undefined },
+    });
     rebuilt.feedback.wrong();
     rebuilt.roundComplete();
     expect(first.outcomes).toEqual([{ mistakes: 2, hintsUsed: 0 }]);
@@ -239,7 +246,9 @@ describe('createKit', () => {
   });
 
   it('gives the saved state, and names the activity when it declares none', () => {
-    expect(setup({ value: { n: 3 }, loaded: true, update: () => undefined }).kit.state.value).toEqual({ n: 3 });
+    expect(
+      setup({ value: { n: 3 }, loaded: true, update: () => undefined, saveSoon: () => undefined }).kit.state.value,
+    ).toEqual({ n: 3 });
     expect(() => setup(null).kit.state).toThrow(/Activity kit-test uses kit.state but declares no state/);
   });
 });

@@ -125,7 +125,7 @@ forEachBand(activity.bands, (band) => {
     await saveReviewScreenshot(page, band, `${activity.id}-hint`);
   });
 
-  test('fits the round at both review sizes', async () => {
+  test('fits the round at every review size', async () => {
     const { min } = lessonRange(activity, band);
     for (const size of REVIEW_SIZES) {
       launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: min, size });

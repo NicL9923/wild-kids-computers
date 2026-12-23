@@ -9,7 +9,7 @@ export default defineActivity<FindItLevel>({
   bands: ['band-9-12'],
   goal: strings.goal,
   title: strings.title,
-  icon: { emoji: 'magnifying-glass' },
+  icon: { art: 'tiles/find-it' },
   kind: 'rounds',
   inputs: ['click', 'keyboard', 'text-entry'],
   difficulty: {
@@ -17,17 +17,6 @@ export default defineActivity<FindItLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [
-    strings.instruction,
-    strings.findKitePlan,
-    strings.findOwlFacts,
-    strings.findCakeRecipe,
-    strings.findFrogSong,
-    strings.findMoonDance,
-    strings.findBoatTrip,
-    strings.findRedTractor,
-    strings.findFoxDen,
-    strings.openIt,
-  ],
+  instruction: strings.instruction,
   load: () => import('./FindItActivity.tsx'),
 });

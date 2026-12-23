@@ -1,6 +1,8 @@
+import path from 'node:path';
 import { defineConfig } from '@playwright/test';
 
-const BROWSER_PORT = 4173;
+/** The preview server's port. Set it when another checkout on this machine already serves 4173. */
+const BROWSER_PORT = Number(process.env['WKC_E2E_PORT'] ?? 4173);
 
 /**
  * Whether the requested Playwright projects need the static preview server for dist/renderer.
@@ -33,6 +35,8 @@ const useWebServer = needsWebServer(process.argv.slice(2));
  * - electron: drives the built Electron app through e2e/support/launchApp.ts. Run it with
  *   `npm run e2e`, under `xvfb-run -a` on a machine without a display.
  * - browser: loads the static renderer build in Chromium. Run it with `npm run e2e:browser`.
+ * - webkit: the touch specs again in WebKit, the engine the iPhone and iPad app runs. Run it
+ *   with `npx playwright test --project=webkit` after `npm run build` and `npm run build:touch`.
  *
  * Both npm scripts build first, so a test never runs against a stale dist/.
  */
@@ -41,7 +45,10 @@ export default defineConfig({
   retries: process.env.CI !== undefined ? 1 : 0,
   // One Electron app at a time keeps the virtual display and CPU predictable.
   workers: 1,
-  reporter: process.env.CI !== undefined ? [['list'], ['html', { open: 'never' }]] : [['list']],
+  reporter:
+    process.env.CI !== undefined
+      ? [['list'], ['html', { open: 'never' }], [path.resolve(import.meta.dirname, 'tools/flakyReporter.ts')]]
+      : [['list']],
   timeout: 30_000,
   use: {
     trace: 'retain-on-failure',
@@ -57,6 +64,12 @@ export default defineConfig({
       name: 'browser',
       testDir: './e2e/browser',
       use: { browserName: 'chromium', baseURL: `http://127.0.0.1:${BROWSER_PORT}` },
+    },
+    {
+      name: 'webkit',
+      testDir: './e2e/browser',
+      testMatch: 'touch.spec.ts',
+      use: { browserName: 'webkit', baseURL: `http://127.0.0.1:${BROWSER_PORT}` },
     },
   ],
   // Serves dist/renderer for the browser project; omitted when only the electron project runs.

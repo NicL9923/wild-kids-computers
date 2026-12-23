@@ -3,8 +3,8 @@ import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts';
-import { PictureChoices } from '../../logic/PictureChoices.tsx';
-import { useChoiceRound } from '../../reading/useChoiceRound.ts';
+import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
+import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import { isShape, type PatternItem, type WhatComesNextLevel } from './level.ts';
 import { shapeName, ShapePicture } from './ShapePicture.tsx';
 import { strings } from './strings.ts';
@@ -27,13 +27,17 @@ function Item({ item }: { item: PatternItem }) {
 export default function WhatComesNextActivity({ level, kit }: ActivityProps<WhatComesNextLevel>) {
   // The last unit and the answer, said after the answer, so the child hears the pattern go on.
   const tail = [...level.shown.slice(-level.unit.length), level.answer].flatMap(nameOf);
-  const round = useChoiceRound<PatternItem>(kit, level.answer, {
+  const round = useChoiceRound<PatternItem>(kit, {
+    choices: level.choices.length,
+    answer: level.answer,
     onRight: tail,
     onWrong: (choice) => nameOf(choice),
+    // The pattern itself is on screen, so seeing the answer in its place explains it.
+    explain: [],
   });
   const slots = level.shown.length + 1;
   return (
-    <div className='wn-stage' style={{ '--wn-slots': slots } as CSSProperties}>
+    <div className='wn-stage' style={{ '--wn-slots': slots, '--wn-choices': level.choices.length } as CSSProperties}>
       <ol className='wn-row' aria-label={t(strings.pattern)}>
         {level.shown.map((item, index) => (
           <li key={index} className='wn-item' data-item={item}>
@@ -44,9 +48,9 @@ export default function WhatComesNextActivity({ level, kit }: ActivityProps<What
           {round.answered ? <Item item={level.answer} /> : <QuestionMark />}
         </li>
       </ol>
-      <PictureChoices
-        items={level.choices.map((item) => ({ key: item, picture: <Item item={item} />, say: nameOf(item) }))}
-        answer={level.answer}
+      <ChoiceRow
+        kind='picture'
+        items={level.choices.map((item) => ({ key: item, content: <Item item={item} />, say: nameOf(item) }))}
         round={round}
         kit={kit}
         label={t(strings.choices)}

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice">
+  <!-- The robot's workshop: a blue shed wall, a tool board, and a tiled floor with its drawing. -->
+  <rect width="1600" height="1000" fill="#d6e3ec"/>
+  <path d="M200 0v780M520 0v780M840 0v780M1160 0v780M1480 0v780" stroke="#c4d5e2" stroke-width="8"/>
+  <g>
+    <rect x="60" y="330" width="260" height="250" rx="16" fill="#9fb7c9"/>
+    <g fill="#7e98ad"><circle cx="92" cy="362" r="6"/><circle cx="140" cy="362" r="6"/><circle cx="188" cy="362" r="6"/><circle cx="236" cy="362" r="6"/><circle cx="288" cy="362" r="6"/></g>
+    <path d="M110 400v130M96 400h28" stroke="#8a5a3b" stroke-width="16" stroke-linecap="round"/>
+    <circle cx="200" cy="450" r="44" fill="#f5c542"/><circle cx="200" cy="450" r="14" fill="#9fb7c9"/>
+    <path d="M200 394v18M200 488v18M144 450h18M238 450h18M160 410l13 13M227 477l13 13M160 490l13-13M227 423l13-13" stroke="#f5c542" stroke-width="14" stroke-linecap="round"/>
+    <path d="M276 396v96" stroke="#5f7d94" stroke-width="14" stroke-linecap="round"/><path d="M276 492v44" stroke="#e8664a" stroke-width="24" stroke-linecap="round"/>
+  </g>
+  <rect y="780" width="1600" height="220" fill="#b4c4d1"/>
+  <path d="M0 780h1600M0 870h1600M0 960h1600" stroke="#9aaebd" stroke-width="6"/>
+  <path d="M160 780l-60 220M400 780l-40 220M640 780l-20 220M880 780v220M1120 780l20 220M1360 780l40 220M1560 780l60 220" stroke="#9aaebd" stroke-width="6"/>
+  <path d="M250 920c60-80 140 40 220-20s120 30 190-10" fill="none" stroke="#e8664a" stroke-width="14" stroke-linecap="round"/>
+  <path d="M960 940h90v-70h90v70h90" fill="none" stroke="#2c5fae" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect y="766" width="1600" height="20" fill="#5f7d94"/>
+</svg>

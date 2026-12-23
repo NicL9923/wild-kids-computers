@@ -5,6 +5,8 @@
  *   An adult's copied password cannot land in a toy app, and a child's text cannot leave.
  * - Text inside an element marked `data-no-copy`, such as a pretend password, is never copied
  *   or cut, even by a Select all that reaches over it.
+ * - A held Enter or Space presses a button once, not over and over.
+ * - A finger that slides while tapping a button still taps it, if it lifts over that button.
  * - Every native drag is cancelled. Moving things uses the activity kit's useCarry, and a drop
  *   from another program would carry system data in. A drag out of the window would also leave
  *   a file on the desktop.
@@ -12,6 +14,8 @@
  *   layer: the main process stops every chooser (electron/main/fileChooserBlock.ts), including
  *   one inside a closed shadow root, which this guard cannot see.
  */
+
+import { isHeldPress } from '../activityShell/heldKey.ts';
 
 /**
  * What the toy clipboard holds. Text for now; toy apps may add kinds.
@@ -132,6 +136,71 @@ function cancel(event: Event): void {
   event.preventDefault();
 }
 
+const PRESSABLE = 'button, a[href], summary, [role="button"]';
+
+function cancelHeldPress(event: KeyboardEvent): void {
+  if (isHeldPress(event) && event.target instanceof Element && event.target.closest(PRESSABLE) !== null) {
+    event.preventDefault();
+  }
+}
+
+/** A finger that slides this far may no longer make a click in the browser. */
+const TAP_SLOP_PX = 10;
+
+interface FingerPress {
+  readonly button: HTMLButtonElement;
+  readonly x: number;
+  readonly y: number;
+}
+
+/**
+ * Clicks a button that a finger pressed, slid on, and lifted over, which the browser would drop as
+ * the start of a scroll. A page that did scroll was scrolling. Items the activity kit carries
+ * follow the pointer themselves. A screen that uses the slide itself, such as to turn a page,
+ * cancels the touchend, so this hears it last. Returns a function that removes the handlers.
+ */
+function installForgivingTaps(doc: Document): () => void {
+  const presses = new Map<number, FingerPress>();
+  const onStart = (event: TouchEvent) => {
+    for (const touch of event.changedTouches) {
+      const button = touch.target instanceof Element ? touch.target.closest('button') : null;
+      if (button === null || button.disabled || button.hasAttribute('data-carry-item')) continue;
+      presses.set(touch.identifier, { button, x: touch.clientX, y: touch.clientY });
+    }
+  };
+  const onEnd = (event: TouchEvent) => {
+    for (const touch of event.changedTouches) {
+      const press = presses.get(touch.identifier);
+      presses.delete(touch.identifier);
+      if (press === undefined || !event.cancelable || event.defaultPrevented) continue;
+      if (Math.hypot(touch.clientX - press.x, touch.clientY - press.y) < TAP_SLOP_PX) continue;
+      const box = press.button.getBoundingClientRect();
+      const over =
+        touch.clientX >= box.left &&
+        touch.clientX <= box.right &&
+        touch.clientY >= box.top &&
+        touch.clientY <= box.bottom;
+      if (!over || !press.button.isConnected) continue;
+      // Cancelling the end stops the browser from clicking as well.
+      event.preventDefault();
+      press.button.click();
+    }
+  };
+  const onCancel = (event: TouchEvent) => {
+    for (const touch of event.changedTouches) presses.delete(touch.identifier);
+  };
+  const forget = () => presses.clear();
+
+  const stop = new AbortController();
+  const capture = { capture: true, signal: stop.signal };
+  doc.addEventListener('touchstart', onStart, { ...capture, passive: true });
+  // In the bubble phase, after the screen's own handlers.
+  doc.addEventListener('touchend', onEnd, { passive: false, signal: stop.signal });
+  doc.addEventListener('touchcancel', onCancel, capture);
+  doc.addEventListener('scroll', forget, capture);
+  return () => stop.abort();
+}
+
 /**
  * Installs the handlers on the document in the capture phase, before any element sees the
  * event. Returns a function that removes them.
@@ -165,7 +234,11 @@ export function installInputGuards(doc: Document, clipboard: ToyClipboard = toyC
   doc.addEventListener('paste', onPaste, capture);
   for (const type of DRAG_EVENTS) doc.addEventListener(type, cancel, capture);
   doc.addEventListener('click', cancelFileChooser, capture);
+  doc.addEventListener('keydown', cancelHeldPress, capture);
+  const removeForgivingTaps = installForgivingTaps(doc);
   return () => {
+    removeForgivingTaps();
+    doc.removeEventListener('keydown', cancelHeldPress, capture);
     doc.removeEventListener('click', cancelFileChooser, capture);
     doc.removeEventListener('copy', onCopyOrCut, capture);
     doc.removeEventListener('cut', onCopyOrCut, capture);

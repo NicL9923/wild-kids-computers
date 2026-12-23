@@ -24,6 +24,8 @@ async function load<T>(name: Parameters<typeof loadDocument>[1], spec: DocumentS
       if (!outcome.ok) throw new Error(outcome.message);
       return typeof outcome.value === 'string' ? outcome.value : null;
     },
+    // A launch fixture writes every document it means to load, so none comes from a copy.
+    readBackup: async () => null,
     setAside: async () => {
       throw new Error('A fixture document was rejected and would be set aside.');
     },

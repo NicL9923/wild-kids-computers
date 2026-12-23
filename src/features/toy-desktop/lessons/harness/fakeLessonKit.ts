@@ -19,6 +19,7 @@ export function fakeLessonKit(scheduler: ManualScheduler = createManualScheduler
       spoken.push(handle.id);
       return Promise.resolve();
     },
+    speakLabel: () => Promise.resolve(),
     pictures: {
       list: () => Promise.reject(new Error('A lesson desktop lists no pictures')),
       read: () => Promise.reject(new Error('A lesson desktop reads no pictures')),

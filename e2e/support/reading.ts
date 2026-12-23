@@ -29,6 +29,9 @@ const SMALLEST_TARGET: Readonly<Record<Band, number>> = { 'band-3-5': 72, 'band-
 /** The shell's top controls: exit, replay, and mute. */
 const SHELL_CONTROLS = '[data-control="exit"], [data-control="replay"], [data-control="mute"]';
 
+/** The smallest window the app lays out for. A smaller one zooms out to it. */
+const SMALLEST_WINDOW = { width: 1024, height: 640 } as const;
+
 export interface FitOptions {
   readonly activity: ActivityDefinition;
   readonly band: Band;
@@ -38,6 +41,8 @@ export interface FitOptions {
   readonly targets: readonly string[];
   /** Waits until the round is on screen. */
   readonly ready: (page: Page) => Promise<void>;
+  /** Also checks the smallest window the app lays out for. */
+  readonly smallest?: boolean;
 }
 
 interface Box {
@@ -57,12 +62,14 @@ async function boxesOf(page: Page, selector: string): Promise<Box[]> {
 }
 
 /**
- * Opens the round at both review sizes and checks every target: fully on screen, at least the
+ * Opens the round at every review size, and at the smallest window on request, and checks every
+ * target: fully on screen, at least the
  * band's smallest target, and clear of the shell's top controls. Saves a screenshot per size.
  * `track` receives each launch so the spec's afterEach can close it after a failure.
  */
 export async function expectTargetsFit(options: FitOptions, track: (launched: LaunchedApp | undefined) => void) {
-  for (const size of REVIEW_SIZES) {
+  const sizes = options.smallest === true ? [...REVIEW_SIZES, SMALLEST_WINDOW] : REVIEW_SIZES;
+  for (const size of sizes) {
     const launched = await openActivity({
       activity: options.activity.id,
       band: options.band,

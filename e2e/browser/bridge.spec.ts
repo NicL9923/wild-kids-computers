@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { readZip } from '../../src/core/storage/zip.ts';
 import { defineBridgeContract, type BridgeSession } from '../bridge/contract.ts';
 import { test } from '@playwright/test';
 
@@ -33,6 +34,30 @@ defineBridgeContract({
     return { outcome, saved: [...(await readFile(file))] };
   },
 
+  // A browser downloads both, and the pictures arrive packed in one ZIP.
+  async captureFiles(session, kind, run) {
+    const downloading = session.page.waitForEvent('download');
+    const outcome = await run();
+    const download = await downloading;
+    const saved = await readFile(await download.path());
+    if (kind === 'backup') return { outcome, files: { [download.suggestedFilename()]: [...saved] } };
+    const entries = [...(readZip(saved) ?? [])];
+    return { outcome, files: Object.fromEntries(entries.map(([name, bytes]) => [name, [...bytes]])) };
+  },
+
+  async chooseBackup(session, bytes, run) {
+    const choosing = session.page.waitForEvent('filechooser');
+    const running = run();
+    const chooser = await choosing;
+    if (bytes === null) {
+      // Playwright cannot press Cancel, so the input hears what a browser would send it.
+      await chooser.element().dispatchEvent('cancel');
+    } else {
+      await chooser.setFiles({ name: 'backup.zip', mimeType: 'application/zip', buffer: Buffer.from(bytes) });
+    }
+    return running;
+  },
+
   // window.print opens the browser's print dialog. The stand-in measures the image the print
   // sheet shows instead.
   async capturePrint(session, run) {
@@ -48,6 +73,13 @@ defineBridgeContract({
       return typeof width === 'number' ? width : null;
     });
     return { outcome, printedWidth };
+  },
+
+  async captureCopy(session, run) {
+    await session.page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    const outcome = await run();
+    const copied = await session.page.evaluate(() => navigator.clipboard.readText());
+    return { outcome, copied };
   },
 
   // The browser build keeps picture bytes in the pictureBlobs store keyed by [profileId, id, file].

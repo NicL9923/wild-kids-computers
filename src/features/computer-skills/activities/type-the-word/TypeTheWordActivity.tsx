@@ -1,11 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
-import { useActivityKeys } from '../../../../activityShell/activityKeys.ts';
+import { useRef, useState } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { emojiNames, letterNames } from '../../../../core/strings/shared/index.ts';
-import { letterCode, rowOf } from '../../shared/keyboardLayout.ts';
-import { KeyboardPicture, type KeyMark } from '../../shared/KeyboardPicture.tsx';
+import { usePlatformOs } from '../../../toy-desktop/desktop/usePlatformOs.ts';
+import { ActivityKeyboard, useKeyboardFace } from '../../shared/ActivityKeyboard.tsx';
+import { useInstruction } from '../../shared/instruction.ts';
+import { rowOf } from '../../shared/keyboardLayout.ts';
+import type { KeyMark } from '../../shared/KeyboardPicture.tsx';
+import { useTyping, type Stroke } from '../../shared/stroke.ts';
 import { NEXT_WORD_MS, type TypeWordLevel } from './level.ts';
 import { strings } from './strings.ts';
 import './typeTheWord.css';
@@ -37,26 +40,26 @@ export default function TypeTheWordActivity({ level, kit }: ActivityProps<TypeWo
   const done = typed >= word.letters.length;
   const next = word.letters[typed];
 
+  const os = usePlatformOs();
+  const face = useKeyboardFace(os === 'mac', next, wrong);
+
   // Each word is named as it comes up.
-  useEffect(() => {
-    kit.setInstruction([strings.type, name]);
-  }, [kit, name]);
+  useInstruction(kit, `${String(index)}-${word.id}`, [strings.type, name]);
 
   function light(code: string): void {
     setPressed(code);
     kit.scope.setTimeout(() => setPressed((current) => (current === code ? null : current)), PRESSED_MS);
   }
 
-  useActivityKeys(kit, (event) => {
+  function onStroke(stroke: Stroke): void {
     const { index: at, typed: filledSoFar, wrong: wrongSoFar } = live.current;
     const current = level.words[at];
     const want = current?.letters[filledSoFar];
     if (current === undefined || want === undefined) return;
-    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
-    const letter = event.key.toLowerCase();
-    if (!/^[a-z]$/.test(letter)) return;
-    event.preventDefault();
-    light(event.code);
+    if (stroke.repeat || stroke.char === null || stroke.char.trim() === '') return;
+    const letter = stroke.char.toLowerCase();
+    stroke.preventDefault();
+    light(stroke.code);
     if (letter !== want) {
       const count = wrongSoFar + 1;
       live.current = { ...live.current, wrong: count };
@@ -83,19 +86,23 @@ export default function TypeTheWordActivity({ level, kit }: ActivityProps<TypeWo
       setTyped(0);
       setWrong(0);
     }, NEXT_WORD_MS);
-  });
+  }
+
+  useTyping(kit, onStroke);
 
   const marks: Record<string, KeyMark> = {};
   const showKey = next !== undefined && (level.help === 'key' || wrong >= WRONG_BEFORE_HELP);
-  if (showKey) marks[letterCode(next)] = 'target';
+  const target = next === undefined ? undefined : face.layout.placeOf(next)?.code;
+  if (showKey && target !== undefined) marks[target] = 'target';
   if (pressed !== null) marks[pressed] = 'pressed';
-  const rowHint = level.help === 'row' && next !== undefined && !showKey ? rowOf(letterCode(next)) : null;
+  const rowHint = level.help === 'row' && target !== undefined && !showKey ? rowOf(target) : null;
   const say = () => void kit.speak(name);
+  const label = () => void kit.speakLabel(name);
 
   return (
     <div className='ttw-stage' data-word={word.id} data-typed={typed} data-done={done}>
       <div className='ttw-scene'>
-        <button type='button' className='ttw-picture' onClick={say} onPointerEnter={say} onFocus={say}>
+        <button type='button' className='ttw-picture' onClick={say} onPointerEnter={label} onFocus={label}>
           <Emoji id={word.id} />
         </button>
         <ol className='ttw-slots' ref={slots} aria-label={t(strings.word)}>
@@ -111,9 +118,16 @@ export default function TypeTheWordActivity({ level, kit }: ActivityProps<TypeWo
           ))}
         </ol>
       </div>
-      <div className='ttw-keyboard'>
-        <KeyboardPicture label={t(emojiNames.keyboard)} marks={marks} rowHint={rowHint} />
-      </div>
+      <ActivityKeyboard
+        className='ttw-keyboard'
+        face={face}
+        keys='letters'
+        label={t(emojiNames.keyboard)}
+        kit={kit}
+        onStroke={onStroke}
+        marks={marks}
+        rowHint={rowHint}
+      />
     </div>
   );
 }

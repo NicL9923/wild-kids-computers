@@ -81,6 +81,9 @@
     line-height: var(--wk-line-height);
     letter-spacing: var(--wk-letter-spacing);
     word-spacing: var(--wk-word-spacing);
+    /* The font joins "ff" and "fi" into one shape. A child learning letters sees each one, and a
+       mark on one letter of the pair would have no width. */
+    font-variant-ligatures: none;
     color: var(--wk-color-text);
     background: var(--wk-color-page);
     -webkit-font-smoothing: antialiased;
@@ -88,13 +91,35 @@
 
   body {
     margin: 0;
-    min-height: 100dvh;
+    min-height: var(--wk-screen-height);
+  }
+
+  /*
+   * A dragged or double-clicked picture, label, or icon never turns blue: a small hand selects
+   * by accident all the time. Text is selected only where that is the point, in text fields,
+   * which the lessons about selecting use too, and in the parent corner.
+   */
+  html {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  input,
+  textarea {
+    -webkit-user-select: text;
+    user-select: text;
   }
 
   /* One focus ring for every focusable element. Components never remove it. */
   :focus-visible {
     outline: var(--wk-focus-width) solid var(--wk-color-focus);
     outline-offset: var(--wk-focus-offset);
+  }
+
+  /* Focused on arrival so a keyboard starts there. It is not a control, so it shows no ring. */
+  [data-screen-heading]:focus {
+    outline: none;
   }
 
   img,

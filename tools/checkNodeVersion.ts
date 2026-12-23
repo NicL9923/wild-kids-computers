@@ -3,14 +3,16 @@ import path from 'node:path';
 import { z } from 'zod';
 
 /**
- * Node is pinned in two places: .node-version, which fnm, CI, and other version managers read,
- * and package.json engines, which npm enforces through engine-strict in .npmrc. Paint goldens
- * depend on Node's math library, so the two must agree. @types/node must match the major
- * version, or code can type check against Node APIs that do not exist at runtime.
+ * Node is pinned in three places: .node-version, which fnm, CI, and other version managers
+ * read; package.json engines, which npm enforces at install through engine-strict in .npmrc; and
+ * package.json devEngines, which makes every `npm run` on another version say so. Paint goldens
+ * depend on Node's math library, so they must agree. @types/node must match the major version,
+ * or code can type check against Node APIs that do not exist at runtime.
  */
 
 const packageJsonSchema = z.object({
   engines: z.object({ node: z.string().optional() }).optional(),
+  devEngines: z.object({ runtime: z.object({ version: z.string() }).optional() }).optional(),
   devDependencies: z.record(z.string(), z.string()).optional(),
 });
 
@@ -29,6 +31,13 @@ export function findNodePinProblems(input: {
   const engine = pkg.engines?.node;
   if (engine !== pinned) {
     problems.push(`package.json engines.node is "${String(engine)}" but .node-version is "${pinned}".`);
+  }
+
+  const developing = pkg.devEngines?.runtime?.version;
+  if (developing !== pinned) {
+    problems.push(
+      `package.json devEngines.runtime.version is "${String(developing)}" but .node-version is "${pinned}".`,
+    );
   }
 
   for (const subPackage of input.subPackages ?? []) {

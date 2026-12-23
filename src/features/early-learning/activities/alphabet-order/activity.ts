@@ -9,7 +9,7 @@ export default defineActivity<AlphabetOrderLevel>({
   bands: ['band-3-5', 'band-6-8'],
   goal: strings.goal,
   title: strings.title,
-  icon: { emoji: 'books' },
+  icon: { art: 'tiles/alphabet-order' },
   kind: 'rounds',
   inputs: ['click', 'keyboard'],
   difficulty: {
@@ -18,6 +18,8 @@ export default defineActivity<AlphabetOrderLevel>({
   },
   roundsPerSession: 5,
   generateLevel,
-  spoken: [strings.whatComesNext, strings.putInOrder],
+  questionKey: (level) =>
+    level.mode === 'next' ? `after ${level.run.join('')}` : `order ${level.letters.toSorted().join('')}`,
+  instruction: strings.whatComesNext,
   load: () => import('./AlphabetOrderActivity.tsx'),
 });

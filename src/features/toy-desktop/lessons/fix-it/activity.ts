@@ -18,6 +18,6 @@ export default defineActivity<FixItLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
-  spoken: [strings.instruction, strings.soundOff, strings.minimized, strings.behind, strings.offSide],
+  instruction: strings.instruction,
   load: () => import('./FixItActivity.tsx'),
 });

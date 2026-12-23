@@ -211,6 +211,7 @@ describe('move and resize desktop', () => {
       resize: true,
       openMaximized: false,
       systemSound: false,
+      toyKeys: false,
     });
     const [window] = level.desktop.windows;
     expect(window?.id).toBe(WINDOW_ID);

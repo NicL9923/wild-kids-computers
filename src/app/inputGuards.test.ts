@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { fireEvent } from '@testing-library/dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createToyClipboard, installInputGuards, type ToyClipboard } from './inputGuards.ts';
 
 let clipboard: ToyClipboard;
@@ -345,5 +346,86 @@ describe('toy clipboard', () => {
     toy.write(content);
     content.text = 'changed';
     expect(toy.read()?.text).toBe('one');
+  });
+});
+
+function press(target: Element, key: string, repeat: boolean): boolean {
+  const event = new KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true });
+  target.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+
+function added(tag: 'button' | 'textarea'): HTMLElement {
+  const element = document.createElement(tag);
+  document.body.append(element);
+  return element;
+}
+
+describe('a held key', () => {
+  it('does not press a button again and again', () => {
+    const button = added('button');
+    expect(press(button, 'Enter', false)).toBe(false);
+    expect(press(button, 'Enter', true)).toBe(true);
+    expect(press(button, ' ', true)).toBe(true);
+    expect(press(button, 'ArrowDown', true)).toBe(false);
+  });
+
+  it('still types into a text field', () => {
+    const field = added('textarea');
+    expect(press(field, 'Enter', true)).toBe(false);
+    expect(press(field, ' ', true)).toBe(false);
+  });
+});
+
+function tappable(attributes: Record<string, string> = {}) {
+  const element = document.createElement('button');
+  for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
+  element.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100);
+  element.append(document.createElement('span'));
+  document.body.append(element);
+  const clicks = vi.fn<() => void>();
+  element.addEventListener('click', clicks);
+  return { element, clicks };
+}
+
+/** A touch from one point to another. Returns whether the guard cancelled the end. */
+function touch(target: Element, from: [number, number], to: [number, number], between?: () => void): boolean {
+  const point = ([clientX, clientY]: [number, number]) => ({ identifier: 1, clientX, clientY, target });
+  fireEvent.touchStart(target, { changedTouches: [point(from)] });
+  between?.();
+  return !fireEvent.touchEnd(target, { changedTouches: [point(to)] });
+}
+
+describe('a finger tap that drifts', () => {
+  it('is left alone when what is under it used the slide, such as to turn a page', () => {
+    const { element, clicks } = tappable();
+    element.addEventListener('touchend', (event) => event.preventDefault());
+    touch(element, [10, 10], [90, 10]);
+    expect(clicks).not.toHaveBeenCalled();
+  });
+
+  it('still counts when it ends on the button it started on', () => {
+    const { element, clicks } = tappable();
+    const picture = element.firstElementChild ?? element;
+    // Cancelling the end stops the browser from clicking a second time.
+    expect(touch(picture, [10, 10], [40, 30])).toBe(true);
+    expect(clicks).toHaveBeenCalledOnce();
+  });
+
+  it('is left to the browser when the finger barely moved', () => {
+    const { element, clicks } = tappable();
+    expect(touch(element, [10, 10], [14, 12])).toBe(false);
+    expect(clicks).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['ends off the button', {}, [160, 20], undefined],
+    ['scrolled the page', {}, [40, 40], () => document.dispatchEvent(new Event('scroll'))],
+    ['is on an item the activity kit carries', { 'data-carry-item': 'a' }, [40, 40], undefined],
+    ['is on a disabled button', { disabled: '' }, [40, 40], undefined],
+  ] as const)('does nothing when it %s', (_case, attributes, to, between) => {
+    const { element, clicks } = tappable(attributes);
+    expect(touch(element, [10, 10], [to[0], to[1]], between)).toBe(false);
+    expect(clicks).not.toHaveBeenCalled();
   });
 });

@@ -1,3 +1,4 @@
+import '../../choice/choice.css';
 import { useEffect, type CSSProperties } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import type { SpokenHandle } from '../../../../core/strings/defineStrings.ts';
@@ -6,7 +7,7 @@ import { feedback, numberHandle } from '../../../../core/strings/shared/index.ts
 import '../../math/math.css';
 import { ObjectGroup, PER_ROW } from '../../math/ObjectGroup.tsx';
 import { strings as math } from '../../math/strings.ts';
-import { useChoiceRound } from '../../math/useChoiceRound.ts';
+import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import type { Ask, MoreLevel } from './level.ts';
 import { strings } from './strings.ts';
 
@@ -25,8 +26,11 @@ const QUESTION: Readonly<Record<Ask, SpokenHandle>> = {
 export default function MoreOrFewerActivity({ level, kit }: ActivityProps<MoreLevel>) {
   const answer = level.groups.find((group) => group.id === level.answer);
   const round = useChoiceRound(kit, {
+    choices: level.groups.length,
     answer: level.answer,
-    sayCorrect: [numberHandle(answer?.count ?? 0), feedback.thatsIt],
+    onRight: [numberHandle(answer?.count ?? 0), feedback.thatsIt],
+    // Each group's number in turn, so the child hears which is more.
+    explain: level.groups.map((group) => [numberHandle(group.count)]),
   });
   const largest = Math.max(...level.groups.map((group) => group.count));
   // A scattered card is nearly square, like its board; rows keep the shape of five across.
@@ -46,17 +50,15 @@ export default function MoreOrFewerActivity({ level, kit }: ActivityProps<MoreLe
   return (
     <div className='math-stage'>
       <fieldset className='math-groups' aria-label={t(math.groups)} style={shape} data-ask={level.ask}>
-        {level.groups.map((group) => {
-          const look = round.lookOf(group.id);
+        {level.groups.map((group, index) => {
           return (
             <button
               key={group.id}
               type='button'
               className='math-group'
               data-group={group.id}
-              data-look={look}
-              disabled={look === 'tried' || look === 'done'}
-              onClick={(event) => round.choose(group.id, event.currentTarget)}
+              data-lit={round.explaining === index}
+              {...round.button(group.id)}
             >
               <ObjectGroup kind={level.kind} count={group.count} spots={group.spots ?? undefined} size={level.size} />
             </button>

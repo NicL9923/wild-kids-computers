@@ -254,10 +254,10 @@ describe('copy and paste steps', () => {
     expect(played).toMatchObject({ done: 2, wrong: 1, rejected: ['command: not-a-number'] });
   });
 
-  it('gives no pointer for a shortcut once the right window is in front', () => {
+  it('points at the shortcut keys once the right window is in front', () => {
     const level = generateLevel(11, 3, 'band-9-12');
     const steps = copyPasteSteps(level, 'mac');
-    expect(steps[0]?.hint?.(level.desktop)).toBeNull();
+    expect(steps[0]?.hint?.(level.desktop)).toEqual({ kind: 'shortcut', command: 'copy' });
     expect(steps[1]?.hint?.(level.desktop)).toEqual({ kind: 'title-bar', windowId: NOTEPAD_WINDOW });
   });
 });
@@ -279,6 +279,7 @@ describe('copy and paste layout', () => {
       resize: false,
       openMaximized: false,
       systemSound: false,
+      toyKeys: difficulty === 3,
       // No close button, so Close leaves the menus and shortcuts too.
       hiddenCommands: ['close'],
     });

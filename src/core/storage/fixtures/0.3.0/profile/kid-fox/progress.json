@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "activities": {
+    "color-match": {
+      "difficulty": 4,
+      "recentRounds": [
+        { "mistakes": 1, "hintsUsed": 0, "at": 1780000000000, "level": 3 },
+        { "mistakes": 0, "hintsUsed": 1, "at": 1780000600000, "level": 4 }
+      ],
+      "daysPracticed": ["2026-05-28", "2026-05-29"]
+    },
+    "pop-the-seed-pods": { "recentRounds": [], "daysPracticed": ["2026-05-29"], "furthestStep": 2 }
+  }
+}
