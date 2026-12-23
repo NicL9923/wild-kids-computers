@@ -12,7 +12,9 @@ function webKit(contentHeight: number, scrolled = 0) {
   Object.defineProperty(viewport, 'offsetTop', { get: () => state.slide });
   Object.defineProperty(viewport, 'pageTop', { get: () => state.scrolled + state.slide });
   vi.stubGlobal('visualViewport', viewport);
+  vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => state.scrolled);
   vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(contentHeight);
+  vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(VIEW);
   const scrollTo = vi.fn<(x: number, y: number) => void>((_x, y) => {
     state.slide = 0;
     state.scrolled = y;
@@ -20,7 +22,11 @@ function webKit(contentHeight: number, scrolled = 0) {
   vi.stubGlobal('scrollTo', scrollTo);
   const field = document.createElement('input');
   document.body.append(field);
-  return { state, viewport, scrollTo, field };
+  const keyboard = (height: number) => {
+    viewport.height = VIEW - height;
+    viewport.dispatchEvent(new Event('resize'));
+  };
+  return { state, viewport, scrollTo, field, keyboard };
 }
 
 beforeEach(() => vi.useFakeTimers());
@@ -33,56 +39,138 @@ afterEach(() => {
 });
 
 it('puts the page back when it is still slid up after the keyboard has gone', () => {
-  const { state, field } = webKit(VIEW);
+  const { state, field, keyboard } = webKit(VIEW);
   stop = keepPageInPlaceAfterTyping(window);
   field.focus();
+  keyboard(402);
   state.slide = 169;
   field.blur();
+  keyboard(0);
   vi.runAllTimers();
   expect(state).toEqual({ slide: 0, scrolled: 0 });
 });
 
-it('notices a slide that only shows once the keyboard has finished leaving', () => {
-  const { state, field } = webKit(VIEW);
+it('does so also when the box keeps the focus, as with the hide key of an iPad', () => {
+  const { state, field, keyboard } = webKit(VIEW);
   stop = keepPageInPlaceAfterTyping(window);
   field.focus();
-  field.blur();
+  keyboard(402);
+  state.slide = 377;
+  keyboard(0);
+  vi.runAllTimers();
+  expect(state.slide).toBe(0);
+});
+
+it('notices a slide that only shows once the keyboard has finished leaving', () => {
+  const { state, field, keyboard } = webKit(VIEW);
+  stop = keepPageInPlaceAfterTyping(window);
+  field.focus();
+  keyboard(402);
+  keyboard(0);
   vi.advanceTimersByTime(400);
   state.slide = 169;
   vi.runAllTimers();
   expect(state.slide).toBe(0);
 });
 
+it('notices a slide that shows after the last look, by the scroll event of the view', () => {
+  const { state, viewport, field, keyboard } = webKit(VIEW);
+  stop = keepPageInPlaceAfterTyping(window);
+  field.focus();
+  keyboard(402);
+  field.blur();
+  keyboard(0);
+  vi.advanceTimersByTime(2400);
+  state.slide = 309;
+  viewport.dispatchEvent(new Event('scroll'));
+  vi.runAllTimers();
+  expect(state.slide).toBe(0);
+});
+
 it('leaves the slide alone while a child types, also in the next box', () => {
-  const { state, viewport, scrollTo, field } = webKit(VIEW);
+  const { state, scrollTo, field, keyboard } = webKit(VIEW);
   const next = document.createElement('textarea');
   document.body.append(next);
   stop = keepPageInPlaceAfterTyping(window);
   field.focus();
   state.slide = 169;
-  viewport.dispatchEvent(new Event('resize'));
+  keyboard(402);
   next.focus();
   vi.runAllTimers();
   expect(scrollTo).not.toHaveBeenCalled();
 });
 
-it('keeps the place on a long page', () => {
-  const { state, field } = webKit(3000, 900);
+it('returns a long page to its place when the keyboard moved its scroll', () => {
+  const { state, field, keyboard } = webKit(3000, 328);
   stop = keepPageInPlaceAfterTyping(window);
   field.focus();
-  state.slide = 100;
-  field.blur();
+  keyboard(402);
+  state.scrolled = 611;
+  keyboard(0);
   vi.runAllTimers();
-  expect(state).toEqual({ slide: 0, scrolled: 1000 });
+  expect(state).toEqual({ slide: 0, scrolled: 328 });
+});
+
+it('remembers the place again at a tap on a box that kept the focus', () => {
+  const { state, field, keyboard } = webKit(3000, 328);
+  stop = keepPageInPlaceAfterTyping(window);
+  field.focus();
+  keyboard(402);
+  keyboard(0);
+  vi.runAllTimers();
+  state.scrolled = 900;
+  field.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+  keyboard(402);
+  state.scrolled = 1183;
+  keyboard(0);
+  vi.runAllTimers();
+  expect(state.scrolled).toBe(900);
+});
+
+it('leaves a scroll made by hand after the page is back', () => {
+  const { state, field, keyboard } = webKit(3000, 328);
+  stop = keepPageInPlaceAfterTyping(window);
+  field.focus();
+  keyboard(402);
+  state.scrolled = 611;
+  keyboard(0);
+  vi.advanceTimersByTime(0);
+  state.scrolled = 1200;
+  vi.runAllTimers();
+  expect(state.scrolled).toBe(1200);
+});
+
+it('keeps a scroll made by hand when the keyboard had moved nothing', () => {
+  const { state, field, keyboard } = webKit(3000, 328);
+  stop = keepPageInPlaceAfterTyping(window);
+  field.focus();
+  keyboard(402);
+  keyboard(0);
+  vi.advanceTimersByTime(0);
+  state.scrolled = 900;
+  vi.runAllTimers();
+  expect(state.scrolled).toBe(900);
+});
+
+it('keeps the scroll after a box that opened no keyboard', () => {
+  const { state, field, keyboard } = webKit(3000);
+  stop = keepPageInPlaceAfterTyping(window);
+  field.focus();
+  state.scrolled = 328;
+  field.blur();
+  keyboard(0);
+  vi.runAllTimers();
+  expect(state.scrolled).toBe(328);
 });
 
 it('stops when told to', () => {
-  const { state, scrollTo, field } = webKit(VIEW);
+  const { state, scrollTo, field, keyboard } = webKit(VIEW);
   stop = keepPageInPlaceAfterTyping(window);
   field.focus();
   state.slide = 169;
-  field.blur();
   stop();
+  field.blur();
+  keyboard(0);
   vi.runAllTimers();
   expect(scrollTo).not.toHaveBeenCalled();
 });
