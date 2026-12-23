@@ -218,10 +218,51 @@ it('lets the page slide for a keyboard that is on its way', () => {
   field.focus();
   state.slide = 169;
   viewport.dispatchEvent(new Event('scroll'));
-  vi.runAllTimers();
+  vi.advanceTimersByTime(1000);
   keyboard(402);
   vi.runAllTimers();
   expect(scrollTo).not.toHaveBeenCalled();
+});
+
+it('follows the reader and still puts the page back when a box brings no keyboard', () => {
+  const { state, viewport, field, scrollByHand } = webKit(3000, 328);
+  stop = keepPageInPlaceAfterTyping(window);
+  field.focus();
+  scrollByHand(700);
+  vi.advanceTimersByTime(1500);
+  scrollByHand(1200);
+  state.slide = 169;
+  viewport.dispatchEvent(new Event('scroll'));
+  vi.runAllTimers();
+  expect(state).toEqual({ slide: 0, scrolled: 1200 });
+});
+
+it('forgets the place on a long page when a short screen comes while the keyboard is up', () => {
+  const page = webKit(3000, 1200);
+  stop = keepPageInPlaceAfterTyping(window);
+  page.field.focus();
+  page.keyboard(402);
+  const height = vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(VIEW);
+  page.scrollByHand(0);
+  page.keyboard(0);
+  vi.runAllTimers();
+  height.mockReturnValue(3000);
+  page.state.slide = 169;
+  page.viewport.dispatchEvent(new Event('scroll'));
+  vi.runAllTimers();
+  expect(page.state).toEqual({ slide: 0, scrolled: 0 });
+});
+
+it('keeps the first place when the box is tapped again while the keyboard is on its way', () => {
+  const { state, field, keyboard, scrollByHand } = webKit(3000, 900);
+  stop = keepPageInPlaceAfterTyping(window);
+  field.focus();
+  scrollByHand(1183);
+  field.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+  keyboard(402);
+  keyboard(0);
+  vi.runAllTimers();
+  expect(state.scrolled).toBe(900);
 });
 
 it('stops when told to', () => {

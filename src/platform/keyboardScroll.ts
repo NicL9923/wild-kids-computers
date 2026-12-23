@@ -8,6 +8,12 @@ export const EDITABLE = 'input, textarea, [contenteditable]';
  */
 const LOOKS = [0, 100, 300, 600, 1000, 1500];
 
+/**
+ * How long a tapped box may take to bring the keyboard, in milliseconds. It never comes for a
+ * slider, for a swipe that starts on a box, or with a hardware keyboard.
+ */
+const OPENING_MS = 1500;
+
 /** The box a tap or the focus reaches, also through the box's label. */
 function boxOf(target: EventTarget | null): Element | null {
   if (!(target instanceof Element)) return null;
@@ -32,8 +38,9 @@ export function keepPageInPlaceAfterTyping(page: Window): () => void {
   let place = page.scrollY;
   /** The keyboard has been up, and the page is not back in its place yet. */
   let came = false;
-  /** The box that was tapped or focused, until its keyboard comes. */
+  /** The box that was tapped or focused, while its keyboard may be on its way. */
   let asked: Element | null = null;
+  let waiting = 0;
 
   // The zoom is locked, so a view shorter than the page means a keyboard is up. The box can keep
   // the focus after its keyboard has gone, as with the iPad's hide key, so the focus says nothing.
@@ -49,7 +56,9 @@ export function keepPageInPlaceAfterTyping(page: Window): () => void {
     came = false;
     if (!slid() && !moved) return;
     const lowest = Math.max(0, document.documentElement.scrollHeight - viewport.height);
-    page.scrollTo(page.scrollX, Math.min(place, lowest));
+    // A shorter screen may have come since, so its end is the place now.
+    place = Math.min(place, lowest);
+    page.scrollTo(page.scrollX, place);
   };
   const cancel = () => {
     for (const look of looks) page.clearTimeout(look);
@@ -65,33 +74,49 @@ export function keepPageInPlaceAfterTyping(page: Window): () => void {
   const onPageScroll = () => {
     if (!keyboardUp() && !opening()) keepPlace();
   };
+  const stopWaiting = () => {
+    page.clearTimeout(waiting);
+    asked = null;
+  };
   // Before the keyboard comes: a tap or the focus reaching a box.
   const onAsked = (event: Event) => {
     const box = boxOf(event.target);
     if (box === null || keyboardUp()) return;
     cancel();
-    keepPlace();
+    // With the keyboard on its way already, the page may have slid.
+    if (!opening()) keepPlace();
+    stopWaiting();
     asked = box;
+    waiting = page.setTimeout(() => {
+      asked = null;
+      keepPlace();
+      lookForAWhile();
+    }, OPENING_MS);
   };
   const onResize = () => {
     if (keyboardUp()) {
       came = true;
-      asked = null;
+      stopWaiting();
     }
+    lookForAWhile();
+  };
+  const onFocusOut = () => {
+    stopWaiting();
     lookForAWhile();
   };
 
   document.addEventListener('focusin', onAsked);
   document.addEventListener('pointerdown', onAsked, true);
-  document.addEventListener('focusout', lookForAWhile);
+  document.addEventListener('focusout', onFocusOut);
   page.addEventListener('scroll', onPageScroll);
   viewport.addEventListener('resize', onResize);
   viewport.addEventListener('scroll', lookForAWhile);
   return () => {
     cancel();
+    stopWaiting();
     document.removeEventListener('focusin', onAsked);
     document.removeEventListener('pointerdown', onAsked, true);
-    document.removeEventListener('focusout', lookForAWhile);
+    document.removeEventListener('focusout', onFocusOut);
     page.removeEventListener('scroll', onPageScroll);
     viewport.removeEventListener('resize', onResize);
     viewport.removeEventListener('scroll', lookForAWhile);
