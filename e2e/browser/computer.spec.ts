@@ -305,7 +305,8 @@ test('fits the longest allowed name on every type-your-name sign at every size',
       await expect
         .poll(async () => {
           const box = await page.locator(`.tyn-showcase[data-showcase="${showcase}"] svg text`).evaluate((node) => {
-            const rect = (node as SVGTextElement).getBBox();
+            if (!(node instanceof SVGGraphicsElement)) throw new Error('The sign has no text');
+            const rect = node.getBBox();
             return { left: rect.x, right: rect.x + rect.width, top: rect.y, bottom: rect.y + rect.height };
           });
           return box.left >= safe.left && box.right <= safe.right && box.top >= safe.top && box.bottom <= safe.bottom;

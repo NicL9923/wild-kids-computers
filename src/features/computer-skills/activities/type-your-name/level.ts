@@ -14,7 +14,8 @@ export const SHOWCASES: readonly NameShowcase[] = ['door-sign', 'flag', 'boat'];
 
 export const SAMPLE_NAMES: readonly string[] = ['Fox', 'Bear', 'Deer', 'Otter', 'Duck', 'Robin', 'Panda', 'Owl'];
 
-export const DONE_PAUSE_MS = 1600;
+/** Long enough to look at the finished sign after the tick over it has faded (900 ms). */
+export const DONE_PAUSE_MS = 2600;
 
 /** Maps typographic punctuation variants to the plain ASCII keys on standard keyboards. */
 const PUNCTUATION_MAP: Readonly<Record<string, string>> = {
