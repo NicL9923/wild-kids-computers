@@ -45,8 +45,6 @@ const SPELLINGS: ReadonlyMap<string, string> = new Map([
   ['pinguino', 'pingüino'],
   ['pinguinos', 'pingüinos'],
   ['krill', 'kril'],
-  // The letter, which the recognizer writes either way.
-  ['ye', 'y'],
 ]);
 
 /**
@@ -70,24 +68,30 @@ function withoutAccents(word: string): string {
   return word.replaceAll(/[áéíóú]/g, (vowel) => vowel.normalize('NFD').charAt(0));
 }
 
+/**
+ * Words the recognizer writes without their accent although it is said. Each is here only because
+ * the word without it is no other Spanish word. "Gráfica" and "grafica" are both words, so they
+ * have to be heard as they are written.
+ */
+const DROPPED_ACCENTS: ReadonlyMap<string, string> = new Map(
+  'plátano ábaco tráelo trébol arcoíris pícnic bádminton ajústala ígneas'
+    .split(' ')
+    .map((word) => [withoutAccents(word), word]),
+);
+
 const VOWEL_GROUPS = /[aeiouáéíóúü]+/g;
 
-/**
- * Keeps an accent only on the last vowels of a longer word, where it tells "habló" from "hablo".
- * The recognizer often leaves it out anywhere else, as in "platano", which is no other word that
- * our texts use.
- */
-function meaningfulAccents(word: string): string {
+/** Keeps an accent where it marks the stress. A word of one syllable has nothing to mark. */
+function stressed(word: string): string {
+  const written = DROPPED_ACCENTS.get(word) ?? word;
   // An h between vowels is silent, so "búho" sounds the same as "búo".
-  const spoken = word.replaceAll('h', (h, at: number) => (word[at - 1] === 'c' ? h : ''));
-  const last = [...spoken.matchAll(VOWEL_GROUPS)].at(-1)?.index ?? 0;
+  const spoken = written.replaceAll('h', (h, at: number) => (written[at - 1] === 'c' ? h : ''));
   const groups = spoken.match(VOWEL_GROUPS)?.length ?? 0;
-  if (groups <= 1 || SILENT_ACCENTS.has(word)) return withoutAccents(spoken);
-  return withoutAccents(spoken.slice(0, last)) + spoken.slice(last);
+  return groups <= 1 || SILENT_ACCENTS.has(word) ? withoutAccents(spoken) : spoken;
 }
 
 function sound(word: string): string {
-  return meaningfulAccents(word)
+  return stressed(word)
     .replaceAll('ch', 'ʧ')
     .replaceAll('ll', 'y')
     .replaceAll('v', 'b')
@@ -101,17 +105,23 @@ function sound(word: string): string {
 }
 
 export function spanishWords(text: string): string[] {
-  return text
-    .toLowerCase()
-    .normalize('NFC')
-    .replaceAll(/\b(\d{1,3})[.,]000\b/g, '$1 mil')
-    .replaceAll(/\b1 mil\b/g, 'mil')
-    .replaceAll('%', ' por ciento ')
-    .replaceAll(/\byo[ -]yo\b/g, 'yoyó')
-    .replaceAll(/\bdoble u\b/g, 'w')
-    .replaceAll(/\b\d{1,3}\b/g, (digits) => numberWords(Number(digits)))
-    .replaceAll(/[^a-z0-9áéíóúüñ]+/g, ' ')
-    .split(' ')
-    .filter((word) => word !== '')
-    .map((word) => sound(LETTER_NAMES.get(word) ?? SPELLINGS.get(word) ?? word));
+  return (
+    text
+      .toLowerCase()
+      .normalize('NFC')
+      .replaceAll(/\b(\d{1,3})[.,]000\b/g, '$1 mil')
+      .replaceAll(/\b1 mil\b/g, 'mil')
+      .replaceAll('%', ' por ciento ')
+      .replaceAll(/\byo[ -]yo\b/g, 'yoyó')
+      .replaceAll(/\barco iris\b/g, 'arcoíris')
+      .replaceAll(/\bdoble u\b/g, 'w')
+      // Only the name of the letter. Anywhere else "y" is the word for "and", with another sound.
+      .replaceAll(/\bla ye\b/g, 'la y')
+      .replace(/^\P{L}*ye\P{L}*$/u, 'y')
+      .replaceAll(/\b\d{1,3}\b/g, (digits) => numberWords(Number(digits)))
+      .replaceAll(/[^a-z0-9áéíóúüñ]+/g, ' ')
+      .split(' ')
+      .filter((word) => word !== '')
+      .map((word) => sound(LETTER_NAMES.get(word) ?? SPELLINGS.get(word) ?? word))
+  );
 }
