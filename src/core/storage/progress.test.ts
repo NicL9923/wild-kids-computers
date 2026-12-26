@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { localDateKey, recordRound, recordStep } from './progress.ts';
+import { localDateKey, recordPracticeDay, recordRound, recordStep } from './progress.ts';
 import { progressDocument, RECENT_ROUNDS, type ProgressDocument } from './schemas.ts';
 
 describe('localDateKey', () => {
@@ -150,5 +150,32 @@ describe('recordStep', () => {
       daysPracticed: ['2026-11-13'],
       furthestStep: 2,
     });
+  });
+});
+
+describe('recordPracticeDay', () => {
+  const practicedAt = new Date(2026, 10, 13, 10, 30);
+
+  it('records only the day practiced with no level, rounds, or furthest step', () => {
+    const next = recordPracticeDay(progressDocument.defaults(), 'robot-free-draw', practicedAt);
+    expect(next.activities['robot-free-draw']).toEqual({
+      recentRounds: [],
+      daysPracticed: ['2026-11-13'],
+    });
+  });
+
+  it('leaves existing progress intact and returns the same document when the day is already saved', () => {
+    const before = recordStep(progressDocument.defaults(), 'typing-course', 2, practicedAt);
+    expect(recordPracticeDay(before, 'typing-course', practicedAt)).toBe(before);
+    const nextDay = recordPracticeDay(before, 'typing-course', new Date(2026, 10, 14, 9));
+    expect(nextDay.activities['typing-course']).toEqual({
+      recentRounds: [],
+      daysPracticed: ['2026-11-13', '2026-11-14'],
+      furthestStep: 2,
+    });
+  });
+
+  it.each(['Bad_Id', '../escape', ''])('rejects unsafe activity id %j', (badId) => {
+    expect(() => recordPracticeDay(progressDocument.defaults(), badId, practicedAt)).toThrow(/activityId/);
   });
 });

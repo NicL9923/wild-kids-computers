@@ -97,6 +97,15 @@ export interface ActivityStep {
   readonly id: string;
 }
 
+/**
+ * Optional picture component rendered inside a sequence step picker tile. Method form keeps
+ * parameters bivariant, matching `ActivityComponent`.
+ * @public
+ */
+export type StepPictureComponent<P extends ActivityStep = ActivityStep> = {
+  render(props: { readonly step: P; readonly index: number; readonly band: Band }): unknown;
+}['render'];
+
 export interface SequenceActivityInput<L, S, P extends ActivityStep> extends DefinitionBase<L, S> {
   readonly kind: 'sequence';
   /** The authored steps in order. Import step modules explicitly; activity.ts cannot use a registry. */
@@ -109,6 +118,16 @@ export interface SequenceActivityInput<L, S, P extends ActivityStep> extends Def
   readonly stepsDirectory: string | null;
   /** Pure. The second argument is the step index. */
   readonly generateLevel: (seed: number, stepIndex: number, band: Band) => L;
+  /**
+   * Optional short label shown with a step in the step picker (and read aloud to screen readers),
+   * such as the keys taught or shortcut names. Pure, so `activity.ts` stays React-free.
+   */
+  stepLabel?(step: P, index: number): string;
+  /**
+   * Optional lazily loaded component that draws each step's picture in the step picker, such as a
+   * robot puzzle's drawing or a typing lesson's key row. Keeps `activity.ts` free of React.
+   */
+  readonly loadStepPicture?: () => Promise<{ default: StepPictureComponent<P> }>;
 }
 
 /** @public */

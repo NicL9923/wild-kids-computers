@@ -35,13 +35,14 @@ function FreePlay({ level, band, kit }: Props) {
   // closes. A saved change that was not typing is a calm moment for the session length.
   const saveSoon = kit.state.saveSoon;
   const checkpoint = kit.checkpoint;
+  const recordPractice = kit.recordPractice;
   useEffect(
     () =>
       listen((_transition, action) => {
         const typing = action.type === 'text';
-        saveSoon(() => forSaving(currentState()), typing ? undefined : checkpoint);
+        saveSoon(() => forSaving(currentState()), typing ? recordPractice : checkpoint);
       }),
-    [listen, currentState, saveSoon, checkpoint],
+    [listen, currentState, saveSoon, checkpoint, recordPractice],
   );
 
   // A save or open dialog, or a name being changed, holds the session check until it closes.

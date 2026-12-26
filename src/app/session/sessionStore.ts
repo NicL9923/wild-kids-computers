@@ -15,6 +15,7 @@ import {
 } from '../../core/platform/bridge.ts';
 import {
   documentNames,
+  isSafeId,
   profileDocumentPrefix,
   type DocumentName,
   type PicturePlace,
@@ -24,7 +25,7 @@ import { findOrphanedFolders, type OrphanedFolder } from '../../core/storage/ado
 import { createBackup, restoreBackup, type Backup, type RestoreResult } from '../../core/storage/backup.ts';
 import { loadDocument, saveDocument, type DocumentSpec, type LoadResult } from '../../core/storage/document.ts';
 import { newProfileId } from '../../core/storage/ids.ts';
-import { localDateKey, recordRound, recordStep } from '../../core/storage/progress.ts';
+import { localDateKey, recordPracticeDay, recordRound, recordStep } from '../../core/storage/progress.ts';
 import {
   appDocument,
   profilesDocument,
@@ -213,6 +214,8 @@ export interface ProfileWrites {
   ) => void;
   /** Records that the child reached a step of a sequence activity. */
   readonly recordStep: (activityId: string, reachedStep: number) => void;
+  /** Marks the day practiced without recording a round, level, or furthest step. */
+  readonly recordPracticeDay: (activityId: string) => void;
   readonly updateActivityState: <S>(
     activityId: string,
     spec: DocumentSpec<ActivityStateDocument<S>>,
@@ -1293,6 +1296,17 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       recordStep(activityId, reachedStep) {
         const finishedAt = new Date(clock.now());
         changeProgress((current) => recordStep(current, activityId, reachedStep, finishedAt));
+      },
+      recordPracticeDay(activityId) {
+        const practicedAt = new Date(clock.now());
+        if (!isSafeId(activityId)) throw new RangeError(`activityId must be a safe id: ${JSON.stringify(activityId)}`);
+        if (!isListed(profileId)) return;
+        const held = heldProfile(profileId);
+        if (held !== null && held.progress.loaded && held.progress.early.length === 0) {
+          const day = localDateKey(practicedAt);
+          if (held.progress.value.activities[activityId]?.daysPracticed.includes(day) === true) return;
+        }
+        changeProgress((current) => recordPracticeDay(current, activityId, practicedAt));
       },
       updateActivityState(activityId, spec, update) {
         if (!isListed(profileId)) return;

@@ -15,6 +15,7 @@ export default defineActivity<BuildABodyLevel>({
   difficulty: { 'band-3-5': { min: 1, max: MAX_DIFFICULTY } },
   roundsPerSession: 3,
   generateLevel,
+  questionKey: (level) => String(level.child),
   instruction: strings.instruction,
   load: () => import('./BuildABodyActivity.tsx'),
 });

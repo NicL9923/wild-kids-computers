@@ -303,7 +303,8 @@
   }
 
   .wk-pages .wk-tile-picture,
-  .wk-pages .wk-step-number {
+  .wk-pages .wk-step-number,
+  .wk-pages .wk-step-picture {
     width: var(--wk-tile-picture);
     height: var(--wk-tile-picture);
   }
@@ -354,6 +355,29 @@
     font-weight: var(--wk-font-weight-bold);
     line-height: 1;
     color: var(--wk-color-primary);
+  }
+
+  .wk-step-picture {
+    position: relative;
+    display: grid;
+    place-items: center;
+  }
+
+  .wk-step-badge {
+    position: absolute;
+    top: calc(var(--wk-space-unit) * 0.5);
+    left: calc(var(--wk-space-unit) * 0.5);
+    display: grid;
+    place-items: center;
+    min-width: calc(var(--wk-space-unit) * 5.5);
+    height: calc(var(--wk-space-unit) * 5.5);
+    padding-inline: calc(var(--wk-space-unit) * 1);
+    border-radius: var(--wk-radius-control);
+    background: var(--wk-color-surface);
+    color: var(--wk-color-primary);
+    font-size: var(--wk-text-small);
+    font-weight: var(--wk-font-weight-bold);
+    line-height: 1;
   }
 
   /* ---- finish ---- */

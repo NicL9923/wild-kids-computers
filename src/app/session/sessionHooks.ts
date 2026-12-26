@@ -131,21 +131,26 @@ function useProfileWrites(): () => ProfileWrites {
   }, [store, profileId]);
 }
 
-/** The active profile's progress, and the functions that record a finished round or step. */
+/** The active profile's progress, and the functions that record a finished round, step, or practice day. */
 export function useProgress(): {
   progress: ProgressDocument;
   progressOf: (activityId: string) => ActivityProgress | undefined;
   recordRound: ProfileWrites['recordRound'];
   recordStep: ProfileWrites['recordStep'];
+  recordPracticeDay: ProfileWrites['recordPracticeDay'];
 } {
   const writes = useProfileWrites();
   const progress = useSnapshot((s) => s.progress);
   const progressOf = useCallback((activityId: string) => progress.activities[activityId], [progress]);
   const recordRound = useCallback<ProfileWrites['recordRound']>((...round) => writes().recordRound(...round), [writes]);
   const recordStep = useCallback<ProfileWrites['recordStep']>((...step) => writes().recordStep(...step), [writes]);
+  const recordPracticeDay = useCallback<ProfileWrites['recordPracticeDay']>(
+    (...practice) => writes().recordPracticeDay(...practice),
+    [writes],
+  );
   return useMemo(
-    () => ({ progress, progressOf, recordRound, recordStep }),
-    [progress, progressOf, recordRound, recordStep],
+    () => ({ progress, progressOf, recordRound, recordStep, recordPracticeDay }),
+    [progress, progressOf, recordRound, recordStep, recordPracticeDay],
   );
 }
 

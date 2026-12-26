@@ -5,6 +5,7 @@ import type { Band } from '../core/bands.ts';
 import type { KitClock } from '../core/activityKit/scheduler.ts';
 import type { Scope } from '../core/activityKit/scope.ts';
 import type { SpokenHandle, StringHandle } from '../core/strings/defineStrings.ts';
+import { STILL_HINT_MS } from './timing.ts';
 
 /**
  * The kit handle an activity component receives. Everything an activity does to the world goes
@@ -130,6 +131,17 @@ export interface ActivityKit<S = never> {
    * Outside free play it does nothing, since the session ends only between rounds there.
    */
   readonly holdCheckpoint: () => () => void;
+  /**
+   * Marks the day practiced without recording a round, level, or furthest step, so free play and
+   * unfinished lessons still appear in the parent corner.
+   */
+  readonly recordPractice: () => void;
+  /**
+   * Runs `callback` once after `STILL_HINT_MS` (20 seconds) of stillness in this round, respecting
+   * the pinned test clock. Input and speech in progress restart the wait; leaving, resting, or
+   * calling the returned cancel function stops it for good. Does not call `kit.hint()` itself.
+   */
+  readonly onStill: (callback: () => void) => () => void;
   /** The activity's saved state. Throws when the definition declares no `state`. */
   readonly state: KitState<S>;
   /** The profile's gallery pictures, for activities that use them, such as a jigsaw. */
@@ -148,7 +160,10 @@ export interface KitHost {
   readonly audio: Pick<
     AudioEngine,
     'speak' | 'speakSequence' | 'speakLabel' | 'cancelSpeech' | 'play' | 'startContinuous'
-  >;
+  > & {
+    readonly isSpeaking?: boolean;
+    readonly onSpeakingChange?: (listener: () => void) => () => void;
+  };
   readonly clock: KitClock;
   readonly activityId: string;
   /** The instruction changed. `speak` says whether to say it now; `shown` is the text to show. */
@@ -246,13 +261,17 @@ export interface KitParts<S> {
   readonly onCheckpoint: () => void;
   /** Holds the free-play session check off, and returns the release. */
   readonly onHoldCheckpoint: () => () => void;
+  /** Marks the day practiced without recording a round, level, or furthest step. */
+  readonly onRecordPractice?: () => void;
   /** The saved state now, or null when the definition declares none. */
   readonly state: KitState<S> | null;
   readonly reducedMotion: boolean;
   readonly pictures: Pick<ProfilePictures, 'list' | 'read'>;
 }
 
-const SILENT_CONTINUOUS: ContinuousSound = Object.freeze({ set: () => undefined, stop: () => undefined });
+const NOTHING = (): void => undefined;
+const SILENT_CONTINUOUS: ContinuousSound = Object.freeze({ set: NOTHING, stop: NOTHING });
+const STILL_INPUT_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel'] as const;
 
 function count(value: number | undefined, fallback: number, name: string): number {
   if (value === undefined) return fallback;
@@ -336,6 +355,46 @@ export function createKit<S>(parts: KitParts<S>): ActivityKit<S> {
     holdCheckpoint() {
       if (scope.disposed) return () => undefined;
       return scope.own(parts.onHoldCheckpoint());
+    },
+    recordPractice() {
+      if (!scope.disposed) parts.onRecordPractice?.();
+    },
+    onStill(callback) {
+      if (isInactive()) return () => undefined;
+      let done = false;
+      let cancelTimer = NOTHING;
+      const stop = (): void => {
+        if (done) return;
+        done = true;
+        cancelTimer();
+        cancelTimer = NOTHING;
+        for (const unlisten of cleanups) unlisten();
+        cleanups.length = 0;
+      };
+      const arm = (): void => {
+        cancelTimer();
+        cancelTimer = NOTHING;
+        if (done || isInactive() || host.audio.isSpeaking === true) return;
+        cancelTimer = scope.setTimeout(() => {
+          if (done || isInactive()) return;
+          if (host.audio.isSpeaking === true) return;
+          stop();
+          callback();
+        }, STILL_HINT_MS);
+      };
+      const cleanups: (() => void)[] = [];
+      if (host.audio.onSpeakingChange !== undefined) {
+        cleanups.push(host.audio.onSpeakingChange(arm));
+      }
+      if (typeof window !== 'undefined') {
+        for (const type of STILL_INPUT_EVENTS) {
+          cleanups.push(scope.listen(window, type, arm, { capture: true, passive: true }));
+        }
+      }
+      cleanups.push(rest.onRest(stop));
+      cleanups.push(scope.own(stop));
+      arm();
+      return stop;
     },
     roundComplete(outcome) {
       if (isInactive()) return;

@@ -25,3 +25,6 @@ export const ACTIVITY_LOAD_DEADLINE_MS = 10_000;
 
 /** How long after the last `kit.state.saveSoon` the state is saved, so typing is one save. */
 export const SAVE_PAUSE_MS = 600;
+
+/** How long a child may sit still with no input or speech before `kit.onStill` fires once. */
+export const STILL_HINT_MS = 20_000;

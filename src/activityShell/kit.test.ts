@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import type { ContinuousSound } from '../audio/audioEngine.ts';
 import { createManualScheduler } from '../core/activityKit/scheduler.ts';
@@ -12,6 +13,7 @@ import {
   type FeedbackOptions,
   type KitParts,
 } from './kit.ts';
+import { STILL_HINT_MS } from './timing.ts';
 
 const strings = defineStrings('kit-test', { a: { text: 'A.' }, b: { text: 'B.' } });
 
@@ -19,7 +21,14 @@ const strings = defineStrings('kit-test', { a: { text: 'A.' }, b: { text: 'B.' }
 function setup(state: KitParts<{ n: number }>['state'] = null) {
   const calls: string[] = [];
   const outcomes: { mistakes: number; hintsUsed: number }[] = [];
-  const scope = createScope(createManualScheduler({ wall: 0 }));
+  const scheduler = createManualScheduler({ wall: 0 });
+  const scope = createScope(scheduler);
+  let speaking = false;
+  const speakingListeners = new Set<() => void>();
+  const setSpeaking = (next: boolean) => {
+    speaking = next;
+    for (const listener of speakingListeners) listener();
+  };
   const sound: ContinuousSound = {
     set: (intensity) => calls.push(`sound set ${String(intensity)}`),
     stop: () => calls.push('sound stopped'),
@@ -43,6 +52,7 @@ function setup(state: KitParts<{ n: number }>['state'] = null) {
       calls.push('hold');
       return () => calls.push('release');
     },
+    onRecordPractice: () => calls.push('practice'),
     host: {
       clock: { now: () => 0, monotonic: () => 0 },
       activityId: 'kit-test',
@@ -65,6 +75,13 @@ function setup(state: KitParts<{ n: number }>['state'] = null) {
           calls.push(`start ${name}`);
           return sound;
         },
+        get isSpeaking() {
+          return speaking;
+        },
+        onSpeakingChange: (listener) => {
+          speakingListeners.add(listener);
+          return () => speakingListeners.delete(listener);
+        },
       },
       onInstruction: (handles, speak, shown) =>
         calls.push(
@@ -74,7 +91,7 @@ function setup(state: KitParts<{ n: number }>['state'] = null) {
         calls.push(`feedback ${kind}${options.say === undefined ? '' : ` ${options.say.id}`}`),
     },
   };
-  return { kit: createKit(parts), parts, calls, outcomes, scope, tally, rest };
+  return { kit: createKit(parts), parts, calls, outcomes, scope, scheduler, tally, rest, setSpeaking };
 }
 
 describe('createKit', () => {
@@ -250,5 +267,89 @@ describe('createKit', () => {
       setup({ value: { n: 3 }, loaded: true, update: () => undefined, saveSoon: () => undefined }).kit.state.value,
     ).toEqual({ n: 3 });
     expect(() => setup(null).kit.state).toThrow(/Activity kit-test uses kit.state but declares no state/);
+  });
+
+  it('forwards recordPractice until the round scope is disposed', () => {
+    const { kit, calls, scope } = setup();
+    kit.recordPractice();
+    scope.dispose();
+    kit.recordPractice();
+    expect(calls).toEqual(['practice']);
+  });
+});
+
+describe('kit.onStill', () => {
+  it('runs once after 20 still seconds on the kit clock and never again', () => {
+    const { kit, scheduler } = setup();
+    let fired = 0;
+    kit.onStill(() => {
+      fired += 1;
+    });
+    scheduler.advance(STILL_HINT_MS - 1);
+    expect(fired).toBe(0);
+    scheduler.advance(1);
+    expect(fired).toBe(1);
+    scheduler.advance(STILL_HINT_MS * 3);
+    expect(fired).toBe(1);
+  });
+
+  it('restarts the wait when input arrives', () => {
+    const { kit, scheduler } = setup();
+    let fired = 0;
+    kit.onStill(() => {
+      fired += 1;
+    });
+    scheduler.advance(10_000);
+    window.dispatchEvent(new Event('pointerdown'));
+    scheduler.advance(STILL_HINT_MS - 1);
+    expect(fired).toBe(0);
+    scheduler.advance(1);
+    expect(fired).toBe(1);
+  });
+
+  it('waits while speech is in progress and restarts once speech finishes', () => {
+    const { kit, scheduler, setSpeaking } = setup();
+    let fired = 0;
+    kit.onStill(() => {
+      fired += 1;
+    });
+    scheduler.advance(10_000);
+    setSpeaking(true);
+    scheduler.advance(STILL_HINT_MS * 2);
+    expect(fired).toBe(0);
+    setSpeaking(false);
+    scheduler.advance(STILL_HINT_MS - 1);
+    expect(fired).toBe(0);
+    scheduler.advance(1);
+    expect(fired).toBe(1);
+  });
+
+  it('stops when leaving, entering rest, or cancelled explicitly', () => {
+    const leaving = setup();
+    let firedLeaving = 0;
+    leaving.kit.onStill(() => {
+      firedLeaving += 1;
+    });
+    leaving.scope.dispose();
+    leaving.scheduler.advance(STILL_HINT_MS * 2);
+    expect(firedLeaving).toBe(0);
+
+    const resting = setup();
+    let firedResting = 0;
+    resting.kit.onStill(() => {
+      firedResting += 1;
+    });
+    resting.rest.beginRest();
+    resting.scheduler.advance(STILL_HINT_MS * 2);
+    expect(firedResting).toBe(0);
+
+    const cancelled = setup();
+    let firedCancelled = 0;
+    const stop = cancelled.kit.onStill(() => {
+      firedCancelled += 1;
+    });
+    stop();
+    cancelled.scheduler.advance(STILL_HINT_MS * 2);
+    expect(firedCancelled).toBe(0);
   });
 });
