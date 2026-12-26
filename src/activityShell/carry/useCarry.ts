@@ -50,6 +50,8 @@ export type CarryMode<I extends string, T extends string> =
       /** Whether a target takes this item. A target that does not is never marked valid. */
       readonly accepts?: (item: I, target: T) => boolean;
       readonly onDrop: (item: I, target: T) => void;
+      /** Called when a placed or dragged item ends away from any valid target. */
+      readonly onMiss?: (item: I, how: CarryHow) => void;
       /** Called when the target under a carried item changes, such as as arrow keys step through targets. */
       readonly onOverChange?: (target: T | null, how: CarryHow) => void;
       /**
@@ -365,6 +367,8 @@ export function useCarry<I extends string, T extends string = never>(
         if (placed && target !== null && stillTakes(now.item, target)) {
           play('put-down');
           modeNow.onDrop(now.item, target);
+        } else if (placed) {
+          modeNow.onMiss?.(now.item, carryHow(now));
         }
         return;
       }

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useInputKind } from './inputKind.ts';
 
 export interface KeyPlayAreaProps {
   /** What a screen reader calls the area, such as "The path". */
@@ -11,10 +12,12 @@ export interface KeyPlayAreaProps {
  * Where a keyboard activity's keys go. A focused shell button keeps Space and Enter for itself,
  * so an activity that needs them puts its play in this area: it takes focus when the round
  * starts, shows the focus ring, and sits in the tab order, so a child who pressed replay or mute
- * can Tab back and play on. A screen reader passes keys straight through to it.
+ * can Tab back and play on. A screen reader passes keys straight through to it. On touch with
+ * screen keys the focus ring is hidden so it does not frame an empty box.
  */
 export function KeyPlayArea({ label, className, children }: KeyPlayAreaProps) {
   const area = useRef<HTMLDivElement>(null);
+  const { screenKeys } = useInputKind();
   useLayoutEffect(() => area.current?.focus({ preventScroll: true }), []);
   return (
     <div
@@ -26,6 +29,7 @@ export function KeyPlayArea({ label, className, children }: KeyPlayAreaProps) {
       // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
       tabIndex={0}
       data-key-area
+      data-screen-keys={screenKeys}
     >
       {children}
     </div>

@@ -1393,3 +1393,42 @@ describe('useCarry under random pointer and keyboard input', () => {
     },
   );
 });
+
+describe('onMiss callback for targets mode', () => {
+  it('calls onMiss with held when a drag ends outside every target, and skips pick-up clicks or Escape', () => {
+    const misses: string[] = [];
+    const kit = fakeKit();
+    function MissPicnic() {
+      const carry = useCarry<Fruit, Place>(kit, {
+        kind: 'targets',
+        onDrop: () => undefined,
+        onMiss: (item, how) => misses.push(`${item}:${how}`),
+      });
+      return (
+        <div>
+          <button type='button' {...carry.item('apple')}>
+            apple
+          </button>
+          <div {...carry.target('basket')}>basket</div>
+        </div>
+      );
+    }
+    render(<MissPicnic />);
+    const apple = screen.getByRole('button', { name: 'apple' });
+    const basket = screen.getByText('basket');
+    placeAt(apple, 10, 10, 80, 80);
+    placeAt(basket, 300, 10, 100, 100);
+    // Drag past threshold and drop on empty ground.
+    down(apple, { x: 40, y: 40 });
+    move({ x: 150, y: 150 });
+    up({ x: 150, y: 150 });
+    expect(misses).toEqual(['apple:held']);
+    // Simple click picks up without calling onMiss.
+    down(apple, { x: 40, y: 40 });
+    up({ x: 40, y: 40 });
+    expect(misses).toEqual(['apple:held']);
+    // Escape puts back without calling onMiss.
+    key(apple, 'Escape');
+    expect(misses).toEqual(['apple:held']);
+  });
+});

@@ -141,6 +141,8 @@ export interface ActivityProps<L, S = never> {
   readonly level: L;
   readonly band: Band;
   readonly kit: ActivityKit<S>;
+  /** The zero-based round index for a `rounds` activity. */
+  readonly round?: number;
 }
 
 /** What the shell does with the kit's calls. The activity runner builds one per visit. */
