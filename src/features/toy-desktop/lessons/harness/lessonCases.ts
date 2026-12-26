@@ -86,7 +86,10 @@ export const NOT_A_DESKTOP = new Set([
   'secrets-stay-secret',
   'pop-ups-and-tricks',
   'messages-and-strangers',
+  'person-or-computer',
   'mine-yours-ask-first',
+  'teach-the-sorter',
+  'count-it-and-chart-it',
   'toy-computer-jobs',
 ]);
 

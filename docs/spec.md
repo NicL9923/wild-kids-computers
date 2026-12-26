@@ -100,29 +100,32 @@ Shortcut lessons show the modifier key of the current operating system.
 
 A pretend computer inside the app. It never touches real files. It has a free-play mode with small toy apps: a notepad, a picture viewer, a file explorer, a music box, and a calculator.
 
-| Lesson                   | The child                                                                    | Bands          |
-| ------------------------ | ---------------------------------------------------------------------------- | -------------- |
-| Open and close           | Opens and closes windows                                                     | 3-5, 6-8       |
-| Move and resize          | Moves and resizes windows                                                    | 6-8, 9-12      |
-| Switch windows           | Minimizes, maximizes, and switches between windows                           | 6-8, 9-12      |
-| Menus                    | Finds a command in a menu                                                    | 6-8, 9-12      |
-| Files and folders        | Opens folders, moves a file, makes and renames a folder                      | 6-8, 9-12      |
-| Trash                    | Deletes a file and restores it                                               | 6-8, 9-12      |
-| Save and open            | Saves work with a name and finds it again                                    | 6-8, 9-12      |
-| Copy and paste           | Moves content between two toy apps                                           | 6-8, 9-12      |
-| Undo and redo            | Reverses and repeats a change                                                | 6-8, 9-12      |
-| Controls                 | Uses a checkbox, radio button, dropdown, slider, text field, and scrollbar   | 6-8, 9-12      |
-| Find it                  | Searches for a file by name                                                  | 9-12           |
-| Parts of a computer      | Names computer parts on a desktop, laptop, or tablet                         | 3-5, 6-8       |
-| Fix it                   | Solves simple problems such as muted sound or a hidden window                | 6-8, 9-12      |
-| Secrets stay secret      | Sorts private from shareable facts, and makes a strong toy password from 6   | 3-5, 6-8, 9-12 |
-| Pop-ups and tricks       | Tells a trick pop-up from a real prompt, closes tricks, and tells a grown-up | 6-8, 9-12      |
-| Messages and strangers   | Answers, leaves, or shows a grown-up each message                            | 6-8, 9-12      |
-| Mine, yours, ask first   | Asks before sharing others' work or photos; shows sent copies stay           | 6-8, 9-12      |
-| Wake, charge, sleep      | Wakes a laptop or tablet, plugs in the charger, and puts it to sleep         | 3-5, 6-8       |
-| In and out               | Tells parts that send things in from parts that bring things out             | 6-8            |
-| One click or two?        | Selects a file with one click and opens it with two fast clicks              | 6-8, 9-12      |
-| Jobs on the toy computer | Uses the toy apps together to finish a plain job by any route                | 6-8, 9-12      |
+| Lesson                   | The child                                                                     | Bands          |
+| ------------------------ | ----------------------------------------------------------------------------- | -------------- |
+| Open and close           | Opens and closes windows                                                      | 3-5, 6-8       |
+| Move and resize          | Moves and resizes windows                                                     | 6-8, 9-12      |
+| Switch windows           | Minimizes, maximizes, and switches between windows                            | 6-8, 9-12      |
+| Menus                    | Finds a command in a menu                                                     | 6-8, 9-12      |
+| Files and folders        | Opens folders, moves a file, makes and renames a folder                       | 6-8, 9-12      |
+| Trash                    | Deletes a file and restores it                                                | 6-8, 9-12      |
+| Save and open            | Saves work with a name and finds it again                                     | 6-8, 9-12      |
+| Copy and paste           | Moves content between two toy apps                                            | 6-8, 9-12      |
+| Undo and redo            | Reverses and repeats a change                                                 | 6-8, 9-12      |
+| Controls                 | Uses a checkbox, radio button, dropdown, slider, text field, and scrollbar    | 6-8, 9-12      |
+| Find it                  | Searches for a file by name                                                   | 9-12           |
+| Parts of a computer      | Names computer parts on a desktop, laptop, or tablet                          | 3-5, 6-8       |
+| Fix it                   | Solves simple problems such as muted sound or a hidden window                 | 6-8, 9-12      |
+| Secrets stay secret      | Sorts private from shareable facts, and makes a strong toy password from 6    | 3-5, 6-8, 9-12 |
+| Pop-ups and tricks       | Tells a trick pop-up from a real prompt, closes tricks, and tells a grown-up  | 6-8, 9-12      |
+| Messages and strangers   | Answers, leaves, or shows a grown-up each message                             | 6-8, 9-12      |
+| Mine, yours, ask first   | Asks before sharing others' work or photos; shows sent copies stay            | 6-8, 9-12      |
+| Wake, charge, sleep      | Wakes a laptop or tablet, plugs in the charger, and puts it to sleep          | 3-5, 6-8       |
+| In and out               | Tells parts that send things in from parts that bring things out              | 6-8            |
+| One click or two?        | Selects a file with one click and opens it with two fast clicks               | 6-8, 9-12      |
+| Jobs on the toy computer | Uses the toy apps together to finish a plain job by any route                 | 6-8, 9-12      |
+| Teach the sorter         | Shows examples to a nearest-match sorter and sees how its guesses change      | 6-8, 9-12      |
+| Person or computer?      | Tells a pretend chat program from a person, checks facts, and asks a grown-up | 6-8, 9-12      |
+| Count it and chart it    | Counts into a table, watches the chart change, and sorts the rows             | 6-8, 9-12      |
 
 ### Early learning
 

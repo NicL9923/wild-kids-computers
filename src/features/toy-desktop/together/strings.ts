@@ -35,12 +35,25 @@ export const strings = defineStrings('together-toy-desktop', {
   },
   'secrets-stay-secret': { text: 'Talk about which family facts are private, and why.', silent: 'parent' },
   'messages-and-strangers': { text: 'Agree on who they can answer, and when to come and get you.', silent: 'parent' },
+  'person-or-computer': {
+    text: 'Talk about how a chat program sounds sure even when it is wrong, and is never a friend.',
+    silent: 'parent',
+    allow: ['wrong'],
+  },
   'pop-ups-and-tricks': {
     text: 'The next time a pop-up shows, look at it together before closing it.',
     silent: 'parent',
   },
   'mine-yours-ask-first': {
     text: 'Before sharing a family photo, ask each person in it together.',
+    silent: 'parent',
+  },
+  'teach-the-sorter': {
+    text: 'Sort spoons and forks together, then show one odd spoon and talk about how examples change a guess.',
+    silent: 'parent',
+  },
+  'count-it-and-chart-it': {
+    text: 'Count three kinds of fruit or socks together and jot them into a small table.',
     silent: 'parent',
   },
   'toy-computer-jobs': {
