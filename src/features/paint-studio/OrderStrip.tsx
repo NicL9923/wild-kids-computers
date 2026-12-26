@@ -35,7 +35,11 @@ type OrderCarryKit = Pick<ActivityKit<unknown>, 'scope' | 'play'> &
   Partial<Pick<ActivityKit<unknown>, 'holdCheckpoint'>>;
 
 const KEEP_CARRY_SELECTOR = '[data-order-strip], [data-paint-move], [data-control="replay"], [data-paint-replay]';
-const REPLAY_SELECTOR = '[data-control="replay"], [data-paint-replay]';
+/**
+ * Controls that act on a card the keyboard carries. Were it put back when they are pressed, Move
+ * would find nothing carried and pick the card up again.
+ */
+const KEEP_FOCUS_SELECTOR = '[data-paint-move], [data-control="replay"], [data-paint-replay]';
 
 /**
  * One simple rule for Make a book pages and Moving pictures frames:
@@ -73,7 +77,8 @@ export function useOrderStrip({
     placeOnClick: true,
     accepts: (sourceId, targetId) => sourceId !== targetId,
     quietPress: () => true,
-    keepFocus: (relatedTarget) => relatedTarget instanceof Element && relatedTarget.closest(REPLAY_SELECTOR) !== null,
+    keepFocus: (relatedTarget) =>
+      relatedTarget instanceof Element && relatedTarget.closest(KEEP_FOCUS_SELECTOR) !== null,
     onOverChange: (targetId, how) => {
       if (targetId === null || how !== 'keyboard') return;
       targetElementsRef.current.get(targetId)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -188,7 +193,8 @@ export function OrderStrip({
         controller.clearSwallow();
       }}
       onClickCapture={(event) => {
-        if (!controller.consumeSwallow()) return;
+        // A click from a keyboard or a screen reader has no pointer count, and never ends a drag.
+        if (!controller.consumeSwallow() || event.detail === 0) return;
         event.preventDefault();
         event.stopPropagation();
       }}
