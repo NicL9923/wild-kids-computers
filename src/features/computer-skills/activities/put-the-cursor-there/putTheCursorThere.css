@@ -5,7 +5,7 @@
   inset: 0;
   display: grid;
   place-items: center;
-  padding: var(--wk-space-item) var(--wk-space-container);
+  padding: max(var(--wk-space-unit), var(--wk-space-container) - var(--wk-phone-floor, 0px));
   container-type: size;
 }
 
@@ -14,13 +14,14 @@
   flex-direction: column;
   align-items: center;
   gap: var(--wk-space-container);
-  width: min(94%, 720px);
+  width: min(100%, 1400px);
 }
 
 .cursor-target-card {
   display: flex;
   align-items: center;
   gap: var(--wk-space-container);
+  max-width: min(100%, 720px);
   padding: var(--wk-space-item) var(--wk-space-section);
   border: var(--wk-border-width) solid var(--wk-color-border);
   border-radius: var(--wk-radius-card);
@@ -59,11 +60,12 @@
 }
 
 .cursor-field {
-  width: 100%;
+  width: min(100%, 720px);
 }
 
 .cursor-input {
   width: 100%;
+  min-height: var(--wk-target-floor, 0px);
   box-sizing: border-box;
   padding: var(--wk-space-item) var(--wk-space-container);
   border: calc(var(--wk-border-width) * 2) solid var(--wk-color-primary-base);
@@ -85,16 +87,44 @@
   width: 100%;
 }
 
-@container (max-height: 440px) {
-  .cursor-column {
-    gap: var(--wk-space-tight);
+/* Short stages (including phones laid out at ~640px tall) keep target, box, and edit keys together. */
+@container (max-height: 640px) {
+  .cursor-column:has(.screen-keys) {
+    gap: var(--wk-space-unit);
   }
 
-  .cursor-target-card {
-    padding: var(--wk-space-tight) var(--wk-space-container);
+  .cursor-column:has(.screen-keys) .cursor-target-card {
+    padding: var(--wk-space-unit) var(--wk-space-container);
   }
 
-  .cursor-input {
-    padding: var(--wk-space-tight) var(--wk-space-item);
+  .cursor-column:has(.screen-keys) .cursor-target-copy {
+    flex-direction: row;
+    align-items: baseline;
+    gap: var(--wk-space-item);
   }
+
+  .cursor-column:has(.screen-keys) .cursor-emoji {
+    width: clamp(36px, 7.5cqh, 52px);
+  }
+
+  .cursor-column:has(.screen-keys) .cursor-target-text {
+    font-size: clamp(22px, min(4.5cqw, 6.5cqh), 36px);
+  }
+
+  .cursor-column:has(.screen-keys) .cursor-input {
+    padding: var(--wk-space-unit) var(--wk-space-item);
+    font-size: clamp(24px, min(5cqw, 7.5cqh), 40px);
+  }
+
+  .cursor-column .screen-keys {
+    --sk-gap: var(--wk-space-unit);
+  }
+}
+
+/*
+ * A phone with captions keeps the target card and text box clear while the 4-row keyboard fits
+ * in the height left over.
+ */
+:root[data-captions][data-device='phone'] .cursor-column .screen-keys {
+  --sk-height: calc((100cqh - 2 * var(--wk-phone-floor, 0px) - 8 * var(--sk-gap)) / var(--sk-rows));
 }
