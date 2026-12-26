@@ -40,6 +40,9 @@ export const translations = defineTranslations('es', strings, {
   nameHint: { text: 'Opcional. Sin nombre, encuentra su perfil por su animal y color.' },
   bandLabel: { text: 'Grupo de edad' },
   bandRequired: { text: 'Elige primero un grupo de edad.' },
+  bandRestoresGames: {
+    text: 'Al cambiar el grupo de edad, estos juegos volverán a mostrarse para que cada lugar tenga al menos uno:',
+  },
   save: { text: 'Guardar' },
   cancel: { text: 'Cancelar' },
   close: { text: 'Cerrar' },
@@ -201,6 +204,7 @@ export const translations = defineTranslations('es', strings, {
   picturesLoading: { text: 'Cargando dibujos' },
   picturesEmpty: { text: 'Todavía no hay dibujos guardados.' },
   picturesLoadProblem: { text: 'No se pudieron cargar los dibujos guardados.' },
+  worksLoadProblem: { text: 'No se pudieron cargar algunos proyectos guardados:' },
   pictureItem: { text: 'Dibujo' },
   savePicture: { text: 'Guardar' },
   printPicture: { text: 'Imprimir' },

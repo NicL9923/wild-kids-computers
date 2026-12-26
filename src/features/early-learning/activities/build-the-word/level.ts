@@ -136,10 +136,10 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Bu
   const random = createRandom(seed);
   const word = random.pick(tier.words);
   const letters = lettersOfWord(word);
-  const { near, far } = spareLetters(letters, tier.similar, emojiNames[word].text);
+  const { near, far } = spareLetters(letters, tier.similar, englishText(emojiNames[word]));
   const nearCount = Math.min(near.length, tier.spare === 0 ? 0 : tier.spare - 1);
   // Also keep spares distinct from each other by sound (e.g. never pick both k and ck for ship).
-  const usedCueIds = new Set(letters.map((own) => graphemeCueForWord(own, emojiNames[word].text, letters).id));
+  const usedCueIds = new Set(letters.map((own) => graphemeCueForWord(own, englishText(emojiNames[word]), letters).id));
   const pickDistinct = (pool: readonly Grapheme[], count: number): Grapheme[] => {
     const picked: Grapheme[] = [];
     for (const candidate of random.shuffle([...pool])) {
