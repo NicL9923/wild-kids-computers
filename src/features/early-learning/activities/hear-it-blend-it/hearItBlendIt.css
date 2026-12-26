@@ -1,0 +1,50 @@
+/*
+ * Sound dots sit beside the listen button, light up in turn as each sound plays, and slide
+ * together when the word blends. Everything scales cleanly down to landscape phone heights.
+ */
+
+.hb-prompt {
+  flex-direction: column;
+  gap: var(--wk-space-container);
+}
+
+.hb-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--wk-space-section) * 1.1);
+  min-height: calc(var(--wk-target-min) * 0.6);
+  transition: gap calc(var(--wk-duration-calm) * 1.5 * var(--wk-motion-scale)) var(--wk-ease-out);
+}
+
+.hb-dots[data-blended='true'] {
+  gap: calc(var(--wk-space-unit) * 0.5);
+}
+
+.hb-dot {
+  width: clamp(20px, 4.2vh, 38px);
+  height: clamp(20px, 4.2vh, 38px);
+  border: var(--wk-border-width) solid var(--wk-color-primary-base);
+  border-radius: var(--wk-radius-round);
+  background: var(--wk-color-surface);
+  transition:
+    background var(--wk-duration-fast) var(--wk-ease-out),
+    scale calc(var(--wk-duration-fast) * var(--wk-motion-scale)) var(--wk-ease-out);
+}
+
+.hb-dot[data-lit='true'] {
+  background: var(--wk-color-accent);
+  border-color: var(--wk-color-primary);
+  scale: calc(1 + 0.32 * var(--wk-motion-scale));
+}
+
+.hb-dots[data-blended='true'] .hb-dot {
+  background: var(--wk-color-success);
+  border-color: var(--wk-color-success);
+}
+
+@container (max-height: 440px) {
+  .hb-prompt {
+    flex-direction: row;
+  }
+}
