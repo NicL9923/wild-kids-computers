@@ -80,6 +80,7 @@ export const FIELD_GUIDE_GLYPHS = [
   'book-wide',
   'book-narrow',
   'dog-food-bowl',
+  'dog-leash',
   'line-thick',
   'line-thin',
   'line-wavy',

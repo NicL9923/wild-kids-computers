@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import dogFoodBowl from '../../../assets/art/field-guide/dog-food-bowl.svg';
+import dogLeash from '../../../assets/art/field-guide/dog-leash.svg';
 import { Emoji } from '../../components/ui/Emoji.tsx';
 import { isEmojiId, type CatalogIconId, type FieldGuideGlyphId } from '../../core/curriculum/catalog/icons.ts';
 
@@ -533,6 +534,8 @@ function renderGlyph(id: FieldGuideGlyphId, className?: string): ReactNode {
       );
     case 'dog-food-bowl':
       return <img src={dogFoodBowl} alt='' aria-hidden='true' className={className} />;
+    case 'dog-leash':
+      return <img src={dogLeash} alt='' aria-hidden='true' className={className} />;
     case 'line-thick':
       return (
         <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>

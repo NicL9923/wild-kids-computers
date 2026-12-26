@@ -188,6 +188,55 @@ describe('quitting with unsaved work', () => {
     expect(await Promise.all([flow.quit(), flow.quit()])).toEqual([true, true]);
     expect(calls.filter((call) => call === 'quit')).toHaveLength(1);
   });
+
+  it('re-checks and drains editor work added while session flush is waiting', async () => {
+    const calls: string[] = [];
+    const timers = createManualScheduler({ wall: 0 });
+    const work = createQuitWorkRegistry();
+    let unsaved = false;
+    const flushStarted = Promise.withResolvers<void>();
+    const flushGate = Promise.withResolvers<void>();
+    let flushCount = 0;
+    work.hold({
+      pending: () => unsaved,
+      finish: async () => {
+        calls.push('save');
+        unsaved = false;
+        return true;
+      },
+    });
+    const flow = createQuitFlow({
+      window: {
+        acknowledgeCloseRequest: async () => undefined,
+        quit: async () => {
+          calls.push('quit');
+        },
+      },
+      canQuit: true,
+      askParent: async () => true,
+      work,
+      session: {
+        flush: async () => {
+          flushCount += 1;
+          calls.push(`flush ${flushCount}`);
+          if (flushCount === 1) {
+            flushStarted.resolve();
+            await flushGate.promise;
+          }
+        },
+        hasPendingWork: () => flushCount === 0,
+      },
+      setTimeout: (callback, ms) => timers.setTimeout(callback, ms),
+    });
+
+    const quitting = flow.quit();
+    await flushStarted.promise;
+    // Edit arrives while session.flush() waits (for example, during a slow delete).
+    unsaved = true;
+    flushGate.resolve();
+    expect(await quitting).toBe(true);
+    expect(calls).toEqual(['flush 1', 'save', 'flush 2', 'quit']);
+  });
 });
 
 describe('a close without kiosk lock', () => {
