@@ -30,6 +30,9 @@ test('a child can check a lesson and only an adult can sign off the real-world t
     await expect(page.getByText(lesson.demo.text, { exact: false })).toBeVisible();
     await click(strings.check.text);
     await click(other.label.text);
+    await expect(page.getByRole('status')).toContainText(strings.retry.text);
+    await expect(page.getByRole('status')).not.toContainText(lesson.because.text);
+    await click(other.label.text);
     await expect(page.getByRole('status')).toContainText(lesson.because.text);
     await click(answer.label.text);
     await expect(page.getByText(lesson.practice.text)).toBeVisible();

@@ -110,6 +110,11 @@ export interface RoundsActivityInput<L, S> extends DefinitionBase<L, S> {
   questionKey?(level: L): string;
   /** Brings missed questions back, by their `questionKey`. See review.ts. */
   readonly review?: boolean;
+  /**
+   * Optional rule saying whether `next` may come straight after `previous`, such as preventing a
+   * multi-ask round from opening with the item just asked.
+   */
+  canFollow?(previous: L, next: L): boolean;
 }
 
 export interface ActivityStep {

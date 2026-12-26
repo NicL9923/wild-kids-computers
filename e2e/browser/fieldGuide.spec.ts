@@ -195,7 +195,7 @@ test.describe('a coloring', () => {
       const pixel = (x: number, y: number) => [...(context2d?.getImageData(x, y, 1, 1).data ?? [])].slice(0, 3);
       return { files: records.length, inside: pixel(846, 546), outside: pixel(20, 20) };
     });
-    expect(saved).toEqual({ files: 2, inside: [213, 94, 0], outside: [255, 255, 255] });
+    expect(saved).toEqual({ files: 2, inside: [220, 38, 38], outside: [255, 255, 255] });
     expect(app).toEqual({ outside: [], errors: [] });
   });
 });

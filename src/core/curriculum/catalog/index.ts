@@ -2,6 +2,7 @@ import type { Band } from '../../bands.ts';
 import type { SpokenHandle } from '../../strings/defineStrings.ts';
 import type { TopicId } from '../topicIds.ts';
 import type { CatalogIconId } from './icons.ts';
+import type { PaintGuide } from './schema.ts';
 import { strings, topics } from './strings.ts';
 
 export interface Lesson {
@@ -16,6 +17,8 @@ export interface Lesson {
   readonly answer: number;
   readonly because: SpokenHandle;
   readonly practice: SpokenHandle;
+  readonly paint?: PaintGuide;
+  readonly activityId?: string;
 }
 
 export interface Topic {
@@ -49,5 +52,7 @@ export const modules: readonly Topic[] = topics.map(({ id, icon, lessons }) => (
     answer: lesson.answer,
     because: spoken(`${lesson.id}_because`),
     practice: spoken(`${lesson.id}_practice`),
+    ...(lesson.paint !== undefined ? { paint: lesson.paint } : {}),
+    ...(lesson.activityId !== undefined ? { activityId: lesson.activityId } : {}),
   })),
 }));

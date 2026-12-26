@@ -525,6 +525,110 @@ function renderGlyph(id: FieldGuideGlyphId, className?: string): ReactNode {
           <path d='M26 22h12M26 30h12' stroke='var(--wk-color-surface)' strokeWidth='3' strokeLinecap='round' />
         </svg>
       );
+    case 'line-thick':
+      return (
+        <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
+          <line
+            x1='8'
+            y1='32'
+            x2='56'
+            y2='32'
+            stroke='var(--wk-color-primary-base)'
+            strokeWidth='16'
+            strokeLinecap='round'
+          />
+        </svg>
+      );
+    case 'line-thin':
+      return (
+        <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
+          <line
+            x1='8'
+            y1='32'
+            x2='56'
+            y2='32'
+            stroke='var(--wk-color-primary-base)'
+            strokeWidth='3'
+            strokeLinecap='round'
+          />
+        </svg>
+      );
+    case 'line-wavy':
+      return (
+        <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
+          <path
+            d='M8 32C16 14 24 14 32 32C40 50 48 50 56 32'
+            fill='none'
+            stroke='var(--wk-color-primary-base)'
+            strokeWidth='6'
+            strokeLinecap='round'
+          />
+        </svg>
+      );
+    case 'tree-near':
+      return (
+        <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
+          <line
+            x1='4'
+            y1='52'
+            x2='60'
+            y2='52'
+            stroke='var(--wk-color-border)'
+            strokeWidth='2.5'
+            strokeLinecap='round'
+          />
+          <rect
+            x='25'
+            y='34'
+            width='14'
+            height='22'
+            rx='2'
+            fill='var(--wk-profile-marigold)'
+            stroke='var(--wk-color-text)'
+            strokeWidth='2.5'
+          />
+          <circle
+            cx='32'
+            cy='24'
+            r='19'
+            fill='var(--wk-color-meadow-grass)'
+            stroke='var(--wk-color-text)'
+            strokeWidth='2.5'
+          />
+        </svg>
+      );
+    case 'tree-far':
+      return (
+        <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
+          <line
+            x1='4'
+            y1='42'
+            x2='60'
+            y2='42'
+            stroke='var(--wk-color-border)'
+            strokeWidth='2.5'
+            strokeLinecap='round'
+          />
+          <rect
+            x='29.5'
+            y='33'
+            width='5'
+            height='9'
+            rx='1'
+            fill='var(--wk-profile-marigold)'
+            stroke='var(--wk-color-text)'
+            strokeWidth='2'
+          />
+          <circle
+            cx='32'
+            cy='28'
+            r='8'
+            fill='var(--wk-color-meadow-grass)'
+            stroke='var(--wk-color-text)'
+            strokeWidth='2'
+          />
+        </svg>
+      );
     case 'arrow-up':
       return <ArrowUp className={className} aria-hidden='true' />;
     case 'arrow-down':

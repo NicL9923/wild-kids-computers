@@ -13,6 +13,9 @@ The robot painter area: the block program model, the interpreter, the drawing co
 | `engine/drawing.ts`            | `canonicalDrawing`, `compareDrawings`, `sameDrawing`, `toPaintPicture`                       |
 | `engine/toolbox.ts`            | Toolbox items, `offers`, `checkFit`                                                          |
 | `engine/puzzle.ts`             | `definePuzzle`, tiers and bands, `stepPuzzle`, `runPuzzle`, `checkRun` and its hints         |
+| `engine/events.ts`             | Event puzzle model (`robot-events`): two picture triggers running short block lists          |
+| `engine/choices.ts`            | Multi-board choice puzzle model (`robot-choices`): one program with `if` across boards       |
+| `engine/randomPuzzle.ts`       | Seeded arrow and repeat puzzle generator (`robot-new-pictures`)                              |
 | `engine/freeMode.ts`           | `FREE_MODES`: the canvas, start, and toolbox for each band                                   |
 | `engine/colors.ts`             | Paint values for the six pen colors                                                          |
 | `puzzles/<tier>/<id>.ts`       | One puzzle per file, default export from `definePuzzle`                                      |

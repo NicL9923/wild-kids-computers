@@ -42,6 +42,9 @@ const allow = z
     'Allow map must name at least one field',
   );
 
+export const PAINT_GUIDES = ['blank', 'storyboard', 'columns', 'grid'] as const;
+export type PaintGuide = (typeof PAINT_GUIDES)[number];
+
 const lesson = z
   .strictObject({
     id,
@@ -55,6 +58,10 @@ const lesson = z
     /** One short line that explains the answer. */
     because: text,
     practice: text,
+    /** When present, offers opening the paint studio alongside paper on the task screen. */
+    paint: z.enum(PAINT_GUIDES).optional(),
+    /** Optional matching activity ID for "Try it in the app" after the task. */
+    activityId: id.optional(),
     allow: allow.optional(),
   })
   .refine((item) => item.id.endsWith(`-${item.band}`), {

@@ -32,6 +32,9 @@ export const FREE_MODES: Readonly<Record<Band, FreeMode>> = {
     world: { canvas: { width: 24, height: 15 }, start: { x: 12, y: 7, heading: 0, penDown: true, color: 'blue' } },
     toolbox: [
       { kind: 'forward', distances: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
+      { kind: 'forward-size' },
+      { kind: 'set-size', values: [1, 2, 3, 4, 5, 6] },
+      { kind: 'change-size', deltas: [1, 2, 3, -1] },
       ...turns(TURN_ANGLES),
       { kind: 'repeat' },
       ...pen(),

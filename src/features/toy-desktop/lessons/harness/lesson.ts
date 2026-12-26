@@ -51,6 +51,11 @@ export interface LessonStep {
   readonly possible?: (state: DesktopState, clipboard: TextClipboard) => boolean;
   /** The control to point at after a couple of wrong tries. Counted as a hint. */
   readonly hint?: (state: DesktopState) => HighlightTarget | null;
+  /**
+   * Spoken and shown when a hint fires, after two wrong tries or 20 still seconds. Lets top levels
+   * give only the goal at first and bring the step line back as the hint.
+   */
+  readonly hintInstruction?: SpokenHandle | readonly SpokenHandle[];
   /** What a wrong try says. Defaults to "Try another one.", which suits a choice among things. */
   readonly nudge?: SpokenHandle | ((action: DesktopAction) => SpokenHandle);
 }

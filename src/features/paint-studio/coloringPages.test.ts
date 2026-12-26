@@ -11,8 +11,8 @@ import { ASSETS, entries, pages } from './testing/coloringPageTests.ts';
 const camel = (id: string): string => id.replace(/-([a-z0-9])/g, (_, letter: string) => letter.toUpperCase());
 
 describe('coloring page entries', () => {
-  it('has thirty pages with unique ids and orders', () => {
-    expect(pages).toHaveLength(30);
+  it('has thirty-nine pages with unique ids and orders', () => {
+    expect(pages).toHaveLength(39);
     expect(new Set(pages.map((page) => page.id)).size).toBe(pages.length);
     expect(new Set(pages.map((page) => page.order)).size).toBe(pages.length);
   });

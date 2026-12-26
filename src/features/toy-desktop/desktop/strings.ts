@@ -14,6 +14,10 @@ export const strings = defineStrings('toy-desktop', {
   apps: { text: 'Apps' },
   sound: { text: 'Sound' },
   volume: { text: 'Volume' },
+  batteryLow: { text: 'Battery low' },
+  batteryFull: { text: 'Plugged in' },
+  plugIn: { text: 'Plug in' },
+  notAnswering: { text: 'Not answering' },
 
   // Apps.
   notepad: { text: 'Notepad' },

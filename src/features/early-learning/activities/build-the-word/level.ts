@@ -2,7 +2,7 @@ import type { Band } from '../../../../core/bands.ts';
 import { createRandom } from '../../../../core/activityKit/random.ts';
 import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts';
 import { ALPHABET, lettersOf, lookAlike, sameSound, similarSound, type Letter } from '../../reading/alphabet.ts';
-import { LONGER_WORDS, SHORT_WORDS, type BuildWord } from './words.ts';
+import { CLEAN_FOUR_LETTER_WORDS, LONGER_WORDS, SHORT_WORDS, type BuildWord } from './words.ts';
 
 /**
  * Build the word: a picture, empty boxes, one per letter, and letter tiles to put in them. The
@@ -11,8 +11,8 @@ import { LONGER_WORDS, SHORT_WORDS, type BuildWord } from './words.ts';
  */
 
 interface Tier {
-  /** The shortest and longest word. */
-  readonly length: readonly [number, number];
+  /** The words this level may ask. */
+  readonly words: readonly BuildWord[];
   /** Each box shows its letter faintly. */
   readonly guide: boolean;
   /** Tiles that belong in no box. */
@@ -21,21 +21,26 @@ interface Tier {
   readonly similar: boolean;
 }
 
+const FOUR_LETTER_WORDS: readonly BuildWord[] = LONGER_WORDS.filter((word) => emojiNames[word].text.length === 4);
+const FOUR_OR_FIVE_WORDS: readonly BuildWord[] = LONGER_WORDS.filter((word) => {
+  const length = emojiNames[word].text.length;
+  return length >= 4 && length <= 5;
+});
+const YOUNG_FOUR_WORDS: readonly BuildWord[] = [...SHORT_WORDS, ...CLEAN_FOUR_LETTER_WORDS];
+
 /** One entry per difficulty, 1 first. */
 const TIERS: readonly Tier[] = [
-  { length: [3, 3], guide: true, spare: 0, similar: false },
-  { length: [3, 3], guide: true, spare: 1, similar: false },
-  { length: [3, 3], guide: false, spare: 0, similar: false },
-  { length: [3, 3], guide: false, spare: 1, similar: false },
-  { length: [4, 4], guide: false, spare: 1, similar: false },
-  { length: [4, 4], guide: false, spare: 2, similar: true },
-  { length: [4, 5], guide: false, spare: 2, similar: true },
-  { length: [4, 6], guide: false, spare: 3, similar: true },
+  { words: SHORT_WORDS, guide: true, spare: 0, similar: false },
+  { words: SHORT_WORDS, guide: true, spare: 1, similar: false },
+  { words: SHORT_WORDS, guide: false, spare: 0, similar: false },
+  { words: YOUNG_FOUR_WORDS, guide: false, spare: 1, similar: false },
+  { words: FOUR_LETTER_WORDS, guide: false, spare: 1, similar: false },
+  { words: FOUR_LETTER_WORDS, guide: false, spare: 2, similar: true },
+  { words: FOUR_OR_FIVE_WORDS, guide: false, spare: 2, similar: true },
+  { words: LONGER_WORDS, guide: false, spare: 3, similar: true },
 ];
 
 export const MAX_DIFFICULTY = TIERS.length;
-
-const WORDS: readonly BuildWord[] = [...SHORT_WORDS, ...LONGER_WORDS];
 
 type TileId = `tile-${number}`;
 
@@ -84,13 +89,7 @@ export function spareLetters(letters: readonly Letter[], similar: boolean): { ne
 export function generateLevel(seed: number, difficulty: number, _band: Band): BuildTheWordLevel {
   const tier = tierFor(difficulty);
   const random = createRandom(seed);
-  const [shortest, longest] = tier.length;
-  const word = random.pick(
-    WORDS.filter((each) => {
-      const length = emojiNames[each].text.length;
-      return length >= shortest && length <= longest;
-    }),
-  );
+  const word = random.pick(tier.words);
   const letters = lettersOfWord(word);
   const { near, far } = spareLetters(letters, tier.similar);
   const nearCount = Math.min(near.length, tier.spare === 0 ? 0 : tier.spare - 1);

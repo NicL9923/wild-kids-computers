@@ -41,6 +41,8 @@ export interface FilesFoldersLevel extends LessonLevel {
   readonly startFolderId: string | null;
   /** From difficulty 4, ask the child to drag the file instead of using its dots. */
   readonly dragPrompt: boolean;
+  /** On the top two levels, give only the goal at first and keep step lines as hints. */
+  readonly goalOnly: boolean;
 }
 
 /** Room the explorer leaves at the right edge for the desktop icon. */
@@ -112,6 +114,7 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Fi
     folderId: pathId(desktop, target.folder),
     startFolderId: away === null ? null : pathId(desktop, away.folder),
     dragPrompt: difficultyNumber >= 4,
+    goalOnly: difficultyNumber >= 7,
     parts: parts(),
     desktop,
   };

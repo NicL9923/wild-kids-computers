@@ -1,12 +1,16 @@
 import { Check, RotateCcw, Shuffle } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import { useCarry, type Point } from '../../../activityShell/carry/useCarry.ts';
 import { createRandom } from '../../../core/activityKit/random.ts';
 import type { Band } from '../../../core/bands.ts';
 import { t, type SpokenHandle } from '../../../core/strings/defineStrings.ts';
+import { useGuideCarryKit, type GuideCarryKit } from '../useGuideCarryKit.ts';
 import { useSpeakControl } from '../useSpeakControl.ts';
 import type { LabProps } from './Lab.tsx';
 import { LabFrame } from './LabFrame.tsx';
 import { strings } from './strings.ts';
+
+export type ClockHand = 'hour' | 'minute';
 
 export interface ClockGoal {
   readonly start: number;
@@ -51,6 +55,8 @@ const GOAL_TEMPLATES: Readonly<Record<Band, readonly GoalTemplate[]>> = {
   ],
 };
 
+const STEP_KEYS: Readonly<Record<string, number>> = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 };
+
 /** Build a seeded order of clock challenges for a band, with valid starting times. */
 export function buildClockGoals(band: Band, seed: number): readonly ClockGoal[] {
   const random = createRandom(seed);
@@ -59,6 +65,44 @@ export function buildClockGoals(band: Band, seed: number): readonly ClockGoal[] 
     const start = random.pick(template.starts);
     return { start, target: template.target, prompt: template.prompt };
   });
+}
+
+/**
+ * Compute the next clock time (in quarter-hours, 0..47) when turning a hand to `angle` degrees
+ * clockwise from 12. Geared so turning the long hand across 12 advances or retreats the hour.
+ */
+export function turnClockHand(
+  current: number,
+  hand: ClockHand,
+  angle: number,
+  prevAngle: number | null,
+  stepQuarters: 1 | 2 | 4,
+): number {
+  const normAngle = ((angle % 360) + 360) % 360;
+  if (stepQuarters === 4 || hand === 'hour') {
+    const minuteQuarters = stepQuarters === 4 ? 0 : current % 4;
+    const hourOffset = minuteQuarters * 7.5;
+    const hour = ((Math.round((normAngle - hourOffset) / 30) % 12) + 12) % 12;
+    return hour * 4 + minuteQuarters;
+  }
+  const prevMinQ = current % 4;
+  const stepDeg = stepQuarters * 90;
+  const nextMinQ = (((Math.round(normAngle / stepDeg) * stepQuarters) % 4) + 4) % 4;
+  if (prevAngle === null) {
+    return Math.floor(current / 4) * 4 + nextMinQ;
+  }
+  if (nextMinQ === prevMinQ) return current;
+  let delta = nextMinQ - prevMinQ;
+  if (stepQuarters === 1) {
+    if (delta > 2) delta -= 4;
+    else if (delta < -2) delta += 4;
+  } else {
+    // Half-hour steps: shortest signed angular turn picks clockwise (+2) vs counter-clockwise (-2).
+    const normPrev = ((prevAngle % 360) + 360) % 360;
+    const signedDiff = ((normAngle - normPrev + 540) % 360) - 180;
+    delta = signedDiff >= 0 ? 2 : -2;
+  }
+  return (((current + delta) % 48) + 48) % 48;
 }
 
 const adjustments = [
@@ -72,67 +116,232 @@ function clockTime(quarters: number) {
   return `${Math.floor(quarters / 4) || 12}:${String((quarters % 4) * 15).padStart(2, '0')}`;
 }
 
-function Face({ quarters }: { quarters: number }) {
+function pointAngle(point: Point, rect: DOMRect): number {
+  if (rect.width === 0 || rect.height === 0) return 0;
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const rad = Math.atan2(point.y - cy, point.x - cx);
+  return ((rad * 180) / Math.PI + 90 + 360) % 360;
+}
+
+function knobPosition(angleDeg: number, radius: number): { left: string; top: string } {
+  const rad = (angleDeg * Math.PI) / 180;
+  const x = 50 + (radius / 240) * 100 * Math.sin(rad);
+  const y = 50 - (radius / 240) * 100 * Math.cos(rad);
+  return { left: `${String(x)}%`, top: `${String(y)}%` };
+}
+
+function HandControl({
+  hand,
+  angle,
+  radius,
+  label,
+  stepQuarters,
+  quarters,
+  timeRef,
+  dialRef,
+  carryKit,
+  muted,
+  onSetTime,
+}: {
+  hand: ClockHand;
+  angle: number;
+  radius: number;
+  label: SpokenHandle;
+  stepQuarters: 1 | 2 | 4;
+  quarters: number;
+  timeRef: RefObject<number>;
+  dialRef: RefObject<HTMLDivElement | null>;
+  carryKit: GuideCarryKit;
+  muted: boolean;
+  onSetTime: (next: number) => void;
+}) {
+  const sayControl = useSpeakControl(carryKit.speakLabel, muted);
+  const prevAngleRef = useRef<number | null>(null);
+  const minuteOffset = quarters % 4;
+  const min = hand === 'hour' ? (stepQuarters === 4 ? 0 : minuteOffset) : 0;
+  const max = hand === 'hour' ? (stepQuarters === 4 ? 44 : 44 + minuteOffset) : 48 - stepQuarters;
+  const step = hand === 'hour' ? 4 : stepQuarters;
+
+  const carry = useCarry<ClockHand>(carryKit, {
+    kind: 'axis',
+    axis: 'x',
+    track: dialRef,
+    min,
+    max,
+    step,
+    value: () => timeRef.current,
+    valueAt: (point, rect) => {
+      const nextAngle = pointAngle(point, rect);
+      const next = turnClockHand(timeRef.current, hand, nextAngle, prevAngleRef.current, stepQuarters);
+      prevAngleRef.current = nextAngle;
+      return next;
+    },
+    onChange: (_id, next) => {
+      timeRef.current = next;
+      onSetTime(next);
+    },
+    onDrop: () => {
+      prevAngleRef.current = null;
+    },
+  });
+
+  useEffect(() => {
+    if (carry.carried === null) prevAngleRef.current = null;
+  }, [carry.carried]);
+
+  const item = carry.item(hand);
+  const speech = sayControl(label);
+  const pos = knobPosition(angle, radius);
+  const carried = carry.carried === hand;
+
   return (
-    <svg
-      className='wk-lab-clock'
-      viewBox='-120 -120 240 240'
-      role='img'
-      aria-label={[t(strings.clock), clockTime(quarters)].join(' ')}
+    <button
+      type='button'
+      className='wk-lab-hand-btn'
+      data-hand={hand}
+      aria-label={[t(label), clockTime(quarters)].join(' ')}
+      {...item}
+      {...speech}
+      style={{ ...item.style, left: pos.left, top: pos.top }}
+      onBlur={(event) => {
+        item.onBlur();
+        speech.onBlur(event);
+      }}
+      onKeyDown={(event: KeyboardEvent<HTMLButtonElement>) => {
+        item.onKeyDown(event);
+        const delta = STEP_KEYS[event.key];
+        if (event.defaultPrevented || carried || delta === undefined) return;
+        event.preventDefault();
+        const next = (((timeRef.current + delta * step) % 48) + 48) % 48;
+        timeRef.current = next;
+        onSetTime(next);
+      }}
     >
-      <circle r='116' fill='var(--wk-color-surface)' stroke='var(--wk-color-primary-base)' strokeWidth='7' />
-      <circle
-        r='105'
-        fill='none'
-        stroke='var(--wk-color-accent)'
-        strokeWidth='13'
-        pathLength='4'
-        strokeDasharray={`${quarters % 4} 4`}
-        transform='rotate(-90)'
-      />
-      {Array.from({ length: 60 }, (_, i) => (
-        <path
-          key={i}
-          transform={`rotate(${i * 6})`}
-          d={i % 5 === 0 ? 'M0 -108v9' : 'M0 -108v4'}
-          stroke='var(--wk-color-text)'
-          strokeWidth={i % 5 === 0 ? 3 : 1}
+      <span className='wk-lab-hand-knob' data-hand={hand} aria-hidden='true' />
+    </button>
+  );
+}
+
+function Face({
+  quarters,
+  band,
+  carryKit,
+  muted,
+  onSetTime,
+}: {
+  quarters: number;
+  band: Band;
+  carryKit: GuideCarryKit;
+  muted: boolean;
+  onSetTime: (next: number) => void;
+}) {
+  const dialRef = useRef<HTMLDivElement | null>(null);
+  const timeRef = useRef(quarters);
+  useLayoutEffect(() => {
+    timeRef.current = quarters;
+  }, [quarters]);
+
+  const stepQuarters: 1 | 2 | 4 = band === 'band-3-5' ? 4 : band === 'band-6-8' ? 2 : 1;
+  const canTurnMinute = stepQuarters < 4;
+  const hourAngle = quarters * 7.5;
+  const minuteAngle = quarters * 90;
+
+  return (
+    <div ref={dialRef} className='wk-lab-clock-wrap'>
+      <svg
+        className='wk-lab-clock'
+        viewBox='-120 -120 240 240'
+        role='img'
+        aria-label={[t(strings.clock), clockTime(quarters)].join(' ')}
+      >
+        <circle r='116' fill='var(--wk-color-surface)' stroke='var(--wk-color-primary-base)' strokeWidth='7' />
+        <circle
+          r='105'
+          fill='none'
+          stroke='var(--wk-color-accent)'
+          strokeWidth='13'
+          pathLength='4'
+          strokeDasharray={`${quarters % 4} 4`}
+          transform='rotate(-90)'
         />
-      ))}
-      {Array.from({ length: 12 }, (_, i) => (
-        <text
-          key={i}
-          x={82 * Math.sin((i * Math.PI) / 6)}
-          y={82 * -Math.cos((i * Math.PI) / 6) + 6}
-          fontSize='18'
-          textAnchor='middle'
-          fill='var(--wk-color-text)'
-        >
-          {i || 12}
-        </text>
-      ))}
-      <path
-        transform={`rotate(${quarters * 7.5})`}
-        d='M0 0V-52'
-        strokeWidth='10'
-        stroke='var(--wk-color-primary-base)'
-        strokeLinecap='round'
+        {Array.from({ length: 60 }, (_, i) => (
+          <path
+            key={i}
+            transform={`rotate(${i * 6})`}
+            d={i % 5 === 0 ? 'M0 -108v9' : 'M0 -108v4'}
+            stroke='var(--wk-color-text)'
+            strokeWidth={i % 5 === 0 ? 3 : 1}
+          />
+        ))}
+        {Array.from({ length: 12 }, (_, i) => (
+          <text
+            key={i}
+            x={82 * Math.sin((i * Math.PI) / 6)}
+            y={82 * -Math.cos((i * Math.PI) / 6) + 6}
+            fontSize='18'
+            textAnchor='middle'
+            fill='var(--wk-color-text)'
+          >
+            {i || 12}
+          </text>
+        ))}
+        <path
+          transform={`rotate(${hourAngle})`}
+          d='M0 0V-52'
+          strokeWidth='10'
+          stroke='var(--wk-color-primary-base)'
+          strokeLinecap='round'
+        />
+        <path
+          transform={`rotate(${minuteAngle})`}
+          d='M0 8V-68'
+          strokeWidth='5'
+          stroke='var(--wk-color-danger)'
+          strokeLinecap='round'
+        />
+        <circle r='7' fill='var(--wk-color-text)' />
+        <circle r='3' fill='var(--wk-color-surface)' />
+      </svg>
+      <HandControl
+        hand='hour'
+        angle={hourAngle}
+        radius={52}
+        label={strings.shortHand}
+        stepQuarters={stepQuarters}
+        quarters={quarters}
+        timeRef={timeRef}
+        dialRef={dialRef}
+        carryKit={carryKit}
+        muted={muted}
+        onSetTime={onSetTime}
       />
-      <path
-        transform={`rotate(${quarters * 90})`}
-        d='M0 8V-68'
-        strokeWidth='5'
-        stroke='var(--wk-color-danger)'
-        strokeLinecap='round'
-      />
-      <circle r='7' fill='var(--wk-color-text)' />
-      <circle r='3' fill='var(--wk-color-surface)' />
-    </svg>
+      {canTurnMinute && (
+        <HandControl
+          hand='minute'
+          angle={minuteAngle}
+          radius={58}
+          label={strings.longHand}
+          stepQuarters={stepQuarters}
+          quarters={quarters}
+          timeRef={timeRef}
+          dialRef={dialRef}
+          carryKit={carryKit}
+          muted={muted}
+          onSetTime={onSetTime}
+        />
+      )}
+    </div>
   );
 }
 
 export function Time(props: LabProps) {
   const sayControl = useSpeakControl(props.speakLabel, props.muted);
+  const carryKit = useGuideCarryKit({
+    speak: props.speak,
+    speakLabel: props.speakLabel,
+    play: props.play,
+  });
   const [round, setRound] = useState(() => {
     const goals = buildClockGoals(props.band, props.seed);
     return { seed: props.seed, goals, index: 0 };
@@ -166,10 +375,10 @@ export function Time(props: LabProps) {
   }
 
   return (
-    <LabFrame {...props} finished={matched} prompt={matched ? strings.clockMatch : prompt}>
+    <LabFrame {...props} finished={matched} running={carryKit.held} prompt={matched ? strings.clockMatch : prompt}>
       <div className='wk-lab-pair'>
         <div className='wk-lab-stack'>
-          <Face quarters={time} />
+          <Face quarters={time} band={props.band} carryKit={carryKit} muted={props.muted} onSetTime={setTime} />
           <output className='wk-lab-readout'>
             {clockTime(time)}
             {matched && <Check aria-hidden />}

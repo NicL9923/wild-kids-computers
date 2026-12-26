@@ -142,4 +142,22 @@ describe('lesson steps', () => {
       'true',
     );
   });
+
+  it('speaks hintInstruction after two wrong tries', () => {
+    const { kit, calls } = fakeKit();
+    const hintSteps: LessonStep[] = [
+      {
+        instruction: strings.openCalculator,
+        hintInstruction: strings.openMusicBox,
+        done: (state) => isAppOpen(state, 'calculator'),
+        wrong: (_transition, action) => action.type === 'open-app' && action.app === 'music-box',
+        hint: () => ({ kind: 'icon', index: 1 }),
+      },
+    ];
+    const view = render(<LessonDesktop level={level} band='band-9-12' kit={kit} steps={hintSteps} />);
+    click(view.container, 'music-box');
+    click(view.container, 'music-box');
+    expect(calls).toContainEqual({ call: 'hint', say: null });
+    expect(calls).toContainEqual({ call: 'instruction', say: strings.openMusicBox.id });
+  });
 });

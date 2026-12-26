@@ -165,15 +165,22 @@ describe('undo and redo steps', () => {
     expect(steps[0]?.hint?.(level.desktop)).toEqual({ kind: 'menu', menu: 'edit' });
   });
 
-  it('asks to click the music box when it comes second, and teaches Ctrl+Y on Windows', () => {
+  it('gives only the goal at difficulty 6 and keeps step lines as hints, with Ctrl+Y on Windows', () => {
     const level = generateLevel(21, 6, 'band-9-12');
+    expect(level.goalOnly).toBe(true);
     expect(undoRedoSteps(level, 'windows').map((step) => step.instruction)).toEqual([
+      strings.goalBoth,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(undoRedoSteps(level, 'windows').map((step) => step.hintInstruction)).toEqual([
       strings.undoWordCtrl,
       strings.redoWin,
       strings.undoDotNextCtrl,
       strings.redoWin,
     ]);
-    expect(undoRedoSteps(level, 'windows', true).map((step) => step.instruction)).toEqual([
+    expect(undoRedoSteps(level, 'windows', true).map((step) => step.hintInstruction)).toEqual([
       strings.undoWordCtrlTouch,
       strings.redoWinTouch,
       strings.undoDotNextCtrlTouch,
@@ -220,6 +227,7 @@ describe('undo and redo layout', () => {
       resize: false,
       openMaximized: false,
       systemSound: false,
+      power: false,
       toyKeys: false,
       viewerAllPictures: false,
       openDefaultPicture: false,

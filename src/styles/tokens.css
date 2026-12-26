@@ -62,6 +62,9 @@
   --wk-profile-night: #3b4252;
   --wk-profile-night-mark: #ffffff;
 
+  /* The red of the paint palettes. The profile colors have no red, only an orange-red poppy. */
+  --wk-paint-red: #dc2626;
+
   /* ---- type ---- */
   --wk-font-family: 'Andika', system-ui, sans-serif;
   --wk-font-weight-regular: 400;

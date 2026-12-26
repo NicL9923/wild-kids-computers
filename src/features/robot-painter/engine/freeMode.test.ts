@@ -15,10 +15,18 @@ function blocksOf(item: ToolboxItem): (Block | Definition)[] {
   switch (item.kind) {
     case 'forward':
       return item.distances.map((distance) => ({ id, kind: 'forward', distance }));
+    case 'forward-size':
+      return [{ id, kind: 'forward-size' }];
+    case 'set-size':
+      return item.values.map((value) => ({ id, kind: 'set-size', value }));
+    case 'change-size':
+      return item.deltas.map((delta) => ({ id, kind: 'change-size', delta }));
     case 'turn':
       return item.angles.map((angle) => ({ id, kind: 'turn', direction: item.direction, angle }));
     case 'repeat':
       return [{ id, kind: 'repeat', count: 2, body: [] }];
+    case 'if':
+      return [{ id, kind: 'if', condition: item.condition, body: [] }];
     case 'define':
       return [
         { id, kind: 'define', name: 'box', body: [] },

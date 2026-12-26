@@ -7,6 +7,8 @@ export const strings = defineStrings('copy-and-paste', {
     silent: 'parent',
   },
   instruction: { text: 'Copy the number from one app and paste it into the other.' },
+  goalToNote: { text: 'Copy the answer from the calculator and paste it in the note.' },
+  goalToCalculator: { text: 'Copy the number from the note and paste it in the calculator.' },
   // From the Edit menu.
   calculatorCopy: { text: 'Copy the answer. Click the calculator, then Edit, then Copy.' },
   notePaste: { text: 'Now paste it in the note. Click the note, then Edit, then Paste.' },

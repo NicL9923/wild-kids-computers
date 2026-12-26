@@ -58,15 +58,19 @@ export const emptyRobotWork = (): RobotWork => ({ programs: {}, walks: {} });
 /** Free play keeps a program for each band, since each band has its own blocks and paper. */
 export const freeKey = (band: Band): string => `free:${band}`;
 
-/** The saved program of `key` when it still fits the blocks on offer, or null. */
+/**
+ * The saved program of `key` when every block is still on offer, or null. A program that is over
+ * a lowered block limit is kept so the child can still load, run, edit, or shorten it; the editor
+ * refuses only adding more blocks.
+ */
 export function savedProgram(
   work: RobotWork,
   key: string,
   toolbox: readonly ToolboxItem[],
-  blockLimit: number,
+  _blockLimit: number,
 ): Program | null {
   const saved = work.programs[key];
-  return saved !== undefined && checkFit(saved, toolbox, blockLimit).length === 0 ? saved : null;
+  return saved !== undefined && checkFit(saved, toolbox, Number.POSITIVE_INFINITY).length === 0 ? saved : null;
 }
 
 export interface Walk {

@@ -42,6 +42,8 @@ export interface DesktopParts {
   readonly openMaximized?: boolean;
   /** The toy computer's sound button and volume slider in the menu bar. */
   readonly systemSound?: boolean;
+  /** The toy computer's battery and charger button in the menu bar. */
+  readonly power?: boolean;
   /**
    * Keys on the screen for editing shortcuts, shown to a finger and when a hint points at a
    * shortcut. For lessons that teach shortcuts, which a tablet has no keys for.
@@ -75,6 +77,7 @@ export const ALL_PARTS: Required<DesktopParts> = {
   resize: true,
   openMaximized: false,
   systemSound: true,
+  power: false,
   toyKeys: false,
   viewerAllPictures: false,
   openDefaultPicture: false,

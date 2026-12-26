@@ -13,6 +13,7 @@ import { isCommandEnabled } from '../../src/features/toy-desktop/model/menus.ts'
 import { expectAccessible } from '../support/accessibility.ts';
 import { forEachBand, openActivity, REVIEW_SIZES, spokenIds } from '../support/activity.ts';
 import { expectFocused, tabTo } from '../support/keyboard.ts';
+import { expectNudges } from '../support/audioLog.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
 import { rangeOf } from '../support/reading.ts';
 import { clickCenter, saveReviewScreenshot, smallestTargets } from '../support/toyDesktop.ts';
@@ -99,7 +100,7 @@ forEachBand(activity.bands, (band) => {
     for (let attempt = 0; attempt < 2; attempt += 1) {
       await clickCenter(page, menuButton(page, wrong.menu));
       await clickCenter(page, command(page, wrong.command));
-      await expect(page.locator('.wk-feedback-mark[data-kind="wrong"]')).toHaveCount(attempt + 1);
+      await expectNudges(page, attempt + 1);
     }
     await expect.poll(() => spokenIds(page)).toContain(strings.otherCommand.id);
     await expect(menuButton(page, task.menu)).toHaveAttribute('data-highlight', 'true');

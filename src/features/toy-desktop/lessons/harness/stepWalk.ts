@@ -32,7 +32,13 @@ export type StepResult =
    */
   | { readonly kind: 'done'; readonly progress: StepProgress; readonly putBack: boolean }
   /** A wrong try. `hint` is the control to point at when this try is the one that earns a hint. */
-  | { readonly kind: 'wrong'; readonly progress: StepProgress; readonly hint: HighlightTarget | null }
+  | {
+      readonly kind: 'wrong';
+      readonly progress: StepProgress;
+      readonly hint: HighlightTarget | null;
+      /** True on the try that first triggers the step's hint (a ring or hint wording). */
+      readonly earnedHint: boolean;
+    }
   /** The child took away what the step needs. The desktop goes back to `progress.start`. */
   | { readonly kind: 'restore'; readonly progress: StepProgress }
   /** Nothing that counts. */
@@ -76,6 +82,13 @@ export function stepAfter(
   if (current.possible?.(state, clipboard) === false) return { kind: 'restore', progress };
   if (current.wrong?.(transition, action) !== true) return { kind: 'none', progress };
   const tries = progress.tries + 1;
-  const target = tries >= HINT_AFTER_TRIES && !progress.hinted ? (current.hint?.(state) ?? null) : null;
-  return { kind: 'wrong', progress: { ...progress, tries, hinted: progress.hinted || target !== null }, hint: target };
+  const earns = tries >= HINT_AFTER_TRIES && !progress.hinted;
+  const target = earns ? (current.hint?.(state) ?? null) : null;
+  const earnedHint = earns && (target !== null || current.hintInstruction !== undefined);
+  return {
+    kind: 'wrong',
+    progress: { ...progress, tries, hinted: progress.hinted || earnedHint },
+    hint: target,
+    earnedHint,
+  };
 }

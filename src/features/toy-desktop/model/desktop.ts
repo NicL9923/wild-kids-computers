@@ -171,7 +171,8 @@ export type DesktopAction =
   | { type: 'calculator'; windowId: string; key: CalculatorKey }
   | { type: 'settings'; windowId: string; action: SettingsAction }
   | { type: 'set-volume'; volume: number }
-  | { type: 'set-muted'; muted: boolean };
+  | { type: 'set-muted'; muted: boolean }
+  | { type: 'plug-in-charger' };
 
 /** The name a new folder gets before the child types one. A file system name, not interface text. */
 export const NEW_FOLDER_NAME = 'New folder';
@@ -1246,6 +1247,10 @@ function handle(state: DesktopState, action: DesktopAction, env: DesktopEnv): St
       return setVolume(state, action.volume);
     case 'set-muted':
       return setMuted(state, action.muted);
+    case 'plug-in-charger':
+      return state.system.batteryLow
+        ? done({ ...state, system: { ...state.system, batteryLow: false } }, { type: 'battery-charged' })
+        : done(state);
     default:
       return windowAction(state, action, env);
   }
@@ -1274,6 +1279,7 @@ function windowAction(state: DesktopState, action: WindowAction, env: DesktopEnv
     case 'activate-window':
       return activate(state, window);
     case 'command': {
+      if (window.frozen && action.command !== 'close') return 'app-frozen';
       const ran = runCommand(state, window, action.command, env);
       if (typeof ran === 'string') return ran;
       const run: DesktopEvent = {

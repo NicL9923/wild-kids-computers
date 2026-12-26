@@ -71,7 +71,7 @@ forEachBand(activity.bands, (band) => {
     }
     await expect(street(page)).toHaveAttribute('data-open', String(level.doors.length));
     // The doors swing open on real time, not kit time; let them finish before the picture.
-    await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
+    await page.evaluate(() => Promise.allSettled(document.getAnimations().map((animation) => animation.finished)));
     await saveBandScreenshot(page, band, `${activity.id}-open`);
 
     await kitTime(page).advance(OPENED_PAUSE_MS);
