@@ -1,6 +1,6 @@
 import type { SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { strings as letterSounds } from '../../../core/strings/shared/letterSounds.ts';
-import { isLetter, sameSound, type Letter } from './alphabet.ts';
+import { isLetter, letterName, sameSound, type Letter } from './alphabet.ts';
 
 /**
  * Shared phonics chunks for reading activities: consonant digraphs, vowel teams, and silent-e
@@ -114,6 +114,21 @@ export function graphemeCuesOfWord(word: string): readonly (SpokenHandle | null)
     if (index === consonantIndex && part === 's' && FINAL_E_VOICED_S.has(word)) return letterSounds.z;
     return graphemeSound(part);
   });
+}
+
+/**
+ * The spoken cue for a grapheme tile in the context of a word. Silent final e plays its letter
+ * name; a tile not in the word falls back to its default sound.
+ */
+export function graphemeCueForWord(tile: Grapheme, word: string, graphemes: readonly Grapheme[]): SpokenHandle {
+  const cues = graphemeCuesOfWord(word);
+  const index = graphemes.indexOf(tile);
+  if (index !== -1) {
+    const cue = cues[index];
+    if (cue === null) return letterName('e');
+    if (cue !== undefined) return cue;
+  }
+  return graphemeSound(tile);
 }
 
 /**

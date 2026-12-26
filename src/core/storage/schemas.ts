@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { MAX_MISSED } from '../activityKit/review.ts';
-import { BANDS } from '../bands.ts';
+import { BANDS, type Band } from '../bands.ts';
 import { isSafeId } from '../platform/names.ts';
 import { defineDocument, type DocumentSpec, type JsonObject, type Migration } from './document.ts';
 
@@ -280,23 +280,112 @@ export const activityProgressSchema = z.object({
     .transform((keys) => keys.slice(-MAX_MISSED))
     .optional()
     .catch(undefined),
+  /** True once the child has finished at least one round with no mistakes and no hints. */
+  hadCleanRound: z.boolean().optional(),
 });
 
 export type ActivityProgress = z.infer<typeof activityProgressSchema>;
 
+const OLD_SENTENCE_BUILDER_9_12_MIN = 5;
+const OLD_SENTENCE_BUILDER_9_12_MAX = 9;
+const NEW_SENTENCE_BUILDER_9_12_MAX = 4;
+
+/** Maps 0.4.0 band-9-12 Sentence builder levels (5..9) onto the 0.5.0 bank (1..4). */
+export function mapOldSentenceBuilderLevel(level: number): number {
+  const clamped = Math.min(OLD_SENTENCE_BUILDER_9_12_MAX, Math.max(OLD_SENTENCE_BUILDER_9_12_MIN, level));
+  return (
+    1 +
+    Math.round(
+      ((clamped - OLD_SENTENCE_BUILDER_9_12_MIN) * (NEW_SENTENCE_BUILDER_9_12_MAX - 1)) /
+        (OLD_SENTENCE_BUILDER_9_12_MAX - OLD_SENTENCE_BUILDER_9_12_MIN),
+    )
+  );
+}
+
+/**
+ * Maps 0.4.0 Typing course lesson indices after 5 lessons were inserted before Park and Picnic.
+ * Indices 0..17 did not move; Park (18) moved to 23 and Picnic (19) moved to 24.
+ */
+export function mapOldTypingCourseStep(step: number): number {
+  if (step === 18) return 23;
+  if (step === 19) return 24;
+  return step;
+}
+
+function isPlainObject(value: unknown): value is JsonObject {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function hasCleanRound(rounds: unknown): boolean {
+  if (!Array.isArray(rounds)) return false;
+  return rounds.some((entry) => isPlainObject(entry) && entry.mistakes === 0 && entry.hintsUsed === 0);
+}
+
+function migrateProgressV1ToV2(document: JsonObject, band?: Band): JsonObject {
+  if (!isPlainObject(document.activities)) return document;
+  const migrated: Record<string, unknown> = {};
+  for (const [id, raw] of Object.entries(document.activities)) {
+    if (!isPlainObject(raw)) {
+      migrated[id] = raw;
+      continue;
+    }
+    let next: JsonObject = { ...raw };
+    if (next.hadCleanRound === undefined && hasCleanRound(next.recentRounds)) {
+      next = { ...next, hadCleanRound: true };
+    }
+    if (id === 'typing-course' && typeof next.furthestStep === 'number' && Number.isInteger(next.furthestStep)) {
+      next = { ...next, furthestStep: mapOldTypingCourseStep(next.furthestStep) };
+    }
+    if (id === 'sentence-builder') {
+      const rounds = Array.isArray(next.recentRounds) ? next.recentRounds : [];
+      const seenAboveSix =
+        (typeof next.difficulty === 'number' && next.difficulty >= 7) ||
+        rounds.some((entry) => isPlainObject(entry) && typeof entry.level === 'number' && entry.level >= 7);
+      const isOlderBank = band === 'band-9-12' || (band === undefined && seenAboveSix);
+      if (isOlderBank) {
+        if (typeof next.difficulty === 'number' && Number.isInteger(next.difficulty) && next.difficulty >= 5) {
+          next = { ...next, difficulty: mapOldSentenceBuilderLevel(next.difficulty) };
+        }
+        if (Array.isArray(next.recentRounds)) {
+          next = {
+            ...next,
+            recentRounds: next.recentRounds.map((entry) =>
+              isPlainObject(entry) &&
+              typeof entry.level === 'number' &&
+              Number.isInteger(entry.level) &&
+              entry.level >= 5
+                ? { ...entry, level: mapOldSentenceBuilderLevel(entry.level) }
+                : entry,
+            ),
+          };
+        }
+      }
+    }
+    migrated[id] = next;
+  }
+  return { ...document, activities: migrated };
+}
+
 const progressSchema = z.object({
-  version: z.literal(1),
+  version: z.literal(2),
   activities: z.record(safeId, activityProgressSchema),
 });
 
 export type ProgressDocument = z.infer<typeof progressSchema>;
 
-export const progressDocument = defineDocument<ProgressDocument>({
-  version: 1,
-  schema: progressSchema,
-  migrations: {},
-  defaults: () => ({ version: 1, activities: {} }),
-});
+/** Progress spec that knows the child's band when migrating 0.4.0 Sentence builder levels. */
+export function progressDocumentForBand(band?: Band): DocumentSpec<ProgressDocument> {
+  return defineDocument<ProgressDocument>({
+    version: 2,
+    schema: progressSchema,
+    migrations: {
+      1: (document) => migrateProgressV1ToV2(document, band),
+    },
+    defaults: () => ({ version: 2, activities: {} }),
+  });
+}
+
+export const progressDocument = progressDocumentForBand();
 
 // ---- profile/<id>/play --------------------------------------------------------------------
 

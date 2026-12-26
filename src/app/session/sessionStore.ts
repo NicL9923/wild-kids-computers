@@ -36,6 +36,7 @@ import {
   profilesDocument,
   playDocument,
   progressDocument,
+  progressDocumentForBand,
   settingsDocument,
   type ActivityProgress,
   type ActivityStateDocument,
@@ -999,10 +1000,11 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   // ---- profiles ---------------------------------------------------------------------------
 
   function openProfile(profileId: string): OpenProfile {
+    const band = profiles.value.profiles.find((p) => p.id === profileId)?.band;
     return {
       profileId,
       settings: openCell(documentNames.settings(profileId), settingsDocument),
-      progress: openCell(documentNames.progress(profileId), progressDocument),
+      progress: openCell(documentNames.progress(profileId), progressDocumentForBand(band)),
       activityStates: new Map(),
       play: openCell(documentNames.play(profileId), playDocument),
       meter: createPlayMeter(),
@@ -1365,7 +1367,8 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       // A removed child is off the list, and nothing may bring their files back.
       if (!isListed(profileId)) return;
       const held = heldProfile(profileId);
-      change(held?.progress ?? openCell(documentNames.progress(profileId), progressDocument), apply);
+      const band = profiles.value.profiles.find((p) => p.id === profileId)?.band;
+      change(held?.progress ?? openCell(documentNames.progress(profileId), progressDocumentForBand(band)), apply);
     }
     return {
       recordRound(activityId, outcome, difficulty, missed) {

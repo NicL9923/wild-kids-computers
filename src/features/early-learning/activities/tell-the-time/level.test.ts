@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { drawRound, questionOf } from '../../../../core/activityKit/roundDraw.ts';
+import activity from './activity.ts';
 import {
   addMinutes,
   digital,
@@ -176,5 +178,51 @@ describe('the clock arithmetic', () => {
   it('writes a time as a digital clock does', () => {
     expect(digital({ hour: 3, minute: 5 })).toBe('3:05');
     expect(digital({ hour: 12, minute: 30 })).toBe('12:30');
+  });
+
+  it('keeps 0.4.0 review keys for read and set rounds and appends minutes only for elapsed rounds', () => {
+    if (activity.kind !== 'rounds') throw new Error('Expected tell-the-time to be a rounds activity');
+    const rounds = activity;
+    expect(
+      questionOf(rounds, {
+        mode: 'read',
+        step: 5,
+        time: { hour: 3, minute: 15 },
+        choices: [],
+        start: null,
+        elapsedMinutes: null,
+      }),
+    ).toBe('read 3:15');
+    expect(
+      questionOf(rounds, {
+        mode: 'set',
+        step: 15,
+        time: { hour: 4, minute: 30 },
+        choices: [],
+        start: { hour: 1, minute: 0 },
+        elapsedMinutes: null,
+      }),
+    ).toBe('set 4:30');
+    expect(
+      questionOf(rounds, {
+        mode: 'elapsed',
+        step: 5,
+        time: { hour: 3, minute: 35 },
+        choices: [],
+        start: { hour: 3, minute: 15 },
+        elapsedMinutes: 20,
+      }),
+    ).toBe('elapsed 3:35 20');
+
+    const drawn = drawRound({
+      sessionSeed: 1,
+      round: 0,
+      generate: (seed) => generateLevel(seed, 6, 'band-6-8'),
+      keyOf: (level) => questionOf(rounds, level),
+      asked: [],
+      wanted: ['read 3:15'],
+    });
+    expect(drawn.key).toBe('read 3:15');
+    expect(drawn.unreached).toEqual([]);
   });
 });

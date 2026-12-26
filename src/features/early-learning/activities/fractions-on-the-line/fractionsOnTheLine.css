@@ -26,10 +26,11 @@
 
 .fol-compare-board {
   /* Both lines share one badge column, so 0 and 2 sit at the same place on each and lengths compare. */
+  --fol-row-gap: var(--wk-space-section);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-content: center;
-  gap: var(--wk-space-section) var(--wk-space-container);
+  gap: var(--fol-row-gap) var(--wk-space-container);
   width: min(100%, calc(820px + var(--wk-space-container) * 2));
   margin-inline: auto;
   padding-inline: var(--wk-space-container);
@@ -56,13 +57,13 @@
 }
 
 .fol-line-board {
-  width: 100%;
+  /* Keep two 5:1 stacked lines within the container height so the top arrow never clips. */
+  width: min(100%, calc((100cqh - var(--fol-row-gap)) * 2.5));
   aspect-ratio: 5;
 }
 
 @container (max-height: 360px) {
   .fol-compare-board {
-    row-gap: var(--wk-space-item);
-    width: min(100%, calc(560px + var(--wk-space-container) * 2));
+    --fol-row-gap: var(--wk-space-item);
   }
 }

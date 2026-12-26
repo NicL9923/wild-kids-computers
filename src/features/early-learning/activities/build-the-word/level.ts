@@ -4,7 +4,9 @@ import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts'
 import { ALPHABET, isLetter, lookAlike, similarSound } from '../../reading/alphabet.ts';
 import {
   DIGRAPHS,
+  graphemeCueForWord,
   graphemesOf,
+  graphemeSound,
   isDigraph,
   isVowelTeam,
   sameGraphemeSound,
@@ -101,14 +103,23 @@ function isNearGrapheme(own: Grapheme, other: Grapheme): boolean {
  * one in it, so k is never spare in cat or duck, and ea is never spare in bee. With `similar`,
  * tiles that look or sound like one in the word come first.
  */
-export function spareLetters(letters: readonly Grapheme[], similar: boolean): { near: Grapheme[]; far: Grapheme[] } {
+export function spareLetters(
+  letters: readonly Grapheme[],
+  similar: boolean,
+  word?: string,
+): { near: Grapheme[]; far: Grapheme[] } {
   const pool: readonly Grapheme[] = [
     ...ALPHABET,
     ...(letters.some(isDigraph) ? DIGRAPHS : []),
     ...(letters.some(isVowelTeam) ? VOWEL_TEAMS : []),
   ];
+  const wordText = word ?? letters.join('');
+  const wordCueIds = new Set(letters.map((own) => graphemeCueForWord(own, wordText, letters).id));
   const allowed = pool.filter(
-    (tile) => !letters.includes(tile) && letters.every((own) => !sameGraphemeSound(own, tile)),
+    (tile) =>
+      !letters.includes(tile) &&
+      letters.every((own) => !sameGraphemeSound(own, tile)) &&
+      !wordCueIds.has(graphemeSound(tile).id),
   );
   const isNear = (tile: Grapheme) => letters.some((own) => isNearGrapheme(own, tile));
   return similar
@@ -122,9 +133,23 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Bu
   const random = createRandom(seed);
   const word = random.pick(tier.words);
   const letters = lettersOfWord(word);
-  const { near, far } = spareLetters(letters, tier.similar);
+  const { near, far } = spareLetters(letters, tier.similar, emojiNames[word].text);
   const nearCount = Math.min(near.length, tier.spare === 0 ? 0 : tier.spare - 1);
-  const spares = [...random.sample(near, nearCount), ...random.sample(far, tier.spare - nearCount)];
+  // Also keep spares distinct from each other by sound (e.g. never pick both k and ck for ship).
+  const usedCueIds = new Set(letters.map((own) => graphemeCueForWord(own, emojiNames[word].text, letters).id));
+  const pickDistinct = (pool: readonly Grapheme[], count: number): Grapheme[] => {
+    const picked: Grapheme[] = [];
+    for (const candidate of random.shuffle([...pool])) {
+      if (picked.length === count) break;
+      const cueId = graphemeSound(candidate).id;
+      if (usedCueIds.has(cueId)) continue;
+      usedCueIds.add(cueId);
+      picked.push(candidate);
+    }
+    return picked;
+  };
+  const nearSpares = pickDistinct(near, nearCount);
+  const spares = [...nearSpares, ...pickDistinct(far, tier.spare - nearSpares.length)];
   let order = random.shuffle([...letters, ...spares]);
   // Tiles that already spell the word left to right leave nothing to build: swap the word's first
   // two tiles. No word starts with a doubled tile, so the swap always changes the order.

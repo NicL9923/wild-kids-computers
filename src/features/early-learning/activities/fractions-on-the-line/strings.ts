@@ -11,4 +11,5 @@ export const strings = defineStrings('fractions-on-the-line', {
   choicesLabel: { text: 'Fractions to choose from', silent: 'decorative' },
   firstLine: { text: 'First number line', silent: 'decorative' },
   secondLine: { text: 'Second number line', silent: 'decorative' },
+  equalPartsPerWhole: { text: 'equal parts in each whole', silent: 'decorative' },
 });

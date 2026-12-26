@@ -19,7 +19,8 @@ import '../../reading/reading.css';
 export default function MissingLetterActivity({ level, kit }: ActivityProps<MissingLetterLevel>) {
   const word = emojiNames[level.word];
   const { answer } = level;
-  useRoundInstruction(kit, [strings.instruction, word], [strings.instruction]);
+  const prompt = answer.length > 1 ? strings.tileInstruction : strings.instruction;
+  useRoundInstruction(kit, [prompt, word], [prompt]);
   const round = useChoiceRound(kit, {
     choices: level.choices.length,
     answer,
@@ -66,7 +67,7 @@ export default function MissingLetterActivity({ level, kit }: ActivityProps<Miss
         items={level.choices.map((letter) => ({ key: letter, content: letter, say: [graphemeSound(letter)] }))}
         round={round}
         kit={kit}
-        label={t(strings.letters)}
+        label={t(answer.length > 1 ? strings.tiles : strings.letters)}
         kind='letter'
       />
     </div>

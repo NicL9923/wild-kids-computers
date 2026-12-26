@@ -184,3 +184,42 @@
   background: var(--wk-color-accent);
   border: calc(var(--wk-border-width) * 2) solid var(--wk-color-text);
 }
+
+/* On short screens (phone landscape and minimum desktop window), place the prompt or choices beside the board so 6x6 cells stay as large as the height allows. */
+@media (max-height: 680px) {
+  .fs-stage {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: var(--wk-space-container);
+    padding: 0 var(--wk-space-container) var(--wk-space-unit);
+  }
+
+  .fs-name-stage {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .fs-prompt-badge {
+    flex-direction: column;
+    gap: var(--wk-space-unit);
+    text-align: center;
+  }
+
+  .fs-name-stage .el-choices {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: var(--wk-space-item);
+    --el-size: var(--wk-target-min);
+  }
+
+  .fs-grid-wrap {
+    --fs-axis: clamp(24px, 6cqh, 30px);
+    --fs-axis-gap: var(--wk-space-unit);
+    --fs-cell-gap: 2px;
+    --fs-grid-padding: 2px;
+    --fs-board: min(
+      calc(100cqh - var(--fs-axis) - var(--fs-axis-gap)),
+      calc(100cqw - var(--fs-axis) - var(--fs-axis-gap))
+    );
+  }
+}

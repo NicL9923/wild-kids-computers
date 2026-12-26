@@ -37,10 +37,12 @@ export function recordRound(
   missed?: readonly string[],
 ): ProgressDocument {
   const current = currentActivityProgress(progress, activityId);
+  const hadCleanRound = current.hadCleanRound === true || (outcome.mistakes === 0 && outcome.hintsUsed === 0);
   return withActivity(progress, activityId, {
     ...current,
     ...(difficulty === undefined ? {} : { difficulty }),
     ...(missed === undefined ? {} : { missed }),
+    ...(hadCleanRound ? { hadCleanRound: true } : {}),
     recentRounds: [...current.recentRounds, { ...outcome, at: finishedAt.getTime() }],
     daysPracticed: [...current.daysPracticed, localDateKey(finishedAt)],
   });

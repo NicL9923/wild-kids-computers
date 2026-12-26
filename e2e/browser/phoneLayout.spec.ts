@@ -48,9 +48,9 @@ const ALLOWED: Readonly<Record<string, Allowed>> = {
   // the phone. A wrong square only gets a nudge.
   'mirror-symmetry': { targetPoints: 24 },
   // All 36 squares of a 6 by 6 grid and its 6 animal buttons must show at once on a phone.
-  'picture-sudoku': { targetPoints: 36 },
-  // All 36 squares of a 6 by 6 coordinate grid and both axes must show at once with the prompt.
-  'find-the-spot': { targetPoints: 30 },
+  'picture-sudoku': { targetPoints: 43 },
+  // All 36 squares of a 6 by 6 coordinate grid and both axes must show at once beside the prompt.
+  'find-the-spot': { targetPoints: 42 },
   // Five rows of keys leave room for what to type only with keys under 44 points.
   'any-key-party': { keyPoints: 34 },
   'big-letters': { keyPoints: 34 },
@@ -64,9 +64,9 @@ const ALLOWED_WITH_WORDS: Readonly<Record<string, Allowed>> = {
   // Ten rows of squares share the height the words leave.
   'mirror-symmetry': { targetPoints: 20 },
   // Six rows of squares and six animals share the height the words leave.
-  'picture-sudoku': { targetPoints: 28 },
-  // Six rows of squares, the prompt, and both axes share the height the words leave.
-  'find-the-spot': { targetPoints: 22 },
+  'picture-sudoku': { targetPoints: 35 },
+  // Six rows of squares and both axes share the height the words leave beside the prompt.
+  'find-the-spot': { targetPoints: 34 },
   // The child is drawn twice as wide as tall, as tall as the stage, and its places shrink with it.
   'find-the-part': { targetPoints: 36 },
 };

@@ -132,12 +132,16 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Fr
   const answer = targetMark.value;
 
   if (tier.mode === 'place') {
+    // Halves on 0 to 1 would leave only one selectable mark, so show quarter marks instead.
+    const lineDenominator = tier.maxWhole === 1 && denominator === 2 ? 4 : denominator;
+    const lineMarks = lineDenominator === denominator ? marks : buildMarks(tier.maxWhole, lineDenominator);
+    const placedTarget = lineMarks.find((mark) => !mark.labeled && sameValue(mark.value, answer)) ?? targetMark;
     return {
       mode: 'place',
       maxWhole: tier.maxWhole,
-      marks,
-      denominator,
-      target: targetMark.index,
+      marks: lineMarks,
+      denominator: lineDenominator,
+      target: placedTarget.index,
       answer,
       choices: [],
     };

@@ -674,11 +674,12 @@ function RoundsRun({
   const onRoundEnded = useEffectEvent((outcome: RoundResult) => {
     if (phase.kind !== 'resting') return;
     const played = phase.difficulty;
-    const history = progress.progressOf(definition.id)?.recentRounds ?? [];
-    const next = nextDifficulty(played, [...history, { ...outcome, level: played }], range, band);
+    const saved = progress.progressOf(definition.id);
+    const history = saved?.recentRounds ?? [];
+    const next = nextDifficulty(played, [...history, { ...outcome, level: played }], range, band, saved?.hadCleanRound);
     const reviewed =
       definition.review === true
-        ? reviewAfter(phase.review, progress.progressOf(definition.id)?.missed ?? [], {
+        ? reviewAfter(phase.review, saved?.missed ?? [], {
             key,
             round: phase.round,
             clean: outcome.mistakes === 0 && outcome.hintsUsed === 0,

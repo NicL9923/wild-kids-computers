@@ -3,8 +3,7 @@ import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts';
 import { numberHandle } from '../../../../core/strings/shared/index.ts';
-import { letterName } from '../../reading/alphabet.ts';
-import { graphemeCuesOfWord, graphemeSound, isGrapheme, soundsOfWord, type Grapheme } from '../../reading/phonics.ts';
+import { graphemeCueForWord, isGrapheme, soundsOfWord, type Grapheme } from '../../reading/phonics.ts';
 import { useRoundInstruction } from '../../reading/useRoundInstruction.ts';
 import { slotId, useSlotRound } from '../../reading/useSlotRound.ts';
 import type { BuildTheWordLevel } from './level.ts';
@@ -13,14 +12,7 @@ import '../../reading/reading.css';
 
 function tileCueFor(value: string, word: string, graphemes: readonly Grapheme[]): SpokenHandle[] {
   if (!isGrapheme(value)) return [];
-  const cues = graphemeCuesOfWord(word);
-  const index = graphemes.indexOf(value);
-  if (index !== -1) {
-    const cue = cues[index];
-    if (cue === null) return [letterName('e')];
-    if (cue !== undefined) return [cue];
-  }
-  return [graphemeSound(value)];
+  return [graphemeCueForWord(value, word, graphemes)];
 }
 
 /**

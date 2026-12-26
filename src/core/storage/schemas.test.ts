@@ -8,6 +8,7 @@ import {
   MAX_PROFILES,
   profilesDocument,
   progressDocument,
+  progressDocumentForBand,
   RECENT_ROUNDS,
   settingsDocument,
   type Profile,
@@ -30,7 +31,7 @@ const profiles = (list: unknown[]) => ({ version: 1, profiles: list });
 const settings = (change: object) => ({ ...settingsDocument.defaults(), ...change });
 const round = (at: number) => ({ mistakes: 1, hintsUsed: 0, at });
 const progress = (activity: object, id = 'pop-the-seed-pods') => ({
-  version: 1,
+  version: 2,
   activities: { [id]: { recentRounds: [], daysPracticed: [], ...activity } },
 });
 
@@ -335,6 +336,138 @@ describe('progress schema', () => {
     const shuffled = [days[5], ...days.toReversed()];
     const parsed = progressDocument.schema.parse(progress({ daysPracticed: shuffled }));
     expect(parsed.activities['pop-the-seed-pods']?.daysPracticed).toEqual(days.slice(2));
+  });
+
+  it('migrates 0.4.0 sentence-builder levels for band-9-12 while preserving band-6-8', () => {
+    const oldOlder = JSON.stringify({
+      version: 1,
+      activities: {
+        'sentence-builder': {
+          difficulty: 5,
+          recentRounds: [{ mistakes: 1, hintsUsed: 0, at: 1, level: 5 }],
+          daysPracticed: ['2026-11-01'],
+        },
+      },
+    });
+    expect(parseDocument(oldOlder, progressDocumentForBand('band-9-12'))).toEqual({
+      ok: true,
+      migrated: true,
+      value: {
+        version: 2,
+        activities: {
+          'sentence-builder': {
+            difficulty: 1,
+            recentRounds: [{ mistakes: 1, hintsUsed: 0, at: 1, level: 1 }],
+            daysPracticed: ['2026-11-01'],
+          },
+        },
+      },
+    });
+
+    const oldTop = JSON.stringify({
+      version: 1,
+      activities: {
+        'sentence-builder': {
+          difficulty: 9,
+          recentRounds: [{ mistakes: 0, hintsUsed: 0, at: 2, level: 9 }],
+          daysPracticed: ['2026-11-01'],
+        },
+      },
+    });
+    expect(parseDocument(oldTop, progressDocument)).toEqual({
+      ok: true,
+      migrated: true,
+      value: {
+        version: 2,
+        activities: {
+          'sentence-builder': {
+            difficulty: 4,
+            recentRounds: [{ mistakes: 0, hintsUsed: 0, at: 2, level: 4 }],
+            daysPracticed: ['2026-11-01'],
+            hadCleanRound: true,
+          },
+        },
+      },
+    });
+
+    const oldMid: readonly [number, number][] = [
+      [5, 1],
+      [6, 2],
+      [7, 3],
+      [8, 3],
+      [9, 4],
+    ];
+    for (const [from, to] of oldMid) {
+      const saved = JSON.stringify({
+        version: 1,
+        activities: { 'sentence-builder': { difficulty: from, recentRounds: [], daysPracticed: [] } },
+      });
+      const parsed = parseDocument(saved, progressDocumentForBand('band-9-12'));
+      expect(parsed.ok && parsed.value.activities['sentence-builder']?.difficulty).toBe(to);
+    }
+
+    // band-6-8 keeps its 1..6 levels unchanged, and standalone migration leaves 5..6 alone.
+    for (const level of [1, 2, 3, 4, 5, 6]) {
+      const saved = JSON.stringify({
+        version: 1,
+        activities: { 'sentence-builder': { difficulty: level, recentRounds: [], daysPracticed: [] } },
+      });
+      const forYounger = parseDocument(saved, progressDocumentForBand('band-6-8'));
+      expect(forYounger.ok && forYounger.value.activities['sentence-builder']?.difficulty).toBe(level);
+      const standalone = parseDocument(saved, progressDocument);
+      expect(standalone.ok && standalone.value.activities['sentence-builder']?.difficulty).toBe(level);
+    }
+  });
+
+  it('migrates 0.4.0 typing-course furthestStep 18 to 23 and 19 to 24 once', () => {
+    for (const [from, to] of [
+      [0, 0],
+      [17, 17],
+      [18, 23],
+      [19, 24],
+    ] as const) {
+      const saved = JSON.stringify({
+        version: 1,
+        activities: { 'typing-course': { furthestStep: from, recentRounds: [], daysPracticed: [] } },
+      });
+      const parsed = parseDocument(saved, progressDocument);
+      expect(parsed).toEqual({
+        ok: true,
+        migrated: true,
+        value: {
+          version: 2,
+          activities: { 'typing-course': { furthestStep: to, recentRounds: [], daysPracticed: [] } },
+        },
+      });
+      // Re-reading a saved v2 file with furthestStep 18 or 19 does not remap it again.
+      const v2 = JSON.stringify({
+        version: 2,
+        activities: { 'typing-course': { furthestStep: from, recentRounds: [], daysPracticed: [] } },
+      });
+      expect(parseDocument(v2, progressDocument)).toEqual({
+        ok: true,
+        migrated: false,
+        value: {
+          version: 2,
+          activities: { 'typing-course': { furthestStep: from, recentRounds: [], daysPracticed: [] } },
+        },
+      });
+    }
+  });
+
+  it('sets hadCleanRound during v1 to v2 migration when recentRounds includes a clean round', () => {
+    const saved = JSON.stringify({
+      version: 1,
+      activities: {
+        'decimals-on-the-line': {
+          difficulty: 6,
+          recentRounds: [{ mistakes: 0, hintsUsed: 0, at: 1, level: 6 }],
+          daysPracticed: ['2026-11-01'],
+        },
+      },
+    });
+    const parsed = parseDocument(saved, progressDocument);
+    expect(parsed.ok && parsed.value.activities['decimals-on-the-line']?.hadCleanRound).toBe(true);
   });
 });
 
