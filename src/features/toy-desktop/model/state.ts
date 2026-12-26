@@ -7,6 +7,7 @@
 import type { CalculatorState } from './apps/calculator.ts';
 import type { MusicBoxGrid } from './apps/musicBox.ts';
 import type { SettingsPanelState, ToySettings } from './apps/settingsPanel.ts';
+import type { BrowserState } from './apps/toyWeb.ts';
 import { sameTune, type Tune } from './apps/tune.ts';
 import type { CommandId } from './commands.ts';
 import type { FileSystem } from './fileSystem.ts';
@@ -16,7 +17,15 @@ import type { TextEditorState } from './textEditor.ts';
 /** The most windows open at once. Enough for every app twice, few enough to keep track of. */
 export const MAX_WINDOWS = 8;
 
-export const APP_KINDS = ['notepad', 'picture-viewer', 'file-explorer', 'music-box', 'calculator', 'settings'] as const;
+export const APP_KINDS = [
+  'notepad',
+  'picture-viewer',
+  'file-explorer',
+  'music-box',
+  'calculator',
+  'settings',
+  'browser',
+] as const;
 export type AppKind = (typeof APP_KINDS)[number];
 
 /**
@@ -77,7 +86,8 @@ export type AppState =
   | FileExplorerState
   | MusicBoxState
   | CalculatorState
-  | SettingsPanelState;
+  | SettingsPanelState
+  | BrowserState;
 
 export interface WindowState {
   id: string;

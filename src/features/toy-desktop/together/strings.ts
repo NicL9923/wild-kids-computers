@@ -43,6 +43,14 @@ export const strings = defineStrings('together-toy-desktop', {
     text: 'Before sharing a family photo, ask each person in it together.',
     silent: 'parent',
   },
+  'the-toy-web': {
+    text: 'Look up one topic together, read past any ad, and press Back if a page does not help.',
+    silent: 'parent',
+  },
+  'is-it-real': {
+    text: 'When you see a surprising picture together, check who shared it and look for another trusted source.',
+    silent: 'parent',
+  },
   'toy-computer-jobs': {
     text: 'Give them one small real job, like finding a picture and putting it in a folder.',
     silent: 'parent',

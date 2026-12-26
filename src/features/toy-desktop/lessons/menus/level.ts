@@ -118,6 +118,7 @@ function windowFor(app: AppKind): WindowSpec {
       return { app, folder: 'Pictures', ...WINDOW };
     case 'calculator':
     case 'settings':
+    case 'browser':
       return { app: 'calculator', ...WINDOW, size: { width: 400, height: 580 } };
     default:
       return app satisfies never;

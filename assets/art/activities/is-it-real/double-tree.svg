@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <!-- two pine trees whose trunks twist around each other on a grassy hill -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b4d9eb"/>
+      <stop offset="1" stop-color="#e8f3f8"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="200" fill="url(#sky)"/>
+  <path d="M52 54c8-12 32-12 40 0 10 0 18 7 18 16H34c0-9 8-16 18-16z" fill="#fff"/>
+  <path d="M0 156c80-22 240-22 320 0v44H0z" fill="#77b362" stroke="#2b2740" stroke-width="3"/>
+  <!-- twisting trunks -->
+  <path d="M142 162c-4-26 36-34 34-60-2-24-28-30-28-48" fill="none" stroke="#7d5235" stroke-width="14" stroke-linecap="round"/>
+  <path d="M142 162c-4-26 36-34 34-60-2-24-28-30-28-48" fill="none" stroke="#2b2740" stroke-width="18" stroke-linecap="round" opacity="0.22"/>
+  <path d="M178 162c4-26-36-34-34-60 2-24 28-30 28-48" fill="none" stroke="#996844" stroke-width="14" stroke-linecap="round"/>
+  <!-- pine tops -->
+  <path d="M122 86l24-38 24 38z" fill="#3f7342" stroke="#2b2740" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M128 66l18-30 18 30z" fill="#4f8c50" stroke="#2b2740" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M150 86l24-38 24 38z" fill="#356638" stroke="#2b2740" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M156 66l18-30 18 30z" fill="#4a854b" stroke="#2b2740" stroke-width="3.5" stroke-linejoin="round"/>
+  <!-- small distant bushes -->
+  <circle cx="56" cy="154" r="16" fill="#5d994e" stroke="#2b2740" stroke-width="3"/>
+  <circle cx="268" cy="152" r="18" fill="#5d994e" stroke="#2b2740" stroke-width="3"/>
+</svg>

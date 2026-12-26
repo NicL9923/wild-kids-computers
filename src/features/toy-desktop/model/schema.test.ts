@@ -126,6 +126,8 @@ function withoutHistory(state: DesktopState): DesktopState {
         return { ...window, app: { ...app, dialog, playing: false, position: 0, undo: [], redo: [] } };
       case 'settings':
         return { ...window, app: { ...app, nameField: noHistory(app.nameField) } };
+      case 'browser':
+        return { ...window, app: { ...app, address: noHistory(app.address) } };
       case 'calculator':
         return window;
     }
@@ -431,5 +433,34 @@ describe('background picture setting', () => {
       delete at(state, 'settings').wallpaperPictureId;
     });
     expect(older.ok).toBe(true);
+  });
+});
+
+describe('toy web browser app', () => {
+  it('saves and loads a browser window, and still loads older desktops without one', () => {
+    const withBrowser = buildDesktop({ windows: [{ app: 'browser', page: 'frogs', searchSeed: 7 }] });
+    const loaded = load(withBrowser);
+    expect(loaded.windows[0]?.app).toMatchObject({ kind: 'browser', activeTabId: 't1', searchSeed: 7 });
+
+    const withoutSeed = parseEdited((state) => {
+      state.windows = withBrowser.windows.map((window) => {
+        if (window.app.kind !== 'browser') return window;
+        const { searchSeed: _, ...app } = window.app;
+        return { ...window, app };
+      });
+    });
+    expect(withoutSeed.ok).toBe(true);
+  });
+
+  it('rejects a browser tab pointing at an unbundled page', () => {
+    const withBrowser = buildDesktop({ windows: [{ app: 'browser', page: 'frogs' }] });
+    const bad = parseEdited((state) => {
+      state.windows = withBrowser.windows.map((window) =>
+        window.app.kind === 'browser'
+          ? { ...window, app: { ...window.app, tabs: [{ id: 't1', history: ['https://example.com'], index: 0 }] } }
+          : window,
+      );
+    });
+    expect(bad.ok).toBe(false);
   });
 });

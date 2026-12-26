@@ -1,0 +1,154 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createManualScheduler } from '../../../../core/activityKit/scheduler.ts';
+import { fakeLessonKit } from '../harness/fakeLessonKit.ts';
+import { LESSON_DONE_PAUSE_MS, LessonDesktop } from '../harness/LessonDesktop.tsx';
+import { buildDesktop } from '../../model/build.ts';
+import { searchPageId } from '../../model/apps/toyWebPages.ts';
+import { LESSON_DESKTOP_SIZE } from '../harness/lesson.ts';
+import { generateLevel, type ToyWebLevel } from './level.ts';
+import { strings } from './strings.ts';
+import { toyWebSteps } from './steps.ts';
+
+function setup(level: ToyWebLevel, band: 'band-6-8' | 'band-9-12' = 'band-6-8') {
+  const scheduler = createManualScheduler({ wall: Date.UTC(2026, 10, 14) });
+  const fake = fakeLessonKit(scheduler);
+  const wrong = vi.fn<() => void>();
+  const roundComplete = vi.fn<() => void>();
+  const kit = { ...fake.kit, feedback: { ...fake.kit.feedback, wrong }, roundComplete };
+  render(<LessonDesktop level={level} band={band} kit={kit} steps={toyWebSteps(level)} />);
+  return { ...fake, scheduler, wrong, roundComplete };
+}
+
+describe('TheToyWebActivity', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe = () => undefined;
+        disconnect = () => undefined;
+      },
+    );
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it('completes a link-and-back round for ages 6 to 8', () => {
+    const level: ToyWebLevel = {
+      mode: 'link-back',
+      startPage: 'frogs',
+      targetPage: 'ponds',
+      topicId: null,
+      searchSeed: 1,
+      downloadName: null,
+      parts: {
+        icons: [{ app: 'browser' }],
+        launcher: [],
+        windowControls: ['close'],
+        resize: false,
+        systemSound: false,
+      },
+      desktop: buildDesktop({
+        size: LESSON_DESKTOP_SIZE,
+        windows: [{ app: 'browser', page: 'frogs', at: { x: 24, y: 20 }, size: { width: 780, height: 590 } }],
+      }),
+    };
+    const fake = setup(level);
+    const link = document.querySelector<HTMLElement>('[data-browser-link="ponds"]');
+    expect(link).not.toBeNull();
+    if (link === null) return;
+    fireEvent.click(link);
+    expect(document.querySelector('[data-browser-page="ponds"]')).not.toBeNull();
+
+    const back = document.querySelector<HTMLElement>('[data-browser-back]');
+    expect(back).not.toBeNull();
+    if (back === null) return;
+    fireEvent.click(back);
+    expect(document.querySelector('[data-browser-page="frogs"]')).not.toBeNull();
+    act(() => {
+      fake.scheduler.advance(LESSON_DONE_PAUSE_MS);
+    });
+    expect(fake.roundComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it('nudges with the exact line when picking the ad or off-topic result, then finishes on the helpful one', () => {
+    const level: ToyWebLevel = {
+      mode: 'search',
+      startPage: searchPageId('frogs'),
+      targetPage: 'frogs',
+      topicId: 'frogs',
+      searchSeed: 3,
+      downloadName: null,
+      parts: {
+        icons: [{ app: 'browser' }],
+        launcher: [],
+        windowControls: ['close'],
+        resize: false,
+        systemSound: false,
+      },
+      desktop: buildDesktop({
+        size: LESSON_DESKTOP_SIZE,
+        windows: [
+          {
+            app: 'browser',
+            page: searchPageId('frogs'),
+            searchSeed: 3,
+            at: { x: 24, y: 20 },
+            size: { width: 780, height: 590 },
+          },
+        ],
+      }),
+    };
+    const fake = setup(level, 'band-9-12');
+    const ad = document.querySelector<HTMLElement>('[data-browser-result="frog-hats"]');
+    expect(ad?.querySelector('[data-ad-badge="true"]')?.textContent).toBe('Ad');
+    if (ad === null) return;
+    fireEvent.click(ad);
+    expect(fake.wrong).toHaveBeenCalledWith(expect.objectContaining({ say: strings.wrongResult }));
+
+    const back = document.querySelector<HTMLElement>('[data-browser-back]');
+    if (back === null) return;
+    fireEvent.click(back);
+
+    const helpful = document.querySelector<HTMLElement>('[data-browser-result="frogs"]');
+    expect(helpful).not.toBeNull();
+    if (helpful === null) return;
+    fireEvent.click(helpful);
+    act(() => {
+      fake.scheduler.advance(LESSON_DONE_PAUSE_MS);
+    });
+    expect(fake.roundComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it('saves a download and completes once opened from Downloads in Files', () => {
+    const base = generateLevel(7, 6, 'band-9-12');
+    const fake = setup(base, 'band-9-12');
+    const download = document.querySelector<HTMLElement>('[data-browser-download]');
+    expect(download).not.toBeNull();
+    if (download === null) return;
+    fireEvent.click(download);
+
+    const filesIcon = document.querySelector<HTMLElement>('[data-desktop-icon="app:file-explorer"]');
+    expect(filesIcon).not.toBeNull();
+    if (filesIcon === null) return;
+    fireEvent.click(filesIcon);
+
+    const downloads = document.querySelector<HTMLElement>('[data-item="Downloads"] .td-item-open');
+    expect(downloads).not.toBeNull();
+    if (downloads === null) return;
+    fireEvent.click(downloads);
+
+    const note = document.querySelector<HTMLElement>(`[data-item="${base.downloadName ?? ''}"] .td-item-open`);
+    expect(note).not.toBeNull();
+    if (note === null) return;
+    fireEvent.click(note);
+    act(() => {
+      fake.scheduler.advance(LESSON_DONE_PAUSE_MS);
+    });
+    expect(fake.roundComplete).toHaveBeenCalledTimes(1);
+  });
+});
