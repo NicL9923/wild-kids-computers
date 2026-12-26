@@ -45,6 +45,7 @@ function harness({
         sessionWrites = 0;
       },
       hasPendingWork: () => sessionWrites > 0,
+      hasFailedWrites: () => false,
     },
     setTimeout: (callback, ms) => timers.setTimeout(callback, ms),
   });
@@ -230,6 +231,7 @@ describe('quitting with unsaved work', () => {
           if (flushes >= 2) pending = false;
         },
         hasPendingWork: () => pending,
+        hasFailedWrites: () => pending,
       },
       setTimeout: (callback, ms) => timers.setTimeout(callback, ms),
     });
@@ -260,6 +262,7 @@ describe('quitting with unsaved work', () => {
           calls.push(`flush ${flushes}`);
         },
         hasPendingWork: () => true,
+        hasFailedWrites: () => true,
       },
       setTimeout: (callback, ms) => timers.setTimeout(callback, ms),
     });
@@ -271,6 +274,60 @@ describe('quitting with unsaved work', () => {
     // Second close quits even though the session document keeps failing.
     expect(await flow.closeRequested({ kioskLock: false })).toBe(true);
     expect(calls.at(-1)).toBe('quit');
+  });
+
+  it('quits on the first close while a child keeps tapping, which only adds play time', async () => {
+    let now = 5_000;
+    const fake = createFakeBridge({
+      documents: {
+        app: JSON.stringify({ ...appDocument.defaults(), firstLaunchDone: true, lastActiveProfileId: KID.id }),
+        profiles: JSON.stringify({ version: 1, profiles: [KID] }),
+      },
+    });
+    const store = createSessionStore({
+      bridge: fake.bridge,
+      timers: createManualScheduler({ wall: 0 }),
+      clock: { now: () => now, monotonic: () => now },
+    });
+    await store.start();
+    // Play is only counted for a child with a play limit.
+    store.updateSettings((settings) => ({ ...settings, sessionLengthMinutes: 30 }));
+    await store.flush();
+    const tap = () => {
+      now += 100;
+      store.notePlay();
+    };
+    let quits = 0;
+    let flushes = 0;
+    const flow = createQuitFlow({
+      window: {
+        acknowledgeCloseRequest: async () => undefined,
+        quit: async () => {
+          quits += 1;
+        },
+      },
+      canQuit: true,
+      askParent: async () => true,
+      work: createQuitWorkRegistry(),
+      session: {
+        flush: async () => {
+          tap();
+          await store.flush();
+          flushes += 1;
+          tap();
+        },
+        hasPendingWork: store.hasPendingWork,
+        hasFailedWrites: store.hasFailedWrites,
+      },
+      setTimeout: (callback, ms) => createManualScheduler({ wall: 0 }).setTimeout(callback, ms),
+    });
+    tap();
+    tap();
+    expect(store.hasPendingWork()).toBe(true);
+    expect(await flow.closeRequested({ kioskLock: false })).toBe(true);
+    expect(store.hasPendingWork()).toBe(true);
+    expect(quits).toBe(1);
+    expect(flushes).toBe(1);
   });
 
   it('runs one quit at a time when the adult closes twice quickly', async () => {
@@ -316,6 +373,7 @@ describe('quitting with unsaved work', () => {
           }
         },
         hasPendingWork: () => flushCount === 0,
+        hasFailedWrites: () => false,
       },
       setTimeout: (callback, ms) => timers.setTimeout(callback, ms),
     });

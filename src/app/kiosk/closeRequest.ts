@@ -21,7 +21,11 @@ export interface QuitFlowOptions {
   /** Work screens hold, such as an unsaved picture. */
   readonly work: QuitWorkRegistry;
   /** The session's queued writes. */
-  readonly session: { readonly flush: () => Promise<void>; readonly hasPendingWork: () => boolean };
+  readonly session: {
+    readonly flush: () => Promise<void>;
+    readonly hasPendingWork: () => boolean;
+    readonly hasFailedWrites: () => boolean;
+  };
   /** Real time, never a test's pinned clock, so the deadline always passes. */
   readonly setTimeout: (callback: () => void, ms: number) => Cancel;
   readonly deadlineMs?: number;
@@ -73,7 +77,8 @@ export function createQuitFlow(options: QuitFlowOptions): QuitFlow {
         await options.session.flush();
         if (lateFired) return 'late';
         if (!finished) return 'failed';
-        if (options.session.hasPendingWork()) {
+        // Only a failed write stops Quit. A child still tapping adds play time, which must not.
+        if (options.session.hasFailedWrites()) {
           if (sessionRetries < 1) {
             sessionRetries += 1;
             // Yield so the deadline can fire even if a flush resolves synchronously while staying pending.

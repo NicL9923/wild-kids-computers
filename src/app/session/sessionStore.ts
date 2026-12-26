@@ -263,6 +263,8 @@ export interface SessionStore {
   readonly flush: () => Promise<void>;
   /** Whether a read or write is queued or running, so quitting now could drop a write. */
   readonly hasPendingWork: () => boolean;
+  /** Whether a change is not on disk because its last write failed. Play time still being counted is not. */
+  readonly hasFailedWrites: () => boolean;
 
   readonly updateApp: (update: Update<AppDocument>) => void;
   /** Saves kiosk lock and turns it on or off for the window. */
@@ -1566,6 +1568,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
 
     flush,
     hasPendingWork: () => queues.busy() || unsaved.size > 0 || (activeProfile()?.unsavedPlayMs ?? 0) > 0,
+    hasFailedWrites: () => [...unsaved.values()].some((cell) => cell.failures > 0),
 
     updateApp: (update) => change(app, update),
 
