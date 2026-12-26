@@ -5,6 +5,7 @@ import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
 import { useInputKind } from '../../../computer-skills/shared/inputKind.ts';
+import { afterSpeech } from '../harness/afterSpeech.ts';
 import { useStallHint } from '../harness/useStallHint.ts';
 import {
   LaptopPicture,
@@ -107,8 +108,9 @@ export default function WakeChargeSleepActivity({ level, band, kit }: ActivityPr
       setPlugged(true);
       resetTries();
       kit.play('snap');
-      kit.feedback.correct({ say: strings.pluggedIn });
-      kit.scope.setTimeout(() => setPhase('finish'), CHARGE_SETTLE_MS);
+      kit.feedback.correct({});
+      kit.setInstruction(strings.pluggedIn, { speak: false });
+      afterSpeech(kit, strings.pluggedIn, CHARGE_SETTLE_MS, () => setPhase('finish'));
     },
   });
 
@@ -135,8 +137,10 @@ export default function WakeChargeSleepActivity({ level, band, kit }: ActivityPr
     setFinishedAs(choice);
     setPhase('done');
     kit.play('close');
-    kit.feedback.correct({ at: element, say: choice === 'shut-down' ? strings.shutDownNow : strings.sleepingNow });
-    kit.scope.setTimeout(() => kit.roundComplete(), ROUND_END_PAUSE_MS);
+    const endLine = choice === 'shut-down' ? strings.shutDownNow : strings.sleepingNow;
+    kit.feedback.correct({ at: element });
+    kit.setInstruction(endLine, { speak: false });
+    afterSpeech(kit, endLine, ROUND_END_PAUSE_MS, () => kit.roundComplete());
   }
 
   const shutDownWanted = level.finalAction === 'shut-down';

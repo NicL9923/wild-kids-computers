@@ -18,7 +18,7 @@ function plugIn(plug: HTMLElement): void {
 }
 
 describe('Wake, charge, and sleep on tablet', () => {
-  it('names Sleep and its icon when Sleep and Shut down replace the top button (band-6-8, d2, seed 1)', () => {
+  it('names Sleep and its icon when Sleep and Shut down replace the top button (band-6-8, d2, seed 1)', async () => {
     offerScreenKeys();
     const level = generateLevel(1, 2, 'band-6-8');
     expect(level.offerShutDown).toBe(true);
@@ -36,7 +36,11 @@ describe('Wake, charge, and sleep on tablet', () => {
     const plug = find('[data-plug]');
     if (plug === null) throw new Error('no charger controls');
     plugIn(plug);
-    act(() => made.scheduler.advance(900));
+    await act(async () => {
+      made.scheduler.advance(900);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
 
     // In finish phase with Sleep and Shut down shown, the edge button is gone.
     expect(find('.wcs-edge-button')).toBeNull();
@@ -61,7 +65,7 @@ describe('Wake, charge, and sleep on tablet', () => {
     expect(nudgeText.toLowerCase()).toContain('moon');
   });
 
-  it('keeps the top button prompt for tablet rounds without Shut down (band-3-5, d1)', () => {
+  it('keeps the top button prompt for tablet rounds without Shut down (band-3-5, d1)', async () => {
     offerScreenKeys();
     const level = generateLevel(1, 1, 'band-3-5');
     expect(level.offerShutDown).toBe(false);
@@ -75,7 +79,11 @@ describe('Wake, charge, and sleep on tablet', () => {
     const plug = find('[data-plug]');
     if (plug === null) throw new Error('no charger plug');
     plugIn(plug);
-    act(() => made.scheduler.advance(900));
+    await act(async () => {
+      made.scheduler.advance(900);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
 
     expect(find('.wcs-edge-button')).not.toBeNull();
     expect(made.heard.instruction).toEqual([strings.sleepTablet.id]);

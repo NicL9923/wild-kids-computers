@@ -11,6 +11,7 @@ import missingParkDuckArt from '../../../../../assets/art/activities/is-it-real/
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { t, type SpokenHandle, type StringHandle } from '../../../../core/strings/defineStrings.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
+import { afterSpeech } from '../harness/afterSpeech.ts';
 import { useStallHint } from '../harness/useStallHint.ts';
 import { CLUE_IDS, VERDICTS, verdictOf, type CardId, type ClueId, type IsItRealLevel, type Verdict } from './level.ts';
 import { strings } from './strings.ts';
@@ -117,8 +118,10 @@ export default function IsItRealActivity({ level, band, kit }: ActivityProps<IsI
     setBusy(true);
     setLit(null);
     const lastCard = index + 1 === level.cards.length;
-    kit.feedback.correct({ at: button, say: lastCard ? feedback.youDidIt : VERDICT_META[expected].why });
-    kit.scope.setTimeout(() => {
+    const spoken = lastCard ? feedback.youDidIt : VERDICT_META[expected].why;
+    kit.feedback.correct({ at: button });
+    kit.setInstruction(spoken, { speak: false });
+    afterSpeech(kit, spoken, NEXT_PAUSE_MS, () => {
       if (lastCard) {
         kit.roundComplete();
         return;
@@ -127,7 +130,7 @@ export default function IsItRealActivity({ level, band, kit }: ActivityProps<IsI
       setOpened([]);
       setBusy(false);
       setIndex(index + 1);
-    }, NEXT_PAUSE_MS);
+    });
   }
 
   if (cardId === undefined) return null;

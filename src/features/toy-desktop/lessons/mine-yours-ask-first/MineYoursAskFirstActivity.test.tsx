@@ -26,14 +26,18 @@ describe('MineYoursAskFirstActivity', () => {
     expect(view.container.querySelector('[data-choice="ask"]')?.getAttribute('data-highlight')).toBe('true');
   });
 
-  it('shows the two-screen copy lesson at band-9-12 after sorting cards', () => {
+  it('shows the two-screen copy lesson at band-9-12 after sorting cards', async () => {
     const level: MineYoursLevel = { cards: ['fox-painting', 'house-number-photo'], showCopyStep: true };
     const { kit, heard, scheduler } = screenKit('mine-yours-ask-first');
     const view = render(<MineYoursAskFirstActivity level={level} band='band-9-12' kit={kit} />);
 
     for (const card of level.cards) {
       click(view.container, `[data-choice="${kindOf(card)}"]`);
-      act(() => scheduler.advance(NEXT_PAUSE_MS));
+      await act(async () => {
+        scheduler.advance(NEXT_PAUSE_MS);
+        await Promise.resolve();
+        await Promise.resolve();
+      });
     }
 
     expect(view.container.querySelector('[data-phase="send"]')).not.toBeNull();
