@@ -1515,7 +1515,7 @@
  * the keys and the keys make four rows. Use the desktop container so the window itself also grows
  * to fit all five columns without clipping or scrolling sideways.
  */
-  @container td-desktop (max-height: 370px) {
+  @container td-desktop (max-height: 440px) {
     .td-window[data-app='calculator'] {
       --td-need-w: calc(
         var(--td-control) * 5 + var(--wk-text-title) * 4 + var(--wk-space-item) * 3 + var(--wk-border-width) * 2
@@ -1787,6 +1787,201 @@
     .td-calculator {
       gap: var(--wk-space-unit);
       padding: var(--wk-space-unit);
+    }
+  }
+
+  /*
+   * ---- phone landscape ----
+   * A phone held sideways keeps targets at 44 points on the glass (73 to 76 CSS px at page scale),
+   * so separate top and bottom bars leave windows too short to use. Drop the monitor frame and
+   * stand, reclaim the stage's vertical padding, and share one compact top row between the menu
+   * bar and the task strip while keeping every control at or above --td-control.
+   */
+  html[data-device='phone'] .wk-activity-screen .wk-screen-main:has(.td-monitor) {
+    padding-block: 0;
+  }
+
+  html[data-device='phone'] .td-monitor {
+    --td-bezel-width: 0px;
+  }
+
+  html[data-device='phone'] .td-stand {
+    display: none;
+  }
+
+  html[data-device='phone'] .td-screen {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  html[data-device='phone'] .td-menu-bar {
+    grid-row: 1;
+    grid-column: 1;
+    min-width: 0;
+    gap: var(--wk-space-unit);
+    padding: 0 var(--wk-space-unit);
+    border-bottom: var(--wk-border-width) solid var(--wk-color-divider);
+  }
+
+  html[data-device='phone'] .td-menu-bar:has(+ .td-viewport + .td-task-strip),
+  html[data-device='phone'] .td-screen:has(.td-task-strip) .td-menu-bar {
+    border-inline-end: var(--wk-border-width) solid var(--wk-color-divider);
+  }
+
+  html[data-device='phone'] .td-menu-app {
+    margin-inline-end: 0;
+    padding-inline-start: 0;
+  }
+
+  html[data-device='phone'] .td-screen:has(.td-task-strip) .td-menu-app {
+    display: none;
+  }
+
+  html[data-device='phone'] .td-menu-button {
+    padding-inline: var(--wk-space-unit);
+    font-size: var(--wk-text-small);
+  }
+
+  html[data-device='phone'] .td-task-strip {
+    grid-row: 1;
+    grid-column: 2;
+    min-width: 0;
+    gap: var(--wk-space-unit);
+    padding: 0 var(--wk-space-unit);
+    border-top: 0;
+    border-bottom: var(--wk-border-width) solid var(--wk-color-divider);
+  }
+
+  html[data-device='phone'] .td-screen:not(:has(.td-menu-bar)) .td-task-strip,
+  html[data-device='phone'] .td-screen:not(:has(.td-task-strip)) .td-menu-bar {
+    grid-column: 1 / -1;
+  }
+
+  html[data-device='phone'] .td-launcher-list {
+    top: 100%;
+    bottom: auto;
+  }
+
+  html[data-device='phone'] .td-tasks {
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  html[data-device='phone'] .td-viewport {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  html[data-device='phone'] .td-toy-keys {
+    grid-row: 3;
+    grid-column: 1 / -1;
+  }
+
+  /* Use the wider 4-row calculator layout on phones so keys fit without scrolling. */
+  html[data-device='phone'] .td-window[data-app='calculator'] {
+    --td-need-w: calc(
+      var(--td-control) * 5 + var(--wk-text-title) * 4 + var(--wk-space-item) * 3 + var(--wk-border-width) * 2
+    );
+    --td-need-h: calc(var(--td-control) * 5 + var(--wk-space-unit) * 10 + var(--td-gap) * 2);
+  }
+
+  html[data-device='phone'] .td-calculator {
+    grid-template-rows: none;
+    grid-template-columns: minmax(calc(var(--wk-text-title) * 3), 1fr) auto;
+    align-items: start;
+  }
+
+  html[data-device='phone'] .td-calculator-keys {
+    grid-template-columns: repeat(5, var(--td-control));
+    row-gap: calc(var(--wk-space-unit) / 4);
+  }
+
+  html[data-device='phone'] .td-calculator-key[data-calculator-key='0'] {
+    grid-area: 4 / 4;
+  }
+
+  html[data-device='phone'] .td-calculator-key[data-calculator-key='.'] {
+    grid-area: 1 / 5;
+  }
+
+  html[data-device='phone'] .td-calculator-key[data-key-kind='equals'] {
+    grid-area: 2 / 5 / span 3;
+  }
+
+  html[data-device='phone'] .td-toolbar {
+    gap: var(--wk-space-unit);
+    padding: var(--wk-space-unit);
+  }
+
+  /* Let Files use enough width on a phone that the toolbar and search share one row. */
+  html[data-device='phone'] .td-window[data-app='file-explorer'] {
+    --td-need-w: min(56rem, calc(100cqw - var(--wk-space-item) * 2));
+  }
+
+  html[data-device='phone'] .td-screen:has(.td-icon) .td-window[data-app='file-explorer'] {
+    --td-need-w: min(56rem, calc(100cqw - var(--td-icon-size) - var(--wk-space-container)));
+  }
+
+  html[data-device='phone'] .td-items {
+    gap: var(--wk-space-unit);
+    padding: var(--wk-space-unit);
+  }
+
+  @media (max-height: 500px) {
+    .td-monitor {
+      --td-bezel-width: 0px;
+    }
+
+    .td-stand {
+      display: none;
+    }
+
+    .td-screen {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    .td-menu-bar {
+      grid-row: 1;
+      grid-column: 1;
+      padding: 0 var(--wk-space-unit);
+    }
+
+    .td-task-strip {
+      grid-row: 1;
+      grid-column: 2;
+      padding: 0 var(--wk-space-unit);
+      border-top: 0;
+      border-bottom: var(--wk-border-width) solid var(--wk-color-divider);
+    }
+
+    .td-screen:not(:has(.td-menu-bar)) .td-task-strip,
+    .td-screen:not(:has(.td-task-strip)) .td-menu-bar {
+      grid-column: 1 / -1;
+    }
+
+    .td-launcher-list {
+      top: 100%;
+      bottom: auto;
+    }
+
+    .td-viewport {
+      grid-row: 2;
+      grid-column: 1 / -1;
+    }
+
+    .td-toy-keys {
+      grid-row: 3;
+      grid-column: 1 / -1;
     }
   }
 }
