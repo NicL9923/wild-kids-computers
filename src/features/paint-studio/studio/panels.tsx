@@ -21,6 +21,8 @@ import { stampCategories } from '../../../registry/stampCategories.ts';
 import type { ColoringPage } from '../coloringPage.ts';
 import { strings as effectNames } from '../effects/strings.ts';
 import { strings as ideaStrings } from '../ideas/strings.ts';
+import { MovieGlyph } from '../moving/movieGlyphs.tsx';
+import { strings as movingStrings } from '../moving/strings.ts';
 import { strings } from '../strings.ts';
 import { EmojiPicture, Glyph, StudioButton } from './controls.tsx';
 import { effectPreview, effectPreviewBase, effectUsesColor, shapePreview, tipPreview } from './previews.ts';
@@ -341,6 +343,7 @@ export function PagePanel({
   onClose,
   onNewPaper,
   onOpenIdeas,
+  onOpenMoving,
   say,
 }: {
   band: Band;
@@ -348,6 +351,7 @@ export function PagePanel({
   onClose: () => void;
   onNewPaper?: () => void;
   onOpenIdeas?: () => void;
+  onOpenMoving?: () => void;
   say?: (handle: SpokenHandle) => void;
 }) {
   const youngest = isYoungest(band);
@@ -361,7 +365,7 @@ export function PagePanel({
   return (
     <PickerPanel title={t(strings.coloringPages)} onClose={onClose} wide>
       <div className={youngest ? 'wk-paint-paged-body' : undefined}>
-        {(onNewPaper !== undefined || onOpenIdeas !== undefined) && (
+        {(onNewPaper !== undefined || onOpenIdeas !== undefined || onOpenMoving !== undefined) && (
           <div className='wk-paint-page-extras'>
             {onNewPaper !== undefined && (
               <StudioButton
@@ -380,6 +384,17 @@ export function PagePanel({
                 label={t(ideaStrings.openButton)}
                 picture={<EmojiPicture id='light-bulb' />}
                 onClick={onOpenIdeas}
+              />
+            )}
+            {onOpenMoving !== undefined && (
+              <StudioButton
+                className='wk-paint-page-extra'
+                label={t(movingStrings.title)}
+                picture={<MovieGlyph name='film' />}
+                onClick={() => {
+                  onClose();
+                  onOpenMoving();
+                }}
               />
             )}
           </div>

@@ -102,6 +102,42 @@ export function pictureDirSegments(profileId: string, place: PicturePlace): stri
 }
 
 /**
+ * Kinds of multi-file saved work a profile owns (a JSON manifest, a thumbnail PNG, and optional
+ * PNG assets). Adding a new kind here makes backup, restore, retention, copy, and both bridges
+ * handle it uniformly.
+ */
+export const WORK_KINDS = ['movie'] as const;
+export type WorkKind = (typeof WORK_KINDS)[number];
+
+export function isWorkKind(value: unknown): value is WorkKind {
+  return (WORK_KINDS as readonly unknown[]).includes(value);
+}
+
+/**
+ * `saved` holds the child's saved works. `trash` holds deletions while Undo is offered. `deleted`
+ * is "recently deleted", where purged works wait alongside deleted pictures under retention.ts.
+ */
+export const WORK_PLACES = ['saved', 'trash', 'deleted'] as const;
+export type WorkPlace = (typeof WORK_PLACES)[number];
+
+export function isWorkPlace(value: unknown): value is WorkPlace {
+  return (WORK_PLACES as readonly unknown[]).includes(value);
+}
+
+/** Path segments of a profile's saved, trash, or recently deleted directory for one kind of work. */
+export function workDirSegments(profileId: string, kind: WorkKind, place: WorkPlace): string[] {
+  if (!isWorkKind(kind)) throw new TypeError(`Not a work kind: ${JSON.stringify(kind)}`);
+  if (!isWorkPlace(place)) throw new TypeError(`Not a work place: ${JSON.stringify(place)}`);
+  const base = [...profileDirSegments(profileId), 'works', kind];
+  return place === 'saved' ? base : [...base, place];
+}
+
+/** Path segments of one saved work's directory, which holds data.json, thumb.png, and assets/. */
+export function workItemDirSegments(profileId: string, kind: WorkKind, place: WorkPlace, id: string): string[] {
+  return [...workDirSegments(profileId, kind, place), requireId(id)];
+}
+
+/**
  * Why a document was moved out of the way: it failed a check, a newer version of the app wrote it,
  * or a newer version's file took its place again.
  */

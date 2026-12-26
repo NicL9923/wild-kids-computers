@@ -67,6 +67,7 @@ Choices the [product spec](spec.md) left open, with the reason for each. "Human"
 - **Settings defaults:** voice volume 1, effects volume 0.6, not muted, standard text size and letter spacing, reduced motion follows the system, no session limit, and export and print behind the parent gate.
 - **`BridgeError` distinguishes `storage-full` from general `io` failures.** Both the Electron file store (`ENOSPC`/`EDQUOT`) and the browser IndexedDB bridge (`QuotaExceededError`) map quota/disk-full errors to `'storage-full'` so the parent corner can tell an adult directly that storage is full.
 - **The browser bridge splits picture metadata and blobs in IndexedDB v2.** Keeping `pictureMeta` separate from `pictureBlobs` (migrating v1 records on upgrade) keeps gallery listings fast and avoids reading every full PNG into memory just to list thumbnails.
+- **Saved works share the 100 MiB / 30-day recently-deleted cap with pictures (agent, 2026-12-25).** Moving pictures save incrementally (`putAssets` / `removeAssets`) as `movie` works in IndexedDB v3 (`workMeta`, `workBlobs`) and under `works/<kind>/` on disk, with backup format v2 (still reading v1). Ordinary frame edits do not snapshot replaced versions into recently deleted so multi-frame movies do not exhaust the cap.
 
 ### Paint
 
@@ -98,6 +99,7 @@ Choices the [product spec](spec.md) left open, with the reason for each. "Human"
 - **A change that left every pixel as it was adds no undo step.** A fill in the color already there, or a stamp with no visible pixels, does not cost the child an undo.
 - **The undo cap is 256 MiB and at most 100 steps.** Thirty full-canvas steps take about 197 MB, and the step limit keeps many tiny steps from piling up.
 - **The effects tool is called "Effects", not "Magic".** Tux Paint calls its effects tools "Magic", so hard rule 2 rules the name out. The strings and file name scans flag "magic"; only the magic wand stamp, a real object, allows it. The tool's picture is sparkles, not the wand.
+- **Moving pictures cap playback at 3 pictures per second and switch to manual stepping under reduced motion (agent, 2026-12-25).** `band-3-5` gets up to 4 frames at 2 fps; `band-6-8` up to 12 frames and `band-9-12` up to 24 frames at 1, 2, or 3 fps. Reordering uses `useCarry` plus move left/right buttons, and the faint last-frame overlay never enters saved pixels.
 
 ### Activities
 

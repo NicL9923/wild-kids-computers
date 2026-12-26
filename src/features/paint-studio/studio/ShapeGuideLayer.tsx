@@ -21,6 +21,17 @@ function renderShape(shape: GuideShape, key: number) {
   }
 }
 
+/** Small finished preview of a shape guide for picker buttons that lack a matching emoji. */
+export function ShapeGuideThumb({ guide }: { guide: ShapeGuide }) {
+  return (
+    <svg className='wk-paint-guide-thumb' viewBox='380 40 840 920' aria-hidden='true' focusable='false'>
+      {guide.steps.flatMap((step, stepIdx) =>
+        step.shapes.map((shape, shapeIdx) => renderShape(shape, stepIdx * 100 + shapeIdx)),
+      )}
+    </svg>
+  );
+}
+
 /** Faint guide shapes rendered over the picture inside the zoomable overlay, never saved. */
 export function ShapeGuideOverlay({ guide, stepIndex }: { guide: ShapeGuide; stepIndex: number }) {
   const clamped = Math.max(0, Math.min(guide.steps.length - 1, stepIndex));

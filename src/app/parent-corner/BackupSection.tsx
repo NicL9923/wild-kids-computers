@@ -239,7 +239,7 @@ function RestoreDialog({
         {t(strings.restoreMade)} {formatDate(contents.createdAt)}
       </p>
       <ul className='wk-parent-profiles'>
-        {contents.children.map(({ profile, pictures }) => (
+        {contents.children.map(({ profile, pictures, works }) => (
           <li key={profile.id} className='wk-parent-restore-child'>
             <span className='wk-parent-badge'>
               <SmallProfilePictures profile={profile} profiles={inFile} />
@@ -247,6 +247,7 @@ function RestoreDialog({
             </span>
             <span className='wk-parent-about'>
               {t(strings.orphanCount)} {pictures}
+              {works > 0 ? ` · ${t(strings.orphanWorksCount)} ${works}` : ''}
             </span>
           </li>
         ))}

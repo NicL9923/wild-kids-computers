@@ -125,6 +125,9 @@ describe('createBackup from damaged data', () => {
             return { id: input.id ?? '', updatedAt: 0 };
           },
         },
+        works: {
+          save: async (_profileId, kind, input) => ({ id: input.id ?? '', kind, updatedAt: 0 }),
+        },
       },
       backup.bytes,
       { profileCount: 0, addProfile: async (id, profile) => ({ ok: true, value: { ...profile, id } }) },

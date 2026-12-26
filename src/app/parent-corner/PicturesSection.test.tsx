@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BridgeError, type ExportedPicture, type ExportResult } from '../../core/platform/bridge.ts';
 import type { ShellHarness } from '../testing/shellHarness.tsx';
@@ -128,5 +128,37 @@ describe('a child’s pictures in the parent corner', () => {
     await deleted().findByText(strings.bringBackProblem.text);
     expect(deleted().getAllByRole('listitem')).toHaveLength(1);
     expect(harness.fake.pictureIds(FOX.id, 'trash')).toEqual(['gone']);
+  });
+
+  it('lists saved moving pictures and restores recently deleted ones', async () => {
+    const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]);
+    const day = new Date(2026, 10, 2, 12).getTime();
+    const harness = await openCorner({ now: () => day });
+    const data = JSON.stringify({ version: 1, kind: 'movie', speed: 'medium', frames: ['f1'] });
+    await harness.fake.bridge.works.save(FOX.id, 'movie', {
+      id: 'movie-saved',
+      data,
+      thumbnail: png,
+      putAssets: { f1: png },
+    });
+    await harness.fake.bridge.works.save(FOX.id, 'movie', {
+      id: 'movie-gone',
+      data,
+      thumbnail: png,
+      putAssets: { f1: png },
+    });
+    await harness.fake.bridge.works.trash(FOX.id, 'movie', 'movie-gone');
+    await harness.fake.bridge.works.purge(FOX.id, 'movie', 'movie-gone');
+    openTab('pictures');
+
+    await waitFor(() => expect(screen.getByRole('region', { name: strings.savedWorksTitle.text })).toBeTruthy());
+    const worksRegion = region(strings.savedWorksTitle);
+    await waitFor(() => expect(worksRegion.getAllByRole('listitem')).toHaveLength(1));
+    expect(worksRegion.getByText(strings['work-movie'].text)).toBeTruthy();
+
+    await waitFor(() => expect(deleted().getAllByRole('listitem')).toHaveLength(1));
+    fireEvent.click(deleted().getByRole('button', { name: buttonFor(strings.bringBack) }));
+    await deleted().findByText(strings.workBroughtBack.text);
+    await waitFor(() => expect(worksRegion.getAllByRole('listitem')).toHaveLength(2));
   });
 });

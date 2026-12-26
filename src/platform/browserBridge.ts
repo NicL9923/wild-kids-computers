@@ -7,6 +7,8 @@ import {
   type PictureSummary,
   type PlatformBridge,
   type WindowState,
+  type WorkSummary,
+  compareWorkSummaries,
 } from '../core/platform/bridge.ts';
 import {
   documentIds,
@@ -19,11 +21,15 @@ import {
   type PicturePlace,
   type DocumentName,
   type SetAsideTag,
+  type WorkKind,
+  type WorkPlace,
 } from '../core/platform/names.ts';
 import { expiredDeletions, keepsReplacedVersion, MAX_RECENTLY_DELETED_BYTES } from '../core/platform/retention.ts';
 import {
   assertStoredDocumentText,
   assertStoredPng,
+  assertStoredWorkAsset,
+  assertStoredWorkData,
   requireBackupBytes,
   requireBoolean,
   requireCopyId,
@@ -37,6 +43,9 @@ import {
   requirePicturePlace,
   requireSafeId,
   requireSavePictureInput,
+  requireSaveWorkInput,
+  requireWorkKind,
+  requireWorkPlace,
 } from '../core/platform/validation.ts';
 import { testInfoSchema, type TestInfo } from '../core/platform/testInfo.ts';
 import { deviceTraits } from './deviceTraits.ts';
@@ -46,12 +55,14 @@ import { datedFileStem } from '../core/storage/backup.ts';
 import { writeZip } from '../core/storage/zip.ts';
 
 const DATABASE_NAME = 'wild-kids-computers';
-const DATABASE_VERSION = 2;
+const DATABASE_VERSION = 3;
 const DOCUMENTS = 'documents';
 /** Legacy v1 store that combined metadata and full PNG bytes. Deleted during upgrade to v2. */
 const LEGACY_PICTURES = 'pictures';
 const PICTURE_META = 'pictureMeta';
 const PICTURE_BLOBS = 'pictureBlobs';
+const WORK_META = 'workMeta';
+const WORK_BLOBS = 'workBlobs';
 const BY_PROFILE = 'byProfile';
 const SUPPORT_LOG_KEY = 'wkc-support-log';
 
@@ -98,6 +109,30 @@ interface PictureBlobRecord {
   file: PictureFile;
   bytes: Uint8Array;
 }
+
+interface WorkMetaRecord {
+  deletionId?: string;
+  profileId: string;
+  kind: WorkKind;
+  id: string;
+  place: WorkPlace;
+  updatedAt: number;
+  deletedAt?: number;
+  size: number;
+}
+
+interface WorkBlobRecord {
+  profileId: string;
+  kind: WorkKind;
+  id: string;
+  /** 'data' (UTF-8 encoded JSON), 'thumbnail', or `asset:<assetId>`. */
+  file: string;
+  bytes: Uint8Array;
+}
+
+const WORK_ASSET_PREFIX = 'asset:';
+const textEncoder = new TextEncoder();
+const textDecoder = new TextDecoder('utf-8', { fatal: true });
 
 export interface BrowserBridgeOptions {
   indexedDB: IDBFactory;
@@ -160,6 +195,15 @@ function openDatabase(factory: IDBFactory, onReset: () => void): Promise<IDBData
           store.createIndex(BY_PROFILE, 'profileId');
           return store;
         })();
+    if (!db.objectStoreNames.contains(WORK_META)) {
+      db.createObjectStore(WORK_META, { keyPath: ['profileId', 'kind', 'id'] }).createIndex(BY_PROFILE, 'profileId');
+    }
+    if (!db.objectStoreNames.contains(WORK_BLOBS)) {
+      db.createObjectStore(WORK_BLOBS, { keyPath: ['profileId', 'kind', 'id', 'file'] }).createIndex(
+        BY_PROFILE,
+        'profileId',
+      );
+    }
     if (db.objectStoreNames.contains(LEGACY_PICTURES) && tx !== null && meta !== undefined && blobs !== undefined) {
       const legacy = tx.objectStore(LEGACY_PICTURES);
       const cursorRequest = legacy.openCursor();
@@ -246,6 +290,17 @@ function toSummary(record: PictureMetaRecord): PictureSummary {
 
 /** A trashed or recently deleted picture: saving under its id would undo the delete. */
 function isDeleted(record: PictureMetaRecord | undefined): boolean {
+  return record?.place === 'trash' || record?.place === 'deleted';
+}
+
+function toWorkSummary(record: WorkMetaRecord): WorkSummary {
+  const summary: WorkSummary = { id: record.id, kind: record.kind, updatedAt: record.updatedAt };
+  if (record.deletionId !== undefined) summary.deletionId = record.deletionId;
+  if (record.deletedAt !== undefined) summary.deletedAt = record.deletedAt;
+  return summary;
+}
+
+function isDeletedWork(record: WorkMetaRecord | undefined): boolean {
   return record?.place === 'trash' || record?.place === 'deleted';
 }
 
@@ -371,28 +426,64 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
     throw new BridgeError('io', 'IndexedDB transaction could not start.');
   }
 
-  /** Destroys what is past the age limit or the size cap, and returns what stays. */
-  async function pruneDeleted(pid: string): Promise<PictureSummary[]> {
-    const tx = await transaction([PICTURE_META, PICTURE_BLOBS], 'readwrite');
+  /** Destroys deleted pictures and works past the age limit or shared size cap, returning survivors. */
+  async function pruneDeletedAll(pid: string): Promise<{ pictures: PictureSummary[]; works: WorkSummary[] }> {
+    const tx = await transaction([PICTURE_META, PICTURE_BLOBS, WORK_META, WORK_BLOBS], 'readwrite');
     const metaStore = tx.objectStore(PICTURE_META);
-    const records = await request<PictureMetaRecord[]>(metaStore.index(BY_PROFILE).getAll(pid));
-    const deleted = records.filter((record) => record.place === 'deleted');
+    const workMetaStore = tx.objectStore(WORK_META);
+    const picRecords = await request<PictureMetaRecord[]>(metaStore.index(BY_PROFILE).getAll(pid));
+    const workRecords = await request<WorkMetaRecord[]>(workMetaStore.index(BY_PROFILE).getAll(pid));
+    const deletedPics = picRecords.filter((record) => record.place === 'deleted');
+    const deletedWorks = workRecords.filter((record) => record.place === 'deleted');
     const time = now();
     const expired = new Set(
       expiredDeletions(
-        deleted.map((record) => ({ id: record.id, deletedAt: record.deletedAt ?? time, bytes: record.size ?? 0 })),
+        [
+          ...deletedPics.map((record) => ({
+            id: `p:${record.id}`,
+            deletedAt: record.deletedAt ?? time,
+            bytes: record.size ?? 0,
+          })),
+          ...deletedWorks.map((record) => ({
+            id: `w:${record.kind}:${record.id}`,
+            deletedAt: record.deletedAt ?? time,
+            bytes: record.size,
+          })),
+        ],
         time,
         maxDeletedBytes,
       ),
     );
     const blobs = tx.objectStore(PICTURE_BLOBS);
-    for (const id of expired) {
-      metaStore.delete([pid, id]);
-      blobs.delete([pid, id, 'picture']);
-      blobs.delete([pid, id, 'thumbnail']);
+    const survivingPics: PictureSummary[] = [];
+    for (const record of deletedPics) {
+      if (expired.has(`p:${record.id}`)) {
+        metaStore.delete([pid, record.id]);
+        blobs.delete([pid, record.id, 'picture']);
+        blobs.delete([pid, record.id, 'thumbnail']);
+      } else {
+        survivingPics.push(toSummary(record));
+      }
+    }
+    const workBlobs = tx.objectStore(WORK_BLOBS);
+    const survivingWorks: WorkSummary[] = [];
+    for (const record of deletedWorks) {
+      if (expired.has(`w:${record.kind}:${record.id}`)) {
+        workMetaStore.delete([pid, record.kind, record.id]);
+        const keys = await request(workBlobs.index(BY_PROFILE).getAllKeys(pid));
+        for (const key of keys) {
+          if (Array.isArray(key) && key[1] === record.kind && key[2] === record.id) workBlobs.delete(key);
+        }
+      } else {
+        survivingWorks.push(toWorkSummary(record));
+      }
     }
     await done(tx);
-    return deleted.filter((record) => !expired.has(record.id)).map(toSummary);
+    return { pictures: survivingPics, works: survivingWorks };
+  }
+
+  async function pruneDeleted(pid: string): Promise<PictureSummary[]> {
+    return (await pruneDeletedAll(pid)).pictures;
   }
 
   /**
@@ -553,7 +644,7 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
         for (const key of opened) {
           if (key.startsWith(`${id}/`)) opened.delete(key);
         }
-        const tx = await transaction([DOCUMENTS, PICTURE_META, PICTURE_BLOBS], 'readwrite');
+        const tx = await transaction([DOCUMENTS, PICTURE_META, PICTURE_BLOBS, WORK_META, WORK_BLOBS], 'readwrite');
         tx.objectStore(DOCUMENTS).delete(IDBKeyRange.bound(prefix, `${prefix}\uFFFF`));
         const meta = tx.objectStore(PICTURE_META);
         const metaKeys = await request(meta.index(BY_PROFILE).getAllKeys(id));
@@ -561,6 +652,10 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
         const blobs = tx.objectStore(PICTURE_BLOBS);
         const blobKeys = await request(blobs.index(BY_PROFILE).getAllKeys(id));
         for (const key of blobKeys) blobs.delete(key);
+        const workMeta = tx.objectStore(WORK_META);
+        for (const key of await request(workMeta.index(BY_PROFILE).getAllKeys(id))) workMeta.delete(key);
+        const workBlobs = tx.objectStore(WORK_BLOBS);
+        for (const key of await request(workBlobs.index(BY_PROFILE).getAllKeys(id))) workBlobs.delete(key);
         await done(tx);
       },
     },
@@ -765,6 +860,275 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
         } satisfies PictureMetaRecord);
         await done(tx);
         await pruneDeleted(pid);
+      },
+    },
+
+    works: {
+      async save(profileId, kind, input) {
+        const pid = requireSafeId(profileId, 'profileId');
+        const checkedKind = requireWorkKind(kind);
+        const checked = requireSaveWorkInput(checkedKind, input);
+        const workId = requireSafeId(checked.id ?? newId(), 'id');
+        const tx = await transaction([WORK_META, WORK_BLOBS], 'readwrite');
+        const metaStore = tx.objectStore(WORK_META);
+        const blobStore = tx.objectStore(WORK_BLOBS);
+        if (checked.id !== undefined) {
+          const existing = await request<WorkMetaRecord | undefined>(metaStore.get([pid, checkedKind, workId]));
+          if (isDeletedWork(existing)) {
+            tx.abort();
+            throw new BridgeError('not-found', `Work ${workId} was deleted.`);
+          }
+        }
+        const dataBytes = textEncoder.encode(checked.data);
+        blobStore.put({
+          profileId: pid,
+          kind: checkedKind,
+          id: workId,
+          file: 'data',
+          bytes: dataBytes,
+        } satisfies WorkBlobRecord);
+        blobStore.put({
+          profileId: pid,
+          kind: checkedKind,
+          id: workId,
+          file: 'thumbnail',
+          bytes: checked.thumbnail.slice(),
+        } satisfies WorkBlobRecord);
+        for (const [assetId, bytes] of Object.entries(checked.putAssets ?? {})) {
+          blobStore.put({
+            profileId: pid,
+            kind: checkedKind,
+            id: workId,
+            file: `${WORK_ASSET_PREFIX}${assetId}`,
+            bytes: bytes.slice(),
+          } satisfies WorkBlobRecord);
+        }
+        for (const assetId of checked.removeAssets ?? []) {
+          blobStore.delete([pid, checkedKind, workId, `${WORK_ASSET_PREFIX}${assetId}`]);
+        }
+        const allBlobs = await request<WorkBlobRecord[]>(blobStore.index(BY_PROFILE).getAll(pid));
+        const size = allBlobs
+          .filter((entry) => entry.kind === checkedKind && entry.id === workId)
+          .reduce((sum, entry) => sum + entry.bytes.length, 0);
+        const meta: WorkMetaRecord = {
+          profileId: pid,
+          kind: checkedKind,
+          id: workId,
+          place: 'saved',
+          updatedAt: checked.updatedAt ?? now(),
+          size,
+        };
+        metaStore.put(meta);
+        await done(tx);
+        return toWorkSummary(meta);
+      },
+
+      async list(profileId, kind, place) {
+        const pid = requireSafeId(profileId, 'profileId');
+        const checkedKind = requireWorkKind(kind);
+        const where = requireWorkPlace(place);
+        if (where === 'deleted') {
+          return (await pruneDeletedAll(pid)).works
+            .filter((item) => item.kind === checkedKind)
+            .toSorted(compareWorkSummaries);
+        }
+        const tx = await transaction([WORK_META], 'readonly');
+        const records = await request<WorkMetaRecord[]>(tx.objectStore(WORK_META).index(BY_PROFILE).getAll(pid));
+        return records
+          .filter((record) => record.kind === checkedKind && record.place === where)
+          .map(toWorkSummary)
+          .toSorted(compareWorkSummaries);
+      },
+
+      async profiles() {
+        const tx = await transaction([WORK_META], 'readonly');
+        const keys = await request(tx.objectStore(WORK_META).getAllKeys());
+        const ids = keys.map((key) => (Array.isArray(key) ? key[0] : null));
+        return [...new Set(ids.filter((id) => typeof id === 'string'))].toSorted();
+      },
+
+      async readData(profileId, kind, id) {
+        const pid = requireSafeId(profileId, 'profileId');
+        const checkedKind = requireWorkKind(kind);
+        const workId = requireSafeId(id, 'id');
+        const tx = await transaction([WORK_BLOBS], 'readonly');
+        const record = await request<WorkBlobRecord | undefined>(
+          tx.objectStore(WORK_BLOBS).get([pid, checkedKind, workId, 'data']),
+        );
+        if (record === undefined) throw new BridgeError('not-found', `No ${checkedKind} ${workId}.`);
+        try {
+          return assertStoredWorkData(checkedKind, textDecoder.decode(record.bytes));
+        } catch (error) {
+          if (error instanceof BridgeError) throw error;
+          throw new BridgeError('io', `The saved ${checkedKind} data is not valid UTF-8.`);
+        }
+      },
+
+      async readThumbnail(profileId, kind, id) {
+        const pid = requireSafeId(profileId, 'profileId');
+        const checkedKind = requireWorkKind(kind);
+        const workId = requireSafeId(id, 'id');
+        const tx = await transaction([WORK_BLOBS], 'readonly');
+        const record = await request<WorkBlobRecord | undefined>(
+          tx.objectStore(WORK_BLOBS).get([pid, checkedKind, workId, 'thumbnail']),
+        );
+        if (record === undefined) {
+          throw new BridgeError('not-found', `No thumbnail for ${checkedKind} ${workId}.`);
+        }
+        return assertStoredPng(record.bytes, 'thumbnail', workId).slice();
+      },
+
+      async listAssets(profileId, kind, id) {
+        const pid = requireSafeId(profileId, 'profileId');
+        const checkedKind = requireWorkKind(kind);
+        const workId = requireSafeId(id, 'id');
+        const tx = await transaction([WORK_META, WORK_BLOBS], 'readonly');
+        const meta = await request<WorkMetaRecord | undefined>(
+          tx.objectStore(WORK_META).get([pid, checkedKind, workId]),
+        );
+        if (meta === undefined) throw new BridgeError('not-found', `No ${checkedKind} ${workId}.`);
+        const keys = await request(tx.objectStore(WORK_BLOBS).index(BY_PROFILE).getAllKeys(pid));
+        const assets: string[] = [];
+        for (const key of keys) {
+          if (
+            Array.isArray(key) &&
+            key[1] === checkedKind &&
+            key[2] === workId &&
+            typeof key[3] === 'string' &&
+            key[3].startsWith(WORK_ASSET_PREFIX)
+          ) {
+            assets.push(key[3].slice(WORK_ASSET_PREFIX.length));
+          }
+        }
+        return assets.toSorted();
+      },
+
+      async readAsset(profileId, kind, id, assetId) {
+        const pid = requireSafeId(profileId, 'profileId');
+        const checkedKind = requireWorkKind(kind);
+        const workId = requireSafeId(id, 'id');
+        const checkedAsset = requireSafeId(assetId, 'assetId');
+        const tx = await transaction([WORK_BLOBS], 'readonly');
+        const record = await request<WorkBlobRecord | undefined>(
+          tx.objectStore(WORK_BLOBS).get([pid, checkedKind, workId, `${WORK_ASSET_PREFIX}${checkedAsset}`]),
+        );
+        if (record === undefined) {
+          throw new BridgeError('not-found', `No asset ${checkedAsset} for ${checkedKind} ${workId}.`);
+        }
+        return assertStoredWorkAsset(record.bytes, checkedAsset).slice();
+      },
+
+      async copy(profileId, kind, id, destinationId = newId()) {
+        const pid = requireSafeId(profileId, 'profileId');
+        const checkedKind = requireWorkKind(kind);
+        const workId = requireSafeId(id, 'id');
+        const copyId = requireCopyId(workId, destinationId);
+        const tx = await transaction([WORK_META, WORK_BLOBS], 'readwrite');
+        const metaStore = tx.objectStore(WORK_META);
+        const blobStore = tx.objectStore(WORK_BLOBS);
+        const existing = await request<WorkMetaRecord | undefined>(metaStore.get([pid, checkedKind, copyId]));
+        if (existing?.place === 'saved') return toWorkSummary(existing);
+        if (existing !== undefined) {
+          tx.abort();
+          throw new BridgeError('not-found', `Work ${copyId} was deleted.`);
+        }
+        const source = await request<WorkMetaRecord | undefined>(metaStore.get([pid, checkedKind, workId]));
+        if (source?.place !== 'saved') {
+          tx.abort();
+          throw new BridgeError('not-found', `No ${checkedKind} ${workId} saved.`);
+        }
+        const allBlobs = await request<WorkBlobRecord[]>(blobStore.index(BY_PROFILE).getAll(pid));
+        const sourceBlobs = allBlobs.filter((entry) => entry.kind === checkedKind && entry.id === workId);
+        if (!sourceBlobs.some((entry) => entry.file === 'data')) {
+          tx.abort();
+          throw new BridgeError('not-found', `No ${checkedKind} ${workId} saved.`);
+        }
+        const copyMeta: WorkMetaRecord = {
+          profileId: pid,
+          kind: checkedKind,
+          id: copyId,
+          place: 'saved',
+          updatedAt: now(),
+          size: sourceBlobs.reduce((sum, entry) => sum + entry.bytes.length, 0),
+        };
+        metaStore.put(copyMeta);
+        for (const entry of sourceBlobs) {
+          blobStore.put({ ...entry, id: copyId, bytes: entry.bytes.slice() } satisfies WorkBlobRecord);
+        }
+        await done(tx);
+        return toWorkSummary(copyMeta);
+      },
+
+      async trash(profileId, kind, id, deletionId) {
+        if (deletionId !== undefined) requireSafeId(deletionId, 'deletionId');
+        const pid = requireSafeId(profileId, 'profileId');
+        const checkedKind = requireWorkKind(kind);
+        const workId = requireSafeId(id, 'id');
+        const tx = await transaction([WORK_META], 'readwrite');
+        const metaStore = tx.objectStore(WORK_META);
+        const record = await request<WorkMetaRecord | undefined>(metaStore.get([pid, checkedKind, workId]));
+        if (record?.place !== 'saved') {
+          tx.abort();
+          throw new BridgeError('not-found', `No ${checkedKind} ${workId} saved.`);
+        }
+        record.place = 'trash';
+        if (deletionId !== undefined) record.deletionId = deletionId;
+        metaStore.put(record);
+        await done(tx);
+      },
+
+      async restore(profileId, kind, id) {
+        const pid = requireSafeId(profileId, 'profileId');
+        const checkedKind = requireWorkKind(kind);
+        const workId = requireSafeId(id, 'id');
+        const tx = await transaction([WORK_META], 'readwrite');
+        const metaStore = tx.objectStore(WORK_META);
+        const record = await request<WorkMetaRecord | undefined>(metaStore.get([pid, checkedKind, workId]));
+        if (record === undefined || !isDeletedWork(record)) {
+          tx.abort();
+          throw new BridgeError('not-found', `No deleted ${checkedKind} ${workId}.`);
+        }
+        const restored: WorkMetaRecord = {
+          profileId: pid,
+          kind: checkedKind,
+          id: workId,
+          place: 'saved',
+          updatedAt: record.updatedAt,
+          size: record.size,
+        };
+        metaStore.put(restored);
+        await done(tx);
+        return toWorkSummary(restored);
+      },
+
+      async purge(profileId, kind, id, deletionId) {
+        if (deletionId !== undefined) requireSafeId(deletionId, 'deletionId');
+        const pid = requireSafeId(profileId, 'profileId');
+        const checkedKind = requireWorkKind(kind);
+        const workId = requireSafeId(id, 'id');
+        const tx = await transaction([WORK_META, WORK_BLOBS], 'readwrite');
+        const metaStore = tx.objectStore(WORK_META);
+        const record = await request<WorkMetaRecord | undefined>(metaStore.get([pid, checkedKind, workId]));
+        if (record?.place !== 'trash') {
+          tx.abort();
+          throw new BridgeError('not-found', `No ${checkedKind} ${workId} in the trash.`);
+        }
+        if (record.deletionId !== deletionId) return;
+        const allBlobs = await request<WorkBlobRecord[]>(tx.objectStore(WORK_BLOBS).index(BY_PROFILE).getAll(pid));
+        const size = allBlobs
+          .filter((entry) => entry.kind === checkedKind && entry.id === workId)
+          .reduce((sum, entry) => sum + entry.bytes.length, 0);
+        metaStore.put({
+          profileId: pid,
+          kind: checkedKind,
+          id: workId,
+          place: 'deleted',
+          updatedAt: record.updatedAt,
+          deletedAt: now(),
+          size,
+        } satisfies WorkMetaRecord);
+        await done(tx);
+        await pruneDeletedAll(pid);
       },
     },
 

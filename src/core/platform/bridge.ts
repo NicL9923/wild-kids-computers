@@ -1,6 +1,6 @@
 import type { DeviceTraits } from './device.ts';
 import type { TestInfo } from './testInfo.ts';
-import type { DocumentName, PicturePlace } from './names.ts';
+import type { DocumentName, PicturePlace, WorkKind, WorkPlace } from './names.ts';
 
 /**
  * The one way the renderer reaches the system. The Electron build implements it over IPC and
@@ -13,6 +13,7 @@ export interface PlatformBridge {
   info(): Promise<PlatformInfo>;
   documents: DocumentStore;
   pictures: PictureStore;
+  works: WorkStore;
   window: WindowControl;
   output: PictureOutput;
   backup: BackupFiles;
@@ -131,6 +132,65 @@ export interface PictureStore {
    * including legacy untagged trash.
    */
   purge(profileId: string, id: string, deletionId?: string): Promise<void>;
+}
+
+export interface WorkSummary {
+  id: string;
+  kind: WorkKind;
+  /** Only browser trash needs to distinguish concurrent Undo offers in different tabs. */
+  deletionId?: string;
+  /** Milliseconds since the epoch of the last save. */
+  updatedAt: number;
+  /** When it left the trash. Only recently deleted works have it. */
+  deletedAt?: number;
+}
+
+/** Canonical listing order for saved works: newest first, breaking ties by id ascending. */
+export function compareWorkSummaries(a: WorkSummary, b: WorkSummary): number {
+  return (b.deletedAt ?? b.updatedAt) - (a.deletedAt ?? a.updatedAt) || a.id.localeCompare(b.id);
+}
+
+export interface SaveWorkInput {
+  /**
+   * Saves under this id: creates or overwrites the saved work. Refused with `not-found` while a
+   * work with this id is in the trash or recently deleted. Omit to allocate a new id.
+   */
+  id?: string;
+  /** UTF-8 JSON manifest validated by src/core/storage/works.ts. */
+  data: string;
+  /** PNG thumbnail shown in galleries, the library, and the parent corner. */
+  thumbnail: Uint8Array;
+  /** PNG assets to create or overwrite. Keys must pass isSafeId. */
+  putAssets?: Readonly<Record<string, Uint8Array>>;
+  /** Existing asset ids to remove after the manifest commits. Entries must pass isSafeId. */
+  removeAssets?: readonly string[];
+  /** The date to keep when restoring. Omit to date the work now. */
+  updatedAt?: number;
+}
+
+/**
+ * Multi-file saved works (movies today, extensible to books and sticker scenes). Each work holds
+ * a JSON manifest, a thumbnail PNG, and optional PNG assets. Deleted works share the per-profile
+ * recently deleted window and 100 MiB cap with pictures in retention.ts.
+ */
+export interface WorkStore {
+  save(profileId: string, kind: WorkKind, input: SaveWorkInput): Promise<WorkSummary>;
+  /** Works in one place for one kind, newest first. An unknown profile has none. */
+  list(profileId: string, kind: WorkKind, place: WorkPlace): Promise<WorkSummary[]>;
+  /** Profile ids that have any saved work stored, listed in the profile list or not. */
+  profiles(): Promise<string[]>;
+  readData(profileId: string, kind: WorkKind, id: string): Promise<string>;
+  readThumbnail(profileId: string, kind: WorkKind, id: string): Promise<Uint8Array>;
+  listAssets(profileId: string, kind: WorkKind, id: string): Promise<string[]>;
+  readAsset(profileId: string, kind: WorkKind, id: string, assetId: string): Promise<Uint8Array>;
+  /** Copies a saved work and all of its assets. Idempotent when `destinationId` already exists. */
+  copy(profileId: string, kind: WorkKind, id: string, destinationId?: string): Promise<WorkSummary>;
+  /** Moves a saved work to the trash. Restore undoes it. */
+  trash(profileId: string, kind: WorkKind, id: string, deletionId?: string): Promise<void>;
+  /** Moves a trashed or recently deleted work back to saved, with its date. */
+  restore(profileId: string, kind: WorkKind, id: string): Promise<WorkSummary>;
+  /** Moves a trashed work to recently deleted under retention.ts. */
+  purge(profileId: string, kind: WorkKind, id: string, deletionId?: string): Promise<void>;
 }
 
 /** A command from the application menu that the page runs itself. */

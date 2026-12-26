@@ -19,6 +19,7 @@ import {
   type LoadProblem,
   type NewProfile,
   type ProfilePictures,
+  type ProfileWorks,
   type ProfileWrites,
   type SaveProblem,
   type SessionSnapshot,
@@ -190,6 +191,16 @@ export function usePictures(): ProfilePictures {
   return useMemo(() => {
     if (profileId === null) throw new Error('usePictures needs an active profile.');
     return store.pictures();
+  }, [store, profileId]);
+}
+
+/** The active profile's saved works. Each call resolves to a result and never rejects. Throws with no profile. */
+export function useWorks(): ProfileWorks {
+  const store = useSessionStore();
+  const profileId = useSnapshot((s) => s.activeProfile?.id ?? null);
+  return useMemo(() => {
+    if (profileId === null) throw new Error('useWorks needs an active profile.');
+    return store.works();
   }, [store, profileId]);
 }
 

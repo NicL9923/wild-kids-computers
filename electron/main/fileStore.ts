@@ -10,6 +10,10 @@ import {
   type PictureStore,
   type PictureSummary,
   type SavePictureInput,
+  type SaveWorkInput,
+  type WorkStore,
+  type WorkSummary,
+  compareWorkSummaries,
 } from '../../src/core/platform/bridge.ts';
 import { MAX_DOCUMENT_BYTES } from '../../src/core/platform/limits.ts';
 import {
@@ -23,13 +27,21 @@ import {
   pictureDirSegments,
   profileDirSegments,
   setAsideFileName,
+  WORK_KINDS,
+  WORK_PLACES,
+  workDirSegments,
+  workItemDirSegments,
   type DocumentName,
   type PicturePlace,
   type SetAsideTag,
+  type WorkKind,
+  type WorkPlace,
 } from '../../src/core/platform/names.ts';
 import { expiredDeletions, keepsReplacedVersion } from '../../src/core/platform/retention.ts';
 import {
   assertStoredPng,
+  assertStoredWorkAsset,
+  assertStoredWorkData,
   pictureByteLimit,
   requireCopyId,
   requireDocumentText,
@@ -38,6 +50,9 @@ import {
   requirePicturePlace,
   requireSafeId,
   requireSavePictureInput,
+  requireSaveWorkInput,
+  requireWorkKind,
+  requireWorkPlace,
 } from '../../src/core/platform/validation.ts';
 import { errorCode, KeyedQueue, renameWithRetry, writeFileAtomic, type PathCheck } from './atomicWrite.ts';
 
@@ -56,6 +71,9 @@ const DELETED_SUFFIX = '.deleted';
 const STAGED_SUFFIX = '.staged';
 /** What writeFileAtomic leaves behind when the app stops during a write. */
 const TEMPORARY_SUFFIX = '.tmp';
+const WORK_DATA_FILE = 'data.json';
+const WORK_THUMB_FILE = 'thumb.png';
+const WORK_ASSETS_DIR = 'assets';
 
 async function sizeOf(file: string): Promise<number> {
   const info = await fileInfo(file);
@@ -242,30 +260,265 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
   }
 
   /**
-   * Destroys the recently deleted pictures that are past their age or over the size cap, and
-   * returns the rest. This and removeProfile are the only places a picture is destroyed.
+   * Destroys recently deleted pictures and works that are past their age or over the shared
+   * per-profile size cap, and returns the surviving pictures and works. This and removeProfile are
+   * the only places a picture or saved work is destroyed.
    */
-  async function pruneDeleted(profileId: string): Promise<PictureSummary[]> {
-    const dir = await unlinked(pictureDirName(profileId, 'deleted'));
-    const found: Array<PictureSummary & { deletedAt: number; bytes: number }> = [];
-    const fileOf = (id: string, suffix: string) => path.join(dir, `${id}${suffix}`);
-    for (const id of pictureIdsOf(await listOrEmpty(dir))) {
-      // A link under a picture's name is not listed, as in the gallery.
+  async function pruneDeletedAll(profileId: string): Promise<{
+    pictures: PictureSummary[];
+    works: Map<WorkKind, WorkSummary[]>;
+  }> {
+    const picDir = await unlinked(pictureDirName(profileId, 'deleted'));
+    const fileOf = (id: string, suffix: string) => path.join(picDir, `${id}${suffix}`);
+    type Entry =
+      | { key: string; tag: 'picture'; summary: PictureSummary & { deletedAt: number }; bytes: number }
+      | { key: string; tag: 'work'; kind: WorkKind; summary: WorkSummary & { deletedAt: number }; bytes: number };
+    const entries: Entry[] = [];
+    for (const id of pictureIdsOf(await listOrEmpty(picDir))) {
       const picture = await listed(fileOf(id, PICTURE_SUFFIX), id);
       if (picture === null) continue;
-      found.push({
-        ...picture,
-        deletedAt: await readDeletionStamp(profileId, id),
+      entries.push({
+        key: `p:${id}`,
+        tag: 'picture',
+        summary: { ...picture, deletedAt: await readDeletionStamp(profileId, id) },
         bytes: (await sizeOf(fileOf(id, PICTURE_SUFFIX))) + (await sizeOf(fileOf(id, THUMBNAIL_SUFFIX))),
       });
     }
-    const expired = new Set(expiredDeletions(found, now(), options.maxDeletedBytes));
-    for (const id of expired) {
-      for (const suffix of [THUMBNAIL_SUFFIX, PICTURE_SUFFIX, DELETED_SUFFIX]) await removeFile(fileOf(id, suffix));
+    for (const kind of WORK_KINDS) {
+      const dir = await unlinked(workDirName(profileId, kind, 'deleted'));
+      for (const id of await listWorkIds(dir)) {
+        const work = await listedWork(profileId, kind, 'deleted', id);
+        if (work === null) continue;
+        entries.push({
+          key: `w:${kind}:${id}`,
+          tag: 'work',
+          kind,
+          summary: { ...work, deletedAt: await readWorkDeletionStamp(profileId, kind, id) },
+          bytes: await sizeOfWork(workItemDir(profileId, kind, 'deleted', id)),
+        });
+      }
     }
-    return found
-      .filter((picture) => !expired.has(picture.id))
-      .map(({ id, updatedAt, deletedAt }) => ({ id, updatedAt, deletedAt }));
+    const expired = new Set(
+      expiredDeletions(
+        entries.map((entry) => ({ id: entry.key, deletedAt: entry.summary.deletedAt, bytes: entry.bytes })),
+        now(),
+        options.maxDeletedBytes,
+      ),
+    );
+    const pictures: PictureSummary[] = [];
+    const works = new Map<WorkKind, WorkSummary[]>(WORK_KINDS.map((kind) => [kind, []]));
+    for (const entry of entries) {
+      if (expired.has(entry.key)) {
+        if (entry.tag === 'picture') {
+          for (const suffix of [THUMBNAIL_SUFFIX, PICTURE_SUFFIX, DELETED_SUFFIX]) {
+            await removeFile(fileOf(entry.summary.id, suffix));
+          }
+        } else {
+          await io.remove(await unlinked(workItemDir(profileId, entry.kind, 'deleted', entry.summary.id)), {
+            recursive: true,
+          });
+          await removeFile(
+            path.join(workDirName(profileId, entry.kind, 'deleted'), `${entry.summary.id}${DELETED_SUFFIX}`),
+          );
+        }
+        continue;
+      }
+      if (entry.tag === 'picture') {
+        pictures.push({
+          id: entry.summary.id,
+          updatedAt: entry.summary.updatedAt,
+          deletedAt: entry.summary.deletedAt,
+        });
+      } else {
+        works.get(entry.kind)?.push({
+          id: entry.summary.id,
+          kind: entry.kind,
+          updatedAt: entry.summary.updatedAt,
+          deletedAt: entry.summary.deletedAt,
+        });
+      }
+    }
+    return { pictures, works };
+  }
+
+  async function pruneDeleted(profileId: string): Promise<PictureSummary[]> {
+    return (await pruneDeletedAll(profileId)).pictures;
+  }
+
+  function workDirName(profileId: string, kind: WorkKind, place: WorkPlace): string {
+    return inside(
+      workDirSegments(requireSafeId(profileId, 'profileId'), requireWorkKind(kind), requireWorkPlace(place)),
+    );
+  }
+
+  function workItemDir(profileId: string, kind: WorkKind, place: WorkPlace, id: string): string {
+    return inside(
+      workItemDirSegments(
+        requireSafeId(profileId, 'profileId'),
+        requireWorkKind(kind),
+        requireWorkPlace(place),
+        requireSafeId(id, 'id'),
+      ),
+    );
+  }
+
+  async function workPaths(profileId: string, kind: WorkKind, place: WorkPlace, id: string) {
+    const dir = workItemDir(profileId, kind, place, id);
+    const paths = {
+      dir,
+      data: path.join(dir, WORK_DATA_FILE),
+      thumbnail: path.join(dir, WORK_THUMB_FILE),
+      assetsDir: path.join(dir, WORK_ASSETS_DIR),
+    };
+    await unlinked(paths.data);
+    await unlinked(paths.thumbnail);
+    await unlinked(paths.assetsDir);
+    return paths;
+  }
+
+  async function listWorkIds(dir: string): Promise<string[]> {
+    const names = await listOrEmpty(dir);
+    const ids: string[] = [];
+    for (const name of names) {
+      if (!isSafeId(name)) continue;
+      if ((await fileInfo(path.join(dir, name)))?.isDirectory() === true) ids.push(name);
+    }
+    return ids;
+  }
+
+  async function listedWork(
+    profileId: string,
+    kind: WorkKind,
+    place: WorkPlace,
+    id: string,
+  ): Promise<WorkSummary | null> {
+    const dataFile = path.join(workItemDir(profileId, kind, place, id), WORK_DATA_FILE);
+    const info = await fileInfo(dataFile);
+    return info?.isFile() === true ? { id, kind, updatedAt: Math.floor(info.mtimeMs) } : null;
+  }
+
+  async function sizeOfWork(dir: string): Promise<number> {
+    let total = (await sizeOf(path.join(dir, WORK_DATA_FILE))) + (await sizeOf(path.join(dir, WORK_THUMB_FILE)));
+    const assetsDir = path.join(dir, WORK_ASSETS_DIR);
+    for (const name of await listOrEmpty(assetsDir)) {
+      if (name.endsWith(PICTURE_SUFFIX)) total += await sizeOf(path.join(assetsDir, name));
+    }
+    return total;
+  }
+
+  async function workDeletionStamp(profileId: string, kind: WorkKind, id: string): Promise<string> {
+    return unlinked(path.join(workDirName(profileId, kind, 'deleted'), `${requireSafeId(id, 'id')}${DELETED_SUFFIX}`));
+  }
+
+  async function writeWorkDeletionStamp(profileId: string, kind: WorkKind, id: string): Promise<number> {
+    const at = now();
+    await io.write(await workDeletionStamp(profileId, kind, id), String(at));
+    return at;
+  }
+
+  async function readWorkDeletionStamp(profileId: string, kind: WorkKind, id: string): Promise<number> {
+    const stamp = path.join(workDirName(profileId, kind, 'deleted'), `${id}${DELETED_SUFFIX}`);
+    if ((await fileInfo(stamp))?.isSymbolicLink() === true) return now();
+    try {
+      const bytes = await io.read(await workDeletionStamp(profileId, kind, id), 32, 'deletion date');
+      const at = Number(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length).toString('utf8'));
+      if (Number.isSafeInteger(at) && at > 0) return at;
+    } catch (error) {
+      if (errorCode(error) !== 'ENOENT' && !(error instanceof BridgeError && error.code === 'too-large')) throw error;
+    }
+    return writeWorkDeletionStamp(profileId, kind, id);
+  }
+
+  async function refuseDeletedWork(profileId: string, kind: WorkKind, id: string): Promise<void> {
+    if ((await fileInfo(workItemDir(profileId, kind, 'trash', id))) !== null) {
+      throw new BridgeError('not-found', `Work ${id} is in the trash.`);
+    }
+    if ((await fileInfo(workItemDir(profileId, kind, 'deleted', id))) !== null) {
+      throw new BridgeError('not-found', `Work ${id} was deleted.`);
+    }
+  }
+
+  async function requireWork(profileId: string, kind: WorkKind, place: WorkPlace, id: string) {
+    const paths = await workPaths(profileId, kind, place, id);
+    if ((await fileInfo(paths.data)) === null) {
+      throw new BridgeError('not-found', `No ${kind} ${id} in ${place}.`);
+    }
+    return paths;
+  }
+
+  async function recoverWorkFolder(dir: string): Promise<void> {
+    const names = await listOrEmpty(dir);
+    for (const name of names) {
+      if (name.endsWith(TEMPORARY_SUFFIX)) await removeFile(path.join(dir, name));
+    }
+    const assetsDir = path.join(dir, WORK_ASSETS_DIR);
+    const assetNames = await listOrEmpty(assetsDir);
+    for (const name of assetNames) {
+      if (name.endsWith(TEMPORARY_SUFFIX)) await removeFile(path.join(assetsDir, name));
+    }
+    const dataStaged = path.join(dir, WORK_DATA_FILE + STAGED_SUFFIX);
+    const thumbStaged = path.join(dir, WORK_THUMB_FILE + STAGED_SUFFIX);
+    const hasDataStaged = (await fileInfo(dataStaged))?.isFile() === true;
+    const stagedAssets = (await listOrEmpty(assetsDir)).filter((name) => name.endsWith(PICTURE_SUFFIX + STAGED_SUFFIX));
+    if (hasDataStaged) {
+      // Uncommitted save: discard staged files, newest manifest never landed.
+      for (const name of stagedAssets) await removeFile(path.join(assetsDir, name));
+      await removeFile(thumbStaged);
+      await removeFile(dataStaged);
+    } else {
+      // Committed save: rename any remaining staged thumbnail or assets into place.
+      if ((await fileInfo(thumbStaged))?.isFile() === true) {
+        await io.rename(thumbStaged, path.join(dir, WORK_THUMB_FILE));
+      }
+      for (const name of stagedAssets) {
+        const finalName = name.slice(0, -STAGED_SUFFIX.length);
+        await io.rename(path.join(assetsDir, name), path.join(assetsDir, finalName));
+      }
+    }
+  }
+
+  async function recoverWorks(profileId: string): Promise<void> {
+    for (const kind of WORK_KINDS) {
+      for (const place of WORK_PLACES) {
+        const dir = await unlinked(workDirName(profileId, kind, place));
+        const ids = await listWorkIds(dir);
+        for (const id of ids) {
+          await recoverWorkFolder(path.join(dir, id));
+        }
+        if (place === 'deleted') {
+          const live = new Set(ids);
+          for (const name of await listOrEmpty(dir)) {
+            if (name.endsWith(DELETED_SUFFIX) && !live.has(name.slice(0, -DELETED_SUFFIX.length))) {
+              await removeFile(path.join(dir, name));
+            }
+          }
+        }
+      }
+    }
+  }
+
+  async function moveWork(profileId: string, kind: WorkKind, id: string, from: WorkPlace, to: WorkPlace) {
+    const source = await requireWork(profileId, kind, from, id);
+    const target = await workPaths(profileId, kind, to, id);
+    if ((await fileInfo(target.dir)) !== null) {
+      throw new BridgeError('io', `Work ${id} already exists in ${to}.`);
+    }
+    const targetParent = path.dirname(target.dir);
+    await confirmDir(targetParent);
+    await mkdir(targetParent, { recursive: true });
+    await io.rename(source.dir, target.dir);
+    await syncDirectory(targetParent);
+    await syncDirectory(path.dirname(source.dir));
+    return target;
+  }
+
+  async function listWorkAssetsIn(assetsDir: string): Promise<string[]> {
+    const names = await listOrEmpty(assetsDir);
+    return names
+      .filter((name) => name.endsWith(PICTURE_SUFFIX))
+      .map((name) => name.slice(0, -PICTURE_SUFFIX.length))
+      .filter((id) => isSafeId(id))
+      .toSorted();
   }
 
   /**
@@ -378,7 +631,8 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
         }
       }
     }
-    await pruneDeleted(profileId);
+    await recoverWorks(profileId);
+    await pruneDeletedAll(profileId);
     recovered.add(profileId);
   }
 
@@ -636,7 +890,244 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
     },
   };
 
-  return { root, documents, pictures };
+  const works: WorkStore = {
+    async save(profileId, kind, input: SaveWorkInput) {
+      const pid = requireSafeId(profileId, 'profileId');
+      const checkedKind = requireWorkKind(kind);
+      const checked = requireSaveWorkInput(checkedKind, input);
+      return inPictureQueue(pid, async () => {
+        const id = checked.id ?? newId();
+        if (checked.id !== undefined) await refuseDeletedWork(pid, checkedKind, id);
+        const paths = await workPaths(pid, checkedKind, 'saved', id);
+        const stagedData = paths.data + STAGED_SUFFIX;
+        const stagedThumb = paths.thumbnail + STAGED_SUFFIX;
+        const assetEntries = Object.entries(checked.putAssets ?? {});
+        const stagedAssets: Array<{ staged: string; target: string }> = [];
+        try {
+          await io.write(stagedData, checked.data);
+          await io.write(stagedThumb, checked.thumbnail);
+          for (const [assetId, bytes] of assetEntries) {
+            const target = await unlinked(path.join(paths.assetsDir, `${assetId}${PICTURE_SUFFIX}`));
+            const staged = target + STAGED_SUFFIX;
+            await io.write(staged, bytes);
+            stagedAssets.push({ staged, target });
+          }
+          await syncDirectory(paths.dir);
+          if (stagedAssets.length > 0) await syncDirectory(paths.assetsDir);
+        } catch (error) {
+          for (const { staged } of stagedAssets) await removeFile(staged).catch(() => undefined);
+          await removeFile(stagedThumb).catch(() => undefined);
+          await removeFile(stagedData).catch(() => undefined);
+          throw error;
+        }
+        try {
+          await io.rename(stagedData, paths.data);
+        } catch (error) {
+          for (const { staged } of stagedAssets) await removeFile(staged).catch(() => undefined);
+          await removeFile(stagedThumb).catch(() => undefined);
+          await removeFile(stagedData).catch(() => undefined);
+          throw error;
+        }
+        await io.rename(stagedThumb, paths.thumbnail);
+        for (const { staged, target } of stagedAssets) await io.rename(staged, target);
+        for (const assetId of checked.removeAssets ?? []) {
+          const target = path.join(paths.assetsDir, `${assetId}${PICTURE_SUFFIX}`);
+          await removeFile(target);
+        }
+        if (checked.updatedAt !== undefined) await io.setTime(paths.data, checked.updatedAt);
+        const info = await lstat(paths.data);
+        return { id, kind: checkedKind, updatedAt: Math.floor(info.mtimeMs) };
+      });
+    },
+
+    async list(profileId, kind, place) {
+      const pid = requireSafeId(profileId, 'profileId');
+      const checkedKind = requireWorkKind(kind);
+      const where = requireWorkPlace(place);
+      return inPictureQueue(pid, async () => {
+        if (where === 'deleted') {
+          return ((await pruneDeletedAll(pid)).works.get(checkedKind) ?? []).toSorted(compareWorkSummaries);
+        }
+        const dir = await unlinked(workDirName(pid, checkedKind, where));
+        const ids = await listWorkIds(dir);
+        const items = await Promise.all(ids.map((id) => listedWork(pid, checkedKind, where, id)));
+        return items.filter((item) => item !== null).toSorted(compareWorkSummaries);
+      });
+    },
+
+    async profiles() {
+      const dir = inside(['profile']);
+      if ((await fileInfo(await unlinked(dir))) === null) return [];
+      const found: string[] = [];
+      for (const id of await io.list(dir)) {
+        if (!isSafeId(id) || (await fileInfo(path.join(dir, id)))?.isDirectory() !== true) continue;
+        if ((await fileInfo(path.join(dir, id, 'works')))?.isDirectory() === true) found.push(id);
+      }
+      return found.toSorted();
+    },
+
+    async readData(profileId, kind, id) {
+      const pid = requireSafeId(profileId, 'profileId');
+      const checkedKind = requireWorkKind(kind);
+      const workId = requireSafeId(id, 'id');
+      return inPictureQueue(pid, async () => {
+        for (const place of WORK_PLACES) {
+          const target = (await workPaths(pid, checkedKind, place, workId)).data;
+          const text = await readText(target, `saved ${checkedKind} data`);
+          if (text !== null) return assertStoredWorkData(checkedKind, text);
+        }
+        throw new BridgeError('not-found', `No ${checkedKind} ${workId}.`);
+      });
+    },
+
+    async readThumbnail(profileId, kind, id) {
+      const pid = requireSafeId(profileId, 'profileId');
+      const checkedKind = requireWorkKind(kind);
+      const workId = requireSafeId(id, 'id');
+      return inPictureQueue(pid, async () => {
+        for (const place of WORK_PLACES) {
+          const target = (await workPaths(pid, checkedKind, place, workId)).thumbnail;
+          let bytes: Uint8Array;
+          try {
+            bytes = await io.read(target, pictureByteLimit('thumbnail'), 'saved work thumbnail');
+          } catch (error) {
+            if (errorCode(error) === 'ENOENT') continue;
+            throw error;
+          }
+          return assertStoredPng(bytes, 'thumbnail', workId);
+        }
+        throw new BridgeError('not-found', `No thumbnail for ${checkedKind} ${workId}.`);
+      });
+    },
+
+    async listAssets(profileId, kind, id) {
+      const pid = requireSafeId(profileId, 'profileId');
+      const checkedKind = requireWorkKind(kind);
+      const workId = requireSafeId(id, 'id');
+      return inPictureQueue(pid, async () => {
+        for (const place of WORK_PLACES) {
+          const paths = await workPaths(pid, checkedKind, place, workId);
+          if ((await fileInfo(paths.data)) === null) continue;
+          return listWorkAssetsIn(paths.assetsDir);
+        }
+        throw new BridgeError('not-found', `No ${checkedKind} ${workId}.`);
+      });
+    },
+
+    async readAsset(profileId, kind, id, assetId) {
+      const pid = requireSafeId(profileId, 'profileId');
+      const checkedKind = requireWorkKind(kind);
+      const workId = requireSafeId(id, 'id');
+      const checkedAsset = requireSafeId(assetId, 'assetId');
+      return inPictureQueue(pid, async () => {
+        for (const place of WORK_PLACES) {
+          const paths = await workPaths(pid, checkedKind, place, workId);
+          const target = await unlinked(path.join(paths.assetsDir, `${checkedAsset}${PICTURE_SUFFIX}`));
+          let bytes: Uint8Array;
+          try {
+            bytes = await io.read(target, pictureByteLimit('picture'), `saved asset ${checkedAsset}`);
+          } catch (error) {
+            if (errorCode(error) === 'ENOENT') continue;
+            throw error;
+          }
+          return assertStoredWorkAsset(bytes, checkedAsset);
+        }
+        throw new BridgeError('not-found', `No asset ${checkedAsset} for ${checkedKind} ${workId}.`);
+      });
+    },
+
+    async copy(profileId, kind, id, destinationId = newId()) {
+      const pid = requireSafeId(profileId, 'profileId');
+      const checkedKind = requireWorkKind(kind);
+      const workId = requireSafeId(id, 'id');
+      const copyId = requireCopyId(workId, destinationId);
+      return inPictureQueue(pid, async () => {
+        const existing = await listedWork(pid, checkedKind, 'saved', copyId);
+        if (existing !== null) return existing;
+        await refuseDeletedWork(pid, checkedKind, copyId);
+        const source = await requireWork(pid, checkedKind, 'saved', workId);
+        const data = assertStoredWorkData(checkedKind, await readText(source.data, `saved ${checkedKind} data`));
+        const thumbnail = assertStoredPng(
+          await io.read(source.thumbnail, pictureByteLimit('thumbnail'), 'saved work thumbnail'),
+          'thumbnail',
+          workId,
+        );
+        const putAssets: Record<string, Uint8Array> = {};
+        for (const assetId of await listWorkAssetsIn(source.assetsDir)) {
+          const raw = await io.read(
+            await unlinked(path.join(source.assetsDir, `${assetId}${PICTURE_SUFFIX}`)),
+            pictureByteLimit('picture'),
+            `saved asset ${assetId}`,
+          );
+          putAssets[assetId] = assertStoredWorkAsset(raw, assetId);
+        }
+        const target = await workPaths(pid, checkedKind, 'saved', copyId);
+        const stagedData = target.data + STAGED_SUFFIX;
+        const stagedThumb = target.thumbnail + STAGED_SUFFIX;
+        const stagedAssets: Array<{ staged: string; dest: string }> = [];
+        try {
+          await io.write(stagedData, data);
+          await io.write(stagedThumb, thumbnail);
+          for (const [assetId, bytes] of Object.entries(putAssets)) {
+            const dest = await unlinked(path.join(target.assetsDir, `${assetId}${PICTURE_SUFFIX}`));
+            const staged = dest + STAGED_SUFFIX;
+            await io.write(staged, bytes);
+            stagedAssets.push({ staged, dest });
+          }
+          await syncDirectory(target.dir);
+          if (stagedAssets.length > 0) await syncDirectory(target.assetsDir);
+          await io.rename(stagedData, target.data);
+          await io.rename(stagedThumb, target.thumbnail);
+          for (const { staged, dest } of stagedAssets) await io.rename(staged, dest);
+        } catch (error) {
+          for (const { staged } of stagedAssets) await removeFile(staged).catch(() => undefined);
+          await removeFile(stagedThumb).catch(() => undefined);
+          await removeFile(stagedData).catch(() => undefined);
+          throw error;
+        }
+        const info = await lstat(target.data);
+        return { id: copyId, kind: checkedKind, updatedAt: Math.floor(info.mtimeMs) };
+      });
+    },
+
+    async trash(profileId, kind, id, deletionId) {
+      if (deletionId !== undefined) requireSafeId(deletionId, 'deletionId');
+      await inPictureQueue(profileId, () => moveWork(profileId, kind, id, 'saved', 'trash'));
+    },
+
+    async restore(profileId, kind, id) {
+      const pid = requireSafeId(profileId, 'profileId');
+      const checkedKind = requireWorkKind(kind);
+      const workId = requireSafeId(id, 'id');
+      return inPictureQueue(pid, async () => {
+        const from: WorkPlace =
+          (await fileInfo(workItemDir(pid, checkedKind, 'trash', workId))) !== null ? 'trash' : 'deleted';
+        const target = await moveWork(pid, checkedKind, workId, from, 'saved');
+        if (from === 'deleted') {
+          await removeFile(path.join(workDirName(pid, checkedKind, 'deleted'), workId + DELETED_SUFFIX));
+        }
+        const info = await lstat(target.data);
+        return { id: workId, kind: checkedKind, updatedAt: Math.floor(info.mtimeMs) };
+      });
+    },
+
+    async purge(profileId, kind, id, deletionId) {
+      if (deletionId !== undefined) requireSafeId(deletionId, 'deletionId');
+      const pid = requireSafeId(profileId, 'profileId');
+      const checkedKind = requireWorkKind(kind);
+      const workId = requireSafeId(id, 'id');
+      await inPictureQueue(pid, async () => {
+        await requireWork(pid, checkedKind, 'trash', workId);
+        const stamp = await workDeletionStamp(pid, checkedKind, workId);
+        await mkdir(path.dirname(stamp), { recursive: true });
+        await writeWorkDeletionStamp(pid, checkedKind, workId);
+        await moveWork(pid, checkedKind, workId, 'trash', 'deleted');
+        await pruneDeletedAll(pid);
+      });
+    },
+  };
+
+  return { root, documents, pictures, works };
 }
 
 /** File system calls that confirm the path's folder first. See `io` in createFileStore. */

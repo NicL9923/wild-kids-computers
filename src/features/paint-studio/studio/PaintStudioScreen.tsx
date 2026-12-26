@@ -23,7 +23,9 @@ import type { ColoringPage } from '../coloringPage.ts';
 import { ideaCardsFor, type IdeaCard } from '../ideas/ideaCards.ts';
 import type { ShapeGuide } from '../ideas/shapeGuides.ts';
 import { strings as ideaStrings } from '../ideas/strings.ts';
-import { PAINT_GALLERY_PATH, PAINT_STUDIO_PATH } from '../paths.ts';
+import { PAINT_GALLERY_PATH, PAINT_MOVING_PICTURES_PATH, PAINT_STUDIO_PATH } from '../paths.ts';
+import { MovieGlyph } from '../moving/movieGlyphs.tsx';
+import { strings as movingStrings } from '../moving/strings.ts';
 import { strings } from '../strings.ts';
 import { EmojiPicture, Glyph, StudioButton } from './controls.tsx';
 import { IdeaPanel } from './IdeaPanel.tsx';
@@ -420,6 +422,16 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
                 say(opening && card !== undefined ? card.text : ideaStrings.openButton);
               }}
             />
+            <IconButton
+              className='wk-paint-bar-wide'
+              label={t(movingStrings.title)}
+              icon={<MovieGlyph name='film' />}
+              disabled={leaving}
+              onClick={() => {
+                say(movingStrings.title);
+                leave(PAINT_MOVING_PICTURES_PATH);
+              }}
+            />
           </>
         }
         instruction={
@@ -583,6 +595,10 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
                     setPanel('ideas');
                     const card = ideaCardsFor(band)[ideaIndex % ideaCardsFor(band).length];
                     if (card !== undefined) say(card.text);
+                  }}
+                  onOpenMoving={() => {
+                    say(movingStrings.title);
+                    leave(PAINT_MOVING_PICTURES_PATH);
                   }}
                   say={say}
                 />
