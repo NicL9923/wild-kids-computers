@@ -30,6 +30,7 @@ import {
   Bandage,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import dogFoodBowl from '../../../assets/art/field-guide/dog-food-bowl.svg';
 import { Emoji } from '../../components/ui/Emoji.tsx';
 import { isEmojiId, type CatalogIconId, type FieldGuideGlyphId } from '../../core/curriculum/catalog/icons.ts';
 
@@ -530,6 +531,8 @@ function renderGlyph(id: FieldGuideGlyphId, className?: string): ReactNode {
           <path d='M26 22h12M26 30h12' stroke='var(--wk-color-surface)' strokeWidth='3' strokeLinecap='round' />
         </svg>
       );
+    case 'dog-food-bowl':
+      return <img src={dogFoodBowl} alt='' aria-hidden='true' className={className} />;
     case 'line-thick':
       return (
         <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
