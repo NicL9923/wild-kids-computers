@@ -1,13 +1,15 @@
-import { useEffect, useId, useState } from 'react';
-import type { Profile, ProgressDocument } from '../../core/storage/schemas.ts';
+import { useEffect, useId, useMemo, useState } from 'react';
+import { isActivityVisible } from '../../core/activityKit/visibility.ts';
+import type { Profile, ProgressDocument, Settings } from '../../core/storage/schemas.ts';
 import { t } from '../../core/strings/defineStrings.ts';
-import { activityById } from '../../registry/activities.ts';
+import { activityById, allActivityModules } from '../../registry/activities.ts';
 import { loadActivityGoals, type ActivityGoal } from '../../registry/activityGoals.ts';
 import { strings as home } from '../home/strings.ts';
 import { howItGoes } from './overview.ts';
 import { ProfileBadge } from './ProfilesSection.tsx';
-import { formatPracticeDay, practicedSkills, type PracticedArea } from './skills.ts';
+import { formatPracticeDay, notTriedSkills, practicedSkills, type PracticedArea } from './skills.ts';
 import { strings } from './strings.ts';
+import { TOGETHER_LINES } from './togetherLines.ts';
 
 /** The name the child knows the place by. */
 function areaName(area: PracticedArea['area']): string {
@@ -16,9 +18,18 @@ function areaName(area: PracticedArea['area']): string {
 
 /**
  * What a child has practiced and when, in the plain words of each activity's goal, grouped by
- * area. No scores, levels, percentages, or comparisons between children.
+ * area, with each activity's "Try together" line. A closed section at the end lists games this
+ * child has not tried yet. No scores, levels, percentages, counts, or comparisons between children.
  */
-export function SkillsPracticed({ profile, progress }: { profile: Profile; progress: ProgressDocument }) {
+export function SkillsPracticed({
+  profile,
+  progress,
+  settings,
+}: {
+  profile: Profile;
+  progress: ProgressDocument;
+  settings: Settings;
+}) {
   const [goals, setGoals] = useState<readonly ActivityGoal[]>([]);
   const headingId = useId();
 
@@ -38,6 +49,18 @@ export function SkillsPracticed({ profile, progress }: { profile: Profile; progr
   }, []);
 
   const areas = practicedSkills(progress, goals);
+  const notTried = useMemo(() => {
+    const visibleGoals = allActivityModules
+      .map((module) => module.definition)
+      .filter((definition) => isActivityVisible(definition, profile.band, settings))
+      .map((definition) => ({
+        id: definition.id,
+        area: definition.area,
+        order: definition.order,
+        goal: t(definition.goal),
+      }));
+    return notTriedSkills(progress, visibleGoals);
+  }, [profile.band, progress, settings]);
 
   return (
     <section className='wk-parent-section' aria-labelledby={headingId}>
@@ -55,6 +78,8 @@ export function SkillsPracticed({ profile, progress }: { profile: Profile; progr
                 const title = activityById(skill.activityId)?.title;
                 const activity = progress.activities[skill.activityId];
                 const going = activity === undefined ? null : howItGoes(activity);
+                const together = TOGETHER_LINES.get(skill.activityId);
+                const togetherLine = together === undefined ? null : `${t(strings.tryTogether)}: ${t(together)}`;
                 return (
                   <li key={skill.activityId} className='wk-parent-skill'>
                     <span className='wk-parent-skill-goal'>{title === undefined ? skill.activityId : t(title)}</span>
@@ -64,6 +89,7 @@ export function SkillsPracticed({ profile, progress }: { profile: Profile; progr
                       </span>
                     )}
                     {going !== null && <span className='wk-overview-going'>{t(strings[going])}</span>}
+                    {togetherLine !== null && <span className='wk-parent-skill-together'>{togetherLine}</span>}
                     <dl className='wk-parent-skill-days'>
                       <div>
                         <dt>{t(strings.firstPracticed)}</dt>
@@ -80,6 +106,27 @@ export function SkillsPracticed({ profile, progress }: { profile: Profile; progr
             </ul>
           </div>
         ))
+      )}
+      {notTried.length > 0 && (
+        <details className='wk-parent-group wk-parent-details'>
+          <summary className='wk-parent-summary'>{t(strings.notTriedYet)}</summary>
+          {notTried.map(({ area, skills }) => (
+            <div key={area} className='wk-parent-not-tried-area'>
+              <h3>{areaName(area)}</h3>
+              <ul className='wk-parent-skills'>
+                {skills.map((skill) => {
+                  const title = activityById(skill.activityId)?.title;
+                  return (
+                    <li key={skill.activityId} className='wk-parent-skill'>
+                      <span className='wk-parent-skill-goal'>{title === undefined ? skill.activityId : t(title)}</span>
+                      <span>{skill.goal}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </details>
       )}
     </section>
   );

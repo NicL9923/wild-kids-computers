@@ -56,6 +56,44 @@ export function practicedSkills(progress: ProgressDocument, goals: readonly Acti
   });
 }
 
+interface NotTriedSkill {
+  readonly activityId: string;
+  readonly goal: string;
+}
+
+export interface NotTriedArea {
+  readonly area: Exclude<SkillArea, 'other'>;
+  readonly skills: readonly NotTriedSkill[];
+}
+
+/**
+ * Activities available to this child that have no practice day yet, grouped by area and sorted
+ * by activity order. Carries no counts.
+ */
+export function notTriedSkills(progress: ProgressDocument, goals: readonly ActivityGoal[]): NotTriedArea[] {
+  const tried = new Set(
+    Object.entries(progress.activities)
+      .filter(([, activity]) => activity.daysPracticed.length > 0)
+      .map(([id]) => id),
+  );
+  const groups = new Map<Exclude<SkillArea, 'other'>, { skill: NotTriedSkill; order: number }[]>();
+  for (const goal of goals) {
+    if (tried.has(goal.id)) continue;
+    const area = areaOf(goal);
+    if (area === 'other') continue;
+    const list = groups.get(area) ?? [];
+    list.push({ skill: { activityId: goal.id, goal: goal.goal }, order: goal.order });
+    groups.set(area, list);
+  }
+  return SKILL_AREAS.flatMap((area) => {
+    if (area === 'other') return [];
+    const list = groups.get(area);
+    if (list === undefined || list.length === 0) return [];
+    const sorted = list.toSorted((a, b) => a.order - b.order || a.skill.activityId.localeCompare(b.skill.activityId));
+    return [{ area, skills: sorted.map((entry) => entry.skill) }];
+  });
+}
+
 /** A local YYYY-MM-DD date in words, such as "November 14, 2026", for the given locale. */
 export function formatPracticeDay(day: string, locale?: string): string {
   const [year = 0, month = 1, date = 1] = day.split('-').map(Number);

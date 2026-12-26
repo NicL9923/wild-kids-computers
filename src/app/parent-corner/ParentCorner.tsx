@@ -19,7 +19,7 @@ import {
 } from '../session/sessionHooks.ts';
 import type { ChildInView } from '../session/sessionStore.ts';
 import { useShellPlatform } from '../shell/shellPlatform.tsx';
-import { AboutSection } from './AboutSection.tsx';
+import { AboutSection, AccessSection } from './AboutSection.tsx';
 import { AdoptSection } from './AdoptSection.tsx';
 import { AppSettings, PrivacySection } from './AppSettings.tsx';
 import { BackupSection } from './BackupSection.tsx';
@@ -108,7 +108,7 @@ export function ParentCorner() {
           <Overview profile={shown} view={view} />
         ))}
         {childPage('skills', (shown, view) => (
-          <SkillsPracticed profile={shown} progress={view.progress} />
+          <SkillsPracticed profile={shown} progress={view.progress} settings={view.settings} />
         ))}
         {childPage('pictures', (shown) => (
           <PicturesSection profile={shown} />
@@ -130,6 +130,7 @@ export function ParentCorner() {
             <AppSettings />
             <PrivacySection />
             <AboutSection />
+            <AccessSection />
             <SupportDetails />
             <ThirdPartyNotices />
           </>,

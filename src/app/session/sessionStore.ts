@@ -637,6 +637,8 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
         textSize: settings.textSize,
         letterSpacing: settings.letterSpacing,
         reducedMotion: settings.reducedMotion,
+        highContrast: settings.highContrast,
+        pointerSize: settings.pointerSize,
       },
       activityStates: activityEntries(active),
       inView:

@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BANDS, DEFAULT_BAND, type Band } from '../core/bands.ts';
+import { BANDS, DEFAULT_BAND } from '../core/bands.ts';
 import { COLOR_PAIRINGS } from './colorPairings.ts';
 import { contrastRatio, MINIMUM_CONTRAST, relativeLuminance } from './contrast.ts';
 
@@ -17,53 +17,64 @@ const declarations = [...tokensCss.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(([
   }));
 });
 
-/** What a band's screens see: the root values, with the band's own rules over them. */
-function colorTokens(band: Band): Map<string, string[]> {
-  const tokens = new Map<string, string[]>();
+const HIGH_CONTRAST_SELECTOR = "[data-contrast='high']";
+const LOOKS = [...BANDS.map((band) => `[data-band='${band}']`), HIGH_CONTRAST_SELECTOR] as const;
+
+/** What a band or contrast look sees: the root values, with the look's own rules over them. */
+function colorTokens(selector: (typeof LOOKS)[number]): Map<string, string[]> {
+  const base = new Map<string, string[]>();
+  const overrides = new Map<string, string[]>();
   for (const { selectors, name, value } of declarations) {
-    const applies = selectors.includes(`[data-band='${band}']`) || (selectors.length === 1 && selectors[0] === ':root');
-    // The youngest band shares its rule with :root, so it applies before any profile loads.
-    if (applies) tokens.set(name, [...(tokens.get(name) ?? []), value]);
+    if (selectors.includes(selector)) {
+      overrides.set(name, [...(overrides.get(name) ?? []), value]);
+    } else if (selectors.length === 1 && selectors[0] === ':root') {
+      base.set(name, [...(base.get(name) ?? []), value]);
+    }
+  }
+  const tokens = new Map(base);
+  for (const [name, values] of overrides) {
+    // Band rules never overlap :root color tokens; strong contrast intentionally replaces them.
+    tokens.set(name, selector === HIGH_CONTRAST_SELECTOR ? values : [...(tokens.get(name) ?? []), ...values]);
   }
   return tokens;
 }
 
-const byBand = new Map(BANDS.map((band) => [band, colorTokens(band)]));
-const tokens = colorTokens(DEFAULT_BAND);
+const byLook = new Map(LOOKS.map((look) => [look, colorTokens(look)]));
+const tokens = colorTokens(`[data-band='${DEFAULT_BAND}']`);
 
-function valueOf(band: Band, name: string): string {
-  const values = byBand.get(band)?.get(name);
-  if (values === undefined) throw new Error(`${name} is not declared for ${band} in tokens.css`);
+function valueOf(look: (typeof LOOKS)[number], name: string): string {
+  const values = byLook.get(look)?.get(name);
+  if (values === undefined) throw new Error(`${name} is not declared for ${look} in tokens.css`);
   return values[0] ?? '';
 }
 
 describe('color tokens', () => {
-  it('declares each color once per band, as hex, so contrast can be checked and no color changes unseen', () => {
-    const problems = BANDS.flatMap((band) =>
-      [...(byBand.get(band) ?? [])]
+  it('declares each color once per band and in strong contrast, as hex, so contrast can be checked and no color changes unseen', () => {
+    const problems = LOOKS.flatMap((look) =>
+      [...(byLook.get(look) ?? [])]
         .filter(([name]) => name !== '--wk-color-scrim')
         .filter(([, values]) => values.length !== 1 || !/^#[0-9a-f]{6}$/i.test(values[0] ?? ''))
-        .map(([name, values]) => `${band} ${name}: ${values.join(' | ')}`),
+        .map(([name, values]) => `${look} ${name}: ${values.join(' | ')}`),
     );
     expect(problems).toEqual([]);
   });
 
-  it('gives every band the same color tokens', () => {
-    const names = BANDS.map((band) => [...(byBand.get(band)?.keys() ?? [])].toSorted());
+  it('gives every band and strong contrast the same color tokens', () => {
+    const names = LOOKS.map((look) => [...(byLook.get(look)?.keys() ?? [])].toSorted());
     for (const other of names.slice(1)) expect(other).toEqual(names[0]);
   });
 
-  it('declares no color outside :root and the band rules, where no test would see it', () => {
-    const known = new Set([':root', ...BANDS.map((band) => `[data-band='${band}']`)]);
+  it('declares no color outside :root, the band rules, and strong contrast, where no test would see it', () => {
+    const known = new Set([':root', ...LOOKS]);
     expect(declarations.filter((d) => !d.selectors.every((selector) => known.has(selector)))).toEqual([]);
   });
 
   it.each(COLOR_PAIRINGS)(
     '$foreground on $background meets WCAG 2.2 AA for $use ($where)',
     ({ foreground, background, use }) => {
-      for (const band of BANDS) {
-        const ratio = contrastRatio(valueOf(band, foreground), valueOf(band, background));
-        expect(ratio, band).toBeGreaterThanOrEqual(MINIMUM_CONTRAST[use]);
+      for (const look of LOOKS) {
+        const ratio = contrastRatio(valueOf(look, foreground), valueOf(look, background));
+        expect(ratio, look).toBeGreaterThanOrEqual(MINIMUM_CONTRAST[use]);
       }
     },
   );
@@ -138,8 +149,8 @@ describe('fills', () => {
       if (ink === undefined || fills.includes(undefined))
         return [`${where} must set fill, fill-hover, and ink together`];
       return fills.flatMap((fill = '') =>
-        BANDS.filter((band) => contrastRatio(valueOf(band, ink), valueOf(band, fill)) < MINIMUM_CONTRAST.text).map(
-          (band) => `${where}: ${ink} on ${fill} in ${band}`,
+        LOOKS.filter((look) => contrastRatio(valueOf(look, ink), valueOf(look, fill)) < MINIMUM_CONTRAST.text).map(
+          (look) => `${where}: ${ink} on ${fill} in ${look}`,
         ),
       );
     });
@@ -174,8 +185,8 @@ describe('the replay picture', () => {
     const bubble = /<path[^>]*\sfill="(#[0-9a-f]{6})"/i.exec(svg)?.[1] ?? '';
     const arrows = [...svg.matchAll(/<path[^>]*fill="none"[^>]*stroke="(#[0-9a-f]{6})"/gi)].map((m) => m[1] ?? '');
     expect(arrows.length).toBeGreaterThan(0);
-    for (const band of BANDS) {
-      expect(contrastRatio(bubble, valueOf(band, '--wk-color-primary')), band).toBeGreaterThanOrEqual(3);
+    for (const look of LOOKS) {
+      expect(contrastRatio(bubble, valueOf(look, '--wk-color-primary')), look).toBeGreaterThanOrEqual(3);
     }
     for (const arrow of arrows) expect(contrastRatio(arrow, bubble)).toBeGreaterThanOrEqual(3);
   });

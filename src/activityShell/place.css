@@ -69,4 +69,10 @@
   [data-band='band-3-5'] .wk-place .wk-area-title {
     padding: 0;
   }
+
+  /* Strong contrast removes scenery behind controls and uses the plain page fill. */
+  [data-contrast='high'] .wk-place > .wk-screen {
+    background-image: none;
+    background-color: var(--wk-color-page);
+  }
 }

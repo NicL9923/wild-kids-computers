@@ -7,6 +7,8 @@ const standard: ThemeSettings = {
   textSize: 'standard',
   letterSpacing: 'standard',
   reducedMotion: 'system',
+  highContrast: false,
+  pointerSize: 'normal',
 };
 
 describe('themeAttributes', () => {
@@ -16,17 +18,28 @@ describe('themeAttributes', () => {
       'data-text-size': null,
       'data-letter-spacing': null,
       'data-motion': null,
+      'data-contrast': null,
+      'data-pointer-size': null,
     });
   });
 
-  it('names the larger text, wider spacing, and a forced motion choice', () => {
+  it('names the larger text, wider spacing, strong contrast, pointer size, and a forced motion choice', () => {
     expect(
-      themeAttributes({ band: 'band-9-12', textSize: 'larger', letterSpacing: 'wide', reducedMotion: 'on' }),
+      themeAttributes({
+        band: 'band-9-12',
+        textSize: 'larger',
+        letterSpacing: 'wide',
+        reducedMotion: 'on',
+        highContrast: true,
+        pointerSize: 'biggest',
+      }),
     ).toEqual({
       'data-band': 'band-9-12',
       'data-text-size': 'larger',
       'data-letter-spacing': 'wide',
       'data-motion': 'reduce',
+      'data-contrast': 'high',
+      'data-pointer-size': 'biggest',
     });
     expect(themeAttributes({ ...standard, reducedMotion: 'off' })['data-motion']).toBe('full');
   });

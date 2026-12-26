@@ -565,4 +565,56 @@
   .wk-parent-skill-days dd {
     margin: 0;
   }
+
+  .wk-parent-skill-together {
+    color: var(--wk-color-text);
+  }
+
+  .wk-parent-details {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wk-space-item);
+  }
+
+  .wk-parent-summary {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--wk-space-item);
+    min-height: var(--wk-target-min);
+    font-weight: var(--wk-font-weight-bold);
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .wk-parent-summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .wk-parent-summary::before {
+    content: '';
+    width: 0.55em;
+    height: 0.55em;
+    flex: none;
+    border-right: var(--wk-border-width) solid currentColor;
+    border-bottom: var(--wk-border-width) solid currentColor;
+    transform: rotate(-45deg);
+    transition: transform var(--wk-duration-quick) var(--wk-ease-out);
+  }
+
+  .wk-parent-details[open] > .wk-parent-summary::before {
+    transform: rotate(45deg);
+  }
+
+  .wk-parent-summary:focus-visible {
+    outline: var(--wk-focus-width) solid var(--wk-color-focus);
+    outline-offset: var(--wk-focus-offset);
+  }
+
+  .wk-parent-games-list,
+  .wk-parent-not-tried-area {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wk-space-item);
+    padding-top: var(--wk-space-unit);
+  }
 }

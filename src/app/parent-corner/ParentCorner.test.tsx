@@ -4,9 +4,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AVATAR_IDS } from '../../components/ui/avatars.ts';
 import { PROFILE_COLOR_IDS } from '../../components/ui/profileColors.ts';
 import { BridgeError } from '../../core/platform/bridge.ts';
+import { describeDevice } from '../../core/platform/device.ts';
 import { documentNames } from '../../core/platform/names.ts';
 import { hashParentPin, verifyParentPin } from '../../core/storage/parentPin.ts';
 import { appDocument, MAX_PROFILE_NAME_LENGTH, settingsDocument } from '../../core/storage/schemas.ts';
+import { activityById } from '../../registry/activities.ts';
+import { strings as homeStrings } from '../home/strings.ts';
 import { strings as captionStrings } from '../captions/strings.ts';
 import { strings as gateStrings } from '../parent-gate/strings.ts';
 import { strings as profileStrings } from '../profiles/strings.ts';
@@ -92,11 +95,17 @@ describe('parent corner', () => {
     expect(document.documentElement.getAttribute('data-text-size')).toBeNull();
   });
 
-  it('adds a child and edits a name away', async () => {
+  it('adds a child only after an age band is picked, and edits a name away', async () => {
     const harness = await openCorner();
     openTab('family');
     fireEvent.click(screen.getByRole('button', { name: strings.addChild.text }));
     const dialog = await screen.findByRole('dialog', { name: strings.addTitle.text });
+    // Age band comes first with nothing chosen yet.
+    const groups = within(dialog).getAllByRole('group');
+    expect(groups[0]?.textContent).toContain(strings.bandLabel.text);
+    expect(
+      within(dialog).getByRole('radio', { name: new RegExp(profileStrings['band-band-3-5'].text) }),
+    ).toHaveProperty('checked', false);
     // A new child starts with an animal and a color no other child has.
     expect(within(dialog).getByRole('radio', { name: profileStrings['avatar-rabbit'].text })).toHaveProperty(
       'checked',
@@ -106,9 +115,16 @@ describe('parent corner', () => {
     expect(name).toHaveProperty('maxLength', MAX_PROFILE_NAME_LENGTH);
     fireEvent.change(name, { target: { value: 'Bo' } });
     fireEvent.click(within(dialog).getByRole('button', { name: strings.save.text }));
+    expect(within(dialog).getByRole('alert').textContent).toBe(strings.bandRequired.text);
+    expect(harness.store.getSnapshot().profiles).toHaveLength(2);
+
+    fireEvent.click(within(dialog).getByRole('radio', { name: new RegExp(profileStrings['band-band-9-12'].text) }));
+    expect(within(dialog).getByRole('alert').textContent).toBe('');
+    fireEvent.click(within(dialog).getByRole('button', { name: strings.save.text }));
     await waitFor(() =>
       expect(harness.store.getSnapshot().profiles.map((p) => p.name)).toEqual([undefined, 'Ada', 'Bo']),
     );
+    expect(harness.store.getSnapshot().profiles[2]?.band).toBe('band-9-12');
 
     const owlRow = rowOf(OWL.id);
     fireEvent.click(within(owlRow).getByRole('button', { name: strings.edit.text }));
@@ -130,6 +146,7 @@ describe('parent corner', () => {
     openTab('family');
     fireEvent.click(screen.getByRole('button', { name: strings.addChild.text }));
     const dialog = within(await screen.findByRole('dialog', { name: strings.addTitle.text }));
+    fireEvent.click(dialog.getByRole('radio', { name: new RegExp(profileStrings['band-band-3-5'].text) }));
     fireEvent.click(dialog.getByRole('button', { name: strings.save.text }));
     await waitFor(() => expect(harness.store.getSnapshot().profiles).toHaveLength(profiles.length + 1));
     const pairs = harness.store.getSnapshot().profiles.map((p) => [p.avatarId, p.colorId].join('/'));
@@ -145,6 +162,9 @@ describe('parent corner', () => {
         : within(rowOf(OWL.id)).getByRole('button', { name: strings.edit.text }),
     );
     const dialog = within(await screen.findByRole('dialog'));
+    if (mode === 'add') {
+      fireEvent.click(dialog.getByRole('radio', { name: new RegExp(profileStrings['band-band-6-8'].text) }));
+    }
     fireEvent.click(dialog.getByRole('radio', { name: profileStrings['avatar-fox'].text }));
     fireEvent.click(dialog.getByRole('radio', { name: profileStrings['color-sky'].text }));
     const save = dialog.getByRole('button', { name: strings.save.text });
@@ -182,6 +202,7 @@ describe('parent corner', () => {
     harness.fake.failNext('write', 'profiles', new Error('disk full'));
     fireEvent.click(screen.getByRole('button', { name: strings.addChild.text }));
     const dialog = await screen.findByRole('dialog', { name: strings.addTitle.text });
+    fireEvent.click(within(dialog).getByRole('radio', { name: new RegExp(profileStrings['band-band-3-5'].text) }));
     fireEvent.change(within(dialog).getByLabelText(strings.nameLabel.text), { target: { value: 'Bo' } });
     fireEvent.click(within(dialog).getByRole('button', { name: strings.save.text }));
     await within(dialog).findByText(strings.addProblem.text);
@@ -197,6 +218,7 @@ describe('parent corner', () => {
     openTab('family');
     fireEvent.click(screen.getByRole('button', { name: strings.addChild.text }));
     const dialog = await screen.findByRole('dialog', { name: strings.addTitle.text });
+    fireEvent.click(within(dialog).getByRole('radio', { name: new RegExp(profileStrings['band-band-3-5'].text) }));
     fireEvent.change(within(dialog).getByLabelText(strings.nameLabel.text), {
       target: { value: 'a'.repeat(MAX_PROFILE_NAME_LENGTH + 1) },
     });
@@ -377,6 +399,82 @@ describe('parent corner', () => {
     lookAt(OWL_CHOICE);
     await screen.findByRole('group', { name: strings.sessionLength.text });
     expect(harness.store.getSnapshot().activeProfile).toBeNull();
+  });
+
+  it('turns on strong contrast and shows it on the preview without changing the parent corner', async () => {
+    const harness = await openCorner();
+    openTab('settings');
+    fireEvent.click(screen.getByRole('switch', { name: strings.highContrast.text }));
+    await waitFor(() =>
+      expect(settingsDocument.schema.parse(saved(harness, documentNames.settings(FOX.id))).highContrast).toBe(true),
+    );
+    expect(screen.getByText(strings.previewText.text).dataset.contrast).toBe('high');
+    expect(document.documentElement.hasAttribute('data-contrast')).toBe(false);
+  });
+
+  it('saves steady hands settings on desktop and hides pointer size on touch-only devices', async () => {
+    const harness = await openCorner();
+    openTab('settings');
+    fireEvent.click(
+      within(screen.getByRole('group', { name: strings.pointerSize.text })).getByRole('radio', {
+        name: strings['pointer-biggest'].text,
+      }),
+    );
+    fireEvent.click(screen.getByRole('switch', { name: strings.ignoreExtraClicks.text }));
+    await waitFor(() =>
+      expect(settingsDocument.schema.parse(saved(harness, documentNames.settings(FOX.id)))).toMatchObject({
+        pointerSize: 'biggest',
+        ignoreExtraClicks: true,
+      }),
+    );
+    cleanup();
+
+    const touchOnly = describeDevice({
+      host: 'ios',
+      touchPrimary: true,
+      anyFinePointer: false,
+      screenShortSide: 820,
+      typedOnKeys: false,
+    });
+    await openCorner({ traits: touchOnly });
+    openTab('settings');
+    expect(screen.queryByRole('group', { name: strings.pointerSize.text })).toBeNull();
+    expect(screen.getByRole('switch', { name: strings.ignoreExtraClicks.text })).toBeTruthy();
+  });
+
+  it('hides a game in the child band, opens one from another band, and keeps the last game in an area open', async () => {
+    const harness = await openCorner();
+    openTab('settings');
+    const wake = activityById('wake-the-meadow');
+    const typing = activityById('typing-course');
+    if (wake === undefined || typing === undefined) throw new Error('Expected activities missing.');
+    const areaDetails = screen.getByText(homeStrings['place-computer-skills'].text).closest('details');
+    if (areaDetails === null) throw new Error('Missing computer skills details.');
+    areaDetails.open = true;
+
+    fireEvent.click(within(areaDetails).getByRole('switch', { name: wake.title.text }));
+    fireEvent.click(within(areaDetails).getByRole('switch', { name: typing.title.text }));
+    await waitFor(() =>
+      expect(settingsDocument.schema.parse(saved(harness, documentNames.settings(FOX.id)))).toMatchObject({
+        hiddenActivities: ['wake-the-meadow'],
+        shownActivities: ['typing-course'],
+      }),
+    );
+
+    // Open robot-painter (only 4 activities) and hide 3; the 4th stays disabled so the area is never empty.
+    const robotDetails = screen.getByText(homeStrings['place-robot-painter'].text).closest('details');
+    if (robotDetails === null) throw new Error('Missing robot painter details.');
+    robotDetails.open = true;
+    const robotSwitches = within(robotDetails).getAllByRole('switch');
+    const enabledOn = robotSwitches.filter((sw) => sw.getAttribute('aria-checked') === 'true');
+    for (const sw of enabledOn.slice(0, -1)) fireEvent.click(sw);
+    await waitFor(() => {
+      const remaining = within(robotDetails)
+        .getAllByRole('switch')
+        .filter((sw) => sw.getAttribute('aria-checked') === 'true');
+      expect(remaining).toHaveLength(1);
+      expect(remaining[0]).toHaveProperty('disabled', true);
+    });
   });
 });
 
