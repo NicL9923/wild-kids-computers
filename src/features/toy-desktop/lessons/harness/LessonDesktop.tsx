@@ -38,6 +38,8 @@ export interface LessonDesktopProps {
   ) => DesktopState;
   /** Called on every desktop transition before checking steps, so lessons can track cross-step state. */
   readonly onDesktopEvent?: (transition: Transition, action: DesktopAction, restored: boolean) => void;
+  /** Changing this value re-runs `onDesktopResize` on the current state (e.g., OS or text-size change). */
+  readonly layoutKey?: number;
 }
 
 /** What a lesson's backdrop draws from. */
@@ -63,6 +65,7 @@ export function LessonDesktop({
   backdrop,
   onDesktopResize,
   onDesktopEvent,
+  layoutKey,
 }: LessonDesktopProps) {
   const desktop = useDesktop(() => level.desktop, band);
   const [step, setStep] = useState(0);
@@ -151,10 +154,15 @@ export function LessonDesktop({
         const before = stepsNow[progress.current.step];
         progress.current = result.progress;
         const restored = result.kind === 'restore' || (result.kind === 'done' && result.putBack);
+        let restoredState = result.progress.start;
         if (restored) {
           movedWindowIds.current.clear();
-          onEvent?.({ ...currentTransition, state: result.progress.start, events: [] }, action, true);
-          lastState.current = result.progress.start;
+          if (onResize !== undefined) {
+            restoredState = onResize(restoredState, restoredState, movedWindowIds.current);
+          }
+          progress.current = { ...result.progress, start: restoredState };
+          onEvent?.({ ...currentTransition, state: restoredState, events: [] }, action, true);
+          lastState.current = restoredState;
         } else {
           lastState.current = currentTransition.state;
         }
@@ -164,7 +172,7 @@ export function LessonDesktop({
             setStep(result.progress.step);
             setHighlight(null);
             const following = stepsNow[result.progress.step];
-            if (result.putBack) replace(result.progress.start);
+            if (result.putBack) replace(restoredState);
             if (following === undefined) {
               kitNow.feedback.correct({ say: feedback.youDidIt });
               kitNow.scope.setTimeout(() => kitNow.roundComplete(), LESSON_DONE_PAUSE_MS);
@@ -185,9 +193,9 @@ export function LessonDesktop({
           }
           case 'restore':
             // What the step needs is back, and the child hears the step again. Nothing counts.
-            replace(result.progress.start);
+            replace(restoredState);
             if (result.progress.hinted) {
-              setHighlight(stepsNow[result.progress.step]?.hint?.(result.progress.start) ?? null);
+              setHighlight(stepsNow[result.progress.step]?.hint?.(restoredState) ?? null);
             }
             if (before?.hintInstruction !== undefined && result.progress.hinted) {
               lastInstruction.current = before.hintInstruction;
@@ -225,6 +233,18 @@ export function LessonDesktop({
       }),
     [listen, replace],
   );
+
+  useEffect(() => {
+    if (layoutKey === undefined || layoutKey === 0) return;
+    const onResize = live.current.onDesktopResize;
+    if (onResize === undefined) return;
+    const snapshot = lastState.current;
+    const adjusted = onResize(snapshot, snapshot, movedWindowIds.current);
+    if (adjusted !== snapshot) {
+      lastState.current = adjusted;
+      replace(adjusted);
+    }
+  }, [layoutKey, replace]);
 
   return (
     <div className='td-lesson' data-lesson-step={step} data-resting={step >= steps.length}>

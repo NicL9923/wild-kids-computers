@@ -1017,3 +1017,262 @@ test.describe('teach-the-sorter reversed labels never overlap', () => {
     });
   }
 });
+
+// F25 finding 1: every off-side Fix it window leaves a full draggable title-bar target reachable
+// by elementFromPoint, away from window buttons, across sizes, OS control sides, text sizes,
+// captions, and seeds (including resize + minimize + restore).
+async function measureHitRun(page: Page, windowId: string) {
+  return page.evaluate((id) => {
+    const desktop = document.querySelector<HTMLElement>('.td-desktop');
+    const win = document.querySelector<HTMLElement>(`[data-window="${id}"]`);
+    const title = win?.querySelector<HTMLButtonElement>('button.td-title') ?? null;
+    if (desktop === null || win === null || title === null) {
+      throw new Error(`Missing desktop, window, or title for ${id}`);
+    }
+    const deskRect = desktop.getBoundingClientRect();
+    const titleRect = title.getBoundingClientRect();
+    const probe = document.createElement('span');
+    probe.style.cssText = 'position:absolute;visibility:hidden;width:var(--wk-target-min)';
+    const monitor = document.querySelector<HTMLElement>('.td-monitor') ?? desktop;
+    monitor.append(probe);
+    const targetPx = probe.getBoundingClientRect().width;
+    probe.remove();
+
+    const startX = Math.max(deskRect.left, titleRect.left);
+    const endX = Math.min(deskRect.right, titleRect.right);
+    const y = titleRect.top + titleRect.height / 2;
+    let run = 0;
+    let maxRun = 0;
+    for (let x = Math.ceil(startX) + 0.5; x < endX - 0.5; x += 1) {
+      const hit = document.elementFromPoint(x, y);
+      const isTitle = hit !== null && (hit === title || title.contains(hit));
+      if (isTitle) {
+        run += 1;
+        if (run > maxRun) maxRun = run;
+      } else {
+        run = 0;
+      }
+    }
+    return {
+      os: win.getAttribute('data-os'),
+      targetPx,
+      maxRun,
+      deskRight: deskRect.right,
+      titleLeft: titleRect.left,
+      titleRight: titleRect.right,
+    };
+  }, windowId);
+}
+
+test.describe('fix-it off-side title bar hit tests (F25)', () => {
+  for (const config of [
+    {
+      name: '1024x680->1024x640 mac largest captions wkc-seed 12 (right + frozen)',
+      viewport: { width: 1024, height: 680 },
+      shrinkTo: { width: 1024, height: 640 },
+      os: 'mac' as const,
+      touch: false,
+      band: 'band-6-8' as Band,
+      difficulty: 6,
+      seed: 12,
+      largeText: true,
+      captions: true,
+      minimizeFirst: true,
+    },
+    {
+      name: '1024x640 mac largest captions wkc-seed 3 (file-explorer right + frozen)',
+      viewport: { width: 1024, height: 640 },
+      shrinkTo: null,
+      os: 'mac' as const,
+      touch: false,
+      band: 'band-6-8' as Band,
+      difficulty: 6,
+      seed: 3,
+      largeText: true,
+      captions: true,
+      minimizeFirst: false,
+    },
+    {
+      name: '1024x640 linux largest captions wkc-seed 12 (right + frozen)',
+      viewport: { width: 1024, height: 640 },
+      shrinkTo: null,
+      os: 'linux' as const,
+      touch: false,
+      band: 'band-6-8' as Band,
+      difficulty: 6,
+      seed: 12,
+      largeText: true,
+      captions: true,
+      minimizeFirst: false,
+    },
+    {
+      name: '1366x640 mac standard wkc-seed 12 (right + frozen)',
+      viewport: { width: 1366, height: 640 },
+      shrinkTo: null,
+      os: 'mac' as const,
+      touch: false,
+      band: 'band-6-8' as Band,
+      difficulty: 6,
+      seed: 12,
+      largeText: false,
+      captions: false,
+      minimizeFirst: false,
+    },
+    {
+      name: '1920x1080 mac standard wkc-seed 12 (band-9-12 right + frozen)',
+      viewport: { width: 1920, height: 1080 },
+      shrinkTo: null,
+      os: 'mac' as const,
+      touch: false,
+      band: 'band-9-12' as Band,
+      difficulty: 6,
+      seed: 12,
+      largeText: false,
+      captions: false,
+      minimizeFirst: false,
+    },
+    {
+      name: '667x375 phone mac largest captions wkc-seed 12 (right + frozen)',
+      viewport: { width: 667, height: 375 },
+      shrinkTo: null,
+      os: 'mac' as const,
+      touch: true,
+      band: 'band-6-8' as Band,
+      difficulty: 6,
+      seed: 12,
+      largeText: true,
+      captions: true,
+      minimizeFirst: false,
+    },
+    {
+      name: '667x375 phone mac standard wkc-seed 12 (right + frozen)',
+      viewport: { width: 667, height: 375 },
+      shrinkTo: null,
+      os: 'mac' as const,
+      touch: true,
+      band: 'band-6-8' as Band,
+      difficulty: 6,
+      seed: 12,
+      largeText: false,
+      captions: false,
+      minimizeFirst: false,
+    },
+    {
+      name: '667x375 phone linux largest captions wkc-seed 3 (right + frozen)',
+      viewport: { width: 667, height: 375 },
+      shrinkTo: null,
+      os: 'linux' as const,
+      touch: true,
+      band: 'band-6-8' as Band,
+      difficulty: 6,
+      seed: 3,
+      largeText: true,
+      captions: true,
+      minimizeFirst: false,
+    },
+    {
+      name: '844x390 phone mac largest captions wkc-seed 12 (right + frozen)',
+      viewport: { width: 844, height: 390 },
+      shrinkTo: null,
+      os: 'mac' as const,
+      touch: true,
+      band: 'band-6-8' as Band,
+      difficulty: 6,
+      seed: 12,
+      largeText: true,
+      captions: true,
+      minimizeFirst: false,
+    },
+  ]) {
+    test(config.name, async ({ browser }) => {
+      const platform = config.os === 'mac' ? 'MacIntel' : 'Linux x86_64';
+      const context = await browser.newContext({
+        viewport: config.viewport,
+        hasTouch: config.touch,
+        isMobile: config.touch,
+        userAgent: config.os === 'mac' ? 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36' : undefined,
+      });
+      try {
+        await context.addInitScript((plat) => {
+          Object.defineProperty(navigator, 'platform', { get: () => plat });
+        }, platform);
+        const page = await context.newPage();
+        if (config.touch) {
+          const docs: Record<string, string> = {
+            [documentNames.app]: JSON.stringify({
+              ...appDocument.defaults(),
+              firstLaunchDone: true,
+              lastActiveProfileId: PROFILE,
+            }),
+            [documentNames.profiles]: JSON.stringify({
+              version: 1,
+              profiles: [{ id: PROFILE, avatarId: 'fox', colorId: 'sky', band: config.band }],
+            }),
+            [documentNames.settings(PROFILE)]: JSON.stringify({
+              ...settingsDocument.defaults(),
+              ...(config.largeText ? { textSize: 'larger', letterSpacing: 'wider' } : {}),
+              ...(config.captions ? { captions: true } : {}),
+            }),
+            [documentNames.progress(PROFILE)]: JSON.stringify({
+              ...progressDocument.defaults(),
+              activities: { 'fix-it': { difficulty: config.difficulty, recentRounds: [], daysPracticed: [] } },
+            }),
+          };
+          await openTouchApp(context, page, databaseWith(docs), `?wkc-test&wkc-seed=${String(config.seed)}`);
+          await page.locator('.wk-home').waitFor();
+          await page.evaluate(
+            (hash) => {
+              window.location.hash = hash;
+            },
+            `#${ACTIVITY_PATH('fix-it')}`,
+          );
+        } else {
+          await openLesson(page, {
+            activity: 'fix-it',
+            band: config.band,
+            seed: config.seed,
+            difficulty: config.difficulty,
+            largeText: config.largeText,
+            captions: config.captions,
+          });
+        }
+        await page.locator('.td-desktop[data-measured="true"]').waitFor();
+        // Identify the off-side window (the one highlighted on title-bar or pushed outside desktop).
+        const offSideId = await page.evaluate(() => {
+          const desktop = document.querySelector<HTMLElement>('.td-desktop');
+          if (desktop === null) throw new Error('missing desktop');
+          const deskRect = desktop.getBoundingClientRect();
+          for (const win of document.querySelectorAll<HTMLElement>('[data-window]')) {
+            const rect = win.getBoundingClientRect();
+            if (rect.left < deskRect.left - 1 || rect.right > deskRect.right + 1) {
+              return win.getAttribute('data-window');
+            }
+          }
+          return null;
+        });
+        expect(offSideId, 'expected an off-side window').not.toBeNull();
+        if (offSideId === null) return;
+
+        if (config.minimizeFirst && config.shrinkTo !== null) {
+          const taskBtn = page.locator(`[data-task-window="${offSideId}"]`);
+          if ((await taskBtn.getAttribute('aria-current')) !== 'true') await taskBtn.click();
+          await taskBtn.click();
+          await expect(taskBtn).toHaveAttribute('data-minimized', 'true');
+          await page.setViewportSize(config.shrinkTo);
+          await page.waitForTimeout(200);
+          await taskBtn.click();
+          await expect(taskBtn).toHaveAttribute('data-minimized', 'false');
+        }
+
+        const hit = await measureHitRun(page, offSideId);
+        expect(hit.os).toBe(config.os);
+        expect(
+          hit.maxRun,
+          `reachable title run ${String(hit.maxRun)}px < target ${String(hit.targetPx)}px (${JSON.stringify(hit)})`,
+        ).toBeGreaterThanOrEqual(Math.floor(hit.targetPx));
+      } finally {
+        await context.close();
+      }
+    });
+  }
+});

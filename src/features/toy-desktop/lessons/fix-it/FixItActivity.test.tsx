@@ -5,11 +5,21 @@ import { isFaultFixed } from '../../model/faults.ts';
 import { findWindow } from '../../model/state.ts';
 import { LESSON_DONE_PAUSE_MS } from '../harness/LessonDesktop.tsx';
 import { screenKit } from '../harness/screenKit.ts';
+import activity from './activity.ts';
 import FixItActivity from './FixItActivity.tsx';
-import { generateLevel } from './level.ts';
+import { DIFFICULTY, generateLevel } from './level.ts';
+
+function windowsUsed(kind: (typeof DIFFICULTY)[number]['kinds'][number]): number {
+  return kind === 'sound-muted' || kind === 'battery-low' ? 0 : kind === 'window-behind' ? 2 : 1;
+}
+
+function orderKey(band: 'band-6-8' | 'band-9-12', faults: ReturnType<typeof generateLevel>['faults']): string {
+  return `${band}:${faults.map((f) => `${f.kind}${f.kind === 'window-off-side' ? `-${f.side}` : ''}`).join(',')}`;
+}
 
 function mockDesktopRects(getSize: () => { width: number; height: number }): void {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement): DOMRect {
+    if (this.style.visibility === 'hidden') return new DOMRect(0, 0, 0, 0);
     const { width, height } = getSize();
     if (this.classList.contains('td-viewport') || this.classList.contains('td-desktop')) {
       return new DOMRect(0, 0, width, height);
@@ -33,11 +43,30 @@ function dragTitleBar(container: HTMLElement, windowId: string, toX: number, toY
   const winEl = container.querySelector<HTMLElement>(`[data-window="${windowId}"]`);
   const title = winEl?.querySelector<HTMLElement>('button.td-title') ?? null;
   if (winEl === null || title === null) throw new Error(`missing title handle for ${windowId}`);
-  const startX = (Number.parseFloat(winEl.style.left) || 0) + 20;
-  const startY = (Number.parseFloat(winEl.style.top) || 0) + 20;
+  const desktop = container.querySelector<HTMLElement>('.td-desktop');
+  const deskRect = desktop?.getBoundingClientRect() ?? new DOMRect(0, 0, 1024, 640);
+  const titleRect = title.getBoundingClientRect();
+  const visibleLeft = Math.max(deskRect.left, titleRect.left);
+  const visibleRight = Math.min(deskRect.right, titleRect.right);
+  const startX = visibleRight > visibleLeft ? (visibleLeft + visibleRight) / 2 : titleRect.left + 20;
+  const startY = titleRect.top + Math.min(20, Math.max(1, titleRect.height / 2));
+  const grabOffsetX = startX - (Number.parseFloat(winEl.style.left) || 0);
+  const grabOffsetY = startY - (Number.parseFloat(winEl.style.top) || 0);
   fireEvent.pointerDown(title, { clientX: startX, clientY: startY, button: 0, buttons: 1, pointerId });
-  fireEvent.pointerMove(window, { clientX: toX + 20, clientY: toY + 20, button: 0, buttons: 1, pointerId });
-  fireEvent.pointerUp(window, { clientX: toX + 20, clientY: toY + 20, button: 0, buttons: 0, pointerId });
+  fireEvent.pointerMove(window, {
+    clientX: toX + grabOffsetX,
+    clientY: toY + grabOffsetY,
+    button: 0,
+    buttons: 1,
+    pointerId,
+  });
+  fireEvent.pointerUp(window, {
+    clientX: toX + grabOffsetX,
+    clientY: toY + grabOffsetY,
+    button: 0,
+    buttons: 0,
+    pointerId,
+  });
 }
 
 function finishRemainingFaults(
@@ -275,33 +304,67 @@ describe('FixItActivity right-side off-screen window placement', () => {
     expect(made.heard.rounds).toBe(1);
   });
 
-  it('handles every fault order across bands via task strip and title bar against close, minimize, early move, and three resizes (F22)', () => {
-    const seenOrders = new Set<string>();
-    const samples: ReturnType<typeof generateLevel>[] = [];
+  it('handles every fault order across bands via task strip and title bar against close, minimize, early move, and three resizes (F25)', () => {
+    const expectedOrders = new Set<string>();
+    const sampleByKey = new Map<string, { band: 'band-6-8' | 'band-9-12'; level: ReturnType<typeof generateLevel> }>();
+
+    const collectPermutations = (
+      kinds: readonly (typeof DIFFICULTY)[number]['kinds'][number][],
+      count: number,
+      maxWindows: number,
+      chosen: (typeof DIFFICULTY)[number]['kinds'][number][],
+      used: number,
+      band: 'band-6-8' | 'band-9-12',
+    ): void => {
+      if (chosen.length === count) {
+        const hasFrozen = chosen.includes('app-frozen');
+        const parts = chosen.map((kind) =>
+          kind === 'window-off-side' ? `${kind}-${hasFrozen ? 'right' : 'left'}` : kind,
+        );
+        expectedOrders.add(`${band}:${parts.join(',')}`);
+        return;
+      }
+      for (const kind of kinds) {
+        if (chosen.includes(kind)) continue;
+        const nextUsed = used + windowsUsed(kind);
+        if (nextUsed > maxWindows) continue;
+        chosen.push(kind);
+        collectPermutations(kinds, count, maxWindows, chosen, nextUsed, band);
+        chosen.pop();
+      }
+    };
+
+    if (activity.kind !== 'rounds') throw new Error('fix-it is a rounds activity');
     for (const band of ['band-6-8', 'band-9-12'] as const) {
-      const range = band === 'band-6-8' ? [1, 6] : [3, 8];
-      for (let d = range[0] ?? 1; d <= (range[1] ?? 6); d += 1) {
-        for (let seed = 1; seed <= 80; seed += 1) {
+      const range = activity.difficulty[band];
+      if (range === undefined) throw new Error(`missing range for ${band}`);
+      for (let d = range.min; d <= range.max; d += 1) {
+        const row = DIFFICULTY[d - 1];
+        if (row === undefined) throw new Error(`missing DIFFICULTY row ${String(d)}`);
+        collectPermutations(row.kinds, row.faults, row.windows, [], 0, band);
+        for (let seed = 1; seed <= 1200; seed += 1) {
           const level = generateLevel(seed, d, band);
-          const key = `${band}:${level.faults.map((f) => `${f.kind}${f.kind === 'window-off-side' ? `-${f.side}` : ''}`).join(',')}`;
-          if (!seenOrders.has(key)) {
-            seenOrders.add(key);
-            samples.push(level);
+          const key = orderKey(band, level.faults);
+          if (!sampleByKey.has(key)) {
+            sampleByKey.set(key, { band, level });
           }
         }
       }
     }
-    expect(samples.length).toBeGreaterThan(20);
+    const missingOrders = [...expectedOrders].filter((key) => !sampleByKey.has(key));
+    expect(missingOrders).toEqual([]);
+    const samples = [...sampleByKey.values()];
+    expect(samples.length).toBeGreaterThanOrEqual(expectedOrders.size);
 
     const failures: string[] = [];
-    for (const level of samples) {
-      const label = level.faults.map((f) => f.kind).join(',');
+    for (const { band, level } of samples) {
+      const label = `${band}:${level.faults.map((f) => f.kind).join(',')}`;
       for (const scenario of ['close', 'minimize', 'move-early'] as const) {
         cleanup();
         let viewport = { width: 1024, height: 640 };
         mockDesktopRects(() => viewport);
         const made = screenKit('fix-it');
-        const view = render(<FixItActivity level={level} band='band-9-12' kit={made.kit} />);
+        const view = render(<FixItActivity level={level} band={band} kit={made.kit} />);
         const target = level.faults.find(
           (f): f is Extract<typeof f, { windowId: string }> => 'windowId' in f && f.kind !== 'app-frozen',
         );
@@ -414,6 +477,47 @@ describe('FixItActivity right-side off-screen window placement', () => {
     finishRemainingFaults(view.container, level.faults, 0);
     act(() => made.scheduler.advance(LESSON_DONE_PAUSE_MS));
     expect(made.heard.rounds).toBe(1);
+  });
+
+  it('keeps a partially moved minimized off-side window where the child put it across a 1px widen (F25 finding 2)', () => {
+    const level = generateLevel(26, 6, 'band-6-8');
+    const offSide = level.faults.find((fault) => fault.kind === 'window-off-side');
+    if (offSide?.kind !== 'window-off-side') throw new Error('expected off-side fault on d6 seed 26');
+
+    let viewport = { width: 1024, height: 640 };
+    mockDesktopRects(() => viewport);
+
+    const made = screenKit('fix-it');
+    const view = render(<FixItActivity level={level} band='band-6-8' kit={made.kit} />);
+    const winEl = () => view.container.querySelector<HTMLElement>(`[data-window="${offSide.windowId}"]`);
+    const taskBtn = () => view.container.querySelector<HTMLButtonElement>(`[data-task-window="${offSide.windowId}"]`);
+
+    dragTitleBar(view.container, offSide.windowId, 484, 544, 2);
+    const draggedLeft = Number.parseFloat(winEl()?.style.left ?? '0');
+    const draggedTop = Number.parseFloat(winEl()?.style.top ?? '0');
+    expect(Math.round(draggedLeft)).toBe(484);
+    expect(Math.round(draggedTop)).toBe(544);
+    expect(view.container.querySelector('[data-lesson-step]')?.getAttribute('data-lesson-step')).toBe('0');
+
+    // Minimize, widen by 1px (does not expose the missing bottom), and restore.
+    const btn = taskBtn();
+    if (btn === null) throw new Error('missing task button');
+    if (btn.getAttribute('aria-current') !== 'true') fireEvent.click(btn);
+    fireEvent.click(taskBtn() ?? btn);
+    expect(taskBtn()?.dataset.minimized).toBe('true');
+
+    viewport = { width: 1025, height: 640 };
+    act(() => {
+      for (const trigger of fireResize) trigger();
+    });
+
+    const restoreBtn = taskBtn();
+    if (restoreBtn === null) throw new Error('missing restore button');
+    fireEvent.click(restoreBtn);
+    expect(taskBtn()?.dataset.minimized).toBe('false');
+    expect(Math.round(Number.parseFloat(winEl()?.style.left ?? '0'))).toBe(484);
+    expect(Math.round(Number.parseFloat(winEl()?.style.top ?? '0'))).toBe(544);
+    expect(view.container.querySelector('[data-lesson-step]')?.getAttribute('data-lesson-step')).toBe('0');
   });
 
   it('never credits a resize-exposed window on an unrelated click (F22)', () => {
