@@ -303,7 +303,7 @@ Choices the [product spec](spec.md) left open, with the reason for each. "Human"
 - **Share it out and Big sums open to ages 6 to 8** at levels 1 to 3, and start ages 9 to 12 at level 3.
 - **The Field guide button sits in the home screen's top bar**, which no place reaches, so it cannot cover a name at any text size.
 - **No two activities share a tile picture**, so a child who cannot read can tell every game apart. A registry test enforces it.
-- **Both renderer builds have a startup budget** set a little above what the desktop one measured when added: 55 script files and 900,000 bytes for the home screen, and 110 more files for the first area screen. Raise it on purpose when the app grows.
+- **Both renderer builds have a startup budget** set a little above what the desktop one measures: 60 script files and 800,000 bytes for the home screen, and 95 more files for the first area screen. Raise it on purpose when the app grows.
 
 - **macOS kiosk lock is fullscreen plus the close gate (agent, 2026-12-22).** Electron's kiosk mode on macOS also disables Force Quit, the Apple menu, and process switching, which can trap a family.
 - **A system shutdown skips the parent gate (agent, 2026-12-22).** The app holds the shutdown for at most 2 seconds to save. Windows documents do not say whether a held shutdown resumes on its own after the app quits, so this needs one check on a real Windows machine.

@@ -126,8 +126,9 @@ test('F24 Finding 1: dragging frame 1 onto 2 while drawing on frame 3 preserves 
 
   // Go back and reopen from My moving pictures.
   await page.getByRole('button', { name: 'Go back' }).click();
-  await expect(page.locator('[data-ready="true"]').first()).toBeVisible();
-  await page.getByRole('button', { name: movingStrings.title.text }).click();
+  // The movie saves before its screen leaves, and its library button matches the name below too.
+  await expect(page.locator('.wk-moving-screen')).toHaveCount(0);
+  await page.getByRole('button', { name: movingStrings.title.text, exact: true }).click();
   await expect(page.locator('.wk-moving-screen')).toBeVisible();
   await page.locator('.wk-moving-screen').getByRole('button', { name: movingStrings.library.text }).click();
   await page.locator('.wk-paint-card-open').first().click();

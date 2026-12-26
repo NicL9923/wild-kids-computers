@@ -1,0 +1,19 @@
+{
+  "version": 4,
+  "voiceVolume": 0.8,
+  "effectsVolume": 0.25,
+  "muted": true,
+  "textSize": "larger",
+  "letterSpacing": "wide",
+  "reducedMotion": "on",
+  "sessionLengthMinutes": 30,
+  "outputNeedsParentGate": false,
+  "captions": true,
+  "highContrast": true,
+  "pointerSize": "biggest",
+  "ignoreExtraClicks": true,
+  "oneButtonPlay": true,
+  "oneButtonSpeed": "slow",
+  "hiddenActivities": ["color-match"],
+  "shownActivities": ["big-sums"]
+}
