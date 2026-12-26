@@ -1,45 +1,81 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">
   <g fill="none" stroke="#000" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Outer frame -->
     <rect x="30" y="30" width="1540" height="940" rx="36" ry="36"/>
-    <circle cx="1390" cy="145" r="64"/>
-    <path d="M170 195 A40 40 0 0 1 205 125 A56 56 0 0 1 320 128 A42 42 0 0 1 360 195 Z"/>
 
-    <rect x="90" y="365" width="52" height="145"/>
-    <rect x="260" y="365" width="52" height="145"/>
-    <rect x="430" y="365" width="52" height="145"/>
-    <rect x="1115" y="365" width="52" height="145"/>
-    <rect x="1285" y="365" width="52" height="145"/>
-    <rect x="1455" y="365" width="52" height="145"/>
+    <!-- Sky: sun and cloud -->
+    <circle cx="1410" cy="140" r="62"/>
+    <path d="M155 188 A40 40 0 0 1 190 118 A56 56 0 0 1 305 120 A42 42 0 0 1 345 188 Z"/>
 
-    <path d="M30 435 L90 435 M142 435 L260 435 M312 435 L430 435 M482 435 L580 435 M1020 435 L1115 435 M1167 435 L1285 435 M1337 435 L1455 435 M1507 435 L1570 435"/>
+    <!-- Connected picket fence (rails break cleanly behind pickets and people) -->
+    <path d="M30 350 L150 350 M220 350 L365 350 M435 350 L585 350 M1010 350 L1165 350 M1235 350 L1380 350 M1450 350 L1570 350"/>
+    <path d="M30 420 L150 420 M220 420 L365 420 M435 420 L585 420 M1010 420 L1165 420 M1235 420 L1380 420 M1450 420 L1570 420"/>
+    <path d="M150 470 L150 310 L185 270 L220 310 L220 470 Z"/>
+    <path d="M365 470 L365 310 L400 270 L435 310 L435 470 Z"/>
+    <path d="M1165 470 L1165 310 L1200 270 L1235 310 L1235 470 Z"/>
+    <path d="M1380 470 L1380 310 L1415 270 L1450 310 L1450 470 Z"/>
 
-    <rect x="110" y="665" width="430" height="165" rx="14" ry="14"/>
-    <path d="M110 745 L540 745"/>
-    <rect x="1060" y="665" width="430" height="165" rx="14" ry="14"/>
-    <path d="M1060 745 L1490 745"/>
+    <!-- Ground line -->
+    <path d="M30 835 L1570 835"/>
 
-    <path d="M220 665 L220 590"/>
-    <circle cx="220" cy="544" r="46"/>
-    <path d="M375 665 L375 585"/>
-    <circle cx="375" cy="539" r="46"/>
+    <!-- Left raised garden bed -->
+    <rect x="90" y="695" width="445" height="140" rx="10" ry="10"/>
+    <!-- Left bed tulip with curved leaves -->
+    <path d="M205 695 L205 606"/>
+    <path d="M205 662 C160 650 150 612 168 598 C190 610 200 632 205 662 Z"/>
+    <path d="M205 658 C246 646 260 612 242 598 C220 610 212 630 205 658 Z"/>
+    <path d="M168 548 C168 622 242 622 242 548 L226 574 L205 530 L184 574 Z"/>
+    <!-- Left bed daisy (single clean scalloped blossom + leaf) -->
+    <path d="M395 695 L395 612"/>
+    <path d="M395 670 C434 662 448 634 432 622 C412 632 402 648 395 670 Z"/>
+    <path d="M372 522 C372 488 418 488 418 522 C452 508 468 548 438 564 C462 592 426 620 402 598 C395 628 362 618 368 588 C335 596 328 558 358 546 C332 526 352 496 372 522 Z"/>
+    <circle cx="395" cy="555" r="22"/>
 
-    <path d="M1225 665 L1225 585"/>
-    <circle cx="1225" cy="539" r="46"/>
-    <path d="M1395 665 L1395 595"/>
-    <circle cx="1395" cy="549" r="46"/>
+    <!-- Right raised garden bed -->
+    <rect x="1065" y="695" width="445" height="140" rx="10" ry="10"/>
+    <!-- Right bed sunflower with curved leaf -->
+    <path d="M1200 695 L1200 612"/>
+    <path d="M1200 672 C1160 662 1148 634 1164 622 C1184 632 1194 648 1200 672 Z"/>
+    <path d="M1177 522 C1177 488 1223 488 1223 522 C1257 508 1273 548 1243 564 C1267 592 1231 620 1207 598 C1200 628 1167 618 1173 588 C1140 596 1133 558 1163 546 C1137 526 1157 496 1177 522 Z"/>
+    <circle cx="1200" cy="555" r="22"/>
+    <!-- Right bed cabbage / leafy vegetable -->
+    <path d="M1325 695 C1312 630 1345 595 1390 595 C1435 595 1468 630 1455 695 Z"/>
 
-    <circle cx="675" cy="400" r="46"/>
-    <path d="M602 380 C635 315 715 315 748 380 Z"/>
-    <path d="M625 446 L725 446 L745 645 L605 645 Z"/>
-    <rect x="630" y="645" width="32" height="185"/>
-    <rect x="688" y="645" width="32" height="185"/>
+    <!-- Elder with sun hat, face, arms, watering can, grounded legs -->
+    <circle cx="668" cy="390" r="50"/>
+    <path d="M598 370 C618 298 718 298 738 370"/>
+    <path d="M585 370 L751 370"/>
+    <path d="M650 385 l0.1 0" stroke-width="14"/>
+    <path d="M686 385 l0.1 0" stroke-width="14"/>
+    <path d="M648 415 C662 428 674 428 688 415"/>
+    <!-- Torso/apron -->
+    <path d="M616 446 L720 446 L744 655 L592 655 Z"/>
+    <!-- Left arm reaching to watering can -->
+    <path d="M616 476 L562 528"/>
+    <rect x="498" y="510" width="64" height="58" rx="8" ry="8"/>
+    <path d="M498 538 L450 510"/>
+    <!-- Right arm waving gently -->
+    <path d="M720 476 L760 532"/>
+    <!-- Grounded legs with generous gap -->
+    <rect x="622" y="655" width="32" height="180" rx="10" ry="10"/>
+    <rect x="682" y="655" width="32" height="180" rx="10" ry="10"/>
 
-    <circle cx="890" cy="425" r="44"/>
-    <path d="M846 408 C866 360 914 360 934 408"/>
-    <path d="M840 469 L940 469 L940 615 L840 615 Z"/>
-    <circle cx="890" cy="720" r="80"/>
-    <circle cx="890" cy="720" r="30"/>
-
-    <path d="M30 830 L1570 830"/>
+    <!-- Wheelchair user (real side-view chair, facing left toward elder) -->
+    <circle cx="916" cy="412" r="46"/>
+    <path d="M871 402 C866 320 966 320 961 402"/>
+    <path d="M895 408 l0.1 0" stroke-width="14"/>
+    <path d="M882 434 C892 446 906 446 916 434"/>
+    <!-- Push handle and backrest bar stopping cleanly at rear wheel -->
+    <path d="M1022 474 L986 474 L972 662"/>
+    <!-- Seated torso + arm reaching forward toward elder -->
+    <path d="M870 462 L962 462 L962 618 L868 618 Z"/>
+    <path d="M868 498 L798 548"/>
+    <!-- Bent leg (thigh along seat, shin down to footrest clear of caster) -->
+    <path d="M868 618 L818 618 C798 618 790 632 788 654 L778 756 L738 756 C722 756 722 784 740 784 L806 784 L820 672 L890 672"/>
+    <!-- Big rear wheel + hub -->
+    <circle cx="955" cy="748" r="87"/>
+    <circle cx="955" cy="748" r="34"/>
+    <!-- Small front caster -->
+    <circle cx="786" cy="806" r="29"/>
   </g>
 </svg>

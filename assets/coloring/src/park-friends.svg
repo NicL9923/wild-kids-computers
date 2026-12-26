@@ -1,36 +1,56 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">
   <g fill="none" stroke="#000" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="1370" cy="170" r="76"/>
-    <path d="M235 840 L235 460 M315 460 L315 840"/>
-    <path d="M135 460 C80 350 155 205 275 205 C395 205 470 350 415 460 Z"/>
+    <!-- Sun -->
+    <circle cx="1390" cy="155" r="70"/>
 
-    <circle cx="620" cy="310" r="84"/>
-    <path d="M536 310 C536 190 704 190 704 310"/>
-    <path d="M590 305 l0.1 0" stroke-width="22"/>
-    <path d="M650 305 l0.1 0" stroke-width="22"/>
-    <path d="M588 355 C608 378 632 378 652 355"/>
-    <path d="M530 395 L710 395 L725 570 L515 570 Z"/>
-    <path d="M525 430 L455 370 C435 352 465 318 485 336 L530 395"/>
-    <path d="M715 430 L795 505 C815 524 785 556 765 538 L718 492"/>
+    <!-- Park tree -->
+    <path d="M180 845 L180 460 M250 460 L250 845"/>
+    <path d="M90 460 C45 360 110 215 215 215 C320 215 385 360 340 460 Z"/>
 
-    <circle cx="615" cy="705" r="135"/>
-    <circle cx="615" cy="705" r="58"/>
-    <path d="M748 680 L835 680 L842 752"/>
-    <circle cx="835" cy="795" r="46"/>
+    <!-- Wheelchair user (real side-view chair, facing right) -->
+    <!-- Head, hair, eye, smile -->
+    <circle cx="570" cy="300" r="72"/>
+    <path d="M499 286 C485 130 655 130 641 286"/>
+    <path d="M602 288 l0.1 0" stroke-width="20"/>
+    <path d="M582 332 C598 349 616 346 628 330"/>
 
-    <circle cx="1115" cy="325" r="84"/>
-    <path d="M1032 315 C1015 150 1215 150 1198 315"/>
-    <circle cx="1082" cy="322" r="22"/>
-    <circle cx="1148" cy="322" r="22"/>
-    <path d="M1104 322 L1126 322"/>
-    <path d="M1085 374 C1105 394 1125 394 1145 374"/>
-    <path d="M1020 410 L1210 410 L1255 680 L975 680 Z"/>
-    <rect x="1038" y="680" width="58" height="160" rx="22" ry="22"/>
-    <rect x="1134" y="680" width="58" height="160" rx="22" ry="22"/>
-    <path d="M1222 480 L1340 430"/>
-    <ellipse cx="1385" cy="355" rx="68" ry="86"/>
-    <path d="M1365 436 L1340 430"/>
+    <!-- Push handle and backrest bar stopping cleanly at rear wheel -->
+    <path d="M405 388 L462 388 L485 612"/>
+    <!-- Seated torso leaning against backrest, with forward bent arm outside torso -->
+    <path d="M500 374 L615 374 C636 374 645 392 645 418 L645 558 L495 558 Z"/>
+    <path d="M645 426 L722 478 C742 492 722 526 700 512 L645 476"/>
 
-    <path d="M90 845 L1510 845"/>
+    <!-- Seated bent leg (thigh, shin, shoe resting on footrest clear of caster) -->
+    <path d="M495 558 L698 558 C726 558 742 574 745 602 L768 725 L826 725 C848 725 848 766 822 766 L732 766 L700 622 L600 622"/>
+    <!-- Footrest support line -->
+    <path d="M722 766 L768 766"/>
+
+    <!-- Big rear wheel + hub -->
+    <circle cx="515" cy="727" r="118"/>
+    <circle cx="515" cy="727" r="46"/>
+    <!-- Small front caster cleanly under footrest -->
+    <circle cx="764" cy="806" r="39"/>
+
+    <!-- Standing friend with glasses and balloon -->
+    <circle cx="1125" cy="315" r="78"/>
+    <path d="M1049 300 C1030 132 1220 132 1201 300"/>
+    <circle cx="1094" cy="312" r="22"/>
+    <circle cx="1156" cy="312" r="22"/>
+    <path d="M1116 312 L1134 312"/>
+    <path d="M1098 360 C1116 378 1134 378 1152 360"/>
+
+    <!-- Friend dress/shirt with arms stopping cleanly at sides -->
+    <path d="M1035 400 L1215 400 L1258 675 L992 675 Z"/>
+    <path d="M1029 440 L955 548 C938 572 978 600 996 574 L1022 534"/>
+    <path d="M1222 440 L1320 452"/>
+    <rect x="1044" y="675" width="54" height="170" rx="20" ry="20"/>
+    <rect x="1152" y="675" width="54" height="170" rx="20" ry="20"/>
+
+    <!-- Balloon -->
+    <ellipse cx="1370" cy="335" rx="70" ry="88"/>
+    <path d="M1370 423 L1320 452"/>
+
+    <!-- Ground line -->
+    <path d="M60 845 L1540 845"/>
   </g>
 </svg>
