@@ -26,6 +26,9 @@ import {
 } from '../../features/toy-desktop/model/fileSystem.ts';
 import { startSteps, stepAfter } from '../../features/toy-desktop/lessons/harness/stepWalk.ts';
 import type { Band } from '../../core/bands.ts';
+import { parseDocument } from '../../core/storage/document.ts';
+import { desktopDocument } from '../../features/toy-desktop/model/schema.ts';
+import { forSaving, withPaintings } from '../../features/toy-desktop/activities/toy-desktop-free-play/saving.ts';
 import { sampleDesktop } from '../../features/toy-desktop/model/sampleContent.ts';
 import { displayNodeName } from '../../features/toy-desktop/desktop/labels.ts';
 import { windowTitle } from '../../features/toy-desktop/desktop/windowTitle.ts';
@@ -403,6 +406,187 @@ describe('Spanish end-to-end flows, localization, and accent folding', () => {
     expect(committed.events).toContainEqual({ type: 'name-kept', nodeId: pics.id });
     const after = getNode(committed.state.fs, pics.id);
     expect(after?.kind === 'folder' && after.systemFolder).toBe('pictures');
+  });
+
+  it('tracks moved/re-downloaded target copies and rejects Save As overwrite without open event (L1f)', () => {
+    setLocaleOverlay('es', spanishOverlay);
+    for (const locale of ['en', 'es'] as const) {
+      setActiveLocale(locale);
+      const env = { clipboard: createToyClipboard() };
+      const level = generateToyWebLevel(2, 6, 'band-9-12');
+      expect(level.targetPage).toBe('kites');
+      const steps = toyWebSteps(level, false);
+      let state = level.desktop;
+      let progress = startSteps(state);
+      const apply = (action: Parameters<typeof reduce>[1]) => {
+        const tr = reduce(state, action, env);
+        const res = stepAfter(steps, progress, tr, action, env.clipboard);
+        state = res.kind === 'restore' || (res.kind === 'done' && res.putBack) ? res.progress.start : tr.state;
+        progress = res.progress;
+        return tr;
+      };
+
+      // Save Kite tips -> step 1.
+      const dl1Tr = apply({ type: 'browser', windowId: 'w1', action: { type: 'download' } });
+      const dl1 = dl1Tr.events.find((e) => e.type === 'browser-downloaded');
+      if (dl1?.type !== 'browser-downloaded') throw new Error('Expected dl1');
+      expect(progress.step, `${locale} after dl1`).toBe(1);
+
+      // Open Files, move it from Downloads to Home, close Files -> back to step 0 (not stranded on Home copy).
+      apply({ type: 'open-app', app: 'file-explorer' });
+      const explorerWin = state.windows.find((w) => w.app.kind === 'file-explorer');
+      if (explorerWin === undefined) throw new Error('Expected file-explorer window');
+      apply({
+        type: 'explorer',
+        windowId: explorerWin.id,
+        action: { type: 'move', nodeId: dl1.nodeId, toId: HOME_ID },
+      });
+      expect(progress.step, `${locale} after move to Home`).toBe(0);
+      apply({ type: 'close-window', windowId: explorerWin.id });
+
+      // Save again -> new copy n_new in Downloads -> step 1.
+      const dl2Tr = apply({ type: 'browser', windowId: 'w1', action: { type: 'download' } });
+      const dl2 = dl2Tr.events.find((e) => e.type === 'browser-downloaded');
+      if (dl2?.type !== 'browser-downloaded') throw new Error('Expected dl2');
+      expect(dl2.nodeId).not.toBe(dl1.nodeId);
+      expect(progress.step, `${locale} after dl2`).toBe(1);
+
+      // Open the new copy in Downloads -> step 2.
+      apply({ type: 'open-file', fileId: dl2.nodeId });
+      expect(progress.step, `${locale} after open dl2`).toBe(2);
+    }
+
+    // Overwriting Kite tips via Save As from Frog facts must NOT finish step 1.
+    for (const locale of ['en', 'es'] as const) {
+      setActiveLocale(locale);
+      const env = { clipboard: createToyClipboard() };
+      const level = generateToyWebLevel(2, 6, 'band-9-12');
+      const steps = toyWebSteps(level, false);
+      let state = level.desktop;
+      let progress = startSteps(state);
+      const apply = (action: Parameters<typeof reduce>[1]) => {
+        const tr = reduce(state, action, env);
+        const res = stepAfter(steps, progress, tr, action, env.clipboard);
+        state = res.kind === 'restore' || (res.kind === 'done' && res.putBack) ? res.progress.start : tr.state;
+        progress = res.progress;
+        return tr;
+      };
+
+      const kiteDl = apply({ type: 'browser', windowId: 'w1', action: { type: 'download' } }).events.find(
+        (e) => e.type === 'browser-downloaded',
+      );
+      if (kiteDl?.type !== 'browser-downloaded') throw new Error('Expected kiteDl');
+      expect(progress.step).toBe(1);
+
+      apply({ type: 'browser', windowId: 'w1', action: { type: 'navigate', pageId: 'frogs', how: 'link' } });
+      const frogDl = apply({ type: 'browser', windowId: 'w1', action: { type: 'download' } }).events.find(
+        (e) => e.type === 'browser-downloaded',
+      );
+      if (frogDl?.type !== 'browser-downloaded') throw new Error('Expected frogDl');
+      apply({ type: 'open-file', fileId: frogDl.nodeId });
+      const notepadWin = state.windows.find((w) => w.app.kind === 'notepad');
+      if (notepadWin === undefined) throw new Error('Expected notepad');
+      apply({ type: 'command', windowId: notepadWin.id, command: 'save-as' });
+      apply({ type: 'dialog', windowId: notepadWin.id, action: { type: 'open-folder', folderId: kiteDl.folderId } });
+      apply({
+        type: 'text',
+        windowId: notepadWin.id,
+        field: 'file-name',
+        op: { type: 'select', anchor: 0, caret: 99 },
+      });
+      apply({
+        type: 'text',
+        windowId: notepadWin.id,
+        field: 'file-name',
+        op: { type: 'insert', text: kiteDl.name },
+      });
+      apply({ type: 'dialog', windowId: notepadWin.id, action: { type: 'confirm' } });
+      // Confirm replace.
+      apply({ type: 'dialog', windowId: notepadWin.id, action: { type: 'confirm' } });
+      expect(progress.step, `${locale} Save As overwrite must not complete round`).toBe(0);
+    }
+  });
+
+  it('starts toy-web download lessons with marked Downloads already in Home (L1f)', () => {
+    setLocaleOverlay('es', spanishOverlay);
+    setActiveLocale('es');
+    const env = { clipboard: createToyClipboard() };
+    const level = generateToyWebLevel(2, 6, 'band-9-12');
+    const dlFolder = Object.values(level.desktop.fs.nodes).find(
+      (node) => node.kind === 'folder' && node.systemFolder === 'downloads' && node.parentId === HOME_ID,
+    );
+    expect(dlFolder, 'Downloads should exist at lesson start').toBeDefined();
+    if (dlFolder === undefined) return;
+    expect(displayNodeLabel(level.desktop.fs, dlFolder, 'es')).toBe('Descargas');
+
+    // Trying to create "Descargas" beside it is rejected as duplicate.
+    expect(createFolder(level.desktop.fs, HOME_ID, 'Descargas', 'c-dup')).toEqual({ ok: false, problem: 'duplicate' });
+
+    // Downloading Cometas saves directly into that Descargas folder.
+    const saved = reduce(level.desktop, { type: 'browser', windowId: 'w1', action: { type: 'download' } }, env);
+    expect(saved.events.find((e) => e.type === 'browser-downloaded')).toMatchObject({ folderId: dlFolder.id });
+  });
+
+  it('preserves built-in mark when an untouched rename draft reloads in another language (L1f)', () => {
+    setLocaleOverlay('es', spanishOverlay);
+    setActiveLocale('es');
+    const env = { clipboard: createToyClipboard() };
+    const start = buildDesktop({
+      files: { Paintings: {}, Pictures: {} },
+      windows: [{ app: 'file-explorer', folder: '' }],
+    });
+    const paintings = Object.values(start.fs.nodes).find((n) => n.name === 'Paintings');
+    if (paintings === undefined) throw new Error('Missing Paintings');
+
+    // Start rename in Spanish without typing, autosave, reload in English, press Enter.
+    const started = reduce(
+      start,
+      { type: 'explorer', windowId: 'w1', action: { type: 'start-rename', nodeId: paintings.id } },
+      env,
+    );
+    const savedJson = JSON.stringify({ version: 1, state: forSaving(started.state) });
+    const parsed = parseDocument(savedJson, desktopDocument);
+    if (!parsed.ok) throw new Error(parsed.detail);
+
+    setActiveLocale('en');
+    const committed = reduce(
+      parsed.value.state,
+      { type: 'explorer', windowId: 'w1', action: { type: 'commit-rename' } },
+      env,
+    );
+    expect(committed.events).toContainEqual({ type: 'name-kept', nodeId: paintings.id });
+    const after = getNode(committed.state.fs, paintings.id);
+    expect(after?.name).toBe('Paintings');
+    expect(after?.kind === 'folder' && after.systemFolder).toBe('paintings');
+
+    // Next gallery import must reuse the same Paintings folder instead of creating a second one.
+    const imported = withPaintings(committed.state, ['3f2a9c1e-0000-4000-8000-000000000099']);
+    const homePaintings = Object.values(imported.fs.nodes).filter(
+      (n) => n.parentId === HOME_ID && n.kind === 'folder' && n.name.startsWith('Paintings'),
+    );
+    expect(homePaintings.map((n) => n.id)).toEqual([paintings.id]);
+
+    // A real edit in the draft is kept as typed and strips the mark.
+    setActiveLocale('es');
+    const startedReal = reduce(
+      start,
+      { type: 'explorer', windowId: 'w1', action: { type: 'start-rename', nodeId: paintings.id } },
+      env,
+    );
+    const typed = reduce(
+      startedReal.state,
+      { type: 'text', windowId: 'w1', field: 'rename', op: { type: 'insert', text: 'Arte' } },
+      env,
+    );
+    setActiveLocale('en');
+    const committedReal = reduce(
+      typed.state,
+      { type: 'explorer', windowId: 'w1', action: { type: 'commit-rename' } },
+      env,
+    );
+    const afterReal = getNode(committedReal.state.fs, paintings.id);
+    expect(afterReal?.name).toBe('Arte');
+    expect(afterReal?.kind === 'folder' && afterReal.systemFolder).toBeUndefined();
   });
 
   it('does not fold accents in English Controls answers (finding 9)', () => {

@@ -35,7 +35,7 @@ import {
   type FsNode,
 } from './fileSystem.ts';
 import { clampDesktopSize, clampWindowRect } from './geometry.ts';
-import { checkName, sameName } from './names.ts';
+import { checkName, MAX_NAME_LENGTH, sameName } from './names.ts';
 import { sampleDesktop } from './sampleContent.ts';
 import {
   APP_KINDS,
@@ -208,7 +208,13 @@ const appSchema = z.discriminatedUnion('kind', [
     folderId: id,
     selectedId: id.nullable(),
     search: editorSchema,
-    rename: z.object({ nodeId: id, field: editorSchema }).nullable(),
+    rename: z
+      .object({
+        nodeId: id,
+        field: editorSchema,
+        startText: z.string().max(MAX_NAME_LENGTH).optional(),
+      })
+      .nullable(),
   }),
   z
     .object({

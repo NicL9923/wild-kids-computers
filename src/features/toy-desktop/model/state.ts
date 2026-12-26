@@ -67,8 +67,8 @@ export interface FileExplorerState {
   selectedId: string | null;
   /** The search field. While it holds text, the explorer shows matches instead of the folder. */
   search: TextEditorState;
-  /** The item being renamed, with its name field, or null. */
-  rename: { nodeId: string; field: TextEditorState } | null;
+  /** The item being renamed, with its name field and the label it started from, or null. */
+  rename: { nodeId: string; field: TextEditorState; startText?: string } | null;
 }
 
 /** @public */

@@ -895,11 +895,12 @@ function startRename(state: DesktopState, window: WindowState, explorer: FileExp
   if (node === undefined) return 'not-found';
   if (node.parentId === null) return 'fixed-folder';
   if (isTrashed(state.fs, nodeId)) return 'in-trash';
+  const startText = displayNodeLabel(state.fs, node);
   return done(
     withApp(state, window, {
       ...explorer,
       selectedId: nodeId,
-      rename: { nodeId, field: selectedName(displayNodeLabel(state.fs, node)) },
+      rename: { nodeId, field: selectedName(startText), startText },
     }),
     {
       type: 'rename-started',
@@ -917,9 +918,12 @@ function finishRename(state: DesktopState, window: WindowState, explorer: FileEx
   const { rename } = explorer;
   if (rename === null) return done(state);
   const next = { ...explorer, rename: null };
-  const renamed = renameNode(state.fs, rename.nodeId, rename.field.text);
+  const { nodeId, field, startText } = rename;
+  if (startText !== undefined && field.text.trim() === startText.trim()) {
+    return done(withApp(state, window, next), { type: 'name-kept', nodeId });
+  }
+  const renamed = renameNode(state.fs, nodeId, field.text);
   if (!renamed.ok) return done(withApp(state, window, next));
-  const { nodeId } = rename;
   return done(
     withApp({ ...state, fs: renamed.fs }, window, next),
     renamed.from === renamed.node.name
@@ -975,7 +979,10 @@ function explorerAction(state: DesktopState, window: WindowState, action: Explor
       return startRename(state, window, explorer, action.nodeId);
     case 'commit-rename': {
       if (explorer.rename === null) return 'no-text-field';
-      const { nodeId, field } = explorer.rename;
+      const { nodeId, field, startText } = explorer.rename;
+      if (startText !== undefined && field.text.trim() === startText.trim()) {
+        return done(withApp(state, window, { ...explorer, rename: null }), { type: 'name-kept', nodeId });
+      }
       const renamed = renameNode(state.fs, nodeId, field.text);
       if (!renamed.ok) return renamed.problem;
       const next = withApp({ ...state, fs: renamed.fs }, window, { ...explorer, rename: null });

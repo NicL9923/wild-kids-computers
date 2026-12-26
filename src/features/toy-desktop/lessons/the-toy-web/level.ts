@@ -1,7 +1,7 @@
 import { createRandom } from '../../../../core/activityKit/random.ts';
 import type { Band } from '../../../../core/bands.ts';
 import type { DesktopParts } from '../../desktop/parts.ts';
-import { downloadForPage } from '../../model/apps/toyWeb.ts';
+import { downloadForPage, DOWNLOADS_FOLDER } from '../../model/apps/toyWeb.ts';
 import {
   DOWNLOADABLE_PAGES,
   searchPageId,
@@ -10,7 +10,7 @@ import {
   type ToyWebPageId,
   type ToyWebSearchTopicId,
 } from '../../model/apps/toyWebPages.ts';
-import { buildDesktop } from '../../model/build.ts';
+import { buildDesktop, pathId } from '../../model/build.ts';
 import { LESSON_DESKTOP_SIZE, type LessonLevel } from '../harness/lesson.ts';
 
 type ToyWebMode = 'link' | 'link-back' | 'address' | 'new-tab' | 'search' | 'search-type' | 'download';
@@ -41,6 +41,7 @@ export interface ToyWebLevel extends LessonLevel {
   readonly topicId: ToyWebSearchTopicId | null;
   readonly searchSeed: number;
   readonly downloadName: string | null;
+  readonly downloadsFolderId: string | null;
 }
 
 const MODES_BY_DIFFICULTY: Readonly<Record<number, readonly ToyWebMode[]>> = {
@@ -131,6 +132,7 @@ export function generateLevel(seed: number, difficulty: number, band: Band): Toy
   const preferSearch = mode === 'search-type' || mode === 'search';
   const desktop = buildDesktop({
     size: LESSON_DESKTOP_SIZE,
+    ...(mode === 'download' ? { files: { [DOWNLOADS_FOLDER]: {} } } : {}),
     browserDefaults: { searchSeed, ...(preferSearch ? { preferSearch: true } : {}) },
     windows: [
       {
@@ -143,6 +145,7 @@ export function generateLevel(seed: number, difficulty: number, band: Band): Toy
       },
     ],
   });
+  const downloadsFolderId = mode === 'download' ? pathId(desktop, DOWNLOADS_FOLDER) : null;
 
   return {
     mode,
@@ -151,6 +154,7 @@ export function generateLevel(seed: number, difficulty: number, band: Band): Toy
     topicId,
     searchSeed,
     downloadName,
+    downloadsFolderId,
     parts: partsFor(mode),
     desktop,
   };
