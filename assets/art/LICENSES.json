@@ -64,6 +64,22 @@
   },
   {
     "files": [
+      "activities/is-it-real/double-tree.svg",
+      "activities/is-it-real/floating-iceberg.svg",
+      "activities/is-it-real/flying-turtle.svg",
+      "activities/is-it-real/giant-fox.svg",
+      "activities/is-it-real/meadow-glow.svg",
+      "activities/is-it-real/missing-park-duck.svg",
+      "activities/is-it-real/owl-head-turn.svg",
+      "activities/is-it-real/purple-penguin.svg",
+      "activities/is-it-real/rainbow-arc.svg"
+    ],
+    "source": "Original SVG drawn for this repository: nine picture-check scenes for Is it real?",
+    "author": "Wild Flowers Tech",
+    "license": "MIT"
+  },
+  {
+    "files": [
       "activities/robot-painter/first-steps.svg",
       "activities/robot-painter/free-draw.svg",
       "activities/robot-painter/inventor.svg",

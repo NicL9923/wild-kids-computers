@@ -119,6 +119,8 @@ A pretend computer inside the app. It never touches real files. It has a free-pl
 | Pop-ups and tricks     | Tells a trick pop-up from a real prompt, closes tricks, and tells a grown-up | 6-8, 9-12      |
 | Messages and strangers | Answers, leaves, or shows a grown-up each message                            | 6-8, 9-12      |
 | Mine, yours, ask first | Asks before sharing others' work or photos; shows sent copies stay           | 6-8, 9-12      |
+| The toy web            | Follows links, uses Back, tabs, the bar, search results, and Downloads       | 6-8, 9-12      |
+| Is it real?            | Checks clues about a picture before deciding real, made up, or not sure      | 6-8, 9-12      |
 
 ### Early learning
 
