@@ -1194,8 +1194,8 @@
 
   .td-items {
     display: grid;
-    /* Wide enough for a whole word of a name at the largest text. */
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, max(calc(var(--wk-target-min) * 2.2), 7.5em)), 1fr));
+    /* Wide enough for the select circle, picture, and drag grip without overlapping, or a whole word. */
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, max(calc(var(--wk-target-min) * 2.65), 7.5em)), 1fr));
     font-size: var(--wk-text-small);
     align-content: start;
     gap: var(--td-gap);
@@ -1321,6 +1321,11 @@
   .td-item-picture {
     width: var(--wk-target-min);
     height: var(--wk-target-min);
+  }
+
+  /* Keep the file picture clear of the select circle and drag grip while letting labels use full width. */
+  .td-item:has(.td-item-grip) .td-item-picture {
+    margin-inline: calc(var(--wk-target-min) * 0.72);
   }
 
   .td-item-name {

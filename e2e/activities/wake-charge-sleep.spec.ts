@@ -47,6 +47,7 @@ forEachBand(activity.bands, (band) => {
     const doneSay = level.finalAction === 'shut-down' ? strings.shutDownNow : strings.sleepingNow;
     await expect.poll(() => spokenIds(page)).toContain(doneSay.id);
     // Confirm the shell actually moved into round 2.
+    await expect(page.locator('.wk-activity-stage')).toHaveAttribute('data-resting', 'true');
     await expect(page.locator('[data-phase="asleep"]')).toBeVisible();
   });
 });

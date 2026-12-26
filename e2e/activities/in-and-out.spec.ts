@@ -46,6 +46,14 @@ forEachBand(activity.bands, (band) => {
     }
 
     // Confirm every card was sorted and the shell moved into round 2.
+    const next = generateLevel(roundSeed(SEED, 1), max, band);
+    const nextPrompt =
+      next.warmup.kind === 'song'
+        ? strings.warmupSong
+        : next.warmup.kind === 'print'
+          ? strings.warmupPrint
+          : strings.instruction;
     await expect(page.locator('.io-warmup')).toBeVisible();
+    await expectInstructionSpoken(page, nextPrompt);
   });
 });

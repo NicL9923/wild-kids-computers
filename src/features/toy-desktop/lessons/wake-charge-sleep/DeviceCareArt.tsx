@@ -6,16 +6,46 @@ const INK = '#1f2b3a';
 
 export type CarePhase = 'asleep' | 'charge' | 'finish' | 'done';
 
+/** Draws individual rows of keys on the laptop keyboard deck so children press the real keys. */
+function LaptopKeys({ lit }: { readonly lit: boolean }) {
+  const rows = [
+    { y: 192, x0: 94, step: 23.5, count: 10, w: 19, h: 12 },
+    { y: 208, x0: 88, step: 24.5, count: 10, w: 20, h: 12 },
+    { y: 224, x0: 132, step: 156, count: 1, w: 156, h: 12 },
+  ];
+  return (
+    <g>
+      {rows.map((row) =>
+        Array.from({ length: row.count }, (_, index) => (
+          <rect
+            key={`${String(row.y)}-${String(index)}`}
+            x={row.x0 + index * row.step}
+            y={row.y}
+            width={row.w}
+            height={row.h}
+            rx='3'
+            fill={lit ? '#fff3c4' : '#fbfcfd'}
+            stroke={lit ? '#d99100' : '#7a8796'}
+            strokeWidth={lit ? '2.5' : '1.8'}
+          />
+        )),
+      )}
+    </g>
+  );
+}
+
 export function LaptopPicture({
   phase,
   charged,
   shutDown,
   theme = 'meadow',
+  highlightKeys = false,
 }: {
   readonly phase: CarePhase;
   readonly charged: boolean;
   readonly shutDown: boolean;
   readonly theme?: 'meadow' | 'hills';
+  readonly highlightKeys?: boolean;
 }) {
   const closed = phase === 'done' && !shutDown;
   const dark = phase === 'asleep' || phase === 'done';
@@ -97,8 +127,7 @@ export function LaptopPicture({
       {/* Hinge and keyboard deck */}
       <rect x='74' y='176' width='272' height='12' rx='5' fill='#2a333e' stroke={INK} strokeWidth='4' />
       <path d='M68 186 H352 L390 244 H30 Z' fill='#c9d2dc' stroke={INK} strokeWidth='6' strokeLinejoin='round' />
-      <rect x='96' y='198' width='228' height='24' rx='6' fill='#aeb9c6' />
-      <rect x='176' y='227' width='68' height='11' rx='4' fill='#94a3b5' />
+      <LaptopKeys lit={highlightKeys} />
     </svg>
   );
 }
@@ -108,19 +137,25 @@ export function TabletPicture({
   charged,
   shutDown,
   theme = 'meadow',
+  showTopButton = false,
 }: {
   readonly phase: CarePhase;
   readonly charged: boolean;
   readonly shutDown: boolean;
   readonly theme?: 'meadow' | 'hills';
+  readonly showTopButton?: boolean;
 }) {
   const dark = phase === 'asleep' || phase === 'done';
   return (
     <svg className='wcs-device-svg' viewBox='0 0 420 260' aria-hidden='true'>
+      {/* Physical sleep/wake button flush on the top-right edge of the tablet bezel */}
+      {!showTopButton && (
+        <rect x='262' y='13' width='56' height='14' rx='6' fill='#5b6878' stroke={INK} strokeWidth='4' />
+      )}
       {/* Tablet body */}
-      <rect x='72' y='22' width='276' height='216' rx='28' fill='#38424f' stroke={INK} strokeWidth='6' />
+      <rect x='72' y='24' width='276' height='214' rx='28' fill='#38424f' stroke={INK} strokeWidth='6' />
       {/* Screen face */}
-      <rect x='94' y='44' width='232' height='172' rx='14' fill={dark ? '#1d2939' : '#9fd3f5'} />
+      <rect x='94' y='46' width='232' height='170' rx='14' fill={dark ? '#1d2939' : '#9fd3f5'} />
       {phase === 'asleep' && (
         <g>
           <path
@@ -163,8 +198,8 @@ export function TabletPicture({
         <g>
           {shutDown ? (
             <>
-              <circle cx='210' cy='130' r='26' fill='none' stroke='#6b7b8e' strokeWidth='6' />
-              <path d='M210 99 V127' stroke='#6b7b8e' strokeWidth='6' strokeLinecap='round' />
+              <circle cx='210' cy='131' r='26' fill='none' stroke='#6b7b8e' strokeWidth='6' />
+              <path d='M210 100 V128' stroke='#6b7b8e' strokeWidth='6' strokeLinecap='round' />
             </>
           ) : (
             <path
@@ -225,16 +260,6 @@ export function PowerOffGlyph() {
     <svg className='wcs-action-svg' viewBox='0 0 64 64' aria-hidden='true'>
       <circle cx='32' cy='34' r='18' fill='none' stroke='#b3322a' strokeWidth='5.5' />
       <path d='M32 12 V30' stroke='#b3322a' strokeWidth='5.5' strokeLinecap='round' />
-    </svg>
-  );
-}
-
-export function WakeKeyGlyph() {
-  return (
-    <svg className='wcs-action-svg' viewBox='0 0 64 64' aria-hidden='true'>
-      <rect x='8' y='14' width='48' height='36' rx='8' fill='#ffffff' stroke={INK} strokeWidth='4.5' />
-      <rect x='8' y='40' width='48' height='10' rx='6' fill='#d3dbe3' stroke={INK} strokeWidth='3.5' />
-      <circle cx='32' cy='27' r='7' fill='#f5c542' stroke={INK} strokeWidth='3' />
     </svg>
   );
 }

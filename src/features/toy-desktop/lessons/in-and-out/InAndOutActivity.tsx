@@ -4,7 +4,7 @@ import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { t, type SpokenHandle, type StringHandle } from '../../../../core/strings/defineStrings.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
 import { useStallHint } from '../harness/useStallHint.ts';
-import { DirectionArrow, FlowArrow, IoPartArt, QuestionMark } from './InOutArt.tsx';
+import { DirectionArrow, FlowArrow, IoPartArt, QuestionMark, WarmupInputArt } from './InOutArt.tsx';
 import type { Direction, InOutLevel, IoPartId, WarmupKind } from './level.ts';
 import { strings } from './strings.ts';
 import './inAndOut.css';
@@ -51,12 +51,6 @@ const WARMUP_NUDGE: Readonly<Record<WarmupKind, SpokenHandle>> = {
   key: strings.warmupNudgeScreen,
   song: strings.warmupNudgeSpeaker,
   print: strings.warmupNudgePrinter,
-};
-
-const WARMUP_INPUT_PART: Readonly<Record<WarmupKind, IoPartId>> = {
-  key: 'keyboard',
-  song: 'mouse',
-  print: 'mouse',
 };
 
 const WARMUP_INPUT_LABEL: Readonly<Record<WarmupKind, StringHandle>> = {
@@ -154,8 +148,8 @@ export default function InAndOutActivity({ level, kit }: ActivityProps<InOutLeve
         <section className='io-warmup' aria-label={t(strings.diagramScene)}>
           <div className='io-flow-row'>
             <div className='io-flow-node'>
-              <div className='io-part-art'>
-                <IoPartArt part={WARMUP_INPUT_PART[level.warmup.kind]} />
+              <div className='io-part-art io-input-art'>
+                <WarmupInputArt kind={level.warmup.kind} />
               </div>
               <span className='io-label'>{t(WARMUP_INPUT_LABEL[level.warmup.kind])}</span>
             </div>
@@ -219,6 +213,7 @@ export default function InAndOutActivity({ level, kit }: ActivityProps<InOutLeve
               type='button'
               className='io-bin'
               data-io-bin={bin}
+              data-direction={bin}
               data-highlight={lit && currentCard?.answer === bin && carry.carried !== null}
               aria-label={t(BIN_LABELS[bin])}
               {...carry.target(bin)}

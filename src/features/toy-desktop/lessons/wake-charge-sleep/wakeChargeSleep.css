@@ -12,8 +12,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--wk-space-item);
-  width: min(100%, 44rem);
+  gap: var(--wk-space-container);
+  width: min(100%, 54rem);
   max-height: 100%;
   padding: var(--wk-space-container);
   border: var(--wk-border-width) solid var(--wk-color-border);
@@ -30,25 +30,71 @@
   flex: 1 1 auto;
 }
 
-.wcs-device-svg {
-  width: min(100%, 26rem);
-  max-height: 18rem;
-  height: auto;
+/* Holds the device SVG and its mounted hardware controls (tablet top button / laptop keys). */
+.wcs-device-wrap {
+  position: relative;
+  width: min(100%, 34rem);
+  aspect-ratio: 420 / 260;
 }
 
-.wcs-top-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: calc(var(--wk-target-min) * 1.4);
-  min-height: var(--wk-target-min);
-  padding: var(--wk-space-unit) var(--wk-space-item);
-  border: var(--wk-border-width) solid var(--wk-color-border);
+.wcs-device-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Physical edge button mounted flush on the top-right edge of the tablet bezel (viewBox 420x260). */
+.wcs-edge-button {
+  position: absolute;
+  top: -3.5%;
+  left: 60%;
+  display: grid;
+  place-items: center;
+  width: 18%;
+  min-width: var(--wk-target-min);
+  height: var(--wk-target-min);
+  padding: 0;
+  border: 0;
   border-radius: var(--wk-radius-round);
-  background: var(--wk-color-accent);
-  color: var(--wk-color-on-accent);
-  box-shadow: var(--wk-shadow-raised);
+  background: transparent;
   cursor: pointer;
+}
+
+.wcs-edge-cap {
+  display: block;
+  width: 78%;
+  height: 22px;
+  border: 4px solid var(--wk-profile-night);
+  border-radius: 10px 10px 4px 4px;
+  background: var(--wk-color-accent);
+  box-shadow: var(--wk-shadow-raised);
+  transform: translateY(-6px);
+}
+
+.wcs-edge-button:hover .wcs-edge-cap,
+.wcs-edge-button:focus-visible .wcs-edge-cap {
+  background: var(--wk-profile-sun);
+}
+
+/* Invisible-fill hit zone directly over the drawn keys of the laptop (viewBox 420x260). */
+.wcs-laptop-keys-btn {
+  position: absolute;
+  left: 16%;
+  top: 72%;
+  width: 68%;
+  height: 21%;
+  min-height: var(--wk-target-min);
+  padding: 0;
+  border: 3px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.wcs-laptop-keys-btn:hover,
+.wcs-laptop-keys-btn:focus-visible {
+  border-color: var(--wk-color-accent);
+  background: color-mix(in srgb, var(--wk-color-accent) 18%, transparent);
 }
 
 .wcs-actions {
@@ -124,33 +170,30 @@
 
 @media (max-height: 45rem) {
   .wcs-card {
-    flex-direction: row;
     gap: var(--wk-space-item);
     padding: var(--wk-space-item);
   }
 
-  .wcs-visual {
-    flex: 1 1 55%;
+  /* Only split into two columns when there are controls beside the device; otherwise stay centered. */
+  .wcs-card[data-has-actions='true'] {
+    flex-direction: row;
   }
 
-  .wcs-device-svg {
-    max-height: 14rem;
+  .wcs-card[data-has-actions='true'] .wcs-visual {
+    flex: 1 1 56%;
   }
 
-  .wcs-actions {
+  .wcs-card[data-has-actions='true'] .wcs-actions {
     flex: 1 1 40%;
     flex-direction: column;
+  }
+
+  .wcs-device-wrap {
+    width: min(100%, 28rem);
   }
 
   .wcs-charge-row,
   .wcs-finish-row {
     gap: var(--wk-space-item);
-  }
-
-  .wcs-top-button {
-    position: absolute;
-    top: var(--wk-space-unit);
-    left: 50%;
-    translate: -50% 0;
   }
 }

@@ -13,7 +13,6 @@ import {
   PowerOffGlyph,
   SocketArt,
   TabletPicture,
-  WakeKeyGlyph,
   type CarePhase,
 } from './DeviceCareArt.tsx';
 import type { FinalAction, WakeChargeSleepLevel } from './level.ts';
@@ -27,8 +26,9 @@ const TRIES_BEFORE_HINT = 2;
 const IGNORED_WAKE_KEYS = new Set(['Tab', 'Shift', 'Control', 'Alt', 'Meta', 'Escape', 'CapsLock']);
 
 /**
- * Wake a pretend laptop or tablet, plug in its charger using useCarry, and put it to sleep (or
- * shut it down for ages 6 to 8). No reading is needed for ages 3 to 5.
+ * Wake a pretend laptop (by pressing its drawn keyboard or any real key) or tablet (by pressing
+ * the physical button on its top edge), plug in its charger using useCarry, and put it to sleep
+ * (or shut it down for ages 6 to 8). No reading is needed for ages 3 to 5.
  */
 export default function WakeChargeSleepActivity({ level, band, kit }: ActivityProps<WakeChargeSleepLevel>) {
   const { touch } = useInputKind();
@@ -39,8 +39,9 @@ export default function WakeChargeSleepActivity({ level, band, kit }: ActivityPr
   const tries = useRef(0);
   const spokenTouch = useRef(false);
 
-  const quiet = band === 'band-3-5';
-  const showWords = !quiet;
+  const showWords = band !== 'band-3-5';
+  const showSideActions = phase === 'charge' || (phase === 'finish' && (level.offerShutDown || !touch));
+  const tabletEdgeActive = touch && (phase === 'asleep' || (phase === 'finish' && !level.offerShutDown));
 
   // Keep the spoken instruction matched to the phase and device (laptop vs tablet).
   useEffect(() => {
@@ -134,113 +135,131 @@ export default function WakeChargeSleepActivity({ level, band, kit }: ActivityPr
     kit.scope.setTimeout(() => kit.roundComplete(), ROUND_END_PAUSE_MS);
   }
 
-  const Picture = touch ? TabletPicture : LaptopPicture;
   const shutDownWanted = level.finalAction === 'shut-down';
 
   return (
     <div className='wcs-stage' data-phase={phase} data-device-kind={touch ? 'tablet' : 'laptop'}>
-      <section className='wcs-card' aria-label={t(strings.deviceScene)}>
-        {phase === 'asleep' && touch && (
-          <button
-            type='button'
-            className='wcs-top-button'
-            data-wake-button
-            data-highlight={lit}
-            aria-label={t(strings.topButtonLabel)}
-            onClick={(event) => wake(event.currentTarget)}
-          >
-            <Emoji id='moon' decorative className='wcs-btn-emoji' />
-          </button>
-        )}
-
-        {phase === 'finish' && touch && !level.offerShutDown && (
-          <button
-            type='button'
-            className='wcs-top-button'
-            data-sleep-button
-            data-highlight={lit}
-            aria-label={t(strings.topButtonLabel)}
-            onClick={(event) => finishWith('sleep', event.currentTarget)}
-          >
-            <Emoji id='moon' decorative className='wcs-btn-emoji' />
-          </button>
-        )}
-
+      <section className='wcs-card' aria-label={t(strings.deviceScene)} data-has-actions={showSideActions}>
         <div className='wcs-visual'>
-          <Picture phase={phase} charged={plugged} shutDown={finishedAs === 'shut-down'} theme={level.theme} />
-        </div>
+          <div className='wcs-device-wrap'>
+            {touch ? (
+              <TabletPicture
+                phase={phase}
+                charged={plugged}
+                shutDown={finishedAs === 'shut-down'}
+                theme={level.theme}
+                showTopButton={tabletEdgeActive}
+              />
+            ) : (
+              <LaptopPicture
+                phase={phase}
+                charged={plugged}
+                shutDown={finishedAs === 'shut-down'}
+                theme={level.theme}
+                highlightKeys={phase === 'asleep' && lit}
+              />
+            )}
 
-        <div className='wcs-actions'>
-          {phase === 'asleep' && !touch && (
-            <button
-              type='button'
-              className='wcs-action'
-              data-wake-button
-              data-highlight={lit}
-              aria-label={t(strings.wakeKeyLabel)}
-              onClick={(event) => wake(event.currentTarget)}
-            >
-              <WakeKeyGlyph />
-              {showWords && <span>{t(strings.wakeKeyLabel)}</span>}
-            </button>
-          )}
-
-          {phase === 'charge' && (
-            <div className='wcs-charge-row'>
+            {/* Physical power button mounted flush on the top-right edge of the tablet bezel */}
+            {touch && phase === 'asleep' && (
               <button
                 type='button'
-                className='wcs-plug'
-                data-plug
-                data-highlight={lit && carry.carried === null}
-                aria-label={t(strings.plugLabel)}
-                disabled={plugged}
-                {...carry.item('plug')}
+                className='wcs-edge-button'
+                data-wake-button
+                data-highlight={lit}
+                aria-label={t(strings.topButtonLabel)}
+                onClick={(event) => wake(event.currentTarget)}
               >
-                <PlugArt />
+                <span className='wcs-edge-cap' aria-hidden='true' />
               </button>
-              <button
-                type='button'
-                className='wcs-socket'
-                data-socket
-                data-plugged={plugged}
-                data-highlight={lit && carry.carried !== null}
-                aria-label={t(strings.socketLabel)}
-                {...carry.target('socket')}
-              >
-                <SocketArt plugged={plugged} />
-              </button>
-            </div>
-          )}
+            )}
 
-          {phase === 'finish' && (level.offerShutDown || !touch) && (
-            <div className='wcs-finish-row'>
+            {touch && phase === 'finish' && !level.offerShutDown && (
               <button
                 type='button'
-                className='wcs-action'
+                className='wcs-edge-button'
                 data-sleep-button
-                data-highlight={lit && !shutDownWanted}
-                aria-label={t(touch ? strings.sleepLabel : strings.closeLidLabel)}
+                data-highlight={lit}
+                aria-label={t(strings.topButtonLabel)}
                 onClick={(event) => finishWith('sleep', event.currentTarget)}
               >
-                {touch ? <Emoji id='moon' decorative className='wcs-btn-emoji' /> : <LidCloseGlyph />}
-                {showWords && <span>{t(touch ? strings.sleepLabel : strings.closeLidLabel)}</span>}
+                <span className='wcs-edge-cap' aria-hidden='true' />
               </button>
-              {level.offerShutDown && (
+            )}
+
+            {/* On a laptop, pressing the keys drawn right on the laptop wakes it up */}
+            {!touch && phase === 'asleep' && (
+              <button
+                type='button'
+                className='wcs-laptop-keys-btn'
+                data-wake-button
+                data-highlight={lit}
+                aria-label={t(strings.wakeKeyLabel)}
+                onClick={(event) => wake(event.currentTarget)}
+              />
+            )}
+          </div>
+        </div>
+
+        {showSideActions && (
+          <div className='wcs-actions'>
+            {phase === 'charge' && (
+              <div className='wcs-charge-row'>
+                <button
+                  type='button'
+                  className='wcs-plug'
+                  data-plug
+                  data-highlight={lit && carry.carried === null}
+                  aria-label={t(strings.plugLabel)}
+                  disabled={plugged}
+                  {...carry.item('plug')}
+                >
+                  <PlugArt />
+                </button>
+                <button
+                  type='button'
+                  className='wcs-socket'
+                  data-socket
+                  data-plugged={plugged}
+                  data-highlight={lit && carry.carried !== null}
+                  aria-label={t(strings.socketLabel)}
+                  {...carry.target('socket')}
+                >
+                  <SocketArt plugged={plugged} />
+                </button>
+              </div>
+            )}
+
+            {phase === 'finish' && (level.offerShutDown || !touch) && (
+              <div className='wcs-finish-row'>
                 <button
                   type='button'
                   className='wcs-action'
-                  data-shutdown-button
-                  data-highlight={lit && shutDownWanted}
-                  aria-label={t(strings.shutDownLabel)}
-                  onClick={(event) => finishWith('shut-down', event.currentTarget)}
+                  data-sleep-button
+                  data-highlight={lit && !shutDownWanted}
+                  aria-label={t(touch ? strings.sleepLabel : strings.closeLidLabel)}
+                  onClick={(event) => finishWith('sleep', event.currentTarget)}
                 >
-                  <PowerOffGlyph />
-                  {showWords && <span>{t(strings.shutDownLabel)}</span>}
+                  {touch ? <Emoji id='moon' decorative className='wcs-btn-emoji' /> : <LidCloseGlyph />}
+                  {showWords && <span>{t(touch ? strings.sleepLabel : strings.closeLidLabel)}</span>}
                 </button>
-              )}
-            </div>
-          )}
-        </div>
+                {level.offerShutDown && (
+                  <button
+                    type='button'
+                    className='wcs-action'
+                    data-shutdown-button
+                    data-highlight={lit && shutDownWanted}
+                    aria-label={t(strings.shutDownLabel)}
+                    onClick={(event) => finishWith('shut-down', event.currentTarget)}
+                  >
+                    <PowerOffGlyph />
+                    {showWords && <span>{t(strings.shutDownLabel)}</span>}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </section>
     </div>
   );
