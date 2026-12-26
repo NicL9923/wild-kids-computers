@@ -11,7 +11,8 @@
   align-items: center;
   justify-content: safe center;
   gap: var(--wk-space-item);
-  padding-bottom: var(--wk-space-item);
+  /* The stage clips what leaves it, so the sides leave room for a hinted answer to grow. */
+  padding: 0 var(--wk-space-item) var(--wk-space-item);
   overflow: auto;
   /* A phone shows the page smaller, so the story keeps at least 11 points on the glass. */
   font-size: max(var(--wk-text-body), var(--wk-phone-floor, 0px) * 0.28);
