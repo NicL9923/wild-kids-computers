@@ -32,10 +32,10 @@ forEachBand(activity.bands, (band) => {
       const line = findChatLine(lineId);
       await expect(page.locator(`[data-line="${lineId}"]`)).toBeVisible();
 
-      if (line.kind === 'person') {
+      if (line.author === 'person') {
         await expect(page.locator('[data-clue="person-seen"]')).toBeVisible();
         await saveReviewScreenshot(page, band, `${activity.id}-person`);
-      } else if (line.kind === 'cant-tell' && line.claimsName !== null) {
+      } else if (line.author === 'cant-tell' && line.claimsName !== null) {
         await expect(page.locator('[data-clue]')).toHaveCount(0);
         await saveReviewScreenshot(page, band, `${activity.id}-claim`);
       } else if (line.wrongFact) {
@@ -44,10 +44,13 @@ forEachBand(activity.bands, (band) => {
         await saveReviewScreenshot(page, band, `${activity.id}-wrong-fact`);
       }
 
-      await clickCenter(page, page.locator(`[data-choice="${line.kind}"]`));
+      await clickCenter(page, page.locator(`[data-choice="${line.author}"]`));
       if (line.wrongFact) {
         await expect(page.locator('[data-note-kind="fact"]')).toBeVisible();
         await saveReviewScreenshot(page, band, `${activity.id}-check`);
+      } else if (line.asksPrivate) {
+        await expect(page.locator('[data-testid="poc-action-prompt"]')).toBeVisible();
+        await clickCenter(page, page.locator('[data-choice="show"]'));
       }
       await clickCenter(page, page.locator('[data-action="next"]'));
     }

@@ -213,7 +213,9 @@ export async function createBackup(
     }
     const works: Manifest['profiles'][number]['works'] = [];
     for (const kind of WORK_KINDS) {
-      for (const { id, updatedAt } of await source.works.list(pid, kind, 'saved')) {
+      const listed = await source.works.list(pid, kind, 'saved');
+      leftOut += listed.unreadable;
+      for (const { id, updatedAt } of listed.items) {
         let data: string;
         let thumbnail: Uint8Array;
         let assetIds: string[];
@@ -229,7 +231,7 @@ export async function createBackup(
           }
           checkedAssets = validated.assets;
           thumbnail = await source.works.readThumbnail(pid, kind, id);
-          if (!checkPng(thumbnail, THUMBNAIL_PNG_LIMITS).ok) {
+          if (!(await checkPng(thumbnail, THUMBNAIL_PNG_LIMITS)).ok) {
             leftOut += 1;
             continue;
           }
@@ -237,7 +239,7 @@ export async function createBackup(
           let badAsset = false;
           for (const assetId of checkedAssets) {
             const assetBytes = await source.works.readAsset(pid, kind, id, assetId);
-            if (!checkPng(assetBytes, PICTURE_PNG_LIMITS).ok) {
+            if (!(await checkPng(assetBytes, PICTURE_PNG_LIMITS)).ok) {
               badAsset = true;
               break;
             }
@@ -312,7 +314,7 @@ interface CheckedChild {
 }
 
 /** Checks every part of a backup and returns what to write. Throws BackupError. */
-function readBackupFile(bytes: Uint8Array): { createdAt: number; children: CheckedChild[] } {
+async function readBackupFile(bytes: Uint8Array): Promise<{ createdAt: number; children: CheckedChild[] }> {
   if (bytes.length > MAX_BACKUP_BYTES) throw new BackupError('too-large');
   const files = readZip(bytes);
   const manifestBytes = files?.get(MANIFEST);
@@ -378,13 +380,14 @@ function readBackupFile(bytes: Uint8Array): { createdAt: number; children: Check
       throw new BackupError('damaged');
     }
   };
-  const workThumbnail = (data: Uint8Array, id: string): Uint8Array => {
+  const workThumbnail = async (data: Uint8Array, id: string): Promise<Uint8Array> => {
     const checked = picture(data, 'thumbnail', id);
-    if (!checkPng(checked, THUMBNAIL_PNG_LIMITS).ok) throw new BackupError('damaged');
+    if (!(await checkPng(checked, THUMBNAIL_PNG_LIMITS)).ok) throw new BackupError('damaged');
     return checked;
   };
 
-  const children = manifest.profiles.map((entry): CheckedChild => {
+  const children: CheckedChild[] = [];
+  for (const entry of manifest.profiles) {
     const pid = entry.profile.id;
     const documents: Array<CheckedChild['documents'][number]> = [];
     if (entry.settings) {
@@ -408,28 +411,29 @@ function readBackupFile(bytes: Uint8Array): { createdAt: number; children: Check
       return { id, updatedAt, png, thumbnail };
     });
     const workKeys = new Set<string>();
-    const works = entry.works.map(({ kind, id, updatedAt, assets }): CheckedWork => {
+    const works: CheckedWork[] = [];
+    for (const { kind, id, updatedAt, assets } of entry.works) {
       const key = `${kind}/${id}`;
       if (workKeys.has(key)) throw new BackupError('damaged');
       workKeys.add(key);
       const data = text(take(workDataPath(pid, kind, id)));
       const validated = validateWork(kind, data, assets);
       if (!validated.ok) throw new BackupError(validated.reason === 'future-version' ? 'newer' : 'damaged');
-      const thumbnail = workThumbnail(take(workThumbPath(pid, kind, id)), id);
+      const thumbnail = await workThumbnail(take(workThumbPath(pid, kind, id)), id);
       const putAssets: Record<string, Uint8Array> = {};
       for (const assetId of validated.assets) {
         try {
           const assetBytes = assertStoredWorkAsset(take(workAssetPath(pid, kind, id, assetId)), assetId);
-          if (!checkPng(assetBytes, PICTURE_PNG_LIMITS).ok) throw new BackupError('damaged');
+          if (!(await checkPng(assetBytes, PICTURE_PNG_LIMITS)).ok) throw new BackupError('damaged');
           putAssets[assetId] = assetBytes;
         } catch {
           throw new BackupError('damaged');
         }
       }
-      return { kind, id, updatedAt, data, thumbnail, putAssets };
-    });
-    return { profile: entry.profile, documents, pictures, works };
-  });
+      works.push({ kind, id, updatedAt, data, thumbnail, putAssets });
+    }
+    children.push({ profile: entry.profile, documents, pictures, works });
+  }
   if (used.size !== files.size) throw new BackupError('damaged');
   return { createdAt: manifest.createdAt, children };
 }
@@ -441,8 +445,8 @@ export interface BackupContents {
 }
 
 /** Checks the whole file as restoring does, and writes nothing. Throws BackupError. */
-export function inspectBackup(bytes: Uint8Array): BackupContents {
-  const { createdAt, children } = readBackupFile(bytes);
+export async function inspectBackup(bytes: Uint8Array): Promise<BackupContents> {
+  const { createdAt, children } = await readBackupFile(bytes);
   return {
     createdAt,
     children: children.map(({ profile, pictures, works }) => ({
@@ -488,7 +492,7 @@ export async function restoreBackup(
   bytes: Uint8Array,
   options: RestoreOptions,
 ): Promise<RestoreResult> {
-  const { children } = readBackupFile(bytes);
+  const { children } = await readBackupFile(bytes);
   const room = Math.max(MAX_PROFILES - options.profileCount, 0);
   const added: Profile[] = [];
   const skipped = Math.max(children.length - room, 0);

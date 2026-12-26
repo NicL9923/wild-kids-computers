@@ -10,6 +10,7 @@ import './countItAndChartIt.css';
 
 const FINISH_PAUSE_MS = 1200;
 const CHECK_MARK = '✓';
+const MISMATCH_MARK = '!';
 const MINUS_SIGN = '−';
 const PLUS_SIGN = '+';
 
@@ -85,7 +86,15 @@ export default function CountItAndChartItActivity({ level, kit }: ActivityProps<
   function pickAnswer(id: EmojiId, button: HTMLElement): void {
     if (!asking || done) return;
     if (id !== level.answer) {
-      kit.feedback.wrong({ at: button, say: level.question === 'most' ? strings.tryMost : strings.tryFewest });
+      const hint =
+        level.mode === 'meadow'
+          ? level.question === 'most'
+            ? strings.tryMostMeadow
+            : strings.tryFewestMeadow
+          : level.question === 'most'
+            ? strings.tryMostBar
+            : strings.tryFewestBar;
+      kit.feedback.wrong({ at: button, say: hint });
       return;
     }
     setDone(true);
@@ -164,7 +173,7 @@ export default function CountItAndChartItActivity({ level, kit }: ActivityProps<
                 {level.categories.map((cat) => (
                   <div key={cat.id} className='cic-data-group' data-data-group={cat.id}>
                     {Array.from({ length: cat.count }, (_, idx) => (
-                      <Emoji key={idx} id={cat.id} decorative className='cic-data-art' />
+                      <Emoji key={idx} id={cat.id} className='cic-data-art' />
                     ))}
                   </div>
                 ))}
@@ -178,55 +187,66 @@ export default function CountItAndChartItActivity({ level, kit }: ActivityProps<
                   </tr>
                 </thead>
                 <tbody>
-                  {displayRows.map((row) => (
-                    <tr
-                      key={row.id}
-                      className='cic-table-row'
-                      data-table-row={row.id}
-                      data-mismatch={mismatches.includes(row.id)}
-                    >
-                      <td>
-                        <span className='cic-row-head'>
-                          <Emoji id={row.id} decorative className='cic-row-art' />
-                          <span>{t(emojiNames[row.id])}</span>
-                        </span>
-                      </td>
-                      <td>
-                        <div className='cic-num-controls'>
-                          <button
-                            type='button'
-                            className='cic-step-btn'
-                            aria-label={t(strings.countOneLess)}
-                            disabled={tablePhase !== 'enter' || row.value <= 0}
-                            onClick={() => updateEntry(row.id, row.value - 1)}
-                          >
-                            {MINUS_SIGN}
-                          </button>
-                          <input
-                            type='number'
-                            inputMode='numeric'
-                            min={0}
-                            max={12}
-                            className='cic-num-input'
-                            data-count-input={row.id}
-                            aria-label={t(emojiNames[row.id])}
-                            value={row.value}
-                            disabled={tablePhase !== 'enter'}
-                            onChange={(event) => updateEntry(row.id, Number(event.currentTarget.value))}
-                          />
-                          <button
-                            type='button'
-                            className='cic-step-btn'
-                            aria-label={t(strings.countOneMore)}
-                            disabled={tablePhase !== 'enter' || row.value >= 12}
-                            onClick={() => updateEntry(row.id, row.value + 1)}
-                          >
-                            {PLUS_SIGN}
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                  {displayRows.map((row) => {
+                    const isMismatch = mismatches.includes(row.id);
+                    const errorId = `cic-err-${row.id}`;
+                    return (
+                      <tr key={row.id} className='cic-table-row' data-table-row={row.id} data-mismatch={isMismatch}>
+                        <td>
+                          <span className='cic-row-head'>
+                            <Emoji id={row.id} decorative className='cic-row-art' />
+                            <span>{t(emojiNames[row.id])}</span>
+                          </span>
+                        </td>
+                        <td>
+                          <div className='cic-count-cell'>
+                            <div className='cic-num-controls'>
+                              <button
+                                type='button'
+                                className='cic-step-btn'
+                                aria-label={t(strings.countOneLess)}
+                                disabled={tablePhase !== 'enter' || row.value <= 0}
+                                onClick={() => updateEntry(row.id, row.value - 1)}
+                              >
+                                {MINUS_SIGN}
+                              </button>
+                              <input
+                                type='number'
+                                inputMode='numeric'
+                                min={0}
+                                max={12}
+                                className='cic-num-input'
+                                data-count-input={row.id}
+                                aria-label={t(emojiNames[row.id])}
+                                aria-invalid={isMismatch ? true : undefined}
+                                aria-describedby={isMismatch ? errorId : undefined}
+                                value={row.value}
+                                disabled={tablePhase !== 'enter'}
+                                onChange={(event) => updateEntry(row.id, Number(event.currentTarget.value))}
+                              />
+                              <button
+                                type='button'
+                                className='cic-step-btn'
+                                aria-label={t(strings.countOneMore)}
+                                disabled={tablePhase !== 'enter' || row.value >= 12}
+                                onClick={() => updateEntry(row.id, row.value + 1)}
+                              >
+                                {PLUS_SIGN}
+                              </button>
+                            </div>
+                            {isMismatch && (
+                              <span id={errorId} className='cic-row-error'>
+                                <span className='cic-row-error-mark' aria-hidden='true'>
+                                  {MISMATCH_MARK}
+                                </span>
+                                <span>{t(strings.checkRowShort)}</span>
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </>

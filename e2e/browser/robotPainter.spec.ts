@@ -58,7 +58,7 @@ async function open(
   await page.clock.install();
   const child = { id: 'e2e-child', avatarId: 'fox', colorId: 'sky', band } as const;
   const progress = {
-    version: 1,
+    version: 2,
     activities: furthestStep === 0 ? {} : { [activity]: { recentRounds: [], daysPracticed: [], furthestStep } },
   };
   const app = await openTouchApp(

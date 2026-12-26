@@ -35,7 +35,7 @@ export async function openBrowserApp(page: Page, profile: BrowserProfile): Promi
     app: { ...appDocument.defaults(), firstLaunchDone: true, lastActiveProfileId: PROFILE_ID },
     profiles: { version: 1, profiles: [{ id: PROFILE_ID, avatarId: 'fox', colorId: 'sky', band: profile.band }] },
     [documentNames.settings(PROFILE_ID)]: { ...settingsDocument.defaults(), ...profile.settings },
-    [documentNames.progress(PROFILE_ID)]: { version: 1, activities: profile.progress ?? {} },
+    [documentNames.progress(PROFILE_ID)]: { version: 2, activities: profile.progress ?? {} },
   };
   await page.evaluate(async (entries) => {
     const hook: unknown = Reflect.get(window, 'wkcTest');

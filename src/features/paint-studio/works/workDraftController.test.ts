@@ -4,7 +4,7 @@ import { createRandom } from '../../../core/activityKit/random.ts';
 import { createScope } from '../../../core/activityKit/scope.ts';
 import { BridgeError, type SaveWorkInput, type WorkSummary } from '../../../core/platform/bridge.ts';
 import type { WorkKind, WorkPlace } from '../../../core/platform/names.ts';
-import { parseWorkData, type BookWorkData } from '../../../core/storage/works.ts';
+import { parseWorkData, resolveWorkAssets, type BookWorkData } from '../../../core/storage/works.ts';
 import { WorkDraftController, type WorkDraftAdapter } from './workDraftController.ts';
 
 interface Deferred<T> {
@@ -97,15 +97,19 @@ class FakeWorksStore {
   commitSave(input: SaveWorkInput): WorkSummary {
     const id = input.id ?? `generated-${this.tick++}`;
     const existing = this.stored.get(id);
-    const assets = new Map(existing?.assets ?? []);
-    if (input.putAssets !== undefined) {
-      for (const [assetId, bytes] of Object.entries(input.putAssets)) {
-        assets.set(assetId, new Uint8Array(bytes));
-      }
+    const putAssets = input.putAssets ?? {};
+    const plan = resolveWorkAssets('book', input.data, existing?.assets.keys() ?? [], Object.keys(putAssets));
+    if (!plan.ok) {
+      throw new BridgeError(plan.reason === 'too-large' ? 'too-large' : 'invalid-argument', plan.detail);
     }
-    if (input.removeAssets !== undefined) {
-      for (const assetId of input.removeAssets) {
-        assets.delete(assetId);
+    const assets = new Map<string, Uint8Array>();
+    for (const assetId of plan.assets) {
+      const put = putAssets[assetId];
+      if (put !== undefined) {
+        assets.set(assetId, new Uint8Array(put));
+      } else {
+        const kept = existing?.assets.get(assetId);
+        if (kept !== undefined) assets.set(assetId, new Uint8Array(kept));
       }
     }
     const updatedAt = this.tick++;
@@ -124,9 +128,12 @@ class FakeWorksStore {
       profileId: 'p1',
       list: async (_kind: WorkKind, place: WorkPlace) => ({
         ok: true,
-        value: [...this.stored.entries()]
-          .filter(([, entry]) => entry.place === place)
-          .map(([id, entry]) => ({ kind: 'book' as const, id, updatedAt: entry.updatedAt })),
+        value: {
+          items: [...this.stored.entries()]
+            .filter(([, entry]) => entry.place === place)
+            .map(([id, entry]) => ({ kind: 'book' as const, id, updatedAt: entry.updatedAt })),
+          unreadable: 0,
+        },
       }),
       readData: async (_kind: WorkKind, id: string) => {
         if (this.failNextReadData !== null) {
@@ -752,6 +759,148 @@ describe('WorkDraftController', () => {
       expect(badTitles).toEqual([]);
       // No duplicate ids in storage map keys (guaranteed by Map) and every allocated id was unique.
       expect(store.stored.size).toBeLessThanOrEqual(allocatedIds.size);
+    }
+  });
+
+  it('finding 1 (round 2): late timed-out save with picture does not block clearing picture and saving again', async () => {
+    const store = new FakeWorksStore();
+    const controller = new WorkDraftController({
+      works: store.asProfileWorks(),
+      adapter: makeBookAdapter(),
+      scope: createScope(fakeScheduler()),
+      initialId: null,
+      newId: () => 'book-late-pic',
+    });
+    controller.activate();
+    store.holdSaves = true;
+
+    controller.edit((d) => ({ ...d, title: 'With pic', pages: [{ id: 'p1', pictureAsset: 'pic', text: '' }] }), {
+      putAssets: { pic: new Uint8Array([1, 2, 3, 4]) },
+    });
+    const timedOutFlush = controller.flush();
+    await vi.waitFor(() => expect(store.saveCalls).toHaveLength(1));
+
+    // Caller times out, but the underlying write commits late.
+    const first = store.saveCalls[0];
+    if (first === undefined) throw new Error('expected first save');
+    first.gate.resolve({ ok: false, error: new BridgeError('io', 'deadline exceeded') });
+    expect(await timedOutFlush).toBe(false);
+    store.commitSave(first.input);
+    first.applied = true;
+
+    // Clear the picture and change the title; the next save MUST succeed and drop pic.
+    store.holdSaves = false;
+    controller.edit((d) => ({ ...d, title: 'Cleared', pages: [{ id: 'p1', pictureAsset: null, text: '' }] }));
+    expect(await controller.flush()).toBe(true);
+    expect(readStoredBook(store, 'book-late-pic').title).toBe('Cleared');
+    expect(store.stored.get('book-late-pic')?.assets.size).toBe(0);
+  });
+
+  it('finding 3 (round 2): emptied draft after timed-out first save is not clean until storage agrees', async () => {
+    const store = new FakeWorksStore();
+    const controller = new WorkDraftController({
+      works: store.asProfileWorks(),
+      adapter: makeBookAdapter(),
+      scope: createScope(fakeScheduler()),
+      initialId: null,
+      newId: () => 'book-late-first',
+    });
+    controller.activate();
+    store.holdSaves = true;
+
+    controller.edit((d) => ({ ...d, title: 'Secret words' }));
+    const firstFlush = controller.flush();
+    await vi.waitFor(() => expect(store.saveCalls).toHaveLength(1));
+
+    const first = store.saveCalls[0];
+    if (first === undefined) throw new Error('expected first save');
+    first.gate.resolve({ ok: false, error: new BridgeError('io', 'deadline exceeded') });
+    expect(await firstFlush).toBe(false);
+    // The timed-out first write lands late in storage.
+    store.commitSave(first.input);
+    first.applied = true;
+
+    // Child erases the title. Quit MUST report pending changes and flush MUST reconcile storage.
+    controller.edit((d) => ({ ...d, title: '' }));
+    expect(controller.hasPendingChanges()).toBe(true);
+    store.holdSaves = false;
+    expect(await controller.flush()).toBe(true);
+    expect(readStoredBook(store, 'book-late-first').title).toBe('');
+  });
+
+  it('finding 4 (round 2): pending deletion exposes deleting state and lets the child start new or leave', async () => {
+    const store = new FakeWorksStore();
+    store.seedBook('book-del', {
+      version: 1,
+      kind: 'book',
+      title: 'To trash',
+      author: '',
+      pages: [{ id: 'p1', pictureAsset: null, text: '' }],
+    });
+    let seq = 1;
+    const controller = new WorkDraftController({
+      works: store.asProfileWorks(),
+      adapter: makeBookAdapter(),
+      scope: createScope(fakeScheduler()),
+      initialId: 'book-del',
+      newId: () => `new-${seq++}`,
+    });
+    controller.activate();
+    await vi.waitFor(() => expect(controller.snapshot.status).toBe('ready'));
+
+    store.holdTrash = true;
+    const trashPromise = controller.trashWork('book-del', 'del-1');
+    await vi.waitFor(() => expect(store.trashGates).toHaveLength(1));
+
+    expect(controller.snapshot).toMatchObject({ status: 'ready', id: 'book-del', deleting: true });
+    // Flush returns true because the draft is already saved; Back and New MUST work!
+    expect(await controller.flush()).toBe(true);
+    expect(await controller.newWork()).toBe(true);
+    expect(controller.snapshot).toMatchObject({ status: 'ready', id: 'new-1' });
+    expect(controller.edit((d) => ({ ...d, title: 'Fresh work' }))).toBe(true);
+
+    // Resolving the pending deletion finishes on book-del without touching new-1.
+    const gate = store.trashGates[0];
+    if (gate === undefined) throw new Error('expected trash gate');
+    const orig = store.stored.get('book-del');
+    if (orig !== undefined) orig.place = 'trash';
+    gate.gate.resolve({ ok: true, value: undefined });
+    expect(await trashPromise).toEqual({ ok: true, detached: false });
+    expect(controller.snapshot).toMatchObject({ status: 'ready', id: 'new-1' });
+    if (controller.snapshot.status !== 'ready') throw new Error('expected ready');
+    expect(controller.snapshot.data.title).toBe('Fresh work');
+  });
+
+  it('finding 8 (round 2): drops unreferenced asset bytes before save and keeps snapshot assets map stable across text edits', async () => {
+    const store = new FakeWorksStore();
+    const controller = new WorkDraftController({
+      works: store.asProfileWorks(),
+      adapter: makeBookAdapter(),
+      scope: createScope(fakeScheduler()),
+      initialId: null,
+      newId: () => 'book-mem',
+    });
+    controller.activate();
+
+    // Add and clear 40 distinct pictures before saving.
+    for (let i = 0; i < 40; i += 1) {
+      const assetId = `pic-${i}`;
+      controller.edit((d) => ({ ...d, pages: [{ id: 'p1', pictureAsset: assetId, text: '' }] }), {
+        putAssets: { [assetId]: new Uint8Array(64).fill(i) },
+      });
+      controller.edit((d) => ({ ...d, pages: [{ id: 'p1', pictureAsset: null, text: '' }] }));
+    }
+    if (controller.snapshot.status !== 'ready') throw new Error('expected ready');
+    expect(controller.snapshot.assets.size).toBe(0);
+
+    // Keep one picture and edit the title 10 times; snapshot.assets must keep its identity.
+    controller.edit((d) => ({ ...d, pages: [{ id: 'p1', pictureAsset: 'keep', text: '' }] }), {
+      putAssets: { keep: new Uint8Array([1, 2, 3]) },
+    });
+    const assetsRef = controller.snapshot.assets;
+    for (let i = 0; i < 10; i += 1) {
+      controller.edit((d) => ({ ...d, title: `Title ${i}` }));
+      expect(controller.snapshot.status === 'ready' && controller.snapshot.assets).toBe(assetsRef);
     }
   });
 });

@@ -267,6 +267,7 @@ export const translations = defineTranslations('es', strings, {
   backupFull: { text: 'No hay suficiente espacio libre para crear el respaldo.' },
   backupProblem: { text: 'No se pudo crear el respaldo. No cambió nada en este dispositivo.' },
   backupLeftOut: { text: 'Algunos elementos dañados no pudieron entrar en el respaldo.' },
+  backupLeftOutCount: { text: 'Elementos que quedaron fuera:' },
   backupUnsaved: {
     text: 'Algunos cambios recientes no se pudieron guardar en este dispositivo, así que podrían faltar en el respaldo.',
   },

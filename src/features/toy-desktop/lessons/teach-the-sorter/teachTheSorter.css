@@ -55,6 +55,44 @@
   background: var(--wk-color-surface);
 }
 
+.tts-banner-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wk-space-unit);
+}
+
+.tts-banner-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wk-space-unit);
+}
+
+.tts-mislabeled-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wk-space-unit);
+}
+
+.tts-mislabeled-chip,
+.tts-suggested-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px var(--wk-space-unit);
+  border: var(--wk-border-width) solid var(--wk-color-border);
+  border-radius: var(--wk-radius-small);
+  background: var(--wk-color-surface);
+  font-size: var(--wk-text-small);
+  font-weight: var(--wk-font-weight-bold);
+}
+
+.tts-mislabeled-chip {
+  border-style: dashed;
+  border-color: var(--wk-color-danger);
+  color: var(--wk-color-danger);
+}
+
 .tts-boxes {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -135,6 +173,19 @@
 .tts-card[data-carried='true'] {
   border-color: var(--wk-color-primary);
   background: var(--wk-color-selected);
+}
+
+.tts-card[data-mislabeled='true'] {
+  border-style: dashed;
+  border-color: var(--wk-color-danger);
+}
+
+.tts-card-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--wk-text-small);
+  color: var(--wk-color-danger);
 }
 
 .tts-card-art {

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HOME_PATH } from '../../../app/paths.ts';
 import { renderShell, savedProfiles } from '../../../app/testing/shellHarness.tsx';
@@ -34,6 +34,9 @@ const youngChild = { id: 'tiny-kid', avatarId: 'fox', colorId: 'sky', band: 'ban
 
 let holdThumb: Deferred<Uint8Array> | null = null;
 let thumbStarted: Deferred<void> | null = null;
+let holdDecode: Deferred<void> | null = null;
+let decodeStarted: Deferred<void> | null = null;
+let createdBlobUrls = 0;
 
 vi.mock('../book/bookPrint.ts', () => ({
   renderBookThumbnail: vi.fn<() => Promise<Uint8Array>>(async () => {
@@ -70,17 +73,35 @@ vi.mock('../studio/pictureFile.ts', () => ({
     }
     return { png: frameBytes, thumbnail: thumbBytes };
   }),
-  decodePicture: vi.fn<() => Promise<{ picture: ReturnType<typeof createSurface>; pageId: null }>>(async () => ({
-    picture: createSurface(DOCUMENT_WIDTH, DOCUMENT_HEIGHT, PAPER),
-    pageId: null,
-  })),
+  decodePicture: vi.fn<() => Promise<{ picture: ReturnType<typeof createSurface>; pageId: null }>>(async () => {
+    if (holdDecode !== null) {
+      decodeStarted?.resolve();
+      await holdDecode.promise;
+    }
+    return {
+      picture: createSurface(DOCUMENT_WIDTH, DOCUMENT_HEIGHT, PAPER),
+      pageId: null,
+    };
+  }),
 }));
 
 beforeEach(() => {
   holdThumb = null;
   thumbStarted = null;
+  holdDecode = null;
+  decodeStarted = null;
+  createdBlobUrls = 0;
   vi.stubGlobal('scrollTo', vi.fn());
-  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:test', revokeObjectURL: () => undefined }));
+  vi.stubGlobal(
+    'URL',
+    Object.assign(URL, {
+      createObjectURL: () => {
+        createdBlobUrls += 1;
+        return `blob:test-${createdBlobUrls}`;
+      },
+      revokeObjectURL: () => undefined,
+    }),
+  );
 });
 
 afterEach(() => {
@@ -356,5 +377,132 @@ describe('saved work editors wired to WorkDraftController', { timeout: 20_000 },
     expect(screen.getByRole('button', { name: appShellStrings.tryAgain.text })).not.toBeNull();
     expect(screen.getByRole('button', { name: stickerStrings.newScene.text })).not.toBeNull();
     spy.mockRestore();
+  });
+
+  it('Moving pictures (finding 2): dismissed gallery import never replaces later movie edits', async () => {
+    const { shell, works, navigate } = await startShell();
+    await shell.fake.bridge.pictures.save(child.id, {
+      id: 'gallery-pic-1',
+      png: frameBytes,
+      thumbnail: thumbBytes,
+    });
+    await works.save(child.id, 'movie', {
+      id: 'slow-movie',
+      data: JSON.stringify({ version: 1, kind: 'movie', speed: 'slow', frames: ['f1'] }),
+      thumbnail: thumbBytes,
+      putAssets: { f1: frameBytes },
+    });
+
+    await navigate(PAINT_MOVING_PICTURES_PATH, { movie: 'slow-movie' });
+    await waitFor(() => expect(document.querySelector('.wk-moving-screen[data-ready="true"]')).not.toBeNull());
+
+    // Open gallery picker, select the picture inside the dialog, hold decode, and confirm.
+    fireEvent.click(screen.getByRole('button', { name: movieStrings.fromGallery.text }));
+    const galleryDialog = await screen.findByRole('dialog', { name: movieStrings.pickGalleryTitle.text });
+    const picBtn = await within(galleryDialog).findByRole('button', { name: `${movieStrings.frameNumber.text} 1` });
+    fireEvent.click(picBtn);
+
+    holdDecode = deferred<void>();
+    decodeStarted = deferred<void>();
+    fireEvent.click(within(galleryDialog).getByRole('button', { name: movieStrings.makeFromPicked.text }));
+    await decodeStarted.promise;
+
+    // Close the picker while decoding, add a second frame, and pick Fast.
+    fireEvent.click(within(galleryDialog).getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: movieStrings.addBlank.text }));
+    fireEvent.click(screen.getByRole('button', { name: movieStrings['speed-fast'].text }));
+    await waitFor(() => expect(document.querySelectorAll('.wk-moving-frame-card')).toHaveLength(2));
+
+    // Release decoding and leave.
+    holdDecode.resolve();
+    holdDecode = null;
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await navigate(HOME_PATH);
+
+    // Only the edited 2-frame fast movie should exist; no imported movie should have landed.
+    const saved = await works.list(child.id, 'movie', 'saved');
+    expect(saved.items.map((w) => w.id)).toEqual(['slow-movie']);
+    const data = parseWorkData('movie', await works.readData(child.id, 'movie', 'slow-movie'));
+    expect(data.ok && data.value.speed).toBe('fast');
+    expect(data.ok && data.value.frames).toHaveLength(2);
+  });
+
+  it('Make a book (finding 4): pending deletion disables editing, shows status, and allows New and Back', async () => {
+    const { works, navigate } = await startShell();
+    await works.save(child.id, 'book', {
+      id: 'trash-book',
+      data: JSON.stringify({
+        version: 1,
+        kind: 'book',
+        title: 'Trash me',
+        author: 'Sam',
+        pages: [{ id: 'p1', pictureAsset: null, text: '' }],
+      }),
+      thumbnail: thumbBytes,
+    });
+
+    await navigate(PAINT_BOOK_PATH, { book: 'trash-book' });
+    await waitFor(() => expect(titleInputValue()).toBe('Trash me'));
+
+    const trashGate = deferred<void>();
+    const realTrash = works.trash.bind(works);
+    vi.spyOn(works, 'trash').mockImplementation(async (...args) => {
+      await trashGate.promise;
+      return realTrash(...args);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: bookStrings.library.text }));
+    const card = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>('.wk-paint-card[data-work-id="trash-book"]');
+      if (el === null) throw new Error('waiting for trash-book card');
+      return el;
+    });
+    fireEvent.click(within(card).getByRole('button', { name: bookStrings.deleteBook.text }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+    // Title input is disabled and pending notice is shown while deletion hangs.
+    await waitFor(() =>
+      expect(screen.getByPlaceholderText<HTMLInputElement>(bookStrings.bookTitlePlaceholder.text).disabled).toBe(true),
+    );
+    expect(screen.getByText('Putting this in the trash.')).not.toBeNull();
+
+    // New button works immediately and gives the child an editable fresh draft.
+    fireEvent.click(screen.getByRole('button', { name: bookStrings.newBook.text }));
+    await waitFor(() => expect(titleInputValue()).toBe(''));
+    expect(screen.getByPlaceholderText<HTMLInputElement>(bookStrings.bookTitlePlaceholder.text).disabled).toBe(false);
+
+    // Resolving the deletion removes trash-book without affecting the new draft.
+    trashGate.resolve();
+    await waitFor(async () => {
+      const saved = await works.list(child.id, 'book', 'saved');
+      expect(saved.items.map((w) => w.id)).toEqual([]);
+      const trashed = await works.list(child.id, 'book', 'trash');
+      expect(trashed.items.map((w) => w.id)).toEqual(['trash-book']);
+    });
+  });
+
+  it('Make a book (finding 8): typing the title does not recreate blob URLs for unchanged pictures', async () => {
+    const { works, navigate } = await startShell();
+    const pages = Array.from({ length: 6 }, (_, i) => ({ id: `p${i}`, pictureAsset: `pic-${i}`, text: '' }));
+    const putAssets: Record<string, Uint8Array> = {};
+    for (let i = 0; i < 6; i += 1) putAssets[`pic-${i}`] = frameBytes;
+    await works.save(child.id, 'book', {
+      id: 'url-book',
+      data: JSON.stringify({ version: 1, kind: 'book', title: 'Start', author: '', pages }),
+      thumbnail: thumbBytes,
+      putAssets,
+    });
+
+    await navigate(PAINT_BOOK_PATH, { book: 'url-book' });
+    await waitFor(() => expect(titleInputValue()).toBe('Start'));
+    const before = createdBlobUrls;
+    const input = screen.getByPlaceholderText(bookStrings.bookTitlePlaceholder.text);
+    for (let i = 0; i < 10; i += 1) {
+      fireEvent.change(input, { target: { value: `Title ${i}` } });
+    }
+    expect(createdBlobUrls - before).toBe(0);
   });
 });

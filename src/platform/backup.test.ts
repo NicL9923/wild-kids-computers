@@ -154,6 +154,6 @@ describe('a desktop backup with a link among the saved files', () => {
     await symlink(path.join(root, 'elsewhere.png'), thumbnail, 'file');
     const backup = await createBackup(source, { profiles: [ADA, BO], appVersion: '0.4.0', now: NOW });
     expect(backup.leftOut).toBe(1);
-    expect(inspectBackup(backup.bytes).children.map((child) => child.pictures)).toEqual([1, 0]);
+    expect((await inspectBackup(backup.bytes)).children.map((child) => child.pictures)).toEqual([1, 0]);
   });
 });

@@ -31,6 +31,7 @@
   background: var(--wk-color-surface);
   box-shadow: var(--wk-shadow-raised);
   min-height: 0;
+  overflow-y: auto;
 }
 
 .cic-panel-title {
@@ -105,22 +106,24 @@
 .cic-chart-rows {
   display: flex;
   flex-direction: column;
-  justify-content: stretch;
-  gap: clamp(var(--wk-space-unit), 1.8vh, var(--wk-space-item));
+  gap: clamp(var(--wk-space-unit), 1.4vh, var(--wk-space-item));
   flex: 1 1 auto;
   min-height: 0;
+  overflow-y: auto;
+  padding: 2px;
+  container-type: inline-size;
 }
 
 .cic-chart-row {
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: minmax(6.5rem, 9.5rem) minmax(0, 1fr) 2.6rem;
+  grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr) auto;
+  grid-template-areas: 'head track count';
   align-items: center;
-  gap: var(--wk-space-item);
-  flex: 1 1 0;
+  gap: var(--wk-space-unit) var(--wk-space-item);
+  flex: 1 0 auto;
   width: 100%;
   min-height: var(--wk-target-min);
-  max-height: 9rem;
   padding: var(--wk-space-unit) var(--wk-space-item);
   border: var(--wk-border-width) solid var(--wk-color-divider);
   border-radius: var(--wk-radius-control);
@@ -139,38 +142,74 @@
 }
 
 .cic-row-head {
+  grid-area: head;
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
   font-size: clamp(1rem, 1.7vw, 1.35rem);
+  overflow-wrap: break-word;
 }
 
 .cic-row-art {
   flex: none;
-  width: clamp(2.4rem, 5vh, 3.3rem);
-  height: clamp(2.4rem, 5vh, 3.3rem);
+  width: clamp(2.2rem, 4.8vh, 3.2rem);
+  height: clamp(2.2rem, 4.8vh, 3.2rem);
 }
 
 .cic-pips {
+  grid-area: track;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  min-width: 0;
 }
 
 .cic-pip-art {
-  width: clamp(2rem, 4.8vh, 3.1rem);
-  height: clamp(2rem, 4.8vh, 3.1rem);
+  width: clamp(2rem, 4.6vh, 3rem);
+  height: clamp(2rem, 4.6vh, 3rem);
 }
 
 .cic-bar-track {
+  grid-area: track;
   display: block;
   position: relative;
-  height: clamp(2.5rem, 6vh, 4.2rem);
+  min-width: 0;
+  height: clamp(2.2rem, 5.5vh, 4rem);
   border-radius: var(--wk-radius-small);
   background: var(--wk-color-surface);
   border: 1px solid var(--wk-color-divider);
   overflow: hidden;
+}
+
+.cic-count-num {
+  grid-area: count;
+  text-align: end;
+  white-space: nowrap;
+  font-size: clamp(1.25rem, 2.2vw, 1.85rem);
+  font-weight: var(--wk-font-weight-bold);
+}
+
+@container (max-width: 34rem) {
+  .cic-chart-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'head count'
+      'track track';
+    gap: var(--wk-space-unit);
+  }
+}
+
+[data-text-size='large'] .cic-chart-row,
+[data-text-size='larger'] .cic-chart-row,
+[data-letter-spacing='wide'] .cic-chart-row,
+[data-letter-spacing='wider'] .cic-chart-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'head count'
+    'track track';
+  gap: var(--wk-space-unit);
 }
 
 .cic-bar-fill {
@@ -192,12 +231,6 @@
 
 .cic-bar-fill[data-color='3'] {
   background: var(--wk-color-focus);
-}
-
-.cic-count-num {
-  text-align: end;
-  font-size: clamp(1.25rem, 2.4vw, 1.9rem);
-  font-weight: var(--wk-font-weight-bold);
 }
 
 /* Data card + table (band-9-12) */
@@ -242,6 +275,34 @@
 
 .cic-table-row[data-mismatch='true'] {
   background: var(--wk-color-selected);
+  box-shadow: inset 4px 0 0 var(--wk-color-danger);
+}
+
+.cic-count-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.cic-row-error {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--wk-color-danger);
+  font-size: var(--wk-text-small);
+  font-weight: var(--wk-font-weight-bold);
+}
+
+.cic-row-error-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: var(--wk-border-width) solid var(--wk-color-danger);
+  border-radius: 50%;
+  font-size: 0.85rem;
+  line-height: 1;
 }
 
 .cic-num-controls {
@@ -303,10 +364,24 @@
 }
 
 @media (max-width: 720px) {
+  .cic-stage {
+    justify-content: flex-start;
+  }
+
   .cic-board {
     grid-template-columns: 1fr;
     height: auto;
     max-height: none;
+    flex: 0 0 auto;
+  }
+
+  .cic-panel {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+
+  .cic-chart-rows {
+    overflow: visible;
   }
 }
 
@@ -341,7 +416,6 @@
   .cic-chart-row {
     flex: 0 0 auto;
     min-height: var(--wk-target-min);
-    max-height: none;
     padding: 4px var(--wk-space-unit);
   }
 
@@ -439,7 +513,6 @@ html[data-device='phone'] .cic-table td {
 
 html[data-device='phone'] .cic-chart-row {
   flex: 0 0 auto;
-  max-height: none;
   padding: 4px var(--wk-space-unit);
 }
 

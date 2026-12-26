@@ -92,9 +92,9 @@ export function MovingLibraryDialog({
         say(strings.loadFailed);
         return;
       }
-      setItems(saved.value);
-      for (const entry of trash.value) trashUndo.trashed(entry.id, false, entry.deletionId);
-      if (saved.value.length === 0) say(strings.noMovies);
+      setItems(saved.value.items);
+      for (const entry of trash.value.items) trashUndo.trashed(entry.id, false, entry.deletionId);
+      if (saved.value.items.length === 0) say(strings.noMovies);
     })();
     return () => {
       mounted.current = false;

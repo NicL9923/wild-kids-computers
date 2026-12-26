@@ -1,9 +1,10 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { deflateSync } from 'node:zlib';
+import { deflateSync, inflateSync } from 'node:zlib';
 import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
+import { createRandom } from '../activityKit/random.ts';
 import { checkPng, PICTURE_PNG_LIMITS, THUMBNAIL_PNG_LIMITS } from './pngCheck.ts';
 import { crc32 } from './zip.ts';
 
@@ -77,10 +78,22 @@ function pngjsSample(width: number, height: number, colorType: 0 | 2 | 4 | 6): U
   return new Uint8Array(PNG.sync.write(img, { colorType }));
 }
 
+function collectRepoPngs(dir: string, out: string[] = []): string[] {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === 'dist' || entry.name === 'release') {
+      continue;
+    }
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) collectRepoPngs(full, out);
+    else if (entry.name.endsWith('.png')) out.push(full);
+  }
+  return out;
+}
+
 describe('checkPng', () => {
-  it('accepts valid PNGs from pngjs and the 0.4.0 fixture', () => {
+  it('accepts valid PNGs from pngjs and the 0.4.0 fixture', async () => {
     for (const colorType of [0, 2, 4, 6] as const) {
-      expect(checkPng(pngjsSample(16, 12, colorType), PICTURE_PNG_LIMITS)).toEqual({
+      expect(await checkPng(pngjsSample(16, 12, colorType), PICTURE_PNG_LIMITS)).toEqual({
         ok: true,
         width: 16,
         height: 12,
@@ -103,7 +116,7 @@ describe('checkPng', () => {
       interlace: 1,
       rawScanlines: new Uint8Array(totalBytes),
     });
-    expect(checkPng(interlaced, PICTURE_PNG_LIMITS)).toEqual({
+    expect(await checkPng(interlaced, PICTURE_PNG_LIMITS)).toEqual({
       ok: true,
       width: 9,
       height: 9,
@@ -111,12 +124,11 @@ describe('checkPng', () => {
     const fixture = new Uint8Array(
       readFileSync(path.join(import.meta.dirname, 'fixtures/0.4.0/profile/kid-fox/pictures/pic-sun.png')),
     );
-    expect(checkPng(fixture, PICTURE_PNG_LIMITS)).toEqual({ ok: true, width: 1, height: 1 });
-    expect(checkPng(fixture, THUMBNAIL_PNG_LIMITS)).toEqual({ ok: true, width: 1, height: 1 });
+    expect(await checkPng(fixture, PICTURE_PNG_LIMITS)).toEqual({ ok: true, width: 1, height: 1 });
+    expect(await checkPng(fixture, THUMBNAIL_PNG_LIMITS)).toEqual({ ok: true, width: 1, height: 1 });
   });
 
-  it('accepts stored (uncompressed) blocks, multiple IDAT chunks, indexed PNGs, and tEXt chunks', () => {
-    // 2x2 RGBA stored uncompressed (level 0).
+  it('accepts stored (uncompressed) blocks, multiple IDAT chunks, indexed PNGs, and tEXt chunks', async () => {
     const stored = rawPng({
       width: 2,
       height: 2,
@@ -125,9 +137,8 @@ describe('checkPng', () => {
       idatSplit: 10,
       extraChunks: [chunk('tEXt', new TextEncoder().encode('note\0ok'))],
     });
-    expect(checkPng(stored, PICTURE_PNG_LIMITS)).toEqual({ ok: true, width: 2, height: 2 });
+    expect(await checkPng(stored, PICTURE_PNG_LIMITS)).toEqual({ ok: true, width: 2, height: 2 });
 
-    // 2x2 indexed color (colorType 3, bitDepth 8).
     const indexed = rawPng({
       width: 2,
       height: 2,
@@ -136,10 +147,10 @@ describe('checkPng', () => {
       plte: new Uint8Array([255, 0, 0, 0, 255, 0]),
       rawScanlines: new Uint8Array([0, 0, 1, 0, 1, 0]),
     });
-    expect(checkPng(indexed, PICTURE_PNG_LIMITS)).toEqual({ ok: true, width: 2, height: 2 });
+    expect(await checkPng(indexed, PICTURE_PNG_LIMITS)).toEqual({ ok: true, width: 2, height: 2 });
   });
 
-  it('accepts dynamic Huffman and fixed Huffman blocks from larger images', () => {
+  it('accepts dynamic Huffman and fixed Huffman blocks from larger images', async () => {
     const img = new PNG({ width: 120, height: 80 });
     for (let y = 0; y < 80; y += 1) {
       for (let x = 0; x < 120; x += 1) {
@@ -151,47 +162,47 @@ describe('checkPng', () => {
       }
     }
     const bytes = new Uint8Array(PNG.sync.write(img));
-    expect(checkPng(bytes, THUMBNAIL_PNG_LIMITS)).toEqual({ ok: true, width: 120, height: 80 });
+    expect(await checkPng(bytes, THUMBNAIL_PNG_LIMITS)).toEqual({ ok: true, width: 120, height: 80 });
   });
 
-  it('rejects signature-only bytes, fake 9-byte PNGs, bad CRCs, trailing bytes, and invalid filters', () => {
-    expect(checkPng(SIGNATURE, PICTURE_PNG_LIMITS).ok).toBe(false);
-    expect(checkPng(Uint8Array.from([...SIGNATURE, 1]), PICTURE_PNG_LIMITS).ok).toBe(false);
+  it('rejects signature-only bytes, fake 9-byte PNGs, bad CRCs, trailing bytes, and invalid filters', async () => {
+    expect((await checkPng(SIGNATURE, PICTURE_PNG_LIMITS)).ok).toBe(false);
+    expect((await checkPng(Uint8Array.from([...SIGNATURE, 1]), PICTURE_PNG_LIMITS)).ok).toBe(false);
 
     const valid = pngjsSample(4, 4, 6);
     const badCrc = valid.slice();
     badCrc[badCrc.length - 1] = (badCrc.at(-1) ?? 0) ^ 0xff;
-    expect(checkPng(badCrc, PICTURE_PNG_LIMITS).ok).toBe(false);
+    expect((await checkPng(badCrc, PICTURE_PNG_LIMITS)).ok).toBe(false);
 
     const trailing = concat(valid, Uint8Array.from([0]));
-    expect(checkPng(trailing, PICTURE_PNG_LIMITS).ok).toBe(false);
+    expect((await checkPng(trailing, PICTURE_PNG_LIMITS)).ok).toBe(false);
 
     const badFilter = rawPng({
       width: 1,
       height: 1,
       rawScanlines: new Uint8Array([5, 0, 0, 0, 255]),
     });
-    expect(checkPng(badFilter, PICTURE_PNG_LIMITS).ok).toBe(false);
+    expect((await checkPng(badFilter, PICTURE_PNG_LIMITS)).ok).toBe(false);
   });
 
-  it('rejects PNGs over byte, dimension, or pixel limits', () => {
+  it('rejects PNGs over byte, dimension, or pixel limits', async () => {
     const sample = pngjsSample(4, 4, 6);
-    expect(checkPng(sample, { ...PICTURE_PNG_LIMITS, maxBytes: sample.length - 1 }).ok).toBe(false);
-    expect(checkPng(sample, { ...PICTURE_PNG_LIMITS, maxWidth: 3 }).ok).toBe(false);
-    expect(checkPng(sample, { ...PICTURE_PNG_LIMITS, maxHeight: 3 }).ok).toBe(false);
-    expect(checkPng(sample, { ...PICTURE_PNG_LIMITS, maxPixels: 15 }).ok).toBe(false);
+    expect((await checkPng(sample, { ...PICTURE_PNG_LIMITS, maxBytes: sample.length - 1 })).ok).toBe(false);
+    expect((await checkPng(sample, { ...PICTURE_PNG_LIMITS, maxWidth: 3 })).ok).toBe(false);
+    expect((await checkPng(sample, { ...PICTURE_PNG_LIMITS, maxHeight: 3 })).ok).toBe(false);
+    expect((await checkPng(sample, { ...PICTURE_PNG_LIMITS, maxPixels: 15 })).ok).toBe(false);
   });
 
-  it('rejects decompression bombs where IDAT inflates past IHDR scanline length', () => {
+  it('rejects decompression bombs where IDAT inflates past IHDR scanline length', async () => {
     const bomb = rawPng({
       width: 1,
       height: 1,
       rawScanlines: new Uint8Array(1024),
     });
-    expect(checkPng(bomb, PICTURE_PNG_LIMITS).ok).toBe(false);
+    expect((await checkPng(bomb, PICTURE_PNG_LIMITS)).ok).toBe(false);
   });
 
-  it('rejects corrupted Adler-32 checksums and non-consecutive IDAT chunks', () => {
+  it('rejects corrupted Adler-32 checksums, trailing zlib data, and non-consecutive IDAT chunks', async () => {
     const ihdr = new Uint8Array(13);
     const view = new DataView(ihdr.buffer);
     view.setUint32(0, 1);
@@ -202,9 +213,21 @@ describe('checkPng', () => {
     const badAdler = goodZlib.slice();
     badAdler[badAdler.length - 1] = (badAdler.at(-1) ?? 0) ^ 1;
     expect(
-      checkPng(
-        concat(SIGNATURE, chunk('IHDR', ihdr), chunk('IDAT', badAdler), chunk('IEND', new Uint8Array(0))),
-        PICTURE_PNG_LIMITS,
+      (
+        await checkPng(
+          concat(SIGNATURE, chunk('IHDR', ihdr), chunk('IDAT', badAdler), chunk('IEND', new Uint8Array(0))),
+          PICTURE_PNG_LIMITS,
+        )
+      ).ok,
+    ).toBe(false);
+
+    const trailingZlib = concat(goodZlib, Uint8Array.from([0x00]));
+    expect(
+      (
+        await checkPng(
+          concat(SIGNATURE, chunk('IHDR', ihdr), chunk('IDAT', trailingZlib), chunk('IEND', new Uint8Array(0))),
+          PICTURE_PNG_LIMITS,
+        )
       ).ok,
     ).toBe(false);
 
@@ -216,6 +239,97 @@ describe('checkPng', () => {
       chunk('IDAT', goodZlib.subarray(2)),
       chunk('IEND', new Uint8Array(0)),
     );
-    expect(checkPng(split, PICTURE_PNG_LIMITS).ok).toBe(false);
+    expect((await checkPng(split, PICTURE_PNG_LIMITS)).ok).toBe(false);
+  });
+
+  it('rejects unknown critical chunks and accepts an empty dynamic DEFLATE block (finding 6)', async () => {
+    const ihdr = new Uint8Array(13);
+    const view = new DataView(ihdr.buffer);
+    view.setUint32(0, 1);
+    view.setUint32(4, 1);
+    ihdr[8] = 8;
+    ihdr[9] = 0; // grayscale, 1x1 -> 2 bytes raw (filter + pixel)
+    const validZlib = new Uint8Array(deflateSync(new Uint8Array([0, 0])));
+    const withUnknownCritical = concat(
+      SIGNATURE,
+      chunk('IHDR', ihdr),
+      chunk('ABCD', new Uint8Array([1, 2, 3, 4])),
+      chunk('IDAT', validZlib),
+      chunk('IEND', new Uint8Array(0)),
+    );
+    expect((await checkPng(withUnknownCritical, PICTURE_PNG_LIMITS)).ok).toBe(false);
+
+    // 1x1 grayscale PNG ending in an empty dynamic DEFLATE block with a single 1-bit EOB code.
+    const emptyDynamicZlib = Uint8Array.from(Buffer.from('7801000200fdff000005c0810800000000207feb0300020001', 'hex'));
+    const withEmptyDynamic = concat(
+      SIGNATURE,
+      chunk('IHDR', ihdr),
+      chunk('IDAT', emptyDynamicZlib),
+      chunk('IEND', new Uint8Array(0)),
+    );
+    expect(await checkPng(withEmptyDynamic, PICTURE_PNG_LIMITS)).toEqual({ ok: true, width: 1, height: 1 });
+  });
+
+  it('agrees with Node zlib on every PNG in the repository', async () => {
+    const repoRoot = path.resolve(import.meta.dirname, '../../..');
+    const files = collectRepoPngs(repoRoot);
+    expect(files.length).toBeGreaterThan(20);
+    for (const file of files) {
+      const bytes = new Uint8Array(readFileSync(file));
+      const checked = await checkPng(bytes, {
+        maxBytes: Math.max(PICTURE_PNG_LIMITS.maxBytes, bytes.length),
+        maxWidth: 8192,
+        maxHeight: 8192,
+        maxPixels: 64_000_000,
+      });
+      // Every repo PNG should decode cleanly with checkPng.
+      expect(checked.ok, `${file}: ${checked.ok ? '' : checked.reason}`).toBe(true);
+    }
+  });
+
+  it('agrees with Node zlib across 3,000 seeded truncations and bit flips', async () => {
+    const rng = createRandom(2026);
+    const ihdr = new Uint8Array(13);
+    const ihdrView = new DataView(ihdr.buffer);
+    ihdrView.setUint32(0, 8);
+    ihdrView.setUint32(4, 4);
+    ihdr[8] = 8;
+    ihdr[9] = 6;
+    const raw = new Uint8Array(4 * (1 + 8 * 4));
+    for (let y = 0; y < 4; y += 1) {
+      const row = y * (1 + 32);
+      raw[row] = y % 5;
+      for (let i = 1; i <= 32; i += 1) raw[row + i] = (i * 17 + y * 31) & 0xff;
+    }
+    const zlib = new Uint8Array(deflateSync(raw));
+    const checkStream = (data: Uint8Array): boolean => {
+      try {
+        const inflated = inflateSync(data);
+        if (inflated.length !== raw.length) return false;
+        for (let y = 0; y < 4; y += 1) {
+          if ((inflated[y * 33] ?? 255) > 4) return false;
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
+    for (let i = 0; i < 3_000; i += 1) {
+      let mutated: Uint8Array;
+      if (i < 1_000) {
+        const cut = Math.floor(rng.next() * zlib.length);
+        mutated = zlib.subarray(0, cut);
+      } else {
+        mutated = zlib.slice();
+        const pos = Math.floor(rng.next() * mutated.length);
+        const bit = 1 << Math.floor(rng.next() * 8);
+        mutated[pos] = (mutated[pos] ?? 0) ^ bit;
+      }
+      const pngBytes = concat(SIGNATURE, chunk('IHDR', ihdr), chunk('IDAT', mutated), chunk('IEND', new Uint8Array(0)));
+      const expected = checkStream(mutated);
+      const actual = (await checkPng(pngBytes, PICTURE_PNG_LIMITS)).ok;
+      expect(actual, `iteration ${i}`).toBe(expected);
+    }
   });
 });

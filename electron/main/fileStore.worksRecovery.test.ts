@@ -100,7 +100,7 @@ async function readSnapshot(works: ReturnType<typeof store>['works'], id: string
 }
 
 async function listedIds(works: ReturnType<typeof store>['works'], place: WorkPlace): Promise<string[]> {
-  return (await works.list('p1', 'movie', place)).map((item) => item.id);
+  return (await works.list('p1', 'movie', place)).items.map((item) => item.id);
 }
 
 async function atEveryStep(
@@ -202,7 +202,6 @@ describe.each(['error', 'crash'] as const)('saved work %s at every file operatio
           data: movieData(['keep', 'new-g'], 'fast'),
           thumbnail: png(9),
           putAssets: { 'new-g': png(8) },
-          removeAssets: ['old-f'],
         }),
       async () => {
         const reopened = store().works;

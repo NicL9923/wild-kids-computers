@@ -256,3 +256,88 @@ export function validateWork<K extends WorkKind>(
   }
   return { ok: true, value: parsed.value, assets: [...actual].toSorted() };
 }
+
+export type WorkAssetPlan<T> =
+  | {
+      readonly ok: true;
+      readonly value: T;
+      readonly assets: readonly string[];
+      readonly keepFromStored: readonly string[];
+      readonly dropFromStored: readonly string[];
+    }
+  | {
+      readonly ok: false;
+      readonly reason: 'invalid' | 'future-version' | 'too-large' | 'asset-mismatch';
+      readonly detail: string;
+    };
+
+/**
+ * Computes the final asset set for a save strictly from the manifest's referenced assets:
+ * new bytes in `putAssetIds` win over stored bytes, referenced assets missing from both refuse
+ * the save, unreferenced new bytes refuse the save, and unreferenced stored assets are dropped.
+ */
+export function resolveWorkAssets<K extends WorkKind>(
+  kind: K,
+  text: string,
+  storedAssetIds: Iterable<string>,
+  putAssetIds: Iterable<string>,
+): WorkAssetPlan<WorkDataByKind[K]> {
+  if (utf8ByteLength(text) > MAX_DOCUMENT_BYTES) {
+    return { ok: false, reason: 'too-large', detail: `The ${kind} data is over ${MAX_DOCUMENT_BYTES} bytes.` };
+  }
+  const parsed = parseWorkData(kind, text);
+  if (!parsed.ok) {
+    return {
+      ok: false,
+      reason: parsed.reason,
+      detail:
+        parsed.reason === 'future-version'
+          ? `The ${kind} data was saved by a newer version.`
+          : `The ${kind} data is not valid.`,
+    };
+  }
+  const expected = new Set(referencedWorkAssets(kind, parsed.value));
+  if (expected.size > MAX_WORK_ASSETS) {
+    return { ok: false, reason: 'too-large', detail: `A ${kind} holds at most ${MAX_WORK_ASSETS} assets.` };
+  }
+  const putSet = new Set<string>();
+  for (const id of putAssetIds) {
+    if (!isSafeId(id)) {
+      return { ok: false, reason: 'invalid', detail: `Asset ${JSON.stringify(id)} is not a safe id.` };
+    }
+    if (putSet.has(id)) {
+      return { ok: false, reason: 'invalid', detail: `Asset ${id} appears more than once.` };
+    }
+    if (!expected.has(id)) {
+      return { ok: false, reason: 'asset-mismatch', detail: `Unexpected unreferenced asset ${id}.` };
+    }
+    putSet.add(id);
+  }
+  if (putSet.size > MAX_WORK_ASSETS) {
+    return { ok: false, reason: 'too-large', detail: `A ${kind} holds at most ${MAX_WORK_ASSETS} assets.` };
+  }
+  const storedSet = new Set<string>();
+  for (const id of storedAssetIds) {
+    if (isSafeId(id)) storedSet.add(id);
+  }
+  const keepFromStored: string[] = [];
+  for (const id of expected) {
+    if (putSet.has(id)) continue;
+    if (storedSet.has(id)) {
+      keepFromStored.push(id);
+    } else {
+      return { ok: false, reason: 'asset-mismatch', detail: `Missing referenced asset ${id}.` };
+    }
+  }
+  const dropFromStored: string[] = [];
+  for (const id of storedSet) {
+    if (!expected.has(id)) dropFromStored.push(id);
+  }
+  return {
+    ok: true,
+    value: parsed.value,
+    assets: [...expected].toSorted(),
+    keepFromStored: keepFromStored.toSorted(),
+    dropFromStored: dropFromStored.toSorted(),
+  };
+}

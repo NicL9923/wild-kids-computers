@@ -1,0 +1,120 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { screenKit } from '../harness/screenKit.ts';
+import { generateLevel, SCENARIOS } from './level.ts';
+import { evaluate, ITEMS, type TrainingExample } from './model.ts';
+import { strings } from './strings.ts';
+import TeachTheSorterActivity from './TeachTheSorterActivity.tsx';
+
+function place(itemId: string, box: 'fruit' | 'not-fruit'): void {
+  const item = document.querySelector<HTMLElement>(`[data-item="${itemId}"]`);
+  const target = document.querySelector<HTMLElement>(`[data-box="${box}"]`);
+  if (item === null || target === null) throw new Error(`Missing item ${itemId} or box ${box}`);
+  fireEvent.keyDown(item, { key: 'Enter' });
+  if (target.getAttribute('data-carry-over') !== 'true') {
+    fireEvent.keyDown(item, { key: 'ArrowRight' });
+  }
+  fireEvent.keyDown(item, { key: 'Enter' });
+  const placed = document.querySelector(`[data-placed="${box}"][data-item="${itemId}"]`);
+  if (placed === null) throw new Error(`Failed to place ${itemId} into ${box}`);
+}
+
+describe('TeachTheSorterActivity review fixes', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('Finding 5: only hints an item actually in the tray that improves the real guesses (orange-fruit seed 3)', () => {
+    const level = generateLevel(3, 3, 'band-6-8');
+    expect(level.scenarioId).toBe('orange-fruit');
+    const { kit } = screenKit('teach-the-sorter');
+    render(<TeachTheSorterActivity level={level} band='band-6-8' kit={kit} />);
+
+    for (const id of level.starter) {
+      place(id, ITEMS[id].label);
+    }
+
+    const tryBtn = document.querySelector<HTMLElement>('[data-action="let-it-try"]');
+    if (tryBtn === null) throw new Error('Missing Let it try button');
+    fireEvent.click(tryBtn);
+
+    const banner = document.querySelector('[data-testid="tts-diagnosis"]');
+    expect(banner).not.toBeNull();
+    const bannerText = banner?.textContent ?? '';
+    expect(bannerText.toLowerCase()).not.toContain('orange fruit');
+
+    const suggestedId = banner?.getAttribute('data-suggested-item');
+    expect(suggestedId).not.toBeNull();
+    expect(level.extras).toContain(suggestedId);
+
+    const baseExamples: TrainingExample[] = level.starter.map((id) => ({ id, label: ITEMS[id].label }));
+    const baseRight = evaluate(baseExamples, level.tests).filter((p) => p.correct).length;
+    const match = level.extras.find((id) => id === suggestedId);
+    expect(match).toBeDefined();
+    if (match === undefined) return;
+    const nextRight = evaluate([...baseExamples, { id: match, label: ITEMS[match].label }], level.tests).filter(
+      (p) => p.correct,
+    ).length;
+    expect(nextRight).toBeGreaterThan(baseRight);
+  });
+
+  it('Finding 6: never rewards reversed labels that get lucky 4/4 matches, and shows which labels are off', () => {
+    const level = generateLevel(0, 1, 'band-6-8');
+    const { kit, scheduler } = screenKit('teach-the-sorter');
+    render(<TeachTheSorterActivity level={level} band='band-6-8' kit={kit} />);
+
+    for (const id of level.starter) {
+      place(id, id === 'boot' ? 'fruit' : 'not-fruit');
+    }
+
+    const tryBtn = document.querySelector<HTMLElement>('[data-action="let-it-try"]');
+    if (tryBtn === null) throw new Error('Missing Let it try button');
+    fireEvent.click(tryBtn);
+
+    // Must not complete the round or report all-right.
+    scheduler.advance(3000);
+    const banner = document.querySelector('[data-testid="tts-diagnosis"]');
+    expect(banner?.getAttribute('data-kind')).not.toBe('all-right');
+    expect(banner?.textContent).toContain('learns what we teach it');
+    expect(document.querySelector('[data-mislabeled-chip="boot"]')).not.toBeNull();
+    expect(document.querySelector('[data-action="finish"]')).not.toBeNull();
+  });
+
+  it('Finding 6: requires a change before retesting after Add more, and Done stops neutrally', () => {
+    const scenario = SCENARIOS[0];
+    if (scenario === undefined) throw new Error('Missing scenario');
+    const level = {
+      scenarioId: scenario.id,
+      starter: scenario.starter,
+      tests: scenario.tests,
+      extras: scenario.extras,
+    };
+    const { kit, heard } = screenKit('teach-the-sorter');
+    render(<TeachTheSorterActivity level={level} band='band-6-8' kit={kit} />);
+
+    for (const id of level.starter) {
+      place(id, ITEMS[id].label);
+    }
+    const tryBtn = document.querySelector<HTMLButtonElement>('[data-action="let-it-try"]');
+    if (tryBtn === null) throw new Error('Missing Let it try button');
+    fireEvent.click(tryBtn);
+
+    const addMoreBtn = document.querySelector<HTMLElement>('[data-action="add-more"]');
+    if (addMoreBtn === null) throw new Error('Missing Add more button');
+    fireEvent.click(addMoreBtn);
+
+    // No change made yet: Let it try must be disabled.
+    const retestBtn = document.querySelector<HTMLButtonElement>('[data-action="let-it-try"]');
+    expect(retestBtn?.disabled).toBe(true);
+
+    // Done must always be available and must not say a "correct" chime when stopping unfinished.
+    const doneBtn = document.querySelector<HTMLElement>('[data-action="finish"]');
+    expect(doneBtn).not.toBeNull();
+    if (doneBtn === null) return;
+    expect(strings.doneButton.text).toBe('Done');
+    fireEvent.click(doneBtn);
+    expect(heard.rounds).toBe(1);
+    expect(heard.wrong).toBe(0);
+  });
+});

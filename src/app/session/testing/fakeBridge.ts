@@ -42,7 +42,7 @@ import {
   requireWorkKind,
   requireWorkPlace,
 } from '../../../core/platform/validation.ts';
-import { validateWork } from '../../../core/storage/works.ts';
+import { resolveWorkAssets } from '../../../core/storage/works.ts';
 import type { TestInfo } from '../../../core/platform/testInfo.ts';
 
 /**
@@ -492,14 +492,25 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
           throw new BridgeError('not-found', `Work ${id} was deleted.`);
         }
         const existing = workPlace(pid, checkedKind, 'saved').get(id);
-        const assets = new Map(existing?.assets ?? []);
-        for (const [assetId, bytes] of Object.entries(checked.putAssets ?? {})) {
-          assets.set(assetId, bytes.slice());
+        const putAssets = checked.putAssets ?? {};
+        const plan = resolveWorkAssets(
+          checkedKind,
+          checked.data,
+          existing?.assets.keys() ?? [],
+          Object.keys(putAssets),
+        );
+        if (!plan.ok) {
+          throw new BridgeError(plan.reason === 'too-large' ? 'too-large' : 'invalid-argument', plan.detail);
         }
-        for (const assetId of checked.removeAssets ?? []) assets.delete(assetId);
-        const validated = validateWork(checkedKind, checked.data, assets.keys());
-        if (!validated.ok) {
-          throw new BridgeError(validated.reason === 'too-large' ? 'too-large' : 'invalid-argument', validated.detail);
+        const assets = new Map<string, Uint8Array>();
+        for (const assetId of plan.assets) {
+          const put = putAssets[assetId];
+          if (put !== undefined) {
+            assets.set(assetId, put.slice());
+          } else {
+            const kept = existing?.assets.get(assetId);
+            if (kept !== undefined) assets.set(assetId, kept.slice());
+          }
         }
         const work: StoredWork = {
           kind: checkedKind,
@@ -517,9 +528,12 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
         const checkedKind = requireWorkKind(kind);
         const validPlace = requireWorkPlace(where);
         if (validPlace === 'deleted') pruneDeleted(pid);
-        return [...workPlace(pid, checkedKind, validPlace)]
-          .map(([id, work]) => workSummary(id, work))
-          .toSorted(compareWorkSummaries);
+        return {
+          items: [...workPlace(pid, checkedKind, validPlace)]
+            .map(([id, work]) => workSummary(id, work))
+            .toSorted(compareWorkSummaries),
+          unreadable: 0,
+        };
       },
       profiles: async () => {
         calls.push('works.profiles');

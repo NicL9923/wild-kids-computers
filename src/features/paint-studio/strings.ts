@@ -107,6 +107,7 @@ export const strings = defineStrings('paint-studio', {
   openPicture: { text: 'Open this picture' },
   copyPicture: { text: 'Make a copy' },
   deletePicture: { text: 'Put in the trash' },
+  movingToTrash: { text: 'Putting this in the trash.' },
   bringBack: { text: 'Bring it back' },
   pictureGone: { text: 'The picture is in the trash.' },
   exportPicture: { text: 'Save a copy', silent: 'parent' },

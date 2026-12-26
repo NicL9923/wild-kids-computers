@@ -1,5 +1,5 @@
 import { Archive, ArchiveRestore } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../components/ui/Button.tsx';
 import { Dialog } from '../../components/ui/Dialog.tsx';
 import { isBridgeError } from '../../core/platform/bridge.ts';
@@ -56,18 +56,31 @@ export function BackupSection() {
   const store = useSessionStore();
   const platform = useShellPlatform();
   const headingId = useId();
-  const running = useRef(false);
+  const op = useRef<'idle' | 'making' | 'checking' | 'restoring'>('idle');
+  const checkSeq = useRef(0);
+  const mounted = useRef(true);
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [status, setStatus] = useState('');
   const [notes, setNotes] = useState<readonly string[]>([]);
   const [problem, setProblem] = useState('');
   const [found, setFound] = useState<Found | null>(null);
   const [added, setAdded] = useState<readonly Profile[]>([]);
 
-  const begin = (working: string): boolean => {
-    if (running.current) return false;
-    running.current = true;
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      checkSeq.current += 1;
+      op.current = 'idle';
+    };
+  }, []);
+
+  const begin = (kind: 'making' | 'restoring', working: string): boolean => {
+    if (op.current !== 'idle') return false;
+    op.current = kind;
     setBusy(true);
+    setChecking(false);
     setStatus(working);
     setNotes([]);
     setProblem('');
@@ -75,26 +88,40 @@ export function BackupSection() {
     return true;
   };
   const end = () => {
-    running.current = false;
+    op.current = 'idle';
+    if (mounted.current) {
+      setBusy(false);
+      setChecking(false);
+    }
+  };
+
+  const cancelCheck = () => {
+    if (op.current !== 'checking') return;
+    checkSeq.current += 1;
+    op.current = 'idle';
     setBusy(false);
+    setChecking(false);
+    setStatus('');
   };
 
   const makeBackup = async () => {
-    if (!begin(t(strings.makingBackup))) return;
+    if (!begin('making', t(strings.makingBackup))) return;
     try {
       const { appVersion } = await platform.info();
       const made = await store.createBackup(appVersion);
       if (!made.ok) throw made.error;
       const { bytes, fileStem, leftOut, unsavedChanges } = made.value;
       const result = await platform.backup.save(bytes, fileStem);
+      if (!mounted.current) return;
       setStatus(t(result === 'saved' ? strings.backupSaved : strings.saveCancelled));
       if (result === 'saved') {
         setNotes([
-          ...(leftOut > 0 ? [t(strings.backupLeftOut)] : []),
+          ...(leftOut > 0 ? [`${t(strings.backupLeftOut)} ${t(strings.backupLeftOutCount)} ${String(leftOut)}`] : []),
           ...(unsavedChanges ? [t(strings.backupUnsaved)] : []),
         ]);
       }
     } catch (error) {
+      if (!mounted.current) return;
       setStatus('');
       setProblem(backupProblem(error));
     } finally {
@@ -104,39 +131,54 @@ export function BackupSection() {
 
   /** Opens the file chooser at once: a browser only shows it straight from the tap. */
   const chooseBackup = () => {
-    if (running.current) return;
+    if (op.current === 'making' || op.current === 'restoring') return;
+    const turn = checkSeq.current + 1;
+    checkSeq.current = turn;
     const opening = platform.backup.open();
-    begin(t(strings.restoreReading));
+    op.current = 'checking';
+    setBusy(true);
+    setChecking(true);
+    setFound(null);
+    setStatus(t(strings.restoreReading));
+    setNotes([]);
+    setProblem('');
+    setAdded([]);
     void (async () => {
       try {
         const bytes = await opening;
+        if (!mounted.current || checkSeq.current !== turn) return;
         if (bytes === null) {
           setStatus(t(strings.restoreCancelled));
           return;
         }
-        setFound({ bytes, contents: inspectBackup(bytes) });
+        const contents = await inspectBackup(bytes);
+        if (!mounted.current || checkSeq.current !== turn) return;
+        setFound({ bytes, contents });
         setStatus('');
       } catch (error) {
+        if (!mounted.current || checkSeq.current !== turn) return;
         setStatus('');
         setProblem(restoreProblem(error));
       } finally {
-        end();
+        if (checkSeq.current === turn) end();
       }
     })();
   };
 
   const restore = async (bytes: Uint8Array) => {
-    if (!begin(t(strings.restoreWorking))) return;
+    if (!begin('restoring', t(strings.restoreWorking))) return;
     try {
       const result = await store.restoreBackup(bytes);
+      if (!mounted.current) return;
       setAdded(result.added);
       setStatus(result.added.length > 0 ? t(strings.restoreDone) : '');
       setNotes(outcome(result));
     } catch (error) {
+      if (!mounted.current) return;
       setStatus('');
       setProblem(restoreProblem(error));
     } finally {
-      setFound(null);
+      if (mounted.current) setFound(null);
       end();
     }
   };
@@ -157,11 +199,12 @@ export function BackupSection() {
         </Button>
         <Button
           icon={<ArchiveRestore className='wk-lucide' aria-hidden='true' />}
-          disabled={busy}
+          disabled={busy && !checking}
           onClick={chooseBackup}
         >
           {t(strings.restore)}
         </Button>
+        {checking && <Button onClick={cancelCheck}>{t(strings.cancel)}</Button>}
       </div>
       <output className='wk-parent-report'>
         {status}

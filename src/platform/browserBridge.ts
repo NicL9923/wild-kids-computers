@@ -52,7 +52,7 @@ import { deviceTraits } from './deviceTraits.ts';
 import { MAX_BACKUP_BYTES } from '../core/platform/limits.ts';
 import { createSupportLog, recordFailures, systemLabel } from '../core/platform/supportLog.ts';
 import { datedFileStem } from '../core/storage/backup.ts';
-import { validateWork } from '../core/storage/works.ts';
+import { resolveWorkAssets, validateWork } from '../core/storage/works.ts';
 import { writeZip } from '../core/storage/zip.ts';
 
 const DATABASE_NAME = 'wild-kids-computers';
@@ -991,7 +991,6 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
         const putSnapshots: Array<[string, Uint8Array]> = Object.entries(checked.putAssets ?? {}).map(
           ([assetId, bytes]) => [assetId, bytes.slice()],
         );
-        const removeAssets = [...(checked.removeAssets ?? [])];
         const meta = await runWriteTx([WORK_META, WORK_BLOBS], async (tx) => {
           const metaStore = tx.objectStore(WORK_META);
           const blobStore = tx.objectStore(WORK_BLOBS);
@@ -1003,25 +1002,41 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
           if (checked.id !== undefined && isDeletedWork(existing)) {
             throw new BridgeError('not-found', `Work ${workId} was deleted.`);
           }
-          const finalAssetIds = new Set(assetIdsFromKeys(existingKeys, pid, checkedKind, workId));
-          for (const [assetId] of putSnapshots) finalAssetIds.add(assetId);
-          for (const assetId of removeAssets) finalAssetIds.delete(assetId);
-          const validated = validateWork(checkedKind, checked.data, finalAssetIds);
-          if (!validated.ok) throw new BridgeError(workValidationCode(validated.reason), validated.detail);
+          const existingAssetIds = assetIdsFromKeys(existingKeys, pid, checkedKind, workId);
+          const plan = resolveWorkAssets(
+            checkedKind,
+            checked.data,
+            existingAssetIds,
+            putSnapshots.map(([assetId]) => assetId),
+          );
+          if (!plan.ok) throw new BridgeError(workValidationCode(plan.reason), plan.detail);
 
-          let blobSizes: Record<string, number>;
+          const finalSet = new Set(plan.assets);
+          let rawBlobSizes: Record<string, number>;
           if (existing?.blobSizes !== undefined) {
-            blobSizes = { ...existing.blobSizes };
+            rawBlobSizes = { ...existing.blobSizes };
           } else {
             // Legacy v3 record created before blobSizes existed: measure only this work's blobs.
             const ownBlobs = await request<WorkBlobRecord[]>(blobStore.getAll(range));
-            blobSizes = {};
-            for (const entry of ownBlobs) blobSizes[entry.file] = entry.bytes.length;
+            rawBlobSizes = {};
+            for (const entry of ownBlobs) rawBlobSizes[entry.file] = entry.bytes.length;
           }
-          blobSizes.data = dataBytes.length;
-          blobSizes.thumbnail = thumbnailBytes.length;
+          const blobSizes: Record<string, number> = {
+            data: dataBytes.length,
+            thumbnail: thumbnailBytes.length,
+          };
+          for (const assetId of plan.keepFromStored) {
+            const key = `${WORK_ASSET_PREFIX}${assetId}`;
+            const size = rawBlobSizes[key];
+            if (size !== undefined) blobSizes[key] = size;
+          }
           for (const [assetId, bytes] of putSnapshots) blobSizes[`${WORK_ASSET_PREFIX}${assetId}`] = bytes.length;
-          for (const assetId of removeAssets) delete blobSizes[`${WORK_ASSET_PREFIX}${assetId}`];
+          // Drop any stale asset key absent from finalSet as well.
+          for (const key of Object.keys(rawBlobSizes)) {
+            if (key.startsWith(WORK_ASSET_PREFIX) && !finalSet.has(key.slice(WORK_ASSET_PREFIX.length))) {
+              delete blobSizes[key];
+            }
+          }
 
           const nextMeta: WorkMetaRecord = {
             profileId: pid,
@@ -1057,7 +1072,7 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
                 bytes,
               } satisfies WorkBlobRecord);
             }
-            for (const assetId of removeAssets) {
+            for (const assetId of plan.dropFromStored) {
               blobStore.delete([pid, checkedKind, workId, `${WORK_ASSET_PREFIX}${assetId}`]);
             }
             metaStore.put(nextMeta);
@@ -1075,16 +1090,22 @@ export function createBrowserBridge(options: BrowserBridgeOptions): PlatformBrid
         const checkedKind = requireWorkKind(kind);
         const where = requireWorkPlace(place);
         if (where === 'deleted') {
-          return (await pruneDeletedAll(pid)).works
-            .filter((item) => item.kind === checkedKind)
-            .toSorted(compareWorkSummaries);
+          return {
+            items: (await pruneDeletedAll(pid)).works
+              .filter((item) => item.kind === checkedKind)
+              .toSorted(compareWorkSummaries),
+            unreadable: 0,
+          };
         }
         const tx = await transaction([WORK_META], 'readonly');
         const records = await request<WorkMetaRecord[]>(tx.objectStore(WORK_META).index(BY_PROFILE).getAll(pid));
-        return records
-          .filter((record) => record.kind === checkedKind && record.place === where)
-          .map(toWorkSummary)
-          .toSorted(compareWorkSummaries);
+        return {
+          items: records
+            .filter((record) => record.kind === checkedKind && record.place === where)
+            .map(toWorkSummary)
+            .toSorted(compareWorkSummaries),
+          unreadable: 0,
+        };
       },
 
       async profiles() {

@@ -75,7 +75,7 @@ describe('making a backup', () => {
 
     const [file] = saved;
     expect(file?.stem).toMatch(/^Wild Kids backup \d{4}-\d{2}-\d{2}$/);
-    expect(inspectBackup(file?.bytes ?? new Uint8Array()).children.map((child) => child.profile.id)).toEqual([
+    expect((await inspectBackup(file?.bytes ?? new Uint8Array())).children.map((child) => child.profile.id)).toEqual([
       FOX.id,
       OWL.id,
     ]);
@@ -219,5 +219,49 @@ describe('restoring a backup', () => {
     );
     expect(orphaned).not.toContain(documentNames.settings(OWL.id));
     expect(orphaned).toEqual([]);
+  });
+
+  it('shows the exact count of items left out of a backup (finding 5)', async () => {
+    const harness = await openFamily();
+    harness.fake.bridge.backup.save = async () => 'saved';
+    const realList = harness.fake.bridge.works.list.bind(harness.fake.bridge.works);
+    harness.fake.bridge.works.list = async (profileId, kind, place) => {
+      const res = await realList(profileId, kind, place);
+      return kind === 'movie' && place === 'saved' ? { items: res.items, unreadable: 3 } : res;
+    };
+    // Finding 5: mock returns 3 unreadable movies per child across 2 children (FOX + OWL) = 6 total.
+    press(strings.makeBackup);
+    await waitFor(() => expect(alerts()).toContain(strings.backupLeftOut.text));
+    expect(alerts()).toContain('6');
+  });
+
+  it('drops the first backup check when another file is chosen or cancelled (finding 7)', async () => {
+    const first = Promise.withResolvers<Uint8Array | null>();
+    const second = Promise.withResolvers<Uint8Array | null>();
+    const good = await familyBackup();
+    const harness = await openFamily({ documents: savedProfiles([FOX], FOX.id) });
+    const queue = [first.promise, second.promise];
+    harness.fake.bridge.backup.open = () => queue.shift() ?? Promise.resolve(null);
+
+    press(strings.restore);
+    await backup().findByText(strings.restoreReading.text);
+    expect(backup().getByRole('button', { name: strings.cancel.text })).toBeTruthy();
+
+    // Choosing a second file supersedes the first.
+    press(strings.restore);
+    first.resolve(new Uint8Array([1, 2, 3])); // invalid file that would show an alert if not dropped
+    second.resolve(good);
+    await screen.findByRole('dialog', { name: strings.restoreTitle.text });
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    // Cancelling while checking clears the working state.
+    fireEvent.click(dialog().getByRole('button', { name: strings.cancel.text }));
+    const third = Promise.withResolvers<Uint8Array | null>();
+    harness.fake.bridge.backup.open = () => third.promise;
+    press(strings.restore);
+    await backup().findByText(strings.restoreReading.text);
+    fireEvent.click(backup().getByRole('button', { name: strings.cancel.text }));
+    third.resolve(good);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });

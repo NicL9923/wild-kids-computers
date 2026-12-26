@@ -40,7 +40,7 @@ async function openLesson(page: Page, { activity, band, seed, difficulty, largeT
     [documentNames.app, { ...appDocument.defaults(), firstLaunchDone: true, lastActiveProfileId: PROFILE }],
     [documentNames.profiles, { version: 1, profiles: [{ id: PROFILE, avatarId: 'fox', colorId: 'sky', band }] }],
     [documentNames.settings(PROFILE), { ...settingsDocument.defaults(), ...text }],
-    [documentNames.progress(PROFILE), { version: 1, activities: progress }],
+    [documentNames.progress(PROFILE), { version: 2, activities: progress }],
   ];
   for (const [name, document] of documents) {
     await page.evaluate(
@@ -517,3 +517,69 @@ test('is-it-real desktop keeps Not sure yet on one line at 1280x800', async ({ p
   });
   expect(lines).toBe(1);
 });
+
+for (const viewport of [
+  { width: 1024, height: 640 },
+  { width: 667, height: 375 },
+]) {
+  test(`count-it-and-chart-it keeps every row label, picture, and count inside its button at ${String(viewport.width)}x${String(viewport.height)} with larger, wider text`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/?wkc-test=1&seed=0');
+    await page.waitForFunction(() => window.wkcTest !== undefined);
+    const documents: [DocumentName, unknown][] = [
+      [documentNames.app, { ...appDocument.defaults(), firstLaunchDone: true, lastActiveProfileId: PROFILE }],
+      [
+        documentNames.profiles,
+        { version: 1, profiles: [{ id: PROFILE, avatarId: 'fox', colorId: 'sky', band: 'band-6-8' }] },
+      ],
+      [documentNames.settings(PROFILE), { ...settingsDocument.defaults(), textSize: 'larger', letterSpacing: 'wider' }],
+      [
+        documentNames.progress(PROFILE),
+        {
+          ...progressDocument.defaults(),
+          activities: { 'count-it-and-chart-it': { difficulty: 3, recentRounds: [], daysPracticed: [] } },
+        },
+      ],
+    ];
+    for (const [name, value] of documents) {
+      await page.evaluate(
+        async ([documentName, body]) => {
+          await window.wkcTest?.bridge.documents.write(documentName, body);
+        },
+        [name, JSON.stringify(value)] as const,
+      );
+    }
+    await page.reload();
+    await page.locator('.wk-home').waitFor();
+    await page.evaluate(
+      (hash) => {
+        window.location.hash = hash;
+      },
+      `#${ACTIVITY_PATH('count-it-and-chart-it')}`,
+    );
+    await page.locator('[data-meadow-item]').first().waitFor();
+    await page.evaluate(() => {
+      document.documentElement.setAttribute('data-text-size', 'larger');
+      document.documentElement.setAttribute('data-letter-spacing', 'wider');
+    });
+    const items = page.locator('[data-meadow-item]');
+    const n = await items.count();
+    for (let i = 0; i < n; i++) {
+      await items.nth(i).click();
+    }
+    const issues = await page.evaluate(() =>
+      [...document.querySelectorAll('.cic-chart-row')].flatMap((row) => {
+        const rb = row.getBoundingClientRect();
+        return [...row.querySelectorAll('.cic-row-head, .cic-row-head span, .cic-row-art, .cic-count-num')]
+          .map((el) => ({ cls: el.className, text: el.textContent, cb: el.getBoundingClientRect() }))
+          .filter(
+            ({ cb }) =>
+              cb.bottom > rb.bottom + 2 || cb.right > rb.right + 2 || cb.top < rb.top - 2 || cb.left < rb.left - 2,
+          );
+      }),
+    );
+    expect(issues).toEqual([]);
+  });
+}

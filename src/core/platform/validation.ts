@@ -67,7 +67,6 @@ export const saveWorkInputSchema = z
     data: z.string(),
     thumbnail: bytesSchema,
     putAssets: z.record(safeIdSchema, bytesSchema).optional(),
-    removeAssets: z.array(safeIdSchema).max(MAX_WORK_ASSETS).optional(),
     updatedAt: timestampSchema.optional(),
   })
   .strict();

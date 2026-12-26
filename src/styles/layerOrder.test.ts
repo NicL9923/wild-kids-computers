@@ -159,9 +159,10 @@ function stylesheetsOf(entry: string, seen = new Set<string>(), sheets = new Set
   if (seen.has(entry)) return sheets;
   seen.add(entry);
   const source = readFileSync(entry, 'utf8');
-  // Type-only imports are erased from the build, so they carry no stylesheet.
+  // Type-only imports are erased from the build, so they carry no stylesheet. A path with a
+  // placeholder such as <Name> is an example in a message, not an import.
   const specifiers = source.matchAll(
-    /(?:^|\n)\s*(?:import|export)(?!\s+type\b)[^'";]*?['"](\.[^'"]+)['"]|import\(\s*['"](\.[^'"]+)['"]/g,
+    /(?:^|\n)\s*(?:import|export)(?!\s+type\b)[^'";]*?['"](\.[^'"]+)['"]|import\(\s*['"](\.[^'"<]+)['"]/g,
   );
   for (const match of specifiers) {
     const target = resolve(dirname(entry), match[1] ?? match[2] ?? '');

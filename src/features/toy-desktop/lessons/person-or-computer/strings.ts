@@ -7,6 +7,7 @@ export const strings = defineStrings('person-or-computer', {
     silent: 'parent',
   },
   instruction: { text: 'Look for a clue. Who wrote this?' },
+  actionInstruction: { text: 'It asked for something private. What should you do?' },
   windowTitle: { text: 'Pretend message', silent: 'decorative' },
   chatProgramTitle: { text: 'Chat program (not a person)', silent: 'decorative' },
   pretendNotice: { text: 'Written ahead of time. No real AI.', silent: 'decorative' },
@@ -14,6 +15,8 @@ export const strings = defineStrings('person-or-computer', {
   computer: { text: 'Computer' },
   cantTell: { text: "Can't tell" },
   showGrownUp: { text: 'Show a grown-up' },
+  dontAnswer: { text: 'Do not answer' },
+  answerIt: { text: 'Answer it' },
   nextButton: { text: 'Next' },
   checkItLabel: { text: 'Check it', silent: 'decorative' },
   // Visible and spoken clues outside the words
@@ -33,7 +36,9 @@ export const strings = defineStrings('person-or-computer', {
   whyClaimMom: { text: 'Anyone can type a name. Ask Mom in person, or show a grown-up.' },
   whyComputer: { text: 'This is a computer that talks. It is not a person.' },
   whyCantTell: { text: "Without a clue outside the words, you can't tell who wrote it." },
-  whyShow: { text: 'A chat program is not a friend. Do not tell it private things. Show a grown-up.' },
+  whyAnswerUnsafe: { text: 'Do not answer a message that asks for private things. Show a grown-up or do not answer.' },
+  thanksDontAnswer: { text: 'Good choice. Do not answer requests for private things.' },
+  stillPickAuthor: { text: 'Now pick who wrote it.' },
   wrongFactLead: {
     text: 'It can be wrong, even when it sounds sure. Check it.',
     allow: ['wrong'],
