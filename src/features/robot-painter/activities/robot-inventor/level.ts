@@ -9,6 +9,14 @@ import twinBoxes from '../../puzzles/tier-3/twinBoxes.ts';
 import twoHouses from '../../puzzles/tier-3/twoHouses.ts';
 import petalFlower from '../../puzzles/tier-3/petalFlower.ts';
 import flowerGarden from '../../puzzles/tier-3/flowerGarden.ts';
+import fixTriangleTurn from '../../puzzles/tier-3/fixTriangleTurn.ts';
+import fixMissingRepeat from '../../puzzles/tier-3/fixMissingRepeat.ts';
+import fixBlockFacing from '../../puzzles/tier-3/fixBlockFacing.ts';
+import growingLines from '../../puzzles/tier-3/growingLines.ts';
+import squareSpiral from '../../puzzles/tier-3/squareSpiral.ts';
+import biggerSteps from '../../puzzles/tier-3/biggerSteps.ts';
+import triangleSpiral from '../../puzzles/tier-3/triangleSpiral.ts';
+import growingFence from '../../puzzles/tier-3/growingFence.ts';
 import { puzzleAt } from '../../puzzleLevel.ts';
 
 /** The tier-3 puzzles, easiest first. Each one is a step of this activity. */
@@ -23,6 +31,14 @@ export const steps: readonly Puzzle[] = [
   twoHouses,
   petalFlower,
   flowerGarden,
+  fixTriangleTurn,
+  fixMissingRepeat,
+  fixBlockFacing,
+  growingLines,
+  squareSpiral,
+  biggerSteps,
+  triangleSpiral,
+  growingFence,
 ];
 
 /** The puzzle of a step. The seed and band change nothing: every child meets the same puzzles. */

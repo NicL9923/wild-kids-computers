@@ -34,6 +34,8 @@ export interface CopyPasteLevel extends LessonLevel {
   readonly route: Route;
   /** The number that moves, as the calculator shows it. */
   readonly number: string;
+  /** On the top two levels, give only the goal at first and keep step lines as hints. */
+  readonly goalOnly: boolean;
 }
 
 function clampDifficulty(difficulty: number): number {
@@ -79,7 +81,8 @@ function sumKeys(a: number, b: number): DesktopAction[] {
  */
 export function generateLevel(seed: number, difficulty: number, _band: Band): CopyPasteLevel {
   const random = createRandom(seed);
-  const shape = SHAPES[clampDifficulty(difficulty)];
+  const difficultyNumber = clampDifficulty(difficulty);
+  const shape = SHAPES[difficultyNumber];
   if (shape === undefined) throw new Error('copy-and-paste: every clamped difficulty has a shape');
   const a = random.int(12, 48);
   const b = random.int(11, 49);
@@ -103,5 +106,5 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Co
   });
   // Working out the sum never touches the clipboard; a fresh one keeps the generator pure.
   const desktop = fromCalculator ? reduceAll(built, sumKeys(a, b), { clipboard: createToyClipboard() }).state : built;
-  return { ...shape, number, parts: parts(shape.route), desktop };
+  return { ...shape, number, goalOnly: difficultyNumber >= 3, parts: parts(shape.route), desktop };
 }

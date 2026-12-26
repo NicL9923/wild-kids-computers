@@ -23,10 +23,10 @@ test.afterEach(async () => {
   launched = undefined;
 });
 
-function instructions(level: UndoRedoLevel): SpokenHandle[] {
+function instructions(level: UndoRedoLevel): (SpokenHandle | undefined)[] {
   return undoRedoSteps(level, OS).map((step) => {
     const handle = step.instruction;
-    if (handle === undefined || !('id' in handle)) throw new Error('Each step has one instruction');
+    if (handle !== undefined && !('id' in handle)) throw new Error('Each step has one instruction');
     return handle;
   });
 }
@@ -111,11 +111,11 @@ forEachBand(activity.bands, (band) => {
     expect(level.apps).toEqual(['notepad', 'music-box']);
     await clickCenter(page, titleBar(windowOf(page, 'music-box')));
     await runFromMenu(page, 'edit', 'undo');
-    await expect(page.locator('.wk-feedback-mark[data-kind="wrong"]')).toHaveCount(1);
+    await expectNudges(page, 1);
     await runFromMenu(page, 'edit', 'redo');
     await expectNudges(page, 2);
-    await expect.poll(() => spokenIds(page)).toContain(feedback.tryAnother.id);
     await expect(titleBar(windowOf(page, 'notepad'))).toHaveAttribute('data-highlight', 'true');
+    await expect.poll(() => spokenIds(page)).toContain(feedback.tryAnother.id);
     await saveReviewScreenshot(page, band, `${activity.id}-hint`);
   });
 

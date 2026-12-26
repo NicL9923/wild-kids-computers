@@ -201,6 +201,7 @@ const windowSchema = z.object({
   rect: z.object({ x: dimension, y: dimension, width: dimension, height: dimension }),
   minimized: z.boolean(),
   maximized: z.boolean(),
+  frozen: z.boolean().optional(),
   app: appSchema,
 }) satisfies z.ZodType<WindowState>;
 
@@ -251,7 +252,7 @@ export const desktopStateSchema = z
       ),
     focusedWindowId: id.nullable(),
     fs: fileSystemSchema,
-    system: z.object({ volume: z.int().min(0).max(100), muted: z.boolean() }),
+    system: z.object({ volume: z.int().min(0).max(100), muted: z.boolean(), batteryLow: z.boolean().optional() }),
     settings: settingsSchema,
     lastCommand: z.object({ command: z.enum(COMMAND_IDS), app: z.enum(APP_KINDS) }).nullable(),
     nextId: z.int().min(1),

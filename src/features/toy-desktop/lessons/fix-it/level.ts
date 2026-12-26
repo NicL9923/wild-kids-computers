@@ -4,11 +4,17 @@ import type { DesktopParts } from '../../desktop/parts.ts';
 import { buildDesktop, picture, type WindowSpec } from '../../model/build.ts';
 import { applyFault, type Fault } from '../../model/faults.ts';
 import type { Rect } from '../../model/geometry.ts';
-import type { AppKind, DesktopState } from '../../model/state.ts';
+import { findWindow, type AppKind, type DesktopState } from '../../model/state.ts';
 import { LESSON_DESKTOP_SIZE, type LessonLevel } from '../harness/lesson.ts';
 
 /** The problems this lesson poses. A window pushed off to the right is left out: a wide screen shows it. */
-type FaultKind = 'sound-muted' | 'window-minimized' | 'window-behind' | 'window-off-side';
+type FaultKind =
+  | 'sound-muted'
+  | 'window-minimized'
+  | 'window-behind'
+  | 'window-off-side'
+  | 'app-frozen'
+  | 'battery-low';
 
 const APPS: readonly AppKind[] = ['notepad', 'picture-viewer', 'file-explorer', 'music-box', 'calculator'];
 
@@ -41,24 +47,56 @@ export const DIFFICULTY: readonly FixItRow[] = [
   { kinds: ['window-minimized', 'window-behind'], faults: 1, windows: 2 },
   { kinds: ['sound-muted', 'window-minimized', 'window-behind'], faults: 1, windows: 2 },
   { kinds: ['window-behind', 'window-off-side'], faults: 1, windows: 2 },
-  { kinds: ['sound-muted', 'window-minimized', 'window-behind', 'window-off-side'], faults: 1, windows: 3 },
-  { kinds: ['sound-muted', 'window-minimized', 'window-behind', 'window-off-side'], faults: 2, windows: 3 },
-  { kinds: ['window-minimized', 'window-behind', 'window-off-side'], faults: 2, windows: 3 },
-  { kinds: ['sound-muted', 'window-minimized', 'window-behind', 'window-off-side'], faults: 3, windows: 3 },
+  {
+    kinds: ['sound-muted', 'window-minimized', 'window-behind', 'window-off-side', 'battery-low'],
+    faults: 1,
+    windows: 3,
+  },
+  {
+    kinds: ['sound-muted', 'window-minimized', 'window-behind', 'window-off-side', 'app-frozen', 'battery-low'],
+    faults: 2,
+    windows: 3,
+  },
+  {
+    kinds: ['window-minimized', 'window-behind', 'window-off-side', 'app-frozen', 'battery-low'],
+    faults: 2,
+    windows: 3,
+  },
+  {
+    kinds: ['sound-muted', 'window-minimized', 'window-behind', 'window-off-side', 'app-frozen', 'battery-low'],
+    faults: 3,
+    windows: 3,
+  },
 ];
 
 export interface FixItLevel extends LessonLevel {
   /** The problems to fix, in the order they are asked for. */
   readonly faults: readonly Fault[];
+  /** From difficulty 5, state the problem as the child meets it and keep the direct line as a hint. */
+  readonly problemOnly: boolean;
 }
 
 /** Turns a kind into a fault on the free windows, taking the windows it uses. */
-function faultFor(kind: FaultKind, free: string[], random: ReturnType<typeof createRandom>): Fault {
+function faultFor(
+  kind: FaultKind,
+  free: string[],
+  start: DesktopState,
+  random: ReturnType<typeof createRandom>,
+): Fault {
   if (kind === 'sound-muted') return { kind };
-  const windowId = random.pick(free);
+  if (kind === 'battery-low') return { kind };
+  const windowId =
+    kind === 'window-minimized'
+      ? (free.find((id) => findWindow(start, id)?.app.kind === 'notepad') ?? random.pick(free))
+      : random.pick(free);
   free.splice(free.indexOf(windowId), 1);
   if (kind === 'window-minimized') return { kind, windowId };
   if (kind === 'window-off-side') return { kind, windowId, side: 'left' };
+  if (kind === 'app-frozen') {
+    const app = findWindow(start, windowId)?.app.kind;
+    if (app === undefined) throw new Error(`fix-it: no window ${windowId}`);
+    return { kind, windowId, app };
+  }
   const coveredBy = random.pick(free);
   free.splice(free.indexOf(coveredBy), 1);
   return { kind: 'window-behind', windowId, coveredBy };
@@ -67,8 +105,10 @@ function faultFor(kind: FaultKind, free: string[], random: ReturnType<typeof cre
 /** How many windows a kind uses. A window behind another uses two. */
 const WINDOWS_USED: Readonly<Record<FaultKind, number>> = {
   'sound-muted': 0,
+  'battery-low': 0,
   'window-minimized': 1,
   'window-off-side': 1,
+  'app-frozen': 1,
   'window-behind': 2,
 };
 
@@ -86,12 +126,22 @@ function kindsFor(row: FixItRow, random: ReturnType<typeof createRandom>): Fault
 
 /**
  * A few windows in their own places, and one or more problems. Difficulty brings new problems,
- * a third window, and then two or three problems at once.
+ * a third window, and then two or three problems at once. From difficulty 5 the voice states what
+ * looks wrong instead of giving away the fix.
  */
 export function generateLevel(seed: number, difficulty: number, _band: Band): FixItLevel {
   const random = createRandom(seed);
-  const row = DIFFICULTY[Math.min(Math.max(difficulty, 1), DIFFICULTY.length) - 1] ?? EASIEST;
-  const apps = random.sample(APPS, row.windows);
+  const clamped = Math.min(Math.max(Math.round(difficulty), 1), DIFFICULTY.length);
+  const row = DIFFICULTY[clamped - 1] ?? EASIEST;
+  const kinds = kindsFor(row, random);
+  const needed: AppKind[] = [];
+  if (kinds.includes('sound-muted')) needed.push('music-box');
+  if (kinds.includes('window-minimized') && clamped >= 5) needed.push('notepad');
+  const rest = random.sample(
+    APPS.filter((app) => !needed.includes(app)),
+    Math.max(0, row.windows - needed.length),
+  );
+  const apps = random.shuffle([...needed, ...rest]).slice(0, row.windows);
   const windows: WindowSpec[] = apps.map((app, index) => {
     const slot = SLOTS[index] ?? FIRST_SLOT;
     return {
@@ -106,21 +156,32 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Fi
     windows,
   });
   const free = start.windows.map((window) => window.id);
-  const faults = kindsFor(row, random).map((kind) => faultFor(kind, free, random));
+  const faults = kinds.map((kind) => faultFor(kind, free, start, random));
   const desktop = faults.reduce<DesktopState>((state, fault) => applyFault(state, fault), start);
+  const frozenApps = faults.flatMap((fault) => (fault.kind === 'app-frozen' ? [fault.app] : []));
+  const hasFrozen = frozenApps.length > 0;
+  const hasOffSide = faults.some((fault) => fault.kind === 'window-off-side');
   const parts: DesktopParts = {
-    icons: [],
+    icons: frozenApps.map((app) => ({ app })),
     menuBar: false,
-    // The sound button shows only when the sound is a problem this round.
+    // The sound button and power button show only when that fault is in the round.
     systemSound: faults.some((fault) => fault.kind === 'sound-muted'),
+    power: faults.some((fault) => fault.kind === 'battery-low'),
     taskStrip: true,
     launcher: [],
-    // No window buttons. A closed window could not be fixed, and a window off the left edge shows
-    // only the right end of its title bar, where the buttons would cover the part to grab.
-    windowControls: [],
+    // Only show Close when an app must be closed and reopened.
+    windowControls: hasFrozen ? ['close'] : [],
     move: true,
     resize: false,
     openMaximized: false,
   };
-  return { faults, parts, desktop };
+  // Keep a frozen app from sharing the left edge grab zone when both faults appear together.
+  if (hasFrozen && hasOffSide) {
+    const adjusted = faults.map((fault) =>
+      fault.kind === 'window-off-side' ? { ...fault, side: 'right' as const } : fault,
+    );
+    const rebuilt = adjusted.reduce<DesktopState>((state, fault) => applyFault(state, fault), start);
+    return { faults: adjusted, problemOnly: clamped >= 5, parts, desktop: rebuilt };
+  }
+  return { faults, problemOnly: clamped >= 5, parts, desktop };
 }

@@ -112,6 +112,7 @@ export function DesktopWindow({ window, layer, focused, area }: DesktopWindowPro
       data-os={os}
       data-focused={focused}
       data-maximized={window.maximized}
+      data-frozen={window.frozen === true}
       data-moving={moving !== null}
       data-resizing={growing !== null}
       tabIndex={-1}
@@ -184,10 +185,15 @@ export function DesktopWindow({ window, layer, focused, area }: DesktopWindowPro
           })}
         </div>
       </div>
-      {/* A save or open dialog answers for the window, so nothing under it takes a click or a key. */}
-      <div className='td-window-body' inert={hasDialog(window.app)}>
+      {/* A save or open dialog answers for the window, and a frozen window ignores clicks inside. */}
+      <div className='td-window-body' inert={hasDialog(window.app) || window.frozen === true}>
         <AppView window={window} focused={focused} />
       </div>
+      {window.frozen === true && (
+        <output className='td-frozen-overlay'>
+          <span>{t(strings.notAnswering)}</span>
+        </output>
+      )}
       {parts.resize && !window.maximized && (
         <button
           type='button'

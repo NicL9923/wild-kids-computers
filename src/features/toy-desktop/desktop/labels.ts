@@ -109,6 +109,8 @@ export function rejectionSentence(reason: RejectReason): SpokenHandle | null {
       return strings.computerFull;
     case 'too-many-windows':
       return strings.tooManyWindows;
+    case 'app-frozen':
+      return strings.notAnswering;
     case 'into-itself':
     case 'in-trash':
     case 'fixed-folder':

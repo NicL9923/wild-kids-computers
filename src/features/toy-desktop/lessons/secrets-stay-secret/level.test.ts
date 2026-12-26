@@ -9,7 +9,6 @@ import {
   generateLevel,
   kindOf,
   strengthOf,
-  type FactId,
   type SecretsLevel,
   type Strength,
 } from './level.ts';
@@ -24,16 +23,13 @@ function rangeOf(band: Band): { min: number; max: number } {
   return range;
 }
 
-/** The four facts the lesson always asks about. */
-const ALWAYS: readonly FactId[] = ['home-address', 'full-name-birthday', 'favorite-color', 'favorite-animal'];
-
 /** What makes a round fair: both boxes get cards, nothing repeats, and the pieces can make it strong. */
 function problems(level: SecretsLevel): string[] {
   const found: string[] = [];
   if (new Set(level.facts).size !== level.facts.length) found.push('a card repeats');
-  for (const fact of ALWAYS) if (!level.facts.includes(fact)) found.push(`${fact} is missing`);
   const bins = new Set(level.facts.map(binOf));
   if (bins.size !== 2) found.push('one box gets no card');
+  if (level.pictureOnly) return found;
   if (new Set(level.pieces.map((piece) => piece.id)).size !== level.pieces.length) found.push('a piece id repeats');
   if (new Set(level.pieces.map((piece) => piece.text)).size !== level.pieces.length) found.push('a piece repeats');
   // Adding the pieces in order never makes it weaker, and all of them make it strong.
@@ -47,7 +43,7 @@ function problems(level: SecretsLevel): string[] {
   return found;
 }
 
-describe.each(['band-6-8', 'band-9-12'] as const)('secrets stay secret for %s', (band) => {
+describe.each(['band-3-5', 'band-6-8', 'band-9-12'] as const)('secrets stay secret for %s', (band) => {
   const { min, max } = rangeOf(band);
 
   it.each([min, max])('is fair and solvable at difficulty %i for every seed', (difficulty) => {
@@ -56,14 +52,23 @@ describe.each(['band-6-8', 'band-9-12'] as const)('secrets stay secret for %s', 
 });
 
 describe('secrets stay secret difficulty', () => {
-  it('adds one card at a time, from four to all eight', () => {
+  it('adds one card at a time from four to eight, drawn from all sixteen facts', () => {
     expect(CARD_COUNTS).toEqual([4, 5, 6, 7, 8]);
     for (let difficulty = 1; difficulty <= 5; difficulty += 1) {
       expect(generateLevel(SEEDS[0] ?? 1, difficulty, 'band-9-12').facts).toHaveLength(
         CARD_COUNTS[difficulty - 1] ?? 0,
       );
     }
-    expect(new Set(generateLevel(1, 5, 'band-9-12').facts)).toEqual(new Set(FACTS.map((fact) => fact.id)));
+    const seen = new Set(SEEDS.flatMap((seed) => generateLevel(seed, 5, 'band-9-12').facts));
+    expect(seen).toEqual(new Set(FACTS.map((fact) => fact.id)));
+  });
+
+  it('gives ages 3 to 5 picture-only sorting with no password builder', () => {
+    const easy = generateLevel(1, 1, 'band-3-5');
+    expect(easy.pictureOnly).toBe(true);
+    expect(easy.pieces).toEqual([]);
+    expect(easy.facts).toHaveLength(2);
+    expect(generateLevel(1, 2, 'band-3-5').facts).toHaveLength(4);
   });
 
   it('keeps a difficulty outside the table on its nearest row', () => {
@@ -73,24 +78,32 @@ describe('secrets stay secret difficulty', () => {
 
   it('shuffles the cards and the pieces across seeds', () => {
     const firstCards = new Set(SEEDS.map((seed) => generateLevel(seed, 1, 'band-6-8').facts[0]));
-    expect(firstCards.size).toBe(4);
+    expect(firstCards.size).toBeGreaterThanOrEqual(8);
     const firstPieces = new Set(SEEDS.map((seed) => generateLevel(seed, 1, 'band-6-8').pieces[0]?.text));
     expect(firstPieces.size).toBeGreaterThan(8);
   });
 });
 
 describe('facts', () => {
-  it('puts the address, full name with birthday, phone number, and password in the locked box', () => {
+  it('splits private and shareable facts cleanly', () => {
     // The design: plainly private or plainly fine to share, never "it depends".
     expect(Object.fromEntries(FACTS.map((fact) => [fact.id, binOf(fact.id)]))).toEqual({
       'home-address': 'private',
       'full-name-birthday': 'private',
       'phone-number': 'private',
       'your-password': 'private',
+      'school-name': 'private',
+      'family-photo': 'private',
+      'where-you-are': 'private',
+      'parent-phone-code': 'private',
       'favorite-color': 'share',
       'favorite-animal': 'share',
       'favorite-food': 'share',
       'favorite-song': 'share',
+      joke: 'share',
+      game: 'share',
+      'draw-cat': 'share',
+      weather: 'share',
     });
   });
 

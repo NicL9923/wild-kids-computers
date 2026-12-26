@@ -91,7 +91,7 @@ const tookEffect = (
  * right window, whether the child used the menu or the keys.
  */
 export function undoRedoSteps(
-  { apps, route, windows, parts }: UndoRedoLevel,
+  { apps, route, windows, goalOnly, parts }: UndoRedoLevel,
   os: OsFamily,
   touch = false,
 ): LessonStep[] {
@@ -101,7 +101,7 @@ export function undoRedoSteps(
     (state: DesktopState): HighlightTarget =>
       bringForward(state, parts, windowId) ??
       (route === 'menu' ? { kind: 'menu', menu: 'edit' } : { kind: 'shortcut', command });
-  return apps.flatMap((app, index): LessonStep[] => {
+  const ordered = apps.flatMap((app, index): LessonStep[] => {
     const windowId = windows[app];
     if (windowId === undefined) throw new Error(`undo-and-redo: no window for ${app}`);
     const undo: Say = app === 'notepad' ? 'undoWord' : index === 0 ? 'undoDot' : 'undoDotNext';
@@ -122,4 +122,11 @@ export function undoRedoSteps(
       },
     ];
   });
+  if (!goalOnly) return ordered;
+  const goal = apps.length > 1 ? strings.goalBoth : strings.goalDot;
+  return ordered.map((step, index) => ({
+    ...step,
+    instruction: index === 0 ? goal : undefined,
+    hintInstruction: step.instruction,
+  }));
 }

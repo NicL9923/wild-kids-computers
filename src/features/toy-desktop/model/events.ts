@@ -39,7 +39,9 @@ export type RejectReason =
   /** The item is a folder or a different kind of file than this app opens. */
   | 'not-a-file'
   /** Pasted text is not a number the calculator can show. */
-  | 'not-a-number';
+  | 'not-a-number'
+  /** The window is not answering until it is closed and opened again. */
+  | 'app-frozen';
 
 export type DesktopEvent =
   | { type: 'window-opened'; windowId: string; app: AppKind }
@@ -97,6 +99,7 @@ export type DesktopEvent =
   | { type: 'setting-changed'; setting: keyof ToySettings; value: string | number | boolean }
   | { type: 'volume-changed'; volume: number }
   | { type: 'mute-changed'; muted: boolean }
+  | { type: 'battery-charged' }
   | { type: 'rejected'; action: string; reason: RejectReason };
 
 export type DesktopEventType = DesktopEvent['type'];

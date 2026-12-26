@@ -4,7 +4,7 @@ import type { Band } from '../../src/core/bands.ts';
 import { strings as feedback } from '../../src/core/strings/shared/feedback.ts';
 import activity from '../../src/features/toy-desktop/lessons/fix-it/activity.ts';
 import { generateLevel, type FixItLevel } from '../../src/features/toy-desktop/lessons/fix-it/level.ts';
-import { faultInstruction } from '../../src/features/toy-desktop/lessons/fix-it/steps.ts';
+import { faultInstruction, faultProblem } from '../../src/features/toy-desktop/lessons/fix-it/steps.ts';
 import { strings } from '../../src/features/toy-desktop/lessons/fix-it/strings.ts';
 import type { Fault } from '../../src/features/toy-desktop/model/faults.ts';
 import { findWindow } from '../../src/features/toy-desktop/model/state.ts';
@@ -13,7 +13,7 @@ import { expectInstructionSpoken, forEachBand, openActivity, REVIEW_SIZES, spoke
 import { tabTo } from '../support/keyboard.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
 import { rangeOf } from '../support/reading.ts';
-import { clickCenter, saveReviewScreenshot, titleBar } from '../support/toyDesktop.ts';
+import { clickCenter, desktopIcon, saveReviewScreenshot, titleBar, windowControl } from '../support/toyDesktop.ts';
 import { desktopScale } from '../support/toyDesktopLessons.ts';
 
 const SEED = 3_310;
@@ -63,6 +63,11 @@ async function clickToPlace(page: Page, from: { x: number; y: number }, by: numb
 async function fixWithMouse(page: Page, level: FixItLevel, fault: Fault): Promise<void> {
   if (fault.kind === 'sound-muted') {
     await clickCenter(page, page.locator('[data-system-sound]'));
+  } else if (fault.kind === 'battery-low') {
+    await clickCenter(page, page.locator('[data-plug-charger]'));
+  } else if (fault.kind === 'app-frozen') {
+    await clickCenter(page, windowControl(windowById(page, fault.windowId), 'close'));
+    await clickCenter(page, desktopIcon(page, `app:${fault.app}`));
   } else if (fault.kind === 'window-off-side') {
     const { grab, by } = await offSideGrab(page, level, fault.windowId);
     await clickToPlace(page, grab, by);
@@ -121,9 +126,9 @@ forEachBand(activity.bands, (band) => {
     // The window that is neither hidden nor covering it, then the cover: both are other windows.
     const third = level.desktop.windows.find((each) => each.id !== fault.windowId && each.id !== fault.coveredBy);
     if (third === undefined) throw new Error('Three windows at this difficulty');
-    for (const [index, other] of [third.id, fault.coveredBy].entries()) {
+    for (const other of [third.id, fault.coveredBy]) {
       await clickCenter(page, task(page, other));
-      await expect(page.locator('.wk-feedback-mark[data-kind="wrong"]')).toHaveCount(index + 1);
+      await expect(page.locator('.wk-feedback-mark[data-kind="wrong"]').last()).toBeVisible();
     }
     await expect(task(page, fault.windowId)).toHaveAttribute('data-highlight', 'true');
     await saveReviewScreenshot(page, band, `${activity.id}-hint`);
@@ -140,7 +145,7 @@ forEachBand(activity.bands, (band) => {
     const level = generateLevel(roundSeed(seed, 0), played, band);
     const [fault] = level.faults;
     if (fault?.kind !== 'window-minimized') throw new Error('The round starts with a minimized window');
-    await tabTo(page, task(page, fault.windowId));
+    await tabTo(page, task(page, fault.windowId), 40, 'Shift+Tab');
     await page.keyboard.press('Enter');
     await expect(windowById(page, fault.windowId)).toBeVisible();
     await expect.poll(() => spokenIds(page)).toContain(feedback.youDidIt.id);
@@ -157,7 +162,8 @@ forEachBand(activity.bands, (band) => {
       );
       await saveReviewScreenshot(page, band, activity.id, `${String(size.width)}x${String(size.height)}`);
       for (const fault of level.faults) {
-        await expect.poll(() => spokenIds(page)).toContain(faultInstruction(fault).id);
+        const expected = level.problemOnly ? faultProblem(fault, level.desktop) : faultInstruction(fault);
+        await expect.poll(() => spokenIds(page)).toContain(expected.id);
         await fixWithMouse(page, level, fault);
       }
       await expect.poll(() => spokenIds(page)).toContain(feedback.youDidIt.id);

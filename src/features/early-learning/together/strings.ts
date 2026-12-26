@@ -12,7 +12,10 @@ export const strings = defineStrings('together-early-learning', {
   'count-the-flowers': { text: 'Count stairs or spoons out loud together.', silent: 'parent' },
   'match-numeral-to-quantity': { text: 'Write a number and ask them to set out that many things.', silent: 'parent' },
   'more-or-fewer': { text: 'Make two piles of crackers and ask which has more.', silent: 'parent' },
-  'same-amount': { text: 'Set the table and check there is one spoon for each cup.', silent: 'parent' },
+  'same-amount': {
+    text: 'Fold one paper in half and another in quarters. Find the parts that are the same size.',
+    silent: 'parent',
+  },
   'big-and-small': { text: 'Find the biggest and the smallest shoe in the house together.', silent: 'parent' },
   'number-line': { text: 'Draw a number line with chalk and hop to the numbers you call.', silent: 'parent' },
   'add-and-subtract': { text: 'At snack time, add or take away a few pieces and count again.', silent: 'parent' },

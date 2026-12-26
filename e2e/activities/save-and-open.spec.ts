@@ -77,7 +77,11 @@ forEachBand(activity.bands, (band) => {
     const level = generateLevel(roundSeed(SEED, 0), max, band);
     expect(level.folderId).not.toBeNull();
     await runFromMenu(page, 'file', 'save');
-    await expect.poll(() => spokenIds(page)).toContain(strings.nameInNotes.id);
+    if (level.goalOnly) {
+      await expect.poll(() => spokenIds(page)).toContain(strings.goalInNotes.id);
+    } else {
+      await expect.poll(() => spokenIds(page)).toContain(strings.nameInNotes.id);
+    }
     // Saved at home, not in Notes: one try. Again with Save as: a second.
     for (const [command, name] of [
       ['save', NAME],
@@ -100,7 +104,7 @@ forEachBand(activity.bands, (band) => {
     await clickCenter(page, dialogItem(saving, NOTES_FOLDER));
     await saveReviewScreenshot(page, band, `${activity.id}-notes`);
     await clickCenter(page, saving.locator('[data-dialog-action="confirm"]'));
-    await expect.poll(() => spokenIds(page)).toContain(strings.close.id);
+    if (!level.goalOnly) await expect.poll(() => spokenIds(page)).toContain(strings.close.id);
   });
 
   test('can be played with the keyboard alone', async () => {

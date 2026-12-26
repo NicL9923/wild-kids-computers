@@ -76,6 +76,25 @@ describe('drawRound', () => {
     expect(drawn.unreached).toEqual([]);
   });
 
+  it('skips rounds rejected by canFollow, falling back only when none passes', () => {
+    for (let round = 0; round < 50; round += 1) {
+      const drawn = drawRound({
+        ...base,
+        round,
+        generate: questions(3),
+        canFollow: (level) => level.question !== 'q0',
+      });
+      expect(drawn.key).not.toBe('q0');
+    }
+    const impossible = drawRound({
+      ...base,
+      round: 0,
+      generate: questions(1),
+      canFollow: () => false,
+    });
+    expect(impossible.key).toBe('q0');
+  });
+
   it('gives the same round for the same options', () => {
     const options = { ...base, round: 2, generate: questions(30), wanted: ['q4'], asked: ['q0', 'q1'] };
     expect(drawRound(options)).toEqual(drawRound(options));

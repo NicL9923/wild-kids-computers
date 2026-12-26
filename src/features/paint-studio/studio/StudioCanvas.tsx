@@ -575,7 +575,10 @@ export function StudioCanvas({
     if (activePointerId.current !== null && pointerId !== activePointerId.current) return;
     releaseCapture(pointerId);
     activePointerId.current = null;
-    if (busyRef.current) return;
+    if (busyRef.current) {
+      apply(penLift(penRef.current), screenToDoc);
+      return;
+    }
     const pressure = lastPressure.current;
     apply(penUp(penRef.current, { x: clientX, y: clientY }, kind, driverRef.current.behavior), (point) =>
       pressed(screenToDoc(point), pressure),

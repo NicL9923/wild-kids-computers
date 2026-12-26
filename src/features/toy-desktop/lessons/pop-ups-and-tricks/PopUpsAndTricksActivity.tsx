@@ -8,7 +8,7 @@ import { useInputKind } from '../../../computer-skills/shared/inputKind.ts';
 import { ControlGlyph } from '../../desktop/glyphs.tsx';
 import { GrownUpIcon } from '../harness/SafetyIcons.tsx';
 import { useStallHint } from '../harness/useStallHint.ts';
-import type { PopUpId, PopUpsLevel } from './level.ts';
+import { isHonestPopUp, type PopUpId, type PopUpsLevel } from './level.ts';
 import { strings } from './strings.ts';
 import '../harness/screenLesson.css';
 import './popUpsAndTricks.css';
@@ -19,17 +19,33 @@ const TRIES_BEFORE_HINT = 2;
 /** The pause between pop-ups, long enough to hear the grown-up's thanks. */
 export const NEXT_PAUSE_MS = 2500;
 
-const TRICKS: Readonly<Record<PopUpId, { words: SpokenHandle; button: SpokenHandle; emoji: EmojiId }>> = {
-  'free-tablet': { words: strings.freeTablet, button: strings.getIt, emoji: 'present' },
-  'broken-computer': { words: strings.brokenComputer, button: strings.fixIt, emoji: 'computer' },
-  'free-game': { words: strings.freeGame, button: strings.playNow, emoji: 'game-controller' },
-  'free-puppy': { words: strings.freePuppy, button: strings.yes, emoji: 'dog' },
-  'funny-video': { words: strings.funnyVideo, button: strings.watch, emoji: 'happy-face' },
+interface PopUpSpec {
+  readonly words: SpokenHandle;
+  readonly button: SpokenHandle;
+  readonly emoji: EmojiId;
+  readonly hasNoThanks?: boolean;
+}
+
+const POP_UP_SPECS: Readonly<Record<PopUpId, PopUpSpec>> = {
+  'free-tablet': { words: strings.freeTablet, button: strings.getIt, emoji: 'present', hasNoThanks: true },
+  'broken-computer': { words: strings.brokenComputer, button: strings.fixIt, emoji: 'computer', hasNoThanks: true },
+  'free-game': { words: strings.freeGame, button: strings.playNow, emoji: 'game-controller', hasNoThanks: true },
+  'free-puppy': { words: strings.freePuppy, button: strings.yes, emoji: 'dog', hasNoThanks: true },
+  'funny-video': { words: strings.funnyVideo, button: strings.watch, emoji: 'happy-face', hasNoThanks: true },
+  'game-coins': { words: strings.gameCoins, button: strings.claimCoins, emoji: 'game-controller', hasNoThanks: true },
+  'virus-call': { words: strings.virusCall, button: strings.callNow, emoji: 'telephone', hasNoThanks: true },
+  'one-minute': { words: strings.oneMinute, button: strings.clickNow, emoji: 'alarm-clock', hasNoThanks: true },
+  'account-close': { words: strings.accountClose, button: strings.keepOpen, emoji: 'lock', hasNoThanks: true },
+  'robot-address': { words: strings.robotAddress, button: strings.sendAddress, emoji: 'house', hasNoThanks: true },
+  'save-note': { words: strings.saveNote, button: strings.save, emoji: 'save-disk' },
+  'update-ready': { words: strings.updateReady, button: strings.tellGrownUp, emoji: 'gear' },
 };
 
 /**
- * Pop-ups that try to trick, one at a time. The child closes each with the X, without clicking
- * inside, and tells a grown-up, in either order. Clicking the trick does nothing but say why.
+ * Pop-ups shown over a toy notepad on a pretend desktop. For tricks, the child closes with the X
+ * (never clicking any button inside, including "No thanks") and tells a grown-up, in either order.
+ * For honest computer messages, the child answers "Save your note?" or asks a grown-up about an
+ * update.
  */
 export default function PopUpsAndTricksActivity({ level, band, kit }: ActivityProps<PopUpsLevel>) {
   const { touch } = useInputKind();
@@ -39,14 +55,17 @@ export default function PopUpsAndTricksActivity({ level, band, kit }: ActivityPr
   const [lit, setLit] = useState(false);
   const tries = useRef(0);
   const popUp = level.popUps[index];
+  const honest = popUp !== undefined && isHonestPopUp(popUp);
+  const isSaveDialog = popUp === 'save-note';
+  const isUpdateNotice = popUp === 'update-ready';
   const done = closed && told;
-  const next = closed ? 'tell' : 'close';
+  const next = isSaveDialog ? 'answer' : isUpdateNotice ? 'tell' : closed ? 'tell' : 'close';
 
   // The replay control says the pop-up's words, the first time after what to do. They are
   // already on the pop-up, so the words on screen stay short.
   useEffect(() => {
     if (popUp === undefined) return;
-    const { words } = TRICKS[popUp];
+    const { words } = POP_UP_SPECS[popUp];
     kit.setInstruction(index === 0 ? [strings.instruction, words] : words, { shown: strings.instruction });
   }, [popUp, index, kit]);
 
@@ -62,7 +81,7 @@ export default function PopUpsAndTricksActivity({ level, band, kit }: ActivityPr
   const sayName = (handle: SpokenHandle) =>
     talkative ? { onPointerEnter: () => void kit.speakLabel(handle), onFocus: () => void kit.speakLabel(handle) } : {};
 
-  /** Moves on once this pop-up is both closed and told about. */
+  /** Moves on once this pop-up is handled. */
   function finish(last: SpokenHandle | null): void {
     if (index + 1 === level.popUps.length) {
       kit.feedback.correct({ say: feedback.youDidIt });
@@ -74,15 +93,21 @@ export default function PopUpsAndTricksActivity({ level, band, kit }: ActivityPr
       tries.current = 0;
       setClosed(false);
       setTold(false);
+      setLit(false);
       setIndex(index + 1);
     }, NEXT_PAUSE_MS);
   }
 
   function close(): void {
+    if (isSaveDialog) {
+      setLit(true);
+      kit.setInstruction(strings.honestAsk, { shown: strings.honestAsk });
+      return;
+    }
     setClosed(true);
     setLit(false);
-    if (told) {
-      finish(null);
+    if (told || isUpdateNotice) {
+      finish(isUpdateNotice ? strings.updateAsk : null);
       return;
     }
     kit.feedback.correct({ silent: true });
@@ -92,6 +117,15 @@ export default function PopUpsAndTricksActivity({ level, band, kit }: ActivityPr
   function tell(): void {
     setTold(true);
     setLit(false);
+    if (isSaveDialog) {
+      kit.setInstruction(strings.honestThanks, { shown: strings.honestThanks });
+      return;
+    }
+    if (isUpdateNotice) {
+      setClosed(true);
+      finish(strings.updateAsk);
+      return;
+    }
     if (closed) {
       finish(strings.thanks);
       return;
@@ -106,43 +140,116 @@ export default function PopUpsAndTricksActivity({ level, band, kit }: ActivityPr
     if (tries.current === TRIES_BEFORE_HINT) point();
   }
 
+  function answerSave(): void {
+    setClosed(true);
+    setTold(true);
+    setLit(false);
+    finish(strings.honestThanks);
+  }
+
   if (popUp === undefined) return null;
-  const { words, button, emoji } = TRICKS[popUp];
+  const { words, button, emoji, hasNoThanks } = POP_UP_SPECS[popUp];
   return (
-    <div className='sl-stage'>
-      {closed ? (
-        <div className='pt-closed' />
-      ) : (
-        <section className='sl-window pt-popup' data-popup={popUp} aria-label={t(strings.popUp)}>
-          <div className='sl-title-bar'>
-            <span>{t(strings.popUp)}</span>
-            <button
-              type='button'
-              className='sl-button pt-close'
-              aria-label={t(strings.closeWindow)}
-              data-highlight={lit && next === 'close'}
-              {...sayName(strings.closeWindow)}
-              onClick={close}
-            >
-              <ControlGlyph glyph='close' />
-            </button>
+    <div className='sl-stage pt-stage'>
+      <div className='pt-desktop' data-toy-backdrop='notepad'>
+        <div className='pt-menu-bar' aria-hidden='true'>
+          <Emoji id='note' decorative className='pt-menu-icon' />
+          <span>{t(strings.toyApp)}</span>
+        </div>
+        <div className='pt-workspace'>
+          <div className='pt-toy-app' aria-hidden='true'>
+            <div className='pt-toy-app-bar'>
+              <Emoji id='note' decorative className='pt-menu-icon' />
+              <span>{t(strings.toyApp)}</span>
+            </div>
+            <p className='pt-toy-app-text'>{t(strings.toyNoteText)}</p>
           </div>
-          <div className='sl-body'>
-            <button type='button' className='sl-words' onClick={() => void kit.speak(words)}>
-              <Emoji id={emoji} decorative className='sl-picture' />
-              <span>{t(words)}</span>
-            </button>
-            <button
-              type='button'
-              className='sl-button pt-trick'
-              {...sayName(button)}
-              onClick={(event) => trick(event.currentTarget)}
-            >
-              {t(button)}
-            </button>
+
+          <div className='pt-overlay'>
+            {closed ? (
+              <div className='pt-closed' />
+            ) : (
+              <section
+                className={honest ? 'sl-window pt-honest' : 'sl-window pt-popup'}
+                data-popup={popUp}
+                data-honest={honest}
+                aria-label={t(honest ? strings.toyApp : strings.popUp)}
+              >
+                <div className='sl-title-bar'>
+                  <span>{t(honest ? strings.toyApp : strings.popUp)}</span>
+                  <button
+                    type='button'
+                    className='sl-button pt-close'
+                    aria-label={t(strings.closeWindow)}
+                    data-highlight={lit && next === 'close'}
+                    {...sayName(strings.closeWindow)}
+                    onClick={close}
+                  >
+                    <ControlGlyph glyph='close' />
+                  </button>
+                </div>
+                <div className='sl-body'>
+                  <button type='button' className='sl-words' onClick={() => void kit.speak(words)}>
+                    <Emoji id={emoji} decorative className='sl-picture' />
+                    <span>{t(words)}</span>
+                  </button>
+                  {isSaveDialog ? (
+                    <div className='pt-actions'>
+                      <button
+                        type='button'
+                        className='sl-button pt-save-answer'
+                        data-answer='save'
+                        data-highlight={lit && next === 'answer'}
+                        {...sayName(strings.save)}
+                        onClick={answerSave}
+                      >
+                        {t(strings.save)}
+                      </button>
+                      <button
+                        type='button'
+                        className='sl-button'
+                        data-answer='dont-save'
+                        {...sayName(strings.dontSave)}
+                        onClick={answerSave}
+                      >
+                        {t(strings.dontSave)}
+                      </button>
+                    </div>
+                  ) : isUpdateNotice ? (
+                    <p className='pt-update-hint' aria-hidden='true'>
+                      <Emoji id='person' decorative className='sl-button-picture' />
+                    </p>
+                  ) : (
+                    <div className='pt-actions'>
+                      <button
+                        type='button'
+                        className='sl-button pt-trick'
+                        data-trick='primary'
+                        {...sayName(button)}
+                        onClick={(event) => trick(event.currentTarget)}
+                      >
+                        {t(button)}
+                      </button>
+                      {hasNoThanks && (
+                        <button
+                          type='button'
+                          className='sl-button pt-trick-secondary'
+                          data-trick='no-thanks'
+                          {...sayName(strings.noThanks)}
+                          onClick={(event) => trick(event.currentTarget)}
+                        >
+                          {t(strings.noThanks)}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </section>
+            )}
           </div>
-        </section>
-      )}
+        </div>
+      </div>
+
       <button
         type='button'
         className='sl-button pt-tell'

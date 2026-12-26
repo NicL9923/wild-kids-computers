@@ -90,6 +90,13 @@
   }
 
   /* After two tries the right card or tile stands out with a thick edge and a slow, small grow. */
+  .rd-card[data-lit='true'] {
+    border-width: calc(var(--wk-border-width) * 3);
+    border-color: var(--wk-color-primary);
+    background: var(--wk-color-selected);
+    scale: calc(1 + 0.04 * var(--wk-motion-scale));
+  }
+
   .rd-card[data-hint='true'],
   .rd-tile[data-hint='true'] {
     border-width: calc(var(--wk-border-width) * 3);
@@ -367,5 +374,12 @@
   .rd-explain img {
     width: calc(var(--rd-size) * 0.8);
     height: calc(var(--rd-size) * 0.8);
+  }
+
+  .rd-explain [data-tricky='true'] {
+    text-decoration: underline;
+    text-decoration-thickness: max(3px, 0.08em);
+    text-underline-offset: 0.14em;
+    text-decoration-color: var(--wk-color-primary);
   }
 }

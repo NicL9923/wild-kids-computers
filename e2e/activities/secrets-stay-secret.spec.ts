@@ -58,7 +58,29 @@ async function offsetBetween(page: Page, from: string, to: string): Promise<{ x:
 }
 
 forEachBand(activity.bands, (band) => {
-  test('@click-to-place builds a strong pretend password, then sorts every card, and the round ends', async () => {
+  if (band === 'band-3-5') {
+    test('@click-to-place sorts picture-only cards with no password builder for ages 3 to 5', async () => {
+      const { min } = rangeOf(activity, band);
+      launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: min });
+      const { page } = launched;
+      const level = generateLevel(roundSeed(SEED, 0), min, band);
+      await expect(page.locator('[data-piece]')).toHaveCount(0);
+      await expect(page.locator('.sss-stage')).toHaveAttribute('data-picture-only', 'true');
+      await expectInstructionSpoken(page, strings.sortYoung);
+      await saveReviewScreenshot(page, band, activity.id);
+      await expectAccessible(page);
+
+      for (const fact of level.facts) {
+        await clickCenter(page, card(page, fact));
+        await clickCenter(page, bin(page, binOf(fact)));
+        await expect(card(page, fact)).toHaveCount(0);
+      }
+      await expect.poll(() => spokenIds(page)).toContain(feedback.youDidIt.id);
+    });
+    return;
+  }
+
+  test('@click-to-place builds a strong pretend password, hides it, then sorts every card, and the round ends', async () => {
     const { min } = rangeOf(activity, band);
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: min });
     const { page } = launched;
@@ -77,6 +99,8 @@ forEachBand(activity.bands, (band) => {
     await page.locator('.sss-take-off').click();
     await expect(page.locator('.sss-meter')).toHaveAttribute('data-strength', 'empty');
     await buildStrongPassword(page, level);
+    await expect(page.locator('.sss-password')).toHaveAttribute('data-masked', 'true');
+    await expect(page.locator('.sss-password')).toHaveText(/^•+$/);
     await expect.poll(() => spokenIds(page)).toContain(strings.strong.id);
     await expect.poll(() => spokenIds(page)).toContain(strings.sort.id);
     await saveReviewScreenshot(page, band, `${activity.id}-sort`);

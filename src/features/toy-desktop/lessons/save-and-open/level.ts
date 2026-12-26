@@ -49,6 +49,8 @@ export interface SaveOpenLevel extends LessonLevel {
   readonly text: string;
   /** The folder the note must be saved in, or null when anywhere will do. */
   readonly folderId: string | null;
+  /** On the top two levels, give only the goal at first and keep step lines as hints. */
+  readonly goalOnly: boolean;
 }
 
 const NOTEPAD = { at: { x: 24, y: 24 }, size: { width: 600, height: 420 } };
@@ -70,7 +72,8 @@ function clampDifficulty(difficulty: number): number {
 /** A notepad holding the child's sentence, not saved yet, on a desktop with other notes. */
 export function generateLevel(seed: number, difficulty: number, _band: Band): SaveOpenLevel {
   const random = createRandom(seed);
-  const shape = SHAPES[clampDifficulty(difficulty)];
+  const difficultyNumber = clampDifficulty(difficulty);
+  const shape = SHAPES[difficultyNumber];
   if (shape === undefined) throw new Error('save-and-open: every clamped difficulty has a shape');
   const text = random.pick(WORK);
   const notes = random.shuffle(filesOfKind('note'));
@@ -89,6 +92,7 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Sa
   return {
     text,
     folderId: shape.saveInNotes ? pathId(desktop, NOTES_FOLDER) : null,
+    goalOnly: difficultyNumber >= 7,
     parts: PARTS,
     desktop,
   };

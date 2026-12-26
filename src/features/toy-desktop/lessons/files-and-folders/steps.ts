@@ -34,12 +34,18 @@ const OPEN: Readonly<Record<LessonFileKind, SpokenHandle>> = {
   note: strings.openNotes,
 };
 
+const GOAL: Readonly<Record<LessonFileKind, SpokenHandle>> = {
+  picture: strings.goalPicture,
+  tune: strings.goalTune,
+  note: strings.goalNote,
+};
+
 /**
  * Up to five steps, each with its own instruction: go home if the explorer starts elsewhere, move
  * the file into its folder, open that folder, make a new folder, and name it.
  */
 export function filesFoldersSteps(level: FilesFoldersLevel, touch = false): LessonStep[] {
-  const { kind, fileId, folderId, startFolderId, dragPrompt, parts } = level;
+  const { kind, fileId, folderId, startFolderId, dragPrompt, goalOnly, parts } = level;
   const startIds = new Set(Object.keys(level.desktop.fs.nodes));
   const isNew = (nodeId: string) => !startIds.has(nodeId);
   // The folder the instruction names must stay where the child can see it, under the name the
@@ -115,5 +121,11 @@ export function filesFoldersSteps(level: FilesFoldersLevel, touch = false): Less
         return pointToward(state, `item:${made}`, state.fs.nodes[made]?.parentId ?? HOME_ID);
       }),
   };
-  return startFolderId === null ? [move, open, make, name] : [goHome, move, open, make, name];
+  const ordered: LessonStep[] = startFolderId === null ? [move, open, make, name] : [goHome, move, open, make, name];
+  if (!goalOnly) return ordered;
+  return ordered.map((step, index) => ({
+    ...step,
+    instruction: index === 0 ? GOAL[kind] : undefined,
+    hintInstruction: step.instruction,
+  }));
 }

@@ -36,8 +36,20 @@ const DRAG: Readonly<Record<LessonPictureId, SpokenHandle>> = {
   tractor: strings.dragTractor,
 };
 
+const GOAL: Readonly<Record<LessonPictureId, SpokenHandle>> = {
+  fox: strings.goalFox,
+  sunflower: strings.goalSunflower,
+  sailboat: strings.goalBoat,
+  rainbow: strings.goalRainbow,
+  butterfly: strings.goalButterfly,
+  tractor: strings.goalTractor,
+};
+
 /** Three steps: put the named picture in the trash, open the trash, and restore the picture. */
-export function trashSteps({ pictureId, fileId, dragPrompt, parts }: TrashLevel, touch = false): LessonStep[] {
+export function trashSteps(
+  { pictureId, fileId, dragPrompt, goalOnly, parts }: TrashLevel,
+  touch = false,
+): LessonStep[] {
   type State = Parameters<LessonStep['done']>[0];
   // A picture in a folder that went in the trash is in the trash too, as on a real computer.
   const inTrash = (state: State) => isTrashed(state.fs, fileId);
@@ -52,7 +64,7 @@ export function trashSteps({ pictureId, fileId, dragPrompt, parts }: TrashLevel,
     const window = windowsOf(state, 'file-explorer').at(-1);
     return window === undefined ? icon : (windowBlock(state, parts, window.id) ?? point());
   };
-  return [
+  const ordered: LessonStep[] = [
     {
       instruction: dragPrompt ? DRAG[pictureId] : (touch ? DELETE_TOUCH : DELETE_MOUSE)[pictureId],
       done: inTrash,
@@ -85,4 +97,10 @@ export function trashSteps({ pictureId, fileId, dragPrompt, parts }: TrashLevel,
         }),
     },
   ];
+  if (!goalOnly) return ordered;
+  return ordered.map((step, index) => ({
+    ...step,
+    instruction: index === 0 ? GOAL[pictureId] : undefined,
+    hintInstruction: step.instruction,
+  }));
 }

@@ -17,6 +17,12 @@ import squareFlower from './tier-3/squareFlower.ts';
 import twoHouses from './tier-3/twoHouses.ts';
 import petalFlower from './tier-3/petalFlower.ts';
 import flowerGarden from './tier-3/flowerGarden.ts';
+import growingLines from './tier-3/growingLines.ts';
+import squareSpiral from './tier-3/squareSpiral.ts';
+import biggerSteps from './tier-3/biggerSteps.ts';
+import triangleSpiral from './tier-3/triangleSpiral.ts';
+import growingFence from './tier-3/growingFence.ts';
+import fixSwappedArrows from './tier-1/fixSwappedArrows.ts';
 
 const EMPTY = (() => {
   const result = validateProgram({ blocks: [], definitions: [] });
@@ -74,8 +80,8 @@ function callsRun(puzzle: Puzzle): number {
 }
 
 describe('the puzzle files', () => {
-  it('has ten puzzles in each tier', () => {
-    expect(TIERS.map((tier) => puzzlesForTier(tier).length)).toEqual([10, 10, 10]);
+  it('has the expected puzzles in each tier', () => {
+    expect(TIERS.map((tier) => puzzlesForTier(tier).length)).toEqual([12, 10, 18]);
   });
 
   it('names each file after its puzzle id, in the directory of its tier', () => {
@@ -119,8 +125,23 @@ describe.each(withStartingProgram)('%s, from its starting program', (_, puzzle, 
 
 const fixes = withStartingProgram.filter(([, puzzle]) => puzzle.kind === 'fix');
 
-it.each(fixes)('starts %s one block away from its solution', (_, puzzle, starting) => {
-  expect(changedBlocks(starting, puzzle.solution)).toBe(1);
+it.each(fixes.filter(([, puzzle]) => puzzle.id !== fixSwappedArrows.id))(
+  'starts %s one block away from its solution',
+  (_, puzzle, starting) => {
+    expect(changedBlocks(starting, puzzle.solution)).toBe(1);
+  },
+);
+
+it('starts fixSwappedArrows one swap of two adjacent blocks away from its solution', () => {
+  const start = toDraft(fixSwappedArrows.startingProgram ?? EMPTY).blocks;
+  const sol = toDraft(fixSwappedArrows.solution).blocks;
+  const swapped = [...start];
+  const a = swapped[1];
+  const b = swapped[2];
+  if (a === undefined || b === undefined) throw new Error('Expected two blocks to swap');
+  swapped[1] = b;
+  swapped[2] = a;
+  expect(swapped).toEqual(sol);
 });
 
 describe('what each tier teaches', () => {
@@ -437,4 +458,37 @@ describe('repeat and define puzzles require the idea they teach', () => {
     const used = new Set(robotPuzzles.flatMap((puzzle) => (puzzle.intro === undefined ? [] : [puzzle.intro])));
     expect([...used].toSorted()).toEqual([...PUZZLE_INTROS].toSorted());
   });
+});
+
+describe('variable puzzles require the growing size block', () => {
+  const sizePuzzles = [growingLines, squareSpiral, biggerSteps, triangleSpiral, growingFence] as const;
+
+  it.each(sizePuzzles.map((puzzle) => [puzzle.id, puzzle] as const))(
+    '%s solves with its variable solution and fails if change-size is removed',
+    (_id, puzzle) => {
+      expect(checkFit(puzzle.solution, puzzle.toolbox, puzzle.blockLimit)).toEqual([]);
+      expect(checkRun(puzzle, runPuzzle(puzzle, puzzle.solution))).toEqual({ solved: true });
+      const stripChange = (list: readonly BlockDraft[]): BlockDraft[] =>
+        list.flatMap((block): BlockDraft[] => {
+          if (block.kind === 'change-size') return [];
+          if (block.kind === 'repeat') return [{ ...block, body: stripChange(block.body) }];
+          return [block];
+        });
+      const withoutChange = buildProgram(stripChange(toDraft(puzzle.solution).blocks));
+      expect(checkRun(puzzle, runPuzzle(puzzle, withoutChange)).solved).toBe(false);
+    },
+  );
+
+  it.each(sizePuzzles.map((puzzle) => [puzzle.id, puzzle] as const))(
+    '%s needs more fixed-forward segments than blockLimit allows',
+    (_id, puzzle) => {
+      const distinctLengths = new Set(
+        puzzle.target.map((seg) => Math.round(Math.hypot(seg.to.x - seg.from.x, seg.to.y - seg.from.y) * 100) / 100),
+      );
+      const gaps = Math.max(0, inkComponents(puzzle) - 1);
+      // Without forward-size, each distinct segment length needs its own forward block plus turns/pen-up jumps.
+      const lowerBound = distinctLengths.size + Math.max(0, distinctLengths.size - 1) + gaps * 3;
+      expect(lowerBound).toBeGreaterThan(puzzle.blockLimit);
+    },
+  );
 });

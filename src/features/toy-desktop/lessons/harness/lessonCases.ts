@@ -81,6 +81,7 @@ export const NOT_A_DESKTOP = new Set([
   'secrets-stay-secret',
   'pop-ups-and-tricks',
   'messages-and-strangers',
+  'mine-yours-ask-first',
 ]);
 
 /** Each band's easiest and hardest difficulty, with a few seeds each. */

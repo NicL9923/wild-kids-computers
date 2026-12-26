@@ -85,6 +85,8 @@ export interface WindowState {
   rect: Rect;
   minimized: boolean;
   maximized: boolean;
+  /** True when the app is stuck and does not answer until closed and opened again. */
+  frozen?: boolean;
   app: AppState;
 }
 
@@ -92,6 +94,8 @@ export interface SystemState {
   /** Sound volume from 0 to 100. */
   volume: number;
   muted: boolean;
+  /** True when the battery is low and waiting to be plugged in. */
+  batteryLow?: boolean;
 }
 
 /** A note or tune closed without saving, kept for a child too young to be asked about it. */

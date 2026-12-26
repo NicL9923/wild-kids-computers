@@ -200,6 +200,7 @@ describe('trash layout', () => {
       resize: false,
       openMaximized: false,
       systemSound: false,
+      power: false,
       toyKeys: false,
       viewerAllPictures: false,
       openDefaultPicture: false,
@@ -217,7 +218,9 @@ describe('trash layout', () => {
     for (const difficulty of [4, 5, 6, 7, 8]) {
       const level = generateLevel(11, difficulty, 'band-9-12');
       expect(level.dragPrompt).toBe(true);
-      expect(instructionText(trashSteps(level)[0]?.instruction)).toMatch(/^Drag the .+ picture onto Trash\.$/);
+      const first = trashSteps(level)[0];
+      const line = level.goalOnly ? first?.hintInstruction : first?.instruction;
+      expect(instructionText(line)).toMatch(/^Drag the .+ picture onto Trash\.$/);
     }
   });
 });
