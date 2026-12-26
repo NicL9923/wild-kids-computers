@@ -3,6 +3,7 @@ import type { ProfilePictures } from '../../../app/session/sessionStore.ts';
 import type { PictureSummary } from '../../../core/platform/bridge.ts';
 import { t, type SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { PictureThumbnail } from '../gallery/PictureThumbnail.tsx';
+import { strings as paintStrings } from '../strings.ts';
 import { EmojiPicture, Glyph, StudioButton } from '../studio/controls.tsx';
 import { PickerPanel } from '../studio/panels.tsx';
 import { strings } from './strings.ts';
@@ -13,6 +14,7 @@ export function GalleryPickerDialog({
   maxFrames,
   busy,
   onConfirm,
+  onGoPaint,
   onClose,
   say,
 }: {
@@ -20,6 +22,7 @@ export function GalleryPickerDialog({
   maxFrames: number;
   busy: boolean;
   onConfirm: (pictureIds: readonly string[]) => void;
+  onGoPaint: () => void;
   onClose: () => void;
   say: (handle: SpokenHandle) => void;
 }) {
@@ -77,6 +80,13 @@ export function GalleryPickerDialog({
           <div className='wk-paint-empty'>
             <EmojiPicture id='picture' />
             <p className='wk-reading-text'>{t(strings.noGalleryPictures)}</p>
+            <StudioButton
+              className='wk-moving-confirm-btn'
+              data-variant='primary'
+              label={t(paintStrings.title)}
+              picture={<EmojiPicture id='paintbrush' />}
+              onClick={onGoPaint}
+            />
           </div>
         )}
         {items !== null && items.length > 0 && (

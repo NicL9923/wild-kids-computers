@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { parseWorkData } from '../../../core/storage/works.ts';
+import { MAX_STICKER_SIZE, parseWorkData } from '../../../core/storage/works.ts';
 import {
+  MAX_NEW_STICKER_OVERLAP,
   addSticker,
   allowsArrange,
   bringStickerToFront,
@@ -16,6 +17,7 @@ import {
   resizeSticker,
   rotateSticker,
   serializeSceneData,
+  stickerOverlapRatio,
 } from './sceneModel.ts';
 
 describe('sceneModel', () => {
@@ -76,5 +78,44 @@ describe('sceneModel', () => {
 
     const removed = removeSticker(scene.stickers, 's1');
     expect(removed.map((s) => s.id)).toEqual(['s2', 's3']);
+  });
+
+  it('spreads new stickers so none covers more than a quarter of another at default and max size', () => {
+    let list = createEmptyScene().stickers;
+    for (let i = 0; i < 6; i++) {
+      const next = addSticker(list, 16, `m-${i}`, 'fox', MAX_STICKER_SIZE);
+      expect(next).not.toBeNull();
+      const added = next?.stickers.at(-1);
+      expect(added).toBeDefined();
+      const worst = added === undefined ? 1 : Math.max(0, ...list.map((item) => stickerOverlapRatio(added, item)));
+      expect(worst).toBeLessThanOrEqual(MAX_NEW_STICKER_OVERLAP);
+      list = next?.stickers ?? list;
+    }
+
+    // Default-size stickers stay well-spread across a busy scene of 12.
+    let smallList = createEmptyScene().stickers;
+    for (let i = 0; i < 12; i++) {
+      const next = addSticker(smallList, 16, `s-${i}`, 'duck');
+      const added = next?.stickers.at(-1);
+      expect(added).toBeDefined();
+      const worst = added === undefined ? 1 : Math.max(0, ...smallList.map((item) => stickerOverlapRatio(added, item)));
+      expect(worst).toBeLessThanOrEqual(MAX_NEW_STICKER_OVERLAP);
+      smallList = next?.stickers ?? smallList;
+    }
+  });
+
+  it('places copied stickers beside the original without piling up, even at max sticker size', () => {
+    const start = addSticker(createEmptyScene().stickers, 16, 'orig', 'frog', MAX_STICKER_SIZE);
+    expect(start).not.toBeNull();
+    let list = start?.stickers ?? [];
+    for (let i = 0; i < 4; i++) {
+      const copied = duplicateSticker(list, 'orig', 16, `copy-${i}`);
+      expect(copied).not.toBeNull();
+      const added = copied?.stickers.at(-1);
+      expect(added).toBeDefined();
+      const worst = added === undefined ? 1 : Math.max(0, ...list.map((item) => stickerOverlapRatio(added, item)));
+      expect(worst).toBeLessThanOrEqual(MAX_NEW_STICKER_OVERLAP);
+      list = copied?.stickers ?? list;
+    }
   });
 });

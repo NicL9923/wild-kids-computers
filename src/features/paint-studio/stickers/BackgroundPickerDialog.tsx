@@ -4,7 +4,8 @@ import type { PictureSummary } from '../../../core/platform/bridge.ts';
 import { SCENE_BACKGROUNDS, type SceneBackground, type SceneBackgroundPreset } from '../../../core/storage/works.ts';
 import { t, type SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { PictureThumbnail } from '../gallery/PictureThumbnail.tsx';
-import { EmojiPicture } from '../studio/controls.tsx';
+import { strings as paintStrings } from '../strings.ts';
+import { EmojiPicture, StudioButton } from '../studio/controls.tsx';
 import { PickerPanel } from '../studio/panels.tsx';
 import { PRESET_BACKGROUND_URLS } from './sceneRender.ts';
 import { strings } from './strings.ts';
@@ -15,6 +16,7 @@ export function BackgroundPickerDialog({
   current,
   onPickPreset,
   onPickPicture,
+  onGoPaint,
   onClose,
   say,
 }: {
@@ -22,6 +24,7 @@ export function BackgroundPickerDialog({
   current: SceneBackground;
   onPickPreset: (preset: SceneBackgroundPreset) => void;
   onPickPicture: (pictureId: string) => void;
+  onGoPaint: () => void;
   onClose: () => void;
   say: (handle: SpokenHandle) => void;
 }) {
@@ -74,6 +77,13 @@ export function BackgroundPickerDialog({
           <div className='wk-sticker-empty-row'>
             <EmojiPicture id='picture' />
             <p className='wk-reading-text'>{t(strings.noGalleryPictures)}</p>
+            <StudioButton
+              className='wk-sticker-paint-btn'
+              data-variant='primary'
+              label={t(paintStrings.title)}
+              picture={<EmojiPicture id='paintbrush' />}
+              onClick={onGoPaint}
+            />
           </div>
         )}
         {items !== null && items.length > 0 && (

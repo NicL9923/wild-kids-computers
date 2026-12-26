@@ -3,6 +3,7 @@ import type { Band } from '../../src/core/bands.ts';
 import { PAINT_BOOK_PATH, PAINT_STICKERS_PATH, PAINT_STUDIO_PATH } from '../../src/features/paint-studio/paths.ts';
 import { strings as bookStrings } from '../../src/features/paint-studio/book/strings.ts';
 import { strings as stickerStrings } from '../../src/features/paint-studio/stickers/strings.ts';
+import { strings as paintStrings } from '../../src/features/paint-studio/strings.ts';
 import { call, waitForBridge } from '../bridge/contract.ts';
 import { openRoute } from '../paint/studioSupport.ts';
 import { homeMap, savedProfiles } from '../shell/shellSupport.ts';
@@ -194,6 +195,18 @@ test('Sticker scenes supports click-to-move, arrangement controls, failed save s
   const fox = page.locator('.wk-sticker-item').first();
   await expect(fox).toBeVisible();
 
+  // Adding a second and third sticker proves the sticker tray stays above selected stickers.
+  await page.getByRole('button', { name: stickerStrings.stickers.text }).click();
+  await page.getByRole('button', { name: 'duck', exact: true }).click();
+  await page.getByRole('button', { name: stickerStrings.stickers.text }).click();
+  await page.getByRole('button', { name: 'frog', exact: true }).click();
+  await expect(page.locator('.wk-sticker-item')).toHaveCount(3);
+  await page.getByRole('button', { name: stickerStrings.removeSticker.text }).click();
+  await expect(page.locator('.wk-sticker-item')).toHaveCount(2);
+  await page.locator('.wk-sticker-item').last().click();
+  await page.getByRole('button', { name: stickerStrings.removeSticker.text }).click();
+  await expect(page.locator('.wk-sticker-item')).toHaveCount(1);
+
   const before = await fox.boundingBox();
   expect(before).not.toBeNull();
   // Click to pick up, move pointer, click to place (useCarry free mode).
@@ -250,3 +263,78 @@ test('Sticker scenes supports click-to-move, arrangement controls, failed save s
   await expect(page.locator('.wk-sticker-notice')).toBeVisible();
   await expect(page.locator('.wk-sticker-item')).toHaveCount(1);
 });
+
+for (const viewport of [
+  { name: '1024x768', width: 1024, height: 768 },
+  { name: '667x375', width: 667, height: 375 },
+] as const) {
+  test(`empty pickers lead to Paint studio without losing work, empty book slots invite pressing, and band-3-5 scene shows a start button at ${viewport.name}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+
+    // 1 + 2: Empty book cover invites pressing, empty picker leads to Paint studio, and book saves before leaving.
+    await openWorkAs(page, PAINT_BOOK_PATH, '.wk-book-screen[data-ready="true"]', 'band-6-8');
+    const coverPick = page.locator('.wk-book-cover-art .wk-book-pick-empty');
+    await expect(coverPick).toBeVisible();
+    const coverBox = await coverPick.boundingBox();
+    expect(coverBox?.width ?? 0).toBeGreaterThanOrEqual(56);
+    expect(coverBox?.height ?? 0).toBeGreaterThanOrEqual(56);
+
+    await page.getByPlaceholder(bookStrings.bookTitlePlaceholder.text).fill('My Saved Trip');
+    await coverPick.click();
+    const bookGoPaint = page.locator('.wk-paint-panel').getByRole('button', { name: paintStrings.title.text });
+    await expect(bookGoPaint).toBeVisible();
+    await bookGoPaint.click();
+    await expect(page.locator('.wk-paint-screen canvas').first()).toBeVisible();
+
+    await openRoute(page, `#${PAINT_BOOK_PATH}`);
+    await page.getByRole('button', { name: bookStrings.library.text }).click();
+    await expect(page.locator('.wk-paint-card[data-work-kind="book"]')).toHaveCount(1);
+    await page.getByRole('button', { name: `${bookStrings.openBook.text} 1` }).click();
+    await expect(page.getByPlaceholder(bookStrings.bookTitlePlaceholder.text)).toHaveValue('My Saved Trip');
+
+    // 2 (band-3-5): empty page shows pressable add-painting button.
+    await openWorkAs(page, PAINT_BOOK_PATH, '.wk-book-screen[data-ready="true"]', 'band-3-5');
+    await expect(page.locator('.wk-book-picture-slot .wk-book-pick-empty')).toBeVisible();
+
+    // 3: band-3-5 empty Sticker scene shows a clear center button that does not overlap Exit or Replay.
+    await openWorkAs(page, PAINT_STICKERS_PATH, '.wk-sticker-screen[data-ready="true"]', 'band-3-5');
+    const startBtn = page.locator('.wk-sticker-start-btn');
+    await expect(startBtn).toBeVisible();
+    const overlapsTop = await page.evaluate(() => {
+      const start = document.querySelector('.wk-sticker-start-btn')?.getBoundingClientRect();
+      if (start === undefined) return ['missing start'];
+      const topButtons = [...document.querySelectorAll('.wk-screen-bar button')];
+      return topButtons
+        .filter((b) => {
+          const r = b.getBoundingClientRect();
+          return (
+            start.left < r.right - 0.5 &&
+            start.right > r.left + 0.5 &&
+            start.top < r.bottom - 0.5 &&
+            start.bottom > r.top + 0.5
+          );
+        })
+        .map((b) => b.getAttribute('aria-label') ?? '');
+    });
+    expect(overlapsTop).toEqual([]);
+    await startBtn.click();
+    await page.getByRole('button', { name: 'fox', exact: true }).click();
+    await expect(page.locator('.wk-sticker-start-btn')).toHaveCount(0);
+    await expect(page.locator('.wk-sticker-item')).toHaveCount(1);
+
+    // 1 (Sticker scenes): empty gallery in Background picker leads to Paint studio and saves the scene first.
+    await page.getByRole('button', { name: stickerStrings.backgrounds.text }).click();
+    const sceneGoPaint = page.locator('.wk-paint-panel').getByRole('button', { name: paintStrings.title.text });
+    await expect(sceneGoPaint).toBeVisible();
+    await sceneGoPaint.click();
+    await expect(page.locator('.wk-paint-screen canvas').first()).toBeVisible();
+
+    await openRoute(page, `#${PAINT_STICKERS_PATH}`);
+    await page.getByRole('button', { name: stickerStrings.library.text }).click();
+    await expect(page.locator('.wk-paint-card[data-work-kind="sticker-scene"]')).toHaveCount(1);
+    await page.getByRole('button', { name: `${stickerStrings.openScene.text} 1` }).click();
+    await expect(page.locator('.wk-sticker-item')).toHaveCount(1);
+  });
+}
