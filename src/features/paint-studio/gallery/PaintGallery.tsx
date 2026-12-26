@@ -14,7 +14,9 @@ import { Screen } from '../../../components/ui/Screen.tsx';
 import { t } from '../../../core/strings/defineStrings.ts';
 import { getBridge } from '../../../platform/getBridge.ts';
 import { useRequestParentGate, type ParentGateReason } from '../parentGate.ts';
-import { PAINT_STUDIO_PATH } from '../paths.ts';
+import { MovieGlyph } from '../moving/movieGlyphs.tsx';
+import { strings as movingStrings } from '../moving/strings.ts';
+import { PAINT_MOVING_PICTURES_PATH, PAINT_STUDIO_PATH } from '../paths.ts';
 import { strings } from '../strings.ts';
 import { createScope } from '../../../core/activityKit/scope.ts';
 import { kitScheduler } from '../../../activityShell/kitTime.ts';
@@ -256,7 +258,16 @@ function GalleryScreen() {
             <span className='wk-reading-text'>{t(strings.galleryTitle)}</span>
           </ScreenHeading>
         }
-        end={<MuteControl />}
+        end={
+          <>
+            <IconButton
+              label={t(movingStrings.title)}
+              icon={<MovieGlyph name='film' />}
+              onClick={() => void navigate({ to: PAINT_MOVING_PICTURES_PATH })}
+            />
+            <MuteControl />
+          </>
+        }
       >
         <div className='wk-paint-gallery' data-band={band}>
           {/* Notices lie over the top of the screen, so none of them moves a picture. */}

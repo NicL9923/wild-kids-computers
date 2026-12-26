@@ -137,6 +137,7 @@ for (const { name, viewport, safeSide, expectInBar } of TOP_BAR_CASES) {
       // Ideas must remain reachable on every device.
       if (expectInBar) {
         await expect(page.locator('.wk-screen-bar').getByRole('button', { name: 'Ideas' })).toBeVisible();
+        await expect(page.locator('.wk-screen-bar').getByRole('button', { name: 'Moving pictures' })).toBeVisible();
       } else {
         await page.locator('.wk-screen-bar').getByRole('button', { name: strings.coloringPages.text }).click();
         await expect(
@@ -146,6 +147,11 @@ for (const { name, viewport, safeSide, expectInBar } of TOP_BAR_CASES) {
           page
             .getByRole('dialog', { name: strings.coloringPages.text })
             .getByRole('button', { name: strings.newPicture.text }),
+        ).toBeVisible();
+        await expect(
+          page
+            .getByRole('dialog', { name: strings.coloringPages.text })
+            .getByRole('button', { name: 'Moving pictures' }),
         ).toBeVisible();
       }
     });

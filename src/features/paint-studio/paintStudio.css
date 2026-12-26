@@ -795,6 +795,16 @@
     pointer-events: none;
   }
 
+  .wk-paint-guide-thumb {
+    width: calc(var(--wk-paint-choice) * 0.62);
+    height: calc(var(--wk-paint-choice) * 0.62);
+    fill: var(--wk-color-selected);
+    stroke: var(--wk-color-primary);
+    stroke-width: 28;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
   .wk-paint-guide-past > * {
     fill: none;
     stroke: color-mix(in srgb, var(--wk-color-text-muted) 28%, transparent);

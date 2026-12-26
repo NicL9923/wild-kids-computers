@@ -7,6 +7,7 @@ import { SHAPE_GUIDES, type ShapeGuide } from '../ideas/shapeGuides.ts';
 import { strings } from '../ideas/strings.ts';
 import { EmojiPicture, Glyph, StudioButton } from './controls.tsx';
 import { PickerPanel } from './panels.tsx';
+import { ShapeGuideThumb } from './ShapeGuideLayer.tsx';
 
 type Mode = 'ideas' | 'shapes';
 
@@ -101,7 +102,9 @@ export function IdeaPanel({
                 className='wk-paint-choice'
                 data-guide={guide.id}
                 label={t(guide.title)}
-                picture={<EmojiPicture id={guide.icon} />}
+                picture={
+                  guide.icon === undefined ? <ShapeGuideThumb guide={guide} /> : <EmojiPicture id={guide.icon} />
+                }
                 pressed={guide.id === activeGuideId}
                 onClick={() => onPickGuide(guide)}
               />

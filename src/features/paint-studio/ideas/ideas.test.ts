@@ -36,7 +36,12 @@ describe('shape guides', () => {
     expect(SHAPE_GUIDES.map((guide) => guide.id)).toEqual(['cat', 'house', 'fish', 'truck', 'robot']);
     const problems: string[] = [];
     for (const guide of SHAPE_GUIDES) {
-      if (!Object.hasOwn(emojiNames, guide.icon)) problems.push(`${guide.id}: missing icon ${guide.icon}`);
+      if (guide.icon !== undefined && !Object.hasOwn(emojiNames, guide.icon)) {
+        problems.push(`${guide.id}: missing icon ${guide.icon}`);
+      }
+      if (guide.id === 'robot' && guide.icon === 'gear') {
+        problems.push('robot: should draw the robot itself instead of a gear');
+      }
       if (guide.steps.length < 4) problems.push(`${guide.id}: fewer than 4 steps`);
       for (const step of guide.steps) {
         if (step.shapes.length === 0) problems.push(`${guide.id}: empty step`);

@@ -28,7 +28,8 @@ interface GuideStep {
 export interface ShapeGuide {
   readonly id: 'cat' | 'house' | 'fish' | 'truck' | 'robot';
   readonly title: SpokenHandle;
-  readonly icon: EmojiId;
+  /** Optional bundled emoji. When omitted, the picker draws the finished guide itself. */
+  readonly icon?: EmojiId;
   readonly steps: readonly GuideStep[];
 }
 
@@ -122,7 +123,6 @@ export const SHAPE_GUIDES: readonly ShapeGuide[] = [
   {
     id: 'robot',
     title: strings.guideRobot,
-    icon: 'gear',
     steps: [
       { prompt: strings.robotStep1, shapes: [{ kind: 'rect', x: 660, y: 180, width: 280, height: 220, rx: 24 }] },
       { prompt: strings.robotStep2, shapes: [{ kind: 'rect', x: 600, y: 430, width: 400, height: 300, rx: 24 }] },
