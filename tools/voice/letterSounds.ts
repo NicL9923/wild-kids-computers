@@ -61,11 +61,6 @@ export const LETTER_RECIPES: Readonly<Record<string, LetterRecipe>> = Object.fre
     stretch: { source: '/ˈʌnːːː/', speed: 0.55, fromMs: 260, toMs: 400, voiced: true },
     levelDb: -21,
   },
-  'letter-sounds.r': {
-    kind: 'held',
-    stretch: { source: '/ˈʌɹːːː/', speed: 0.55, fromMs: 240, toMs: 380, voiced: true },
-    levelDb: -21,
-  },
   'letter-sounds.s': { kind: 'held', stretch: S, levelDb: -23 },
   'letter-sounds.v': {
     kind: 'held',
@@ -94,6 +89,9 @@ export const LETTER_RECIPES: Readonly<Record<string, LetterRecipe>> = Object.fre
   'letter-sounds.k': { kind: 'clipped', keepMs: 90 },
   'letter-sounds.p': { kind: 'clipped', keepMs: 90 },
   'letter-sounds.q': { kind: 'clipped', keepMs: 110 },
+  // R is a glide. Drawn out like l and m, it sounded like an engine, so it is a short "ruh" that
+  // keeps enough of the vowel to hear the tongue move.
+  'letter-sounds.r': { kind: 'clipped', keepMs: 160 },
   'letter-sounds.t': { kind: 'clipped', keepMs: 90 },
   'letter-sounds.w': { kind: 'clipped', keepMs: 120 },
   'letter-sounds.y': { kind: 'clipped', keepMs: 120 },

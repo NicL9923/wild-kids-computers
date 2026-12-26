@@ -1,10 +1,5 @@
 [
   {
-    "speech": "/ɹːː/",
-    "heard": "l aː | i n aː | i n aː",
-    "why": "The recognizer names an l, but the third formant sits at 1.6 kHz, which only an American r does. A person should listen to it."
-  },
-  {
     "speech": "Politics and compromise",
     "heard": "Politics in Compromise",
     "why": "A reduced \"and\". Whisper small and the phoneme recognizer hear \"and\"."

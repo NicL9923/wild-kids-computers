@@ -106,7 +106,7 @@ describe('letter recipes', () => {
       .filter(([, recipe]) => recipe.kind === 'held' || recipe.kind === 'buzz')
       .map(([id]) => id.slice('letter-sounds.'.length))
       .toSorted();
-    expect(held).toEqual(['f', 'l', 'm', 'n', 'r', 's', 'sh', 'th', 'v', 'z']);
+    expect(held).toEqual(['f', 'l', 'm', 'n', 's', 'sh', 'th', 'v', 'z']);
   });
 
   it('gives c and k, which share a clip, the same recipe', () => {

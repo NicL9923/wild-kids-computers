@@ -27,7 +27,7 @@ export const strings = defineStrings('letter-sounds', {
   o: { text: 'o', speech: '/ˈɑ/' },
   p: { text: 'p', speech: '/pə/' },
   q: { text: 'q', speech: '/kwə/' },
-  r: { text: 'r', speech: '/ɹːː/' },
+  r: { text: 'r', speech: '/ɹə/' },
   s: { text: 's', speech: '/sːː/' },
   t: { text: 't', speech: '/tə/' },
   u: { text: 'u', speech: '/ˈʌ/' },
