@@ -414,6 +414,20 @@ describe('a Field Guide check', () => {
     await press(strings.check.text);
     await press(answer.label.text);
     expect(screen.queryByRole('button', { name: new RegExp(strings.tryInApp.text) })).toBeNull();
+
+    // When every robot-painter game is saved hidden, the reopened first game stays linked.
+    cleanup();
+    const reopenedOpen = vi.fn<(activityId: string) => void>();
+    await openGuide(PROFILE, {
+      openActivity: reopenedOpen,
+      hiddenActivities: ['robot-first-steps', 'robot-events', 'robot-new-pictures', 'robot-free-draw'],
+    });
+    await press(topic.title.text);
+    await press(lesson.title.text);
+    await press(strings.check.text);
+    await press(answer.label.text);
+    fireEvent.click(await screen.findByRole('button', { name: new RegExp(strings.tryInApp.text) }));
+    expect(reopenedOpen).toHaveBeenCalledWith('robot-first-steps');
   });
 
   it('offers the new Thick and thin lines and Near and far drawing lessons with Paint it', async () => {

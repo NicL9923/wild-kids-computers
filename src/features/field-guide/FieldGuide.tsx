@@ -27,6 +27,7 @@ import { t, type SpokenHandle } from '../../core/strings/defineStrings.ts';
 import { strings as controls } from '../../core/strings/shared/controls.ts';
 import { strings as feedback } from '../../core/strings/shared/feedback.ts';
 import { activityById } from '../../registry/activities.ts';
+import { resolvedVisibilityFor } from '../../registry/activityVisibility.ts';
 import { CatalogIcon } from './CatalogIcon.tsx';
 import { ColoringScreen } from './ColoringScreen.tsx';
 import { DoItStep } from './DoItStep.tsx';
@@ -348,7 +349,7 @@ export function FieldGuide({ profile, exit, openPaint, openActivity, closeIfLimi
         const canOpenLinkedActivity =
           linkedActivity !== undefined &&
           openActivity !== undefined &&
-          isActivityVisible(linkedActivity, band, settings);
+          isActivityVisible(linkedActivity, resolvedVisibilityFor(band, settings));
         const canPaint = lesson.paint !== undefined && openPaint !== undefined;
         return (
           <div className='fg-center'>

@@ -4,6 +4,7 @@ import type { Profile, ProgressDocument, Settings } from '../../core/storage/sch
 import { t } from '../../core/strings/defineStrings.ts';
 import { activityById, allActivityModules } from '../../registry/activities.ts';
 import { loadActivityGoals, type ActivityGoal } from '../../registry/activityGoals.ts';
+import { resolvedVisibilityFor } from '../../registry/activityVisibility.ts';
 import { strings as home } from '../home/strings.ts';
 import { howItGoes } from './overview.ts';
 import { ProfileBadge } from './ProfilesSection.tsx';
@@ -50,9 +51,10 @@ export function SkillsPracticed({
 
   const areas = practicedSkills(progress, goals);
   const notTried = useMemo(() => {
+    const visibility = resolvedVisibilityFor(profile.band, settings);
     const visibleGoals = allActivityModules
       .map((module) => module.definition)
-      .filter((definition) => isActivityVisible(definition, profile.band, settings))
+      .filter((definition) => isActivityVisible(definition, visibility))
       .map((definition) => ({
         id: definition.id,
         area: definition.area,

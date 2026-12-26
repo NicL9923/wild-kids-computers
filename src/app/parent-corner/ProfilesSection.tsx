@@ -17,7 +17,6 @@ import { allActivityModules } from '../../registry/activities.ts';
 import { ChoiceGroup, type ChoiceOption } from '../profiles/ChoiceGroup.tsx';
 import { avatarOptions, bandName, bandOptions, colorOptions } from '../profiles/profileChoices.tsx';
 import { profileCues, samePair, suggestedPair } from '../profiles/profileIdentity.ts';
-import { saveProfileWithBand } from '../profiles/saveProfileWithBand.ts';
 import { useProfiles, useSessionStore } from '../session/sessionHooks.ts';
 import type { NewProfile } from '../session/sessionStore.ts';
 import { strings } from './strings.ts';
@@ -169,20 +168,16 @@ export function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: (
     const trimmed = name.trim();
     const profile: NewProfile =
       trimmed === '' ? { avatarId, colorId, band } : { avatarId, colorId, band, name: trimmed };
+    if (editing.kind === 'edit') {
+      // Pass a function so clearing an optional name removes it instead of merging with the old one.
+      store.updateProfile(editing.profile.id, () => profile);
+      onDone();
+      return;
+    }
     busyRef.current = true;
     setBusy(true);
     setFailed(false);
     try {
-      if (editing.kind === 'edit') {
-        // Persist any visibility repair before committing the new band; keep the old band on error.
-        const saved = await saveProfileWithBand(store, editing.profile.id, () => profile);
-        if (!saved.ok) {
-          setFailed(true);
-          return;
-        }
-        onDone();
-        return;
-      }
       const created = await (editing.kind === 'adopt'
         ? store.adoptProfile(editing.profileId, profile)
         : createProfile(profile));
@@ -266,6 +261,7 @@ export function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: (
           label={t(strings.nameLabel)}
           hint={t(strings.nameHint)}
           value={name}
+          disabled={busy}
           maxLength={MAX_PROFILE_NAME_LENGTH}
           autoComplete='off'
           autoCorrect='off'

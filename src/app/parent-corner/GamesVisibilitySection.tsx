@@ -10,6 +10,7 @@ import {
 import type { Profile, Settings } from '../../core/storage/schemas.ts';
 import { t } from '../../core/strings/defineStrings.ts';
 import { allActivityModules } from '../../registry/activities.ts';
+import { resolvedVisibilityFor } from '../../registry/activityVisibility.ts';
 import { strings as home } from '../home/strings.ts';
 import { bandName } from '../profiles/profileChoices.tsx';
 import { strings } from './strings.ts';
@@ -30,6 +31,7 @@ export function GamesVisibilitySection({
   onChange: (update: Partial<Settings>) => void;
 }) {
   const allDefinitions = useMemo(() => allActivityModules.map((module) => module.definition), []);
+  const visibility = useMemo(() => resolvedVisibilityFor(profile.band, settings), [profile.band, settings]);
 
   return (
     <div className='wk-parent-group'>
@@ -39,13 +41,13 @@ export function GamesVisibilitySection({
         const inArea = allDefinitions
           .filter((definition) => definition.area === area)
           .toSorted((a, b) => a.order - b.order || a.id.localeCompare(b.id));
-        const visibleCount = visibleActivitiesFor(allDefinitions, area, profile.band, settings).length;
+        const visibleCount = visibleActivitiesFor(allDefinitions, area, visibility).length;
         return (
           <details key={area} className='wk-parent-details' data-games-area={area}>
             <summary className='wk-parent-summary'>{t(home[`place-${area}`])}</summary>
             <div className='wk-parent-games-list'>
               {inArea.map((activity) => {
-                const visible = isActivityVisible(activity, profile.band, settings);
+                const visible = isActivityVisible(activity, visibility);
                 const isLast = visible && visibleCount <= 1;
                 const ownBand = activity.bands.includes(profile.band);
                 const nearest = nearestServedBand(activity.bands, profile.band);
@@ -62,7 +64,7 @@ export function GamesVisibilitySection({
                     checked={visible}
                     disabled={isLast}
                     onCheckedChange={(show) => {
-                      const next = toggleActivityVisibility(allDefinitions, activity, profile.band, settings, show);
+                      const next = toggleActivityVisibility(allDefinitions, activity, visibility, show);
                       if (next !== null) onChange(next);
                     }}
                   />
