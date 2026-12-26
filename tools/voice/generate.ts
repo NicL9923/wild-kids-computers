@@ -28,6 +28,7 @@ import { checkClips, readAccepted } from './verify.ts';
  *
  * `--redo <names or ids>` makes those clips again, and replaces each only if the new one passes.
  * `--prune` also deletes clips no string uses.
+ * `--shard 1/3` makes only the first of three equal parts, so three runs can share the work.
  */
 
 const LANG = parseVoiceLang(process.argv);
@@ -67,6 +68,17 @@ function redoRequests(argv: readonly string[]): string[] {
   return rest
     .slice(0, end === -1 ? rest.length : end)
     .flatMap((value) => value.split(',').filter((part) => part !== ''));
+}
+
+/** The part of the list to make, from `--shard 1/3`. Everything without it. */
+function shardRequest(argv: readonly string[]): { index: number; count: number } {
+  const start = argv.indexOf('--shard');
+  if (start === -1) return { index: 0, count: 1 };
+  const match = /^([1-9]\d*)\/([1-9]\d*)$/.exec(argv[start + 1] ?? '');
+  const part = Number(match?.[1]);
+  const count = Number(match?.[2]);
+  if (match === null || part > count) throw new Error('Use --shard as in --shard 1/3.');
+  return { index: part - 1, count };
 }
 
 function requested(clip: Clip, redo: readonly string[]): boolean {
@@ -120,7 +132,11 @@ async function main(): Promise<void> {
   writeLicenseEntry(list);
   const redo = redoRequests(process.argv);
   const present = new Set(readdirSync(CLIP_DIR));
-  const missing = list.clips.filter((clip) => !present.has(clip.clip) || requested(clip, redo));
+  const shard = shardRequest(process.argv);
+  const missing = list.clips.filter(
+    // The part is taken from the whole list, so runs that start at different times never overlap.
+    (clip, index) => index % shard.count === shard.index && (!present.has(clip.clip) || requested(clip, redo)),
+  );
 
   if (process.argv.includes('--prune')) {
     const wanted = new Set(list.clips.map((clip) => clip.clip));

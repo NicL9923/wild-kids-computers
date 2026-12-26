@@ -26,6 +26,7 @@ A clip reaches `assets/voice/en/` only after a recognizer hears all of its words
 
 - `npm run voice:generate -- --redo <clip names or string ids>` makes those clips again. Each old clip is replaced only if the new one passes.
 - `npm run voice:generate -- --prune` also deletes clips that no string uses.
+- `npm run voice:generate -- --shard 1/3` makes one of three equal parts. Set `WKC_VOICE_THREADS=4` and run the parts side by side on a busy machine.
 
 ### When a clip fails
 
