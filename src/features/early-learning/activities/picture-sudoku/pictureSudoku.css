@@ -201,3 +201,31 @@
     grid-auto-flow: column;
   }
 }
+
+/* On short landscape screens, tighten padding and 6x6 box gaps so squares use the full height. */
+@media (max-height: 680px) and (orientation: landscape) {
+  .ps-stage {
+    gap: var(--wk-space-container);
+    padding: 0 var(--wk-space-container) var(--wk-space-unit);
+  }
+
+  .ps-stage[data-size='6'] {
+    --ps-gap: var(--wk-space-unit);
+  }
+
+  .ps-grid[data-size='6'] {
+    --ps-box-gap: calc(var(--wk-space-unit) * 1.5);
+  }
+
+  .ps-stage[data-size='6'] .ps-board-area {
+    width: min(100cqh, calc(100cqw - 110px - var(--wk-space-container)));
+  }
+
+  .ps-stage[data-size='6'] .ps-palette {
+    --ps-animal: min(
+      calc((100cqh - var(--wk-press-depth) - (var(--ps-size) - 1) * var(--wk-space-unit)) / var(--ps-size)),
+      110px
+    );
+    gap: var(--wk-space-unit);
+  }
+}
