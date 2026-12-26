@@ -27,7 +27,7 @@
 }
 
 .findkey-card {
-  --findkey-side: min(100cqw, 100cqh - var(--wk-press-depth), var(--wk-target-large) * 3.6);
+  --findkey-side: max(var(--wk-target-min), min(100cqw, 100cqh - var(--wk-press-depth), var(--wk-target-large) * 3.6));
 
   display: grid;
   place-content: center;

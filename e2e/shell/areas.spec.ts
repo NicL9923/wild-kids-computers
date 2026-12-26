@@ -35,16 +35,37 @@ for (const band of BANDS) {
         await expect(page.locator(`.wk-area-screen[data-area="${area}"] ${ON_PAGE}`).first()).toBeVisible();
         await firstPage(page);
         await settle(page);
-        await expect(page.getByRole('heading', { level: 1 })).toHaveText(strings[area].text);
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+          area === 'early-learning' && band === 'band-9-12' ? strings['early-learning-older'].text : strings[area].text,
+        );
         if (band !== 'band-3-5') {
           // The heading names the area; the instruction line says only what to do.
           const choose = band === 'band-9-12' ? strings.chooseActivity : strings.pickAGame;
           await expect(page.locator('.wk-instruction')).toHaveText(choose.text);
         }
 
-        const all = await page
-          .locator('[data-activity-tile]')
-          .evaluateAll((elements) => elements.map((element) => element.getAttribute('data-activity-tile') ?? ''));
+        const tabs = page.locator('[data-group-tab]');
+        const tabCount = await tabs.count();
+        const expectedIds: string[] = [];
+        if (tabCount > 1) {
+          // Walk each group tab first so we know every activity the area offers.
+          for (let index = 0; index < tabCount; index += 1) {
+            await tabs.nth(index).click();
+            const groupIds = await page
+              .locator('[data-activity-tile]')
+              .evaluateAll((elements) => elements.map((element) => element.getAttribute('data-activity-tile') ?? ''));
+            expectedIds.push(...groupIds);
+          }
+          await tabs.first().click();
+          await firstPage(page);
+          await settle(page);
+        } else {
+          expectedIds.push(
+            ...(await page
+              .locator('[data-activity-tile]')
+              .evaluateAll((elements) => elements.map((element) => element.getAttribute('data-activity-tile') ?? ''))),
+          );
+        }
         const seen: string[] = [];
         const next = page.locator('[data-pages="next"]');
         for (;;) {
@@ -80,7 +101,7 @@ for (const band of BANDS) {
           if (!(await next.isVisible()) || (await next.getAttribute('aria-disabled')) === 'true') break;
           await next.click();
         }
-        expect(seen, `${area} pages`).toEqual(all);
+        expect(seen, `${area} pages`).toEqual(expectedIds);
         await firstPage(page);
         if (size === WINDOW_SIZES[0]) await expectAccessible(page);
         await saveScreen(page, band, `area-${area}-${String(size.width)}x${String(size.height)}`);

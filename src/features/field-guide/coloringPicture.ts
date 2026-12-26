@@ -7,7 +7,7 @@ import { encodePicture } from '../paint-studio/studio/pictureFile.ts';
 import { OUTLINE_WIDTH, PAGE_HEIGHT, PAGE_WIDTH, palette } from './GuideArt.tsx';
 
 /** The color a `var(--token)` stands for on this page, for drawing outside the stylesheet. */
-function resolve(css: string): string {
+function resolve(css: `var(--${string})`): string {
   const token = /^var\((--[\w-]+)\)$/.exec(css)?.[1];
   const value = token && getComputedStyle(document.documentElement).getPropertyValue(token).trim();
   if (!value) throw new Error(`No color for ${css}.`);

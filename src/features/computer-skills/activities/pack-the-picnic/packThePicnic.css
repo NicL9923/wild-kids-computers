@@ -13,8 +13,8 @@
 
 .picnic-scene {
   position: relative;
-  width: min(100cqw, calc(100cqh * 5 / 3));
-  aspect-ratio: 5 / 3;
+  width: min(100cqw, max(calc(100cqh * 5 / 3), 720px));
+  height: min(100cqh, calc(100cqw * 3 / 5));
   container-type: inline-size;
   border: var(--wk-border-width) solid var(--wk-color-divider);
   border-radius: var(--wk-radius-card);
@@ -36,7 +36,7 @@
 }
 
 .picnic-piece {
-  min-width: var(--wk-target-min);
+  min-width: max(61px, min(var(--wk-target-min), 12cqw));
   padding: 0;
   border: var(--wk-border-width) solid transparent;
   border-radius: var(--wk-radius-card);

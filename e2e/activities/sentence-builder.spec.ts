@@ -36,11 +36,13 @@ async function expectRoundShows(page: Page, level: SentenceBuilderLevel): Promis
   await expect(page.locator('[data-place]')).toHaveCount(level.words.length);
 }
 
-/** For each place in order, the tile with its word. */
+/** For each place in order, an unused tile with its word. */
 function tilesInOrder(level: SentenceBuilderLevel): WordTile[] {
+  const used = new Set<string>();
   return level.words.map((word) => {
-    const tile = level.tiles.find((each) => each.word === word);
+    const tile = level.tiles.find((each) => each.word === word && !used.has(each.id));
     if (tile === undefined) throw new Error(`No tile for ${word}`);
+    used.add(tile.id);
     return tile;
   });
 }

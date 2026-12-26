@@ -1,0 +1,23 @@
+/*
+ * Larger mouse and trackpad pointers for children who lose track of the small system arrow.
+ * The paint brush keeps cursor: none while the pen is down and cursor: progress while busy.
+ */
+
+@layer components {
+  :root[data-pointer-size='big'] {
+    --wk-cursor-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Cpath d='M8 4 L8 38 L16.5 29.5 L23 43 L29 40 L22.5 26.5 L35 26.5 Z' fill='%23ffffff' stroke='%231d3124' stroke-width='3.5' stroke-linejoin='round'/%3E%3C/svg%3E")
+      8 4;
+  }
+
+  :root[data-pointer-size='biggest'] {
+    --wk-cursor-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cpath d='M10 6 L10 52 L22 40 L31 58 L39 54 L30 36 L47 36 Z' fill='%23ffffff' stroke='%23000000' stroke-width='5' stroke-linejoin='round'/%3E%3C/svg%3E")
+      10 6;
+  }
+
+  :root[data-pointer-size='big'] body,
+  :root[data-pointer-size='big'] *:not(.wk-paint-frame[data-pen='down'], .wk-paint-frame[data-busy='true']),
+  :root[data-pointer-size='biggest'] body,
+  :root[data-pointer-size='biggest'] *:not(.wk-paint-frame[data-pen='down'], .wk-paint-frame[data-busy='true']) {
+    cursor: var(--wk-cursor-arrow), auto;
+  }
+}

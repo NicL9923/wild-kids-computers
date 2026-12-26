@@ -18,6 +18,7 @@ export default defineActivity<MessagesLevel>({
   },
   roundsPerSession: 3,
   generateLevel,
+  questionKey: (level) => [...level.messages].toSorted().join(' '),
   instruction: strings.instruction,
   load: () => import('./MessagesAndStrangersActivity.tsx'),
 });

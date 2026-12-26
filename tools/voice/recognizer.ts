@@ -43,10 +43,10 @@ function requireRecognizer(): void {
 
 const reply = z.union([z.object({ ready: z.literal(true) }), z.object({ texts: z.array(z.string()) })]);
 
-export function startRecognizer(): Recognizer {
+export function startRecognizer(lang: 'en' | 'es' = 'en'): Recognizer {
   requireRecognizer();
   // HF_HOME keeps the recognizer models with the other caches of this project.
-  const child = spawn(PYTHON, ['-I', WORKER, String(MODEL_THREADS)], {
+  const child = spawn(PYTHON, ['-I', WORKER, String(MODEL_THREADS), lang], {
     stdio: ['pipe', 'pipe', 'inherit'],
     env: {
       ...process.env,

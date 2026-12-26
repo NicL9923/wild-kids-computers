@@ -5,6 +5,7 @@ import type { Band } from '../core/bands.ts';
 import type { KitClock } from '../core/activityKit/scheduler.ts';
 import type { Scope } from '../core/activityKit/scope.ts';
 import type { SpokenHandle, StringHandle } from '../core/strings/defineStrings.ts';
+import { STILL_HINT_MS } from './timing.ts';
 
 /**
  * The kit handle an activity component receives. Everything an activity does to the world goes
@@ -97,6 +98,11 @@ export interface ActivityKit<S = never> {
    * `speak: false`. The round starts with the definition's first spoken string.
    */
   readonly setInstruction: (instruction: SpokenHandle | readonly SpokenHandle[], options?: InstructionOptions) => void;
+  /**
+   * Resolves spoken handles through the audio engine's clip check and English fallback so visible
+   * text matches what is spoken and captioned.
+   */
+  readonly resolveLine?: AudioEngine['resolveLine'];
   /** Plays a short sound effect. */
   readonly play: (name: SfxName) => void;
   /** Starts a sound the child's action drives, such as a brush. The scope stops it on leave. */
@@ -130,6 +136,17 @@ export interface ActivityKit<S = never> {
    * Outside free play it does nothing, since the session ends only between rounds there.
    */
   readonly holdCheckpoint: () => () => void;
+  /**
+   * Marks the day practiced without recording a round, level, or furthest step, so free play and
+   * unfinished lessons still appear in the parent corner.
+   */
+  readonly recordPractice: () => void;
+  /**
+   * Runs `callback` once after `STILL_HINT_MS` (20 seconds) of stillness in this round, respecting
+   * the pinned test clock. Input and speech in progress restart the wait; leaving, resting, or
+   * calling the returned cancel function stops it for good. Does not call `kit.hint()` itself.
+   */
+  readonly onStill: (callback: () => void) => () => void;
   /** The activity's saved state. Throws when the definition declares no `state`. */
   readonly state: KitState<S>;
   /** The profile's gallery pictures, for activities that use them, such as a jigsaw. */
@@ -141,6 +158,8 @@ export interface ActivityProps<L, S = never> {
   readonly level: L;
   readonly band: Band;
   readonly kit: ActivityKit<S>;
+  /** The zero-based round index for a `rounds` activity. */
+  readonly round?: number;
 }
 
 /** What the shell does with the kit's calls. The activity runner builds one per visit. */
@@ -148,7 +167,12 @@ export interface KitHost {
   readonly audio: Pick<
     AudioEngine,
     'speak' | 'speakSequence' | 'speakLabel' | 'cancelSpeech' | 'play' | 'startContinuous'
-  >;
+  > & {
+    readonly isSpeaking?: boolean;
+    readonly onSpeakingChange?: (listener: () => void) => () => void;
+    readonly speechSettled?: () => Promise<void>;
+    readonly resolveLine?: AudioEngine['resolveLine'];
+  };
   readonly clock: KitClock;
   readonly activityId: string;
   /** The instruction changed. `speak` says whether to say it now; `shown` is the text to show. */
@@ -216,7 +240,14 @@ interface KitRestControl {
   readonly onRest: (listener: () => void) => () => void;
 }
 
+interface KitSpeechControl {
+  readonly isSpeaking: () => boolean;
+  readonly onSpeakingChange: (listener: () => void) => () => void;
+  readonly speechSettled: () => Promise<void>;
+}
+
 const restControls = new WeakMap<object, KitRestControl>();
+const speechControls = new WeakMap<object, KitSpeechControl>();
 
 /** True once the round has ended or free play has entered its closing pause. */
 export function isKitResting(kit: object): boolean {
@@ -230,6 +261,21 @@ export function isKitResting(kit: object): boolean {
  */
 export function onKitRest(kit: object, listener: () => void): () => void {
   return restControls.get(kit)?.onRest(listener) ?? (() => undefined);
+}
+
+/** True while the kit's non-label speech is loading or playing. */
+export function isKitSpeaking(kit: object): boolean {
+  return speechControls.get(kit)?.isSpeaking() ?? false;
+}
+
+/** Calls `listener` whenever the kit's non-label speech starts or stops. */
+export function onKitSpeakingChange(kit: object, listener: () => void): () => void {
+  return speechControls.get(kit)?.onSpeakingChange(listener) ?? (() => undefined);
+}
+
+/** Resolves once the kit's current non-label speech (and any speech started meanwhile) finishes. */
+export function speechSettled(kit: object): Promise<void> {
+  return speechControls.get(kit)?.speechSettled() ?? Promise.resolve();
 }
 
 export interface KitParts<S> {
@@ -246,13 +292,17 @@ export interface KitParts<S> {
   readonly onCheckpoint: () => void;
   /** Holds the free-play session check off, and returns the release. */
   readonly onHoldCheckpoint: () => () => void;
+  /** Marks the day practiced without recording a round, level, or furthest step. */
+  readonly onRecordPractice?: () => void;
   /** The saved state now, or null when the definition declares none. */
   readonly state: KitState<S> | null;
   readonly reducedMotion: boolean;
   readonly pictures: Pick<ProfilePictures, 'list' | 'read'>;
 }
 
-const SILENT_CONTINUOUS: ContinuousSound = Object.freeze({ set: () => undefined, stop: () => undefined });
+const NOTHING = (): void => undefined;
+const SILENT_CONTINUOUS: ContinuousSound = Object.freeze({ set: NOTHING, stop: NOTHING });
+const STILL_INPUT_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel'] as const;
 
 function count(value: number | undefined, fallback: number, name: string): number {
   if (value === undefined) return fallback;
@@ -283,6 +333,7 @@ export function createKit<S>(parts: KitParts<S>): ActivityKit<S> {
     speak: (handle) => (isInactive() ? Promise.resolve() : host.audio.speak(handle)),
     speakSequence,
     speakLabel: (label) => (isInactive() ? Promise.resolve() : host.audio.speakLabel(label)),
+    ...(host.audio.resolveLine === undefined ? {} : { resolveLine: host.audio.resolveLine }),
     setInstruction(instruction, options) {
       if (isInactive()) return;
       const handles: readonly SpokenHandle[] = Array.isArray(instruction) ? instruction : [instruction];
@@ -337,6 +388,46 @@ export function createKit<S>(parts: KitParts<S>): ActivityKit<S> {
       if (scope.disposed) return () => undefined;
       return scope.own(parts.onHoldCheckpoint());
     },
+    recordPractice() {
+      if (!scope.disposed) parts.onRecordPractice?.();
+    },
+    onStill(callback) {
+      if (isInactive()) return () => undefined;
+      let done = false;
+      let cancelTimer = NOTHING;
+      const stop = (): void => {
+        if (done) return;
+        done = true;
+        cancelTimer();
+        cancelTimer = NOTHING;
+        for (const unlisten of cleanups) unlisten();
+        cleanups.length = 0;
+      };
+      const arm = (): void => {
+        cancelTimer();
+        cancelTimer = NOTHING;
+        if (done || isInactive() || host.audio.isSpeaking === true) return;
+        cancelTimer = scope.setTimeout(() => {
+          if (done || isInactive()) return;
+          if (host.audio.isSpeaking === true) return;
+          stop();
+          callback();
+        }, STILL_HINT_MS);
+      };
+      const cleanups: (() => void)[] = [];
+      if (host.audio.onSpeakingChange !== undefined) {
+        cleanups.push(host.audio.onSpeakingChange(arm));
+      }
+      if (typeof window !== 'undefined') {
+        for (const type of STILL_INPUT_EVENTS) {
+          cleanups.push(scope.listen(window, type, arm, { capture: true, passive: true }));
+        }
+      }
+      cleanups.push(rest.onRest(stop));
+      cleanups.push(scope.own(stop));
+      arm();
+      return stop;
+    },
     roundComplete(outcome) {
       if (isInactive()) return;
       const result = {
@@ -362,6 +453,11 @@ export function createKit<S>(parts: KitParts<S>): ActivityKit<S> {
   restControls.set(kit, {
     isResting,
     onRest: (listener) => rest.onRest(listener),
+  });
+  speechControls.set(kit, {
+    isSpeaking: () => host.audio.isSpeaking === true,
+    onSpeakingChange: (listener) => host.audio.onSpeakingChange?.(listener) ?? (() => undefined),
+    speechSettled: () => host.audio.speechSettled?.() ?? Promise.resolve(),
   });
   return kit;
 }

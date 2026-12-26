@@ -4,10 +4,11 @@ import path from 'node:path';
 import { z } from 'zod';
 import { vowelFile } from './makeClips.ts';
 import { startRecognizer } from './recognizer.ts';
-import { CLIP_DIR, SPOKEN_LIST_PATH, spokenListSchema, type SpokenList } from './spokenList.ts';
+import { clipDirFor, parseVoiceLang, spokenListPathFor, spokenListSchema, type SpokenList } from './spokenList.ts';
 import { oggDurationMs, type Accepted } from './transcripts.ts';
 import {
   checkClips,
+  leadClip,
   expectedText,
   passKey,
   readAccepted,
@@ -26,9 +27,12 @@ import {
  * and prints the result instead of writing the report.
  */
 
+const LANG = parseVoiceLang(process.argv);
+const SPOKEN_LIST_PATH = spokenListPathFor(LANG);
+const CLIP_DIR = clipDirFor(LANG);
 const ROOT = path.join(import.meta.dirname, '..', '..');
-const REPORT = path.join(ROOT, 'docs', 'voice-round-trip.md');
-const PASSED_PATH = path.join(path.dirname(SPOKEN_LIST_PATH), 'passed.json');
+const REPORT = path.join(ROOT, 'docs', LANG === 'en' ? 'voice-round-trip.md' : `voice-round-trip-${LANG}.md`);
+const PASSED_PATH = path.join(path.dirname(SPOKEN_LIST_PATH), LANG === 'en' ? 'passed.json' : `passed-${LANG}.json`);
 
 type Entry = ClipToCheck & { readonly clip: string; readonly bytes: Buffer; readonly key: string };
 
@@ -116,9 +120,11 @@ async function main(): Promise<void> {
     (clip) => only === undefined || only.includes(clip.clip) || clip.ids.some((id) => only.includes(id)),
   );
   const vowel = vowelFile(list, CLIP_DIR);
-  // The held consonants are heard next to it, so no verdict can be reached without it.
-  if (!existsSync(vowel)) throw new Error(`The clip of the sound "a" is missing: ${vowel}. Run voice:generate.`);
-  const vowelBytes = readFileSync(vowel);
+  // In English, the held consonants are heard next to the sound "a".
+  if (LANG === 'en' && (vowel === undefined || !existsSync(vowel))) {
+    throw new Error('The clip of the sound "a" is missing. Run voice:generate.');
+  }
+  const vowelBytes = vowel === undefined ? Buffer.alloc(0) : readFileSync(vowel);
   const rules = rulesDigest();
   const missing: string[] = [];
   const entries: Entry[] = [];
@@ -143,7 +149,7 @@ async function main(): Promise<void> {
 
   const accepted = readAccepted();
   const started = Date.now();
-  const recognizer = startRecognizer();
+  const recognizer = startRecognizer(LANG);
   let checked = 0;
   try {
     mkdirSync(path.dirname(PASSED_PATH), { recursive: true });
@@ -152,6 +158,8 @@ async function main(): Promise<void> {
         recognizer,
         accepted,
         vowelFile: vowel,
+        lang: LANG,
+        lead: leadClip(list, CLIP_DIR),
         windows: { durationMs: (entry) => oggDurationMs(entry.bytes) },
         onVerdicts: (verdicts) => {
           for (const verdict of verdicts) if (verdict.result === 'ok') passed[verdict.clip.key] = verdict.heard;
@@ -180,7 +188,9 @@ async function main(): Promise<void> {
     console.log(`Wrote ${REPORT}`);
     const used = new Set(done.filter((verdict) => verdict.result === 'accepted').map((verdict) => verdict.clip.speech));
     for (const entry of accepted) {
-      if (!used.has(entry.speech)) console.log(`accepted.json: "${entry.speech}" no longer differs. Remove it.`);
+      const said = list.clips.some((clip) => clip.speech === entry.speech);
+      if (said && !used.has(entry.speech))
+        console.log(`accepted.json: "${entry.speech}" no longer differs. Remove it.`);
     }
   }
   console.log(`${String(entries.length)} clips, ${String(different.length)} unexplained differences.`);

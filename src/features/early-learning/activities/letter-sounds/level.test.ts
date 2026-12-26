@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Band } from '../../../../core/bands.ts';
-import { isLetter, lookAlike, sameSound, similarSound, type Letter } from '../../reading/alphabet.ts';
+import { isLetter, lookAlike, sameSound, similarSound, VOWELS, type Letter } from '../../reading/alphabet.ts';
 import { generateLevel, MAX_DIFFICULTY, type LetterSoundsLevel } from './level.ts';
 
 const SEEDS = Array.from({ length: 300 }, (_, index) => index * 7_919 + 11);
@@ -103,6 +103,16 @@ describe('generateLevel', () => {
             .map((b) => a + b),
         );
         expect(pairs, `difficulty ${String(difficulty)} seed ${String(seed)}`).toEqual([]);
+      }
+    }
+  });
+
+  it('keeps vowels apart below difficulty 5', () => {
+    for (let difficulty = 1; difficulty <= 4; difficulty += 1) {
+      for (const seed of SEEDS) {
+        const { choices } = generateLevel(seed, difficulty, 'band-3-5');
+        const vowels = choices.filter((letter) => VOWELS.includes(letter));
+        expect(vowels.length, `difficulty ${String(difficulty)} seed ${String(seed)}`).toBeLessThan(2);
       }
     }
   });

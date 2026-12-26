@@ -7,6 +7,6 @@ export const strings = defineStrings('decimals-on-the-line', {
   findMark: { text: 'Find the mark for' },
   // A decimal point, not a score.
   point: { text: '.', speech: 'point', allow: ['point'] },
-  eachTenth: { text: 'Each mark is one tenth.' },
-  eachHundredth: { text: 'Each mark is one hundredth.' },
+  eachTenth: { text: 'Each step is one tenth.' },
+  eachHundredth: { text: 'Each step is one hundredth.' },
 });

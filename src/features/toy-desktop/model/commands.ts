@@ -32,6 +32,7 @@ const APP_COMMANDS = [
   'play',
   'stop',
   'clear',
+  'use-as-background',
 ] as const;
 
 export type CommandId = (typeof STANDARD_COMMANDS)[number] | (typeof APP_COMMANDS)[number];
@@ -79,14 +80,20 @@ export type OsFamily = 'mac' | 'windows' | 'linux';
  */
 const MAC_SHORTCUTS: Readonly<Partial<Record<CommandId, Shortcut>>> = { delete: primary('Backspace') };
 
+/** Where Windows differs. Redo is Ctrl+Y on Windows. */
+const WINDOWS_SHORTCUTS: Readonly<Partial<Record<CommandId, Shortcut>>> = { redo: primary('Y') };
+
 /** The shortcut a menu shows for the command on this computer, if it has one. */
 export function shortcutFor(command: CommandId, os: OsFamily): Shortcut | undefined {
-  return (os === 'mac' ? MAC_SHORTCUTS[command] : undefined) ?? SHORTCUTS[command];
+  if (os === 'mac') return MAC_SHORTCUTS[command] ?? SHORTCUTS[command];
+  if (os === 'windows') return WINDOWS_SHORTCUTS[command] ?? SHORTCUTS[command];
+  return SHORTCUTS[command];
 }
 
 /** Shortcuts that also work but a menu does not show. */
 const EXTRA_SHORTCUTS: readonly { command: CommandId; on: readonly OsFamily[]; shortcut: Shortcut }[] = [
-  { command: 'redo', on: ['windows', 'linux'], shortcut: primary('Y') },
+  { command: 'redo', on: ['windows'], shortcut: primary('Z', true) },
+  { command: 'redo', on: ['linux'], shortcut: primary('Y') },
   // The forward delete key, alone or with Command.
   { command: 'delete', on: ['mac'], shortcut: plain('Delete') },
   { command: 'delete', on: ['mac'], shortcut: primary('Delete') },

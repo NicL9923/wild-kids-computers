@@ -72,6 +72,7 @@ describe('toy desktop free play and the session length', () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it('reaches a calm moment once a change is saved, and not while the child is typing', () => {
@@ -112,6 +113,7 @@ describe('toy desktop free play never loses the newest change', () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it('saves a change still waiting when the app quits or is hidden', async () => {
@@ -134,5 +136,106 @@ describe('toy desktop free play never loses the newest change', () => {
     wait(SAVE_PAUSE_MS);
     expect(noteText(saved())).toBe('I like frogs.A');
     expect(nodeAtPath(saved().fs, `${PAINTINGS_FOLDER}/Painting`)).toMatchObject({ kind: 'picture' });
+  });
+});
+
+describe('free play pictures and background', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe = () => undefined;
+        disconnect = () => undefined;
+      },
+    );
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('opens the youngest band picture viewer on the newest painting and steps into sample pictures', async () => {
+    let value = buildDesktop({ files: { Pictures: { Sunflower: { kind: 'picture', pictureId: 'sunflower' } } } });
+    const state: FakeKitState<DesktopState> = {
+      get value() {
+        return value;
+      },
+      loaded: true,
+      update: (change) => {
+        value = change(value);
+      },
+    };
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:painting');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    const fake = createFakeKit<DesktopState>({ state });
+    const kit = {
+      ...fake.kit,
+      pictures: {
+        ...fake.kit.pictures,
+        list: () => listed(Promise.resolve(['pic-newest', 'pic-older'])),
+        read: async () => ({ ok: true as const, value: new Uint8Array([1, 2, 3]) }),
+      },
+    };
+    let container!: HTMLElement;
+    await act(async () => {
+      container = render(
+        <ToyDesktopFreePlayActivity level={generateLevel(1, 'band-3-5')} band='band-3-5' kit={kit} />,
+      ).container;
+    });
+    const viewerIcon = container.querySelector<HTMLElement>('[data-desktop-icon="app:picture-viewer"]');
+    if (viewerIcon === null) throw new Error('missing picture viewer icon');
+    await act(async () => {
+      fireEvent.click(viewerIcon);
+    });
+    expect(container.querySelector('[data-picture]')?.getAttribute('data-picture')).toBe('g-pic-newest');
+    const next = container.querySelector<HTMLButtonElement>('[data-viewer-step="next"]');
+    if (next === null) throw new Error('missing next button');
+    await act(async () => {
+      fireEvent.click(next);
+    });
+    expect(container.querySelector('[data-picture]')?.getAttribute('data-picture')).toBe('g-pic-older');
+    await act(async () => {
+      fireEvent.click(next);
+    });
+    expect(container.querySelector('[data-picture]')?.getAttribute('data-picture')).toBe('sunflower');
+  });
+
+  it('sets a picture as the desktop background and clears it when choosing a preset wallpaper', async () => {
+    const start = buildDesktop({
+      files: { Pictures: { Sunflower: { kind: 'picture', pictureId: 'sunflower' } } },
+      windows: [{ file: 'Pictures/Sunflower' }, { app: 'settings' }],
+    });
+    const state: FakeKitState<DesktopState> = { value: start, loaded: true, update: () => undefined };
+    const fake = createFakeKit<DesktopState>({ state });
+    const kit = {
+      ...fake.kit,
+      pictures: {
+        ...fake.kit.pictures,
+        list: () => listed(Promise.resolve([])),
+      },
+    };
+    let container!: HTMLElement;
+    await act(async () => {
+      container = render(
+        <ToyDesktopFreePlayActivity level={generateLevel(1, 'band-6-8')} band='band-6-8' kit={kit} />,
+      ).container;
+    });
+    const viewer = container.querySelector<HTMLElement>('[data-app="picture-viewer"]');
+    if (viewer === null) throw new Error('missing viewer');
+    fireEvent.pointerDown(viewer);
+    const viewMenu = container.querySelector<HTMLElement>('[data-menu="view"]');
+    if (viewMenu === null) throw new Error('missing View menu');
+    fireEvent.click(viewMenu);
+    const useBg = container.querySelector<HTMLElement>('[data-command="use-as-background"]');
+    if (useBg === null) throw new Error('missing Use as background');
+    fireEvent.click(useBg);
+    expect(container.querySelector('.td-screen')?.getAttribute('data-has-wallpaper-picture')).toBe('true');
+
+    const pond = container.querySelector<HTMLElement>('[data-wallpaper-choice="pond"] input');
+    if (pond === null) throw new Error('missing pond radio');
+    fireEvent.click(pond);
+    expect(container.querySelector('.td-screen')?.getAttribute('data-has-wallpaper-picture')).toBe('false');
   });
 });

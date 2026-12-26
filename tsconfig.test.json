@@ -17,6 +17,7 @@
     "playwright.config.ts",
     "tools/heavyQueue.ts",
     "tools/coloringPages.ts",
+    "tools/spanishHashes.ts",
     "tools/tasks/*.task.ts",
     "tools/voiceCheck.ts",
     "tools/voice/audioProcessing.ts",

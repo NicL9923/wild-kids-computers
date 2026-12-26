@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import type { Band } from '../../core/bands.ts';
+import type { EventProgramDraft, EventPuzzle } from './engine/events.ts';
 import type { Segment } from './engine/geometry.ts';
 import { canonicalDrawing } from './engine/drawing.ts';
 import type { RobotState } from './engine/interpreter.ts';
-import { PEN_COLORS, type Program } from './engine/program.ts';
-import { checkFit, type ToolboxItem } from './engine/toolbox.ts';
+import { PEN_COLORS, toDraft, type BlockDraft, type PenColor, type Program } from './engine/program.ts';
+import { arrows, checkFit, colors, type ToolboxItem } from './engine/toolbox.ts';
 import { validateProgram } from './engine/validate.ts';
 
 /**
@@ -58,15 +59,69 @@ export const emptyRobotWork = (): RobotWork => ({ programs: {}, walks: {} });
 /** Free play keeps a program for each band, since each band has its own blocks and paper. */
 export const freeKey = (band: Band): string => `free:${band}`;
 
-/** The saved program of `key` when it still fits the blocks on offer, or null. */
+/** Prefix used for saved generated-round programs. Only the active round is kept. */
+export const ROUND_KEY_PREFIX = 'round:';
+
+/** Keys storing the two event trigger lists for one event puzzle. */
+export const eventKeys = (puzzleId: string): { readonly robot: string; readonly second: string } => ({
+  robot: `event:${puzzleId}:robot`,
+  second: `event:${puzzleId}:second`,
+});
+
+const EVENT_COLORS: readonly PenColor[] = ['red', 'blue', 'green', 'orange'];
+
+function eventToolbox(puzzle: EventPuzzle): ToolboxItem[] {
+  return puzzle.allowColor === true ? [...arrows(), ...colors(...EVENT_COLORS)] : arrows();
+}
+
+/**
+ * The saved program of `key` when every block is still on offer, or null. By default a program
+ * that is over a lowered block limit is kept so the child can still load, run, edit, or shorten
+ * it; pass `enforceLimit: true` for generated rounds so an unrelated oversized save is dropped.
+ */
 export function savedProgram(
   work: RobotWork,
   key: string,
   toolbox: readonly ToolboxItem[],
   blockLimit: number,
+  enforceLimit = false,
 ): Program | null {
   const saved = work.programs[key];
-  return saved !== undefined && checkFit(saved, toolbox, blockLimit).length === 0 ? saved : null;
+  if (saved === undefined) return null;
+  const max = enforceLimit ? blockLimit : Number.POSITIVE_INFINITY;
+  return checkFit(saved, toolbox, max).length === 0 ? saved : null;
+}
+
+/** Stores `entry` under `key`, dropping any other generated-round keys so only the active round remains. */
+export function withOnlyRoundProgram(work: RobotWork, key: string, entry: Program): RobotWork {
+  const nextPrograms: Record<string, Program> = {};
+  for (const [entryKey, entryValue] of Object.entries(work.programs)) {
+    if (entryKey.startsWith(ROUND_KEY_PREFIX) && entryKey !== key) continue;
+    nextPrograms[entryKey] = entryValue;
+  }
+  nextPrograms[key] = entry;
+  return { ...work, programs: nextPrograms };
+}
+
+/** Packs one event trigger's block list into a validated `Program` for storage in `RobotWork`. */
+export function packEventTrigger(blocks: readonly BlockDraft[]): Program {
+  const checked = validateProgram({
+    blocks: blocks.map((block, index) => ({ ...block, id: `e${String(index)}` })),
+    definitions: [],
+  });
+  return checked.ok ? checked.program : { blocks: [], definitions: [] };
+}
+
+/** Loads and validates both trigger lists of an event puzzle, falling back to `puzzle.starting` per trigger. */
+export function savedEventProgram(work: RobotWork, puzzle: EventPuzzle): EventProgramDraft {
+  const keys = eventKeys(puzzle.id);
+  const toolbox = eventToolbox(puzzle);
+  const loadTrigger = (trigger: 'robot' | 'second'): readonly BlockDraft[] => {
+    const saved = savedProgram(work, keys[trigger], toolbox, puzzle.slotLimit, true);
+    if (saved === null || saved.definitions.length > 0) return [...puzzle.starting[trigger]];
+    return toDraft(saved).blocks;
+  };
+  return { robot: loadTrigger('robot'), second: loadTrigger('second') };
 }
 
 export interface Walk {

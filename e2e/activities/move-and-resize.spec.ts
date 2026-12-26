@@ -128,13 +128,18 @@ forEachBand(activity.bands, (band) => {
     for (const size of REVIEW_SIZES) {
       launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: max, size });
       const { page } = launched;
-      const scale = await desktopScale(page);
+      // The desktop measures itself again after the window settles, so wait for the box's true size.
+      await expect
+        .poll(async () => {
+          const box = await page.locator('[data-mark="place"]').boundingBox();
+          return Math.round((box?.width ?? 0) / (await desktopScale(page)));
+        })
+        .toBe(level.place.width);
       const mark = await page.locator('[data-mark="place"]').boundingBox();
       const desktop = await page.locator('.td-desktop').boundingBox();
       if (mark === null || desktop === null) throw new Error('The box is missing');
       expect(mark.x + mark.width).toBeLessThanOrEqual(desktop.x + desktop.width);
       expect(mark.y + mark.height).toBeLessThanOrEqual(desktop.y + desktop.height);
-      expect(Math.round(mark.width / scale)).toBe(level.place.width);
       const handle = await windowOf(page, 'picture-viewer').locator('.td-resize').boundingBox();
       expect(Math.min(handle?.width ?? 0, handle?.height ?? 0)).toBeGreaterThanOrEqual(
         band === 'band-6-8' ? 55.5 : 43.5,

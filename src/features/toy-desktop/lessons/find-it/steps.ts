@@ -22,11 +22,34 @@ export const FIND: readonly SpokenHandle[] = [
   strings.findFoxDen,
 ];
 
+/** The open instruction for each file in `TARGETS`, in the same order. */
+export const OPEN: readonly SpokenHandle[] = [
+  strings.openKitePlan,
+  strings.openOwlFacts,
+  strings.openCakeRecipe,
+  strings.openFrogSong,
+  strings.openMoonDance,
+  strings.openBoatTrip,
+  strings.openRedTractor,
+  strings.openFoxDen,
+];
+
+const OPEN_TOUCH: readonly SpokenHandle[] = [
+  strings.openKitePlanTouch,
+  strings.openOwlFactsTouch,
+  strings.openCakeRecipeTouch,
+  strings.openFrogSongTouch,
+  strings.openMoonDanceTouch,
+  strings.openBoatTripTouch,
+  strings.openRedTractorTouch,
+  strings.openFoxDenTouch,
+];
+
 /** A search this short has been narrowed down: the file and its two look-alikes. */
 const NARROWED = 3;
 
 /** Two steps: search until the file shows among a few, then open it from the results. */
-export function findItSteps({ target, fileId, parts }: FindItLevel): LessonStep[] {
+export function findItSteps({ target, fileId, parts }: FindItLevel, touch = false): LessonStep[] {
   const showsFile = (state: DesktopState, windowId: string) => {
     const app = findWindow(state, windowId)?.app;
     return app !== undefined && 'fileId' in app && app.fileId === fileId;
@@ -60,7 +83,7 @@ export function findItSteps({ target, fileId, parts }: FindItLevel): LessonStep[
       hint: (state) => inExplorer(state, () => ({ kind: 'key', key: 'search' })),
     },
     {
-      instruction: strings.openIt,
+      instruction: (touch ? OPEN_TOUCH : OPEN)[target] ?? strings.instruction,
       // In front already, opened, or brought forward when it was open behind.
       done: (state, events) =>
         (state.focusedWindowId !== null && showsFile(state, state.focusedWindowId)) ||

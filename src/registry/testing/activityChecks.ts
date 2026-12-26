@@ -329,6 +329,8 @@ export function checkNotHollow({ definition, components, readSource, e2eSpec }: 
 
 /** Handlers for double-click and right-click. */
 const TAUGHT_POINTER = [/\bonDoubleClick\b/, /\bonContextMenu\b/, /['"`]dblclick['"`]/, /['"`]contextmenu['"`]/];
+/** Guard files that suppress accidental double-clicks instead of teaching them. */
+const POINTER_GUARD_FILES = ['src/app/theme/extraClicks.ts'];
 
 /**
  * Files outside the allowed activities that handle double-click or right-click. Tests are
@@ -337,6 +339,7 @@ const TAUGHT_POINTER = [/\bonDoubleClick\b/, /\bonContextMenu\b/, /['"`]dblclick
 export function findTaughtPointerHandlers(files: readonly SourceText[]): string[] {
   return files
     .filter((file) => !/\.test\.tsx?$/.test(file.path))
+    .filter((file) => !POINTER_GUARD_FILES.includes(file.path))
     .filter((file) => !POINTER_TEACHING_ACTIVITIES.some((id) => file.path.includes(`/activities/${id}/`)))
     .filter((file) => TAUGHT_POINTER.some((pattern) => pattern.test(file.text)))
     .map((file) => file.path);

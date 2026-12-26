@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import { usePictures } from '../../app/session/sessionHooks.ts';
-import type { BridgeResult, ProfilePictures } from '../../app/session/sessionStore.ts';
+import { usePictures, useWorks } from '../../app/session/sessionHooks.ts';
+import type { BridgeResult, ProfilePictures, ProfileWorks } from '../../app/session/sessionStore.ts';
 import { withDeadline } from '../../core/activityKit/deadline.ts';
 import { systemScheduler, type Scheduler } from '../../core/activityKit/scheduler.ts';
 import { BridgeError } from '../../core/platform/bridge.ts';
@@ -43,4 +43,41 @@ export function boundedPictures(
 export function useBoundedPictures(): ProfilePictures {
   const pictures = usePictures();
   return useMemo(() => boundedPictures(pictures, systemScheduler()), [pictures]);
+}
+
+/** Applies the same real-time deadlines to a profile's saved works. */
+export function boundedWorks(
+  works: ProfileWorks,
+  timers: Pick<Scheduler, 'setTimeout'>,
+  ms: number = PICTURE_CALL_DEADLINE_MS,
+): ProfileWorks {
+  function bound<A extends unknown[], T>(
+    name: string,
+    call: (...args: A) => Promise<BridgeResult<T>>,
+  ): (...args: A) => Promise<BridgeResult<T>> {
+    return (...args) =>
+      withDeadline(call(...args), ms, timers, `The work call ${name}`).catch((error: unknown): BridgeResult<T> => ({
+        ok: false,
+        error: new BridgeError('io', error instanceof Error ? error.message : String(error)),
+      }));
+  }
+  return {
+    profileId: works.profileId,
+    list: bound('list', works.list),
+    readData: bound('readData', works.readData),
+    readThumbnail: bound('readThumbnail', works.readThumbnail),
+    listAssets: bound('listAssets', works.listAssets),
+    readAsset: bound('readAsset', works.readAsset),
+    save: bound('save', works.save),
+    copy: works.copy,
+    trash: works.trash,
+    restore: works.restore,
+    purge: bound('purge', works.purge),
+  };
+}
+
+/** The active profile's saved works with real-time deadlines. */
+export function useBoundedWorks(): ProfileWorks {
+  const works = useWorks();
+  return useMemo(() => boundedWorks(works, systemScheduler()), [works]);
 }

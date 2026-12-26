@@ -1,11 +1,13 @@
 import {
   assignIds,
   DEFINITION_NAMES,
+  IF_CONDITIONS,
   MAX_DISTANCE,
   MAX_PROGRAM_BLOCKS,
   MAX_REPEAT,
   MOVE_DIRECTIONS,
   PEN_COLORS,
+  SIZE_DELTAS,
   TURN_ANGLES,
   TURN_DIRECTIONS,
   type Block,
@@ -167,6 +169,20 @@ function readProgram(input: unknown, maxBlocks: number): ReadProgram {
         block = { kind, distance };
         break;
       }
+      case 'forward-size':
+        block = { kind };
+        break;
+      case 'set-size': {
+        const sizeValue = value.value;
+        if (!isWholeIn(sizeValue, 1, MAX_DISTANCE)) return bad('value');
+        block = { kind, value: sizeValue };
+        break;
+      }
+      case 'change-size': {
+        if (!isOneOf(SIZE_DELTAS, value.delta)) return bad('delta');
+        block = { kind, delta: value.delta };
+        break;
+      }
       case 'turn':
         if (!isOneOf(TURN_DIRECTIONS, value.direction)) return bad('direction');
         if (!isOneOf(TURN_ANGLES, value.angle)) return bad('angle');
@@ -192,6 +208,11 @@ function readProgram(input: unknown, maxBlocks: number): ReadProgram {
           return undefined;
         }
         return Object.freeze({ id, kind, count: repeatCount, body: Object.freeze(body) });
+      }
+      case 'if': {
+        if (!isOneOf(IF_CONDITIONS, value.condition)) return bad('condition');
+        const body = readList(value.body, `${path}.body`);
+        return Object.freeze({ id, kind, condition: value.condition, body: Object.freeze(body) });
       }
       default:
         issue({ reason: 'unknown-block', path, kind });
@@ -258,7 +279,7 @@ function checkCalls(
   const callsIn = (list: readonly Block[], path: string): CallNode[] =>
     list.flatMap((block, index): CallNode[] => {
       const here = `${path}[${index}]`;
-      if (block.kind === 'repeat') return callsIn(block.body, `${here}.body`);
+      if (block.kind === 'repeat' || block.kind === 'if') return callsIn(block.body, `${here}.body`);
       if (block.kind !== 'call') return [];
       const callee = nodes.find((node) => node.name === block.name);
       if (callee !== undefined) return [callee];

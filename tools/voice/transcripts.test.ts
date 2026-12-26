@@ -31,9 +31,13 @@ describe('wordsMatch', () => {
     ['Circus tent', 'circustent'],
     ['b', 'Bee.'],
     ['apple', 'apple, apple, apple'],
+    ["The constructor's hat", "The constructor's hat."],
+    ['constructor', 'Constructor.'],
     ['b', 'Bee, bee, bee.'],
     ['Knock knock', 'Knock, knock!'],
     ['nine one one', '9-1-1'],
+    ['one thousand game coins', '1,000 game coins'],
+    ['Click the link to whales', 'Click the link to Wales.'],
   ])('treats %j and %j as the same words', (expected, heard) => {
     expect(wordsMatch(expected, heard)).toBe(true);
   });
@@ -52,6 +56,8 @@ describe('wordsMatch', () => {
     ['or one one two', 'or one two'],
     ['Tap, tap, tap.', 'Tap, tap.'],
     ['Knock knock', 'Knock knock knock.'],
+    ['one thousand coins', '1 coins'],
+    ['one thousand coins', '1,001 coins'],
   ])('finds the lost or wrong word between %j and %j', (expected, heard) => {
     expect(wordsMatch(expected, heard)).toBe(false);
   });
@@ -144,6 +150,18 @@ describe('soundMatches', () => {
     ['q', 'k a', false],
     ['q', 'w a', false],
     ['c', 'k a', true],
+    ['sh', 'ʃ a', true],
+    ['sh', 's a', false],
+    ['sh', 's. a5', true],
+    ['ch', 'tʃ ə', true],
+    ['ch', 'ʃ ə', false],
+    ['th', 'θ a', true],
+    ['th', 's a', false],
+    ['ee', 'iː', true],
+    ['ai', 'eɪ', true],
+    ['oa', 'oʊ', true],
+    ['oo', 'uː', true],
+    ['longI', 'aɪ', true],
   ])('judges letter %s heard as %j', (letter, heard, expected) => {
     expect(soundMatches(letter, heard)).toBe(expected);
   });

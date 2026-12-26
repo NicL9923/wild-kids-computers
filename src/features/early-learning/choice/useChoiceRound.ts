@@ -42,6 +42,8 @@ interface ChoiceButtonProps {
 
 export interface ChoiceRound<K> {
   readonly answered: boolean;
+  /** True during the pause between answering right and moving to the next round. */
+  readonly resting: boolean;
   /** True once the right answer stands out. */
   readonly hinted: boolean;
   /** The index of the step being explained, or null when none is. */
@@ -103,5 +105,5 @@ export function useChoiceRound<K>(kit: RoundKit, options: ChoiceRoundOptions<K>)
     };
   }
 
-  return { answered, hinted, explaining, choose, button };
+  return { answered, resting: answered && options.childMovesOn !== true, hinted, explaining, choose, button };
 }

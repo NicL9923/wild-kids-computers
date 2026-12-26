@@ -14,6 +14,6 @@ export default definePuzzle({
   canvas: { width: 24, height: 15 },
   start: { x: 10, y: 12, heading: 90 },
   toolbox: [FORWARD, ...turns([45, 60, 72, 90, 120]), { kind: 'repeat' }],
-  blockLimit: 40,
+  blockLimit: 8,
   solution: buildProgram([d.repeat(6, [d.forward(3), d.turnLeft(60)])]),
 });

@@ -2,24 +2,34 @@ import { describeDevice, type DeviceTraits } from '../../../core/platform/device
 import {
   BridgeError,
   comparePictureSummaries,
+  compareWorkSummaries,
   type PictureFile,
   type PictureSummary,
   type PlatformBridge,
   type SavePictureInput,
+  type SaveWorkInput,
+  type WorkSummary,
 } from '../../../core/platform/bridge.ts';
 import {
   documentIds,
   lastGoodFileName,
   isDocumentName,
+  isWorkKind,
   PICTURE_PLACES,
   profileDocumentPrefix,
+  WORK_KINDS,
+  WORK_PLACES,
   type DocumentName,
   type PicturePlace,
+  type WorkKind,
+  type WorkPlace,
 } from '../../../core/platform/names.ts';
 import { expiredDeletions, keepsReplacedVersion } from '../../../core/platform/retention.ts';
 import {
   assertStoredDocumentText,
   assertStoredPng,
+  assertStoredWorkAsset,
+  assertStoredWorkData,
   requireCopyId,
   requireDocumentName,
   requireDocumentText,
@@ -28,7 +38,11 @@ import {
   requirePicturePlace,
   requireSafeId,
   requireSavePictureInput,
+  requireSaveWorkInput,
+  requireWorkKind,
+  requireWorkPlace,
 } from '../../../core/platform/validation.ts';
+import { resolveWorkAssets } from '../../../core/storage/works.ts';
 import type { TestInfo } from '../../../core/platform/testInfo.ts';
 
 /**
@@ -100,6 +114,7 @@ interface StoredPicture {
   updatedAt: number;
   /** Set while recently deleted. */
   deletedAt?: number;
+  deletedSeq?: number;
 }
 
 /** The device a fake bridge says it is on: a desktop, in the app or in a browser. */
@@ -135,6 +150,19 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
   const heldWrites: HeldWrite[] = [];
   const failures = new Map<string, Error[]>();
   const pictures = new Map<string, Map<string, StoredPicture>>();
+  interface StoredWork {
+    kind: WorkKind;
+    data: string;
+    thumbnail: Uint8Array;
+    assets: Map<string, Uint8Array>;
+    updatedAt: number;
+    deletedAt?: number;
+    deletedSeq?: number;
+    deletionId?: string;
+  }
+  const works = new Map<string, Map<string, StoredWork>>();
+  let nextWorkId = 1;
+  let nextDeletedSeq = 1;
   const now = options.now ?? (() => 1_000);
   let holding = false;
   const heldWaiters: Array<{ count: number; resolve: () => void }> = [];
@@ -169,14 +197,62 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
     return place(profileId, 'trash').has(id) || place(profileId, 'deleted').has(id);
   }
 
-  function pruneDeleted(profileId: string): void {
-    const deleted = place(profileId, 'deleted');
-    const sized = [...deleted].map(([id, picture]) => ({
+  function workPlace(profileId: string, kind: WorkKind, where: WorkPlace): Map<string, StoredWork> {
+    const key = `${profileId}/${kind}/${where}`;
+    let found = works.get(key);
+    if (found === undefined) {
+      found = new Map();
+      works.set(key, found);
+    }
+    return found;
+  }
+
+  function workSummary(id: string, work: StoredWork): WorkSummary {
+    return {
       id,
-      deletedAt: picture.deletedAt ?? now(),
-      bytes: picture.png.length + picture.thumbnail.length,
-    }));
-    for (const id of expiredDeletions(sized, now(), options.maxDeletedBytes)) deleted.delete(id);
+      kind: work.kind,
+      updatedAt: work.updatedAt,
+      ...(work.deletedAt === undefined ? {} : { deletedAt: work.deletedAt }),
+      ...(work.deletionId === undefined ? {} : { deletionId: work.deletionId }),
+    };
+  }
+
+  function isDeletedWork(profileId: string, kind: WorkKind, id: string): boolean {
+    return workPlace(profileId, kind, 'trash').has(id) || workPlace(profileId, kind, 'deleted').has(id);
+  }
+
+  function workBytes(work: StoredWork): number {
+    let total = new TextEncoder().encode(work.data).length + work.thumbnail.length;
+    for (const bytes of work.assets.values()) total += bytes.length;
+    return total;
+  }
+
+  function pruneDeleted(profileId: string): void {
+    const deletedPics = place(profileId, 'deleted');
+    const sized = [
+      ...[...deletedPics].map(([id, picture]) => ({
+        id: `p:${id}`,
+        deletedAt: picture.deletedAt ?? now(),
+        deletedSeq: picture.deletedSeq ?? 0,
+        bytes: picture.png.length + picture.thumbnail.length,
+      })),
+      ...WORK_KINDS.flatMap((kind) =>
+        [...workPlace(profileId, kind, 'deleted')].map(([id, work]) => ({
+          id: `w:${kind}:${id}`,
+          deletedAt: work.deletedAt ?? now(),
+          deletedSeq: work.deletedSeq ?? 0,
+          bytes: workBytes(work),
+        })),
+      ),
+    ];
+    for (const key of expiredDeletions(sized, now(), options.maxDeletedBytes)) {
+      if (key.startsWith('p:')) {
+        deletedPics.delete(key.slice(2));
+      } else {
+        const [, kind = '', id = ''] = key.split(':');
+        if (isWorkKind(kind)) workPlace(profileId, kind, 'deleted').delete(id);
+      }
+    }
   }
 
   function take(profileId: string, where: PicturePlace, id: string): StoredPicture {
@@ -301,6 +377,9 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
           }
         }
         for (const where of PICTURE_PLACES) pictures.delete(`${pid}/${where}`);
+        for (const kind of WORK_KINDS) {
+          for (const where of WORK_PLACES) works.delete(`${pid}/${kind}/${where}`);
+        }
       },
     },
     pictures: {
@@ -318,7 +397,11 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
           replaced !== undefined &&
           keepsReplacedVersion({ opened: wasOpened, before: replaced.png, after: checked.png })
         ) {
-          place(pid, 'deleted').set(`kept-${nextKeptId++}`, { ...replaced, deletedAt: now() });
+          place(pid, 'deleted').set(`kept-${nextKeptId++}`, {
+            ...replaced,
+            deletedAt: now(),
+            deletedSeq: nextDeletedSeq++,
+          });
           pruneDeleted(pid);
         }
         const updatedAt = checked.updatedAt ?? now();
@@ -382,7 +465,7 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
         const pid = requireSafeId(profileId, 'profileId');
         const picId = requireSafeId(id, 'id');
         const from = place(pid, 'trash').has(picId) ? 'trash' : 'deleted';
-        const { deletedAt: _, ...picture } = take(pid, from, picId);
+        const { deletedAt: _, deletedSeq: __, ...picture } = take(pid, from, picId);
         place(pid, from).delete(picId);
         place(pid, 'gallery').set(picId, picture);
         return summary(picId, picture);
@@ -394,7 +477,176 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
         if (deletionId !== undefined) requireSafeId(deletionId, 'deletionId');
         const picture = take(pid, 'trash', picId);
         place(pid, 'trash').delete(picId);
-        place(pid, 'deleted').set(picId, { ...picture, deletedAt: now() });
+        place(pid, 'deleted').set(picId, { ...picture, deletedAt: now(), deletedSeq: nextDeletedSeq++ });
+        pruneDeleted(pid);
+      },
+    },
+    works: {
+      save: async (profileId, kind, input: SaveWorkInput) => {
+        calls.push(`works.save ${profileId}`);
+        const pid = requireSafeId(profileId, 'profileId');
+        const checkedKind = requireWorkKind(kind);
+        const checked = requireSaveWorkInput(checkedKind, input);
+        const id = checked.id === undefined ? `work-${nextWorkId++}` : requireSafeId(checked.id, 'id');
+        if (checked.id !== undefined && isDeletedWork(pid, checkedKind, id)) {
+          throw new BridgeError('not-found', `Work ${id} was deleted.`);
+        }
+        const existing = workPlace(pid, checkedKind, 'saved').get(id);
+        const putAssets = checked.putAssets ?? {};
+        const plan = resolveWorkAssets(
+          checkedKind,
+          checked.data,
+          existing?.assets.keys() ?? [],
+          Object.keys(putAssets),
+        );
+        if (!plan.ok) {
+          throw new BridgeError(plan.reason === 'too-large' ? 'too-large' : 'invalid-argument', plan.detail);
+        }
+        const assets = new Map<string, Uint8Array>();
+        for (const assetId of plan.assets) {
+          const put = putAssets[assetId];
+          if (put !== undefined) {
+            assets.set(assetId, put.slice());
+          } else {
+            const kept = existing?.assets.get(assetId);
+            if (kept !== undefined) assets.set(assetId, kept.slice());
+          }
+        }
+        const work: StoredWork = {
+          kind: checkedKind,
+          data: checked.data,
+          thumbnail: checked.thumbnail.slice(),
+          assets,
+          updatedAt: checked.updatedAt ?? now(),
+        };
+        workPlace(pid, checkedKind, 'saved').set(id, work);
+        return workSummary(id, work);
+      },
+      list: async (profileId, kind, where) => {
+        calls.push(`works.list ${profileId}`);
+        const pid = requireSafeId(profileId, 'profileId');
+        const checkedKind = requireWorkKind(kind);
+        const validPlace = requireWorkPlace(where);
+        if (validPlace === 'deleted') pruneDeleted(pid);
+        return {
+          items: [...workPlace(pid, checkedKind, validPlace)]
+            .map(([id, work]) => workSummary(id, work))
+            .toSorted(compareWorkSummaries),
+          unreadable: 0,
+        };
+      },
+      profiles: async () => {
+        calls.push('works.profiles');
+        const ids = [...works].filter(([, held]) => held.size > 0).map(([key]) => key.split('/')[0] ?? '');
+        return [...new Set(ids)].toSorted();
+      },
+      readData: async (profileId, kind, id) => {
+        const pid = requireSafeId(profileId, 'profileId');
+        const checkedKind = requireWorkKind(kind);
+        const workId = requireSafeId(id, 'id');
+        for (const where of WORK_PLACES) {
+          const found = workPlace(pid, checkedKind, where).get(workId);
+          if (found !== undefined) return assertStoredWorkData(checkedKind, found.data);
+        }
+        throw new BridgeError('not-found', `No ${checkedKind} ${workId}.`);
+      },
+      readThumbnail: async (profileId, kind, id) => {
+        const pid = requireSafeId(profileId, 'profileId');
+        const checkedKind = requireWorkKind(kind);
+        const workId = requireSafeId(id, 'id');
+        for (const where of WORK_PLACES) {
+          const found = workPlace(pid, checkedKind, where).get(workId);
+          if (found !== undefined) {
+            return (
+              options.strictPng === true ? assertStoredPng(found.thumbnail, 'thumbnail', workId) : found.thumbnail
+            ).slice();
+          }
+        }
+        throw new BridgeError('not-found', `No thumbnail for ${checkedKind} ${workId}.`);
+      },
+      listAssets: async (profileId, kind, id) => {
+        const pid = requireSafeId(profileId, 'profileId');
+        const checkedKind = requireWorkKind(kind);
+        const workId = requireSafeId(id, 'id');
+        for (const where of WORK_PLACES) {
+          const found = workPlace(pid, checkedKind, where).get(workId);
+          if (found !== undefined) return [...found.assets.keys()].toSorted();
+        }
+        throw new BridgeError('not-found', `No ${checkedKind} ${workId}.`);
+      },
+      readAsset: async (profileId, kind, id, assetId) => {
+        const pid = requireSafeId(profileId, 'profileId');
+        const checkedKind = requireWorkKind(kind);
+        const workId = requireSafeId(id, 'id');
+        const checkedAsset = requireSafeId(assetId, 'assetId');
+        for (const where of WORK_PLACES) {
+          const found = workPlace(pid, checkedKind, where).get(workId)?.assets.get(checkedAsset);
+          if (found !== undefined) {
+            return (options.strictPng === true ? assertStoredWorkAsset(found, checkedAsset) : found).slice();
+          }
+        }
+        throw new BridgeError('not-found', `No asset ${checkedAsset} for ${checkedKind} ${workId}.`);
+      },
+      copy: async (profileId, kind, id, destinationId = `work-${nextWorkId++}`) => {
+        const pid = requireSafeId(profileId, 'profileId');
+        const checkedKind = requireWorkKind(kind);
+        const workId = requireSafeId(id, 'id');
+        const copyId = requireCopyId(workId, destinationId);
+        const existing = workPlace(pid, checkedKind, 'saved').get(copyId);
+        if (existing !== undefined) return workSummary(copyId, existing);
+        if (isDeletedWork(pid, checkedKind, copyId)) {
+          throw new BridgeError('not-found', `Work ${copyId} was deleted.`);
+        }
+        const source = workPlace(pid, checkedKind, 'saved').get(workId);
+        if (source === undefined) throw new BridgeError('not-found', `No ${checkedKind} ${workId} saved.`);
+        const copiedAssets = new Map<string, Uint8Array>();
+        for (const [assetId, bytes] of source.assets) copiedAssets.set(assetId, bytes.slice());
+        const copy: StoredWork = {
+          kind: checkedKind,
+          data: source.data,
+          thumbnail: source.thumbnail.slice(),
+          assets: copiedAssets,
+          updatedAt: now(),
+        };
+        workPlace(pid, checkedKind, 'saved').set(copyId, copy);
+        return workSummary(copyId, copy);
+      },
+      trash: async (profileId, kind, id, deletionId) => {
+        const pid = requireSafeId(profileId, 'profileId');
+        const checkedKind = requireWorkKind(kind);
+        const workId = requireSafeId(id, 'id');
+        if (deletionId !== undefined) requireSafeId(deletionId, 'deletionId');
+        const source = workPlace(pid, checkedKind, 'saved').get(workId);
+        if (source === undefined) throw new BridgeError('not-found', `No ${checkedKind} ${workId} saved.`);
+        workPlace(pid, checkedKind, 'saved').delete(workId);
+        workPlace(pid, checkedKind, 'trash').set(workId, { ...source, deletionId });
+      },
+      restore: async (profileId, kind, id) => {
+        const pid = requireSafeId(profileId, 'profileId');
+        const checkedKind = requireWorkKind(kind);
+        const workId = requireSafeId(id, 'id');
+        const from: WorkPlace = workPlace(pid, checkedKind, 'trash').has(workId) ? 'trash' : 'deleted';
+        const source = workPlace(pid, checkedKind, from).get(workId);
+        if (source === undefined) throw new BridgeError('not-found', `No deleted ${checkedKind} ${workId}.`);
+        const { deletedAt: _, deletedSeq: __, deletionId: ___, ...restored } = source;
+        workPlace(pid, checkedKind, from).delete(workId);
+        workPlace(pid, checkedKind, 'saved').set(workId, restored);
+        return workSummary(workId, restored);
+      },
+      purge: async (profileId, kind, id, deletionId) => {
+        const pid = requireSafeId(profileId, 'profileId');
+        const checkedKind = requireWorkKind(kind);
+        const workId = requireSafeId(id, 'id');
+        if (deletionId !== undefined) requireSafeId(deletionId, 'deletionId');
+        const source = workPlace(pid, checkedKind, 'trash').get(workId);
+        if (source === undefined) throw new BridgeError('not-found', `No ${checkedKind} ${workId} in trash.`);
+        if (source.deletionId !== deletionId) return;
+        workPlace(pid, checkedKind, 'trash').delete(workId);
+        workPlace(pid, checkedKind, 'deleted').set(workId, {
+          ...source,
+          deletedAt: now(),
+          deletedSeq: nextDeletedSeq++,
+        });
         pruneDeleted(pid);
       },
     },

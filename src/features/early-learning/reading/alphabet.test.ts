@@ -80,7 +80,7 @@ describe('what young readers mix up', () => {
   });
 
   // The groups are the design: each one is a set of sounds a young ear mixes up.
-  it.each(['bp', 'dt', 'fv', 'mn', 'sz', 'gkc', 'ei', 'ou'])(
+  it.each(['bp', 'dt', 'fv', 'mn', 'sz', 'lr', 'gkc', 'ei', 'ou'])(
     'counts every two letters in %s as close sounds',
     (group) => {
       for (const a of lettersOf(group)) {

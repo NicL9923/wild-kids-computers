@@ -12,6 +12,8 @@ export default defineActivity<CopyPasteLevel>({
   icon: { emoji: 'clipboard' },
   kind: 'rounds',
   inputs: ['click', 'keyboard'],
+  // Higher levels remove the menu bar and require shortcut keys.
+  oneButtonPlay: false,
   difficulty: {
     'band-6-8': { min: 1, max: 3 },
     'band-9-12': { min: 2, max: 4 },

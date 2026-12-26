@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <!-- a green turtle with big feathered bird wings flying among clouds over a little town -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#89c9f0"/>
+      <stop offset="1" stop-color="#d8f0fc"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="200" fill="url(#sky)"/>
+  <path d="M26 70c8-14 34-14 42 0 12 0 20 8 20 18H4c0-10 10-18 22-18z" fill="#fff"/>
+  <path d="M240 50c8-12 30-12 38 0 10 0 18 7 18 16h-74c0-9 8-16 18-16z" fill="#fff"/>
+  <!-- tiny town far below -->
+  <path d="M0 172c90-12 230-12 320 0v28H0z" fill="#7cb866"/>
+  <rect x="44" y="158" width="26" height="20" rx="2" fill="#f7e3c3" stroke="#2b2740" stroke-width="2.5"/>
+  <path d="M40 160l17-12 17 12z" fill="#c95b48" stroke="#2b2740" stroke-width="2.5" stroke-linejoin="round"/>
+  <rect x="96" y="152" width="22" height="26" rx="2" fill="#e8d6f5" stroke="#2b2740" stroke-width="2.5"/>
+  <rect x="196" y="158" width="28" height="20" rx="2" fill="#f7e3c3" stroke="#2b2740" stroke-width="2.5"/>
+  <path d="M192 160l18-13 18 13z" fill="#4f7fc4" stroke="#2b2740" stroke-width="2.5" stroke-linejoin="round"/>
+  <rect x="248" y="156" width="24" height="22" rx="2" fill="#fde2b8" stroke="#2b2740" stroke-width="2.5"/>
+  <!-- wings -->
+  <path d="M150 76C124 22 66 18 32 34c20 12 32 22 44 40 24-4 48 6 74 16z" fill="#fff" stroke="#2b2740" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M174 78C204 22 256 18 292 34c-20 12-32 22-44 40-24-4-48 6-74 16z" fill="#fff" stroke="#2b2740" stroke-width="4" stroke-linejoin="round"/>
+  <!-- turtle body -->
+  <ellipse cx="132" cy="116" rx="14" ry="8" transform="rotate(20 132 116)" fill="#66a65a" stroke="#2b2740" stroke-width="3.5"/>
+  <ellipse cx="186" cy="116" rx="14" ry="8" transform="rotate(-20 186 116)" fill="#66a65a" stroke="#2b2740" stroke-width="3.5"/>
+  <circle cx="212" cy="92" r="14" fill="#66a65a" stroke="#2b2740" stroke-width="3.5"/>
+  <circle cx="216" cy="88" r="3" fill="#2b2740"/>
+  <path d="M214 97c4 2 8 1 10-1" fill="none" stroke="#2b2740" stroke-width="2.5" stroke-linecap="round"/>
+  <ellipse cx="160" cy="94" rx="44" ry="26" fill="#4e7d47" stroke="#2b2740" stroke-width="4"/>
+  <ellipse cx="160" cy="98" rx="34" ry="12" fill="#d9c67c" stroke="#2b2740" stroke-width="3"/>
+  <path d="M142 74l18-6 18 6-8 14h-20z" fill="#6c9e5e" stroke="#2b2740" stroke-width="2.5" stroke-linejoin="round"/>
+</svg>

@@ -117,7 +117,14 @@ describe('files and folders difficulty', () => {
       expect(home.filter((node) => node.kind === 'folder')).toHaveLength(folders);
       expect(home.filter((node) => node.kind !== 'folder')).toHaveLength(others + 1);
       expect(level.startFolderId !== null).toBe(away);
-      expect(filesFoldersSteps(level)[0]?.instruction === strings.goHome).toBe(away);
+      const first = filesFoldersSteps(level)[0];
+      expect((level.goalOnly ? first?.hintInstruction : first?.instruction) === strings.goHome).toBe(away);
+    }
+  });
+
+  it('names opening the folder in goal-only instructions so there is one clear order', () => {
+    for (const handle of [strings.goalPicture, strings.goalTune, strings.goalNote]) {
+      expect(handle.text).toContain('open that folder');
     }
   });
 
@@ -161,7 +168,7 @@ describe('files and folders steps', () => {
 
   it('says each step: move, open, make, name', () => {
     expect(steps.map((step) => step.instruction)).toEqual([
-      expect.objectContaining({ id: expect.stringMatching(/files-and-folders\.move/) }),
+      expect.objectContaining({ id: expect.stringMatching(/files-and-folders\.drag/) }),
       expect.objectContaining({ id: expect.stringMatching(/files-and-folders\.open/) }),
       strings.newFolder,
       strings.nameFolder,
@@ -223,6 +230,9 @@ describe('files and folders steps', () => {
   });
 });
 
+const instructionText = (instruction: ReturnType<typeof filesFoldersSteps>[number]['instruction']) =>
+  instruction !== undefined && !Array.isArray(instruction) && 'text' in instruction ? instruction.text : '';
+
 // The layout is the design reviewed in the screenshots: one explorer, as big as the lesson
 // desktop allows beside the icon, and only the parts sorting files needs.
 describe('files and folders layout', () => {
@@ -240,8 +250,29 @@ describe('files and folders layout', () => {
       resize: false,
       openMaximized: false,
       systemSound: false,
+      power: false,
       toyKeys: false,
+      viewerAllPictures: false,
+      openDefaultPicture: false,
+      doubleClickToOpen: false,
       hiddenCommands: ['empty-trash'],
     });
+  });
+
+  it('teaches dots before difficulty 4 and dragging from difficulty 4', () => {
+    for (const difficulty of [1, 2, 3]) {
+      const level = generateLevel(11, difficulty, 'band-6-8');
+      expect(level.dragPrompt).toBe(false);
+      expect(instructionText(filesFoldersSteps(level)[0]?.instruction)).toContain('dots');
+      expect(instructionText(filesFoldersSteps(level, true)[0]?.instruction)).toContain('Tap');
+    }
+    for (const difficulty of [4, 5, 6, 7, 8]) {
+      const level = generateLevel(11, difficulty, 'band-9-12');
+      expect(level.dragPrompt).toBe(true);
+      const moveStep = filesFoldersSteps(level).find((step) =>
+        instructionText(level.goalOnly ? step.hintInstruction : step.instruction).startsWith('Drag'),
+      );
+      expect(moveStep).toBeDefined();
+    }
   });
 });

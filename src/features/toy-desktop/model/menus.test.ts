@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { createToyClipboard } from '../../../app/inputGuards.ts';
 import { buildDesktop, note, pathId, picture, tune } from './build.ts';
-import { commandsForKey, matchesShortcut, shortcutKeys, SHORTCUTS, type CommandId, type KeyPress } from './commands.ts';
+import {
+  commandsForKey,
+  matchesShortcut,
+  shortcutFor,
+  shortcutKeys,
+  SHORTCUTS,
+  type CommandId,
+  type KeyPress,
+} from './commands.ts';
 import { reduce, reduceAll, type DesktopAction } from './desktop.ts';
 import { TRASH_ID } from './fileSystem.ts';
 import { commandForKey, isCommandEnabled, menuBar } from './menus.ts';
@@ -38,6 +46,14 @@ describe('shortcuts', () => {
       modifiers: [],
       key: 'Delete',
     });
+  });
+
+  it('shows Ctrl+Y for Redo on Windows, Ctrl+Shift+Z on Linux, and Command+Shift+Z on Mac', () => {
+    expect(shortcutFor('redo', 'windows')).toEqual({ primary: true, shift: false, key: 'Y' });
+    expect(shortcutFor('redo', 'linux')).toEqual({ primary: true, shift: true, key: 'Z' });
+    expect(shortcutFor('redo', 'mac')).toEqual({ primary: true, shift: true, key: 'Z' });
+    expect(commandsForKey(key('y', { ctrlKey: true }), 'windows')).toEqual(['redo']);
+    expect(commandsForKey(key('Z', { ctrlKey: true, shiftKey: true }), 'windows')).toEqual(['redo']);
   });
 
   it.each([

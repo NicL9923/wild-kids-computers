@@ -3,7 +3,8 @@ import type { AudioEngine } from '../../../audio/audioEngine.ts';
 import { withDeadline } from '../../../core/activityKit/deadline.ts';
 import { systemScheduler } from '../../../core/activityKit/scheduler.ts';
 import type { Color } from '../../../core/paint/color.ts';
-import type { GlyphTable } from '../../../core/paint/glyphs.ts';
+import { DOCUMENT_HEIGHT, DOCUMENT_WIDTH } from '../../../core/paint/document.ts';
+import { caretPosition, type CaretPosition, type GlyphTable } from '../../../core/paint/glyphs.ts';
 import type { ToolPoint } from '../../../core/paint/types.ts';
 import { paintFonts } from '../../../registry/paint.ts';
 import { defaultTip, toolById } from './paintPieces.ts';
@@ -16,6 +17,7 @@ const FONT_DEADLINE_MS = 10_000;
 export interface TextEntry {
   readonly at: ToolPoint;
   readonly content: string;
+  readonly caret: number;
 }
 
 interface TextToolOptions {
@@ -79,14 +81,35 @@ export function useTextTool({ enabled, color, size, studioRef, canvasRef, audio 
       setText((current) => {
         if (current !== null) return { ...current, at };
         studioRef.current.end();
-        return { at, content: '' };
+        return { at, content: '', caret: 0 };
       });
     },
     [font, studioRef],
   );
-  const type = useCallback((content: string): void => {
-    setText((current) => (current === null ? null : { ...current, content }));
+  const type = useCallback((content: string, caret: number | null = content.length): void => {
+    setText((current) => (current === null ? null : { ...current, content, caret: caret ?? content.length }));
   }, []);
+  const moveCaret = useCallback((caret: number | null): void => {
+    if (caret === null) return;
+    setText((current) => (current === null || current.caret === caret ? current : { ...current, caret }));
+  }, []);
+  const getCaretPosition = useCallback(
+    (letterSize: number): CaretPosition | null => {
+      if (text === null) return null;
+      if (font === null) return { x: text.at.x, y: text.at.y, height: letterSize };
+      return caretPosition(
+        font,
+        text.content,
+        letterSize,
+        text.at.x,
+        text.at.y,
+        DOCUMENT_WIDTH,
+        DOCUMENT_HEIGHT,
+        text.caret,
+      );
+    },
+    [font, text],
+  );
   /** Forgets the entry. Whatever preview is on the picture is the caller's to end. */
   const close = useCallback(() => setText(null), []);
 
@@ -103,7 +126,7 @@ export function useTextTool({ enabled, color, size, studioRef, canvasRef, audio 
     canvasRef.current?.focus();
   };
 
-  return { text, inputRef, startAt, type, close, place, cancel };
+  return { text, inputRef, startAt, type, moveCaret, getCaretPosition, close, place, cancel };
 }
 
 export type TextTool = ReturnType<typeof useTextTool>;

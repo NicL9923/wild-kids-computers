@@ -13,12 +13,40 @@ function keyToString(key: unknown): string {
 
 interface FakeKeyRange {
   readonly __fakeBound: true;
-  readonly lower: string;
-  readonly upper: string;
+  readonly lower: IDBValidKey;
+  readonly upper: IDBValidKey;
 }
 
 function isFakeKeyRange(value: unknown): value is FakeKeyRange {
   return typeof value === 'object' && value !== null && Reflect.get(value, '__fakeBound') === true;
+}
+
+function keyTypeRank(key: IDBValidKey): number {
+  if (typeof key === 'number') return 0;
+  if (typeof key === 'string') return 1;
+  return 2;
+}
+
+/** Matches IndexedDB key ordering for strings and compound arrays of strings/numbers. */
+function compareIdbKey(a: IDBValidKey, b: IDBValidKey): number {
+  if (typeof a === 'number' && typeof b === 'number') return a - b;
+  if (typeof a === 'string' && typeof b === 'string') return a < b ? -1 : a > b ? 1 : 0;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    const len = Math.min(a.length, b.length);
+    for (let i = 0; i < len; i += 1) {
+      const left = a[i];
+      const right = b[i];
+      if (left === undefined || right === undefined) break;
+      const cmp = compareIdbKey(left, right);
+      if (cmp !== 0) return cmp;
+    }
+    return a.length - b.length;
+  }
+  return keyTypeRank(a) - keyTypeRank(b);
+}
+
+function inFakeKeyRange(key: IDBValidKey, range: FakeKeyRange): boolean {
+  return compareIdbKey(key, range.lower) >= 0 && compareIdbKey(key, range.upper) <= 0;
 }
 
 interface StoreData {
@@ -157,12 +185,23 @@ class FakeObjectStore {
     });
   }
 
-  /** Every key, or those of a bound range of string keys, in key order. */
+  /** Every record, or those matching a bound range, in key order. */
+  getAll(range?: FakeKeyRange): FakeRequest<unknown[]> {
+    return this.tx.schedule(() =>
+      [...this.data.entries.values()]
+        .filter((entry) => range === undefined || inFakeKeyRange(entry.key, range))
+        .toSorted((a, b) => compareIdbKey(a.key, b.key))
+        .map((entry) => cloneValue(entry.value)),
+    );
+  }
+
+  /** Every key, or those matching a bound range, in key order. */
   getAllKeys(range?: FakeKeyRange): FakeRequest<IDBValidKey[]> {
     return this.tx.schedule(() =>
       [...this.data.entries.values()]
         .map((entry) => entry.key)
-        .filter((key) => range === undefined || (typeof key === 'string' && key >= range.lower && key <= range.upper)),
+        .filter((key) => range === undefined || inFakeKeyRange(key, range))
+        .toSorted((a, b) => compareIdbKey(a, b)),
     );
   }
 
@@ -182,7 +221,7 @@ class FakeObjectStore {
     return this.tx.schedule(() => {
       if (isFakeKeyRange(target)) {
         for (const [k, entry] of this.data.entries.entries()) {
-          if (typeof entry.key === 'string' && entry.key >= target.lower && entry.key <= target.upper) {
+          if (inFakeKeyRange(entry.key, target)) {
             this.data.entries.delete(k);
           }
         }
@@ -409,7 +448,7 @@ export function createFakeIdb(): FakeIdbHarness {
 
 export function stubFakeKeyRange(): void {
   vi.stubGlobal('IDBKeyRange', {
-    bound: (lower: string, upper: string): FakeKeyRange => ({
+    bound: (lower: IDBValidKey, upper: IDBValidKey): FakeKeyRange => ({
       __fakeBound: true,
       lower,
       upper,

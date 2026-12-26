@@ -8,12 +8,14 @@ import { useEffect, useRef, type FocusEvent, type PointerEvent } from 'react';
 import { useAudio, useMute } from '../../audio/AudioProvider.tsx';
 import { Avatar } from '../../components/ui/Avatar.tsx';
 import { HomeMap, type HomeMapPlace } from '../../components/ui/HomeMap.tsx';
-import { HOME_PLACE_IDS, type HomePlaceId } from '../../components/ui/homePlaces.ts';
+import { areaPicture, HOME_PLACE_IDS, type HomePlaceId } from '../../components/ui/homePlaces.ts';
 import { systemScheduler } from '../../core/activityKit/scheduler.ts';
 import { IconButton } from '../../components/ui/IconButton.tsx';
 import { InterfaceIcon } from '../../components/ui/InterfaceIcon.tsx';
-import { t } from '../../core/strings/defineStrings.ts';
 import { useSessionLimit } from '../closing/useSessionLimit.ts';
+import { resolvePlaceLocale, useLocale, useT } from '../i18n/LocaleProvider.tsx';
+import { FIELD_GUIDE_SPOKEN_ES, IN_ENGLISH_SPOKEN_ES } from '../i18n/spanishMarks.ts';
+import { strings as i18nStrings } from '../i18n/strings.ts';
 import { PARENT_CORNER_PATH, placePath, START_PATH } from '../paths.ts';
 import { useActiveProfile, useBand, useProfiles, useSessionStatus } from '../session/sessionHooks.ts';
 import { ReplayButton, useSpeakOnShow } from '../shell/Instruction.tsx';
@@ -60,7 +62,10 @@ function Meadow() {
   const [muted, toggleMute] = useMute();
   const { profiles } = useProfiles();
   const profile = useActiveProfile();
-  const instruction = useBand() === 'band-9-12' ? OLDER_INSTRUCTION : INSTRUCTION;
+  const band = useBand();
+  const { appLocale, translatedNamespaces } = useLocale();
+  const tr = useT();
+  const instruction = band === 'band-9-12' ? OLDER_INSTRUCTION : INSTRUCTION;
   const { closeIfLimitReached } = useSessionLimit();
   const spokenPlace = useRef<HomePlaceId | null>(null);
   const spokenGuide = useRef(false);
@@ -72,8 +77,14 @@ function Meadow() {
     void navigate({ to });
   };
 
+  const placeIsEnglish = (id: HomePlaceId | 'field-guide') =>
+    appLocale === 'es' && resolvePlaceLocale(id, band, appLocale, translatedNamespaces) === 'en';
+  const placeLabel = (id: HomePlaceId) =>
+    id === 'early-learning' && band === 'band-9-12' ? strings['place-early-learning-older'] : strings[`place-${id}`];
   const place = (id: HomePlaceId): HomeMapPlace => ({
-    label: t(strings[`place-${id}`]),
+    label: tr(placeLabel(id)),
+    picture: areaPicture(id, band),
+    ...(placeIsEnglish(id) ? { badge: tr(i18nStrings.inEnglish) } : {}),
     onSelect: () => go(placePath(id)),
   });
   const places: Record<HomePlaceId, HomeMapPlace> = {
@@ -90,16 +101,19 @@ function Meadow() {
     const reached = target instanceof Element ? target.closest<HTMLElement>('[data-place]')?.dataset.place : undefined;
     if (!isPlaceId(reached) || reached === spokenPlace.current) return;
     spokenPlace.current = reached;
-    void audio.speakLabel(strings[`place-${reached}`]);
+    const label = placeLabel(reached);
+    void audio.speakLabel(placeIsEnglish(reached) ? [label, IN_ENGLISH_SPOKEN_ES] : label, { locale: appLocale });
   };
   const forgetPlace = (event: PointerEvent | FocusEvent) => {
     const next = event.relatedTarget instanceof Element ? event.relatedTarget.closest('[data-place]') : null;
     if (next === null) spokenPlace.current = null;
   };
+  const guideIsEnglish = placeIsEnglish('field-guide');
   const speakGuide = () => {
     if (spokenGuide.current) return;
     spokenGuide.current = true;
-    void audio.speakLabel(guide.title);
+    const label = appLocale === 'es' ? FIELD_GUIDE_SPOKEN_ES : guide.title;
+    void audio.speakLabel(guideIsEnglish ? [label, IN_ENGLISH_SPOKEN_ES] : label, { locale: appLocale });
   };
   const forgetGuide = () => {
     spokenGuide.current = false;
@@ -107,13 +121,13 @@ function Meadow() {
 
   return (
     <div className='wk-home'>
-      <ScreenHeading className='wk-visually-hidden'>{t(strings.title)}</ScreenHeading>
+      <ScreenHeading className='wk-visually-hidden'>{tr(strings.title)}</ScreenHeading>
       {/* The top bar comes first so Tab reaches it first, as the eye does; CSS lays it over the map. */}
       <header className='wk-screen-bar wk-home-bar'>
         <div className='wk-screen-slot' data-slot='exit'>
           {profiles.length > 1 && profile !== null && (
             <IconButton
-              label={t(strings.changePlayer)}
+              label={tr(strings.changePlayer)}
               icon={<Avatar avatarId={profile.avatarId} size='var(--wk-icon-size)' />}
               onClick={() => void navigate({ to: START_PATH })}
             />
@@ -121,14 +135,22 @@ function Meadow() {
           {/* In the top bar, which no place reaches, so it can never cover a place's name. */}
           <Button
             className='wk-guide-launch'
-            icon={<BookOpen className='wk-lucide' aria-hidden='true' />}
+            icon={
+              <span className='wk-guide-launch-icons' aria-hidden='true'>
+                <Avatar avatarId='fox' size='var(--wk-guide-fox-size)' />
+                <BookOpen className='wk-lucide wk-guide-book' />
+              </span>
+            }
             onClick={() => go(GUIDE_PATH)}
             onFocus={speakGuide}
             onBlur={forgetGuide}
             onPointerEnter={speakGuide}
             onPointerLeave={forgetGuide}
           >
-            {t(guide.title)}
+            <span className='wk-reading-text'>
+              {tr(appLocale === 'es' ? i18nStrings.fieldGuideTitle : guide.title)}
+            </span>
+            {guideIsEnglish && <span className='wk-lang-badge'>{tr(i18nStrings.inEnglish)}</span>}
           </Button>
         </div>
         <div className='wk-screen-slot' data-slot='instruction'>
@@ -136,7 +158,7 @@ function Meadow() {
         </div>
         <div className='wk-screen-slot' data-slot='end'>
           <IconButton
-            label={t(controls.soundOff)}
+            label={tr(controls.soundOff)}
             icon={<InterfaceIcon name={muted ? 'sound-off' : 'sound-on'} />}
             pressed={muted}
             onClick={toggleMute}
@@ -151,12 +173,12 @@ function Meadow() {
           onPointerOut={forgetPlace}
           onBlur={forgetPlace}
         >
-          <HomeMap label={t(strings.title)} places={places} />
+          <HomeMap label={tr(strings.title)} places={places} />
         </div>
       </main>
       <div className='wk-corner-control'>
         <IconButton
-          label={t(shellStrings.grownUps)}
+          label={tr(shellStrings.grownUps)}
           icon={<InterfaceIcon name='parent-corner' />}
           onClick={() => void navigate({ to: PARENT_CORNER_PATH })}
         />

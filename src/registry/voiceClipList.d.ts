@@ -1,7 +1,13 @@
-/** Made by tools/voiceClipsPlugin.ts from the clips in assets/voice/en. */
 declare module 'virtual:wkc-voice-clips' {
-  /** Where the clips are served from, relative to the page, ending in a slash. */
+  /** Relative URL of the folder that holds the English voice clips, ending in a slash. */
   export const clipDirectory: string;
-  /** The name of every clip without its extension, 16 hex digits each, joined with nothing between. */
+  /** The 16-digit hex clip names concatenated, with no extension. */
+  export const clipNames: string;
+}
+
+declare module 'virtual:wkc-voice-clips-es' {
+  /** Relative URL of the folder that holds the Spanish voice clips, ending in a slash. */
+  export const clipDirectory: string;
+  /** The 16-digit hex clip names concatenated, with no extension. */
   export const clipNames: string;
 }

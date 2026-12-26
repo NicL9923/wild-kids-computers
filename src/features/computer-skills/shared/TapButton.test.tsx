@@ -64,4 +64,23 @@ describe('a tap', () => {
     fireEvent.click(pod, { detail: 0 });
     expect(onTap).toHaveBeenCalledTimes(2);
   });
+
+  it('with anyMouseDown counts right-clicks and mouse slip-offs immediately without double-firing', () => {
+    const onTap = vi.fn<() => void>();
+    render(
+      <TapButton onTap={onTap} anyMouseDown>
+        seed
+      </TapButton>,
+    );
+    const seed = screen.getByRole('button', { name: 'seed' });
+    fireEvent.pointerDown(seed, { pointerId: 1, pointerType: 'mouse', button: 2 });
+    expect(onTap).toHaveBeenCalledTimes(1);
+    fireEvent.pointerDown(seed, { pointerId: 2, pointerType: 'mouse', button: 0 });
+    // Slip off before release: click never fires, still counted once.
+    expect(onTap).toHaveBeenCalledTimes(2);
+    // Normal mouse click on pointerDown then click: counted once, not twice.
+    fireEvent.pointerDown(seed, { pointerId: 3, pointerType: 'mouse', button: 0 });
+    fireEvent.click(seed, { detail: 1 });
+    expect(onTap).toHaveBeenCalledTimes(3);
+  });
 });

@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="pondSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c0e2f0"/>
+      <stop offset="1" stop-color="#e8f6f2"/>
+    </linearGradient>
+    <linearGradient id="bank" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a2d085"/>
+      <stop offset="1" stop-color="#76b562"/>
+    </linearGradient>
+    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7ccbe0"/>
+      <stop offset="0.55" stop-color="#58b2ce"/>
+      <stop offset="1" stop-color="#439ab8"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="440" fill="url(#pondSky)"/>
+  <!-- Soft clouds -->
+  <g fill="#ffffff" opacity="0.9">
+    <path d="M220 175c0-25 22-44 48-40 10-22 44-30 64-12 22-6 44 10 44 32 18 2 30 14 30 28H220z"/>
+    <path d="M1080 155c0-22 19-38 42-34 9-19 37-25 54-10 19-5 38 9 38 28 15 2 25 12 25 24h-159z"/>
+  </g>
+  <!-- Far bank -->
+  <path d="M0 370C300 320 620 350 920 375s420-45 680-15v650H0z" fill="url(#bank)"/>
+  <!-- Distant reeds behind the pond -->
+  <g stroke="#5b964c" stroke-width="10" stroke-linecap="round">
+    <path d="M190 470c-6-45-10-80-2-120"/>
+    <path d="M214 475c4-50 12-90 8-135"/>
+    <path d="M240 470c10-40 20-70 28-105"/>
+    <path d="M1370 475c-8-48-16-85-10-128"/>
+    <path d="M1402 480c6-55 12-92 4-135"/>
+    <path d="M1430 470c12-40 18-75 24-110"/>
+  </g>
+  <!-- Cattails -->
+  <g fill="#7c5435">
+    <rect x="206" y="340" width="16" height="44" rx="8"/>
+    <rect x="1398" y="345" width="16" height="44" rx="8"/>
+  </g>
+  <!-- Calm pond water -->
+  <ellipse cx="800" cy="700" rx="680" ry="235" fill="#e5d7b3"/>
+  <ellipse cx="800" cy="692" rx="642" ry="214" fill="url(#water)"/>
+  <!-- Gentle water ripples -->
+  <g fill="none" stroke="#c8f0fa" stroke-width="6" stroke-linecap="round" opacity="0.65">
+    <path d="M490 610c38-8 78-8 116 0"/>
+    <path d="M975 635c45-10 92-10 136 0"/>
+    <path d="M680 785c60-12 124-12 184 0"/>
+    <path d="M360 725c30-7 62-7 92 0"/>
+    <path d="M1110 740c34-7 70-7 104 0"/>
+  </g>
+  <!-- Lily pads -->
+  <g fill="#61ad5e" stroke="#488a45" stroke-width="4">
+    <path d="M430 680m-68 0a68 34 0 1 0 120-21l-52 21z"/>
+    <path d="M1140 655m-76 0a76 38 0 1 0 134 22l-58-22z"/>
+    <path d="M840 590m-56 0a56 27 0 1 0 98-17l-42 17z"/>
+  </g>
+  <!-- One pink water lily blossom -->
+  <g transform="translate(1140 645)">
+    <ellipse cx="-18" cy="2" rx="18" ry="9" fill="#f7b7cd" transform="rotate(-18 -18 2)"/>
+    <ellipse cx="18" cy="2" rx="18" ry="9" fill="#f7b7cd" transform="rotate(18 18 2)"/>
+    <ellipse cx="0" cy="-6" rx="12" ry="16" fill="#ffd4e3"/>
+    <circle cx="0" cy="0" r="6" fill="#f5c542"/>
+  </g>
+  <!-- Smooth shoreline pebbles -->
+  <g fill="#c9bfa6">
+    <ellipse cx="220" cy="835" rx="34" ry="16"/>
+    <ellipse cx="268" cy="848" rx="22" ry="11"/>
+    <ellipse cx="1365" cy="825" rx="38" ry="17"/>
+    <ellipse cx="1312" cy="842" rx="20" ry="10"/>
+  </g>
+</svg>

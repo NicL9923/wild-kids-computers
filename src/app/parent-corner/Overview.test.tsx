@@ -88,13 +88,26 @@ describe('the overview of one child', () => {
     expect(await region(strings.tryTogether).findByText(strings.togetherFirst.text)).toBeTruthy();
   });
 
-  it('shows the same games on the skills page under the names children see', async () => {
+  it('shows the same games on the skills page with Try together lines and a closed Not tried yet section', async () => {
     await openCorner({ documents });
     openTab('skills');
     const skills = region(strings.skills);
-    expect(await skills.findByRole('heading', { name: homeStrings['place-early-learning'].text })).toBeTruthy();
-    expect(skills.getByRole('heading', { name: homeStrings['place-computer-skills'].text })).toBeTruthy();
-    expect(skills.getByText(activity('find-the-key').title.text)).toBeTruthy();
+    expect(await skills.findByText(activity('find-the-key').title.text)).toBeTruthy();
+    expect(skills.getAllByRole('heading', { name: homeStrings['place-early-learning'].text }).length).toBe(2);
+    expect(skills.getAllByRole('heading', { name: homeStrings['place-computer-skills'].text }).length).toBe(2);
     expect(skills.getByText(strings['still-helped'].text)).toBeTruthy();
+    const findLine = TOGETHER_LINES.get('find-the-key');
+    expect(skills.getByText(`${strings.tryTogether.text}: ${findLine?.text ?? ''}`)).toBeTruthy();
+    const countLine = TOGETHER_LINES.get('count-the-flowers');
+    expect(skills.getByText(`${strings.tryTogether.text}: ${countLine?.text ?? ''}`)).toBeTruthy();
+
+    const notTried = skills.getByText(strings.notTriedYet.text).closest('details');
+    if (notTried === null) throw new Error('Missing Not tried yet details.');
+    expect(notTried.open).toBe(false);
+    // No counts like "3 of 25".
+    expect(notTried.textContent).not.toMatch(/\d+ of \d+/i);
+    notTried.open = true;
+    expect(notTried.textContent).toContain(activity('wake-the-meadow').goal.text);
+    expect(notTried.textContent).not.toContain(activity('find-the-key').goal.text);
   });
 });

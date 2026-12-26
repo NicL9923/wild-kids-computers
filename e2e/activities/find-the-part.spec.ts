@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { roundSeed } from '../../src/core/activityKit/random.ts';
+import { drawRound, questionOf } from '../../src/core/activityKit/roundDraw.ts';
 import { strings as feedback } from '../../src/core/strings/shared/feedback.ts';
 import activity from '../../src/features/early-learning/activities/find-the-part/activity.ts';
 import { generateLevel } from '../../src/features/early-learning/activities/find-the-part/level.ts';
@@ -54,7 +55,18 @@ forEachBand(activity.bands, (band) => {
         await expect(page.locator('.body-board')).toHaveAttribute('data-progress', `${index + 2}/3`);
       }
     }
-    const next = generateLevel(roundSeed(SEED, 1), max, band);
+    await expect(page.locator('.wk-activity-stage')).toHaveAttribute('data-resting', 'true');
+    const rounds = activity;
+    if (rounds.kind !== 'rounds') throw new Error('Find the part is a rounds activity.');
+    const next = drawRound({
+      sessionSeed: SEED,
+      round: 1,
+      generate: (seed) => generateLevel(seed, max, band),
+      keyOf: (each) => questionOf(rounds, each),
+      asked: [questionOf(rounds, level)],
+      canFollow: (candidate) => rounds.canFollow?.(level, candidate) ?? true,
+    }).level;
+    expect(next.targets[0]).not.toBe(level.targets.at(-1));
     await expect(page.locator('.body-board')).toHaveAttribute('data-asked', next.targets[0] ?? '');
   });
 

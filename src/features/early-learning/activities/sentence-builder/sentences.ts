@@ -49,7 +49,245 @@ export const SENTENCES = [
   { id: 'we-plant-seeds-in-the-garden', picture: 'seedling', text: 'We plant seeds in the garden.' },
 ] as const satisfies readonly Sentence[];
 
-export type SentenceId = (typeof SENTENCES)[number]['id'];
+export interface OlderSentence extends Sentence {
+  /** Spare tiles that sound like a word in the sentence but are spelled differently. */
+  readonly spares: readonly string[];
+}
+
+/**
+ * Thirty sentences for ages 9 to 12, eight to eleven words each, paired with sound-alike spare
+ * tiles so listening alone never gives the spelling away (Common Core L.4.1g).
+ */
+export const OLDER_SENTENCES = [
+  {
+    id: 'older-their-muddy-boots',
+    picture: 'boot',
+    text: 'They left their muddy boots by the back door.',
+    spares: ['there', "they're"],
+  },
+  {
+    id: 'older-robot-lost-its-way',
+    picture: 'map',
+    text: 'The robot lost its way because the map was old.',
+    spares: ["it's"],
+  },
+  {
+    id: 'older-youre-allowed-to-save',
+    picture: 'save-disk',
+    text: "You're allowed to save your work before you close it.",
+    spares: ['Your'],
+  },
+  {
+    id: 'older-two-of-us-too-tired',
+    picture: 'walking',
+    text: 'The two of us were too tired to walk home.',
+    spares: ['to'],
+  },
+  {
+    id: 'older-teacher-knew-new-file',
+    picture: 'open-folder',
+    text: 'Our teacher knew how to open the new file.',
+    spares: ['hour'],
+  },
+  {
+    id: 'older-hear-whole-band-here',
+    picture: 'guitar',
+    text: 'We could hear the whole band from over here.',
+    spares: ['hole'],
+  },
+  {
+    id: 'older-write-full-name-line',
+    picture: 'pencil',
+    text: 'Please write your full name on the top line.',
+    spares: ['right'],
+  },
+  {
+    id: 'older-rode-bikes-country-road',
+    picture: 'bike',
+    text: 'We rode our bikes down the quiet country road.',
+    spares: ['hour'],
+  },
+  {
+    id: 'older-brown-bear-pine-tree',
+    picture: 'bear',
+    text: 'A large brown bear slept beside the pine tree.',
+    spares: ['bare'],
+  },
+  {
+    id: 'older-ate-three-strawberries',
+    picture: 'strawberry',
+    text: 'She ate three sweet strawberries after her warm lunch.',
+    spares: ['eight'],
+  },
+  {
+    id: 'older-captain-checked-sail',
+    picture: 'sailboat',
+    text: 'The captain checked the sail before leaving the harbor.',
+    spares: ['sale'],
+  },
+  {
+    id: 'older-sent-letter-morning-mail',
+    picture: 'envelope',
+    text: 'Grandpa sent us a letter in the morning mail.',
+    spares: ['cent', 'male'],
+  },
+  {
+    id: 'older-weight-of-the-parcel',
+    picture: 'box',
+    text: 'We checked the weight of the parcel before shipping.',
+    spares: ['wait'],
+  },
+  {
+    id: 'older-baker-mixed-warm-flour',
+    picture: 'bread',
+    text: 'The baker mixed warm flour into the bowl of dough.',
+    spares: ['flower'],
+  },
+  {
+    id: 'older-yellow-flower-muddy-trail',
+    picture: 'flower',
+    text: 'We picked a yellow flower beside the muddy trail.',
+    spares: ['flour'],
+  },
+  {
+    id: 'older-green-frog-right-across',
+    picture: 'frog',
+    text: 'The green frog jumped right across the flat rock.',
+    spares: ['write'],
+  },
+  {
+    id: 'older-stacked-dry-wood-wall',
+    picture: 'log',
+    text: 'We stacked the dry wood beside the brick wall.',
+    spares: ['would'],
+  },
+  {
+    id: 'older-small-plane-soccer-field',
+    picture: 'airplane',
+    text: 'The small plane circled above the green soccer field.',
+    spares: ['plain'],
+  },
+  {
+    id: 'older-winter-week-seedling',
+    picture: 'seedling',
+    text: 'Every spring week makes the tiny seedling look stronger.',
+    spares: ['weak'],
+  },
+  {
+    id: 'older-sister-read-two-chapters',
+    picture: 'book',
+    text: 'My sister read two chapters before turning off the light.',
+    spares: ['red'],
+  },
+  {
+    id: 'older-check-weather-before-park',
+    picture: 'sun-and-cloud',
+    text: 'You should check the weather before going to the park.',
+    spares: ['whether'],
+  },
+  {
+    id: 'older-press-brake-on-bike',
+    picture: 'bike',
+    text: 'Do not forget to press the brake on your bike.',
+    spares: ['break'],
+  },
+  {
+    id: 'older-bright-deer-quiet-lake',
+    picture: 'deer',
+    text: 'We saw a brown deer standing near the quiet lake.',
+    spares: ['dear'],
+  },
+  {
+    id: 'older-cool-wind-blew-leaves',
+    picture: 'leaf',
+    text: 'The cool wind blew dry leaves across the wide yard.',
+    spares: ['blue'],
+  },
+  {
+    id: 'older-packed-juicy-pear-lunch',
+    picture: 'pear',
+    text: 'Mom packed a juicy pear inside my lunch bag.',
+    spares: ['pair'],
+  },
+  {
+    id: 'older-puppy-wagged-short-tail',
+    picture: 'dog',
+    text: 'The happy puppy wagged its short tail near the door.',
+    spares: ['tale'],
+  },
+  {
+    id: 'older-sea-turtle-coral-reef',
+    picture: 'turtle',
+    text: 'A quiet sea turtle swam past the sunny coral reef.',
+    spares: ['see'],
+  },
+  {
+    id: 'older-meet-friends-park-bench',
+    picture: 'park',
+    text: 'We can meet our friends by the park bench.',
+    spares: ['meat', 'hour'],
+  },
+  {
+    id: 'older-pitcher-threw-fast-ball',
+    picture: 'baseball',
+    text: 'The pitcher threw a fast ball toward home plate.',
+    spares: ['through'],
+  },
+  {
+    id: 'older-saved-piece-apple-pie',
+    picture: 'pie',
+    text: 'She saved a small piece of warm apple pie.',
+    spares: ['peace'],
+  },
+] as const satisfies readonly OlderSentence[];
+
+export const ALL_SENTENCES: readonly Sentence[] = [...SENTENCES, ...OLDER_SENTENCES];
+
+export type SentenceId = (typeof SENTENCES)[number]['id'] | (typeof OLDER_SENTENCES)[number]['id'];
+
+/** Groups of words that sound alike in General American English, compared in lowercase. */
+const HOMOPHONE_GROUPS: readonly (readonly string[])[] = [
+  ['their', 'there', "they're"],
+  ['its', "it's"],
+  ['your', "you're"],
+  ['to', 'too', 'two'],
+  ['knew', 'new'],
+  ['no', 'know'],
+  ['our', 'hour'],
+  ['hear', 'here'],
+  ['whole', 'hole'],
+  ['right', 'write'],
+  ['road', 'rode'],
+  ['bear', 'bare'],
+  ['ate', 'eight'],
+  ['sail', 'sale'],
+  ['sent', 'cent', 'scent'],
+  ['mail', 'male'],
+  ['weight', 'wait'],
+  ['flour', 'flower'],
+  ['wood', 'would'],
+  ['plane', 'plain'],
+  ['week', 'weak'],
+  ['read', 'red'],
+  ['weather', 'whether'],
+  ['brake', 'break'],
+  ['deer', 'dear'],
+  ['blew', 'blue'],
+  ['pear', 'pair'],
+  ['tail', 'tale'],
+  ['sea', 'see'],
+  ['meet', 'meat'],
+  ['threw', 'through'],
+  ['piece', 'peace'],
+];
+
+/** True when two different spellings sound the same (ignoring capital letters). */
+export function isHomophone(a: string, b: string): boolean {
+  const left = a.toLowerCase();
+  const right = b.toLowerCase();
+  if (left === right) return false;
+  return HOMOPHONE_GROUPS.some((group) => group.includes(left) && group.includes(right));
+}
 
 /** The sentence's words without the period, as the tiles show them. */
 export function wordsOf(sentence: Sentence): string[] {

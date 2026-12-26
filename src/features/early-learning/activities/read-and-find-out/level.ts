@@ -1,11 +1,11 @@
 import type { Band } from '../../../../core/bands.ts';
 import { createRandom } from '../../../../core/activityKit/random.ts';
-import { PASSAGES, type PassageId } from './passages.ts';
+import { PASSAGES, TWO_QUESTION_PASSAGES, type PassageId } from './passages.ts';
 
 /**
  * Read and find out: a short true story, one question, and three answers. The child reads and
  * picks. Difficulty moves from a fact said in one sentence, to joining two sentences, to saying
- * why, to working out what follows.
+ * why, to working out what follows, to longer passages with main-idea and vocabulary questions.
  */
 
 /** The answer is `a`; `x` and `y` are wrong. */
@@ -17,8 +17,10 @@ export const MAX_READ_DIFFICULTY = PASSAGES.length;
 
 export interface ReadLevel {
   readonly passage: PassageId;
-  /** The answers in screen order. */
+  /** The answers for question 1 in screen order. */
   readonly order: readonly AnswerKey[];
+  /** The answers for question 2 in screen order, on two-question passages. */
+  readonly order2?: readonly AnswerKey[];
 }
 
 /** The passages of a difficulty. Throws outside 1 to MAX_READ_DIFFICULTY. */
@@ -36,5 +38,8 @@ export function passagesFor(difficulty: number): readonly PassageId[] {
 export function generateLevel(seed: number, difficulty: number, _band: Band): ReadLevel {
   const passages = passagesFor(difficulty);
   const random = createRandom(seed);
-  return { passage: random.pick(passages), order: random.shuffle<AnswerKey>([ANSWER, 'x', 'y']) };
+  const passage = random.pick(passages);
+  const order = random.shuffle<AnswerKey>([ANSWER, 'x', 'y']);
+  if (!TWO_QUESTION_PASSAGES.has(passage)) return { passage, order };
+  return { passage, order, order2: random.shuffle<AnswerKey>([ANSWER, 'x', 'y']) };
 }

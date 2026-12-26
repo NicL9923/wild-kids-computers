@@ -1,0 +1,199 @@
+.wcs-stage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--wk-space-item);
+}
+
+.wcs-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-container);
+  width: min(100%, 54rem);
+  max-height: 100%;
+  padding: var(--wk-space-container);
+  border: var(--wk-border-width) solid var(--wk-color-border);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface);
+  box-shadow: var(--wk-shadow-raised);
+}
+
+.wcs-visual {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+/* Holds the device SVG and its mounted hardware controls (tablet top button / laptop keys). */
+.wcs-device-wrap {
+  position: relative;
+  width: min(100%, 34rem);
+  aspect-ratio: 420 / 260;
+}
+
+.wcs-device-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Physical edge button mounted flush on the top-right edge of the tablet bezel (viewBox 420x260). */
+.wcs-edge-button {
+  position: absolute;
+  top: -3.5%;
+  left: 60%;
+  display: grid;
+  place-items: center;
+  width: 18%;
+  min-width: var(--wk-target-min);
+  height: var(--wk-target-min);
+  padding: 0;
+  border: 0;
+  border-radius: var(--wk-radius-round);
+  background: transparent;
+  cursor: pointer;
+}
+
+.wcs-edge-cap {
+  display: block;
+  width: 78%;
+  height: 22px;
+  border: 4px solid var(--wk-profile-night);
+  border-radius: 10px 10px 4px 4px;
+  background: var(--wk-color-accent);
+  box-shadow: var(--wk-shadow-raised);
+  transform: translateY(-6px);
+}
+
+.wcs-edge-button:hover .wcs-edge-cap,
+.wcs-edge-button:focus-visible .wcs-edge-cap {
+  background: var(--wk-profile-sun);
+}
+
+/* Invisible-fill hit zone directly over the drawn keys of the laptop (viewBox 420x260). */
+.wcs-laptop-keys-btn {
+  position: absolute;
+  left: 16%;
+  top: 72%;
+  width: 68%;
+  height: 21%;
+  min-height: var(--wk-target-min);
+  padding: 0;
+  border: 3px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.wcs-laptop-keys-btn:hover,
+.wcs-laptop-keys-btn:focus-visible {
+  border-color: var(--wk-color-accent);
+  background: color-mix(in srgb, var(--wk-color-accent) 18%, transparent);
+}
+
+.wcs-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
+.wcs-charge-row,
+.wcs-finish-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-section);
+}
+
+.wcs-action,
+.wcs-plug,
+.wcs-socket {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-item);
+  min-width: calc(var(--wk-target-min) * 1.25);
+  min-height: calc(var(--wk-target-min) * 1.15);
+  padding: var(--wk-space-unit) var(--wk-space-container);
+  border: var(--wk-border-width) solid var(--wk-color-border);
+  border-radius: var(--wk-radius-control);
+  background: var(--wk-color-surface);
+  color: var(--wk-color-text);
+  box-shadow: var(--wk-shadow-raised);
+  font: inherit;
+  font-size: var(--wk-text-body);
+  font-weight: var(--wk-font-weight-bold);
+  cursor: pointer;
+}
+
+.wcs-plug {
+  touch-action: none;
+}
+
+.wcs-socket[data-plugged='true'] {
+  border-color: var(--wk-color-success);
+  background: var(--wk-color-selected);
+}
+
+.wcs-plug-svg {
+  width: calc(var(--wk-target-min) * 1.25);
+  height: auto;
+}
+
+.wcs-socket-svg {
+  width: calc(var(--wk-target-min) * 1.15);
+  height: auto;
+}
+
+.wcs-action-svg,
+.wcs-btn-emoji {
+  flex: none;
+  width: calc(var(--wk-target-min) * 0.72);
+  height: calc(var(--wk-target-min) * 0.72);
+}
+
+.wcs-card [data-highlight='true']:not(:focus-visible) {
+  outline: calc(var(--wk-focus-width) * 1.5) solid var(--wk-color-accent);
+  outline-offset: var(--wk-focus-offset);
+  box-shadow: 0 0 0 calc(var(--wk-focus-width) * 2.5) var(--wk-profile-night);
+}
+
+@media (max-height: 45rem) {
+  .wcs-card {
+    gap: var(--wk-space-item);
+    padding: var(--wk-space-item);
+  }
+
+  /* Only split into two columns when there are controls beside the device; otherwise stay centered. */
+  .wcs-card[data-has-actions='true'] {
+    flex-direction: row;
+  }
+
+  .wcs-card[data-has-actions='true'] .wcs-visual {
+    flex: 1 1 56%;
+  }
+
+  .wcs-card[data-has-actions='true'] .wcs-actions {
+    flex: 1 1 40%;
+    flex-direction: column;
+  }
+
+  .wcs-device-wrap {
+    width: min(100%, 28rem);
+  }
+
+  .wcs-charge-row,
+  .wcs-finish-row {
+    gap: var(--wk-space-item);
+  }
+}

@@ -8,9 +8,9 @@ import { coloringPages, coloringPagesFor } from './coloringPages.ts';
 import { stampCategories, stampCategoryModules } from './stampCategories.ts';
 
 describe('stamp category registry', () => {
-  it('finds about ten categories, each named after its file, with unique orders', () => {
+  it('finds all categories, each named after its file, with unique orders', () => {
     expect(stampCategories.length).toBeGreaterThanOrEqual(8);
-    expect(stampCategories.length).toBeLessThanOrEqual(12);
+    expect(stampCategories.length).toBeLessThanOrEqual(16);
     for (const [file, module] of Object.entries(stampCategoryModules)) {
       expect(path.basename(file, '.ts')).toBe(module.default.id);
       // A copied file that kept another category's title would say the wrong name aloud.
@@ -48,8 +48,8 @@ describe('stamp category order', () => {
 });
 
 describe('coloring page registry', () => {
-  it('has all thirty pages, and gives every band pages to pick from', () => {
-    expect(coloringPages).toHaveLength(30);
+  it('has all thirty-nine pages, and gives every band pages to pick from', () => {
+    expect(coloringPages).toHaveLength(39);
     for (const band of BANDS) expect(coloringPagesFor(band).length, band).toBeGreaterThanOrEqual(8);
   });
 });

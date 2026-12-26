@@ -1,0 +1,32 @@
+import { defineTranslations } from '../../core/strings/defineTranslations.ts';
+import { strings } from '../../features/toy-desktop/finish/strings.ts';
+
+export const translations = defineTranslations('es', strings, {
+  'open-and-close': { text: 'Abriste y cerraste ventanas.' },
+  'wake-charge-sleep': { text: 'Despertaste el equipo, lo cargaste y lo pusiste a dormir.' },
+  'move-and-resize': { text: 'Moviste y cambiaste el tamaño de las ventanas.' },
+  'switch-windows': { text: 'Cambiaste de una ventana a otra.' },
+  menus: { text: 'Encontraste opciones en los menús.' },
+  controls: { text: 'Probaste los botones, casillas y barras.' },
+  'files-and-folders': { text: 'Usaste archivos y carpetas.' },
+  'one-click-or-two': { text: 'Elegiste cuándo hacer un clic o dos.' },
+  'find-it': { text: 'Buscaste archivos.' },
+  'save-and-open': { text: 'Guardaste un archivo y lo volviste a abrir.' },
+  'copy-and-paste': { text: 'Copiaste y pegaste entre apps.' },
+  trash: { text: 'Usaste la papelera y recuperaste un archivo.' },
+  'undo-and-redo': { text: 'Usaste deshacer y rehacer.' },
+  'fix-it': { text: 'Descubriste qué había que arreglar.' },
+  'parts-of-a-computer': { text: 'Nombraste las partes de una computadora.' },
+  'in-and-out': { text: 'Ordenaste lo que entra y lo que sale.' },
+  'secrets-stay-secret': { text: 'Ordenaste lo que es privado y lo que puedes compartir.' },
+  'messages-and-strangers': { text: 'Decidiste qué hacer con cada mensaje.' },
+  'person-or-computer': { text: 'Buscaste pistas sobre quién escribió cada mensaje.' },
+  'pop-ups-and-tricks': { text: 'Te detuviste y avisaste a un adulto sobre las ventanas de engaño.' },
+  'mine-yours-ask-first': { text: 'Practicaste pedir permiso antes de compartir.' },
+  'teach-the-sorter': { text: 'Enseñaste al clasificador con ejemplos y revisaste sus respuestas.' },
+  'count-it-and-chart-it': { text: 'Pusiste conteos en una tabla y leíste la gráfica.' },
+  'toy-computer-jobs': { text: 'Terminaste una tarea con las apps de juguete.' },
+  'toy-desktop-free-play': { text: 'Exploraste la computadora de juguete.' },
+  'the-toy-web': { text: 'Recorriste la web de juguete.' },
+  'is-it-real': { text: 'Buscaste pistas antes de decidir.' },
+});

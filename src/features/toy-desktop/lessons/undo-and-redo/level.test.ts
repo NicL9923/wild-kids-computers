@@ -165,13 +165,29 @@ describe('undo and redo steps', () => {
     expect(steps[0]?.hint?.(level.desktop)).toEqual({ kind: 'menu', menu: 'edit' });
   });
 
-  it('asks to click the music box when it comes second', () => {
+  it('gives only the goal at difficulty 6 and keeps step lines as hints, with Ctrl+Y on Windows', () => {
     const level = generateLevel(21, 6, 'band-9-12');
+    expect(level.goalOnly).toBe(true);
+    expect(strings.goalBoth.text).toBe(
+      'Take back the last change in the notepad, then bring it back. Then do the same in the music box.',
+    );
     expect(undoRedoSteps(level, 'windows').map((step) => step.instruction)).toEqual([
+      strings.goalBoth,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(undoRedoSteps(level, 'windows').map((step) => step.hintInstruction)).toEqual([
       strings.undoWordCtrl,
-      strings.redoCtrl,
+      strings.redoWin,
       strings.undoDotNextCtrl,
-      strings.redoCtrl,
+      strings.redoWin,
+    ]);
+    expect(undoRedoSteps(level, 'windows', true).map((step) => step.hintInstruction)).toEqual([
+      strings.undoWordCtrlTouch,
+      strings.redoWinTouch,
+      strings.undoDotNextCtrlTouch,
+      strings.redoWinTouch,
     ]);
     // With shortcuts there is no menu, so the hint draws the keys.
     expect(undoRedoSteps(level, 'windows')[0]?.hint?.(level.desktop)).toEqual({ kind: 'shortcut', command: 'undo' });
@@ -180,7 +196,7 @@ describe('undo and redo steps', () => {
   it.each([
     ['menu', 'mac', strings.redo],
     ['keys', 'linux', strings.redoCtrl],
-    ['keys', 'windows', strings.redoCtrl],
+    ['keys', 'windows', strings.redoWin],
     ['keys', 'mac', strings.redoCmd],
   ] as const)('says the %s way to redo on %s', (route, os: OsFamily, handle) => {
     expect(undoRedoSay('redo', route, os)).toBe(handle);
@@ -214,7 +230,11 @@ describe('undo and redo layout', () => {
       resize: false,
       openMaximized: false,
       systemSound: false,
+      power: false,
       toyKeys: false,
+      viewerAllPictures: false,
+      openDefaultPicture: false,
+      doubleClickToOpen: false,
       hiddenCommands: ['clear', 'close'],
     });
   });

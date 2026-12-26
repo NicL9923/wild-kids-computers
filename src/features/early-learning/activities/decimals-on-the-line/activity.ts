@@ -5,6 +5,7 @@ import { strings } from './strings.ts';
 export default defineActivity<DecimalLevel>({
   id: 'decimals-on-the-line',
   area: 'early-learning',
+  group: 'numbers',
   order: 284,
   bands: ['band-9-12'],
   goal: strings.goal,

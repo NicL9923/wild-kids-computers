@@ -1,4 +1,3 @@
-import { countingUp, numberSteps } from '../../choice/explain.ts';
 import { useEffect, useState, type CSSProperties } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
@@ -12,6 +11,7 @@ import { PER_ROW } from '../../math/ObjectGroup.tsx';
 import { strings as math } from '../../math/strings.ts';
 import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import './addAndSubtract.css';
+import { explainPlan } from './explain.ts';
 import type { AddLevel } from './level.ts';
 import { strings } from './strings.ts';
 
@@ -47,18 +47,17 @@ function cardLayout(sizes: readonly number[]): { rows: number; cols: number[] } 
  * thing counts it out loud and puts its number on it. From the middle of the range the number
  * sentence shows too, and at the top it shows alone.
  */
-export default function AddAndSubtractActivity({ level, kit }: ActivityProps<AddLevel>) {
+export default function AddAndSubtractActivity({ level, band, kit }: ActivityProps<AddLevel>) {
   const [counted, setCounted] = useState<readonly string[]>([]);
   const sign = level.operation === 'add' ? math.plus : math.minus;
   const first = numberHandle(level.first);
   const second = numberHandle(level.second);
-  // Counting what is left, or all of both groups, gives the answer.
-  const counts = level.answer === 0 ? [0] : countingUp(level.answer);
+  const plan = explainPlan(level, band);
   const round = useChoiceRound(kit, {
     choices: level.choices.length,
     answer: level.answer,
     onRight: [first, sign, second, math.equals, numberHandle(level.answer)],
-    explain: numberSteps(counts),
+    explain: plan.steps,
   });
 
   // The shell starts with the adding instruction; taking away and the number sentence replace it.
@@ -77,13 +76,7 @@ export default function AddAndSubtractActivity({ level, kit }: ActivityProps<Add
   }
 
   const cards = cardsOf(level);
-  const lit = new Set(
-    cards
-      .flat()
-      .filter((thing) => !thing.gone)
-      .slice(0, round.explaining === null ? 0 : (counts[round.explaining] ?? 0))
-      .map((thing) => thing.id),
-  );
+  const lit = plan.litIds(round.explaining);
   // A round that shows only the number sentence brings the things out to count.
   const showCards = level.show !== 'sentence' || round.hinted || round.answered;
   const sizes = cards.map((card) => card.length);
@@ -124,7 +117,7 @@ export default function AddAndSubtractActivity({ level, kit }: ActivityProps<Add
                   {card.map((thing) => {
                     if (thing.gone) {
                       return (
-                        <span key={thing.id} className='add-thing' data-gone='true'>
+                        <span key={thing.id} className='add-thing' data-gone='true' data-lit={lit.has(thing.id)}>
                           <Emoji id={level.kind} decorative className='add-picture' />
                           <span className='wk-visually-hidden'>{t(strings.gone)}</span>
                         </span>

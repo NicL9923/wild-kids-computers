@@ -13,6 +13,7 @@ import {
   secondLevel,
   spokenIds,
 } from '../support/activity.ts';
+import { expectNudges } from '../support/audioLog.ts';
 import { expectFocused, tabTo } from '../support/keyboard.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
 import { rangeOf } from '../support/reading.ts';
@@ -59,7 +60,7 @@ forEachBand(activity.bands, (band) => {
     for (const [index, other] of others.entries()) {
       await clickCenter(page, part(page, other));
       await expect.poll(() => spokenIds(page)).toContain(PART_NAMES[other].id);
-      await expect(page.locator('.wk-feedback-mark[data-kind="wrong"]')).toHaveCount(index + 1);
+      await expectNudges(page, index + 1);
     }
     await expect(part(page, level.target)).toHaveAttribute('data-hint', 'true');
     await saveReviewScreenshot(page, band, `${activity.id}-hint`);

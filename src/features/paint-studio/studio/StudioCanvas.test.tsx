@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Scheduler } from '../../../core/activityKit/scheduler.ts';
 import { createScope } from '../../../core/activityKit/scope.ts';
@@ -178,6 +178,23 @@ describe('StudioCanvas', () => {
     });
 
     expect(cursor.getAttribute('data-keyboard')).toBe('true');
+  });
+
+  it('shows no keyboard cursor when a press focuses the picture, even where the browser draws a focus ring', async () => {
+    const { frame, cursor } = setup();
+    // Safari can match it for a touch, after the page itself last moved the focus.
+    vi.spyOn(frame, 'matches').mockImplementation((selector) => selector === ':focus-visible');
+
+    // The browser can move the focus during the press, or in a later event of the same press.
+    for (const later of [false, true]) {
+      fireEvent.pointerDown(frame, { pointerId: 1, pointerType: 'touch', button: 0, clientX: 100, clientY: 100 });
+      if (later) await act(async () => Promise.resolve());
+      act(() => frame.focus());
+      fireEvent.pointerUp(frame, { pointerId: 1, pointerType: 'touch', button: 0, clientX: 100, clientY: 100 });
+      expect(document.activeElement).toBe(frame);
+      expect(cursor.hasAttribute('data-keyboard')).toBe(false);
+      act(() => frame.blur());
+    }
   });
 
   it('uses synchronous cursor coordinates across rapid arrow and Space keydowns', () => {
@@ -452,5 +469,55 @@ describe('two fingers while moving around', () => {
     fireEvent.pointerDown(frame, finger(2, 100, 100));
     fireEvent.pointerMove(frame, { ...mouse, clientX: 450, clientY: 280 });
     expect(frame.style.transform).toBe('translate(-350px, -220px) scale(2)');
+  });
+});
+
+describe('pen lift when becoming busy on press (PR-F2)', () => {
+  it('clears penDown when pointerup arrives while busy after a whole-picture effect press', () => {
+    const studio = new StudioDocument(800, 500);
+    const scope = createScope(noopScheduler);
+    const penStates: boolean[] = [];
+    const handleRef: { current: StudioCanvasHandle | null } = { current: null };
+    const driver: ToolDriver = {
+      behavior: 'once',
+      ringSize: 0,
+      begin: () => {
+        rerender(
+          <StudioCanvas
+            studio={studio}
+            driver={driver}
+            scope={scope}
+            busy={true}
+            onPenChange={(down) => penStates.push(down)}
+            handleRef={handleRef}
+          />,
+        );
+      },
+      move: () => undefined,
+      end: () => undefined,
+      cancel: () => undefined,
+    };
+    const { rerender } = render(
+      <StudioCanvas
+        studio={studio}
+        driver={driver}
+        scope={scope}
+        busy={false}
+        onPenChange={(down) => penStates.push(down)}
+        handleRef={handleRef}
+      />,
+    );
+    const frame = screen.getByRole('application');
+    const canvas = frame.querySelector('canvas');
+    if (canvas === null) throw new Error('Expected paint canvas.');
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 800, 500));
+
+    fireEvent.pointerDown(frame, { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 100, clientY: 100 });
+    expect(frame.dataset.busy).toBe('true');
+    expect(frame.dataset.pen).toBe('down');
+
+    fireEvent.pointerUp(frame, { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 100, clientY: 100 });
+    expect(frame.dataset.pen).toBe('up');
+    expect(penStates.at(-1)).toBe(false);
   });
 });

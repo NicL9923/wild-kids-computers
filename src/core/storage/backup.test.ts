@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BridgeError, type SavePictureInput } from '../platform/bridge.ts';
+import { BridgeError, type SavePictureInput, type SaveWorkInput } from '../platform/bridge.ts';
+import type { WorkKind } from '../platform/names.ts';
 import type * as Limits from '../platform/limits.ts';
 import { MAX_PICTURE_BYTES } from '../platform/limits.ts';
 import {
@@ -25,7 +26,12 @@ vi.mock('../platform/limits.ts', async (original) => {
   };
 });
 
-const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]);
+/** Real 1x1 PNG bytes so backup PNG decoding checks pass. */
+const PNG = Uint8Array.from(
+  atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4tYUBAARaAa+SVtFdAAAAAElFTkSuQmCC'),
+  (ch) => ch.charCodeAt(0),
+);
+const SIGNATURE_ONLY = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const ADA: Profile = { id: 'ada', avatarId: 'fox', colorId: 'sky', band: 'band-6-8', name: 'Ada' };
 const BO: Profile = { id: 'bo', avatarId: 'owl', colorId: 'fern', band: 'band-3-5' };
 
@@ -37,6 +43,15 @@ const child = (profile: object, parts: object = {}) => ({
   pictures: [],
   ...parts,
 });
+
+const manifestV2 = (works: unknown[]) =>
+  JSON.stringify({
+    format: 'wild-kids-backup',
+    version: 2,
+    appVersion: '0.5.0',
+    createdAt: 1_000,
+    profiles: [child(ADA, { works })],
+  });
 
 const manifest = (profiles: unknown[], header: object = {}) =>
   JSON.stringify({
@@ -66,11 +81,16 @@ const goodPicture = { 'manifest.json': manifest([withPicture]), [PICTURE]: PNG, 
 /** A target that records every write, and a profile list that accepts every child. */
 function fakeTarget(options: Partial<RestoreOptions> = {}) {
   const writes: string[] = [];
+  const texts: string[] = [];
   const pictures: SavePictureInput[] = [];
+  const works: Array<{ kind: WorkKind; input: SaveWorkInput }> = [];
   const removed: string[] = [];
   const target = {
     documents: {
-      write: async (name: string) => void writes.push(name),
+      write: async (name: string, text: string) => {
+        writes.push(name);
+        texts.push(text);
+      },
       removeProfile: async (id: string) => void removed.push(id),
     },
     pictures: {
@@ -79,13 +99,19 @@ function fakeTarget(options: Partial<RestoreOptions> = {}) {
         return { id: input.id ?? 'new', updatedAt: input.updatedAt ?? 0 };
       },
     },
+    works: {
+      save: async (_profileId: string, kind: WorkKind, input: SaveWorkInput) => {
+        works.push({ kind, input });
+        return { id: input.id ?? 'new-work', kind, updatedAt: input.updatedAt ?? 0 };
+      },
+    },
   };
   const all: RestoreOptions = {
     profileCount: 0,
     addProfile: async (id, profile) => ({ ok: true, value: { ...profile, id } }),
     ...options,
   };
-  return { writes, pictures, removed, restore: (file: Uint8Array) => restoreBackup(target, file, all) };
+  return { writes, texts, pictures, works, removed, restore: (file: Uint8Array) => restoreBackup(target, file, all) };
 }
 
 describe('restoreBackup with a file it cannot use', () => {
@@ -94,7 +120,7 @@ describe('restoreBackup with a file it cannot use', () => {
     ['a ZIP of something else', 'not-a-backup', archive({ 'notes.txt': 'hi' })],
     ['another manifest', 'not-a-backup', archive({ 'manifest.json': '{"name":"app"}' })],
     ['a manifest that is not JSON', 'not-a-backup', archive({ 'manifest.json': '{' })],
-    ['a newer backup', 'newer', archive({ 'manifest.json': manifest([], { version: 2 }) })],
+    ['a newer backup', 'newer', archive({ 'manifest.json': manifest([], { version: 3 }) })],
     ['an unknown field', 'damaged', archive({ 'manifest.json': manifest([], { extra: 1 }) })],
     ['a path for a profile id', 'damaged', archive({ 'manifest.json': manifest([child({ ...ADA, id: '../x' })]) })],
     [
@@ -238,6 +264,13 @@ describe('createBackup at the size cap', () => {
       ],
       read: async () => PNG,
     },
+    works: {
+      list: async () => ({ items: [], unreadable: 0 }),
+      readData: async () => '',
+      readThumbnail: async () => PNG,
+      listAssets: async () => [],
+      readAsset: async () => PNG,
+    },
   };
   const family = { profiles: [ADA], appVersion: '0.4.0', now: 1_000 };
 
@@ -248,9 +281,196 @@ describe('createBackup at the size cap', () => {
     cap.bytes = length;
     const made = await createBackup(source, family);
     expect(made.bytes).toHaveLength(length);
-    expect(inspectBackup(made.bytes).children).toHaveLength(1);
+    expect((await inspectBackup(made.bytes)).children).toHaveLength(1);
 
     cap.bytes = length - 1;
     await expect(createBackup(source, family)).rejects.toMatchObject({ code: 'too-large' });
+  });
+});
+
+describe('backup compatibility with v1 and saved works in v2', () => {
+  it('restores a v1 (0.4.0) backup cleanly with zero works', async () => {
+    const file = archive(goodPicture);
+    expect((await inspectBackup(file)).children[0]).toMatchObject({ pictures: 1, works: 0 });
+    const target = fakeTarget();
+    const result = await target.restore(file);
+    expect(result.added).toHaveLength(1);
+    expect(target.pictures).toHaveLength(1);
+    expect(target.works).toHaveLength(0);
+  });
+
+  it.each([
+    ['band-9-12', 5, 1],
+    ['band-6-8', 5, 5],
+    ['band-6-8', 7, 3],
+    ['band-3-5', 8, 3],
+  ] as const)('moves a 0.4.0 Sentence builder level %i to %i for %s', async (band, from, difficulty) => {
+    const target = fakeTarget();
+    await target.restore(
+      archive({
+        'manifest.json': manifest([child({ ...ADA, band }, { progress: true })]),
+        'children/ada/progress.json': JSON.stringify({
+          version: 1,
+          activities: { 'sentence-builder': { recentRounds: [], daysPracticed: [], difficulty: from } },
+        }),
+      }),
+    );
+    expect(JSON.parse(target.texts[0] ?? '')).toMatchObject({
+      version: 2,
+      activities: { 'sentence-builder': { difficulty } },
+    });
+  });
+
+  it.each([
+    ['band-6-8', 6, [3, 6, 5]],
+    ['band-9-12', 2, [3, 2, 1]],
+  ] as const)(
+    'maps each 0.4.0 Sentence builder value independently when restoring a mixed history for %s',
+    async (band, difficulty, roundLevels) => {
+      const target = fakeTarget();
+      await target.restore(
+        archive({
+          'manifest.json': manifest([child({ ...ADA, band }, { progress: true })]),
+          'children/ada/progress.json': JSON.stringify({
+            version: 1,
+            activities: {
+              'sentence-builder': {
+                difficulty: 6,
+                recentRounds: [
+                  { mistakes: 0, hintsUsed: 0, at: 1, level: 7 },
+                  { mistakes: 0, hintsUsed: 0, at: 2, level: 6 },
+                  { mistakes: 3, hintsUsed: 0, at: 3, level: 5 },
+                ],
+                daysPracticed: [],
+              },
+            },
+          }),
+        }),
+      );
+      expect(JSON.parse(target.texts[0] ?? '')).toMatchObject({
+        version: 2,
+        activities: {
+          'sentence-builder': {
+            difficulty,
+            recentRounds: roundLevels.map((level, index) => ({ level, at: index + 1 })),
+          },
+        },
+      });
+    },
+  );
+
+  it('restores a 0.4.0 backup whose painting is cut off, as 0.4.0 did, instead of refusing the whole family', async () => {
+    const target = fakeTarget();
+    const result = await target.restore(archive({ ...goodPicture, [PICTURE]: SIGNATURE_ONLY }));
+    expect(result.added).toHaveLength(1);
+    expect(target.pictures[0]?.png).toEqual(SIGNATURE_ONLY);
+  });
+
+  it('round-trips a movie work with its assets in a v2 backup', async () => {
+    const movieData = JSON.stringify({ version: 1, kind: 'movie', speed: 'medium', frames: ['f1', 'f2'] });
+    const workSource = {
+      documents: { read: async () => null, readBackup: async () => null, activities: async () => [] },
+      pictures: { list: async () => [], read: async () => PNG },
+      works: {
+        list: async (_pid: string, kind: WorkKind) => ({
+          items: kind === 'movie' ? [{ id: 'm1', kind: 'movie' as const, updatedAt: 42 }] : [],
+          unreadable: 0,
+        }),
+        readData: async () => movieData,
+        readThumbnail: async () => PNG,
+        listAssets: async () => ['f1', 'f2'],
+        readAsset: async () => PNG,
+      },
+    };
+    const made = await createBackup(workSource, { profiles: [ADA], appVersion: '0.5.0', now: 2_000 });
+    expect(made.leftOut).toBe(0);
+    expect((await inspectBackup(made.bytes)).children[0]).toMatchObject({ pictures: 0, works: 1 });
+    const target = fakeTarget();
+    const result = await target.restore(made.bytes);
+    expect(result.added).toHaveLength(1);
+    expect(target.works).toHaveLength(1);
+    expect(target.works[0]?.input.data).toBe(movieData);
+    expect(Object.keys(target.works[0]?.input.putAssets ?? {}).toSorted()).toEqual(['f1', 'f2']);
+  });
+
+  it('omits works with missing assets, extra assets, or signature-only PNGs during export, and counts unreadable listings', async () => {
+    const movieData = JSON.stringify({ version: 1, kind: 'movie', speed: 'medium', frames: ['f1', 'f2'] });
+    const makeSource = (assetIds: string[], assetBytes: Uint8Array, unreadable = 0) => ({
+      documents: { read: async () => null, readBackup: async () => null, activities: async () => [] },
+      pictures: { list: async () => [], read: async () => PNG },
+      works: {
+        list: async (_pid: string, kind: WorkKind) => ({
+          items: kind === 'movie' ? [{ id: 'm1', kind: 'movie' as const, updatedAt: 42 }] : [],
+          unreadable: kind === 'movie' ? unreadable : 0,
+        }),
+        readData: async () => movieData,
+        readThumbnail: async () => PNG,
+        listAssets: async () => assetIds,
+        readAsset: async () => assetBytes,
+      },
+    });
+    const missing = await createBackup(makeSource(['f1'], PNG, 2), {
+      profiles: [ADA],
+      appVersion: '0.5.0',
+      now: 2_000,
+    });
+    expect(missing.leftOut).toBe(3);
+    expect((await inspectBackup(missing.bytes)).children[0]?.works).toBe(0);
+
+    const extra = await createBackup(makeSource(['f1', 'f2', 'f3'], PNG), {
+      profiles: [ADA],
+      appVersion: '0.5.0',
+      now: 2_000,
+    });
+    expect(extra.leftOut).toBe(1);
+    expect((await inspectBackup(extra.bytes)).children[0]?.works).toBe(0);
+
+    const sigOnly = await createBackup(makeSource(['f1', 'f2'], SIGNATURE_ONLY), {
+      profiles: [ADA],
+      appVersion: '0.5.0',
+      now: 2_000,
+    });
+    expect(sigOnly.leftOut).toBe(1);
+    expect((await inspectBackup(sigOnly.bytes)).children[0]?.works).toBe(0);
+  });
+
+  it('refuses imports with missing work assets, signature-only PNGs, or duplicate page ids before writing', async () => {
+    const movieData = JSON.stringify({ version: 1, kind: 'movie', speed: 'medium', frames: ['f1', 'f2'] });
+
+    const missingFrame = archive({
+      'manifest.json': manifestV2([{ kind: 'movie', id: 'm1', updatedAt: 1, assets: ['f1'] }]),
+      'children/ada/works/movie/m1/data.json': movieData,
+      'children/ada/works/movie/m1/thumb.png': PNG,
+      'children/ada/works/movie/m1/assets/f1.png': PNG,
+    });
+    const fakeFrame = archive({
+      'manifest.json': manifestV2([{ kind: 'movie', id: 'm1', updatedAt: 1, assets: ['f1', 'f2'] }]),
+      'children/ada/works/movie/m1/data.json': movieData,
+      'children/ada/works/movie/m1/thumb.png': PNG,
+      'children/ada/works/movie/m1/assets/f1.png': SIGNATURE_ONLY,
+      'children/ada/works/movie/m1/assets/f2.png': PNG,
+    });
+    const dupPage = archive({
+      'manifest.json': manifestV2([{ kind: 'book', id: 'b1', updatedAt: 1, assets: [] }]),
+      'children/ada/works/book/b1/data.json': JSON.stringify({
+        version: 1,
+        kind: 'book',
+        title: 'Bad',
+        author: '',
+        pages: [
+          { id: 'p1', pictureAsset: null, text: 'A' },
+          { id: 'p1', pictureAsset: null, text: 'B' },
+        ],
+      }),
+      'children/ada/works/book/b1/thumb.png': PNG,
+    });
+
+    for (const file of [missingFrame, fakeFrame, dupPage]) {
+      await expect(inspectBackup(file)).rejects.toEqual(new BackupError('damaged'));
+      const target = fakeTarget();
+      await expect(target.restore(file)).rejects.toEqual(new BackupError('damaged'));
+      expect(target.works).toEqual([]);
+      expect(target.writes).toEqual([]);
+    }
   });
 });

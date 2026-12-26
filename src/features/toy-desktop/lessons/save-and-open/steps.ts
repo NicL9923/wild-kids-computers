@@ -17,9 +17,9 @@ function notepads(state: DesktopState): { id: string; app: NotepadState }[] {
  * Four steps: open the save dialog, name the note and save it (in the Notes folder at higher
  * difficulty), close the notepad, and open the note again.
  */
-export function saveOpenSteps(level: SaveOpenLevel): LessonStep[] {
+export function saveOpenSteps(level: SaveOpenLevel, touch = false): LessonStep[] {
   const start = level.desktop.fs.nodes;
-  const { folderId } = level;
+  const { folderId, goalOnly } = level;
 
   /**
    * The child's notes: notes saved during the round, or notes whose text changed, as when the
@@ -76,16 +76,23 @@ export function saveOpenSteps(level: SaveOpenLevel): LessonStep[] {
     return { kind: 'key', key: 'dialog:home' };
   };
 
-  return [
+  const ordered: LessonStep[] = [
     {
-      instruction: strings.save,
+      instruction: touch ? strings.saveTouch : strings.save,
       done: (state) =>
         yours(state, true).length > 0 || notepads(state).some(({ app }) => app.dialog?.mode === 'save-as'),
       possible: stillHasNote,
       hint: fileMenu,
     },
     {
-      instruction: folderId === null ? strings.name : strings.nameInNotes,
+      instruction:
+        folderId === null
+          ? touch
+            ? strings.nameTouch
+            : strings.name
+          : touch
+            ? strings.nameInNotesTouch
+            : strings.nameInNotes,
       done: (state) => yours(state, true).length > 0,
       // Saved, but in another folder than the one asked for.
       wrong: ({ events }) => hasEvent(events, 'file-saved'),
@@ -93,7 +100,7 @@ export function saveOpenSteps(level: SaveOpenLevel): LessonStep[] {
       hint: savePlace,
     },
     {
-      instruction: strings.close,
+      instruction: touch ? strings.closeTouch : strings.close,
       done: (state) => notepads(state).length === 0,
       hint: (state) => {
         const window = notepads(state).at(-1);
@@ -108,10 +115,16 @@ export function saveOpenSteps(level: SaveOpenLevel): LessonStep[] {
       },
     },
     {
-      instruction: strings.reopen,
+      instruction: touch ? strings.reopenTouch : strings.reopen,
       done: (state) => notepads(state).some(({ app }) => isYours(state, app.fileId)),
       wrong: ({ state, events }) => hasEvent(events, 'file-opened', (event) => !isYours(state, event.nodeId)),
       hint: findPlace,
     },
   ];
+  if (!goalOnly) return ordered;
+  return ordered.map((step, index) => ({
+    ...step,
+    instruction: index === 0 ? strings.goalInNotes : undefined,
+    hintInstruction: step.instruction,
+  }));
 }

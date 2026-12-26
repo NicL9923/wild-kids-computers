@@ -228,6 +228,56 @@ export function fitText(
   }
 }
 
+export interface CaretPosition {
+  readonly x: number;
+  /** Vertical middle of the line's capital letters, matching the text tool's click point. */
+  readonly y: number;
+  readonly height: number;
+}
+
+/**
+ * Where the typing caret sits in document pixels for `index` characters into `text`, using the
+ * same fit and wrap rules as `textPath`.
+ */
+export function caretPosition(
+  table: GlyphTable,
+  text: string,
+  size: number,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  index: number = text.length,
+): CaretPosition {
+  const fit = fitText(table, text, size, x, y - size / 2, width, height);
+  const clamped = Math.max(0, Math.min(text.length, index));
+  const lines = fit.text.split('\n');
+  let consumed = 0;
+  let row = 0;
+  let col = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? '';
+    const lineEnd = consumed + line.length;
+    if (clamped <= lineEnd) {
+      row = i;
+      col = Math.max(0, clamped - consumed);
+      break;
+    }
+    row = i;
+    col = line.length;
+    consumed = lineEnd;
+    const nextChar = text[consumed];
+    if (i < lines.length - 1 && (nextChar === ' ' || nextChar === '\n')) consumed += 1;
+  }
+  const lineHeight = ((table.ascender - table.descender) * fit.size) / table.capHeight;
+  const activeLine = lines[row] ?? '';
+  return {
+    x: fit.x + lineWidth(table, activeLine.slice(0, col), fit.size),
+    y: fit.y + row * lineHeight + fit.size / 2,
+    height: fit.size,
+  };
+}
+
 /**
  * Lays out text and returns its outlines as one path. (x, y) is the top left of the first
  * line's capital letters. size is the cap height in pixels. Lines break at "\n".

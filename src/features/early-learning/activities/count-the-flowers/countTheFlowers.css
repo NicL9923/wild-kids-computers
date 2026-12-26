@@ -97,3 +97,59 @@ html[data-device='phone'] .flowers-stage[data-crowded='true'] .el-choices {
   font-weight: var(--wk-font-weight-bold);
   line-height: 1;
 }
+
+/* Rings drawn around each group of five when explaining counts past ten. */
+.flowers-rings,
+.flowers-badges {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  border-radius: var(--wk-radius-card);
+}
+
+.flowers-badges {
+  z-index: 1;
+}
+
+.flowers-ring-edge {
+  fill: var(--wk-color-primary);
+  stroke: var(--wk-color-primary);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.flowers-ring-fill {
+  fill: var(--wk-color-selected);
+  stroke: var(--wk-color-selected);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.flowers-group-ring[data-active='true'] .flowers-ring-edge {
+  fill: var(--wk-color-accent);
+  stroke: var(--wk-color-accent);
+}
+
+.flowers-group-badge circle {
+  fill: var(--wk-color-primary);
+  stroke: var(--wk-color-surface);
+  stroke-width: 3;
+}
+
+.flowers-group-badge[data-active='true'] circle {
+  fill: var(--wk-color-accent);
+  stroke: var(--wk-color-text);
+}
+
+.flowers-group-badge text {
+  fill: var(--wk-color-on-primary);
+  font-family: var(--wk-font-family);
+  font-size: 20px;
+  font-weight: var(--wk-font-weight-bold);
+}
+
+.flowers-group-badge[data-active='true'] text {
+  fill: var(--wk-color-on-accent);
+}

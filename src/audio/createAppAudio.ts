@@ -1,12 +1,18 @@
+import type { Locale } from '../core/strings/locale.ts';
 import { voiceClipUrl } from '../registry/voiceClips.ts';
+import { resolveNonEnglishClipUrl } from './clipRegistry.ts';
 import { createAudioEngine, type AudioEngine, type AudioEnvironment, type VolumeSettings } from './audioEngine.ts';
 import { CONTINUOUS } from './sfx/continuous.ts';
 import { ONE_SHOTS } from './sfx/oneShots.ts';
 
+function clipUrlFor(clip: string, locale: Locale = 'en'): string | undefined {
+  return locale === 'en' ? voiceClipUrl(clip) : resolveNonEnglishClipUrl(locale, clip);
+}
+
 /** The real environment: Web Audio, the bundled clips, and fetch from the app's own origin. */
 export const browserAudioEnvironment: AudioEnvironment = {
   createContext: () => (typeof AudioContext === 'function' ? new AudioContext({ latencyHint: 'interactive' }) : null),
-  clipUrl: voiceClipUrl,
+  clipUrl: clipUrlFor,
   fetchClip: async (url) => {
     const response = await fetch(url);
     if (!response.ok) throw new Error(`Clip ${url} answered ${String(response.status)}.`);

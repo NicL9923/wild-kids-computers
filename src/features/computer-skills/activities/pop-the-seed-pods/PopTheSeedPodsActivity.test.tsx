@@ -15,10 +15,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function show() {
+function show(round?: number) {
   const level = generateLevel(1, 1, 'band-3-5');
   const fake = createFakeKit();
-  const view = render(<PopTheSeedPodsActivity level={level} band='band-3-5' kit={fake.kit} />);
+  const view = render(<PopTheSeedPodsActivity level={level} band='band-3-5' kit={fake.kit} round={round} />);
   const pods = () => [...view.container.querySelectorAll<HTMLButtonElement>('.pods-pod')];
   const left = () => view.container.querySelector('.pods-board')?.getAttribute('data-pods-left');
   return { level, fake, view, pods, left };
@@ -46,11 +46,32 @@ describe('seed pods with a finger', () => {
 
 describe('seed pods with a mouse', () => {
   it('pops on a click, and leaves the words to the shell', () => {
-    const { level, fake, pods, left } = show();
+    const { level, fake, pods, left } = show(1);
     const [first] = pods();
     if (first === undefined) throw new Error('No pods');
     fireEvent.click(first, { detail: 1 });
     expect(left()).toBe(String(level.pods.length - 1));
     expect(fake.calls).not.toContainEqual(expect.objectContaining({ call: 'instruction', speak: true }));
+  });
+
+  it('pops on a right-button press going down', () => {
+    const { level, pods, left } = show(1);
+    const [first] = pods();
+    if (first === undefined) throw new Error('No pods');
+    fireEvent.pointerDown(first, { pointerId: 1, pointerType: 'mouse', button: 2 });
+    expect(left()).toBe(String(level.pods.length - 1));
+  });
+
+  it('shows the click picture and explains clicking on the first round only', () => {
+    const first = show(0);
+    expect(first.view.container.querySelector('.pods-click-hint')?.getAttribute('data-kind')).toBe('mouse');
+    expect(first.fake.calls).toContainEqual({
+      call: 'instruction',
+      ids: [strings.instruction.id, strings.clickHow.id],
+      speak: true,
+    });
+    cleanup();
+    const second = show(1);
+    expect(second.view.container.querySelector('.pods-click-hint')).toBeNull();
   });
 });

@@ -15,7 +15,7 @@ type KeyFace =
   | { readonly kind: 'letter'; readonly letter: Letter }
   | { readonly kind: 'digit'; readonly digit: number }
   | { readonly kind: 'punctuation'; readonly glyph: string }
-  | { readonly kind: 'symbol'; readonly symbol: 'enter' | 'backspace' | 'shift' | 'tab' | 'arrow' }
+  | { readonly kind: 'symbol'; readonly symbol: 'enter' | 'backspace' | 'shift' | 'caps-lock' | 'tab' | 'arrow' }
   | { readonly kind: 'blank' };
 
 export const LETTERS = [
@@ -73,7 +73,7 @@ const blank: KeyFace = { kind: 'blank' };
 const letter = (value: Letter): Spec => [`Key${value.toUpperCase()}`, 1, { kind: 'letter', letter: value }];
 const digit = (value: number): Spec => [`Digit${String(value)}`, 1, { kind: 'digit', digit: value }];
 const punctuation = (code: string, glyph: string): Spec => [code, 1, { kind: 'punctuation', glyph }];
-const symbol = (code: string, width: number, value: 'enter' | 'backspace' | 'shift' | 'tab'): Spec => [
+const symbol = (code: string, width: number, value: 'enter' | 'backspace' | 'shift' | 'caps-lock' | 'tab'): Spec => [
   code,
   width,
   { kind: 'symbol', symbol: value },
@@ -96,7 +96,7 @@ const ROWS: readonly (readonly Spec[])[] = [
     ['Backslash', 1.5],
   ],
   [
-    ['CapsLock', 1.75],
+    symbol('CapsLock', 1.75, 'caps-lock'),
     ...letters(['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l']),
     punctuation('Semicolon', ';'),
     punctuation('Quote', "'"),

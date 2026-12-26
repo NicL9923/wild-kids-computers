@@ -7,6 +7,8 @@
  * - data-text-size: large or larger. Absent means standard.
  * - data-letter-spacing: wide or wider. Absent means standard.
  * - data-motion: reduce or full. Absent means follow the operating system.
+ * - data-contrast: high for the strong contrast look. Absent means standard.
+ * - data-pointer-size: big or biggest for a larger mouse pointer. Absent means normal.
  *
  * Color pairings that carry text or icons are declared in colorPairings.ts. A unit test checks
  * each one against WCAG 2.2 AA, so change a color here and the test tells you what it broke.
@@ -59,6 +61,9 @@
   --wk-profile-clover-mark: #1d3124;
   --wk-profile-night: #3b4252;
   --wk-profile-night-mark: #ffffff;
+
+  /* The red of the paint palettes. The profile colors have no red, only an orange-red poppy. */
+  --wk-paint-red: #dc2626;
 
   /* ---- type ---- */
   --wk-font-family: 'Andika', system-ui, sans-serif;
@@ -273,4 +278,36 @@
 
 :root[data-motion='reduce'] {
   --wk-motion-scale: 0;
+}
+
+/* ---- strong contrast look ---- */
+
+[data-contrast='high'] {
+  --wk-color-page: #ffffff;
+  --wk-color-surface: #ffffff;
+  --wk-color-surface-sunken: #f0f0f0;
+  --wk-color-divider: #000000;
+  --wk-color-border: #000000;
+  --wk-color-secondary-base: #000000;
+  --wk-color-text: #000000;
+  --wk-color-text-muted: #222222;
+  --wk-color-primary: #003399;
+  --wk-color-primary-hover: #002266;
+  --wk-color-primary-base: #001133;
+  --wk-color-on-primary: #ffffff;
+  --wk-color-selected: #cfe0ff;
+  --wk-color-accent: #ffdd00;
+  --wk-color-on-accent: #000000;
+  --wk-color-danger: #990000;
+  --wk-color-danger-hover: #700000;
+  --wk-color-danger-base: #440000;
+  --wk-color-on-danger: #ffffff;
+  --wk-color-success: #006622;
+  --wk-color-on-success: #ffffff;
+  --wk-color-focus: #550088;
+  --wk-color-meadow-sky: #e6f2ff;
+  --wk-color-meadow-grass: #cce6cc;
+  --wk-border-width: 3px;
+  --wk-shadow-raised: none;
+  --wk-shadow-overlay: 0 0 0 3px #000000;
 }

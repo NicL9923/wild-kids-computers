@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Press and hold: a watering can pouring gentle drops onto a growing flower. -->
+  <ellipse cx="118" cy="170" rx="58" ry="14" fill="#7fc26b" stroke="#2d3b45" stroke-width="5"/>
+  <!-- Flower stem and bloom -->
+  <path d="M132 168v-42" fill="none" stroke="#3f7a2c" stroke-width="8" stroke-linecap="round"/>
+  <path d="M132 148c-14 -2 -22 -10 -24 -20 12 0 22 8 24 20z" fill="#5d9a3c" stroke="#2d3b45" stroke-width="4" stroke-linejoin="round"/>
+  <circle cx="132" cy="112" r="12" fill="#e48bb0" stroke="#2d3b45" stroke-width="4"/>
+  <circle cx="120" cy="122" r="10" fill="#e48bb0" stroke="#2d3b45" stroke-width="4"/>
+  <circle cx="144" cy="122" r="10" fill="#e48bb0" stroke="#2d3b45" stroke-width="4"/>
+  <circle cx="132" cy="122" r="9" fill="#f5c542" stroke="#2d3b45" stroke-width="4"/>
+  <!-- Water drops -->
+  <path d="M108 78c-6 8 -6 15 0 15s6 -7 0 -15z" fill="#6fb6dc" stroke="#2d3b45" stroke-width="3.5"/>
+  <path d="M122 92c-5 7 -5 13 0 13s5 -6 0 -13z" fill="#6fb6dc" stroke="#2d3b45" stroke-width="3.5"/>
+  <!-- Watering can tilted right -->
+  <g transform="rotate(24 68 70)">
+    <path d="M40 54h46l6 38H34z" fill="#6fb6dc" stroke="#2d3b45" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M86 64l24 -12v14l-22 14" fill="#6fb6dc" stroke="#2d3b45" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M40 60c-16 0 -16 24 0 24" fill="none" stroke="#2d3b45" stroke-width="6" stroke-linecap="round"/>
+  </g>
+</svg>

@@ -8,8 +8,8 @@ import { strings } from './strings.ts';
 export default defineActivity<FreePlayLevel, DesktopState>({
   id: 'toy-desktop-free-play',
   area: 'toy-desktop',
-  // After the lessons, which take 10 to 140.
-  order: 200,
+  // First in the Toy computer area.
+  order: 0,
   bands: ['band-3-5', 'band-6-8', 'band-9-12'],
   goal: strings.goal,
   title: strings.title,

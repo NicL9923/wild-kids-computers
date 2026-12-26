@@ -32,6 +32,19 @@ export const TIER_BANDS: Readonly<Record<Tier, Band>> = {
  */
 type PuzzleKind = 'direct' | 'build' | 'fix';
 
+export const PUZZLE_INTROS = [
+  'repeat',
+  'repeat-pair',
+  'pen',
+  'color',
+  'turtle',
+  'outside-corner',
+  'nested-repeat',
+  'one-step',
+  'size',
+] as const;
+export type PuzzleIntro = (typeof PUZZLE_INTROS)[number];
+
 export interface PuzzleSpec {
   /** camelCase, the same as the file name. */
   readonly id: string;
@@ -39,6 +52,8 @@ export interface PuzzleSpec {
   /** Position within the tier, easiest first. */
   readonly order: number;
   readonly kind: PuzzleKind;
+  /** Optional first-time explanation of a new block, spoken first and kept by replay. */
+  readonly intro?: PuzzleIntro;
   readonly canvas: Canvas;
   readonly start: {
     readonly x: number;
@@ -181,6 +196,8 @@ export type Hint =
   | { readonly kind: 'nothing-drawn' }
   /** The robot moved only with the pen up. */
   | { readonly kind: 'pen-up' }
+  /** A called block has nothing inside it yet. */
+  | { readonly kind: 'empty-definition' }
   /** The program has blocks, but none of them moved the robot. */
   | { readonly kind: 'did-not-move' }
   | { readonly kind: 'wrong-color'; readonly stretches: readonly WrongColor[] }
@@ -192,7 +209,10 @@ export type Hint =
 export type CheckResult = { readonly solved: true } | { readonly solved: false; readonly hints: readonly Hint[] };
 
 /** Why a run left the paper blank, said as what is missing. */
-export function whyBlank(run: RunResult): Extract<Hint, { kind: 'nothing-drawn' | 'pen-up' | 'did-not-move' }> {
+export function whyBlank(
+  run: RunResult,
+): Extract<Hint, { kind: 'nothing-drawn' | 'empty-definition' | 'pen-up' | 'did-not-move' }> {
+  if (run.emptyCalls > 0) return { kind: 'empty-definition' };
   if (run.penUpMoves > 0) return { kind: 'pen-up' };
   // A bump says its own hint first, so what is left is a program that never moved.
   if (run.steps > 0 && run.bumps.length === 0) return { kind: 'did-not-move' };

@@ -300,7 +300,11 @@ describe('controls desktop', () => {
       resize: false,
       openMaximized: false,
       systemSound: false,
+      power: false,
       toyKeys: false,
+      viewerAllPictures: false,
+      openDefaultPicture: false,
+      doubleClickToOpen: false,
     });
   });
 

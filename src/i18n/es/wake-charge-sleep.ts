@@ -1,0 +1,31 @@
+import { defineTranslations } from '../../core/strings/defineTranslations.ts';
+import { strings } from '../../features/toy-desktop/lessons/wake-charge-sleep/strings.ts';
+
+export const translations = defineTranslations('es', strings, {
+  title: { text: 'Despertar, cargar y dormir' },
+  goal: { text: 'Cuida una computadora: la despierta, conecta el cargador y la pone a dormir o la apaga.' },
+  instruction: { text: 'La computadora está dormida. Presiona una tecla para despertarla.' },
+  wakeTablet: { text: 'La tableta está dormida. Presiona el botón de arriba.' },
+  charge: { text: 'Necesita energía. Conéctala.' },
+  closeLid: { text: 'Listo. Cierra la tapa.' },
+  sleepTablet: { text: 'Listo. Presiona el botón de arriba.' },
+  sleepButtonPrompt: { text: 'Listo. Toca Dormir, el botón de la luna.' },
+  shutDownPrompt: { text: 'Listo. Apaga la computadora.' },
+  turnOffTablet: { text: 'Listo. Apaga la tableta.' },
+  wakeKeyLabel: { text: 'Tecla para despertar' },
+  topButtonLabel: { text: 'Botón de arriba' },
+  plugLabel: { text: 'Enchufe' },
+  socketLabel: { text: 'Toma de corriente' },
+  closeLidLabel: { text: 'Cerrar la tapa' },
+  sleepLabel: { text: 'Dormir' },
+  shutDownLabel: { text: 'Apagar' },
+  nudgeCharge: { text: 'Conecta el cable en la toma de corriente.' },
+  nudgeCloseLid: { text: 'Cierra la tapa para dejarla descansar.' },
+  nudgeSleepTablet: { text: 'Presiona el botón de arriba para dejarla descansar.' },
+  nudgeSleepButton: { text: 'Toca Dormir, el botón de la luna, para dejarla descansar.' },
+  nudgeShutDown: { text: 'Usa Apagar para apagarla por completo.' },
+  deviceScene: { text: 'Una computadora de juego' },
+  pluggedIn: { text: '¡Cargando ahora!' },
+  sleepingNow: { text: 'Descansando ahora.' },
+  shutDownNow: { text: 'Totalmente apagada.' },
+});

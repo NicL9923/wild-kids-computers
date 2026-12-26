@@ -185,7 +185,12 @@ export default function TrackpadMovesActivity({ level, kit }: ActivityProps<Trac
               })}
             </div>
           </section>
-          {gesture !== 'tap' && <EdgeArrow direction={gesture} />}
+          {gesture !== 'tap' &&
+            (touch && find !== undefined ? (
+              <EdgeThing direction={gesture} kind={find.kind} />
+            ) : (
+              <EdgeArrow direction={gesture} />
+            ))}
         </div>
       </div>
       <div className='trackpad-panel'>
@@ -223,6 +228,15 @@ function EdgeArrow({ direction }: { direction: Direction }) {
       <svg viewBox='-30 -30 60 60' style={{ rotate: `${String(TURN[direction])}deg` }}>
         <path d='M0 -24 L22 2 H9 V24 H-9 V2 H-22 Z' />
       </svg>
+    </span>
+  );
+}
+
+/** On touch, a small picture of the hidden thing at the edge replaces the arrow so it never fights the swipe direction. */
+function EdgeThing({ direction, kind }: { direction: Direction; kind: Find['kind'] }) {
+  return (
+    <span className='trackpad-edge-arrow trackpad-edge-thing' data-direction={direction} aria-hidden='true'>
+      <Emoji id={kind} decorative />
     </span>
   );
 }

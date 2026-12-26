@@ -8,13 +8,16 @@ import { strings } from '../strings.ts';
 import { EmojiPicture, Glyph, SizeDot, StudioButton } from './controls.tsx';
 import type { ColorPanel } from './Palette.tsx';
 import { effectPreview, effectUsesColor, fillPreview, sampleScene, shapePreview, tipPreview } from './previews.ts';
+import { brushTips } from '../../../registry/paint.ts';
 import {
   FILL_STYLE_IDS,
   FILL_STYLE_NAMES,
   SIZE_NAMES,
   STAMP_TURN,
+  YOUNGEST_TIP_IDS,
   effectName,
   fillStyle,
+  tipName,
   type FillStyleId,
   type SizeChoice,
   type StudioToolId,
@@ -24,7 +27,7 @@ import type { TextTool } from './useTextTool.ts';
 import type { StampChoice } from './useToolDriver.ts';
 
 /** A panel that opens over the paper or beside the colors. */
-export type Panel = 'stamps' | 'effects' | 'pages' | 'tips' | 'shapes' | ColorPanel;
+export type Panel = 'stamps' | 'effects' | 'pages' | 'tips' | 'shapes' | 'ideas' | ColorPanel;
 
 interface StudioOptionsProps {
   readonly tool: StudioToolId;
@@ -37,6 +40,7 @@ interface StudioOptionsProps {
   readonly sizeIndex: number;
   readonly onSizeChange: (index: number) => void;
   readonly tip: BrushTip | undefined;
+  readonly onTipChange: (id: string) => void;
   readonly shape: ShapeSettings;
   readonly onShapeChange: (shape: ShapeSettings) => void;
   readonly fillStyleId: FillStyleId;
@@ -52,8 +56,8 @@ interface StudioOptionsProps {
 /** The choices that belong to the tool in hand, shown under the paper. */
 export function StudioOptions(props: StudioOptionsProps) {
   const { tool, youngest, color, panel, say, sizes, sizeIndex, tip, shape, fillStyleId, stamp, effect } = props;
-  const { onPanelChange, onSizeChange, onShapeChange, onFillStyleChange, onStampChange } = props;
-  const { text, inputRef, type, place, cancel } = props.textTool;
+  const { onPanelChange, onSizeChange, onTipChange, onShapeChange, onFillStyleChange, onStampChange } = props;
+  const { text, inputRef, type, moveCaret, place, cancel } = props.textTool;
   const mirrorControl = !youngest && (
     <StudioButton
       label={t(strings.mirrorDrawing)}
@@ -68,6 +72,14 @@ export function StudioOptions(props: StudioOptionsProps) {
   const toggle = (next: Panel) => onPanelChange(panel === next ? null : next);
 
   const tipOptionPreview = useMemo(() => (tip === undefined ? null : tipPreview(tip, color)), [tip, color]);
+  const youngestTips = useMemo(
+    () => (youngest ? YOUNGEST_TIP_IDS.flatMap((id) => brushTips.filter((item) => item.id === id)) : []),
+    [youngest],
+  );
+  const youngestTipPreviews = useMemo(
+    () => new Map(youngestTips.map((item) => [item.id, tipPreview(item, color)])),
+    [youngestTips, color],
+  );
   const shapeOptionPreview = useMemo(
     () => shapePreview(shape.kind, shape.style, color, 48),
     [shape.kind, shape.style, color],
@@ -112,17 +124,39 @@ export function StudioOptions(props: StudioOptionsProps) {
     case 'brush':
       return (
         <>
-          {!youngest && tipOptionPreview !== null && (
-            <StudioButton
-              className='wk-paint-wide'
-              label={t(strings.tips)}
-              picture={<SurfaceImage surface={tipOptionPreview} />}
-              aria-expanded={panel === 'tips'}
-              onClick={() => {
-                toggle('tips');
-                say(strings.chooseTip);
-              }}
-            />
+          {youngest ? (
+            <fieldset className='wk-paint-option-group wk-paint-young-tips' aria-label={t(strings.tips)}>
+              {youngestTips.map((item) => {
+                const preview = youngestTipPreviews.get(item.id);
+                return (
+                  <StudioButton
+                    key={item.id}
+                    className='wk-paint-tip-quick'
+                    data-tip={item.id}
+                    label={t(tipName(item.id))}
+                    picture={preview === undefined ? null : <SurfaceImage surface={preview} />}
+                    pressed={item.id === tip?.id}
+                    onClick={() => {
+                      onTipChange(item.id);
+                      say(tipName(item.id));
+                    }}
+                  />
+                );
+              })}
+            </fieldset>
+          ) : (
+            tipOptionPreview !== null && (
+              <StudioButton
+                className='wk-paint-wide'
+                label={t(strings.tips)}
+                picture={<SurfaceImage surface={tipOptionPreview} />}
+                aria-expanded={panel === 'tips'}
+                onClick={() => {
+                  toggle('tips');
+                  say(strings.chooseTip);
+                }}
+              />
+            )
           )}
           {sizeControls}
           {mirrorControl}
@@ -198,7 +232,10 @@ export function StudioOptions(props: StudioOptionsProps) {
             value={text.content}
             maxLength={60}
             ref={inputRef}
-            onChange={(event) => type(event.currentTarget.value)}
+            onChange={(event) => type(event.currentTarget.value, event.currentTarget.selectionStart)}
+            onSelect={(event) => moveCaret(event.currentTarget.selectionStart)}
+            onClick={(event) => moveCaret(event.currentTarget.selectionStart)}
+            onKeyUp={(event) => moveCaret(event.currentTarget.selectionStart)}
             onKeyDown={(event) => {
               if (event.key === 'Enter') place();
               if (event.key === 'Escape') cancel();

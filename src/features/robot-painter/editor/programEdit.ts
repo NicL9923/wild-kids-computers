@@ -61,7 +61,7 @@ export function listBlocks(program: Program, key: ListKey): readonly Block[] | u
   if (key === MAIN) return program.blocks;
   const found = findBlock(program, key);
   if (found === undefined) return undefined;
-  if (found.kind === 'define' || found.kind === 'repeat') return found.body;
+  if (found.kind === 'define' || found.kind === 'repeat' || found.kind === 'if') return found.body;
   return undefined;
 }
 
@@ -75,7 +75,7 @@ function changeList(
   let found = false;
   const walk = (list: readonly Block[]): readonly Block[] =>
     list.map((block) => {
-      if (block.kind !== 'repeat') return block;
+      if (block.kind !== 'repeat' && block.kind !== 'if') return block;
       if (block.id === key) {
         found = true;
         return { ...block, body: change(block.body) };
@@ -94,7 +94,9 @@ function changeList(
 /** Changes every list in the program, outermost first, the main list included. */
 function changeEveryList(program: Program, change: (list: readonly Block[]) => readonly Block[]): Program {
   const walk = (list: readonly Block[]): readonly Block[] =>
-    change(list).map((block) => (block.kind === 'repeat' ? { ...block, body: walk(block.body) } : block));
+    change(list).map((block) =>
+      block.kind === 'repeat' || block.kind === 'if' ? { ...block, body: walk(block.body) } : block,
+    );
   return {
     blocks: walk(program.blocks),
     definitions: program.definitions.map((definition) => ({ ...definition, body: walk(definition.body) })),
@@ -121,7 +123,9 @@ function idMaker(program: Program): () => string {
 
 function withIds(draft: BlockDraft, nextId: () => string): Block {
   const id = nextId();
-  if (draft.kind === 'repeat') return { ...draft, id, body: draft.body.map((inner) => withIds(inner, nextId)) };
+  if (draft.kind === 'repeat' || draft.kind === 'if') {
+    return { ...draft, id, body: draft.body.map((inner) => withIds(inner, nextId)) };
+  }
   return { ...draft, id };
 }
 
@@ -148,7 +152,7 @@ export function locateBlock(program: Program, id: string): Slot | undefined {
   const search = (list: readonly Block[], key: ListKey): Slot | undefined => {
     for (const [index, block] of list.entries()) {
       if (block.id === id) return { list: key, index };
-      if (block.kind === 'repeat') {
+      if (block.kind === 'repeat' || block.kind === 'if') {
         const inner = search(block.body, block.id);
         if (inner !== undefined) return inner;
       }
@@ -189,7 +193,8 @@ export function moveBlock(program: Program, id: string, slot: Slot, limit: numbe
   const index = sameList && slot.index > from.index ? slot.index - 1 : slot.index;
   const without = changeEveryList(program, (list) => list.filter((each) => each.id !== id));
   const next = changeList(without, slot.list, (blocks) => blocks.toSpliced(index, 0, block));
-  return next === undefined ? refuse('no-such-list') : settle(next, limit);
+  // Moving never increases the block count, so an old saved program over a lowered limit stays editable.
+  return next === undefined ? refuse('no-such-list') : settle(next, Math.max(limit, countBlocks(program)));
 }
 
 /** Changes one block's values, such as a repeat count or a turn angle. The kind stays. */

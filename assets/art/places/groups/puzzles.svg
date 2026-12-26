@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Puzzles: two classic jigsaw puzzle pieces, slightly apart so their tabs show -->
+  <path d="M12 36h18c0-10 18-10 18 0h14v18c11 0 11 20 0 20v22H12V36z" fill="#5aa04f" stroke="#366e2f" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M72 36h18v-2c0-10 18-10 18 0v2h8v60H72V74c11 0 11-20 0-20V36z" fill="#4a80c9" stroke="#2c5fae" stroke-width="5" stroke-linejoin="round"/>
+</svg>

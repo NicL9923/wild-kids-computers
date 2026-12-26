@@ -48,6 +48,8 @@ function fakeKit(scheduler: ManualScheduler) {
     stepSolved: unexpected('stepSolved'),
     checkpoint: unexpected('checkpoint'),
     holdCheckpoint: () => () => undefined,
+    recordPractice: unexpected('recordPractice'),
+    onStill: unexpected('onStill'),
     get state(): never {
       throw new Error('The choice round has no state');
     },

@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { MAX_MISSED } from '../activityKit/review.ts';
-import { BANDS } from '../bands.ts';
+import { BANDS, type Band } from '../bands.ts';
 import { isSafeId } from '../platform/names.ts';
+import { DEFAULT_LOCALE, LOCALES } from '../strings/locale.ts';
 import { defineDocument, type DocumentSpec, type JsonObject, type Migration } from './document.ts';
 
 /**
@@ -47,28 +48,34 @@ export const parentPinSchema = z.object({
 export type ParentPinRecord = z.infer<typeof parentPinSchema>;
 
 const appSchema = z.object({
-  version: z.literal(1),
+  version: z.literal(2),
   firstLaunchDone: z.boolean(),
   kioskLock: z.boolean(),
   /** A salted hash. The PIN itself is never stored. Null means the default word gate. */
   parentPin: parentPinSchema.nullable(),
   lastActiveProfileId: safeId.nullable(),
+  /** Whole-app display and voice language. Defaults to English for older saves. */
+  language: z.enum(LOCALES),
 });
 
 export type AppDocument = z.infer<typeof appSchema>;
 
 export const appDocument = defineDocument<AppDocument>({
-  version: 1,
+  version: 2,
   schema: appSchema,
-  migrations: {},
+  migrations: {
+    // Version 2 added the whole-app language setting, defaulting to English.
+    1: (document) => ({ ...document, language: DEFAULT_LOCALE }),
+  },
   // The documented way to remove a forgotten PIN is to delete app.json.
   deletable: true,
   defaults: () => ({
-    version: 1,
+    version: 2,
     firstLaunchDone: false,
     kioskLock: false,
     parentPin: null,
     lastActiveProfileId: null,
+    language: DEFAULT_LOCALE,
   }),
 });
 
@@ -123,13 +130,20 @@ export const profilesDocument = defineDocument<ProfilesDocument>({
 const TEXT_SIZES = ['standard', 'large', 'larger'] as const;
 const LETTER_SPACINGS = ['standard', 'wide', 'wider'] as const;
 const REDUCED_MOTION = ['system', 'on', 'off'] as const;
+const POINTER_SIZES = ['normal', 'big', 'biggest'] as const;
+export const ONE_BUTTON_SPEEDS = ['slow', 'medium', 'fast'] as const;
 const MIN_SESSION_MINUTES = 5;
 const MAX_SESSION_MINUTES = 240;
+const MAX_ACTIVITY_OVERRIDES = 500;
 
 const volume = z.number().min(0).max(1);
+const activityIdList = z
+  .array(safeId)
+  .max(MAX_ACTIVITY_OVERRIDES)
+  .transform((ids) => [...new Set(ids)].toSorted());
 
 const settingsSchema = z.object({
-  version: z.literal(2),
+  version: z.literal(4),
   voiceVolume: volume,
   effectsVolume: volume,
   muted: z.boolean(),
@@ -143,19 +157,48 @@ const settingsSchema = z.object({
   outputNeedsParentGate: z.boolean(),
   /** "Show the words": what is being said also appears in a line along the bottom of the screen. */
   captions: z.boolean(),
+  /** Strong contrast look: darker outlines, plain backgrounds, and no scenery behind controls. */
+  highContrast: z.boolean(),
+  /** Larger mouse or trackpad pointer for children who lose track of the small arrow. */
+  pointerSize: z.enum(POINTER_SIZES),
+  /** Drops a second pointer press within half a second, except where rapid presses are taught. */
+  ignoreExtraClicks: z.boolean(),
+  /** One-button play: choices light up in turn and one key or tap picks the lit one. */
+  oneButtonPlay: z.boolean(),
+  /** How fast one-button play moves from one choice to the next. */
+  oneButtonSpeed: z.enum(ONE_BUTTON_SPEEDS),
+  /** Activities in this child's band that a parent hid. */
+  hiddenActivities: activityIdList,
+  /** Activities from another band that a parent opened for this child. */
+  shownActivities: activityIdList,
 });
 
 export type Settings = z.infer<typeof settingsSchema>;
 
 export const settingsDocument = defineDocument<Settings>({
-  version: 2,
+  version: 4,
   schema: settingsSchema,
   migrations: {
     // Version 2 added "Show the words", off until a parent turns it on.
     1: (document) => ({ ...document, captions: false }),
+    // Version 3 added strong contrast, steady hands, and per-child activity visibility.
+    2: (document) => ({
+      ...document,
+      highContrast: false,
+      pointerSize: 'normal',
+      ignoreExtraClicks: false,
+      hiddenActivities: [],
+      shownActivities: [],
+    }),
+    // Version 4 added one-button play, off until a parent turns it on.
+    3: (document) => ({
+      ...document,
+      oneButtonPlay: false,
+      oneButtonSpeed: 'medium',
+    }),
   },
   defaults: () => ({
-    version: 2,
+    version: 4,
     voiceVolume: 1,
     effectsVolume: 0.6,
     muted: false,
@@ -165,6 +208,13 @@ export const settingsDocument = defineDocument<Settings>({
     sessionLengthMinutes: null,
     outputNeedsParentGate: true,
     captions: false,
+    highContrast: false,
+    pointerSize: 'normal',
+    ignoreExtraClicks: false,
+    oneButtonPlay: false,
+    oneButtonSpeed: 'medium',
+    hiddenActivities: [],
+    shownActivities: [],
   }),
 });
 
@@ -237,23 +287,108 @@ export const activityProgressSchema = z.object({
     .transform((keys) => keys.slice(-MAX_MISSED))
     .optional()
     .catch(undefined),
+  /** True once the child has finished at least one round with no mistakes and no hints. */
+  hadCleanRound: z.boolean().optional(),
 });
 
 export type ActivityProgress = z.infer<typeof activityProgressSchema>;
 
+const OLD_SENTENCE_BUILDER_9_12_MIN = 5;
+const OLD_SENTENCE_BUILDER_9_12_MAX = 9;
+const NEW_SENTENCE_BUILDER_9_12_MAX = 4;
+
+/** Maps 0.4.0 band-9-12 Sentence builder levels (5..9) onto the 0.5.0 bank (1..4). */
+export function mapOldSentenceBuilderLevel(level: number): number {
+  const clamped = Math.min(OLD_SENTENCE_BUILDER_9_12_MAX, Math.max(OLD_SENTENCE_BUILDER_9_12_MIN, level));
+  return (
+    1 +
+    Math.round(
+      ((clamped - OLD_SENTENCE_BUILDER_9_12_MIN) * (NEW_SENTENCE_BUILDER_9_12_MAX - 1)) /
+        (OLD_SENTENCE_BUILDER_9_12_MAX - OLD_SENTENCE_BUILDER_9_12_MIN),
+    )
+  );
+}
+
+/**
+ * Maps 0.4.0 Typing course lesson indices after 5 lessons were inserted before Park and Picnic.
+ * Indices 0..17 did not move; Park (18) moved to 23 and Picnic (19) moved to 24.
+ */
+export function mapOldTypingCourseStep(step: number): number {
+  if (step === 18) return 23;
+  if (step === 19) return 24;
+  return step;
+}
+
+function isPlainObject(value: unknown): value is JsonObject {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function hasCleanRound(rounds: unknown): boolean {
+  if (!Array.isArray(rounds)) return false;
+  return rounds.some((entry) => isPlainObject(entry) && entry.mistakes === 0 && entry.hintsUsed === 0);
+}
+
+function migrateProgressV1ToV2(document: JsonObject, band?: Band): JsonObject {
+  if (!isPlainObject(document.activities)) return document;
+  const migrated: Record<string, unknown> = {};
+  for (const [id, raw] of Object.entries(document.activities)) {
+    if (!isPlainObject(raw)) {
+      migrated[id] = raw;
+      continue;
+    }
+    let next: JsonObject = { ...raw };
+    if (next.hadCleanRound === undefined && hasCleanRound(next.recentRounds)) {
+      next = { ...next, hadCleanRound: true };
+    }
+    if (id === 'typing-course' && typeof next.furthestStep === 'number' && Number.isInteger(next.furthestStep)) {
+      next = { ...next, furthestStep: mapOldTypingCourseStep(next.furthestStep) };
+    }
+    if (id === 'sentence-builder') {
+      // Map each saved value on its own: 7+ only existed in the 0.4.0 9-12 bank, while 5-6 also
+      // existed in the 6-8 bank and only maps when the child is in band-9-12.
+      const shouldMap = (value: unknown): value is number =>
+        typeof value === 'number' &&
+        Number.isInteger(value) &&
+        ((value >= 7 && value <= MAX_DIFFICULTY) || (band === 'band-9-12' && value >= 5 && value <= 6));
+      if (shouldMap(next.difficulty)) {
+        next = { ...next, difficulty: mapOldSentenceBuilderLevel(next.difficulty) };
+      }
+      if (Array.isArray(next.recentRounds)) {
+        next = {
+          ...next,
+          recentRounds: next.recentRounds.map((entry) =>
+            isPlainObject(entry) && shouldMap(entry.level)
+              ? { ...entry, level: mapOldSentenceBuilderLevel(entry.level) }
+              : entry,
+          ),
+        };
+      }
+    }
+    migrated[id] = next;
+  }
+  return { ...document, activities: migrated };
+}
+
 const progressSchema = z.object({
-  version: z.literal(1),
+  version: z.literal(2),
   activities: z.record(safeId, activityProgressSchema),
 });
 
 export type ProgressDocument = z.infer<typeof progressSchema>;
 
-export const progressDocument = defineDocument<ProgressDocument>({
-  version: 1,
-  schema: progressSchema,
-  migrations: {},
-  defaults: () => ({ version: 1, activities: {} }),
-});
+/** Progress spec that knows the child's band when migrating 0.4.0 Sentence builder levels. */
+export function progressDocumentForBand(band?: Band): DocumentSpec<ProgressDocument> {
+  return defineDocument<ProgressDocument>({
+    version: 2,
+    schema: progressSchema,
+    migrations: {
+      1: (document) => migrateProgressV1ToV2(document, band),
+    },
+    defaults: () => ({ version: 2, activities: {} }),
+  });
+}
+
+export const progressDocument = progressDocumentForBand();
 
 // ---- profile/<id>/play --------------------------------------------------------------------
 

@@ -1,0 +1,36 @@
+import { defineStampCategory } from '../stampCategory.ts';
+import { strings } from './strings.ts';
+
+export default defineStampCategory({
+  id: 'computersAndTools',
+  order: 120,
+  title: strings.computersAndTools,
+  icon: 'laptop',
+  stamps: [
+    'laptop',
+    'computer',
+    'keyboard',
+    'computer-mouse',
+    'printer',
+    'phone',
+    'camera',
+    'speaker',
+    'folder',
+    'hammer',
+    'wrench',
+    'toolbox',
+    'open-folder',
+    'page',
+    'trash-can',
+    'telephone',
+    'muted-speaker',
+    'plug',
+    'battery',
+    'screwdriver',
+    'gear',
+    'magnet',
+    'ladder',
+    'magnifying-glass',
+    'flashlight',
+  ],
+});

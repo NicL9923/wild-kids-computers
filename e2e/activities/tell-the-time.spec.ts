@@ -24,8 +24,8 @@ import type { LaunchedApp } from '../support/launchApp.ts';
 import { expectTargetsFit, rangeOf, tabTo } from '../support/reading.ts';
 
 const SEED = 4_242;
-/** A set round in each band's range: half hours for the younger band, quarters for the older. */
-const SET_DIFFICULTY: Readonly<Partial<Record<Band, number>>> = { 'band-6-8': 3, 'band-9-12': 5 };
+/** A set round in each band's range: half hours for the younger band, five minutes for the older. */
+const SET_DIFFICULTY: Readonly<Partial<Record<Band, number>>> = { 'band-6-8': 3, 'band-9-12': 7 };
 
 let launched: LaunchedApp | undefined;
 
@@ -36,6 +36,11 @@ test.afterEach(async () => {
 
 async function expectReadRound(page: Page, level: TellTheTimeLevel): Promise<void> {
   await expect(page.locator('.tt-stage')).toHaveAttribute('data-mode', 'read');
+  await expect(page.locator('[data-choice]')).toHaveText(level.choices.map(digital));
+}
+
+async function expectChoiceRound(page: Page, level: TellTheTimeLevel): Promise<void> {
+  await expect(page.locator('.tt-stage')).toHaveAttribute('data-mode', level.mode);
   await expect(page.locator('[data-choice]')).toHaveText(level.choices.map(digital));
 }
 
@@ -134,7 +139,7 @@ forEachBand(activity.bands, (band) => {
         seed: SEED,
         difficulty: max,
         targets: ['[data-choice]'],
-        ready: (page) => expectReadRound(page, level),
+        ready: (page) => expectChoiceRound(page, level),
       },
       (opened) => {
         launched = opened;

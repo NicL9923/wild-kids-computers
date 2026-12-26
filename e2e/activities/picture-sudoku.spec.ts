@@ -54,7 +54,10 @@ forEachBand(activity.bands, (band) => {
     const { page } = launched;
     const level = generateLevel(roundSeed(SEED, 0), min, band);
     await expectRoundShows(page, level);
-    await expectInstructionSpoken(page, level.boxes ? strings.boxes : strings.instruction);
+    await expectInstructionSpoken(
+      page,
+      level.size === 6 ? strings.boxesSix : level.boxes ? strings.boxes : strings.instruction,
+    );
     await saveBandScreenshot(page, band, activity.id);
     await expectAccessible(page);
 

@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import type { SfxName } from '../../../audio/sfx/sfxNames.ts';
 import type { Band } from '../../../core/bands.ts';
 import type { TopicId } from '../../../core/curriculum/topicIds.ts';
 import type { SpokenHandle } from '../../../core/strings/defineStrings.ts';
@@ -15,6 +16,8 @@ export interface LabProps {
   readonly speak: (handle: SpokenHandle) => void;
   /** Names a control under the pointer or focus, without cutting off what is being said. */
   readonly speakLabel: (handle: SpokenHandle) => void;
+  /** Optional sound-effect trigger for shared interactions such as `useCarry`. */
+  readonly play?: ((name: SfxName) => void) | undefined;
   /** Gives the host the instruction to show, with its replay control. Must be stable. */
   readonly show: (prompt: SpokenHandle) => void;
   readonly muted: boolean;

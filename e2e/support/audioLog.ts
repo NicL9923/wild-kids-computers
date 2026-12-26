@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 /** One entry of the app's audio test log. Mirrors AudioLogEntry in src/audio/audioEngine.ts. */
 export interface AudioLogEntry {
@@ -22,4 +22,13 @@ export async function readAudioLog(page: Page): Promise<AudioLogEntry[]> {
     const log: unknown = Reflect.get(window, 'wkcAudioLog');
     return Array.isArray(log) ? log.filter(isEntry) : [];
   });
+}
+
+/** Waits until the child has had `count` gentle nudges. The marks fade in under a second, so it counts their sounds. */
+export async function expectNudges(page: Page, count: number): Promise<void> {
+  await expect
+    .poll(
+      async () => (await readAudioLog(page)).filter((entry) => entry.kind === 'sfx' && entry.name === 'nudge').length,
+    )
+    .toBe(count);
 }

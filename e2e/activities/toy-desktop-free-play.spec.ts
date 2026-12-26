@@ -197,9 +197,30 @@ for (const band of ['band-6-8', 'band-9-12'] as const) {
       const { page } = launched;
       await clickCenter(page, desktopIcon(page, 'app:calculator'));
       const calculator = windowOf(page, 'calculator');
-      const { before, after } = await moveWindowByClicks(page, calculator, { x: 220, y: 90 });
-      expect(after.x - before.x).toBeCloseTo(220, -1);
-      expect(after.y - before.y).toBeCloseTo(90, -1);
+      const body = calculator.locator('.td-window-body');
+      const fit = await body.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const clipped = [...element.querySelectorAll('[data-calculator-key]')].filter((key) => {
+          const rect = key.getBoundingClientRect();
+          return (
+            rect.left < box.left - 1 ||
+            rect.right > box.right + 1 ||
+            rect.top < box.top - 1 ||
+            rect.bottom > box.bottom + 1
+          );
+        });
+        return {
+          scrollX: element.scrollWidth - element.clientWidth,
+          clipped: clipped.map((key) => key.getAttribute('data-calculator-key')),
+        };
+      });
+      expect(fit.scrollX).toBeLessThanOrEqual(1);
+      expect(fit.clipped).toEqual([]);
+      // At band-6-8 the calculator is almost as tall as the 1280 by 800 desktop, so move horizontally there.
+      const move = band === 'band-6-8' ? { x: 220, y: 0 } : { x: 220, y: 90 };
+      const { before, after } = await moveWindowByClicks(page, calculator, move);
+      expect(after.x - before.x).toBeCloseTo(move.x, -1);
+      expect(after.y - before.y).toBeCloseTo(move.y, -1);
 
       // The keyboard moves it too: Enter picks it up, arrows move it, Enter puts it down.
       const scale = await desktopScale(page);

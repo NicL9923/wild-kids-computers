@@ -1,37 +1,86 @@
 /*
- * Sliders run across the stage, one per row. Dials sit side by side below them. Each control has
- * its own color, and its flag shows the spot to reach. A knob at its flag shows a check mark, so
- * a match is never told by color alone.
+ * Sliders and dials fill the stage with a large live picture above each control. On wide screens,
+ * multiple controls sit side by side so every picture stays big without scrolling on desktop,
+ * iPad, or iPhone. Each control has its own color, and its flag shows the spot to reach. A knob
+ * at its flag shows a check mark, so a match is never told by color alone.
  */
 
 .dials-stage {
   position: absolute;
   inset: 0;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   justify-content: center;
-  align-items: center;
+  align-items: stretch;
   gap: var(--wk-space-section);
-  padding: var(--wk-space-container) var(--wk-space-section);
+  padding: var(--wk-space-item) var(--wk-space-section) var(--wk-space-item);
   container-type: size;
 }
 
-.dials-sliders {
+.dials-group {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
   gap: var(--wk-space-section);
-  width: min(100%, calc(var(--wk-target-min) * 16));
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
+.dials-sliders {
+  flex: 1 1 0;
 }
 
 .dials-dials {
-  display: flex;
-  justify-content: center;
-  gap: var(--wk-space-section);
-  width: 100%;
+  flex: 1 1 0;
 }
+
+.dials-stage[data-sliders='2'] .dials-sliders,
+.dials-stage[data-dials='2'] .dials-dials {
+  flex: 2 1 0;
+}
+
+.dials-stage[data-count='1'] .dials-group {
+  max-width: min(100%, calc(var(--wk-target-min) * 16));
+  flex: 1 1 auto;
+}
+
+/* On tall portrait screens (like iPad portrait), stack controls vertically so sliders stay wide. */
+@container (orientation: portrait) {
+  .dials-stage {
+    flex-direction: column;
+    justify-content: center;
+    align-items: stretch;
+    gap: var(--wk-space-container);
+  }
+
+  .dials-sliders {
+    flex-direction: column;
+    flex: 0 1 auto;
+    height: auto;
+  }
+
+  .dials-dials {
+    flex: 0 1 auto;
+    height: auto;
+  }
+}
+
+/* ---- sun and lamp pictures ---- */
 
 .dials-control {
   --dials-color: var(--wk-profile-lake);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  max-height: 100%;
+  width: 100%;
 }
 
 .dials-control[data-color='orange'] {
@@ -42,16 +91,164 @@
   --dials-color: var(--wk-profile-clover);
 }
 
+.dials-scene {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  min-height: 0;
+  flex: 1 1 0;
+  margin: 0 auto;
+  overflow: hidden;
+}
+
+.dials-sun-scene {
+  max-height: 66cqh;
+  margin-bottom: calc(var(--wk-target-min) * 0.45);
+}
+
+.dials-sun-sky {
+  transition: fill calc(var(--wk-duration-quick) * var(--wk-motion-scale)) var(--wk-ease-out);
+}
+
+.dials-sun-stars circle {
+  fill: #fff8d6;
+}
+
+.dials-sun-cloud path {
+  fill: #ffffff;
+}
+
+.dials-sun-target-line {
+  stroke: var(--wk-color-primary-base);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 6;
+  opacity: 0.45;
+}
+
+.dials-sun-target {
+  fill: none;
+  stroke: var(--wk-color-primary-base);
+  stroke-width: 3.5;
+  stroke-dasharray: 6 4;
+}
+
+.dials-sun-halo {
+  fill: var(--wk-profile-marigold);
+}
+
+.dials-sun-disc {
+  fill: var(--wk-profile-marigold);
+  stroke: var(--wk-color-primary-base);
+  stroke-width: 2.5;
+}
+
+.dials-sun-rays line {
+  stroke: var(--wk-profile-marigold);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.dials-sun-hill,
+.dials-sun-hill-front {
+  stroke: var(--wk-color-primary-base);
+  stroke-width: 2;
+  transition: fill calc(var(--wk-duration-quick) * var(--wk-motion-scale)) var(--wk-ease-out);
+}
+
+.dials-blossom {
+  fill: #f6b2c6;
+  stroke: var(--wk-color-primary-base);
+  stroke-width: 1.5;
+}
+
+.dials-blossom-alt {
+  fill: #fdfbf3;
+}
+
+.dials-blossom-center {
+  fill: var(--wk-profile-marigold);
+}
+
+.dials-scene-frame {
+  fill: none;
+  stroke: var(--wk-color-primary-base);
+  stroke-width: 3;
+}
+
+.dials-lamp-scene {
+  max-height: 60cqh;
+  margin-bottom: calc(var(--wk-target-min) * 0.2);
+}
+
+.dials-lamp-room {
+  transition: fill calc(var(--wk-duration-quick) * var(--wk-motion-scale)) var(--wk-ease-out);
+}
+
+.dials-lamp-halo {
+  fill: var(--wk-profile-marigold);
+}
+
+.dials-lamp-bulb {
+  fill: #ffe26a;
+}
+
+.dials-lamp-outline {
+  fill: none;
+  stroke: var(--wk-color-primary-base);
+  stroke-width: 3.5;
+  stroke-linejoin: round;
+}
+
+.dials-lamp-filament {
+  fill: none;
+  stroke: #b5651d;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dials-lamp-target-ray {
+  stroke: var(--wk-color-primary-base);
+  stroke-width: 3;
+  stroke-dasharray: 4 4;
+  stroke-linecap: round;
+}
+
+.dials-lamp-ray {
+  stroke: var(--wk-profile-marigold);
+  stroke-width: 5.5;
+  stroke-linecap: round;
+}
+
+.dials-lamp-base {
+  fill: var(--wk-color-surface-sunken);
+  stroke: var(--wk-color-primary-base);
+  stroke-width: 2.5;
+}
+
+.dials-lamp-thread {
+  stroke: var(--wk-color-primary-base);
+  stroke-width: 2;
+}
+
+.dials-scene[data-matched='true'] .dials-scene-frame {
+  stroke: var(--wk-color-accent);
+  stroke-width: 5;
+}
+
 /* ---- slider ---- */
 
 .dials-slider {
-  padding-top: calc(var(--wk-target-min) * 0.9);
+  padding-top: 0;
 }
 
 .dials-track {
   position: relative;
-  height: calc(var(--wk-target-min) * 0.32);
-  margin: 0 calc(var(--wk-target-min) * 0.6);
+  flex: 0 0 auto;
+  align-self: stretch;
+  height: calc(var(--wk-target-min) * 0.34);
+  margin: calc(var(--wk-target-min) * 0.42) calc(var(--wk-target-min) * 0.6) calc(var(--wk-target-min) * 0.45);
   border: var(--wk-border-width) solid var(--wk-color-primary-base);
   border-radius: var(--wk-radius-round);
   background: var(--wk-color-surface);
@@ -153,9 +350,15 @@
 
 .dials-face {
   position: relative;
-  width: min(38cqw, calc(var(--wk-target-min) * 7.5), calc((100cqh - var(--wk-target-min) * 5) * 200 / 118));
-  min-width: calc(var(--wk-target-min) * 4);
+  flex: 0 0 auto;
+  width: min(100%, calc(var(--wk-target-min) * 4.4), 38cqh);
+  min-width: calc(var(--wk-target-min) * 2.5);
   aspect-ratio: 200 / 118;
+  margin-top: calc(var(--wk-target-min) * 0.35);
+}
+
+.dials-stage[data-count='1'] .dials-face {
+  width: min(100%, calc(var(--wk-target-min) * 5.2), 44cqh);
 }
 
 .dials-face-art {
@@ -233,4 +436,35 @@
   cursor: grabbing;
   outline: var(--wk-focus-width) solid var(--wk-color-focus);
   outline-offset: var(--wk-focus-offset);
+}
+
+/* On short viewports (e.g. iPhone landscape), tighten margins and let scenes take maximum room. */
+@container (max-height: 440px) {
+  .dials-stage {
+    gap: var(--wk-space-container);
+    padding: var(--wk-space-unit) var(--wk-space-container);
+  }
+
+  .dials-group {
+    gap: var(--wk-space-container);
+  }
+
+  .dials-sun-scene {
+    max-height: 60cqh;
+    margin-bottom: calc(var(--wk-target-min) * 0.4);
+  }
+
+  .dials-lamp-scene {
+    max-height: 56cqh;
+    margin-bottom: calc(var(--wk-target-min) * 0.16);
+  }
+
+  .dials-track {
+    margin: calc(var(--wk-target-min) * 0.3) calc(var(--wk-target-min) * 0.55);
+  }
+
+  .dials-face {
+    width: min(100%, calc(var(--wk-target-min) * 3.4), 34cqh);
+    min-width: calc(var(--wk-target-min) * 2.2);
+  }
 }

@@ -1,13 +1,14 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import type { ActivityKit } from '../../../activityShell/kit.ts';
+import { ACTIVITY_PATH, AREA_PATH } from '../../../activityShell/paths.ts';
 import { Emoji } from '../../../components/ui/Emoji.tsx';
 import type { Band } from '../../../core/bands.ts';
 import { t, type SpokenHandle } from '../../../core/strings/defineStrings.ts';
-import { strings as shellStrings } from '../../../activityShell/strings.ts';
 import { feedback } from '../../../core/strings/shared/index.ts';
 import { openPaintStudioWith } from '../../paint-studio/startingPicture.ts';
-import { hintSpeech } from '../blocks/speech.ts';
+import { strings as freeDrawStrings } from '../activities/robot-free-draw/strings.ts';
+import { hintSpeech, introSpeech } from '../blocks/speech.ts';
 import { toPaintPicture } from '../engine/drawing.ts';
 import type { FreeMode } from '../engine/freeMode.ts';
 import { insideCanvas, type Segment } from '../engine/geometry.ts';
@@ -23,6 +24,8 @@ import { RobotStage, type StageBump } from '../stage/RobotStage.tsx';
 import { useRobotRun } from '../stage/useRobotRun.ts';
 import { strings } from '../strings.ts';
 import { RESULT_PAUSE_MS, VISUAL_HINT_AFTER } from '../timing.ts';
+import { SavedRobotWork, useSavedProgramSync } from './SavedRobotWork.tsx';
+import { useFreeDrawVisible } from './useFreeDrawVisible.ts';
 import {
   ArrowPad,
   ColorChoices,
@@ -63,6 +66,7 @@ function layoutOf(mode: RobotMode, band: Band): Layout {
 function instructionOf(mode: RobotMode, layout: Layout): SpokenHandle {
   if (mode.kind === 'free') return layout === 'direct' ? strings.doFreeDirect : strings.doFreeBuild;
   const { puzzle } = mode;
+  if (puzzle.intro !== undefined) return introSpeech(puzzle.intro);
   if (layout === 'direct') return strings.doDirect;
   if (puzzle.kind === 'fix') return strings.doFix;
   if (layout === 'plan') return strings.doPlan;
@@ -71,13 +75,21 @@ function instructionOf(mode: RobotMode, layout: Layout): SpokenHandle {
 }
 
 /** What the screen starts from: the child's saved program or walk when there is one. */
-function restoredWork(mode: RobotMode, band: Band, layout: Layout, work: RobotWork, world: World) {
+function restoredWork(
+  mode: RobotMode,
+  band: Band,
+  layout: Layout,
+  work: RobotWork,
+  world: World,
+  workKey?: string,
+  enforceLimit = false,
+) {
   const puzzle = mode.kind === 'puzzle' ? mode.puzzle : null;
   const toolbox = puzzle?.toolbox ?? (mode.kind === 'free' ? mode.free.toolbox : []);
   const limit = puzzle?.blockLimit ?? (mode.kind === 'free' ? mode.free.blockLimit : 0);
-  const key = puzzle?.id ?? freeKey(band);
+  const key = workKey ?? puzzle?.id ?? freeKey(band);
   const fallback = puzzle?.startingProgram ?? EMPTY_PROGRAM;
-  let program = savedProgram(work, key, toolbox, limit) ?? fallback;
+  let program = savedProgram(work, key, toolbox, limit, enforceLimit) ?? fallback;
   let shown: ValidProgram | null = null;
   // Only an arrow walk and free play show what they drew; a puzzle's paper waits for go.
   if (puzzle === null || layout === 'direct') shown = checked(program);
@@ -117,6 +129,12 @@ function startDirect(world: World): DirectState {
 export interface RobotPainterProps {
   readonly mode: RobotMode;
   readonly band: Band;
+  /** The puzzle after this one in its tier, or null on the last puzzle (offers Robot drawing). */
+  readonly nextPuzzle?: Puzzle | null;
+  /** True for generated rounds, where solving advances to the next round instead of a sequence step. */
+  readonly isRound?: boolean;
+  /** Optional saved-work key override (for generated rounds, so each round starts clean). */
+  readonly workKey?: string;
 }
 
 /** A held key is one press: the browser and the carry hook would each repeat it. */
@@ -127,36 +145,43 @@ function ignoreRepeats(event: KeyboardEvent) {
 }
 
 export function RobotPainter(props: RobotPainterProps & { readonly kit: ActivityKit<RobotWork> }) {
-  // The child's saved work decides where the screen starts, so it waits for it.
-  if (!props.kit.state.loaded) return <p className='wk-visually-hidden'>{t(shellStrings.loading)}</p>;
-  return <RobotScreen {...props} />;
+  const workKey = props.workKey ?? (props.mode.kind === 'puzzle' ? props.mode.puzzle.id : freeKey(props.band));
+  return (
+    <SavedRobotWork kit={props.kit} workKey={workKey}>
+      {() => <RobotScreen {...props} />}
+    </SavedRobotWork>
+  );
 }
 
-function RobotScreen({ mode, band, kit }: RobotPainterProps & { readonly kit: ActivityKit<RobotWork> }) {
+function RobotScreen({
+  mode,
+  band,
+  nextPuzzle,
+  isRound = false,
+  workKey,
+  kit,
+}: RobotPainterProps & { readonly kit: ActivityKit<RobotWork> }) {
   const puzzle = mode.kind === 'puzzle' ? mode.puzzle : null;
   const world = puzzle?.world ?? (mode.kind === 'free' ? mode.free.world : null);
   if (world === null) throw new Error('A robot painter screen needs a puzzle or a free mode.');
   const toolbox = puzzle?.toolbox ?? (mode.kind === 'free' ? mode.free.toolbox : []);
   const limit = puzzle?.blockLimit ?? (mode.kind === 'free' ? mode.free.blockLimit : 0);
   const layout = layoutOf(mode, band);
+  const freeDrawVisible = useFreeDrawVisible(band);
 
   const navigate = useNavigate();
-  const [restored] = useState(() => restoredWork(mode, band, layout, kit.state.value, world));
+  const [restored] = useState(() => restoredWork(mode, band, layout, kit.state.value, world, workKey, isRound));
   const runner = useRobotRun(kit, world, band, restored.shown);
   const [editor, setEditor] = useState<EditorState>(() => startEditor(restored.program));
   const [direct, setDirect] = useState<DirectState>(() => restored.direct);
   // Saved as it changes, so leaving, painting it, or closing the app never loses it.
-  const savedState = useRef({ program: restored.program, direct: restored.direct });
-  const update = kit.state.update;
   const { key } = restored;
+  const saveProgram = useSavedProgramSync(kit, key, editor.program, { onlyRound: isRound });
+  const savedDirect = useRef(restored.direct);
+  const update = kit.state.update;
   useEffect(() => {
-    if (savedState.current.program === editor.program) return;
-    savedState.current.program = editor.program;
-    update((work) => ({ ...work, programs: { ...work.programs, [key]: editor.program } }));
-  }, [editor.program, key, update]);
-  useEffect(() => {
-    if (savedState.current.direct === direct) return;
-    savedState.current.direct = direct;
+    if (savedDirect.current === direct) return;
+    savedDirect.current = direct;
     update((work) => ({ ...work, walks: { ...work.walks, [key]: packWalk(direct) } }));
   }, [direct, key, update]);
   const [solved, setSolved] = useState(false);
@@ -198,16 +223,21 @@ function RobotScreen({ mode, band, kit }: RobotPainterProps & { readonly kit: Ac
   };
 
   const refused = (reason: EditRefusal) => {
-    if (reason === 'full') void kit.speak(strings.boardFull);
-    else kit.play('nudge');
+    if (reason === 'full') {
+      const hasRepeat = toolbox.some((item) => item.kind === 'repeat');
+      void kit.speak(hasRepeat ? strings.boardFullRepeat : strings.boardFull);
+    } else kit.play('nudge');
   };
+
+  const isLastPuzzle = !isRound && puzzle !== null && nextPuzzle === null;
 
   const markSolved = () => {
     setSolved(true);
     // The next picture opens now, whether the child goes on or stays here and leaves later.
-    if (puzzle !== null) kit.stepSolved();
+    if (puzzle !== null && !isRound) kit.stepSolved();
     kit.feedback.correct(paper.current === null ? {} : { at: paper.current });
-    void kit.speakSequence([feedback.youDidIt, strings.choose]);
+    const afterPrompt = isLastPuzzle ? (freeDrawVisible ? strings.chooseFreeDraw : strings.chooseArea) : strings.choose;
+    void kit.speakSequence([feedback.youDidIt, afterPrompt]);
   };
 
   const ended = (result: RunResult) => {
@@ -223,10 +253,16 @@ function RobotScreen({ mode, band, kit }: RobotPainterProps & { readonly kit: Ac
     }
     failures.current += 1;
     const first = check.hints[0];
-    if (first !== undefined) {
+    const hasMissing = check.hints.some((hint) => hint.kind === 'missing-line');
+    const hasExtra = check.hints.some((hint) => hint.kind === 'extra-line');
+    if (hasMissing && hasExtra && first?.kind !== 'step-limit' && first?.kind !== 'bumped') {
+      kit.hint(strings.hintAnotherWay);
+    } else if (first !== undefined) {
       kit.hint(layout === 'plan' && first.kind === 'nothing-drawn' ? strings.hintNoArrows : hintSpeech(first));
     }
-    if (failures.current >= VISUAL_HINT_AFTER) setVisualHints(check.hints);
+    // Show hint marks on the first unsolved try for the youngest band so they can see both errors.
+    const visualAfter = band === 'band-3-5' ? 1 : VISUAL_HINT_AFTER;
+    if (failures.current >= visualAfter) setVisualHints(check.hints);
     // The child sees where the robot ended, then it goes back to the start. The program stays.
     cancelResult.current = kit.scope.setTimeout(() => {
       cancelResult.current = null;
@@ -263,6 +299,7 @@ function RobotScreen({ mode, band, kit }: RobotPainterProps & { readonly kit: Ac
   const edit = (next: EditorState) => {
     setEditor(next);
     if (next.program === editor.program) return;
+    saveProgram(next.program);
     setVisualHints(null);
     stopResultPause();
     if (runner.status === 'paused' || (puzzle !== null && runner.status !== 'idle')) runner.reset();
@@ -364,7 +401,9 @@ function RobotScreen({ mode, band, kit }: RobotPainterProps & { readonly kit: Ac
     if (directFree) {
       setDirect(startDirect(world));
     } else {
-      setEditor(clearProgram(editor, puzzle?.startingProgram ?? EMPTY_PROGRAM));
+      const next = clearProgram(editor, puzzle?.startingProgram ?? EMPTY_PROGRAM);
+      setEditor(next);
+      saveProgram(next.program);
     }
     runner.reset();
   };
@@ -373,7 +412,9 @@ function RobotScreen({ mode, band, kit }: RobotPainterProps & { readonly kit: Ac
     setSolved(false);
     setVisualHints(null);
     if (layout === 'direct') {
-      setEditor(clearProgram(editor, puzzle?.startingProgram ?? EMPTY_PROGRAM));
+      const next = clearProgram(editor, puzzle?.startingProgram ?? EMPTY_PROGRAM);
+      setEditor(next);
+      saveProgram(next.program);
     }
     runner.reset();
   };
@@ -419,15 +460,40 @@ function RobotScreen({ mode, band, kit }: RobotPainterProps & { readonly kit: Ac
           scope={kit.scope}
           clock={kit.clock}
         />
+        {toolbox.some(
+          (item) => item.kind === 'forward-size' || item.kind === 'set-size' || item.kind === 'change-size',
+        ) && (
+          <div className='rp-size-badge' data-size={stageRobot.size ?? 1}>
+            <span>{t(strings.sizeLabel)}</span>
+            <strong>{stageRobot.size ?? 1}</strong>
+          </div>
+        )}
         {solved && (
           <div className='rp-choices' ref={choices} tabIndex={-1} data-choices=''>
             <ControlButton
               kit={kit}
-              speech={[strings.nextPicture]}
-              picture={<NextPicture />}
+              speech={[
+                isLastPuzzle
+                  ? freeDrawVisible
+                    ? freeDrawStrings.title
+                    : strings.robotPainterTitle
+                  : strings.nextPicture,
+              ]}
+              picture={
+                <NextPicture
+                  puzzle={isLastPuzzle ? (freeDrawVisible ? null : undefined) : nextPuzzle}
+                  freeDraw={isLastPuzzle && freeDrawVisible}
+                />
+              }
               className='rp-choice'
               data-choice='next'
-              onClick={() => kit.roundComplete()}
+              onClick={() => {
+                if (isLastPuzzle) {
+                  void navigate({
+                    to: freeDrawVisible ? ACTIVITY_PATH('robot-free-draw') : AREA_PATH('robot-painter'),
+                  });
+                } else kit.roundComplete();
+              }}
             />
             <ControlButton
               kit={kit}

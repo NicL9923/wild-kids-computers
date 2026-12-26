@@ -18,6 +18,8 @@ import {
   type SettingsPanelState,
   type ToySettings,
 } from './apps/settingsPanel.ts';
+import { MAX_BROWSER_TABS, MAX_HISTORY_LENGTH, type BrowserState, type BrowserTab } from './apps/toyWeb.ts';
+import { isValidBrowserLocation } from './apps/toyWebPages.ts';
 import { TUNE_NOTES, TUNE_STEPS, type Tune } from './apps/tune.ts';
 import { COMMAND_IDS } from './commands.ts';
 import { repairWindows } from './desktop.ts';
@@ -27,12 +29,13 @@ import {
   HOME_ID,
   MAX_NODES,
   MAX_NOTE_LENGTH,
+  SYSTEM_FOLDER_KEYS,
   TRASH_ID,
   type FileSystem,
   type FsNode,
 } from './fileSystem.ts';
 import { clampDesktopSize, clampWindowRect } from './geometry.ts';
-import { checkName, sameName } from './names.ts';
+import { checkName, MAX_NAME_LENGTH, sameName } from './names.ts';
 import { sampleDesktop } from './sampleContent.ts';
 import {
   APP_KINDS,
@@ -90,7 +93,7 @@ const nodeFields = {
 };
 
 const nodeSchema = z.discriminatedUnion('kind', [
-  z.object({ ...nodeFields, kind: z.literal('folder') }),
+  z.object({ ...nodeFields, kind: z.literal('folder'), systemFolder: z.enum(SYSTEM_FOLDER_KEYS).optional() }),
   z.object({ ...nodeFields, kind: z.literal('note'), text: noteText }),
   z.object({ ...nodeFields, kind: z.literal('picture'), pictureId: id }),
   z.object({ ...nodeFields, kind: z.literal('tune'), tune: tuneSchema }),
@@ -160,6 +163,37 @@ const settingsPanelSchema = z.object({
     .max(ALERT_SOUNDS.length - LIST_VISIBLE_ROWS),
 }) satisfies z.ZodType<SettingsPanelState>;
 
+const browserTabSchema = z
+  .object({
+    id,
+    history: z
+      .array(z.string().refine(isValidBrowserLocation, 'must be a bundled page'))
+      .min(1)
+      .max(MAX_HISTORY_LENGTH),
+    index: z.int().min(0),
+  })
+  .refine((tab) => tab.index < tab.history.length, {
+    message: 'history index must be in range',
+  }) satisfies z.ZodType<BrowserTab>;
+
+const browserSchema = z
+  .object({
+    kind: z.literal('browser'),
+    tabs: z
+      .array(browserTabSchema)
+      .min(1)
+      .max(MAX_BROWSER_TABS)
+      .refine((tabs) => new Set(tabs.map((tab) => tab.id)).size === tabs.length, 'tab ids must be unique'),
+    activeTabId: id,
+    address: editorSchema,
+    nextTabId: z.int().min(1),
+    searchSeed: z.int().optional(),
+    preferSearch: z.boolean().optional(),
+  })
+  .refine((browser) => browser.tabs.some((tab) => tab.id === browser.activeTabId), {
+    message: 'active tab must exist',
+  }) satisfies z.ZodType<BrowserState>;
+
 const appSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('notepad'),
@@ -174,7 +208,13 @@ const appSchema = z.discriminatedUnion('kind', [
     folderId: id,
     selectedId: id.nullable(),
     search: editorSchema,
-    rename: z.object({ nodeId: id, field: editorSchema }).nullable(),
+    rename: z
+      .object({
+        nodeId: id,
+        field: editorSchema,
+        startText: z.string().max(MAX_NAME_LENGTH).optional(),
+      })
+      .nullable(),
   }),
   z
     .object({
@@ -187,6 +227,7 @@ const appSchema = z.discriminatedUnion('kind', [
     .transform((app) => ({ ...app, playing: false, position: 0, undo: [], redo: [] })),
   calculatorSchema,
   settingsPanelSchema,
+  browserSchema,
 ]) satisfies z.ZodType<AppState>;
 
 const noteFields = { fileId: id.nullable(), editor: editorSchema, savedText: noteText };
@@ -201,12 +242,14 @@ const windowSchema = z.object({
   rect: z.object({ x: dimension, y: dimension, width: dimension, height: dimension }),
   minimized: z.boolean(),
   maximized: z.boolean(),
+  frozen: z.boolean().optional(),
   app: appSchema,
 }) satisfies z.ZodType<WindowState>;
 
 const settingsSchema = z.object({
   showNames: z.boolean(),
   wallpaper: z.enum(WALLPAPERS),
+  wallpaperPictureId: id.nullable().optional(),
   iconSize: z.enum(ICON_SIZES),
   brightness: z
     .int()
@@ -250,7 +293,7 @@ export const desktopStateSchema = z
       ),
     focusedWindowId: id.nullable(),
     fs: fileSystemSchema,
-    system: z.object({ volume: z.int().min(0).max(100), muted: z.boolean() }),
+    system: z.object({ volume: z.int().min(0).max(100), muted: z.boolean(), batteryLow: z.boolean().optional() }),
     settings: settingsSchema,
     lastCommand: z.object({ command: z.enum(COMMAND_IDS), app: z.enum(APP_KINDS) }).nullable(),
     nextId: z.int().min(1),
@@ -258,6 +301,12 @@ export const desktopStateSchema = z
     // Earlier versions kept one note here and no tune.
     keptNote: z.object(noteFields).nullable().optional(),
     keptDrafts: z.array(keptDraftSchema).max(MAX_WINDOWS).optional(),
+    browserDefaults: z
+      .object({
+        searchSeed: z.int().optional(),
+        preferSearch: z.boolean().optional(),
+      })
+      .optional(),
   })
   .transform(({ keptNote, ...state }) =>
     repairLoaded(keptNote ? { ...state, keptDrafts: [{ kind: 'notepad', ...keptNote }] } : state),

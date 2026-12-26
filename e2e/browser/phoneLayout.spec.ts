@@ -8,6 +8,7 @@ import { BANDS, type Band } from '../../src/core/bands.ts';
 import { roundSeed } from '../../src/core/activityKit/random.ts';
 import { documentNames } from '../../src/core/platform/names.ts';
 import type { ActivityProgress, Settings } from '../../src/core/storage/schemas.ts';
+import type { Locale } from '../../src/core/strings/locale.ts';
 import { homeMap, savedProfiles } from '../shell/shellSupport.ts';
 import { goTo, openBrowserApp, testQuery } from '../support/browserProfile.ts';
 import { firstPage, ON_PAGE, turnTo } from '../support/pages.ts';
@@ -15,6 +16,7 @@ import {
   COUNTING_POINTS,
   expectFittedPage,
   layoutProblems,
+  midWordBreaks,
   playToAnswer,
   smallestPoints,
   type Allowed,
@@ -47,6 +49,8 @@ const ALLOWED: Readonly<Record<string, Allowed>> = {
   // Both halves of a 10 by 10 grid must show at once, and ten 44 point squares are taller than
   // the phone. A wrong square only gets a nudge.
   'mirror-symmetry': { targetPoints: 24 },
+  // All 36 squares of a 6 by 6 grid and its 6 animal buttons must show at once on a phone.
+  'picture-sudoku': { targetPoints: 43 },
   // Five rows of keys leave room for what to type only with keys under 44 points.
   'any-key-party': { keyPoints: 34 },
   'big-letters': { keyPoints: 34 },
@@ -59,6 +63,10 @@ const KEY_POINTS_WITH_WORDS = 27;
 const ALLOWED_WITH_WORDS: Readonly<Record<string, Allowed>> = {
   // Ten rows of squares share the height the words leave.
   'mirror-symmetry': { targetPoints: 20 },
+  // Six rows of squares and six animals share the height the words leave.
+  'picture-sudoku': { targetPoints: 35 },
+  // Six rows of squares and both axes share the height the words leave beside the prompt.
+  'find-the-spot': { targetPoints: 34 },
   // The child is drawn twice as wide as tall, as tall as the stage, and its places shrink with it.
   'find-the-part': { targetPoints: 36 },
 };
@@ -85,6 +93,8 @@ const LAYOUTS: Readonly<Record<string, (level: Level) => unknown>> = {
   'make-ten': (level) => level.sentence,
   // Things left over make the answers pairs of words.
   'share-it-out': (level) => Number(level.left) > 0,
+  // Quick look changes layout by dot pattern and choice kind.
+  'quick-look': (level) => `${String(level.pattern)} ${String(level.choiceMode)}`,
 };
 
 /** By default, everything the round holds: the longest text and the most things. */
@@ -103,7 +113,12 @@ const listAt = (level: Level, field: string): unknown[] => {
 const MEASURES: Readonly<Record<string, readonly Measure[]>> = {
   // A round holds only the story's name, so each part is measured by what it says. Each takes its
   // own room on screen.
-  'read-and-find-out': [['1', '2', '3'], ['q'], ['why'], ['a', 'x', 'y']].map(
+  'read-and-find-out': [
+    ['1', '2', '3', '4', '5', '6'],
+    ['q', 'q2'],
+    ['why', 'why2'],
+    ['a', 'x', 'y', 'a2', 'x2', 'y2'],
+  ].map(
     (parts) => (level: Level) =>
       Object.entries(stories)
         .filter(([key]) => parts.some((part) => key === `${String(level.passage)}-${part}`))
@@ -128,6 +143,11 @@ const MEASURES: Readonly<Record<string, readonly Measure[]>> = {
     (level) =>
       listAt(level, 'groups').reduce<number>((sum, each) => sum + Number(Reflect.get(Object(each), 'count')), 0),
   ],
+  // The most tens and the most ones on the mat.
+  'tens-and-ones': [
+    (level) => numberAt(level, 'startTens') * 100 + numberAt(level, 'startOnes'),
+    (level) => numberAt(level, 'startOnes') * 100 + numberAt(level, 'startTens'),
+  ],
 };
 
 /** Activities in one test, which keeps each test well under its time limit on a small runner. */
@@ -135,6 +155,7 @@ const PER_TEST = 6;
 
 interface Child {
   readonly band: Band;
+  readonly language?: Locale;
   readonly progress: Readonly<Record<string, ActivityProgress>>;
   readonly settings?: Partial<Settings>;
   /** The session seed of each activity, ahead of SEED. */
@@ -142,14 +163,14 @@ interface Child {
 }
 
 async function openTouch(context: BrowserContext, page: Page, child: Child): Promise<void> {
-  const { band, progress, settings, seeds } = child;
+  const { band, language = 'en', progress, settings, seeds } = child;
   const profile = { id: 'e2e-child', avatarId: 'fox', colorId: 'sky', band } as const;
   const saved = databaseWith({
-    ...savedProfiles([profile], profile.id, settings),
-    [documentNames.progress(profile.id)]: JSON.stringify({ version: 1, activities: progress }),
+    ...savedProfiles([profile], profile.id, settings, language),
+    [documentNames.progress(profile.id)]: JSON.stringify({ version: 2, activities: progress }),
   });
   await openTouchApp(context, page, saved, `?${testQuery({ seed: SEED, ...(seeds && { seeds }) })}`);
-  await expect(homeMap(page)).toBeVisible();
+  await expect(language === 'es' ? page.locator('.wk-home') : homeMap(page)).toBeVisible();
 }
 
 async function openPhone(context: BrowserContext, page: Page, child: Child): Promise<void> {
@@ -558,3 +579,69 @@ test.describe('iPhone reading and counting', () => {
     expect(looked).toBeGreaterThan(0);
   });
 });
+
+// Spanish Computer skills: one band per activity, hardest level, across fitted phone, iPad,
+// 1024x640, and 1920x1080, both plain and with captions plus largest, widest text.
+const ES_CS_ACTIVITIES: readonly { readonly id: string; readonly band: Band; readonly difficulty: number }[] =
+  definitions
+    .filter((definition) => definition.area === 'computer-skills')
+    .map((definition) => {
+      const band = definition.bands.at(-1) ?? 'band-9-12';
+      const difficulty = definition.kind === 'rounds' ? (definition.difficulty[band]?.max ?? 1) : 1;
+      return { id: definition.id, band, difficulty };
+    });
+
+const ES_SCREENS = [
+  { name: 'fitted phone', use: { ...DEVICES['iPhone landscape'], hasTouch: true, isMobile: true }, open: openPhone },
+  { name: 'iPad', use: { ...DEVICES['iPad landscape'], hasTouch: true, isMobile: true }, open: openTouch },
+  { name: '1024x640', use: { viewport: { width: 1024, height: 640 } }, open: openWindow },
+  { name: '1920x1080', use: { viewport: { width: 1920, height: 1080 } }, open: openWindow },
+] as const;
+
+for (const screen of ES_SCREENS) {
+  test.describe(`Spanish computer-skills on ${screen.name}`, () => {
+    test.use(screen.use);
+
+    for (const mode of [
+      { name: 'plain', settings: {} },
+      {
+        name: 'captions and larger wider text',
+        settings: { captions: true, textSize: 'larger', letterSpacing: 'wider' },
+      },
+    ] as const) {
+      test(`every computer-skills activity fits (${mode.name})`, async ({ context, page }) => {
+        test.setTimeout(120_000);
+        const problems: Record<string, string[]> = {};
+        for (const band of BANDS) {
+          const items = ES_CS_ACTIVITIES.filter((each) => each.band === band);
+          if (items.length === 0) continue;
+          const progress = Object.fromEntries(
+            items.map(({ id, difficulty }) => [
+              id,
+              { difficulty, recentRounds: [], daysPracticed: [], furthestStep: 0 },
+            ]),
+          );
+          await screen.open(context, page, { band, language: 'es', progress, settings: mode.settings });
+          for (const { id } of items) {
+            await goTo(page, ACTIVITY_PATH(id), `[data-activity="${id}"]`);
+            const steps = page.locator('[data-step]');
+            if ((await steps.count()) > 0) await steps.first().click();
+            await expect(page.locator(shownIn(id)).first()).toBeVisible();
+            const allow: Allowed = {
+              ...ALLOWED[id],
+              ...(mode.name === 'plain' ? {} : { keyPoints: KEY_POINTS_WITH_WORDS, ...ALLOWED_WITH_WORDS[id] }),
+            };
+            const wrong = [
+              ...(await layoutProblems(page, allow)),
+              ...(await midWordBreaks(page, '.wk-activity-stage button, .wk-activity-stage label')).map(
+                (word) => `mid-word break: ${word}`,
+              ),
+            ];
+            if (wrong.length > 0) problems[id] = wrong;
+          }
+        }
+        expect(problems).toEqual({});
+      });
+    }
+  });
+}

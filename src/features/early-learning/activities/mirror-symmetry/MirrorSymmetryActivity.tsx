@@ -76,7 +76,7 @@ export default function MirrorSymmetryActivity({ level, kit }: ActivityProps<Mir
 
   const style = { '--ms-size': level.size, '--ms-paint': PAINT[level.paint] } as CSSProperties;
   return (
-    <div className='ms-stage'>
+    <div className='ms-stage' data-resting={done}>
       <fieldset
         className='ms-grid'
         aria-label={t(strings.picture)}

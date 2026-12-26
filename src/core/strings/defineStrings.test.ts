@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { defineStrings, t, type SpokenHandle } from './defineStrings.ts';
+import {
+  clearLocaleOverlay,
+  defineStrings,
+  resolveCaptionHandle,
+  resolveSpoken,
+  setLocaleOverlay,
+  t,
+  type SpokenHandle,
+} from './defineStrings.ts';
+import { voiceClipName, voiceProfileFor } from './voice.ts';
 
 const speakOnly = (handle: SpokenHandle) => handle.speech;
 
@@ -58,5 +67,110 @@ describe('defineStrings', () => {
 
   it('rejects a silent reason outside the allowed set', () => {
     expect(defineUnchecked).toThrow(/silent must be one of parent, decorative/);
+  });
+});
+
+describe('resolveSpoken and resolveCaptionHandle', () => {
+  it('resolves text, speech, locale, clip, and url together with consistent English fallback', () => {
+    const sample = defineStrings('resolve-demo', {
+      translated: { text: 'Pick a game' },
+      untranslated: { text: 'Big letters' },
+    });
+    const esMark: SpokenHandle = Object.freeze({
+      id: 'i18n.fieldGuideSpoken',
+      namespace: 'i18n',
+      key: 'fieldGuideSpoken',
+      kind: 'spoken',
+      text: 'Field guide',
+      speech: 'Field guide',
+      inline: Object.freeze({
+        es: Object.freeze({ text: 'Guía de campo', speech: 'Guía de campo' }),
+      }),
+      allow: Object.freeze([]),
+    });
+    setLocaleOverlay(
+      'es',
+      new Map([
+        [
+          sample.translated.id,
+          {
+            id: sample.translated.id,
+            namespace: sample.translated.namespace,
+            key: sample.translated.key,
+            kind: 'spoken',
+            text: 'Elige un juego',
+            allow: [],
+          },
+        ],
+      ]),
+    );
+    try {
+      const esClip = voiceClipName('Elige un juego', voiceProfileFor('es'));
+      const enClip = voiceClipName('Pick a game', voiceProfileFor('en'));
+      const untransClip = voiceClipName('Big letters', voiceProfileFor('en'));
+      const markEsClip = voiceClipName('Guía de campo', voiceProfileFor('es'));
+      const markEnClip = voiceClipName('Field guide', voiceProfileFor('en'));
+
+      // Spanish clip present -> Spanish everywhere.
+      expect(
+        resolveSpoken(sample.translated, 'es', (clip, locale) =>
+          locale === 'es' && clip === esClip ? `es/${clip}` : undefined,
+        ),
+      ).toEqual({
+        text: 'Elige un juego',
+        speech: 'Elige un juego',
+        locale: 'es',
+        clip: esClip,
+        url: `es/${esClip}`,
+      });
+
+      // Spanish clip missing -> English everywhere.
+      expect(
+        resolveSpoken(sample.translated, 'es', (clip, locale) =>
+          locale === 'en' && clip === enClip ? `en/${clip}` : undefined,
+        ),
+      ).toEqual({
+        text: 'Pick a game',
+        speech: 'Pick a game',
+        locale: 'en',
+        clip: enClip,
+        url: `en/${enClip}`,
+      });
+
+      // Untranslated string -> English everywhere.
+      expect(
+        resolveCaptionHandle(sample.untranslated, 'es', (clip, locale) =>
+          locale === 'en' && clip === untransClip ? `en/${clip}` : undefined,
+        ),
+      ).toEqual({ text: 'Big letters', locale: 'en' });
+
+      // Inline Spanish mark uses the Spanish clip when present...
+      expect(
+        resolveSpoken(esMark, 'es', (clip, locale) =>
+          locale === 'es' && clip === markEsClip ? `es/${clip}` : undefined,
+        ),
+      ).toEqual({
+        text: 'Guía de campo',
+        speech: 'Guía de campo',
+        locale: 'es',
+        clip: markEsClip,
+        url: `es/${markEsClip}`,
+      });
+
+      // ...and falls back through the ordinary English clip check when the Spanish clip is absent.
+      expect(
+        resolveSpoken(esMark, 'es', (clip, locale) =>
+          locale === 'en' && clip === markEnClip ? `en/${clip}` : undefined,
+        ),
+      ).toEqual({
+        text: 'Field guide',
+        speech: 'Field guide',
+        locale: 'en',
+        clip: markEnClip,
+        url: `en/${markEnClip}`,
+      });
+    } finally {
+      clearLocaleOverlay('es');
+    }
   });
 });

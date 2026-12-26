@@ -9,6 +9,7 @@ export default definePuzzle({
   tier: 'tier-2',
   order: 6,
   kind: 'build',
+  intro: 'color',
   canvas: { width: 8, height: 5 },
   start: { x: 3, y: 1 },
   toolbox: [...arrows(), { kind: 'repeat' }, ...pen(), ...colors('red', 'blue', 'green')],

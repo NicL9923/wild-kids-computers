@@ -8,6 +8,7 @@ import {
   MAX_PROFILES,
   profilesDocument,
   progressDocument,
+  progressDocumentForBand,
   RECENT_ROUNDS,
   settingsDocument,
   type Profile,
@@ -30,7 +31,7 @@ const profiles = (list: unknown[]) => ({ version: 1, profiles: list });
 const settings = (change: object) => ({ ...settingsDocument.defaults(), ...change });
 const round = (at: number) => ({ mistakes: 1, hintsUsed: 0, at });
 const progress = (activity: object, id = 'pop-the-seed-pods') => ({
-  version: 1,
+  version: 2,
   activities: { [id]: { recentRounds: [], daysPracticed: [], ...activity } },
 });
 
@@ -48,7 +49,7 @@ describe('defaults', () => {
   // behind the parent gate by default.
   it('gives a new profile the documented settings', () => {
     expect(settingsDocument.defaults()).toEqual({
-      version: 2,
+      version: 4,
       voiceVolume: 1,
       effectsVolume: 0.6,
       muted: false,
@@ -58,25 +59,119 @@ describe('defaults', () => {
       sessionLengthMinutes: null,
       outputNeedsParentGate: true,
       captions: false,
+      highContrast: false,
+      pointerSize: 'normal',
+      ignoreExtraClicks: false,
+      oneButtonPlay: false,
+      oneButtonSpeed: 'medium',
+      hiddenActivities: [],
+      shownActivities: [],
     });
   });
 
-  it('keeps everything a version 1 settings file saved, with the words off', () => {
-    const { captions: _, ...old } = { ...settingsDocument.defaults(), version: 1, muted: true, textSize: 'large' };
+  it('keeps everything a version 1 settings file saved, migrating through version 2 and 3 to version 4', () => {
+    const {
+      captions: _c,
+      highContrast: _h,
+      pointerSize: _p,
+      ignoreExtraClicks: _i,
+      oneButtonPlay: _ob,
+      oneButtonSpeed: _obs,
+      hiddenActivities: _ha,
+      shownActivities: _sa,
+      ...old
+    } = { ...settingsDocument.defaults(), version: 1, muted: true, textSize: 'large' };
     expect(parseDocument(JSON.stringify(old), settingsDocument)).toEqual({
       ok: true,
       migrated: true,
-      value: { ...old, version: 2, captions: false },
+      value: {
+        ...old,
+        version: 4,
+        captions: false,
+        highContrast: false,
+        pointerSize: 'normal',
+        ignoreExtraClicks: false,
+        oneButtonPlay: false,
+        oneButtonSpeed: 'medium',
+        hiddenActivities: [],
+        shownActivities: [],
+      },
     });
   });
 
-  it('starts at first launch with no lock, PIN, or profile', () => {
-    expect(appDocument.defaults()).toEqual({
+  it('keeps everything a version 2 settings file saved with default contrast, steady hands, one-button play, and visibility', () => {
+    const {
+      highContrast: _h,
+      pointerSize: _p,
+      ignoreExtraClicks: _i,
+      oneButtonPlay: _ob,
+      oneButtonSpeed: _obs,
+      hiddenActivities: _ha,
+      shownActivities: _sa,
+      ...old
+    } = { ...settingsDocument.defaults(), version: 2, captions: true, textSize: 'larger' };
+    expect(parseDocument(JSON.stringify(old), settingsDocument)).toEqual({
+      ok: true,
+      migrated: true,
+      value: {
+        ...old,
+        version: 4,
+        highContrast: false,
+        pointerSize: 'normal',
+        ignoreExtraClicks: false,
+        oneButtonPlay: false,
+        oneButtonSpeed: 'medium',
+        hiddenActivities: [],
+        shownActivities: [],
+      },
+    });
+  });
+
+  it('keeps everything a version 3 settings file saved with one-button play turned off', () => {
+    const {
+      oneButtonPlay: _ob,
+      oneButtonSpeed: _obs,
+      ...old
+    } = { ...settingsDocument.defaults(), version: 3, highContrast: true, ignoreExtraClicks: true };
+    expect(parseDocument(JSON.stringify(old), settingsDocument)).toEqual({
+      ok: true,
+      migrated: true,
+      value: {
+        ...old,
+        version: 4,
+        oneButtonPlay: false,
+        oneButtonSpeed: 'medium',
+      },
+    });
+  });
+
+  it('migrates app version 1 to version 2 with English as the default language', () => {
+    const old = {
       version: 1,
+      firstLaunchDone: true,
+      kioskLock: true,
+      parentPin: null,
+      lastActiveProfileId: 'kid-fox',
+    };
+    expect(parseDocument(JSON.stringify(old), appDocument)).toEqual({
+      ok: true,
+      migrated: true,
+      value: {
+        ...old,
+        version: 2,
+        language: 'en',
+      },
+    });
+  });
+
+  it('starts at first launch with no lock, PIN, or profile, in English', () => {
+    expect(appDocument.defaults()).toEqual({
+      version: 2,
       firstLaunchDone: false,
       kioskLock: false,
       parentPin: null,
       lastActiveProfileId: null,
+      language: 'en',
     });
   });
 });
@@ -164,8 +259,26 @@ describe('settings schema', () => {
     ['an unknown letter spacing', { letterSpacing: 'tight' }, 'letterSpacing'],
     ['a reduced motion boolean', { reducedMotion: true }, 'reducedMotion'],
     ['a missing gate setting', { outputNeedsParentGate: undefined }, 'outputNeedsParentGate'],
+    ['an unknown pointer size', { pointerSize: 'huge' }, 'pointerSize'],
+    ['a highContrast string', { highContrast: 'yes' }, 'highContrast'],
+    ['an ignoreExtraClicks string', { ignoreExtraClicks: 'yes' }, 'ignoreExtraClicks'],
+    ['a oneButtonPlay string', { oneButtonPlay: 'yes' }, 'oneButtonPlay'],
+    ['an unknown oneButtonSpeed', { oneButtonSpeed: 'turbo' }, 'oneButtonSpeed'],
+    ['an unsafe hidden activity id', { hiddenActivities: ['../bad'] }, 'hiddenActivities.0'],
+    ['an unsafe shown activity id', { shownActivities: ['BAD_ID'] }, 'shownActivities.0'],
   ])('rejects %s', (_label, change, path) => {
     expect(issuePaths(settingsDocument.schema, settings(change))).toEqual([path]);
+  });
+
+  it('deduplicates and sorts activity visibility lists', () => {
+    const parsed = settingsDocument.schema.parse(
+      settings({
+        hiddenActivities: ['zoom-explorer', 'knock-knock', 'zoom-explorer'],
+        shownActivities: ['typing-course', 'big-letters', 'big-letters'],
+      }),
+    );
+    expect(parsed.hiddenActivities).toEqual(['knock-knock', 'zoom-explorer']);
+    expect(parsed.shownActivities).toEqual(['big-letters', 'typing-course']);
   });
 });
 
@@ -243,6 +356,191 @@ describe('progress schema', () => {
     const shuffled = [days[5], ...days.toReversed()];
     const parsed = progressDocument.schema.parse(progress({ daysPracticed: shuffled }));
     expect(parsed.activities['pop-the-seed-pods']?.daysPracticed).toEqual(days.slice(2));
+  });
+
+  it('migrates 0.4.0 sentence-builder levels for band-9-12 while preserving band-6-8', () => {
+    const oldOlder = JSON.stringify({
+      version: 1,
+      activities: {
+        'sentence-builder': {
+          difficulty: 5,
+          recentRounds: [{ mistakes: 1, hintsUsed: 0, at: 1, level: 5 }],
+          daysPracticed: ['2026-11-01'],
+        },
+      },
+    });
+    expect(parseDocument(oldOlder, progressDocumentForBand('band-9-12'))).toEqual({
+      ok: true,
+      migrated: true,
+      value: {
+        version: 2,
+        activities: {
+          'sentence-builder': {
+            difficulty: 1,
+            recentRounds: [{ mistakes: 1, hintsUsed: 0, at: 1, level: 1 }],
+            daysPracticed: ['2026-11-01'],
+          },
+        },
+      },
+    });
+
+    const oldTop = JSON.stringify({
+      version: 1,
+      activities: {
+        'sentence-builder': {
+          difficulty: 9,
+          recentRounds: [{ mistakes: 0, hintsUsed: 0, at: 2, level: 9 }],
+          daysPracticed: ['2026-11-01'],
+        },
+      },
+    });
+    expect(parseDocument(oldTop, progressDocument)).toEqual({
+      ok: true,
+      migrated: true,
+      value: {
+        version: 2,
+        activities: {
+          'sentence-builder': {
+            difficulty: 4,
+            recentRounds: [{ mistakes: 0, hintsUsed: 0, at: 2, level: 4 }],
+            daysPracticed: ['2026-11-01'],
+            hadCleanRound: true,
+          },
+        },
+      },
+    });
+
+    const oldMid: readonly [number, number][] = [
+      [5, 1],
+      [6, 2],
+      [7, 3],
+      [8, 3],
+      [9, 4],
+    ];
+    for (const [from, to] of oldMid) {
+      const saved = JSON.stringify({
+        version: 1,
+        activities: { 'sentence-builder': { difficulty: from, recentRounds: [], daysPracticed: [] } },
+      });
+      const parsed = parseDocument(saved, progressDocumentForBand('band-9-12'));
+      expect(parsed.ok && parsed.value.activities['sentence-builder']?.difficulty).toBe(to);
+    }
+
+    // band-6-8 keeps its 1..6 levels unchanged, and standalone migration leaves 5..6 alone.
+    for (const level of [1, 2, 3, 4, 5, 6]) {
+      const saved = JSON.stringify({
+        version: 1,
+        activities: { 'sentence-builder': { difficulty: level, recentRounds: [], daysPracticed: [] } },
+      });
+      const forYounger = parseDocument(saved, progressDocumentForBand('band-6-8'));
+      expect(forYounger.ok && forYounger.value.activities['sentence-builder']?.difficulty).toBe(level);
+      const standalone = parseDocument(saved, progressDocument);
+      expect(standalone.ok && standalone.value.activities['sentence-builder']?.difficulty).toBe(level);
+    }
+
+    // Level 7 or higher can only come from the older 9-12 bank, whatever the band is now.
+    for (const band of ['band-3-5', 'band-6-8', 'band-9-12', undefined] as const) {
+      const savedDiff = JSON.stringify({
+        version: 1,
+        activities: { 'sentence-builder': { difficulty: 7, recentRounds: [], daysPracticed: [] } },
+      });
+      const parsedDiff = parseDocument(savedDiff, progressDocumentForBand(band));
+      expect(parsedDiff.ok && parsedDiff.value.activities['sentence-builder']?.difficulty, String(band)).toBe(3);
+
+      const savedRound = JSON.stringify({
+        version: 1,
+        activities: {
+          'sentence-builder': {
+            difficulty: 6,
+            recentRounds: [{ mistakes: 0, hintsUsed: 0, at: 3, level: 7 }],
+            daysPracticed: [],
+          },
+        },
+      });
+      const parsedRound = parseDocument(savedRound, progressDocumentForBand(band));
+      expect(parsedRound.ok && parsedRound.value.activities['sentence-builder']?.difficulty, String(band)).toBe(
+        band === 'band-9-12' ? 2 : 6,
+      );
+      expect(
+        parsedRound.ok && parsedRound.value.activities['sentence-builder']?.recentRounds[0]?.level,
+        String(band),
+      ).toBe(3);
+
+      // Mixed histories: saved 5 and 6 stay untouched outside band-9-12 even when level 7 is present.
+      const savedMixed = JSON.stringify({
+        version: 1,
+        activities: {
+          'sentence-builder': {
+            difficulty: 5,
+            recentRounds: [
+              { mistakes: 0, hintsUsed: 0, at: 1, level: 7 },
+              { mistakes: 0, hintsUsed: 0, at: 2, level: 6 },
+              { mistakes: 3, hintsUsed: 0, at: 3, level: 5 },
+            ],
+            daysPracticed: [],
+          },
+        },
+      });
+      const parsedMixed = parseDocument(savedMixed, progressDocumentForBand(band));
+      expect(parsedMixed.ok && parsedMixed.value.activities['sentence-builder']?.difficulty, String(band)).toBe(
+        band === 'band-9-12' ? 1 : 5,
+      );
+      expect(
+        parsedMixed.ok && parsedMixed.value.activities['sentence-builder']?.recentRounds.map((entry) => entry.level),
+        String(band),
+      ).toEqual(band === 'band-9-12' ? [3, 2, 1] : [3, 6, 5]);
+    }
+  });
+
+  it('migrates 0.4.0 typing-course furthestStep 18 to 23 and 19 to 24 once', () => {
+    for (const [from, to] of [
+      [0, 0],
+      [17, 17],
+      [18, 23],
+      [19, 24],
+    ] as const) {
+      const saved = JSON.stringify({
+        version: 1,
+        activities: { 'typing-course': { furthestStep: from, recentRounds: [], daysPracticed: [] } },
+      });
+      const parsed = parseDocument(saved, progressDocument);
+      expect(parsed).toEqual({
+        ok: true,
+        migrated: true,
+        value: {
+          version: 2,
+          activities: { 'typing-course': { furthestStep: to, recentRounds: [], daysPracticed: [] } },
+        },
+      });
+      // Re-reading a saved v2 file with furthestStep 18 or 19 does not remap it again.
+      const v2 = JSON.stringify({
+        version: 2,
+        activities: { 'typing-course': { furthestStep: from, recentRounds: [], daysPracticed: [] } },
+      });
+      expect(parseDocument(v2, progressDocument)).toEqual({
+        ok: true,
+        migrated: false,
+        value: {
+          version: 2,
+          activities: { 'typing-course': { furthestStep: from, recentRounds: [], daysPracticed: [] } },
+        },
+      });
+    }
+  });
+
+  it('sets hadCleanRound during v1 to v2 migration when recentRounds includes a clean round', () => {
+    const saved = JSON.stringify({
+      version: 1,
+      activities: {
+        'decimals-on-the-line': {
+          difficulty: 6,
+          recentRounds: [{ mistakes: 0, hintsUsed: 0, at: 1, level: 6 }],
+          daysPracticed: ['2026-11-01'],
+        },
+      },
+    });
+    const parsed = parseDocument(saved, progressDocument);
+    expect(parsed.ok && parsed.value.activities['decimals-on-the-line']?.hadCleanRound).toBe(true);
   });
 });
 

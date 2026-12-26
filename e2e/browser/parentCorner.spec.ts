@@ -36,7 +36,7 @@ async function seed(page: Page): Promise<void> {
   await waitForBridge(page);
   for (const [name, text] of Object.entries(savedProfiles([FOX, OWL], OWL.id))) await write(page, name, text);
   await write(page, documentNames.progress(FOX.id), {
-    version: 1,
+    version: 2,
     activities: {
       'find-the-key': {
         recentRounds: [round, round, round],

@@ -18,6 +18,7 @@ export default defineActivity<FixLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
+  questionKey: (level) => level.sentence,
   instruction: strings.instruction,
   load: () => import('./FixTheSentenceActivity.tsx'),
 });

@@ -14,6 +14,7 @@ import { BRIGHTNESS, WALLPAPERS } from '../../src/features/toy-desktop/model/app
 import { expectAccessible } from '../support/accessibility.ts';
 import { forEachBand, openActivity, REVIEW_SIZES, spokenIds } from '../support/activity.ts';
 import { tabTo } from '../support/keyboard.ts';
+import { expectNudges } from '../support/audioLog.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
 import { rangeOf } from '../support/reading.ts';
 import { clickCenter, saveReviewScreenshot } from '../support/toyDesktop.ts';
@@ -153,7 +154,7 @@ forEachBand(activity.bands, (band) => {
     await expect(page.locator('.wk-feedback-mark[data-kind="wrong"]')).toHaveCount(1);
     await clickCenter(page, setting(page, 'iconSize').locator('.td-dropdown-button'));
     await clickCenter(page, page.locator('[data-icon-size-choice="medium"]'));
-    await expect(page.locator('.wk-feedback-mark[data-kind="wrong"]')).toHaveCount(2);
+    await expectNudges(page, 2);
     await expect.poll(() => spokenIds(page)).toContain(strings.otherChoice.id);
     await expect(setting(page, 'iconSize')).toHaveAttribute('data-highlight', 'true');
     await saveReviewScreenshot(page, band, `${activity.id}-hint`);

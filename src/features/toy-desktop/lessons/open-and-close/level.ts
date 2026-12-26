@@ -1,5 +1,6 @@
 import { createRandom } from '../../../../core/activityKit/random.ts';
 import type { Band } from '../../../../core/bands.ts';
+import { getActiveLocale } from '../../../../core/strings/defineStrings.ts';
 import type { DesktopParts } from '../../desktop/parts.ts';
 import { buildDesktop, picture, type WindowSpec } from '../../model/build.ts';
 import type { AppKind } from '../../model/state.ts';
@@ -29,8 +30,8 @@ function windowAt(index: number): { x: number; y: number } {
 /** Big enough to show what each app is, small enough that three fit beside the icons. */
 const OPEN_WINDOW_SIZE = { width: 480, height: 360 };
 
-function parts(band: Band, icons: readonly AppKind[]): DesktopParts {
-  const iconSpecs = icons.map((app) => (app === 'picture-viewer' ? { app, file: VIEWER_PICTURE } : { app }));
+function parts(band: Band, icons: readonly AppKind[], pictureName: string): DesktopParts {
+  const iconSpecs = icons.map((app) => (app === 'picture-viewer' ? { app, file: pictureName } : { app }));
   if (band === 'band-3-5') {
     return {
       icons: iconSpecs,
@@ -56,9 +57,10 @@ export function generateLevel(seed: number, difficulty: number, band: Band): Ope
   const pool = band === 'band-3-5' ? YOUNG_APPS : ALL_APPS;
   const icons = random.sample(pool, Math.min(pool.length, difficulty));
   const app = random.pick(icons);
+  const pictureName = getActiveLocale() === 'es' ? 'Zorro' : VIEWER_PICTURE;
   const openApps = icons.filter((other) => other !== app).slice(0, Math.max(0, difficulty - pool.length));
   const windows: WindowSpec[] = openApps.map((other, index) => ({
-    ...(other === 'picture-viewer' ? { file: VIEWER_PICTURE } : { app: other }),
+    ...(other === 'picture-viewer' ? { file: pictureName } : { app: other }),
     at: windowAt(index),
     size: OPEN_WINDOW_SIZE,
   }));
@@ -66,10 +68,10 @@ export function generateLevel(seed: number, difficulty: number, band: Band): Ope
     app,
     icons,
     openApps,
-    parts: parts(band, icons),
+    parts: parts(band, icons, pictureName),
     desktop: buildDesktop({
       size: LESSON_DESKTOP_SIZE,
-      files: { [VIEWER_PICTURE]: picture('fox') },
+      files: { [pictureName]: picture('fox') },
       windows,
       settings: { iconSize: band === 'band-3-5' ? 'large' : 'medium' },
     }),

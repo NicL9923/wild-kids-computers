@@ -50,18 +50,19 @@ export default function ShareItOutActivity({ level, kit }: ActivityProps<ShareLe
       ...rest.flat(),
     ],
     explain: [...numberSteps(rounds), [numberHandle(answer), strings.each], ...rest],
+    onWrong: (choice) => {
+      if (left === 0 || typeof choice === 'number') return [numberHandle(Number(choice))];
+      const pair = level.pairs.find((each) => shareKey(each) === choice);
+      if (pair === undefined) return [];
+      const words = [numberHandle(pair.each), strings.each, numberHandle(pair.left), strings.leftOver];
+      const stoppedEarly = pair.each * groups + pair.left === total && pair.left >= groups;
+      return stoppedEarly ? [...words, strings.shareAgain] : words;
+    },
   });
 
   useEffect(() => {
     const ask = left > 0 ? strings.andLeft : strings.howMany;
-    kit.setInstruction([
-      strings.share,
-      numberHandle(total),
-      strings.between,
-      numberHandle(groups),
-      strings.plates,
-      ask,
-    ]);
+    kit.setInstruction([strings.share, numberHandle(total), strings.onto, numberHandle(groups), strings.plates, ask]);
   }, [kit, total, groups, left]);
 
   // Explaining deals the plates out round by round, then shows them full.

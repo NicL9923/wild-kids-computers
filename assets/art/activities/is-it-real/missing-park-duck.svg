@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <!-- a small yellow duck sitting on the grass beside a park bench and pond -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a8dbf2"/>
+      <stop offset="1" stop-color="#e3f5fc"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="200" fill="url(#sky)"/>
+  <path d="M0 126c90-12 230-12 320 0v74H0z" fill="#82bf68"/>
+  <!-- pond -->
+  <ellipse cx="238" cy="166" rx="76" ry="26" fill="#5ca4cf" stroke="#2b2740" stroke-width="3"/>
+  <path d="M198 164c16-4 32 4 48 0" fill="none" stroke="#c9ecff" stroke-width="3" stroke-linecap="round"/>
+  <!-- park bench -->
+  <rect x="34" y="106" width="110" height="14" rx="3" fill="#a86d42" stroke="#2b2740" stroke-width="3"/>
+  <rect x="34" y="124" width="110" height="10" rx="3" fill="#8f5832" stroke="#2b2740" stroke-width="3"/>
+  <rect x="44" y="134" width="8" height="26" fill="#4f4a59" stroke="#2b2740" stroke-width="2.5"/>
+  <rect x="126" y="134" width="8" height="26" fill="#4f4a59" stroke="#2b2740" stroke-width="2.5"/>
+  <!-- yellow duck -->
+  <ellipse cx="164" cy="150" rx="22" ry="15" fill="#f5d142" stroke="#2b2740" stroke-width="3.5"/>
+  <circle cx="178" cy="130" r="13" fill="#f5d142" stroke="#2b2740" stroke-width="3.5"/>
+  <circle cx="182" cy="127" r="2.5" fill="#2b2740"/>
+  <path d="M190 128l12 4-12 5z" fill="#eb8a2a" stroke="#2b2740" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M150 148c10-6 18 0 22 8-10 4-18 0-22-8z" fill="#e0b82d" stroke="#2b2740" stroke-width="2.5" stroke-linejoin="round"/>
+  <!-- grass tufts -->
+  <path d="M24 172l-4-10M28 172l2-12M92 178l-3-9M96 178l4-10" stroke="#4f853b" stroke-width="3" stroke-linecap="round"/>
+</svg>

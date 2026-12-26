@@ -179,6 +179,123 @@ export const STEPS = [
   },
 ] as const satisfies readonly WorkshopStep[];
 
+const GARDEN_ES = 'Lista del jardín\nsemillas de girasol\nuna regadera\nguantes';
+const FLOWERS_ES = 'Flores para sembrar:\ngirasol\nmargarita\n';
+const SOCK_ES = 'Lista del jardín\nsemillas\nmi calcetín\nguantes';
+const SNACK_ES = 'Lleva una gorra y una fruta.';
+const BEANS_ES = 'Siembra los frijoles el lunes.';
+const ROWS_ES = 'Fila 1: frijoles\nFila 2: ';
+const ORDER_ES = '2. Riégalos.\n1. Haz un hoyo.\n';
+const PICNIC_ES = 'Empaca la manta grande roja.';
+const PACKET_ES = 'Sobres de semillas\nmantenerlos secos\n';
+
+export const STEPS_ES = [
+  {
+    id: 'select-all',
+    teach: ['select-all'],
+    text: GARDEN_ES,
+    selection: [GARDEN_ES.length, GARDEN_ES.length],
+    clipboard: null,
+    history: [],
+    saved: true,
+    done: (state) =>
+      state.text.length > 0 &&
+      Math.min(state.anchor, state.caret) === 0 &&
+      Math.max(state.anchor, state.caret) === state.text.length,
+  },
+  {
+    id: 'copy',
+    teach: ['copy'],
+    text: GARDEN_ES,
+    selection: selectPart(GARDEN_ES, 'girasol'),
+    clipboard: null,
+    history: [],
+    saved: true,
+    done: (state) => state.clipboard === 'girasol',
+  },
+  {
+    id: 'paste',
+    teach: ['paste'],
+    text: FLOWERS_ES,
+    selection: [FLOWERS_ES.length, FLOWERS_ES.length],
+    clipboard: 'tulipán',
+    history: [],
+    saved: true,
+    done: says('Flores para sembrar:', 'girasol', 'margarita', 'tulipán'),
+  },
+  {
+    id: 'cut',
+    teach: ['cut'],
+    text: SOCK_ES,
+    selection: selectPart(SOCK_ES, 'mi calcetín\n'),
+    clipboard: null,
+    history: [],
+    saved: true,
+    done: (state) =>
+      says('Lista del jardín', 'semillas', 'guantes')(state) && state.clipboard?.trim() === 'mi calcetín',
+  },
+  {
+    id: 'undo',
+    teach: ['undo'],
+    text: 'Lleva una gorra y una.',
+    selection: [21, 21],
+    clipboard: null,
+    history: [SNACK_ES],
+    saved: true,
+    done: (state) => state.undone >= 1 && says(SNACK_ES)(state),
+  },
+  {
+    id: 'save',
+    teach: ['save'],
+    text: BEANS_ES,
+    selection: [BEANS_ES.length, BEANS_ES.length],
+    clipboard: null,
+    history: [],
+    saved: false,
+    done: (state) => state.saved && says(BEANS_ES)(state),
+  },
+  {
+    id: 'copy-and-paste',
+    teach: ['copy', 'paste'],
+    text: ROWS_ES,
+    selection: selectPart(ROWS_ES, 'frijoles'),
+    clipboard: null,
+    history: [],
+    saved: true,
+    done: says('Fila 1: frijoles', 'Fila 2: frijoles'),
+  },
+  {
+    id: 'cut-and-paste',
+    teach: ['cut', 'paste'],
+    text: ORDER_ES,
+    selection: selectPart(ORDER_ES, '1. Haz un hoyo.\n'),
+    clipboard: null,
+    history: [],
+    saved: true,
+    done: says('1. Haz un hoyo.', '2. Riégalos.'),
+  },
+  {
+    id: 'undo-twice',
+    teach: ['undo'],
+    text: 'Empaca la manta.',
+    selection: [15, 15],
+    clipboard: null,
+    history: [PICNIC_ES, 'Empaca la manta grande.'],
+    saved: true,
+    done: (state) => state.undone >= 2 && says(PICNIC_ES)(state),
+  },
+  {
+    id: 'all-together',
+    teach: ['copy', 'paste', 'save'],
+    text: PACKET_ES,
+    selection: [0, 0],
+    clipboard: null,
+    history: [],
+    saved: true,
+    done: (state) => state.saved && says('Sobres de semillas', 'mantenerlos secos', 'Sobres de semillas')(state),
+  },
+] as const satisfies readonly WorkshopStep[];
+
 export type StepId =
   | 'select-all'
   | 'copy'

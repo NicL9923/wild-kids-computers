@@ -17,7 +17,8 @@ test.afterEach(async () => {
 test('opens the bundled app with the renderer locked down', async () => {
   const { page } = launched;
 
-  // A new install opens on first launch.
+  // A new install opens on first launch, which asks for the language first.
+  await page.locator('[data-language-choice="en"]').click();
   await expect(page.getByRole('heading', { level: 1, name: firstLaunchStrings.animalHeading.text })).toBeVisible();
   expect(page.url()).toMatch(/^app:\/\/bundle\/index\.html/);
 

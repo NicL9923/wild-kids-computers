@@ -79,4 +79,20 @@ describe('BigSumsActivity', () => {
     expect(container.querySelector('[data-column-mark="0"]')?.textContent).toBe('12');
     expect(container.querySelector('[data-column-mark="1"]')?.textContent).toBe('−1');
   });
+
+  it('says borrow a ten for the ones column and borrow a hundred for the tens column', () => {
+    const { fake, key } = play({ operation: 'subtract', top: 905, bottom: 427, answer: 478 });
+    fireEvent.click(key(1));
+    fireEvent.click(key(2));
+    const onesSaid = fake.calls.flatMap((call) => (call.call === 'say' ? call.ids : []));
+    expect(onesSaid).toContain(strings.borrow.id);
+    expect(onesSaid).not.toContain(strings.borrowHundred.id);
+    fake.calls.length = 0;
+    fireEvent.click(key(8));
+    fireEvent.click(key(1));
+    fireEvent.click(key(2));
+    const tensSaid = fake.calls.flatMap((call) => (call.call === 'say' ? call.ids : []));
+    expect(tensSaid).toContain(strings.borrowHundred.id);
+    expect(tensSaid).not.toContain(strings.borrow.id);
+  });
 });

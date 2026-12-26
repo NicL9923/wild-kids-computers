@@ -3,32 +3,31 @@ import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts';
-import { letterName, letterSound } from '../../reading/alphabet.ts';
 import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
 import { useChoiceRound } from '../../choice/useChoiceRound.ts';
+import { graphemeSound } from '../../reading/phonics.ts';
 import { useRoundInstruction } from '../../reading/useRoundInstruction.ts';
-import { digraphIndices, type MissingLetterLevel } from './level.ts';
+import type { MissingLetterLevel } from './level.ts';
 import { strings } from './strings.ts';
 import '../../reading/reading.css';
 
 /**
- * A picture that says its word, the word with an empty box for one letter, and letters that say
- * their sounds under the pointer, so a child can sound the word out. The right letter fills the
- * box and the word is said again.
+ * A picture that says its word, the word with an empty box for one sound tile (including digraphs
+ * sh, ch, th, ck), and tiles that say their sounds under the pointer, so a child can sound the
+ * word out. The right tile fills the box and the word is said again.
  */
 export default function MissingLetterActivity({ level, kit }: ActivityProps<MissingLetterLevel>) {
   const word = emojiNames[level.word];
   const { answer } = level;
-  // Sounded out one at a time, the letters of sh, ch, th, or ck would say the wrong word.
-  const spell = digraphIndices(level.letters).size > 0 ? letterName : letterSound;
-  useRoundInstruction(kit, [strings.instruction, word], [strings.instruction]);
+  const prompt = answer.length > 1 ? strings.tileInstruction : strings.instruction;
+  useRoundInstruction(kit, [prompt, word], [prompt]);
   const round = useChoiceRound(kit, {
     choices: level.choices.length,
     answer,
-    onRight: [letterSound(answer), word],
-    onWrong: (letter) => [letterSound(letter)],
-    // Goes through the word letter by letter, then says it whole.
-    explain: [...level.letters.map((letter) => [spell(letter)]), [word]],
+    onRight: [graphemeSound(answer), word],
+    onWrong: (tile) => [graphemeSound(tile)],
+    // Goes through the word sound by sound, then says it whole.
+    explain: [...level.letters.map((part) => [graphemeSound(part)]), [word]],
   });
 
   return (
@@ -46,7 +45,7 @@ export default function MissingLetterActivity({ level, kit }: ActivityProps<Miss
         <ol className='rd-slots' aria-label={t(strings.word)}>
           {level.letters.map((letter, index) =>
             index === level.gap ? (
-              // A word's letters repeat, so the position is each box's identity.
+              // A word's tiles can repeat, so the position is each box's identity.
               <li
                 key={index}
                 className='rd-slot'
@@ -65,10 +64,10 @@ export default function MissingLetterActivity({ level, kit }: ActivityProps<Miss
         </ol>
       </div>
       <ChoiceRow
-        items={level.choices.map((letter) => ({ key: letter, content: letter, say: [letterSound(letter)] }))}
+        items={level.choices.map((letter) => ({ key: letter, content: letter, say: [graphemeSound(letter)] }))}
         round={round}
         kit={kit}
-        label={t(strings.letters)}
+        label={t(answer.length > 1 ? strings.tiles : strings.letters)}
         kind='letter'
       />
     </div>

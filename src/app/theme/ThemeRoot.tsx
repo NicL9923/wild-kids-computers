@@ -1,6 +1,7 @@
 import { createContext, use, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { DEFAULT_BAND } from '../../core/bands.ts';
 import { applyTheme, resolveReducedMotion, type ThemeSettings } from './theme.ts';
+import './pointer.css';
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
@@ -10,6 +11,8 @@ export const DEFAULT_THEME: ThemeSettings = {
   textSize: 'standard',
   letterSpacing: 'standard',
   reducedMotion: 'system',
+  highContrast: false,
+  pointerSize: 'normal',
 };
 
 interface ThemeContextValue {

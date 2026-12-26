@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react
 import { afterEach, describe, expect, it } from 'vitest';
 import { describeDevice } from '../../core/platform/device.ts';
 import { appDocument, MAX_PROFILE_NAME_LENGTH, profilesDocument } from '../../core/storage/schemas.ts';
+import { voiceClipName, voiceProfileFor } from '../../core/strings/voice.ts';
 import { strings as platformStrings } from '../../platform/strings.ts';
 import { strings as homeStrings } from '../home/strings.ts';
 import { strings as profileStrings } from '../profiles/strings.ts';
@@ -12,6 +13,8 @@ import { strings } from './strings.ts';
 afterEach(cleanup);
 
 const next = () => fireEvent.click(screen.getByRole('button', { name: strings.next.text }));
+const pickEnglish = async () => fireEvent.click(await screen.findByRole('button', { name: 'English' }));
+const pickSpanish = async () => fireEvent.click(await screen.findByRole('button', { name: 'Español' }));
 const heading = (text: string) => screen.findByRole('heading', { level: 1, name: text });
 
 function savedJson(harness: Awaited<ReturnType<typeof renderShell>>, name: 'app' | 'profiles'): unknown {
@@ -25,6 +28,8 @@ const resumed = () => ({ app: json(appDocument.defaults()), profiles: json({ ver
 describe('first launch', () => {
   it('walks a new install from an animal to the home map, speaking each step, and saves the choices', async () => {
     const harness = await renderShell('/');
+    await pickEnglish();
+    expect(harness.spoken()).toEqual([]);
     await heading(strings.animalHeading.text);
 
     // Next before a choice explains what is missing, out loud, instead of a silent disabled button.
@@ -92,8 +97,43 @@ describe('first launch', () => {
     expect(strings.kioskLabel.kind).toBe('silent');
   });
 
+  it('offers Spanish before anything is spoken and switches first launch into Spanish', async () => {
+    const spanishAnimalClip = voiceClipName('¡Hola! Elige un animal para jugar.', voiceProfileFor('es'));
+    const harness = await renderShell('/', {
+      clipUrl: (clip, locale) =>
+        locale === 'es' && clip === spanishAnimalClip ? `app://bundle/es/${clip}` : undefined,
+    });
+    await screen.findByRole('button', { name: 'Español' });
+    expect(harness.spoken()).toEqual([]);
+    await pickSpanish();
+    const shown = await heading('¡Hola! Elige un animal para jugar.');
+    expect(shown.getAttribute('lang')).toBe('es-419');
+    expect(document.documentElement.lang).toBe('es-419');
+    await waitFor(() => {
+      const app = appDocument.schema.parse(savedJson(harness, 'app'));
+      expect(app.language).toBe('es');
+    });
+  });
+
+  it('falls back to English heading and lang in first launch when the Spanish clip is missing', async () => {
+    const englishAnimalClip = voiceClipName(strings.animalHeading.speech, voiceProfileFor('en'));
+    const harness = await renderShell('/', {
+      clipUrl: (clip, locale) =>
+        locale !== 'es' && clip === englishAnimalClip ? `app://bundle/en/${clip}` : undefined,
+    });
+    await screen.findByRole('button', { name: 'Español' });
+    await pickSpanish();
+    const shown = await heading(strings.animalHeading.text);
+    expect(shown.getAttribute('lang')).toBe('en');
+    await waitFor(() => {
+      const app = appDocument.schema.parse(savedJson(harness, 'app'));
+      expect(app.language).toBe('es');
+    });
+  });
+
   it('goes on to the last step when the grown-up answers yes', async () => {
     await renderShell('/', { documents: resumed() });
+    await pickEnglish();
     await heading(strings.soundHeading.text);
     expect(screen.queryByRole('button', { name: strings.heardYes.text })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: strings.playSound.text }));
@@ -103,6 +143,7 @@ describe('first launch', () => {
 
   it('ends a computer setup in plain words and points to the padlock', async () => {
     const harness = await renderShell('/', { documents: resumed() });
+    await pickEnglish();
     await heading(strings.soundHeading.text);
     next();
     await heading(strings.kioskHeading.text);
@@ -125,6 +166,7 @@ describe('first launch', () => {
       typedOnKeys: false,
     });
     const harness = await renderShell('/', { documents: resumed(), traits: ios });
+    await pickEnglish();
     await heading(strings.soundHeading.text);
     next();
     await heading(platformStrings.guidedHeading.text);
@@ -136,6 +178,7 @@ describe('first launch', () => {
 
   it('changes the saved profile instead of adding another when the adult goes back after the band', async () => {
     const harness = await renderShell('/');
+    await pickEnglish();
     await heading(strings.animalHeading.text);
     fireEvent.click(screen.getByRole('radio', { name: profileStrings['avatar-fox'].text }));
     next();
@@ -156,6 +199,7 @@ describe('first launch', () => {
 
   it('stays on the band step and says so when the player could not be saved, and goes on once it is', async () => {
     const harness = await renderShell('/');
+    await pickEnglish();
     await heading(strings.animalHeading.text);
     fireEvent.click(screen.getByRole('radio', { name: profileStrings['avatar-fox'].text }));
     next();
@@ -176,8 +220,11 @@ describe('first launch', () => {
 
   it('resumes at the sound check with the saved profile when the app closed midway', async () => {
     const harness = await renderShell('/', { documents: resumed() });
-    await heading(strings.soundHeading.text);
+    await screen.findByRole('button', { name: 'English' });
     expect(screen.queryByRole('button', { name: strings.back.text })).toBeNull();
+    await pickEnglish();
+    await heading(strings.soundHeading.text);
+    expect(screen.getByRole('button', { name: strings.back.text })).toBeTruthy();
     next();
     await heading(strings.kioskHeading.text);
     fireEvent.click(screen.getByRole('button', { name: strings.finish.text }));
@@ -188,6 +235,7 @@ describe('first launch', () => {
 
   it('disables Back while saving the profile, ignores a rapid second Next, and clears a save error on Back', async () => {
     const harness = await renderShell('/');
+    await pickEnglish();
     await heading(strings.animalHeading.text);
     fireEvent.click(screen.getByRole('radio', { name: profileStrings['avatar-fox'].text }));
     next();

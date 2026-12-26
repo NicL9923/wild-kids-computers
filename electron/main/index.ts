@@ -227,6 +227,7 @@ async function start(): Promise<void> {
       },
     },
     pictures: store.pictures,
+    works: store.works,
     window: {
       getState: async () => windowControl.getState(),
       setFullscreen: async (on) => windowControl.setFullscreen(on),

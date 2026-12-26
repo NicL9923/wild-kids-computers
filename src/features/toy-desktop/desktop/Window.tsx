@@ -35,7 +35,7 @@ export interface DesktopWindowProps {
  */
 export function DesktopWindow({ window, layer, focused, area }: DesktopWindowProps) {
   const context = useDesktopContext();
-  const { desktop, kit, parts, scale, highlight, sayName, openedHere } = context;
+  const { desktop, kit, os, parts, scale, highlight, sayName, openedHere } = context;
   const { state, dispatch } = desktop;
   const frame = windowFrame(state, window);
   const pixels = toPixels(frame, scale);
@@ -78,6 +78,7 @@ export function DesktopWindow({ window, layer, focused, area }: DesktopWindowPro
   const { style: resizeStyle, ...resizeProps } = resize.item('corner');
   const moving = carryOffset(moveStyle.translate);
   const growing = carryOffset(resizeStyle.translate);
+  const controls = windowControls(parts.windowControls, openedHere(windowId), os);
 
   function control(kind: WindowControl) {
     if (kind === 'close') {
@@ -109,8 +110,10 @@ export function DesktopWindow({ window, layer, focused, area }: DesktopWindowPro
       aria-labelledby={titleId}
       data-window={windowId}
       data-app={window.app.kind}
+      data-os={os}
       data-focused={focused}
       data-maximized={window.maximized}
+      data-frozen={window.frozen === true}
       data-moving={moving !== null}
       data-resizing={growing !== null}
       tabIndex={-1}
@@ -162,31 +165,38 @@ export function DesktopWindow({ window, layer, focused, area }: DesktopWindowPro
         <span id={hintId} hidden>
           {t(strings.moveHint)}
         </span>
-        <div className='td-window-controls'>
-          {windowControls(parts.windowControls, openedHere(windowId)).map((kind) => {
-            const { label, run, glyph } = control(kind);
-            return (
-              <button
-                key={kind}
-                type='button'
-                className='td-window-control'
-                data-window-control={kind}
-                data-once
-                data-highlight={isHighlighted(highlight, { kind: 'window-control', windowId, control: kind })}
-                aria-label={t(label)}
-                {...sayName(label)}
-                onClick={run}
-              >
-                <ControlGlyph glyph={glyph} />
-              </button>
-            );
-          })}
-        </div>
+        {controls.length > 0 && (
+          <div className='td-window-controls'>
+            {controls.map((kind) => {
+              const { label, run, glyph } = control(kind);
+              return (
+                <button
+                  key={kind}
+                  type='button'
+                  className='td-window-control'
+                  data-window-control={kind}
+                  data-once
+                  data-highlight={isHighlighted(highlight, { kind: 'window-control', windowId, control: kind })}
+                  aria-label={t(label)}
+                  {...sayName(label)}
+                  onClick={run}
+                >
+                  <ControlGlyph glyph={glyph} />
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
-      {/* A save or open dialog answers for the window, so nothing under it takes a click or a key. */}
-      <div className='td-window-body' inert={hasDialog(window.app)}>
+      {/* A save or open dialog answers for the window, and a frozen window ignores clicks inside. */}
+      <div className='td-window-body' inert={hasDialog(window.app) || window.frozen === true}>
         <AppView window={window} focused={focused} />
       </div>
+      {window.frozen === true && (
+        <output className='td-frozen-overlay'>
+          <span>{t(strings.notAnswering)}</span>
+        </output>
+      )}
       {parts.resize && !window.maximized && (
         <button
           type='button'
@@ -219,8 +229,17 @@ export function DesktopWindow({ window, layer, focused, area }: DesktopWindowPro
 }
 
 /** The title bar buttons. A window the child opened always has a close button. */
-function windowControls(controls: readonly WindowControl[], openedHere: boolean): readonly WindowControl[] {
-  return openedHere && !controls.includes('close') ? [...controls, 'close'] : controls;
+function windowControls(
+  controls: readonly WindowControl[],
+  openedHere: boolean,
+  os: 'mac' | 'windows' | 'linux',
+): readonly WindowControl[] {
+  const withClose: readonly WindowControl[] =
+    openedHere && !controls.includes('close') ? [...controls, 'close'] : controls;
+  if (os !== 'mac') return withClose;
+  // On a Mac, close sits first on the left, then minimize, then maximize.
+  const order: readonly WindowControl[] = ['close', 'minimize', 'maximize'];
+  return order.filter((kind) => withClose.includes(kind));
 }
 
 function UnsavedMark() {

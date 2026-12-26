@@ -1,5 +1,6 @@
 import { createRandom } from '../../../../core/activityKit/random.ts';
 import type { Band } from '../../../../core/bands.ts';
+import { getActiveLocale } from '../../../../core/strings/defineStrings.ts';
 import type { DesktopParts } from '../../desktop/parts.ts';
 import { buildDesktop, picture, type WindowSpec } from '../../model/build.ts';
 import { MIN_WINDOW_SIZE, type Rect } from '../../model/geometry.ts';
@@ -110,7 +111,8 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Mo
     x: side(placeX, room.width),
     y: random.int(EDGE, deskHeight - EDGE - room.height),
   };
-  const windowSpec: WindowSpec = { file: WINDOW_PICTURE, at: { x: start.x, y: start.y }, size: START_SIZE };
+  const pictureName = getActiveLocale() === 'es' ? 'Zorro' : WINDOW_PICTURE;
+  const windowSpec: WindowSpec = { file: pictureName, at: { x: start.x, y: start.y }, size: START_SIZE };
   return {
     start,
     place: { ...corner, ...START_SIZE },
@@ -119,7 +121,7 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Mo
     parts: PARTS,
     desktop: buildDesktop({
       size: LESSON_DESKTOP_SIZE,
-      files: { [WINDOW_PICTURE]: picture('fox') },
+      files: { [pictureName]: picture('fox') },
       windows: [windowSpec],
     }),
   };

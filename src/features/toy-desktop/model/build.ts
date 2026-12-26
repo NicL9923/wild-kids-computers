@@ -4,6 +4,7 @@
  * transitions the child uses. A bad description is an author's mistake, so it throws.
  */
 import { defaultSettings, type ToySettings } from './apps/settingsPanel.ts';
+import { createBrowser } from './apps/toyWeb.ts';
 import { tuneFrom } from './apps/tune.ts';
 import { reduce, type DesktopAction, type DesktopEnv } from './desktop.ts';
 import {
@@ -14,6 +15,7 @@ import {
   isFolder,
   nodeAtPath,
   saveNewFile,
+  SYSTEM_FOLDER_BY_NAME,
   trashNode,
   type FileContent,
 } from './fileSystem.ts';
@@ -50,7 +52,13 @@ export type WindowSpec = WindowPlacement &
   (
     | { app: 'notepad'; /** Unsaved text in a new note. */ text?: string }
     | { app: 'file-explorer'; /** The folder it shows, as a path under home. */ folder?: string }
-    | { app: Exclude<AppKind, 'notepad' | 'file-explorer'> }
+    | {
+        app: 'browser';
+        /** The starting bundled page id. */ page?: string;
+        searchSeed?: number;
+        preferSearch?: boolean;
+      }
+    | { app: Exclude<AppKind, 'notepad' | 'file-explorer' | 'browser'> }
     /** A file to open in its app, as a path under home, such as "Pictures/Fox". */
     | { file: string }
   );
@@ -66,6 +74,8 @@ export interface DesktopSpec {
   focus?: number;
   system?: Partial<SystemState>;
   settings?: Partial<ToySettings>;
+  /** Default options applied whenever this desktop opens a new browser window. */
+  browserDefaults?: DesktopState['browserDefaults'];
 }
 
 /** A desktop with an empty home folder and no windows. */
@@ -94,9 +104,10 @@ function fail(message: string): never {
 
 function addItem(state: DesktopState, parentId: string, name: string, item: TreeSpec | FileSpec): DesktopState {
   const nodeId = `n${state.nextId}`;
+  const systemFolder = parentId === HOME_ID ? SYSTEM_FOLDER_BY_NAME[name] : undefined;
   const added = isFileSpec(item)
     ? saveNewFile(state.fs, parentId, name, item, nodeId)
-    : createFolder(state.fs, parentId, name, nodeId);
+    : createFolder(state.fs, parentId, name, nodeId, systemFolder);
   if (!added.ok) fail(`cannot add "${name}": ${added.problem}`);
   const next = { ...state, fs: added.fs, nextId: state.nextId + 1 };
   return isFileSpec(item) ? next : addTree(next, nodeId, item);
@@ -139,6 +150,22 @@ function openWindow(state: DesktopState, spec: WindowSpec): DesktopState {
   if (app.kind === 'file-explorer' && 'folder' in spec && spec.folder !== undefined) {
     app = { ...app, folderId: folderId(state, spec.folder) };
   }
+  if (
+    app.kind === 'browser' &&
+    (('page' in spec && spec.page !== undefined) ||
+      ('searchSeed' in spec && spec.searchSeed !== undefined) ||
+      ('preferSearch' in spec && spec.preferSearch !== undefined))
+  ) {
+    app = createBrowser(
+      'page' in spec ? spec.page : undefined,
+      'searchSeed' in spec && spec.searchSeed !== undefined
+        ? spec.searchSeed
+        : (state.browserDefaults?.searchSeed ?? 1),
+      'preferSearch' in spec && spec.preferSearch !== undefined
+        ? spec.preferSearch
+        : (state.browserDefaults?.preferSearch ?? false),
+    );
+  }
   const rect = clampWindowRect({ ...window.rect, ...spec.at, ...spec.size }, state.size);
   const placed: WindowState = {
     ...window,
@@ -173,6 +200,7 @@ export function buildDesktop(spec: DesktopSpec = {}): DesktopState {
     ...state,
     system: { ...state.system, ...spec.system },
     settings: { ...state.settings, ...spec.settings },
+    ...(spec.browserDefaults === undefined ? {} : { browserDefaults: spec.browserDefaults }),
   };
   const windowIds: string[] = [];
   for (const windowSpec of spec.windows ?? []) {

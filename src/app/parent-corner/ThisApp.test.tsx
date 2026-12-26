@@ -1,16 +1,20 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { clearLocaleOverlay, setActiveLocale } from '../../core/strings/defineStrings.ts';
 import { BridgeError } from '../../core/platform/bridge.ts';
 import { describeDevice } from '../../core/platform/device.ts';
 import { strings as platformStrings } from '../../platform/strings.ts';
 import { BUILD_DATE, RELEASES_ADDRESS } from './release.ts';
 import { strings } from './strings.ts';
-import { openCorner, openTab, region } from './testing/openCorner.tsx';
+import { lookAt, openCorner, openTab, OWL_CHOICE, region } from './testing/openCorner.tsx';
 
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  setActiveLocale('en');
+  clearLocaleOverlay('es');
+  document.documentElement.lang = 'en';
 });
 
 const ios = describeDevice({
@@ -56,10 +60,13 @@ describe('about this app', () => {
     expect(screen.queryByRole('switch', { name: strings.kiosk.text })).toBeNull();
   });
 
-  it('states what stays on the device', async () => {
+  it('states what stays on the device and what access help exists', async () => {
     await openCorner();
     openTab('app');
     expect(region(platformStrings.privacyTitle).getByText(platformStrings.privacyStatement.text)).toBeTruthy();
+    const access = region(strings.accessHelp);
+    expect(access.getByText(strings.accessHelpSummary.text)).toBeTruthy();
+    expect(access.getByText(strings.accessHelpMissing.text)).toBeTruthy();
   });
 });
 
@@ -93,5 +100,33 @@ describe('copying details for support', () => {
     await waitFor(() =>
       expect(support().getByLabelText(strings.detailsLabel.text).textContent).toBe('Wild Kids 1.2.3 on Linux'),
     );
+  });
+});
+
+describe('switching languages in the parent corner', () => {
+  it('keeps the viewed child, active tab, and focus on the language choice', async () => {
+    await openCorner();
+    lookAt(OWL_CHOICE);
+    openTab('app');
+
+    const spanish = screen.getByRole('radio', { name: 'Español' });
+    spanish.focus();
+    fireEvent.click(spanish);
+
+    await waitFor(() => expect(document.documentElement.lang).toBe('es-419'));
+    // Focus stays on the chosen radio instead of jumping back to the heading.
+    expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Español' }));
+    // This app tab remains active.
+    expect(screen.getByRole('tab', { name: 'Esta app' }).getAttribute('aria-selected')).toBe('true');
+
+    // Going back to a child tab shows Owl (Ada), not the active profile Fox.
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Resumen' }));
+    const group = screen.getByRole('group', { name: 'Viendo a' });
+    expect(within(group).getByRole<HTMLInputElement>('radio', { name: OWL_CHOICE }).checked).toBe(true);
+
+    // Skills tab updates its goals in Spanish without needing a remount.
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Habilidades' }));
+    await screen.findByRole('heading', { level: 2, name: 'Habilidades practicadas' });
+    expect(screen.getByText('Habilidades de computadora')).toBeTruthy();
   });
 });

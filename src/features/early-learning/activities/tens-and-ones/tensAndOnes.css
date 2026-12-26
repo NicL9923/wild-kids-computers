@@ -1,0 +1,323 @@
+/*
+ * Tens and ones: place-value mat split into Tens (vertical sticks of 10) and Ones (dots in rows
+ * of 5). The workspace and block containers use container units so 9 tens, 19 ones, and the tray
+ * buttons never push over the Check button on short phone screens.
+ */
+
+.to-stage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--wk-space-item);
+  padding: 0 var(--wk-space-container) calc(var(--wk-space-container) + var(--wk-press-depth));
+  box-sizing: border-box;
+  container-type: size;
+}
+
+.to-choice-stage {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.to-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-section);
+  min-height: 0;
+}
+
+.to-goal-card {
+  min-width: calc(var(--wk-target-min) * 1.6);
+  min-height: var(--wk-target-min);
+  padding: var(--wk-space-unit) var(--wk-space-container);
+  border: calc(var(--wk-border-width) * 2) solid var(--wk-color-primary);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface);
+  color: var(--wk-color-text);
+  box-shadow: var(--wk-shadow-raised);
+  font: inherit;
+  font-size: clamp(1.75rem, 8cqh, 3rem);
+  font-weight: var(--wk-font-weight-bold);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.to-total-readout {
+  display: grid;
+  place-items: center;
+  min-width: calc(var(--wk-target-min) * 1.2);
+  min-height: var(--wk-target-min);
+  padding: var(--wk-space-unit) var(--wk-space-container);
+  border: calc(var(--wk-border-width) * 2) dashed var(--wk-color-border);
+  border-radius: var(--wk-radius-control);
+  background: var(--wk-color-surface-sunken);
+  color: var(--wk-color-text);
+  font-size: clamp(1.25rem, 6cqh, 2.2rem);
+  font-weight: var(--wk-font-weight-bold);
+  line-height: 1;
+}
+
+.to-workspace {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--wk-space-container);
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  container-type: size;
+}
+
+.to-tray {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--wk-space-unit);
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: var(--wk-space-unit) var(--wk-space-item) calc(var(--wk-space-unit) + var(--wk-press-depth));
+  border: var(--wk-border-width) solid var(--wk-color-divider);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface-sunken);
+}
+
+.to-supply {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  align-items: center;
+  gap: 2px;
+  flex: 1 1 0;
+  min-width: calc(var(--wk-target-min) * 1.5);
+  min-height: var(--wk-target-min);
+  max-height: 148px;
+  padding: var(--wk-space-unit) var(--wk-space-item);
+  border: var(--wk-border-width) solid var(--wk-color-primary-base);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface);
+  box-shadow: 0 var(--wk-press-depth) 0 var(--wk-color-primary-base);
+  cursor: pointer;
+}
+
+.to-supply:hover:not(:disabled) {
+  background: var(--wk-color-selected);
+}
+
+.to-supply:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.to-supply[data-hint='true'] {
+  border-width: calc(var(--wk-border-width) * 3);
+  border-color: var(--wk-color-accent);
+  background: var(--wk-color-selected);
+}
+
+.to-supply-label {
+  font-size: clamp(0.85rem, 4.5cqh, 1.1rem);
+  font-weight: var(--wk-font-weight-bold);
+  color: var(--wk-color-text);
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+.to-supply .to-stick-svg {
+  height: 100%;
+  width: auto;
+  max-height: 92px;
+  min-height: 24px;
+}
+
+.to-supply .to-dot-svg {
+  height: min(100%, 34px);
+  width: auto;
+  min-height: 20px;
+}
+
+.to-mat {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: var(--wk-space-item);
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  margin: 0;
+  padding: var(--wk-space-item);
+  border: calc(var(--wk-border-width) * 2) solid var(--wk-color-primary-base);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface);
+}
+
+.to-column {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--wk-space-unit);
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  padding: var(--wk-space-unit) var(--wk-space-item);
+  border: calc(var(--wk-border-width) * 2) dashed var(--wk-color-border);
+  border-radius: var(--wk-radius-control);
+  background: var(--wk-color-surface-sunken);
+}
+
+.to-col-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-item);
+  min-height: 0;
+}
+
+.to-col-title {
+  text-align: center;
+  font-size: var(--wk-text-body);
+  font-weight: var(--wk-font-weight-bold);
+  color: var(--wk-color-text);
+  line-height: 1.1;
+}
+
+.to-remove-btn {
+  min-width: var(--wk-target-min);
+  min-height: var(--wk-target-min);
+  padding: 0;
+  border: var(--wk-border-width) solid var(--wk-color-border);
+  border-radius: var(--wk-radius-control);
+  background: var(--wk-color-surface);
+  color: var(--wk-color-text);
+  font: inherit;
+  font-size: var(--wk-text-title);
+  font-weight: var(--wk-font-weight-bold);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.to-remove-btn:hover:not(:disabled) {
+  background: var(--wk-color-selected);
+}
+
+.to-blocks {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  container-type: size;
+}
+
+/* Keep up to 9 ten-sticks in one crisp horizontal row that scales to fit width and height. */
+.to-sticks {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(2px, 1.5cqw, 10px);
+}
+
+/* Keep up to 19 ones in 4 rows of 5 dots that scale cleanly to fit both dimensions. */
+.to-dots {
+  display: grid;
+  grid-template-columns: repeat(5, auto);
+  align-content: center;
+  justify-content: center;
+  gap: clamp(2px, 2cqw, 10px);
+}
+
+.to-placed-block {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.to-static {
+  cursor: default;
+}
+
+.to-blocks .to-stick-svg {
+  width: min(clamp(12px, 9.5cqw, 44px), calc(92cqh * 0.2));
+  height: auto;
+  aspect-ratio: 24 / 120;
+  max-height: 92cqh;
+}
+
+.to-blocks .to-dot-svg {
+  width: min(clamp(14px, 16cqw, 52px), 21cqh);
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.to-stick-unit {
+  fill: var(--wk-color-primary);
+  stroke: var(--wk-color-text);
+  stroke-width: 1.5;
+}
+
+.to-dot-unit {
+  fill: var(--wk-color-accent);
+  stroke: var(--wk-color-text);
+  stroke-width: 2;
+}
+
+.to-actions {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-container);
+  padding-top: var(--wk-space-unit);
+}
+
+.to-action-btn {
+  min-height: var(--wk-target-min);
+  padding: var(--wk-space-unit) var(--wk-space-container);
+  border: calc(var(--wk-border-width) * 2) solid var(--wk-color-primary-base);
+  border-radius: var(--wk-radius-control);
+  background: var(--wk-color-surface);
+  color: var(--wk-color-text);
+  box-shadow: 0 var(--wk-press-depth) 0 var(--wk-color-primary-base);
+  font: inherit;
+  font-size: var(--wk-text-body);
+  font-weight: var(--wk-font-weight-bold);
+  cursor: pointer;
+}
+
+.to-trade-btn {
+  background: var(--wk-color-selected);
+  border-color: var(--wk-color-accent);
+}
+
+.to-check-btn {
+  background: var(--wk-color-primary);
+  color: var(--wk-color-on-primary, var(--wk-color-surface));
+}
+
+.to-action-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* On short stages like phones held sideways, trim extra vertical chrome so the tray and mat keep a clear gap above Check. */
+@container (max-height: 480px) {
+  .to-stage {
+    gap: var(--wk-space-unit);
+    padding: 0 var(--wk-space-item) calc(var(--wk-space-item) + var(--wk-press-depth));
+  }
+
+  .to-supply {
+    min-width: calc(var(--wk-target-min) * 1.4);
+    padding: 4px var(--wk-space-item);
+  }
+
+  .to-actions {
+    padding-top: var(--wk-space-unit);
+  }
+}

@@ -1,5 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { ACTIVITY_PATH } from '../../src/activityShell/paths.ts';
 import { strings as cornerStrings } from '../../src/app/parent-corner/strings.ts';
+import { strings as homeStrings } from '../../src/app/home/strings.ts';
+import { strings as typingStrings } from '../../src/features/computer-skills/activities/typing-course/strings.ts';
+import { strings as wakeStrings } from '../../src/features/computer-skills/activities/wake-the-meadow/strings.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import { launchApp, restartApp, type LaunchedApp } from '../support/launchApp.ts';
 import { openCornerTab, openParentCorner, waitForHome } from './shellSupport.ts';
@@ -54,5 +58,56 @@ test('the parent corner shows the third-party notices the build ships', async ()
   await expect(text).toContainText('Copyright (c) Microsoft Corporation.');
   await expect(text).toContainText('Kokoro-82M');
   await expect(text).toContainText('SIL Open Font License');
+  await expect(page.getByRole('region', { name: cornerStrings.accessHelp.text })).toContainText(
+    cornerStrings.accessHelpSummary.text,
+  );
   await expectAccessible(page);
+});
+
+test('strong contrast, steady hands, and per-child activity visibility apply across child screens', async () => {
+  launched = await launchApp({ band: 'band-3-5' });
+  const { page } = launched;
+  await waitForHome(page);
+  await openParentCorner(page);
+  await openCornerTab(page, 'settings');
+
+  // Strong contrast and pointer size.
+  await page.getByRole('switch', { name: cornerStrings.highContrast.text }).click();
+  await page
+    .getByRole('group', { name: cornerStrings.pointerSize.text })
+    .getByText(cornerStrings['pointer-biggest'].text)
+    .click();
+
+  // Hide a band-3-5 game and open a band-9-12 game for this band-3-5 child.
+  const wakeId = 'wake-the-meadow';
+  const typingId = 'typing-course';
+  const csSummary = page.locator('details[data-games-area="computer-skills"] > summary');
+  await csSummary.click();
+  await page.getByRole('switch', { name: wakeStrings.title.text }).click();
+  await page.getByRole('switch', { name: typingStrings.title.text }).click();
+
+  await page.getByRole('button', { name: controls.backToMeadow.text }).click();
+  await waitForHome(page);
+  await expect(page.locator('html')).toHaveAttribute('data-contrast', 'high');
+  await expect(page.locator('html')).toHaveAttribute('data-pointer-size', 'biggest');
+  await expect(page.locator('.wk-home-map-art')).toBeHidden();
+  await expectAccessible(page);
+
+  // Open computer skills area: hidden game is gone, cross-band game is shown.
+  await page.getByRole('button', { name: homeStrings['place-computer-skills'].text }).click();
+  await expect(page.locator(`[data-activity-tile="${wakeId}"]`)).toHaveCount(0);
+  await expect(page.locator(`[data-activity-tile="${typingId}"]`)).toHaveCount(1);
+
+  // Direct route to the hidden game redirects back to the area.
+  await page.evaluate((path) => {
+    location.hash = `#${path}`;
+  }, ACTIVITY_PATH(wakeId));
+  await expect(page).toHaveURL(/#\/area\/computer-skills/);
+
+  // Direct route to the cross-band game opens it while keeping band-3-5 look and target size.
+  await page.evaluate((path) => {
+    location.hash = `#${path}`;
+  }, ACTIVITY_PATH(typingId));
+  await expect(page.locator(`[data-activity="${typingId}"]`)).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-band', 'band-3-5');
 });

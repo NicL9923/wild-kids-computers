@@ -2,6 +2,7 @@ import type { PointerEvent } from 'react';
 import { toyClipboard } from '../../../../app/inputGuards.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t } from '../../../../core/strings/defineStrings.ts';
+import { useInputKind } from '../../../computer-skills/shared/inputKind.ts';
 import type { CommandId } from '../../model/commands.ts';
 import { explorerItems, type ExplorerAction } from '../../model/desktop.ts';
 import { HOME_ID, isTrashed, TRASH_ID } from '../../model/fileSystem.ts';
@@ -10,7 +11,7 @@ import type { FileExplorerState } from '../../model/state.ts';
 import { useDesktopContext } from '../desktopContext.ts';
 import { fileItem, fileTarget } from '../fileCarry.ts';
 import { ControlGlyph, type Glyph } from '../glyphs.tsx';
-import { COMMAND_NAMES, nodeKindName, nodePicture } from '../labels.ts';
+import { COMMAND_NAMES, displayNodeName, nodeKindName, nodePicture } from '../labels.ts';
 import { isHighlighted } from '../parts.ts';
 import { strings } from '../strings.ts';
 import { ToyTextField } from '../ToyTextField.tsx';
@@ -37,6 +38,7 @@ const TRASH_TOOLS: readonly { command: CommandId; glyph?: Glyph; emoji?: 'folder
  */
 export function FileExplorerApp({ windowId, app }: { readonly windowId: string; readonly app: FileExplorerState }) {
   const { desktop, sayName, highlight, open, parts, files } = useDesktopContext();
+  const { touch } = useInputKind();
   const { state, dispatch } = desktop;
   const items = explorerItems(state.fs, app);
   const inTrash = app.folderId === TRASH_ID || isTrashed(state.fs, app.folderId);
@@ -173,16 +175,25 @@ export function FileExplorerApp({ windowId, app }: { readonly windowId: string; 
                     onFocus={() => {
                       if (!selected) send({ type: 'select', nodeId: node.id });
                     }}
-                    onClick={() => {
+                    onClick={(event) => {
                       // Nothing in the trash opens, so a click there picks the item for Restore.
-                      if (inTrash) send({ type: 'select', nodeId: node.id });
-                      else if (node.kind === 'folder') send({ type: 'open-node', nodeId: node.id });
+                      if (inTrash) {
+                        send({ type: 'select', nodeId: node.id });
+                        return;
+                      }
+                      // In the One click or two lesson, mouse single-click picks and two fast clicks open.
+                      // Keyboard presses (detail 0) and touch taps still open immediately.
+                      if (parts.doubleClickToOpen && !touch && event.detail === 1) {
+                        send({ type: 'select', nodeId: node.id });
+                        return;
+                      }
+                      if (node.kind === 'folder') send({ type: 'open-node', nodeId: node.id });
                       else open({ type: 'open-file', fileId: node.id });
                     }}
                   >
                     <Emoji id={nodePicture(node)} decorative className='td-item-picture' />
                     <span className='td-item-name' id={`${windowId}-${node.id}-name`}>
-                      {node.name}
+                      {displayNodeName(node, state.fs)}
                     </span>
                     <span className='wk-visually-hidden' id={`${windowId}-${node.id}-kind`}>
                       {t(nodeKindName(node))}

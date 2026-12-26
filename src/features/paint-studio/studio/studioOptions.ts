@@ -49,6 +49,9 @@ export const YOUNGEST_EFFECT_IDS = [
   'mirror',
 ] as const;
 
+/** The four brush tips a 3-year-old picks beside the three sizes, with no panel to open. */
+export const YOUNGEST_TIP_IDS = ['round', 'crayon', 'dotted', 'rainbow'] as const;
+
 export function effectsFor(band: Band): readonly PaintEffect[] {
   if (!isYoungest(band)) return paintEffects;
   return YOUNGEST_EFFECT_IDS.flatMap((id) => paintEffects.filter((effect) => effect.id === id));
@@ -59,6 +62,27 @@ export function penBehavior(tool: StudioToolId, effect: PaintEffect | undefined)
   if (tool === 'fill' || tool === 'stamp' || tool === 'text') return 'once';
   if (tool === 'effects' && effect?.group === 'whole-picture') return 'once';
   return 'stroke';
+}
+
+/** The spoken instruction for replay, matched to the tool and effect in hand. */
+export function toolInstruction(tool: StudioToolId, effect: PaintEffect | undefined): SpokenHandle {
+  switch (tool) {
+    case 'brush':
+      return strings.instruction;
+    case 'stamp':
+      return strings.instructionStamp;
+    case 'fill':
+      return strings.instructionFill;
+    case 'eraser':
+      return strings.instructionEraser;
+    case 'line':
+    case 'shapes':
+      return strings.instructionDragShape;
+    case 'text':
+      return strings.textHint;
+    case 'effects':
+      return effect?.group === 'whole-picture' ? strings.instructionWholeEffect : strings.instructionEffect;
+  }
 }
 
 export interface SizeChoice {
@@ -79,9 +103,15 @@ const SIZES: readonly SizeChoice[] = [
   { id: 'huge', brush: 120, stamp: 380, letters: 170 },
 ];
 
+const YOUNGEST_SIZES: readonly SizeChoice[] = [
+  { id: 'small', brush: 32, stamp: 170, letters: 70 },
+  { id: 'medium', brush: 64, stamp: 260, letters: 110 },
+  { id: 'big', brush: 120, stamp: 380, letters: 170 },
+];
+
 export function sizesFor(band: Band): readonly SizeChoice[] {
   // Three sizes a 3-year-old can tell apart at a glance, none too thin to see on the paper.
-  return isYoungest(band) ? SIZES.filter((size) => ['medium', 'big', 'huge'].includes(size.id)) : SIZES;
+  return isYoungest(band) ? YOUNGEST_SIZES : SIZES;
 }
 
 /** The size a band starts with: the middle one. */

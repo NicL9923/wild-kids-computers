@@ -16,7 +16,7 @@ export const APP_MENUS: Readonly<Record<AppKind, readonly { id: MenuId; commands
   ],
   'picture-viewer': [
     { id: 'file', commands: ['open', 'close'] },
-    { id: 'view', commands: ['previous', 'next'] },
+    { id: 'view', commands: ['previous', 'next', 'use-as-background'] },
   ],
   'file-explorer': [
     { id: 'file', commands: ['open', 'new-folder', 'rename', 'delete', 'restore', 'empty-trash', 'close'] },
@@ -33,6 +33,10 @@ export const APP_MENUS: Readonly<Record<AppKind, readonly { id: MenuId; commands
     { id: 'edit', commands: ['copy', 'paste', 'clear'] },
   ],
   settings: [
+    { id: 'file', commands: ['close'] },
+    { id: 'edit', commands: TEXT_EDIT },
+  ],
+  browser: [
     { id: 'file', commands: ['close'] },
     { id: 'edit', commands: TEXT_EDIT },
   ],

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Any key party: a pressed blank key cap with sparkles bursting around it. -->
+  <rect x="40" y="96" width="120" height="72" rx="20" fill="#c9ced6" stroke="#2d3b45" stroke-width="6"/>
+  <rect x="40" y="88" width="120" height="68" rx="20" fill="#fdfbf3" stroke="#2d3b45" stroke-width="6"/>
+  <rect x="54" y="100" width="92" height="44" rx="12" fill="none" stroke="#c9ced6" stroke-width="5"/>
+  <!-- Sparkles -->
+  <path d="M100 18l7 19l19 7l-19 7l-7 19l-7 -19l-19 -7l19 -7z" fill="#f5c542" stroke="#2d3b45" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M34 46l5 12l12 5l-12 5l-5 12l-5 -12l-12 -5l12 -5z" fill="#2c5fae" stroke="#2d3b45" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M166 46l5 12l12 5l-12 5l-5 12l-5 -12l-12 -5l12 -5z" fill="#f5c542" stroke="#2d3b45" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="24" cy="126" r="8" fill="#2c5fae" stroke="#2d3b45" stroke-width="3"/>
+  <circle cx="176" cy="126" r="8" fill="#f5c542" stroke="#2d3b45" stroke-width="3"/>
+</svg>

@@ -49,7 +49,12 @@ function keyOf(block: BlockDraft): string {
       return `color-${block.color}`;
     case 'call':
       return `call-${block.name}`;
+    case 'if':
+      return `if-${block.condition}`;
     case 'forward':
+    case 'forward-size':
+    case 'set-size':
+    case 'change-size':
     case 'pen-down':
     case 'pen-up':
     case 'repeat':
@@ -60,6 +65,8 @@ function keyOf(block: BlockDraft): string {
 function targetValue(block: BlockDraft): number | null {
   if (block.kind === 'repeat') return block.count;
   if (block.kind === 'forward') return block.distance;
+  if (block.kind === 'set-size') return block.value;
+  if (block.kind === 'change-size') return block.delta;
   if (block.kind === 'turn') return block.angle;
   return null;
 }
@@ -118,8 +125,8 @@ function clearByHand(program: Program): Program {
 }
 
 describe('every reference solution entered through the editor', () => {
-  it('covers all thirty puzzles', () => {
-    expect(robotPuzzles).toHaveLength(30);
+  it('covers all forty puzzles', () => {
+    expect(robotPuzzles).toHaveLength(40);
   });
 
   it.each(robotPuzzles.map((puzzle) => [puzzle.id, puzzle] as const))('%s', (_id, puzzle) => {
@@ -142,43 +149,79 @@ describe('the starting programs', () => {
     expect(solves(puzzle, puzzle.startingProgram)).toBe(false);
   });
 
-  it.each(robotPuzzles.filter((puzzle) => puzzle.kind === 'fix').map((puzzle) => [puzzle.id, puzzle] as const))(
-    '%s is fixed by taking out the one wrong block and putting the right one in its place',
-    (_id, puzzle) => {
-      const start = puzzle.startingProgram;
-      if (start === undefined) throw new Error('A fix puzzle has a starting program');
-      const wrong = differingBlock(start, puzzle.solution);
-      const at = locateBlock(start, wrong.id);
-      if (at === undefined) throw new Error('The wrong block is in the program');
-      let program = ok(removeBlock(start, wrong.id));
+  it.each(
+    robotPuzzles
+      .filter((puzzle) => puzzle.kind === 'fix' && puzzle.id !== 'fixSwappedArrows')
+      .map((puzzle) => [puzzle.id, puzzle] as const),
+  )('%s is fixed by taking out the one wrong block and putting the right one in its place', (_id, puzzle) => {
+    const start = puzzle.startingProgram;
+    if (start === undefined) throw new Error('A fix puzzle has a starting program');
+    const wrong = differingBlock(start, puzzle.solution);
+    const at = locateBlock(start, wrong.id);
+    if (at === undefined) throw new Error('The wrong block is in the program');
+    let program: Program;
+    if (wrong.kind === 'repeat-count') {
+      let placed = findBlock(start, wrong.id);
+      if (placed?.kind !== 'repeat') throw new Error('Expected a repeat block');
+      program = start;
+      while (blockValue(placed) !== wrong.wantedCount) {
+        const value = blockValue(placed) ?? 0;
+        const next = stepValue(placed, puzzle.toolbox, value < wrong.wantedCount ? 1 : -1);
+        if (next === null) throw new Error(`${puzzle.id}: cannot step repeat to ${String(wrong.wantedCount)}`);
+        program = ok(updateBlock(program, placed.id, () => next));
+        placed = next;
+      }
+    } else {
+      program = ok(removeBlock(start, wrong.id));
       // The child adds the right block at the end of the list, then carries it into the gap.
       program = enter(puzzle, program, at.list, [wrong.wanted]);
       const added = listBlocks(program, at.list)?.at(-1);
       if (added === undefined) throw new Error('added');
       program = ok(moveBlock(program, added.id, at, puzzle.blockLimit));
-      expect(solves(puzzle, program)).toBe(true);
-    },
-  );
+    }
+    expect(solves(puzzle, program)).toBe(true);
+  });
+
+  it('fixes fixSwappedArrows by moving the second arrow before the first', () => {
+    const puzzle = robotPuzzles.find((each) => each.id === 'fixSwappedArrows');
+    if (puzzle?.startingProgram === undefined) throw new Error('Missing fixSwappedArrows');
+    const moved = ok(moveBlock(puzzle.startingProgram, 'b2', { list: MAIN, index: 1 }, puzzle.blockLimit));
+    expect(solves(puzzle, moved)).toBe(true);
+  });
 });
 
-/** The one block where a fix puzzle's start and solution differ, with the block it should be. */
-function differingBlock(start: Program, solution: Program): { id: string; wanted: BlockDraft } {
-  const found: { id: string; wanted: BlockDraft }[] = [];
+type Difference =
+  | { readonly kind: 'block'; readonly id: string; readonly wanted: BlockDraft }
+  | { readonly kind: 'repeat-count'; readonly id: string; readonly wantedCount: number };
+
+/** The one block where a fix puzzle's start and solution differ, including repeat counts and definitions. */
+function differingBlock(start: Program, solution: Program): Difference {
+  const found: Difference[] = [];
   const walk = (mine: Program['blocks'], theirs: Program['blocks']) => {
     mine.forEach((block, index) => {
       const other = theirs[index];
       if (other === undefined) return;
-      if (block.kind === 'repeat' && other.kind === 'repeat') walk(block.body, other.body);
-      else if (
+      if (block.kind === 'repeat' && other.kind === 'repeat') {
+        if (block.count !== other.count) {
+          found.push({ kind: 'repeat-count', id: block.id, wantedCount: other.count });
+        }
+        walk(block.body, other.body);
+      } else if (
         JSON.stringify(toDraft({ blocks: [block], definitions: [] })) !==
         JSON.stringify(toDraft({ blocks: [other], definitions: [] }))
       ) {
-        found.push({ id: block.id, wanted: toDraft({ blocks: [other], definitions: [] }).blocks[0] ?? other });
+        const wanted = toDraft({ blocks: [other], definitions: [] }).blocks[0];
+        if (wanted !== undefined) found.push({ kind: 'block', id: block.id, wanted });
       }
     });
   };
   walk(start.blocks, solution.blocks);
-  if (found.length !== 1 || found[0] === undefined)
+  start.definitions.forEach((definition, index) => {
+    const other = solution.definitions[index];
+    if (other !== undefined) walk(definition.body, other.body);
+  });
+  if (found.length !== 1 || found[0] === undefined) {
     throw new Error(`Expected one differing block, found ${String(found.length)}`);
+  }
   return found[0];
 }

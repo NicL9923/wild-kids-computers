@@ -5,9 +5,11 @@ import {
   PEN_COLORS,
   type Block,
   type Definition,
+  type IfCondition,
   type MoveDirection,
   type PenColor,
   type Program,
+  type SizeDelta,
   type TurnAngle,
   type TurnDirection,
 } from './program.ts';
@@ -20,8 +22,12 @@ import {
 export type ToolboxItem =
   | { readonly kind: 'move'; readonly direction: MoveDirection }
   | { readonly kind: 'forward'; readonly distances: readonly number[] }
+  | { readonly kind: 'forward-size' }
+  | { readonly kind: 'set-size'; readonly values: readonly number[] }
+  | { readonly kind: 'change-size'; readonly deltas: readonly SizeDelta[] }
   | { readonly kind: 'turn'; readonly direction: TurnDirection; readonly angles: readonly TurnAngle[] }
   | { readonly kind: 'repeat' }
+  | { readonly kind: 'if'; readonly condition: IfCondition }
   | { readonly kind: 'pen-up' }
   | { readonly kind: 'pen-down' }
   | { readonly kind: 'color'; readonly color: PenColor }
@@ -56,13 +62,20 @@ function blockKey(block: Block | Definition): string {
       return `move ${block.direction}`;
     case 'forward':
       return `forward ${block.distance}`;
+    case 'set-size':
+      return `set-size ${block.value}`;
+    case 'change-size':
+      return `change-size ${block.delta}`;
     case 'turn':
       return `turn ${block.direction} ${block.angle}`;
+    case 'if':
+      return `if ${block.condition}`;
     case 'color':
       return `color ${block.color}`;
     case 'call':
       return 'define';
     case 'define':
+    case 'forward-size':
     case 'pen-down':
     case 'pen-up':
     case 'repeat':
@@ -77,11 +90,18 @@ function itemKeys(item: ToolboxItem): string[] {
       return [`move ${item.direction}`];
     case 'forward':
       return item.distances.map((distance) => `forward ${distance}`);
+    case 'set-size':
+      return item.values.map((value) => `set-size ${value}`);
+    case 'change-size':
+      return item.deltas.map((delta) => `change-size ${delta}`);
     case 'turn':
       return item.angles.map((angle) => `turn ${item.direction} ${angle}`);
+    case 'if':
+      return [`if ${item.condition}`];
     case 'color':
       return [`color ${item.color}`];
     case 'define':
+    case 'forward-size':
     case 'pen-down':
     case 'pen-up':
     case 'repeat':

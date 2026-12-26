@@ -1,7 +1,9 @@
 import { useNavigate } from '@tanstack/react-router';
-import { useMute } from '../audio/AudioProvider.tsx';
-import { joinSpoken } from '../core/strings/joinSpoken.ts';
-import { t, type SpokenHandle, type StringHandle } from '../core/strings/defineStrings.ts';
+import { useLocale, useT } from '../app/i18n/LocaleProvider.tsx';
+import { LocaleSpans } from '../app/i18n/LocaleSpans.tsx';
+import { useAudio, useMute } from '../audio/AudioProvider.tsx';
+import type { SpokenHandle, StringHandle } from '../core/strings/defineStrings.ts';
+import { LOCALE_TAGS } from '../core/strings/locale.ts';
 import { IconButton } from '../components/ui/IconButton.tsx';
 import { InterfaceIcon } from '../components/ui/InterfaceIcon.tsx';
 import { strings as controls } from '../core/strings/shared/controls.ts';
@@ -12,9 +14,10 @@ import { strings as controls } from '../core/strings/shared/controls.ts';
  */
 export function ExitControl({ to, label }: { to: string; label: SpokenHandle }) {
   const navigate = useNavigate();
+  const tr = useT();
   return (
     <IconButton
-      label={t(label)}
+      label={tr(label)}
       icon={<InterfaceIcon name='exit' />}
       data-control='exit'
       onClick={(event) => {
@@ -27,9 +30,10 @@ export function ExitControl({ to, label }: { to: string; label: SpokenHandle }) 
 /** The always-visible mute control, top right. The session saves the choice to the profile. */
 export function MuteControl() {
   const [muted, toggle] = useMute();
+  const tr = useT();
   return (
     <IconButton
-      label={t(controls.soundOff)}
+      label={tr(controls.soundOff)}
       pressed={muted}
       icon={<InterfaceIcon name={muted ? 'sound-off' : 'sound-on'} />}
       data-control='mute'
@@ -49,17 +53,21 @@ export function InstructionControl({
   instruction: readonly StringHandle[];
   onReplay: () => void;
 }) {
+  const audio = useAudio();
+  const { locale } = useLocale();
+  const tr = useT();
+  const resolved = audio.resolveLine(instruction, { locale });
   return (
     <div className='wk-instruction'>
       <IconButton
-        label={t(controls.replay)}
+        label={tr(controls.replay)}
         icon={<InterfaceIcon name='replay' />}
         variant='primary'
         data-control='replay'
         onClick={onReplay}
       />
-      <p className='wk-instruction-text wk-reading-text' aria-live='polite'>
-        {joinSpoken(instruction.map((handle) => t(handle)))}
+      <p className='wk-instruction-text wk-reading-text' lang={LOCALE_TAGS[resolved.locale]} aria-live='polite'>
+        <LocaleSpans line={resolved} />
       </p>
     </div>
   );

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+  <ellipse cx="200" cy="352" rx="172" ry="32" fill="#6fae58"/>
+  <!-- the open book -->
+  <g transform="translate(0 -6)">
+    <!-- cover behind pages -->
+    <path d="M48 164c0-10 8-18 18-18h118c10 0 16 6 16 14v150H66c-10 0-18-8-18-18z" fill="#2c5fae"/>
+    <path d="M352 164c0-10-8-18-18-18H216c-10 0-16 6-16 14v150h134c10 0 18-8 18-18z" fill="#2c5fae"/>
+    <!-- spine -->
+    <rect x="188" y="150" width="24" height="162" rx="8" fill="#1f4785"/>
+    <!-- left page -->
+    <path d="M62 150c36-18 96-14 134 10v134c-38-20-98-24-134-10z" fill="#fffaf0" stroke="#dfd5c2" stroke-width="4" stroke-linejoin="round"/>
+    <!-- right page -->
+    <path d="M338 150c-36-18-96-14-134 10v134c38-20 98-24 134-10z" fill="#fffaf0" stroke="#dfd5c2" stroke-width="4" stroke-linejoin="round"/>
+    <!-- center crease -->
+    <path d="M200 162v130" stroke="#c8beab" stroke-width="4" stroke-linecap="round"/>
+    <!-- subtle text lines on left page -->
+    <g fill="none" stroke="#8ea4bf" stroke-width="7" stroke-linecap="round">
+      <path d="M84 180c24-8 58-6 84 6"/>
+      <path d="M84 206c24-8 58-6 84 6"/>
+      <path d="M84 232c24-8 58-6 84 6"/>
+      <path d="M84 258c20-6 46-6 66 2"/>
+    </g>
+    <!-- simple triangle diagram and lines on right page -->
+    <path d="M226 246l34-62 38 62z" fill="#dce8f8" stroke="#2c5fae" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M224 264c24-8 60-6 88 2" stroke="#8ea4bf" stroke-width="7" stroke-linecap="round"/>
+    <path d="M308 186h12m-12 22h12m-12 22h12" stroke="#8ea4bf" stroke-width="6" stroke-linecap="round"/>
+    <!-- bookmark ribbon -->
+    <path d="M168 150v74l10-9 10 9v-74z" fill="#c24d34"/>
+  </g>
+  <!-- wooden ruler angled across front -->
+  <g transform="rotate(-14 218 290)">
+    <rect x="76" y="264" width="286" height="58" rx="10" fill="#d99f3f"/>
+    <rect x="76" y="256" width="286" height="54" rx="10" fill="#f5c542" stroke="#b57d24" stroke-width="4"/>
+    <g stroke="#6e4b12" stroke-width="5" stroke-linecap="round">
+      <path d="M104 258v22"/>
+      <path d="M126 258v13"/>
+      <path d="M148 258v22"/>
+      <path d="M170 258v13"/>
+      <path d="M192 258v22"/>
+      <path d="M214 258v13"/>
+      <path d="M236 258v22"/>
+      <path d="M258 258v13"/>
+      <path d="M280 258v22"/>
+      <path d="M302 258v13"/>
+      <path d="M324 258v22"/>
+    </g>
+  </g>
+</svg>

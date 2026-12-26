@@ -7,7 +7,8 @@ import { Avatar } from './Avatar.tsx';
 import { AVATAR_IDS } from './avatars.ts';
 import { CalmPanel } from './CalmPanel.tsx';
 import { HomeMap, type HomeMapPlace } from './HomeMap.tsx';
-import { HOME_PLACE_IDS, HOME_PLACES, type HomePlaceId } from './homePlaces.ts';
+import { areaPicture, HOME_PLACE_IDS, HOME_PLACES, type HomePlaceId } from './homePlaces.ts';
+import { PagedGrid } from './PagedGrid.tsx';
 import { INTERFACE_ICON_NAMES } from './interfaceIcons.ts';
 import { PROFILE_COLOR_IDS, PROFILE_COLORS } from './profileColors.ts';
 import { ProfileColorMark } from './ProfileColorMark.tsx';
@@ -56,6 +57,16 @@ describe('HomeMap', () => {
     expect(buttons.map((button) => button.textContent)).toEqual(HOME_PLACE_IDS.map((id) => `Go to ${id}`));
     fireEvent.click(within(map).getByRole('button', { name: 'Go to robot-painter' }));
     expect(onSelect).toHaveBeenCalledWith('robot-painter');
+  });
+
+  it('overrides a place picture when provided', () => {
+    const onSelect = vi.fn<(id: HomePlaceId) => void>();
+    const places = placesWith(onSelect);
+    places['early-learning'] = { ...places['early-learning'], picture: areaPicture('early-learning', 'band-9-12') };
+    render(<HomeMap label='The meadow' places={places} />);
+    expect(areaPicture('early-learning', 'band-9-12')).not.toBe(areaPicture('early-learning', 'band-3-5'));
+    const img = screen.getByRole('button', { name: 'Go to early-learning' }).querySelector('img');
+    expect(img?.getAttribute('src')).toBe(areaPicture('early-learning', 'band-9-12'));
   });
 
   it('keeps every place inside the layout area, so no window shape cuts one off', () => {
@@ -116,6 +127,31 @@ describe('ProfileColorMark', () => {
   });
 });
 
+describe('PagedGrid edge arrows', () => {
+  it('uses edge labels and calls edge handlers at the start and end of a grid', () => {
+    const onBack = vi.fn<() => void>();
+    const onNext = vi.fn<() => void>();
+    render(
+      <PagedGrid
+        items={[{ key: 'one', content: <span>One</span> }]}
+        anchor='one'
+        onAnchorChange={() => {}}
+        reserveArrows
+        back={{ label: 'Page before', edge: { label: 'Letters', onTurn: onBack } }}
+        next={{ label: 'Next page', edge: { label: 'Shapes and body', onTurn: onNext } }}
+      />,
+    );
+    const back = screen.getByRole('button', { name: 'Letters' });
+    const next = screen.getByRole('button', { name: 'Shapes and body' });
+    expect(back.getAttribute('aria-disabled')).toBe('false');
+    expect(next.getAttribute('aria-disabled')).toBe('false');
+    fireEvent.click(back);
+    fireEvent.click(next);
+    expect(onBack).toHaveBeenCalledTimes(1);
+    expect(onNext).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('art sets', () => {
   it('gives each profile color its own shape, so no two colors depend on color alone', () => {
     const shapes = PROFILE_COLOR_IDS.map((id) => PROFILE_COLORS[id]);
@@ -125,7 +161,7 @@ describe('art sets', () => {
   it.each([
     { folder: 'avatars', ids: AVATAR_IDS },
     { folder: 'interface', ids: INTERFACE_ICON_NAMES },
-    { folder: 'home', ids: [...HOME_PLACE_IDS, 'meadow'] },
+    { folder: 'home', ids: [...HOME_PLACE_IDS, 'early-learning-older', 'meadow'] },
   ])('uses every file in assets/art/$folder, so no art sits unused or missing', ({ folder, ids }) => {
     expect(artFiles(folder)).toEqual([...ids].toSorted());
   });

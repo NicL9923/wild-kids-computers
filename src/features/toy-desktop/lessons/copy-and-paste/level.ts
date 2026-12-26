@@ -1,5 +1,6 @@
 import { createRandom } from '../../../../core/activityKit/random.ts';
 import type { Band } from '../../../../core/bands.ts';
+import { getActiveLocale } from '../../../../core/strings/defineStrings.ts';
 import type { DesktopParts } from '../../desktop/parts.ts';
 import { createToyClipboard } from '../../../../app/inputGuards.ts';
 import { buildDesktop } from '../../model/build.ts';
@@ -28,12 +29,15 @@ export const CALCULATOR_WINDOW = 'w2';
 
 /** The words in front of the answer in the note, so the pasted number has a place. */
 export const ANSWER_LEAD = 'The answer is ';
+const ANSWER_LEAD_ES = 'La respuesta es ';
 
 export interface CopyPasteLevel extends LessonLevel {
   readonly direction: Direction;
   readonly route: Route;
   /** The number that moves, as the calculator shows it. */
   readonly number: string;
+  /** On the top two levels, give only the goal at first and keep step lines as hints. */
+  readonly goalOnly: boolean;
 }
 
 function clampDifficulty(difficulty: number): number {
@@ -79,7 +83,8 @@ function sumKeys(a: number, b: number): DesktopAction[] {
  */
 export function generateLevel(seed: number, difficulty: number, _band: Band): CopyPasteLevel {
   const random = createRandom(seed);
-  const shape = SHAPES[clampDifficulty(difficulty)];
+  const difficultyNumber = clampDifficulty(difficulty);
+  const shape = SHAPES[difficultyNumber];
   if (shape === undefined) throw new Error('copy-and-paste: every clamped difficulty has a shape');
   const a = random.int(12, 48);
   const b = random.int(11, 49);
@@ -92,7 +97,7 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Co
       // display and keys fit at the band-6-8 target size on the smallest screen.
       {
         app: 'notepad',
-        text: fromCalculator ? ANSWER_LEAD : number,
+        text: fromCalculator ? (getActiveLocale() === 'es' ? ANSWER_LEAD_ES : ANSWER_LEAD) : number,
         at: { x: 24, y: 24 },
         size: { width: 340, height: 360 },
       },
@@ -103,5 +108,5 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Co
   });
   // Working out the sum never touches the clipboard; a fresh one keeps the generator pure.
   const desktop = fromCalculator ? reduceAll(built, sumKeys(a, b), { clipboard: createToyClipboard() }).state : built;
-  return { ...shape, number, parts: parts(shape.route), desktop };
+  return { ...shape, number, goalOnly: difficultyNumber >= 3, parts: parts(shape.route), desktop };
 }

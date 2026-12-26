@@ -36,6 +36,11 @@ export default function DecimalsOnTheLineActivity({ level, kit }: ActivityProps<
     choices: reading ? level.choices.length : marks.filter((mark) => !mark.labeled).length,
     answer: reading ? answer : target,
     onRight: [...speech(answer, places), feedback.thatsIt],
+    onWrong: (choice) => {
+      if (reading) return speech(choice, places);
+      const mark = marks.find((item) => item.index === choice);
+      return mark === undefined ? [] : speech(mark.value, places);
+    },
     explain: [[each], ...walk.map((mark) => speech(mark.value, places))],
   });
 

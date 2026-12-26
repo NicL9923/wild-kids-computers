@@ -9,6 +9,7 @@ import type { Profile } from '../../core/storage/schemas.ts';
 import { t } from '../../core/strings/defineStrings.ts';
 import { strings as controls } from '../../core/strings/shared/controls.ts';
 import { strings as gateStrings } from '../parent-gate/strings.ts';
+import { useLocale } from '../i18n/LocaleProvider.tsx';
 import { HOME_PATH } from '../paths.ts';
 import {
   useActiveProfile,
@@ -19,7 +20,7 @@ import {
 } from '../session/sessionHooks.ts';
 import type { ChildInView } from '../session/sessionStore.ts';
 import { useShellPlatform } from '../shell/shellPlatform.tsx';
-import { AboutSection } from './AboutSection.tsx';
+import { AboutSection, AccessSection } from './AboutSection.tsx';
 import { AdoptSection } from './AdoptSection.tsx';
 import { AppSettings, PrivacySection } from './AppSettings.tsx';
 import { BackupSection } from './BackupSection.tsx';
@@ -36,7 +37,7 @@ import { ThirdPartyNotices } from './ThirdPartyNotices.tsx';
 /** The pages about one child come first, then the family's and the app's. */
 const CHILD_TABS = ['overview', 'skills', 'pictures', 'settings'] as const;
 const TABS = [...CHILD_TABS, 'family', 'app'] as const;
-type Tab = (typeof TABS)[number];
+export type Tab = (typeof TABS)[number];
 
 const isTab = (value: string): value is Tab => (TABS as readonly string[]).includes(value);
 const isChildTab = (tab: Tab) => (CHILD_TABS as readonly string[]).includes(tab);
@@ -46,13 +47,23 @@ const isChildTab = (tab: Tab) => (CHILD_TABS as readonly string[]).includes(tab)
  * family's children and backup, and the app itself. Looking at a child never changes who is
  * playing.
  */
-export function ParentCorner() {
+export function ParentCorner({
+  tab: controlledTab,
+  onTabChange,
+}: {
+  tab?: Tab;
+  onTabChange?: (tab: Tab) => void;
+} = {}) {
   const navigate = useNavigate();
+  // Subscribe so switching languages updates every section in place without remounting.
+  useLocale();
   const { profiles } = useProfiles();
   const active = useActiveProfile();
   const store = useSessionStore();
   const inView = useChildInView();
-  const [tab, setTab] = useState<Tab>('overview');
+  const [localTab, setLocalTab] = useState<Tab>('overview');
+  const tab = controlledTab ?? localTab;
+  const setTab = onTabChange ?? setLocalTab;
   const [picked, setPicked] = useState<string | null>(null);
   const child = profiles.find((profile) => profile.id === picked) ?? active ?? profiles[0] ?? null;
   const childId = child?.id ?? null;
@@ -108,7 +119,7 @@ export function ParentCorner() {
           <Overview profile={shown} view={view} />
         ))}
         {childPage('skills', (shown, view) => (
-          <SkillsPracticed profile={shown} progress={view.progress} />
+          <SkillsPracticed profile={shown} progress={view.progress} settings={view.settings} />
         ))}
         {childPage('pictures', (shown) => (
           <PicturesSection profile={shown} />
@@ -130,6 +141,7 @@ export function ParentCorner() {
             <AppSettings />
             <PrivacySection />
             <AboutSection />
+            <AccessSection />
             <SupportDetails />
             <ThirdPartyNotices />
           </>,

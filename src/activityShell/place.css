@@ -44,6 +44,10 @@
     --wk-place-landmark: url('../../assets/art/home/early-learning.svg');
   }
 
+  [data-band='band-9-12'] .wk-place[data-area='early-learning'] > .wk-screen {
+    --wk-place-landmark: url('../../assets/art/home/early-learning-older.svg');
+  }
+
   .wk-place[data-area='toy-desktop'] > .wk-screen {
     --wk-place-scenery: url('../../assets/art/places/toy-desktop.svg');
     --wk-place-landmark: url('../../assets/art/places/toy-desk.svg');
@@ -64,5 +68,11 @@
   [data-band='band-3-5'] .wk-place .wk-instruction-text,
   [data-band='band-3-5'] .wk-place .wk-area-title {
     padding: 0;
+  }
+
+  /* Strong contrast removes scenery behind controls and uses the plain page fill. */
+  [data-contrast='high'] .wk-place > .wk-screen {
+    background-image: none;
+    background-color: var(--wk-color-page);
   }
 }

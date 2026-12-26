@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
-import { numberHandle } from '../../../../core/strings/shared/index.ts';
+import { feedback, numberHandle } from '../../../../core/strings/shared/index.ts';
 import { generateLevel, type LineLevel } from './level.ts';
 import NumberLineActivity from './NumberLineActivity.tsx';
 
@@ -38,5 +38,19 @@ describe('NumberLineActivity for assistive technology', () => {
     const marks = [0, 1, 2, 3, 4].map((index) => ({ index, value: index * 5 + 50, labeled: index === 2 }));
     const level: LineLevel = { mode: 'place', step: 5, marks, target: 0, answer: 50, choices: [] };
     expect(placeNames(level)).toEqual(['2 marks before 60', '1 mark before 60', '1 mark after 60', '2 marks after 60']);
+  });
+
+  it('says the value at a wrong mark in a place round', () => {
+    const marks = [0, 1, 2, 3, 4].map((index) => ({ index, value: index * 5 + 50, labeled: index === 2 }));
+    const level: LineLevel = { mode: 'place', step: 5, marks, target: 0, answer: 50, choices: [] };
+    const fake = createFakeKit();
+    const { container } = render(<NumberLineActivity level={level} band='band-9-12' kit={fake.kit} />);
+    const wrongMark = container.querySelector<HTMLButtonElement>('.line-spot[data-mark="3"]');
+    if (wrongMark === null) throw new Error('Missing mark 3');
+    fireEvent.click(wrongMark);
+    expect(fake.calls).toContainEqual({
+      call: 'say',
+      ids: [numberHandle(65).id, feedback.tryAnother.id],
+    });
   });
 });

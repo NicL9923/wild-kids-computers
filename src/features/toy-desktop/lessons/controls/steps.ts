@@ -3,15 +3,8 @@ import { ALERT_SOUND_NAMES, ICON_SIZE_NAMES, WALLPAPER_NAMES } from '../../deskt
 import { hasEvent } from '../../model/goals.ts';
 import { windowBlock } from '../harness/hints.ts';
 import type { LessonStep } from '../harness/lesson.ts';
-import { isMatched, SETTING_OF, type ComputerName, type ControlsLevel, type ControlTarget } from './level.ts';
+import { COMPUTER_NAME_HANDLES, isMatched, SETTING_OF, type ControlsLevel, type ControlTarget } from './level.ts';
 import { strings } from './strings.ts';
-
-const NAME_HANDLES: Readonly<Record<ComputerName, SpokenHandle>> = {
-  Fox: strings.fox,
-  Owl: strings.owl,
-  Frog: strings.frog,
-  Bee: strings.bee,
-};
 
 /** What the child hears for one setting: the control to use and the value to choose. */
 export function targetInstruction(target: ControlTarget): SpokenHandle[] {
@@ -25,7 +18,7 @@ export function targetInstruction(target: ControlTarget): SpokenHandle[] {
     case 'slider':
       return [target.value === 'lowest' ? strings.brightnessLowest : strings.brightnessMiddle];
     case 'text':
-      return [strings.typeName, NAME_HANDLES[target.value]];
+      return [strings.typeName, COMPUTER_NAME_HANDLES[target.value]];
     case 'list':
       return [strings.chooseSound, ALERT_SOUND_NAMES[target.value]];
     default:

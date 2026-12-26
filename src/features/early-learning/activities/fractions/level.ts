@@ -190,14 +190,59 @@ function shapesFor(fractions: readonly Fraction[]): Shape[] {
   return grid ? ['circle', 'bar', 'grid'] : ['circle', 'bar'];
 }
 
+/**
+ * Picks `count` wrong fractions keeping the row fair when sorted smallest first: the answer's
+ * place in the row is drawn first, each place alike as far as distinct values allow, then each
+ * side prefers likely confusions over the rest.
+ */
+function orderedWrongFractions(random: Random, target: Fraction, all: readonly Fraction[], count: number): Fraction[] {
+  const targetValue = target.numerator / target.denominator;
+  const isLikely = (other: Fraction) =>
+    other.denominator === target.denominator ||
+    other.numerator === target.numerator ||
+    other.numerator === target.denominator - target.numerator;
+  const side = (keep: (value: number) => boolean) => {
+    const candidates = all.filter((other) => !sameValue(other, target) && keep(other.numerator / other.denominator));
+    const distinct = candidates.reduce<Fraction[]>(
+      (seen, other) => (seen.some((each) => sameValue(each, other)) ? seen : [...seen, other]),
+      [],
+    );
+    return {
+      total: distinct.length,
+      likely: candidates.filter(isLikely),
+      rest: candidates.filter((other) => !isLikely(other)),
+    };
+  };
+  const below = side((value) => value < targetValue);
+  const above = side((value) => value > targetValue);
+  if (below.total + above.total < count) {
+    throw new RangeError(
+      `Fractions needs ${String(count)} wrong choices for ${fractionKey(target)}, found ${String(below.total + above.total)}.`,
+    );
+  }
+  const place = Math.min(below.total, Math.max(count - above.total, random.int(0, count)));
+  const draw = (pool: ReturnType<typeof side>, needed: number): Fraction[] => {
+    const chosen: Fraction[] = [];
+    for (const tier of [random.shuffle(pool.likely), random.shuffle(pool.rest)]) {
+      for (const candidate of tier) {
+        if (chosen.length === needed) break;
+        if (chosen.some((other) => sameValue(other, candidate))) continue;
+        chosen.push(candidate);
+      }
+    }
+    return chosen;
+  };
+  return [...draw(below, place), ...draw(above, count - place)];
+}
+
 /** Pure: the same seed, difficulty, and band give the same round. */
 export function generateLevel(seed: number, difficulty: number, _band: Band): FractionLevel {
   const tier = tierFor(difficulty);
   const random = createRandom(seed);
   const all = fractionsFor(tier);
   const target = random.pick(all);
-  const wrong = wrongFractions(random, target, all, tier.choices - 1);
   if (tier.mode === 'pick-fraction') {
+    const wrong = orderedWrongFractions(random, target, all, tier.choices - 1);
     const shape = random.pick(shapesFor([target]));
     const fractions = [target, ...wrong].toSorted((a, b) => a.numerator / a.denominator - b.numerator / b.denominator);
     return {
@@ -208,6 +253,7 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Fr
       answer: fractionKey(target),
     };
   }
+  const wrong = wrongFractions(random, target, all, tier.choices - 1);
   // Pictures all share one shape, so the fraction is the only difference between them.
   const offerUnequal = tier.unequal && target.denominator <= UNEQUAL_MOST_PARTS;
   const shown = offerUnequal ? wrong.slice(0, -1) : wrong;

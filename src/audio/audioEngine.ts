@@ -1,6 +1,13 @@
 import { joinSpoken } from '../core/strings/joinSpoken.ts';
-import type { SpokenHandle, StringHandle } from '../core/strings/defineStrings.ts';
-import { voiceClipName } from '../core/strings/voice.ts';
+import {
+  resolveCaptionHandle,
+  resolveSpoken,
+  type CaptionSpan,
+  type ResolvedSpoken,
+  type SpokenHandle,
+  type StringHandle,
+} from '../core/strings/defineStrings.ts';
+import { DEFAULT_LOCALE, type Locale } from '../core/strings/locale.ts';
 import { withDeadline } from '../core/activityKit/deadline.ts';
 import { systemScheduler } from '../core/activityKit/scheduler.ts';
 import type { ContinuousSfxName, SfxName } from './sfx/sfxNames.ts';
@@ -45,7 +52,7 @@ export interface AudioEnvironment {
   /** Creates the Web Audio context on first use. Return null when audio is unavailable. */
   createContext: () => AudioContext | null;
   /** The URL of a bundled clip by file name, or undefined when no such clip exists. */
-  clipUrl: (clip: string) => string | undefined;
+  clipUrl: (clip: string, locale?: Locale) => string | undefined;
   /** Reads a clip's bytes. */
   fetchClip: (url: string) => Promise<ArrayBuffer>;
   /** Monotonic milliseconds, for the test log and for how long a skipped line is still wanted. */
@@ -102,6 +109,8 @@ interface SpeechOptions {
    * not called again once the speech is cancelled.
    */
   readonly onStart?: ((index: number) => void) | undefined;
+  /** Overrides the engine's current locale for this utterance. */
+  readonly locale?: Locale | undefined;
 }
 
 export interface AudioEngine {
@@ -114,13 +123,35 @@ export interface AudioEngine {
    * while one is loading, playing, or waiting for the sound device, the label is dropped. A new
    * label replaces an earlier one, and any other speech stops it. Labels have no caption.
    */
-  speakLabel(label: SpokenHandle | readonly SpokenHandle[]): Promise<void>;
+  speakLabel(label: SpokenHandle | readonly SpokenHandle[], options?: { readonly locale?: Locale }): Promise<void>;
   /** Stops all speech, a clip still loading included, and clears the caption. */
   cancelSpeech(): void;
+  /** The active speech locale. */
+  readonly locale: Locale;
+  /** Changes the default locale used for speech and captions. */
+  setLocale(locale: Locale): void;
   /** The words of the newest speech that was not a label, or an empty string. */
   readonly caption: string;
+  /** The locale of the current caption, so the caption strip sets the right `lang`. */
+  readonly captionLocale: Locale;
+  /** Locale-tagged runs for the current caption, so mixed-language lines tag each run accurately. */
+  readonly captionSpans: readonly CaptionSpan[];
+  /**
+   * Resolves handles for display using the exact same clip check and English fallback as speech
+   * and captions, so visible instructions, captions, `lang`, and Replay always agree.
+   */
+  resolveLine(
+    handles: readonly StringHandle[],
+    options?: { readonly locale?: Locale },
+  ): { readonly text: string; readonly locale: Locale; readonly spans: readonly CaptionSpan[] };
   /** Calls `listener` whenever the caption changes. Returns an unsubscribe function. */
   onCaptionChange(listener: () => void): () => void;
+  /**
+   * True while non-label speech is loading or playing (the same state `speechSettled` waits for).
+   */
+  readonly isSpeaking: boolean;
+  /** Calls `listener` whenever `isSpeaking` changes. Returns an unsubscribe function. */
+  onSpeakingChange(listener: () => void): () => void;
   /**
    * Resolves once no speech is in progress: the newest sequence ended, was cancelled, or could
    * not play. A sequence that starts while waiting is waited for too. Labels are not waited for.
@@ -220,12 +251,16 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
   // In order of last use, so the first entry is the one to drop.
   const decoded = new Map<string, CachedClip>();
   let decodedBytes = 0;
+  let locale: Locale = DEFAULT_LOCALE;
   let caption = '';
+  let captionLocale: Locale = DEFAULT_LOCALE;
+  let captionSpans: readonly CaptionSpan[] = [];
   const captionListeners = new Set<() => void>();
   /** A line the sound device was not ready for, said again once it runs. */
   let late: {
     readonly handles: readonly SpokenHandle[];
     readonly at: number;
+    readonly locale: Locale;
     readonly onStart: (index: number) => void;
   } | null = null;
   let volume: VolumeSettings = { ...DEFAULT_VOLUME, ...options.volume };
@@ -240,6 +275,15 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
   let abortSpeech: () => void = NOTHING;
   /** The newest sequence while it runs, so speechSettled can wait for it. */
   let speaking: Promise<void> | null = null;
+  const speakingListeners = new Set<() => void>();
+
+  function setSpeaking(next: Promise<void> | null): void {
+    const before = speaking !== null;
+    speaking = next;
+    if ((next !== null) !== before) {
+      for (const listener of speakingListeners) listener();
+    }
+  }
 
   function record(entry: Omit<AudioLogEntry, 'at'>): void {
     log?.push({ ...entry, at: environment.now() - startedAt });
@@ -375,34 +419,74 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
   }
 
   /** Ends the speech in progress: the clip playing, the clip loading, and the rest of the sequence. */
-  function silence(): void {
+  function silence(notify = true): void {
     speechGeneration += 1;
     late = null;
-    speaking = null;
+    if (notify) setSpeaking(null);
+    else speaking = null;
     stopCurrent();
     abortSpeech();
   }
 
-  function setCaption(next: string): void {
-    if (next === caption) return;
+  function setCaption(next: string, nextLocale: Locale = locale, nextSpans: readonly CaptionSpan[] = []): void {
+    const spansSame =
+      nextSpans.length === captionSpans.length &&
+      nextSpans.every(
+        (span, index) => span.text === captionSpans[index]?.text && span.locale === captionSpans[index]?.locale,
+      );
+    if (next === caption && nextLocale === captionLocale && spansSame) return;
     caption = next;
+    captionLocale = nextLocale;
+    captionSpans = nextSpans;
     for (const listener of captionListeners) listener();
   }
 
-  function recordVoice(handle: SpokenHandle): void {
-    const clip = voiceClipName(handle.speech);
-    record({ kind: 'voice', name: handle.id, clip, found: environment.clipUrl(clip) !== undefined });
+  function buildCaption(
+    handles: readonly StringHandle[],
+    activeLocale: Locale,
+    resolvedByHandle?: ReadonlyMap<SpokenHandle, ResolvedSpoken>,
+  ): { text: string; locale: Locale; spans: readonly CaptionSpan[] } {
+    if (handles.length === 0) return { text: '', locale: activeLocale, spans: [] };
+    const raw = handles.map((handle) => {
+      if (handle.kind === 'spoken') {
+        const reused = resolvedByHandle?.get(handle);
+        if (reused !== undefined) return { text: reused.text, locale: reused.locale };
+      }
+      return resolveCaptionHandle(handle, activeLocale, environment.clipUrl);
+    });
+    const firstLocale = raw[0]?.locale ?? activeLocale;
+    if (raw.every((item) => item.locale === firstLocale)) {
+      const text = joinSpoken(
+        raw.map((item) => item.text),
+        firstLocale,
+      );
+      return { text, locale: firstLocale, spans: text === '' ? [] : [{ text, locale: firstLocale }] };
+    }
+    const grouped: Array<{ locale: Locale; texts: string[] }> = [];
+    for (const item of raw) {
+      const last = grouped.at(-1);
+      if (last !== undefined && last.locale === item.locale) last.texts.push(item.text);
+      else grouped.push({ locale: item.locale, texts: [item.text] });
+    }
+    const spans = grouped.map((group) => ({
+      text: joinSpoken(group.texts, group.locale),
+      locale: group.locale,
+    }));
+    const text = spans.map((span) => span.text).join(' ');
+    return { text, locale: firstLocale, spans };
   }
 
-  async function speakOne(handle: SpokenHandle, generation: number, aborted: Promise<void>): Promise<SpeakOutcome> {
-    const clip = voiceClipName(handle.speech);
-    const url = environment.clipUrl(clip);
+  function recordVoice(handle: SpokenHandle, resolved: ResolvedSpoken): void {
+    record({ kind: 'voice', name: handle.id, clip: resolved.clip, found: resolved.url !== undefined });
+  }
+
+  async function speakOne(resolved: ResolvedSpoken, generation: number, aborted: Promise<void>): Promise<SpeakOutcome> {
     // A muted voice has nothing to wait for: no one would hear it.
-    if (url === undefined || volume.muted) return 'done';
+    if (resolved.url === undefined || volume.muted) return 'done';
     const target = ensureGraph();
     if (target === null) return 'done';
     const resuming = resume(target);
-    const buffer = await decode(target, clip, url);
+    const buffer = await decode(target, resolved.clip, resolved.url);
     if (buffer === null || generation !== speechGeneration) return 'done';
     if (needsResume(target.context)) {
       await Promise.race([
@@ -469,8 +553,17 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
   }
 
   /** Stops what is speaking and speaks `handles` in order. */
-  async function sayInOrder(handles: readonly SpokenHandle[], delivery: Delivery): Promise<void> {
-    silence();
+  async function sayInOrder(
+    handles: readonly SpokenHandle[],
+    delivery: Delivery & {
+      readonly locale: Locale;
+      readonly resolved?: readonly ResolvedSpoken[];
+    },
+  ): Promise<void> {
+    const resolvedList =
+      delivery.resolved ?? handles.map((handle) => resolveSpoken(handle, delivery.locale, environment.clipUrl));
+    const wasSpeaking = speaking !== null;
+    silence(false);
     const generation = speechGeneration;
     const aborted = new Promise<void>((resolve) => {
       abortSpeech = resolve;
@@ -478,18 +571,26 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
     const run = (async () => {
       for (const [index, handle] of handles.entries()) {
         if (generation !== speechGeneration) return;
-        if (delivery.log) recordVoice(handle);
+        const resolved = resolvedList[index] ?? resolveSpoken(handle, delivery.locale, environment.clipUrl);
+        if (delivery.log) recordVoice(handle, resolved);
         delivery.onStart?.(index);
         // A clip still loading when speech stops is left to finish on its own; it sees the newer
         // generation and plays nothing.
-        const outcome = await Promise.race([speakOne(handle, generation, aborted), aborted]);
+        const outcome = await Promise.race([speakOne(resolved, generation, aborted), aborted]);
         if (outcome === 'blocked' && generation === speechGeneration) {
           // The device will not be ready for the rest either, so keep the line whole.
-          if (delivery.log) for (const rest of handles.slice(index + 1)) recordVoice(rest);
+          if (delivery.log) {
+            for (const [offset, rest] of handles.slice(index + 1).entries()) {
+              const restResolved =
+                resolvedList[index + 1 + offset] ?? resolveSpoken(rest, delivery.locale, environment.clipUrl);
+              recordVoice(rest, restResolved);
+            }
+          }
           if (delivery.important) {
             late = {
               handles: handles.slice(index),
               at: environment.now(),
+              locale: delivery.locale,
               onStart: (rest) => delivery.onStart?.(index + rest),
             };
           }
@@ -497,11 +598,16 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
         }
       }
     })();
-    if (delivery.important) speaking = run;
+    if (delivery.important) {
+      speaking = run;
+      if (!wasSpeaking) for (const listener of speakingListeners) listener();
+    } else if (wasSpeaking) {
+      for (const listener of speakingListeners) listener();
+    }
     try {
       await run;
     } finally {
-      if (speaking === run) speaking = null;
+      if (speaking === run) setSpeaking(null);
     }
   }
 
@@ -512,7 +618,7 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
 
   function sayLateLine(context: AudioContext): void {
     if (context.state !== 'running' || !lateLineWaiting() || late === null) return;
-    void sayInOrder(late.handles, { log: false, important: true, onStart: late.onStart });
+    void sayInOrder(late.handles, { log: false, important: true, locale: late.locale, onStart: late.onStart });
   }
 
   const stopWaking = environment.onWake?.(() => {
@@ -525,18 +631,52 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
     },
 
     speakSequence(handles, speech) {
-      setCaption(joinSpoken((speech?.caption ?? handles).map((handle) => handle.text)));
-      return sayInOrder(handles, { log: true, important: true, onStart: speech?.onStart });
+      const activeLocale = speech?.locale ?? locale;
+      const resolved = handles.map((handle) => resolveSpoken(handle, activeLocale, environment.clipUrl));
+      const resolvedByHandle = new Map<SpokenHandle, ResolvedSpoken>();
+      for (const [index, handle] of handles.entries()) {
+        const entry = resolved[index];
+        if (entry !== undefined) resolvedByHandle.set(handle, entry);
+      }
+      const nextCaption = buildCaption(speech?.caption ?? handles, activeLocale, resolvedByHandle);
+      setCaption(nextCaption.text, nextCaption.locale, nextCaption.spans);
+      return sayInOrder(handles, {
+        log: true,
+        important: true,
+        locale: activeLocale,
+        resolved,
+        onStart: speech?.onStart,
+      });
     },
 
-    speakLabel(label) {
+    speakLabel(label, labelOptions) {
       if (speaking !== null || lateLineWaiting()) return Promise.resolve();
       const handles: readonly SpokenHandle[] = Array.isArray(label) ? label : [label];
-      return sayInOrder(handles, { log: true, important: false });
+      return sayInOrder(handles, { log: true, important: false, locale: labelOptions?.locale ?? locale });
+    },
+
+    get locale() {
+      return locale;
+    },
+
+    setLocale(next) {
+      locale = next;
     },
 
     get caption() {
       return caption;
+    },
+
+    get captionLocale() {
+      return captionLocale;
+    },
+
+    get captionSpans() {
+      return captionSpans;
+    },
+
+    resolveLine(handles, resolveOptions) {
+      return buildCaption(handles, resolveOptions?.locale ?? locale);
     },
 
     onCaptionChange(listener) {
@@ -544,12 +684,21 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
       return () => captionListeners.delete(listener);
     },
 
+    get isSpeaking() {
+      return speaking !== null;
+    },
+
+    onSpeakingChange(listener) {
+      speakingListeners.add(listener);
+      return () => speakingListeners.delete(listener);
+    },
+
     async speechSettled() {
       while (speaking !== null) {
         const waiting = speaking;
         // speakOne never rejects, so neither does a sequence; the catch keeps the loop safe.
         await waiting.catch(() => undefined);
-        if (speaking === waiting) speaking = null;
+        if (speaking === waiting) setSpeaking(null);
       }
     },
 
@@ -626,6 +775,7 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
       engine.cancelSpeech();
       stopWaking?.();
       captionListeners.clear();
+      speakingListeners.clear();
       for (const sound of running) sound.stop();
       running.clear();
       listeners.clear();

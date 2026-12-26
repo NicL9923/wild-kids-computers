@@ -25,7 +25,7 @@ import { screenStroke, type Stroke } from './stroke.ts';
  */
 
 /** The keys an activity needs. */
-export type ScreenKeySet = 'letters' | 'typing' | 'full' | 'arrows' | 'jump' | 'edit';
+export type ScreenKeySet = 'letters' | 'numbers' | 'typing' | 'full' | 'arrows' | 'jump' | 'edit';
 
 /** A key and its width in units; a number alone is a space of that width. */
 type Slot = readonly [code: string, width: number] | number;
@@ -45,9 +45,10 @@ const row = (index: number, ...slots: Slot[]): KeyRow => ({ row: index, slots })
 
 const SETS: Readonly<Record<ScreenKeySet, readonly KeyRow[]>> = {
   letters: [row(1, ...TOP), row(2, ...HOME), row(3, ...BOTTOM)],
+  numbers: [row(0, ...one(...Array.from('1234567890', (digit) => `Digit${digit}`)))],
   typing: [
-    row(1, ...TOP),
-    row(2, ...HOME, ...one('Semicolon')),
+    row(1, ...TOP, ['Backspace', 1.5]),
+    row(2, ...HOME, ...one('Semicolon', 'Quote'), ['Enter', 1.5]),
     row(3, ['ShiftLeft', 1.5], ...BOTTOM, ...one('Comma', 'Period', 'Slash'), ['ShiftRight', 1.5]),
     row(4, ['Space', 6]),
   ],
@@ -121,9 +122,11 @@ function keyOf(code: string, shift: boolean): string {
 
 /** True when the screen keys of a set can type the character: its key, and Shift if it needs one. */
 export function screenKeysType(set: ScreenKeySet, char: string): boolean {
+  const codes = SETS[set].flatMap(({ slots }) => slots.flatMap((slot) => (typeof slot === 'number' ? [] : [slot[0]])));
+  if (char === '\n') return codes.includes('Enter');
+  if (char === '\b') return codes.includes('Backspace');
   const place = US_LAYOUT.placeOf(char);
   if (place === null) return false;
-  const codes = SETS[set].flatMap(({ slots }) => slots.flatMap((slot) => (typeof slot === 'number' ? [] : [slot[0]])));
   return codes.includes(place.code) && (!place.shift || codes.some((code) => modifierOf(code) === 'shift'));
 }
 

@@ -11,10 +11,11 @@ export default definePuzzle({
   tier: 'tier-3',
   order: 5,
   kind: 'build',
+  intro: 'nested-repeat',
   canvas: { width: 24, height: 15 },
   start: { x: 6, y: 10 },
   toolbox: [FORWARD, ...turns(TURN_ANGLES), { kind: 'repeat' }, ...pen(), ...colors()],
-  blockLimit: 40,
+  blockLimit: 10,
   solution: buildProgram([
     d.repeat(4, [d.repeat(4, [d.forward(3), d.turnRight(90)]), d.turnRight(90), d.forward(3), d.turnLeft(90)]),
   ]),

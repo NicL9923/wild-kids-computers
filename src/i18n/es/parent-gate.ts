@@ -1,0 +1,42 @@
+import { defineTranslations } from '../../core/strings/defineTranslations.ts';
+import { strings } from '../../app/parent-gate/strings.ts';
+
+export const translations = defineTranslations('es', strings, {
+  'title-field-guide': { text: 'Guía de campo para adultos' },
+  'title-parent-corner': { text: 'Abrir el rincón para adultos' },
+  'title-export': { text: 'Guardar un dibujo en la computadora' },
+  'title-print': { text: 'Imprimir un dibujo' },
+  'title-quit': { text: 'Cerrar la app' },
+  'title-closing': { text: 'Opciones para adultos' },
+  wordPrompt: { text: 'Solo para adultos. Escribe estos números con cifras.' },
+  wordLabel: { text: 'Los números, en cifras' },
+  pinPrompt: { text: 'Solo para adultos. Escribe el PIN de adultos.' },
+  pinLabel: { text: 'PIN de adultos' },
+  noMatch: { text: 'No coincide. Intenta de nuevo.' },
+  waiting: { text: 'No coincide. Espera un momento y vuelve a intentar.' },
+  checking: { text: 'Revisando' },
+  pinUnusable: { text: 'No se pudo revisar el PIN guardado. Escribe estos números con cifras.' },
+  cancel: { text: 'Cancelar' },
+  close: { text: 'Cerrar' },
+  continue: { text: 'Continuar' },
+  forgotPin: { text: '¿Olvidaste el PIN?' },
+  forgotPinSteps: {
+    text: 'Cierra la app. Si no se cierra, usa el Administrador de tareas en Windows, Forzar salida (Opción, Comando, Esc) en Mac o el monitor del sistema en Linux. Luego borra el archivo app.json en la carpeta de abajo. Los perfiles, los ajustes y los dibujos se conservan. La app volverá a pedir los números escritos con palabras y las preguntas de sonido y cierre.',
+  },
+  'folder-linux': { text: '~/.config/Wild Kids - Computers/data' },
+  'folder-mac': { text: '~/Library/Application Support/Wild Kids - Computers/data' },
+  'folder-windows': { text: String.raw`%APPDATA%\Wild Kids - Computers\data` },
+  forgotPinBrowser: {
+    text: 'En la versión web, borra los datos de este sitio en la configuración del navegador. Eso también borra los perfiles y los dibujos.',
+  },
+  'digit-0': { text: 'cero' },
+  'digit-1': { text: 'uno' },
+  'digit-2': { text: 'dos' },
+  'digit-3': { text: 'tres' },
+  'digit-4': { text: 'cuatro' },
+  'digit-5': { text: 'cinco' },
+  'digit-6': { text: 'seis' },
+  'digit-7': { text: 'siete' },
+  'digit-8': { text: 'ocho' },
+  'digit-9': { text: 'nueve' },
+});

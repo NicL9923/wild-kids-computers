@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- What do these buttons do: a framed toy screen with four round control buttons. -->
+  <rect x="22" y="34" width="156" height="132" rx="22" fill="#e8f3dc" stroke="#2d3b45" stroke-width="6"/>
+  <rect x="52" y="64" width="96" height="72" rx="14" fill="#fdfbf3" stroke="#2d3b45" stroke-width="5"/>
+  <!-- Top-left exit dot -->
+  <circle cx="44" cy="56" r="14" fill="#c9ced6" stroke="#2d3b45" stroke-width="5"/>
+  <!-- Top-center replay button -->
+  <circle cx="100" cy="52" r="16" fill="#f5c542" stroke="#2d3b45" stroke-width="5"/>
+  <path d="M93 52a7 7 0 1 1 2 5" fill="none" stroke="#2d3b45" stroke-width="4" stroke-linecap="round"/>
+  <!-- Top-right sound button -->
+  <circle cx="156" cy="56" r="14" fill="#6fb6dc" stroke="#2d3b45" stroke-width="5"/>
+  <!-- Bottom-right next arrow button -->
+  <circle cx="156" cy="144" r="15" fill="#7fc26b" stroke="#2d3b45" stroke-width="5"/>
+  <path d="M150 144h12m-5 -5l5 5l-5 5" fill="none" stroke="#2d3b45" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Friendly smiling dot inside the pretend screen -->
+  <circle cx="100" cy="102" r="18" fill="#f5c542" stroke="#2d3b45" stroke-width="4"/>
+  <circle cx="94" cy="98" r="2.5" fill="#2d3b45"/>
+  <circle cx="106" cy="98" r="2.5" fill="#2d3b45"/>
+  <path d="M93 107c3 4 11 4 14 0" fill="none" stroke="#2d3b45" stroke-width="3.5" stroke-linecap="round"/>
+</svg>

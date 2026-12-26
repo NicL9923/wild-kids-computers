@@ -22,4 +22,11 @@ describe('KeyboardPicture punctuation faces', () => {
     const label = key?.querySelector('text.keypic-label');
     expect(label?.textContent).toBe(glyph);
   });
+
+  it('draws a symbol on the Caps Lock key and lights it when marked as target', () => {
+    const view = render(<KeyboardPicture label='keyboard' marks={{ CapsLock: 'target' }} />);
+    const key = view.container.querySelector('[data-key="CapsLock"]');
+    expect(key?.getAttribute('data-mark')).toBe('target');
+    expect(key?.querySelector('path.keypic-stroke')).not.toBeNull();
+  });
 });

@@ -101,6 +101,7 @@ function nodeKey(node: Node): string {
   return [
     String(node.progress.step),
     node.clip ?? '',
+    JSON.stringify(node.progress.memory ?? {}),
     partKey(fs),
     partKey(settings),
     windows.map(partKey).join(','),

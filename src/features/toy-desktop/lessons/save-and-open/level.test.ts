@@ -114,7 +114,10 @@ describe('save and open difficulty', () => {
         expect(level.folderId !== null).toBe(inNotes);
         const notesFolder = nodeAtPath(level.desktop.fs, NOTES_FOLDER);
         expect(notesFolder === undefined ? 0 : listFolder(level.desktop.fs, notesFolder.id).length).toBe(there);
-        expect(saveOpenSteps(level)[1]?.instruction).toBe(inNotes ? strings.nameInNotes : strings.name);
+        const second = saveOpenSteps(level)[1];
+        expect(level.goalOnly ? second?.hintInstruction : second?.instruction).toBe(
+          inNotes ? strings.nameInNotes : strings.name,
+        );
       }
     },
   );
@@ -227,7 +230,11 @@ describe('save and open layout', () => {
       resize: false,
       openMaximized: false,
       systemSound: false,
+      power: false,
       toyKeys: false,
+      viewerAllPictures: false,
+      openDefaultPicture: false,
+      doubleClickToOpen: false,
       hiddenCommands: [],
     });
   });

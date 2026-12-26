@@ -1,7 +1,7 @@
 import type { SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { colors, emojiNames, numberHandle } from '../../../core/strings/shared/index.ts';
 import type { EmojiId } from '../../../core/strings/shared/emoji.ts';
-import type { Hint } from '../engine/puzzle.ts';
+import type { Hint, PuzzleIntro } from '../engine/puzzle.ts';
 import type { BlockDraft, DefinitionName, PenColor, TurnAngle } from '../engine/program.ts';
 import { strings } from '../strings.ts';
 
@@ -44,14 +44,14 @@ export function nameSpeech(name: DefinitionName): SpokenHandle {
 
 /** The shape drawn on each pen color, so a color is never told by its hue alone. */
 export const COLOR_SHAPES: Readonly<
-  Record<PenColor, 'circle' | 'square' | 'triangle' | 'diamond' | 'hexagon' | 'cross'>
+  Record<PenColor, 'circle' | 'square' | 'triangle' | 'diamond' | 'hexagon' | 'ring'>
 > = {
   blue: 'circle',
   red: 'square',
   green: 'triangle',
   orange: 'diamond',
   purple: 'hexagon',
-  black: 'cross',
+  black: 'ring',
 };
 
 function colorSpeech(color: PenColor): SpokenHandle {
@@ -65,10 +65,20 @@ export function blockSpeech(block: BlockDraft): readonly SpokenHandle[] {
       return [strings[block.direction]];
     case 'forward':
       return [strings.forward, numberHandle(block.distance)];
+    case 'forward-size':
+      return [strings.forwardSize];
+    case 'set-size':
+      return [strings.setSize, numberHandle(block.value)];
+    case 'change-size':
+      return block.delta < 0
+        ? [strings.changeSizeSmaller, numberHandle(Math.abs(block.delta))]
+        : [strings.changeSizeBigger, numberHandle(block.delta)];
     case 'turn':
       return [block.direction === 'left' ? strings.turnLeft : strings.turnRight, ANGLES[block.angle]];
     case 'repeat':
       return [strings.repeat, numberHandle(block.count)];
+    case 'if':
+      return [block.condition === 'rock-ahead' ? strings.ifRockAhead : strings.ifTileRed];
     case 'pen-up':
       return [strings.penUp];
     case 'pen-down':
@@ -93,6 +103,8 @@ export function hintSpeech(hint: Hint): SpokenHandle {
       return strings.hintNothingDrawn;
     case 'pen-up':
       return strings.hintPenUp;
+    case 'empty-definition':
+      return strings.hintEmptyDefinition;
     case 'did-not-move':
       return strings.hintNoMove;
     case 'wrong-color':
@@ -103,5 +115,29 @@ export function hintSpeech(hint: Hint): SpokenHandle {
       return strings.hintExtraLine;
     case 'wrong-end':
       return strings.hintWrongEnd;
+  }
+}
+
+/** The first-time explanation for a puzzle that introduces a new block. */
+export function introSpeech(intro: PuzzleIntro): SpokenHandle {
+  switch (intro) {
+    case 'repeat':
+      return strings.introRepeat;
+    case 'repeat-pair':
+      return strings.introRepeatPair;
+    case 'pen':
+      return strings.introPen;
+    case 'color':
+      return strings.introColor;
+    case 'turtle':
+      return strings.introTurtle;
+    case 'outside-corner':
+      return strings.introOutsideCorner;
+    case 'nested-repeat':
+      return strings.introNestedRepeat;
+    case 'one-step':
+      return strings.introOneStep;
+    case 'size':
+      return strings.introSize;
   }
 }

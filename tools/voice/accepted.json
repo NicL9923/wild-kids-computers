@@ -1,10 +1,5 @@
 [
   {
-    "speech": "/ɹːː/",
-    "heard": "l aː | i n aː | i n aː",
-    "why": "The recognizer names an l, but the third formant sits at 1.6 kHz, which only an American r does. A person should listen to it."
-  },
-  {
     "speech": "Politics and compromise",
     "heard": "Politics in Compromise",
     "why": "A reduced \"and\". Whisper small and the phoneme recognizer hear \"and\"."
@@ -38,11 +33,6 @@
     "speech": "Add half an hour.",
     "heard": "at half an hour.",
     "why": "The phoneme recognizer hears \"add half\". The \"d\" is devoiced before \"h\"."
-  },
-  {
-    "speech": "Gravity and orbits",
-    "heard": "Gravity in Orbits",
-    "why": "A reduced \"and\". Whisper small hears \"gravity and orbits\"."
   },
   {
     "speech": "You matched the moves.",
@@ -91,8 +81,8 @@
   },
   {
     "speech": "twelfths",
-    "heard": "12th",
-    "why": "The ordinal written as digits. The phoneme recognizer hears the last \"s\"."
+    "heard": "12ths",
+    "why": "The same word, written as a number."
   },
   {
     "speech": "Where is the mouth?",
@@ -143,5 +133,305 @@
     "speech": "Rice is a grain. Carrots are vegetables. An apple adds fruit to my lunch.",
     "heard": "Rice is a grain, carrots are vegetables, and apple adds fruit to my lunch.",
     "why": "A reduced \"an\". The phoneme recognizer hears \"ən apple\"."
+  },
+  {
+    "speech": "You matched the tune.",
+    "heard": "You match the tune.",
+    "why": "The past ending is not released before the next word, as in natural speech."
+  },
+  {
+    "speech": "You practiced typing with all your fingers.",
+    "heard": "You practice typing with all your fingers.",
+    "why": "The past ending is not released before the next word, as in natural speech."
+  },
+  {
+    "speech": "Dad here. I burned the toast, so we have cereal.",
+    "heard": "Dad here, I burn the toast so we have cereal.",
+    "why": "The past ending is not released before the next word, as in natural speech."
+  },
+  {
+    "speech": "Soft blue whale pillows sized just right for a cozy bed.",
+    "heard": "Soft blue whale pillows size just right for a cozy bed.",
+    "why": "The past ending is not released before the next word, as in natural speech."
+  },
+  {
+    "speech": "You packed the picnic basket.",
+    "heard": "You pack the picnic basket.",
+    "why": "The past ending is not released before the next word, as in natural speech."
+  },
+  {
+    "speech": "You matched the pairs.",
+    "heard": "You match the pairs.",
+    "why": "The past ending is not released before the next word, as in natural speech."
+  },
+  {
+    "speech": "You listened to letter sounds.",
+    "heard": "You listen to letter sounds.",
+    "why": "The past ending is not released before the next word, as in natural speech."
+  },
+  {
+    "speech": "You moved the cursor to fix words.",
+    "heard": "You move the cursor to fix words.",
+    "why": "The past ending is not released before the next word, as in natural speech."
+  },
+  {
+    "speech": "You matched the mirror side.",
+    "heard": "You match the mirror side.",
+    "why": "The past ending is not released before the next word, as in natural speech."
+  },
+  {
+    "speech": "You popped the seed pods.",
+    "heard": "You pop the seed pods.",
+    "why": "The past ending is not released before the next word, as in natural speech."
+  },
+  {
+    "speech": "You matched the colors.",
+    "heard": "You match the colors.",
+    "why": "The past ending is not released before the next word, as in natural speech."
+  },
+  {
+    "speech": "You typed the words.",
+    "heard": "You type the words.",
+    "why": "The past ending is not released before the next word, as in natural speech."
+  },
+  {
+    "speech": "You matched numbers to things.",
+    "heard": "You match numbers to things.",
+    "why": "The past ending is not released before the next word, as in natural speech."
+  },
+  {
+    "speech": "We stacked the dry wood beside the brick wall.",
+    "heard": "We stack the dry wood beside the brick wall.",
+    "why": "The past ending is not released before the next word, as in natural speech."
+  },
+  {
+    "speech": "Saved to Downloads.",
+    "heard": "Save to downloads.",
+    "why": "The past ending is not released before the next word, as in natural speech."
+  },
+  {
+    "speech": "You closed the browser tab outside the page. Now tell a grown-up you trust.",
+    "heard": "You close the browser tab outside the page. Now tell a grown-up you trust.",
+    "why": "The past ending is not released before the next word, as in natural speech."
+  },
+  {
+    "speech": "You double-clicked the doors.",
+    "heard": "You double-click the doors.",
+    "why": "The past ending is not released before the next word, as in natural speech."
+  },
+  {
+    "speech": "You moved the sliders and dials.",
+    "heard": "You move the sliders and dials.",
+    "why": "The phoneme recognizer hears the past ending."
+  },
+  {
+    "speech": "You placed decimals on the number line.",
+    "heard": "You place decimals on the number line.",
+    "why": "The phoneme recognizer hears the past ending."
+  },
+  {
+    "speech": "You fixed the sentences.",
+    "heard": "You fix the sentences.",
+    "why": "The phoneme recognizer hears the past ending."
+  },
+  {
+    "speech": "You finished the patterns.",
+    "heard": "You finish the patterns.",
+    "why": "The phoneme recognizer hears the past ending."
+  },
+  {
+    "speech": "Sure! Here is a fast fact: A spider has six legs.",
+    "heard": "Sure, here's a fast fact, a spider has six legs.",
+    "why": "The phoneme recognizer hears \"here is\", with a reduced \"is\"."
+  },
+  {
+    "speech": "I am a program. I can be wrong when I sound sure.",
+    "heard": "I'm a program. I can be wrong when I sound sure.",
+    "why": "A reduced \"I am\", as in natural speech. The meaning is the same."
+  },
+  {
+    "speech": "I am a computer program. I have no feelings.",
+    "heard": "I'm a computer program. I have no feelings.",
+    "why": "A reduced \"I am\", as in natural speech. The meaning is the same."
+  },
+  {
+    "speech": "/mˈɪs/",
+    "heard": "Miss.",
+    "why": "The same sounds. Only spelling differs."
+  },
+  {
+    "speech": "/lˈiː/",
+    "heard": "Lee",
+    "why": "The same sounds. Only spelling differs."
+  },
+  {
+    "speech": "/fˈʊl/",
+    "heard": "Full.",
+    "why": "The same sounds. Only spelling differs."
+  },
+  {
+    "speech": "/ɹˈiː/",
+    "heard": "Rhi.",
+    "why": "The same sounds. Only spelling differs."
+  },
+  {
+    "speech": "Click the tractor to pick it.",
+    "heard": "Click the tractor to picket.",
+    "why": "The same sounds. Only spelling differs."
+  },
+  {
+    "speech": "Click the boat to pick it.",
+    "heard": "Click the boat to picket.",
+    "why": "The same sounds. Only spelling differs."
+  },
+  {
+    "speech": "Borrow a hundred from the next column. That makes ten more tens.",
+    "heard": "Borrow 100 from the next column. That makes 10 more tens.",
+    "why": "The numbers written as digits. The phoneme recognizer hears every word."
+  },
+  {
+    "speech": "A price like four ninety-nine costs real money. Ask your grown-up first.",
+    "heard": "A price like $4.99 costs real money. Ask your grown-up first.",
+    "why": "The numbers written as digits. The phoneme recognizer hears every word."
+  },
+  {
+    "speech": "Trade ten ones for one ten.",
+    "heard": "Trade 10 ones for 110.",
+    "why": "\"One ten\" written as 110. The phoneme recognizer hears \"w ʌ n t ɛ n\"."
+  },
+  {
+    "speech": "First trade ten ones for one ten.",
+    "heard": "First trade 10 ones for 110.",
+    "why": "\"One ten\" written as 110. The phoneme recognizer hears \"w ʌ n t ɛ n\"."
+  },
+  {
+    "speech": "Trade ten ones for one ten, then pick how many tens.",
+    "heard": "Trade 10 ones for 110, then pick how many 10s.",
+    "why": "\"One ten\" written as 110. The phoneme recognizer hears \"w ʌ n t ɛ n\"."
+  },
+  {
+    "speech": "Trade ten ones for one ten, then pick the number.",
+    "heard": "Trade 10 ones for 110, then pick the number.",
+    "why": "\"One ten\" written as 110. The phoneme recognizer hears \"w ʌ n t ɛ n\"."
+  },
+  {
+    "speech": "In a fire, get out first. Call nine one one in America. Say where you are, and stay on the line.",
+    "heard": "In a fire, get out first. Call 911 in America, say where you are, and stay on the line.",
+    "why": "The emergency number written as digits. The phoneme recognizer hears \"n aɪ n w ʌ n w ʌ n\"."
+  },
+  {
+    "speech": "In a fire, get out before you call. Call nine one one in America. Say where you are and what happened.",
+    "heard": "In a fire, get out before you call. Call 911 in America. Say where you are and what happened.",
+    "why": "The emergency number written as digits. The phoneme recognizer hears \"n aɪ n w ʌ n w ʌ n\"."
+  },
+  {
+    "speech": "Sun and cloud sit high. Trees and flowers grow below.",
+    "heard": "Sun and clouds sit high. Trees and flowers grow below.",
+    "why": "The \"d\" of \"cloud\" runs into \"sit\". The phoneme recognizer hears \"cloud sit\"."
+  },
+  {
+    "speech": "Number row",
+    "heard": "Number 0.",
+    "why": "\"Row\" after an r, written as a zero. The phoneme recognizer hears the r."
+  },
+  {
+    "speech": "It goes up because you said up. It follows your exact words.",
+    "heard": "It goes up because you set up. It follows your exact words.",
+    "why": "A flapped \"d\" before a vowel. The phoneme recognizer hears \"s ɛ ɾ ʌ p\", which is \"said up\"."
+  },
+  {
+    "speech": "A robot bumped into a rock or the edge. Try an if block to turn away.",
+    "heard": "A robot bumped into a rock or the edge, trying if blocked to turn away.",
+    "why": "The phoneme recognizer hears \"try an if block to turn away\"."
+  },
+  {
+    "speech": "Draw a bright sun with the crayon.",
+    "heard": "Draw a bright sun with a crayon.",
+    "why": "The phoneme recognizer hears \"with the crayon\"."
+  },
+  {
+    "speech": "Ponds",
+    "heard": "Pawns.",
+    "why": "The \"d\" between \"n\" and \"z\" is hardly heard in natural speech. The phoneme recognizer hears it in the title."
+  },
+  {
+    "speech": "Click the link to Ponds.",
+    "heard": "Click the link to Pawns.",
+    "why": "The \"d\" between \"n\" and \"z\" is hardly heard in natural speech. The phoneme recognizer hears it in the title."
+  },
+  {
+    "speech": "Tap the link to Ponds.",
+    "heard": "Tap the link to Pawns.",
+    "why": "The \"d\" between \"n\" and \"z\" is hardly heard in natural speech. The phoneme recognizer hears it in the title."
+  },
+  {
+    "speech": "Save the Bee facts note to Downloads.",
+    "heard": "Save the BFAX note to downloads.",
+    "why": "The same sounds. Only spelling differs."
+  },
+  {
+    "speech": "across and",
+    "heard": "A cross end.",
+    "why": "The phoneme recognizer hears \"across and\". Only spacing differs."
+  },
+  {
+    "speech": "That ending, like .txt or .png, tells the computer how to read the file.",
+    "heard": "That ending, like TXD or PNG, tells the computer how to read the file.",
+    "why": "The phoneme recognizer hears \"t iː ɛ k s t iː\", the letters T X T."
+  },
+  {
+    "speech": "The story says the letters after the dot, like .txt or .png, are the extension.",
+    "heard": "The story says the letters after the dot, like TXD or PNG are the extension.",
+    "why": "The phoneme recognizer hears \"t iː ɛ k s t iː\", the letters T X T."
+  },
+  {
+    "speech": "Files save data as bytes using names and folders.",
+    "heard": "File save data as bytes using names and folders.",
+    "why": "The phoneme recognizer hears \"files save\"."
+  },
+  {
+    "speech": "It sorted all four right from your examples.",
+    "heard": "It's sorted all four right from your examples.",
+    "why": "The phoneme recognizer hears \"it sorted\". Only spacing differs."
+  },
+  {
+    "speech": "You copied and pasted between apps.",
+    "heard": "You cop it and paste it between apps.",
+    "why": "The phoneme recognizer hears \"copied and pasted\"."
+  },
+  {
+    "speech": "Hear it, blend it",
+    "heard": "Here at Blend It.",
+    "why": "The phoneme recognizer hears \"hear it blend it\"."
+  },
+  {
+    "speech": "Grandpa says: Want to bake cookies this weekend?",
+    "heard": "Grandpa says, wanna bake cookies this weekend.",
+    "why": "A reduced \"to\", as in natural speech. The meaning is the same."
+  },
+  {
+    "speech": "/ˈO/",
+    "heard": "aʊ",
+    "why": "Whisper hears \"Oh.\" The phoneme recognizer also writes this voice's \"oh\" and \"row\" with aʊ."
+  },
+  {
+    "speech": "er",
+    "heard": "Ur.",
+    "why": "The same sounds. Only spelling differs."
+  },
+  {
+    "speech": "Saved to",
+    "heard": "Saved, too.",
+    "why": "The same sounds. A folder name follows it in the app."
+  },
+  {
+    "speech": "Copia el número de la nota. Primero toca la nota, luego toca Comando y A.",
+    "heard": "Copia el número de la nota. Primero toca la nota, luego toca Comando IA.",
+    "why": "The same sounds, \"i\" and then \"a\". The phoneme recognizer hears both."
+  },
+  {
+    "speech": "Wood block",
+    "heard": "would block.",
+    "why": "\"Wood\" and \"would\" sound the same."
   }
 ]

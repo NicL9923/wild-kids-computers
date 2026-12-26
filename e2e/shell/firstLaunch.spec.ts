@@ -36,6 +36,11 @@ for (const size of WINDOW_SIZES) {
     const { page } = launched;
     await resizeWindow(launched, size);
 
+    // The language comes first, each one named in itself.
+    await expect(page.locator('[data-language-choice]')).toHaveCount(2, { timeout: 15_000 });
+    await check('language');
+    await page.locator('[data-language-choice="en"]').click();
+
     await expect(heading(strings.animalHeading.text)).toBeVisible({ timeout: 15_000 });
     await check('animal');
     await page.getByRole('button', { name: strings.next.text }).click();
@@ -75,6 +80,7 @@ for (const size of WINDOW_SIZES) {
     expect(appDocument.schema.parse(await readSaved('app.json'))).toMatchObject({
       firstLaunchDone: true,
       kioskLock: false,
+      language: 'en',
     });
 
     const spoken = (await readAudioLog(page)).filter((entry) => entry.kind === 'voice').map((entry) => entry.name);

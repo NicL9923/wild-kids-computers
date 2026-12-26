@@ -6,6 +6,7 @@ import { strings } from './strings.ts';
 export default defineActivity<SightWordsLevel>({
   id: 'sight-words',
   area: 'early-learning',
+  group: 'letters',
   order: 160,
   bands: ['band-6-8'],
   goal: strings.goal,

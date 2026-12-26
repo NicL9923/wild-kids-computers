@@ -3,15 +3,16 @@ import type { ProfileColorId } from '../../components/ui/profileColors.ts';
 import type { Band } from '../../core/bands.ts';
 import type { NewProfile } from '../session/sessionStore.ts';
 
-export type FirstLaunchStep = 'animal' | 'color' | 'band' | 'sound' | 'kiosk';
+export type FirstLaunchStep = 'language' | 'animal' | 'color' | 'band' | 'sound' | 'kiosk';
 
 /**
- * The steps of first launch. The profile is saved when the band step is done, so a parent who
- * closes the app after that comes back to the sound check with the profile kept. When profiles
- * already exist, such as after that, first launch never asks for another one.
+ * The steps of first launch. Language comes first, before anything is spoken. The profile is saved
+ * when the band step is done, so a parent who closes the app after that comes back to the sound
+ * check with the profile kept. When profiles already exist, such as after that, first launch never
+ * asks for another one.
  */
 export function firstLaunchSteps(profilesExist: boolean): readonly FirstLaunchStep[] {
-  return profilesExist ? ['sound', 'kiosk'] : ['animal', 'color', 'band', 'sound', 'kiosk'];
+  return profilesExist ? ['language', 'sound', 'kiosk'] : ['language', 'animal', 'color', 'band', 'sound', 'kiosk'];
 }
 
 export interface ProfileDraft {

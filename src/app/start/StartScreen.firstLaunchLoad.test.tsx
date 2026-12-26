@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { strings as firstLaunchStrings } from '../first-launch/strings.ts';
 import { strings as shellStrings } from '../shell/strings.ts';
 import { renderShell } from '../testing/shellHarness.tsx';
 
@@ -27,6 +26,6 @@ describe('first launch whose code did not load', () => {
     await renderShell('/');
     fireEvent.click(await screen.findByRole('button', { name: shellStrings.tryAgain.text }));
     await waitFor(() => expect(firstLaunchLoads.tries).toBe(2));
-    await screen.findByRole('heading', { level: 1, name: firstLaunchStrings.animalHeading.text });
+    await screen.findByRole('heading', { level: 1, name: /English \/ Español|Español \/ English/ });
   });
 });

@@ -58,6 +58,8 @@ function fakeKit(config: { allowSpeak?: boolean } = {}): { kit: ActivityKit; cal
     stepSolved: unexpected('stepSolved'),
     checkpoint: unexpected('checkpoint'),
     holdCheckpoint: () => () => undefined,
+    recordPractice: unexpected('recordPractice'),
+    onStill: unexpected('onStill'),
     get state(): never {
       throw new Error('The sort round has no state');
     },

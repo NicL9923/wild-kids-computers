@@ -3,9 +3,10 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts';
+import { strings as letterSounds } from '../../../../core/strings/shared/letterSounds.ts';
 import { letterName, letterSound } from '../../reading/alphabet.ts';
 import BuildTheWordActivity from './BuildTheWordActivity.tsx';
-import { lettersOfWord, type BuildTheWordLevel } from './level.ts';
+import { generateLevel, lettersOfWord, type BuildTheWordLevel } from './level.ts';
 import type { BuildWord } from './words.ts';
 
 afterEach(cleanup);
@@ -20,27 +21,53 @@ function makeLevel(word: BuildWord): BuildTheWordLevel {
   };
 }
 
-describe('BuildTheWordActivity digraph speech', () => {
-  it('speaks letter names and finishes with only the word for digraph and ck words', () => {
+describe('BuildTheWordActivity phonics speech', () => {
+  it('groups sh into one tile, speaks sh sound, and finishes with sh-i-p-ship', () => {
     const fake = createFakeKit();
     render(<BuildTheWordActivity level={makeLevel('ship')} band='band-6-8' kit={fake.kit} />);
-    const tiles = screen.getAllByRole('button', { name: /^[a-z]$/ });
-    const sTile = tiles.find((button) => button.textContent === 's');
-    expect(sTile).toBeDefined();
-    if (sTile === undefined) return;
-    fireEvent.focus(sTile);
-    expect(fake.calls).toContainEqual({ call: 'label', ids: [letterName('s').id] });
-    expect(fake.calls).not.toContainEqual({ call: 'label', ids: [letterSound('s').id] });
+    const tiles = screen.getAllByRole('button').filter((button) => button.hasAttribute('data-tile'));
+    expect(tiles.map((button) => button.textContent)).toEqual(['sh', 'i', 'p']);
+    const shTile = tiles[0];
+    if (shTile === undefined) throw new Error('missing sh tile');
+    fireEvent.focus(shTile);
+    expect(fake.calls).toContainEqual({ call: 'label', ids: [letterSounds.sh.id] });
 
-    for (const letter of ['s', 'h', 'i', 'p']) {
-      const tile = tiles.find((button) => button.textContent === letter);
-      if (tile === undefined) throw new Error('missing tile');
-      // Enter picks the tile up over the first empty slot, and the second Enter places it.
+    for (const part of ['sh', 'i', 'p']) {
+      const tile = tiles.find((button) => button.textContent === part);
+      if (tile === undefined) throw new Error(`missing tile ${part}`);
       fireEvent.keyDown(tile, { key: 'Enter' });
       fireEvent.keyDown(tile, { key: 'Enter' });
     }
     const sayCalls = fake.calls.filter((call) => call.call === 'say');
-    expect(sayCalls.at(-1)).toEqual({ call: 'say', ids: [emojiNames.ship.id] });
+    expect(sayCalls.at(-1)).toEqual({
+      call: 'say',
+      ids: [letterSounds.sh.id, letterSound('i').id, letterSound('p').id, emojiNames.ship.id],
+    });
+  });
+
+  it('uses long vowel sound, voiced s, and silent e letter name for final-e words', () => {
+    const fake = createFakeKit();
+    render(<BuildTheWordActivity level={makeLevel('rose')} band='band-6-8' kit={fake.kit} />);
+    const tiles = screen.getAllByRole('button').filter((button) => button.hasAttribute('data-tile'));
+    const oTile = tiles.find((button) => button.textContent === 'o');
+    const eTile = tiles.find((button) => button.textContent === 'e');
+    if (oTile === undefined || eTile === undefined) throw new Error('missing tile');
+    fireEvent.focus(oTile);
+    expect(fake.calls).toContainEqual({ call: 'label', ids: [letterSounds.oa.id] });
+    fireEvent.focus(eTile);
+    expect(fake.calls).toContainEqual({ call: 'label', ids: [letterName('e').id] });
+
+    for (const part of ['r', 'o', 's', 'e']) {
+      const tile = tiles.find((button) => button.textContent === part);
+      if (tile === undefined) throw new Error(`missing tile ${part}`);
+      fireEvent.keyDown(tile, { key: 'Enter' });
+      fireEvent.keyDown(tile, { key: 'Enter' });
+    }
+    const sayCalls = fake.calls.filter((call) => call.call === 'say');
+    expect(sayCalls.at(-1)).toEqual({
+      call: 'say',
+      ids: [letterSound('r').id, letterSounds.oa.id, letterSounds.z.id, emojiNames.rose.id],
+    });
   });
 
   it('speaks isolated letter sounds for regular CVC words', () => {
@@ -51,5 +78,26 @@ describe('BuildTheWordActivity digraph speech', () => {
     if (cTile === undefined) return;
     fireEvent.focus(cTile);
     expect(fake.calls).toContainEqual({ call: 'label', ids: [letterSound('c').id] });
+  });
+
+  it('never gives a spare tile the same spoken cue as a tile of the word, including nose at level 9 seed 10', () => {
+    const level = generateLevel(10, 9, 'band-6-8');
+    expect(level.word).toBe('nose');
+    const fake = createFakeKit();
+    render(<BuildTheWordActivity level={level} band='band-6-8' kit={fake.kit} />);
+    const tiles = screen.getAllByRole('button').filter((button) => button.hasAttribute('data-tile'));
+    const seen = new Map<string, string>();
+    for (const tile of tiles) {
+      const before = fake.calls.length;
+      fireEvent.focus(tile);
+      const label = fake.calls.slice(before).find((call) => call.call === 'label');
+      const key = (label?.ids ?? []).join(' ');
+      const letter = tile.textContent ?? '';
+      const other = seen.get(key);
+      if (other !== undefined && other !== letter) {
+        throw new Error(`Tiles "${other}" and "${letter}" in "${level.word}" both play "${key}".`);
+      }
+      seen.set(key, letter);
+    }
   });
 });

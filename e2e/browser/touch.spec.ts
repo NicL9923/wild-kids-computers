@@ -72,6 +72,8 @@ for (const [device, size] of Object.entries(DEVICES)) {
     test('a first launch by touch reaches the whole home map, and offers Guided Access', async ({ context, page }) => {
       const app = await openTouchApp(context, page);
       const next = page.getByRole('button', { name: firstLaunch.next.text });
+      await allShow(page.locator('[data-language-choice]'));
+      await tap(page.locator('[data-language-choice="en"]'));
       // Every animal, and then every color and the name box, shows whole without scrolling.
       await allShow(page.locator('.wk-choice'));
       await tap(page.getByRole('radio', { name: profiles['avatar-hedgehog'].text }), { force: true });

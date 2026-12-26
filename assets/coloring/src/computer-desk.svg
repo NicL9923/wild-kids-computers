@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">
+  <g fill="none" stroke="#000" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="30" y="30" width="1540" height="940" rx="36" ry="36"/>
+
+    <rect x="110" y="105" width="380" height="335" rx="14" ry="14"/>
+    <path d="M300 105 L300 440 M110 272 L490 272"/>
+    <circle cx="205" cy="185" r="38"/>
+    <path d="M340 230 A30 30 0 0 1 368 178 A38 38 0 0 1 440 180 A28 28 0 0 1 468 230 Z"/>
+
+    <rect x="1115" y="110" width="375" height="36" rx="6" ry="6"/>
+    <rect x="1135" y="146" width="52" height="130"/>
+    <rect x="1187" y="146" width="56" height="130"/>
+    <rect x="1243" y="146" width="52" height="130"/>
+    <rect x="1115" y="276" width="375" height="36" rx="6" ry="6"/>
+
+    <rect x="1325" y="515" width="95" height="125" rx="12" ry="12"/>
+    <path d="M1372 515 L1372 455"/>
+    <ellipse cx="1338" cy="465" rx="40" ry="22"/>
+    <ellipse cx="1406" cy="465" rx="40" ry="22"/>
+    <circle cx="1372" cy="428" r="28"/>
+
+    <rect x="570" y="210" width="465" height="310" rx="22" ry="22"/>
+    <rect x="605" y="245" width="395" height="240" rx="10" ry="10"/>
+    <rect x="765" y="520" width="75" height="88"/>
+    <rect x="690" y="608" width="225" height="32" rx="10" ry="10"/>
+    <rect x="660" y="290" width="130" height="110" rx="10" ry="10"/>
+    <rect x="820" y="290" width="130" height="50" rx="10" ry="10"/>
+    <rect x="820" y="360" width="130" height="90" rx="10" ry="10"/>
+
+    <rect x="260" y="490" width="110" height="150" rx="14" ry="14"/>
+    <circle cx="315" cy="565" r="36"/>
+
+    <rect x="1125" y="540" width="85" height="100" rx="14" ry="14"/>
+    <path d="M1210 560 C1255 560 1255 620 1210 620"/>
+
+    <rect x="115" y="640" width="1370" height="65" rx="14" ry="14"/>
+    <rect x="165" y="705" width="250" height="210"/>
+    <path d="M165 775 L415 775 M165 845 L415 845"/>
+    <rect x="1185" y="705" width="250" height="210"/>
+    <path d="M1185 775 L1435 775 M1185 845 L1435 845"/>
+
+    <rect x="595" y="655" width="350" height="34" rx="8" ry="8"/>
+    <rect x="975" y="652" width="60" height="40" rx="20" ry="20"/>
+
+    <path d="M30 915 L1570 915"/>
+  </g>
+</svg>

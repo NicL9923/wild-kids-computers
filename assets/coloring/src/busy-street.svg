@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">
+  <g fill="none" stroke="#000" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Outer frame -->
+    <rect x="30" y="30" width="1540" height="940" rx="36" ry="36"/>
+
+    <!-- Sky: sun and clouds -->
+    <circle cx="1415" cy="135" r="56"/>
+    <path d="M150 185 A40 40 0 0 1 188 115 A54 54 0 0 1 298 117 A38 38 0 0 1 335 185 Z"/>
+
+    <!-- Building 1 (left shop) -->
+    <rect x="95" y="290" width="295" height="310"/>
+    <rect x="135" y="335" width="95" height="95"/>
+    <rect x="150" y="465" width="85" height="135"/>
+
+    <!-- Building 2 (middle apartment) -->
+    <rect x="390" y="205" width="320" height="395"/>
+    <rect x="445" y="260" width="215" height="100"/>
+    <rect x="505" y="470" width="95" height="130"/>
+
+    <!-- Building 3 (right pitched roof house) -->
+    <rect x="710" y="315" width="330" height="285"/>
+    <path d="M690 315 L875 220 L1060 315 Z"/>
+    <rect x="760" y="375" width="90" height="92"/>
+    <rect x="900" y="375" width="90" height="92"/>
+    <rect x="825" y="485" width="95" height="115"/>
+
+    <!-- Street tree (leafy curved crown) -->
+    <path d="M1355 488 L1355 600 M1405 488 L1405 600"/>
+    <path d="M1305 485 C1255 445 1275 345 1335 330 C1360 285 1435 288 1455 340 C1510 365 1515 450 1455 485 Z"/>
+
+    <!-- Sidewalk back edge (broken cleanly behind people) and curb -->
+    <path d="M30 600 L244 600 M382 600 L1110 600 M1212 600 L1570 600"/>
+    <path d="M30 745 L1570 745"/>
+
+    <!-- Car in road lane with wheel arches and window -->
+    <path d="M698 898 L685 898 C670 898 660 886 660 874 L660 825 C660 810 672 802 688 802 L942 802 C958 802 970 810 970 825 L970 874 C970 886 960 898 945 898 L930 898 M784 898 L846 898"/>
+    <path d="M715 802 L755 752 L875 752 L912 802"/>
+    <circle cx="742" cy="898" r="42"/>
+    <circle cx="888" cy="898" r="42"/>
+
+    <!-- Wheelchair user on left sidewalk (real side-view chair facing right) -->
+    <g transform="translate(-26 0)">
+    <circle cx="348" cy="510" r="42"/>
+    <path d="M308 498 C302 424 394 424 388 498"/>
+    <path d="M366 504 l0.1 0" stroke-width="12"/>
+    <path d="M352 530 C362 540 374 538 382 528"/>
+    <!-- Push handle and backrest bar integrated smoothly with rear of torso -->
+    <path d="M248 564 L296 564 L296 646"/>
+    <!-- Seated torso + arm reaching forward toward wheel -->
+    <path d="M296 558 L392 558 L392 646 L296 646"/>
+    <path d="M392 590 L446 624"/>
+    <!-- Bent leg + shoe resting on footrest clear of caster -->
+    <path d="M394 646 L440 646 C456 646 464 656 466 672 L472 695 L506 695"/>
+    <!-- Big rear wheel + hub touching sidewalk curb y=745 -->
+    <circle cx="322" cy="696" r="49"/>
+    <circle cx="322" cy="696" r="20"/>
+    <!-- Small front caster cleanly under footrest -->
+    <circle cx="472" cy="721" r="24"/>
+    </g>
+
+    <!-- Elder with walking cane on right sidewalk (facing left) -->
+    <circle cx="1162" cy="515" r="42"/>
+    <path d="M1118 502 C1114 424 1210 424 1206 502"/>
+    <path d="M1146 508 l0.1 0" stroke-width="12"/>
+    <path d="M1146 534 C1156 544 1168 544 1178 534"/>
+    <!-- Coat/body -->
+    <path d="M1118 562 L1206 562 L1224 668 L1100 668 Z"/>
+    <!-- Left arm holding curved cane down to sidewalk -->
+    <path d="M1116 588 L1076 626"/>
+    <path d="M1066 626 C1066 610 1084 610 1084 626 L1084 745"/>
+    <!-- Right arm -->
+    <path d="M1208 588 L1244 632"/>
+    <!-- Grounded legs with generous gap -->
+    <rect x="1120" y="668" width="28" height="77" rx="8" ry="8"/>
+    <rect x="1176" y="668" width="28" height="77" rx="8" ry="8"/>
+  </g>
+</svg>

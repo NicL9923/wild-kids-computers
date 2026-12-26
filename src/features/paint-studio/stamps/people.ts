@@ -36,5 +36,10 @@ export default defineStampCategory({
     'scientist',
     'builder',
     'singer',
+    'waving-hand',
+    'clapping-hands',
+    'thumbs-up',
+    'hand',
+    'pointing-finger',
   ],
 });

@@ -13,10 +13,27 @@ describe('field guide word budgets', () => {
       const budget = WORD_BUDGETS[lesson.band];
       const parts = [
         ['demo', lesson.demo],
-        ['question', lesson.question],
         ['because', lesson.because],
         ['practice', lesson.practice],
-        ...lesson.choices.map((choice) => ['choice', choice.label] as const),
+        ...(lesson.doIt !== undefined
+          ? [
+              ['question', lesson.doIt.prompt] as const,
+              ...(lesson.doIt.kind === 'split'
+                ? ([
+                    ['choice', lesson.doIt.itemLabel] as const,
+                    ...lesson.doIt.targets.map((target) => ['choice', target.label] as const),
+                  ] as const)
+                : lesson.doIt.kind === 'place'
+                  ? ([
+                      ...lesson.doIt.items.map((item) => ['choice', item.label] as const),
+                      ...lesson.doIt.targets.map((target) => ['choice', target.label] as const),
+                    ] as const)
+                  : lesson.doIt.items.map((item) => ['choice', item.label] as const)),
+            ]
+          : [
+              ['question', lesson.question] as const,
+              ...lesson.choices.map((choice) => ['choice', choice.label] as const),
+            ]),
       ] as const;
       for (const [part, handle] of parts) {
         const total = words(handle.text);

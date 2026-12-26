@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { setActiveLocale } from '../../../../core/strings/defineStrings.ts';
 import { createToyClipboard } from '../../../../app/inputGuards.ts';
 import { buildDesktop, picture } from '../../model/build.ts';
 import { reduceAll, type DesktopAction } from '../../model/desktop.ts';
@@ -90,5 +91,36 @@ describe('withPaintings', () => {
     );
     const full = buildDesktop({ files });
     expect(withPaintings(full, ids)).toBe(full);
+  });
+
+  it('reuses an unmarked pre-mark Paintings folder without creating Paintings 2', () => {
+    const base = buildDesktop({ files: { Paintings: { Old: picture('fox') } } });
+    const oldFolder = nodeAtPath(base.fs, PAINTINGS_FOLDER);
+    if (oldFolder?.kind !== 'folder') throw new Error('no Paintings folder');
+    const unmarked = {
+      id: oldFolder.id,
+      name: oldFolder.name,
+      parentId: oldFolder.parentId,
+      trashedFrom: null,
+      kind: 'folder' as const,
+    };
+    const start = { ...base, fs: { nodes: { ...base.fs.nodes, [oldFolder.id]: unmarked } } };
+    const state = withPaintings(start, [ids[0] ?? '']);
+    const homeFolders = listFolder(state.fs, oldFolder.parentId ?? 'home').filter((n) => n.kind === 'folder');
+    expect(homeFolders.map((n) => n.name)).toEqual(['Paintings']);
+    expect(listFolder(state.fs, oldFolder.id)).toHaveLength(2);
+  });
+
+  it('names new gallery copies Pintura and Pintura 2 in Spanish', () => {
+    setActiveLocale('es');
+    try {
+      const state = withPaintings(buildDesktop(), ids);
+      const folder = nodeAtPath(state.fs, PAINTINGS_FOLDER);
+      if (folder === undefined) throw new Error('no Paintings folder');
+      const names = listFolder(state.fs, folder.id).map((node) => node.name);
+      expect(names).toEqual(['Pintura', 'Pintura 2']);
+    } finally {
+      setActiveLocale('en');
+    }
   });
 });

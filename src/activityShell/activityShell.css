@@ -37,12 +37,19 @@
   }
 
   /*
-   * A phone with the words shown along the bottom says the instruction twice, and both copies take
-   * height from the activity. The one above drops to reading size and uses the width it has.
+   * With captions shown along the bottom, the same instruction appears twice and competes for
+   * height on phones and short windows. Drop the top copy to reading size and widen it.
    */
   :root[data-captions][data-device='phone'] .wk-instruction-text {
     max-width: none;
     font-size: var(--wk-text-body);
+  }
+
+  @media (max-height: 700px) {
+    :root[data-captions] .wk-instruction-text {
+      max-width: none;
+      font-size: var(--wk-text-body);
+    }
   }
 
   /* ---- feedback ---- */
@@ -141,6 +148,76 @@
     text-align: center;
   }
 
+  .wk-area-controls {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--wk-space-unit);
+    max-width: 100%;
+  }
+
+  .wk-area-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: calc(var(--wk-space-unit) * 1.5);
+    padding: calc(var(--wk-space-unit) * 1);
+    border-radius: var(--wk-radius-card);
+    background: var(--wk-color-surface-sunken);
+  }
+
+  .wk-area-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: calc(var(--wk-space-unit) * 1.5);
+    min-width: var(--wk-target-min);
+    min-height: var(--wk-target-min);
+    padding: calc(var(--wk-space-unit) * 0.5) calc(var(--wk-space-unit) * 2.5);
+    border: calc(var(--wk-border-width) * 2) solid var(--wk-color-border);
+    border-radius: var(--wk-radius-round);
+    background: var(--wk-color-surface);
+    color: var(--wk-color-text);
+    font: inherit;
+    font-weight: var(--wk-font-weight-bold);
+    line-height: var(--wk-line-height-tight);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .wk-area-tab img {
+    width: calc(var(--wk-target-min) * 0.58);
+    height: calc(var(--wk-target-min) * 0.58);
+    object-fit: contain;
+    flex: none;
+  }
+
+  [data-band='band-3-5'] .wk-area-tab {
+    padding: calc(var(--wk-space-unit) * 1);
+  }
+
+  [data-band='band-3-5'] .wk-area-tab img {
+    width: calc(var(--wk-target-min) * 0.72);
+    height: calc(var(--wk-target-min) * 0.72);
+  }
+
+  .wk-area-tab[aria-selected='true'] {
+    border-color: var(--wk-color-primary);
+    background: var(--wk-color-selected);
+    box-shadow: var(--wk-shadow-raised);
+  }
+
+  .wk-area-panel {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-self: stretch;
+    min-width: 0;
+    min-height: 0;
+  }
+
   .wk-lately {
     display: flex;
     flex: none;
@@ -152,7 +229,12 @@
     list-style: none;
   }
 
+  .wk-lately:has(.wk-lang-badge) {
+    margin-bottom: calc(var(--wk-space-unit) * 3);
+  }
+
   .wk-lately-tile {
+    position: relative;
     display: grid;
     place-items: center;
     width: max(var(--wk-target-min), calc(var(--wk-tile-grow) * 0.5));
@@ -162,6 +244,14 @@
     border-radius: var(--wk-radius-round);
     background: var(--wk-color-surface);
     cursor: pointer;
+  }
+
+  .wk-lately-tile .wk-lang-badge {
+    position: absolute;
+    top: calc(100% + var(--wk-space-unit) * 0.5);
+    left: 50%;
+    margin: 0;
+    translate: -50% 0;
   }
 
   .wk-lately-tile img {
@@ -186,6 +276,11 @@
     padding: calc(var(--wk-space-unit) * 2);
     overflow: clip;
     touch-action: pan-y;
+  }
+
+  /* When arrows stay visible (multi-group), keep tiles out of the arrow gutters. */
+  .wk-pages[data-gutter='true'] {
+    padding-inline: calc(var(--wk-target-min) + var(--wk-space-unit) * 5);
   }
 
   .wk-pages-list {
@@ -231,6 +326,7 @@
 
   .wk-pages .wk-pages-arrow {
     position: absolute;
+    z-index: 1;
     top: 50%;
     height: var(--wk-target-large);
     margin: 0;
@@ -250,7 +346,7 @@
     opacity: 0.35;
   }
 
-  .wk-pages:not([data-paged='true']) .wk-pages-arrow,
+  .wk-pages:not([data-paged='true']):not([data-arrows='true']) .wk-pages-arrow,
   .wk-pages:not([data-paged='true']) .wk-pages-marks {
     visibility: hidden;
   }
@@ -303,9 +399,38 @@
   }
 
   .wk-pages .wk-tile-picture,
-  .wk-pages .wk-step-number {
+  .wk-pages .wk-step-number,
+  .wk-pages .wk-step-picture {
     width: var(--wk-tile-picture);
     height: var(--wk-tile-picture);
+  }
+
+  /* A short laptop window keeps the title, tabs, and tiles comfortable without scrolling. */
+  @media (max-height: 680px) {
+    .wk-place .wk-screen-bar {
+      padding-top: var(--wk-space-item);
+    }
+
+    .wk-place .wk-screen-main {
+      padding-block: var(--wk-space-unit);
+    }
+
+    .wk-area {
+      gap: var(--wk-space-unit);
+    }
+
+    .wk-area-tab {
+      padding-inline: calc(var(--wk-space-unit) * 2);
+    }
+
+    .wk-pages {
+      --wk-pages-gap: var(--wk-space-item);
+      padding-block: var(--wk-space-unit);
+    }
+
+    .wk-pages[data-paged='true'] .wk-pages-marks {
+      height: calc(var(--wk-space-unit) * 3);
+    }
   }
 
   /* A phone on its side has little height: the area's scenery names it, and tiles sit closer. */
@@ -336,6 +461,22 @@
       padding-block: 0;
     }
 
+    .wk-area-tabs {
+      flex-wrap: nowrap;
+      padding: 0;
+    }
+
+    .wk-area-tab {
+      padding-block: 0;
+      padding-inline: var(--wk-space-unit);
+      font-size: var(--wk-text-small);
+    }
+
+    .wk-area-tab img {
+      width: calc(var(--wk-target-min) * 0.55);
+      height: calc(var(--wk-target-min) * 0.55);
+    }
+
     .wk-pages {
       --wk-pages-gap: var(--wk-space-item);
     }
@@ -356,16 +497,84 @@
     color: var(--wk-color-primary);
   }
 
+  .wk-step-picture {
+    position: relative;
+    display: grid;
+    place-items: center;
+  }
+
+  .wk-step-badge {
+    position: absolute;
+    top: calc(var(--wk-space-unit) * 0.5);
+    left: calc(var(--wk-space-unit) * 0.5);
+    display: grid;
+    place-items: center;
+    min-width: calc(var(--wk-space-unit) * 5.5);
+    height: calc(var(--wk-space-unit) * 5.5);
+    padding-inline: calc(var(--wk-space-unit) * 1);
+    border-radius: var(--wk-radius-control);
+    background: var(--wk-color-surface);
+    color: var(--wk-color-primary);
+    font-size: var(--wk-text-small);
+    font-weight: var(--wk-font-weight-bold);
+    line-height: 1;
+  }
+
   /* ---- finish ---- */
 
   .wk-finish {
     position: relative;
   }
 
+  .wk-finish-start {
+    position: absolute;
+    top: var(--wk-space-screen-edge);
+    left: var(--wk-space-screen-edge);
+  }
+
   .wk-finish-end {
     position: absolute;
     top: var(--wk-space-screen-edge);
     right: var(--wk-space-screen-edge);
+  }
+
+  .wk-finish-detail {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--wk-space-item);
+    max-width: min(100%, 42ch);
+  }
+
+  .wk-finish-game-icon {
+    flex: none;
+    width: var(--wk-target-min);
+    height: var(--wk-target-min);
+    object-fit: contain;
+    padding: calc(var(--wk-space-unit) * 1);
+    box-sizing: border-box;
+    border: var(--wk-border-width) solid var(--wk-color-border);
+    border-radius: var(--wk-radius-control);
+    background: var(--wk-color-surface);
+  }
+
+  .wk-finish-line {
+    margin: 0;
+    font-size: var(--wk-text-body);
+    line-height: var(--wk-line-height-tight);
+    text-align: start;
+  }
+
+  @media (max-height: 520px) {
+    .wk-finish-start,
+    .wk-finish-end {
+      top: var(--wk-space-item);
+    }
+
+    .wk-finish-game-icon {
+      width: calc(var(--wk-target-min) * 0.85);
+      height: calc(var(--wk-target-min) * 0.85);
+    }
   }
 
   /* ---- TryAgainScreen: something did not open ---- */

@@ -17,7 +17,7 @@ import {
   type ShiftLevel,
   type TypedChar,
 } from './level.ts';
-import { charSpeech } from './speech.ts';
+import { charSpeech, itemShown } from './speech.ts';
 import { strings } from './strings.ts';
 
 afterEach(cleanup);
@@ -73,6 +73,11 @@ describe('big letters when keys come faster than the screen draws', () => {
     expect(strings.openBracket.text).toBe('open parenthesis');
     expect(strings.closeBracket.text).toBe('close parenthesis');
     expect(strings.closeBracket.speech).toBe('/klˈOz pɚɹˈɛnθəsˌɪs/');
+  });
+
+  it('prints capital letters in upper case and uses "Type this:" for words', () => {
+    expect(itemShown({ kind: 'capital', text: 'E' }).map((handle) => handle.text)).toEqual(['capital', 'E']);
+    expect(strings.type.text).toBe('Type this:');
   });
 });
 

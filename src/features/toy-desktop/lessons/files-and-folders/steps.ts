@@ -1,6 +1,6 @@
 import type { SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import type { HighlightTarget } from '../../desktop/parts.ts';
-import { HOME_ID, isTrashed, TRASH_ID } from '../../model/fileSystem.ts';
+import { displayNodeLabel, HOME_ID, isTrashed, TRASH_ID } from '../../model/fileSystem.ts';
 import { hasEvent, windowsOf } from '../../model/goals.ts';
 import type { DesktopState, FileExplorerState } from '../../model/state.ts';
 import { explorerShows, pointToward } from '../harness/explorerGoals.ts';
@@ -10,10 +10,22 @@ import type { LessonFileKind } from '../harness/lessonFiles.ts';
 import type { FilesFoldersLevel } from './level.ts';
 import { strings } from './strings.ts';
 
-const MOVE: Readonly<Record<LessonFileKind, SpokenHandle>> = {
+const MOVE_MOUSE: Readonly<Record<LessonFileKind, SpokenHandle>> = {
   picture: strings.movePicture,
   tune: strings.moveTune,
   note: strings.moveNote,
+};
+
+const MOVE_TOUCH: Readonly<Record<LessonFileKind, SpokenHandle>> = {
+  picture: strings.movePictureTouch,
+  tune: strings.moveTuneTouch,
+  note: strings.moveNoteTouch,
+};
+
+const DRAG: Readonly<Record<LessonFileKind, SpokenHandle>> = {
+  picture: strings.dragPicture,
+  tune: strings.dragTune,
+  note: strings.dragNote,
 };
 
 const OPEN: Readonly<Record<LessonFileKind, SpokenHandle>> = {
@@ -22,12 +34,18 @@ const OPEN: Readonly<Record<LessonFileKind, SpokenHandle>> = {
   note: strings.openNotes,
 };
 
+const GOAL: Readonly<Record<LessonFileKind, SpokenHandle>> = {
+  picture: strings.goalPicture,
+  tune: strings.goalTune,
+  note: strings.goalNote,
+};
+
 /**
  * Up to five steps, each with its own instruction: go home if the explorer starts elsewhere, move
  * the file into its folder, open that folder, make a new folder, and name it.
  */
-export function filesFoldersSteps(level: FilesFoldersLevel): LessonStep[] {
-  const { kind, fileId, folderId, startFolderId, parts } = level;
+export function filesFoldersSteps(level: FilesFoldersLevel, touch = false): LessonStep[] {
+  const { kind, fileId, folderId, startFolderId, dragPrompt, goalOnly, parts } = level;
   const startIds = new Set(Object.keys(level.desktop.fs.nodes));
   const isNew = (nodeId: string) => !startIds.has(nodeId);
   // The folder the instruction names must stay where the child can see it, under the name the
@@ -35,7 +53,12 @@ export function filesFoldersSteps(level: FilesFoldersLevel): LessonStep[] {
   const folderInPlace = (state: DesktopState) => {
     const now = state.fs.nodes[folderId];
     const then = level.desktop.fs.nodes[folderId];
-    return now?.parentId === then?.parentId && now?.name === then?.name;
+    if (now === undefined || then === undefined) return false;
+    return (
+      now.parentId === then.parentId &&
+      now.name === then.name &&
+      displayNodeLabel(state.fs, now) === displayNodeLabel(level.desktop.fs, then)
+    );
   };
   const newFolders = (state: DesktopState) =>
     Object.keys(state.fs.nodes).filter((nodeId) => isNew(nodeId) && !isTrashed(state.fs, nodeId));
@@ -55,13 +78,13 @@ export function filesFoldersSteps(level: FilesFoldersLevel): LessonStep[] {
   };
 
   const goHome: LessonStep = {
-    instruction: strings.goHome,
+    instruction: touch ? strings.goHomeTouch : strings.goHome,
     done: (state) => explorerShows(state, HOME_ID),
     wrong: ({ events }) => hasEvent(events, 'folder-opened', (event) => event.folderId !== HOME_ID),
     hint: (state) => inExplorer(state, () => ({ kind: 'key', key: `place:${HOME_ID}` })),
   };
   const move: LessonStep = {
-    instruction: MOVE[kind],
+    instruction: dragPrompt ? DRAG[kind] : (touch ? MOVE_TOUCH : MOVE_MOUSE)[kind],
     done: (state) => state.fs.nodes[fileId]?.parentId === folderId,
     possible: (state) => folderInPlace(state) && !isTrashed(state.fs, fileId),
     // Moving something else, or opening the file instead of picking it up, is another try.
@@ -78,7 +101,7 @@ export function filesFoldersSteps(level: FilesFoldersLevel): LessonStep[] {
     hint: (state) => inExplorer(state, () => pointToward(state, `item:${folderId}`, HOME_ID)),
   };
   const make: LessonStep = {
-    instruction: strings.newFolder,
+    instruction: touch ? strings.newFolderTouch : strings.newFolder,
     done: (_state, events) => hasEvent(events, 'folder-created'),
     hint: (state) =>
       inExplorer(state, (explorer) =>
@@ -103,5 +126,11 @@ export function filesFoldersSteps(level: FilesFoldersLevel): LessonStep[] {
         return pointToward(state, `item:${made}`, state.fs.nodes[made]?.parentId ?? HOME_ID);
       }),
   };
-  return startFolderId === null ? [move, open, make, name] : [goHome, move, open, make, name];
+  const ordered: LessonStep[] = startFolderId === null ? [move, open, make, name] : [goHome, move, open, make, name];
+  if (!goalOnly) return ordered;
+  return ordered.map((step, index) => ({
+    ...step,
+    instruction: index === 0 ? GOAL[kind] : undefined,
+    hintInstruction: step.instruction,
+  }));
 }

@@ -5,6 +5,7 @@ import { strings } from './strings.ts';
 export default defineActivity<DaysAndMonthsLevel>({
   id: 'days-and-months',
   area: 'early-learning',
+  group: 'our-world',
   order: 510,
   bands: ['band-6-8'],
   goal: strings.goal,

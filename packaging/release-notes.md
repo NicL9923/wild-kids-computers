@@ -1,16 +1,17 @@
 Wild Kids - Computers is a free, offline app where children aged 3 to 12 learn to use a computer by playing and painting.
 
-### What's new in 0.4.0
+### What's new in 0.5.0
 
-- **iPhone and iPad:** the app now holds everything the desktop app does: the games, the paint studio, the robot painter, the toy desktop, and the field guide. It was the field guide alone before. It is not in the App Store yet.
-- **More for ages 9 to 12:** Big sums, Share it out, Same amount, Decimals on the line, and Read and find out.
-- **Online safety, for ages 6 to 12:** Pop-ups and tricks, and Messages and strangers, on the toy desktop.
-- **More for ages 3 to 5:** Find the part and Build a body.
-- **Games explain:** after two tries a game shows the answer and says why. A question a child missed comes back later.
-- **Nothing lost:** deleted pictures wait 30 days in the parent corner, damaged files are repaired from a copy, and a grown-up can back up a family to one file and restore it.
-- **Parent corner:** an overview of what each child did lately, with one thing to try together.
-- **Captions:** show the words the app speaks.
-- **Paint studio:** pinch to zoom, saving while the child paints, and faster fills and effects.
+- **26 new games:** among them Hear it, blend it and Read and find the picture for new readers, Quick look, Tens and ones, and Fractions on the line for numbers, and Type your name for first typing.
+- **More on the toy computer:** jobs that use several apps, a pretend web that never leaves the computer, and lessons on what is real, asking before you share, how a sorter learns from examples, and telling a person from a computer.
+- **Make a moving picture, a book, or a sticker scene** in the paint studio. Books print. Ages 3 to 5 get four brush tips.
+- **Robot painter:** choices, events, and new pictures that keep coming.
+- **Field guide:** new lessons, such as caring for a laptop and calling for help. More lessons let the child move and sort things, and every check says why the answer is right.
+- **Spanish:** the home screen, the parent corner, most of the computer skills, and the toy computer speak and read in Latin American Spanish. Games that are still in English say so before they open.
+- **Easier for more children:** strong contrast, bigger mouse pointers, play with one button, and ignoring extra clicks.
+- **Parents choose:** hide a game, or open one from another age group, for each child.
+- **For ages 9 to 12:** plainer places, "Words and math", and games that start at a level that fits.
+- **Questions stay fresh:** a game does not repeat a question in one visit until it runs out of new ones.
 
 Everything saved by earlier versions opens in this one.
 

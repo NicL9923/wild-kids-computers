@@ -7,15 +7,25 @@ export interface ThemeSettings {
   textSize: Settings['textSize'];
   letterSpacing: Settings['letterSpacing'];
   reducedMotion: Settings['reducedMotion'];
+  highContrast: Settings['highContrast'];
+  pointerSize: Settings['pointerSize'];
 }
 
-const THEME_ATTRIBUTES = ['data-band', 'data-text-size', 'data-letter-spacing', 'data-motion'] as const;
+const THEME_ATTRIBUTES = [
+  'data-band',
+  'data-text-size',
+  'data-letter-spacing',
+  'data-motion',
+  'data-contrast',
+  'data-pointer-size',
+] as const;
 
 type ThemeAttribute = (typeof THEME_ATTRIBUTES)[number];
 
 /**
- * The attributes src/styles/tokens.css reads. A null value means the attribute is absent, which
- * is the standard setting: standard text, standard spacing, and motion that follows the system.
+ * The attributes src/styles/tokens.css and pointer.css read. A null value means the attribute is
+ * absent, which is the standard setting: standard text, standard spacing, motion that follows the
+ * system, standard contrast, and the normal pointer.
  */
 export function themeAttributes(settings: ThemeSettings): Record<ThemeAttribute, string | null> {
   return {
@@ -23,6 +33,8 @@ export function themeAttributes(settings: ThemeSettings): Record<ThemeAttribute,
     'data-text-size': settings.textSize === 'standard' ? null : settings.textSize,
     'data-letter-spacing': settings.letterSpacing === 'standard' ? null : settings.letterSpacing,
     'data-motion': { system: null, on: 'reduce', off: 'full' }[settings.reducedMotion],
+    'data-contrast': settings.highContrast ? 'high' : null,
+    'data-pointer-size': settings.pointerSize === 'normal' ? null : settings.pointerSize,
   };
 }
 

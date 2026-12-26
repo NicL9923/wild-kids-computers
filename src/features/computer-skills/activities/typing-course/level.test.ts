@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PICTURE_KEYS } from '../../shared/keyboardLayout.ts';
-import activity from './activity.ts';
-import { codeFor, fingerFor, LESSONS, SHIFT, shiftFingerFor } from './lessons.ts';
+import activity, { lessonLabel } from './activity.ts';
+import { BACKSPACE, codeFor, ENTER, fingerFor, LESSONS, SHIFT, shiftFingerFor } from './lessons.ts';
 import { generateLevel } from './level.ts';
 import { FINGER_NAMES, keyName, lessonIntro } from './speech.ts';
 import { strings } from './strings.ts';
@@ -9,41 +9,79 @@ import { strings } from './strings.ts';
 const PICTURE_CODES = new Set(PICTURE_KEYS.map((key) => key.code));
 const HOME_ROW = ['a', 's', 'd', 'f', 'j', 'k', 'l', ';'];
 
+const labelOf = (id: string) => {
+  const lesson = LESSONS.find((entry) => entry.id === id);
+  if (lesson === undefined) throw new Error(`Missing lesson ${id}`);
+  return lessonLabel(lesson);
+};
+
 describe('the lessons', () => {
-  it('are about twenty, each with its own id, and the activity steps through them in order', () => {
-    expect(LESSONS.length).toBeGreaterThanOrEqual(18);
-    expect(LESSONS.length).toBeLessThanOrEqual(22);
+  it('include the full course and five missing-key lessons, each with its own id', () => {
+    expect(LESSONS.length).toBe(25);
     expect(new Set(LESSONS.map((lesson) => lesson.id)).size).toBe(LESSONS.length);
     expect(activity.kind === 'sequence' ? activity.steps : []).toBe(LESSONS);
   });
 
-  it('start with the home row and bring in at most two keys at a time', () => {
-    const firstKeys = LESSONS.slice(0, 4).flatMap((lesson) => lesson.newKeys);
-    expect(firstKeys.toSorted()).toEqual(HOME_ROW.toSorted());
-    for (const lesson of LESSONS) expect(lesson.newKeys.length, lesson.id).toBeLessThanOrEqual(2);
+  it('gives each lesson tile a short label showing its new keys or first word', () => {
+    expect(labelOf('f-and-j')).toBe('F J');
+    expect(labelOf('home-row-words')).toBe('add');
+    expect(labelOf('shift')).toBe('Shift');
+    expect(labelOf('apostrophe')).toBe("'");
+    expect(labelOf('question-and-exclamation')).toBe('? !');
+    expect(labelOf('enter')).toBe('Enter');
+    expect(labelOf('backspace')).toBe('Backspace');
+    expect(labelOf('digits')).toBe('0-9');
   });
 
-  it('use only keys taught so far, and practice each new key in its own line', () => {
+  it('start with the home row and bring in at most two keys at a time except the digits row', () => {
+    const firstKeys = LESSONS.slice(0, 4).flatMap((lesson) => lesson.newKeys);
+    expect(firstKeys.toSorted()).toEqual(HOME_ROW.toSorted());
+    const oversized = LESSONS.filter((lesson) => lesson.id !== 'digits' && lesson.newKeys.length > 2).map(
+      (lesson) => lesson.id,
+    );
+    expect(oversized).toEqual([]);
+    expect(LESSONS.find((lesson) => lesson.id === 'digits')?.newKeys).toHaveLength(10);
+  });
+
+  it('uses only keys taught so far in both lines and extraLines, and practices each new key', () => {
     const known = new Set([' ']);
     const untaught: string[] = [];
     const unpracticed: string[] = [];
     for (const lesson of LESSONS) {
       for (const key of lesson.newKeys) known.add(key);
-      for (const char of lesson.lines.join('')) {
-        const lower = char.toLowerCase();
-        // A capital needs Shift taught as well as its letter.
-        if (!known.has(lower) || (char !== lower && !known.has(SHIFT))) untaught.push(`${lesson.id}: ${char}`);
-      }
-      for (const key of lesson.newKeys) {
-        const text = lesson.lines.join('');
-        const practiced = key === SHIFT ? /[A-Z]/.test(text) : text.includes(key);
-        if (!practiced) unpracticed.push(`${lesson.id}: ${key}`);
+      for (const [label, set] of [
+        ['lines', lesson.lines],
+        ['extraLines', lesson.extraLines],
+      ] as const) {
+        const text = set.join('');
+        for (const char of text) {
+          const lower = char.toLowerCase();
+          // A capital needs Shift taught as well as its letter.
+          if (!known.has(lower) || (char !== lower && !known.has(SHIFT))) {
+            untaught.push(`${lesson.id} (${label}): ${char}`);
+          }
+        }
+        for (const key of lesson.newKeys) {
+          if (key === BACKSPACE) continue;
+          const practiced = key === SHIFT ? /[A-Z]/.test(text) : text.includes(key);
+          if (!practiced) unpracticed.push(`${lesson.id} (${label}): ${key}`);
+        }
       }
     }
+    const backspaceLesson = LESSONS.find((entry) => entry.id === 'backspace');
+    expect(backspaceLesson?.fixLines?.length).toBe(backspaceLesson?.lines.length);
+    expect(backspaceLesson?.extraFixLines?.length).toBe(backspaceLesson?.extraLines.length);
     expect(untaught).toEqual([]);
     expect(unpracticed).toEqual([]);
-    // By the end every letter has been taught.
-    expect(Array.from('abcdefghijklmnopqrstuvwxyz').filter((letter) => !known.has(letter))).toEqual([]);
+    // By the end every letter and digit has been taught.
+    expect(Array.from('abcdefghijklmnopqrstuvwxyz0123456789').filter((key) => !known.has(key))).toEqual([]);
+  });
+
+  it('uses natural capitals in the Shift lesson and natural words in g-and-h', () => {
+    const shift = LESSONS.find((entry) => entry.id === 'shift');
+    expect(shift?.lines).toContain('Sam has a hat. Jo has a top. Uma ran.');
+    const gh = LESSONS.find((entry) => entry.id === 'g-and-h');
+    expect(gh?.lines).toContain('a glass; a hall; had a gag; ha ha');
   });
 
   it('orders the b and n lesson left hand first to match its drill', () => {
@@ -51,10 +89,11 @@ describe('the lessons', () => {
     expect(lesson?.newKeys).toEqual(['b', 'n']);
   });
 
-  it('have several lines each, short and tidy, with every key on the keyboard picture', () => {
+  it('have several lines and extra lines each, short and tidy, with every key on the keyboard picture', () => {
     for (const lesson of LESSONS) {
       expect(lesson.lines.length, lesson.id).toBeGreaterThanOrEqual(3);
-      for (const line of lesson.lines) {
+      expect(lesson.extraLines.length, lesson.id).toBeGreaterThanOrEqual(3);
+      for (const line of [...lesson.lines, ...lesson.extraLines]) {
         expect(line.length, lesson.id).toBeGreaterThan(0);
         expect(line.length, lesson.id).toBeLessThanOrEqual(48);
         expect(line, lesson.id).not.toMatch(/^ | $| {2}/);
@@ -76,7 +115,9 @@ describe('generateLevel', () => {
   });
 
   it.each([-1, LESSONS.length, 1.5])('rejects step %s', (step) => {
-    expect(() => generateLevel(1, step, 'band-9-12')).toThrow(/lessons 0 to 19, not/);
+    expect(() => generateLevel(1, step, 'band-9-12')).toThrow(
+      new RegExp(`lessons 0 to ${String(LESSONS.length - 1)}, not`),
+    );
   });
 });
 
@@ -93,20 +134,29 @@ describe('fingers', () => {
     ['.', 'right-ring'],
     ['/', 'right-little'],
     [';', 'right-little'],
+    ["'", 'right-little'],
+    ['?', 'right-little'],
+    ['!', 'left-little'],
+    ['1', 'left-little'],
+    ['0', 'right-little'],
+    [ENTER, 'right-little'],
+    [BACKSPACE, 'right-little'],
     [' ', 'thumb'],
     ['K', 'right-middle'],
   ])('presses %j with the %s finger', (char, finger) => {
     expect(fingerFor(char)).toBe(finger);
   });
 
-  it('holds Shift with the little finger of the other hand, only for a capital', () => {
+  it('holds Shift with the little finger of the other hand for capitals, ?, and !', () => {
     expect(shiftFingerFor('A')).toBe('right-little');
     expect(shiftFingerFor('M')).toBe('left-little');
+    expect(shiftFingerFor('?')).toBe('left-little');
+    expect(shiftFingerFor('!')).toBe('right-little');
     expect(shiftFingerFor('m')).toBeNull();
     expect(shiftFingerFor('.')).toBeNull();
   });
 
-  it.each(['1', '!', '-'])('rejects %j, which the course does not teach', (char) => {
+  it.each(['-', '@', '+'])('rejects %j, which the course does not teach', (char) => {
     expect(() => fingerFor(char)).toThrow(/no finger for/);
     expect(() => codeFor(char)).toThrow(/no key for/);
   });
@@ -114,6 +164,12 @@ describe('fingers', () => {
   it('finds the key of one character only', () => {
     expect(codeFor('q')).toBe('KeyQ');
     expect(codeFor('Q')).toBe('KeyQ');
+    expect(codeFor('1')).toBe('Digit1');
+    expect(codeFor('!')).toBe('Digit1');
+    expect(codeFor('?')).toBe('Slash');
+    expect(codeFor("'")).toBe('Quote');
+    expect(codeFor(ENTER)).toBe('Enter');
+    expect(codeFor(BACKSPACE)).toBe('Backspace');
     expect(() => codeFor('qa')).toThrow(/no key for/);
     expect(() => codeFor('1a')).toThrow(/no key for/);
   });
@@ -131,6 +187,12 @@ describe('speech', () => {
     expect(practice && lessonIntro(practice)).toEqual([strings.practice]);
     const shift = LESSONS.find((lesson) => lesson.newKeys.includes(SHIFT));
     expect(shift && lessonIntro(shift)).toEqual([strings.newKeyShift]);
+    const enter = LESSONS.find((lesson) => lesson.id === 'enter');
+    expect(enter && lessonIntro(enter)).toEqual([strings.newKeyEnter]);
+    const backspace = LESSONS.find((lesson) => lesson.id === 'backspace');
+    expect(backspace && lessonIntro(backspace)).toEqual([strings.newKeyBackspace]);
+    const digits = LESSONS.find((lesson) => lesson.id === 'digits');
+    expect(digits && lessonIntro(digits)).toEqual([strings.newKeyDigits]);
   });
 
   it('names each finger by its hand and its name', () => {
@@ -149,6 +211,6 @@ describe('speech', () => {
 
   it('can name every key a lesson brings in', () => {
     for (const lesson of LESSONS) for (const key of lesson.newKeys) expect(keyName(key).kind).toBe('spoken');
-    expect(() => keyName('!')).toThrow(/no name for/);
+    expect(() => keyName('@')).toThrow(/no name for/);
   });
 });

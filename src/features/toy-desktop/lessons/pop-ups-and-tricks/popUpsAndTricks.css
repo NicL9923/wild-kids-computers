@@ -1,7 +1,122 @@
 /* Two classes beat the shared button style, whichever stylesheet loads last. */
 
+.pt-stage {
+  gap: var(--wk-space-item);
+}
+
+.pt-desktop {
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: min(100%, 60rem);
+  min-height: min(26rem, 62vh);
+  overflow: hidden;
+  border: calc(var(--wk-space-unit) * 2) solid var(--wk-profile-night);
+  border-radius: var(--wk-radius-card);
+  background: linear-gradient(to bottom, var(--wk-color-meadow-sky) 0 58%, var(--wk-color-meadow-grass) 58%);
+  box-shadow: var(--wk-shadow-raised);
+}
+
+.pt-menu-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wk-space-unit);
+  padding: var(--wk-space-unit) var(--wk-space-item);
+  border-bottom: var(--wk-border-width) solid var(--wk-color-border);
+  background: var(--wk-color-surface);
+  font-size: var(--wk-text-small);
+  font-weight: 700;
+}
+
+.pt-browser-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wk-space-unit);
+  padding: var(--wk-space-unit) var(--wk-space-item);
+  border: var(--wk-border-width) solid var(--wk-color-border);
+  border-radius: var(--wk-radius-small);
+  background: var(--wk-color-surface-sunken);
+}
+
+.pt-menu-icon {
+  width: calc(var(--wk-target-min) * 0.45);
+  height: calc(var(--wk-target-min) * 0.45);
+}
+
+.pt-workspace {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 1;
+  min-height: 18rem;
+  padding: var(--wk-space-item);
+}
+
+/* The calm toy app behind the pop-up, so the pop-up clearly interrupts what the child was doing. */
+.pt-toy-app {
+  position: absolute;
+  inset: var(--wk-space-item) auto auto var(--wk-space-item);
+  width: min(72%, 30rem);
+  min-height: 13rem;
+  border: var(--wk-border-width) solid var(--wk-color-border);
+  border-radius: var(--wk-radius-control);
+  background: var(--wk-color-surface);
+  box-shadow: var(--wk-shadow-raised);
+  opacity: 0.92;
+  pointer-events: none;
+}
+
+.pt-toy-app-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--wk-space-unit);
+  padding: var(--wk-space-unit) var(--wk-space-item);
+  border-bottom: var(--wk-border-width) solid var(--wk-color-divider);
+  background: var(--wk-color-surface-sunken);
+  font-size: var(--wk-text-small);
+  font-weight: 700;
+}
+
+.pt-toy-app-text {
+  margin: 0;
+  padding: var(--wk-space-item);
+  font-size: var(--wk-text-body);
+  color: var(--wk-color-text-muted);
+}
+
+.pt-overlay {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 100%;
+}
+
 .pt-popup {
   border-width: calc(var(--wk-border-width) * 3);
+}
+
+.pt-honest {
+  border-color: var(--wk-color-primary);
+}
+
+.pt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--wk-space-item);
+}
+
+.pt-save-answer {
+  border-color: var(--wk-color-primary-base);
+  background: var(--wk-color-primary);
+  color: var(--wk-color-on-primary);
+}
+
+.pt-update-hint {
+  margin: 0;
 }
 
 .sl-button.pt-close {
@@ -26,8 +141,28 @@
   font-size: var(--wk-text-title);
 }
 
+.sl-button.pt-trick-secondary {
+  background: var(--wk-color-surface-sunken);
+  color: var(--wk-color-text);
+}
+
 /* Holds the pop-up's place once it is closed, so the grown-up button stays put. */
 .pt-closed {
   flex: none;
   min-height: calc(var(--wk-target-min) * 3);
+}
+
+@media (max-height: 45rem) {
+  .pt-desktop {
+    min-height: 0;
+  }
+
+  .pt-workspace {
+    min-height: 12rem;
+    padding: var(--wk-space-unit);
+  }
+
+  .pt-toy-app {
+    min-height: 9rem;
+  }
 }

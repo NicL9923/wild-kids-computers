@@ -4,7 +4,7 @@ import { useParentGate } from '../parent-gate/ParentGate.tsx';
 import { HOME_PATH, START_PATH } from '../paths.ts';
 import { useSessionStatus, useThemeSettings } from '../session/sessionHooks.ts';
 import { ThemeRoot } from '../theme/ThemeRoot.tsx';
-import { ParentCorner } from './ParentCorner.tsx';
+import { ParentCorner, type Tab } from './ParentCorner.tsx';
 import './parentCorner.css';
 
 /**
@@ -20,7 +20,14 @@ export default function ParentCornerRoute() {
   const [passed, setPassed] = useState(false);
   const theme = useThemeSettings();
   const adult = useMemo(
-    () => ({ ...theme, band: 'band-9-12' as const, textSize: 'standard' as const, letterSpacing: 'standard' as const }),
+    () => ({
+      ...theme,
+      band: 'band-9-12' as const,
+      textSize: 'standard' as const,
+      letterSpacing: 'standard' as const,
+      highContrast: false,
+      pointerSize: 'normal' as const,
+    }),
     [theme],
   );
 
@@ -42,7 +49,8 @@ export default function ParentCornerRoute() {
 
 function OpenCorner() {
   const status = useSessionStatus();
+  const [tab, setTab] = useState<Tab>('overview');
   // With no profile left there is nothing to set up here; first launch makes one.
   if (status === 'needs-first-launch') return <Navigate to={START_PATH} replace />;
-  return <ParentCorner />;
+  return <ParentCorner tab={tab} onTabChange={setTab} />;
 }

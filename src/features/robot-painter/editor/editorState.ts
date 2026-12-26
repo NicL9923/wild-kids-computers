@@ -16,8 +16,14 @@ export interface EditorState {
 /** How many changes undo can take back. Plenty for a child, and the programs are small. */
 export const UNDO_STEPS = 50;
 
+/** New blocks go into an empty definition first when one exists, so a child fills it right away. */
+function initialTarget(program: Program): ListKey {
+  const empty = program.definitions.find((definition) => definition.body.length === 0);
+  return empty?.id ?? MAIN;
+}
+
 export function startEditor(program: Program): EditorState {
-  return { program, past: [], target: MAIN };
+  return { program, past: [], target: initialTarget(program) };
 }
 
 /** Keeps the target on a list that still exists, or falls back to the main list. */
@@ -59,7 +65,7 @@ export function clearProgram(state: EditorState, resetTo: Program = EMPTY_PROGRA
   ) {
     return state;
   }
-  return commit(state, { ok: true, program: resetTo }, MAIN).state;
+  return commit(state, { ok: true, program: resetTo }, initialTarget(resetTo)).state;
 }
 
 /** Makes a list the place toolbox clicks add to. An unknown list leaves the target as it was. */

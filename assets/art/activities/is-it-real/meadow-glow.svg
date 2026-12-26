@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <!-- a tiny glowing green bug sitting on a dark leaf at night -->
+  <defs>
+    <linearGradient id="night" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1e2a4a"/>
+      <stop offset="1" stop-color="#334a6e"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#caff7a" stop-opacity="0.95"/>
+      <stop offset="0.45" stop-color="#8de653" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#8de653" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="320" height="200" fill="url(#night)"/>
+  <circle cx="62" cy="36" r="2.5" fill="#fff8d6"/>
+  <circle cx="254" cy="48" r="3" fill="#fff8d6"/>
+  <circle cx="212" cy="24" r="2" fill="#fff8d6"/>
+  <!-- branch and leaf -->
+  <path d="M0 142c90-18 160-8 230 10" fill="none" stroke="#47663e" stroke-width="8" stroke-linecap="round"/>
+  <path d="M68 134c34-54 134-58 188-4-42 46-142 54-188 4z" fill="#3b7346" stroke="#182b20" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M74 134c54-8 112-8 178-4" fill="none" stroke="#53915e" stroke-width="3" stroke-linecap="round"/>
+  <!-- glow -->
+  <circle cx="164" cy="108" r="54" fill="url(#halo)"/>
+  <!-- bug -->
+  <path d="M138 110l-12-10M138 116l-14 4M184 110l12-10M184 116l14 4" stroke="#182b20" stroke-width="3" stroke-linecap="round"/>
+  <ellipse cx="161" cy="112" rx="22" ry="14" fill="#9cf55b" stroke="#182b20" stroke-width="3.5"/>
+  <ellipse cx="161" cy="110" rx="12" ry="7" fill="#e6ffad"/>
+  <circle cx="136" cy="112" r="9" fill="#3a4c3d" stroke="#182b20" stroke-width="3.5"/>
+  <circle cx="133" cy="109" r="2" fill="#fff"/>
+  <path d="M128 106c-6-8-10-10-16-10M132 104c-2-10-6-14-12-16" fill="none" stroke="#caff7a" stroke-width="2.5" stroke-linecap="round"/>
+</svg>

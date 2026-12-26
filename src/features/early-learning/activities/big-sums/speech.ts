@@ -47,7 +47,7 @@ export function whyColumn(operation: Operation, place: number, column: Column): 
   return [
     [name],
     ...(incoming === 1 ? [[strings.lentOne]] : []),
-    ...(outgoing === 1 ? [[strings.borrow]] : []),
+    ...(outgoing === 1 ? [[place === 1 ? strings.borrowHundred : strings.borrow]] : []),
     [numberHandle(working), math.minus, numberHandle(bottom), math.equals, numberHandle(digit)],
   ];
 }

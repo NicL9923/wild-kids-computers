@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { colors, emojiNames, numbers } from '../../../core/strings/shared/index.ts';
 import { DEFINITION_NAMES, TURN_ANGLES, draft as d } from '../engine/program.ts';
+import { PUZZLE_INTROS } from '../engine/puzzle.ts';
 import { strings } from '../strings.ts';
-import { blockSpeech, hintSpeech, nameSpeech } from './speech.ts';
+import { blockSpeech, COLOR_SHAPES, hintSpeech, introSpeech, nameSpeech } from './speech.ts';
 
 describe('blockSpeech', () => {
   it('says each block with its value', () => {
@@ -28,11 +29,31 @@ describe('hintSpeech', () => {
     [{ kind: 'bumped', blockIds: [] }, strings.hintBumped],
     [{ kind: 'not-there-yet', at: { x: 0, y: 0 }, goal: { x: 1, y: 0 } }, strings.hintNotThereYet],
     [{ kind: 'nothing-drawn' }, strings.hintNothingDrawn],
+    [{ kind: 'empty-definition' }, strings.hintEmptyDefinition],
     [{ kind: 'wrong-color', stretches: [] }, strings.hintWrongColor],
     [{ kind: 'missing-line', segments: [] }, strings.hintMissingLine],
     [{ kind: 'extra-line', segments: [] }, strings.hintExtraLine],
     [{ kind: 'wrong-end', at: { x: 0, y: 0 }, goal: { x: 1, y: 0 } }, strings.hintWrongEnd],
   ] as const)('words the %o hint', (hint, handle) => {
     expect(hintSpeech(hint)).toBe(handle);
+  });
+
+  it('uses count-neutral wording for missing lines and wrong colors', () => {
+    expect(strings.hintMissingLine.text).toBe('Part of the picture is missing.');
+    expect(strings.hintWrongColor.text).toBe('Part of the picture wants another color.');
+  });
+});
+
+describe('COLOR_SHAPES and introSpeech', () => {
+  it('gives black a ring instead of a plus and keeps all six color shapes distinct', () => {
+    expect(COLOR_SHAPES.black).toBe('ring');
+    const shapes = Object.values(COLOR_SHAPES);
+    expect(new Set(shapes).size).toBe(shapes.length);
+  });
+
+  it('maps every puzzle intro key to its own spoken string', () => {
+    const handles = PUZZLE_INTROS.map(introSpeech);
+    expect(new Set(handles).size).toBe(PUZZLE_INTROS.length);
+    for (const handle of handles) expect(handle.text.length).toBeGreaterThan(0);
   });
 });

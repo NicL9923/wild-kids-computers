@@ -5,6 +5,7 @@ import { strings } from './strings.ts';
 export default defineActivity<TimesLevel>({
   id: 'times-tables',
   area: 'early-learning',
+  group: 'numbers',
   order: 270,
   bands: ['band-6-8', 'band-9-12'],
   goal: strings.goal,

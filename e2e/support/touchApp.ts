@@ -54,7 +54,7 @@ export const releasedData = (release: string) => {
     .parse(JSON.parse(readFileSync(file, 'utf8')));
 };
 
-/** The database that holds these documents, laid out as the browser storage adapter lays it out. */
+/** The database that holds these documents, laid out as release 0.4.0 laid it out. The app upgrades it. */
 export function databaseWith(documents: Partial<Record<string, string>>): SavedDatabase {
   const byProfile = [{ name: 'byProfile', keyPath: 'profileId' }];
   const records = Object.entries(documents).map(([key, text]) => ({ key, value: { text } }));
@@ -130,6 +130,13 @@ export async function openTouchApp(
 
 async function restore(page: Page, saved: SavedDatabase): Promise<void> {
   await page.evaluate(async ({ database, version, stores }) => {
+    // The app may already have moved an earlier seed to a newer version, which an older one cannot
+    // open. Starting over also has the app upgrade the seed each time, as it does for a real family.
+    await new Promise<void>((resolve, reject) => {
+      const deleting = indexedDB.deleteDatabase(database);
+      deleting.addEventListener('success', () => resolve());
+      deleting.addEventListener('error', () => reject(new Error('The old database was not deleted.')));
+    });
     const opening = indexedDB.open(database, version);
     opening.addEventListener('upgradeneeded', () => {
       for (const store of stores) {

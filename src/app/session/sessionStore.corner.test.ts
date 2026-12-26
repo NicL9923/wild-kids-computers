@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { createAudioEngine } from '../../audio/audioEngine.ts';
 import { CONTINUOUS } from '../../audio/sfx/continuous.ts';
 import { ONE_SHOTS } from '../../audio/sfx/oneShots.ts';
+import { createManualScheduler } from '../../core/activityKit/scheduler.ts';
+import { visibleActivitiesFor } from '../../core/activityKit/visibility.ts';
 import { BridgeError } from '../../core/platform/bridge.ts';
 import { documentNames, type DocumentName } from '../../core/platform/names.ts';
 import { inspectBackup } from '../../core/storage/backup.ts';
@@ -15,7 +17,9 @@ import {
   type Profile,
 } from '../../core/storage/schemas.ts';
 import { readZip } from '../../core/storage/zip.ts';
-import { createSessionStore } from './sessionStore.ts';
+import { allActivityModules } from '../../registry/activities.ts';
+import { resolvedVisibilityFor } from '../../registry/activityVisibility.ts';
+import { createSessionStore, SESSION_CALL_DEADLINE_MS, type SessionStore } from './sessionStore.ts';
 import { createFakeBridge, type FakeBridgeOptions } from './testing/fakeBridge.ts';
 
 const FOX: Profile = { id: 'fox-kid', avatarId: 'fox', colorId: 'sky', band: 'band-6-8' };
@@ -203,7 +207,10 @@ describe('the family backup', () => {
     const { store } = await start();
     const backup = await store.createBackup('1.2.3');
     if (!backup.ok) throw backup.error;
-    expect(inspectBackup(backup.value.bytes).children.map((child) => child.profile.avatarId)).toEqual(['fox', 'owl']);
+    expect((await inspectBackup(backup.value.bytes)).children.map((child) => child.profile.avatarId)).toEqual([
+      'fox',
+      'owl',
+    ]);
 
     const restoring = store.restoreBackup(backup.value.bytes);
     expect(store.hasPendingWork()).toBe(true);
@@ -227,5 +234,169 @@ describe('pictures that belong to no child', () => {
     const found = await store.findOrphanedFolders();
 
     expect(found.ok && found.value.map((folder) => folder.profileId)).toEqual(['lost-kid']);
+  });
+});
+
+describe('band updates and visibility invariants', () => {
+  const allDefinitions = allActivityModules.map((module) => module.definition);
+  const youngRobotAndToy = allDefinitions
+    .filter((d) => (d.area === 'robot-painter' || d.area === 'toy-desktop') && d.bands.includes('band-3-5'))
+    .map((d) => d.id)
+    .toSorted();
+
+  it('keeps an open game in every area after failing settings writes and a restart (finding 1)', async () => {
+    const settingsName = documentNames.settings(FOX.id);
+    const { fake, store, settled } = await start({
+      documents: {
+        ...family(),
+        [settingsName]: json({
+          ...settingsDocument.defaults(),
+          hiddenActivities: youngRobotAndToy,
+          shownActivities: [],
+        }),
+      },
+    });
+    let settingsWriteAttempts = 0;
+    const originalWrite = fake.bridge.documents.write.bind(fake.bridge.documents);
+    fake.bridge.documents.write = async (name, text) => {
+      if (name === settingsName) {
+        settingsWriteAttempts += 1;
+        throw new BridgeError('io', 'settings write failed');
+      }
+      return originalWrite(name, text);
+    };
+
+    // Queue a visibility edit first and verify the settings write was tried and failed.
+    const unhiddenOneInEach = youngRobotAndToy.filter(
+      (id) => id !== 'robot-first-steps' && id !== 'toy-desktop-free-play',
+    );
+    store.updateSettings({ hiddenActivities: unhiddenOneInEach });
+    await settled();
+    expect(settingsWriteAttempts).toBeGreaterThan(0);
+    expect(store.getSnapshot().saveProblem).toMatchObject({ target: settingsName, code: 'io' });
+
+    // Switch band while the settings write is still failing.
+    store.updateProfile(FOX.id, { band: 'band-3-5' });
+    await settled();
+
+    // Restart from disk without clearing saved hiddenActivities.
+    fake.bridge.documents.write = originalWrite;
+    const restarted = createSessionStore({ bridge: fake.bridge });
+    await restarted.start();
+    const snap = restarted.getSnapshot();
+    expect(snap.activeProfile?.band).toBe('band-3-5');
+    expect(snap.settings.hiddenActivities).toEqual(youngRobotAndToy);
+
+    const resolvedYoung = resolvedVisibilityFor('band-3-5', snap.settings);
+    expect(visibleActivitiesFor(allDefinitions, 'robot-painter', resolvedYoung)).toHaveLength(1);
+    expect(visibleActivitiesFor(allDefinitions, 'toy-desktop', resolvedYoung)).toHaveLength(1);
+
+    // Switching back to 6-8 restores the parent's saved hidden choices.
+    const resolvedMid = resolvedVisibilityFor('band-6-8', snap.settings);
+    for (const id of youngRobotAndToy) {
+      expect(resolvedMid.hiddenActivities).toContain(id);
+    }
+  });
+
+  it('preserves mute when switching children while a band update is held (finding 2)', async () => {
+    const { fake, store, settled, stored } = await start();
+    fake.holdWrites();
+
+    store.updateProfile(FOX.id, { band: 'band-3-5' });
+    await fake.heldWritesReach(1);
+
+    store.updateSettings({ muted: true });
+    store.chooseProfile(OWL.id);
+    await fake.heldWritesReach(2);
+    fake.resumeWrites();
+    await settled();
+
+    expect(store.getSnapshot().profiles.find((p) => p.id === FOX.id)?.band).toBe('band-3-5');
+    expect(stored(documentNames.settings(FOX.id))).toMatchObject({ muted: true });
+
+    const restarted = createSessionStore({ bridge: fake.bridge });
+    await restarted.start();
+    restarted.chooseProfile(FOX.id);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await restarted.flush();
+    expect(restarted.getSnapshot().settings.muted).toBe(true);
+  });
+
+  it('preserves concurrent rename on the same child and a sibling while a band write is held (finding 2)', async () => {
+    const { fake, store, settled } = await start();
+    fake.holdWrites();
+
+    store.updateProfile(FOX.id, { band: 'band-3-5' });
+    await fake.heldWritesReach(1);
+
+    store.updateProfile(FOX.id, { name: 'Ada' });
+    store.updateProfile(OWL.id, { name: 'Ben' });
+    fake.resumeWrites();
+    await settled();
+
+    const restarted = createSessionStore({ bridge: fake.bridge });
+    await restarted.start();
+    expect(restarted.getSnapshot().profiles.find((p) => p.id === FOX.id)).toMatchObject({
+      band: 'band-3-5',
+      name: 'Ada',
+    });
+    expect(restarted.getSnapshot().profiles.find((p) => p.id === OWL.id)).toMatchObject({
+      name: 'Ben',
+    });
+  });
+
+  it('reports a deadline when a profile write is held for 60 seconds while preserving write order (finding 4)', async () => {
+    const fake = createFakeBridge({ documents: family() });
+    const timers = createManualScheduler({ wall: 0 });
+    const store: SessionStore = createSessionStore({ bridge: fake.bridge, timers });
+    await store.start();
+    fake.holdWrites();
+
+    store.updateProfile(FOX.id, { band: 'band-3-5' });
+    await fake.heldWritesReach(1);
+    store.updateProfile(FOX.id, { name: 'Second' });
+
+    timers.advance(60_000);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(SESSION_CALL_DEADLINE_MS).toBeLessThan(60_000);
+    expect(store.getSnapshot().saveProblem).toMatchObject({ target: documentNames.profiles, code: 'io' });
+    // Only the first write has been issued; the second waits behind it.
+    expect(fake.heldWrites).toHaveLength(1);
+
+    fake.heldWrites[0]?.release();
+    await fake.heldWritesReach(2);
+    expect(JSON.parse(fake.heldWrites[1]?.text ?? 'null')).toMatchObject({
+      profiles: [
+        expect.objectContaining({ id: FOX.id, band: 'band-3-5', name: 'Second' }),
+        expect.objectContaining({ id: OWL.id }),
+      ],
+    });
+    fake.resumeWrites();
+    await store.flush();
+    expect(store.getSnapshot().saveProblem).toBeNull();
+  });
+
+  it('drops late settings errors for a child deleted during a save (finding 5)', async () => {
+    const { fake, store, settled } = await start();
+    fake.holdWrites();
+
+    store.updateSettingsFor(FOX.id, { muted: true });
+    await fake.heldWritesReach(1);
+    const heldSettings = fake.heldWrites[0];
+    if (heldSettings?.name !== documentNames.settings(FOX.id)) throw new Error('Expected FOX settings write.');
+
+    const deleting = store.deleteProfile(FOX.id);
+    await fake.heldWritesReach(2);
+    const heldProfiles = fake.heldWrites[1];
+    heldProfiles?.release();
+    await deleting;
+
+    heldSettings.fail(new BridgeError('io', 'late settings failure'));
+    store.chooseProfile(OWL.id);
+    fake.resumeWrites();
+    await settled();
+
+    expect(store.getSnapshot().profiles.map((p) => p.id)).toEqual([OWL.id]);
+    expect(store.getSnapshot().saveProblem).toBeNull();
   });
 });

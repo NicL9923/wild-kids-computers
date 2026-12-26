@@ -5,9 +5,11 @@ import {
   GROUP_IDS,
   GROUPS,
   groupsFor,
+  ITEM_COLORS,
   MAX_DIFFICULTY,
   TIERS,
   type GroupId,
+  type MainColor,
   type OddOneOutLevel,
 } from './level.ts';
 import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts';
@@ -104,6 +106,27 @@ describe('GROUPS', () => {
     const used = new Set(TIERS.flatMap((tier) => groupsFor(tier)));
     for (const id of used) expect(reasons[id], id).toBeDefined();
   });
+
+  it('gives every picture one main color', () => {
+    for (const id of groupIds) {
+      for (const member of GROUPS[id].members) {
+        expect(ITEM_COLORS[member], `${id} ${member}`).toBeDefined();
+      }
+    }
+  });
+
+  it('never leaves a non-answer picture alone in its color at level 1', () => {
+    for (const seed of SEEDS) {
+      const level = generateLevel(seed, 1, 'band-3-5');
+      const counts = new Map<MainColor | undefined, number>();
+      for (const item of level.items) {
+        const color = ITEM_COLORS[item];
+        counts.set(color, (counts.get(color) ?? 0) + 1);
+      }
+      const aloneWrong = level.items.filter((item) => item !== level.odd && counts.get(ITEM_COLORS[item]) === 1);
+      expect(aloneWrong, `seed ${String(seed)}: ${level.items.join(', ')}`).toEqual([]);
+    }
+  });
 });
 
 describe('generateLevel', () => {
@@ -155,6 +178,10 @@ describe('generateLevel', () => {
         groupsFor(tier).toSorted((a, b) => a.localeCompare(b)),
       );
     }
+  });
+
+  it('keeps tennis-ball out of balls because its picture shows a racket', () => {
+    expect(GROUPS.balls.members).not.toContain('tennis-ball');
   });
 
   it('leaves out groups with no close group at the near levels, and groups too small for the round', () => {

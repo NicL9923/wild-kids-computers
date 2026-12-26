@@ -1,0 +1,24 @@
+import { defineActivity } from '../../../../core/activityKit/defineActivity.ts';
+import { generateLevel, type ToyWebLevel } from './level.ts';
+import { strings } from './strings.ts';
+
+export default defineActivity<ToyWebLevel>({
+  id: 'the-toy-web',
+  area: 'toy-desktop',
+  order: 185,
+  bands: ['band-6-8', 'band-9-12'],
+  goal: strings.goal,
+  title: strings.title,
+  icon: { emoji: 'earth' },
+  kind: 'rounds',
+  inputs: ['click', 'keyboard', 'text-entry'],
+  difficulty: {
+    'band-6-8': { min: 1, max: 4 },
+    'band-9-12': { min: 2, max: 6 },
+  },
+  roundsPerSession: 4,
+  questionKey: (level) => `${level.mode}:${level.topicId ?? level.targetPage}`,
+  generateLevel,
+  instruction: strings.instruction,
+  load: () => import('./TheToyWebActivity.tsx'),
+});

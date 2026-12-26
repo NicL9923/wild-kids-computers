@@ -5,6 +5,7 @@
  */
 import type { CalculatorProblem } from './apps/calculator.ts';
 import type { SettingsProblem, ToySettings } from './apps/settingsPanel.ts';
+import type { BrowserNavigateHow } from './apps/toyWeb.ts';
 import type { CommandId } from './commands.ts';
 import type { TextFieldId } from './fields.ts';
 import type { FileKind, FsProblem } from './fileSystem.ts';
@@ -39,7 +40,9 @@ export type RejectReason =
   /** The item is a folder or a different kind of file than this app opens. */
   | 'not-a-file'
   /** Pasted text is not a number the calculator can show. */
-  | 'not-a-number';
+  | 'not-a-number'
+  /** The window is not answering until it is closed and opened again. */
+  | 'app-frozen';
 
 export type DesktopEvent =
   | { type: 'window-opened'; windowId: string; app: AppKind }
@@ -97,6 +100,12 @@ export type DesktopEvent =
   | { type: 'setting-changed'; setting: keyof ToySettings; value: string | number | boolean }
   | { type: 'volume-changed'; volume: number }
   | { type: 'mute-changed'; muted: boolean }
+  | { type: 'battery-charged' }
+  | { type: 'browser-navigated'; windowId: string; tabId: string; pageId: string; how: BrowserNavigateHow }
+  | { type: 'browser-tab-opened'; windowId: string; tabId: string }
+  | { type: 'browser-tab-closed'; windowId: string; tabId: string }
+  | { type: 'browser-tab-switched'; windowId: string; tabId: string }
+  | { type: 'browser-downloaded'; windowId: string; pageId: string; nodeId: string; folderId: string; name: string }
   | { type: 'rejected'; action: string; reason: RejectReason };
 
 export type DesktopEventType = DesktopEvent['type'];

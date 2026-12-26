@@ -30,6 +30,16 @@ function distancesOf(toolbox: readonly ToolboxItem[]): number[] {
   return [...new Set(all)].toSorted((a, b) => a - b);
 }
 
+function sizeValuesOf(toolbox: readonly ToolboxItem[]): number[] {
+  const all = toolbox.flatMap((item) => (item.kind === 'set-size' ? item.values : []));
+  return [...new Set(all)].toSorted((a, b) => a - b);
+}
+
+function sizeDeltasOf(toolbox: readonly ToolboxItem[]): (1 | 2 | 3 | -1)[] {
+  const all = toolbox.flatMap((item) => (item.kind === 'change-size' ? item.deltas : []));
+  return [...new Set(all)].toSorted((a, b) => a - b);
+}
+
 function anglesOf(toolbox: readonly ToolboxItem[], direction: TurnDirection): TurnAngle[] {
   const all = toolbox.flatMap((item) => (item.kind === 'turn' && item.direction === direction ? item.angles : []));
   return [...new Set(all)].toSorted((a, b) => a - b);
@@ -54,6 +64,19 @@ export function paletteFor(toolbox: readonly ToolboxItem[], program: Program): P
         if (distance !== undefined) add({ kind: 'block', key: 'forward', draft: { kind: 'forward', distance } });
         break;
       }
+      case 'forward-size':
+        add({ kind: 'block', key: 'forward-size', draft: { kind: 'forward-size' } });
+        break;
+      case 'set-size': {
+        const value = sizeValuesOf(toolbox)[0];
+        if (value !== undefined) add({ kind: 'block', key: 'set-size', draft: { kind: 'set-size', value } });
+        break;
+      }
+      case 'change-size': {
+        const delta = sizeDeltasOf(toolbox)[0];
+        if (delta !== undefined) add({ kind: 'block', key: 'change-size', draft: { kind: 'change-size', delta } });
+        break;
+      }
       case 'turn': {
         const angles = anglesOf(toolbox, item.direction);
         const angle = angles.includes(PREFERRED_ANGLE) ? PREFERRED_ANGLE : angles[0];
@@ -68,6 +91,13 @@ export function paletteFor(toolbox: readonly ToolboxItem[], program: Program): P
       }
       case 'repeat':
         add({ kind: 'block', key: 'repeat', draft: { kind: 'repeat', count: DEFAULT_REPEAT_COUNT, body: [] } });
+        break;
+      case 'if':
+        add({
+          kind: 'block',
+          key: `if-${item.condition}`,
+          draft: { kind: 'if', condition: item.condition, body: [] },
+        });
         break;
       case 'pen-up':
       case 'pen-down':
@@ -90,6 +120,8 @@ export function paletteFor(toolbox: readonly ToolboxItem[], program: Program): P
 export function blockValue(block: BlockDraft): number | null {
   if (block.kind === 'repeat') return block.count;
   if (block.kind === 'forward') return block.distance;
+  if (block.kind === 'set-size') return block.value;
+  if (block.kind === 'change-size') return block.delta;
   if (block.kind === 'turn') return block.angle;
   return null;
 }
@@ -100,6 +132,8 @@ export function valueChoices(block: BlockDraft, toolbox: readonly ToolboxItem[])
     return Array.from({ length: MAX_REPEAT - MIN_REPEAT_COUNT + 1 }, (_, index) => MIN_REPEAT_COUNT + index);
   }
   if (block.kind === 'forward') return distancesOf(toolbox);
+  if (block.kind === 'set-size') return sizeValuesOf(toolbox);
+  if (block.kind === 'change-size') return sizeDeltasOf(toolbox);
   if (block.kind === 'turn') return anglesOf(toolbox, block.direction);
   return null;
 }
@@ -116,6 +150,11 @@ export function stepValue(block: Block, toolbox: readonly ToolboxItem[], delta: 
   if (next === undefined) return null;
   if (block.kind === 'repeat') return { ...block, count: next };
   if (block.kind === 'forward') return { ...block, distance: next };
+  if (block.kind === 'set-size') return { ...block, value: next };
+  if (block.kind === 'change-size') {
+    const nextDelta = sizeDeltasOf(toolbox).find((choice) => choice === next);
+    return nextDelta === undefined ? null : { ...block, delta: nextDelta };
+  }
   if (block.kind === 'turn') {
     // The choices for a turn come from its direction's angles, so the value is one of them.
     const angle = anglesOf(toolbox, block.direction).find((choice) => choice === next);

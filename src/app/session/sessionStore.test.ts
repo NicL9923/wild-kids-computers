@@ -198,7 +198,14 @@ describe('session start', () => {
       status: 'ready',
       activeProfile: OWL,
       testInfo: { seed: 7, difficulty: 3 },
-      theme: { band: 'band-9-12', textSize: 'larger', letterSpacing: 'standard', reducedMotion: 'on' },
+      theme: {
+        band: 'band-9-12',
+        textSize: 'larger',
+        letterSpacing: 'standard',
+        reducedMotion: 'on',
+        highContrast: false,
+        pointerSize: 'normal',
+      },
     });
   });
 
@@ -209,6 +216,8 @@ describe('session start', () => {
       textSize: 'standard',
       letterSpacing: 'standard',
       reducedMotion: 'system',
+      highContrast: false,
+      pointerSize: 'normal',
     });
     expect(store.getSnapshot().testInfo).toBeNull();
   });
@@ -799,7 +808,7 @@ describe('progress', () => {
     const documents = savedApp([FOX, OWL], FOX.id);
     documents[documentNames.progress(FOX.id)] = json(
       progressDocument.schema.parse({
-        version: 1,
+        version: 2,
         activities: { 'find-the-key': { recentRounds: [], daysPracticed: ['2026-11-01'] } },
       }),
     );
@@ -1795,7 +1804,7 @@ describe('documents that could not be read', () => {
       const documents = savedApp(profiles, FOX.id, { sessionLengthMinutes: 15 });
       for (const profile of profiles) {
         documents[documentNames.progress(profile.id)] = json({
-          version: 1,
+          version: 2,
           activities: { old: { recentRounds: [], daysPracticed: [], furthestStep: 7 } },
         });
         documents[documentNames.activity(profile.id, 'typing-course')] = json({

@@ -47,6 +47,18 @@ describe('the layout the app builds from what the browser reports', () => {
     expect(built(US).iso).toBe(false);
   });
 
+  it('draws a US keyboard as ANSI even when the browser map lists IntlBackslash, until that key is pressed', () => {
+    const linuxUs = new Map(US.map).set('IntlBackslash', '\\');
+    expect(buildLayout({ map: linuxUs, mac: false, learned: [] }).iso).toBe(false);
+    expect(
+      buildLayout({
+        map: linuxUs,
+        mac: false,
+        learned: [{ key: '\\', code: 'IntlBackslash', shiftKey: false, altKey: false }],
+      }).iso,
+    ).toBe(true);
+  });
+
   it('assumes US when the browser cannot report a layout', () => {
     const layout = buildLayout({ map: null, mac: false, learned: [] });
     for (const char of ['a', 'Z', '@', '#', '?', ';']) expect(layout.placeOf(char)).toEqual(hinted(US, char));

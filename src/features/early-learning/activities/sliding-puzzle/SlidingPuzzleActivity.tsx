@@ -86,7 +86,7 @@ export default function SlidingPuzzleActivity({ level, band, kit }: ActivityProp
   });
 
   return (
-    <div className='sp-stage'>
+    <div className='sp-stage' data-resting={done}>
       <div className='sp-board-area'>
         <fieldset
           className='sp-board'

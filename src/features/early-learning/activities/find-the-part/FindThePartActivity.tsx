@@ -69,7 +69,7 @@ export default function FindThePartActivity({ level, kit }: ActivityProps<FindTh
   }
 
   return (
-    <div className='body-stage'>
+    <div className='body-stage' data-resting={found}>
       <div className='body-board' data-view={level.view} data-asked={target} data-progress={`${asked + 1}/${ASKS}`}>
         <ViewArt view={level.view} paint={colorPaint(childAt(level.child))} />
         {REGIONS[level.view].map((region) => {

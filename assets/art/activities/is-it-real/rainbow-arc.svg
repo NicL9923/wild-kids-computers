@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <!-- a bright rainbow arching over green rolling hills after rain -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9ad4f2"/>
+      <stop offset="1" stop-color="#e3f4fc"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="200" fill="url(#sky)"/>
+  <circle cx="56" cy="48" r="22" fill="#ffe17a"/>
+  <!-- rainbow arcs -->
+  <path d="M36 168a124 124 0 0 1 248 0" fill="none" stroke="#e0524c" stroke-width="11"/>
+  <path d="M47 168a113 113 0 0 1 226 0" fill="none" stroke="#f29c38" stroke-width="11"/>
+  <path d="M58 168a102 102 0 0 1 204 0" fill="none" stroke="#f5d442" stroke-width="11"/>
+  <path d="M69 168a91 91 0 0 1 182 0" fill="none" stroke="#62b35e" stroke-width="11"/>
+  <path d="M80 168a80 80 0 0 1 160 0" fill="none" stroke="#4b88d6" stroke-width="11"/>
+  <path d="M91 168a69 69 0 0 1 138 0" fill="none" stroke="#8558b8" stroke-width="11"/>
+  <!-- rain cloud -->
+  <path d="M236 42c8-14 34-14 42 0 12 0 22 8 22 18h-86c0-10 10-18 22-18z" fill="#d3e3ed" stroke="#2b2740" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M236 72l-4 12M256 72l-4 12M276 72l-4 12" stroke="#4b88d6" stroke-width="3" stroke-linecap="round"/>
+  <!-- hills -->
+  <path d="M0 142c72-32 148-18 214 8 44 16 80 2 106-8v58H0z" fill="#77b863" stroke="#2b2740" stroke-width="3"/>
+  <path d="M0 162c95-24 210 12 320-16v54H0z" fill="#5da14a"/>
+</svg>

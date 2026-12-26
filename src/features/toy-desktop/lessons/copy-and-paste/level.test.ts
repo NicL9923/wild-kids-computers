@@ -133,11 +133,14 @@ describe('copy and paste speech', () => {
     expect(copyPasteSay('calculatorCopy', route, os)).toBe(handle);
   });
 
-  it('names the modifier of the computer in every shortcut step', () => {
+  it('names the modifier of the computer in every shortcut step hint', () => {
     const level = generateLevel(3, 4, 'band-9-12');
     for (const os of ['mac', 'windows'] as const) {
-      const ids = copyPasteSteps(level, os).flatMap((step) =>
-        step.instruction !== undefined && 'id' in step.instruction ? [step.instruction.id] : [],
+      const steps = copyPasteSteps(level, os);
+      expect(steps[0]?.instruction).toBe(strings.goalToCalculator);
+      expect(steps.slice(1).every((step) => step.instruction === undefined)).toBe(true);
+      const ids = steps.flatMap((step) =>
+        step.hintInstruction !== undefined && 'id' in step.hintInstruction ? [step.hintInstruction.id] : [],
       );
       expect(ids).toHaveLength(3);
       expect(ids.every((id) => id.endsWith(os === 'mac' ? 'Cmd' : 'Ctrl'))).toBe(true);
@@ -279,7 +282,11 @@ describe('copy and paste layout', () => {
       resize: false,
       openMaximized: false,
       systemSound: false,
+      power: false,
       toyKeys: difficulty === 3,
+      viewerAllPictures: false,
+      openDefaultPicture: false,
+      doubleClickToOpen: false,
       // No close button, so Close leaves the menus and shortcuts too.
       hiddenCommands: ['close'],
     });

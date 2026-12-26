@@ -5,7 +5,8 @@ import { strings } from './strings.ts';
 export default defineActivity<BuildTheWordLevel>({
   id: 'build-the-word',
   area: 'early-learning',
-  order: 150,
+  group: 'letters',
+  order: 140,
   bands: ['band-3-5', 'band-6-8'],
   goal: strings.goal,
   title: strings.title,

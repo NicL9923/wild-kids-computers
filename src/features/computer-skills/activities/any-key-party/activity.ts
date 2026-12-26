@@ -9,7 +9,7 @@ export default defineActivity<PartyLevel>({
   bands: ['band-3-5'],
   goal: strings.goal,
   title: strings.title,
-  icon: { emoji: 'balloon' },
+  icon: { art: 'tiles/any-key-party' },
   kind: 'rounds',
   inputs: ['keyboard'],
   difficulty: { 'band-3-5': { min: 1, max: MAX_PARTY_DIFFICULTY } },

@@ -8,6 +8,7 @@ import { ActivityKeyboard, useKeyboardFace } from '../../shared/ActivityKeyboard
 import { useInstruction } from '../../shared/instruction.ts';
 import { isLetter } from '../../shared/keyboardLayout.ts';
 import { KeyPlayArea } from '../../shared/KeyPlayArea.tsx';
+import { useStillHint } from '../../shared/stillHint.ts';
 import './anyKeyParty.css';
 import { FRIEND_SIZE, FULL_MEADOW_MS, MEADOW, type PartyLevel } from './level.ts';
 import { strings } from './strings.ts';
@@ -26,7 +27,7 @@ const PRESSED_MS = 260;
  * Keys can come faster than the screen draws, so the key handler counts friends in a live record,
  * never the count of the last render.
  */
-export default function AnyKeyPartyActivity({ level, kit }: ActivityProps<PartyLevel>) {
+export default function AnyKeyPartyActivity({ level, band, kit }: ActivityProps<PartyLevel>) {
   const [arrived, setArrived] = useState(0);
   const [pressed, setPressed] = useState<string | null>(null);
   const reminded = useRef(false);
@@ -35,7 +36,9 @@ export default function AnyKeyPartyActivity({ level, kit }: ActivityProps<PartyL
 
   const os = usePlatformOs();
   const face = useKeyboardFace(os === 'mac');
-  useInstruction(kit, 'party', [face.screen ? strings.tapInstruction : strings.instruction]);
+  const instruction = face.screen ? strings.tapInstruction : strings.instruction;
+  useInstruction(kit, 'party', [instruction]);
+  const still = useStillHint(kit, band, [instruction]);
 
   function light(code: string): void {
     setPressed(code);
@@ -103,7 +106,7 @@ export default function AnyKeyPartyActivity({ level, kit }: ActivityProps<PartyL
         label={t(emojiNames.keyboard)}
         kit={kit}
         onStroke={onStroke}
-        marks={pressed === null ? {} : { [pressed]: 'pressed' }}
+        marks={pressed !== null ? { [pressed]: 'pressed' } : still && !full ? { Space: 'target' } : {}}
       />
     </div>
   );

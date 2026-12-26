@@ -292,15 +292,101 @@ export function differingRange(text: string, target: string): { start: number; e
   return text === target ? null : slipRange(text, target);
 }
 
-/** The part of `text` that differs from `target`, which must differ. */
-function slipRange(text: string, target: string): { start: number; end: number } {
+/** Trims matching characters from both ends of `text` and `target` within `[from, to]`. */
+function trimSpan(text: string, target: string): { start: number; end: number } {
   let start = 0;
   const shortest = Math.min(text.length, target.length);
-  // The texts differ, so this stops at the first difference or at the end of the shorter one.
-  while (text[start] === target[start]) start += 1;
+  while (start < shortest && text[start] === target[start]) start += 1;
   let tail = 0;
   while (tail < shortest - start && text[text.length - 1 - tail] === target[target.length - 1 - tail]) tail += 1;
   return { start, end: text.length - tail };
+}
+
+interface Token {
+  readonly value: string;
+  readonly start: number;
+  readonly end: number;
+}
+
+function tokenize(text: string): Token[] {
+  return Array.from(text.matchAll(/\S+/g), (match) => ({
+    value: match[0],
+    start: match.index,
+    end: match.index + match[0].length,
+  }));
+}
+
+/**
+ * The first part of `text` that differs from `target`, aligned word by word so a repeated word
+ * elsewhere in the sentence never pulls the mark across correct words in between.
+ */
+function slipRange(text: string, target: string): { start: number; end: number } {
+  const from = tokenize(text);
+  const to = tokenize(target);
+  // Skip identical leading words so a repeated extra word ("the the cat") marks the second one.
+  let lead = 0;
+  while (lead < from.length && lead < to.length && from[lead]?.value === to[lead]?.value) lead += 1;
+  if (lead === from.length && lead === to.length) return trimSpan(text, target);
+
+  const a = from.slice(lead);
+  const b = to.slice(lead);
+  // Longest common subsequence lengths from (i, j) to the end.
+  const rows = a.length;
+  const cols = b.length;
+  const dp: number[][] = Array.from({ length: rows + 1 }, () => Array<number>(cols + 1).fill(0));
+  for (let i = rows - 1; i >= 0; i -= 1) {
+    const row = dp[i];
+    const below = dp[i + 1];
+    if (row === undefined || below === undefined) continue;
+    for (let j = cols - 1; j >= 0; j -= 1) {
+      row[j] = a[i]?.value === b[j]?.value ? (below[j + 1] ?? 0) + 1 : Math.max(below[j] ?? 0, row[j + 1] ?? 0);
+    }
+  }
+
+  // First unmatched hunk ends at the earliest matching pair that preserves the full LCS length.
+  const best = dp[0]?.[0] ?? 0;
+  let endA = rows;
+  let endB = cols;
+  if (best > 0) {
+    let found = false;
+    for (let sum = 0; sum <= rows + cols && !found; sum += 1) {
+      for (let i = Math.max(0, sum - cols); i < Math.min(rows, sum + 1); i += 1) {
+        const j = sum - i;
+        if (j >= cols || a[i]?.value !== b[j]?.value) continue;
+        if ((dp[i]?.[j] ?? 0) === best) {
+          endA = i;
+          endB = j;
+          found = true;
+          break;
+        }
+      }
+    }
+  }
+  if (endA === 0 && endB === 0) return trimSpan(text, target);
+
+  // Pure missing word(s) at this spot: mark the insertion point.
+  if (endA === 0) {
+    const prev = from[lead - 1];
+    const next = a[0];
+    const at = next !== undefined ? next.start : prev !== undefined ? prev.end : text.length;
+    return { start: at, end: at };
+  }
+
+  const first = a[0];
+  const last = a[endA - 1];
+  if (first === undefined || last === undefined) return trimSpan(text, target);
+  // Pure extra word(s): include one adjacent space so deleting the mark leaves clean spacing.
+  if (endB === 0) {
+    const end = text[last.end] === ' ' ? last.end + 1 : last.end;
+    const start = end === last.end && first.start > 0 && text[first.start - 1] === ' ' ? first.start - 1 : first.start;
+    return { start, end };
+  }
+
+  const lastTarget = b[endB - 1];
+  const firstTarget = b[0];
+  if (firstTarget === undefined || lastTarget === undefined) return { start: first.start, end: last.end };
+  const inner = trimSpan(text.slice(first.start, last.end), target.slice(firstTarget.start, lastTarget.end));
+  return { start: first.start + inner.start, end: first.start + inner.end };
 }
 
 /** The fewest single-character inserts, deletes, and changes that turn one text into the other. */

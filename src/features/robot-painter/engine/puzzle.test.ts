@@ -117,6 +117,36 @@ describe('checkRun on a picture puzzle', () => {
     expect(checkRun(box, tryRun(box, []))).toEqual({ solved: false, hints: [{ kind: 'nothing-drawn' }] });
   });
 
+  it('reports an empty called block before pen-up moves', () => {
+    const withDefine = definePuzzle({
+      ...base,
+      toolbox: [...base.toolbox, { kind: 'define' }],
+      solution: buildProgram([d.call('box')], [d.define('box', [d.right()])]),
+    });
+    const program = buildProgram(
+      [d.call('box'), d.penUp(), d.right(), d.penDown(), d.call('box')],
+      [d.define('box', [])],
+    );
+    const run = runPuzzle(withDefine, program);
+    expect(run.penUpMoves).toBe(1);
+    expect(run.emptyCalls).toBe(2);
+    expect(checkRun(withDefine, run)).toEqual({ solved: false, hints: [{ kind: 'empty-definition' }] });
+
+    // A zero-count repeat never executes the call inside it.
+    const skipped = buildProgram([d.repeat(0, [d.call('box')]), d.penUp(), d.right()], [d.define('box', [])]);
+    expect(checkRun(withDefine, runPuzzle(withDefine, skipped))).toEqual({
+      solved: false,
+      hints: [{ kind: 'pen-up' }],
+    });
+
+    // A nested call reaching an empty definition also counts as calling an empty block.
+    const nested = buildProgram([d.call('flower')], [d.define('flower', [d.call('petal')]), d.define('petal', [])]);
+    expect(checkRun(withDefine, runPuzzle(withDefine, nested))).toEqual({
+      solved: false,
+      hints: [{ kind: 'empty-definition' }],
+    });
+  });
+
   it('points at the missing line', () => {
     expect(checkRun(box, tryRun(box, [d.right(), d.down(), d.left()]))).toEqual({
       solved: false,

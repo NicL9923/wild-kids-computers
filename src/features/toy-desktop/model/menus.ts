@@ -34,22 +34,29 @@ export function isCommandEnabled(
   windowId: string,
   command: CommandId,
   clipboard: TextClipboard,
+  viewerAllPictures = false,
 ): boolean {
   // A dry run must not change the clipboard, so copy and cut write nowhere.
-  const dryRun = { clipboard: { read: () => clipboard.read(), write: () => undefined } };
+  const dryRun = { clipboard: { read: () => clipboard.read(), write: () => undefined }, viewerAllPictures };
   const { events } = reduce(state, { type: 'command', windowId, command }, dryRun);
   return events.every((event) => event.type !== 'rejected');
 }
 
 /** The menu bar of a window, with each command's state and shortcut. Empty for no such window. */
-export function menuBar(state: DesktopState, windowId: string, clipboard: TextClipboard, os: OsFamily): Menu[] {
+export function menuBar(
+  state: DesktopState,
+  windowId: string,
+  clipboard: TextClipboard,
+  os: OsFamily,
+  viewerAllPictures = false,
+): Menu[] {
   const window = findWindow(state, windowId);
   if (window === undefined) return [];
   return APP_MENUS[window.app.kind].map((menu) => ({
     id: menu.id,
     items: menu.commands.map((command) => ({
       command,
-      enabled: isCommandEnabled(state, windowId, command, clipboard),
+      enabled: isCommandEnabled(state, windowId, command, clipboard, viewerAllPictures),
       shortcut: shortcutFor(command, os) ?? null,
     })),
   }));

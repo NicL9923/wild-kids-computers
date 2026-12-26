@@ -6,6 +6,7 @@ import {
   type ExportedPicture,
   type PictureFile,
   type SavePictureInput,
+  type SaveWorkInput,
 } from './bridge.ts';
 import {
   hasPngSignature,
@@ -14,6 +15,7 @@ import {
   MAX_EXPORT_PICTURES,
   MAX_PICTURE_BYTES,
   MAX_THUMBNAIL_BYTES,
+  MAX_WORK_ASSETS,
   utf8ByteLength,
 } from './limits.ts';
 import {
@@ -21,9 +23,15 @@ import {
   isExportFileStem,
   isPicturePlace,
   isSafeId,
+  isWorkKind,
+  isWorkPlace,
   PICTURE_PLACES,
+  WORK_KINDS,
+  WORK_PLACES,
   type DocumentName,
   type PicturePlace,
+  type WorkKind,
+  type WorkPlace,
 } from './names.ts';
 
 /**
@@ -39,6 +47,8 @@ export const documentVersionSchema = z.int().min(0).max(1_000_000);
 export const bytesSchema = z.instanceof(Uint8Array, { message: 'expected bytes' });
 export const picturePlaceSchema = z.enum(PICTURE_PLACES);
 export const pictureFileSchema = z.enum(PICTURE_FILES);
+export const workKindSchema = z.enum(WORK_KINDS);
+export const workPlaceSchema = z.enum(WORK_PLACES);
 export const exportFileStemSchema = z.string().refine(isExportFileStem, 'not an allowed file name');
 
 /** The range of a JavaScript date, past the epoch. */
@@ -48,6 +58,15 @@ export const savePictureInputSchema = z
     id: safeIdSchema.optional(),
     png: bytesSchema,
     thumbnail: bytesSchema,
+    updatedAt: timestampSchema.optional(),
+  })
+  .strict();
+export const saveWorkInputSchema = z
+  .object({
+    id: safeIdSchema.optional(),
+    data: z.string(),
+    thumbnail: bytesSchema,
+    putAssets: z.record(safeIdSchema, bytesSchema).optional(),
     updatedAt: timestampSchema.optional(),
   })
   .strict();
@@ -170,4 +189,74 @@ export function assertStoredPng(bytes: unknown, file: PictureFile, id: string): 
     throw new BridgeError('io', `The saved ${file} for picture ${id} is not a PNG file.`);
   }
   return bytes;
+}
+
+export function requireWorkKind(value: unknown): WorkKind {
+  if (!isWorkKind(value)) throw new BridgeError('invalid-argument', 'Unknown work kind.');
+  return value;
+}
+
+export function requireWorkPlace(value: unknown): WorkPlace {
+  if (!isWorkPlace(value)) throw new BridgeError('invalid-argument', 'place must be saved, trash, or deleted.');
+  return value;
+}
+
+function requireWorkData(kind: WorkKind, text: unknown): string {
+  if (typeof text !== 'string') throw new BridgeError('invalid-argument', 'Work data must be text.');
+  if (utf8ByteLength(text) > MAX_DOCUMENT_BYTES) {
+    throw new BridgeError('too-large', `The ${kind} data is over ${MAX_DOCUMENT_BYTES} bytes.`);
+  }
+  return text;
+}
+
+export function assertStoredWorkData(kind: WorkKind, text: unknown): string {
+  if (typeof text !== 'string') throw new BridgeError('io', `The saved ${kind} data is not text.`);
+  if (utf8ByteLength(text) > MAX_DOCUMENT_BYTES) {
+    throw new BridgeError('too-large', `The saved ${kind} data is over ${MAX_DOCUMENT_BYTES} bytes.`);
+  }
+  return text;
+}
+
+function requireWorkAssetBytes(bytes: unknown, assetId: string): Uint8Array {
+  if (!(bytes instanceof Uint8Array)) {
+    throw new BridgeError('invalid-argument', `Asset ${assetId} must be bytes.`);
+  }
+  if (bytes.length > MAX_PICTURE_BYTES) {
+    throw new BridgeError('too-large', `Asset ${assetId} is over ${MAX_PICTURE_BYTES} bytes.`);
+  }
+  if (!hasPngSignature(bytes)) {
+    throw new BridgeError('invalid-argument', `Asset ${assetId} is not a PNG file.`);
+  }
+  return bytes;
+}
+
+export function assertStoredWorkAsset(bytes: unknown, assetId: string): Uint8Array {
+  if (!(bytes instanceof Uint8Array)) {
+    throw new BridgeError('io', `The saved asset ${assetId} is not bytes.`);
+  }
+  if (bytes.length > MAX_PICTURE_BYTES) {
+    throw new BridgeError('too-large', `The saved asset ${assetId} is over ${MAX_PICTURE_BYTES} bytes.`);
+  }
+  if (!hasPngSignature(bytes)) {
+    throw new BridgeError('io', `The saved asset ${assetId} is not a PNG file.`);
+  }
+  return bytes;
+}
+
+export function requireSaveWorkInput(kind: WorkKind, input: unknown): SaveWorkInput {
+  const parsed = saveWorkInputSchema.safeParse(input);
+  if (!parsed.success) {
+    const detail = parsed.error.issues
+      .map((issue) => `${issue.path.join('.') || 'input'}: ${issue.message}`)
+      .join('; ');
+    throw new BridgeError('invalid-argument', `Invalid work input (${detail}).`);
+  }
+  requireWorkData(kind, parsed.data.data);
+  requireInputPng(parsed.data.thumbnail, 'thumbnail');
+  const assetEntries = Object.entries(parsed.data.putAssets ?? {});
+  if (assetEntries.length > MAX_WORK_ASSETS) {
+    throw new BridgeError('too-large', `A ${kind} holds at most ${MAX_WORK_ASSETS} assets.`);
+  }
+  for (const [assetId, bytes] of assetEntries) requireWorkAssetBytes(bytes, assetId);
+  return parsed.data;
 }

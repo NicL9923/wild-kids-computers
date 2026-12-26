@@ -1,6 +1,6 @@
 # Voice generator
 
-Makes the voice clips in `assets/voice/en/` with Kokoro-82M v1.0 (Apache-2.0). It has its own `package.json` and lockfile, so the model runtime never enters the app's dependency tree.
+Makes the voice clips in `assets/voice/en/` and `assets/voice/es/` with Kokoro-82M v1.0 (Apache-2.0). It has its own `package.json` and lockfile, so the model runtime never enters the app's dependency tree.
 
 ## Set up a machine
 
@@ -12,6 +12,13 @@ python3 -m venv ~/.cache/wkc/venv-asr
 ```
 
 Both halves need ffmpeg on PATH. The models download on first use to `~/.cache/wkc/` and later runs reuse them. Synthesis and recognition use at most 12 CPU threads.
+
+With an NVIDIA card, the words are recognized many times faster. Install the CUDA library next to the environment, then set two variables for any voice command:
+
+```sh
+uv pip install --python ~/.cache/wkc/venv-asr/bin/python --target ~/.cache/wkc/cuda12 --no-deps nvidia-cublas-cu12==12.9.3.13
+export WKC_VOICE_DEVICE=cuda LD_LIBRARY_PATH=~/.cache/wkc/cuda12/nvidia/cublas/lib
+```
 
 ## Generate clips
 
@@ -26,6 +33,7 @@ A clip reaches `assets/voice/en/` only after a recognizer hears all of its words
 
 - `npm run voice:generate -- --redo <clip names or string ids>` makes those clips again. Each old clip is replaced only if the new one passes.
 - `npm run voice:generate -- --prune` also deletes clips that no string uses.
+- `npm run voice:generate -- --shard 1/3` makes one of three equal parts. Set `WKC_VOICE_THREADS=4` and run the parts side by side on a busy machine.
 
 ### When a clip fails
 
@@ -43,6 +51,12 @@ Listen to the staged file, then pick one:
 5. ffmpeg encodes mono Opus in Ogg at 24 kbit/s, voice mode, with no metadata.
 
 A speech wrapped in slashes, such as `/bə/`, is read as Kokoro phonemes.
+
+### Spanish clips
+
+Set `WKC_VOICE_LANG=es` for any voice command. Spanish needs `espeak-ng` with the `es-419` voice installed on the system.
+
+Kokoro garbles the edges of a lone short Spanish word, whatever the lead-in: "hombre" came out as "sombre". So a speech of three words or fewer is said in the middle of a longer line and cut out where the model says it starts and ends (`spanishVoice.ts`). A short clip that is not heard right alone is heard again after a longer clip, because the recognizer guesses at a lone word. `spanishWords.ts` writes words as they sound in Latin America, so "vaca" and "baca" match.
 
 ### Letter sounds
 

@@ -1,6 +1,6 @@
 # Field guide design
 
-A child opens the field guide from Home, picks a topic and learns with a guide. Each short lesson has a demonstration, a check with three spoken choices and a task to try away from the screen. The choices come in a shuffled order, and one short "because" line follows the answer, right or wrong. A grown-up can confirm the last step. There are no scores or deadlines.
+A child opens the field guide from Home, picks a topic and learns with a guide. Each short lesson has a demonstration, a check (three spoken choices, or a "Do it" activity using `useCarry` to place, order, or split), and a task to try away from the screen. Choices come in a shuffled order. A first miss replays the demonstration as a clue, and a second miss adds the short "because" line; a right answer plays a chime, says yes, shows the picture and reads the "because" line. A grown-up can confirm the last step. There are no scores or deadlines.
 
 ## One source for every device
 
@@ -14,34 +14,34 @@ The copy game uses no camera. It shows a movement, invites the child to copy it,
 
 ## What is in it
 
-Open **Field guide** at the lower left of the meadow. It uses the same exit, replay and mute controls as the activities. Topics and lessons are picture tiles that fill the screen and turn pages when they do not fit. On the topic shelf, the grown-ups button opens a gate before showing the active player's age band, completed lessons and tasks awaiting confirmation. The default gate asks for three digits written as words. It deters pre-readers, but older children can read it. Families can configure a PIN in the parent corner.
+Open **Field guide** at the top left of the meadow. It uses the same exit, replay and mute controls as the activities. Topics and lessons are picture tiles that fill the screen and turn pages when they do not fit. On the topic shelf, the grown-ups button opens a gate before showing the active player's age band, completed lessons and tasks awaiting confirmation. The default gate asks for three digits written as words. It deters pre-readers, but older children can read it. Families can configure a PIN in the parent corner.
 
-| Section           | Try it                                                                                                       |
-| ----------------- | ------------------------------------------------------------------------------------------------------------ |
-| Anatomy           | Hear with your ears, then explore the skeleton, muscles and organs in older bands.                           |
-| Careers           | Follow the path from animal helper to vet to large animal vet, or join a bakery team.                        |
-| Drawing           | Find an outline and explore shade. Each of the 18 topics has its own coloring page.                          |
-| Coding            | Choose or drag arrows into a program. Run it, edit a step and take the bee around rocks in new gardens.      |
-| Geography         | Read maps, keys and scale, then explore continents, oceans, landforms, climate and borders.                  |
-| Space             | Explore day and night, the Moon, our solar system, gravity, galaxies and space exploration.                  |
-| Government        | Learn shared rules, voting, town services, elections, branches of government and compromise.                 |
-| Money             | Count, set money aside and choose what fits a budget.                                                        |
-| Music             | Edit a sequence of sounds, silences or notes, then hear it back.                                             |
-| Time              | Move both hands of an analog clock in linked steps, including half and quarter hours.                        |
-| Health            | Practice hygiene, nutrition, sleep routines and getting help with a scrape.                                  |
-| Practical life    | Clean a spill, learn kitchen safety and scale a recipe.                                                      |
-| Home economics    | Match pairs, sew a running stitch, measure a repair and price supplies.                                      |
-| Working together  | Take turns, follow directions and ask for details.                                                           |
-| Copy a move       | Copy claps and gestures. Choose the matching movement without using a camera.                                |
-| Milestones        | Three projects for ages 3 to 5, five for 6 to 8 and six for 9 to 12.                                         |
-| Capstone projects | Each band has a small business, a family event, a harvest meal, a lasting build and a creative project.      |
-| Life skills       | Explore feelings, safety around water, fire and strangers, manners, pet care, emergency calls and gratitude. |
+| Section           | Try it                                                                                                                                                         |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Anatomy           | Hear with your ears, then explore the skeleton, muscles and organs in older bands.                                                                             |
+| Careers           | Follow the path from animal helper to vet to large animal vet, or join a bakery team.                                                                          |
+| Drawing           | Explore round, thick, thin, near, far, overlapping and shaded art. Each of the 18 topics has its own coloring page. Drawing tasks offer Paint it beside paper. |
+| Coding            | Choose or drag arrows into a program. Run it, edit a step and take the bee around rocks in new gardens.                                                        |
+| Geography         | Read maps, keys and scale, then explore continents, oceans, landforms, climate and borders.                                                                    |
+| Space             | Explore day and night, the Moon, our solar system, gravity, galaxies and space exploration.                                                                    |
+| Government        | Learn shared rules, voting, town services, elections, branches of government and compromise.                                                                   |
+| Money             | Count, set money aside and choose what fits a budget.                                                                                                          |
+| Music             | Edit a sequence of sounds, silences or notes, then hear it back, or try Copy my tune.                                                                          |
+| Time              | Turn both hands of an analog clock directly or in linked steps, including half and quarter hours.                                                              |
+| Health            | Practice hygiene, nutrition, sleep routines and getting help with a scrape.                                                                                    |
+| Practical life    | Clean a spill, learn kitchen safety and scale a recipe.                                                                                                        |
+| Home economics    | Match pairs, sew a running stitch, measure a repair and price supplies.                                                                                        |
+| Working together  | Take turns, follow directions and ask for details.                                                                                                             |
+| Copy a move       | Copy claps and gestures. Choose the matching movement without using a camera.                                                                                  |
+| Milestones        | Three projects for ages 3 to 5, five for 6 to 8 and six for 9 to 12.                                                                                           |
+| Capstone projects | Each band has a small business, a family event, a harvest meal, a lasting build and a creative project.                                                        |
+| Life skills       | Explore feelings, safety around water, fire and strangers, manners, pet care, emergency calls and gratitude.                                                   |
 
 The labs are open practice. Only a lesson check records completion. A project check means the child understood a step. A grown-up separately confirms the off-screen work. Tasks like family trees are done on paper. The app never asks for photos, contacts, addresses or recordings.
 
 ## Shared package
 
-Desktop, iPad and iPhone build from the same renderer. The catalog schema validates topic IDs, bands, pictures, three choices, the answer and the because line. The topic IDs are a fixed tuple in `topicIds.ts`, so a misspelled lab or outline key does not compile. Keep catalog IDs and the region order in `outlines.ts` stable. A word budget per band runs with the string checks. Garden generation and solving are in `garden.ts`, and a test solves every band's gardens over many seeds.
+Desktop, iPad and iPhone build from the same renderer. The catalog schema validates topic IDs, bands, pictures, checks (three choices or a do-it step), and the because line. The topic IDs are a fixed tuple in `topicIds.ts`, so a misspelled lab or outline key does not compile. Keep catalog IDs and the region order in `outlines.ts` stable. A word budget per band runs with the string checks. Garden generation and solving are in `garden.ts`, and a test solves every band's gardens over many seeds. Interactive lessons and labs reuse `useGuideCarryKit` (`src/features/field-guide/useGuideCarryKit.ts`) to feed `useCarry` scope, sound, speech, and checkpoint holds.
 
 ## Coloring
 

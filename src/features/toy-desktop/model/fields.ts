@@ -2,7 +2,7 @@
 import type { AppState } from './state.ts';
 import type { TextEditorState } from './textEditor.ts';
 
-export type TextFieldId = 'document' | 'file-name' | 'search' | 'rename' | 'computer-name';
+export type TextFieldId = 'document' | 'file-name' | 'search' | 'rename' | 'computer-name' | 'address';
 
 interface FieldAccess {
   editor: TextEditorState;
@@ -40,6 +40,10 @@ export function fieldAccess(app: AppState, field: TextFieldId): FieldAccess | un
       return app.kind === 'settings'
         ? { editor: app.nameField, set: (editor) => ({ ...app, nameField: editor }) }
         : undefined;
+    case 'address':
+      return app.kind === 'browser'
+        ? { editor: app.address, set: (editor) => ({ ...app, address: editor }) }
+        : undefined;
     default:
       return field satisfies never;
   }
@@ -59,6 +63,8 @@ export function activeField(app: AppState): TextFieldId | null {
       return app.rename === null ? 'search' : 'rename';
     case 'settings':
       return 'computer-name';
+    case 'browser':
+      return 'address';
     case 'picture-viewer':
     case 'music-box':
     case 'calculator':

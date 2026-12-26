@@ -10,6 +10,8 @@ import {
   profileDocumentPrefix,
   newerFileToTakeBack,
   setAsideFileName,
+  workDirSegments,
+  workItemDirSegments,
 } from './names.ts';
 
 describe('isSafeId', () => {
@@ -121,6 +123,30 @@ describe('pictureDirSegments', () => {
     expect(() => Reflect.apply(pictureDirSegments, undefined, ['p1', 'recycle'])).toThrow(
       new TypeError('Not a picture place: "recycle"'),
     );
+  });
+});
+
+describe('workDirSegments', () => {
+  it('keeps saved, trash, and deleted in separate folders so work ids trash and deleted cannot collide', () => {
+    expect(workDirSegments('p1', 'movie', 'saved')).toEqual(['profile', 'p1', 'works', 'movie', 'saved']);
+    expect(workDirSegments('p1', 'movie', 'trash')).toEqual(['profile', 'p1', 'works', 'movie', 'trash']);
+    expect(workDirSegments('p1', 'movie', 'deleted')).toEqual(['profile', 'p1', 'works', 'movie', 'deleted']);
+    expect(workItemDirSegments('p1', 'movie', 'saved', 'trash')).toEqual([
+      'profile',
+      'p1',
+      'works',
+      'movie',
+      'saved',
+      'trash',
+    ]);
+    expect(workItemDirSegments('p1', 'movie', 'saved', 'deleted')).toEqual([
+      'profile',
+      'p1',
+      'works',
+      'movie',
+      'saved',
+      'deleted',
+    ]);
   });
 });
 

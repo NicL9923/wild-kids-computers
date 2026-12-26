@@ -3,10 +3,17 @@
  * starts with empty history and the music box stopped, so they would only make the file bigger.
  * Up to eight notepads with a hundred undo steps each could pass the document size limit.
  */
+import { getActiveLocale } from '../../../../core/strings/defineStrings.ts';
 import { createEditor, type TextEditorState } from '../../model/textEditor.ts';
 import type { AppState, DesktopState } from '../../model/state.ts';
 import { GALLERY_PICTURE_PREFIX } from '../../desktop/labels.ts';
-import { createFolder, HOME_ID, nodeAtPath, saveNewFile } from '../../model/fileSystem.ts';
+import {
+  createFolder,
+  findDestinationFolder,
+  HOME_ID,
+  saveNewFile,
+  takenSiblingNames,
+} from '../../model/fileSystem.ts';
 import { uniqueName } from '../../model/names.ts';
 
 function withoutHistory(editor: TextEditorState): TextEditorState {
@@ -32,6 +39,8 @@ function appForSaving(app: AppState): AppState {
       };
     case 'settings':
       return { ...app, nameField: withoutHistory(app.nameField) };
+    case 'browser':
+      return { ...app, address: withoutHistory(app.address) };
     case 'picture-viewer':
     case 'calculator':
       return app;
@@ -51,6 +60,7 @@ export function forSaving(state: DesktopState): DesktopState {
 /** The folder that holds the child's paintings. A file system name, like "New folder", not interface text. */
 export const PAINTINGS_FOLDER = 'Paintings';
 const PAINTING_NAME = 'Painting';
+const PAINTING_NAME_ES = 'Pintura';
 
 /** A picture id the toy file system accepts: short, lowercase, starting with a letter. */
 const PICTURE_ID = /^[a-z][a-z0-9-]{0,39}$/;
@@ -69,7 +79,7 @@ export function withPaintings(state: DesktopState, galleryIds: readonly string[]
     .filter((pictureId) => PICTURE_ID.test(pictureId) && !known.has(pictureId));
   if (fresh.length === 0) return state;
   let next = state;
-  let folder = nodeAtPath(next.fs, PAINTINGS_FOLDER);
+  let folder = findDestinationFolder(next.fs, 'paintings', PAINTINGS_FOLDER);
   if (folder?.kind !== 'folder') {
     const made = createFolder(
       next.fs,
@@ -81,20 +91,19 @@ export function withPaintings(state: DesktopState, galleryIds: readonly string[]
           .map((node) => node.name),
       ),
       `n${String(next.nextId)}`,
+      'paintings',
     );
     if (!made.ok) return state;
     next = { ...next, fs: made.fs, nextId: next.nextId + 1 };
     folder = made.node;
   }
   const folderId = folder.id;
+  const paintingBase = getActiveLocale() === 'es' ? PAINTING_NAME_ES : PAINTING_NAME;
   for (const pictureId of fresh) {
-    const siblings = Object.values(next.fs.nodes)
-      .filter((node) => node.parentId === folderId)
-      .map((node) => node.name);
     const saved = saveNewFile(
       next.fs,
       folderId,
-      uniqueName(PAINTING_NAME, siblings),
+      uniqueName(paintingBase, takenSiblingNames(next.fs, folderId)),
       { kind: 'picture', pictureId },
       `n${String(next.nextId)}`,
     );

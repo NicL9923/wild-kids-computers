@@ -13,8 +13,7 @@ export const ASKS = 3;
 
 /** The parts that join at each difficulty, 1 first, by the picture that shows them. */
 const JOINING: readonly Partial<Record<ViewId, readonly PartId[]>>[] = [
-  { body: ['head', 'belly', 'hands', 'feet'] },
-  { body: ['arms', 'legs'], face: ['eyes', 'nose', 'mouth'] },
+  { body: ['head', 'belly', 'arms', 'legs', 'hands', 'feet'], face: ['eyes', 'nose', 'mouth'] },
   { body: ['knees'], face: ['ears', 'hair'] },
   { body: ['elbows'], face: ['neck', 'shoulders'] },
   { hands: ['hands', 'fingers', 'feet', 'toes'] },

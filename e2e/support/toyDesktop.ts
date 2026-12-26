@@ -60,8 +60,10 @@ export async function moveWindowByClicks(
 ): Promise<{ before: { x: number; y: number }; after: { x: number; y: number } }> {
   const before = await window.boundingBox();
   if (before === null) throw new Error('The window is not on screen.');
-  // Near the left end of the title bar, away from the window's buttons on the right.
-  const grab = { x: before.x + 16, y: before.y + 12 };
+  const bar = await titleBar(window).boundingBox();
+  if (bar === null) throw new Error('The window title bar is not on screen.');
+  // Grab the center of the title bar itself, away from the window buttons on either side.
+  const grab = { x: bar.x + bar.width / 2, y: bar.y + bar.height / 2 };
   await page.mouse.click(grab.x, grab.y);
   await expect(titleBar(window)).toHaveAttribute('data-carried', 'true');
   await page.mouse.move(grab.x + by.x / 2, grab.y + by.y / 2, { steps: 4 });

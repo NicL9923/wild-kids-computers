@@ -21,6 +21,7 @@ import type { Band } from '../core/bands.ts';
 import type { TestInfo } from '../core/platform/testInfo.ts';
 import { withDeadline } from '../core/activityKit/deadline.ts';
 import type { ActivityDefinition } from '../core/activityKit/defineActivity.ts';
+import { isExemptFromExtraClicks, supportsOneButtonPlay } from '../core/activityKit/inputAccess.ts';
 import { systemScheduler } from '../core/activityKit/scheduler.ts';
 import { clampDifficulty, nextDifficulty, startingDifficulty } from '../core/activityKit/difficulty.ts';
 import { roundSeed } from '../core/activityKit/random.ts';
@@ -248,6 +249,12 @@ function ActivityRunWithState({
       cancelSpeech: () => audio.cancelSpeech(),
       play: (name) => audio.play(name),
       startContinuous: (name) => audio.startContinuous(name),
+      get isSpeaking() {
+        return audio.isSpeaking;
+      },
+      onSpeakingChange: (listener) => audio.onSpeakingChange(listener),
+      resolveLine: (handles, options) => audio.resolveLine(handles, options),
+      speechSettled: () => audio.speechSettled(),
     };
     const showMark = (kind: FeedbackMark['kind'], options: FeedbackOptions) => {
       const { x, y } = spotCenter(options.at, stage.current?.getBoundingClientRect());
@@ -364,7 +371,12 @@ function Frame({
 }) {
   const { attachStage } = player;
   return (
-    <div className='wk-activity-screen' data-activity={definition.id}>
+    <div
+      className='wk-activity-screen'
+      data-activity={definition.id}
+      data-extra-clicks-exempt={isExemptFromExtraClicks(definition) ? 'true' : undefined}
+      data-one-button={supportsOneButtonPlay(definition) ? 'true' : 'false'}
+    >
       <Screen
         exit={<ExitControl to={AREA_PATH(definition.area)} label={controls.goBack} />}
         instruction={<InstructionControl instruction={player.instruction.shown} onReplay={player.replay} />}
@@ -466,8 +478,10 @@ function Round({
   player,
   onRoundComplete,
   onStepSolved,
+  onRecordPractice,
   session,
   rest: providedRest,
+  round,
 }: {
   definition: ActivityDefinition;
   band: Band;
@@ -475,10 +489,14 @@ function Round({
   player: Player;
   onRoundComplete: RoundCompleteHandler;
   onStepSolved?: () => void;
+  /** Marks the day practiced without recording a round, level, or furthest step. */
+  onRecordPractice?: () => void;
   /** Free play's session checkpoint and hold. Other kinds check between rounds. */
   session?: FreeSession;
   /** Free play's resting gate so closing flips the kit resting synchronously. */
   rest?: RestGate;
+  /** Zero-based round index for `rounds` activities. */
+  round?: number;
 }) {
   const scope = useScope();
   const [tally] = useState(createTally);
@@ -516,10 +534,11 @@ function Round({
           onStepSolved: stepSolved,
           onCheckpoint: checkpoint,
           onHoldCheckpoint: hold,
+          ...(onRecordPractice === undefined ? {} : { onRecordPractice }),
         },
         liveValues.read,
       ),
-    [scope, roundHost, tally, rest, onRoundComplete, stepSolved, checkpoint, hold, liveValues.read],
+    [scope, roundHost, tally, rest, onRoundComplete, stepSolved, checkpoint, hold, onRecordPractice, liveValues.read],
   );
 
   useEffect(() => {
@@ -531,7 +550,7 @@ function Round({
     };
   }, [scope, host, instructionState, startInstruction, speakMainInstruction]);
 
-  return <RoundComponent definition={definition} level={level} band={band} kit={kit} />;
+  return <RoundComponent definition={definition} level={level} band={band} kit={kit} round={round} />;
 }
 
 /** The stepSolved handler of an activity that is not a sequence. */
@@ -563,13 +582,15 @@ function RoundComponent({
   level,
   band,
   kit,
+  round,
 }: {
   definition: ActivityDefinition;
   level: unknown;
   band: Band;
   kit: ActivityKit<unknown>;
+  round?: number;
 }) {
-  return createElement(componentOf(definition), { level, band, kit });
+  return createElement(componentOf(definition), { level, band, kit, ...(round === undefined ? {} : { round }) });
 }
 
 /** Runs `next` unless the session limit is reached, in which case it goes to the closing screen. */
@@ -590,8 +611,10 @@ function useLimitOrContinue(): (next: () => void) => void {
 interface RoundsAt {
   readonly round: number;
   readonly difficulty: number;
-  /** The question of the round just played, which the next one must not repeat. */
-  readonly previous: string | null;
+  /** Every question asked in this visit, oldest first; the last is the one just played. */
+  readonly asked: readonly string[];
+  /** The level of the round just played, when any. */
+  readonly previousLevel?: unknown;
   readonly review: ReviewQueue;
 }
 
@@ -622,9 +645,9 @@ function RoundsRun({
     round: 0,
     difficulty:
       testInfo?.difficulty === undefined
-        ? startingDifficulty(progress.progressOf(definition.id), range)
+        ? startingDifficulty(progress.progressOf(definition.id), range, band)
         : clampDifficulty(testInfo.difficulty, range),
-    previous: null,
+    asked: [],
     review: startReview(definition.review === true ? (progress.progressOf(definition.id)?.missed ?? []) : []),
   }));
 
@@ -635,10 +658,14 @@ function RoundsRun({
         round: phase.round,
         generate: (seed) => definition.generateLevel(seed, phase.difficulty, band),
         keyOf: (each) => questionOf(definition, each),
-        previous: phase.previous,
+        asked: phase.asked,
         wanted: wantedKeys(phase.review, phase.round, phase.difficulty),
+        ...(phase.previousLevel !== undefined &&
+          definition.canFollow !== undefined && {
+            canFollow: (each) => definition.canFollow?.(phase.previousLevel, each) ?? true,
+          }),
       }),
-    [definition, sessionSeed, phase.round, phase.difficulty, phase.previous, phase.review, band],
+    [definition, sessionSeed, phase.round, phase.difficulty, phase.asked, phase.previousLevel, phase.review, band],
   );
 
   // Stable, so the round's kit is made once. The effect below does the work.
@@ -649,11 +676,12 @@ function RoundsRun({
   const onRoundEnded = useEffectEvent((outcome: RoundResult) => {
     if (phase.kind !== 'resting') return;
     const played = phase.difficulty;
-    const history = progress.progressOf(definition.id)?.recentRounds ?? [];
-    const next = nextDifficulty(played, [...history, { ...outcome, level: played }], range);
+    const saved = progress.progressOf(definition.id);
+    const history = saved?.recentRounds ?? [];
+    const next = nextDifficulty(played, [...history, { ...outcome, level: played }], range, band, saved?.hadCleanRound);
     const reviewed =
       definition.review === true
-        ? reviewAfter(phase.review, progress.progressOf(definition.id)?.missed ?? [], {
+        ? reviewAfter(phase.review, saved?.missed ?? [], {
             key,
             round: phase.round,
             clean: outcome.mistakes === 0 && outcome.hintsUsed === 0,
@@ -663,7 +691,13 @@ function RoundsRun({
         : null;
     progress.recordRound(definition.id, { ...outcome, level: played }, next, reviewed?.missed);
     const roundsDone = phase.round + 1;
-    const after = { round: roundsDone, difficulty: next, previous: key, review: reviewed?.queue ?? phase.review };
+    const after = {
+      round: roundsDone,
+      difficulty: next,
+      asked: [...phase.asked, key],
+      previousLevel: level,
+      review: reviewed?.queue ?? phase.review,
+    };
     player.afterRest(() => {
       continueOrClose(() => {
         setPhase({ ...after, kind: roundsDone % definition.roundsPerSession === 0 ? 'finished' : 'playing' });
@@ -678,7 +712,7 @@ function RoundsRun({
 
   if (phase.kind === 'finished') {
     const playAgain = () => continueOrClose(() => setPhase({ ...phase, kind: 'playing' }));
-    return <FinishScreen area={definition.area} onPlayAgain={playAgain} />;
+    return <FinishScreen definition={definition} onPlayAgain={playAgain} />;
   }
   return (
     <Frame definition={definition} player={player} resting={phase.kind === 'resting'}>
@@ -688,6 +722,7 @@ function RoundsRun({
         band={band}
         level={level}
         player={player}
+        round={phase.round}
         onRoundComplete={onRoundComplete}
       />
     </Frame>
@@ -709,7 +744,7 @@ function SequenceRun({
   player: Player;
 }) {
   const testInfo = useTestInfo();
-  const { progressOf, recordStep } = useProgress();
+  const { progressOf, recordStep, recordPracticeDay } = useProgress();
   const continueOrClose = useLimitOrContinue();
   const lastStep = definition.steps.length - 1;
   const furthest = Math.min(progressOf(definition.id)?.furthestStep ?? 0, lastStep);
@@ -736,6 +771,9 @@ function SequenceRun({
   const onStepSolved = useCallback(() => {
     if (step !== null) recordStep(definition.id, Math.min(step + 1, lastStep));
   }, [definition.id, lastStep, recordStep, step]);
+  const onRecordPractice = useCallback(() => {
+    recordPracticeDay(definition.id);
+  }, [definition.id, recordPracticeDay]);
 
   const onStepRest = useEffectEvent(() => {
     if (phase.kind !== 'resting') return;
@@ -773,6 +811,7 @@ function SequenceRun({
         player={player}
         onRoundComplete={onRoundComplete}
         onStepSolved={onStepSolved}
+        onRecordPractice={onRecordPractice}
       />
     </Frame>
   );
@@ -788,12 +827,26 @@ function FreeRun({
   player: Player;
 }) {
   const testInfo = useTestInfo();
+  const { recordPracticeDay } = useProgress();
   const [sessionSeed] = useState(() => sessionSeedFor(testInfo, definition.id));
   const level = useMemo(() => definition.generateLevel(sessionSeed, band), [definition, sessionSeed, band]);
   const onRoundComplete = useCallback(() => {
     throw new Error(`Activity ${definition.id} is free play, which has no rounds to complete.`);
   }, [definition.id]);
+  const onRecordPractice = useCallback(() => {
+    recordPracticeDay(definition.id);
+  }, [definition.id, recordPracticeDay]);
   const { session, closing, rest } = useFreeSession(player);
+  const freeSession = useMemo<FreeSession>(
+    () => ({
+      checkpoint() {
+        onRecordPractice();
+        session.checkpoint();
+      },
+      hold: session.hold,
+    }),
+    [onRecordPractice, session],
+  );
   return (
     <Frame definition={definition} player={player} resting={closing}>
       <Round
@@ -802,7 +855,8 @@ function FreeRun({
         level={level}
         player={player}
         onRoundComplete={onRoundComplete}
-        session={session}
+        onRecordPractice={onRecordPractice}
+        session={freeSession}
         rest={rest}
       />
     </Frame>

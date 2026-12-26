@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <!-- a brown owl perched on a tree branch turning its head far back over its shoulder -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3c4c7a"/>
+      <stop offset="1" stop-color="#6b80ad"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="200" fill="url(#sky)"/>
+  <circle cx="258" cy="46" r="20" fill="#fff4c4"/>
+  <circle cx="70" cy="38" r="3" fill="#fff8d6"/>
+  <circle cx="116" cy="24" r="2.5" fill="#fff8d6"/>
+  <circle cx="198" cy="36" r="3" fill="#fff8d6"/>
+  <!-- branch -->
+  <path d="M0 156c85-10 190 4 320-14v20c-130 18-235 4-320 14z" fill="#6b442a" stroke="#2b2740" stroke-width="3.5"/>
+  <!-- leaves -->
+  <ellipse cx="44" cy="144" rx="18" ry="8" transform="rotate(-24 44 144)" fill="#588f4d" stroke="#2b2740" stroke-width="3"/>
+  <ellipse cx="272" cy="134" rx="18" ry="8" transform="rotate(18 272 134)" fill="#588f4d" stroke="#2b2740" stroke-width="3"/>
+  <!-- owl back view body facing left, head turned straight toward viewer -->
+  <ellipse cx="160" cy="116" rx="34" ry="42" fill="#8f623e" stroke="#2b2740" stroke-width="4"/>
+  <path d="M132 106c12 18 14 34 6 48 16-4 28-14 28-36 0-10-16-18-34-12z" fill="#704a2c" stroke="#2b2740" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M188 106c-12 18-14 34-6 48-16-4-28-14-28-36 0-10 16-18 34-12z" fill="#704a2c" stroke="#2b2740" stroke-width="3" stroke-linejoin="round"/>
+  <!-- feather stripes on back -->
+  <path d="M148 100l6 6 6-6 6 6 6-6M148 118l6 6 6-6 6 6 6-6" fill="none" stroke="#c9a47f" stroke-width="3" stroke-linecap="round"/>
+  <!-- talons -->
+  <path d="M146 154v8M152 154v8M168 154v8M174 154v8" stroke="#f2b238" stroke-width="4" stroke-linecap="round"/>
+  <!-- head turned backwards -->
+  <path d="M138 46l-8-14 18 8M182 46l8-14-18 8" fill="#8f623e" stroke="#2b2740" stroke-width="3.5" stroke-linejoin="round"/>
+  <circle cx="160" cy="64" r="28" fill="#a8764e" stroke="#2b2740" stroke-width="4"/>
+  <circle cx="148" cy="62" r="11" fill="#f7ebd2" stroke="#2b2740" stroke-width="3"/>
+  <circle cx="172" cy="62" r="11" fill="#f7ebd2" stroke="#2b2740" stroke-width="3"/>
+  <circle cx="148" cy="62" r="5" fill="#2b2740"/>
+  <circle cx="172" cy="62" r="5" fill="#2b2740"/>
+  <path d="M155 70l5 9 5-9z" fill="#f2b238" stroke="#2b2740" stroke-width="3" stroke-linejoin="round"/>
+</svg>

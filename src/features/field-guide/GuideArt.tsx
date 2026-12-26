@@ -9,8 +9,9 @@ export const PAGE_WIDTH = 800;
 export const PAGE_HEIGHT = 500;
 export const OUTLINE_WIDTH = 7;
 
-export const palette: Record<Stroke['color'], string> = {
-  red: 'var(--wk-profile-poppy)',
+/** Every color is a token, because saving a picture to the gallery looks its color up by token name. */
+export const palette: Record<Stroke['color'], `var(--${string})`> = {
+  red: 'var(--wk-paint-red)',
   orange: 'var(--wk-profile-marigold)',
   yellow: 'var(--wk-profile-sun)',
   green: 'var(--wk-profile-fern)',
@@ -20,7 +21,7 @@ export const palette: Record<Stroke['color'], string> = {
 };
 
 export const paletteInk: Record<Stroke['color'], string> = {
-  red: 'var(--wk-color-text)',
+  red: 'var(--wk-color-on-primary)',
   orange: 'var(--wk-color-text)',
   yellow: 'var(--wk-color-text)',
   green: 'var(--wk-color-text)',

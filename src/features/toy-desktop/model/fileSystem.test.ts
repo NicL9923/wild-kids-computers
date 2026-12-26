@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setActiveLocale } from '../../../core/strings/defineStrings.ts';
 import { buildDesktop, note, picture, tune } from './build.ts';
 import {
   createFolder,
@@ -8,6 +9,7 @@ import {
   getNode,
   HOME_ID,
   isTrashed,
+  labelsForFolder,
   listFolder,
   MAX_NODES,
   moveNode,
@@ -21,6 +23,7 @@ import {
   trashNode,
   TRASH_ID,
   type FileSystem,
+  type FsNode,
   type FsResult,
 } from './fileSystem.ts';
 
@@ -405,5 +408,124 @@ describe('file system edges', () => {
   it('sorts search results by place with numbers in order, ignoring case', () => {
     const fs = buildDesktop({ files: { 'item 10': note(), 'Item 9': note(), b: { 'Item 1': note() } } }).fs;
     expect(searchByName(fs, 'item').map((node) => pathOf(fs, node.id))).toEqual(['b/Item 1', 'Item 9', 'item 10']);
+  });
+});
+
+const makeFs = (items: readonly FsNode[]): FileSystem => ({
+  nodes: {
+    [HOME_ID]: { id: HOME_ID, name: 'Home', parentId: null, trashedFrom: null, kind: 'folder' },
+    [TRASH_ID]: { id: TRASH_ID, name: 'Trash', parentId: null, trashedFrom: null, kind: 'folder' },
+    ...Object.fromEntries(items.map((item) => [item.id, item])),
+  },
+});
+
+describe('Spanish folder labels, collisions, and legacy destinations', () => {
+  afterEach(() => {
+    setActiveLocale('en');
+  });
+
+  it('rejects creating or renaming to a built-in visible Spanish name in the same folder', () => {
+    setActiveLocale('es');
+    const fs = buildDesktop({ files: { Pictures: { Tractor: picture('tractor') } } }).fs;
+    expect(createFolder(fs, HOME_ID, 'Imágenes', 'c1')).toEqual({ ok: false, problem: 'duplicate' });
+    const other = ok(createFolder(fs, HOME_ID, 'Otra', 'c2'));
+    expect(renameNode(other, 'c2', 'Imágenes')).toEqual({ ok: false, problem: 'duplicate' });
+  });
+
+  it('keeps the built-in mark when committing the unchanged displayed name in Spanish', () => {
+    setActiveLocale('es');
+    const fs = buildDesktop({ files: { Pictures: {} } }).fs;
+    const pics = nodeAtPath(fs, 'Pictures');
+    if (pics === undefined) throw new Error('no Pictures');
+    const result = renameNode(fs, pics.id, 'Imágenes');
+    if (!result.ok) throw new Error(`expected ok, got ${result.problem}`);
+    expect(result.node.kind === 'folder' && result.node.systemFolder).toBe('pictures');
+    expect(result.from).toBe(result.node.name);
+  });
+
+  it('does not fold accents in English searchByName', () => {
+    const fs = buildDesktop({ files: { Búho: note('x') } }).fs;
+    expect(searchByName(fs, 'Buho', 'en')).toEqual([]);
+    expect(searchByName(fs, 'Buho', 'es').map((node) => node.name)).toEqual(['Búho']);
+  });
+
+  it('allocates unique, order-independent labels per folder while leaving child names untouched', () => {
+    const scenarios: readonly FsNode[][] = [
+      [
+        { id: 'c1', name: 'Descargas', parentId: HOME_ID, trashedFrom: null, kind: 'folder' },
+        { id: 'c2', name: 'Descargas 2', parentId: HOME_ID, trashedFrom: null, kind: 'folder' },
+        {
+          id: 'b1',
+          name: 'Downloads',
+          parentId: HOME_ID,
+          trashedFrom: null,
+          kind: 'folder',
+          systemFolder: 'downloads',
+        },
+        {
+          id: 'b2',
+          name: 'Downloads 2',
+          parentId: HOME_ID,
+          trashedFrom: null,
+          kind: 'folder',
+          systemFolder: 'downloads',
+        },
+      ],
+      [
+        { id: 'c1', name: 'Notas', parentId: HOME_ID, trashedFrom: null, kind: 'note', text: '' },
+        { id: 'c2', name: 'Imágenes', parentId: HOME_ID, trashedFrom: null, kind: 'folder' },
+        { id: 'c3', name: 'Imágenes 2', parentId: HOME_ID, trashedFrom: null, kind: 'folder' },
+        { id: 'b1', name: 'Notes', parentId: HOME_ID, trashedFrom: null, kind: 'folder', systemFolder: 'notes' },
+        { id: 'b2', name: 'Pictures', parentId: HOME_ID, trashedFrom: null, kind: 'folder', systemFolder: 'pictures' },
+        { id: 'b3', name: 'Music', parentId: HOME_ID, trashedFrom: null, kind: 'folder', systemFolder: 'music' },
+      ],
+      [
+        { id: 'c1', name: 'descargas', parentId: HOME_ID, trashedFrom: null, kind: 'folder' },
+        { id: 'c2', name: 'Descargas 3', parentId: HOME_ID, trashedFrom: null, kind: 'folder' },
+        {
+          id: 'b1',
+          name: 'Downloads',
+          parentId: HOME_ID,
+          trashedFrom: null,
+          kind: 'folder',
+          systemFolder: 'downloads',
+        },
+        {
+          id: 'b2',
+          name: 'Downloads 2',
+          parentId: HOME_ID,
+          trashedFrom: null,
+          kind: 'folder',
+          systemFolder: 'downloads',
+        },
+        {
+          id: 'b3',
+          name: 'Downloads 3',
+          parentId: HOME_ID,
+          trashedFrom: null,
+          kind: 'folder',
+          systemFolder: 'downloads',
+        },
+      ],
+    ];
+    for (const group of scenarios) {
+      const forward = labelsForFolder(makeFs(group), HOME_ID, 'es');
+      const reversed = labelsForFolder(makeFs([...group].toReversed()), HOME_ID, 'es');
+      expect(Object.fromEntries(forward)).toEqual(Object.fromEntries(reversed));
+      const seen = new Set<string>();
+      for (const item of group) {
+        const label = forward.get(item.id);
+        expect(label).toBeDefined();
+        if (label === undefined) continue;
+        const key = label
+          .normalize('NFD')
+          .replaceAll(/\p{Diacritic}/gu, '')
+          .toLowerCase();
+        expect(seen.has(key), `duplicate label "${label}"`).toBe(false);
+        seen.add(key);
+        const marked = item.kind === 'folder' && item.systemFolder !== undefined;
+        expect(marked || label === item.name, `child name altered: "${item.name}" -> "${label}"`).toBe(true);
+      }
+    }
   });
 });

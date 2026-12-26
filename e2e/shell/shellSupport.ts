@@ -6,6 +6,7 @@ import type { ParentGateReason } from '../../src/app/parent-gate/reasons.ts';
 import { strings as shellStrings } from '../../src/app/shell/strings.ts';
 import { documentNames, type DocumentName } from '../../src/core/platform/names.ts';
 import { appDocument, settingsDocument, type Profile, type Settings } from '../../src/core/storage/schemas.ts';
+import { DEFAULT_LOCALE, type Locale } from '../../src/core/strings/locale.ts';
 import { settle } from '../support/screens.ts';
 
 const DIGIT_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
@@ -17,9 +18,10 @@ export function savedProfiles(
   profiles: readonly Profile[],
   active: string | null,
   settings: Partial<Settings> = {},
+  language: Locale = DEFAULT_LOCALE,
 ): Partial<Record<DocumentName, string>> {
   const documents: Partial<Record<DocumentName, string>> = {
-    app: json({ ...appDocument.defaults(), firstLaunchDone: true, lastActiveProfileId: active }),
+    app: json({ ...appDocument.defaults(), firstLaunchDone: true, lastActiveProfileId: active, language }),
     profiles: json({ version: 1, profiles }),
   };
   for (const profile of profiles) {

@@ -1,12 +1,15 @@
 import { Clock, LogOut, Settings, Users } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
+import { useAudio } from '../../audio/AudioProvider.tsx';
 import { Button } from '../../components/ui/Button.tsx';
 import { CalmPanel } from '../../components/ui/CalmPanel.tsx';
 import { Dialog } from '../../components/ui/Dialog.tsx';
 import { IconButton } from '../../components/ui/IconButton.tsx';
 import { InterfaceIcon } from '../../components/ui/InterfaceIcon.tsx';
 import { t } from '../../core/strings/defineStrings.ts';
+import { LOCALE_TAGS } from '../../core/strings/locale.ts';
+import { useLocale } from '../i18n/LocaleProvider.tsx';
 import { useQuitApp } from '../kiosk/QuitGuard.tsx';
 import { useParentGate } from '../parent-gate/ParentGate.tsx';
 import { HOME_PATH, PARENT_CORNER_PATH, START_PATH } from '../paths.ts';
@@ -27,6 +30,8 @@ const SPOKEN = [strings.heading];
  * corner, or closes the app.
  */
 export default function ClosingScreen() {
+  const audio = useAudio();
+  const { locale } = useLocale();
   const status = useSessionStatus();
   const { profiles, chooseProfile } = useProfiles();
   const platform = usePlatform();
@@ -36,6 +41,7 @@ export default function ClosingScreen() {
   const { grantPlayTime } = useSessionLength();
   const [choosing, setChoosing] = useState(false);
   useSpeakOnShow(SPOKEN);
+  const headingLine = audio.resolveLine([strings.heading], { locale });
 
   const openChoices = async () => {
     if (await askParent('closing')) setChoosing(true);
@@ -71,7 +77,7 @@ export default function ClosingScreen() {
 
   return (
     <div className='wk-closing'>
-      <CalmPanel picture='closing' heading={t(strings.heading)} />
+      <CalmPanel picture='closing' heading={headingLine.text} headingLang={LOCALE_TAGS[headingLine.locale]} />
       <div className='wk-closing-replay'>
         <ReplayButton handles={SPOKEN} />
       </div>

@@ -90,7 +90,7 @@ export default function MemoryPairsActivity({ level, kit }: ActivityProps<Memory
 
   const layout = { '--mp-columns': level.columns, '--mp-rows': rows } as CSSProperties;
   return (
-    <div className='mp-stage'>
+    <div className='mp-stage' data-resting={done}>
       <ul className='mp-cards' style={layout} aria-label={t(strings.cards)} data-done={done}>
         {level.cards.map((card, index) => {
           const isMatched = matched.has(card.id);

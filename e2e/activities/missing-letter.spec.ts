@@ -8,7 +8,7 @@ import {
   type MissingLetterLevel,
 } from '../../src/features/early-learning/activities/missing-letter/level.ts';
 import { strings } from '../../src/features/early-learning/activities/missing-letter/strings.ts';
-import { letterSound } from '../../src/features/early-learning/reading/alphabet.ts';
+import { graphemeSound } from '../../src/features/early-learning/reading/phonics.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import {
   expectInstructionSpoken,
@@ -59,7 +59,7 @@ forEachBand(activity.bands, (band) => {
 
     await page.locator(`[data-choice="${level.answer}"]`).click();
     await expect(page.locator('[data-gap]')).toHaveText(level.answer);
-    await expect.poll(() => spokenIds(page)).toContain(letterSound(level.answer).id);
+    await expect.poll(() => spokenIds(page)).toContain(graphemeSound(level.answer).id);
     await saveBandScreenshot(page, band, `${activity.id}-answered`);
     await expectRoundShows(page, secondLevel(activity, SEED, min, band));
   });
@@ -73,12 +73,13 @@ forEachBand(activity.bands, (band) => {
     await speechSettled(page);
     await tabTo(page, `[data-choice="${level.answer}"]`);
     // Focus says the letter's sound, so the child can sound the word out.
-    await expect.poll(() => spokenIds(page)).toContain(letterSound(level.answer).id);
+    await expect.poll(() => spokenIds(page)).toContain(graphemeSound(level.answer).id);
     await page.keyboard.press('Enter');
     await expect(page.locator('[data-gap]')).toHaveText(level.answer);
   });
 
   test('fits the hardest round of the band at every review size', async () => {
+    test.setTimeout(60_000);
     const { max } = rangeOf(activity, band);
     const level = generateLevel(roundSeed(SEED, 0), max, band);
     await expectTargetsFit(

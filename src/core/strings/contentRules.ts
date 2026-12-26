@@ -120,3 +120,114 @@ export function contentRulesMatched(text: string): ContentRuleId[] {
   const plain = text.replaceAll(/[‘’ʼ]/g, "'");
   return RULE_IDS.filter((id) => RULE_PATTERNS.get(id)?.test(plain) === true);
 }
+
+/**
+ * Spanish content rules mirroring `CONTENT_RULES` for Latin American Spanish translations.
+ * Hard rule 4 bans rewards, pressure to keep playing, and scolding; hard rule 2 bans the two
+ * reference apps and Tux Paint's "magic" tool name.
+ */
+export const CONTENT_RULES_ES = {
+  star: { category: 'reward', words: ['estrella', 'estrellas', 'superestrella', 'estrella dorada'] },
+  point: { category: 'reward', words: ['punto', 'puntos'] },
+  badge: { category: 'reward', words: ['insignia', 'insignias'] },
+  streak: { category: 'reward', words: ['racha', 'rachas'] },
+  score: { category: 'reward', words: ['puntaje', 'puntajes', 'puntuación', 'marcador'] },
+  leaderboard: { category: 'reward', words: ['tabla de clasificación', 'clasificación', 'ranking'] },
+  'level-up': {
+    category: 'reward',
+    words: ['subir de nivel', 'subiste de nivel', 'siguiente nivel', 'nuevo nivel'],
+  },
+  trophy: { category: 'reward', words: ['trofeo', 'trofeos', 'medalla', 'medallas'] },
+  prize: { category: 'reward', words: ['premio', 'premios', 'recompensa', 'recompensas', 'bono', 'bonificación'] },
+  winning: {
+    category: 'reward',
+    words: ['ganaste', 'has ganado', 'ganador', 'ganadora', 'campeón', 'campeona', 'te ganaste'],
+  },
+  currency: { category: 'reward', words: ['moneda', 'monedas', 'gema', 'gemas', 'xp'] },
+  unlock: { category: 'reward', words: ['desbloquear', 'desbloqueado', 'desbloqueada', 'desbloqueaste'] },
+  countdown: {
+    category: 'pressure',
+    words: ['cuenta regresiva', 'se acabó el tiempo', 'apúrate', 'apurate', 'date prisa', 'rápido'],
+  },
+  'time-pressure': {
+    category: 'pressure',
+    words: [
+      'segundos restantes',
+      'minutos restantes',
+      'tiempo restante',
+      'poco tiempo',
+      'se acaba el tiempo',
+      'última oportunidad',
+      'ultima oportunidad',
+    ],
+  },
+  'keep-playing': {
+    category: 'pressure',
+    words: ['sigue jugando', 'no pares', 'no te detengas', 'uno más', 'una más', 'juega más', 'vuelve pronto'],
+  },
+  'stay-longer': {
+    category: 'pressure',
+    words: [
+      'te vayas todavía',
+      'no te vayas',
+      'no me dejes',
+      'quédate a jugar',
+      'quedate a jugar',
+      'juega mañana',
+      'nos vemos mañana',
+      'te extraño',
+    ],
+  },
+  wrong: {
+    category: 'scolding',
+    words: ['incorrecto', 'incorrecta', 'equivocado', 'equivocada', 'error', 'fallo', 'fallaste', 'mal'],
+  },
+  disappointment: {
+    category: 'scolding',
+    words: [
+      'ay no',
+      'oh no',
+      'qué mal',
+      'qué lástima',
+      'que lastima',
+      'muy lento',
+      'demasiado lento',
+      'malo',
+      'mala',
+      'esfuérzate más',
+      'no está bien',
+      'decepcionado',
+      'decepcionada',
+      'triste',
+    ],
+  },
+  losing: {
+    category: 'scolding',
+    words: ['perdiste', 'perdedor', 'perdedora', 'fin del juego', 'tonto', 'tonta', 'bobo', 'boba'],
+  },
+  'reference-app': { category: 'reference-app', words: ['gcompris', 'tux paint', 'tuxpaint', 'tux'] },
+  'reference-tool': { category: 'reference-app', words: ['magia', 'mágico', 'mágica', 'mágicos', 'mágicas'] },
+} as const satisfies Readonly<Record<string, ContentRule>>;
+
+export type SpanishContentRuleId = keyof typeof CONTENT_RULES_ES;
+
+function isSpanishContentRuleId(value: string): value is SpanishContentRuleId {
+  return Object.hasOwn(CONTENT_RULES_ES, value);
+}
+
+const ES_RULE_IDS: readonly SpanishContentRuleId[] = Object.keys(CONTENT_RULES_ES).filter(isSpanishContentRuleId);
+
+const ES_RULE_PATTERNS: ReadonlyMap<SpanishContentRuleId, RegExp> = new Map(
+  ES_RULE_IDS.map((id) => {
+    const alternatives = CONTENT_RULES_ES[id].words.map((word) =>
+      escapeRegExp(word).replaceAll(' ', String.raw`[\s-]+`),
+    );
+    return [id, new RegExp(String.raw`(?<![\p{L}\p{N}'])(?:${alternatives.join('|')})(?![\p{L}\p{N}'])`, 'iu')];
+  }),
+);
+
+/** Ids of every Spanish content rule the text breaks. */
+export function spanishContentRulesMatched(text: string): SpanishContentRuleId[] {
+  const plain = text.replaceAll(/[‘’ʼ]/g, "'");
+  return ES_RULE_IDS.filter((id) => ES_RULE_PATTERNS.get(id)?.test(plain) === true);
+}

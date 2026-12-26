@@ -241,7 +241,12 @@ export function buildLayout({ map, mac, learned }: LayoutSources): BoardLayout {
   return {
     faceOf,
     shiftedOf,
-    iso: map?.has('IntlBackslash') ?? false,
+    // Chromium on Linux reports IntlBackslash in getLayoutMap() even on ANSI US boards, because
+    // the map reflects the layout table rather than the physical hardware. Trust a real
+    // IntlBackslash press, or non-US layouts whose map includes it.
+    iso:
+      learned.some((press) => press.code === 'IntlBackslash') ||
+      (family !== FAMILIES.us && (map?.has('IntlBackslash') ?? false)),
     placeOf(char) {
       if (char === ' ') return { code: 'Space', shift: false, alt: false };
       for (const entry of slots.values()) if (entry.char === char) return entry.slot;

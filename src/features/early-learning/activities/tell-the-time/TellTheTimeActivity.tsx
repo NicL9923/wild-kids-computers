@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { ActivityKit, ActivityProps } from '../../../../activityShell/kit.ts';
 import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
-import { feedback } from '../../../../core/strings/shared/index.ts';
+import { feedback, numberHandle } from '../../../../core/strings/shared/index.ts';
 import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
 import { ANSWER_PAUSE_MS, TRIES_BEFORE_HINT } from '../../choice/rules.ts';
 import { useChoiceRound } from '../../choice/useChoiceRound.ts';
@@ -16,13 +16,66 @@ import { sayTime } from './timeWords.ts';
  * A clock at the round's own time, never the real time, so it never reads as a countdown.
  * "Read" rounds offer a few times written as a digital clock writes them; each says its time
  * when the pointer rests on it or it gets focus. "Set" rounds say a time and show it written;
- * the child turns the hands with buttons and says "This is the time" to check.
+ * the child turns the hands with buttons and says "This is the time" to check. "Elapsed" rounds
+ * show a starting time and ask what time it will be after N minutes.
  */
 export default function TellTheTimeActivity({ level, kit }: ActivityProps<TellTheTimeLevel>) {
+  if (level.mode === 'elapsed' && level.start !== null && level.elapsedMinutes !== null) {
+    return <ElapsedTime level={level} start={level.start} elapsed={level.elapsedMinutes} kit={kit} />;
+  }
   return level.mode === 'read' || level.start === null ? (
     <ReadTheClock level={level} kit={kit} />
   ) : (
     <SetTheClock level={level} start={level.start} kit={kit} />
+  );
+}
+
+function ElapsedTime({
+  level,
+  start,
+  elapsed,
+  kit,
+}: {
+  level: TellTheTimeLevel;
+  start: ClockTime;
+  elapsed: number;
+  kit: ActivityKit;
+}) {
+  useRoundInstruction(kit, [strings.whatTimeIn, numberHandle(elapsed), strings.minutes]);
+  const answer = digital(level.time);
+  const round = useChoiceRound(kit, {
+    choices: level.choices.length,
+    answer,
+    onRight: sayTime(level.time),
+    explain: [
+      [strings.shortHand],
+      [strings.longHand],
+      [...sayTime(start), numberHandle(elapsed), strings.minutesLater, ...sayTime(level.time)],
+    ],
+    onWrong: (choice) => {
+      const time = level.choices.find((each) => digital(each) === choice);
+      return time === undefined ? [] : sayTime(time);
+    },
+  });
+  const elapsedLabel = `+${String(elapsed)} ${t(strings.minutesShort)}`;
+  return (
+    <div className='tt-stage' data-mode='elapsed' data-elapsed={elapsed}>
+      <ClockFace
+        time={start}
+        ghost={round.explaining !== null ? level.time : null}
+        lit={round.explaining === 0 ? 'hour' : round.explaining === 1 ? 'minute' : null}
+      />
+      <div className='tt-controls'>
+        <p className='tt-elapsed'>{elapsedLabel}</p>
+        <ChoiceRow
+          kind='time'
+          label={t(strings.times)}
+          items={level.choices.map((time) => ({ key: digital(time), content: digital(time), say: sayTime(time) }))}
+          round={round}
+          kit={kit}
+        />
+      </div>
+    </div>
   );
 }
 
@@ -100,7 +153,7 @@ function SetTheClock({ level, start, kit }: { level: TellTheTimeLevel; start: Cl
   );
 
   return (
-    <div className='tt-stage' data-mode='set' data-time={digital(time)}>
+    <div className='tt-stage' data-mode='set' data-time={digital(time)} data-resting={done}>
       <ClockFace time={time} ghost={hinted ? level.time : null} />
       <div className='tt-controls'>
         <p className='tt-target' data-target={digital(level.time)}>

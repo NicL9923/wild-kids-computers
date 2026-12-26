@@ -1,0 +1,70 @@
+/*
+ * A meaning clue over a prefix/suffix slot joined to the base word, and affix tiles below.
+ * Uses the full desktop and iPad stage comfortably while tightening on landscape phones.
+ */
+
+.wp-stage {
+  --rd-size: max(var(--wk-target-large), min(20vh, 14vw));
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: clamp(var(--wk-space-item), 3.5vh, var(--wk-space-section) * 1.2);
+  padding: 0 var(--wk-space-container) clamp(var(--wk-space-item), 4vh, var(--wk-space-section));
+}
+
+.wp-prompt {
+  gap: clamp(var(--wk-space-item), 3vh, var(--wk-space-container) * 1.3);
+}
+
+.wp-clue {
+  margin: 0;
+  padding: clamp(var(--wk-space-unit), 2vh, var(--wk-space-container)) calc(var(--wk-space-section) * 1.1);
+  border: var(--wk-border-width) solid var(--wk-color-divider);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface);
+  color: var(--wk-color-text);
+  font-size: max(var(--wk-text-title), min(5vh, 3.4vw));
+  font-weight: var(--wk-font-weight-bold);
+  line-height: 1.25;
+  text-align: center;
+}
+
+.wp-build {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-item);
+}
+
+.wp-slot,
+.wp-base,
+.wp-tile {
+  min-width: calc(var(--rd-size) * 1.25);
+  min-height: calc(var(--rd-size) * 0.92);
+  padding-inline: calc(var(--wk-space-container) * 1.25);
+  font-size: max(var(--wk-text-title), calc(var(--rd-size) * 0.34));
+}
+
+@container (max-height: 520px) {
+  .wp-stage {
+    --rd-size: max(var(--wk-target-min), min(15vh, 11vw));
+    gap: var(--wk-space-item);
+    padding-bottom: var(--wk-space-item);
+  }
+
+  .wp-prompt {
+    gap: var(--wk-space-item);
+  }
+
+  .wp-clue {
+    font-size: max(var(--wk-text-body), 16px);
+    padding: var(--wk-space-unit) var(--wk-space-item);
+  }
+
+  .wp-slot,
+  .wp-base,
+  .wp-tile {
+    min-width: calc(var(--rd-size) * 1.1);
+    min-height: var(--rd-size);
+    padding-inline: var(--wk-space-container);
+    font-size: max(var(--wk-text-body), calc(var(--rd-size) * 0.34));
+  }
+}

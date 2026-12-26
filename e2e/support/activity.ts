@@ -36,15 +36,15 @@ export const REVIEW_SIZES = [
  */
 export function secondLevel<L>(activity: ActivityDefinition<L>, seed: number, difficulty: number, band: Band): L {
   if (activity.kind !== 'rounds') throw new Error(`${activity.id} is not a rounds activity.`);
-  const draw = (round: number, previous: string | null) =>
+  const draw = (round: number, asked: readonly string[]) =>
     drawRound({
       sessionSeed: seed,
       round,
-      previous,
+      asked,
       generate: (levelSeed) => activity.generateLevel(levelSeed, difficulty, band),
       keyOf: (level) => questionOf(activity, level),
     });
-  return draw(1, draw(0, null).key).level;
+  return draw(1, [draw(0, []).key]).level;
 }
 
 export interface OpenActivityOptions {

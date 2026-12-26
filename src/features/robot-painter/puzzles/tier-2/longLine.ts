@@ -9,10 +9,11 @@ export default definePuzzle({
   tier: 'tier-2',
   order: 2,
   kind: 'build',
+  intro: 'repeat',
   canvas: { width: 8, height: 5 },
   start: { x: 1, y: 2 },
   toolbox: [...arrows(), { kind: 'repeat' }],
-  blockLimit: 24,
+  blockLimit: 4,
   solution: buildProgram([d.repeat(6, [d.right()])]),
   startingProgram: buildProgram([d.repeat(2, [d.right()])]),
 });

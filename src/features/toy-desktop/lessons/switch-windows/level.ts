@@ -1,5 +1,6 @@
 import { createRandom } from '../../../../core/activityKit/random.ts';
 import type { Band } from '../../../../core/bands.ts';
+import { getActiveLocale } from '../../../../core/strings/defineStrings.ts';
 import type { DesktopParts } from '../../desktop/parts.ts';
 import { buildDesktop, picture, type WindowSpec } from '../../model/build.ts';
 import type { AppKind } from '../../model/state.ts';
@@ -77,9 +78,10 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Sw
   const hiding = hidingFor(difficulty);
   // The target is never the front window. Behind, it is anywhere but the front.
   const target = random.pick(apps.slice(0, -1));
+  const pictureName = getActiveLocale() === 'es' ? 'Zorro' : VIEWER_PICTURE;
   const front = apps.length - 1;
   const windows: WindowSpec[] = apps.map((app, index) => ({
-    ...(app === 'picture-viewer' ? { file: VIEWER_PICTURE } : { app }),
+    ...(app === 'picture-viewer' ? { file: pictureName } : { app }),
     at: windowAt(index),
     size: WINDOW_SIZE,
     minimized: hiding === 'minimized' && app === target,
@@ -94,7 +96,7 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Sw
     parts: PARTS,
     desktop: buildDesktop({
       size: LESSON_DESKTOP_SIZE,
-      files: { [VIEWER_PICTURE]: picture('fox') },
+      files: { [pictureName]: picture('fox') },
       windows,
     }),
   };

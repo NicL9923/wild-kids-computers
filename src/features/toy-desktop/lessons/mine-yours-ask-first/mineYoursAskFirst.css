@@ -1,0 +1,48 @@
+.mya-choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--wk-space-item);
+}
+
+.mya-copy-stage {
+  gap: var(--wk-space-item);
+}
+
+.mya-screens {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--wk-space-item);
+  width: min(100%, 56rem);
+}
+
+.mya-screen {
+  width: 100%;
+}
+
+.mya-screen-body {
+  min-height: calc(var(--wk-target-min) * 3.2);
+  justify-content: center;
+}
+
+.mya-copy-picture {
+  width: calc(var(--wk-target-min) * 1.6);
+  height: calc(var(--wk-target-min) * 1.6);
+}
+
+.mya-empty {
+  color: var(--wk-color-text-muted);
+  font-size: var(--wk-text-body);
+}
+
+.sl-button.mya-action {
+  border-color: var(--wk-color-primary-base);
+  background: var(--wk-color-primary);
+  color: var(--wk-color-on-primary);
+}
+
+@media (max-width: 40rem) {
+  .mya-screens {
+    grid-template-columns: 1fr;
+  }
+}

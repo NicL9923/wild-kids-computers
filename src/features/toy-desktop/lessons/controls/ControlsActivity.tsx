@@ -5,7 +5,7 @@ import { ControlGlyph } from '../../desktop/glyphs.tsx';
 import { ALERT_SOUND_NAMES, ICON_SIZE_NAMES, WALLPAPER_NAMES } from '../../desktop/labels.ts';
 import { strings as desktopStrings } from '../../desktop/strings.ts';
 import { LessonDesktop, type LessonView } from '../harness/LessonDesktop.tsx';
-import { CARD, isMatched, SETTING_OF, type ControlsLevel, type ControlTarget } from './level.ts';
+import { CARD, COMPUTER_NAME_HANDLES, isMatched, SETTING_OF, type ControlsLevel, type ControlTarget } from './level.ts';
 import { controlSteps } from './steps.ts';
 import { strings } from './strings.ts';
 import './controls.css';
@@ -61,7 +61,7 @@ function TargetRow({ target }: { readonly target: ControlTarget }): ReactElement
       return (
         <span className='ctl-text'>
           <span className='ctl-label'>{t(desktopStrings.computerName)}</span>
-          <span className='ctl-value ctl-typed'>{target.value}</span>
+          <span className='ctl-value ctl-typed'>{t(COMPUTER_NAME_HANDLES[target.value])}</span>
         </span>
       );
     case 'list':

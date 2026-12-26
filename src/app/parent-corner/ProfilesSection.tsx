@@ -1,6 +1,6 @@
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { AlertDialog as AlertDialogPrimitive } from 'radix-ui';
-import { useId, useRef, useState, type RefObject } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react';
 import { Avatar } from '../../components/ui/Avatar.tsx';
 import { AVATAR_IDS } from '../../components/ui/avatars.ts';
 import { Button } from '../../components/ui/Button.tsx';
@@ -9,9 +9,11 @@ import { PROFILE_COLOR_IDS } from '../../components/ui/profileColors.ts';
 import { ProfileColorMark } from '../../components/ui/ProfileColorMark.tsx';
 import { TextField } from '../../components/ui/TextField.tsx';
 import { useReturnFocus } from '../../components/ui/useReturnFocus.ts';
-import { DEFAULT_BAND, type Band } from '../../core/bands.ts';
+import { ensureVisibleForBand } from '../../core/activityKit/visibility.ts';
+import { type Band } from '../../core/bands.ts';
 import { t } from '../../core/strings/defineStrings.ts';
-import { MAX_PROFILE_NAME_LENGTH, MAX_PROFILES, type Profile } from '../../core/storage/schemas.ts';
+import { MAX_PROFILE_NAME_LENGTH, MAX_PROFILES, type Profile, type Settings } from '../../core/storage/schemas.ts';
+import { allActivityModules } from '../../registry/activities.ts';
 import { ChoiceGroup, type ChoiceOption } from '../profiles/ChoiceGroup.tsx';
 import { avatarOptions, bandName, bandOptions, colorOptions } from '../profiles/profileChoices.tsx';
 import { profileCues, samePair, suggestedPair } from '../profiles/profileIdentity.ts';
@@ -115,12 +117,13 @@ function known<T extends string>(ids: readonly T[], value: string): T | null {
 }
 
 export function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: () => void }) {
-  const { profiles, createProfile, updateProfile } = useProfiles();
+  const { profiles, createProfile } = useProfiles();
   const store = useSessionStore();
   const original = editing.kind === 'edit' ? editing.profile : undefined;
   const [pair, setPair] = useState<Pick<Profile, 'avatarId' | 'colorId'>>(() => original ?? suggestedPair(profiles));
   const { avatarId, colorId } = pair;
-  const [band, setBand] = useState<Band>(original?.band ?? DEFAULT_BAND);
+  const [band, setBand] = useState<Band | null>(() => original?.band ?? null);
+  const [missingBand, setMissingBand] = useState(false);
   const [name, setName] = useState(original?.name ?? '');
   const duplicate = profiles.some((p) => p.id !== original?.id && samePair(p, pair));
   // An older pair can already match. Keep name and age edits available without forcing a change.
@@ -128,23 +131,53 @@ export function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: (
   const busyRef = useRef(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [editingSettings, setEditingSettings] = useState<Settings | null>(null);
+  const allDefinitions = useMemo(() => allActivityModules.map((module) => module.definition), []);
+  const originalId = original?.id ?? null;
+
+  useEffect(() => {
+    if (originalId === null) return;
+    let cancelled = false;
+    async function load() {
+      if (originalId === null) return;
+      const loaded = await store.readSettingsFor(originalId);
+      if (!cancelled) setEditingSettings(loaded);
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [originalId, store]);
+
+  const restoredGames = useMemo(() => {
+    if (original === undefined || editingSettings === null || band === null || band === original.band) return [];
+    return ensureVisibleForBand(allDefinitions, band, editingSettings).restored;
+  }, [allDefinitions, band, editingSettings, original]);
+  const restoredNote =
+    restoredGames.length === 0
+      ? null
+      : `${t(strings.bandRestoresGames)} ${restoredGames.map((activity) => t(activity.title)).join(', ')}.`;
 
   /** A new child is added only once the list that names them is saved, so the dialog waits for it. */
   const save = async () => {
     if (busyRef.current) return;
+    if (band === null) {
+      setMissingBand(true);
+      return;
+    }
     const trimmed = name.trim();
     const profile: NewProfile =
       trimmed === '' ? { avatarId, colorId, band } : { avatarId, colorId, band, name: trimmed };
+    if (editing.kind === 'edit') {
+      // Pass a function so clearing an optional name removes it instead of merging with the old one.
+      store.updateProfile(editing.profile.id, () => profile);
+      onDone();
+      return;
+    }
     busyRef.current = true;
     setBusy(true);
     setFailed(false);
     try {
-      if (editing.kind === 'edit') {
-        // A function replaces the whole profile, so clearing the name removes it.
-        updateProfile(editing.profile.id, () => profile);
-        onDone();
-        return;
-      }
       const created = await (editing.kind === 'adopt'
         ? store.adoptProfile(editing.profileId, profile)
         : createProfile(profile));
@@ -174,9 +207,17 @@ export function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: (
           <p role='alert' className='wk-parent-problem-text'>
             {duplicate
               ? t(strings.duplicatePair)
-              : failed
-                ? t(editing.kind === 'adopt' ? strings.adoptProblem : strings.addProblem)
-                : ''}
+              : missingBand
+                ? t(strings.bandRequired)
+                : failed
+                  ? t(
+                      editing.kind === 'adopt'
+                        ? strings.adoptProblem
+                        : editing.kind === 'edit'
+                          ? strings.saveProblem
+                          : strings.addProblem,
+                    )
+                  : ''}
           </p>
           <Button disabled={busy} onClick={onDone}>
             {t(strings.cancel)}
@@ -188,6 +229,18 @@ export function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: (
       }
     >
       <div className='wk-parent-editor'>
+        <ChoiceGroup
+          legend={t(strings.bandLabel)}
+          layout='cards'
+          labels='always'
+          options={bandOptions()}
+          value={band}
+          onValueChange={(next) => {
+            setBand(next);
+            setMissingBand(false);
+          }}
+        />
+        {restoredNote !== null && <output className='wk-parent-about'>{restoredNote}</output>}
         <ChoiceGroup
           legend={t(strings.avatarLabel)}
           layout='pictures'
@@ -208,19 +261,12 @@ export function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: (
           label={t(strings.nameLabel)}
           hint={t(strings.nameHint)}
           value={name}
+          disabled={busy}
           maxLength={MAX_PROFILE_NAME_LENGTH}
           autoComplete='off'
           autoCorrect='off'
           spellCheck={false}
           onChange={(event) => setName(event.currentTarget.value)}
-        />
-        <ChoiceGroup
-          legend={t(strings.bandLabel)}
-          layout='cards'
-          labels='always'
-          options={bandOptions()}
-          value={band}
-          onValueChange={setBand}
         />
       </div>
     </Dialog>

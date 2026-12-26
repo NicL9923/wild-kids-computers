@@ -43,21 +43,38 @@ forEachBand(activity.bands, (band: Band) => {
     await expect.poll(() => spokenIds(page)).toContain(numberHandle(level.total).id);
   });
 
-  test('asks for what is left over at the top, and works with the keyboard alone', async () => {
-    const { max } = rangeOf(activity, band);
-    launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: max });
-    const { page } = launched;
-    const level = generateLevel(roundSeed(SEED, 0), max, band);
-    const right = `[data-choice="${shareKey({ each: level.answer, left: level.left })}"]`;
+  if (band === 'band-9-12') {
+    test('asks for what is left over at the top, and works with the keyboard alone', async () => {
+      const { max } = rangeOf(activity, band);
+      launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: max });
+      const { page } = launched;
+      const level = generateLevel(roundSeed(SEED, 0), max, band);
+      const right = `[data-choice="${shareKey({ each: level.answer, left: level.left })}"]`;
 
-    await expect(page.locator('.share-plate')).toHaveCount(0);
-    await saveBandScreenshot(page, band, activity.id, 'remainder');
-    await expectAccessible(page);
-    await tabTo(page, right);
-    await page.keyboard.press('Enter');
-    await expect(page.locator(right)).toHaveAttribute('data-answer', 'true');
-    await expect(page.locator('.share-plate')).toHaveCount(level.groups);
-  });
+      await expect(page.locator('.share-plate')).toHaveCount(0);
+      await saveBandScreenshot(page, band, activity.id, 'remainder');
+      await expectAccessible(page);
+      await tabTo(page, right);
+      await page.keyboard.press('Enter');
+      await expect(page.locator(right)).toHaveAttribute('data-answer', 'true');
+      await expect(page.locator('.share-plate')).toHaveCount(level.groups);
+    });
+  } else {
+    test('shows both the plates and the division sentence at the top of 6-8', async () => {
+      const { max } = rangeOf(activity, band);
+      launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: max });
+      const { page } = launched;
+      const level = generateLevel(roundSeed(SEED, 0), max, band);
+      const right = `[data-choice="${String(level.answer)}"]`;
+
+      await expect(page.locator('.share-plate')).toHaveCount(level.groups);
+      await expect(page.locator('.math-sentence')).toBeVisible();
+      await expectAccessible(page);
+      await tabTo(page, right);
+      await page.keyboard.press('Enter');
+      await expect(page.locator(right)).toHaveAttribute('data-answer', 'true');
+    });
+  }
 
   test('fits the largest share with things at both review sizes and the smallest window', async () => {
     await expectTargetsFit(
@@ -65,7 +82,7 @@ forEachBand(activity.bands, (band: Band) => {
         activity,
         band,
         seed: SEED,
-        difficulty: 5,
+        difficulty: band === 'band-9-12' ? 5 : rangeOf(activity, band).max,
         targets: ['[data-choice]', '[data-action="deal"]'],
         ready: (page) => expect(page.locator('[data-choice]')).toHaveCount(4),
         smallest: true,

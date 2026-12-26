@@ -3,7 +3,7 @@ import type { Band } from '../../../../core/bands.ts';
 import type { DesktopParts } from '../../desktop/parts.ts';
 import { buildDesktop, pathId, picture, type FileSpec, type TreeSpec } from '../../model/build.ts';
 import { LESSON_DESKTOP_SIZE, type LessonLevel } from '../harness/lesson.ts';
-import { filesOfKind, LESSON_PICTURES, type LessonPictureId } from '../harness/lessonFiles.ts';
+import { filesOfKind, lessonPictures, type LessonPictureId } from '../harness/lessonFiles.ts';
 
 /** How each difficulty sets up the round. */
 interface Shape {
@@ -37,6 +37,10 @@ export interface TrashLevel extends LessonLevel {
   readonly fileId: string;
   /** The folder it is in, and goes back to. */
   readonly folderId: string;
+  /** From difficulty 4, ask the child to drag the picture onto Trash instead of using its dots. */
+  readonly dragPrompt: boolean;
+  /** On the top two levels, give only the goal at first and keep step lines as hints. */
+  readonly goalOnly: boolean;
 }
 
 const EXPLORER = { at: { x: 24, y: 24 }, size: { width: 680, height: 592 } };
@@ -64,9 +68,10 @@ function clampDifficulty(difficulty: number): number {
  */
 export function generateLevel(seed: number, difficulty: number, _band: Band): TrashLevel {
   const random = createRandom(seed);
-  const shape = SHAPES[clampDifficulty(difficulty)];
+  const difficultyNumber = clampDifficulty(difficulty);
+  const shape = SHAPES[difficultyNumber];
   if (shape === undefined) throw new Error('trash: every clamped difficulty has a shape');
-  const shown = random.sample(LESSON_PICTURES, shape.pictures);
+  const shown = random.sample(lessonPictures(), shape.pictures);
   const target = random.pick(shown);
   const pictures: TreeSpec = Object.fromEntries(shown.map(({ id, name }) => [name, picture(id)]));
   const files: TreeSpec = shape.inFolder ? { [PICTURES_FOLDER]: pictures, Music: {}, Notes: {} } : pictures;
@@ -85,6 +90,8 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Tr
     pictureId: target.id,
     fileId: pathId(desktop, shape.inFolder ? `${PICTURES_FOLDER}/${target.name}` : target.name),
     folderId: pathId(desktop, folder),
+    dragPrompt: difficultyNumber >= 4,
+    goalOnly: difficultyNumber >= 7,
     parts: PARTS,
     desktop,
   };

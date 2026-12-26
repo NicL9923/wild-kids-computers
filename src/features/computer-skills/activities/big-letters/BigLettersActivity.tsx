@@ -13,7 +13,7 @@ import { useTyping, type Stroke } from '../../shared/stroke.ts';
 import './bigLetters.css';
 import { judge } from './judge.ts';
 import { NEXT_ITEM_MS, shiftFor, type ShiftLevel } from './level.ts';
-import { charSpeech, itemSpeech } from './speech.ts';
+import { charSpeech, itemShown, itemSpeech } from './speech.ts';
 import { strings } from './strings.ts';
 
 /** Other characters for one place before Shift and the key light up and the character is named. */
@@ -72,7 +72,7 @@ export default function BigLettersActivity({ level, kit }: ActivityProps<ShiftLe
   const first = item.chars[0];
   const shiftFirst = item.kind !== 'word' && first !== undefined && (face.layout.placeOf(first.char)?.shift ?? true);
   const ask = shiftFirst ? (face.screen ? strings.tapShiftType : strings.holdShiftType) : strings.type;
-  useInstruction(kit, `${String(index)}-${item.text}`, [ask, ...itemSpeech(item)]);
+  useInstruction(kit, `${String(index)}-${item.text}`, [ask, ...itemSpeech(item)], [ask, ...itemShown(item)]);
 
   function light(code: string): void {
     setPressed(code);

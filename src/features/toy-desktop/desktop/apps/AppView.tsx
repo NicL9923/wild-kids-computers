@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
 import type { WindowState } from '../../model/state.ts';
+import { BrowserApp } from './BrowserApp.tsx';
 import { CalculatorApp } from './CalculatorApp.tsx';
 import { FileExplorerApp } from './FileExplorerApp.tsx';
 import { MusicBoxApp } from './MusicBoxApp.tsx';
@@ -29,5 +30,7 @@ export function AppView({
       return <CalculatorApp windowId={window.id} app={app} focused={focused} />;
     case 'settings':
       return <SettingsApp windowId={window.id} app={app} />;
+    case 'browser':
+      return <BrowserApp windowId={window.id} app={app} />;
   }
 }

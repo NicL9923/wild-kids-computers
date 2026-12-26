@@ -4,7 +4,7 @@ import { t } from '../../../../core/strings/defineStrings.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
 import { useStallHint } from '../harness/useStallHint.ts';
 import { DeskArt, PartArt } from './ComputerArt.tsx';
-import { BOARD, LAYOUT, type PartId, type PartsLevel } from './level.ts';
+import { BOARD, LAYOUTS, type PartId, type PartsLevel, type SceneKind } from './level.ts';
 import { PART_NAMES, promptFor } from './prompts.ts';
 import { strings } from './strings.ts';
 import './partsOfAComputer.css';
@@ -15,8 +15,15 @@ export const TRIES_BEFORE_HINT = 2;
 /** The pause after the right part, so the child hears its name before the next round. */
 const FOUND_PAUSE_MS = 1400;
 
-function placeOf(part: PartId) {
-  const box = LAYOUT[part];
+const SCENE_LABELS = {
+  desktop: strings.scene,
+  laptop: strings.sceneLaptop,
+  tablet: strings.sceneTablet,
+} as const;
+
+function placeOf(scene: SceneKind, part: PartId) {
+  const box = LAYOUTS[scene][part];
+  if (box === undefined) throw new Error(`parts-of-a-computer: no box for ${part} in ${scene}`);
   return {
     left: `${String((box.x / BOARD.width) * 100)}%`,
     top: `${String((box.y / BOARD.height) * 100)}%`,
@@ -66,9 +73,14 @@ export default function PartsOfAComputerActivity({ level, kit }: ActivityProps<P
   }
 
   return (
-    <div className='poc-stage'>
-      <section className='poc-scene' aria-label={t(strings.scene)} data-mode={level.mode}>
-        <DeskArt />
+    <div className='poc-stage' data-resting={found}>
+      <section
+        className='poc-scene'
+        aria-label={t(SCENE_LABELS[level.scene])}
+        data-scene={level.scene}
+        data-mode={level.mode}
+      >
+        <DeskArt scene={level.scene} />
         {level.parts.map((part) => (
           <button
             key={part}
@@ -78,10 +90,10 @@ export default function PartsOfAComputerActivity({ level, kit }: ActivityProps<P
             data-hint={lit && part === level.target}
             data-found={found && part === level.target}
             aria-label={t(PART_NAMES[part])}
-            style={placeOf(part)}
+            style={placeOf(level.scene, part)}
             onClick={(event) => pick(part, event.currentTarget)}
           >
-            <PartArt part={part} />
+            <PartArt part={part} scene={level.scene} />
           </button>
         ))}
       </section>

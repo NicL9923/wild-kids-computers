@@ -96,7 +96,7 @@ describe('generateLevel', () => {
 
   it('repeats a round for the same seed and changes it for another', () => {
     expect(generateLevel(3, 6, 'band-6-8')).toEqual(generateLevel(3, 6, 'band-6-8'));
-    expect(new Set(SEEDS.map((seed) => generateLevel(seed, 6, 'band-6-8').name)).size).toBe(4);
+    expect(new Set(SEEDS.map((seed) => generateLevel(seed, 6, 'band-6-8').name)).size).toBe(7);
   });
 
   it.each([0, MAX_DIFFICULTY + 1, 1.5])('rejects difficulty %s', (difficulty) => {

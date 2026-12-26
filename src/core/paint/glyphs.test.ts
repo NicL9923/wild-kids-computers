@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GLYPH_TABLE_FORMAT, parseGlyphPath, parseGlyphTable, textPath } from './glyphs.ts';
+import { GLYPH_TABLE_FORMAT, caretPosition, fitText, parseGlyphPath, parseGlyphTable, textPath } from './glyphs.ts';
 
 function table(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
@@ -93,5 +93,53 @@ describe('textPath', () => {
   it('skips a character with no glyph when the table has no question mark either', () => {
     const bare = parseGlyphTable(table({ glyphs: { A: { advance: 600, d: 'M0 0L300 700L600 0Z' } } }));
     expect(textPath(bare, 'xA', 70, 0, 0).bounds()?.x0).toBe(0);
+  });
+});
+
+describe('caretPosition', () => {
+  const font = parseGlyphTable(
+    table({
+      glyphs: {
+        A: { advance: 600, d: 'M0 0L300 700L600 0Z' },
+        V: { advance: 600, d: 'M0 700L300 0L600 700Z' },
+        ' ': { advance: 300, d: 'M0 0Z' },
+        '?': { advance: 500, d: 'M0 0L500 0L500 700Q250 900 0 700Z' },
+      },
+    }),
+  );
+
+  it('places the caret at the start when empty and advances after typed letters', () => {
+    const empty = caretPosition(font, '', 70, 100, 200, 1600, 1000);
+    expect(empty.x).toBe(100);
+    expect(empty.y).toBe(200);
+    expect(empty.height).toBe(70);
+
+    const end = caretPosition(font, 'AA', 70, 100, 200, 1600, 1000);
+    // Each A is 600 units at 0.1 px/unit = 60 px.
+    expect(end.x).toBeCloseTo(220, 6);
+    expect(end.y).toBeCloseTo(200, 6);
+  });
+
+  it('honors a mid-word caret index and kerning', () => {
+    const mid = caretPosition(font, 'AV', 70, 100, 200, 1600, 1000, 1);
+    expect(mid.x).toBeCloseTo(160, 6);
+
+    const end = caretPosition(font, 'AV', 70, 100, 200, 1600, 1000, 2);
+    // 60 + 60 - 10 kerning = 110 px advance.
+    expect(end.x).toBeCloseTo(210, 6);
+  });
+
+  it('moves the caret onto the second line after wrapping', () => {
+    // At x=100 in a 280px paper (margin 21), room is 159px: "AA" (120px) fits, "AA AA" (261px) wraps.
+    const fit = fitText(font, 'AA AA', 70, 100, 200 - 35, 280, 1000);
+    expect(fit.text).toBe('AA\nAA');
+    const wrapped = caretPosition(font, 'AA AA', 70, 100, 200, 280, 1000, 5);
+    expect(wrapped.y).toBeGreaterThan(200);
+    expect(wrapped.x).toBeCloseTo(fit.x + 120, 6);
+  });
+
+  it('advances past a trailing space', () => {
+    const spaced = caretPosition(font, 'A ', 70, 100, 200, 1600, 1000);
+    expect(spaced.x).toBeCloseTo(100 + 60 + 30, 6);
   });
 });

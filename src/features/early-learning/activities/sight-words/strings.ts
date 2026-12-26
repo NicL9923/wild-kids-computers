@@ -10,6 +10,7 @@ export const strings = defineStrings('sight-words', {
   instruction: { text: 'Pick the word you hear.' },
   hearAgain: { text: 'Hear the word again', silent: 'decorative' },
   words: { text: 'Words to choose from', silent: 'decorative' },
+  trickyPart: { text: 'This part is tricky. Remember it.' },
   // One spoken string per sight word, keyed by the word, so the voice says each word alone.
   ...Object.fromEntries(ALL_WORDS.map((word) => [`word-${word}`, { text: word, speech: SPOKEN[word] ?? word }])),
 });

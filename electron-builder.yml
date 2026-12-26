@@ -25,10 +25,12 @@ extraResources:
   - from: build/icons/256x256.png
     to: icon.png
 asar: true
-# The app speaks English only, so the other Chromium and system locale files are dead weight. On
-# macOS this also keeps system file panels in English.
+# Carry English and Latin American Spanish Chromium/system locale files so file panels match the
+# app's chosen language without shipping every unused locale.
 electronLanguages:
   - en-US
+  - es-419
+  - es
 npmRebuild: false
 publish: null
 

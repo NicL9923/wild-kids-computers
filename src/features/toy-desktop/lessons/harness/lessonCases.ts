@@ -21,10 +21,14 @@ import moveResizeActivity from '../move-and-resize/activity.ts';
 import { moveResizeSteps } from '../move-and-resize/steps.ts';
 import openCloseActivity from '../open-and-close/activity.ts';
 import { openCloseSteps } from '../open-and-close/steps.ts';
+import oneClickActivity from '../one-click-or-two/activity.ts';
+import { oneClickSteps } from '../one-click-or-two/steps.ts';
 import saveOpenActivity from '../save-and-open/activity.ts';
 import { saveOpenSteps } from '../save-and-open/steps.ts';
 import switchActivity from '../switch-windows/activity.ts';
 import { switchSteps } from '../switch-windows/steps.ts';
+import toyWebActivity from '../the-toy-web/activity.ts';
+import { toyWebSteps } from '../the-toy-web/steps.ts';
 import trashActivity from '../trash/activity.ts';
 import { trashSteps } from '../trash/steps.ts';
 import undoRedoActivity from '../undo-and-redo/activity.ts';
@@ -64,6 +68,7 @@ export const LESSONS: readonly LessonCase[] = [
   lesson(switchActivity, switchSteps),
   lesson(menusActivity, menuSteps),
   lesson(filesFoldersActivity, filesFoldersSteps),
+  lesson(oneClickActivity, (level) => oneClickSteps(level, false)),
   lesson(trashActivity, trashSteps),
   lesson(saveOpenActivity, saveOpenSteps),
   lesson(copyPasteActivity, (level) => copyPasteSteps(level, 'windows')),
@@ -73,14 +78,27 @@ export const LESSONS: readonly LessonCase[] = [
   ),
   lesson(findItActivity, findItSteps, (level) => [TARGETS[level.target]?.name ?? '']),
   lesson(fixItActivity, fixSteps),
+  lesson(toyWebActivity, toyWebSteps, (level) => [
+    level.startPage,
+    level.targetPage,
+    ...(level.topicId === null ? [] : [level.topicId]),
+  ]),
 ];
 
 /** Toy desktop lessons that draw no desktop, so nothing in them can close, delete, or hide. */
 export const NOT_A_DESKTOP = new Set([
   'parts-of-a-computer',
+  'in-and-out',
+  'wake-charge-sleep',
   'secrets-stay-secret',
   'pop-ups-and-tricks',
   'messages-and-strangers',
+  'person-or-computer',
+  'mine-yours-ask-first',
+  'teach-the-sorter',
+  'count-it-and-chart-it',
+  'is-it-real',
+  'toy-computer-jobs',
 ]);
 
 /** Each band's easiest and hardest difficulty, with a few seeds each. */

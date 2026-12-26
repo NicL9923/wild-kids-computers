@@ -54,9 +54,19 @@ forEachBand(activity.bands, (band) => {
     const { min } = rangeOf(activity, band);
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: min });
     const { page } = launched;
-    const [id] = generateLevel(roundSeed(SEED, 0), min, band).messages;
-    if (id === undefined) throw new Error('No messages');
+    const messages = generateLevel(roundSeed(SEED, 0), min, band).messages;
+    const unsafeIndex = messages.findIndex((each) => CHOICES.some((choice) => !isSafe(each, choice)));
+    if (unsafeIndex < 0) throw new Error('No message with an unsafe choice');
+    for (let i = 0; i < unsafeIndex; i += 1) {
+      const prior = messages[i];
+      if (prior === undefined) continue;
+      await expect(page.locator(`[data-message="${prior}"]`)).toBeVisible();
+      await clickCenter(page, page.locator(`[data-choice="${choiceFor(prior, true)}"]`));
+    }
+    const id = messages[unsafeIndex];
+    if (id === undefined) throw new Error('No message');
     const unsafe = page.locator(`[data-choice="${choiceFor(id, false)}"]`);
+    await expect(page.locator(`[data-message="${id}"]`)).toBeVisible();
     await clickCenter(page, unsafe);
     await clickCenter(page, unsafe);
     await expect(page.locator(`[data-message="${id}"]`)).toBeVisible();

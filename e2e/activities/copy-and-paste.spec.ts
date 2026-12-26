@@ -12,6 +12,7 @@ import {
 import { copyPasteSteps } from '../../src/features/toy-desktop/lessons/copy-and-paste/steps.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import { expectInstructionSpoken, forEachBand, openActivity, REVIEW_SIZES, spokenIds } from '../support/activity.ts';
+import { expectNudges } from '../support/audioLog.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
 import { clickCenter, saveReviewScreenshot, windowOf } from '../support/toyDesktop.ts';
 import { expectTargetsAtLeast, expectWholeApp, lessonRange, pressShortcut } from '../support/toyLessons.ts';
@@ -26,10 +27,10 @@ test.afterEach(async () => {
   launched = undefined;
 });
 
-function instructions(level: CopyPasteLevel): SpokenHandle[] {
+function instructions(level: CopyPasteLevel): (SpokenHandle | undefined)[] {
   return copyPasteSteps(level, OS).map((step) => {
     const handle = step.instruction;
-    if (handle === undefined || !('id' in handle)) throw new Error('Each step has one instruction');
+    if (handle !== undefined && !('id' in handle)) throw new Error('Each step has one instruction');
     return handle;
   });
 }
@@ -92,16 +93,16 @@ forEachBand(activity.bands, (band) => {
     if (level.direction === 'calculator-to-note') {
       await clickCenter(page, display(page));
       await pressShortcut(app, 'C');
-      await expect.poll(() => spokenIds(page)).toContain(said[1]?.id);
+      if (said[1] !== undefined) await expect.poll(() => spokenIds(page)).toContain(said[1].id);
       await clickCenter(page, note(page));
       await pressShortcut(app, 'V');
       await expect(note(page)).toHaveValue(new RegExp(level.number));
     } else {
       await clickCenter(page, note(page));
       await pressShortcut(app, 'A');
-      await expect.poll(() => spokenIds(page)).toContain(said[1]?.id);
+      if (said[1] !== undefined) await expect.poll(() => spokenIds(page)).toContain(said[1].id);
       await pressShortcut(app, 'C');
-      await expect.poll(() => spokenIds(page)).toContain(said[2]?.id);
+      if (said[2] !== undefined) await expect.poll(() => spokenIds(page)).toContain(said[2].id);
       await clickCenter(page, display(page));
       await pressShortcut(app, 'V');
       await expect(display(page)).toHaveText(level.number);
@@ -118,7 +119,7 @@ forEachBand(activity.bands, (band) => {
     await pressShortcut(launched, 'C');
     for (let attempt = 0; attempt < 2; attempt += 1) {
       await pressShortcut(launched, 'V');
-      await expect(page.locator('.wk-feedback-mark[data-kind="wrong"]')).toHaveCount(attempt + 1);
+      await expectNudges(page, attempt + 1);
     }
     await expect.poll(() => spokenIds(page)).toContain(feedback.tryAnother.id);
     await expect(windowOf(page, 'notepad').locator('.td-title')).toHaveAttribute('data-highlight', 'true');

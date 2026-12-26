@@ -5,6 +5,7 @@ import { strings } from './strings.ts';
 export default defineActivity<ShapeSorterLevel>({
   id: 'shape-sorter',
   area: 'early-learning',
+  group: 'shapes-and-body',
   order: 310,
   bands: ['band-3-5', 'band-6-8'],
   goal: strings.goal,

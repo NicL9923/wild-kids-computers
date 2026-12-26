@@ -33,7 +33,10 @@ test('first launch, the home map, and the parent corner with the keyboard alone'
   const heading = (text: string) => page.getByRole('heading', { level: 1, name: text });
   const next = page.getByRole('button', { name: firstLaunch.next.text });
 
-  await expect(heading(firstLaunch.animalHeading.text)).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('[data-language-choice]')).toHaveCount(2, { timeout: 15_000 });
+  await press(page.locator('[data-language-choice="en"]'));
+
+  await expect(heading(firstLaunch.animalHeading.text)).toBeVisible();
   // Each step starts at its question.
   await expectFocused(heading(firstLaunch.animalHeading.text));
   await tabTo(page, page.getByRole('radio', { name: profileStrings['avatar-fox'].text }));

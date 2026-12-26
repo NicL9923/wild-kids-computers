@@ -11,6 +11,9 @@ import {
   picturePlaceSchema,
   safeIdSchema,
   savePictureInputSchema,
+  saveWorkInputSchema,
+  workKindSchema,
+  workPlaceSchema,
 } from '../../src/core/platform/validation.ts';
 import { errorCode } from './atomicWrite.ts';
 
@@ -115,6 +118,57 @@ const HANDLERS: Record<BridgeMethod, Handler> = {
     'pictures.purge',
     z.tuple([safeIdSchema, safeIdSchema, safeIdSchema.optional()]),
     (bridge, [profileId, id, deletionId]) => bridge.pictures.purge(profileId, id, deletionId),
+  ),
+  'works.save': handler(
+    'works.save',
+    z.tuple([safeIdSchema, workKindSchema, saveWorkInputSchema]),
+    (bridge, [profileId, kind, input]) => bridge.works.save(profileId, kind, input),
+  ),
+  'works.list': handler(
+    'works.list',
+    z.tuple([safeIdSchema, workKindSchema, workPlaceSchema]),
+    (bridge, [profileId, kind, place]) => bridge.works.list(profileId, kind, place),
+  ),
+  'works.profiles': handler('works.profiles', z.tuple([]), (bridge) => bridge.works.profiles()),
+  'works.readData': handler(
+    'works.readData',
+    z.tuple([safeIdSchema, workKindSchema, safeIdSchema]),
+    (bridge, [profileId, kind, id]) => bridge.works.readData(profileId, kind, id),
+  ),
+  'works.readThumbnail': handler(
+    'works.readThumbnail',
+    z.tuple([safeIdSchema, workKindSchema, safeIdSchema]),
+    (bridge, [profileId, kind, id]) => bridge.works.readThumbnail(profileId, kind, id),
+  ),
+  'works.listAssets': handler(
+    'works.listAssets',
+    z.tuple([safeIdSchema, workKindSchema, safeIdSchema]),
+    (bridge, [profileId, kind, id]) => bridge.works.listAssets(profileId, kind, id),
+  ),
+  'works.readAsset': handler(
+    'works.readAsset',
+    z.tuple([safeIdSchema, workKindSchema, safeIdSchema, safeIdSchema]),
+    (bridge, [profileId, kind, id, assetId]) => bridge.works.readAsset(profileId, kind, id, assetId),
+  ),
+  'works.copy': handler(
+    'works.copy',
+    z.tuple([safeIdSchema, workKindSchema, safeIdSchema, safeIdSchema.optional()]),
+    (bridge, [profileId, kind, id, destinationId]) => bridge.works.copy(profileId, kind, id, destinationId),
+  ),
+  'works.trash': handler(
+    'works.trash',
+    z.tuple([safeIdSchema, workKindSchema, safeIdSchema, safeIdSchema.optional()]),
+    (bridge, [profileId, kind, id, deletionId]) => bridge.works.trash(profileId, kind, id, deletionId),
+  ),
+  'works.restore': handler(
+    'works.restore',
+    z.tuple([safeIdSchema, workKindSchema, safeIdSchema]),
+    (bridge, [profileId, kind, id]) => bridge.works.restore(profileId, kind, id),
+  ),
+  'works.purge': handler(
+    'works.purge',
+    z.tuple([safeIdSchema, workKindSchema, safeIdSchema, safeIdSchema.optional()]),
+    (bridge, [profileId, kind, id, deletionId]) => bridge.works.purge(profileId, kind, id, deletionId),
   ),
   'window.getState': handler('window.getState', z.tuple([]), (bridge) => bridge.window.getState()),
   'window.setFullscreen': handler('window.setFullscreen', z.tuple([z.boolean()]), (bridge, [on]) =>

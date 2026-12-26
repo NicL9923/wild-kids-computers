@@ -1,10 +1,11 @@
 import { createRandom } from '../../../../core/activityKit/random.ts';
 import type { Band } from '../../../../core/bands.ts';
+import { getActiveLocale } from '../../../../core/strings/defineStrings.ts';
 import type { DesktopParts } from '../../desktop/parts.ts';
 import { buildDesktop, pathId, type FileSpec, type TreeSpec } from '../../model/build.ts';
 import { LESSON_DESKTOP_SIZE, type LessonLevel } from '../harness/lesson.ts';
 import { filesOfKind } from '../harness/lessonFiles.ts';
-import { TARGETS } from './targets.ts';
+import { TARGETS, TARGETS_ES } from './targets.ts';
 
 const FOLDER_NAMES = [
   'School',
@@ -17,6 +18,19 @@ const FOLDER_NAMES = [
   'Projects',
   'Garden',
   'Pets',
+];
+
+const FOLDER_NAMES_ES = [
+  'Escuela',
+  'Juegos',
+  'Vacaciones',
+  'Dibujos',
+  'Canciones',
+  'Cuentos',
+  'Cosas viejas',
+  'Proyectos',
+  'Jardín',
+  'Mascotas',
 ];
 
 /** Difficulty grows the haystack: more folders and files, a deeper hiding place, then look-alike names. */
@@ -71,8 +85,11 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Fi
   const random = createRandom(seed);
   const shape = SHAPES[clampDifficulty(difficulty)];
   if (shape === undefined) throw new Error('find-it: every clamped difficulty has a shape');
-  const target = random.int(0, TARGETS.length - 1);
-  const wanted = TARGETS[target];
+  const isSpanish = getActiveLocale() === 'es';
+  const targetList = isSpanish ? TARGETS_ES : TARGETS;
+  const folderList = isSpanish ? FOLDER_NAMES_ES : FOLDER_NAMES;
+  const target = random.int(0, targetList.length - 1);
+  const wanted = targetList[target];
   if (wanted === undefined) throw new Error('find-it: the target index is in range');
   const targetWords = new Set(wordsOf(wanted.name));
   const fillers = [...filesOfKind('note'), ...filesOfKind('tune'), ...filesOfKind('picture')].filter((file) =>
@@ -80,7 +97,7 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Fi
   );
 
   // A chain of folders down to the target, then the other folders anywhere above the deepest one.
-  const names = random.sample(FOLDER_NAMES, shape.folders);
+  const names = random.sample(folderList, shape.folders);
   const folders: Folder[] = [];
   names.forEach((name, index) => {
     const parent = index < shape.depth ? index - 1 : random.int(-1, Math.min(index, shape.depth) - 1);

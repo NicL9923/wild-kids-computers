@@ -14,6 +14,117 @@ import type { EmojiId } from '../../../../core/strings/shared/emoji.ts';
  * which fly too, and sea animals never meet boats or birds that swim.
  */
 
+/** One main color per picture, judged from the bundled art so the youngest band never sees a second answer by color. */
+export type MainColor =
+  | 'red'
+  | 'orange'
+  | 'yellow'
+  | 'green'
+  | 'blue'
+  | 'purple'
+  | 'pink'
+  | 'brown'
+  | 'white'
+  | 'gray'
+  | 'black'
+  | 'multi';
+
+export const ITEM_COLORS: Readonly<Partial<Record<EmojiId, MainColor>>> = {
+  apple: 'red',
+  banana: 'yellow',
+  grapes: 'purple',
+  strawberry: 'red',
+  cherries: 'red',
+  watermelon: 'red',
+  pear: 'green',
+  pineapple: 'orange',
+  lemon: 'yellow',
+  carrot: 'orange',
+  corn: 'yellow',
+  broccoli: 'green',
+  cucumber: 'green',
+  potato: 'brown',
+  eggplant: 'purple',
+  peas: 'green',
+  lettuce: 'green',
+  onion: 'brown',
+  'ice-cream': 'multi',
+  cupcake: 'pink',
+  'birthday-cake': 'white',
+  cookie: 'brown',
+  doughnut: 'brown',
+  candy: 'red',
+  lollipop: 'multi',
+  chocolate: 'brown',
+  cow: 'white',
+  pig: 'pink',
+  sheep: 'white',
+  goat: 'brown',
+  horse: 'brown',
+  donkey: 'gray',
+  whale: 'blue',
+  dolphin: 'blue',
+  fish: 'blue',
+  octopus: 'pink',
+  crab: 'red',
+  shark: 'gray',
+  jellyfish: 'purple',
+  shrimp: 'orange',
+  owl: 'brown',
+  duck: 'brown',
+  eagle: 'brown',
+  parrot: 'red',
+  flamingo: 'pink',
+  peacock: 'green',
+  swan: 'white',
+  ant: 'black',
+  bee: 'yellow',
+  ladybug: 'red',
+  butterfly: 'orange',
+  caterpillar: 'green',
+  car: 'red',
+  bus: 'blue',
+  taxi: 'yellow',
+  truck: 'orange',
+  van: 'blue',
+  'fire-truck': 'red',
+  ambulance: 'white',
+  motorcycle: 'red',
+  shirt: 'green',
+  jeans: 'blue',
+  shorts: 'green',
+  dress: 'blue',
+  coat: 'brown',
+  scarf: 'red',
+  gloves: 'purple',
+  socks: 'blue',
+  guitar: 'red',
+  violin: 'brown',
+  trumpet: 'yellow',
+  saxophone: 'yellow',
+  drum: 'red',
+  piano: 'black',
+  flute: 'brown',
+  'soccer-ball': 'white',
+  basketball: 'orange',
+  baseball: 'white',
+  football: 'brown',
+  volleyball: 'white',
+  sun: 'yellow',
+  cloud: 'white',
+  rain: 'blue',
+  snowflake: 'blue',
+  lightning: 'orange',
+  rainbow: 'multi',
+  moon: 'yellow',
+  sailboat: 'orange',
+  canoe: 'orange',
+  ship: 'white',
+  airplane: 'blue',
+  helicopter: 'orange',
+  rocket: 'white',
+};
+
 export interface Group {
   readonly members: readonly EmojiId[];
   /** Groups the odd picture may come from in easier rounds. */
@@ -93,7 +204,7 @@ export const GROUPS: Readonly<Record<GroupId, Group>> = {
     near: [],
   },
   balls: {
-    members: ['soccer-ball', 'basketball', 'baseball', 'football', 'tennis-ball', 'volleyball'],
+    members: ['soccer-ball', 'basketball', 'baseball', 'football', 'volleyball'],
     far: ['vegetables', 'farm', 'road', 'clothes', 'instruments'],
     near: [],
   },
@@ -111,11 +222,13 @@ interface Tier {
   /** Pictures on screen, the odd one included. */
   readonly items: number;
   readonly distance: 'far' | 'near';
+  /** When true, no picture that belongs in the group may be alone in its main color. */
+  readonly sameColorOthers?: boolean;
 }
 
 /** One entry per difficulty, 1 first. Each step adds one picture or brings the groups closer. */
 export const TIERS: readonly Tier[] = [
-  { items: 3, distance: 'far' },
+  { items: 3, distance: 'far', sameColorOthers: true },
   { items: 4, distance: 'far' },
   { items: 5, distance: 'far' },
   { items: 4, distance: 'near' },
@@ -141,11 +254,28 @@ function tierFor(difficulty: number): Tier {
   return tier;
 }
 
+/** Every pair of members in `group` that share a main color. */
+function sameColorPairs(group: Group): [EmojiId, EmojiId][] {
+  const pairs: [EmojiId, EmojiId][] = [];
+  for (let i = 0; i < group.members.length; i += 1) {
+    for (let j = i + 1; j < group.members.length; j += 1) {
+      const a = group.members[i];
+      const b = group.members[j];
+      if (a !== undefined && b !== undefined && ITEM_COLORS[a] !== undefined && ITEM_COLORS[a] === ITEM_COLORS[b]) {
+        pairs.push([a, b]);
+      }
+    }
+  }
+  return pairs;
+}
+
 /** The groups that can fill a round at this tier: enough members, and somewhere to take the odd picture from. */
 export function groupsFor(tier: Tier): GroupId[] {
   return GROUP_IDS.filter((id) => {
     const group = GROUPS[id];
-    return group.members.length >= tier.items - 1 && group[tier.distance].length > 0;
+    if (group.members.length < tier.items - 1 || group[tier.distance].length === 0) return false;
+    if (tier.sameColorOthers && tier.items === 3) return sameColorPairs(group).length > 0;
+    return true;
   });
 }
 
@@ -155,7 +285,10 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Od
   const random = createRandom(seed);
   const group = random.pick(groupsFor(tier));
   const main = GROUPS[group];
-  const others = random.sample(main.members, tier.items - 1);
+  const others =
+    tier.sameColorOthers && tier.items === 3
+      ? random.pick(sameColorPairs(main))
+      : random.sample(main.members, tier.items - 1);
   const odd = random.pick(GROUPS[random.pick(main[tier.distance])].members);
   return { group, odd, items: random.shuffle([...others, odd]) };
 }

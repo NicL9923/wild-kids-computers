@@ -165,6 +165,34 @@
     justify-content: center;
   }
 
+  .wk-setup-languages {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--wk-space-container);
+    width: 100%;
+    max-width: 44rem;
+  }
+
+  .wk-setup-language-button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: calc(var(--wk-target-large) * 1.1);
+    font-size: var(--wk-text-title);
+  }
+
+  @media (max-height: 460px) {
+    .wk-setup-languages {
+      gap: var(--wk-space-item);
+    }
+
+    .wk-setup-language-button {
+      min-height: var(--wk-target-large);
+      font-size: var(--wk-text-body);
+    }
+  }
+
   .wk-setup-stack {
     display: flex;
     flex-direction: column;
@@ -472,14 +500,47 @@
 @layer components {
   /* Its words stay on one line beside the other top controls. */
   .wk-home-bar .wk-guide-launch {
+    --wk-guide-fox-size: calc(var(--wk-target-min) * 0.65);
+
     align-self: start;
+    gap: var(--wk-space-unit);
+    padding-inline: var(--wk-space-item);
     white-space: nowrap;
+  }
+
+  .wk-guide-launch-icons {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(var(--wk-space-unit) * 1.5);
+  }
+
+  /* Youngest band sees Fern the fox and the open book larger, with the text kept for grown-ups. */
+  [data-band='band-3-5'] .wk-home-bar .wk-guide-launch {
+    --wk-guide-fox-size: calc(var(--wk-target-min) * 0.78);
+
+    gap: 0;
+    padding-inline: calc(var(--wk-space-unit) * 2);
+  }
+
+  [data-band='band-3-5'] .wk-home-bar .wk-guide-book {
+    width: calc(var(--wk-target-min) * 0.56);
+    height: calc(var(--wk-target-min) * 0.56);
   }
 
   /* A short window: the pictures give up a little height so the lower names stay inside it. */
   @container (max-height: 700px) {
     .wk-home-place-picture {
       width: min(100%, 30cqh);
+    }
+
+    :root:is([data-captions], [data-text-size='larger']):not([data-band='band-9-12']) .wk-home-place-picture {
+      width: min(100%, 20cqh);
+    }
+
+    :root:is([data-captions], [data-text-size='larger']):not([data-band='band-9-12']) .wk-home-place-label {
+      margin-top: calc(var(--wk-space-unit) * -1);
+      padding: calc(var(--wk-space-unit) * 0.5) var(--wk-space-unit);
+      font-size: var(--wk-text-small);
     }
   }
 
@@ -507,7 +568,7 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: var(--wk-space-container);
+    gap: clamp(var(--wk-space-item), 2.5cqh, var(--wk-space-container));
     width: min(100cqw - var(--wk-space-screen-edge) * 2, max(1100px, 60cqw));
     aspect-ratio: auto;
   }
@@ -515,9 +576,9 @@
   [data-band='band-9-12'] .wk-home-place {
     position: static;
     justify-content: center;
-    gap: var(--wk-space-item);
+    gap: clamp(var(--wk-space-unit), 1.5cqh, var(--wk-space-item));
     width: min(max(300px, 16cqw), 29cqw);
-    padding: var(--wk-space-item);
+    padding: clamp(var(--wk-space-unit), 2cqh, var(--wk-space-item));
     border: var(--wk-border-width) solid var(--wk-color-border);
     background: var(--wk-color-surface);
     box-shadow: var(--wk-shadow-raised);
@@ -528,7 +589,7 @@
   }
 
   [data-band='band-9-12'] .wk-home-place-picture {
-    width: min(max(160px, 9cqw), 22cqh, 60%);
+    width: min(max(112px, 9cqw), 20cqh, 60%);
   }
 
   [data-band='band-9-12'] .wk-home-place-label {
@@ -538,5 +599,35 @@
     border: 0;
     border-radius: 0;
     background: transparent;
+  }
+
+  @container (max-height: 540px) {
+    [data-band='band-9-12'] .wk-home-map-layout {
+      top: calc(50% + (var(--wk-target-min) + var(--wk-space-item)) / 2);
+      gap: var(--wk-space-item);
+    }
+
+    [data-band='band-9-12'] .wk-home-place {
+      gap: var(--wk-space-unit);
+      padding: var(--wk-space-unit) var(--wk-space-item);
+    }
+
+    [data-band='band-9-12'] .wk-home-place-picture {
+      width: min(140px, 17cqh, 52%);
+    }
+  }
+
+  /* Strong contrast removes meadow scenery behind the home map controls. */
+  [data-contrast='high'] .wk-home-map {
+    background: var(--wk-color-page);
+  }
+
+  [data-contrast='high'] .wk-home-map-art {
+    display: none;
+  }
+
+  [data-contrast='high'] .wk-home-place-label {
+    border-width: var(--wk-border-width);
+    border-color: var(--wk-color-border);
   }
 }

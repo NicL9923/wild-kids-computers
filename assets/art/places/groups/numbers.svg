@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Numbers: blocks showing 1, 2, 3 -->
+  <rect x="12" y="54" width="48" height="58" rx="10" fill="#eef4fc" stroke="#2c5fae" stroke-width="5"/>
+  <path d="M29 73l9-6v31" fill="none" stroke="#2c5fae" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="68" y="54" width="48" height="58" rx="10" fill="#eef7ec" stroke="#3f8a4c" stroke-width="5"/>
+  <path d="M81 74c0-9 22-9 22 1 0 9-22 13-22 23h23" fill="none" stroke="#3f8a4c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="40" y="14" width="48" height="54" rx="10" fill="#fef6e2" stroke="#b57d24" stroke-width="5"/>
+  <path d="M54 29h19l-10 11c11 0 13 17-3 17-4 0-7-1-9-3" fill="none" stroke="#b57d24" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

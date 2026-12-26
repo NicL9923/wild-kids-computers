@@ -14,7 +14,8 @@ type KitCall =
   | { readonly call: 'correct' | 'wrong'; readonly say: string | null }
   | { readonly call: 'hint'; readonly say: string | null }
   | { readonly call: 'round-complete'; readonly outcome: RoundOutcomeInput | null }
-  | { readonly call: 'checkpoint' };
+  | { readonly call: 'checkpoint' }
+  | { readonly call: 'practice' };
 
 export interface FakeKit<S> {
   readonly kit: ActivityKit<S>;
@@ -86,6 +87,8 @@ export function createFakeKit<S = never>(options: { state?: FakeKitState<S> } = 
     roundComplete: (outcome) => calls.push({ call: 'round-complete', outcome: outcome ?? null }),
     stepSolved: unexpected('stepSolved'),
     checkpoint: () => calls.push({ call: 'checkpoint' }),
+    recordPractice: () => calls.push({ call: 'practice' }),
+    onStill: () => () => undefined,
     holdCheckpoint: () => {
       holds += 1;
       let held = true;

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Band } from '../../../../core/bands.ts';
-import { generateLevel, MAX_DIFFICULTY, spareWords, type SentenceBuilderLevel } from './level.ts';
-import { SENTENCES, wordsOf } from './sentences.ts';
+import { generateLevel, MAX_DIFFICULTY, MAX_OLDER_DIFFICULTY, spareWords, type SentenceBuilderLevel } from './level.ts';
+import { isHomophone, OLDER_SENTENCES, SENTENCES, wordsOf } from './sentences.ts';
 
 const SEEDS = Array.from({ length: 300 }, (_, index) => index * 1_301 + 43);
 
-/** What makes a round solvable and fair. */
+/** What makes a younger round solvable and fair. */
 function problems(level: SentenceBuilderLevel): string[] {
   const found: string[] = [];
   const sentence = SENTENCES.find((each) => each.id === level.sentence);
@@ -21,6 +21,25 @@ function problems(level: SentenceBuilderLevel): string[] {
   }
   const inOrder = tileWords.filter((word) => level.words.includes(word)).join(' ');
   if (inOrder === level.words.join(' ')) found.push('the tiles are already in order');
+  if (new Set(level.tiles.map((tile) => tile.id)).size !== level.tiles.length) found.push('a tile id repeats');
+  return found;
+}
+
+/** What makes an ages 9 to 12 round solvable and fair. */
+function olderProblems(level: SentenceBuilderLevel): string[] {
+  const found: string[] = [];
+  const sentence = OLDER_SENTENCES.find((each) => each.id === level.sentence);
+  if (sentence === undefined) return ['no such older sentence'];
+  if (wordsOf(sentence).join(' ') !== level.words.join(' ')) found.push('the places do not spell the sentence');
+  if (level.words.length < 8 || level.words.length > 11) {
+    found.push(`word count ${String(level.words.length)} outside 8 to 11`);
+  }
+  const counts = new Map<string, number>();
+  for (const tile of level.tiles) counts.set(tile.word, (counts.get(tile.word) ?? 0) + 1);
+  for (const word of level.words) {
+    const needed = level.words.filter((each) => each === word).length;
+    if ((counts.get(word) ?? 0) < needed) found.push(`missing ${word} tile`);
+  }
   if (new Set(level.tiles.map((tile) => tile.id)).size !== level.tiles.length) found.push('a tile id repeats');
   return found;
 }
@@ -48,16 +67,41 @@ describe('generateLevel', () => {
     expect(Math.max(...lengths)).toBe(most);
   });
 
+  it('gives ages 9 to 12 their own bank of 30 eight-to-eleven word sentences with sound-alike spares', () => {
+    expect(OLDER_SENTENCES).toHaveLength(30);
+    for (const sentence of OLDER_SENTENCES) {
+      const words = wordsOf(sentence);
+      expect(words.length, sentence.id).toBeGreaterThanOrEqual(8);
+      expect(words.length, sentence.id).toBeLessThanOrEqual(11);
+      for (const spare of sentence.spares) {
+        const matchesSomeWord = words.some(
+          (word) => isHomophone(spare, word) || spare.toLowerCase() === word.toLowerCase(),
+        );
+        expect(matchesSomeWord, `${sentence.id}: ${spare}`).toBe(true);
+      }
+    }
+    const used = new Set<string>();
+    for (let difficulty = 1; difficulty <= MAX_OLDER_DIFFICULTY; difficulty += 1) {
+      for (const seed of SEEDS) {
+        const level = generateLevel(seed, difficulty, 'band-9-12');
+        expect(olderProblems(level), `seed ${String(seed)} diff ${String(difficulty)}`).toEqual([]);
+        expect(level.tiles.length).toBeGreaterThan(level.words.length);
+        used.add(level.sentence);
+      }
+    }
+    expect(used.size).toBe(OLDER_SENTENCES.length);
+  });
+
   it.each<[Band, number, number]>([
     ['band-6-8', 1, 3],
     ['band-6-8', 6, 6],
-    ['band-9-12', 5, 5],
-    ['band-9-12', 9, 8],
+    ['band-9-12', 1, 10],
+    ['band-9-12', 4, 11],
   ])('in %s at difficulty %i shows at most %i tiles', (band, difficulty, most) => {
     expect(Math.max(...SEEDS.map((seed) => generateLevel(seed, difficulty, band).tiles.length))).toBe(most);
   });
 
-  it('uses every sentence over many rounds', () => {
+  it('uses every younger sentence over many rounds', () => {
     const used = new Set<string>();
     for (let difficulty = 1; difficulty <= MAX_DIFFICULTY; difficulty += 1) {
       for (const seed of SEEDS) used.add(generateLevel(seed, difficulty, 'band-6-8').sentence);
@@ -66,11 +110,15 @@ describe('generateLevel', () => {
   });
 
   it('repeats a round for the same seed', () => {
-    expect(generateLevel(8, 9, 'band-9-12')).toEqual(generateLevel(8, 9, 'band-9-12'));
+    expect(generateLevel(8, 3, 'band-9-12')).toEqual(generateLevel(8, 3, 'band-9-12'));
   });
 
-  it.each([0, MAX_DIFFICULTY + 1, 3.5])('rejects difficulty %s', (difficulty) => {
+  it.each([0, MAX_DIFFICULTY + 1, 3.5])('rejects difficulty %s for band-6-8', (difficulty) => {
     expect(() => generateLevel(1, difficulty, 'band-6-8')).toThrow(/difficulty 1 to 9, not/);
+  });
+
+  it.each([0, MAX_OLDER_DIFFICULTY + 1, 2.5])('rejects difficulty %s for band-9-12', (difficulty) => {
+    expect(() => generateLevel(1, difficulty, 'band-9-12')).toThrow(/difficulty 1 to 4, not/);
   });
 });
 

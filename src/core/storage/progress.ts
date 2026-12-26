@@ -37,10 +37,12 @@ export function recordRound(
   missed?: readonly string[],
 ): ProgressDocument {
   const current = currentActivityProgress(progress, activityId);
+  const hadCleanRound = current.hadCleanRound === true || (outcome.mistakes === 0 && outcome.hintsUsed === 0);
   return withActivity(progress, activityId, {
     ...current,
     ...(difficulty === undefined ? {} : { difficulty }),
     ...(missed === undefined ? {} : { missed }),
+    ...(hadCleanRound ? { hadCleanRound: true } : {}),
     recentRounds: [...current.recentRounds, { ...outcome, at: finishedAt.getTime() }],
     daysPracticed: [...current.daysPracticed, localDateKey(finishedAt)],
   });
@@ -62,6 +64,21 @@ export function recordStep(
     ...current,
     furthestStep: Math.max(current.furthestStep ?? step, step),
     daysPracticed: [...current.daysPracticed, localDateKey(finishedAt)],
+  });
+}
+
+/**
+ * Marks a day practiced without recording a round, level, or furthest step, so free play and a
+ * lesson left partway through still appear in the parent corner.
+ */
+export function recordPracticeDay(progress: ProgressDocument, activityId: string, practicedAt: Date): ProgressDocument {
+  if (!isSafeId(activityId)) throw new RangeError(`activityId must be a safe id: ${JSON.stringify(activityId)}`);
+  const current = currentActivityProgress(progress, activityId);
+  const day = localDateKey(practicedAt);
+  if (current.daysPracticed.includes(day)) return progress;
+  return withActivity(progress, activityId, {
+    ...current,
+    daysPracticed: [...current.daysPracticed, day],
   });
 }
 

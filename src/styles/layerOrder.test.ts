@@ -130,6 +130,11 @@ const ALLOWED_COMPONENT_OUTLINES = new Map<string, ReadonlySet<string>>([
       "[data-carry-target][data-carry-over='true']",
     ]),
   ],
+  // Transient one-button play scan highlight so the lit choice is unmistakable without color alone.
+  [
+    'app/one-button/oneButton.css',
+    new Set([":root [data-scan-current='true']", ":root[data-contrast='high'] [data-scan-current='true']"]),
+  ],
 ]);
 
 /** The text of `css` outside every `@layer name { ... }` block, without comments and `@keyframes`. */
@@ -154,9 +159,10 @@ function stylesheetsOf(entry: string, seen = new Set<string>(), sheets = new Set
   if (seen.has(entry)) return sheets;
   seen.add(entry);
   const source = readFileSync(entry, 'utf8');
-  // Type-only imports are erased from the build, so they carry no stylesheet.
+  // Type-only imports are erased from the build, so they carry no stylesheet. A path with a
+  // placeholder such as <Name> is an example in a message, not an import.
   const specifiers = source.matchAll(
-    /(?:^|\n)\s*(?:import|export)(?!\s+type\b)[^'";]*?['"](\.[^'"]+)['"]|import\(\s*['"](\.[^'"]+)['"]/g,
+    /(?:^|\n)\s*(?:import|export)(?!\s+type\b)[^'";]*?['"](\.[^'"]+)['"]|import\(\s*['"](\.[^'"<]+)['"]/g,
   );
   for (const match of specifiers) {
     const target = resolve(dirname(entry), match[1] ?? match[2] ?? '');

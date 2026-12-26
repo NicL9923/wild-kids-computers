@@ -122,7 +122,7 @@ function PutInOrder({
   }
 
   return (
-    <div className='rd-stage' data-mode='order'>
+    <div className='rd-stage' data-mode='order' data-resting={done}>
       <div className='rd-prompt'>
         <ol className='rd-slots' aria-label={t(strings.sequence)}>
           {letters.map((letter, index) => (
