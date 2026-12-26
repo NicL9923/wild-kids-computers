@@ -346,9 +346,17 @@ function migrateProgressV1ToV2(document: JsonObject, band?: Band): JsonObject {
     if (id === 'sentence-builder') {
       const rounds = Array.isArray(next.recentRounds) ? next.recentRounds : [];
       const seenAboveSix =
-        (typeof next.difficulty === 'number' && next.difficulty >= 7) ||
-        rounds.some((entry) => isPlainObject(entry) && typeof entry.level === 'number' && entry.level >= 7);
-      const isOlderBank = band === 'band-9-12' || (band === undefined && seenAboveSix);
+        (typeof next.difficulty === 'number' && Number.isInteger(next.difficulty) && next.difficulty >= 7) ||
+        rounds.some(
+          (entry) =>
+            isPlainObject(entry) &&
+            typeof entry.level === 'number' &&
+            Number.isInteger(entry.level) &&
+            entry.level >= 7 &&
+            entry.level <= MAX_DIFFICULTY,
+        );
+      // Level 7+ only existed in the 0.4.0 9-12 bank, so it maps regardless of the current band.
+      const isOlderBank = band === 'band-9-12' || seenAboveSix;
       if (isOlderBank) {
         if (typeof next.difficulty === 'number' && Number.isInteger(next.difficulty) && next.difficulty >= 5) {
           next = { ...next, difficulty: mapOldSentenceBuilderLevel(next.difficulty) };
