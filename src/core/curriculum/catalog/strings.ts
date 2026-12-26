@@ -227,14 +227,20 @@ export const topics = catalogSchema.parse([
         band: 'band-6-8',
         title: 'In front or behind',
         demoIcon: 'cat',
-        demo: 'I draw a cat in front of a box. The cat hides part of the box.',
-        question: 'Which one is partly hidden?',
-        choices: [
-          ['box', 'The box'],
-          ['cat', 'The cat'],
-          ['paw-prints', 'Both of them'],
-        ],
-        answer: 0,
+        demo: 'I draw a cat and ball in front of a box. They hide part of the box.',
+        doIt: {
+          kind: 'place',
+          prompt: 'Put each one in front or behind.',
+          items: [
+            { id: 'cat', icon: 'cat', label: 'Cat', fits: ['front'] },
+            { id: 'ball', icon: 'soccer-ball', label: 'Ball', fits: ['front'] },
+            { id: 'box', icon: 'box', label: 'Box', fits: ['behind'] },
+          ],
+          targets: [
+            { id: 'front', icon: 'layer-front', label: 'In front', capacity: 2 },
+            { id: 'behind', icon: 'layer-behind', label: 'Behind', capacity: 1 },
+          ],
+        },
         because: 'The cat is in front, so it hides part of the box.',
         practice: 'Put one toy behind another. Draw only the parts you see.',
         paint: 'blank',
@@ -295,6 +301,24 @@ export const topics = catalogSchema.parse([
         answer: 1,
         because: 'The robot waves first. Then it claps.',
         practice: 'Give a grown-up two moves. Watch your robot follow them in order.',
+        activityId: 'robot-first-steps',
+      },
+      // https://k12cs.org/framework-statements-by-grade-band/
+      {
+        id: 'exact-steps-band-3-5',
+        band: 'band-3-5',
+        title: 'Exactly what I say',
+        demoIcon: 'bee-down-flower-right',
+        demo: 'Computers follow every word. Say down to the bee, and it goes down. It cannot guess.',
+        question: 'You say up. Where does the bee go?',
+        choices: [
+          ['arrow-up', 'Up'],
+          ['flower', 'To the flower'],
+          ['arrow-right', 'Right'],
+        ],
+        answer: 0,
+        because: 'It goes up because you said up. It follows your exact words.',
+        practice: 'With a grown-up, play robot. Follow only the exact step they say.',
         activityId: 'robot-first-steps',
       },
       {
@@ -360,15 +384,22 @@ export const topics = catalogSchema.parse([
         band: 'band-6-8',
         title: 'A map key',
         demoIcon: 'map',
-        demo: 'A map key tells what symbols mean. A tent means a campsite. A fish means a pond.',
-        question: 'Where can you find water on this map?',
-        choices: [
-          ['fish', 'At the fish'],
-          ['tent', 'At the tent'],
-          ['tree', 'At the tree'],
-        ],
-        answer: 0,
-        because: 'The key says the fish marks a pond. A pond holds water.',
+        demo: 'A tent means camp. A fish means a pond. A tree means a park.',
+        doIt: {
+          kind: 'place',
+          prompt: 'Match each map symbol to its place.',
+          items: [
+            { id: 'tent', icon: 'tent', label: 'Tent', fits: ['camp'] },
+            { id: 'fish', icon: 'fish', label: 'Fish', fits: ['pond'] },
+            { id: 'tree', icon: 'tree', label: 'Tree', fits: ['park'] },
+          ],
+          targets: [
+            { id: 'camp', icon: 'fire', label: 'Camp', capacity: 1 },
+            { id: 'pond', icon: 'water-drop', label: 'Pond', capacity: 1 },
+            { id: 'park', icon: 'leaf', label: 'Park', capacity: 1 },
+          ],
+        },
+        because: 'A map key shows what each symbol stands for.',
         practice: 'Draw an island. Make a key for two places. Ask someone to find them.',
         paint: 'blank',
       },
@@ -731,16 +762,37 @@ export const topics = catalogSchema.parse([
         title: 'Save for later',
         demoIcon: 'kite',
         demo: 'A kite costs five dollars. I saved three. I need two more to buy it.',
-        question: 'Then I save two more. How many do I have?',
-        choices: [
-          ['digit-3', 'Three'],
-          ['digit-5', 'Five'],
-          ['digit-2', 'Two'],
-        ],
-        answer: 1,
-        because: 'Three saved and two more makes five.',
+        doIt: {
+          kind: 'split',
+          prompt: 'The kite costs six. Put four saved. Sort the rest.',
+          total: 6,
+          itemIcon: 'dollar-bill',
+          itemLabel: 'One dollar',
+          targets: [
+            { id: 'saved', icon: 'icon-wallet', label: 'Already saved', count: 4 },
+            { id: 'needed', icon: 'kite', label: 'Still needed', count: 2 },
+          ],
+        },
+        because: 'Four saved and two more make six.',
         practice: 'Draw a savings jar for something you want. Mark how much you have and what you still need.',
         paint: 'blank',
+      },
+      // https://www.ftc.gov/news-events/news/press-releases/2014/01/apple-inc-will-provide-full-consumer-refunds-least-325-million-settle-ftc-complaint-it-charged-kids
+      {
+        id: 'ask-before-buy-band-6-8',
+        band: 'band-6-8',
+        title: 'Ask before you buy',
+        demoIcon: 'phone',
+        demo: 'Some screen buttons cost real money. A price tag means it is not free. Always ask first.',
+        question: 'Which button needs a grown-up first?',
+        choices: [
+          ['button-price', '$4.99'],
+          ['button-play', 'Play the game'],
+          ['button-next', 'Go to next'],
+        ],
+        answer: 0,
+        because: 'A price like four ninety-nine costs real money. Ask your grown-up first.',
+        practice: 'With a grown-up, look at a game screen. Find any buttons with prices.',
       },
       {
         id: 'tradeoffs-band-9-12',
@@ -757,6 +809,22 @@ export const topics = catalogSchema.parse([
         answer: 1,
         because: 'Six dollars are free to spend, and the book costs six.',
         practice: 'Plan two ways to spend ten pretend dollars. Say what you give up with each choice.',
+      },
+      {
+        id: 'ask-before-buy-band-9-12',
+        band: 'band-9-12',
+        title: 'Ask before you buy',
+        demoIcon: 'phone',
+        demo: 'Games can put paid buttons right next to free ones. Check for prices or store words before tapping.',
+        question: 'Which button could charge a family account?',
+        choices: [
+          ['button-buy', '$2 pack'],
+          ['button-play', 'Start game'],
+          ['button-next', 'Next slide'],
+        ],
+        answer: 0,
+        because: 'A dollar sign means real money. Check with a grown-up before you tap.',
+        practice: 'Talk with a grown-up about the rules for paid add-ons on any device you use.',
       },
     ],
   },
@@ -885,13 +953,16 @@ export const topics = catalogSchema.parse([
         title: 'Clean hands',
         demoIcon: 'water-drop',
         demo: 'Wet your hands and add soap. Scrub for twenty seconds. Then rinse and dry.',
-        question: 'What comes after the soap?',
-        choices: [
-          ['bubbles', 'Scrub'],
-          ['sponge', 'Dry'],
-          ['apple', 'Eat'],
-        ],
-        answer: 0,
+        doIt: {
+          kind: 'order',
+          prompt: 'Put hand washing in order.',
+          items: [
+            { id: 'soap', icon: 'soap', label: 'Soap' },
+            { id: 'scrub', icon: 'bubbles', label: 'Scrub' },
+            { id: 'rinse', icon: 'water-drop', label: 'Rinse' },
+            { id: 'dry', icon: 'towel-hand', label: 'Dry' },
+          ],
+        },
         because: 'Soap lather traps germs, so water can rinse them away.',
         practice: 'Wash hands with a grown-up before eating. Scrub between your fingers too.',
       },
@@ -901,14 +972,21 @@ export const topics = catalogSchema.parse([
         title: 'A colorful lunch',
         demoIcon: 'apple',
         demo: 'Rice is a grain. Carrots are vegetables. An apple adds fruit to my lunch.',
-        question: 'Which would add a different fruit?',
-        choices: [
-          ['pear', 'A pear'],
-          ['carrot', 'A carrot'],
-          ['bread', 'Bread'],
-        ],
-        answer: 0,
-        because: 'A pear is a fruit. A carrot is a vegetable.',
+        doIt: {
+          kind: 'place',
+          prompt: 'Sort each food into its group.',
+          items: [
+            { id: 'banana', icon: 'banana', label: 'Banana', fits: ['fruit'] },
+            { id: 'broccoli', icon: 'broccoli', label: 'Broccoli', fits: ['vegetable'] },
+            { id: 'bread', icon: 'bread', label: 'Bread', fits: ['grain'] },
+          ],
+          targets: [
+            { id: 'fruit', icon: 'apple', label: 'Fruit', capacity: 1 },
+            { id: 'vegetable', icon: 'carrot', label: 'Vegetable', capacity: 1 },
+            { id: 'grain', icon: 'rice', label: 'Grain', capacity: 1 },
+          ],
+        },
+        because: 'A banana is a fruit. Broccoli is a vegetable, and bread is a grain.',
         practice: 'Draw your lunch. With a grown-up, name the groups your foods belong to.',
         paint: 'blank',
       },
@@ -968,6 +1046,29 @@ export const topics = catalogSchema.parse([
         because: 'A sponge has little holes that soak up water.',
         practice: 'With a grown-up, wipe a few drops of water off the table.',
       },
+      // https://www.commonsense.org/education/digital-citizenship
+      {
+        id: 'laptop-care-band-3-5',
+        band: 'band-3-5',
+        title: 'Take care of a laptop',
+        demoIcon: 'laptop',
+        demo: 'I wash my hands first. I keep my drink on another table. I close the lid gently.',
+        doIt: {
+          kind: 'place',
+          prompt: 'Put each thing on the right table.',
+          items: [
+            { id: 'laptop', icon: 'laptop', label: 'Laptop', fits: ['laptop-table'] },
+            { id: 'cup', icon: 'cup-picnic', label: 'Drink', fits: ['snack-table'] },
+            { id: 'apple', icon: 'apple', label: 'Snack', fits: ['snack-table'] },
+          ],
+          targets: [
+            { id: 'laptop-table', icon: 'desk-laptop', label: 'Laptop table', capacity: 1 },
+            { id: 'snack-table', icon: 'table-snack', label: 'Snack table', capacity: 2 },
+          ],
+        },
+        because: 'Drinks can spill. Keep them on another table.',
+        practice: 'With a grown-up, pick a safe spot for drinks. Keep them away.',
+      },
       // https://www.usfa.fema.gov/downloads/fief/handouts/fief_cooking_safety_info_card.pdf
       {
         id: 'stove-safety-band-6-8',
@@ -984,6 +1085,22 @@ export const topics = catalogSchema.parse([
         answer: 1,
         because: 'The table is far from the heat and hot pans.',
         practice: 'With the stove off, ask a grown-up to show you a safe place to help.',
+      },
+      {
+        id: 'laptop-care-band-6-8',
+        band: 'band-6-8',
+        title: 'Take care of a laptop',
+        demoIcon: 'laptop',
+        demo: 'Use clean hands, a flat desk, and close the lid gently. Liquids can spill inside and break a laptop.',
+        question: 'Your friend offers you juice at the laptop. What helps?',
+        choices: [
+          ['table-snack', 'Put drinks far away'],
+          ['chair', 'Balance on the desk edge'],
+          ['keyboard', 'Put drinks on the keys'],
+        ],
+        answer: 0,
+        because: 'Spills can damage the inside of a laptop.',
+        practice: 'With a grown-up, check your laptop spot for drinks and cords before you play.',
       },
       {
         id: 'double-recipe-band-9-12',
@@ -1014,13 +1131,20 @@ export const topics = catalogSchema.parse([
         title: 'Sock pairs',
         demoIcon: 'sock-pair',
         demo: 'I put a striped sock with another striped sock. They make a pair.',
-        question: 'How many socks make a pair?',
-        choices: [
-          ['digit-3', 'Three'],
-          ['digit-2', 'Two'],
-          ['digit-1', 'One'],
-        ],
-        answer: 1,
+        doIt: {
+          kind: 'place',
+          prompt: 'Match each sock with its pair.',
+          items: [
+            { id: 'stripe', icon: 'sock-stripe', label: 'Striped sock', fits: ['pair-stripe'] },
+            { id: 'dot', icon: 'sock-dot', label: 'Dotted sock', fits: ['pair-dot'] },
+            { id: 'heart', icon: 'sock-heart', label: 'Heart sock', fits: ['pair-heart'] },
+          ],
+          targets: [
+            { id: 'pair-stripe', icon: 'sock-stripe', label: 'Striped pair', capacity: 1 },
+            { id: 'pair-dot', icon: 'sock-dot', label: 'Dotted pair', capacity: 1 },
+            { id: 'pair-heart', icon: 'sock-heart', label: 'Heart pair', capacity: 1 },
+          ],
+        },
         because: 'A pair means two that go together.',
         practice: 'Find two socks that match. Fold them together.',
       },
@@ -1114,6 +1238,22 @@ export const topics = catalogSchema.parse([
         practice: 'Tell a partner where to put two toys. Swap jobs and follow their directions.',
       },
       {
+        id: 'kind-message-band-6-8',
+        band: 'band-6-8',
+        title: 'Kind words in a message',
+        demoIcon: 'envelope',
+        demo: 'Messages have no voice or face. Kind words tell a friend what you noticed and liked.',
+        question: 'A friend sent a cat drawing. What reply helps?',
+        choices: [
+          ['note', 'Nice cat whiskers!'],
+          ['page', 'Whatever'],
+          ['clipboard', 'Draw something else instead'],
+        ],
+        answer: 0,
+        because: 'Specific kind words let your friend know you looked closely.',
+        practice: 'Send a pretend note with a grown-up. Tell someone one thing you liked about their work.',
+      },
+      {
         id: 'ask-questions-band-9-12',
         band: 'band-9-12',
         title: 'Ask for details',
@@ -1128,6 +1268,22 @@ export const topics = catalogSchema.parse([
         answer: 0,
         because: 'Ask about the detail you are still missing, which is the place.',
         practice: 'Ask someone to describe a project. Ask a follow-up question about one missing detail.',
+      },
+      {
+        id: 'kind-message-band-9-12',
+        band: 'band-9-12',
+        title: 'Kind words in a message',
+        demoIcon: 'envelope',
+        demo: 'Online readers cannot see your smile. Clear, helpful replies name one good part and one kind tip.',
+        question: 'A friend asks about their sketch. Which reply helps most?',
+        choices: [
+          ['notebook', 'Great sky. Brighter grass?'],
+          ['pencil', 'Looks unfinished to me honestly'],
+          ['books', 'Fine I guess'],
+        ],
+        answer: 0,
+        because: 'Helpful notes say what worked and give one gentle idea.',
+        practice: 'Practice writing one helpful reply to a drawing on paper. Read it aloud to check the tone.',
       },
     ],
   },
@@ -1229,16 +1385,18 @@ export const topics = catalogSchema.parse([
         band: 'band-3-5',
         title: 'Bedtime checklist',
         demoIcon: 'bed',
-        demo: 'My list has two pictures. A toothbrush for brushing teeth. A book for story time.',
-        question: 'Which picture means brush your teeth?',
-        choices: [
-          ['toothbrush', 'A toothbrush'],
-          ['book', 'A book'],
-          ['bed', 'A bed'],
-        ],
-        answer: 0,
-        because: 'The toothbrush picture is for brushing teeth.',
-        practice: 'Make a bedtime picture list together. Touch each picture as you finish that part.',
+        demo: 'Before bed, I follow my pictures. Brush teeth, read a book, then go to sleep.',
+        doIt: {
+          kind: 'order',
+          prompt: 'Put bedtime steps in order.',
+          items: [
+            { id: 'brush', icon: 'toothbrush', label: 'Brush teeth' },
+            { id: 'story', icon: 'book', label: 'Read a book' },
+            { id: 'sleep', icon: 'bed', label: 'Go to sleep' },
+          ],
+        },
+        because: 'Brush teeth, read a book, then sleep. Calm steps help you rest.',
+        practice: 'Make a bedtime picture list with a grown-up. Touch each picture as you finish.',
       },
       {
         id: 'birdhouse-band-6-8',
@@ -1330,13 +1488,18 @@ export const topics = catalogSchema.parse([
         title: 'Save, give and spend',
         demoIcon: 'icon-wallet',
         demo: 'I have eight dollars to plan. I save three and give one. I can spend the rest.',
-        question: 'How many dollars can I spend?',
-        choices: [
-          ['digit-5', 'Five'],
-          ['digit-4', 'Four'],
-          ['digit-3', 'Three'],
-        ],
-        answer: 1,
+        doIt: {
+          kind: 'split',
+          prompt: 'Split eight dollars. Save three, give one, and spend the rest.',
+          total: 8,
+          itemIcon: 'dollar-bill',
+          itemLabel: 'One dollar',
+          targets: [
+            { id: 'save', icon: 'icon-wallet', label: 'Save', count: 3 },
+            { id: 'give', icon: 'heart', label: 'Give', count: 1 },
+            { id: 'spend', icon: 'icon-shopping-bag', label: 'Spend', count: 4 },
+          ],
+        },
         because: 'Eight minus three minus one leaves four.',
         practice: 'Plan eight pretend dollars on paper. Choose amounts to save, give and spend. Check the total.',
       },
@@ -1452,14 +1615,19 @@ export const topics = catalogSchema.parse([
         title: 'A family picnic',
         demoIcon: 'person',
         demo: 'Two people are at my picnic. I put out one cup for each person.',
-        question: 'How many cups do I need?',
-        choices: [
-          ['digit-1', 'One'],
-          ['digit-2', 'Two'],
-          ['digit-3', 'Three'],
-        ],
-        answer: 1,
-        because: 'Two people need one cup each. That makes two.',
+        doIt: {
+          kind: 'place',
+          prompt: 'Give one cup to each friend.',
+          items: [
+            { id: 'cup-one', icon: 'cup-picnic', label: 'Cup', fits: ['bear', 'fox'] },
+            { id: 'cup-two', icon: 'cup-picnic', label: 'Cup', fits: ['bear', 'fox'] },
+          ],
+          targets: [
+            { id: 'bear', icon: 'bear', label: 'Bear', capacity: 1 },
+            { id: 'fox', icon: 'fox', label: 'Fern', capacity: 1 },
+          ],
+        },
+        because: 'Two friends need one cup each. That makes two.',
         practice: 'Plan a pretend picnic for your family. Invite everyone and set a place for each guest.',
       },
       {
@@ -1500,15 +1668,22 @@ export const topics = catalogSchema.parse([
         band: 'band-3-5',
         title: 'A big picture',
         demoIcon: 'paintbrush',
-        demo: 'Fern and Bear draw the sky. Fern draws the sun. Bear adds clouds.',
-        question: 'What did Bear add?',
-        choices: [
-          ['cloud', 'Clouds'],
-          ['sun', 'The sun'],
-          ['tree', 'A tree'],
-        ],
-        answer: 0,
-        because: 'Bear added the clouds to the sky.',
+        demo: 'Fern and Bear paint a sky picture together. Add the sun, a cloud, a tree and a flower.',
+        doIt: {
+          kind: 'place',
+          prompt: 'Put each picture in the sky or grass.',
+          items: [
+            { id: 'sun', icon: 'sun', label: 'Sun', fits: ['sky'] },
+            { id: 'cloud', icon: 'cloud', label: 'Cloud', fits: ['sky'] },
+            { id: 'tree', icon: 'tree', label: 'Tree', fits: ['grass'] },
+            { id: 'flower', icon: 'flower', label: 'Flower', fits: ['grass'] },
+          ],
+          targets: [
+            { id: 'sky', icon: 'zone-sky', label: 'Sky', capacity: 2 },
+            { id: 'grass', icon: 'zone-grass', label: 'Grass', capacity: 2 },
+          ],
+        },
+        because: 'Sun and cloud sit high. Trees and flowers grow below.',
         practice: 'Take turns drawing a big picture together. Tell a story about it.',
         paint: 'blank',
       },
@@ -1583,14 +1758,16 @@ export const topics = catalogSchema.parse([
         title: 'A puppet show',
         demoIcon: 'hand',
         demo: 'Our puppet loses a hat, searches for it and finds it under a chair. We have a beginning, middle and end.',
-        question: 'Which part comes in the middle?',
-        choices: [
-          ['hat-found', 'Finding the hat'],
-          ['magnifying-glass', 'Searching'],
-          ['hat-lost', 'Losing the hat'],
-        ],
-        answer: 1,
-        because: 'The middle comes after losing and before finding.',
+        doIt: {
+          kind: 'order',
+          prompt: 'Put the puppet show in order.',
+          items: [
+            { id: 'lost', icon: 'hat-lost', label: 'Losing the hat' },
+            { id: 'search', icon: 'magnifying-glass', label: 'Searching' },
+            { id: 'found', icon: 'hat-found', label: 'Finding the hat' },
+          ],
+        },
+        because: 'A story goes beginning, middle, then end.',
         practice: 'Make paper puppets and draw three scenes. Perform the story for someone at home.',
         paint: 'storyboard',
       },
@@ -1669,14 +1846,17 @@ export const topics = catalogSchema.parse([
         title: 'An illustrated story',
         demoIcon: 'book',
         demo: 'Before drawing every page, I draw one small picture per scene. That way I can try different orders.',
-        question: 'What helps plan the order of scenes?',
-        choices: [
-          ['picture', 'A storyboard'],
-          ['ruler', 'A ruler'],
-          ['paint-palette', 'A paintbox'],
-        ],
-        answer: 0,
-        because: 'A storyboard lets you move scenes around before drawing.',
+        doIt: {
+          kind: 'order',
+          prompt: 'Put the book steps in order.',
+          items: [
+            { id: 'plan', icon: 'notebook', label: 'Plan the scenes' },
+            { id: 'sketch', icon: 'pencil', label: 'Sketch each page' },
+            { id: 'paint', icon: 'paintbrush', label: 'Add color' },
+            { id: 'share', icon: 'book', label: 'Read it aloud' },
+          ],
+        },
+        because: 'Planning scenes first makes it easy to change the order.',
         practice: 'Plan, write and illustrate a story. Read it to someone. Revise one scene using their feedback.',
         paint: 'storyboard',
       },
@@ -1737,6 +1917,23 @@ export const topics = catalogSchema.parse([
         because: 'Waiting gives the other person time to answer.',
         practice: 'Practice asking for a turn with a grown-up. Give them time to answer.',
       },
+      // https://health.clevelandclinic.org/teach-child-to-call-911
+      {
+        id: 'emergency-help-band-3-5',
+        band: 'band-3-5',
+        title: 'Get help fast',
+        demoIcon: 'fire-truck',
+        demo: 'A fire or big hurt is an emergency. Go tell a trusted grown-up right away.',
+        question: 'What needs a grown-up right away?',
+        choices: [
+          ['fire', 'Smoke in the house'],
+          ['teddy-bear', 'A lost teddy bear'],
+          ['puzzle-piece', 'A tricky puzzle piece'],
+        ],
+        answer: 0,
+        because: 'Smoke is an emergency. Go outside and tell a grown-up.',
+        practice: 'Ask a grown-up who helps if there is an emergency at home.',
+      },
       // https://www.usfa.fema.gov/prevention/home-fires/prepare-for-fire/home-fire-escape-plans/
       {
         id: 'fire-safety-band-6-8',
@@ -1753,6 +1950,27 @@ export const topics = catalogSchema.parse([
         answer: 0,
         because: 'Outside at the meeting place, your family can find you.',
         practice: 'Ask a grown-up to show you two ways out of each room. Practice meeting outside together.',
+      },
+      // https://health.clevelandclinic.org/teach-child-to-call-911
+      // https://kidshealth.org/RadyChildrens/en/parents/911.html
+      {
+        id: 'emergency-call-band-6-8',
+        band: 'band-6-8',
+        title: 'Calling for help',
+        demoIcon: 'telephone',
+        demo: 'In a fire, get out first. Call nine one one in America. Say where you are, and stay on the line.',
+        doIt: {
+          kind: 'order',
+          prompt: 'Put the emergency steps in order.',
+          items: [
+            { id: 'get-out', icon: 'door', label: 'Get outside' },
+            { id: 'call', icon: 'telephone', label: 'Call for help' },
+            { id: 'where', icon: 'icon-map-pin', label: 'Say where you are' },
+            { id: 'stay', icon: 'ear', label: 'Stay on the line' },
+          ],
+        },
+        because: 'Get outside first, then call and stay on the line with the helper.',
+        practice: 'With a grown-up, practice your address on a paper phone. Never dial for real.',
       },
       // https://www.missingkids.org/kidsmartz
       {
@@ -1840,12 +2058,33 @@ for (const topic of topics) {
   for (const lesson of topic.lessons) {
     specs[lesson.id] = spec(lesson.title, lesson.allow?.title);
     specs[`${lesson.id}_demo`] = spec(lesson.demo, lesson.allow?.demo);
-    specs[`${lesson.id}_question`] = spec(lesson.question, lesson.allow?.question);
     specs[`${lesson.id}_because`] = spec(lesson.because, lesson.allow?.because);
     specs[`${lesson.id}_practice`] = spec(lesson.practice, lesson.allow?.practice);
-    lesson.choices.forEach(([, text], index) => {
-      specs[`${lesson.id}_${index}`] = spec(text, lesson.allow?.choices?.[String(index)]);
-    });
+    if (lesson.doIt !== undefined) {
+      specs[`${lesson.id}_do_prompt`] = spec(lesson.doIt.prompt);
+      if (lesson.doIt.kind === 'split') {
+        specs[`${lesson.id}_do_unit`] = spec(lesson.doIt.itemLabel);
+        for (const target of lesson.doIt.targets) {
+          specs[`${lesson.id}_do_target_${target.id}`] = spec(target.label);
+        }
+      } else {
+        for (const item of lesson.doIt.items) {
+          specs[`${lesson.id}_do_item_${item.id}`] = spec(item.label);
+        }
+        if (lesson.doIt.kind === 'place') {
+          for (const target of lesson.doIt.targets) {
+            specs[`${lesson.id}_do_target_${target.id}`] = spec(target.label);
+          }
+        }
+      }
+      continue;
+    }
+    if (lesson.question !== undefined && lesson.choices !== undefined) {
+      specs[`${lesson.id}_question`] = spec(lesson.question, lesson.allow?.question);
+      lesson.choices.forEach(([, text], index) => {
+        specs[`${lesson.id}_${index}`] = spec(text, lesson.allow?.choices?.[String(index)]);
+      });
+    }
   }
 }
 

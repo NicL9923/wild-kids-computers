@@ -1,5 +1,6 @@
 import {
   ArrowDown,
+  ArrowRight,
   ArrowUp,
   Ban,
   Bot,
@@ -182,6 +183,10 @@ function CapDrawing() {
     </g>
   );
 }
+
+const DOLLAR_LABEL = '$1';
+const PRICE_499_LABEL = '$4.99';
+const PRICE_2_LABEL = '$2';
 
 function renderGlyph(id: FieldGuideGlyphId, className?: string): ReactNode {
   switch (id) {
@@ -633,6 +638,498 @@ function renderGlyph(id: FieldGuideGlyphId, className?: string): ReactNode {
       return <ArrowUp className={className} aria-hidden='true' />;
     case 'arrow-down':
       return <ArrowDown className={className} aria-hidden='true' />;
+    case 'arrow-right':
+      return <ArrowRight className={className} aria-hidden='true' />;
+    case 'sock-stripe':
+      return (
+        <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
+          <g stroke='var(--wk-color-text)' strokeWidth='2.5' strokeLinejoin='round'>
+            <path
+              d='M21 8H37V34L45 43C48 47 45 55 38 55C33 55 28 52 22 45C20 42 21 38 21 34Z'
+              fill='var(--wk-profile-sky)'
+            />
+            <path d='M21 8H37V16H21Z' fill='var(--wk-color-accent)' />
+            <path d='M21 21H37V26H21Z' fill='var(--wk-color-surface)' />
+            <path d='M21 31H37V35H21Z' fill='var(--wk-color-accent)' />
+            <path d='M39 40C44 43 47 48 42 53C40 55 37 55 35 54L34 46Z' fill='var(--wk-color-accent)' />
+          </g>
+        </svg>
+      );
+    case 'sock-dot':
+      return (
+        <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
+          <g stroke='var(--wk-color-text)' strokeWidth='2.5' strokeLinejoin='round'>
+            <path
+              d='M21 8H37V34L45 43C48 47 45 55 38 55C33 55 28 52 22 45C20 42 21 38 21 34Z'
+              fill='var(--wk-profile-poppy)'
+            />
+            <path d='M21 8H37V15H21Z' fill='var(--wk-color-surface)' />
+            <path d='M39 40C44 43 47 48 42 53C40 55 37 55 35 54L34 46Z' fill='var(--wk-color-surface)' />
+          </g>
+          <circle cx='26' cy='23' r='2.8' fill='var(--wk-color-surface)' />
+          <circle cx='33' cy='29' r='2.8' fill='var(--wk-color-surface)' />
+          <circle cx='27' cy='38' r='2.8' fill='var(--wk-color-surface)' />
+          <circle cx='32' cy='46' r='2.8' fill='var(--wk-color-surface)' />
+        </svg>
+      );
+    case 'sock-heart':
+      return (
+        <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
+          <g stroke='var(--wk-color-text)' strokeWidth='2.5' strokeLinejoin='round'>
+            <path
+              d='M21 8H37V34L45 43C48 47 45 55 38 55C33 55 28 52 22 45C20 42 21 38 21 34Z'
+              fill='var(--wk-color-meadow-grass)'
+            />
+            <path d='M21 8H37V15H21Z' fill='var(--wk-color-primary-base)' />
+            <path d='M39 40C44 43 47 48 42 53C40 55 37 55 35 54L34 46Z' fill='var(--wk-color-primary-base)' />
+          </g>
+          <path
+            d='M29 33C29 33 23.5 29.3 23.5 25.8C23.5 23.8 25 22.5 26.8 22.5C27.9 22.5 28.6 23.1 29 23.9C29.4 23.1 30.1 22.5 31.2 22.5C33 22.5 34.5 23.8 34.5 25.8C34.5 29.3 29 33 29 33Z'
+            fill='var(--wk-color-danger)'
+            stroke='var(--wk-color-surface)'
+            strokeWidth='1.2'
+          />
+        </svg>
+      );
+    case 'cup-picnic':
+      return (
+        <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
+          <path
+            d='M35 20L41 8H47'
+            fill='none'
+            stroke='var(--wk-color-danger)'
+            strokeWidth='3.5'
+            strokeLinecap='round'
+            strokeLinejoin='round'
+          />
+          <polygon
+            points='18,22 46,22 42,54 22,54'
+            fill='var(--wk-profile-sky)'
+            stroke='var(--wk-color-text)'
+            strokeWidth='2.8'
+            strokeLinejoin='round'
+          />
+          <rect
+            x='15'
+            y='18'
+            width='34'
+            height='6'
+            rx='3'
+            fill='var(--wk-color-surface)'
+            stroke='var(--wk-color-text)'
+            strokeWidth='2.5'
+          />
+          <path d='M21 34H43' stroke='var(--wk-color-primary-base)' strokeWidth='3.5' strokeLinecap='round' />
+        </svg>
+      );
+    case 'desk-laptop':
+      return (
+        <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
+          <rect
+            x='18'
+            y='12'
+            width='28'
+            height='18'
+            rx='3'
+            fill='var(--wk-profile-sky)'
+            stroke='var(--wk-color-text)'
+            strokeWidth='2.5'
+          />
+          <path d='M13 33H51' stroke='var(--wk-color-text)' strokeWidth='4' strokeLinecap='round' />
+          <rect
+            x='8'
+            y='35'
+            width='48'
+            height='7'
+            rx='2'
+            fill='var(--wk-profile-marigold)'
+            stroke='var(--wk-color-text)'
+            strokeWidth='2.5'
+          />
+          <path d='M14 42V55M50 42V55' stroke='var(--wk-color-text)' strokeWidth='4' strokeLinecap='round' />
+        </svg>
+      );
+    case 'table-snack':
+      return (
+        <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
+          <ellipse
+            cx='32'
+            cy='30'
+            rx='16'
+            ry='5'
+            fill='var(--wk-color-surface)'
+            stroke='var(--wk-color-text)'
+            strokeWidth='2.5'
+          />
+          <circle cx='28' cy='24' r='5' fill='var(--wk-color-danger)' stroke='var(--wk-color-text)' strokeWidth='2' />
+          <rect
+            x='36'
+            y='18'
+            width='8'
+            height='12'
+            rx='2'
+            fill='var(--wk-profile-sky)'
+            stroke='var(--wk-color-text)'
+            strokeWidth='2'
+          />
+          <rect
+            x='8'
+            y='35'
+            width='48'
+            height='7'
+            rx='2'
+            fill='var(--wk-color-meadow-grass)'
+            stroke='var(--wk-color-text)'
+            strokeWidth='2.5'
+          />
+          <path d='M14 42V55M50 42V55' stroke='var(--wk-color-text)' strokeWidth='4' strokeLinecap='round' />
+        </svg>
+      );
+    case 'zone-sky':
+      return (
+        <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
+          <rect
+            x='6'
+            y='10'
+            width='52'
+            height='44'
+            rx='10'
+            fill='var(--wk-color-meadow-sky)'
+            stroke='var(--wk-color-primary-base)'
+            strokeWidth='2.5'
+            strokeDasharray='5 4'
+          />
+          <circle cx='22' cy='26' r='6' fill='var(--wk-color-accent)' opacity='0.65' />
+          <path
+            d='M30 34C30 30 34 27 38 28C40 25 46 25 48 29C51 30 52 34 49 36H31C29 36 29 34 30 34Z'
+            fill='var(--wk-color-surface)'
+            opacity='0.85'
+          />
+        </svg>
+      );
+    case 'zone-grass':
+      return (
+        <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
+          <rect
+            x='6'
+            y='10'
+            width='52'
+            height='44'
+            rx='10'
+            fill='var(--wk-color-meadow-grass)'
+            stroke='var(--wk-color-success)'
+            strokeWidth='2.5'
+            strokeDasharray='5 4'
+          />
+          <path
+            d='M18 44V34M18 39L13 35M32 44V31M32 37L38 33M46 44V35M46 40L41 36'
+            fill='none'
+            stroke='var(--wk-color-success)'
+            strokeWidth='2.5'
+            strokeLinecap='round'
+          />
+        </svg>
+      );
+    case 'layer-front':
+      return (
+        <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
+          <rect
+            x='26'
+            y='10'
+            width='30'
+            height='30'
+            rx='5'
+            fill='var(--wk-color-surface)'
+            stroke='var(--wk-color-text-muted)'
+            strokeWidth='2.5'
+            strokeDasharray='4 3'
+          />
+          <circle cx='26' cy='37' r='19' fill='var(--wk-color-primary)' stroke='var(--wk-color-text)' strokeWidth='3' />
+        </svg>
+      );
+    case 'layer-behind':
+      return (
+        <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
+          <rect
+            x='26'
+            y='10'
+            width='30'
+            height='30'
+            rx='5'
+            fill='var(--wk-color-primary)'
+            stroke='var(--wk-color-text)'
+            strokeWidth='3'
+          />
+          <circle
+            cx='26'
+            cy='37'
+            r='19'
+            fill='var(--wk-color-surface)'
+            fillOpacity='0.78'
+            stroke='var(--wk-color-text-muted)'
+            strokeWidth='2.5'
+            strokeDasharray='4 3'
+          />
+        </svg>
+      );
+    case 'towel-hand':
+      return (
+        <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
+          <path d='M8 14H56' stroke='var(--wk-color-text-muted)' strokeWidth='4.5' strokeLinecap='round' />
+          <path
+            d='M17 12H47V46H17V12Z'
+            fill='var(--wk-profile-sky)'
+            stroke='var(--wk-color-text)'
+            strokeWidth='2.5'
+            strokeLinejoin='round'
+          />
+          <path
+            d='M15 12H49V36H15V12Z'
+            fill='var(--wk-profile-sky)'
+            stroke='var(--wk-color-text)'
+            strokeWidth='2.5'
+            strokeLinejoin='round'
+          />
+          <path d='M15 28H49' stroke='var(--wk-color-surface)' strokeWidth='3.5' />
+          <path d='M17 41H47' stroke='var(--wk-color-surface)' strokeWidth='2.5' />
+          <path
+            d='M20 46V52M26 46V52M32 46V52M38 46V52M44 46V52'
+            stroke='var(--wk-color-text)'
+            strokeWidth='2.2'
+            strokeLinecap='round'
+          />
+        </svg>
+      );
+    case 'dollar-bill':
+      return (
+        <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
+          <rect
+            x='6'
+            y='16'
+            width='52'
+            height='32'
+            rx='6'
+            fill='var(--wk-color-meadow-grass)'
+            stroke='var(--wk-color-success)'
+            strokeWidth='3'
+          />
+          <rect
+            x='11'
+            y='21'
+            width='42'
+            height='22'
+            rx='3'
+            fill='none'
+            stroke='var(--wk-color-success)'
+            strokeWidth='1.8'
+          />
+          <circle
+            cx='32'
+            cy='32'
+            r='9'
+            fill='var(--wk-color-surface)'
+            stroke='var(--wk-color-success)'
+            strokeWidth='2'
+          />
+          <text x='32' y='36' textAnchor='middle' fontSize='13' fontWeight='800' fill='var(--wk-color-success)'>
+            {DOLLAR_LABEL}
+          </text>
+        </svg>
+      );
+    case 'button-play':
+      return (
+        <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
+          <rect
+            x='6'
+            y='16'
+            width='52'
+            height='32'
+            rx='12'
+            fill='var(--wk-color-meadow-grass)'
+            stroke='var(--wk-color-success)'
+            strokeWidth='3'
+          />
+          <polygon
+            points='26,23 43,32 26,41'
+            fill='var(--wk-color-success)'
+            stroke='var(--wk-color-success)'
+            strokeWidth='2'
+            strokeLinejoin='round'
+          />
+        </svg>
+      );
+    case 'button-next':
+      return (
+        <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
+          <rect
+            x='6'
+            y='16'
+            width='52'
+            height='32'
+            rx='12'
+            fill='var(--wk-profile-sky)'
+            stroke='var(--wk-color-primary-base)'
+            strokeWidth='3'
+          />
+          <path
+            d='M20 32H44M36 24L44 32L36 40'
+            fill='none'
+            stroke='var(--wk-color-primary-base)'
+            strokeWidth='4'
+            strokeLinecap='round'
+            strokeLinejoin='round'
+          />
+        </svg>
+      );
+    case 'button-price':
+      return (
+        <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
+          <rect
+            x='4'
+            y='16'
+            width='56'
+            height='32'
+            rx='12'
+            fill='var(--wk-color-accent)'
+            stroke='var(--wk-color-text)'
+            strokeWidth='3'
+          />
+          <text x='32' y='38' textAnchor='middle' fontSize='17' fontWeight='800' fill='var(--wk-color-on-accent)'>
+            {PRICE_499_LABEL}
+          </text>
+        </svg>
+      );
+    case 'button-buy':
+      return (
+        <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
+          <rect
+            x='4'
+            y='16'
+            width='56'
+            height='32'
+            rx='12'
+            fill='var(--wk-color-danger)'
+            stroke='var(--wk-color-text)'
+            strokeWidth='3'
+          />
+          <text x='32' y='38' textAnchor='middle' fontSize='20' fontWeight='800' fill='var(--wk-color-on-primary)'>
+            {PRICE_2_LABEL}
+          </text>
+        </svg>
+      );
+    case 'bee-down-flower-right':
+      return (
+        <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
+          <rect
+            x='4'
+            y='6'
+            width='56'
+            height='52'
+            rx='10'
+            fill='var(--wk-color-page)'
+            stroke='var(--wk-color-border)'
+            strokeWidth='2.5'
+          />
+          <ellipse
+            cx='19'
+            cy='15'
+            rx='5'
+            ry='3.2'
+            transform='rotate(-20 19 15)'
+            fill='var(--wk-color-surface)'
+            stroke='var(--wk-color-text)'
+            strokeWidth='1.6'
+          />
+          <ellipse
+            cx='25'
+            cy='15'
+            rx='5'
+            ry='3.2'
+            transform='rotate(20 25 15)'
+            fill='var(--wk-color-surface)'
+            stroke='var(--wk-color-text)'
+            strokeWidth='1.6'
+          />
+          <ellipse
+            cx='22'
+            cy='23'
+            rx='8.5'
+            ry='6.2'
+            fill='var(--wk-color-accent)'
+            stroke='var(--wk-color-text)'
+            strokeWidth='2.2'
+          />
+          <path d='M18 18V28M23 17V29' stroke='var(--wk-color-text)' strokeWidth='2.2' />
+          <circle cx='27.5' cy='22' r='1.3' fill='var(--wk-color-text)' />
+          <path
+            d='M22 33V49M16 43L22 49L28 43'
+            fill='none'
+            stroke='var(--wk-color-primary-base)'
+            strokeWidth='3.5'
+            strokeLinecap='round'
+            strokeLinejoin='round'
+          />
+          <path d='M46 28V44' stroke='var(--wk-color-success)' strokeWidth='3' strokeLinecap='round' />
+          <ellipse
+            cx='41.5'
+            cy='39'
+            rx='4.5'
+            ry='2.4'
+            transform='rotate(-25 41.5 39)'
+            fill='var(--wk-color-meadow-grass)'
+            stroke='var(--wk-color-success)'
+            strokeWidth='1.4'
+          />
+          <circle
+            cx='46'
+            cy='16.5'
+            r='4.3'
+            fill='var(--wk-profile-poppy)'
+            stroke='var(--wk-color-text)'
+            strokeWidth='1.5'
+          />
+          <circle
+            cx='51.5'
+            cy='20.5'
+            r='4.3'
+            fill='var(--wk-profile-poppy)'
+            stroke='var(--wk-color-text)'
+            strokeWidth='1.5'
+          />
+          <circle
+            cx='49.5'
+            cy='27'
+            r='4.3'
+            fill='var(--wk-profile-poppy)'
+            stroke='var(--wk-color-text)'
+            strokeWidth='1.5'
+          />
+          <circle
+            cx='42.5'
+            cy='27'
+            r='4.3'
+            fill='var(--wk-profile-poppy)'
+            stroke='var(--wk-color-text)'
+            strokeWidth='1.5'
+          />
+          <circle
+            cx='40.5'
+            cy='20.5'
+            r='4.3'
+            fill='var(--wk-profile-poppy)'
+            stroke='var(--wk-color-text)'
+            strokeWidth='1.5'
+          />
+          <circle
+            cx='46'
+            cy='22.5'
+            r='4'
+            fill='var(--wk-color-accent)'
+            stroke='var(--wk-color-text)'
+            strokeWidth='1.5'
+          />
+        </svg>
+      );
     case 'arrow-left-right':
       return <MoveHorizontal className={className} aria-hidden='true' />;
     case 'turn-right':

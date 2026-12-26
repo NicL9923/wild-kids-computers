@@ -22,9 +22,10 @@ test('a child can check a lesson and only an adult can sign off the real-world t
     await expectAccessible(page);
     const anatomy = modules[0];
     const lesson = anatomy?.lessons[0];
-    const answer = lesson?.choices[lesson.answer];
-    const other = lesson?.choices.find((c) => c !== answer);
-    if (!anatomy || !lesson || !answer || !other) throw new Error('Anatomy example missing');
+    if (!anatomy || !lesson || lesson.doIt !== undefined) throw new Error('Anatomy example missing');
+    const answer = lesson.choices[lesson.answer];
+    const other = lesson.choices.find((c) => c !== answer);
+    if (!answer || !other) throw new Error('Anatomy choices missing');
     await click(anatomy.title.text);
     await click(lesson.title.text);
     await expect(page.getByText(lesson.demo.text, { exact: false })).toBeVisible();
@@ -133,6 +134,29 @@ test('a drawing can finish before the session closes', async () => {
     await expect(paper.locator('polyline')).toHaveCount(1);
     await page.mouse.up();
     await expect(page.getByRole('heading', { name: closing.heading.text })).toBeVisible();
+    await expectAccessible(page);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a child completes a Do it lesson with click-to-pick-up and click-to-place', async () => {
+  const app = await launchApp({ band: 'band-3-5' });
+  try {
+    const { page } = app;
+    await waitForHome(page);
+    await page.getByRole('button', { name: strings.title.text, exact: true }).click();
+    await page.locator('[data-key="practical-life"] button').click();
+    await page.getByRole('button', { name: 'Take care of a laptop', exact: true }).click();
+    await page.getByRole('button', { name: strings.check.text, exact: true }).click();
+    const drop = async (itemId: string, targetId: string) => {
+      await page.locator(`[data-item-id="${itemId}"]`).click();
+      await page.locator(`[data-target-id="${targetId}"]`).click();
+    };
+    await drop('laptop', 'laptop-table');
+    await drop('cup', 'snack-table');
+    await drop('apple', 'snack-table');
+    await expect(page.getByText('Drinks can spill. Keep them on another table.')).toBeVisible();
     await expectAccessible(page);
   } finally {
     await app.close();
