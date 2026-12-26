@@ -324,57 +324,63 @@ test('F27 Finding 6: live announcement matches hovered pointer target and clears
   await expect(live).toContainText('2');
 });
 
-test('dragging a card to either end of a phone strip scrolls it, and the card lands where it is let go', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 667, height: 375 });
+test.describe('dragging a card to either end of a phone strip', () => {
+  test.use({ viewport: { width: 667, height: 375 }, isMobile: true, hasTouch: true });
+
   for (const kind of ['book', 'movie'] as const) {
-    const route = kind === 'book' ? PAINT_BOOK_PATH : PAINT_MOVING_PICTURES_PATH;
-    const addLabel = kind === 'book' ? bookStrings.addPage.text : movingStrings.addBlank.text;
-    const cardSel = kind === 'book' ? '.wk-book-page-card[data-page-index]' : '.wk-moving-frame-card[data-frame-index]';
-    const stripSel = kind === 'book' ? '.wk-book-strip' : '.wk-moving-strip';
+    test(`${kind}: the strip scrolls, and the card lands where it is let go`, async ({ page }) => {
+      const route = kind === 'book' ? PAINT_BOOK_PATH : PAINT_MOVING_PICTURES_PATH;
+      const addLabel = kind === 'book' ? bookStrings.addPage.text : movingStrings.addBlank.text;
+      const cardSel =
+        kind === 'book' ? '.wk-book-page-card[data-page-index]' : '.wk-moving-frame-card[data-frame-index]';
+      const stripSel = kind === 'book' ? '.wk-book-strip' : '.wk-moving-strip';
 
-    await openAs(page, route, 'band-6-8', { textSize: 'larger', captions: true });
-    for (let i = 0; i < 7; i += 1) await page.getByRole('button', { name: addLabel }).click();
-    const cards = page.locator(cardSel);
-    await expect(cards).toHaveCount(8);
-    const ids = await cards.evaluateAll((els) => els.map((el) => el.getAttribute('data-carry-item') ?? ''));
-    const [first = '', ...rest] = ids;
-    const last = rest.at(-1) ?? '';
-    const strip = page.locator(stripSel);
+      await openAs(page, route, 'band-6-8', { textSize: 'larger', captions: true });
+      for (let i = 0; i < 7; i += 1) await page.getByRole('button', { name: addLabel }).click();
+      const cards = page.locator(cardSel);
+      await expect(cards).toHaveCount(8);
+      const ids = await cards.evaluateAll((els) => els.map((el) => el.getAttribute('data-carry-item') ?? ''));
+      const [first = '', ...rest] = ids;
+      const last = rest.at(-1) ?? '';
+      const strip = page.locator(stripSel);
 
-    // A phone held sideways stacks the pages in a column, and the frames in a row.
-    const column = await strip.evaluate((element) => getComputedStyle(element).flexDirection === 'column');
-    const dragToEnd = async (from: number, edge: 'start' | 'end', target: string) => {
-      await cards.nth(from).scrollIntoViewIfNeeded();
-      const start = await cards.nth(from).boundingBox();
-      const box = await strip.boundingBox();
-      if (start === null || box === null) throw new Error('Missing the strip');
-      const x = start.x + start.width / 2;
-      const y = start.y + start.height / 2;
-      const to = column
-        ? { x, y: edge === 'end' ? box.y + box.height - 12 : box.y + 12 }
-        : { x: edge === 'end' ? box.x + box.width - 12 : box.x + 12, y };
-      await page.mouse.move(x, y);
-      await page.mouse.down();
-      await page.mouse.move(to.x, to.y, { steps: 8 });
-      // The pointer stays still, and the strip brings the far card to it.
-      const far = page.locator(`[data-carry-target="${target}"]`);
-      await expect(far).toHaveAttribute('data-carry-over', 'true', { timeout: 10_000 });
-      // The carried card is still under the pointer.
-      const card = await cards.nth(from).boundingBox();
-      if (card === null) throw new Error('The card is gone');
-      expect(Math.abs(card.x + card.width / 2 - to.x)).toBeLessThan(24);
-      expect(Math.abs(card.y + card.height / 2 - to.y)).toBeLessThan(24);
-      await page.mouse.up();
-    };
-    const order = () => cards.evaluateAll((els) => els.map((el) => el.getAttribute('data-carry-item') ?? ''));
+      // The strip is a row or a column, as the screen has room.
+      const column = await strip.evaluate((element) => getComputedStyle(element).flexDirection === 'column');
+      const dragToEnd = async (from: number, edge: 'start' | 'end', target: string) => {
+        await cards.nth(from).scrollIntoViewIfNeeded();
+        const start = await cards.nth(from).boundingBox();
+        const box = await strip.boundingBox();
+        if (start === null || box === null) throw new Error('Missing the strip');
+        const x = start.x + start.width / 2;
+        const y = start.y + start.height / 2;
+        const to = column
+          ? { x, y: edge === 'end' ? box.y + box.height - 12 : box.y + 12 }
+          : { x: edge === 'end' ? box.x + box.width - 12 : box.x + 12, y };
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(to.x, to.y, { steps: 8 });
+        // The pointer stays still, and the strip brings the far card into view.
+        const far = page.locator(`[data-carry-target="${target}"]`);
+        await expect(far).toBeInViewport({ ratio: 0.95, timeout: 10_000 });
+        // The carried card is still under the pointer.
+        const card = await cards.nth(from).boundingBox();
+        if (card === null) throw new Error('The card is gone');
+        expect(Math.abs(card.x + card.width / 2 - to.x)).toBeLessThan(24);
+        expect(Math.abs(card.y + card.height / 2 - to.y)).toBeLessThan(24);
+        const place = await far.boundingBox();
+        if (place === null) throw new Error('The far card is gone');
+        await page.mouse.move(place.x + place.width / 2, place.y + place.height / 2, { steps: 4 });
+        await expect(far).toHaveAttribute('data-carry-over', 'true');
+        await page.mouse.up();
+      };
+      const order = () => cards.evaluateAll((els) => els.map((el) => el.getAttribute('data-carry-item') ?? ''));
 
-    await dragToEnd(0, 'end', last);
-    await expect.poll(order).toEqual([...rest, first]);
-    await dragToEnd(7, 'start', rest[0] ?? '');
-    await expect.poll(order).toEqual(ids);
-    await expectAccessible(page, { except: ['meta-viewport'] });
+      await dragToEnd(0, 'end', last);
+      await expect.poll(order).toEqual([...rest, first]);
+      await dragToEnd(7, 'start', rest[0] ?? '');
+      await expect.poll(order).toEqual(ids);
+      await expectAccessible(page, { except: ['meta-viewport'] });
+    });
   }
 });
 
