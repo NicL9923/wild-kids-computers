@@ -207,6 +207,7 @@ const windowSchema = z.object({
 const settingsSchema = z.object({
   showNames: z.boolean(),
   wallpaper: z.enum(WALLPAPERS),
+  wallpaperPictureId: id.nullable().optional(),
   iconSize: z.enum(ICON_SIZES),
   brightness: z
     .int()

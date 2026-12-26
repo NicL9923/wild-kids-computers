@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Emoji } from '../../../components/ui/Emoji.tsx';
 import { toyClipboard } from '../../../app/inputGuards.ts';
 import type { SfxName } from '../../../audio/sfx/sfxNames.ts';
 import type { Band } from '../../../core/bands.ts';
 import { t, type SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { commandForKey } from '../model/menus.ts';
 import { findWindow, focusedWindow, type AppKind } from '../model/state.ts';
-import { getNode, type FsNode } from '../model/fileSystem.ts';
+import { getNode, isTrashed, nodeAtPath, type FileSystem, type FsNode } from '../model/fileSystem.ts';
 import type { DesktopEvent } from '../model/events.ts';
 import { calculatorKeyFor } from './apps/CalculatorApp.tsx';
 import { CarriedFile } from './CarriedFile.tsx';
@@ -18,7 +19,7 @@ import {
 } from './desktopContext.ts';
 import { DesktopIcons } from './DesktopIcons.tsx';
 import { useFileCarry } from './fileCarry.ts';
-import { rejectionSentence, saveQuestionFor } from './labels.ts';
+import { GALLERY_PICTURE_PREFIX, pictureSource, rejectionSentence, saveQuestionFor } from './labels.ts';
 import { comfortableSize, contentZoom, fitDesktop } from './layout.ts';
 import { FileDialogView } from './FileDialogView.tsx';
 import { MenuBar } from './MenuBar.tsx';
@@ -26,6 +27,7 @@ import { withDefaults, type DesktopParts, type HighlightTarget } from './parts.t
 import { strings } from './strings.ts';
 import { TaskStrip } from './TaskStrip.tsx';
 import { useDoubleClickGuard } from './useDoubleClickGuard.ts';
+import { useGalleryPicture } from './useGalleryPicture.ts';
 import { ToyKeys } from './ToyKeys.tsx';
 import './toyDesktop.css';
 import type { DesktopHandle } from './useDesktop.ts';
@@ -41,6 +43,11 @@ export interface ToyDesktopProps {
   readonly parts?: DesktopParts;
   /** A control to point at, such as after a couple of tries. */
   readonly highlight?: HighlightTarget | null;
+  /**
+   * The newest gallery painting's toy picture id (`g-...`), used when opening the picture viewer
+   * with `openDefaultPicture`.
+   */
+  readonly preferredPictureId?: string | null;
   /**
    * Lesson marks drawn on the desktop under every window, such as the outline a window should
    * fill. Called with the scale, CSS pixels per desktop unit, so marks can be placed in units.
@@ -100,6 +107,56 @@ function isControlTarget(target: EventTarget): boolean {
   );
 }
 
+/** True when a key event outside the toy screen belongs to a text field or modal dialog. */
+function isOutsideControl(target: EventTarget): boolean {
+  return (
+    target instanceof Element && target.closest('input, textarea, select, [contenteditable], [role="dialog"]') !== null
+  );
+}
+
+/** The picture node to open by default in free play: newest painting, or Sunflower, or any picture. */
+function defaultPictureFileId(fs: FileSystem, preferredPictureId: string | null): string | null {
+  const pictures = Object.values(fs.nodes).filter((node) => node.kind === 'picture' && !isTrashed(fs, node.id));
+  if (preferredPictureId !== null) {
+    const preferred = pictures.find((node) => node.kind === 'picture' && node.pictureId === preferredPictureId);
+    if (preferred !== undefined) return preferred.id;
+  }
+  const painting = pictures.find(
+    (node) => node.kind === 'picture' && node.pictureId.startsWith(GALLERY_PICTURE_PREFIX),
+  );
+  if (painting !== undefined) return painting.id;
+  const sunflower = nodeAtPath(fs, 'Pictures/Sunflower');
+  if (sunflower?.kind === 'picture' && !isTrashed(fs, sunflower.id)) return sunflower.id;
+  return pictures[0]?.id ?? null;
+}
+
+/** A chosen picture shown behind the desktop icons and windows. Falls back cleanly if unavailable. */
+function WallpaperPicture({
+  pictureId,
+  pictures,
+}: {
+  readonly pictureId: string;
+  readonly pictures: DesktopKit['pictures'];
+}) {
+  const source = pictureSource(pictureId);
+  const gallery = useGalleryPicture(pictures, source.kind === 'gallery' ? source.pictureId : null);
+  if (source.kind === 'emoji') {
+    return (
+      <div className='td-wallpaper-picture' aria-hidden='true'>
+        <Emoji id={source.id} decorative className='td-wallpaper-emoji' />
+      </div>
+    );
+  }
+  if (source.kind === 'gallery' && gallery.status === 'shown') {
+    return (
+      <div className='td-wallpaper-picture' aria-hidden='true'>
+        <img src={gallery.url} alt='' className='td-wallpaper-img' />
+      </div>
+    );
+  }
+  return null;
+}
+
 /** The band's smallest target as rendered in `element`, in CSS pixels, zoom included. */
 function measureTarget(element: HTMLElement): number {
   const probe = element.ownerDocument.createElement('span');
@@ -118,7 +175,15 @@ function measureTarget(element: HTMLElement): number {
  * The desktop scales its window places to fit the monitor, while the controls inside keep the
  * band's real target size and text size. Nothing here touches real files or the real clipboard.
  */
-export function ToyDesktop({ desktop, kit, band, parts: partsIn, highlight = null, backdrop }: ToyDesktopProps) {
+export function ToyDesktop({
+  desktop,
+  kit,
+  band,
+  parts: partsIn,
+  highlight = null,
+  preferredPictureId = null,
+  backdrop,
+}: ToyDesktopProps) {
   const parts = useMemo(() => withDefaults(partsIn), [partsIn]);
   const os = usePlatformOs();
   const viewport = useRef<HTMLDivElement | null>(null);
@@ -262,6 +327,19 @@ export function ToyDesktop({ desktop, kit, band, parts: partsIn, highlight = nul
       const targetPx = screen.current === null ? Number.NaN : measureTarget(screen.current);
       const size =
         app === null || !(targetPx > 0) ? undefined : comfortableSize(app, targetPx, fitDesktop(spaceRef.current));
+      // In free play, opening the picture viewer shows the newest painting (or Sunflower) instead
+      // of an empty frame.
+      if (
+        parts.openDefaultPicture &&
+        action.type === 'open-app' &&
+        action.app === 'picture-viewer' &&
+        !(action.reuse && now.windows.some((window) => window.app.kind === 'picture-viewer'))
+      ) {
+        const fileId = defaultPictureFileId(now.fs, preferredPictureId);
+        if (fileId !== null) {
+          return dispatch({ type: 'open-file', fileId, size, maximized: parts.openMaximized });
+        }
+      }
       // When every window fills the screen, a second window of an app would hide the first
       // exactly, and closing one would show another just like it. The open one comes forward.
       const full = parts.openMaximized && action.type === 'open-app' ? { reuse: true } : {};
@@ -269,7 +347,7 @@ export function ToyDesktop({ desktop, kit, band, parts: partsIn, highlight = nul
       // followed by a maximize the child did not ask for.
       return dispatch({ ...action, ...full, size, maximized: parts.openMaximized });
     },
-    [desktop, dispatch, parts.openMaximized],
+    [desktop, dispatch, parts.openDefaultPicture, parts.openMaximized, preferredPictureId],
   );
 
   const talkative = band !== 'band-9-12';
@@ -306,12 +384,18 @@ export function ToyDesktop({ desktop, kit, band, parts: partsIn, highlight = nul
   /** Menu shortcuts, and typing into the calculator, for the window in front. */
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.defaultPrevented) return;
+    const element = screen.current;
     const front = focusedWindow(state);
-    if (front === undefined) return;
+    if (front === undefined || element === null) return;
     const target = event.target;
     if (target === null) return;
+    const inside = target instanceof Node && element.contains(target);
     const modified = event.ctrlKey || event.metaKey;
-    if (!modified) {
+    if (!inside) {
+      // Accept Ctrl/Command shortcuts when focus sits outside the toy (such as on the page
+      // heading when a lesson opens), without stealing keys from other buttons or dialogs.
+      if (!modified || isOutsideControl(target)) return;
+    } else if (!modified) {
       if (isTextTarget(target)) return;
       const plainKeyOnControl = isControlTarget(target) && event.key !== 'Delete';
       if (front.app.kind === 'calculator' && !(plainKeyOnControl && (event.key === 'Enter' || event.key === ' '))) {
@@ -331,16 +415,13 @@ export function ToyDesktop({ desktop, kit, band, parts: partsIn, highlight = nul
     event.preventDefault();
     dispatch({ type: 'command', windowId: front.id, command });
   };
-  // A key press reaches the screen after the control that has focus, which handles it first.
+  // Listen on document so shortcuts reach the active toy window even before the child clicks it.
+  // Events from inside controls still reach them first (bubble phase).
   const keys = useRef(onKeyDown);
   useLayoutEffect(() => {
     keys.current = onKeyDown;
   });
-  useEffect(() => {
-    const element = screen.current;
-    if (element === null) return undefined;
-    return kit.scope.listen(element, 'keydown', (event: KeyboardEvent) => keys.current(event));
-  }, [kit.scope]);
+  useEffect(() => kit.scope.listen(document, 'keydown', (event: KeyboardEvent) => keys.current(event)), [kit.scope]);
 
   const doubleClickGuard = useDoubleClickGuard();
 
@@ -353,6 +434,9 @@ export function ToyDesktop({ desktop, kit, band, parts: partsIn, highlight = nul
           className='td-screen'
           aria-label={t(strings.screen)}
           data-wallpaper={state.settings.wallpaper}
+          data-has-wallpaper-picture={
+            state.settings.wallpaperPictureId !== undefined && state.settings.wallpaperPictureId !== null
+          }
           ref={screen}
           onPointerDownCapture={(event) => {
             files.guard.onPointerDownCapture();
@@ -369,6 +453,9 @@ export function ToyDesktop({ desktop, kit, band, parts: partsIn, highlight = nul
         >
           {showMenuBar && <MenuBar />}
           <div className='td-viewport' ref={viewport}>
+            {state.settings.wallpaperPictureId !== undefined && state.settings.wallpaperPictureId !== null && (
+              <WallpaperPicture pictureId={state.settings.wallpaperPictureId} pictures={kit.pictures} />
+            )}
             <div
               className='td-desktop'
               ref={area}

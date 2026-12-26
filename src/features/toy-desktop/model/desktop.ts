@@ -93,6 +93,11 @@ export interface DesktopEnv {
    * it and bring it back when its app or file opens again. Without either, it is dropped.
    */
   unsavedNotes?: 'ask' | 'keep';
+  /**
+   * When true, the picture viewer's Previous and Next step through every non-trashed picture
+   * (paintings newest first, then sample pictures), for ages 3 to 5 who have no Files app.
+   */
+  viewerAllPictures?: boolean;
 }
 
 export interface Transition {
@@ -784,10 +789,28 @@ function documentCommand(state: DesktopState, window: WindowState, app: SavableA
 
 // The picture viewer
 
-function stepPicture(state: DesktopState, window: WindowState, app: PictureViewerState, direction: 1 | -1): Step {
+function allViewerPictures(fs: FileSystem): FileNode[] {
+  const all = Object.values(fs.nodes).filter(
+    (node): node is Extract<FileNode, { kind: 'picture' }> => node.kind === 'picture' && !isTrashed(fs, node.id),
+  );
+  // Gallery paintings are appended in newest-first order when free play loads them.
+  const paintings = all.filter((node) => node.pictureId.startsWith('g-'));
+  const others = all.filter((node) => !node.pictureId.startsWith('g-'));
+  return [...paintings, ...others];
+}
+
+function stepPicture(
+  state: DesktopState,
+  window: WindowState,
+  app: PictureViewerState,
+  direction: 1 | -1,
+  includeAll = false,
+): Step {
   const file = getNode(state.fs, app.fileId);
   if (!isFile(file) || isTrashed(state.fs, file.id)) return 'command-disabled';
-  const pictures = filesOfKind(state.fs, file.parentId ?? HOME_ID, 'picture');
+  const pictures = includeAll
+    ? allViewerPictures(state.fs)
+    : filesOfKind(state.fs, file.parentId ?? HOME_ID, 'picture');
   if (pictures.length < 2) return 'command-disabled';
   const index = pictures.findIndex((picture) => picture.id === file.id);
   const next = pictures[(index + direction + pictures.length) % pictures.length] ?? file;
@@ -798,9 +821,23 @@ function stepPicture(state: DesktopState, window: WindowState, app: PictureViewe
   });
 }
 
-function viewerCommand(state: DesktopState, window: WindowState, app: PictureViewerState, command: CommandId): Step {
+function viewerCommand(
+  state: DesktopState,
+  window: WindowState,
+  app: PictureViewerState,
+  command: CommandId,
+  env: DesktopEnv,
+): Step {
   if (command === 'open') return openDialog(state, window, app, 'open');
-  return stepPicture(state, window, app, command === 'next' ? 1 : -1);
+  if (command === 'use-as-background') {
+    const file = getNode(state.fs, app.fileId);
+    if (!isFile(file) || file.kind !== 'picture' || isTrashed(state.fs, file.id)) return 'command-disabled';
+    return done(
+      { ...state, settings: { ...state.settings, wallpaperPictureId: file.pictureId } },
+      { type: 'setting-changed', setting: 'wallpaperPictureId', value: file.pictureId },
+    );
+  }
+  return stepPicture(state, window, app, command === 'next' ? 1 : -1, env.viewerAllPictures === true);
 }
 
 // File explorer
@@ -1134,7 +1171,7 @@ function runCommand(state: DesktopState, window: WindowState, command: CommandId
     case 'notepad':
       return documentCommand(state, window, app, command) ?? 'command-disabled';
     case 'picture-viewer':
-      return viewerCommand(state, window, app, command);
+      return viewerCommand(state, window, app, command, env);
     case 'file-explorer':
       return explorerCommand(state, window, app, command);
     case 'music-box':

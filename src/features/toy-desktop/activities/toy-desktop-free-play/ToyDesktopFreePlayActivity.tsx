@@ -1,13 +1,16 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { strings as shellStrings } from '../../../../activityShell/strings.ts';
+import { useDeviceInstruction } from '../../../computer-skills/shared/instruction.ts';
 import type { DesktopState } from '../../model/state.ts';
+import { GALLERY_PICTURE_PREFIX } from '../../desktop/labels.ts';
 import { fitForParts, withDefaults } from '../../desktop/parts.ts';
 import { ToyDesktop } from '../../desktop/ToyDesktop.tsx';
 import { useDesktop } from '../../desktop/useDesktop.ts';
 import type { FreePlayLevel } from './level.ts';
 import { forSaving, withPaintings } from './saving.ts';
+import { strings } from './strings.ts';
 
 type Props = ActivityProps<FreePlayLevel, DesktopState>;
 
@@ -27,7 +30,9 @@ export default function ToyDesktopFreePlayActivity({ level, band, kit }: Props) 
 }
 
 function FreePlay({ level, band, kit }: Props) {
-  const desktop = useDesktop(() => fitForParts(kit.state.value, withDefaults(level.parts)), band);
+  useDeviceInstruction(kit, { mouse: [strings.instruction], touch: [strings.instructionTouch] });
+  const parts = withDefaults(level.parts);
+  const desktop = useDesktop(() => fitForParts(kit.state.value, parts), band, parts.viewerAllPictures);
   const { listen, replace, current: currentState } = desktop;
   const update = kit.state.update;
 
@@ -53,7 +58,9 @@ function FreePlay({ level, band, kit }: Props) {
   );
   useEffect(() => (asking ? holdCheckpoint() : undefined), [asking, holdCheckpoint]);
 
-  // The child's paintings join the desktop once they are listed.
+  // The child's paintings join the desktop once they are listed. Track the newest one so the
+  // picture viewer can open on it right away.
+  const [newestPaintingId, setNewestPaintingId] = useState<string | null>(null);
   const pictures = kit.pictures;
   useEffect(() => {
     let current = true;
@@ -61,6 +68,8 @@ function FreePlay({ level, band, kit }: Props) {
       const listed = await pictures.list('gallery');
       if (!current || !listed.ok) return;
       const ids = listed.value.map((picture) => picture.id);
+      const newest = ids[0];
+      if (newest !== undefined) setNewestPaintingId(`${GALLERY_PICTURE_PREFIX}${newest}`);
       const before = currentState();
       const next = withPaintings(before, ids);
       if (next !== before) {
@@ -74,5 +83,7 @@ function FreePlay({ level, band, kit }: Props) {
     };
   }, [pictures, currentState, replace, update]);
 
-  return <ToyDesktop desktop={desktop} kit={kit} band={band} parts={level.parts} />;
+  return (
+    <ToyDesktop desktop={desktop} kit={kit} band={band} parts={level.parts} preferredPictureId={newestPaintingId} />
+  );
 }

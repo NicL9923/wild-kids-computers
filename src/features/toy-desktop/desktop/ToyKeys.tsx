@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react';
 import { toyClipboard } from '../../../app/inputGuards.ts';
 import { t } from '../../../core/strings/defineStrings.ts';
-import { SHORTCUTS, type KeyPress, type ModifierKey } from '../model/commands.ts';
+import { shortcutFor, type KeyPress, type ModifierKey } from '../model/commands.ts';
 import { commandForKey } from '../model/menus.ts';
 import { focusedWindow } from '../model/state.ts';
 import { useDesktopContext } from './desktopContext.ts';
 import { MODIFIER_NAMES } from './labels.ts';
 import { strings } from './strings.ts';
 
-/** The letters of the editing shortcuts. They are the same in every language the app has. */
-const LETTERS = ['A', 'C', 'V', 'X', 'Z'] as const;
+/** The letters of the editing shortcuts. Y is for Redo on Windows and Linux. */
+const LETTERS_MAC = ['A', 'C', 'V', 'X', 'Z'] as const;
+const LETTERS_PC = ['A', 'C', 'V', 'X', 'Y', 'Z'] as const;
 
 interface Held {
   readonly primary: boolean;
@@ -43,10 +44,11 @@ export function ToyKeys() {
   const { desktop, kit, os, parts, highlight } = useDesktopContext();
   const [held, setHeld] = useState(NOTHING_HELD);
   const fingers = useFingers();
-  const hinted = highlight?.kind === 'shortcut' ? SHORTCUTS[highlight.command] : undefined;
+  const hinted = highlight?.kind === 'shortcut' ? shortcutFor(highlight.command, os) : undefined;
   if (!fingers && hinted === undefined) return null;
 
   const primary: ModifierKey = os === 'mac' ? 'command' : 'control';
+  const letters = os === 'mac' ? LETTERS_MAC : LETTERS_PC;
 
   function press(letter: string): void {
     if (!held.primary) {
@@ -87,7 +89,7 @@ export function ToyKeys() {
       <legend className='wk-visually-hidden'>{t(strings.toyKeys)}</legend>
       {modifier('primary', primary)}
       {modifier('shift', 'shift')}
-      {LETTERS.map((letter) => (
+      {letters.map((letter) => (
         <button
           key={letter}
           type='button'

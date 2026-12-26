@@ -64,6 +64,7 @@ export const COMMAND_NAMES: Readonly<Record<CommandId, SpokenHandle>> = {
   play: strings.play,
   stop: strings.stop,
   clear: strings.clear,
+  'use-as-background': strings.useAsBackground,
 };
 
 export const MODIFIER_NAMES: Readonly<Record<ModifierKey, SpokenHandle>> = {

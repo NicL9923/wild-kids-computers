@@ -48,6 +48,16 @@ export interface DesktopParts {
    */
   readonly toyKeys?: boolean;
   /**
+   * When true, the picture viewer's Previous and Next step through every non-trashed picture
+   * (paintings first, then sample pictures), for youngest children with no Files app.
+   */
+  readonly viewerAllPictures?: boolean;
+  /**
+   * When true, opening the picture viewer from its icon opens the newest gallery painting if
+   * there is one, otherwise Sunflower.
+   */
+  readonly openDefaultPicture?: boolean;
+  /**
    * Commands no menu, toolbar, or shortcut offers, such as Empty trash in a lesson where emptying
    * it would take away the file the child is looking for.
    */
@@ -66,6 +76,8 @@ export const ALL_PARTS: Required<DesktopParts> = {
   openMaximized: false,
   systemSound: true,
   toyKeys: false,
+  viewerAllPictures: false,
+  openDefaultPicture: false,
   hiddenCommands: [],
 };
 

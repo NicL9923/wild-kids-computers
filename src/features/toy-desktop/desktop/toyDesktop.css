@@ -63,9 +63,31 @@
 
   .td-desktop {
     position: relative;
+    z-index: 1;
     container: td-desktop / size;
     overflow: hidden;
     background: linear-gradient(to bottom, var(--wk-color-meadow-sky) 0 58%, var(--wk-color-meadow-grass) 58%);
+  }
+
+  .td-wallpaper-picture {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+  }
+
+  .td-wallpaper-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .td-wallpaper-emoji {
+    width: min(55%, 24rem);
+    height: min(55%, 24rem);
+    opacity: 0.9;
   }
 
   .td-desktop[data-measured='false'] {
@@ -94,6 +116,10 @@
   .td-screen[data-wallpaper='night-sky'] .td-viewport,
   .td-screen[data-wallpaper='night-sky'] .td-desktop {
     background: linear-gradient(to bottom, var(--wk-profile-night) 0 70%, var(--wk-profile-lake) 70%);
+  }
+
+  .td-screen[data-has-wallpaper-picture='true'] .td-desktop {
+    background: transparent;
   }
 
   .td-dim {
@@ -597,7 +623,6 @@
     position: relative;
     display: flex;
     flex: none;
-    justify-content: flex-end;
     align-items: center;
     gap: var(--wk-space-unit);
     min-height: calc(var(--td-control) + var(--wk-space-unit) * 2);
@@ -617,10 +642,11 @@
     color: var(--td-title-front-ink);
   }
 
-  /* The title fills the whole bar behind the buttons, so the bar is one big handle to grab. */
+  /* The title takes all space left beside the buttons, so it never slides underneath them. */
   .td-title {
-    position: absolute;
-    inset: 0;
+    position: relative;
+    flex: 1;
+    align-self: stretch;
     display: flex;
     align-items: center;
     gap: var(--td-gap);
@@ -641,7 +667,7 @@
 
   /* The window itself shows the lift while it moves, not the title. */
   .td-title[data-carried='true'] {
-    position: absolute;
+    position: relative;
     scale: none;
     outline: none;
     box-shadow: none;
@@ -681,7 +707,13 @@
   .td-window-controls {
     position: relative;
     display: flex;
+    flex: none;
     gap: var(--wk-space-unit);
+  }
+
+  /* On a Mac, window buttons sit at the top left. */
+  .td-window[data-os='mac'] > .td-title-bar > .td-window-controls {
+    order: -1;
   }
 
   .td-window-control {
@@ -1421,11 +1453,15 @@
     border-color: var(--wk-color-primary-base);
   }
 
+  .td-window[data-app='calculator'] > .td-window-body {
+    container: td-calculator / size;
+  }
+
   /*
- * On a short desktop the five rows of keys do not fit under one another, so the number goes beside
- * the keys and the keys make four rows.
+ * On a short calculator window the five rows of keys do not fit under one another, so the number
+ * goes beside the keys and the keys make four rows. Look at the window, not the desktop.
  */
-  @container td-desktop (max-height: 30rem) {
+  @container td-calculator (max-height: 17rem) {
     .td-window[data-app='calculator'] {
       --td-need-w: calc(var(--td-control) * 5 + var(--wk-text-title) * 4 + var(--wk-space-item) * 3);
       --td-need-h: calc(var(--td-control) * 5 + var(--wk-space-unit) * 12 + var(--td-gap) * 2);

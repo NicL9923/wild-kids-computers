@@ -55,7 +55,7 @@ describe('the menu bar of each app', () => {
       ],
       [
         ['file', ['open', 'close']],
-        ['view', ['previous', 'next']],
+        ['view', ['previous', 'next', 'use-as-background']],
       ],
       [
         ['file', ['open', 'new-folder', 'rename', 'delete', 'restore', 'empty-trash', 'close']],
@@ -105,12 +105,12 @@ describe('which commands are enabled', () => {
     [
       'a picture with a neighbour',
       () => buildDesktop({ files, windows: [{ file: 'Pictures/Fox' }] }),
-      ['open', 'close', 'previous', 'next'],
+      ['open', 'close', 'previous', 'next', 'use-as-background'],
     ],
     [
       'a picture alone in its folder',
       () => buildDesktop({ files, windows: [{ file: 'Lone/Dog' }] }),
-      ['open', 'close'],
+      ['open', 'close', 'use-as-background'],
     ],
     [
       'a picture that went to the trash',

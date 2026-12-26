@@ -69,6 +69,7 @@ export const strings = defineStrings('toy-desktop', {
   play: { text: 'Play' },
   stop: { text: 'Stop' },
   clear: { text: 'Clear' },
+  useAsBackground: { text: 'Use as background' },
 
   // Keys shown beside menu commands.
   keyControl: { text: 'Ctrl', speech: 'Control' },
