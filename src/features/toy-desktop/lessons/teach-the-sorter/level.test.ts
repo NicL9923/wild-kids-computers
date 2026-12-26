@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { generateLevel, SCENARIOS } from './level.ts';
-import { classify, diagnose, evaluate, featureDistance, ITEMS, type TrainingExample } from './model.ts';
+import {
+  classify,
+  diagnose,
+  evaluate,
+  featureDistance,
+  ITEMS,
+  suggestHelpfulExample,
+  type TrainingExample,
+} from './model.ts';
+
+const equalDistance = () => 0.5;
 
 describe('teach-the-sorter nearest-match model', () => {
   it('is deterministic and gives distance 0 to an item itself', () => {
@@ -12,17 +22,20 @@ describe('teach-the-sorter nearest-match model', () => {
     expect(classify(examples, 'banana')).toEqual(classify(examples, 'banana'));
   });
 
-  it('breaks equal-distance ties deterministically by item id', () => {
-    const a: TrainingExample[] = [
+  it('breaks equal-distance ties deterministically by item id in both input orders', () => {
+    const appleFirst: TrainingExample[] = [
       { id: 'apple', label: 'fruit' },
       { id: 'balloon', label: 'not-fruit' },
     ];
-    const b: TrainingExample[] = [
+    const balloonFirst: TrainingExample[] = [
       { id: 'balloon', label: 'not-fruit' },
       { id: 'apple', label: 'fruit' },
     ];
-    expect(classify(a, 'apple').nearestId).toBe(classify(b, 'apple').nearestId);
-    expect(classify(a, 'apple').correct).toBe(true);
+    const fromAppleFirst = classify(appleFirst, 'banana', equalDistance);
+    const fromBalloonFirst = classify(balloonFirst, 'banana', equalDistance);
+    expect(fromAppleFirst.distance).toBe(fromBalloonFirst.distance);
+    expect(fromAppleFirst.nearestId).toBe('apple');
+    expect(fromBalloonFirst.nearestId).toBe('apple');
   });
 
   it('throws when asked to classify with no examples', () => {
@@ -45,34 +58,55 @@ describe('teach-the-sorter nearest-match model', () => {
         after.every((p) => p.correct),
         `${scenario.id} should reach 4/4 after adding extras: ${JSON.stringify(after)}`,
       ).toBe(true);
-      expect(diagnose(withExtras, after)).toBe('all-right');
+      expect(diagnose(withExtras, after, [], scenario.tests)).toEqual({ kind: 'all-right' });
     }
   });
 
-  it('diagnoses the real missing fruit color or a mislabeled example', () => {
-    const yellowScenario = SCENARIOS.find((s) => s.id === 'yellow-fruit');
-    expect(yellowScenario).toBeDefined();
-    if (yellowScenario === undefined) return;
-    const starter = yellowScenario.starter.map((id) => ({ id, label: ITEMS[id].label }));
-    expect(diagnose(starter, evaluate(starter, yellowScenario.tests))).toBe('need-yellow-fruit');
+  it('only suggests tray examples that strictly improve actual predictions across all scenarios', () => {
+    for (const scenario of SCENARIOS) {
+      const starter = scenario.starter.map((id) => ({ id, label: ITEMS[id].label }));
+      const basePreds = evaluate(starter, scenario.tests);
+      const baseRight = basePreds.filter((p) => p.correct).length;
+      const result = diagnose(starter, basePreds, scenario.extras, scenario.tests);
+      expect(result.kind).toBe('try-adding');
+      if (result.kind !== 'try-adding') continue;
+      expect(scenario.extras).toContain(result.itemId);
+      const nextRight = evaluate(
+        [...starter, { id: result.itemId, label: ITEMS[result.itemId].label }],
+        scenario.tests,
+      ).filter((p) => p.correct).length;
+      expect(nextRight).toBeGreaterThan(baseRight);
+    }
 
-    const greenScenario = SCENARIOS.find((s) => s.id === 'green-fruit');
-    expect(greenScenario).toBeDefined();
-    if (greenScenario === undefined) return;
-    const greenStarter = greenScenario.starter.map((id) => ({ id, label: ITEMS[id].label }));
-    expect(diagnose(greenStarter, evaluate(greenStarter, greenScenario.tests))).toBe('need-green-fruit');
-
+    // Orange-fruit seed 3: tray is [pineapple, lemon, chair]. Pineapple fixes all 4 (+2), lemon only +1.
     const orangeScenario = SCENARIOS.find((s) => s.id === 'orange-fruit');
     expect(orangeScenario).toBeDefined();
     if (orangeScenario === undefined) return;
     const orangeStarter = orangeScenario.starter.map((id) => ({ id, label: ITEMS[id].label }));
-    expect(diagnose(orangeStarter, evaluate(orangeStarter, orangeScenario.tests))).toBe('need-orange-fruit');
+    expect(suggestHelpfulExample(orangeStarter, orangeScenario.tests, orangeScenario.extras)?.id).toBe('pineapple');
 
-    const mislabeled: TrainingExample[] = yellowScenario.starter.map((id) => ({
+    // Empty tray falls back cleanly without asking for an unavailable item.
+    expect(diagnose(orangeStarter, evaluate(orangeStarter, orangeScenario.tests), [], orangeScenario.tests)).toEqual({
+      kind: 'need-more-examples',
+    });
+  });
+
+  it('flags mislabeled examples even when predictions match by luck', () => {
+    const yellowScenario = SCENARIOS.find((s) => s.id === 'yellow-fruit');
+    expect(yellowScenario).toBeDefined();
+    if (yellowScenario === undefined) return;
+    const reversed: TrainingExample[] = yellowScenario.starter.map((id) => ({
       id,
-      label: id === 'apple' ? 'not-fruit' : ITEMS[id].label,
+      label: id === 'boot' ? 'fruit' : 'not-fruit',
     }));
-    expect(diagnose(mislabeled, evaluate(mislabeled, yellowScenario.tests))).toBe('check-labels');
+    const preds = evaluate(reversed, yellowScenario.tests);
+    expect(preds.every((p) => p.correct)).toBe(true);
+    const result = diagnose(reversed, preds, yellowScenario.extras, yellowScenario.tests);
+    expect(result.kind).toBe('check-labels');
+    if (result.kind !== 'check-labels') throw new Error('Expected check-labels diagnosis');
+    expect(result.luckyMatch).toBe(true);
+    expect(result.mislabeledIds).toContain('boot');
+    expect(result.mislabeledIds).toContain('apple');
   });
 
   it('keeps starter, test, and extra sets disjoint in every scenario', () => {

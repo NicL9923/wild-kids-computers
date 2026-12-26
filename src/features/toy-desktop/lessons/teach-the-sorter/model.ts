@@ -86,21 +86,29 @@ export function featureDistance(a: VisualFeatures, b: VisualFeatures): number {
   return Math.sqrt(dr * dr + dg * dg + db * db + ds * ds + dz * dz);
 }
 
+function defaultDistanceOf(a: SorterItemId, b: SorterItemId): number {
+  return featureDistance(ITEMS[a].features, ITEMS[b].features);
+}
+
 /**
  * Deterministic 1-nearest-neighbor classifier. Ties break by lexicographic item id so the output
  * never depends on object order or hidden randomness.
  */
-export function classify(examples: readonly TrainingExample[], testId: SorterItemId): Prediction {
+export function classify(
+  examples: readonly TrainingExample[],
+  testId: SorterItemId,
+  distanceOf: (a: SorterItemId, b: SorterItemId) => number = defaultDistanceOf,
+): Prediction {
   const first = examples[0];
   if (first === undefined) {
     throw new Error('Cannot classify without at least one training example.');
   }
   const target = ITEMS[testId];
   let bestExample = first;
-  let bestDistance = featureDistance(target.features, ITEMS[bestExample.id].features);
+  let bestDistance = distanceOf(testId, bestExample.id);
 
   for (const candidate of examples.slice(1)) {
-    const dist = featureDistance(target.features, ITEMS[candidate.id].features);
+    const dist = distanceOf(testId, candidate.id);
     if (dist < bestDistance || (dist === bestDistance && candidate.id < bestExample.id)) {
       bestExample = candidate;
       bestDistance = dist;
@@ -121,37 +129,81 @@ export function evaluate(examples: readonly TrainingExample[], testIds: readonly
   return testIds.map((id) => classify(examples, id));
 }
 
-export type Diagnosis =
-  | 'all-right'
-  | 'check-labels'
-  | 'need-yellow-fruit'
-  | 'need-green-fruit'
-  | 'need-orange-fruit'
-  | 'need-more-examples';
+function findMislabeled(examples: readonly TrainingExample[]): SorterItemId[] {
+  return examples.filter((ex) => ITEMS[ex.id].label !== ex.label).map((ex) => ex.id);
+}
+
+export function placementSignature(placed: Partial<Readonly<Record<SorterItemId, SortLabel>>>): string {
+  return Object.entries(placed)
+    .filter((entry): entry is [SorterItemId, SortLabel] => entry[1] !== undefined)
+    .toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([id, label]) => `${id}:${label}`)
+    .join(',');
+}
+
+export interface HelpfulSuggestion {
+  readonly id: SorterItemId;
+  readonly label: SortLabel;
+  readonly gain: number;
+}
 
 /**
- * Reads the actual training examples and predictions to explain what caused a miss. Never assumes
- * which scenario is running.
+ * Evaluates every available tray item using the real classifier and returns the one whose true
+ * label yields the largest prediction gain, breaking ties by item id. Returns null when no
+ * available item improves the current guesses.
  */
-export function diagnose(examples: readonly TrainingExample[], predictions: readonly Prediction[]): Diagnosis {
-  const missed = predictions.filter((p) => !p.correct);
-  if (missed.length === 0) return 'all-right';
-
-  const hasMislabel = examples.some((ex) => ITEMS[ex.id].label !== ex.label);
-  if (hasMislabel) return 'check-labels';
-
-  const trainedFruitColors = new Set<ColorGroup>(
-    examples.filter((ex) => ex.label === 'fruit').map((ex) => ITEMS[ex.id].color),
-  );
-  const missedFruit = missed.find((p) => p.truth === 'fruit');
-  if (missedFruit !== undefined) {
-    const needed = ITEMS[missedFruit.id].color;
-    if (!trainedFruitColors.has(needed)) {
-      if (needed === 'yellow') return 'need-yellow-fruit';
-      if (needed === 'green') return 'need-green-fruit';
-      if (needed === 'orange') return 'need-orange-fruit';
+export function suggestHelpfulExample(
+  examples: readonly TrainingExample[],
+  testIds: readonly SorterItemId[],
+  availableIds: readonly SorterItemId[],
+): HelpfulSuggestion | null {
+  const baseRight = evaluate(examples, testIds).filter((p) => p.correct).length;
+  let best: HelpfulSuggestion | null = null;
+  for (const id of availableIds) {
+    const label = ITEMS[id].label;
+    const nextRight = evaluate([...examples, { id, label }], testIds).filter((p) => p.correct).length;
+    const gain = nextRight - baseRight;
+    if (gain <= 0) continue;
+    if (best === null || gain > best.gain || (gain === best.gain && id < best.id)) {
+      best = { id, label, gain };
     }
   }
+  return best;
+}
 
-  return 'need-more-examples';
+export type Diagnosis =
+  | { readonly kind: 'all-right' }
+  | {
+      readonly kind: 'check-labels';
+      readonly mislabeledIds: readonly SorterItemId[];
+      readonly luckyMatch: boolean;
+    }
+  | { readonly kind: 'try-adding'; readonly itemId: SorterItemId }
+  | { readonly kind: 'need-more-examples' };
+
+/**
+ * Separates label quality from prediction accuracy. Misplaced examples are flagged even when the
+ * guesses happen to come out right by luck. Otherwise, any hint names only an available tray item
+ * that actually improves the classifier's predictions.
+ */
+export function diagnose(
+  examples: readonly TrainingExample[],
+  predictions: readonly Prediction[],
+  availableIds: readonly SorterItemId[] = [],
+  testIds: readonly SorterItemId[] = predictions.map((p) => p.id),
+): Diagnosis {
+  const missed = predictions.filter((p) => !p.correct);
+  const mislabeledIds = findMislabeled(examples);
+  if (mislabeledIds.length > 0) {
+    return { kind: 'check-labels', mislabeledIds, luckyMatch: missed.length === 0 };
+  }
+
+  if (missed.length === 0) return { kind: 'all-right' };
+
+  const suggestion = suggestHelpfulExample(examples, testIds, availableIds);
+  if (suggestion !== null) {
+    return { kind: 'try-adding', itemId: suggestion.id };
+  }
+
+  return { kind: 'need-more-examples' };
 }

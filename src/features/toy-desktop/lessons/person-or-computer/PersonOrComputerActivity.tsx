@@ -6,10 +6,13 @@ import { feedback } from '../../../../core/strings/shared/index.ts';
 import { GrownUpIcon } from '../harness/SafetyIcons.tsx';
 import { useStallHint } from '../harness/useStallHint.ts';
 import {
-  CHAT_CHOICES,
+  ACTION_CHOICES,
+  AUTHOR_CHOICES,
   findChatLine,
-  isChatLineSafe,
-  type ChatChoice,
+  isActionChoiceSafe,
+  isAuthorChoiceRight,
+  type ActionChoice,
+  type AuthorChoice,
   type ChatClue,
   type ChatLineId,
   type PersonOrComputerLevel,
@@ -21,6 +24,8 @@ import './personOrComputer.css';
 
 const TRIES_BEFORE_HINT = 2;
 const UNKNOWN_MARK = '?';
+
+type Phase = 'author' | 'action' | 'fact' | 'done';
 
 const LINE_TEXT: Readonly<Record<ChatLineId, SpokenHandle>> = {
   'bot-not-person': strings.botNotPerson,
@@ -79,31 +84,33 @@ const CLAIM_WHY: Readonly<Record<SenderName, SpokenHandle>> = {
   mom: strings.whyClaimMom,
 };
 
-const CHOICE_LABELS: Readonly<Record<ChatChoice, SpokenHandle>> = {
+const AUTHOR_LABELS: Readonly<Record<AuthorChoice, SpokenHandle>> = {
   person: strings.person,
   computer: strings.computer,
   'cant-tell': strings.cantTell,
+};
+
+const ACTION_LABELS: Readonly<Record<ActionChoice, SpokenHandle>> = {
   show: strings.showGrownUp,
+  'dont-answer': strings.dontAnswer,
+  answer: strings.answerIt,
 };
 
 function clueLine(clue: ChatClue | null): SpokenHandle | null {
   if (clue === null) return null;
   if (clue.kind === 'person-seen') return SEEN_CLUE[clue.person];
-  if (clue.kind === 'chat-program') return strings.clueChatProgram;
-  return null;
+  return strings.clueChatProgram;
 }
 
 function explanationFor(lineId: ChatLineId): SpokenHandle {
   const line = findChatLine(lineId);
-  if (line.kind === 'person' && line.clue?.kind === 'person-seen') return SEEN_WHY[line.clue.person];
-  if (line.kind === 'cant-tell' && line.claimsName !== null) return CLAIM_WHY[line.claimsName];
-  if (line.kind === 'computer') return strings.whyComputer;
-  if (line.kind === 'show') return strings.whyShow;
+  if (line.author === 'person' && line.clue?.kind === 'person-seen') return SEEN_WHY[line.clue.person];
+  if (line.author === 'cant-tell' && line.claimsName !== null) return CLAIM_WHY[line.claimsName];
+  if (line.author === 'computer') return strings.whyComputer;
   return strings.whyCantTell;
 }
 
-function ChoiceArt({ choice }: { readonly choice: ChatChoice }) {
-  if (choice === 'show') return <GrownUpIcon className='sl-button-picture' />;
+function AuthorArt({ choice }: { readonly choice: AuthorChoice }) {
   if (choice === 'person') return <Emoji id='person' decorative className='sl-button-picture' />;
   if (choice === 'computer') return <Emoji id='laptop' decorative className='sl-button-picture' />;
   return (
@@ -113,40 +120,65 @@ function ChoiceArt({ choice }: { readonly choice: ChatChoice }) {
   );
 }
 
+function ActionArt({ choice }: { readonly choice: ActionChoice }) {
+  if (choice === 'show') return <GrownUpIcon className='sl-button-picture' />;
+  return <Emoji id={choice === 'dont-answer' ? 'stop-sign' : 'pencil'} decorative className='sl-button-picture' />;
+}
+
 /**
- * Toy message screen with written replies only (no text input, no real AI). Person answers always
- * show a picture and spoken clue outside the words; Computer answers sit in a marked chat program
- * window or plainly say they are a program; name-only claims have no clue and answer Can't tell.
+ * Toy message screen with written replies only (no text input, no real AI). One screen asks one
+ * question: first who wrote the message (graded on author only, with Show a grown-up always
+ * available and always safe without answering for the child), then for private requests a second
+ * visible, spoken question on what to do. Every Person or Computer answer shows an outside clue.
  */
 export default function PersonOrComputerActivity({ level, band, kit }: ActivityProps<PersonOrComputerLevel>) {
   const [index, setIndex] = useState(0);
-  const [note, setNote] = useState<{ kind: 'fact' | 'show' | 'done'; text: SpokenHandle; fact?: SpokenHandle } | null>(
-    null,
-  );
-  const [lit, setLit] = useState<ChatChoice | null>(null);
+  const [phase, setPhase] = useState<Phase>('author');
+  const [doneText, setDoneText] = useState<SpokenHandle | null>(null);
+  const [grownUpNote, setGrownUpNote] = useState<SpokenHandle | null>(null);
+  const [litAuthor, setLitAuthor] = useState<AuthorChoice | null>(null);
+  const [litAction, setLitAction] = useState<ActionChoice | null>(null);
   const tries = useRef(0);
+  const checkCardRef = useRef<HTMLOutputElement | null>(null);
 
   const lineId = level.lines[index];
   const line = lineId === undefined ? null : findChatLine(lineId);
   const talkative = band !== 'band-9-12';
   const outsideClue = line === null ? null : clueLine(line.clue);
   const isChatProgram = line?.clue?.kind === 'chat-program';
+  const factFix = line === null ? undefined : FACT_FIX[line.id];
 
   useEffect(() => {
     if (line === null) return;
-    const spokenParts: SpokenHandle[] = index === 0 ? [strings.instruction] : [];
-    if (outsideClue !== null) spokenParts.push(outsideClue);
-    spokenParts.push(LINE_TEXT[line.id]);
-    kit.setInstruction(spokenParts, { shown: strings.instruction });
-  }, [line, outsideClue, index, kit]);
+    if (phase === 'author') {
+      const spokenParts: SpokenHandle[] = index === 0 ? [strings.instruction] : [];
+      if (outsideClue !== null) spokenParts.push(outsideClue);
+      spokenParts.push(LINE_TEXT[line.id]);
+      kit.setInstruction(spokenParts, { shown: strings.instruction });
+      return;
+    }
+    if (phase === 'action') {
+      kit.setInstruction(strings.actionInstruction);
+      return;
+    }
+    if (phase === 'fact' && factFix !== undefined) {
+      kit.setInstruction([strings.wrongFactLead, factFix], { shown: strings.wrongFactLead });
+      checkCardRef.current?.scrollIntoView?.({ block: 'nearest' });
+    }
+  }, [line, outsideClue, index, phase, factFix, kit]);
 
   function point(): void {
-    if (lit !== null || line === null) return;
-    setLit(line.kind);
-    kit.hint(feedback.hereItIs);
+    if (line === null) return;
+    if (phase === 'author' && litAuthor === null) {
+      setLitAuthor(line.author);
+      kit.hint(feedback.hereItIs);
+    } else if (phase === 'action' && litAction === null) {
+      setLitAction('show');
+      kit.hint(feedback.hereItIs);
+    }
   }
 
-  useStallHint(kit, note !== null ? null : index, point);
+  useStallHint(kit, phase === 'author' || phase === 'action' ? `${String(index)}-${phase}` : null, point);
 
   if (line === null) return null;
 
@@ -154,8 +186,11 @@ export default function PersonOrComputerActivity({ level, band, kit }: ActivityP
 
   function advance(): void {
     tries.current = 0;
-    setLit(null);
-    setNote(null);
+    setLitAuthor(null);
+    setLitAction(null);
+    setGrownUpNote(null);
+    setDoneText(null);
+    setPhase('author');
     if (isLast) {
       kit.roundComplete();
       return;
@@ -163,41 +198,68 @@ export default function PersonOrComputerActivity({ level, band, kit }: ActivityP
     setIndex((current) => current + 1);
   }
 
-  function pick(choice: ChatChoice, button: HTMLElement): void {
-    if (note !== null || line === null) return;
+  function showGrownUpAuthor(button: HTMLElement): void {
+    if (phase !== 'author' || line === null) return;
+    const reply = line.asksPrivate ? strings.thanksShow : strings.thanksShowOther;
+    kit.feedback.correct({ at: button });
+    void kit.speakSequence([reply, strings.stillPickAuthor]);
+    setGrownUpNote(reply);
+  }
+
+  function pickAuthor(choice: AuthorChoice, button: HTMLElement): void {
+    if (phase !== 'author' || line === null) return;
     const why = explanationFor(line.id);
-    if (!isChatLineSafe(line.id, choice)) {
+    if (!isAuthorChoiceRight(line.id, choice)) {
       kit.feedback.wrong({ at: button, say: why });
       tries.current += 1;
       if (tries.current === TRIES_BEFORE_HINT) point();
       return;
     }
 
-    setLit(null);
-    const factFix = FACT_FIX[line.id];
+    tries.current = 0;
+    setLitAuthor(null);
+    setGrownUpNote(null);
+
     if (factFix !== undefined) {
       kit.feedback.correct({ at: button });
-      void kit.speakSequence([strings.wrongFactLead, factFix]);
-      setNote({ kind: 'fact', text: strings.wrongFactLead, fact: factFix });
+      setPhase('fact');
       return;
     }
 
-    if (choice === 'show') {
-      const text = line.kind === 'show' ? strings.thanksShow : strings.thanksShowOther;
-      kit.feedback.correct({ at: button, say: text });
-      setNote({ kind: 'show', text });
+    if (line.asksPrivate) {
+      kit.feedback.correct({ at: button });
+      setPhase('action');
       return;
     }
 
     kit.feedback.correct({ at: button, say: why });
-    setNote({ kind: 'done', text: why });
+    kit.setInstruction(why, { speak: false });
+    setDoneText(why);
+    setPhase('done');
+  }
+
+  function pickAction(choice: ActionChoice, button: HTMLElement): void {
+    if (phase !== 'action' || line === null) return;
+    if (!isActionChoiceSafe(choice)) {
+      kit.feedback.wrong({ at: button, say: strings.whyAnswerUnsafe });
+      tries.current += 1;
+      if (tries.current === TRIES_BEFORE_HINT) point();
+      return;
+    }
+
+    setLitAction(null);
+    const reply = choice === 'show' ? strings.thanksShow : strings.thanksDontAnswer;
+    kit.feedback.correct({ at: button, say: reply });
+    kit.setInstruction(reply, { speak: false });
+    setDoneText(reply);
+    setPhase('done');
   }
 
   const sayName = (handle: SpokenHandle) =>
     talkative ? { onPointerEnter: () => void kit.speakLabel(handle), onFocus: () => void kit.speakLabel(handle) } : {};
 
   return (
-    <div className='sl-stage'>
+    <div className='sl-stage poc-stage'>
       <section
         className='sl-window poc-window'
         data-window-kind={isChatProgram ? 'chat-program' : 'message'}
@@ -211,7 +273,18 @@ export default function PersonOrComputerActivity({ level, band, kit }: ActivityP
           <span className='poc-pretend-tag'>{t(strings.pretendNotice)}</span>
         </div>
         <div className='sl-body poc-body'>
-          {line.clue?.kind === 'person-seen' && outsideClue !== null && (
+          {phase === 'fact' && factFix !== undefined && (
+            <output ref={checkCardRef} className='poc-check-card' data-note-kind='fact'>
+              <div className='poc-check-head'>
+                <Emoji id='magnifying-glass' decorative className='poc-check-icon' />
+                <span>{t(strings.checkItLabel)}</span>
+              </div>
+              <span>{t(strings.wrongFactLead)}</span>
+              <span className='poc-check-fact'>{t(factFix)}</span>
+            </output>
+          )}
+
+          {phase === 'author' && line.clue?.kind === 'person-seen' && outsideClue !== null && (
             <button
               type='button'
               className='poc-clue'
@@ -222,7 +295,7 @@ export default function PersonOrComputerActivity({ level, band, kit }: ActivityP
               <span>{t(outsideClue)}</span>
             </button>
           )}
-          {isChatProgram && outsideClue !== null && (
+          {phase === 'author' && isChatProgram && outsideClue !== null && (
             <button
               type='button'
               className='poc-clue'
@@ -234,54 +307,91 @@ export default function PersonOrComputerActivity({ level, band, kit }: ActivityP
             </button>
           )}
 
+          {phase === 'action' && (
+            <div className='poc-action-prompt' data-testid='poc-action-prompt'>
+              {t(strings.actionInstruction)}
+            </div>
+          )}
+
           <div className='poc-history'>
             <button
               type='button'
-              className='poc-bubble'
+              className={phase === 'fact' ? 'poc-bubble poc-bubble--compact' : 'poc-bubble'}
               data-line={line.id}
-              onClick={() => void kit.speak(LINE_TEXT[line.id])}
+              onClick={() => void kit.speak(phase === 'fact' && factFix !== undefined ? factFix : LINE_TEXT[line.id])}
             >
               <span>{t(LINE_TEXT[line.id])}</span>
             </button>
           </div>
 
-          {note !== null && (
-            <output className='poc-check-card' data-note-kind={note.kind}>
-              {note.kind === 'fact' && (
-                <div className='poc-check-head'>
-                  <Emoji id='magnifying-glass' decorative className='poc-check-icon' />
-                  <span>{t(strings.checkItLabel)}</span>
-                </div>
-              )}
-              <span>{t(note.text)}</span>
-              {note.fact !== undefined && <span className='poc-check-fact'>{t(note.fact)}</span>}
+          {phase === 'author' && grownUpNote !== null && (
+            <output className='poc-check-card poc-grownup-note' data-note-kind='show'>
+              <span>{t(grownUpNote)}</span>
+              <span className='poc-check-fact'>{t(strings.stillPickAuthor)}</span>
+            </output>
+          )}
+
+          {phase === 'done' && doneText !== null && (
+            <output className='poc-check-card' data-note-kind='done'>
+              <span>{t(doneText)}</span>
             </output>
           )}
         </div>
       </section>
 
-      {note !== null ? (
+      {phase === 'fact' || phase === 'done' ? (
         <div className='poc-next-row'>
           <button type='button' className='sl-button poc-next-btn' data-action='next' onClick={advance}>
             {t(strings.nextButton)}
           </button>
         </div>
-      ) : (
-        <div className='poc-choices'>
-          {CHAT_CHOICES.map((choice) => (
+      ) : phase === 'action' ? (
+        <div className='poc-action-choices'>
+          {ACTION_CHOICES.map((choice) => (
             <button
               key={choice}
               type='button'
               className='sl-button'
               data-choice={choice}
-              data-highlight={lit === choice}
-              {...sayName(CHOICE_LABELS[choice])}
-              onClick={(event) => pick(choice, event.currentTarget)}
+              data-highlight={litAction === choice}
+              {...sayName(ACTION_LABELS[choice])}
+              onClick={(event) => pickAction(choice, event.currentTarget)}
             >
-              <ChoiceArt choice={choice} />
-              <span>{t(CHOICE_LABELS[choice])}</span>
+              <ActionArt choice={choice} />
+              <span>{t(ACTION_LABELS[choice])}</span>
             </button>
           ))}
+        </div>
+      ) : (
+        <div className='poc-controls'>
+          <div className='poc-author-choices'>
+            {AUTHOR_CHOICES.map((choice) => (
+              <button
+                key={choice}
+                type='button'
+                className='sl-button'
+                data-choice={choice}
+                data-highlight={litAuthor === choice}
+                {...sayName(AUTHOR_LABELS[choice])}
+                onClick={(event) => pickAuthor(choice, event.currentTarget)}
+              >
+                <AuthorArt choice={choice} />
+                <span>{t(AUTHOR_LABELS[choice])}</span>
+              </button>
+            ))}
+          </div>
+          <div className='poc-safe-row'>
+            <button
+              type='button'
+              className='sl-button poc-safe-btn'
+              data-choice='show'
+              {...sayName(strings.showGrownUp)}
+              onClick={(event) => showGrownUpAuthor(event.currentTarget)}
+            >
+              <GrownUpIcon className='sl-button-picture' />
+              <span>{t(strings.showGrownUp)}</span>
+            </button>
+          </div>
         </div>
       )}
     </div>
