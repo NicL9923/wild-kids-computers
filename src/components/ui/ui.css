@@ -155,6 +155,41 @@
     color: var(--wk-color-on-primary);
   }
 
+  .wk-lang-badge {
+    display: inline-block;
+    margin-top: calc(var(--wk-space-unit) * 0.5);
+    padding: calc(var(--wk-space-unit) * 0.25) calc(var(--wk-space-unit) * 1.5);
+    border: var(--wk-border-width) solid var(--wk-color-border);
+    border-radius: var(--wk-radius-round);
+    background: var(--wk-color-surface-sunken);
+    color: var(--wk-color-text);
+    font-size: max(12px, calc(var(--wk-text-small) * 0.72));
+    font-weight: var(--wk-font-weight-bold);
+    line-height: var(--wk-line-height-tight);
+    white-space: nowrap;
+  }
+
+  .wk-button .wk-lang-badge {
+    margin-top: 0;
+  }
+
+  .wk-home-place .wk-lang-badge {
+    margin-top: calc(var(--wk-space-unit) * -2);
+    position: relative;
+    z-index: 1;
+  }
+
+  @media (max-height: 460px), (max-width: 720px) {
+    .wk-lang-badge {
+      padding: 0 calc(var(--wk-space-unit) * 1);
+      font-size: 12px;
+    }
+
+    .wk-home-place .wk-lang-badge {
+      margin-top: calc(var(--wk-space-unit) * -3);
+    }
+  }
+
   /* ---- Fields: TextField, Slider, Switch, SegmentedChoice ---- */
 
   .wk-field {

@@ -6,7 +6,8 @@ import { Button } from '../../components/ui/Button.tsx';
 import { SegmentedChoice } from '../../components/ui/SegmentedChoice.tsx';
 import { Slider } from '../../components/ui/Slider.tsx';
 import { Switch } from '../../components/ui/Switch.tsx';
-import { t } from '../../core/strings/defineStrings.ts';
+import { getActiveLocale, t } from '../../core/strings/defineStrings.ts';
+import { LOCALE_TAGS } from '../../core/strings/locale.ts';
 import type { Profile, Settings } from '../../core/storage/schemas.ts';
 import { useSessionStore } from '../session/sessionHooks.ts';
 import { usePlatform } from '../shell/shellPlatform.tsx';
@@ -24,7 +25,9 @@ const SESSION_MINUTES = [15, 30, 45, 60, 90] as const;
 /** `custom` is a saved length that is not one of the choices, so no choice shows as picked. */
 type SessionChoice = 'off' | 'custom' | `${(typeof SESSION_MINUTES)[number]}`;
 
-const percent = new Intl.NumberFormat(undefined, { style: 'percent' });
+const percentEn = new Intl.NumberFormat(undefined, { style: 'percent' });
+const percentEs = new Intl.NumberFormat(LOCALE_TAGS.es, { style: 'percent' });
+const formatPercent = (value: number) => (getActiveLocale() === 'es' ? percentEs : percentEn).format(value);
 
 function sessionChoice(minutes: number | null): SessionChoice {
   if (minutes === null) return 'off';
@@ -59,7 +62,7 @@ export function ChildSettings({ profile, settings }: { profile: Profile; setting
           max={100}
           step={10}
           value={Math.round(settings.voiceVolume * 100)}
-          valueText={percent.format(settings.voiceVolume)}
+          valueText={formatPercent(settings.voiceVolume)}
           onValueChange={(value) =>
             updateSettings(
               value > 0 && settings.muted ? { voiceVolume: value / 100, muted: false } : { voiceVolume: value / 100 },
@@ -72,7 +75,7 @@ export function ChildSettings({ profile, settings }: { profile: Profile; setting
           max={100}
           step={10}
           value={Math.round(settings.effectsVolume * 100)}
-          valueText={percent.format(settings.effectsVolume)}
+          valueText={formatPercent(settings.effectsVolume)}
           onValueChange={(value) =>
             updateSettings(
               value > 0 && settings.muted

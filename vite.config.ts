@@ -106,6 +106,27 @@ export default defineConfig(({ mode }) => {
       outDir,
       emptyOutDir: true,
       sourcemap: false,
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'strings-shared',
+                // Keep small shared string catalogs together so lazy translation overlays do not
+                // fragment them into separate startup script requests.
+                test: /src\/core\/strings\/shared\/(?:controls|feedback|colors|shapes|days|months|ordinals|letterNames|letterSounds|numbers|index)\.ts$/,
+              },
+              {
+                name: 'strings-activities',
+                // AreaScreen already loads every activity's catalog via src/registry/activities.ts.
+                // Grouping them prevents lazy translation overlays from splitting each one into
+                // its own extra startup script request.
+                test: /src\/(?:activityShell|features\/[^/]+\/(?:activities|lessons)\/[^/]+)\/strings\.ts$/,
+              },
+            ],
+          },
+        },
+      },
     },
     server: {
       host: '127.0.0.1',

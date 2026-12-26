@@ -1,6 +1,8 @@
 import { Navigate, useParams } from '@tanstack/react-router';
+import { namespacesForActivity, ScopedLocale, useLocale } from '../app/i18n/LocaleProvider.tsx';
 import { useActiveProfile, useBand, useSessionStatus, useSettings } from '../app/session/sessionHooks.ts';
 import { isActivityVisible, nearestServedBand } from '../core/activityKit/visibility.ts';
+import { resolveActivityLocale } from '../core/strings/localeSupport.ts';
 import { activityById } from '../registry/activities.ts';
 import { ActivityRun } from './ActivityRun.tsx';
 import './activityShell.css';
@@ -19,6 +21,7 @@ export default function ActivityRoute() {
   const band = useBand();
   const profile = useActiveProfile();
   const { settings } = useSettings();
+  const { appLocale, translatedNamespaces } = useLocale();
   const activityId = typeof params.activityId === 'string' ? params.activityId : '';
   const definition = activityById(activityId);
 
@@ -26,13 +29,16 @@ export default function ActivityRoute() {
   if (status !== 'ready' || profile === null || definition === undefined) return <Navigate to={START_PATH} replace />;
   if (!isActivityVisible(definition, band, settings)) return <Navigate to={AREA_PATH(definition.area)} replace />;
   const contentBand = nearestServedBand(definition.bands, band);
+  const activityLocale = resolveActivityLocale(appLocale, namespacesForActivity(definition), translatedNamespaces);
   // Keyed so that another activity or another child starts a fresh visit with a fresh seed, and
   // nothing one child has on screen carries over to the next.
   return (
-    <ActivityRun
-      key={`${profile.id}-${definition.id}-${band}-${contentBand}`}
-      definition={definition}
-      band={contentBand}
-    />
+    <ScopedLocale locale={activityLocale}>
+      <ActivityRun
+        key={`${profile.id}-${definition.id}-${band}-${contentBand}-${activityLocale}`}
+        definition={definition}
+        band={contentBand}
+      />
+    </ScopedLocale>
   );
 }

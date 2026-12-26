@@ -3,6 +3,8 @@ import { useEffect } from 'react';
 import { CaptionLine } from './captions/CaptionLine.tsx';
 import { PlayTracker } from './closing/PlayTracker.tsx';
 import { SessionLimitGuard } from './closing/SessionLimitGuard.tsx';
+import { LocaleProvider } from './i18n/LocaleProvider.tsx';
+import { RouteLocaleScope } from './i18n/RouteLocaleScope.tsx';
 import { QuitGuard } from './kiosk/QuitGuard.tsx';
 import { OneButtonScanner } from './one-button/OneButtonScanner.tsx';
 import { ParentGateProvider } from './parent-gate/ParentGate.tsx';
@@ -23,16 +25,20 @@ export default function RootLayout() {
 
   return (
     <ThemeRoot settings={theme}>
-      <ParentGateProvider>
-        <QuitGuard>
-          <PlayTracker />
-          <OneButtonScanner />
-          <SessionLimitGuard>
-            <Outlet />
-          </SessionLimitGuard>
-          <CaptionLine />
-        </QuitGuard>
-      </ParentGateProvider>
+      <LocaleProvider>
+        <ParentGateProvider>
+          <QuitGuard>
+            <PlayTracker />
+            <OneButtonScanner />
+            <SessionLimitGuard>
+              <RouteLocaleScope>
+                <Outlet />
+              </RouteLocaleScope>
+            </SessionLimitGuard>
+            <CaptionLine />
+          </QuitGuard>
+        </ParentGateProvider>
+      </LocaleProvider>
     </ThemeRoot>
   );
 }
