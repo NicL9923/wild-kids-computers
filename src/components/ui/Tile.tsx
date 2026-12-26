@@ -12,10 +12,24 @@ export interface TileProps extends Omit<ComponentProps<'button'>, 'type' | 'chil
   labelHidden?: boolean;
   /** Small visible mark shown when the tile stays in another language (e.g. "En inglés"). */
   badge?: string;
+  /** BCP 47 language tag for `label` when it differs from the surrounding screen. */
+  labelLang?: string;
+  /** BCP 47 language tag for `badge` when it differs from the surrounding screen. */
+  badgeLang?: string;
 }
 
 /** A big picture choice for area pickers, activity pickers, and profile choices. */
-export function Tile({ picture, label, selected, labelHidden, badge, className, ...props }: TileProps) {
+export function Tile({
+  picture,
+  label,
+  selected,
+  labelHidden,
+  badge,
+  labelLang,
+  badgeLang,
+  className,
+  ...props
+}: TileProps) {
   return (
     <button
       {...props}
@@ -28,8 +42,14 @@ export function Tile({ picture, label, selected, labelHidden, badge, className, 
       ) : (
         picture
       )}
-      <span className={labelHidden === true ? 'wk-visually-hidden' : 'wk-reading-text'}>{label}</span>
-      {badge !== undefined && <span className='wk-lang-badge'>{badge}</span>}
+      <span className={labelHidden === true ? 'wk-visually-hidden' : 'wk-reading-text'} lang={labelLang}>
+        {label}
+      </span>
+      {badge !== undefined && (
+        <span className='wk-lang-badge' lang={badgeLang}>
+          {badge}
+        </span>
+      )}
       {selected === true && (
         <span className='wk-tile-check' aria-hidden='true'>
           <Check strokeWidth={3.5} />

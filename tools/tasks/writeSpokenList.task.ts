@@ -26,8 +26,10 @@ it('writes the spoken string list for the voice generator', () => {
                 speech: entry.speech ?? entry.text,
               })),
           ),
-          { id: IN_ENGLISH_SPOKEN_ES.id, text: IN_ENGLISH_SPOKEN_ES.text, speech: IN_ENGLISH_SPOKEN_ES.speech },
-          { id: FIELD_GUIDE_SPOKEN_ES.id, text: FIELD_GUIDE_SPOKEN_ES.text, speech: FIELD_GUIDE_SPOKEN_ES.speech },
+          ...[IN_ENGLISH_SPOKEN_ES, FIELD_GUIDE_SPOKEN_ES].map((handle) => {
+            const es = handle.inline?.es;
+            return { id: handle.id, text: es?.text ?? handle.text, speech: es?.speech ?? es?.text ?? handle.speech };
+          }),
         ]
       : spokenStrings;
   const { clips, collisions } = planClips(strings, profile);
