@@ -8,7 +8,7 @@ export const strings = defineStrings('fix-it', {
   },
   instruction: { text: 'Something is not right on this computer. Fix it.' },
   soundOff: { text: 'The sound is off. Turn it back on.' },
-  soundProblem: { text: 'The music is playing, but you hear nothing.' },
+  soundProblem: { text: 'You hear nothing. The speaker icon has a line through it.' },
   minimized: { text: 'A window is hiding in the strip at the bottom. Bring it back.' },
   minimizedNoteProblem: { text: 'You were writing a note. Where did it go?' },
   minimizedProblem: { text: 'You had a window open. Where did it go?' },

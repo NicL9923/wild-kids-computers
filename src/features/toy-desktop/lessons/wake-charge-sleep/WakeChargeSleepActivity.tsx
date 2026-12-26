@@ -62,10 +62,12 @@ export default function WakeChargeSleepActivity({ level, band, kit }: ActivityPr
       if (level.finalAction === 'shut-down') {
         kit.setInstruction(touch ? strings.turnOffTablet : strings.shutDownPrompt);
       } else {
-        kit.setInstruction(touch ? strings.sleepTablet : strings.closeLid);
+        kit.setInstruction(
+          touch ? (level.offerShutDown ? strings.sleepButtonPrompt : strings.sleepTablet) : strings.closeLid,
+        );
       }
     }
-  }, [phase, touch, level.finalAction, kit]);
+  }, [phase, touch, level.finalAction, level.offerShutDown, kit]);
 
   useStallHint(kit, phase === 'done' ? null : phase, () => {
     if (lit) return;
@@ -118,7 +120,9 @@ export default function WakeChargeSleepActivity({ level, band, kit }: ActivityPr
         level.finalAction === 'shut-down'
           ? strings.nudgeShutDown
           : touch
-            ? strings.nudgeSleepTablet
+            ? level.offerShutDown
+              ? strings.nudgeSleepButton
+              : strings.nudgeSleepTablet
             : strings.nudgeCloseLid;
       kit.feedback.wrong({ at: element, say: nudge });
       if (tries.current >= TRIES_BEFORE_HINT && !lit) {

@@ -7,7 +7,6 @@ import { generateLevel, type FixItLevel } from '../../src/features/toy-desktop/l
 import { faultInstruction, faultProblem } from '../../src/features/toy-desktop/lessons/fix-it/steps.ts';
 import { strings } from '../../src/features/toy-desktop/lessons/fix-it/strings.ts';
 import type { Fault } from '../../src/features/toy-desktop/model/faults.ts';
-import { findWindow } from '../../src/features/toy-desktop/model/state.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import { expectInstructionSpoken, forEachBand, openActivity, REVIEW_SIZES, spokenIds } from '../support/activity.ts';
 import { tabTo } from '../support/keyboard.ts';
@@ -41,14 +40,19 @@ function seedFor(band: Band, difficulty: number, kind: Fault['kind']): number {
  * it so the window's left edge lands at x 24.
  */
 async function offSideGrab(page: Page, level: FixItLevel, windowId: string) {
-  const rect = findWindow(level.desktop, windowId)?.rect;
-  if (rect === undefined) throw new Error('No such window');
+  const fault = level.faults.find((each) => each.kind === 'window-off-side' && each.windowId === windowId);
   const scale = await desktopScale(page);
   const desktop = await page.locator('.td-desktop').boundingBox();
+  const windowBox = await windowById(page, windowId).boundingBox();
   const title = await titleBar(windowById(page, windowId)).boundingBox();
-  if (desktop === null || title === null) throw new Error('The window is not on screen');
-  const grab = { x: desktop.x + (rect.x + rect.width - 60) * scale, y: title.y + title.height / 2 };
-  return { grab, by: (24 - rect.x) * scale };
+  if (desktop === null || windowBox === null || title === null) throw new Error('The window is not on screen');
+  if (fault?.kind === 'window-off-side' && fault.side === 'right') {
+    const grab = { x: windowBox.x + 60 * scale, y: title.y + title.height / 2 };
+    const targetX = desktop.x + desktop.width - windowBox.width - 24 * scale;
+    return { grab, by: targetX - windowBox.x };
+  }
+  const grab = { x: windowBox.x + windowBox.width - 60 * scale, y: title.y + title.height / 2 };
+  return { grab, by: desktop.x + 24 * scale - windowBox.x };
 }
 
 /** Picks the title bar up with a click, moves the pointer, and puts it down with a click. */

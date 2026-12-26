@@ -294,4 +294,15 @@ describe('fix it tries for a minimized window', () => {
     const look: DesktopAction = { type: 'focus-window', windowId: other };
     expect(step.wrong?.(reduce(level.desktop, look, env()), look)).toBe(false);
   });
+
+  it('matches the muted prompt to what is actually shown on screen (finding 19)', () => {
+    const level = generateLevel(7, 5, 'band-9-12');
+    const soundFault = level.faults.find((fault) => fault.kind === 'sound-muted');
+    expect(soundFault).toBeDefined();
+    const musicWindow = level.desktop.windows.find((window) => window.app.kind === 'music-box');
+    const isPlaying = musicWindow?.app.kind === 'music-box' && musicWindow.app.playing;
+    expect(isPlaying).toBe(false);
+    expect(strings.soundProblem.text.toLowerCase()).not.toContain('music is playing');
+    expect(strings.soundProblem.text.toLowerCase()).toContain('speaker');
+  });
 });

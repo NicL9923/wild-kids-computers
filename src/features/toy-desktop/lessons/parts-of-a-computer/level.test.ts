@@ -122,4 +122,12 @@ describe('prompts', () => {
     expect(promptFor({ scene: 'tablet', parts: PARTS, target: 'charger', mode: 'clue' })).toBe(strings.clueCharger);
     expect(PART_NAMES.trackpad).toBe(strings.trackpad);
   });
+
+  it('distinguishes the speaker clue from headphones (finding 18)', () => {
+    const level = generateLevel(8, 5, 'band-6-8');
+    expect(level.target).toBe('speaker');
+    expect(level.parts).toContain('headphones');
+    const clue = promptFor(level);
+    expect(clue.text.toLowerCase()).toContain('out loud');
+  });
 });
