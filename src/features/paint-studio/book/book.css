@@ -74,6 +74,7 @@
     border: var(--wk-border-width) solid var(--wk-color-divider);
     border-radius: var(--wk-radius-small);
     background: var(--wk-color-page);
+    container-type: size;
   }
 
   .wk-book-cover-art img {
@@ -150,6 +151,7 @@
     border: var(--wk-border-width) solid var(--wk-color-divider);
     border-radius: var(--wk-radius-small);
     background: var(--wk-color-page);
+    container-type: size;
   }
 
   .wk-book-picture-slot img {
@@ -200,8 +202,32 @@
   }
 
   .wk-book-add-badge .wk-paint-emoji {
-    width: min(28vmin, calc(var(--wk-target-min) * 2.1));
-    height: auto;
+    width: auto;
+    height: min(28vmin, 45cqh, calc(var(--wk-target-min) * 2.1));
+  }
+
+  /* Short slots (phones and short windows) place the badge and label side by side so both fit cleanly. */
+  @container (max-height: 240px) {
+    .wk-book-pick-empty {
+      flex-direction: row;
+      gap: var(--wk-space-container);
+      padding: var(--wk-space-unit) var(--wk-space-item);
+    }
+
+    .wk-book-add-badge {
+      padding: var(--wk-space-unit);
+    }
+
+    .wk-book-add-badge .wk-paint-emoji {
+      width: auto;
+      height: clamp(40px, 60cqh, calc(var(--wk-target-min) * 1.35));
+    }
+
+    .wk-book-add-plus {
+      width: clamp(24px, 42%, calc(var(--wk-target-min) * 0.6));
+      height: auto;
+      aspect-ratio: 1;
+    }
   }
 
   .wk-book-add-plus {
@@ -235,13 +261,15 @@
 
   .wk-book-text-slot {
     flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--wk-space-unit);
     min-width: 0;
   }
 
   .wk-book-sheet[data-full-text='true'] .wk-book-text-slot {
     flex: 1 1 auto;
-    display: flex;
-    flex-direction: column;
+    align-items: flex-start;
     min-height: 0;
   }
 
@@ -277,11 +305,9 @@
   }
 
   .wk-book-page-badge {
-    position: absolute;
-    left: var(--wk-space-unit);
-    bottom: var(--wk-space-unit);
-    min-width: 1.5em;
-    padding: 0 var(--wk-space-unit);
+    flex: none;
+    min-width: 1.75em;
+    padding: 2px var(--wk-space-unit);
     border-radius: var(--wk-radius-round);
     background: var(--wk-color-surface-sunken);
     color: var(--wk-color-text-muted);
@@ -289,6 +315,12 @@
     font-weight: var(--wk-font-weight-bold);
     text-align: center;
     pointer-events: none;
+  }
+
+  .wk-book-page-badge-corner {
+    position: absolute;
+    left: var(--wk-space-unit);
+    bottom: var(--wk-space-unit);
   }
 
   .wk-book-mode-btn,

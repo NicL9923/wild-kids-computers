@@ -279,28 +279,57 @@ export async function renderBookPrintSheets(
 
         if (panel.kind === 'cover') {
           const pic = panel.pictureAsset === null ? undefined : bitmaps.get(panel.pictureAsset);
-          let cursorY = y + PANEL_PAD + 44;
+          const minPicH = pic === undefined ? 0 : 120;
+          const scales = [1, 0.85, 0.72, 0.62, 0.54, 0.46, 0.38];
+          let chosenScale = scales[scales.length - 1] ?? 0.38;
+          let titleLines: string[] = [];
+          let authorLines: string[] = [];
+          let titleFontPx = 42;
+          let titleLineH = 50;
+          let authorFontPx = 28;
+          let authorLineH = 38;
+
+          for (const scale of scales) {
+            chosenScale = scale;
+            titleFontPx = Math.round(42 * scale);
+            titleLineH = Math.round(50 * scale);
+            authorFontPx = Math.round(28 * scale);
+            authorLineH = Math.round(38 * scale);
+            ctx.font = `bold ${String(titleFontPx)}px Andika, sans-serif`;
+            titleLines = wrapTextLines(panel.title || 'My book', innerW, (s) => ctx.measureText(s).width);
+            if (panel.author !== '') {
+              ctx.font = `${String(authorFontPx)}px Andika, sans-serif`;
+              authorLines = wrapTextLines(`${byPrefix} ${panel.author}`, innerW, (s) => ctx.measureText(s).width);
+            } else {
+              authorLines = [];
+            }
+            const textH =
+              titleLines.length * titleLineH + (authorLines.length > 0 ? 8 + authorLines.length * authorLineH : 0);
+            const neededPic = pic === undefined ? 0 : minPicH + 16;
+            if (textH + neededPic <= innerH) break;
+          }
+
+          let cursorY = y + PANEL_PAD + Math.round(titleFontPx * 1.05);
           ctx.fillStyle = '#1d3124';
           ctx.textAlign = 'center';
-          ctx.font = 'bold 42px Andika, sans-serif';
-          const titleLines = wrapTextLines(panel.title || 'My book', innerW, (s) => ctx.measureText(s).width);
+          ctx.font = `bold ${String(titleFontPx)}px Andika, sans-serif`;
           for (const line of titleLines) {
             ctx.fillText(line, x + cellW / 2, cursorY);
-            cursorY += 50;
+            cursorY += titleLineH;
           }
-          if (panel.author !== '') {
-            ctx.font = '28px Andika, sans-serif';
+          if (authorLines.length > 0) {
+            ctx.font = `${String(authorFontPx)}px Andika, sans-serif`;
             ctx.fillStyle = '#4a5d4f';
-            const authorLines = wrapTextLines(`${byPrefix} ${panel.author}`, innerW, (s) => ctx.measureText(s).width);
-            cursorY += 8;
+            cursorY += Math.round(8 * chosenScale);
             for (const line of authorLines) {
               ctx.fillText(line, x + cellW / 2, cursorY);
-              cursorY += 38;
+              cursorY += authorLineH;
             }
           }
           if (pic !== undefined) {
-            const availH = Math.max(80, y + cellH - PANEL_PAD - cursorY - 12);
-            drawFittedImage(ctx, pic, x + PANEL_PAD, cursorY + 10, innerW, availH);
+            const imgTop = cursorY + 6;
+            const availH = y + cellH - PANEL_PAD - imgTop;
+            if (availH > 0) drawFittedImage(ctx, pic, x + PANEL_PAD, imgTop, innerW, availH);
           }
         } else {
           const pic = panel.pictureAsset === null ? undefined : bitmaps.get(panel.pictureAsset);

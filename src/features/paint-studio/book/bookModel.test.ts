@@ -112,8 +112,9 @@ describe('bookModel', () => {
   });
 });
 
-function stubPrintCanvas() {
+function stubPrintCanvas(realisticFontMetrics = false) {
   const drawnText: string[] = [];
+  const imageBounds: Array<{ x: number; y: number; w: number; h: number }> = [];
   let drawnImages = 0;
   const sheets: Array<{ text: string[]; images: number }> = [];
   let current = { text: [] as string[], images: 0 };
@@ -122,6 +123,7 @@ function stubPrintCanvas() {
   vi.stubGlobal('document', {
     createElement: () => {
       current = { text: [], images: 0 };
+      let currentFont = '24px Andika, sans-serif';
       return {
         width: 0,
         height: 0,
@@ -130,14 +132,24 @@ function stubPrintCanvas() {
           strokeStyle: '',
           lineWidth: 0,
           textAlign: 'left',
-          font: '',
+          get font() {
+            return currentFont;
+          },
+          set font(value: string) {
+            currentFont = value;
+          },
           fillRect: () => undefined,
           strokeRect: () => undefined,
-          drawImage: () => {
+          drawImage: (_img: unknown, dx: number, dy: number, dw: number, dh: number) => {
             drawnImages += 1;
             current.images += 1;
+            imageBounds.push({ x: dx, y: dy, w: dw, h: dh });
           },
-          measureText: (s: string) => ({ width: s.length * 12 }),
+          measureText: (s: string) => {
+            if (!realisticFontMetrics) return { width: s.length * 12 };
+            const px = Number.parseFloat(currentFont.match(/(\d+(?:\.\d+)?)px/)?.[1] ?? '24');
+            return { width: s.length * px };
+          },
           fillText: (s: string) => {
             drawnText.push(s);
             current.text.push(s);
@@ -150,7 +162,12 @@ function stubPrintCanvas() {
       };
     },
   });
-  return { drawnText: () => drawnText, drawnImages: () => drawnImages, sheets: () => sheets };
+  return {
+    drawnText: () => drawnText,
+    drawnImages: () => drawnImages,
+    imageBounds: () => imageBounds,
+    sheets: () => sheets,
+  };
 }
 
 describe('bookPrint pagination and layout fidelity', () => {
@@ -242,5 +259,26 @@ describe('bookPrint pagination and layout fidelity', () => {
       }
     }
     expect(count).toBe(95);
+  });
+
+  it('fits an 80-W title, a 60-W author, and the cover picture strictly inside the cover cell', async () => {
+    const spy = stubPrintCanvas(true);
+    const book = {
+      title: 'W'.repeat(80),
+      author: 'W'.repeat(60),
+      pages: [
+        { id: 'p1', pictureAsset: 'pic-1', text: 'First page' },
+        { id: 'p2', pictureAsset: null, text: 'Second page' },
+      ],
+    };
+    const assets = new Map<string, Uint8Array>([['pic-1', new Uint8Array([1])]]);
+    await renderBookPrintSheets(book, assets, true, 'By');
+    // In a 2x2 sheet (1600x1200, margin 48, gap 36, pad 28), cover cell spans y=48..582 (inner y=76..554).
+    const coverImg = spy.imageBounds()[0];
+    expect(coverImg).toBeDefined();
+    if (coverImg === undefined) throw new Error('Missing cover image');
+    expect(coverImg.y).toBeGreaterThanOrEqual(76);
+    expect(coverImg.y + coverImg.h).toBeLessThanOrEqual(554);
+    expect(coverImg.h).toBeGreaterThanOrEqual(100);
   });
 });

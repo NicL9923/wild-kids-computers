@@ -246,6 +246,7 @@ test('Stamps paging anchors by item index so rabbit stays visible on reopen, gro
   await page.getByRole('button', { name: paintStrings['tool-stamp'].text }).click();
   const dialog = page.getByRole('dialog', { name: paintStrings.chooseStamp.text });
   await expect(dialog).toBeVisible();
+  await expectAccessible(page);
   await dialog.locator('button[data-category="animals"]').click();
   const rabbit = dialog.locator('[data-kind="stamps"] button[data-stamp="rabbit"]');
   const nextPage = dialog.locator('[data-pager="stamps"] button[aria-label="Next page"]');
@@ -440,6 +441,7 @@ test('Moving pictures (band-6-8, 8 frames, 1024x640): clicking Copy cancels Move
   const afterCopyIds = await cards.evaluateAll((els) => els.map((el) => el.getAttribute('data-carry-item') ?? ''));
   expect(afterCopyIds[0]).toBe(firstId);
   expect(afterCopyIds.slice(2)).toEqual(ids.slice(1));
+  await expectAccessible(page);
 
   // Keyboard Move from frame 1 + 7 ArrowRights scrolls last frame cleanly into view, Enter drops there.
   await cards.nth(0).click();
@@ -458,42 +460,46 @@ test('Moving pictures (band-6-8, 8 frames, 1024x640): clicking Copy cancels Move
   await expect(cards.nth(8)).toHaveAttribute('data-carry-item', firstId);
 });
 
-test('Make a book (band-6-8, 8 pages, 1024x640): clicking Copy cancels Move without hidden drop, keyboard Move scrolls page 8 into view', async ({
+test('Make a book (band-6-8, below limit -> 6 pages, 1024x640): clicking Copy cancels Move without hidden drop, keyboard Move scrolls last page into view', async ({
   page,
 }) => {
   await openAs(page, PAINT_BOOK_PATH, 'band-6-8', { viewport: { width: 1024, height: 640 } });
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 5; i++) {
     await page.getByRole('button', { name: bookStrings.addPage.text }).click();
   }
   const cards = page.locator('.wk-book-page-card[data-page-index]');
-  await expect(cards).toHaveCount(8);
+  await expect(cards).toHaveCount(6);
+  await expectAccessible(page);
 
   const ids = await cards.evaluateAll((els) => els.map((el) => el.getAttribute('data-carry-item') ?? ''));
   const firstId = ids[0] ?? '';
 
+  // Start below maxPages (8) so Copy is enabled: clicking Copy cancels carry without hidden drop and copies page 1.
   await cards.nth(0).click();
   await page.getByRole('button', { name: paintStrings.moveCard.text }).click();
   await expect(cards.nth(0)).toHaveAttribute('data-carried', 'true');
-  // Remove page 1 while carrying is disabled? No, Copy is disabled only at maxPages (8). Check Add/Copy/Take away:
-  // Remove cancels Move without hidden drop; test with the last page scrolling into view first.
-  const moveBtn = page.getByRole('button', { name: paintStrings.moveCard.text });
-  await moveBtn.click(); // cancels carry
+  await page.getByRole('button', { name: bookStrings.copyPage.text }).click();
+  await expect(cards).toHaveCount(7);
   await expect(cards.nth(0)).toHaveAttribute('data-carried', 'false');
+  const afterCopyIds = await cards.evaluateAll((els) => els.map((el) => el.getAttribute('data-carry-item') ?? ''));
+  expect(afterCopyIds[0]).toBe(firstId);
+  expect(afterCopyIds.slice(2)).toEqual(ids.slice(1));
 
-  // Keyboard Move from page 1 + 6 ArrowRights scrolls page 8 into view, Enter drops there.
+  // Keyboard Move from page 1 + 5 ArrowRights scrolls page 7 into view, Enter drops there.
   await cards.nth(0).click();
+  const moveBtn = page.getByRole('button', { name: paintStrings.moveCard.text });
   await moveBtn.focus();
   await page.keyboard.press('Enter');
-  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight');
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
   const stripBox = await page.locator('.wk-book-strip').boundingBox();
-  const lastBox = await cards.nth(7).boundingBox();
+  const lastBox = await cards.nth(6).boundingBox();
   expect(stripBox).not.toBeNull();
   expect(lastBox).not.toBeNull();
   if (stripBox !== null && lastBox !== null) {
     expect(lastBox.x + lastBox.width).toBeLessThanOrEqual(stripBox.x + stripBox.width + 2);
   }
   await page.keyboard.press('Enter');
-  await expect(cards.nth(7)).toHaveAttribute('data-carry-item', firstId);
+  await expect(cards.nth(6)).toHaveAttribute('data-carry-item', firstId);
 });
 
 for (const band of ['band-3-5', 'band-6-8', 'band-9-12'] as const) {
@@ -533,6 +539,7 @@ for (const band of ['band-3-5', 'band-6-8', 'band-9-12'] as const) {
 
         const barBox = await guideBar.boundingBox();
         const frameBox = await frame.boundingBox();
+        if (guide === SHAPE_GUIDES[0]) await expectAccessible(page);
         expect(barBox, `${guide.id}: guide bar box`).not.toBeNull();
         expect(frameBox, `${guide.id}: frame box`).not.toBeNull();
         if (barBox !== null && frameBox !== null) {
@@ -725,7 +732,7 @@ test('Letters tool options strip at 1024x640 (band-6-8, larger text, captions): 
   await expectAccessible(page);
 });
 
-test('Ideas Try it clears Color picker and Move around modes so the first click stamps and enables Undo', async ({
+test('Ideas Try it clears Color picker and zoomed Move around modes so the first click stamps and enables Undo', async ({
   page,
 }) => {
   await openAs(page, PAINT_STUDIO_PATH, 'band-6-8', { viewport: { width: 1280, height: 800 } });
@@ -740,9 +747,31 @@ test('Ideas Try it clears Color picker and Move around modes so the first click 
     'aria-pressed',
     'false',
   );
+  await expectAccessible(page);
   const frame = await page.locator('.wk-paint-frame').boundingBox();
   if (frame === null) throw new Error('Missing paint frame');
   await page.mouse.click(frame.x + frame.width / 2, frame.y + frame.height / 2);
+  await expect(page.getByRole('button', { name: paintStrings.undo.text })).toBeEnabled();
+
+  // Zoomed Move around path (band-9-12 exposes zoom controls on desktop).
+  await openAs(page, PAINT_STUDIO_PATH, 'band-9-12', { viewport: { width: 1280, height: 800 } });
+  await page.getByRole('button', { name: paintStrings.zoomIn.text }).click();
+  const moveAroundBtn = page.getByRole('button', { name: paintStrings.moveAround.text });
+  await moveAroundBtn.click();
+  await expect(moveAroundBtn).toHaveAttribute('aria-pressed', 'true');
+
+  await page.getByRole('button', { name: ideaStrings.openButton.text }).click();
+  await page.getByRole('button', { name: ideaStrings.anotherIdea.text }).click();
+  await page.getByRole('button', { name: ideaStrings.tryIt.text }).click();
+
+  await expect(moveAroundBtn).toHaveAttribute('aria-pressed', 'false');
+  await page.locator('[data-color="red"]').click();
+  const winBox = await page.locator('.wk-paint-window').boundingBox();
+  if (winBox === null) throw new Error('Missing paint window');
+  await page.mouse.move(winBox.x + winBox.width * 0.3, winBox.y + winBox.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(winBox.x + winBox.width * 0.6, winBox.y + winBox.height * 0.5, { steps: 6 });
+  await page.mouse.up();
   await expect(page.getByRole('button', { name: paintStrings.undo.text })).toBeEnabled();
 });
 

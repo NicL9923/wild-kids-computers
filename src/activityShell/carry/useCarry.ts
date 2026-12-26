@@ -50,6 +50,8 @@ export type CarryMode<I extends string, T extends string> =
       /** Whether a target takes this item. A target that does not is never marked valid. */
       readonly accepts?: (item: I, target: T) => boolean;
       readonly onDrop: (item: I, target: T) => void;
+      /** Keep click-carry active when the placing click lands on matching UI (for example strip arrows or replay). */
+      readonly ignoreRelease?: (target: EventTarget | null) => boolean;
       /** Called when a placed or dragged item ends away from any valid target. */
       readonly onMiss?: (item: I, how: CarryHow) => void;
       /** Called when the target under a carried item changes, such as as arrow keys step through targets. */
@@ -525,6 +527,14 @@ export function useCarry<I extends string, T extends string = never>(
             if (now === null) return;
             if (now.kind === 'pressing') {
               release(now);
+              return;
+            }
+            const modeNow = live.current.mode;
+            if (
+              now.kind === 'clicked' &&
+              modeNow.kind === 'targets' &&
+              modeNow.ignoreRelease?.(event.target) === true
+            ) {
               return;
             }
             if (
