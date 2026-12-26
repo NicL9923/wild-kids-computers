@@ -65,33 +65,56 @@
   }
 }
 
-/* First-round click or tap guide, placed in the top-left keep-out zone clear of every pod. */
+/* First-round click or tap guide, placed close to the first pod without covering it. */
 .pods-click-hint {
   position: absolute;
-  left: 4%;
-  top: 5%;
-  width: clamp(56px, 9cqw, 96px);
+  min-width: 112px;
   pointer-events: none;
-  opacity: 0.92;
+  z-index: 2;
 }
 
 .pods-click-hint svg {
   display: block;
   width: 100%;
   height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 6px 10px color-mix(in srgb, var(--wk-color-primary-base) 18%, transparent));
 }
 
 .pods-hint-body,
 .pods-hint-side {
   fill: var(--wk-color-surface);
   stroke: var(--wk-color-primary-base);
-  stroke-width: 4;
+  stroke-width: 5;
+  stroke-linejoin: round;
 }
 
 .pods-hint-key {
   fill: var(--wk-color-accent);
   stroke: var(--wk-color-primary-base);
-  stroke-width: 4;
+  stroke-width: 5;
+  stroke-linejoin: round;
+}
+
+.pods-hint-skin {
+  fill: #f7d6b5;
+  stroke: var(--wk-color-primary-base);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pods-hint-nail {
+  fill: #fdf3e7;
+  stroke: var(--wk-color-primary-base);
+  stroke-width: 3;
+}
+
+.pods-hint-crease {
+  fill: none;
+  stroke: var(--wk-color-primary-base);
+  stroke-width: 3;
+  stroke-linecap: round;
 }
 
 .pods-hint-wheel,
@@ -99,9 +122,64 @@
   fill: var(--wk-color-primary-base);
 }
 
+.pods-hint-dot {
+  fill: var(--wk-color-accent);
+  stroke: var(--wk-color-primary-base);
+  stroke-width: 4;
+}
+
+.pods-hint-spark {
+  fill: none;
+  stroke: var(--wk-color-accent);
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+
 .pods-hint-ring {
   fill: none;
   stroke: var(--wk-color-accent);
-  stroke-width: 5;
-  stroke-dasharray: 8 6;
+  stroke-width: 6;
+  stroke-dasharray: 10 8;
+}
+
+.pods-hint-ring-outer {
+  stroke-width: 4;
+  opacity: 0.65;
+}
+
+.pods-hint-hand {
+  transform-origin: 70px 100px;
+  animation: pods-hint-press calc(1.4s) ease-in-out infinite;
+}
+
+.pods-hint-ripples {
+  transform-origin: 76px 52px;
+  animation: pods-hint-ripple calc(1.4s) ease-in-out infinite;
+}
+
+@keyframes pods-hint-press {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+
+  45%,
+  60% {
+    translate: 0 calc(8px * var(--wk-motion-scale));
+  }
+}
+
+@keyframes pods-hint-ripple {
+  0%,
+  30%,
+  100% {
+    opacity: 0.4;
+    scale: 0.92;
+  }
+
+  50%,
+  70% {
+    opacity: 1;
+    scale: calc(1 + 0.1 * var(--wk-motion-scale));
+  }
 }
