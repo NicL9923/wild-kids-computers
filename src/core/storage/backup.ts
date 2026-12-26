@@ -200,10 +200,6 @@ export async function createBackup(
         leftOut += 1;
         continue;
       }
-      if (!checkPng(png, PICTURE_PNG_LIMITS).ok || !checkPng(thumbnail, THUMBNAIL_PNG_LIMITS).ok) {
-        leftOut += 1;
-        continue;
-      }
       add(picturePath(pid, id), png);
       add(thumbnailPath(pid, id), thumbnail);
       pictures.push({ id, updatedAt });
@@ -364,15 +360,21 @@ function readBackupFile(bytes: Uint8Array): { createdAt: number; children: Check
     if (!result.ok) throw new BackupError(result.reason === 'future-version' ? 'newer' : 'damaged');
     return JSON.stringify(result.value);
   };
+  /**
+   * A painting passes the check 0.4.0 made. A stricter one would refuse a whole older backup over one
+   * painting that opened before. Works get the full decode below, because export made sure of them.
+   */
   const picture = (data: Uint8Array, file: 'picture' | 'thumbnail', id: string): Uint8Array => {
     try {
-      const checked = assertStoredPng(data, file, id);
-      const limits = file === 'picture' ? PICTURE_PNG_LIMITS : THUMBNAIL_PNG_LIMITS;
-      if (!checkPng(checked, limits).ok) throw new BackupError('damaged');
-      return checked;
+      return assertStoredPng(data, file, id);
     } catch {
       throw new BackupError('damaged');
     }
+  };
+  const workThumbnail = (data: Uint8Array, id: string): Uint8Array => {
+    const checked = picture(data, 'thumbnail', id);
+    if (!checkPng(checked, THUMBNAIL_PNG_LIMITS).ok) throw new BackupError('damaged');
+    return checked;
   };
 
   const children = manifest.profiles.map((entry): CheckedChild => {
@@ -405,7 +407,7 @@ function readBackupFile(bytes: Uint8Array): { createdAt: number; children: Check
       const data = text(take(workDataPath(pid, kind, id)));
       const validated = validateWork(kind, data, assets);
       if (!validated.ok) throw new BackupError(validated.reason === 'future-version' ? 'newer' : 'damaged');
-      const thumbnail = picture(take(workThumbPath(pid, kind, id)), 'thumbnail', id);
+      const thumbnail = workThumbnail(take(workThumbPath(pid, kind, id)), id);
       const putAssets: Record<string, Uint8Array> = {};
       for (const assetId of validated.assets) {
         try {

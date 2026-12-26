@@ -295,6 +295,13 @@ describe('backup compatibility with v1 and saved works in v2', () => {
     expect(target.works).toHaveLength(0);
   });
 
+  it('restores a 0.4.0 backup whose painting is cut off, as 0.4.0 did, instead of refusing the whole family', async () => {
+    const target = fakeTarget();
+    const result = await target.restore(archive({ ...goodPicture, [PICTURE]: SIGNATURE_ONLY }));
+    expect(result.added).toHaveLength(1);
+    expect(target.pictures[0]?.png).toEqual(SIGNATURE_ONLY);
+  });
+
   it('round-trips a movie work with its assets in a v2 backup', async () => {
     const movieData = JSON.stringify({ version: 1, kind: 'movie', speed: 'medium', frames: ['f1', 'f2'] });
     const workSource = {
