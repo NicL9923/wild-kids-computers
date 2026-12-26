@@ -70,7 +70,7 @@ export default function WakeChargeSleepActivity({ level, band, kit }: ActivityPr
     }
   }, [phase, touch, level.finalAction, level.offerShutDown, kit]);
 
-  useStallHint(kit, phase === 'done' ? null : phase, () => {
+  useStallHint(kit, phase === 'done' || (phase === 'charge' && plugged) ? null : phase, () => {
     if (lit) return;
     setLit(true);
     kit.hint(feedback.hereItIs);

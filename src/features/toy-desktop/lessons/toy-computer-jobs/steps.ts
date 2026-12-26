@@ -78,17 +78,16 @@ function hasPlayingTune(state: DesktopState, events: readonly DesktopEvent[], na
 }
 
 function isExactAnswer(text: string, expected: string, labelPrefixes: readonly string[] = []): boolean {
-  const escaped = expected.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  let body = foldJobText(text);
+  let body = text.trim();
   for (const prefix of labelPrefixes) {
-    const escapedPrefix = foldJobText(prefix).replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const match = new RegExp(`^${escapedPrefix}\\s*:\\s*(.*)$`).exec(body);
-    if (match !== null) {
-      body = (match[1] ?? '').trim();
+    const colon = body.indexOf(':');
+    if (colon < 0) continue;
+    if (sameNameLoose(body.slice(0, colon), prefix)) {
+      body = body.slice(colon + 1).trim();
       break;
     }
   }
-  return new RegExp(`^${escaped}$`).test(body);
+  return body === expected;
 }
 
 function hasAddedNote(current: Tune, initial: Tune): boolean {
@@ -301,11 +300,12 @@ export function jobSteps(level: ToyComputerJobsLevel): LessonStep[] {
                   windowSourceBaseline.set(event.windowId, baselineByFileId.get(event.nodeId) ?? emptyTune());
                 }
               } else if (event.type === 'file-saved' && event.kind === 'tune') {
+                // Each open window keeps the tune it started from, and every save records that window's starting tune as the file's baseline.
                 const sourceBaseline = windowSourceBaseline.get(event.windowId) ?? emptyTune();
-                if (event.how === 'new' || event.how === 'replace' || !baselineByFileId.has(event.nodeId)) {
-                  baselineByFileId.set(event.nodeId, sourceBaseline);
-                }
-                windowSourceBaseline.set(event.windowId, baselineByFileId.get(event.nodeId) ?? sourceBaseline);
+                baselineByFileId.set(event.nodeId, sourceBaseline);
+                windowSourceBaseline.set(event.windowId, sourceBaseline);
+              } else if (event.type === 'window-closed') {
+                windowSourceBaseline.delete(event.windowId);
               }
             }
             return state.windows.some((window) => {

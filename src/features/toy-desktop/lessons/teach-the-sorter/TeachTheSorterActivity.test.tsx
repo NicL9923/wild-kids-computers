@@ -4,9 +4,17 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { nextDifficulty } from '../../../../core/activityKit/difficulty.ts';
 import { screenKit } from '../harness/screenKit.ts';
 import { generateLevel, SCENARIOS } from './level.ts';
-import { evaluate, ITEMS, type TrainingExample } from './model.ts';
+import {
+  diagnose,
+  evaluate,
+  ITEMS,
+  placementSignature,
+  type SortLabel,
+  type SorterItemId,
+  type TrainingExample,
+} from './model.ts';
 import { strings } from './strings.ts';
-import TeachTheSorterActivity from './TeachTheSorterActivity.tsx';
+import TeachTheSorterActivity, { sorterImproveAdvice } from './TeachTheSorterActivity.tsx';
 
 function place(itemId: string, box: 'fruit' | 'not-fruit'): void {
   const item = document.querySelector<HTMLElement>(`[data-item="${itemId}"]`);
@@ -185,5 +193,105 @@ describe('TeachTheSorterActivity review fixes', () => {
     place('boot', 'not-fruit');
     expect(document.querySelector('[data-item="boot"]')?.getAttribute('data-mislabeled')).toBeNull();
     expect(heard.instruction).toEqual([strings.testInstruction.id]);
+  });
+
+  it('F19 defect 5: never tells the child to press Let it try when disabled after Add more and moving all items to Fruit', () => {
+    const level = generateLevel(0, 1, 'band-6-8');
+    const { kit, heard } = screenKit('teach-the-sorter');
+    render(<TeachTheSorterActivity level={level} band='band-6-8' kit={kit} />);
+
+    for (const id of level.starter) {
+      place(id, ITEMS[id].label);
+    }
+    const tryBtn = document.querySelector<HTMLButtonElement>('[data-action="let-it-try"]');
+    if (tryBtn === null) throw new Error('Missing Let it try button');
+    fireEvent.click(tryBtn);
+
+    const addMoreBtn = document.querySelector<HTMLElement>('[data-action="add-more"]');
+    if (addMoreBtn === null) throw new Error('Missing Add more button');
+    fireEvent.click(addMoreBtn);
+
+    // Move all non-fruits into Fruit so Not fruit is empty and Let it try is disabled.
+    for (const id of level.starter) {
+      if (ITEMS[id].label === 'not-fruit') place(id, 'fruit');
+    }
+
+    const retestBtn = document.querySelector<HTMLButtonElement>('[data-action="let-it-try"]');
+    expect(retestBtn?.disabled).toBe(true);
+    expect(heard.instruction).not.toEqual([strings.testInstruction.id]);
+    expect(heard.instruction).toEqual([strings.fixLabels.id]);
+
+    const doneBtn = document.querySelector<HTMLElement>('[data-action="finish"]');
+    if (doneBtn === null) throw new Error('Missing Done button');
+    fireEvent.click(doneBtn);
+    expect(heard.instruction).not.toEqual([strings.testInstruction.id]);
+    expect(heard.instruction[0]).toBe(strings.checkLabels.id);
+  });
+
+  it('F19 defect 5: every reachable placement of level 1 produces advice that can be followed', () => {
+    const level = generateLevel(0, 1, 'band-6-8');
+    const allIds = [...level.starter, ...level.extras];
+    const starterBitsMax = 1 << level.starter.length;
+    const extraStatesMax = 3 ** level.extras.length;
+    const failures: string[] = [];
+    for (let s = 0; s < starterBitsMax; s += 1) {
+      for (let e = 0; e < extraStatesMax; e += 1) {
+        const placed: Partial<Record<SorterItemId, SortLabel>> = {};
+        for (let i = 0; i < level.starter.length; i += 1) {
+          const id = level.starter[i];
+          if (id !== undefined) placed[id] = ((s >> i) & 1) === 0 ? 'fruit' : 'not-fruit';
+        }
+        let rem = e;
+        for (const id of level.extras) {
+          const digit = rem % 3;
+          rem = Math.floor(rem / 3);
+          if (digit === 1) placed[id] = 'fruit';
+          else if (digit === 2) placed[id] = 'not-fruit';
+        }
+        const examples: TrainingExample[] = allIds.flatMap((id) => {
+          const label = placed[id];
+          return label === undefined ? [] : [{ id, label }];
+        });
+        const unplaced = allIds.filter((id) => placed[id] === undefined);
+        const fruitCount = examples.filter((ex) => ex.label === 'fruit').length;
+        const notFruitCount = examples.filter((ex) => ex.label === 'not-fruit').length;
+        const hasBothBoxes = fruitCount > 0 && notFruitCount > 0;
+        const mislabeledIds = examples.filter((ex) => ITEMS[ex.id].label !== ex.label).map((ex) => ex.id);
+        const preds = evaluate(examples, level.tests);
+        const diag = diagnose(examples, preds, unplaced, level.tests);
+        if (diag.kind === 'all-right') continue;
+        const key = placementSignature(placed);
+        // Simulate entering improve directly after testing this exact placement, and after changing something.
+        for (const changed of [false, true]) {
+          const canTest = hasBothBoxes && changed;
+          const advice = sorterImproveAdvice({
+            allStarterPlaced: true,
+            hasBothBoxes,
+            canTest,
+            hasChangedSinceTest: changed,
+            mislabeledIds,
+            diagnosis: diag,
+            currentExamples: examples,
+            unplaced,
+            tests: level.tests,
+            includeItemName: false,
+          });
+          if (advice.length === 0) failures.push(`${key}: empty advice`);
+          if (!canTest && advice[0]?.id === strings.testInstruction.id) {
+            failures.push(`${key}: asked to test when disabled`);
+          }
+          if (advice[0] === strings.fixLabels && mislabeledIds.length === 0) {
+            failures.push(`${key}: asked to fix labels when none wrong`);
+          }
+          if (advice[0] === strings.needBothBoxes && hasBothBoxes) {
+            failures.push(`${key}: asked for both boxes when both filled`);
+          }
+          if (advice[0] === strings.tryAddingLead && unplaced.length === 0) {
+            failures.push(`${key}: asked to add when tray empty`);
+          }
+        }
+      }
+    }
+    expect(failures).toEqual([]);
   });
 });

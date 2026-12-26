@@ -30,7 +30,11 @@ export interface LessonDesktopProps {
   /** Lesson marks on the desktop under the windows, such as a place to move a window to. */
   readonly backdrop?: (view: LessonView) => ReactNode;
   /** Called after the real viewport resizes the desktop, before checking step completion. */
-  readonly onDesktopResize?: (prev: DesktopState, next: DesktopState) => DesktopState;
+  readonly onDesktopResize?: (
+    prev: DesktopState,
+    next: DesktopState,
+    movedWindowIds: ReadonlySet<string>,
+  ) => DesktopState;
 }
 
 /** What a lesson's backdrop draws from. */
@@ -54,6 +58,7 @@ export function LessonDesktop({ level, band, kit, steps, backdrop, onDesktopResi
   const [highlight, setHighlight] = useState<HighlightTarget | null>(null);
   const progress = useRef(startSteps(level.desktop));
   const lastState = useRef(level.desktop);
+  const movedWindowIds = useRef(new Set<string>());
   const live = useRef({ kit, steps, onDesktopResize });
   useEffect(() => {
     live.current = { kit, steps, onDesktopResize };
@@ -118,20 +123,28 @@ export function LessonDesktop({ level, band, kit, steps, backdrop, onDesktopResi
         const prevState = lastState.current;
         let currentTransition = transition;
         if (action.type === 'set-desktop-size' && onResize !== undefined) {
-          const adjusted = onResize(prevState, transition.state);
+          const adjusted = onResize(prevState, transition.state, movedWindowIds.current);
           if (adjusted !== transition.state) {
             replace(adjusted);
             currentTransition = { ...transition, state: adjusted };
+          }
+        }
+        for (const event of currentTransition.events) {
+          if (event.type === 'window-moved' || event.type === 'window-maximized') {
+            movedWindowIds.current.add(event.windowId);
           }
         }
         const wasHinted = progress.current.hinted;
         const result = stepAfter(stepsNow, progress.current, currentTransition, action, toyClipboard);
         const before = stepsNow[progress.current.step];
         progress.current = result.progress;
-        lastState.current =
-          result.kind === 'restore' || (result.kind === 'done' && result.putBack)
-            ? result.progress.start
-            : currentTransition.state;
+        const restored = result.kind === 'restore' || (result.kind === 'done' && result.putBack);
+        if (restored) {
+          movedWindowIds.current.clear();
+          lastState.current = result.progress.start;
+        } else {
+          lastState.current = currentTransition.state;
+        }
         switch (result.kind) {
           case 'done': {
             lastStep.current = result.progress.step;

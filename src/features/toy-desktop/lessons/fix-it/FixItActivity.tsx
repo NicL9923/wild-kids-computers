@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { applyFault, isFaultFixed } from '../../model/faults.ts';
 import type { Size } from '../../model/geometry.ts';
-import type { DesktopState } from '../../model/state.ts';
+import { findWindow, type DesktopState } from '../../model/state.ts';
 import { fitDesktop } from '../../desktop/layout.ts';
 import { LessonDesktop } from '../harness/LessonDesktop.tsx';
 import { placeRightOffSide, type FixItLevel } from './level.ts';
@@ -32,10 +32,15 @@ export default function FixItActivity({ level, band, kit }: ActivityProps<FixItL
   );
   const steps = useMemo(() => fixSteps(placedLevel), [placedLevel]);
   const onDesktopResize = useCallback(
-    (prev: DesktopState, next: DesktopState): DesktopState =>
+    (prev: DesktopState, next: DesktopState, movedWindowIds: ReadonlySet<string>): DesktopState =>
       placedLevel.faults.reduce((current, fault) => {
         if (fault.kind !== 'window-off-side' || fault.side !== 'right') return current;
-        if (isFaultFixed(prev, fault)) return current;
+        const prevWin = findWindow(prev, fault.windowId);
+        const nextWin = findWindow(current, fault.windowId);
+        // Never crash on a closed window, un-minimize a minimized window, or undo a child's move.
+        if (prevWin === undefined || nextWin === undefined) return current;
+        if (prevWin.minimized || nextWin.minimized) return current;
+        if (movedWindowIds.has(fault.windowId) || isFaultFixed(prev, fault)) return current;
         return applyFault(current, fault);
       }, next),
     [placedLevel.faults],

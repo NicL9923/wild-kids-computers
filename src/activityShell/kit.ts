@@ -234,8 +234,14 @@ interface KitRestControl {
   readonly onRest: (listener: () => void) => () => void;
 }
 
+interface KitSpeechControl {
+  readonly isSpeaking: () => boolean;
+  readonly onSpeakingChange: (listener: () => void) => () => void;
+  readonly speechSettled: () => Promise<void>;
+}
+
 const restControls = new WeakMap<object, KitRestControl>();
-const speechControls = new WeakMap<object, () => Promise<void>>();
+const speechControls = new WeakMap<object, KitSpeechControl>();
 
 /** True once the round has ended or free play has entered its closing pause. */
 export function isKitResting(kit: object): boolean {
@@ -251,9 +257,19 @@ export function onKitRest(kit: object, listener: () => void): () => void {
   return restControls.get(kit)?.onRest(listener) ?? (() => undefined);
 }
 
+/** True while the kit's non-label speech is loading or playing. */
+export function isKitSpeaking(kit: object): boolean {
+  return speechControls.get(kit)?.isSpeaking() ?? false;
+}
+
+/** Calls `listener` whenever the kit's non-label speech starts or stops. */
+export function onKitSpeakingChange(kit: object, listener: () => void): () => void {
+  return speechControls.get(kit)?.onSpeakingChange(listener) ?? (() => undefined);
+}
+
 /** Resolves once the kit's current non-label speech (and any speech started meanwhile) finishes. */
 export function speechSettled(kit: object): Promise<void> {
-  return speechControls.get(kit)?.() ?? Promise.resolve();
+  return speechControls.get(kit)?.speechSettled() ?? Promise.resolve();
 }
 
 export interface KitParts<S> {
@@ -431,6 +447,10 @@ export function createKit<S>(parts: KitParts<S>): ActivityKit<S> {
     isResting,
     onRest: (listener) => rest.onRest(listener),
   });
-  speechControls.set(kit, () => host.audio.speechSettled?.() ?? Promise.resolve());
+  speechControls.set(kit, {
+    isSpeaking: () => host.audio.isSpeaking === true,
+    onSpeakingChange: (listener) => host.audio.onSpeakingChange?.(listener) ?? (() => undefined),
+    speechSettled: () => host.audio.speechSettled?.() ?? Promise.resolve(),
+  });
   return kit;
 }

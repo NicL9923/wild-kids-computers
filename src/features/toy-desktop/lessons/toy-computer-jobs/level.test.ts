@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
+import { createRandom } from '../../../../core/activityKit/random.ts';
 import { createToyClipboard } from '../../../../app/inputGuards.ts';
+import { emptyTune, tuneFrom, type Tune } from '../../model/apps/tune.ts';
+import { reduce } from '../../model/desktop.ts';
 import { nodeAtPath } from '../../model/fileSystem.ts';
 import { playSteps } from '../harness/playSteps.ts';
 import activity from './activity.ts';
 import { generateLevel, JOB_ORDER, withGalleryPictureCopy, type ToyComputerJobsLevel } from './level.ts';
 import { jobSteps } from './steps.ts';
+
+function hasAddedNote(current: Tune, base: Tune): boolean {
+  return current.steps.some((step, si) => step.some((on, ni) => on && base.steps[si]?.[ni] !== true));
+}
 
 function needId(level: ToyComputerJobsLevel, path: string): string {
   const node = nodeAtPath(level.desktop.fs, path);
@@ -318,6 +325,190 @@ describe('toy-computer-jobs level', () => {
       env,
     );
     expect(replacedUnchanged.done, 'replacing another tune with unchanged Raindrops must not pass').toBe(0);
+
+    // F19 defect 4: replacing an open file must keep the other open window's starting tune intact.
+    const swapSteps = jobSteps(writeLevel);
+    const swapState = playSteps(
+      writeLevel.desktop,
+      swapSteps,
+      [
+        () => ({ type: 'open-file', fileId: raindrops.id }),
+        () => ({ type: 'open-file', fileId: frogSong.id }),
+        () => ({ type: 'command', windowId: 'w2', command: 'save-as' }),
+        () => ({ type: 'text', windowId: 'w2', field: 'file-name', op: { type: 'select', anchor: 0, caret: 99 } }),
+        () => ({ type: 'text', windowId: 'w2', field: 'file-name', op: { type: 'insert', text: 'Raindrops' } }),
+        () => ({ type: 'dialog', windowId: 'w2', action: { type: 'confirm' } }),
+        () => ({ type: 'dialog', windowId: 'w2', action: { type: 'confirm' } }),
+        () => ({ type: 'close-window', windowId: 'w2' }),
+        // Remove only cell (0,4) from Raindrops in w1, save, and play: NO note was added.
+        () => ({ type: 'music-box', windowId: 'w1', action: { type: 'toggle', step: 0, note: 4 } }),
+        () => ({ type: 'command', windowId: 'w1', command: 'save' }),
+        () => ({ type: 'command', windowId: 'w1', command: 'play' }),
+      ],
+      env,
+    );
+    expect(swapState.done, 'removing a note from w1 after w2 replaced Raindrops must not pass').toBe(0);
+
+    // Removing both original notes and adding (0,1) in w1, saving, and playing MUST pass.
+    const swapAdded = playSteps(
+      swapState.state,
+      swapSteps,
+      [
+        () => ({ type: 'music-box', windowId: 'w1', action: { type: 'toggle', step: 3, note: 1 } }),
+        () => ({ type: 'music-box', windowId: 'w1', action: { type: 'toggle', step: 0, note: 1 } }),
+        () => ({ type: 'command', windowId: 'w1', command: 'save' }),
+        () => ({ type: 'command', windowId: 'w1', command: 'play' }),
+      ],
+      env,
+    );
+    expect(swapAdded.done, 'adding (0,1) to w1 after removing its original notes must pass').toBe(swapSteps.length);
+
+    // F19 defect 3: every printable non-digit keyboard key before, between, or after digits must fail.
+    const nonDigits = Array.from({ length: 126 - 32 + 1 }, (_, i) => String.fromCharCode(32 + i)).filter(
+      (ch) => !(ch >= '0' && ch <= '9'),
+    );
+    for (const ch of nonDigits) {
+      const a = mulLevel.sumVariant.answer;
+      for (const bad of [`${ch}${a}`, `${a[0] ?? ''}${ch}${a.slice(1)}`, `${a}${ch}`]) {
+        if (bad.trim() === a) continue;
+        const steps = jobSteps(mulLevel);
+        const played = playSteps(
+          mulLevel.desktop,
+          steps,
+          [
+            () => ({ type: 'open-file', fileId: seeds.id }),
+            () => ({ type: 'text', windowId: 'w1', field: 'document', op: { type: 'select', anchor: 0, caret: 99 } }),
+            () => ({ type: 'text', windowId: 'w1', field: 'document', op: { type: 'insert', text: `Seeds: ${bad}` } }),
+            () => ({ type: 'command', windowId: 'w1', command: 'save' }),
+          ],
+          env,
+        );
+        expect(played.done, `Seeds should reject ${JSON.stringify(bad)}`).toBe(0);
+      }
+    }
+    const addSeed7 = generateLevel(7, 4, 'band-9-12');
+    expect(addSeed7.job).toBe('add-to-note');
+    const caretPlayed = playSteps(
+      addSeed7.desktop,
+      jobSteps(addSeed7),
+      [
+        () => ({ type: 'open-app', app: 'notepad' }),
+        () => ({ type: 'text', windowId: 'w1', field: 'document', op: { type: 'insert', text: '4^1' } }),
+        () => ({ type: 'command', windowId: 'w1', command: 'save-as' }),
+        () => ({ type: 'text', windowId: 'w1', field: 'file-name', op: { type: 'insert', text: 'Total' } }),
+        () => ({ type: 'dialog', windowId: 'w1', action: { type: 'confirm' } }),
+      ],
+      env,
+    );
+    expect(caretPlayed.done, 'Total should reject "4^1"').toBe(0);
+
+    // F19 defect 4: randomized model test checking each window keeps its starting tune across
+    // open, edit, save, save-as, replace, close, and play in random order.
+    const random = createRandom(19_004);
+    const mismatches: string[] = [];
+    for (let trial = 0; trial < 40; trial += 1) {
+      const steps = jobSteps(writeLevel);
+      let state = writeLevel.desktop;
+      const modelFileBase = new Map<string, Tune>();
+      for (const node of Object.values(state.fs.nodes)) {
+        if (node.kind === 'tune') modelFileBase.set(node.id, node.tune);
+      }
+      const modelWinBase = new Map<string, Tune>();
+      const localEnv = { clipboard: createToyClipboard() };
+      let fileCounter = 0;
+      const stepEvents = (action: Parameters<typeof reduce>[1]) => {
+        const next = reduce(state, action, localEnv);
+        for (const ev of next.events) {
+          if (ev.type === 'window-opened' && ev.app === 'music-box') {
+            modelWinBase.set(ev.windowId, emptyTune());
+          } else if (ev.type === 'file-opened') {
+            const node = next.state.fs.nodes[ev.nodeId];
+            if (node?.kind === 'tune') modelWinBase.set(ev.windowId, modelFileBase.get(ev.nodeId) ?? emptyTune());
+          } else if (ev.type === 'file-saved' && ev.kind === 'tune') {
+            const base = modelWinBase.get(ev.windowId) ?? emptyTune();
+            modelFileBase.set(ev.nodeId, base);
+            modelWinBase.set(ev.windowId, base);
+          } else if (ev.type === 'window-closed') {
+            modelWinBase.delete(ev.windowId);
+          }
+        }
+        state = next.state;
+        const doneNow = steps[0]?.done(state, next.events) === true;
+        return { events: next.events, doneNow };
+      };
+      for (let move = 0; move < 18; move += 1) {
+        const musicWins = state.windows.filter((w) => w.app.kind === 'music-box');
+        const tuneFiles = Object.values(state.fs.nodes).filter((n) => n.kind === 'tune');
+        const op = random.int(0, 6);
+        let outcome: { events: ReturnType<typeof reduce>['events']; doneNow: boolean } | null = null;
+        if (op === 0 && state.windows.length < 4) {
+          outcome = stepEvents({ type: 'open-app', app: 'music-box' });
+        } else if (op === 1 && state.windows.length < 4 && tuneFiles.length > 0) {
+          outcome = stepEvents({ type: 'open-file', fileId: random.pick(tuneFiles).id });
+        } else if (op === 2 && musicWins.length > 0) {
+          const w = random.pick(musicWins);
+          outcome = stepEvents({
+            type: 'music-box',
+            windowId: w.id,
+            action: { type: 'toggle', step: random.int(0, 7), note: random.int(0, 4) },
+          });
+        } else if (op === 3 && musicWins.length > 0) {
+          const w = random.pick(musicWins);
+          outcome = stepEvents({ type: 'command', windowId: w.id, command: 'save' });
+          const app = state.windows.find((win) => win.id === w.id)?.app;
+          if (app?.kind === 'music-box' && app.dialog !== null) {
+            stepEvents({ type: 'dialog', windowId: w.id, action: { type: 'cancel' } });
+          }
+        } else if (op === 4 && musicWins.length > 0) {
+          const w = random.pick(musicWins);
+          const replaceTarget = random.int(0, 1) === 0 && tuneFiles.length > 0 ? random.pick(tuneFiles) : null;
+          fileCounter += 1;
+          const name = replaceTarget === null ? `Mix ${String(fileCounter)}` : replaceTarget.name;
+          stepEvents({ type: 'command', windowId: w.id, command: 'save-as' });
+          stepEvents({
+            type: 'text',
+            windowId: w.id,
+            field: 'file-name',
+            op: { type: 'select', anchor: 0, caret: 99 },
+          });
+          stepEvents({ type: 'text', windowId: w.id, field: 'file-name', op: { type: 'insert', text: name } });
+          stepEvents({ type: 'dialog', windowId: w.id, action: { type: 'confirm' } });
+          const afterConfirm = state.windows.find((win) => win.id === w.id)?.app;
+          if (
+            afterConfirm?.kind === 'music-box' &&
+            afterConfirm.dialog?.replaceId !== null &&
+            afterConfirm.dialog !== null
+          ) {
+            outcome = stepEvents({ type: 'dialog', windowId: w.id, action: { type: 'confirm' } });
+          } else if (afterConfirm?.kind === 'music-box' && afterConfirm.dialog !== null) {
+            stepEvents({ type: 'dialog', windowId: w.id, action: { type: 'cancel' } });
+          }
+        } else if (op === 5 && musicWins.length > 0) {
+          const w = random.pick(musicWins);
+          outcome = stepEvents({ type: 'close-window', windowId: w.id });
+          const afterClose = state.windows.find((win) => win.id === w.id)?.app;
+          if (afterClose?.kind === 'music-box' && afterClose.dialog?.mode === 'save-changes') {
+            stepEvents({ type: 'dialog', windowId: w.id, action: { type: 'discard' } });
+          }
+        } else if (musicWins.length > 0) {
+          const w = random.pick(musicWins);
+          outcome = stepEvents({ type: 'command', windowId: w.id, command: 'play' });
+          const expectedDone = state.windows.some((win) => {
+            if (win.app.kind !== 'music-box') return false;
+            const hasNotes = win.app.tune.steps.some((s) => s.some(Boolean));
+            if (!win.app.playing || !hasNotes) return false;
+            return hasAddedNote(win.app.tune, modelWinBase.get(win.id) ?? tuneFrom([]));
+          });
+          if (outcome.doneNow !== expectedDone) {
+            mismatches.push(
+              `trial ${String(trial)} move ${String(move)}: got ${String(outcome.doneNow)}, expected ${String(expectedDone)}`,
+            );
+          }
+        }
+        if (outcome?.doneNow === true) break;
+      }
+    }
+    expect(mismatches).toEqual([]);
 
     // my-picture-go on band-9-12 must also require opening the picture, not just renaming and moving.
     const picLevel = levelForJob('my-picture-go', 'band-9-12');
