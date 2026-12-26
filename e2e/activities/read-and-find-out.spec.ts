@@ -57,6 +57,12 @@ forEachBand(activity.bands, (band: Band) => {
     const { max } = rangeOf(activity, band);
     launched = await openActivity({ activity: activity.id, band, seed: SEED + 1, difficulty: max });
     const { page } = launched;
+    await expect(page.locator('.rf-question')).toHaveAttribute('data-question', '1/2');
+    await tabTo(page, '[data-choice="a"]');
+    await page.keyboard.press('Enter');
+    await tabTo(page, '[data-action="next"]');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.rf-question')).toHaveAttribute('data-question', '2/2');
     await tabTo(page, '[data-choice="a"]');
     await page.keyboard.press('Enter');
     await tabTo(page, '[data-action="next"]');

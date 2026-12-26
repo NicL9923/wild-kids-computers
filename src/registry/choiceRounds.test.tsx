@@ -60,13 +60,18 @@ function playRound(Game: Game, level: unknown, setting: Setting): number | null 
     unmount();
     return null;
   }
-  for (let index = 0; index < offered; index += 1) {
-    const button = buttons(container)[index];
-    if (button !== undefined && !button.disabled) fireEvent.click(button);
+  // Some activities leave the child to move on, such as after reading why, or ask more than one
+  // question in a round (such as longer Read and find out passages).
+  for (let step = 0; step < 5; step += 1) {
+    const stepButtons = buttons(container);
+    for (const button of stepButtons) {
+      if (!button.disabled) fireEvent.click(button);
+    }
+    const next = container.querySelector<HTMLButtonElement>('[data-action="next"]');
+    if (next === null) break;
+    fireEvent.click(next);
+    if (fake.calls.some((call) => call.call === 'round-complete')) break;
   }
-  // Some activities leave the child to move on, such as after reading why.
-  const next = container.querySelector<HTMLButtonElement>('[data-action="next"]');
-  if (next !== null) fireEvent.click(next);
   act(() => fake.scheduler.advance(60_000));
   const done = fake.calls.find((call) => call.call === 'round-complete');
   expect(done?.outcome, `${JSON.stringify(setting)} told the model its count`).toEqual({ choices: offered });

@@ -103,7 +103,12 @@ const listAt = (level: Level, field: string): unknown[] => {
 const MEASURES: Readonly<Record<string, readonly Measure[]>> = {
   // A round holds only the story's name, so each part is measured by what it says. Each takes its
   // own room on screen.
-  'read-and-find-out': [['1', '2', '3'], ['q'], ['why'], ['a', 'x', 'y']].map(
+  'read-and-find-out': [
+    ['1', '2', '3', '4'],
+    ['q', 'q2'],
+    ['why', 'why2'],
+    ['a', 'x', 'y', 'a2', 'x2', 'y2'],
+  ].map(
     (parts) => (level: Level) =>
       Object.entries(stories)
         .filter(([key]) => parts.some((part) => key === `${String(level.passage)}-${part}`))
