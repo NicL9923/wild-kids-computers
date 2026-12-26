@@ -6,6 +6,8 @@ export const strings = defineStrings('field-guide', {
   choose: { text: 'Choose a lesson, or color a picture.' },
   check: { text: 'Your turn' },
   retry: { text: "Let's listen for a clue." },
+  putBack: { text: 'Put back' },
+  step: { text: 'Step' },
   practice: { text: 'Try it together' },
   paintIt: { text: 'Paint it' },
   onPaper: { text: 'On paper' },

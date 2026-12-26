@@ -77,6 +77,7 @@ const SIMILAR_SOUND: readonly (readonly Letter[])[] = [
   ['f', 'v'],
   ['m', 'n'],
   ['s', 'z'],
+  ['l', 'r'],
   ['g', 'k', 'c'],
   ['e', 'i'],
   ['o', 'u'],

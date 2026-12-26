@@ -148,6 +148,8 @@ forEachBand(activity.bands, (band) => {
   });
 
   test('fits the busiest round of the band at every review size', async () => {
+    // Starts the app once for each size.
+    test.slow();
     const { max } = lessonRange(activity, band);
     for (const size of REVIEW_SIZES) {
       launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: max, size });

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BridgeError, type SavePictureInput } from '../platform/bridge.ts';
+import { BridgeError, type SavePictureInput, type SaveWorkInput } from '../platform/bridge.ts';
+import type { WorkKind } from '../platform/names.ts';
 import type * as Limits from '../platform/limits.ts';
 import { MAX_PICTURE_BYTES } from '../platform/limits.ts';
 import {
@@ -67,6 +68,7 @@ const goodPicture = { 'manifest.json': manifest([withPicture]), [PICTURE]: PNG, 
 function fakeTarget(options: Partial<RestoreOptions> = {}) {
   const writes: string[] = [];
   const pictures: SavePictureInput[] = [];
+  const works: Array<{ kind: WorkKind; input: SaveWorkInput }> = [];
   const removed: string[] = [];
   const target = {
     documents: {
@@ -79,13 +81,19 @@ function fakeTarget(options: Partial<RestoreOptions> = {}) {
         return { id: input.id ?? 'new', updatedAt: input.updatedAt ?? 0 };
       },
     },
+    works: {
+      save: async (_profileId: string, kind: WorkKind, input: SaveWorkInput) => {
+        works.push({ kind, input });
+        return { id: input.id ?? 'new-work', kind, updatedAt: input.updatedAt ?? 0 };
+      },
+    },
   };
   const all: RestoreOptions = {
     profileCount: 0,
     addProfile: async (id, profile) => ({ ok: true, value: { ...profile, id } }),
     ...options,
   };
-  return { writes, pictures, removed, restore: (file: Uint8Array) => restoreBackup(target, file, all) };
+  return { writes, pictures, works, removed, restore: (file: Uint8Array) => restoreBackup(target, file, all) };
 }
 
 describe('restoreBackup with a file it cannot use', () => {
@@ -94,7 +102,7 @@ describe('restoreBackup with a file it cannot use', () => {
     ['a ZIP of something else', 'not-a-backup', archive({ 'notes.txt': 'hi' })],
     ['another manifest', 'not-a-backup', archive({ 'manifest.json': '{"name":"app"}' })],
     ['a manifest that is not JSON', 'not-a-backup', archive({ 'manifest.json': '{' })],
-    ['a newer backup', 'newer', archive({ 'manifest.json': manifest([], { version: 2 }) })],
+    ['a newer backup', 'newer', archive({ 'manifest.json': manifest([], { version: 3 }) })],
     ['an unknown field', 'damaged', archive({ 'manifest.json': manifest([], { extra: 1 }) })],
     ['a path for a profile id', 'damaged', archive({ 'manifest.json': manifest([child({ ...ADA, id: '../x' })]) })],
     [
@@ -238,6 +246,13 @@ describe('createBackup at the size cap', () => {
       ],
       read: async () => PNG,
     },
+    works: {
+      list: async () => [],
+      readData: async () => '',
+      readThumbnail: async () => PNG,
+      listAssets: async () => [],
+      readAsset: async () => PNG,
+    },
   };
   const family = { profiles: [ADA], appVersion: '0.4.0', now: 1_000 };
 
@@ -252,5 +267,42 @@ describe('createBackup at the size cap', () => {
 
     cap.bytes = length - 1;
     await expect(createBackup(source, family)).rejects.toMatchObject({ code: 'too-large' });
+  });
+});
+
+describe('backup compatibility with v1 and saved works in v2', () => {
+  it('restores a v1 (0.4.0) backup cleanly with zero works', async () => {
+    const file = archive(goodPicture);
+    expect(inspectBackup(file).children[0]).toMatchObject({ pictures: 1, works: 0 });
+    const target = fakeTarget();
+    const result = await target.restore(file);
+    expect(result.added).toHaveLength(1);
+    expect(target.pictures).toHaveLength(1);
+    expect(target.works).toHaveLength(0);
+  });
+
+  it('round-trips a movie work with its assets in a v2 backup', async () => {
+    const movieData = JSON.stringify({ version: 1, kind: 'movie', speed: 'medium', frames: ['f1', 'f2'] });
+    const workSource = {
+      documents: { read: async () => null, readBackup: async () => null, activities: async () => [] },
+      pictures: { list: async () => [], read: async () => PNG },
+      works: {
+        list: async () => [{ id: 'm1', kind: 'movie' as const, updatedAt: 42 }],
+        readData: async () => movieData,
+        readThumbnail: async () => PNG,
+        listAssets: async () => ['f1', 'f2'],
+        readAsset: async (_pid: string, _kind: WorkKind, _id: string, assetId: string) =>
+          assetId === 'f1' ? Uint8Array.from([...PNG, 1]) : Uint8Array.from([...PNG, 2]),
+      },
+    };
+    const made = await createBackup(workSource, { profiles: [ADA], appVersion: '0.5.0', now: 2_000 });
+    expect(made.leftOut).toBe(0);
+    expect(inspectBackup(made.bytes).children[0]).toMatchObject({ pictures: 0, works: 1 });
+    const target = fakeTarget();
+    const result = await target.restore(made.bytes);
+    expect(result.added).toHaveLength(1);
+    expect(target.works).toHaveLength(1);
+    expect(target.works[0]?.input.data).toBe(movieData);
+    expect(Object.keys(target.works[0]?.input.putAssets ?? {}).toSorted()).toEqual(['f1', 'f2']);
   });
 });

@@ -25,7 +25,7 @@ export interface SlotRoundOptions<T extends string> {
   /** What to say when the last tile lands. */
   readonly onDone: readonly SpokenHandle[];
   /** What to say before "Try another one." when a tile does not fit. */
-  readonly onMiss: (value: string) => readonly SpokenHandle[];
+  readonly onMiss: (value: string, slotIndex: number) => readonly SpokenHandle[];
   /** Optional spoken name of a slot, spoken when arrow keys move a carried tile onto it. */
   readonly targetName?: (slotIndex: number) => SpokenHandle | readonly SpokenHandle[];
 }
@@ -96,7 +96,7 @@ export function useSlotRound<T extends string>(kit: RoundKit, options: SlotRound
         setMisses(nextMisses);
         kit.feedback.wrong({ at });
         if (nextMisses === TRIES_BEFORE_HINT) kit.hint(feedback.hereItIs);
-        else void kit.speakSequence([...options.onMiss(tile.value), feedback.tryAnother]);
+        else void kit.speakSequence([...options.onMiss(tile.value, index), feedback.tryAnother]);
         return;
       }
       const next = nowFilled.map((each, place) => (place === index ? tile.id : each));

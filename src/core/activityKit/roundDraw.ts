@@ -30,6 +30,8 @@ export interface RoundDrawOptions<L> {
   readonly asked: readonly string[];
   /** Missed questions to bring back, most wanted first. The first this level can ask is asked. */
   readonly wanted?: readonly string[];
+  /** Optional rule rejecting a level straight after the previous round. */
+  readonly canFollow?: (level: L) => boolean;
 }
 
 /**
@@ -39,7 +41,7 @@ export interface RoundDrawOptions<L> {
  * out. Review questions may come back even if asked earlier, just never twice in a row. Pure.
  */
 export function drawRound<L>(options: RoundDrawOptions<L>): RoundDraw<L> {
-  const { generate, keyOf, asked } = options;
+  const { generate, keyOf, asked, canFollow } = options;
   const previous = asked.at(-1);
   const wanted = (options.wanted ?? []).filter((key) => key !== previous);
   const base = roundSeed(options.sessionSeed, options.round);
@@ -50,6 +52,7 @@ export function drawRound<L>(options: RoundDrawOptions<L>): RoundDraw<L> {
   let best: { readonly drawn: ReturnType<typeof draw>; readonly rank: number } | null = null;
   for (let attempt = 0; wanted.length > 0 && attempt < WANTED_ATTEMPTS && best?.rank !== 0; attempt += 1) {
     const drawn = draw(attempt);
+    if (canFollow !== undefined && !canFollow(drawn.level)) continue;
     const rank = wanted.indexOf(drawn.key);
     if (rank !== -1 && (best === null || rank < best.rank)) best = { drawn, rank };
   }
@@ -57,12 +60,15 @@ export function drawRound<L>(options: RoundDrawOptions<L>): RoundDraw<L> {
   const lastSeen = new Map<string, number>();
   for (const [index, key] of asked.entries()) lastSeen.set(key, index);
   let leastRecent: { readonly drawn: ReturnType<typeof draw>; readonly seenAt: number } | null = null;
+  let firstAllowed: ReturnType<typeof draw> | null = null;
   for (let attempt = 0; attempt < FRESH_ATTEMPTS; attempt += 1) {
     const drawn = draw(attempt);
+    if (canFollow !== undefined && !canFollow(drawn.level)) continue;
+    firstAllowed ??= drawn;
     const seenAt = lastSeen.get(drawn.key);
     if (seenAt === undefined) return { ...drawn, unreached: wanted };
     if (leastRecent === null || seenAt < leastRecent.seenAt) leastRecent = { drawn, seenAt };
   }
-  // FRESH_ATTEMPTS is positive, so leastRecent is always set when no unasked question turned up.
-  return { ...(leastRecent?.drawn ?? draw(0)), unreached: wanted };
+  // Fall back to the least recently asked allowed draw, or attempt 0 when every draw was rejected.
+  return { ...(leastRecent?.drawn ?? firstAllowed ?? draw(0)), unreached: wanted };
 }

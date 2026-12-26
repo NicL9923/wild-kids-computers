@@ -161,7 +161,7 @@ describe('restoring a backup', () => {
     const cases: readonly (readonly [() => Promise<Uint8Array>, { text: string }])[] = [
       [async () => new Uint8Array([1, 2, 3]), strings.restoreNotBackup],
       [async () => rewritten(good, (text) => text.replace(FOX.id, 'nobody')), strings.restoreDamaged],
-      [async () => rewritten(good, (text) => text.replace('"version":1', '"version":99')), strings.restoreNewer],
+      [async () => rewritten(good, (text) => text.replace('"version":2', '"version":99')), strings.restoreNewer],
       [async () => Promise.reject(new BridgeError('too-large', 'large')), strings.restoreTooLarge],
       [async () => Promise.reject(new BridgeError('io', 'no')), strings.restoreUnreadable],
     ];

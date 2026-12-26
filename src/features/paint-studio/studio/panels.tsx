@@ -1,4 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { strings as shellStrings } from '../../../activityShell/strings.ts';
+import { IconButton } from '../../../components/ui/IconButton.tsx';
+import { InterfaceIcon } from '../../../components/ui/InterfaceIcon.tsx';
 import type { Scope } from '../../../core/activityKit/scope.ts';
 import type { Band } from '../../../core/bands.ts';
 import type { Color } from '../../../core/paint/color.ts';
@@ -11,14 +14,17 @@ import {
   type PaintEffect,
   type ShapeKind,
 } from '../../../core/paint/types.ts';
-import { t } from '../../../core/strings/defineStrings.ts';
+import { t, type SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { strings as emojiNames, type EmojiId } from '../../../core/strings/shared/emoji.ts';
 import { coloringPagesFor } from '../../../registry/coloringPages.ts';
 import { stampCategories } from '../../../registry/stampCategories.ts';
 import type { ColoringPage } from '../coloringPage.ts';
 import { strings as effectNames } from '../effects/strings.ts';
+import { strings as ideaStrings } from '../ideas/strings.ts';
+import { MovieGlyph } from '../moving/movieGlyphs.tsx';
+import { strings as movingStrings } from '../moving/strings.ts';
 import { strings } from '../strings.ts';
-import { EmojiPicture, StudioButton } from './controls.tsx';
+import { EmojiPicture, Glyph, StudioButton } from './controls.tsx';
 import { effectPreview, effectPreviewBase, effectUsesColor, shapePreview, tipPreview } from './previews.ts';
 import { SHAPE_NAMES, effectName, isYoungest, tipName } from './studioOptions.ts';
 import { SurfaceImage } from './SurfaceImage.tsx';
@@ -93,23 +99,83 @@ export function PickerPanel({
   );
 }
 
+/** How many stamps or coloring pages fit on one screen for ages 3 to 5 without scrolling. */
+export const YOUNGEST_STAMPS_PER_PAGE = 12;
+export const YOUNGEST_PAGES_PER_PAGE = 6;
+
+function StudioPager({
+  page,
+  pages,
+  onPage,
+  say,
+}: {
+  page: number;
+  pages: number;
+  onPage: (next: number) => void;
+  say?: (handle: SpokenHandle) => void;
+}) {
+  if (pages <= 1) return null;
+  const turn = (step: -1 | 1, handle: SpokenHandle, icon: 'page-back' | 'page-next') => {
+    const atEnd = page + step < 0 || page + step >= pages;
+    return (
+      <IconButton
+        className='wk-paint-pager-arrow'
+        label={t(handle)}
+        icon={<InterfaceIcon name={icon} />}
+        aria-disabled={atEnd}
+        onClick={() => {
+          if (atEnd) return;
+          say?.(handle);
+          onPage(page + step);
+        }}
+      />
+    );
+  };
+  return (
+    <nav className='wk-paint-pager'>
+      {turn(-1, shellStrings.pageBefore, 'page-back')}
+      <span className='wk-paint-pager-dots' aria-hidden='true'>
+        {Array.from({ length: pages }, (_, index) => (
+          <span key={index} data-current={index === page} />
+        ))}
+      </span>
+      {turn(1, shellStrings.nextPage, 'page-next')}
+    </nav>
+  );
+}
+
 export function StampPanel({
+  band,
   chosen,
   onPick,
   onCategory,
   onClose,
+  say,
 }: {
+  band: Band;
   chosen: EmojiId;
   onPick: (id: EmojiId) => void;
   onCategory: (title: (typeof stampCategories)[number]) => void;
   onClose: () => void;
+  say?: (handle: SpokenHandle) => void;
 }) {
+  const youngest = isYoungest(band);
   const initial = stampCategories.find((category) => category.stamps.includes(chosen)) ?? stampCategories[0];
   const [categoryId, setCategoryId] = useState(initial?.id);
   const category = stampCategories.find((item) => item.id === categoryId) ?? initial;
+  const allStamps = category?.stamps ?? [];
+  const initialIndex = allStamps.indexOf(chosen);
+  const [page, setPage] = useState(() =>
+    youngest && initialIndex >= 0 ? Math.floor(initialIndex / YOUNGEST_STAMPS_PER_PAGE) : 0,
+  );
+  const pageCount = youngest ? Math.max(1, Math.ceil(allStamps.length / YOUNGEST_STAMPS_PER_PAGE)) : 1;
+  const currentPage = Math.min(page, pageCount - 1);
+  const visibleStamps = youngest
+    ? allStamps.slice(currentPage * YOUNGEST_STAMPS_PER_PAGE, (currentPage + 1) * YOUNGEST_STAMPS_PER_PAGE)
+    : allStamps;
   return (
     <PickerPanel title={t(strings.chooseStamp)} onClose={onClose} wide>
-      <div className='wk-paint-stamp-layout'>
+      <div className='wk-paint-stamp-layout' data-paged={youngest ? 'true' : undefined}>
         <fieldset className='wk-paint-categories' aria-label={t(strings.chooseStamp)}>
           {stampCategories.map((item) => (
             <StudioButton
@@ -119,22 +185,26 @@ export function StampPanel({
               pressed={item.id === category?.id}
               onClick={() => {
                 setCategoryId(item.id);
+                setPage(0);
                 onCategory(item);
               }}
             />
           ))}
         </fieldset>
-        <div className='wk-paint-grid' data-kind='stamps'>
-          {category?.stamps.map((id) => (
-            <StudioButton
-              key={id}
-              className='wk-paint-choice'
-              label={t(emojiNames[id])}
-              picture={<EmojiPicture id={id} />}
-              pressed={id === chosen}
-              onClick={() => onPick(id)}
-            />
-          ))}
+        <div className='wk-paint-stamp-area'>
+          <div className='wk-paint-grid' data-kind='stamps'>
+            {visibleStamps.map((id) => (
+              <StudioButton
+                key={id}
+                className='wk-paint-choice'
+                label={t(emojiNames[id])}
+                picture={<EmojiPicture id={id} />}
+                pressed={id === chosen}
+                onClick={() => onPick(id)}
+              />
+            ))}
+          </div>
+          {youngest && <StudioPager page={currentPage} pages={pageCount} onPage={setPage} say={say} />}
         </div>
       </div>
     </PickerPanel>
@@ -271,24 +341,77 @@ export function PagePanel({
   band,
   onPick,
   onClose,
+  onNewPaper,
+  onOpenIdeas,
+  onOpenMoving,
+  say,
 }: {
   band: Band;
   onPick: (page: ColoringPage) => void;
   onClose: () => void;
+  onNewPaper?: () => void;
+  onOpenIdeas?: () => void;
+  onOpenMoving?: () => void;
+  say?: (handle: SpokenHandle) => void;
 }) {
+  const youngest = isYoungest(band);
+  const allPages = coloringPagesFor(band);
+  const [page, setPage] = useState(0);
+  const pageCount = youngest ? Math.max(1, Math.ceil(allPages.length / YOUNGEST_PAGES_PER_PAGE)) : 1;
+  const currentPage = Math.min(page, pageCount - 1);
+  const visiblePages = youngest
+    ? allPages.slice(currentPage * YOUNGEST_PAGES_PER_PAGE, (currentPage + 1) * YOUNGEST_PAGES_PER_PAGE)
+    : allPages;
   return (
     <PickerPanel title={t(strings.coloringPages)} onClose={onClose} wide>
-      <div className='wk-paint-grid' data-kind='pages'>
-        {coloringPagesFor(band).map((page) => (
-          <StudioButton
-            key={page.id}
-            className='wk-paint-choice'
-            data-page={page.id}
-            label={t(page.title)}
-            picture={<img className='wk-paint-page-thumb' src={page.thumbnail} alt='' draggable={false} />}
-            onClick={() => onPick(page)}
-          />
-        ))}
+      <div className={youngest ? 'wk-paint-paged-body' : undefined}>
+        {(onNewPaper !== undefined || onOpenIdeas !== undefined || onOpenMoving !== undefined) && (
+          <div className='wk-paint-page-extras'>
+            {onNewPaper !== undefined && (
+              <StudioButton
+                className='wk-paint-page-extra'
+                label={t(strings.newPicture)}
+                picture={<Glyph name='paper' />}
+                onClick={() => {
+                  onClose();
+                  onNewPaper();
+                }}
+              />
+            )}
+            {onOpenIdeas !== undefined && (
+              <StudioButton
+                className='wk-paint-page-extra'
+                label={t(ideaStrings.openButton)}
+                picture={<EmojiPicture id='light-bulb' />}
+                onClick={onOpenIdeas}
+              />
+            )}
+            {onOpenMoving !== undefined && (
+              <StudioButton
+                className='wk-paint-page-extra'
+                label={t(movingStrings.title)}
+                picture={<MovieGlyph name='film' />}
+                onClick={() => {
+                  onClose();
+                  onOpenMoving();
+                }}
+              />
+            )}
+          </div>
+        )}
+        <div className='wk-paint-grid' data-kind='pages'>
+          {visiblePages.map((item) => (
+            <StudioButton
+              key={item.id}
+              className='wk-paint-choice'
+              data-page={item.id}
+              label={t(item.title)}
+              picture={<img className='wk-paint-page-thumb' src={item.thumbnail} alt='' draggable={false} />}
+              onClick={() => onPick(item)}
+            />
+          ))}
+        </div>
+        {youngest && <StudioPager page={currentPage} pages={pageCount} onPage={setPage} say={say} />}
       </div>
     </PickerPanel>
   );
