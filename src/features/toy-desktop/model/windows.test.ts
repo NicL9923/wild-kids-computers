@@ -445,6 +445,85 @@ describe('sound', () => {
     expect(muted.events).toEqual([{ type: 'mute-changed', muted: true }]);
     expect(act(muted.state, { type: 'set-muted', muted: true }).events).toEqual([]);
   });
+
+  it('preserves every unrelated system and settings field across all setters', () => {
+    const base = buildDesktop({
+      files: { Pictures: { Fox: picture('fox') } },
+      system: { volume: 40, muted: false, batteryLow: true },
+      settings: {
+        showNames: false,
+        wallpaper: 'pond',
+        wallpaperPictureId: 'sunflower',
+        iconSize: 'large',
+        brightness: 60,
+        computerName: 'Star',
+        alertSound: 'frog',
+      },
+      windows: [{ app: 'settings' }, { file: 'Pictures/Fox' }],
+    });
+    const cases: readonly {
+      label: string;
+      action: DesktopAction;
+      expectSystem?: Partial<DesktopState['system']>;
+      expectSettings?: Partial<DesktopState['settings']>;
+    }[] = [
+      {
+        label: 'set-volume preserves batteryLow',
+        action: { type: 'set-volume', volume: 60 },
+        expectSystem: { volume: 60, batteryLow: true },
+      },
+      {
+        label: 'set-muted preserves batteryLow and volume',
+        action: { type: 'set-muted', muted: true },
+        expectSystem: { muted: true, batteryLow: true, volume: 40 },
+      },
+      {
+        label: 'plug-in-charger preserves volume and muted',
+        action: { type: 'plug-in-charger' },
+        expectSystem: { batteryLow: false, volume: 40, muted: false },
+      },
+      {
+        label: 'set-show-names',
+        action: { type: 'settings', windowId: 'w1', action: { type: 'set-show-names', value: true } },
+        expectSettings: { showNames: true },
+      },
+      {
+        label: 'set-wallpaper clears wallpaperPictureId only',
+        action: { type: 'settings', windowId: 'w1', action: { type: 'set-wallpaper', value: 'hills' } },
+        expectSettings: { wallpaper: 'hills', wallpaperPictureId: null },
+      },
+      {
+        label: 'set-icon-size',
+        action: { type: 'settings', windowId: 'w1', action: { type: 'set-icon-size', value: 'small' } },
+        expectSettings: { iconSize: 'small' },
+      },
+      {
+        label: 'set-brightness',
+        action: { type: 'settings', windowId: 'w1', action: { type: 'set-brightness', value: 80 } },
+        expectSettings: { brightness: 80 },
+      },
+      {
+        label: 'set-alert-sound',
+        action: { type: 'settings', windowId: 'w1', action: { type: 'set-alert-sound', value: 'harp' } },
+        expectSettings: { alertSound: 'harp' },
+      },
+      {
+        label: 'computer-name edit',
+        action: { type: 'text', windowId: 'w1', field: 'computer-name', op: { type: 'insert', text: 's' } },
+        expectSettings: { computerName: 'Stars' },
+      },
+      {
+        label: 'use-as-background',
+        action: { type: 'command', windowId: 'w2', command: 'use-as-background' },
+        expectSettings: { wallpaperPictureId: 'fox' },
+      },
+    ];
+    for (const entry of cases) {
+      const { state } = act(base, entry.action);
+      expect(state.system, entry.label).toEqual({ ...base.system, ...entry.expectSystem });
+      expect(state.settings, entry.label).toEqual({ ...base.settings, ...entry.expectSettings });
+    }
+  });
 });
 
 describe('window edges', () => {

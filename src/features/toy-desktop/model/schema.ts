@@ -187,6 +187,7 @@ const browserSchema = z
     address: editorSchema,
     nextTabId: z.int().min(1),
     searchSeed: z.int().optional(),
+    preferSearch: z.boolean().optional(),
   })
   .refine((browser) => browser.tabs.some((tab) => tab.id === browser.activeTabId), {
     message: 'active tab must exist',

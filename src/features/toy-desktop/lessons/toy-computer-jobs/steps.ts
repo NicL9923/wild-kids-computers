@@ -1,6 +1,6 @@
 import type { SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import type { DesktopEvent } from '../../model/events.ts';
-import { isEmptyTune } from '../../model/apps/tune.ts';
+import { isEmptyTune, type Tune } from '../../model/apps/tune.ts';
 import { getNode, isTrashed, listFolder, nodeAtPath, type FsNode } from '../../model/fileSystem.ts';
 import { fileExists, hasEvent, isInFolder, isInTrash, noteContains, windowWithFile } from '../../model/goals.ts';
 import { sameName } from '../../model/names.ts';
@@ -53,6 +53,17 @@ function hasPlayingTune(state: DesktopState, events: readonly DesktopEvent[], na
   );
 }
 
+function containsExactNumber(text: string, expected: string): boolean {
+  const escaped = expected.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?<![\\d-])(?<!\\d[.,])${escaped}(?![.,]\\d)(?!\\d)`).test(text);
+}
+
+function hasAddedNote(current: Tune, initial: Tune): boolean {
+  return current.steps.some((step, stepIndex) =>
+    step.some((on, noteIndex) => on && initial.steps[stepIndex]?.[noteIndex] !== true),
+  );
+}
+
 function hintAppIcon(
   app: 'notepad' | 'picture-viewer' | 'file-explorer' | 'music-box' | 'calculator' | 'settings',
 ): HighlightTarget {
@@ -61,6 +72,16 @@ function hintAppIcon(
 
 export function jobSteps(level: ToyComputerJobsLevel): LessonStep[] {
   const { job, band, sumVariant, startingFolderIds, copyNodeId } = level;
+  let openedTarget = false;
+  let everAddedNote = false;
+  const initialTunes = new Map<string, Tune>(
+    Object.values(level.desktop.fs.nodes).flatMap((node) =>
+      node.kind === 'tune' ? [[node.id, node.tune] as const] : [],
+    ),
+  );
+  const startingSunflowerId = Object.values(level.desktop.fs.nodes).find(
+    (node) => node.kind === 'picture' && sameName(node.name, 'Sunflower') && isTrashed(level.desktop.fs, node.id),
+  )?.id;
 
   switch (job) {
     case 'add-to-note':
@@ -70,7 +91,7 @@ export function jobSteps(level: ToyComputerJobsLevel): LessonStep[] {
           hintInstruction: strings.hintAddToNote,
           done: (state) => {
             const note = findSavedNote(state, 'Total');
-            return note !== undefined && note.text.includes(sumVariant.answer);
+            return note !== undefined && containsExactNumber(note.text, sumVariant.answer);
           },
           hint: () => ({ kind: 'launcher' }),
         },
@@ -96,15 +117,26 @@ export function jobSteps(level: ToyComputerJobsLevel): LessonStep[] {
       ];
     case 'my-picture-go': {
       const targetId = copyNodeId;
+      const checkOpened = (state: DesktopState, events: readonly DesktopEvent[]) => {
+        if (targetId === undefined) return false;
+        if (
+          hasEvent(events, 'file-opened', (event) => event.nodeId === targetId) ||
+          state.windows.some((window) => window.app.kind === 'picture-viewer' && window.app.fileId === targetId)
+        ) {
+          openedTarget = true;
+        }
+        return openedTarget;
+      };
       if (band === 'band-9-12') {
         return [
           {
             instruction: strings.myPictureGo912,
             hintInstruction: strings.hintMyPictureGo,
-            done: (state) => {
+            done: (state, events) => {
               if (targetId === undefined) return false;
+              const opened = checkOpened(state, events);
               const node = getNode(state.fs, targetId);
-              if (node?.kind !== 'picture' || isTrashed(state.fs, node.id)) return false;
+              if (!opened || node?.kind !== 'picture' || isTrashed(state.fs, node.id)) return false;
               const renamed = !sameName(node.name, 'My painting');
               const movedToNewFolder =
                 node.parentId !== null &&
@@ -120,10 +152,13 @@ export function jobSteps(level: ToyComputerJobsLevel): LessonStep[] {
         {
           instruction: strings.myPictureGo68,
           hintInstruction: strings.hintMyPictureGo,
-          done: (state) => {
+          done: (state, events) => {
             if (targetId === undefined) return false;
+            const opened = checkOpened(state, events);
             const node = getNode(state.fs, targetId);
-            return node?.kind === 'picture' && !isTrashed(state.fs, node.id) && !sameName(node.name, 'My painting');
+            return (
+              opened && node?.kind === 'picture' && !isTrashed(state.fs, node.id) && !sameName(node.name, 'My painting')
+            );
           },
           hint: () => hintAppIcon('file-explorer'),
         },
@@ -138,7 +173,7 @@ export function jobSteps(level: ToyComputerJobsLevel): LessonStep[] {
             const note = findSavedNote(state, 'Animals');
             if (note === undefined) return false;
             const text = note.text.toLocaleLowerCase('en');
-            return text.includes('fox') && text.includes('owl');
+            return /\bfox\b/.test(text) && /\bowl\b/.test(text);
           },
           hint: () => hintAppIcon('notepad'),
         },
@@ -158,14 +193,17 @@ export function jobSteps(level: ToyComputerJobsLevel): LessonStep[] {
         {
           instruction: strings.restoreMissingPic,
           hintInstruction: strings.hintRestoreMissingPic,
-          done: (state) =>
-            !isInTrash(state, 'Sunflower') &&
-            fileExists(state, 'Sunflower') &&
-            state.windows.some((window) => {
-              if (window.app.kind !== 'picture-viewer' || window.app.fileId === null) return false;
-              const node = getNode(state.fs, window.app.fileId);
-              return node !== undefined && sameName(node.name, 'Sunflower');
-            }),
+          done: (state) => {
+            if (startingSunflowerId === undefined) return false;
+            const node = getNode(state.fs, startingSunflowerId);
+            return (
+              node?.kind === 'picture' &&
+              !isTrashed(state.fs, startingSunflowerId) &&
+              state.windows.some(
+                (window) => window.app.kind === 'picture-viewer' && window.app.fileId === startingSunflowerId,
+              )
+            );
+          },
           hint: () => ({ kind: 'launcher' }),
         },
       ];
@@ -192,14 +230,18 @@ export function jobSteps(level: ToyComputerJobsLevel): LessonStep[] {
         {
           instruction: strings.writeAndPlay,
           hintInstruction: strings.hintWriteAndPlay,
-          done: (state, events) =>
-            state.windows.some(
-              (window) =>
-                window.app.kind === 'music-box' &&
-                !isEmptyTune(window.app.tune) &&
-                (window.app.playing ||
-                  hasEvent(events, 'playback-changed', (event) => event.windowId === window.id && event.playing)),
-            ),
+          done: (state, events) => {
+            if (hasEvent(events, 'note-toggled', (event) => event.on)) everAddedNote = true;
+            return state.windows.some((window) => {
+              if (window.app.kind !== 'music-box' || isEmptyTune(window.app.tune)) return false;
+              const isPlaying =
+                window.app.playing ||
+                hasEvent(events, 'playback-changed', (event) => event.windowId === window.id && event.playing);
+              if (!isPlaying) return false;
+              const initial = window.app.fileId === null ? undefined : initialTunes.get(window.app.fileId);
+              return initial === undefined ? everAddedNote : hasAddedNote(window.app.tune, initial);
+            });
+          },
           hint: () => hintAppIcon('music-box'),
         },
       ];
@@ -210,7 +252,7 @@ export function jobSteps(level: ToyComputerJobsLevel): LessonStep[] {
           hintInstruction: strings.hintMultiplyToScores,
           done: (state) => {
             const note = findSavedNote(state, 'Seeds');
-            return note !== undefined && note.text.includes(sumVariant.answer);
+            return note !== undefined && containsExactNumber(note.text, sumVariant.answer);
           },
           hint: () => hintAppIcon('calculator'),
         },

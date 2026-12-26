@@ -168,6 +168,9 @@ describe('undo and redo steps', () => {
   it('gives only the goal at difficulty 6 and keeps step lines as hints, with Ctrl+Y on Windows', () => {
     const level = generateLevel(21, 6, 'band-9-12');
     expect(level.goalOnly).toBe(true);
+    expect(strings.goalBoth.text).toBe(
+      'Take back the last change in the notepad, then bring it back. Then do the same in the music box.',
+    );
     expect(undoRedoSteps(level, 'windows').map((step) => step.instruction)).toEqual([
       strings.goalBoth,
       undefined,

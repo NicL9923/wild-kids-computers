@@ -71,7 +71,7 @@ import {
   type Rect,
   type Size,
 } from './geometry.ts';
-import { checkName, MAX_NAME_LENGTH, sameName } from './names.ts';
+import { checkName, MAX_NAME_LENGTH, sameName, uniqueName } from './names.ts';
 import {
   findWindow,
   hasUnsavedChanges,
@@ -526,7 +526,7 @@ function setVolume(state: DesktopState, volume: number): Step {
   // Moving the volume up unmutes, as on real computers.
   const muted = state.system.muted && level === 0;
   if (muted !== state.system.muted) events.push({ type: 'mute-changed', muted });
-  return done({ ...state, system: { volume: level, muted } }, ...events);
+  return done({ ...state, system: { ...state.system, volume: level, muted } }, ...events);
 }
 
 function setMuted(state: DesktopState, muted: boolean): Transition {
@@ -1181,8 +1181,14 @@ function browserAction(state: DesktopState, window: WindowState, action: Browser
       next = { ...next, fs: made.fs, nextId: next.nextId + 1 };
       folder = made.node;
     }
-    const existing = listFolder(next.fs, folder.id).find(
-      (node) => node.kind === 'note' && sameName(node.name, download.name),
+    const siblings = listFolder(next.fs, folder.id);
+    const matchesDownloadName = (name: string) => {
+      if (sameName(name, download.name)) return true;
+      const escaped = download.name.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return new RegExp(`^${escaped} \\d+$`, 'i').test(name);
+    };
+    const existing = siblings.find(
+      (node) => node.kind === 'note' && matchesDownloadName(node.name) && node.text === download.text,
     );
     if (existing !== undefined) {
       return done(next, {
@@ -1194,8 +1200,12 @@ function browserAction(state: DesktopState, window: WindowState, action: Browser
         name: existing.name,
       });
     }
+    const name = uniqueName(
+      download.name,
+      siblings.map((node) => node.name),
+    );
     const nodeId = `n${String(next.nextId)}`;
-    const saved = saveNewFile(next.fs, folder.id, download.name, { kind: 'note', text: download.text }, nodeId);
+    const saved = saveNewFile(next.fs, folder.id, name, { kind: 'note', text: download.text }, nodeId);
     if (!saved.ok) return saved.problem;
     return done(
       { ...next, fs: saved.fs, nextId: next.nextId + 1 },

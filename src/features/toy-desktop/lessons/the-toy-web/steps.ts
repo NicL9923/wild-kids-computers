@@ -153,7 +153,8 @@ export function toyWebSteps(level: ToyWebLevel, touch = false): LessonStep[] {
       const pickStep: LessonStep = {
         instruction:
           level.topicId === null ? strings.instruction : (SEARCH_QUESTIONS[level.topicId] ?? strings.instruction),
-        done: (state) => browserOnPage(state, level.targetPage),
+        done: (_state, events) =>
+          hasEvent(events, 'browser-navigated', (event) => event.how === 'search' && event.pageId === level.targetPage),
         wrong: ({ events }) =>
           hasEvent(events, 'browser-navigated', (event) => event.how === 'search' && wrongPages.has(event.pageId)),
         nudge: strings.wrongResult,
@@ -168,7 +169,7 @@ export function toyWebSteps(level: ToyWebLevel, touch = false): LessonStep[] {
       return [
         {
           instruction: level.topicId === null ? strings.instruction : typeLine(level.topicId),
-          done: (state) => browserOnPage(state, searchId) || browserOnPage(state, level.targetPage),
+          done: (state) => browserOnPage(state, searchId),
           hint: (state) => inBrowser(state, level, () => ({ kind: 'key', key: 'browser:address' })),
         },
         pickStep,
