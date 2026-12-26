@@ -130,6 +130,7 @@ test.describe('F27 Finding 1: phone tap on card 8 after Move does not retarget t
 
       await page.getByRole('button', { name: removeLabel }).tap();
       await expect(cards).toHaveCount(7);
+      await expectAccessible(page, { except: ['meta-viewport'] });
       await page.getByRole('button', { name: 'Go back' }).tap();
       await expect(page.locator(screenSel)).toHaveCount(0);
 
@@ -180,6 +181,7 @@ test.describe('F27 Finding 2: click-only DOM activation after pointer clicks wor
       await expect(cards.nth(0)).toHaveAttribute('data-carry-item', ids[1] ?? '');
       await expect(cards.nth(1)).toHaveAttribute('data-carry-item', ids[2] ?? '');
       await expect(cards.nth(2)).toHaveAttribute('data-carry-item', ids[0] ?? '');
+      await expectAccessible(page);
     });
   }
 });
@@ -208,6 +210,7 @@ test('F27 Finding 3: Take away during playback (reduced motion) deletes the disp
   await expect(cards).toHaveCount(2);
   await expect(cards.nth(0)).toHaveAttribute('data-carry-item', id2 ?? '');
   await expect(cards.nth(1)).toHaveAttribute('data-carry-item', id3 ?? '');
+  await expectAccessible(page);
   await page.getByRole('button', { name: 'Go back' }).click();
   await expect(page.locator('.wk-moving-screen')).toHaveCount(0);
   expect(await savedWorkOrder(page, 'movie')).toEqual([id2, id3]);
@@ -295,6 +298,7 @@ test('F27 Finding 5: keyboard Move survives clicking Replay and Shift+Tab + Ente
           .some((e) => e.kind === 'voice' && e.name === paintStrings.moveCardHint.id),
       )
       .toBe(true);
+    await expectAccessible(page);
   }
 });
 
@@ -322,6 +326,7 @@ test('F27 Finding 6: live announcement matches hovered pointer target and clears
   await page.mouse.move(c2.x + c2.width / 2, c2.y + c2.height / 2);
   await expect(cards.nth(1)).toHaveAttribute('data-carry-over', 'true');
   await expect(live).toContainText('2');
+  await expectAccessible(page);
 });
 
 test.describe('dragging a card to either end of a phone strip', () => {
@@ -367,6 +372,9 @@ test.describe('dragging a card to either end of a phone strip', () => {
         if (card === null) throw new Error('The card is gone');
         expect(Math.abs(card.x + card.width / 2 - to.x)).toBeLessThan(24);
         expect(Math.abs(card.y + card.height / 2 - to.y)).toBeLessThan(24);
+        // It stays where it is while the finger does.
+        await page.waitForTimeout(700);
+        await expect(far).toBeInViewport({ ratio: 0.95 });
         const place = await far.boundingBox();
         if (place === null) throw new Error('The far card is gone');
         await page.mouse.move(place.x + place.width / 2, place.y + place.height / 2, { steps: 4 });
@@ -407,4 +415,5 @@ test('a tap by a second finger does not take a card from the drag that holds it'
   await expect
     .poll(() => cards.evaluateAll((els) => els.map((el) => el.getAttribute('data-carry-item') ?? '')))
     .toEqual([two, one, three]);
+  await expectAccessible(page);
 });

@@ -61,6 +61,7 @@ function Editor({ ids }: { ids: readonly string[] }) {
         items={state.ids.map((id) => ({ id, label: id, selected: id === state.selected, content: id }))}
       />
       <OrderMoveButton activeId={state.selected} disabled={false} controller={controller} />
+      <input data-words aria-label='words' />
       <button type='button' data-remove disabled={state.ids.length <= 1} onClick={remove}>
         remove
       </button>
@@ -159,6 +160,18 @@ describe('OrderStrip', () => {
     expect(carried()).toBe(card('a'));
     press(card('c'));
     expect(shown()).toEqual({ ids: ['b', 'c', 'a', 'd'], selected: 'a' });
+
+    // Writing outside the strip is a use too, so a later Enter on a card only selects it.
+    press(button('[data-paint-move]'));
+    act(() => button('[data-words]').focus());
+    fireEvent.keyDown(button('[data-words]'), { key: 'f' });
+    expect(carried()).toBeNull();
+    press(button('[data-paint-move]'));
+    fireEvent.input(button('[data-words]'), { target: { value: 'fox' } });
+    expect(carried()).toBeNull();
+    press(card('c'));
+    expect(shown()).toEqual({ ids: ['b', 'c', 'a', 'd'], selected: 'c' });
+    press(card('a'));
 
     press(button('[data-paint-move]'));
     press(button('[data-remove]'));

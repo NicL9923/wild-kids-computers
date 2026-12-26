@@ -1681,12 +1681,13 @@ describe('pickUp, cancel, and rejectOutside', () => {
     placeAt(row, 0, 0, 300, 100);
     let scrolled = 0;
     Object.defineProperties(row, {
-      scrollWidth: { value: 700 },
+      // The apple hangs over the end of the row once it has followed the pointer there.
+      scrollWidth: { get: () => Math.max(700, scrolled + 340) },
       clientWidth: { value: 300 },
       scrollLeft: {
         get: () => scrolled,
         set: (to: number) => {
-          scrolled = Math.max(0, Math.min(400, to));
+          scrolled = Math.max(0, Math.min(row.scrollWidth - 300, to));
           placeAt(screen.getByText('basket'), 200 - scrolled, 0, 100, 100);
           placeAt(screen.getByText('plate'), 600 - scrolled, 0, 100, 100);
         },
@@ -1716,6 +1717,12 @@ describe('pickUp, cancel, and rejectOutside', () => {
     wait(3000);
     expect(scrolled).toBe(400);
     expect(screen.getByText('plate').dataset.carryOver).toBe('true');
+    // A wheel cannot push the row past its end either.
+    row.scrollLeft = 440;
+    act(() => {
+      row.dispatchEvent(new Event('scroll'));
+    });
+    expect(scrolled).toBe(400);
     up({ x: 290, y: 50 });
     expect(drops).toEqual(['apple -> plate']);
 
@@ -1730,5 +1737,21 @@ describe('pickUp, cancel, and rejectOutside', () => {
     wait(1000);
     expect(scrolled).toBe(back);
     expect(kit.scope.pending()).toBe(0);
+  });
+
+  it('leaves a copy that is drawn outside the scroller under the pointer when the page scrolls', () => {
+    const { apple } = renderPicnic();
+    const page = apple.parentElement;
+    if (page === null) throw new Error('Missing the picnic');
+    down(apple, { x: 50, y: 50 });
+    move({ x: 150, y: 60 });
+    const before = apple.style.translate;
+    act(() => {
+      page.scrollTop = 120;
+      page.dispatchEvent(new Event('scroll'));
+    });
+    move({ x: 150, y: 60 });
+    expect(apple.style.translate).toBe(before);
+    up({ x: 150, y: 60 });
   });
 });

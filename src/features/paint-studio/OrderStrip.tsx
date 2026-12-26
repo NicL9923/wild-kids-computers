@@ -37,6 +37,9 @@ type OrderCarryKit = Pick<ActivityKit<unknown>, 'scope' | 'play'> &
 
 const KEEP_CARRY_SELECTOR = '[data-order-strip], [data-paint-move], [data-control="replay"], [data-paint-replay]';
 
+/** Keys that move the focus past a control. Enter and Space use one, and its click says so. */
+const PASSING_KEYS: ReadonlySet<string> = new Set(['Tab', 'Shift', 'Control', 'Alt', 'Meta', 'Enter', ' ', 'Escape']);
+
 /**
  * One simple rule for Make a book pages and Moving pictures frames:
  * - A press that turns into a drag drops on release and swallows its single trailing click in the
@@ -100,16 +103,20 @@ export function useOrderStrip({
     isCarryingRef.current = carry.carried !== null;
   }, [carry.carried]);
 
-  // While a picked-up card waits for its place, clicking any control outside the strip, arrows, Move, or Replay
+  // While a picked-up card waits for its place, using any control outside the strip, arrows, Move, or Replay
   // cancels the carry before that control's own action runs.
   useEffect(() => {
     if (carry.carried === null || carry.how === 'held') return undefined;
-    const onWindowClick = (event: MouseEvent): void => {
+    const onUse = (event: Event): void => {
       if (event.target instanceof Element && event.target.closest(KEEP_CARRY_SELECTOR) !== null) return;
+      if (event instanceof KeyboardEvent && PASSING_KEYS.has(event.key)) return;
       carry.cancel();
     };
-    window.addEventListener('click', onWindowClick, true);
-    return () => window.removeEventListener('click', onWindowClick, true);
+    const uses = ['click', 'keydown', 'input'] as const;
+    for (const use of uses) window.addEventListener(use, onUse, true);
+    return () => {
+      for (const use of uses) window.removeEventListener(use, onUse, true);
+    };
   }, [carry]);
 
   const toggleMove = useCallback(

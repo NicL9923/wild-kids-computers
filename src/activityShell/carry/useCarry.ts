@@ -57,7 +57,11 @@ export type CarryMode<I extends string, T extends string> =
        * can reach Replay and come back. The caller cancels the carry when another control is used.
        */
       readonly keepWhenFocusLeaves?: boolean;
-      /** The row or column the targets are in. Dragging an item to its edge scrolls it. */
+      /**
+       * The row or column that the items and targets are both in. Dragging an item to its edge
+       * scrolls it, and a carried item stays under the pointer when it scrolls. Leave it out when
+       * the carried item is drawn somewhere else, such as in a copy fixed to the window.
+       */
       readonly scroller?: RefObject<HTMLElement | null>;
       /** Called when a placed or dragged item ends away from any valid target. */
       readonly onMiss?: (item: I, how: CarryHow) => void;
@@ -239,15 +243,26 @@ function inside(rect: DOMRect, point: Point): boolean {
   return point.x >= rect.left && point.x <= rect.right && point.y >= rect.top && point.y <= rect.bottom;
 }
 
-/** How far everything around an element has scrolled it. */
-function scrolledBy(element: HTMLElement | undefined): Point {
-  let x = 0;
-  let y = 0;
-  for (let around = element?.parentElement ?? null; around !== null; around = around.parentElement) {
-    x += around.scrollLeft;
-    y += around.scrollTop;
-  }
-  return { x, y };
+/** The row or column a mode scrolls, if it has one. */
+function scrollerOf<I extends string, T extends string>(mode: CarryMode<I, T>): HTMLElement | null {
+  return mode.kind === 'targets' ? (mode.scroller?.current ?? null) : null;
+}
+
+interface ScrollStart {
+  /** How far the scroller was scrolled when the item was picked up. */
+  readonly at: Point;
+  /** How far its content reached then. A carried item hangs over the end and would add to it. */
+  readonly end: Point;
+}
+
+const NO_SCROLL: ScrollStart = { at: ZERO_OFFSET, end: ZERO_OFFSET };
+
+function scrollStartOf(scroller: HTMLElement | null): ScrollStart {
+  if (scroller === null) return NO_SCROLL;
+  return {
+    at: { x: scroller.scrollLeft, y: scroller.scrollTop },
+    end: { x: scroller.scrollWidth - scroller.clientWidth, y: scroller.scrollHeight - scroller.clientHeight },
+  };
 }
 
 /** -1 or 1 when a point dragged from `start` is at that edge of a range, or past it. */
@@ -259,18 +274,17 @@ function edgeOf(at: number, start: number, low: number, high: number): number {
 }
 
 /** Scrolls toward the edge the point is at. False when there is nothing left to scroll there. */
-function scrollAtEdge(scroller: HTMLElement, start: Point, at: Point, distance: number): boolean {
+function scrollAtEdge(scroller: HTMLElement, end: Point, start: Point, at: Point, distance: number): boolean {
   const box = scroller.getBoundingClientRect();
-  const sideways = scroller.scrollWidth - scroller.clientWidth >= scroller.scrollHeight - scroller.clientHeight;
-  if (sideways) {
+  if (end.x >= end.y) {
     if (at.y < box.top - EDGE_ZONE || at.y > box.bottom + EDGE_ZONE) return false;
     const before = scroller.scrollLeft;
-    scroller.scrollLeft += edgeOf(at.x, start.x, box.left, box.right) * distance;
+    scroller.scrollLeft = Math.min(end.x, before + edgeOf(at.x, start.x, box.left, box.right) * distance);
     return scroller.scrollLeft !== before;
   }
   if (at.x < box.left - EDGE_ZONE || at.x > box.right + EDGE_ZONE) return false;
   const before = scroller.scrollTop;
-  scroller.scrollTop += edgeOf(at.y, start.y, box.top, box.bottom) * distance;
+  scroller.scrollTop = Math.min(end.y, before + edgeOf(at.y, start.y, box.top, box.bottom) * distance);
   return scroller.scrollTop !== before;
 }
 
@@ -335,8 +349,7 @@ export function useCarry<I extends string, T extends string = never>(
   // Set for a moment after a pick-up by pointer, while a click may be a double click's second half.
   const settling = useRef<{ readonly stop: () => void } | null>(null);
   const items = useRef(new Map<I, HTMLElement>());
-  /** How far the item was scrolled when it was picked up. */
-  const scrollStart = useRef<Point>(ZERO_OFFSET);
+  const scrollStart = useRef<ScrollStart>(NO_SCROLL);
   /** Where the pointer that carries the item was last. Null until it moves. */
   const lastPoint = useRef<Point | null>(null);
   const edgeScroll = useRef<(() => void) | null>(null);
@@ -477,13 +490,14 @@ export function useCarry<I extends string, T extends string = never>(
     const frame = (time: number) => {
       edgeScroll.current = null;
       const { active: now, mode: modeNow } = live.current;
-      const scroller = modeNow.kind === 'targets' ? modeNow.scroller?.current : undefined;
-      if (now?.kind !== 'dragging' || scroller === undefined || scroller === null || lastPoint.current === null) return;
+      const scroller = scrollerOf(modeNow);
+      if (now?.kind !== 'dragging' || scroller === null || lastPoint.current === null) return;
       const elapsed = last === null ? 0 : Math.min(LONGEST_FRAME_MS, time - last);
       // A distance under one pixel can round to nothing, so it waits for the next frame.
       const distance = elapsed * EDGE_PIXELS_PER_MS;
       if (distance >= 1 || last === null) last = time;
-      if (distance >= 1 && !scrollAtEdge(scroller, now.start, lastPoint.current, distance)) return;
+      if (distance >= 1 && !scrollAtEdge(scroller, scrollStart.current.end, now.start, lastPoint.current, distance))
+        return;
       edgeScroll.current = scope.requestFrame(frame);
     };
     edgeScroll.current = scope.requestFrame(frame);
@@ -495,13 +509,11 @@ export function useCarry<I extends string, T extends string = never>(
       const modeNow = live.current.mode;
       lastPoint.current = point;
       let offset = { x: point.x - now.start.x, y: point.y - now.start.y };
-      if (modeNow.kind === 'targets') {
+      const scroller = scrollerOf(modeNow);
+      if (scroller !== null) {
         // The item sits in what scrolls, so it stays under the pointer only if the scroll is added.
-        const scrolled = scrolledBy(items.current.get(now.item));
-        offset = {
-          x: offset.x + scrolled.x - scrollStart.current.x,
-          y: offset.y + scrolled.y - scrollStart.current.y,
-        };
+        const { at } = scrollStart.current;
+        offset = { x: offset.x + scroller.scrollLeft - at.x, y: offset.y + scroller.scrollTop - at.y };
       }
       let currentValue = now.currentValue;
       if (modeNow.kind === 'axis') {
@@ -529,7 +541,7 @@ export function useCarry<I extends string, T extends string = never>(
         currentValue,
         pointerId: now.pointerId,
       });
-      if (modeNow.kind === 'targets' && modeNow.scroller !== undefined) startEdgeScroll();
+      if (scroller !== null) startEdgeScroll();
     },
     [axisValue, play, setActive, setOver, startEdgeScroll, targetAt],
   );
@@ -539,7 +551,7 @@ export function useCarry<I extends string, T extends string = never>(
   const startCarry = useCallback(
     (next: CarryState<I>) => {
       stopListeners();
-      scrollStart.current = scrolledBy(items.current.get(next.item));
+      scrollStart.current = scrollStartOf(scrollerOf(live.current.mode));
       lastPoint.current = null;
       setActive(next);
       const stops: Array<() => void> = [
@@ -604,8 +616,13 @@ export function useCarry<I extends string, T extends string = never>(
             'scroll',
             () => {
               const now = live.current.active;
-              if (lastPoint.current === null || (now?.kind !== 'dragging' && now?.kind !== 'clicked')) return;
-              if (live.current.mode.kind === 'targets') follow(now, lastPoint.current);
+              const scroller = scrollerOf(live.current.mode);
+              if (scroller === null || (now?.kind !== 'dragging' && now?.kind !== 'clicked')) return;
+              // A wheel or a finger could go past the last target, along the item that hangs over it.
+              const { end } = scrollStart.current;
+              if (scroller.scrollLeft > end.x) scroller.scrollLeft = end.x;
+              if (scroller.scrollTop > end.y) scroller.scrollTop = end.y;
+              if (lastPoint.current !== null) follow(now, lastPoint.current);
             },
             { capture: true },
           ),
