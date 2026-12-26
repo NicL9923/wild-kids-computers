@@ -1,0 +1,11 @@
+import { defineStrings } from '../../../../core/strings/defineStrings.ts';
+
+export const strings = defineStrings('robot-choices', {
+  title: { text: 'If the robot meets a rock' },
+  goal: { text: 'Use an if block so one program solves different boards.', silent: 'parent' },
+  instruction: { text: 'Put an if block in one program so the robot reaches the flower on every board.' },
+  introIfRock: { text: 'The if rock block runs what is inside it only when a rock is right ahead.' },
+  introIfTile: { text: 'The if red tile block runs what is inside it only when the robot stands on a red tile.' },
+  hintNotAll: { text: 'The robot reached some flowers, not all of them. Watch every board.' },
+  hintBumped: { text: 'A robot bumped into a rock or the edge. Try an if block to turn away.' },
+});
