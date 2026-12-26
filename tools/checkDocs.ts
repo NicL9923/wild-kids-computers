@@ -3,7 +3,12 @@ import path from 'node:path';
 import { z } from 'zod';
 
 // Historical records and generated transcripts grow independently of the reference guides.
-const records = new Set(['docs/decisions.md', 'docs/research.md', 'docs/voice-round-trip.md']);
+const records = new Set([
+  'docs/decisions.md',
+  'docs/research.md',
+  'docs/voice-round-trip.md',
+  'docs/voice-round-trip-es.md',
+]);
 
 export function checkDocs(root: string, input: unknown): string[] {
   const budgets = z.record(z.string(), z.int().positive()).parse(input);
