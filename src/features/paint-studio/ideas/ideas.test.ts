@@ -70,4 +70,62 @@ describe('shape guides', () => {
     }
     expect(problems).toEqual([]);
   });
+
+  it('matches spoken shape names to their drawn outlines in every step', () => {
+    const problems: string[] = [];
+    for (const guide of SHAPE_GUIDES) {
+      for (const [index, step] of guide.steps.entries()) {
+        const prompt = step.prompt.text.toLowerCase();
+        const rects = step.shapes.filter((shape) => shape.kind === 'rect');
+        if (/\bsquare\b/.test(prompt) && !/\brectangle\b/.test(prompt)) {
+          const squares = rects.filter((rect) => rect.width === rect.height);
+          const expectedSquares = /\btwo square\b/.test(prompt) ? 2 : 1;
+          if (squares.length < expectedSquares) {
+            problems.push(
+              `${guide.id} step ${index + 1}: expected ${expectedSquares} square(s), found ${squares.length}`,
+            );
+          }
+          // Single-square steps should not draw a non-square rectangle.
+          if (expectedSquares === 1 && !/\bchimney\b/.test(prompt)) {
+            for (const rect of rects) {
+              if (rect.width !== rect.height) {
+                problems.push(`${guide.id} step ${index + 1}: says square but drew ${rect.width}x${rect.height}`);
+              }
+            }
+          }
+        }
+        if (/\brectangle\b/.test(prompt) && !/\bsquare\b/.test(prompt)) {
+          for (const rect of rects) {
+            if (rect.width === rect.height) {
+              problems.push(`${guide.id} step ${index + 1}: says rectangle but drew ${rect.width}x${rect.height}`);
+            }
+          }
+        }
+        if (/\boval\b/.test(prompt)) {
+          const hasOval = step.shapes.some((shape) => shape.kind === 'ellipse' && shape.rx !== shape.ry);
+          if (!hasOval) problems.push(`${guide.id} step ${index + 1}: says oval without a non-circular ellipse`);
+        }
+        if (/\bcircle\b/.test(prompt)) {
+          const hasCircle = step.shapes.some((shape) => shape.kind === 'circle');
+          if (!hasCircle) problems.push(`${guide.id} step ${index + 1}: says circle without a circle`);
+        }
+        if (/\btriangle\b/.test(prompt)) {
+          const hasTriangle = step.shapes.some(
+            (shape) => shape.kind === 'polygon' && shape.points.trim().split(/\s+/).length === 3,
+          );
+          if (!hasTriangle) problems.push(`${guide.id} step ${index + 1}: says triangle without a 3-point polygon`);
+        }
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+});
+
+describe('idea card accuracy', () => {
+  it('asks for separate fade fills instead of a single three-color fade', () => {
+    const sunset = IDEA_CARDS.find((card) => card.id === 'o-warm-sunset');
+    expect(sunset).toBeDefined();
+    expect(sunset?.text.text.toLowerCase()).not.toContain('blend orange, pink, and yellow with a fade fill');
+    expect(sunset?.text.text.toLowerCase()).toContain('separate');
+  });
 });

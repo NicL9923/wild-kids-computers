@@ -88,6 +88,8 @@ export const strings = defineStrings('paint-studio', {
   'fill-dots': { text: 'Dots' },
   'fill-zigzag': { text: 'Zigzag' },
   stampOptions: { text: 'Stamp' },
+  stampGroups: { text: 'Stamp groups', silent: 'decorative' },
+  stampsPage: { text: 'Stamp page', silent: 'decorative' },
   chooseStamp: { text: 'Pick a stamp' },
   bigger: { text: 'Bigger' },
   smaller: { text: 'Smaller' },

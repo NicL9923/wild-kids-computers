@@ -39,7 +39,6 @@ import {
   duplicatePageAt,
   hasBookContent,
   maxPagesFor,
-  movePage,
   removePageAt,
   reorderPageById,
   serializeBookData,
@@ -144,6 +143,7 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
   const lastResetTokenRef = useRef<number | null>(draft.status === 'ready' ? draft.token : null);
   const pickerSeqRef = useRef(0);
   const mountedRef = useRef(true);
+  const carriedIdRef = useRef<string | null>(null);
 
   const changeOverlay = useCallback((next: Overlay) => {
     if (next !== 'picker') pickerSeqRef.current += 1;
@@ -231,16 +231,7 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
 
   const carry = useCarry<string, string>(carryKit, {
     kind: 'targets',
-    onClick: (pageId) => {
-      const current = bookRef.current;
-      if (current === null) return false;
-      const idx = current.pages.findIndex((page) => page.id === pageId);
-      if (idx >= 0) {
-        setPageIndex(idx);
-        audio.play('page-turn');
-      }
-      return true;
-    },
+    accepts: (sourceId, targetId) => sourceId !== targetId,
     onDrop: (sourceId, targetId) => {
       if (sourceId === targetId) return;
       const current = bookRef.current;
@@ -253,6 +244,10 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
       }
     },
   });
+
+  useLayoutEffect(() => {
+    carriedIdRef.current = carry.carried;
+  }, [carry.carried]);
 
   const handleBack = (): void => {
     void controller.leaveDraft(() => navigate({ to: PAINT_STUDIO_PATH }));
@@ -411,20 +406,10 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
     }
   };
 
-  const handleShiftPage = (delta: -1 | 1): void => {
-    if (pageIndex < 0) return;
-    const moved = movePage(book.pages, pageIndex, pageIndex + delta);
-    if (moved.index === pageIndex) return;
-    if (controller.edit((current) => ({ ...current, pages: moved.pages }))) {
-      setPageIndex(moved.index);
-      audio.play('snap');
-      say(delta < 0 ? strings.moveLeft : strings.moveRight);
-    }
-  };
-
   const handlePrint = async (): Promise<void> => {
     if (printing) return;
     const expectedToken = draft.token;
+    const printFullText = withFullText ? new Set(fullTextPages) : undefined;
     setPrinting(true);
     setPrintStatus('idle');
     try {
@@ -432,7 +417,14 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
         if (!(await requestParentGate('print'))) return;
         const latest = controller.snapshot;
         if (!mountedRef.current || latest.status !== 'ready' || latest.token !== expectedToken) return;
-        const sheets = await renderBookPrintSheets(latest.data, latest.assets, withText, t(strings.authorLabel));
+        const sheets = await renderBookPrintSheets(
+          latest.data,
+          latest.assets,
+          withText,
+          t(strings.authorLabel),
+          printFullText,
+          withText,
+        );
         if (!mountedRef.current) return;
         const bridge = getBridge();
         for (const sheet of sheets) {
@@ -846,7 +838,14 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
                     data-carry-target={targetProps['data-carry-target']}
                     data-carry-valid={targetProps['data-carry-valid']}
                     data-carry-over={targetProps['data-carry-over']}
-                    aria-pressed={selected}
+                    aria-pressed={selected || itemProps['aria-pressed']}
+                    onFocus={() => {
+                      if (carriedIdRef.current === null) setPageIndex(index);
+                    }}
+                    onPointerDown={(event) => {
+                      if (carriedIdRef.current === null) setPageIndex(index);
+                      itemProps.onPointerDown(event);
+                    }}
                   >
                     {url !== '' ? <img src={url} alt='' draggable={false} /> : null}
                     <span className='wk-book-page-card-num' aria-hidden='true'>
@@ -858,22 +857,6 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
             </fieldset>
 
             <div className='wk-book-actions'>
-              {withText && (
-                <>
-                  <IconButton
-                    label={t(strings.moveLeft)}
-                    icon={<BookGlyph name='moveLeft' />}
-                    disabled={deleting || pageIndex <= 0}
-                    onClick={() => handleShiftPage(-1)}
-                  />
-                  <IconButton
-                    label={t(strings.moveRight)}
-                    icon={<BookGlyph name='moveRight' />}
-                    disabled={deleting || pageIndex < 0 || pageIndex >= book.pages.length - 1}
-                    onClick={() => handleShiftPage(1)}
-                  />
-                </>
-              )}
               <IconButton
                 label={t(strings.addPage)}
                 icon={<BookGlyph name='addPage' />}

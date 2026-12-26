@@ -61,20 +61,28 @@ export function GalleryPickerDialog({
     });
   };
 
+  const activeLine = failed
+    ? strings.actionFailed
+    : items !== null && items.length === 0
+      ? strings.noGalleryPictures
+      : strings.pickGalleryHint;
+
   return (
-    <PickerPanel title={t(strings.pickGalleryTitle)} onClose={onClose} wide>
+    <PickerPanel title={t(strings.pickGalleryTitle)} onClose={onClose} onReplay={() => say(activeLine)} wide>
       <div className='wk-moving-dialog-body'>
-        <div className='wk-moving-picker-bar'>
-          <p className='wk-reading-text wk-moving-picker-hint'>{t(strings.pickGalleryHint)}</p>
-          <StudioButton
-            className='wk-moving-confirm-btn'
-            data-variant='primary'
-            label={t(strings.makeFromPicked)}
-            picture={<Glyph name='check' />}
-            disabled={busy || picked.length === 0}
-            onClick={() => onConfirm(picked)}
-          />
-        </div>
+        {items !== null && items.length > 0 && (
+          <div className='wk-moving-picker-bar'>
+            <p className='wk-reading-text wk-moving-picker-hint'>{t(strings.pickGalleryHint)}</p>
+            <StudioButton
+              className='wk-moving-confirm-btn'
+              data-variant='primary'
+              label={t(strings.makeFromPicked)}
+              picture={<Glyph name='check' />}
+              disabled={busy || picked.length === 0}
+              onClick={() => onConfirm(picked)}
+            />
+          </div>
+        )}
         {failed && <output className='wk-paint-problem'>{t(strings.actionFailed)}</output>}
         {items !== null && items.length === 0 && (
           <div className='wk-paint-empty'>

@@ -1,4 +1,4 @@
-import type { BookDraft, BookPage } from './bookModel.ts';
+import type { BookDraft } from './bookModel.ts';
 
 /**
  * Splits a book into printable panels (cover + pages, or picture pages only for ages 3 to 5),
@@ -7,15 +7,33 @@ import type { BookDraft, BookPage } from './bookModel.ts';
  */
 export type PrintPanel =
   | { readonly kind: 'cover'; readonly title: string; readonly author: string; readonly pictureAsset: string | null }
-  | { readonly kind: 'page'; readonly number: number; readonly page: BookPage };
+  | {
+      readonly kind: 'page';
+      readonly number: number;
+      readonly part: number;
+      readonly totalParts: number;
+      readonly pictureAsset: string | null;
+      readonly lines: readonly string[];
+    };
 
 const PANELS_PER_SHEET = 4;
 const SHEET_W = 1600;
 const SHEET_H = 1200;
 const MARGIN = 48;
 const GAP = 36;
+const PANEL_PAD = 28;
+const NUM_AREA_H = 34;
+const PIC_TEXT_FONT = '24px Andika, sans-serif';
+const PIC_TEXT_LINE_H = 31;
+const FULL_TEXT_FONT = '26px Andika, sans-serif';
+const FULL_TEXT_LINE_H = 34;
 
-export function buildPrintPanels(book: BookDraft, includeCover: boolean): PrintPanel[] {
+export function buildPrintPanels(
+  book: BookDraft,
+  includeCover: boolean,
+  fullTextPages?: ReadonlySet<string>,
+  includeText = includeCover,
+): PrintPanel[] {
   const panels: PrintPanel[] = [];
   if (includeCover) {
     const firstPicture = book.pages.find((page) => page.pictureAsset !== null)?.pictureAsset ?? null;
@@ -27,7 +45,16 @@ export function buildPrintPanels(book: BookDraft, includeCover: boolean): PrintP
     });
   }
   book.pages.forEach((page, index) => {
-    panels.push({ kind: 'page', number: index + 1, page });
+    const isFullText = includeText && fullTextPages?.has(page.id) === true;
+    const text = includeText ? page.text.trim() : '';
+    panels.push({
+      kind: 'page',
+      number: index + 1,
+      part: 1,
+      totalParts: 1,
+      pictureAsset: isFullText ? null : page.pictureAsset,
+      lines: text === '' ? [] : [text],
+    });
   });
   return panels;
 }
@@ -41,12 +68,12 @@ export function chunkPanels<T>(panels: readonly T[], perSheet = PANELS_PER_SHEET
   return sheets;
 }
 
-/** Word-wraps plain text for canvas printing, breaking overly long words safely. */
+/** Word-wraps plain text for canvas printing, breaking overly long words safely. Pass Infinity to keep every line. */
 export function wrapTextLines(
   text: string,
   maxWidth: number,
   measure: (line: string) => number,
-  maxLines: number,
+  maxLines = Number.POSITIVE_INFINITY,
 ): string[] {
   const lines: string[] = [];
   const paragraphs = text.replaceAll('\r\n', '\n').split('\n');
@@ -92,6 +119,85 @@ export function wrapTextLines(
   return lines;
 }
 
+function paginateMeasuredPanels(
+  book: BookDraft,
+  bitmaps: ReadonlyMap<string, ImageBitmap>,
+  includeCover: boolean,
+  fullTextPages: ReadonlySet<string> | undefined,
+  includeText: boolean,
+  ctx: CanvasRenderingContext2D,
+): PrintPanel[] {
+  // Always lay out against the standard 2x2 cell geometry so pagination is deterministic across sheets.
+  const cellW = (SHEET_W - MARGIN * 2 - GAP) / 2;
+  const cellH = (SHEET_H - MARGIN * 2 - GAP) / 2;
+  const innerW = cellW - PANEL_PAD * 2;
+  const innerH = cellH - PANEL_PAD * 2;
+  const picH = Math.floor((innerH - NUM_AREA_H) * 0.62);
+  const firstPicTextLines = Math.max(1, Math.floor((innerH - NUM_AREA_H - picH - 12) / PIC_TEXT_LINE_H));
+  const fullTextLines = Math.max(1, Math.floor((innerH - NUM_AREA_H - 12) / FULL_TEXT_LINE_H));
+
+  const panels: PrintPanel[] = [];
+  if (includeCover) {
+    const firstPicture = book.pages.find((page) => page.pictureAsset !== null)?.pictureAsset ?? null;
+    panels.push({
+      kind: 'cover',
+      title: book.title.trim(),
+      author: book.author.trim(),
+      pictureAsset: firstPicture,
+    });
+  }
+
+  book.pages.forEach((page, index) => {
+    const number = index + 1;
+    const isFullText = includeText && fullTextPages?.has(page.id) === true;
+    const picAsset = isFullText ? null : page.pictureAsset;
+    const hasPic = picAsset !== null && bitmaps.has(picAsset);
+    const text = includeText ? page.text.trim() : '';
+
+    if (text === '') {
+      panels.push({ kind: 'page', number, part: 1, totalParts: 1, pictureAsset: hasPic ? picAsset : null, lines: [] });
+      return;
+    }
+
+    ctx.font = hasPic ? PIC_TEXT_FONT : FULL_TEXT_FONT;
+    const allLines = wrapTextLines(text, innerW, (s) => ctx.measureText(s).width);
+    const pageChunks: Array<{ readonly pictureAsset: string | null; readonly lines: readonly string[] }> = [];
+
+    if (hasPic) {
+      const firstSlice = allLines.slice(0, firstPicTextLines);
+      pageChunks.push({ pictureAsset: picAsset, lines: firstSlice });
+      let offset = firstSlice.length;
+      if (offset < allLines.length) {
+        // Continuation panels hold text only at the full-text font metrics.
+        ctx.font = FULL_TEXT_FONT;
+        const remainingText = allLines.slice(offset).join('\n');
+        const contLines = wrapTextLines(remainingText, innerW, (s) => ctx.measureText(s).width);
+        for (let i = 0; i < contLines.length; i += fullTextLines) {
+          pageChunks.push({ pictureAsset: null, lines: contLines.slice(i, i + fullTextLines) });
+        }
+      }
+    } else {
+      for (let i = 0; i < allLines.length; i += fullTextLines) {
+        pageChunks.push({ pictureAsset: null, lines: allLines.slice(i, i + fullTextLines) });
+      }
+    }
+
+    const totalParts = pageChunks.length;
+    pageChunks.forEach((chunk, partIndex) => {
+      panels.push({
+        kind: 'page',
+        number,
+        part: partIndex + 1,
+        totalParts,
+        pictureAsset: chunk.pictureAsset,
+        lines: chunk.lines,
+      });
+    });
+  });
+
+  return panels;
+}
+
 async function decodeBytes(bytes: Uint8Array): Promise<ImageBitmap | null> {
   try {
     return await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: 'image/png' }));
@@ -122,9 +228,9 @@ export async function renderBookPrintSheets(
   assets: ReadonlyMap<string, Uint8Array>,
   includeCover: boolean,
   byPrefix: string,
+  fullTextPages?: ReadonlySet<string>,
+  includeText = includeCover,
 ): Promise<Uint8Array[]> {
-  const panels = buildPrintPanels(book, includeCover);
-  const sheets = chunkPanels(panels, PANELS_PER_SHEET);
   const bitmaps = new Map<string, ImageBitmap>();
 
   try {
@@ -132,6 +238,15 @@ export async function renderBookPrintSheets(
       const bitmap = await decodeBytes(bytes);
       if (bitmap !== null) bitmaps.set(id, bitmap);
     }
+
+    const measureCanvas = document.createElement('canvas');
+    measureCanvas.width = SHEET_W;
+    measureCanvas.height = SHEET_H;
+    const measureCtx = measureCanvas.getContext('2d');
+    if (measureCtx === null) throw new Error('Canvas unavailable for printing.');
+
+    const panels = paginateMeasuredPanels(book, bitmaps, includeCover, fullTextPages, includeText, measureCtx);
+    const sheets = chunkPanels(panels, PANELS_PER_SHEET);
 
     const out: Uint8Array[] = [];
     for (const sheet of sheets) {
@@ -154,9 +269,8 @@ export async function renderBookPrintSheets(
         const row = Math.floor(idx / cols);
         const x = MARGIN + col * (cellW + GAP);
         const y = MARGIN + row * (cellH + GAP);
-        const pad = 28;
-        const innerW = cellW - pad * 2;
-        const innerH = cellH - pad * 2;
+        const innerW = cellW - PANEL_PAD * 2;
+        const innerH = cellH - PANEL_PAD * 2;
 
         ctx.strokeStyle = '#6f8873';
         ctx.lineWidth = 3;
@@ -164,11 +278,11 @@ export async function renderBookPrintSheets(
 
         if (panel.kind === 'cover') {
           const pic = panel.pictureAsset === null ? undefined : bitmaps.get(panel.pictureAsset);
-          let cursorY = y + pad + 44;
+          let cursorY = y + PANEL_PAD + 44;
           ctx.fillStyle = '#1d3124';
           ctx.textAlign = 'center';
           ctx.font = 'bold 42px Andika, sans-serif';
-          const titleLines = wrapTextLines(panel.title || 'My book', innerW, (s) => ctx.measureText(s).width, 2);
+          const titleLines = wrapTextLines(panel.title || 'My book', innerW, (s) => ctx.measureText(s).width);
           for (const line of titleLines) {
             ctx.fillText(line, x + cellW / 2, cursorY);
             cursorY += 50;
@@ -180,42 +294,42 @@ export async function renderBookPrintSheets(
             cursorY += 46;
           }
           if (pic !== undefined) {
-            const availH = Math.max(80, y + cellH - pad - cursorY - 12);
-            drawFittedImage(ctx, pic, x + pad, cursorY + 10, innerW, availH);
+            const availH = Math.max(80, y + cellH - PANEL_PAD - cursorY - 12);
+            drawFittedImage(ctx, pic, x + PANEL_PAD, cursorY + 10, innerW, availH);
           }
         } else {
-          const pic = panel.page.pictureAsset === null ? undefined : bitmaps.get(panel.page.pictureAsset);
-          const text = panel.page.text.trim();
-          const numH = 34;
-          if (pic !== undefined && text === '') {
-            drawFittedImage(ctx, pic, x + pad, y + pad, innerW, innerH - numH);
+          const pic = panel.pictureAsset === null ? undefined : bitmaps.get(panel.pictureAsset);
+          if (pic !== undefined && panel.lines.length === 0) {
+            drawFittedImage(ctx, pic, x + PANEL_PAD, y + PANEL_PAD, innerW, innerH - NUM_AREA_H);
           } else if (pic !== undefined) {
-            const picH = Math.floor((innerH - numH) * 0.62);
-            drawFittedImage(ctx, pic, x + pad, y + pad, innerW, picH);
+            const picH = Math.floor((innerH - NUM_AREA_H) * 0.62);
+            drawFittedImage(ctx, pic, x + PANEL_PAD, y + PANEL_PAD, innerW, picH);
             ctx.fillStyle = '#1d3124';
             ctx.textAlign = 'left';
-            ctx.font = '24px Andika, sans-serif';
-            const textLines = wrapTextLines(text, innerW, (s) => ctx.measureText(s).width, 5);
-            let ty = y + pad + picH + 34;
-            for (const line of textLines) {
-              ctx.fillText(line, x + pad, ty);
-              ty += 31;
+            ctx.font = PIC_TEXT_FONT;
+            let ty = y + PANEL_PAD + picH + 34;
+            for (const line of panel.lines) {
+              ctx.fillText(line, x + PANEL_PAD, ty);
+              ty += PIC_TEXT_LINE_H;
             }
-          } else if (text !== '') {
+          } else if (panel.lines.length > 0) {
             ctx.fillStyle = '#1d3124';
             ctx.textAlign = 'left';
-            ctx.font = '26px Andika, sans-serif';
-            const textLines = wrapTextLines(text, innerW, (s) => ctx.measureText(s).width, 13);
-            let ty = y + pad + 34;
-            for (const line of textLines) {
-              ctx.fillText(line, x + pad, ty);
-              ty += 34;
+            ctx.font = FULL_TEXT_FONT;
+            let ty = y + PANEL_PAD + 34;
+            for (const line of panel.lines) {
+              ctx.fillText(line, x + PANEL_PAD, ty);
+              ty += FULL_TEXT_LINE_H;
             }
           }
           ctx.fillStyle = '#4a5d4f';
           ctx.textAlign = 'center';
           ctx.font = '22px Andika, sans-serif';
-          ctx.fillText(String(panel.number), x + cellW / 2, y + cellH - 18);
+          const pageLabel =
+            panel.totalParts > 1
+              ? `${String(panel.number)} (${String(panel.part)}/${String(panel.totalParts)})`
+              : String(panel.number);
+          ctx.fillText(pageLabel, x + cellW / 2, y + cellH - 18);
         }
       });
 

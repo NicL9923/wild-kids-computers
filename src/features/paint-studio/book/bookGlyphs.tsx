@@ -9,9 +9,7 @@ type BookGlyphName =
   | 'turnBack'
   | 'turnNext'
   | 'fullText'
-  | 'pictureAndText'
-  | 'moveLeft'
-  | 'moveRight';
+  | 'pictureAndText';
 
 const BOOK_GLYPHS: Readonly<Record<BookGlyphName, ReactNode>> = {
   book: (
@@ -95,26 +93,6 @@ const BOOK_GLYPHS: Readonly<Record<BookGlyphName, ReactNode>> = {
       <rect x='7' y='6.5' width='10' height='6' rx='1' fill='currentColor' opacity='0.35' />
       <path d='M7.5 15.5h9M7.5 18h6' stroke='currentColor' strokeWidth='2' strokeLinecap='round' />
     </>
-  ),
-  moveLeft: (
-    <path
-      d='M15 5l-7 7 7 7M8.5 12H20'
-      fill='none'
-      stroke='currentColor'
-      strokeWidth='2.6'
-      strokeLinecap='round'
-      strokeLinejoin='round'
-    />
-  ),
-  moveRight: (
-    <path
-      d='M9 5l7 7-7 7M15.5 12H4'
-      fill='none'
-      stroke='currentColor'
-      strokeWidth='2.6'
-      strokeLinecap='round'
-      strokeLinejoin='round'
-    />
   ),
 };
 

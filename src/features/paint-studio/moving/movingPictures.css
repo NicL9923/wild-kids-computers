@@ -200,6 +200,14 @@
     box-shadow: 0 0 0 var(--wk-focus-offset) var(--wk-color-accent);
   }
 
+  .wk-moving-frame-card[data-carried='true'] {
+    position: relative;
+    z-index: 2;
+    border-width: calc(var(--wk-border-width) * 2);
+    border-color: var(--wk-color-focus);
+    box-shadow: var(--wk-shadow-overlay);
+  }
+
   .wk-moving-frame-card img {
     display: block;
     width: 100%;

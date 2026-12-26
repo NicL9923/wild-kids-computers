@@ -47,8 +47,10 @@ export function IdeaPanel({
     if (card !== undefined) say(card.text);
   };
 
+  const activeLine = mode === 'shapes' ? strings.chooseGuide : (current?.text ?? strings.panelTitle);
+
   return (
-    <PickerPanel title={t(strings.panelTitle)} onClose={onClose} wide>
+    <PickerPanel title={t(strings.panelTitle)} onClose={onClose} onReplay={() => say(activeLine)} wide>
       <div className='wk-paint-idea-shell'>
         <fieldset className='wk-paint-idea-tabs' aria-label={t(strings.panelTitle)}>
           <StudioButton

@@ -179,9 +179,14 @@ export function WorkLibraryDialog({
   };
 
   const visible = items === null ? null : items.filter((item) => !trashed.has(item.id));
+  const activeLine = failed
+    ? labels.loadFailed
+    : visible !== null && visible.length === 0
+      ? labels.empty
+      : labels.title;
 
   return (
-    <PickerPanel title={t(labels.title)} onClose={onClose} wide>
+    <PickerPanel title={t(labels.title)} onClose={onClose} onReplay={() => say(activeLine)} wide>
       <div className='wk-book-dialog-body'>
         {(onNew !== undefined || (onPrint !== undefined && labels.printItem !== undefined)) && (
           <div className='wk-book-library-extras'>

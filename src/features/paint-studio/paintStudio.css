@@ -77,10 +77,32 @@
     min-height: 0;
   }
 
+  .wk-paint-center[data-has-guide='true'] {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  .wk-paint-paper-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .wk-paint-paper-row:has(> .wk-paint-zoom) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--wk-space-item);
+    align-items: stretch;
+  }
+
   .wk-paint-stage {
     position: relative;
     display: grid;
     place-items: center;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
     min-height: 0;
     container-type: size;
   }
@@ -452,8 +474,18 @@
 
   .wk-paint-zoom {
     display: flex;
+    flex-direction: column;
+    justify-content: center;
     gap: var(--wk-space-item);
-    margin-inline-start: auto;
+  }
+
+  .wk-paint-zoom .wk-paint-button-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   /* The device's own keyboard covers half the page. The paper and the box keep what is left, and
@@ -537,17 +569,48 @@
     border-bottom: var(--wk-border-width) solid var(--wk-color-divider);
   }
 
+  .wk-paint-panel-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--wk-space-item);
+    margin-inline-start: auto;
+    flex: none;
+  }
+
   /* The youngest band reads no title, so the close button floats and the choices get the room. */
   [data-band='band-3-5'] .wk-paint-panel-header {
     position: absolute;
     top: 0;
     right: 0;
     z-index: 1;
+    padding: var(--wk-space-unit);
     border: 0;
   }
 
+  [data-band='band-3-5'] .wk-paint-panel-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   [data-band='band-3-5'] .wk-paint-panel-body {
-    padding-inline-end: calc(var(--wk-target-min) + var(--wk-space-container) * 2);
+    padding-inline-end: calc(var(--wk-target-min) + var(--wk-space-item) * 2);
+  }
+
+  [data-band='band-3-5'] .wk-paint-panel[data-has-replay='true'] .wk-paint-panel-body {
+    padding-inline-end: calc(var(--wk-target-min) * 2 + var(--wk-space-item) * 3);
+  }
+
+  .wk-paint-size-probe {
+    position: absolute;
+    width: var(--wk-target-min);
+    height: var(--wk-space-item);
+    visibility: hidden;
+    pointer-events: none;
   }
 
   .wk-paint-panel-title {
@@ -608,6 +671,8 @@
   }
 
   .wk-paint-stamp-area,
+  .wk-paint-category-area,
+  .wk-paint-pages-area,
   .wk-paint-paged-body {
     display: flex;
     flex-direction: column;
@@ -617,19 +682,37 @@
     height: 100%;
   }
 
+  .wk-paint-pages-area {
+    flex: 1 1 auto;
+  }
+
   [data-band='band-3-5'] .wk-paint-stamp-layout[data-paged='true'] {
     height: 100%;
     align-items: stretch;
+    gap: var(--wk-space-item);
+  }
+
+  [data-band='band-3-5'] .wk-paint-stamp-layout[data-paged='true'] .wk-paint-category-area {
+    gap: var(--wk-stamp-cat-gap, calc(var(--wk-space-item) * 0.5));
   }
 
   [data-band='band-3-5'] .wk-paint-stamp-layout[data-paged='true'] .wk-paint-categories {
-    grid-template-columns: repeat(3, var(--wk-target-min));
-    gap: calc(var(--wk-space-item) * 0.75);
+    grid-template-columns: repeat(var(--wk-stamp-cat-cols, 3), var(--wk-target-min));
+    grid-template-rows: repeat(var(--wk-stamp-cat-rows, 2), var(--wk-target-min));
+    gap: var(--wk-stamp-cat-gap, calc(var(--wk-space-item) * 0.5));
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  [data-band='band-3-5'] .wk-paint-stamp-layout[data-paged='true'] .wk-paint-stamp-area {
+    gap: var(--wk-stamp-gap, var(--wk-space-item));
   }
 
   [data-band='band-3-5'] .wk-paint-stamp-layout[data-paged='true'] .wk-paint-grid[data-kind='stamps'] {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    grid-template-rows: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--wk-stamp-cols, 4), var(--wk-target-min));
+    grid-template-rows: repeat(var(--wk-stamp-rows, 3), var(--wk-target-min));
+    justify-content: center;
+    gap: var(--wk-stamp-gap, var(--wk-space-item));
     flex: 1 1 auto;
     min-height: 0;
   }
@@ -638,18 +721,26 @@
     aspect-ratio: auto;
     min-height: var(--wk-target-min);
     height: 100%;
+    padding: var(--wk-space-unit);
+  }
+
+  [data-band='band-3-5'] .wk-paint-stamp-layout[data-paged='true'] .wk-paint-grid[data-kind='stamps'] .wk-paint-emoji {
+    width: calc(var(--wk-target-min) * 0.62);
+    height: calc(var(--wk-target-min) * 0.62);
   }
 
   [data-band='band-3-5'] .wk-paint-paged-body .wk-paint-grid[data-kind='pages'] {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-template-rows: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--wk-pages-cols, 3), minmax(0, 1fr));
+    grid-template-rows: repeat(var(--wk-pages-rows, 2), minmax(var(--wk-target-min), 1fr));
+    gap: var(--wk-space-item);
     flex: 1 1 auto;
     min-height: 0;
   }
 
   [data-band='band-3-5'] .wk-paint-paged-body .wk-paint-grid[data-kind='pages'] .wk-paint-choice {
-    min-height: 0;
+    min-height: var(--wk-target-min);
     height: 100%;
+    padding: var(--wk-space-unit);
   }
 
   [data-band='band-3-5'] .wk-paint-paged-body .wk-paint-page-thumb {
@@ -665,6 +756,24 @@
     justify-content: center;
     gap: var(--wk-space-container);
     flex: none;
+  }
+
+  .wk-paint-pager[data-compact='true'] {
+    gap: var(--wk-space-unit);
+  }
+
+  .wk-paint-pager[data-compact='true'] .wk-paint-pager-dots {
+    gap: calc(var(--wk-space-unit) * 1);
+  }
+
+  .wk-paint-pager[data-compact='true'] .wk-paint-pager-dots > span {
+    width: calc(var(--wk-space-unit) * 1.5);
+    height: calc(var(--wk-space-unit) * 1.5);
+  }
+
+  .wk-paint-pager[data-compact='true'] .wk-paint-pager-dots > span[data-current='true'] {
+    width: calc(var(--wk-space-unit) * 2.25);
+    height: calc(var(--wk-space-unit) * 2.25);
   }
 
   .wk-paint-pager-arrow[aria-disabled='true'] {
@@ -823,19 +932,22 @@
   }
 
   .wk-paint-guide-bar {
-    position: absolute;
-    top: var(--wk-space-item);
-    right: var(--wk-space-item);
-    z-index: 1;
     display: flex;
     align-items: center;
+    justify-content: center;
+    justify-self: center;
     gap: var(--wk-space-item);
-    max-width: calc(100% - var(--wk-space-container) * 2);
+    box-sizing: border-box;
+    max-width: 100%;
     padding: var(--wk-space-unit) var(--wk-space-item);
     border: var(--wk-border-width) solid var(--wk-color-border);
     border-radius: var(--wk-radius-round);
-    background: color-mix(in srgb, var(--wk-color-surface) 94%, transparent);
+    background: var(--wk-color-surface);
     box-shadow: var(--wk-shadow-raised);
+  }
+
+  .wk-paint-guide-bar .wk-button {
+    margin-bottom: 0;
   }
 
   .wk-paint-guide-bar [aria-disabled='true'] {
@@ -1165,26 +1277,39 @@
     }
   }
 
-  /* On short landscape phones (such as 667x375), keep the options row clear of the stacked zoom buttons. */
-  @media (max-height: 420px) and (min-width: 600px) {
-    .wk-paint-options {
-      margin-inline-end: calc(var(--wk-target-min) + var(--wk-space-item));
+  /* Short viewports (1024x640, fitted 667x375 phone at 1139x640, and landscape phones):
+     tighten chrome and keep options on one scrolling line so the paper keeps at least 40%
+     of the window height even with captions and the largest text on. */
+  @media (max-height: 699px) {
+    .wk-paint-screen .wk-screen-bar {
+      padding-top: var(--wk-space-unit);
     }
-  }
 
-  /* A short window or a phone: the zoom buttons stand next to the paper instead of taking a
-     line of their own, and they never scroll out of sight. */
-  @media (max-height: 699px), (max-width: 599px) {
+    .wk-paint-screen .wk-screen-main {
+      padding-block: var(--wk-space-unit) var(--wk-space-unit);
+    }
+
     .wk-paint-center {
-      position: relative;
+      gap: var(--wk-space-unit);
     }
 
-    .wk-paint-zoom {
-      position: absolute;
-      inset: 0 0 auto auto;
+    .wk-paint-options,
+    .wk-paint-option-group {
+      flex-wrap: nowrap;
     }
 
-    .wk-paint-zoom .wk-paint-button-label {
+    .wk-paint-options {
+      min-height: calc(var(--wk-target-min) + var(--wk-press-depth));
+      padding-block: calc(var(--wk-border-width) * 2 + var(--wk-focus-offset));
+      overflow: auto hidden;
+    }
+
+    .wk-paint-options > *,
+    .wk-paint-option-group > * {
+      flex-shrink: 0;
+    }
+
+    .wk-paint-options .wk-paint-button-label {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -1192,21 +1317,25 @@
       clip-path: inset(50%);
       white-space: nowrap;
     }
+
+    .wk-paint-panel-body {
+      padding: var(--wk-space-item);
+    }
+
+    .wk-paint-guide-bar {
+      padding: calc(var(--wk-space-unit) * 0.5) var(--wk-space-item);
+    }
+
+    .wk-paint-guide-prompt {
+      padding: 0 var(--wk-space-item);
+    }
   }
 
-  /* A short window, or a phone held sideways, has width to spare: the zoom buttons stand beside
-     the paper, and the colors close up so that the smallest desktop window shows all of them. */
+  /* A short window, or a phone held sideways, has width to spare: close up the colors so the
+     smallest desktop window shows all of them. */
   @media (max-height: 699px) and (min-width: 600px) {
     .wk-paint-swatches {
       row-gap: calc(var(--wk-space-item) / 2);
-    }
-
-    .wk-paint-stage {
-      margin-inline-end: calc(var(--wk-target-min) + var(--wk-space-item));
-    }
-
-    .wk-paint-zoom {
-      flex-direction: column;
     }
 
     /* The button stands beside the box, not under it, where a phone's own keyboard covers it. */
@@ -1254,8 +1383,16 @@
 
   /* A phone held upright: tools above the paper and colors below it, each scrolling sideways. */
   @media (max-width: 599px) {
-    .wk-paint-stage {
-      margin-block-start: calc(var(--wk-target-min) + var(--wk-space-item));
+    .wk-paint-paper-row:has(> .wk-paint-zoom) {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+      gap: var(--wk-space-item);
+    }
+
+    .wk-paint-zoom {
+      flex-direction: row;
+      justify-content: flex-end;
+      grid-row: 1;
     }
 
     .wk-paint-screen .wk-screen-bar {
@@ -1294,17 +1431,17 @@
     }
 
     /* The youngest buttons are large enough that the top bar takes three lines, so the colors
-       take one and the zoom buttons ride with the other options, to leave the paper room. */
+       take one and the zoom buttons ride below the paper, to leave the paper room. */
     [data-band='band-3-5'] .wk-paint-swatches {
       grid-template-rows: var(--wk-target-min);
     }
 
-    [data-band='band-3-5'] .wk-paint-stage {
-      margin-block-start: 0;
+    [data-band='band-3-5'] .wk-paint-paper-row:has(> .wk-paint-zoom) {
+      grid-template-rows: minmax(0, 1fr) auto;
     }
 
     [data-band='band-3-5'] .wk-paint-zoom {
-      position: static;
+      grid-row: 2;
     }
   }
 }

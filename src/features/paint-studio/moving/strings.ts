@@ -27,8 +27,6 @@ export const strings = defineStrings('moving-pictures', {
   addBlank: { text: 'Add blank picture' },
   copyFrame: { text: 'Copy this picture' },
   removeFrame: { text: 'Take this picture away' },
-  moveLeft: { text: 'Move left' },
-  moveRight: { text: 'Move right' },
   showLast: { text: 'Show last picture' },
   frameNumber: { text: 'Picture', silent: 'decorative' },
   frameLimitReached: { text: 'That is all the pictures for this one.' },
