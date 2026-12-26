@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { checkTranslationCatalogs, formatProblems } from '../../core/strings/checkCatalogs.ts';
 import { clearLocaleOverlay, setLocaleOverlay, tIn } from '../../core/strings/defineStrings.ts';
 import { resolveActivityLocale } from '../../core/strings/localeSupport.ts';
 import { allActivityModules } from '../../registry/activities.ts';
 import { spanishCatalogs, spanishNamespaces, spanishOverlay } from '../../registry/spanishBundle.ts';
 import { catalogs as englishCatalogs } from '../../registry/strings.ts';
+import { findSpanishHashProblems, formatHashProblems, indexEnglishHandles } from '../../../tools/spanishHashes.ts';
 import { namespacesForActivity, resolvePlaceLocale } from '../../app/i18n/LocaleProvider.tsx';
 import { strings as controls } from '../../core/strings/shared/controls.ts';
 import { strings as seedPods } from '../../features/computer-skills/activities/pop-the-seed-pods/strings.ts';
@@ -37,6 +39,16 @@ describe('Spanish translations', () => {
     expect(formatProblems(problems)).toBe('');
   });
 
+  it('has an up-to-date English source hash for every Spanish line', () => {
+    const saved = JSON.parse(readFileSync('src/i18n/es/englishHashes.json', 'utf8')) as Record<string, string>;
+    const problems = findSpanishHashProblems(
+      saved,
+      spanishCatalogs.map((s) => s.catalog),
+      indexEnglishHandles(englishCatalogs),
+    );
+    expect(formatHashProblems(problems)).toBe('');
+  });
+
   it('covers every Phase 1 namespace', () => {
     for (const namespace of PHASE_1_NAMESPACES) {
       expect(spanishNamespaces.has(namespace), `missing Spanish namespace: ${namespace}`).toBe(true);
@@ -49,7 +61,7 @@ describe('Spanish translations', () => {
       expect(tIn(controls.replay, 'en')).toBe('Hear it again');
       expect(tIn(controls.replay, 'es')).toBe('Escuchar otra vez');
       expect(tIn(seedPods.title, 'en')).toBe('Pop the seed pods');
-      expect(tIn(seedPods.title, 'es')).toBe('Revienta las vainas de semillas');
+      expect(tIn(seedPods.title, 'es')).toBe('Revienta las cápsulas de semillas');
     } finally {
       clearLocaleOverlay('es');
     }

@@ -6,7 +6,7 @@ export const translations = defineTranslations('es', strings, {
   'wake-the-meadow': { text: 'Moviste el puntero por el prado.' },
   'catch-the-fireflies': { text: 'Atrapaste las luciérnagas.' },
   'press-and-hold': { text: 'Presionaste y mantuviste para abrir flores.' },
-  'pop-the-seed-pods': { text: 'Reventaste las vainas de semillas.' },
+  'pop-the-seed-pods': { text: 'Reventaste las cápsulas de semillas.' },
   'knock-knock': { text: 'Hiciste doble clic en las puertas.' },
   'pack-the-picnic': { text: 'Empacaste la canasta del picnic.' },
   'follow-the-trail': { text: 'Seguiste el camino.' },
