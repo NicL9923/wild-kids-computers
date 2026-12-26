@@ -595,4 +595,62 @@ describe('field guide labs', () => {
     expect(time()).toBe(beforeCancel);
     mid.unmount();
   });
+
+  it('plays pitched melody notes on first play and replay when switching modes in Copy my tune', () => {
+    const audio = new FakeAudioContext();
+    vi.stubGlobal('AudioContext', function () {
+      return audio.asAudioContext();
+    });
+    const { advance } = open('music', 'band-9-12', undefined, 0);
+    const pitches = [261.63, 293.66, 329.63, 392, 440];
+    const target = buildTuneChallenge('band-9-12', 'melody', 1);
+    const expectedFreqs = target.map((value) => pitches[value - 1]);
+
+    click(strings.copyTune);
+    advance(480 * 4);
+    audio.oscillators.length = 0;
+
+    // Switching from Rhythm Copy my tune to Melody Copy my tune must play Melody pitches immediately.
+    click(strings.melody);
+    const firstPlayFreqs = audio.oscillators.map((osc) => osc.frequency.events[0]?.[1]);
+    expect(firstPlayFreqs).toEqual(expectedFreqs);
+
+    advance(480 * target.length);
+    audio.oscillators.length = 0;
+
+    click(strings.hearTune);
+    const replayFreqs = audio.oscillators.map((osc) => osc.frequency.events[0]?.[1]);
+    expect(replayFreqs).toEqual(firstPlayFreqs);
+  });
+
+  it('offers distinct hand selectors so both hands stay selectable when coinciding at 12:00', () => {
+    for (const band of ['band-6-8', 'band-9-12'] as const) {
+      const view = open('time', band, undefined, 0);
+      const selectShort = screen.getByRole('button', { name: strings.shortHand.text });
+      const selectLong = screen.getByRole('button', { name: strings.longHand.text });
+      const hour = hourButton(view.container);
+      const minute = minuteButton(view.container);
+
+      fireEvent.click(selectShort);
+      expect(selectShort.getAttribute('aria-pressed')).toBe('true');
+      expect(selectLong.getAttribute('aria-pressed')).toBe('false');
+      expect(hour.dataset.activeHand).toBe('true');
+      expect(minute.dataset.activeHand).toBe('false');
+
+      fireEvent.click(selectLong);
+      expect(selectShort.getAttribute('aria-pressed')).toBe('false');
+      expect(selectLong.getAttribute('aria-pressed')).toBe('true');
+      expect(hour.dataset.activeHand).toBe('false');
+      expect(minute.dataset.activeHand).toBe('true');
+
+      // Moving via keyboard still works on both hands regardless of which is selected.
+      const before = time();
+      fireEvent.keyDown(hour, { key: 'ArrowRight' });
+      expect(time()).not.toBe(before);
+      const afterHour = time();
+      fireEvent.keyDown(minute, { key: 'ArrowRight' });
+      expect(time()).not.toBe(afterHour);
+      view.unmount();
+    }
+  });
 });

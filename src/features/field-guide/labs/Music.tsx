@@ -107,7 +107,7 @@ export function Music(props: LabProps) {
     props.checkpoint?.();
   }
 
-  function play(values: number[]) {
+  function play(values: number[], activeInstrument: Instrument = instrument) {
     silence.current?.();
     if (props.muted || typeof AudioContext !== 'function') return;
     if (audio.current === null) {
@@ -125,12 +125,12 @@ export function Music(props: LabProps) {
     }
     const context = audio.current;
     if (context.state === 'suspended') void context.resume().catch(() => undefined);
-    silence.current = scope.own(sound(context, instrument, values, interval, props.effects ?? 1));
+    silence.current = scope.own(sound(context, activeInstrument, values, interval, props.effects ?? 1));
   }
 
-  function runSequence(values: number[], isTarget: boolean, onDone?: () => void) {
+  function runSequence(values: number[], activeInstrument: Instrument, isTarget: boolean, onDone?: () => void) {
     stop();
-    play(values);
+    play(values, activeInstrument);
     setCursor(0);
     setPlayingTarget(isTarget);
     cancel.current = values.map((_, index) =>
@@ -153,7 +153,7 @@ export function Music(props: LabProps) {
       stop();
       return;
     }
-    runSequence(pattern, false, () => {
+    runSequence(pattern, instrument, false, () => {
       if (copying && !matched) {
         setShowMisses(true);
         if (!props.muted) props.speak(strings.tuneTryAgain);
@@ -168,7 +168,7 @@ export function Music(props: LabProps) {
     setAttempt(Array.from({ length: nextTarget.length }, () => 0));
     setShowMisses(false);
     setCopying(true);
-    runSequence(nextTarget, true);
+    runSequence(nextTarget, nextInstrument, true);
   }
 
   function edit(index: number, value: number) {
@@ -178,10 +178,10 @@ export function Music(props: LabProps) {
       const updated = attempt.with(index, next);
       setAttempt(updated);
       setShowMisses(false);
-      play([next]);
+      play([next], instrument);
     } else {
       setPatterns({ ...patterns, [instrument]: pattern.with(index, next) });
-      play([next]);
+      play([next], instrument);
     }
   }
 
@@ -267,7 +267,7 @@ export function Music(props: LabProps) {
       </div>
       <div className='wk-lab-row'>
         {copying && (
-          <button type='button' {...sayControl(strings.hearTune)} onClick={() => runSequence(target, true)}>
+          <button type='button' {...sayControl(strings.hearTune)} onClick={() => runSequence(target, instrument, true)}>
             <Ear aria-hidden />
             {t(strings.hearTune)}
           </button>
