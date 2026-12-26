@@ -101,7 +101,8 @@ export function stepAfter(
         progress: withMemory({ step: back, tries: 0, hinted: false, start: state, round: progress.round }),
       };
     }
-    return { kind: 'restore', progress: withMemory({ ...progress, step: progress.step, start: progress.round }) };
+    // The desktop goes back to where this step began, so what it has captured since is gone too.
+    return { kind: 'restore', progress };
   }
   if (current.wrong?.(transition, action) !== true) return { kind: 'none', progress: withMemory(progress) };
   const tries = progress.tries + 1;
