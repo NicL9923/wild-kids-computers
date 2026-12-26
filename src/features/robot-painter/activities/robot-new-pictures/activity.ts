@@ -18,6 +18,20 @@ export default defineActivity<Puzzle, RobotWork>({
   roundsPerSession: 5,
   inputs: ['click', 'drag', 'keyboard'],
   generateLevel,
+  questionKey(level) {
+    const start = level.world.start;
+    return JSON.stringify({
+      tier: level.tier,
+      blockLimit: level.blockLimit,
+      target: level.target.map((segment) => [
+        segment.from.x - start.x,
+        segment.from.y - start.y,
+        segment.to.x - start.x,
+        segment.to.y - start.y,
+        segment.color,
+      ]),
+    });
+  },
   instruction: strings.instruction,
   state: { schema: robotWorkSchema, defaults: emptyRobotWork },
   load: () => import('./RobotNewPicturesActivity.tsx'),

@@ -30,8 +30,11 @@ const OPPOSITE: Readonly<Record<MoveDirection, MoveDirection>> = {
   right: 'left',
 };
 
-function toDraft(direction: MoveDirection): BlockDraft {
-  return { kind: 'move', direction };
+function puzzleId(prefix: 'randomPlan' | 'randomRepeat', band: Band, difficulty: number, seed: number): string {
+  const bandCode = band === 'band-3-5' ? 'B35' : band === 'band-6-8' ? 'B68' : 'B912';
+  const diffCode = `D${String(Math.trunc(difficulty))}`;
+  const seedCode = seed < 0 ? `Sn${String(Math.abs(Math.trunc(seed)))}` : `S${String(Math.trunc(seed))}`;
+  return `${prefix}${bandCode}${diffCode}${seedCode}`;
 }
 
 function boundingPath(moves: readonly MoveDirection[]): {
@@ -60,7 +63,7 @@ function boundingPath(moves: readonly MoveDirection[]): {
   return { minX, maxX, minY, maxY, visited };
 }
 
-function makeSimplePuzzle(seed: number, difficulty: number): Puzzle {
+function makeSimplePuzzle(seed: number, difficulty: number, band: Band): Puzzle {
   const random = createRandom(seed);
   const length = difficulty <= 3 ? 2 : difficulty <= 6 ? 3 : 4;
   const moves: MoveDirection[] = [];
@@ -90,7 +93,7 @@ function makeSimplePuzzle(seed: number, difficulty: number): Puzzle {
     y: Math.floor((canvas.height - spanY) / 2) - bounds.minY,
   };
   return definePuzzle({
-    id: `randomPlan${String(Math.abs(seed) % 100000)}`,
+    id: puzzleId('randomPlan', band, difficulty, seed),
     tier: 'tier-1',
     order: 1,
     kind: 'build',
@@ -98,11 +101,11 @@ function makeSimplePuzzle(seed: number, difficulty: number): Puzzle {
     start,
     toolbox: arrows(),
     blockLimit: length,
-    solution: buildProgram(moves.map(toDraft)),
+    solution: buildProgram(moves.map((direction): BlockDraft => ({ kind: 'move', direction }))),
   });
 }
 
-function makeRepeatPuzzle(seed: number, difficulty: number): Puzzle {
+function makeRepeatPuzzle(seed: number, difficulty: number, band: Band): Puzzle {
   const random = createRandom(seed);
   const bodyLength = difficulty >= 8 ? 3 : 2;
   const count = difficulty <= 4 ? random.int(2, 3) : difficulty <= 7 ? random.int(3, 4) : random.int(2, 3);
@@ -149,7 +152,7 @@ function makeRepeatPuzzle(seed: number, difficulty: number): Puzzle {
   // Ensure blockLimit fits the repeat program (1 + bodyLength) and is strictly below the flat arrow count.
   const blockLimit = Math.min(1 + body.length, body.length * bestCount - 1);
   return definePuzzle({
-    id: `randomRepeat${String(Math.abs(seed) % 100000)}`,
+    id: puzzleId('randomRepeat', band, difficulty, seed),
     tier: 'tier-2',
     order: 1,
     kind: 'build',
@@ -157,12 +160,17 @@ function makeRepeatPuzzle(seed: number, difficulty: number): Puzzle {
     start,
     toolbox: [...arrows(), { kind: 'repeat' }],
     blockLimit,
-    solution: buildProgram([d.repeat(bestCount, body.map(toDraft))]),
+    solution: buildProgram([
+      d.repeat(
+        bestCount,
+        body.map((direction): BlockDraft => ({ kind: 'move', direction })),
+      ),
+    ]),
   });
 }
 
 /** Generates a solvable robot puzzle matching the child's age band and difficulty. */
 export function generateRandomRobotPuzzle(seed: number, difficulty: number, band: Band): Puzzle {
-  if (band === 'band-3-5') return makeSimplePuzzle(seed, difficulty);
-  return makeRepeatPuzzle(seed, difficulty);
+  if (band === 'band-3-5') return makeSimplePuzzle(seed, difficulty, band);
+  return makeRepeatPuzzle(seed, difficulty, band);
 }

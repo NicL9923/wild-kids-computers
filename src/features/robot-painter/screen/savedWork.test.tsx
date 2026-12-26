@@ -23,7 +23,16 @@ import firstStep from '../puzzles/tier-1/firstStep.ts';
 import dashedLine from '../puzzles/tier-2/dashedLine.ts';
 import longLine from '../puzzles/tier-2/longLine.ts';
 import twinBoxes from '../puzzles/tier-3/twinBoxes.ts';
-import { emptyRobotWork, robotWorkSchema, type RobotWork } from '../savedWork.ts';
+import {
+  emptyRobotWork,
+  eventKeys,
+  packEventTrigger,
+  robotWorkSchema,
+  savedEventProgram,
+  withOnlyRoundProgram,
+  type RobotWork,
+} from '../savedWork.ts';
+import { steps as eventSteps } from '../activities/robot-events/level.ts';
 import { strings } from '../strings.ts';
 import { stepPause, stepsPerTick } from '../timing.ts';
 import { RobotPainter } from './RobotPainter.tsx';
@@ -336,5 +345,38 @@ describe('robot hints and keys', () => {
   it('runs a puzzle solution by its program length, unchanged for short runs', () => {
     const steps = runProgram(longLine.solution, longLine.world).steps;
     expect(stepsPerTick(steps, 'band-6-8')).toBe(1);
+  });
+
+  it('keeps only the active generated round program while preserving other saved programs', () => {
+    const other = buildProgram([d.left()]);
+    const oldRound = buildProgram([d.up()]);
+    const activeRound = buildProgram([d.right()]);
+    const work: RobotWork = {
+      programs: {
+        firstStep: other,
+        'round:oldOne': oldRound,
+      },
+      walks: {},
+    };
+    const next = withOnlyRoundProgram(work, 'round:newOne', activeRound);
+    expect(Object.keys(next.programs).toSorted()).toEqual(['firstStep', 'round:newOne']);
+    expect(next.programs['round:newOne']).toEqual(activeRound);
+  });
+
+  it('loads valid saved event triggers and falls back per trigger when invalid or over slot limit', () => {
+    const step0 = eventSteps[0];
+    if (step0 === undefined) throw new Error('Missing event step 0');
+    const keys = eventKeys(step0.id);
+    const work: RobotWork = {
+      programs: {
+        [keys.robot]: packEventTrigger([d.up()]),
+        [keys.second]: packEventTrigger([d.right(), d.right(), d.right(), d.right()]),
+      },
+      walks: {},
+    };
+    expect(savedEventProgram(work, step0)).toEqual({
+      robot: [{ kind: 'move', direction: 'up' }],
+      second: [...step0.starting.second],
+    });
   });
 });

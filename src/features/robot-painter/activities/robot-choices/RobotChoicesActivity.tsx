@@ -1,7 +1,8 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
-import { ACTIVITY_PATH } from '../../../../activityShell/paths.ts';
+import { ACTIVITY_PATH, AREA_PATH } from '../../../../activityShell/paths.ts';
+import type { Band } from '../../../../core/bands.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
 import { strings as freeDrawStrings } from '../robot-free-draw/strings.ts';
@@ -10,9 +11,11 @@ import { ProgramEditor } from '../../editor/ProgramEditor.tsx';
 import { EMPTY_PROGRAM, type EditRefusal } from '../../editor/programEdit.ts';
 import { boardWorld, runChoicePuzzle, type ChoicePuzzle } from '../../engine/choices.ts';
 import { samePoint, type Segment } from '../../engine/geometry.ts';
-import { stepProgram, type RobotState, type RunStep } from '../../engine/interpreter.ts';
+import { runProgram, stepProgram, type RobotState, type RunStep } from '../../engine/interpreter.ts';
 import { validateProgram } from '../../engine/validate.ts';
 import { savedProgram, type RobotWork } from '../../savedWork.ts';
+import { SavedRobotWork, useSavedProgramSync } from '../../screen/SavedRobotWork.tsx';
+import { useFreeDrawVisible } from '../../screen/useFreeDrawVisible.ts';
 import {
   ControlButton,
   GoPicture,
@@ -26,7 +29,7 @@ import {
 } from '../../screen/parts.tsx';
 import { RobotStage, type StageBump } from '../../stage/RobotStage.tsx';
 import { strings as sharedStrings } from '../../strings.ts';
-import { RESULT_PAUSE_MS } from '../../timing.ts';
+import { RESULT_PAUSE_MS, stepPause, stepsPerTick } from '../../timing.ts';
 import { steps } from './level.ts';
 import { strings } from './strings.ts';
 import '../../screen/robotPainter.css';
@@ -50,21 +53,52 @@ function initialBoardViews(puzzle: ChoicePuzzle): BoardView[] {
   }));
 }
 
-export default function RobotChoicesActivity({ level: puzzle, kit }: ActivityProps<ChoicePuzzle, RobotWork>) {
+export default function RobotChoicesActivity(props: ActivityProps<ChoicePuzzle, RobotWork>) {
+  const workKey = `choice:${props.level.id}`;
+  return (
+    <SavedRobotWork kit={props.kit} workKey={workKey}>
+      {(work) => (
+        <ChoicesScreen level={props.level} band={props.band} kit={props.kit} workKey={workKey} initialWork={work} />
+      )}
+    </SavedRobotWork>
+  );
+}
+
+function ChoicesScreen({
+  level: puzzle,
+  band,
+  kit,
+  workKey: key,
+  initialWork,
+}: {
+  readonly level: ChoicePuzzle;
+  readonly band: Band;
+  readonly kit: ActivityProps<ChoicePuzzle, RobotWork>['kit'];
+  readonly workKey: string;
+  readonly initialWork: RobotWork;
+}) {
   const navigate = useNavigate();
+  const freeDrawVisible = useFreeDrawVisible(band);
   const stepIndex = steps.findIndex((step) => step.id === puzzle.id);
   const isLast = stepIndex < 0 || stepIndex >= steps.length - 1;
-  const key = `choice:${puzzle.id}`;
 
   const [editor, setEditor] = useState<EditorState>(() => {
-    const saved = savedProgram(kit.state.value, key, puzzle.toolbox, puzzle.blockLimit);
+    const saved = savedProgram(initialWork, key, puzzle.toolbox, puzzle.blockLimit);
     return startEditor(saved ?? EMPTY_PROGRAM);
   });
+  const saveProgram = useSavedProgramSync(kit, key, editor.program);
   const [views, setViews] = useState<BoardView[]>(() => initialBoardViews(puzzle));
   const [running, setRunning] = useState(false);
   const [solved, setSolved] = useState(false);
+  const [glideMs, setGlideMs] = useState(() => Math.round(stepPause(1, band) * 0.85));
   const cancelTimer = useRef<(() => void) | null>(null);
-  const stepperRef = useRef<{ gens: (Generator<RunStep, unknown> | null)[]; done: boolean[] } | null>(null);
+  const stepperRef = useRef<{
+    gens: (Generator<RunStep, unknown> | null)[];
+    done: boolean[];
+    views: BoardView[];
+    waitMs: number;
+    batch: number;
+  } | null>(null);
   const paperRef = useRef<HTMLDivElement | null>(null);
   const choicesRef = useRef<HTMLDivElement | null>(null);
 
@@ -82,14 +116,6 @@ export default function RobotChoicesActivity({ level: puzzle, kit }: ActivityPro
   useEffect(() => {
     if (solved) choicesRef.current?.focus();
   }, [solved]);
-
-  const savedProgramRef = useRef(editor.program);
-  const update = kit.state.update;
-  useEffect(() => {
-    if (savedProgramRef.current === editor.program) return;
-    savedProgramRef.current = editor.program;
-    update((work) => ({ ...work, programs: { ...work.programs, [key]: editor.program } }));
-  }, [editor.program, key, update]);
 
   const stopTimer = () => {
     cancelTimer.current?.();
@@ -125,48 +151,79 @@ export default function RobotChoicesActivity({ level: puzzle, kit }: ActivityPro
       setSolved(true);
       kit.stepSolved();
       kit.feedback.correct(paperRef.current === null ? {} : { at: paperRef.current });
-      void kit.speakSequence([feedback.youDidIt, isLast ? sharedStrings.chooseFreeDraw : sharedStrings.choose]);
+      const afterPrompt = isLast
+        ? freeDrawVisible
+          ? sharedStrings.chooseFreeDraw
+          : sharedStrings.chooseArea
+        : sharedStrings.choose;
+      void kit.speakSequence([feedback.youDidIt, afterPrompt]);
       return;
     }
-    const anyBumped = result.boards.some((b) => b.bumped);
-    kit.hint(anyBumped ? strings.hintBumped : strings.hintNotAll);
+    if (editor.program.blocks.length === 0 || result.boards.every((b) => b.run.steps === 0)) {
+      kit.hint(sharedStrings.hintNothingDrawn);
+    } else if (result.boards.some((b) => b.run.outcome === 'step-limit')) {
+      kit.hint(sharedStrings.hintStepLimit);
+    } else if (result.boards.some((b) => b.bumped)) {
+      kit.hint(strings.hintBumped);
+    } else if (result.boards.every((b) => !b.reached)) {
+      kit.hint(strings.hintNoneReached);
+    } else {
+      kit.hint(strings.hintNotAll);
+    }
     cancelTimer.current = kit.scope.setTimeout(resetBoards, RESULT_PAUSE_MS);
   };
 
-  const stepAllOnce = (): boolean => {
+  const stepBoards = (batchSize: number): boolean => {
     if (stepperRef.current === null) {
       const checked = validateProgram(editor.program);
       if (!checked.ok) return true;
+      const total = Math.max(...puzzle.boards.map((board) => runProgram(checked.program, boardWorld(board)).steps));
       stepperRef.current = {
         gens: puzzle.boards.map((board) => stepProgram(checked.program, boardWorld(board))),
         done: puzzle.boards.map(() => false),
+        views: initialBoardViews(puzzle),
+        waitMs: stepPause(total, band),
+        batch: stepsPerTick(total, band),
       };
     }
     const state = stepperRef.current;
     let anyLive = false;
-    const nextViews = views.map((prev, index): BoardView => {
+    const nextViews = state.views.map((prev, index): BoardView => {
       const gen = state.gens[index];
       const board = puzzle.boards[index];
       if (gen === null || gen === undefined || board === undefined || state.done[index] === true) return prev;
-      const step = gen.next();
-      if (step.done === true) {
-        state.done[index] = true;
+      let last: RunStep | null = null;
+      let bumpedStep: RunStep | null = null;
+      let bumpCount = prev.bump?.key ?? 0;
+      for (let taken = 0; taken < batchSize; taken++) {
+        const step = gen.next();
+        if (step.done === true) {
+          state.done[index] = true;
+          break;
+        }
+        last = step.value;
+        if (step.value.event.kind === 'bumped') {
+          bumpCount += 1;
+          bumpedStep = step.value;
+        }
+      }
+      if (last === null) {
         return { ...prev, active: null, reached: samePoint(prev.robot, board.finish) && prev.bump === null };
       }
-      anyLive = true;
-      const event = step.value.event;
+      if (state.done[index] !== true) anyLive = true;
       const bump =
-        event.kind === 'bumped'
-          ? { key: (prev.bump?.key ?? 0) + 1, at: step.value.robot, blocked: event.blocked }
+        bumpedStep !== null && bumpedStep.event.kind === 'bumped'
+          ? { key: bumpCount, at: bumpedStep.robot, blocked: bumpedStep.event.blocked }
           : null;
       return {
-        robot: step.value.robot,
-        drawing: step.value.drawing,
+        robot: last.robot,
+        drawing: last.drawing,
         bump,
-        active: { blockId: step.value.blockId, within: step.value.within },
-        reached: samePoint(step.value.robot, board.finish) && bump === null,
+        active: state.done[index] === true ? null : { blockId: last.blockId, within: last.within },
+        reached: samePoint(last.robot, board.finish) && bump === null,
       };
     });
+    state.views = nextViews;
     setViews(nextViews);
     if (!anyLive) {
       finishRun();
@@ -180,37 +237,45 @@ export default function RobotChoicesActivity({ level: puzzle, kit }: ActivityPro
     stopTimer();
     const checked = validateProgram(editor.program);
     if (!checked.ok) return;
+    const total = Math.max(...puzzle.boards.map((board) => runProgram(checked.program, boardWorld(board)).steps));
+    const waitMs = stepPause(total, band);
+    const batch = stepsPerTick(total, band);
+    setGlideMs(batch > 1 ? 0 : Math.round(waitMs * 0.85));
+    const startViews = initialBoardViews(puzzle);
     stepperRef.current = {
       gens: puzzle.boards.map((board) => stepProgram(checked.program, boardWorld(board))),
       done: puzzle.boards.map(() => false),
+      views: startViews,
+      waitMs,
+      batch,
     };
-    setViews(initialBoardViews(puzzle));
+    setViews(startViews);
     setRunning(true);
+    const tick = () => {
+      const finished = stepBoards(batch);
+      if (finished) return;
+      cancelTimer.current = kit.scope.setTimeout(tick, waitMs);
+    };
+    tick();
   };
 
-  useEffect(() => {
-    if (!running) return undefined;
-    const cancel = kit.scope.setTimeout(
-      () => {
-        const finished = stepAllOnce();
-        if (finished) setRunning(false);
-      },
-      kit.reducedMotion ? 80 : 260,
-    );
-    return cancel;
-  });
-
   const refused = (reason: EditRefusal) => {
-    if (reason === 'full') void kit.speak(sharedStrings.boardFullRepeat);
-    else kit.play('nudge');
+    if (reason === 'full') {
+      const hasRepeat = puzzle.toolbox.some((item) => item.kind === 'repeat');
+      void kit.speak(hasRepeat ? sharedStrings.boardFullRepeat : sharedStrings.boardFull);
+    } else kit.play('nudge');
   };
 
   const edit = (next: EditorState) => {
     setEditor(next);
-    if (next.program !== editor.program) resetBoards();
+    if (next.program !== editor.program) {
+      saveProgram(next.program);
+      resetBoards();
+    }
   };
 
   const active = views.find((v) => v.active !== null)?.active ?? null;
+  const tweenMs = kit.reducedMotion ? 0 : glideMs;
 
   return (
     <div className='rc-screen' data-solved={solved} data-puzzle={puzzle.id}>
@@ -253,7 +318,7 @@ export default function RobotChoicesActivity({ level: puzzle, kit }: ActivityPro
                 redTiles={board.redTiles}
                 hints={null}
                 bump={view.bump}
-                tweenMs={kit.reducedMotion ? 0 : 200}
+                tweenMs={tweenMs}
                 scope={kit.scope}
                 clock={kit.clock}
               />
@@ -264,13 +329,27 @@ export default function RobotChoicesActivity({ level: puzzle, kit }: ActivityPro
           <div className='rp-choices' ref={choicesRef} tabIndex={-1} data-choices=''>
             <ControlButton
               kit={kit}
-              speech={[isLast ? freeDrawStrings.title : sharedStrings.nextPicture]}
-              picture={<NextPicture puzzle={isLast ? null : undefined} freeDraw={isLast} />}
+              speech={[
+                isLast
+                  ? freeDrawVisible
+                    ? freeDrawStrings.title
+                    : sharedStrings.robotPainterTitle
+                  : sharedStrings.nextPicture,
+              ]}
+              picture={
+                <NextPicture
+                  puzzle={isLast ? (freeDrawVisible ? null : undefined) : undefined}
+                  freeDraw={isLast && freeDrawVisible}
+                />
+              }
               className='rp-choice'
               data-choice='next'
               onClick={() => {
-                if (isLast) void navigate({ to: ACTIVITY_PATH('robot-free-draw') });
-                else kit.roundComplete();
+                if (isLast) {
+                  void navigate({
+                    to: freeDrawVisible ? ACTIVITY_PATH('robot-free-draw') : AREA_PATH('robot-painter'),
+                  });
+                } else kit.roundComplete();
               }}
             />
             <ControlButton
@@ -307,7 +386,7 @@ export default function RobotChoicesActivity({ level: puzzle, kit }: ActivityPro
           disabled={solved || running}
           onClick={() => {
             stopTimer();
-            stepAllOnce();
+            stepBoards(1);
           }}
         />
         <ControlButton
@@ -334,7 +413,9 @@ export default function RobotChoicesActivity({ level: puzzle, kit }: ActivityPro
           disabled={solved || running}
           onClick={() => {
             resetBoards();
-            setEditor(clearProgram(editor, EMPTY_PROGRAM));
+            const next = clearProgram(editor, EMPTY_PROGRAM);
+            setEditor(next);
+            saveProgram(next.program);
           }}
         />
       </fieldset>

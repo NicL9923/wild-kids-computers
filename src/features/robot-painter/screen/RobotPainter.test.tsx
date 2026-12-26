@@ -10,7 +10,12 @@ import {
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit, type FakeKit, type FakeKitState } from '../../../activityShell/testing/fakeKit.ts';
+import { SessionContext } from '../../../app/session/sessionContext.ts';
+import { createSessionStore } from '../../../app/session/sessionStore.ts';
 import type { Band } from '../../../core/bands.ts';
+import { createFakeBridge } from '../../../app/session/testing/fakeBridge.ts';
+import { documentNames } from '../../../core/platform/names.ts';
+import { appDocument, settingsDocument, type Profile } from '../../../core/storage/schemas.ts';
 import { generateLevel } from '../activities/robot-free-draw/level.ts';
 import { strings as freeDrawStrings } from '../activities/robot-free-draw/strings.ts';
 import { runProgram } from '../engine/interpreter.ts';
@@ -56,14 +61,54 @@ function memoryState(): FakeKitState<RobotWork> {
 async function renderScreen(
   mode: { readonly kind: 'free' } | { readonly kind: 'puzzle'; readonly puzzle: Puzzle },
   band: Band,
-  options: { readonly nextPuzzle?: Puzzle | null } = {},
+  options: {
+    readonly nextPuzzle?: Puzzle | null;
+    readonly hiddenActivities?: readonly string[];
+    readonly work?: RobotWork;
+    readonly isRound?: boolean;
+    readonly workKey?: string;
+  } = {},
 ): Promise<{
   fake: FakeKit<RobotWork>;
   view: ReturnType<typeof render>;
   stepsSolved: () => number;
   currentPath: () => string;
 }> {
-  const fake = createFakeKit<RobotWork>({ state: memoryState() });
+  let saved = options.work ?? emptyRobotWork();
+  const state: FakeKitState<RobotWork> =
+    options.work === undefined
+      ? memoryState()
+      : {
+          get value() {
+            return saved;
+          },
+          loaded: true,
+          update: (change) => {
+            saved = change(saved);
+          },
+        };
+  const fake = createFakeKit<RobotWork>({ state });
+  const profile: Profile = { id: 'child-1', name: 'Sam', avatarId: 'fox', colorId: 'sky', band };
+  const session =
+    options.hiddenActivities === undefined
+      ? null
+      : createSessionStore({
+          bridge: createFakeBridge({
+            documents: {
+              app: JSON.stringify({
+                ...appDocument.defaults(),
+                firstLaunchDone: true,
+                lastActiveProfileId: profile.id,
+              }),
+              profiles: JSON.stringify({ version: 1, profiles: [profile] }),
+              [documentNames.settings(profile.id)]: JSON.stringify({
+                ...settingsDocument.defaults(),
+                hiddenActivities: [...options.hiddenActivities],
+              }),
+            },
+          }).bridge,
+        });
+  if (session !== null) await session.start();
   let solvedCount = 0;
   if (mode.kind === 'puzzle') {
     Object.defineProperty(fake.kit, 'stepSolved', {
@@ -77,12 +122,16 @@ async function renderScreen(
     getParentRoute: () => rootRoute,
     path: '/',
     component: () => (
-      <RobotPainter
-        mode={mode.kind === 'free' ? { kind: 'free', free: generateLevel(0, band) } : mode}
-        nextPuzzle={options.nextPuzzle}
-        band={band}
-        kit={fake.kit}
-      />
+      <SessionContext.Provider value={session}>
+        <RobotPainter
+          mode={mode.kind === 'free' ? { kind: 'free', free: generateLevel(0, band) } : mode}
+          nextPuzzle={options.nextPuzzle}
+          isRound={options.isRound}
+          workKey={options.workKey}
+          band={band}
+          kit={fake.kit}
+        />
+      </SessionContext.Provider>
     ),
   });
   const freeDrawRoute = createRoute({
@@ -90,9 +139,14 @@ async function renderScreen(
     path: '/activity/robot-free-draw',
     component: () => <div data-free-draw-opened='true' />,
   });
+  const areaRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/area/robot-painter',
+    component: () => <div data-area-opened='true' />,
+  });
   const history = createMemoryHistory({ initialEntries: ['/'] });
   const router = createRouter({
-    routeTree: rootRoute.addChildren([play, freeDrawRoute]),
+    routeTree: rootRoute.addChildren([play, freeDrawRoute, areaRoute]),
     history,
   });
   const view = render(<RouterProvider router={router} />);
@@ -466,5 +520,37 @@ describe('robot free draw and the session length', () => {
     expect(nextButton.querySelector('.rp-next-free-art')).not.toBeNull();
     fireEvent.click(nextButton);
     await waitFor(() => expect(currentPath()).toBe('/activity/robot-free-draw'));
+  });
+
+  it('offers the Robot painter area instead of hidden Free Draw after the last puzzle', async () => {
+    const { fake, view, currentPath } = await renderScreen({ kind: 'puzzle', puzzle: firstStep }, 'band-3-5', {
+      nextPuzzle: null,
+      hiddenActivities: ['robot-free-draw'],
+    });
+    fireEvent.click(pick(view.container, '[data-arrow="right"]'));
+    const spoken = fake.calls.filter((call) => call.call === 'say').flatMap((call) => call.ids);
+    expect(spoken).not.toContain(strings.chooseFreeDraw.id);
+    expect(spoken).toContain(strings.chooseArea.id);
+
+    const nextButton = pick(view.container, '[data-choice="next"]');
+    expect(nextButton.getAttribute('aria-label')).toBe(strings.robotPainterTitle.text);
+    expect(nextButton.querySelector('.rp-next-free-art')).toBeNull();
+    fireEvent.click(nextButton);
+    await waitFor(() => expect(currentPath()).toBe('/area/robot-painter'));
+  });
+
+  it('drops oversized saved programs for generated rounds', async () => {
+    const oversized = buildProgram(Array.from({ length: planTwoSteps.blockLimit + 1 }, () => d.right()));
+    const { view } = await renderScreen({ kind: 'puzzle', puzzle: planTwoSteps }, 'band-3-5', {
+      isRound: true,
+      workKey: 'round:test',
+      work: {
+        programs: {
+          'round:test': oversized,
+        },
+        walks: {},
+      },
+    });
+    expect(view.container.querySelectorAll('.rp-plan-block')).toHaveLength(0);
   });
 });
