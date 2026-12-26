@@ -60,6 +60,11 @@ export interface DesktopParts {
    */
   readonly openDefaultPicture?: boolean;
   /**
+   * When true, clicking a file or folder once in Files selects it, and clicking twice fast opens
+   * it (mouse only; touch and keyboard Enter still open on one press). Used only by One click or two.
+   */
+  readonly doubleClickToOpen?: boolean;
+  /**
    * Commands no menu, toolbar, or shortcut offers, such as Empty trash in a lesson where emptying
    * it would take away the file the child is looking for.
    */
@@ -81,6 +86,7 @@ export const ALL_PARTS: Required<DesktopParts> = {
   toyKeys: false,
   viewerAllPictures: false,
   openDefaultPicture: false,
+  doubleClickToOpen: false,
   hiddenCommands: [],
 };
 

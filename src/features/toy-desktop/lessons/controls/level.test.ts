@@ -304,6 +304,7 @@ describe('controls desktop', () => {
       toyKeys: false,
       viewerAllPictures: false,
       openDefaultPicture: false,
+      doubleClickToOpen: false,
     });
   });
 

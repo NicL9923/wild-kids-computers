@@ -231,6 +231,7 @@ describe('undo and redo layout', () => {
       toyKeys: false,
       viewerAllPictures: false,
       openDefaultPicture: false,
+      doubleClickToOpen: false,
       hiddenCommands: ['clear', 'close'],
     });
   });

@@ -136,6 +136,7 @@ describe('switch windows difficulty', () => {
       toyKeys: false,
       viewerAllPictures: false,
       openDefaultPicture: false,
+      doubleClickToOpen: false,
     });
   });
 

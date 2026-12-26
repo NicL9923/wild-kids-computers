@@ -248,6 +248,7 @@ describe('files and folders layout', () => {
       toyKeys: false,
       viewerAllPictures: false,
       openDefaultPicture: false,
+      doubleClickToOpen: false,
       hiddenCommands: ['empty-trash'],
     });
   });
