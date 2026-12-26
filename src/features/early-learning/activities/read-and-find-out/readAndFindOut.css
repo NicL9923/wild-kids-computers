@@ -35,8 +35,8 @@
 }
 
 .rf-stage[data-long='true'] .rf-story {
-  width: 100%;
-  padding: var(--wk-space-unit) var(--wk-space-item);
+  width: min(100%, 60ch);
+  padding: var(--wk-space-item) var(--wk-space-container);
 }
 
 .rf-story section {
@@ -51,6 +51,7 @@
 .rf-stage[data-long='true'] .rf-story p {
   display: inline;
   margin-inline-end: 0.3em;
+  text-align: left;
 }
 
 .rf-stage[data-long='true'] .rf-story section {
@@ -96,8 +97,12 @@
   flex: 1;
   max-width: 68ch;
   margin: 0;
-  padding: 0 var(--wk-space-unit);
+  padding: 2px var(--wk-space-item);
   text-align: center;
+}
+
+.rf-stage[data-long='true'] .rf-why {
+  text-align: left;
 }
 
 .rf-button {
@@ -150,7 +155,8 @@
     line-height: 1.08;
   }
 
-  .rf-story {
+  .rf-story,
+  .rf-stage[data-long='true'] .rf-story {
     width: 100%;
     padding: var(--wk-space-unit) var(--wk-space-item);
     font-size: max(var(--wk-text-body), var(--wk-phone-floor, 0px) * 0.28);
@@ -182,6 +188,7 @@
 
   .rf-why {
     max-width: none;
+    padding-block: 0;
     line-height: 1.08;
   }
 
@@ -190,11 +197,13 @@
   }
 }
 
-/* On a phone with captions, trim the story card's border padding so the hint border never scrolls. */
-:root[data-captions][data-device='phone'] .rf-stage .rf-story {
-  padding-block: 2px;
-}
+/* On a short stage with captions, trim card and choice padding so the hint border never scrolls. */
+@container (max-height: 620px) {
+  :root[data-captions] .rf-stage .rf-story {
+    padding-block: 2px;
+  }
 
-:root[data-captions][data-device='phone'] .rf-stage .el-choices[data-kind='sentence'] .el-choice {
-  padding-block: 0;
+  :root[data-captions] .rf-stage .el-choices[data-kind='sentence'] .el-choice {
+    padding-block: 0;
+  }
 }

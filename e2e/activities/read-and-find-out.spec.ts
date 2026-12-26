@@ -38,7 +38,7 @@ forEachBand(activity.bands, (band: Band) => {
     await saveBandScreenshot(page, band, activity.id);
     await expectAccessible(page);
     await page.locator('[data-action="read"]').click();
-    await expect.poll(() => spokenIds(page)).toContain(strings[`${level.passage}-3`].id);
+    await expect.poll(() => spokenIds(page), { timeout: 15_000 }).toContain(strings[`${level.passage}-3`].id);
 
     await page.locator('[data-choice="x"]').click();
     await expect(page.locator('[data-choice="x"]')).toHaveAttribute('data-tried', 'true');

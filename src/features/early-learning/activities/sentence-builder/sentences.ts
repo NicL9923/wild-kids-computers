@@ -170,7 +170,7 @@ export const OLDER_SENTENCES = [
   {
     id: 'older-winter-week-seedling',
     picture: 'seedling',
-    text: 'Every winter week makes the tiny seedling look stronger.',
+    text: 'Every spring week makes the tiny seedling look stronger.',
     spares: ['weak'],
   },
   {
@@ -194,7 +194,7 @@ export const OLDER_SENTENCES = [
   {
     id: 'older-bright-deer-quiet-lake',
     picture: 'deer',
-    text: 'We saw a bright deer standing near the quiet lake.',
+    text: 'We saw a brown deer standing near the quiet lake.',
     spares: ['dear'],
   },
   {

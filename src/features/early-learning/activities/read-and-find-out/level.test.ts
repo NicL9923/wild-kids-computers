@@ -26,9 +26,9 @@ describe('the passages', () => {
     expect(long).toEqual([]);
   });
 
-  it('keep every level 5 and 6 passage between 70 and 100 words with two questions', () => {
+  it('keep every level 5 and 6 story between 70 and 100 words with two questions', () => {
     for (const id of longIds) {
-      const text = ([`${id}-1`, `${id}-2`, `${id}-3`, `${id}-4`] as const)
+      const text = ([`${id}-1`, `${id}-2`, `${id}-3`, `${id}-4`, `${id}-5`, `${id}-6`] as const)
         .map((key) => (strings as Record<string, { text: string }>)[key]?.text ?? '')
         .join(' ');
       const count = words(text);
@@ -39,6 +39,36 @@ describe('the passages', () => {
       );
       expect(new Set(q2Answers).size, `${id} q2`).toBe(3);
     }
+  });
+
+  it('do not give away level 5 and 6 answers by making the right choice the longest', () => {
+    const allQuestions = longIds.flatMap((id) => [
+      { id: `${id}-q`, a: `${id}-a`, x: `${id}-x`, y: `${id}-y` },
+      { id: `${id}-q2`, a: `${id}-a2`, x: `${id}-x2`, y: `${id}-y2` },
+    ]);
+    const table = strings as Record<string, { text: string }>;
+    const longest = allQuestions.filter((q) => {
+      const a = table[q.a]?.text.length ?? 0;
+      const x = table[q.x]?.text.length ?? 0;
+      const y = table[q.y]?.text.length ?? 0;
+      return a > x && a > y;
+    });
+    const shortest = allQuestions.filter((q) => {
+      const a = table[q.a]?.text.length ?? 0;
+      const x = table[q.x]?.text.length ?? 0;
+      const y = table[q.y]?.text.length ?? 0;
+      return a < x && a < y;
+    });
+    expect(longest.length / allQuestions.length).toBeLessThanOrEqual(0.4);
+    expect(shortest.length).toBeGreaterThan(0);
+  });
+
+  it('use "story" consistently in level 5 and 6 questions and reasons, never "passage"', () => {
+    const table = strings as Record<string, { text: string }>;
+    const bad = longIds.flatMap((id) =>
+      [`${id}-q`, `${id}-why`, `${id}-q2`, `${id}-why2`].filter((key) => /\bpassage\b/i.test(table[key]?.text ?? '')),
+    );
+    expect(bad).toEqual([]);
   });
 
   it('give each question three different answers', () => {

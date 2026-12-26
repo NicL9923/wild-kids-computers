@@ -104,7 +104,7 @@ const MEASURES: Readonly<Record<string, readonly Measure[]>> = {
   // A round holds only the story's name, so each part is measured by what it says. Each takes its
   // own room on screen.
   'read-and-find-out': [
-    ['1', '2', '3', '4'],
+    ['1', '2', '3', '4', '5', '6'],
     ['q', 'q2'],
     ['why', 'why2'],
     ['a', 'x', 'y', 'a2', 'x2', 'y2'],

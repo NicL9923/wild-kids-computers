@@ -48,7 +48,7 @@ interface QuestionContent {
 
 function storyOf(id: PassageId): readonly SpokenHandle[] {
   const first: readonly SpokenHandle[] = [strings[`${id}-1`], strings[`${id}-2`], strings[`${id}-3`]];
-  return isLongPassage(id) ? [...first, strings[`${id}-4`]] : first;
+  return isLongPassage(id) ? [...first, strings[`${id}-4`], strings[`${id}-5`], strings[`${id}-6`]] : first;
 }
 
 function questionsOf(level: ReadLevel): readonly QuestionContent[] {
