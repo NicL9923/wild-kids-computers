@@ -224,6 +224,7 @@ function HintMarks({ hints, line, canvas }: { hints: readonly Hint[]; line: numb
           }
           case 'bumped':
           case 'did-not-move':
+          case 'empty-definition':
           case 'nothing-drawn':
           case 'pen-up':
           case 'step-limit':

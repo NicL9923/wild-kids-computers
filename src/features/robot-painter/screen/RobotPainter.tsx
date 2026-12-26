@@ -1,13 +1,15 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import type { ActivityKit } from '../../../activityShell/kit.ts';
+import { ACTIVITY_PATH } from '../../../activityShell/paths.ts';
 import { Emoji } from '../../../components/ui/Emoji.tsx';
 import type { Band } from '../../../core/bands.ts';
 import { t, type SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { strings as shellStrings } from '../../../activityShell/strings.ts';
 import { feedback } from '../../../core/strings/shared/index.ts';
 import { openPaintStudioWith } from '../../paint-studio/startingPicture.ts';
-import { hintSpeech } from '../blocks/speech.ts';
+import { strings as freeDrawStrings } from '../activities/robot-free-draw/strings.ts';
+import { hintSpeech, introSpeech } from '../blocks/speech.ts';
 import { toPaintPicture } from '../engine/drawing.ts';
 import type { FreeMode } from '../engine/freeMode.ts';
 import { insideCanvas, type Segment } from '../engine/geometry.ts';
@@ -63,6 +65,7 @@ function layoutOf(mode: RobotMode, band: Band): Layout {
 function instructionOf(mode: RobotMode, layout: Layout): SpokenHandle {
   if (mode.kind === 'free') return layout === 'direct' ? strings.doFreeDirect : strings.doFreeBuild;
   const { puzzle } = mode;
+  if (puzzle.intro !== undefined) return introSpeech(puzzle.intro);
   if (layout === 'direct') return strings.doDirect;
   if (puzzle.kind === 'fix') return strings.doFix;
   if (layout === 'plan') return strings.doPlan;
@@ -117,6 +120,8 @@ function startDirect(world: World): DirectState {
 export interface RobotPainterProps {
   readonly mode: RobotMode;
   readonly band: Band;
+  /** The puzzle after this one in its tier, or null on the last puzzle (offers Robot drawing). */
+  readonly nextPuzzle?: Puzzle | null;
 }
 
 /** A held key is one press: the browser and the carry hook would each repeat it. */
@@ -132,7 +137,7 @@ export function RobotPainter(props: RobotPainterProps & { readonly kit: Activity
   return <RobotScreen {...props} />;
 }
 
-function RobotScreen({ mode, band, kit }: RobotPainterProps & { readonly kit: ActivityKit<RobotWork> }) {
+function RobotScreen({ mode, band, nextPuzzle, kit }: RobotPainterProps & { readonly kit: ActivityKit<RobotWork> }) {
   const puzzle = mode.kind === 'puzzle' ? mode.puzzle : null;
   const world = puzzle?.world ?? (mode.kind === 'free' ? mode.free.world : null);
   if (world === null) throw new Error('A robot painter screen needs a puzzle or a free mode.');
@@ -198,16 +203,20 @@ function RobotScreen({ mode, band, kit }: RobotPainterProps & { readonly kit: Ac
   };
 
   const refused = (reason: EditRefusal) => {
-    if (reason === 'full') void kit.speak(strings.boardFull);
-    else kit.play('nudge');
+    if (reason === 'full') {
+      const hasRepeat = toolbox.some((item) => item.kind === 'repeat');
+      void kit.speak(hasRepeat ? strings.boardFullRepeat : strings.boardFull);
+    } else kit.play('nudge');
   };
+
+  const isLastPuzzle = puzzle !== null && nextPuzzle === null;
 
   const markSolved = () => {
     setSolved(true);
     // The next picture opens now, whether the child goes on or stays here and leaves later.
     if (puzzle !== null) kit.stepSolved();
     kit.feedback.correct(paper.current === null ? {} : { at: paper.current });
-    void kit.speakSequence([feedback.youDidIt, strings.choose]);
+    void kit.speakSequence([feedback.youDidIt, isLastPuzzle ? strings.chooseFreeDraw : strings.choose]);
   };
 
   const ended = (result: RunResult) => {
@@ -223,10 +232,16 @@ function RobotScreen({ mode, band, kit }: RobotPainterProps & { readonly kit: Ac
     }
     failures.current += 1;
     const first = check.hints[0];
-    if (first !== undefined) {
+    const hasMissing = check.hints.some((hint) => hint.kind === 'missing-line');
+    const hasExtra = check.hints.some((hint) => hint.kind === 'extra-line');
+    if (hasMissing && hasExtra && first?.kind !== 'step-limit' && first?.kind !== 'bumped') {
+      kit.hint(strings.hintAnotherWay);
+    } else if (first !== undefined) {
       kit.hint(layout === 'plan' && first.kind === 'nothing-drawn' ? strings.hintNoArrows : hintSpeech(first));
     }
-    if (failures.current >= VISUAL_HINT_AFTER) setVisualHints(check.hints);
+    // Show hint marks on the first unsolved try for the youngest band so they can see both errors.
+    const visualAfter = band === 'band-3-5' ? 1 : VISUAL_HINT_AFTER;
+    if (failures.current >= visualAfter) setVisualHints(check.hints);
     // The child sees where the robot ended, then it goes back to the start. The program stays.
     cancelResult.current = kit.scope.setTimeout(() => {
       cancelResult.current = null;
@@ -423,11 +438,14 @@ function RobotScreen({ mode, band, kit }: RobotPainterProps & { readonly kit: Ac
           <div className='rp-choices' ref={choices} tabIndex={-1} data-choices=''>
             <ControlButton
               kit={kit}
-              speech={[strings.nextPicture]}
-              picture={<NextPicture />}
+              speech={[isLastPuzzle ? freeDrawStrings.title : strings.nextPicture]}
+              picture={<NextPicture puzzle={nextPuzzle} />}
               className='rp-choice'
               data-choice='next'
-              onClick={() => kit.roundComplete()}
+              onClick={() => {
+                if (isLastPuzzle) void navigate({ to: ACTIVITY_PATH('robot-free-draw') });
+                else kit.roundComplete();
+              }}
             />
             <ControlButton
               kit={kit}

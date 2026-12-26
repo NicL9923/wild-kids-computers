@@ -1,11 +1,26 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import {
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from 'react';
 import type { ActivityKit } from '../../../activityShell/kit.ts';
 import { useCarry, type Carry } from '../../../activityShell/carry/useCarry.ts';
 import { Emoji } from '../../../components/ui/Emoji.tsx';
 import { t, type SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { BlockPicture, NewBlockPicture } from '../blocks/BlockPicture.tsx';
 import { blockSpeech, NAME_PICTURES, nameSpeech } from '../blocks/speech.ts';
-import { DEFINITION_NAMES, type Block, type BlockDraft, type DefinitionName, type Program } from '../engine/program.ts';
+import {
+  DEFINITION_NAMES,
+  findBlock,
+  type Block,
+  type BlockDraft,
+  type DefinitionName,
+  type Program,
+} from '../engine/program.ts';
 import type { ToolboxItem } from '../engine/toolbox.ts';
 import type { RunView } from '../stage/useRobotRun.ts';
 import { strings } from '../strings.ts';
@@ -75,6 +90,7 @@ interface ListContext {
   readonly wasCarrying: { current: boolean };
   readonly apply: (result: EditResult, target?: ListKey) => void;
   readonly choose: (list: ListKey) => void;
+  readonly captureHome: (id: CarryItem, rect: DOMRect) => void;
 }
 
 export function ProgramEditor(props: ProgramEditorProps) {
@@ -83,6 +99,8 @@ export function ProgramEditor(props: ProgramEditorProps) {
   const [shelf, setShelf] = useState<HTMLElement | null>(null);
   const scrolls = useOverflows(shelf);
   const wasCarrying = useRef(false);
+  const [homeRect, setHomeRect] = useState<{ readonly id: CarryItem; readonly rect: DOMRect } | null>(null);
+  const captureHome = (id: CarryItem, rect: DOMRect) => setHomeRect({ id, rect });
   const palette = useMemo(() => paletteFor(toolbox, editor.program), [toolbox, editor.program]);
   // The newest program and toolbox, for carry callbacks that outlive a render.
   const live = useRef({ editor, palette });
@@ -148,6 +166,13 @@ export function ProgramEditor(props: ProgramEditorProps) {
   });
 
   const choose = (list: ListKey) => onChange(chooseTarget(live.current.editor, list));
+  const carried = carry.carried;
+  const carriedTranslate = carried === null ? undefined : carry.item(carried).style.translate;
+  const isFlying = carried !== null && carriedTranslate !== undefined;
+  const ghost =
+    carried !== null && isFlying && homeRect !== null && homeRect.id === carried
+      ? carryGhostOf(carried, palette, editor.program)
+      : null;
   const context: ListContext = {
     carry,
     editor,
@@ -158,6 +183,7 @@ export function ProgramEditor(props: ProgramEditorProps) {
     wasCarrying,
     apply,
     choose,
+    captureHome,
   };
   const carryingBlock = carry.carried?.startsWith('block:') === true;
 
@@ -178,7 +204,7 @@ export function ProgramEditor(props: ProgramEditorProps) {
           {palette.map((entry) => (
             <li key={entry.key}>
               {entry.kind === 'block' ? (
-                <ToolButton entry={entry} carry={carry} kit={kit} scrolls={scrolls} />
+                <ToolButton entry={entry} carry={carry} kit={kit} scrolls={scrolls} captureHome={captureHome} />
               ) : (
                 <SpokenButton
                   kit={kit}
@@ -246,6 +272,23 @@ export function ProgramEditor(props: ProgramEditorProps) {
           <TakeOutPicture />
         </SpokenButton>
       </section>
+      {/* Rendered outside the scrolling toolbox and program lists so a dragged block is never clipped. */}
+      {ghost !== null && homeRect !== null && carried !== null && (
+        <div
+          className={ghost.className}
+          data-carry-ghost={carried}
+          aria-hidden='true'
+          style={{
+            left: `${String(homeRect.rect.left)}px`,
+            top: `${String(homeRect.rect.top)}px`,
+            width: `${String(homeRect.rect.width)}px`,
+            height: `${String(homeRect.rect.height)}px`,
+            translate: carriedTranslate,
+          }}
+        >
+          {ghost.content}
+        </div>
+      )}
     </div>
   );
 }
@@ -286,33 +329,70 @@ function SpokenButton({
   );
 }
 
+function carryGhostOf(
+  carried: CarryItem,
+  palette: readonly PaletteEntry[],
+  program: Program,
+): { className: string; content: ReactNode } | null {
+  if (carried.startsWith('tool:')) {
+    const key = carried.slice('tool:'.length);
+    const entry = palette.find((each) => each.kind === 'block' && each.key === key);
+    if (entry?.kind !== 'block') return null;
+    return {
+      className: 'rp-tool rp-carry-ghost',
+      content: (
+        <>
+          <BlockPicture block={entry.draft} />
+          <BlockValue block={entry.draft} />
+        </>
+      ),
+    };
+  }
+  const block = findBlock(program, carried.slice('block:'.length));
+  if (block === undefined || block.kind === 'define') return null;
+  return {
+    className: 'rp-block-button rp-carry-ghost',
+    content: <BlockPicture block={block} />,
+  };
+}
+
 function ToolButton({
   entry,
   carry,
   kit,
   scrolls,
+  captureHome,
 }: {
   entry: PaletteEntry & { kind: 'block' };
   carry: Carry<CarryItem, CarryTarget>;
   kit: ProgramEditorProps['kit'];
   /** The blocks do not all fit, so a finger needs to scroll them. */
   scrolls: boolean;
+  captureHome: (id: CarryItem, rect: DOMRect) => void;
 }) {
   const speech = blockSpeech(entry.draft);
   const say = () => void kit.speakLabel(speech);
-  const { 'aria-pressed': _pressed, ...item } = carry.item(`tool:${entry.key}`);
+  const id: CarryItem = `tool:${entry.key}`;
+  const { 'aria-pressed': _pressed, style: carryStyle, onPointerDown: carryPointerDown, ...item } = carry.item(id);
+  const isFlying = carryStyle.translate !== undefined;
+  const buttonStyle = isFlying ? { ...carryStyle, translate: undefined } : carryStyle;
   return (
     <button
       type='button'
       className='rp-tool'
       data-tool={entry.key}
+      data-ghosted={isFlying ? 'true' : undefined}
       aria-label={labelOf(speech)}
       onPointerEnter={say}
       onFocus={say}
+      onPointerDown={(event: ReactPointerEvent<HTMLButtonElement>) => {
+        if (event.button === 0 && carry.carried === null) captureHome(id, event.currentTarget.getBoundingClientRect());
+        carryPointerDown(event);
+      }}
       {...item}
       // While the blocks overflow, a finger moving up or down scrolls them; moving across still
       // drags one out. Otherwise a drag may go any way.
-      style={scrolls ? { ...item.style, touchAction: 'pan-y' } : item.style}
+      style={scrolls ? { ...buttonStyle, touchAction: 'pan-y' } : buttonStyle}
     >
       <BlockPicture block={entry.draft} />
       <BlockValue block={entry.draft} />
@@ -384,6 +464,10 @@ function ProgramBlock({ block, context }: { block: Block; context: ListContext }
     context.apply(updateBlock(context.editor.program, block.id, () => next));
     void kit.speakSequence(blockSpeech(next));
   };
+  const itemId: CarryItem = `block:${block.id}`;
+  const { style: carryStyle, onPointerDown: carryPointerDown, ...carryItem } = carry.item(itemId);
+  const isFlying = carryStyle.translate !== undefined;
+  const buttonStyle = isFlying ? { ...carryStyle, translate: undefined } : carryStyle;
   return (
     <div
       className='rp-block'
@@ -397,10 +481,18 @@ function ProgramBlock({ block, context }: { block: Block; context: ListContext }
         <button
           type='button'
           className='rp-block-button'
+          data-ghosted={isFlying ? 'true' : undefined}
           aria-label={labelOf(speech)}
           onPointerEnter={say}
           onFocus={say}
-          {...carry.item(`block:${block.id}`)}
+          onPointerDown={(event: ReactPointerEvent<HTMLButtonElement>) => {
+            if (event.button === 0 && carry.carried === null) {
+              context.captureHome(itemId, event.currentTarget.getBoundingClientRect());
+            }
+            carryPointerDown(event);
+          }}
+          style={buttonStyle}
+          {...carryItem}
         >
           <BlockPicture block={block} />
         </button>
