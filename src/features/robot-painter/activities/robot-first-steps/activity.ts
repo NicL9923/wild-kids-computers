@@ -17,6 +17,7 @@ export default defineActivity<Puzzle, RobotWork, Puzzle>({
   inputs: ['click', 'drag', 'keyboard'],
   steps,
   stepsDirectory: '../../puzzles/tier-1',
+  loadStepPicture: () => import('../../screen/PuzzleStepPicture.tsx'),
   generateLevel,
   instruction: strings.instruction,
   state: { schema: robotWorkSchema, defaults: emptyRobotWork },

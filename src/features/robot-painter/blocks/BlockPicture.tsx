@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Emoji } from '../../../components/ui/Emoji.tsx';
 import { PEN_COLOR_VALUES } from '../engine/colors.ts';
-import type { BlockDraft, MoveDirection, PenColor } from '../engine/program.ts';
+import type { BlockDraft, IfCondition, MoveDirection, PenColor } from '../engine/program.ts';
 import { COLOR_SHAPES, NAME_PICTURES } from './speech.ts';
 
 /**
@@ -151,6 +151,53 @@ export function NewBlockPicture() {
   );
 }
 
+function ForwardSizePicture() {
+  return (
+    <Svg>
+      <circle cx='12' cy='40' r='4' fill='currentColor' />
+      <path d='M12 34V18' stroke='currentColor' strokeWidth='4' strokeLinecap='round' strokeDasharray='4 3' />
+      <path d='M5 20 12 10l7 10z' fill='currentColor' />
+      <rect x='25' y='14' width='18' height='22' rx='4' fill='none' stroke='currentColor' strokeWidth='4' />
+      <path d='M30 22h8M30 28h8' stroke='currentColor' strokeWidth='3' strokeLinecap='round' />
+    </Svg>
+  );
+}
+
+function SetSizePicture() {
+  return (
+    <Svg>
+      <rect x='6' y='10' width='36' height='28' rx='6' fill='none' stroke='currentColor' strokeWidth='4' />
+      <path d='M16 20h16M16 28h16' stroke='currentColor' strokeWidth='4' strokeLinecap='round' />
+    </Svg>
+  );
+}
+
+function ChangeSizePicture({ delta }: { delta: number }) {
+  return (
+    <Svg>
+      <rect x='6' y='10' width='36' height='28' rx='6' fill='none' stroke='currentColor' strokeWidth='4' />
+      {delta >= 0 ? (
+        <path d='M24 16v16M16 24h16' stroke='currentColor' strokeWidth='4' strokeLinecap='round' />
+      ) : (
+        <path d='M16 24h16' stroke='currentColor' strokeWidth='4' strokeLinecap='round' />
+      )}
+    </Svg>
+  );
+}
+
+function IfPicture({ condition }: { condition: IfCondition }) {
+  return (
+    <Svg>
+      <path d='M24 4 44 24 24 44 4 24z' fill='none' stroke='currentColor' strokeWidth='4' strokeLinejoin='round' />
+      {condition === 'rock-ahead' ? (
+        <path d='M16 30l4-10 6-3 6 4 2 9z' fill='currentColor' />
+      ) : (
+        <rect x='17' y='17' width='14' height='14' rx='3' style={{ fill: penColorCss('red') }} />
+      )}
+    </Svg>
+  );
+}
+
 /** The picture of any block. A defined block shows the picture of its name. */
 export function BlockPicture({ block }: { block: BlockDraft }) {
   switch (block.kind) {
@@ -158,10 +205,18 @@ export function BlockPicture({ block }: { block: BlockDraft }) {
       return <ArrowPicture direction={block.direction} />;
     case 'forward':
       return <ForwardPicture />;
+    case 'forward-size':
+      return <ForwardSizePicture />;
+    case 'set-size':
+      return <SetSizePicture />;
+    case 'change-size':
+      return <ChangeSizePicture delta={block.delta} />;
     case 'turn':
       return <TurnPicture direction={block.direction} />;
     case 'repeat':
       return <RepeatPicture />;
+    case 'if':
+      return <IfPicture condition={block.condition} />;
     case 'pen-up':
       return <PenPicture down={false} />;
     case 'pen-down':
