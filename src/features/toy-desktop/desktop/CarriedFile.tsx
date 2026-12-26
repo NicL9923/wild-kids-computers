@@ -20,7 +20,7 @@ export function CarriedFile() {
       style={{ left: from.left, top: from.top, width: from.width, translate: files.carry.item(item).style.translate }}
     >
       <Emoji id={nodePicture(node)} decorative className='td-item-picture' />
-      <span className='td-item-name'>{displayNodeName(node)}</span>
+      <span className='td-item-name'>{displayNodeName(node, desktop.state.fs)}</span>
     </div>
   );
 }

@@ -15,6 +15,7 @@ import {
   isFolder,
   nodeAtPath,
   saveNewFile,
+  SYSTEM_FOLDER_BY_NAME,
   trashNode,
   type FileContent,
 } from './fileSystem.ts';
@@ -103,9 +104,10 @@ function fail(message: string): never {
 
 function addItem(state: DesktopState, parentId: string, name: string, item: TreeSpec | FileSpec): DesktopState {
   const nodeId = `n${state.nextId}`;
+  const systemFolder = parentId === HOME_ID ? SYSTEM_FOLDER_BY_NAME[name] : undefined;
   const added = isFileSpec(item)
     ? saveNewFile(state.fs, parentId, name, item, nodeId)
-    : createFolder(state.fs, parentId, name, nodeId);
+    : createFolder(state.fs, parentId, name, nodeId, systemFolder);
   if (!added.ok) fail(`cannot add "${name}": ${added.problem}`);
   const next = { ...state, fs: added.fs, nextId: state.nextId + 1 };
   return isFileSpec(item) ? next : addTree(next, nodeId, item);

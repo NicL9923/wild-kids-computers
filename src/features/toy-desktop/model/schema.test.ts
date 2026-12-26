@@ -4,7 +4,7 @@ import { parseDocument } from '../../../core/storage/document.ts';
 import { ALERT_SOUNDS, LIST_VISIBLE_ROWS } from './apps/settingsPanel.ts';
 import { buildDesktop, note, pathId, picture, tune } from './build.ts';
 import { reduceAll, type DesktopAction } from './desktop.ts';
-import { HOME_ID, MAX_NODES, TRASH_ID } from './fileSystem.ts';
+import { displayNodeLabel, HOME_ID, MAX_NODES, TRASH_ID } from './fileSystem.ts';
 import { sampleDesktop } from './sampleContent.ts';
 import { desktopDocument } from './schema.ts';
 import { MAX_WINDOWS, type DesktopState, type WindowState } from './state.ts';
@@ -422,6 +422,31 @@ describe('unsaved work kept for the youngest', () => {
     const opened = reduceAll(loaded.value.state, [{ type: 'open-app', app: 'notepad' }], env).state;
     expect(opened.windows[0]?.app).toMatchObject({ kind: 'notepad', editor: { text: 'frogs' } });
     expect(opened.keptDrafts).toEqual([]);
+  });
+});
+
+describe('built-in folder marks', () => {
+  it('loads a save made before systemFolder existed unchanged and leaves unmarked folders untranslated', () => {
+    const older = parseEdited((state) => {
+      for (const node of Object.values(nodes(state))) {
+        delete json(node, 'a node').systemFolder;
+      }
+      nodes(state).child1 = {
+        id: 'child1',
+        name: 'Downloads',
+        parentId: HOME_ID,
+        trashedFrom: null,
+        kind: 'folder',
+      };
+    });
+    if (!older.ok) throw new Error(older.detail);
+    const { fs } = older.value.state;
+    const notes = Object.values(fs.nodes).find((node) => node.name === 'Notes');
+    const downloads = fs.nodes.child1;
+    if (notes === undefined || downloads === undefined) throw new Error('missing expected folders');
+    expect(notes.kind === 'folder' && notes.systemFolder).toBeUndefined();
+    expect(displayNodeLabel(fs, notes, 'es')).toBe('Notes');
+    expect(displayNodeLabel(fs, downloads, 'es')).toBe('Downloads');
   });
 });
 

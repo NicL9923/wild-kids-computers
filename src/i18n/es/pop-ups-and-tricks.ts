@@ -6,7 +6,7 @@ export const translations = defineTranslations('es', strings, {
   goal: {
     text: 'Distingue una ventana emergente engañosa de un mensaje de la computadora: se detiene, nunca hace clic en un engaño y avisa a un adulto.',
   },
-  instruction: { text: '¿De tu computadora o engaño? Detente y avisa a un adulto.' },
+  instruction: { text: '¿Es un engaño o un aviso de tu computadora? Detente y avisa a un adulto de confianza.' },
   tellNow: { text: 'Cerraste la pestaña del navegador fuera de la página. Ahora avisa a un adulto de confianza.' },
   thanks: { text: 'El adulto te da las gracias por avisar.' },
   trick: { text: 'Ese botón está dentro de la ventana emergente. No hagas clic ahí. Avisa a un adulto de confianza.' },

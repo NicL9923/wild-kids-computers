@@ -85,7 +85,7 @@ export function DesktopIcons() {
     return {
       key: `file:${spec.file}`,
       folderId: node.kind === 'folder' ? node.id : undefined,
-      name: displayNodeName(node),
+      name: displayNodeName(node, state.fs),
       handle: null,
       picture: <Emoji id={nodePicture(node)} decorative />,
       run: () => (node.kind === 'folder' ? openFolder(node.id) : open({ type: 'open-file', fileId: node.id })),

@@ -1,8 +1,8 @@
 import type { SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import type { HighlightTarget } from '../../desktop/parts.ts';
-import { currentPageId, DOWNLOADS_FOLDER } from '../../model/apps/toyWeb.ts';
-import { getSearchTopic, searchPageId } from '../../model/apps/toyWebPages.ts';
-import { isTrashed, listFolder, nodeAtPath } from '../../model/fileSystem.ts';
+import { currentPageId } from '../../model/apps/toyWeb.ts';
+import { getSearchTopic, getToyWebPage, searchPageId } from '../../model/apps/toyWebPages.ts';
+import { findSystemFolder, isTrashed, listFolder } from '../../model/fileSystem.ts';
 import { hasEvent, windowsOf } from '../../model/goals.ts';
 import { sameName } from '../../model/names.ts';
 import { findWindow, type DesktopState } from '../../model/state.ts';
@@ -66,11 +66,20 @@ function inBrowser(state: DesktopState, level: ToyWebLevel, point: (pageId: stri
   return windowBlock(state, level.parts, window.id) ?? point(currentPageId(window.app));
 }
 
-function downloadedNodeId(state: DesktopState, name: string): string | null {
-  const folder = nodeAtPath(state.fs, DOWNLOADS_FOLDER);
+function downloadedNodeId(state: DesktopState, pageId: string, name: string): string | null {
+  const folder = findSystemFolder(state.fs, 'downloads');
   if (folder?.kind !== 'folder') return null;
-  const match = listFolder(state.fs, folder.id).find((node) => node.kind === 'note' && sameName(node.name, name));
-  return match?.id ?? null;
+  const page = getToyWebPage(pageId);
+  const candidates = [page?.download, page?.downloadEs].filter((item) => item !== undefined);
+  const names = new Set([name, ...candidates.map((item) => item.name)]);
+  const texts = new Set(candidates.map((item) => item.text));
+  const notes = listFolder(state.fs, folder.id).filter((node) => node.kind === 'note');
+  const byText = notes.find((node) => texts.has(node.text));
+  if (byText !== undefined) return byText.id;
+  const byName = notes.find((node) =>
+    Array.from(names).some((candidate) => candidate !== '' && sameName(node.name, candidate)),
+  );
+  return byName?.id ?? null;
 }
 
 function typeLine(id: string): SpokenHandle {
@@ -182,7 +191,7 @@ export function toyWebSteps(level: ToyWebLevel, touch = false): LessonStep[] {
           instruction: DOWNLOAD_LINES[level.targetPage] ?? strings.instruction,
           done: (state, events) =>
             hasEvent(events, 'browser-downloaded', (event) => event.pageId === level.targetPage) ||
-            downloadedNodeId(state, name) !== null,
+            downloadedNodeId(state, level.targetPage, name) !== null,
           hint: (state) =>
             inBrowser(state, level, (pageId) =>
               pageId === level.targetPage
@@ -193,7 +202,7 @@ export function toyWebSteps(level: ToyWebLevel, touch = false): LessonStep[] {
         {
           instruction: strings.openDownloads,
           done: (state, events) => {
-            const nodeId = downloadedNodeId(state, name);
+            const nodeId = downloadedNodeId(state, level.targetPage, name);
             if (nodeId === null) return false;
             const showsNote = (windowId: string) => {
               const app = findWindow(state, windowId)?.app;
@@ -206,7 +215,7 @@ export function toyWebSteps(level: ToyWebLevel, touch = false): LessonStep[] {
             );
           },
           possible: (state) => {
-            const nodeId = downloadedNodeId(state, name);
+            const nodeId = downloadedNodeId(state, level.targetPage, name);
             return nodeId !== null && !isTrashed(state.fs, nodeId);
           },
           hint: (state) => {
@@ -214,8 +223,8 @@ export function toyWebSteps(level: ToyWebLevel, touch = false): LessonStep[] {
             if (explorer === undefined) return appIconHint(state, level.parts, 'file-explorer');
             const blocked = windowBlock(state, level.parts, explorer.id);
             if (blocked !== null) return blocked;
-            const folder = nodeAtPath(state.fs, DOWNLOADS_FOLDER);
-            const nodeId = downloadedNodeId(state, name);
+            const folder = findSystemFolder(state.fs, 'downloads');
+            const nodeId = downloadedNodeId(state, level.targetPage, name);
             if (explorer.app.kind !== 'file-explorer') return null;
             if (folder !== undefined && explorer.app.folderId === folder.id && nodeId !== null) {
               return { kind: 'key', key: `item:${nodeId}` };

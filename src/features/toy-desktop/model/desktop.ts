@@ -4,6 +4,7 @@
  * paste reads. Writing the same content twice is harmless, so calling it twice for one action
  * is safe.
  */
+import { getActiveLocale } from '../../../core/strings/defineStrings.ts';
 import {
   copyableNumber,
   createCalculator,
@@ -38,6 +39,7 @@ import {
   createUntitledFolder,
   emptyTrash,
   filesOfKind,
+  findSystemFolder,
   getNode,
   HOME_ID,
   isFile,
@@ -46,7 +48,6 @@ import {
   listFolder,
   MAX_NOTE_LENGTH,
   moveNode,
-  nodeAtPath,
   overwriteFile,
   renameNode,
   restoreNode,
@@ -193,6 +194,11 @@ export type DesktopAction =
 
 /** The name a new folder gets before the child types one. A file system name, not interface text. */
 export const NEW_FOLDER_NAME = 'New folder';
+const NEW_FOLDER_NAME_ES = 'Nueva carpeta';
+
+function defaultNewFolderName(): string {
+  return getActiveLocale() === 'es' ? NEW_FOLDER_NAME_ES : NEW_FOLDER_NAME;
+}
 
 /** How many unsaved notes and tunes are kept; the oldest goes first. */
 const MAX_KEPT_DRAFTS = MAX_WINDOWS;
@@ -997,7 +1003,7 @@ function explorerCommand(
     case 'new-folder': {
       if (rename !== null || explorer.folderId === TRASH_ID) return 'command-disabled';
       const nodeId = `n${state.nextId}`;
-      const created = createUntitledFolder(state.fs, explorer.folderId, NEW_FOLDER_NAME, nodeId);
+      const created = createUntitledFolder(state.fs, explorer.folderId, defaultNewFolderName(), nodeId);
       if (!created.ok) return created.problem;
       const clearedExplorer = explorer.search.text === '' ? explorer : { ...explorer, search: nameEditor() };
       const next = { ...state, fs: created.fs, nextId: state.nextId + 1 };
@@ -1173,10 +1179,14 @@ function browserAction(state: DesktopState, window: WindowState, action: Browser
     const download = downloadForPage(pageId);
     if (download === undefined) return 'not-a-file';
     let next = state;
-    let folder = nodeAtPath(next.fs, DOWNLOADS_FOLDER);
+    let folder = findSystemFolder(next.fs, 'downloads');
     if (folder?.kind !== 'folder') {
       const folderId = `n${String(next.nextId)}`;
-      const made = createFolder(next.fs, HOME_ID, DOWNLOADS_FOLDER, folderId);
+      const folderName = uniqueName(
+        DOWNLOADS_FOLDER,
+        listFolder(next.fs, HOME_ID).map((node) => node.name),
+      );
+      const made = createFolder(next.fs, HOME_ID, folderName, folderId, 'downloads');
       if (!made.ok) return made.problem;
       next = { ...next, fs: made.fs, nextId: next.nextId + 1 };
       folder = made.node;

@@ -20,11 +20,11 @@ export function windowTitle(state: DesktopState, window: WindowState): WindowTit
     if (app.folderId === HOME_ID) return { text: t(strings.home), unsaved };
     if (app.folderId === TRASH_ID) return { text: t(strings.trash), unsaved };
     const folder = getNode(state.fs, app.folderId);
-    return { text: folder === undefined ? t(APP_NAMES[app.kind]) : displayNodeName(folder), unsaved };
+    return { text: folder === undefined ? t(APP_NAMES[app.kind]) : displayNodeName(folder, state.fs), unsaved };
   }
   if ('fileId' in app) {
     const file = getNode(state.fs, app.fileId);
-    if (file !== undefined) return { text: displayNodeName(file), unsaved };
+    if (file !== undefined) return { text: displayNodeName(file, state.fs), unsaved };
   }
   return { text: t(APP_NAMES[app.kind]), unsaved };
 }

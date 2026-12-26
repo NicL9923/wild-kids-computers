@@ -1,5 +1,6 @@
 import { createRandom } from '../../../../core/activityKit/random.ts';
 import type { Band } from '../../../../core/bands.ts';
+import { getActiveLocale } from '../../../../core/strings/defineStrings.ts';
 import type { DesktopParts } from '../../desktop/parts.ts';
 import { createToyClipboard } from '../../../../app/inputGuards.ts';
 import { buildDesktop } from '../../model/build.ts';
@@ -28,6 +29,7 @@ export const CALCULATOR_WINDOW = 'w2';
 
 /** The words in front of the answer in the note, so the pasted number has a place. */
 export const ANSWER_LEAD = 'The answer is ';
+const ANSWER_LEAD_ES = 'La respuesta es ';
 
 export interface CopyPasteLevel extends LessonLevel {
   readonly direction: Direction;
@@ -95,7 +97,7 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Co
       // display and keys fit at the band-6-8 target size on the smallest screen.
       {
         app: 'notepad',
-        text: fromCalculator ? ANSWER_LEAD : number,
+        text: fromCalculator ? (getActiveLocale() === 'es' ? ANSWER_LEAD_ES : ANSWER_LEAD) : number,
         at: { x: 24, y: 24 },
         size: { width: 340, height: 360 },
       },

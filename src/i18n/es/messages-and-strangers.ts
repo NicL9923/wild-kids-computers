@@ -6,7 +6,7 @@ export const translations = defineTranslations('es', strings, {
   goal: {
     text: 'Decide si responder, dejar sin responder o mostrar a un adulto cada mensaje, y revisa pedidos raros aunque vengan de nombres conocidos.',
   },
-  instruction: { text: 'Puedes no responder. Avisa a un adulto de lo raro o feo.' },
+  instruction: { text: 'Puedes no responder. Muestra a un adulto los mensajes raros, secretos o crueles.' },
   messages: { text: 'Mensajes' },
   answer: { text: 'Responder' },
   leaveIt: { text: 'Dejarlo así' },
