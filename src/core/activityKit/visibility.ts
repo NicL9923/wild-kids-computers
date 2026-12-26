@@ -107,8 +107,8 @@ export function visibleActivitiesFor<T extends Pick<ActivityDefinition, 'id' | '
  * Next saved visibility lists after a parent turns one activity on or off for a child.
  * Returns null when turning it off would leave the area with no visible activity.
  *
- * Turning on another game in an area with a read-time reopened game keeps that reopened game on so
- * the UI matches what the parent saw, without altering saved choices in any other area.
+ * Only `definition.id` is changed in the saved lists; a game opened only on read to keep an area
+ * non-empty is never written back.
  */
 export function toggleActivityVisibility(
   all: readonly Pick<ActivityDefinition, 'id' | 'area' | 'order' | 'bands'>[],
@@ -121,14 +121,6 @@ export function toggleActivityVisibility(
   const hidden = new Set(saved.hiddenActivities.filter((id) => id !== definition.id));
   const shown = new Set(saved.shownActivities.filter((id) => id !== definition.id));
   if (show) {
-    if (visibility.restoredIds.length > 0) {
-      const restored = new Set(visibility.restoredIds);
-      for (const item of all) {
-        if (item.area !== definition.area || !restored.has(item.id)) continue;
-        if (item.bands.includes(band)) hidden.delete(item.id);
-        else shown.add(item.id);
-      }
-    }
     if (!definition.bands.includes(band)) shown.add(definition.id);
     return {
       hiddenActivities: [...hidden].toSorted(),
