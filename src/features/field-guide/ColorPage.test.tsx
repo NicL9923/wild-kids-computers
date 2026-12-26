@@ -98,7 +98,7 @@ describe('ColorPage pointer handling', () => {
   });
 
   it('uses studio red with readable check mark ink, maps purple to the purple token, and speaks toolbar controls', () => {
-    expect(palette.red).toBe('rgb(220 38 38)');
+    expect(palette.red).toBe('var(--wk-paint-red)');
     expect(paletteInk.red).toBe('var(--wk-color-on-primary)');
     expect(palette.purple).toBe('var(--wk-color-focus)');
     expect(palette.purple).not.toBe('var(--wk-profile-clover)');

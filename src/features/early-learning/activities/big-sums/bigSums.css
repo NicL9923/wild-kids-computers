@@ -108,3 +108,15 @@
   border-color: var(--wk-color-primary);
   background: var(--wk-color-selected);
 }
+
+/* Small phones, which lay out about 640 px tall, and the smallest window: less space, so nothing scrolls. */
+@media (max-height: 660px) {
+  .bs-stage {
+    gap: var(--wk-space-tight);
+    padding-bottom: var(--wk-space-unit);
+  }
+
+  .bs-sum {
+    row-gap: 0;
+  }
+}
