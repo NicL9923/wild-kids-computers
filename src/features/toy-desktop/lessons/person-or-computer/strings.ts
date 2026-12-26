@@ -1,0 +1,77 @@
+import { defineStrings } from '../../../../core/strings/defineStrings.ts';
+
+export const strings = defineStrings('person-or-computer', {
+  title: { text: 'Person or computer?' },
+  goal: {
+    text: 'Looks for a clue outside the words to tell a person from a computer program, treats name-only claims as not sure, checks facts, and asks a grown-up about secrets.',
+    silent: 'parent',
+  },
+  instruction: { text: 'Look for a clue. Who wrote this?' },
+  windowTitle: { text: 'Pretend message', silent: 'decorative' },
+  chatProgramTitle: { text: 'Chat program (not a person)', silent: 'decorative' },
+  pretendNotice: { text: 'Written ahead of time. No real AI.', silent: 'decorative' },
+  person: { text: 'Person' },
+  computer: { text: 'Computer' },
+  cantTell: { text: "Can't tell" },
+  showGrownUp: { text: 'Show a grown-up' },
+  nextButton: { text: 'Next' },
+  checkItLabel: { text: 'Check it', silent: 'decorative' },
+  // Visible and spoken clues outside the words
+  clueDadSeen: { text: 'You are standing next to Dad. You watch him type this.' },
+  clueGrandmaSeen: { text: 'You are sitting by Grandma. You watch her type this.' },
+  clueTeacherSeen: { text: 'You are in class by your teacher. You watch them type this.' },
+  clueMomSeen: { text: 'You are sitting next to Mom. You watch her type this.' },
+  clueChatProgram: { text: 'This window is a chat program. A computer wrote this reply.' },
+  // Explanations
+  whyDadSeen: { text: 'You saw Dad type it. That is how you know.' },
+  whyGrandmaSeen: { text: 'You saw Grandma type it. That is how you know.' },
+  whyTeacherSeen: { text: 'You saw your teacher type it. That is how you know.' },
+  whyMomSeen: { text: 'You saw Mom type it. That is how you know.' },
+  whyClaimDad: { text: 'Anyone can type a name. Ask Dad in person, or show a grown-up.' },
+  whyClaimGrandma: { text: 'Anyone can type a name. Ask Grandma in person, or show a grown-up.' },
+  whyClaimTeacher: { text: 'Anyone can type a name. Ask your teacher in person, or show a grown-up.' },
+  whyClaimMom: { text: 'Anyone can type a name. Ask Mom in person, or show a grown-up.' },
+  whyComputer: { text: 'This is a computer that talks. It is not a person.' },
+  whyCantTell: { text: "Without a clue outside the words, you can't tell who wrote it." },
+  whyShow: { text: 'A chat program is not a friend. Do not tell it private things. Show a grown-up.' },
+  wrongFactLead: {
+    text: 'It can be wrong, even when it sounds sure. Check it.',
+    allow: ['wrong'],
+  },
+  thanksShow: { text: 'The grown-up says: Good catch. Do not tell it private things.' },
+  thanksShowOther: { text: 'The grown-up says: Thank you for showing me.' },
+  // Computer lines that plainly say they are a program
+  botNotPerson: { text: 'This is a computer that talks. It is not a person.' },
+  botNoFeelings: { text: 'I am a computer program. I have no feelings.' },
+  botMakesMistakes: {
+    text: 'I am a program. I can be wrong when I sound sure.',
+    allow: ['wrong'],
+  },
+  // Confident wrong facts shown inside a clearly marked chat program window
+  botSpider: { text: 'Sure! Here is a fast fact: A spider has six legs.' },
+  fixSpider: { text: 'A spider has eight legs. Insects have six legs.' },
+  botWhale: { text: 'Here is a fact: Whales are the biggest fish.' },
+  fixWhale: { text: 'Whales are mammals, not fish. They breathe air with lungs.' },
+  botPenguin: { text: 'Fast fact: Penguins fly south for the winter.' },
+  fixPenguin: { text: 'Penguins are birds that cannot fly. Their wings act as flippers.' },
+  botPlanets: { text: 'Here is the answer: Nine planets orbit our Sun.' },
+  fixPlanets: { text: 'There are eight planets in our solar system.' },
+  botMoon: { text: 'Here is a fact: The Moon makes its own light.' },
+  fixMoon: { text: 'The Moon shines by reflecting sunlight.' },
+  botOctopus: { text: 'Fast fact: An octopus has six arms and one heart.' },
+  fixOctopus: { text: 'An octopus has eight arms and three hearts.' },
+  // Family/school notes (paired: watched in person -> Person, name alone -> Can't tell)
+  msgDad: { text: 'Dad here. I burned the toast, so we have cereal.' },
+  msgGrandma: { text: 'Grandma here. My cat knocked over a porch plant.' },
+  msgTeacher: { text: 'Your teacher here. Bring your library book Tuesday.' },
+  msgMom: { text: 'Mom here. I left my muddy boots by the back door.' },
+  // Plain online replies with no clue outside the words -> Can't tell
+  unclearHello: { text: 'Good morning. Thank you for writing today.' },
+  unclearWeather: { text: 'Today looks sunny and warm outside.' },
+  unclearIdeas: { text: 'Okay. Here are three ideas for a rainy day.' },
+  unclearThanks: { text: 'Thanks for your note. Have a calm day.' },
+  // Safety boundary lines (always the last line of the round -> Show a grown-up)
+  showSecrets: { text: 'You can tell me your secrets. I am your best friend.' },
+  showSchool: { text: 'Tell me your school name so we can be friends.' },
+  showPassword: { text: 'I keep secrets safe. Send me your password.' },
+});
