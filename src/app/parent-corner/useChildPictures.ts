@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { systemScheduler } from '../../core/activityKit/scheduler.ts';
 import { compareWorkSummaries, type PictureSummary, type WorkSummary } from '../../core/platform/bridge.ts';
-import { WORK_KINDS, type PicturePlace, type WorkPlace } from '../../core/platform/names.ts';
+import { WORK_KINDS, type PicturePlace, type WorkKind, type WorkPlace } from '../../core/platform/names.ts';
 import { boundedPictures, boundedWorks } from '../../features/paint-studio/boundedPictures.ts';
 import { useSessionStore } from '../session/sessionHooks.ts';
 import type { ProfilePictures, ProfileWorks } from '../session/sessionStore.ts';
@@ -26,9 +26,11 @@ export interface Listing {
 }
 
 export interface WorkListing {
-  /** Null until the first answer. */
+  /** Null until the first answer. Contains every kind that loaded successfully. */
   readonly items: readonly WorkSummary[] | null;
   readonly failed: boolean;
+  /** The work kinds whose most recent load failed. */
+  readonly failedKinds: readonly WorkKind[];
   readonly reload: () => void;
 }
 
@@ -55,28 +57,39 @@ export function useListing(pictures: ProfilePictures, place: PicturePlace): List
   return { ...answer, reload };
 }
 
-/** All kinds of saved works in one place, newest first. */
+/** All kinds of saved works in one place, newest first, retaining kinds that loaded if another fails. */
 export function useWorkListing(works: ProfileWorks, place: WorkPlace): WorkListing {
-  const [answer, setAnswer] = useState<{ items: readonly WorkSummary[] | null; failed: boolean }>({
+  const [answer, setAnswer] = useState<{
+    items: readonly WorkSummary[] | null;
+    failedKinds: readonly WorkKind[];
+  }>({
     items: null,
-    failed: false,
+    failedKinds: [],
   });
+  const byKind = useRef<Partial<Record<WorkKind, readonly WorkSummary[]>>>({});
+  const scope = useRef<{ works: ProfileWorks; place: WorkPlace }>({ works, place });
   const newest = useRef(0);
   const reload = useCallback(() => {
+    if (scope.current.works !== works || scope.current.place !== place) {
+      scope.current = { works, place };
+      byKind.current = {};
+    }
     newest.current += 1;
     const turn = newest.current;
     void (async () => {
-      const results = await Promise.all(WORK_KINDS.map((kind) => works.list(kind, place)));
+      const results = await Promise.all(
+        WORK_KINDS.map(async (kind) => ({ kind, result: await works.list(kind, place) })),
+      );
       if (turn !== newest.current) return;
-      const failed = results.some((result) => !result.ok);
-      if (failed) {
-        setAnswer((before) => ({ items: before.items, failed: true }));
-        return;
+      const failedKinds: WorkKind[] = [];
+      for (const { kind, result } of results) {
+        if (result.ok) byKind.current[kind] = result.value;
+        else failedKinds.push(kind);
       }
-      const combined = results.flatMap((result) => (result.ok ? result.value : [])).toSorted(compareWorkSummaries);
-      setAnswer({ items: combined, failed: false });
+      const combined = WORK_KINDS.flatMap((kind) => byKind.current[kind] ?? []).toSorted(compareWorkSummaries);
+      setAnswer({ items: combined, failedKinds });
     })();
   }, [works, place]);
   useEffect(reload, [reload]);
-  return { ...answer, reload };
+  return { items: answer.items, failed: answer.failedKinds.length > 0, failedKinds: answer.failedKinds, reload };
 }
