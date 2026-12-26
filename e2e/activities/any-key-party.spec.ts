@@ -1,13 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
+import { BETWEEN_ROUNDS_MS } from '../../src/activityShell/timing.ts';
 import { roundSeed } from '../../src/core/activityKit/random.ts';
 import { letterNames, numbers } from '../../src/core/strings/shared/index.ts';
 import activity from '../../src/features/computer-skills/activities/any-key-party/activity.ts';
-import { generateLevel } from '../../src/features/computer-skills/activities/any-key-party/level.ts';
+import { FULL_MEADOW_MS, generateLevel } from '../../src/features/computer-skills/activities/any-key-party/level.ts';
 import { strings } from '../../src/features/computer-skills/activities/any-key-party/strings.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import {
   expectInstructionSpoken,
   forEachBand,
+  kitTime,
   openActivity,
   REVIEW_SIZES,
   saveBandScreenshot,
@@ -18,6 +20,7 @@ import { tabTo } from '../support/keyboard.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
 
 const SEED = 20_261_114;
+const PINNED_AT = Date.UTC(2026, 10, 14);
 
 let launched: LaunchedApp | undefined;
 
@@ -37,7 +40,8 @@ const settled = (page: Page) =>
 
 forEachBand(activity.bands, (band) => {
   test('every key brings a friend, letters and digits say their names, and a full meadow ends the round', async () => {
-    launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: 2 });
+    // The full meadow stays only a moment, so the clock is held while the checks look at it.
+    launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: 2, pinClockAt: PINNED_AT });
     const { page } = launched;
     const level = generateLevel(roundSeed(SEED, 0), 2, band);
     await expect(stage(page)).toHaveAttribute('data-arrived', '0');
@@ -58,7 +62,9 @@ forEachBand(activity.bands, (band) => {
     await saveBandScreenshot(page, band, activity.id);
     await expectAccessible(page);
 
+    await kitTime(page).advance(FULL_MEADOW_MS);
     await expect(page.locator('.wk-activity-stage')).toHaveAttribute('data-resting', 'true');
+    await kitTime(page).advance(BETWEEN_ROUNDS_MS);
     await expect(stage(page)).toHaveAttribute('data-arrived', '0');
     await expect(stage(page)).toHaveAttribute('data-full', 'false');
   });
