@@ -3,7 +3,7 @@ import type { Band } from '../../../../core/bands.ts';
 import type { DesktopParts } from '../../desktop/parts.ts';
 import { buildDesktop, picture, type WindowSpec } from '../../model/build.ts';
 import { applyFault, type Fault } from '../../model/faults.ts';
-import type { Rect } from '../../model/geometry.ts';
+import { clampDesktopSize, clampWindowRect, type Rect, type Size } from '../../model/geometry.ts';
 import { findWindow, type AppKind, type DesktopState } from '../../model/state.ts';
 import { LESSON_DESKTOP_SIZE, type LessonLevel } from '../harness/lesson.ts';
 
@@ -184,4 +184,24 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Fi
     return { faults: adjusted, problemOnly: clamped >= 5, parts, desktop: rebuilt };
   }
   return { faults, problemOnly: clamped >= 5, parts, desktop };
+}
+
+/**
+ * Places any right-side off-screen window from the measured desktop size so it stays off the right
+ * edge by the same grab-sized strip on wider screens.
+ */
+export function placeRightOffSide(level: FixItLevel, desktopSize: Size): FixItLevel {
+  const hasRight = level.faults.some((fault) => fault.kind === 'window-off-side' && fault.side === 'right');
+  if (!hasRight) return level;
+  const size = clampDesktopSize(desktopSize);
+  const resized: DesktopState = {
+    ...level.desktop,
+    size,
+    windows: level.desktop.windows.map((window) => ({ ...window, rect: clampWindowRect(window.rect, size) })),
+  };
+  const desktop = level.faults.reduce<DesktopState>(
+    (state, fault) => (fault.kind === 'window-off-side' && fault.side === 'right' ? applyFault(state, fault) : state),
+    resized,
+  );
+  return { ...level, desktop };
 }

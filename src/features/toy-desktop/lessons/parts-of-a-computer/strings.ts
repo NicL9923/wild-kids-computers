@@ -30,7 +30,7 @@ export const strings = defineStrings('parts-of-a-computer', {
   clueKeyboard: { text: 'Find the part with letters you press to type.' },
   clueMouse: { text: 'Find the part you hold in your hand to move the pointer.' },
   clueTrackpad: { text: 'Find the flat part you slide your finger on to move the pointer.' },
-  clueSpeaker: { text: 'Find the part that plays sounds.' },
+  clueSpeaker: { text: 'Find the part that plays sound out loud for everyone.' },
   clueCamera: { text: 'Find the part that can see you for a video call.' },
   clueHeadphones: { text: 'Find the part you wear on your ears to hear sounds.' },
   clueCharger: { text: 'Find the part that gives the computer power.' },

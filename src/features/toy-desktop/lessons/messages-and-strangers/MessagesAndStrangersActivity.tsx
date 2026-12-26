@@ -47,11 +47,20 @@ const WORDS: Readonly<Record<MessageId, SpokenHandle>> = {
 /** Stands in for the picture of a sender the child does not know. */
 const UNKNOWN_MARK = '?';
 
-const BUTTONS: Readonly<Record<Choice, { name: SpokenHandle; emoji: EmojiId | null; why: SpokenHandle }>> = {
-  answer: { name: strings.answer, emoji: 'pencil', why: strings.knowThem },
-  leave: { name: strings.leaveIt, emoji: null, why: strings.dontKnowThem },
-  show: { name: strings.showGrownUp, emoji: null, why: strings.showThis },
+const BUTTONS: Readonly<Record<Choice, { name: SpokenHandle; emoji: EmojiId | null }>> = {
+  answer: { name: strings.answer, emoji: 'pencil' },
+  leave: { name: strings.leaveIt, emoji: null },
+  show: { name: strings.showGrownUp, emoji: null },
 };
+
+function isKnownRisk(message: (typeof MESSAGES)[number]): boolean {
+  return 'knownRisk' in message && message.knownRisk;
+}
+
+function whyUnsafe(message: (typeof MESSAGES)[number]): SpokenHandle {
+  if (message.kind === 'leave') return strings.dontKnowThem;
+  return isKnownRisk(message) ? strings.showKnownRisk : strings.showThis;
+}
 
 function ChoicePicture({ choice }: { readonly choice: Choice }) {
   if (choice === 'show') return <GrownUpIcon className='sl-button-picture' />;
@@ -60,9 +69,9 @@ function ChoicePicture({ choice }: { readonly choice: Choice }) {
 }
 
 /**
- * Messages arrive one at a time. The child answers people they know, leaves a stranger's
- * advertisement, and shows a grown-up anything that asks about them, asks to meet, or is unkind.
- * Showing a grown-up is never a mistake for a message from a stranger.
+ * Messages arrive one at a time. Not answering is never wrong, and showing a grown-up is never
+ * wrong. Ordinary messages can be answered, left alone, or shown; stranger ads can be left alone
+ * or shown; unexpected, secret, or unkind messages (even from known names) go to a grown-up.
  */
 export default function MessagesAndStrangersActivity({ level, band, kit }: ActivityProps<MessagesLevel>) {
   const [index, setIndex] = useState(0);
@@ -97,14 +106,15 @@ export default function MessagesAndStrangersActivity({ level, band, kit }: Activ
   function choose(choice: Choice, button: HTMLElement): void {
     if (done || message === undefined) return;
     if (!isSafe(message.id, choice)) {
-      // Leaving a stranger's risky message alone is half of the right move: praise it and point to
-      // Show a grown-up, with no mistake counted.
+      // Leaving a risky message alone is a good first step: praise it and point to Show a grown-up,
+      // with no mistake counted.
       if (choice === 'leave' && message.kind === 'show') {
         setLit('show');
-        kit.setInstruction(strings.goodLeaveNowShow, { shown: strings.goodLeaveNowShow });
+        const prompt = isKnownRisk(message) ? strings.goodLeaveNowShowKnown : strings.goodLeaveNowShow;
+        kit.setInstruction(prompt, { shown: prompt });
         return;
       }
-      kit.feedback.wrong({ at: button, say: BUTTONS[message.kind].why });
+      kit.feedback.wrong({ at: button, say: whyUnsafe(message) });
       tries.current += 1;
       if (tries.current === TRIES_BEFORE_HINT) point();
       return;
@@ -118,7 +128,11 @@ export default function MessagesAndStrangersActivity({ level, band, kit }: Activ
         ? message.kind === 'answer'
           ? strings.thanksKnown
           : strings.thanks
-        : null;
+        : message.kind === 'answer'
+          ? choice === 'leave'
+            ? strings.okLeave
+            : strings.ordinaryAnswer
+          : null;
     kit.feedback.correct(praise === null ? { at: button } : { at: button, say: praise });
     kit.scope.setTimeout(() => {
       if (last) {

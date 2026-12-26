@@ -1,16 +1,17 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import type { Band } from '../../../../core/bands.ts';
 import { screenKit } from '../harness/screenKit.ts';
 import { STALL_HINT_MS } from '../harness/useStallHint.ts';
 import { generateLevel, MESSAGES, type Choice, type MessageId } from './level.ts';
 import MessagesAndStrangersActivity, { NEXT_PAUSE_MS } from './MessagesAndStrangersActivity.tsx';
 import { strings } from './strings.ts';
 
-function start(difficulty = 1) {
-  const level = generateLevel(5, difficulty, 'band-6-8');
+function start(difficulty = 1, seed = 5, band: Band = 'band-6-8') {
+  const level = generateLevel(seed, difficulty, band);
   const made = screenKit('messages-and-strangers');
-  const view = render(<MessagesAndStrangersActivity level={level} band='band-6-8' kit={made.kit} />);
+  const view = render(<MessagesAndStrangersActivity level={level} band={band} kit={made.kit} />);
   const button = (choice: Choice) => {
     const found = view.container.querySelector<HTMLButtonElement>(`[data-choice="${choice}"]`);
     if (found === null) throw new Error(`no ${choice} button`);
@@ -50,14 +51,23 @@ describe('Messages and strangers', () => {
 
   it('stays on a message after an unsafe choice, says why, and points at a safe one after two', () => {
     const lesson = start();
-    const id = lesson.level.messages[0];
+    const targetIndex = lesson.level.messages.findIndex((id) => kindOf(id) !== 'answer');
+    if (targetIndex < 0) throw new Error('round has a message with an unsafe choice');
+    for (let i = 0; i < targetIndex; i += 1) {
+      const id = lesson.level.messages[i];
+      if (id !== undefined) lesson.press(kindOf(id));
+      lesson.wait(NEXT_PAUSE_MS);
+    }
+    const id = lesson.level.messages[targetIndex];
     if (id === undefined) throw new Error('no message');
     const kind = kindOf(id);
-    const unsafe = kind === 'answer' ? 'leave' : 'answer';
+    const unsafe: Choice = 'answer';
     lesson.press(unsafe);
     lesson.wait(NEXT_PAUSE_MS);
     expect(lesson.current()).toBe(id);
-    expect([strings.knowThem.id, strings.dontKnowThem.id, strings.showThis.id]).toContain(lesson.heard.said.at(-1));
+    expect([strings.dontKnowThem.id, strings.showThis.id, strings.showKnownRisk.id]).toContain(
+      lesson.heard.said.at(-1),
+    );
     lesson.press(unsafe);
     expect(lesson.button(kind).dataset.highlight).toBe('true');
   });
@@ -88,15 +98,35 @@ describe('Messages and strangers', () => {
       lesson.wait(NEXT_PAUSE_MS);
     }
     const riskyId = lesson.level.messages[riskyIndex];
+    const entry = MESSAGES.find((each) => each.id === riskyId);
+    const expectedPrompt =
+      entry !== undefined && 'knownRisk' in entry && entry.knownRisk
+        ? strings.goodLeaveNowShowKnown.id
+        : strings.goodLeaveNowShow.id;
     lesson.press('leave');
     expect(lesson.heard.wrong).toBe(0);
     expect(lesson.current()).toBe(riskyId);
     expect(lesson.button('show').dataset.highlight).toBe('true');
-    expect(lesson.heard.instruction).toEqual([strings.goodLeaveNowShow.id]);
+    expect(lesson.heard.instruction).toEqual([expectedPrompt]);
     lesson.press('show');
     lesson.wait(NEXT_PAUSE_MS);
     expect(lesson.heard.wrong).toBe(0);
     expect(lesson.current()).not.toBe(riskyId);
+  });
+
+  it('rejects answering every unexpected request from a known name and asks to check with a trusted grown-up', () => {
+    for (const target of MESSAGES.filter((each) => 'knownRisk' in each && each.knownRisk)) {
+      cleanup();
+      const made = screenKit('messages-and-strangers');
+      const view = render(
+        <MessagesAndStrangersActivity level={{ messages: [target.id] }} band='band-9-12' kit={made.kit} />,
+      );
+      const answer = view.container.querySelector<HTMLButtonElement>('[data-choice="answer"]');
+      if (answer === null) throw new Error('no answer button');
+      fireEvent.click(answer);
+      expect(made.heard.wrong, target.id).toBe(1);
+      expect(made.heard.said.at(-1), target.id).toBe(strings.showKnownRisk.id);
+    }
   });
 
   it('takes one choice per message, however fast the child taps', () => {
@@ -115,5 +145,40 @@ describe('Messages and strangers', () => {
     const id = lesson.level.messages[0];
     if (id === undefined) throw new Error('no message');
     expect(lesson.button(kindOf(id)).dataset.highlight).toBe('true');
+  });
+
+  it('accepts Leave it on an ordinary message and never claims knowing the name makes it safe (finding 8)', () => {
+    const lesson = start(1, 14, 'band-6-8');
+    const ballIndex = lesson.level.messages.indexOf('friend-ball');
+    expect(ballIndex).toBeGreaterThanOrEqual(0);
+    for (let i = 0; i < ballIndex; i += 1) {
+      const id = lesson.level.messages[i];
+      if (id !== undefined) lesson.press(kindOf(id));
+      lesson.wait(NEXT_PAUSE_MS);
+    }
+    expect(lesson.current()).toBe('friend-ball');
+    lesson.press('leave');
+    expect(lesson.heard.wrong).toBe(0);
+    lesson.wait(NEXT_PAUSE_MS);
+    expect(lesson.current()).not.toBe('friend-ball');
+
+    // On a fresh run, showing friend-ball must explain what makes it ordinary without saying knowing them makes it safe.
+    cleanup();
+    const again = screenKit('messages-and-strangers');
+    const ballView = render(
+      <MessagesAndStrangersActivity
+        level={{ messages: ['friend-ball', 'dad-dinner'] }}
+        band='band-6-8'
+        kit={again.kit}
+      />,
+    );
+    const show = ballView.container.querySelector<HTMLButtonElement>('[data-choice="show"]');
+    if (show === null) throw new Error('no show button');
+    fireEvent.click(show);
+    expect(again.heard.wrong).toBe(0);
+    const spoken = again.heard.said.at(-1);
+    const text = Object.values(strings).find((entry) => entry.id === spoken)?.text ?? spoken ?? '';
+    expect(text.toLowerCase()).not.toContain('you know them');
+    expect(text.toLowerCase()).toContain('everyday');
   });
 });
