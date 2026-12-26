@@ -65,15 +65,15 @@ export const SHAPE_GUIDES: readonly ShapeGuide[] = [
     title: strings.guideHouse,
     icon: 'house',
     steps: [
-      { prompt: strings.houseStep1, shapes: [{ kind: 'rect', x: 520, y: 420, width: 560, height: 440, rx: 12 }] },
-      { prompt: strings.houseStep2, shapes: [{ kind: 'polygon', points: '440,420 800,140 1160,420' }] },
+      { prompt: strings.houseStep1, shapes: [{ kind: 'rect', x: 580, y: 420, width: 440, height: 440, rx: 12 }] },
+      { prompt: strings.houseStep2, shapes: [{ kind: 'polygon', points: '500,420 800,140 1100,420' }] },
       { prompt: strings.houseStep3, shapes: [{ kind: 'rect', x: 730, y: 630, width: 140, height: 230, rx: 12 }] },
       {
         prompt: strings.houseStep4,
         shapes: [
-          { kind: 'rect', x: 575, y: 500, width: 110, height: 110, rx: 8 },
-          { kind: 'rect', x: 915, y: 500, width: 110, height: 110, rx: 8 },
-          { kind: 'rect', x: 950, y: 185, width: 85, height: 160, rx: 6 },
+          { kind: 'rect', x: 610, y: 500, width: 100, height: 100, rx: 8 },
+          { kind: 'rect', x: 890, y: 500, width: 100, height: 100, rx: 8 },
+          { kind: 'rect', x: 925, y: 185, width: 80, height: 160, rx: 6 },
         ],
       },
     ],
@@ -109,22 +109,22 @@ export const SHAPE_GUIDES: readonly ShapeGuide[] = [
     icon: 'truck',
     steps: [
       { prompt: strings.truckStep1, shapes: [{ kind: 'rect', x: 300, y: 310, width: 640, height: 390, rx: 16 }] },
-      { prompt: strings.truckStep2, shapes: [{ kind: 'rect', x: 960, y: 420, width: 320, height: 280, rx: 16 }] },
+      { prompt: strings.truckStep2, shapes: [{ kind: 'rect', x: 960, y: 420, width: 280, height: 280, rx: 16 }] },
       {
         prompt: strings.truckStep3,
         shapes: [
           { kind: 'circle', cx: 500, cy: 730, r: 95 },
-          { kind: 'circle', cx: 1120, cy: 730, r: 95 },
+          { kind: 'circle', cx: 1100, cy: 730, r: 95 },
         ],
       },
-      { prompt: strings.truckStep4, shapes: [{ kind: 'rect', x: 1090, y: 465, width: 145, height: 110, rx: 10 }] },
+      { prompt: strings.truckStep4, shapes: [{ kind: 'rect', x: 1065, y: 465, width: 135, height: 105, rx: 10 }] },
     ],
   },
   {
     id: 'robot',
     title: strings.guideRobot,
     steps: [
-      { prompt: strings.robotStep1, shapes: [{ kind: 'rect', x: 660, y: 180, width: 280, height: 220, rx: 24 }] },
+      { prompt: strings.robotStep1, shapes: [{ kind: 'rect', x: 690, y: 180, width: 220, height: 220, rx: 24 }] },
       { prompt: strings.robotStep2, shapes: [{ kind: 'rect', x: 600, y: 430, width: 400, height: 300, rx: 24 }] },
       {
         prompt: strings.robotStep3,
@@ -138,8 +138,8 @@ export const SHAPE_GUIDES: readonly ShapeGuide[] = [
       {
         prompt: strings.robotStep4,
         shapes: [
-          { kind: 'circle', cx: 740, cy: 280, r: 30 },
-          { kind: 'circle', cx: 860, cy: 280, r: 30 },
+          { kind: 'circle', cx: 750, cy: 280, r: 28 },
+          { kind: 'circle', cx: 850, cy: 280, r: 28 },
           { kind: 'path', d: 'M800 180 L800 115' },
           { kind: 'circle', cx: 800, cy: 95, r: 24 },
         ],

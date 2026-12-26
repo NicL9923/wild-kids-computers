@@ -43,7 +43,7 @@ export const strings = defineStrings('paint-ideas', {
   // band-9-12 ideas (10)
   oTwoBlues: { text: 'Use only light and dark blue.' },
   oPickColor: { text: 'Pick a color out of your picture and use it again.' },
-  oWarmSunset: { text: 'Blend orange, pink, and yellow with a fade fill.' },
+  oWarmSunset: { text: 'Make a sunset with separate orange, pink, and yellow fade fills.' },
   oRibbonLetter: { text: 'Write a big letter with the ribbon pen.' },
   oMixNewColor: { text: 'Mix a color you do not see on the palette.' },
   oMirrorCity: { text: 'Draw a city skyline with mirror drawing.' },
