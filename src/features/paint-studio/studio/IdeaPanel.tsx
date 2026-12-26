@@ -1,14 +1,14 @@
 import { useState } from 'react';
-import { Button } from '../../../components/ui/Button.tsx';
+import { InterfaceIcon } from '../../../components/ui/InterfaceIcon.tsx';
 import type { Band } from '../../../core/bands.ts';
 import { t, type SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { ideaCardsFor, type IdeaCard } from '../ideas/ideaCards.ts';
 import { SHAPE_GUIDES, type ShapeGuide } from '../ideas/shapeGuides.ts';
 import { strings } from '../ideas/strings.ts';
-import { EmojiPicture, StudioButton } from './controls.tsx';
+import { EmojiPicture, Glyph, StudioButton } from './controls.tsx';
 import { PickerPanel } from './panels.tsx';
 
-type Tab = 'ideas' | 'shapes';
+type Mode = 'ideas' | 'shapes';
 
 export function IdeaPanel({
   band,
@@ -29,12 +29,12 @@ export function IdeaPanel({
   onClose: () => void;
   say: (handle: SpokenHandle) => void;
 }) {
-  const [tab, setTab] = useState<Tab>('ideas');
+  const [mode, setMode] = useState<Mode>('ideas');
   const cards = ideaCardsFor(band);
   const current = cards[ideaIndex % cards.length] ?? cards[0];
 
-  const switchTab = (next: Tab): void => {
-    setTab(next);
+  const switchMode = (next: Mode): void => {
+    setMode(next);
     if (next === 'shapes') say(strings.chooseGuide);
     else if (current !== undefined) say(current.text);
   };
@@ -49,26 +49,24 @@ export function IdeaPanel({
   return (
     <PickerPanel title={t(strings.panelTitle)} onClose={onClose} wide>
       <div className='wk-paint-idea-shell'>
-        <div className='wk-paint-idea-tabs' role='tablist' aria-label={t(strings.panelTitle)}>
-          <Button
-            role='tab'
-            aria-selected={tab === 'ideas'}
-            variant={tab === 'ideas' ? 'primary' : 'secondary'}
-            onClick={() => switchTab('ideas')}
-          >
-            {t(strings.ideasTab)}
-          </Button>
-          <Button
-            role='tab'
-            aria-selected={tab === 'shapes'}
-            variant={tab === 'shapes' ? 'primary' : 'secondary'}
-            onClick={() => switchTab('shapes')}
-          >
-            {t(strings.shapesTab)}
-          </Button>
-        </div>
+        <fieldset className='wk-paint-idea-tabs' aria-label={t(strings.panelTitle)}>
+          <StudioButton
+            className='wk-paint-idea-toggle'
+            label={t(strings.ideasTab)}
+            picture={<EmojiPicture id='light-bulb' />}
+            pressed={mode === 'ideas'}
+            onClick={() => switchMode('ideas')}
+          />
+          <StudioButton
+            className='wk-paint-idea-toggle'
+            label={t(strings.shapesTab)}
+            picture={<Glyph name='shapes' />}
+            pressed={mode === 'shapes'}
+            onClick={() => switchMode('shapes')}
+          />
+        </fieldset>
 
-        {tab === 'ideas' && current !== undefined ? (
+        {mode === 'ideas' && current !== undefined ? (
           <div className='wk-paint-idea-card' data-idea={current.id}>
             <button
               type='button'
@@ -80,12 +78,19 @@ export function IdeaPanel({
             </button>
             <p className='wk-paint-idea-text wk-reading-text'>{t(current.text)}</p>
             <div className='wk-paint-idea-actions'>
-              <Button variant='primary' onClick={() => onTryIdea(current)}>
-                {t(strings.tryIt)}
-              </Button>
-              <Button variant='secondary' onClick={nextIdea}>
-                {t(strings.anotherIdea)}
-              </Button>
+              <StudioButton
+                className='wk-paint-idea-action'
+                data-variant='primary'
+                label={t(strings.tryIt)}
+                picture={<EmojiPicture id='paintbrush' />}
+                onClick={() => onTryIdea(current)}
+              />
+              <StudioButton
+                className='wk-paint-idea-action'
+                label={t(strings.anotherIdea)}
+                picture={<InterfaceIcon name='page-next' />}
+                onClick={nextIdea}
+              />
             </div>
           </div>
         ) : (

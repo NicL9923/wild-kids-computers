@@ -20,8 +20,9 @@ import { coloringPagesFor } from '../../../registry/coloringPages.ts';
 import { stampCategories } from '../../../registry/stampCategories.ts';
 import type { ColoringPage } from '../coloringPage.ts';
 import { strings as effectNames } from '../effects/strings.ts';
+import { strings as ideaStrings } from '../ideas/strings.ts';
 import { strings } from '../strings.ts';
-import { EmojiPicture, StudioButton } from './controls.tsx';
+import { EmojiPicture, Glyph, StudioButton } from './controls.tsx';
 import { effectPreview, effectPreviewBase, effectUsesColor, shapePreview, tipPreview } from './previews.ts';
 import { SHAPE_NAMES, effectName, isYoungest, tipName } from './studioOptions.ts';
 import { SurfaceImage } from './SurfaceImage.tsx';
@@ -338,11 +339,15 @@ export function PagePanel({
   band,
   onPick,
   onClose,
+  onNewPaper,
+  onOpenIdeas,
   say,
 }: {
   band: Band;
   onPick: (page: ColoringPage) => void;
   onClose: () => void;
+  onNewPaper?: () => void;
+  onOpenIdeas?: () => void;
   say?: (handle: SpokenHandle) => void;
 }) {
   const youngest = isYoungest(band);
@@ -356,6 +361,29 @@ export function PagePanel({
   return (
     <PickerPanel title={t(strings.coloringPages)} onClose={onClose} wide>
       <div className={youngest ? 'wk-paint-paged-body' : undefined}>
+        {(onNewPaper !== undefined || onOpenIdeas !== undefined) && (
+          <div className='wk-paint-page-extras'>
+            {onNewPaper !== undefined && (
+              <StudioButton
+                className='wk-paint-page-extra'
+                label={t(strings.newPicture)}
+                picture={<Glyph name='paper' />}
+                onClick={() => {
+                  onClose();
+                  onNewPaper();
+                }}
+              />
+            )}
+            {onOpenIdeas !== undefined && (
+              <StudioButton
+                className='wk-paint-page-extra'
+                label={t(ideaStrings.openButton)}
+                picture={<EmojiPicture id='light-bulb' />}
+                onClick={onOpenIdeas}
+              />
+            )}
+          </div>
+        )}
         <div className='wk-paint-grid' data-kind='pages'>
           {visiblePages.map((item) => (
             <StudioButton

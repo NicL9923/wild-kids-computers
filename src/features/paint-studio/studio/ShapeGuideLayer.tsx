@@ -4,6 +4,7 @@ import { DOCUMENT_HEIGHT, DOCUMENT_WIDTH } from '../../../core/paint/document.ts
 import { t, type SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import type { GuideShape, ShapeGuide } from '../ideas/shapeGuides.ts';
 import { strings } from '../ideas/strings.ts';
+import { Glyph, StudioButton } from './controls.tsx';
 
 function renderShape(shape: GuideShape, key: number) {
   switch (shape.kind) {
@@ -99,9 +100,12 @@ export function ShapeGuideBar({
           if (canNext) move(1);
         }}
       />
-      <button type='button' className='wk-button wk-paint-guide-done' onClick={onDone}>
-        {t(strings.doneGuide)}
-      </button>
+      <StudioButton
+        className='wk-paint-guide-done'
+        label={t(strings.doneGuide)}
+        picture={<Glyph name='check' />}
+        onClick={onDone}
+      />
     </section>
   );
 }

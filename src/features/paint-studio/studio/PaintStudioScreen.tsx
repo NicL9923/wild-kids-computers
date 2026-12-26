@@ -391,6 +391,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
               }}
             />
             <IconButton
+              className='wk-paint-bar-wide'
               label={t(strings.newPicture)}
               icon={<Glyph name='paper' />}
               disabled={locked}
@@ -407,6 +408,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
               }}
             />
             <IconButton
+              className='wk-paint-bar-wide'
               label={t(ideaStrings.openButton)}
               icon={<EmojiPicture id='light-bulb' />}
               aria-expanded={panel === 'ideas'}
@@ -576,6 +578,12 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
                   band={band}
                   onPick={(page) => void openPage(page)}
                   onClose={() => setPanel(null)}
+                  onNewPaper={newPaper}
+                  onOpenIdeas={() => {
+                    setPanel('ideas');
+                    const card = ideaCardsFor(band)[ideaIndex % ideaCardsFor(band).length];
+                    if (card !== undefined) say(card.text);
+                  }}
                   say={say}
                 />
               )}

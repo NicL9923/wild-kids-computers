@@ -1116,7 +1116,13 @@ describe('tool replay instructions, young tips, ideas, and shape guides', { time
     fireEvent.click(screen.getByRole('button', { name: 'Another idea' }));
     expect(document.querySelector('.wk-paint-idea-card')?.getAttribute('data-idea')).not.toBe(firstCard);
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Draw with shapes' }));
+    const ideasToggle = screen.getByRole('button', { name: 'Idea cards' });
+    const shapesToggle = screen.getByRole('button', { name: 'Draw with shapes' });
+    expect(ideasToggle.getAttribute('aria-pressed')).toBe('true');
+    expect(shapesToggle.getAttribute('aria-pressed')).toBe('false');
+
+    fireEvent.click(shapesToggle);
+    expect(shapesToggle.getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Cat' }));
     expect(document.querySelector('.wk-paint-shape-guide')).not.toBeNull();
     expect(onScreen()).toBe(0);

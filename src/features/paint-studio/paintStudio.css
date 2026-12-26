@@ -708,11 +708,35 @@
     min-height: 0;
   }
 
+  /* Extras inside Coloring pages for phones where the top bar hides New paper and Ideas. */
+  .wk-paint-page-extras {
+    display: none;
+  }
+
   .wk-paint-idea-tabs {
     display: flex;
     flex-wrap: wrap;
     gap: var(--wk-space-item);
     flex: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .wk-paint-idea-toggle,
+  .wk-paint-idea-action,
+  .wk-paint-page-extra {
+    flex-direction: row;
+    gap: var(--wk-space-item);
+    min-width: var(--wk-target-min);
+    min-height: var(--wk-target-min);
+    padding-inline: var(--wk-space-container);
+  }
+
+  [data-band='band-3-5'] .wk-paint-idea-toggle,
+  [data-band='band-3-5'] .wk-paint-idea-action,
+  [data-band='band-3-5'] .wk-paint-page-extra {
+    padding-inline: var(--wk-space-item);
   }
 
   .wk-paint-idea-card {
@@ -832,8 +856,15 @@
   }
 
   .wk-paint-guide-done {
+    flex-direction: row;
+    gap: var(--wk-space-item);
+    min-width: var(--wk-target-min);
     min-height: var(--wk-target-min);
     padding-inline: var(--wk-space-container);
+  }
+
+  [data-band='band-3-5'] .wk-paint-guide-done {
+    padding-inline: var(--wk-space-item);
   }
 
   .wk-paint-grid[data-kind='stamps'] {
@@ -1050,6 +1081,50 @@
 
   /* ---- small screens ---- */
 
+  /* On phone widths (667x375, 844x390), move New paper and Ideas inside Coloring pages so all
+     eight remaining top-bar controls stay on one row at full target size with no overlap. */
+  @media (max-width: 899px) {
+    .wk-paint-bar-wide {
+      display: none;
+    }
+
+    .wk-paint-page-extras {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--wk-space-item);
+      margin-bottom: var(--wk-space-item);
+      flex: none;
+    }
+
+    .wk-paint-screen .wk-screen-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--wk-space-unit);
+      padding-inline: max(var(--wk-space-item), env(safe-area-inset-left))
+        max(var(--wk-space-item), env(safe-area-inset-right));
+    }
+
+    .wk-paint-screen .wk-screen-slot {
+      gap: var(--wk-space-unit);
+    }
+
+    .wk-paint-options,
+    .wk-paint-option-group {
+      flex-wrap: nowrap;
+    }
+
+    .wk-paint-options {
+      padding-block: calc(var(--wk-border-width) * 4 + var(--wk-focus-offset));
+      overflow: auto hidden;
+    }
+
+    .wk-paint-options > *,
+    .wk-paint-option-group > * {
+      flex-shrink: 0;
+    }
+  }
+
   /* A phone, either way up: the options keep to one line so the paper keeps its room. */
   @media (max-height: 599px), (max-width: 599px) {
     .wk-paint-options,
@@ -1066,6 +1141,13 @@
     .wk-paint-options > *,
     .wk-paint-option-group > * {
       flex-shrink: 0;
+    }
+  }
+
+  /* On short landscape phones (such as 667x375), keep the options row clear of the stacked zoom buttons. */
+  @media (max-height: 420px) and (min-width: 600px) {
+    .wk-paint-options {
+      margin-inline-end: calc(var(--wk-target-min) + var(--wk-space-item));
     }
   }
 
