@@ -90,6 +90,7 @@ async function openElectronStack(options: { maxDeletedBytes?: number } = {}): Pr
     info: async () => ({ ...DESKTOP_APP_TRAITS, os: 'linux', appVersion: '0.1.0-test', isElectron: true }),
     documents: store.documents,
     pictures: store.pictures,
+    works: store.works,
     window: {
       getState: async () => ({ fullscreen: false, kioskLock: false }),
       setFullscreen: async (on) => ({ fullscreen: on, kioskLock: false }),
