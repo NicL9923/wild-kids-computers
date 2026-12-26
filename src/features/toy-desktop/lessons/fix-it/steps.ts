@@ -112,11 +112,7 @@ export function fixSteps({ faults, problemOnly, parts, desktop }: FixItLevel): L
       ...(problemOnly ? { hintInstruction: direct } : {}),
       done: (state, events) => {
         if (fault.kind === 'window-off-side') {
-          return (
-            isFaultFixed(state, fault) &&
-            (hasEvent(events, 'window-moved', (event) => event.windowId === fault.windowId) ||
-              hasEvent(events, 'window-maximized', (event) => event.windowId === fault.windowId))
-          );
+          return !hasEvent(events, 'desktop-resized') && isFaultFixed(state, fault);
         }
         return isFaultFixed(state, fault);
       },
