@@ -1,0 +1,30 @@
+import { defineTranslations } from '../../core/strings/defineTranslations.ts';
+import { strings } from '../../features/computer-skills/finish/strings.ts';
+
+export const translations = defineTranslations('es', strings, {
+  'shell-buttons': { text: 'Probaste los botones en la pantalla.' },
+  'wake-the-meadow': { text: 'Moviste el puntero por el prado.' },
+  'catch-the-fireflies': { text: 'Atrapaste las luciérnagas.' },
+  'press-and-hold': { text: 'Presionaste y mantuviste para abrir flores.' },
+  'pop-the-seed-pods': { text: 'Reventaste las vainas de semillas.' },
+  'knock-knock': { text: 'Hiciste doble clic en las puertas.' },
+  'pack-the-picnic': { text: 'Empacaste la canasta del picnic.' },
+  'follow-the-trail': { text: 'Seguiste el camino.' },
+  'two-buttons': { text: 'Usaste clic izquierdo y clic derecho.' },
+  'climb-the-tall-tree': { text: 'Subiste y bajaste por el árbol.' },
+  'trackpad-moves': { text: 'Practicaste moverte en el panel táctil.' },
+  'zoom-explorer': { text: 'Acercaste y alejaste para mirar de cerca.' },
+  'sliders-and-dials': { text: 'Moviste los controles deslizantes y perillas.' },
+  'any-key-party': { text: 'Presionaste teclas para ver qué hacen.' },
+  'find-the-key': { text: 'Encontraste las teclas en el teclado.' },
+  'number-row': { text: 'Encontraste los números en el teclado.' },
+  'arrow-key-maze': { text: 'Guiaste el camino con las teclas de flecha.' },
+  'space-and-enter': { text: 'Usaste Espacio y Enter.' },
+  'big-letters': { text: 'Usaste Mayús para letras grandes y signos.' },
+  'type-the-word': { text: 'Escribiste las palabras.' },
+  'type-your-name': { text: 'Escribiste tu nombre.' },
+  'put-the-cursor-there': { text: 'Moviste el cursor para arreglar palabras.' },
+  'typing-course': { text: 'Practicaste escribir con todos tus dedos.' },
+  'fix-the-sentence': { text: 'Arreglaste las oraciones.' },
+  'shortcut-workshop': { text: 'Practicaste atajos del teclado.' },
+});

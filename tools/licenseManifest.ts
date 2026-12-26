@@ -24,6 +24,7 @@ export const GENERATED_GLOBS: Readonly<Record<string, string>> = {
   'coloring/*.png': 'coloringPages.test.ts fails on a mask with no coloring page',
   'emoji/*.svg': 'src/registry/emoji.test.ts fails on a file with no emoji id',
   'voice/en/*.ogg': 'check:voice fails on a clip that matches no string',
+  'voice/es/*.ogg': 'check:voice with WKC_VOICE_LANG=es fails on a clip that matches no string',
 };
 
 const fileName = z.string().trim().min(1);

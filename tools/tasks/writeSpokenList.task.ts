@@ -1,26 +1,48 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, it } from 'vitest';
-import { VOICE_PROFILE } from '../../src/core/strings/voice.ts';
+import { FIELD_GUIDE_SPOKEN_ES, IN_ENGLISH_SPOKEN_ES } from '../../src/app/i18n/spanishMarks.ts';
+import { voiceProfileFor } from '../../src/core/strings/voice.ts';
+import { spanishCatalogs } from '../../src/registry/spanishBundle.ts';
 import { spokenStrings } from '../../src/registry/strings.ts';
-import { SPOKEN_LIST_PATH, type SpokenList } from '../voice/spokenList.ts';
+import { parseVoiceLang, spokenListPathFor, type SpokenList } from '../voice/spokenList.ts';
 import { planClips } from '../voiceCheck.ts';
 
 // Run by `npm run voice:generate` before the generator. Writes every spoken string, grouped by
-// clip, for tools/voice/generate.ts to read with plain Node.
+// clip, for tools/voice/generate.ts to read with plain Node. Set WKC_VOICE_LANG=es for Spanish.
 it('writes the spoken string list for the voice generator', () => {
-  const { clips, collisions } = planClips(spokenStrings, VOICE_PROFILE);
+  const lang = parseVoiceLang(process.argv);
+  const profile = voiceProfileFor(lang);
+  const outPath = spokenListPathFor(lang);
+  const strings =
+    lang === 'es'
+      ? [
+          ...spanishCatalogs.flatMap((source) =>
+            source.catalog.entries
+              .filter((entry) => entry.kind === 'spoken')
+              .map((entry) => ({
+                id: entry.id,
+                text: entry.text,
+                speech: entry.speech ?? entry.text,
+              })),
+          ),
+          { id: IN_ENGLISH_SPOKEN_ES.id, text: IN_ENGLISH_SPOKEN_ES.text, speech: IN_ENGLISH_SPOKEN_ES.speech },
+          { id: FIELD_GUIDE_SPOKEN_ES.id, text: FIELD_GUIDE_SPOKEN_ES.text, speech: FIELD_GUIDE_SPOKEN_ES.speech },
+        ]
+      : spokenStrings;
+  const { clips, collisions } = planClips(strings, profile);
   expect(collisions).toEqual([]);
-  const textById = new Map(spokenStrings.map((handle) => [handle.id, handle.text]));
+  const textById = new Map(strings.map((handle) => [handle.id, handle.text]));
   const list: SpokenList = {
-    profile: VOICE_PROFILE,
+    ...(lang === 'en' ? {} : { lang }),
+    profile,
     clips: clips.map((plan) => {
       const firstId = plan.ids[0];
       const text = firstId === undefined ? undefined : textById.get(firstId);
       return { ...plan, ids: [...plan.ids], ...(text === undefined ? {} : { text }) };
     }),
   };
-  mkdirSync(path.dirname(SPOKEN_LIST_PATH), { recursive: true });
-  writeFileSync(SPOKEN_LIST_PATH, `${JSON.stringify(list, null, 2)}\n`);
-  console.log(`Wrote ${String(clips.length)} clips for ${String(spokenStrings.length)} spoken strings.`);
+  mkdirSync(path.dirname(outPath), { recursive: true });
+  writeFileSync(outPath, `${JSON.stringify(list, null, 2)}\n`);
+  console.log(`Wrote ${String(clips.length)} clips for ${String(strings.length)} ${lang} spoken strings.`);
 });
