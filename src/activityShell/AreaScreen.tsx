@@ -1,6 +1,6 @@
 import { Navigate, useNavigate, useParams } from '@tanstack/react-router';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { namespacesForActivity, ScopedLocale, useLocale, usePlaceLocale } from '../app/i18n/LocaleProvider.tsx';
+import { namespacesForActivity, ScopedLocale, useLocale, usePlaceLocale, useT } from '../app/i18n/LocaleProvider.tsx';
 import { IN_ENGLISH_SPOKEN_ES } from '../app/i18n/spanishMarks.ts';
 import { strings as i18nStrings } from '../app/i18n/strings.ts';
 import { useActiveProfile, useBand, useProgress, useSessionStatus, useSettings } from '../app/session/sessionHooks.ts';
@@ -12,7 +12,6 @@ import {
   type AreaId,
 } from '../core/activityKit/defineActivity.ts';
 import { visibleActivitiesFor } from '../core/activityKit/visibility.ts';
-import { t } from '../core/strings/defineStrings.ts';
 import { resolveActivityLocale } from '../core/strings/localeSupport.ts';
 import { Screen } from '../components/ui/Screen.tsx';
 import { Tile } from '../components/ui/Tile.tsx';
@@ -63,6 +62,8 @@ const FEW_ACTIVITIES = 3;
 
 function Area({ area }: { area: AreaId }) {
   const audio = useAudio();
+  const { locale } = useLocale();
+  const tr = useT();
   const band = useBand();
   const navigate = useNavigate();
   const profileId = useActiveProfile()?.id ?? '';
@@ -105,9 +106,9 @@ function Area({ area }: { area: AreaId }) {
       initialGroupRef.current === undefined
         ? prompt
         : [areaLabel, strings[`group-${initialGroupRef.current}`], choosePrompt];
-    void audio.speakSequence(spoken, { caption: [choosePrompt] });
+    void audio.speakSequence(spoken, { caption: [choosePrompt], locale });
     return () => audio.cancelSpeech();
-  }, [areaLabel, audio, choosePrompt, prompt]);
+  }, [areaLabel, audio, choosePrompt, locale, prompt]);
 
   const remember = (activityId: string) => {
     rememberPlaceInArea(profileId, area, activityId);
@@ -124,7 +125,7 @@ function Area({ area }: { area: AreaId }) {
     if (destination === undefined) return;
     remember(destination.id);
     audio.cancelSpeech();
-    void audio.speakLabel(strings[`group-${group.id}`]);
+    void audio.speakLabel(strings[`group-${group.id}`], { locale });
   };
 
   const prevGroup = showTabs ? groups[activeIndex - 1] : undefined;
@@ -149,28 +150,28 @@ function Area({ area }: { area: AreaId }) {
             onReplay={() => {
               const spoken =
                 activeGroup === undefined ? prompt : [areaLabel, strings[`group-${activeGroup.id}`], choosePrompt];
-              void audio.speakSequence(spoken, { caption: [choosePrompt] });
+              void audio.speakSequence(spoken, { caption: [choosePrompt], locale });
             }}
           />
         }
         end={<MuteControl />}
       >
         <div className='wk-area'>
-          <ScreenHeading className='wk-area-title wk-reading-text'>{t(areaLabel)}</ScreenHeading>
+          <ScreenHeading className='wk-area-title wk-reading-text'>{tr(areaLabel)}</ScreenHeading>
           {showTabs && activeGroup !== undefined ? (
             <div className='wk-area-controls'>
               <GroupTabs
                 groups={groups}
                 active={activeGroup.id}
                 panelId={panelId}
-                label={t(areaLabel)}
+                label={tr(areaLabel)}
                 onSelect={(group) => selectGroup(group, 'start')}
               />
               {lately.length > 0 && (
-                <ul className='wk-lately' aria-label={t(strings.playedLately)}>
+                <ul className='wk-lately' aria-label={tr(strings.playedLately)}>
                   {lately.map((activity) => (
                     <li key={activity.id}>
-                      <RecentTile activity={activity} onOpen={open} />
+                      <ActivityTile area={area} activity={activity} onOpen={open} variant='recent' />
                     </li>
                   ))}
                 </ul>
@@ -178,10 +179,10 @@ function Area({ area }: { area: AreaId }) {
             </div>
           ) : (
             lately.length > 0 && (
-              <ul className='wk-lately' aria-label={t(strings.playedLately)}>
+              <ul className='wk-lately' aria-label={tr(strings.playedLately)}>
                 {lately.map((activity) => (
                   <li key={activity.id}>
-                    <RecentTile activity={activity} onOpen={open} />
+                    <ActivityTile area={area} activity={activity} onOpen={open} variant='recent' />
                   </li>
                 ))}
               </ul>
@@ -192,7 +193,7 @@ function Area({ area }: { area: AreaId }) {
               className='wk-area-panel'
               id={showTabs ? panelId : undefined}
               role={showTabs ? 'tabpanel' : undefined}
-              aria-label={activeGroup === undefined ? undefined : t(strings[`group-${activeGroup.id}`])}
+              aria-label={activeGroup === undefined ? undefined : tr(strings[`group-${activeGroup.id}`])}
             >
               <ChoicePages
                 key={activeGroup?.id ?? area}
@@ -269,6 +270,7 @@ interface GroupTabProps {
 }
 
 function GroupTab({ group, selected, panelId, tabRef, onSelect, onKeyDown }: GroupTabProps) {
+  const tr = useT();
   const label = strings[`group-${group.id}`];
   const spoken = useSpokenLabel(label);
   return (
@@ -286,14 +288,16 @@ function GroupTab({ group, selected, panelId, tabRef, onSelect, onKeyDown }: Gro
       {...spoken}
     >
       <img src={groupPicture(group.id)} alt='' draggable={false} />
-      <span className='wk-reading-text'>{t(label)}</span>
+      <span className='wk-reading-text'>{tr(label)}</span>
     </button>
   );
 }
 
 interface TileProps {
+  area: AreaId;
   activity: ActivityDefinition;
   onOpen: (activityId: string) => void;
+  variant?: 'tile' | 'recent';
 }
 
 // Runs after the heading takes focus, being later on the screen.
@@ -301,41 +305,42 @@ function focusTile(tile: HTMLButtonElement | null): void {
   tile?.focus();
 }
 
-function ActivityTile({ area, activity, onOpen }: TileProps & { area: AreaId }) {
+function ActivityTile({ area, activity, onOpen, variant = 'tile' }: TileProps) {
   const { locale, translatedNamespaces } = useLocale();
+  const tr = useT();
   const isEnglishOnly =
     locale === 'es' && resolveActivityLocale(locale, namespacesForActivity(activity), translatedNamespaces) === 'en';
+  const label = tr(activity.title);
+  const badge = isEnglishOnly ? tr(i18nStrings.inEnglish) : undefined;
   const spokenLabel = useMemo(
     () => (isEnglishOnly ? [activity.title, IN_ENGLISH_SPOKEN_ES] : activity.title),
     [activity.title, isEnglishOnly],
   );
   const spoken = useSpokenLabel(spokenLabel);
+  if (variant === 'recent') {
+    return (
+      <button
+        type='button'
+        className='wk-lately-tile'
+        aria-label={badge !== undefined ? `${label}, ${badge}` : label}
+        data-recent-tile={activity.id}
+        onClick={() => onOpen(activity.id)}
+        {...spoken}
+      >
+        <img src={activityIconUrl(activity.icon)} alt='' draggable={false} />
+        {badge !== undefined && <span className='wk-lang-badge'>{badge}</span>}
+      </button>
+    );
+  }
   return (
     <Tile
       picture={activityIconUrl(activity.icon)}
-      label={t(activity.title)}
-      badge={isEnglishOnly ? t(i18nStrings.inEnglish) : undefined}
+      label={label}
+      badge={badge}
       data-activity-tile={activity.id}
       ref={lastTile(area) === activity.id ? focusTile : undefined}
       onClick={() => onOpen(activity.id)}
       {...spoken}
     />
-  );
-}
-
-/** A game played lately: its picture alone, so there is nothing to read or count. */
-function RecentTile({ activity, onOpen }: TileProps) {
-  const spoken = useSpokenLabel(activity.title);
-  return (
-    <button
-      type='button'
-      className='wk-lately-tile'
-      aria-label={t(activity.title)}
-      data-recent-tile={activity.id}
-      onClick={() => onOpen(activity.id)}
-      {...spoken}
-    >
-      <img src={activityIconUrl(activity.icon)} alt='' draggable={false} />
-    </button>
   );
 }
