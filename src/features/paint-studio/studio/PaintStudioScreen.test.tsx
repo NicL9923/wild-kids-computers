@@ -1069,3 +1069,62 @@ describe('zoom is offered', { timeout: 20_000 }, () => {
     expect(maybeButton(strings.moveAround.text)?.getAttribute('aria-pressed')).toBe('false');
   });
 });
+
+describe('tool replay instructions, young tips, ideas, and shape guides', { timeout: 20_000 }, () => {
+  it('speaks the active tool instruction on replay and speaks textHint when Letters is chosen (PR-F5)', async () => {
+    vi.stubGlobal('Worker', CountingWorker);
+    const profile = { ...fox, band: 'band-6-8' as const };
+    const shell = await renderShell(PAINT_STUDIO_PATH, { documents: savedProfiles([profile], profile.id) });
+    await waitFor(() => expect(document.querySelector('[data-ready="true"]')).not.toBeNull());
+
+    press(strings['tool-stamp'].text);
+    fireEvent.click(screen.getByRole('button', { name: strings.close.text }));
+    fireEvent.click(screen.getByRole('button', { name: controls.replay.text }));
+    expect(shell.spoken().at(-1)).toBe(strings.instructionStamp.id);
+
+    press(strings['tool-fill'].text);
+    fireEvent.click(screen.getByRole('button', { name: controls.replay.text }));
+    expect(shell.spoken().at(-1)).toBe(strings.instructionFill.id);
+
+    press(strings['tool-eraser'].text);
+    fireEvent.click(screen.getByRole('button', { name: controls.replay.text }));
+    expect(shell.spoken().at(-1)).toBe(strings.instructionEraser.id);
+
+    press(strings['tool-text'].text);
+    await waitFor(() => expect(shell.spoken()).toContain(strings.textHint.id));
+    fireEvent.click(screen.getByRole('button', { name: controls.replay.text }));
+    expect(shell.spoken().at(-1)).toBe(strings.textHint.id);
+  });
+
+  it('shows four brush tips directly beside the sizes for band-3-5 (PR-I6)', async () => {
+    await openWithScreen('band-3-5', false);
+    const tipButtons = [...document.querySelectorAll<HTMLButtonElement>('.wk-paint-young-tips button')].map(
+      (button) => button.dataset.tip,
+    );
+    expect(tipButtons).toEqual(['round', 'crayon', 'dotted', 'rainbow']);
+  });
+
+  it('opens idea cards only on request, cycles cards, and displays an unsaved shape guide (PR-A6, PR-A7)', async () => {
+    await openWithScreen('band-6-8', false);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.querySelector('.wk-paint-shape-guide')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ideas' }));
+    const firstCard = document.querySelector('.wk-paint-idea-card')?.getAttribute('data-idea');
+    expect(firstCard).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Another idea' }));
+    expect(document.querySelector('.wk-paint-idea-card')?.getAttribute('data-idea')).not.toBe(firstCard);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Draw with shapes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cat' }));
+    expect(document.querySelector('.wk-paint-shape-guide')).not.toBeNull();
+    expect(onScreen()).toBe(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next step' }));
+    expect(document.querySelectorAll('.wk-paint-guide-past').length).toBe(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(document.querySelector('.wk-paint-shape-guide')).toBeNull();
+  });
+});

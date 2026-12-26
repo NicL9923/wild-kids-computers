@@ -20,11 +20,16 @@ import { t, type SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { strings as emojiNames } from '../../../core/strings/shared/emoji.ts';
 import { brushTips } from '../../../registry/paint.ts';
 import type { ColoringPage } from '../coloringPage.ts';
+import { ideaCardsFor, type IdeaCard } from '../ideas/ideaCards.ts';
+import type { ShapeGuide } from '../ideas/shapeGuides.ts';
+import { strings as ideaStrings } from '../ideas/strings.ts';
 import { PAINT_GALLERY_PATH, PAINT_STUDIO_PATH } from '../paths.ts';
 import { strings } from '../strings.ts';
 import { EmojiPicture, Glyph, StudioButton } from './controls.tsx';
+import { IdeaPanel } from './IdeaPanel.tsx';
 import { Palette, sameColor } from './Palette.tsx';
 import { EffectPanel, PagePanel, ShapePanel, StampPanel, TipPanel } from './panels.tsx';
+import { ShapeGuideBar, ShapeGuideOverlay } from './ShapeGuideLayer.tsx';
 import { StudioCanvas, type StudioCanvasHandle } from './StudioCanvas.tsx';
 import { StudioDocument } from './studioDocument.ts';
 import {
@@ -37,6 +42,7 @@ import {
   paletteFor,
   sizesFor,
   tipName,
+  toolInstruction,
   toolsFor,
   type FillStyleId,
   type StudioToolId,
@@ -102,6 +108,9 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
   });
   const [effectId, setEffectId] = useState<string>(() => effectsFor(band)[0]?.id ?? 'confetti');
   const [panel, setPanel] = useState<Panel | null>(null);
+  const [ideaIndex, setIdeaIndex] = useState(0);
+  const [guide, setGuide] = useState<ShapeGuide | null>(null);
+  const [guideStep, setGuideStep] = useState(0);
   const [penIsDown, setPenIsDown] = useState(false);
   const [penIsSticky, setPenIsSticky] = useState(false);
   /** Lets the studio forget typed letters before the text tool exists; see `useKeptPicture`. */
@@ -167,7 +176,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
       const known = paletteFor(band).find((entry) => sameColor(entry.color, taken));
       if (known !== undefined) say(known.name);
     },
-    [audio, band, say],
+    [audio, band, say, setColor, setPicking],
   );
   const driver = useToolDriver({
     mirror,
@@ -204,7 +213,8 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
     setWantsToMove(false);
     setPanel(next === 'stamp' ? 'stamps' : next === 'effects' ? 'effects' : null);
     setTool(next);
-    say(TOOL_NAMES[next]);
+    if (next === 'text') void audio.speakSequence([TOOL_NAMES[next], strings.textHint]);
+    else say(TOOL_NAMES[next]);
   }
 
   function undo(): void {
@@ -269,9 +279,57 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
       // An untouched page is not a picture yet: it saves once the child paints on it.
       const next = new StudioDocument();
       next.replace(blank, mask, page.id);
+      setGuide(null);
       await switchPicture({ studio: next, id: null, savedVersion: next.version });
     } finally {
       release();
+    }
+  }
+
+  function tryIdea(card: IdeaCard): void {
+    settle();
+    const action = card.action;
+    switch (action.kind) {
+      case 'tool': {
+        const nextTool = tools.includes(action.tool) ? action.tool : 'brush';
+        setTool(nextTool);
+        if (action.tipId !== undefined) setTipId(action.tipId);
+        if (action.mirror !== undefined && !youngest) setMirror(action.mirror);
+        if (action.fillStyleId !== undefined && !youngest) setFillStyleId(action.fillStyleId);
+        setPanel(null);
+        say(TOOL_NAMES[nextTool]);
+        break;
+      }
+      case 'stamp':
+        setStamp((current) => ({ ...current, id: action.stampId }));
+        setTool('stamp');
+        setPanel(null);
+        say(emojiNames[action.stampId]);
+        break;
+      case 'effect': {
+        const chosen = effects.find((item) => item.id === action.effectId);
+        if (chosen !== undefined) {
+          setEffectId(chosen.id);
+          setTool('effects');
+          setPanel(null);
+          say(effectName(chosen.id));
+          if (chosen.group === 'whole-picture') void wholePicture.run(chosen);
+        }
+        break;
+      }
+      case 'pages':
+        setPanel('pages');
+        say(strings.coloringPages);
+        break;
+      case 'pickColor':
+        setPanel(null);
+        setPicking(true);
+        say(strings.pickColor);
+        break;
+      case 'mixColor':
+        setPanel('color-mixer');
+        say(strings.mixColor);
+        break;
     }
   }
 
@@ -310,6 +368,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
   }
   const canUndo = !locked && studio.canUndo;
   const canRedo = !locked && studio.canRedo;
+  const caret = textTool.getCaretPosition(sizeChoice?.letters ?? 70);
 
   return (
     <div className='wk-paint-screen' data-ready={ready ? 'true' : undefined} data-tool={tool}>
@@ -347,13 +406,25 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
                 say(strings.coloringPages);
               }}
             />
+            <IconButton
+              label={t(ideaStrings.openButton)}
+              icon={<EmojiPicture id='light-bulb' />}
+              aria-expanded={panel === 'ideas'}
+              disabled={locked}
+              onClick={() => {
+                const opening = panel !== 'ideas';
+                setPanel(opening ? 'ideas' : null);
+                const card = ideaCardsFor(band)[ideaIndex % ideaCardsFor(band).length];
+                say(opening && card !== undefined ? card.text : ideaStrings.openButton);
+              }}
+            />
           </>
         }
         instruction={
           <IconButton
             label={t(controls.replay)}
             icon={<InterfaceIcon name='replay' />}
-            onClick={() => say(penIsSticky ? strings.penDown : strings.instruction)}
+            onClick={() => say(penIsSticky ? strings.penDown : toolInstruction(tool, effect))}
           />
         }
         end={
@@ -425,23 +496,52 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
                 }
                 overlay={
                   <>
+                    {guide !== null && <ShapeGuideOverlay guide={guide} stepIndex={guideStep} />}
                     {mirroring && <span className='wk-paint-mirror-line' aria-hidden='true' />}
-                    {textTool.text !== null && (
+                    {caret !== null && (
                       <span
                         className='wk-paint-text-caret'
                         aria-hidden='true'
                         style={{
-                          left: `${(textTool.text.at.x / DOCUMENT_WIDTH) * 100}%`,
-                          top: `${(textTool.text.at.y / DOCUMENT_HEIGHT) * 100}%`,
-                          height: `${((sizeChoice?.letters ?? 70) / DOCUMENT_HEIGHT) * 100}%`,
+                          left: `${(caret.x / DOCUMENT_WIDTH) * 100}%`,
+                          top: `${(caret.y / DOCUMENT_HEIGHT) * 100}%`,
+                          height: `${(caret.height / DOCUMENT_HEIGHT) * 100}%`,
                         }}
                       />
                     )}
                   </>
                 }
               />
+              {guide !== null && panel === null && (
+                <ShapeGuideBar
+                  guide={guide}
+                  stepIndex={guideStep}
+                  onStepChange={setGuideStep}
+                  onDone={() => setGuide(null)}
+                  say={say}
+                />
+              )}
+              {panel === 'ideas' && (
+                <IdeaPanel
+                  band={band}
+                  ideaIndex={ideaIndex}
+                  onIdeaIndexChange={setIdeaIndex}
+                  onTryIdea={tryIdea}
+                  activeGuideId={guide?.id ?? null}
+                  onPickGuide={(picked) => {
+                    setGuide(picked);
+                    setGuideStep(0);
+                    setPanel(null);
+                    const firstStep = picked.steps[0];
+                    if (firstStep !== undefined) say(firstStep.prompt);
+                  }}
+                  onClose={() => setPanel(null)}
+                  say={say}
+                />
+              )}
               {panel === 'stamps' && (
                 <StampPanel
+                  band={band}
                   chosen={stamp.id}
                   onPick={(id) => {
                     setStamp({ ...stamp, id });
@@ -450,6 +550,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
                   }}
                   onCategory={(category) => say(category.title)}
                   onClose={() => setPanel(null)}
+                  say={say}
                 />
               )}
               {panel === 'effects' && (
@@ -471,7 +572,12 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
                 />
               )}
               {panel === 'pages' && (
-                <PagePanel band={band} onPick={(page) => void openPage(page)} onClose={() => setPanel(null)} />
+                <PagePanel
+                  band={band}
+                  onPick={(page) => void openPage(page)}
+                  onClose={() => setPanel(null)}
+                  say={say}
+                />
               )}
               {panel === 'tips' && (
                 <TipPanel
@@ -512,6 +618,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
                 sizeIndex={sizeIndex}
                 onSizeChange={setSizeIndex}
                 tip={tip}
+                onTipChange={setTipId}
                 shape={shape}
                 onShapeChange={setShape}
                 fillStyleId={fillStyleId}

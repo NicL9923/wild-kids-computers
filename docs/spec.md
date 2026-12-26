@@ -65,7 +65,7 @@ A fixed-size canvas with a 16:10 shape, scaled to fit the window.
 - **Gallery.** The studio saves pictures on its own, with no file dialog. The gallery shows thumbnails. A child can open, copy, and delete a picture. Delete can be undone.
 - **Export and print.** Both sit behind the parent gate by default.
 - **Sound.** Each tool has a short sound that follows the child's action. A mute control is always visible.
-- **Bands.** `band-3-5` sees brush, stamps, fill, eraser, and a short list of effects. Older bands see every tool.
+- **Bands.** `band-3-5` sees brush with four tips, stamps, fill, eraser, and a short list of effects. Older bands see every tool.
 
 ### Computer skills
 
