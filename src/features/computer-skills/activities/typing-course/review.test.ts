@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { LESSONS, SHIFT } from './lessons.ts';
+import { BACKSPACE, ENTER, LESSONS, SHIFT } from './lessons.ts';
 import { readyForNext, reviewLine, updateMissed } from './review.ts';
 import { MISSED_KEPT, typingStateSchema } from './state.ts';
 
 const taughtBy = (lesson: number) =>
-  new Set([' ', ...LESSONS.slice(0, lesson + 1).flatMap((entry) => entry.newKeys.filter((key) => key !== SHIFT))]);
+  new Set([
+    ' ',
+    ...LESSONS.slice(0, lesson + 1).flatMap((entry) =>
+      entry.newKeys.filter((key) => key !== SHIFT && key !== ENTER && key !== BACKSPACE),
+    ),
+  ]);
 
 describe('the review line', () => {
   it('is left out when nothing was missed', () => {

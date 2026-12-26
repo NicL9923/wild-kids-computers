@@ -2,6 +2,7 @@ import { useRef, useState, type PointerEvent } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { useDeviceInstruction } from '../../shared/instruction.ts';
+import { useStillHint } from '../../shared/stillHint.ts';
 import { AWAKE_PAUSE_MS, budsWokenBy, MEADOW, type MeadowLevel, type Point } from './level.ts';
 import { strings } from './strings.ts';
 import './wakeTheMeadow.css';
@@ -45,12 +46,14 @@ function toMeadow(event: PointerEvent<HTMLDivElement>): Point {
  * Pointer moves can come faster than the screen draws, so the move handler reads and writes the
  * awake buds in a live record, never the set of the last render.
  */
-export default function WakeTheMeadowActivity({ level, kit }: ActivityProps<MeadowLevel>) {
+export default function WakeTheMeadowActivity({ level, band, kit }: ActivityProps<MeadowLevel>) {
   const [awake, setAwake] = useState<ReadonlySet<string>>(new Set());
   const halo = useRef<HTMLDivElement>(null);
   /** Where each pointer over the meadow was last. */
   const last = useRef(new Map<number, Point>());
-  useDeviceInstruction(kit, { mouse: [strings.instruction], touch: [strings.slideInstruction] });
+  const touch = useDeviceInstruction(kit, { mouse: [strings.instruction], touch: [strings.slideInstruction] });
+  const still = useStillHint(kit, band, [touch ? strings.slideInstruction : strings.instruction]);
+  const firstBudId = level.buds.find((bud) => !awake.has(bud.id))?.id ?? null;
   const lastSound = useRef(Number.NEGATIVE_INFINITY);
   const live = useRef({ awake });
   const done = awake.size === level.buds.length;
@@ -118,6 +121,7 @@ export default function WakeTheMeadowActivity({ level, kit }: ActivityProps<Mead
               className='meadow-bud'
               data-bud={bud.id}
               data-awake={isAwake}
+              data-still-hint={still && bud.id === firstBudId}
               style={{
                 left: `${String((bud.x / MEADOW.width) * 100)}%`,
                 top: `${String((bud.y / MEADOW.height) * 100)}%`,

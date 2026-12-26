@@ -1,0 +1,22 @@
+@layer components {
+  /* Shared calm glow for a target shown after 20 seconds of stillness for ages 3 to 5 (CS-F5). */
+
+  [data-still-hint='true'] {
+    box-shadow: 0 0 0 calc(var(--wk-focus-width) * 1.5) var(--wk-color-accent);
+    border-radius: var(--wk-radius-round);
+    animation: wk-still-glow 1.2s ease-in-out infinite;
+  }
+
+  @keyframes wk-still-glow {
+    0%,
+    100% {
+      scale: 1;
+      filter: brightness(1);
+    }
+
+    50% {
+      scale: calc(1 + 0.06 * var(--wk-motion-scale));
+      filter: brightness(1.08);
+    }
+  }
+}

@@ -8,6 +8,7 @@ import { usePlatformOs } from '../../../toy-desktop/desktop/usePlatformOs.ts';
 import { ActivityKeyboard, useKeyboardFace } from '../../shared/ActivityKeyboard.tsx';
 import type { KeyMark } from '../../shared/KeyboardPicture.tsx';
 import { KeyPlayArea } from '../../shared/KeyPlayArea.tsx';
+import { useStillHint } from '../../shared/stillHint.ts';
 import { LEFT_FACING_CRITTERS, PATH, START_X, type JumpLevel, type StopKind } from './level.ts';
 import './spaceAndEnter.css';
 import { strings } from './strings.ts';
@@ -60,7 +61,7 @@ const percentX = (x: number) => `${String((x / PATH.width) * 100)}%`;
  * read and write the walk and the other-key count in one live record, never the values of the
  * last render.
  */
-export default function SpaceAndEnterActivity({ level, kit }: ActivityProps<JumpLevel>) {
+export default function SpaceAndEnterActivity({ level, band, kit }: ActivityProps<JumpLevel>) {
   const os = usePlatformOs();
   const [walk, setWalk] = useState<WalkState>(() => startWalk(START_X));
   const [hops, setHops] = useState(0);
@@ -111,6 +112,7 @@ export default function SpaceAndEnterActivity({ level, kit }: ActivityProps<Jump
   // Says what to do as the critter comes near each stop. The first stop's words are already in
   // the round's opening instruction, so they only become the replay.
   const reached = announced === null ? null : words[announced.kind];
+  const still = useStillHint(kit, band, [reached ?? words.start], walk.stop);
   const saidStop = useRef<number | null>(null);
   useEffect(() => {
     if (announced === null || reached === null) return;
@@ -174,7 +176,7 @@ export default function SpaceAndEnterActivity({ level, kit }: ActivityProps<Jump
   useTyping(kit, onStroke);
 
   const marks: Record<string, KeyMark> = {};
-  const showKey = stop !== undefined && near && (level.walk === 'waits' || wrongHere > 0);
+  const showKey = stop !== undefined && ((near && (level.walk === 'waits' || wrongHere > 0)) || still);
   if (showKey) marks[KEY_FOR[stop.kind]] = 'target';
   if (pressedKey !== null) marks[pressedKey] = 'pressed';
 
