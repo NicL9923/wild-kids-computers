@@ -37,7 +37,7 @@ export const strings = defineStrings('is-it-real', {
   'flying-turtle-alt': { text: 'A drawing of a green turtle with bird wings over a town.', silent: 'decorative' },
   'flying-turtle-sender': { text: 'A cartoon art page posted this picture.' },
   'flying-turtle-elsewhere': { text: 'No animal guide shows a flying turtle.' },
-  'flying-turtle-grownup': { text: 'A grown-up says wings were added to art.' },
+  'flying-turtle-grownup': { text: 'A grown-up says someone drew the wings on.' },
 
   // Card 3: purple-penguin (made-up)
   'purple-penguin-claim': { text: 'A purple penguin rules the ice.' },
@@ -71,14 +71,14 @@ export const strings = defineStrings('is-it-real', {
   'floating-iceberg-alt': { text: 'A drawing of an iceberg with most of its ice under the sea.', silent: 'decorative' },
   'floating-iceberg-sender': { text: 'An ocean guide shared this picture.' },
   'floating-iceberg-elsewhere': { text: 'Other ocean pages show the same fact.' },
-  'floating-iceberg-grownup': { text: 'A grown-up says most stays below sea.' },
+  'floating-iceberg-grownup': { text: 'A grown-up says most of it stays underwater.' },
 
   // Card 7: meadow-glow (not-sure)
   'meadow-glow-claim': { text: 'This bug glowed in our park last night.' },
   'meadow-glow-alt': { text: 'A drawing of a small green glowing bug on a leaf at night.', silent: 'decorative' },
   'meadow-glow-sender': { text: 'Someone you do not know sent it.' },
   'meadow-glow-elsewhere': { text: 'No other page mentions it yet.' },
-  'meadow-glow-grownup': { text: 'A grown-up cannot tell from one image.' },
+  'meadow-glow-grownup': { text: 'A grown-up cannot tell from one picture.' },
 
   // Card 8: double-tree (not-sure)
   'double-tree-claim': { text: 'A storm twisted these two trees together.' },

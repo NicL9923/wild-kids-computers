@@ -126,7 +126,7 @@ export const TOY_WEB_PAGES = [
     links: ['penguins', 'sailboats', 'icebergs'],
     download: {
       name: 'Whale facts',
-      text: 'Blue whales are the biggest animals.\nThey eat tiny shrimp called krill.',
+      text: 'Blue whales are the biggest animals.\nThey eat tiny sea animals called krill.',
     },
   },
   { id: 'whale-pillows', emoji: 'bed', links: ['start'] },

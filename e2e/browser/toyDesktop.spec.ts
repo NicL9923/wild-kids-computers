@@ -215,7 +215,11 @@ const PHONE_TOY_LESSONS: readonly { activity: string; band: Band; difficulty: nu
   { activity: 'fix-it', band: 'band-6-8', difficulty: 5 },
   { activity: 'one-click-or-two', band: 'band-6-8', difficulty: 3 },
   { activity: 'toy-computer-jobs', band: 'band-6-8', difficulty: 4, openApp: 'app:file-explorer' },
+  { activity: 'the-toy-web', band: 'band-6-8', difficulty: 1 },
+  { activity: 'the-toy-web', band: 'band-9-12', difficulty: 4 },
+  { activity: 'the-toy-web', band: 'band-9-12', difficulty: 6 },
   { activity: 'toy-desktop-free-play', band: 'band-6-8', difficulty: 1, openApp: 'app:calculator' },
+  { activity: 'toy-desktop-free-play', band: 'band-6-8', difficulty: 1, openApp: 'app:browser' },
 ];
 
 for (const viewport of IPHONE_VIEWPORTS) {
@@ -223,7 +227,7 @@ for (const viewport of IPHONE_VIEWPORTS) {
     test.use({ hasTouch: true, isMobile: true, viewport });
 
     for (const lesson of PHONE_TOY_LESSONS) {
-      test(`${lesson.activity} (${lesson.band}) shows a usable window and reachable controls`, async ({
+      test(`${lesson.activity} (${lesson.band}${lesson.openApp ? `, ${lesson.openApp}` : ''}, d${String(lesson.difficulty)}) shows a usable window and reachable controls`, async ({
         context,
         page,
       }) => {
@@ -299,7 +303,217 @@ for (const viewport of IPHONE_VIEWPORTS) {
           expect(win.scrollX, `${String(win.app)} horizontal overflow`).toBe(0);
           expect(win.scrollY, `${String(win.app)} vertical overflow`).toBe(0);
         }
+
+        if (lesson.activity === 'the-toy-web' || lesson.openApp === 'app:browser') {
+          const web = await page.evaluate(() => {
+            const bar = document.querySelector('.td-browser-bar');
+            const barItems = bar
+              ? [...bar.querySelectorAll('button, input')].filter((el) =>
+                  el.checkVisibility({ visibilityProperty: true, opacityProperty: true }),
+                )
+              : [];
+            const tops = barItems.map((el) => el.getBoundingClientRect().top);
+            const barSingleRow = tops.length > 0 && Math.max(...tops) - Math.min(...tops) <= 6;
+            const body = document.querySelector('.td-browser-body');
+            const bodyRect = body?.getBoundingClientRect() ?? null;
+            const visibleLinks = body
+              ? [...body.querySelectorAll('.td-browser-link, .td-browser-result-button')].filter((el) => {
+                  const rect = el.getBoundingClientRect();
+                  return (
+                    bodyRect !== null &&
+                    rect.height > 0 &&
+                    rect.bottom <= bodyRect.bottom + 2 &&
+                    rect.top >= bodyRect.top - 2
+                  );
+                }).length
+              : 0;
+            const heading = body?.querySelector('.td-browser-heading')?.getBoundingClientRect() ?? null;
+            const text =
+              body?.querySelector('.td-browser-text, .td-browser-result-snippet')?.getBoundingClientRect() ?? null;
+            const download = body?.querySelector('.td-browser-download')?.getBoundingClientRect() ?? null;
+            return {
+              barSingleRow,
+              bodyHeight: bodyRect?.height ?? 0,
+              headingVisible:
+                heading !== null &&
+                bodyRect !== null &&
+                heading.height > 0 &&
+                heading.top >= bodyRect.top - 2 &&
+                heading.bottom <= bodyRect.bottom + 2,
+              textVisible: text !== null && bodyRect !== null && text.height > 0 && text.top >= bodyRect.top - 2,
+              visibleLinks,
+              hasDownload: download !== null,
+              downloadVisible:
+                download !== null &&
+                bodyRect !== null &&
+                download.height > 0 &&
+                download.top >= bodyRect.top - 2 &&
+                download.bottom <= bodyRect.bottom + 2,
+            };
+          });
+          expect(web.barSingleRow, 'browser bar stays on one row').toBe(true);
+          expect(web.bodyHeight, 'browser body has readable height').toBeGreaterThanOrEqual(80);
+          expect(web.headingVisible, 'browser page heading is visible').toBe(true);
+          expect(web.textVisible, 'browser page text is visible').toBe(true);
+          expect(
+            web.visibleLinks,
+            'at least one page link or result is visible without scrolling',
+          ).toBeGreaterThanOrEqual(1);
+          if (web.hasDownload) {
+            expect(web.downloadVisible, 'Save note button is visible without scrolling').toBe(true);
+          }
+        }
+      });
+    }
+
+    for (const band of ['band-6-8', 'band-9-12'] as const) {
+      test(`is-it-real (${band}) keeps picture, claim, clues, and one-line verdicts visible`, async ({
+        context,
+        page,
+      }) => {
+        const docs: Record<string, string> = {
+          [documentNames.app]: JSON.stringify({
+            ...appDocument.defaults(),
+            firstLaunchDone: true,
+            lastActiveProfileId: PROFILE,
+          }),
+          [documentNames.profiles]: JSON.stringify({
+            version: 1,
+            profiles: [{ id: PROFILE, avatarId: 'fox', colorId: 'sky', band }],
+          }),
+          [documentNames.settings(PROFILE)]: JSON.stringify(settingsDocument.defaults()),
+          [documentNames.progress(PROFILE)]: JSON.stringify({
+            ...progressDocument.defaults(),
+            activities: { 'is-it-real': { difficulty: 1, recentRounds: [], daysPracticed: [] } },
+          }),
+        };
+        await openTouchApp(context, page, databaseWith(docs), '?wkc-test&wkc-seed=7');
+        await page.locator('.wk-home').waitFor();
+        await page.evaluate(
+          (hash) => {
+            window.location.hash = hash;
+          },
+          `#${ACTIVITY_PATH('is-it-real')}`,
+        );
+        await page.locator('[data-activity="is-it-real"] .iir-picture').waitFor();
+
+        const check = await page.evaluate(() => {
+          const vh = window.innerHeight;
+          const vw = window.innerWidth;
+          const fits = (el: Element | null) => {
+            if (!el) return false;
+            const r = el.getBoundingClientRect();
+            return (
+              r.width > 0 && r.height > 0 && r.top >= -1 && r.left >= -1 && r.bottom <= vh + 1 && r.right <= vw + 1
+            );
+          };
+          const notSure = document.querySelector('[data-verdict="not-sure"]');
+          let notSureLines = 0;
+          if (notSure) {
+            const range = document.createRange();
+            range.selectNodeContents(notSure);
+            notSureLines = range.getClientRects().length;
+          }
+          return {
+            picture: fits(document.querySelector('.iir-picture')),
+            claim: fits(document.querySelector('.iir-claim-button')),
+            clues: [...document.querySelectorAll('[data-clue]')].map((el) => fits(el)),
+            verdicts: [...document.querySelectorAll('[data-verdict]')].map((el) => fits(el)),
+            notSureLines,
+          };
+        });
+        expect(check.picture, 'picture fits in viewport').toBe(true);
+        expect(check.claim, 'claim caption fits in viewport').toBe(true);
+        expect(check.clues, 'all clues fit in viewport').toEqual([true, true, true]);
+        expect(check.verdicts, 'all verdicts fit in viewport').toEqual([true, true, true]);
+        expect(check.notSureLines, 'Not sure yet stays on one line').toBe(1);
       });
     }
   });
 }
+
+test('the-toy-web desktop shows page text and links without clipping at 1280x800', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openLesson(page, { activity: 'the-toy-web', band: 'band-6-8', seed: 7, difficulty: 1 });
+  await page.locator('.td-browser-body').waitFor();
+  const check = await page.evaluate(() => {
+    const body = document.querySelector('.td-browser-body');
+    const bodyRect = body?.getBoundingClientRect() ?? null;
+    const links = body
+      ? [...body.querySelectorAll('.td-browser-link')].filter((el) => {
+          const r = el.getBoundingClientRect();
+          return bodyRect !== null && r.height > 0 && r.top >= bodyRect.top - 2 && r.bottom <= bodyRect.bottom + 2;
+        }).length
+      : 0;
+    const totalLinks = body?.querySelectorAll('.td-browser-link').length ?? 0;
+    const bar = document.querySelector('.td-browser-bar');
+    const tops = bar ? [...bar.querySelectorAll('button, input')].map((el) => el.getBoundingClientRect().top) : [];
+    const barSingleRow = tops.length > 0 && Math.max(...tops) - Math.min(...tops) <= 6;
+    const winRect = document.querySelector('.td-window[data-app="browser"]')?.getBoundingClientRect() ?? null;
+    const iconsClear = [...document.querySelectorAll('.td-icon')].every((icon) => {
+      const r = icon.getBoundingClientRect();
+      return winRect === null || r.left >= winRect.right - 1;
+    });
+    return { links, totalLinks, barSingleRow, iconsClear };
+  });
+  expect(check.barSingleRow, 'browser bar stays on one row').toBe(true);
+  expect(check.iconsClear, 'desktop icons remain uncovered on desktop').toBe(true);
+  expect(check.totalLinks).toBeGreaterThan(0);
+  expect(check.links, 'all page links fit without bottom clipping').toBe(check.totalLinks);
+});
+
+test('is-it-real desktop keeps Not sure yet on one line at 1280x800', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.addInitScript((value) => {
+    const random = crypto.getRandomValues.bind(crypto);
+    crypto.getRandomValues = (array) => {
+      if (array instanceof Uint32Array && array.length === 1) {
+        array[0] = value;
+        return array;
+      }
+      return random(array);
+    };
+  }, 7);
+  await page.goto('/?wkc-test=1');
+  await page.waitForFunction(() => window.wkcTest !== undefined);
+  const documents: [DocumentName, unknown][] = [
+    [documentNames.app, { ...appDocument.defaults(), firstLaunchDone: true, lastActiveProfileId: PROFILE }],
+    [
+      documentNames.profiles,
+      { version: 1, profiles: [{ id: PROFILE, avatarId: 'fox', colorId: 'sky', band: 'band-6-8' }] },
+    ],
+    [documentNames.settings(PROFILE), settingsDocument.defaults()],
+    [
+      documentNames.progress(PROFILE),
+      {
+        ...progressDocument.defaults(),
+        activities: { 'is-it-real': { difficulty: 1, recentRounds: [], daysPracticed: [] } },
+      },
+    ],
+  ];
+  for (const [name, value] of documents) {
+    await page.evaluate(
+      async ([documentName, body]) => {
+        await window.wkcTest?.bridge.documents.write(documentName, body);
+      },
+      [name, JSON.stringify(value)] as const,
+    );
+  }
+  await page.reload();
+  await page.locator('.wk-home').waitFor();
+  await page.evaluate(
+    (hash) => {
+      window.location.hash = hash;
+    },
+    `#${ACTIVITY_PATH('is-it-real')}`,
+  );
+  await page.locator('[data-verdict="not-sure"]').waitFor();
+  const lines = await page.evaluate(() => {
+    const el = document.querySelector('[data-verdict="not-sure"]');
+    if (!el) return 0;
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return range.getClientRects().length;
+  });
+  expect(lines).toBe(1);
+});

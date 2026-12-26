@@ -60,107 +60,109 @@ export function BrowserApp({ windowId, app }: { readonly windowId: string; reado
 
   return (
     <div className='td-browser' data-browser-page={pageId} data-browser-tab={tab.id}>
-      <nav className='td-browser-tabs' aria-label={t(strings.tabs)}>
-        {app.tabs.map((each) => {
-          const current = each.history[each.index] ?? START_PAGE_ID;
-          const active = each.id === tab.id;
-          return (
-            <div key={each.id} className='td-browser-tab-wrap' data-active={active}>
-              <button
-                type='button'
-                className='td-browser-tab'
-                aria-current={active ? 'page' : undefined}
-                data-browser-tab-button={each.id}
-                {...sayName(tabTitle(current))}
-                onClick={() => send({ type: 'switch-tab', tabId: each.id })}
-              >
-                <span className='td-browser-tab-title'>{t(tabTitle(current))}</span>
-              </button>
-              {app.tabs.length > 1 && (
+      <div className='td-browser-chrome'>
+        <nav className='td-browser-tabs' aria-label={t(strings.tabs)}>
+          {app.tabs.map((each) => {
+            const current = each.history[each.index] ?? START_PAGE_ID;
+            const active = each.id === tab.id;
+            return (
+              <div key={each.id} className='td-browser-tab-wrap' data-active={active}>
                 <button
                   type='button'
-                  className='td-browser-tab-close'
-                  aria-label={t(strings.closeTab)}
-                  data-browser-close-tab={each.id}
-                  {...sayName(strings.closeTab)}
-                  onClick={() => send({ type: 'close-tab', tabId: each.id })}
+                  className='td-browser-tab'
+                  aria-current={active ? 'page' : undefined}
+                  data-browser-tab-button={each.id}
+                  {...sayName(tabTitle(current))}
+                  onClick={() => send({ type: 'switch-tab', tabId: each.id })}
                 >
-                  <ControlGlyph glyph='close' />
+                  <span className='td-browser-tab-title'>{t(tabTitle(current))}</span>
                 </button>
-              )}
-            </div>
-          );
-        })}
-        <button
-          type='button'
-          className='td-browser-new-tab'
-          aria-label={t(strings.newTab)}
-          data-browser-new-tab
-          data-highlight-key='browser:new-tab'
-          disabled={app.tabs.length >= MAX_BROWSER_TABS}
-          {...sayName(strings.newTab)}
-          onClick={() => send({ type: 'new-tab' })}
-        >
-          <svg className='td-glyph' viewBox='0 0 24 24' aria-hidden='true' data-filled={false}>
-            <path d='M12 6 V18 M6 12 H18' />
-          </svg>
-        </button>
-      </nav>
+                {app.tabs.length > 1 && (
+                  <button
+                    type='button'
+                    className='td-browser-tab-close'
+                    aria-label={t(strings.closeTab)}
+                    data-browser-close-tab={each.id}
+                    {...sayName(strings.closeTab)}
+                    onClick={() => send({ type: 'close-tab', tabId: each.id })}
+                  >
+                    <ControlGlyph glyph='close' />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+          <button
+            type='button'
+            className='td-browser-new-tab'
+            aria-label={t(strings.newTab)}
+            data-browser-new-tab
+            data-highlight-key='browser:new-tab'
+            disabled={app.tabs.length >= MAX_BROWSER_TABS}
+            {...sayName(strings.newTab)}
+            onClick={() => send({ type: 'new-tab' })}
+          >
+            <svg className='td-glyph' viewBox='0 0 24 24' aria-hidden='true' data-filled={false}>
+              <path d='M12 6 V18 M6 12 H18' />
+            </svg>
+          </button>
+        </nav>
 
-      <div className='td-browser-bar'>
-        <button
-          type='button'
-          className='td-tool td-browser-nav'
-          aria-label={t(strings.back)}
-          data-browser-back
-          data-highlight-key='browser:back'
-          disabled={!canGoBack(app)}
-          {...sayName(strings.back)}
-          onClick={() => send({ type: 'back' })}
-        >
-          <ControlGlyph glyph='previous' />
-        </button>
-        <button
-          type='button'
-          className='td-tool td-browser-nav'
-          aria-label={t(strings.forward)}
-          data-browser-forward
-          disabled={!canGoForward(app)}
-          {...sayName(strings.forward)}
-          onClick={() => send({ type: 'forward' })}
-        >
-          <ControlGlyph glyph='next' />
-        </button>
-        <button
-          type='button'
-          className='td-tool td-browser-nav'
-          aria-label={t(strings.home)}
-          data-browser-home
-          {...sayName(strings.home)}
-          onClick={() => send({ type: 'navigate', pageId: START_PAGE_ID, how: 'home' })}
-        >
-          <Emoji id='house' decorative className='td-tool-picture' />
-        </button>
-        <div className='td-browser-address' data-highlight-key='browser:address'>
-          <ToyTextField
-            windowId={windowId}
-            field='address'
-            editor={app.address}
-            label={t(strings.addressLabel)}
-            className='td-text-input td-browser-address-input'
-            onEnter={() => send({ type: 'go-address' })}
-          />
+        <div className='td-browser-bar'>
+          <button
+            type='button'
+            className='td-tool td-browser-nav'
+            aria-label={t(strings.back)}
+            data-browser-back
+            data-highlight-key='browser:back'
+            disabled={!canGoBack(app)}
+            {...sayName(strings.back)}
+            onClick={() => send({ type: 'back' })}
+          >
+            <ControlGlyph glyph='previous' />
+          </button>
+          <button
+            type='button'
+            className='td-tool td-browser-nav'
+            aria-label={t(strings.forward)}
+            data-browser-forward
+            disabled={!canGoForward(app)}
+            {...sayName(strings.forward)}
+            onClick={() => send({ type: 'forward' })}
+          >
+            <ControlGlyph glyph='next' />
+          </button>
+          <button
+            type='button'
+            className='td-tool td-browser-nav'
+            aria-label={t(strings.home)}
+            data-browser-home
+            {...sayName(strings.home)}
+            onClick={() => send({ type: 'navigate', pageId: START_PAGE_ID, how: 'home' })}
+          >
+            <Emoji id='house' decorative className='td-tool-picture' />
+          </button>
+          <div className='td-browser-address' data-highlight-key='browser:address'>
+            <ToyTextField
+              windowId={windowId}
+              field='address'
+              editor={app.address}
+              label={t(strings.addressLabel)}
+              className='td-text-input td-browser-address-input'
+              onEnter={() => send({ type: 'go-address' })}
+            />
+          </div>
+          <button
+            type='button'
+            className='td-tool td-tool-text td-browser-go'
+            data-browser-go
+            data-highlight-key='browser:go'
+            {...sayName(strings.go)}
+            onClick={() => send({ type: 'go-address' })}
+          >
+            {t(strings.go)}
+          </button>
         </div>
-        <button
-          type='button'
-          className='td-tool td-tool-text td-browser-go'
-          data-browser-go
-          data-highlight-key='browser:go'
-          {...sayName(strings.go)}
-          onClick={() => send({ type: 'go-address' })}
-        >
-          {t(strings.go)}
-        </button>
       </div>
 
       <div className='td-browser-body'>

@@ -54,17 +54,17 @@ export const strings = defineStrings('toy-web-pages', {
   },
   'page-toads-more': { text: 'Many toads hide in cool gardens during the day and hunt bugs at night.' },
 
-  'page-frog-hats-title': { text: 'Frog Hats' },
+  'page-frog-hats-title': { text: 'Frog hats' },
   'page-frog-hats-body': { text: 'Pretend green hats shaped like frogs for dress-up play.' },
   'page-frog-hats-more': { text: 'This is a pretend ad, not a science page about real frogs.' },
   'page-frog-hats-snippet': { text: 'Bright green frog hats made for dress-up games and parties.' },
 
-  'page-frog-toys-title': { text: 'Frog Toys' },
+  'page-frog-toys-title': { text: 'Frog toys' },
   'page-frog-toys-body': { text: 'Plastic toy frogs jump across a table when you press their backs.' },
   'page-frog-toys-more': { text: 'This page is about toys, not what real frogs eat.' },
-  'page-frog-toys-snippet': { text: 'Soft green frog toys that jump when you press their backs.' },
+  'page-frog-toys-snippet': { text: 'Green plastic frogs that jump when you press on their backs.' },
 
-  'page-frog-songs-title': { text: 'Frog Songs' },
+  'page-frog-songs-title': { text: 'Frog songs' },
   'page-frog-songs-body': { text: 'Frogs call with croaks and chirps near ponds on warm evenings.' },
   'page-frog-songs-more': { text: 'Each kind of frog makes its own sound.' },
   'page-frog-songs-snippet': { text: 'Frogs call with croaks and chirps near ponds after sunset.' },
@@ -110,7 +110,7 @@ export const strings = defineStrings('toy-web-pages', {
   'page-rainbow-more': { text: 'Stand with the Sun behind you and rain in front to spot one.' },
   'page-rainbow-snippet': { text: 'Rainbows form when sunlight bends inside falling raindrops.' },
 
-  'page-rainbow-socks-title': { text: 'Rainbow Socks' },
+  'page-rainbow-socks-title': { text: 'Rainbow socks' },
   'page-rainbow-socks-body': { text: 'Bright pretend socks with colorful stripes for your feet.' },
   'page-rainbow-socks-more': { text: 'This is a pretend ad, not a page about how rainbows form.' },
   'page-rainbow-socks-snippet': { text: 'Bright striped socks in cheerful colors for everyday play.' },
@@ -156,7 +156,7 @@ export const strings = defineStrings('toy-web-pages', {
   'page-bees-more': { text: 'They turn nectar into honey and carry pollen between flowers as they visit.' },
   'page-bees-snippet': { text: 'Honeybees collect sweet nectar and pollen from open flowers.' },
 
-  'page-bee-slippers-title': { text: 'Bee Slippers' },
+  'page-bee-slippers-title': { text: 'Bee slippers' },
   'page-bee-slippers-body': { text: 'Fuzzy pretend slippers with black and yellow stripes.' },
   'page-bee-slippers-more': { text: 'This is a pretend ad, not a page about real honeybees.' },
   'page-bee-slippers-snippet': { text: 'Warm yellow slippers with soft black stripes for cozy feet.' },
@@ -179,7 +179,7 @@ export const strings = defineStrings('toy-web-pages', {
   'page-penguins-more': { text: 'Penguins do not fly in the air. They use stiff wings like flippers to swim.' },
   'page-penguins-snippet': { text: 'Thick feathers and fat under the skin keep penguins warm.' },
 
-  'page-penguin-mugs-title': { text: 'Penguin Mugs' },
+  'page-penguin-mugs-title': { text: 'Penguin mugs' },
   'page-penguin-mugs-body': { text: 'Pretend mugs painted with cute penguins for warm drinks.' },
   'page-penguin-mugs-more': { text: 'This is a pretend ad, not a page about real penguins.' },
   'page-penguin-mugs-snippet': { text: 'Cute painted cups with smiling penguins for warm cocoa.' },
@@ -191,7 +191,7 @@ export const strings = defineStrings('toy-web-pages', {
   'page-whales-more': { text: 'They gulp ocean water and push it out through baleen plates to trap the krill.' },
   'page-whales-snippet': { text: 'Blue whales eat tiny shrimp-like sea animals called krill.' },
 
-  'page-whale-pillows-title': { text: 'Whale Pillows' },
+  'page-whale-pillows-title': { text: 'Whale pillows' },
   'page-whale-pillows-body': { text: 'Soft pretend pillows shaped like smiling blue whales.' },
   'page-whale-pillows-more': { text: 'This is a pretend ad, not a page about real whales.' },
   'page-whale-pillows-snippet': { text: 'Soft blue whale pillows sized just right for a cozy bed.' },
@@ -203,7 +203,7 @@ export const strings = defineStrings('toy-web-pages', {
   'page-icebergs-more': { text: 'Only the top part peeks above the waves.' },
   'page-icebergs-snippet': { text: 'Most of a floating iceberg sits hidden beneath the cold sea.' },
 
-  'page-pond-stickers-title': { text: 'Pond Stickers' },
+  'page-pond-stickers-title': { text: 'Pond stickers' },
   'page-pond-stickers-body': { text: 'Shiny pretend stickers of frogs and water lilies for notebooks.' },
   'page-pond-stickers-more': { text: 'This is a pretend ad, not a page about tadpoles.' },
   'page-pond-stickers-snippet': { text: 'Shiny frog and lily stickers made for plain paper notebooks.' },

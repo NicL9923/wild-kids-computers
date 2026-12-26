@@ -1,10 +1,39 @@
 @layer components {
+  /*
+   * Keep the browser large enough to show the page, links, and toolbar comfortably on desktop and
+   * tablet, leaving room for desktop icons on the right. On phones it fills the toy desktop so the
+   * bar stays on one row and page text/links remain readable with scrolling only inside the page.
+   */
+  .td-window[data-app='browser'] {
+    --td-need-w: min(64rem, calc(100cqw - var(--wk-space-container)));
+    --td-need-h: calc(100cqh - var(--wk-space-unit) * 2);
+  }
+
+  .td-screen:has(.td-icon) .td-window[data-app='browser'] {
+    --td-need-w: min(
+      64rem,
+      calc(100cqw - (var(--td-icon-size) + var(--wk-space-unit) * 6) * 1.25 - var(--wk-space-container) * 1.5)
+    );
+  }
+
+  .td-window[data-app='browser'] .td-window-body {
+    overflow: hidden;
+  }
+
   .td-browser {
     display: flex;
     flex-direction: column;
     height: 100%;
     min-height: 0;
+    overflow: hidden;
     background: var(--wk-color-surface);
+  }
+
+  .td-browser-chrome {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    min-width: 0;
   }
 
   .td-browser-tabs {
@@ -17,10 +46,12 @@
     background: var(--wk-color-surface-sunken);
     overflow-x: auto;
     overflow-y: hidden;
+    scrollbar-width: none;
   }
 
   .td-browser-tab-wrap {
     display: flex;
+    flex: none;
     align-items: stretch;
     min-width: 0;
     border: var(--wk-border-width) solid var(--wk-color-border);
@@ -81,7 +112,7 @@
   .td-browser-bar {
     display: flex;
     flex: none;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     gap: var(--wk-space-unit);
     padding: var(--wk-space-unit);
@@ -96,8 +127,8 @@
   }
 
   .td-browser-address {
-    flex: 1 1 8rem;
-    min-width: 6rem;
+    flex: 1 1 0;
+    min-width: 5rem;
   }
 
   .td-browser-address-input {
@@ -115,7 +146,8 @@
   .td-browser-body {
     flex: 1 1 auto;
     min-height: 0;
-    overflow: auto;
+    overflow-x: hidden;
+    overflow-y: auto;
     padding: var(--wk-space-unit) var(--wk-space-item);
   }
 
@@ -154,7 +186,7 @@
     margin: 0;
     font-size: var(--wk-text-body);
     line-height: 1.45;
-    max-width: 52ch;
+    max-width: 60ch;
   }
 
   .td-browser-download-row {
@@ -262,5 +294,63 @@
   .td-browser-result-snippet {
     font-size: var(--wk-text-body);
     line-height: 1.35;
+  }
+
+  /* On phone landscape, fill the entire toy desktop and keep tabs plus bar on one row. */
+  html[data-device='phone'] .td-window[data-app='browser'],
+  html[data-device='phone'] .td-screen:has(.td-icon) .td-window[data-app='browser'] {
+    --td-need-w: 100cqw;
+    --td-need-h: 100cqh;
+  }
+
+  html[data-device='phone'] .td-browser-chrome {
+    flex-direction: row;
+    align-items: center;
+    border-bottom: var(--wk-border-width) solid var(--wk-color-border);
+    background: var(--wk-color-surface-sunken);
+  }
+
+  html[data-device='phone'] .td-browser-tabs {
+    flex: 0 1 auto;
+    max-width: 42%;
+    padding: calc(var(--wk-space-unit) * 0.5) calc(var(--wk-space-unit) * 0.5) calc(var(--wk-space-unit) * 0.5)
+      var(--wk-space-unit);
+    border-bottom: 0;
+  }
+
+  html[data-device='phone'] .td-browser-bar {
+    flex: 1 1 0;
+    flex-wrap: nowrap;
+    min-width: 0;
+    gap: calc(var(--wk-space-unit) * 0.75);
+    padding: calc(var(--wk-space-unit) * 0.5) var(--wk-space-unit) calc(var(--wk-space-unit) * 0.5)
+      calc(var(--wk-space-unit) * 0.5);
+    border-bottom: 0;
+  }
+
+  html[data-device='phone'] .td-browser-body {
+    padding: calc(var(--wk-space-unit) * 0.5) var(--wk-space-item);
+  }
+
+  html[data-device='phone'] .td-browser-page {
+    gap: calc(var(--wk-space-unit) * 0.4);
+  }
+
+  html[data-device='phone'] .td-browser-text {
+    max-width: none;
+    line-height: 1.25;
+  }
+
+  html[data-device='phone'] .td-browser-links-wrap {
+    gap: calc(var(--wk-space-unit) * 0.25);
+  }
+
+  html[data-device='phone'] .td-browser-links-label {
+    line-height: 1.1;
+  }
+
+  html[data-device='phone'] .td-browser-page-emoji {
+    width: calc(var(--wk-target-min) * 0.6);
+    height: calc(var(--wk-target-min) * 0.6);
   }
 }

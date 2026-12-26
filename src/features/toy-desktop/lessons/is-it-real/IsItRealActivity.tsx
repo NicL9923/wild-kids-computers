@@ -177,22 +177,22 @@ export default function IsItRealActivity({ level, band, kit }: ActivityProps<IsI
                 );
               })}
             </div>
+          </div>
 
-            <div className='iir-choices'>
-              {VERDICTS.map((verdict) => (
-                <button
-                  key={verdict}
-                  type='button'
-                  className='sl-button iir-choice'
-                  data-verdict={verdict}
-                  data-highlight={lit === verdict}
-                  {...sayName(VERDICT_META[verdict].label)}
-                  onClick={(event) => choose(verdict, event.currentTarget)}
-                >
-                  {t(VERDICT_META[verdict].label)}
-                </button>
-              ))}
-            </div>
+          <div className='iir-choices'>
+            {VERDICTS.map((verdict) => (
+              <button
+                key={verdict}
+                type='button'
+                className='sl-button iir-choice'
+                data-verdict={verdict}
+                data-highlight={lit === verdict}
+                {...sayName(VERDICT_META[verdict].label)}
+                onClick={(event) => choose(verdict, event.currentTarget)}
+              >
+                {t(VERDICT_META[verdict].label)}
+              </button>
+            ))}
           </div>
         </div>
       </section>
