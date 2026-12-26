@@ -22,6 +22,9 @@ export const translations = defineTranslations('es', strings, {
   countOneMore: { text: 'Sumar uno' },
   countOneLess: { text: 'Quitar uno' },
   checkCountsNudge: { text: 'Vuelve a contar esa fila y cambia el número.' },
-  tryMost: { text: 'Busca la barra más alta o el número más grande.' },
-  tryFewest: { text: 'Busca la barra más corta o el número más pequeño.' },
+  checkRowShort: { text: 'Contar otra vez' },
+  tryMostMeadow: { text: 'Busca la fila con más imágenes o el número más grande.' },
+  tryFewestMeadow: { text: 'Busca la fila con menos imágenes o el número más pequeño.' },
+  tryMostBar: { text: 'Busca la barra más larga o el número más grande.' },
+  tryFewestBar: { text: 'Busca la barra más corta o el número más pequeño.' },
 });
