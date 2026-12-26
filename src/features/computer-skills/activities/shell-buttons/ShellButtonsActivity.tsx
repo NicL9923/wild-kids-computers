@@ -109,7 +109,6 @@ export default function ShellButtonsActivity({ level, band, kit }: ActivityProps
       (currentStep === 'next' && button === 'next') ||
       (currentStep === 'exit' && button === 'exit');
 
-    doPretendEffect(button);
     if (!wasRight) {
       const nextWrong = live.current.wrongCount + 1;
       live.current = { ...live.current, wrongCount: nextWrong };
@@ -118,6 +117,8 @@ export default function ShellButtonsActivity({ level, band, kit }: ActivityProps
       if (nextWrong === level.wrongBeforeHint) kit.hint();
       return;
     }
+
+    doPretendEffect(button);
 
     live.current = { ...live.current, busy: true, wrongCount: 0 };
     setBusy(true);

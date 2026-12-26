@@ -83,8 +83,9 @@ export default function TypingCourseActivity({ level, kit }: ActivityProps<Typin
   const activeLines = usingExtra ? level.extraLines : level.lines;
   const chars = Array.from(place.fix ? place.fix.rest : place.text);
   const want = choice === null ? (place.eraseLeft > 0 ? BACKSPACE : chars[place.typed]) : undefined;
+  const isSpecialWant = want === ENTER || want === BACKSPACE;
   const needsDigits = /[0-9!]/.test(place.text) || level.id === 'digits';
-  const face = useKeyboardFace(os === 'mac', want, place.wrong);
+  const face = useKeyboardFace(os === 'mac', isSpecialWant ? undefined : want, place.wrong);
   const lineCount = Math.max(activeLines.length, place.line + 1);
   const firstLessonBeforeType = lesson === 0 && place.line === 0 && place.typed === 0;
   const lessonSpeech = firstLessonBeforeType

@@ -279,3 +279,20 @@ describe('a keyboard that prints a sign on a key of its own', () => {
     expect(shown.stage.dataset.typed).toBe(String(slash + 1));
   });
 });
+
+describe('lessons that start with Backspace or Enter', () => {
+  const BACKSPACE_LESSON = LESSONS.findIndex((lesson) => lesson.id === 'backspace');
+
+  it('stays on the hardware keyboard picture and prompt before and after pressing Backspace', () => {
+    const shown = show(BACKSPACE_LESSON);
+    expect(shown.view.container.querySelector('.activity-keyboard')?.getAttribute('data-screen')).toBe('false');
+    expect(shown.view.container.querySelector('button[data-key="Backspace"]')).toBeNull();
+    const firstInstruction = shown.calls('instruction')[0];
+    expect(firstInstruction && 'ids' in firstInstruction ? firstInstruction.ids : []).not.toContain(
+      strings.newKeyBackspaceTouch.id,
+    );
+
+    pressBeforeRender([{ key: 'Backspace', code: 'Backspace', shiftKey: false }]);
+    expect(shown.view.container.querySelector('.activity-keyboard')?.getAttribute('data-screen')).toBe('false');
+  });
+});
