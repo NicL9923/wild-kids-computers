@@ -91,11 +91,15 @@ export default function InAndOutActivity({ level, kit }: ActivityProps<InOutLeve
     }
   }, [phase, level.warmup.kind, level.includeBoth, kit]);
 
-  useStallHint(kit, phase === 'done' || warmupSolved ? null : `${phase}-${String(sortedCount)}`, () => {
-    if (lit) return;
-    setLit(true);
-    kit.hint(feedback.hereItIs);
-  });
+  useStallHint(
+    kit,
+    phase === 'done' || (phase === 'warmup' && warmupSolved) ? null : `${phase}-${String(sortedCount)}`,
+    () => {
+      if (lit) return;
+      setLit(true);
+      kit.hint(feedback.hereItIs);
+    },
+  );
 
   function pickWarmup(choice: 'screen' | 'speaker' | 'printer', element: HTMLElement): void {
     if (phase !== 'warmup' || warmupSolved) return;
