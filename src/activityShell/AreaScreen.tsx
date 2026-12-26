@@ -1,19 +1,25 @@
 import { Navigate, useNavigate, useParams } from '@tanstack/react-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useActiveProfile, useBand, useProgress, useSessionStatus } from '../app/session/sessionHooks.ts';
 import { useAudio } from '../audio/AudioProvider.tsx';
-import { isArea, type ActivityDefinition, type AreaId } from '../core/activityKit/defineActivity.ts';
+import {
+  isArea,
+  type ActivityDefinition,
+  type ActivityGroup,
+  type AreaId,
+} from '../core/activityKit/defineActivity.ts';
 import { t } from '../core/strings/defineStrings.ts';
 import { Screen } from '../components/ui/Screen.tsx';
 import { Tile } from '../components/ui/Tile.tsx';
 import { activitiesFor } from '../registry/activities.ts';
 import { activityIconUrl } from './activityIcon.ts';
+import { groupActivities, groupIndexFor, groupPicture, type ActivityGroupBucket } from './areaGroups.ts';
 import { lastTile, rememberTile } from './lastTile.ts';
 import './activityShell.css';
 import './place.css';
 import { HOME_PATH, START_PATH } from '../app/paths.ts';
 import { placeInArea, rememberPlaceInArea } from './areaMemory.ts';
-import { ChoicePages } from './ChoicePages.tsx';
+import { ChoicePages, type EdgeLink } from './ChoicePages.tsx';
 import { ACTIVITY_PATH } from './paths.ts';
 import { playedLately } from './playedLately.ts';
 import { ExitControl, InstructionControl, MuteControl } from './ShellControls.tsx';
@@ -46,23 +52,37 @@ function Area({ area }: { area: AreaId }) {
   const navigate = useNavigate();
   const profileId = useActiveProfile()?.id ?? '';
   const { progress } = useProgress();
+  const panelId = useId();
   const activities = useMemo(() => activitiesFor(area, band), [area, band]);
+  const groups = useMemo(() => groupActivities(area, activities), [area, activities]);
+  const showTabs = groups.length > 1;
   const [anchor, setAnchor] = useState(() => placeInArea(profileId, area));
+  const activeIndex = showTabs ? groupIndexFor(groups, anchor) : 0;
+  const activeGroup = showTabs ? groups[activeIndex] : undefined;
+  const shownActivities = activeGroup === undefined ? activities : activeGroup.activities;
+  const areaLabel = area === 'early-learning' && band === 'band-9-12' ? strings['early-learning-older'] : strings[area];
   const lately = useMemo(() => {
     if (activities.length <= FEW_ACTIVITIES) return [];
     const byId = new Map(activities.map((activity) => [activity.id, activity]));
     return playedLately([...byId.keys()], progress.activities).flatMap((id) => byId.get(id) ?? []);
   }, [activities, progress]);
-  const prompt = useMemo(() => {
+  const choosePrompt = useMemo(() => {
     const choose = band === 'band-9-12' ? strings.chooseActivity : strings.pickAGame;
-    return [strings[area], activities.length === 0 ? strings.nothingHereYet : choose];
-  }, [area, activities, band]);
+    return activities.length === 0 ? strings.nothingHereYet : choose;
+  }, [activities, band]);
+  const prompt = useMemo(() => [areaLabel, choosePrompt] as const, [areaLabel, choosePrompt]);
+
+  const initialGroupRef = useRef(activeGroup?.id);
 
   // Spoken on arrival; the replay control repeats it. The heading shows the area's name already.
   useEffect(() => {
-    void audio.speakSequence(prompt, { caption: prompt.slice(1) });
+    const spoken =
+      initialGroupRef.current === undefined
+        ? prompt
+        : [areaLabel, strings[`group-${initialGroupRef.current}`], choosePrompt];
+    void audio.speakSequence(spoken, { caption: [choosePrompt] });
     return () => audio.cancelSpeech();
-  }, [audio, prompt]);
+  }, [areaLabel, audio, choosePrompt, prompt]);
 
   const remember = (activityId: string) => {
     rememberPlaceInArea(profileId, area, activityId);
@@ -74,6 +94,25 @@ function Area({ area }: { area: AreaId }) {
     void navigate({ to: ACTIVITY_PATH(activityId) });
   };
 
+  const selectGroup = (group: ActivityGroupBucket, target: 'start' | 'end' = 'start') => {
+    const destination = target === 'end' ? group.activities.at(-1) : group.activities[0];
+    if (destination === undefined) return;
+    remember(destination.id);
+    audio.cancelSpeech();
+    void audio.speakLabel(strings[`group-${group.id}`]);
+  };
+
+  const prevGroup = showTabs ? groups[activeIndex - 1] : undefined;
+  const nextGroup = showTabs ? groups[activeIndex + 1] : undefined;
+  const backEdge: EdgeLink | undefined =
+    prevGroup === undefined
+      ? undefined
+      : { label: strings[`group-${prevGroup.id}`], onTurn: () => selectGroup(prevGroup, 'end') };
+  const nextEdge: EdgeLink | undefined =
+    nextGroup === undefined
+      ? undefined
+      : { label: strings[`group-${nextGroup.id}`], onTurn: () => selectGroup(nextGroup, 'start') };
+
   return (
     <div className='wk-area-screen wk-place' data-area={area}>
       <Screen
@@ -81,36 +120,149 @@ function Area({ area }: { area: AreaId }) {
         // The heading already shows the area's name, so the line shows only what to do.
         instruction={
           <InstructionControl
-            instruction={prompt.slice(1)}
-            onReplay={() => void audio.speakSequence(prompt, { caption: prompt.slice(1) })}
+            instruction={[choosePrompt]}
+            onReplay={() => {
+              const spoken =
+                activeGroup === undefined ? prompt : [areaLabel, strings[`group-${activeGroup.id}`], choosePrompt];
+              void audio.speakSequence(spoken, { caption: [choosePrompt] });
+            }}
           />
         }
         end={<MuteControl />}
       >
         <div className='wk-area'>
-          <ScreenHeading className='wk-area-title wk-reading-text'>{t(strings[area])}</ScreenHeading>
-          {lately.length > 0 && (
-            <ul className='wk-lately' aria-label={t(strings.playedLately)}>
-              {lately.map((activity) => (
-                <li key={activity.id}>
-                  <RecentTile activity={activity} onOpen={open} />
-                </li>
-              ))}
-            </ul>
+          <ScreenHeading className='wk-area-title wk-reading-text'>{t(areaLabel)}</ScreenHeading>
+          {showTabs && activeGroup !== undefined ? (
+            <div className='wk-area-controls'>
+              <GroupTabs
+                groups={groups}
+                active={activeGroup.id}
+                panelId={panelId}
+                label={t(areaLabel)}
+                onSelect={(group) => selectGroup(group, 'start')}
+              />
+              {lately.length > 0 && (
+                <ul className='wk-lately' aria-label={t(strings.playedLately)}>
+                  {lately.map((activity) => (
+                    <li key={activity.id}>
+                      <RecentTile activity={activity} onOpen={open} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ) : (
+            lately.length > 0 && (
+              <ul className='wk-lately' aria-label={t(strings.playedLately)}>
+                {lately.map((activity) => (
+                  <li key={activity.id}>
+                    <RecentTile activity={activity} onOpen={open} />
+                  </li>
+                ))}
+              </ul>
+            )
           )}
-          {activities.length > 0 && (
-            <ChoicePages
-              anchor={anchor}
-              onAnchorChange={remember}
-              items={activities.map((activity) => ({
-                key: activity.id,
-                content: <ActivityTile area={area} activity={activity} onOpen={open} />,
-              }))}
-            />
+          {shownActivities.length > 0 && (
+            <div
+              className='wk-area-panel'
+              id={showTabs ? panelId : undefined}
+              role={showTabs ? 'tabpanel' : undefined}
+              aria-label={activeGroup === undefined ? undefined : t(strings[`group-${activeGroup.id}`])}
+            >
+              <ChoicePages
+                key={activeGroup?.id ?? area}
+                anchor={anchor}
+                onAnchorChange={remember}
+                reserveArrows={showTabs}
+                backEdge={backEdge}
+                nextEdge={nextEdge}
+                items={shownActivities.map((activity) => ({
+                  key: activity.id,
+                  content: <ActivityTile area={area} activity={activity} onOpen={open} />,
+                }))}
+              />
+            </div>
           )}
         </div>
       </Screen>
     </div>
+  );
+}
+
+interface GroupTabsProps {
+  groups: readonly ActivityGroupBucket[];
+  active: ActivityGroup;
+  panelId: string;
+  label: string;
+  onSelect: (group: ActivityGroupBucket) => void;
+}
+
+function GroupTabs({ groups, active, panelId, label, onSelect }: GroupTabsProps) {
+  const tabRefs = useRef(new Map<ActivityGroup, HTMLButtonElement | null>());
+
+  const moveFocus = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const count = groups.length;
+    let nextIndex = -1;
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % count;
+    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + count) % count;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = count - 1;
+    else return;
+    event.preventDefault();
+    const target = groups[nextIndex];
+    if (target === undefined) return;
+    onSelect(target);
+    tabRefs.current.get(target.id)?.focus();
+  };
+
+  return (
+    <div className='wk-area-tabs' role='tablist' aria-label={label}>
+      {groups.map((group, index) => (
+        <GroupTab
+          key={group.id}
+          group={group}
+          selected={group.id === active}
+          panelId={panelId}
+          tabRef={(node) => {
+            tabRefs.current.set(group.id, node);
+          }}
+          onSelect={() => onSelect(group)}
+          onKeyDown={(event) => moveFocus(event, index)}
+        />
+      ))}
+    </div>
+  );
+}
+
+interface GroupTabProps {
+  group: ActivityGroupBucket;
+  selected: boolean;
+  panelId: string;
+  tabRef: (node: HTMLButtonElement | null) => void;
+  onSelect: () => void;
+  onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => void;
+}
+
+function GroupTab({ group, selected, panelId, tabRef, onSelect, onKeyDown }: GroupTabProps) {
+  const label = strings[`group-${group.id}`];
+  const spoken = useSpokenLabel(label);
+  return (
+    <button
+      ref={tabRef}
+      type='button'
+      role='tab'
+      className='wk-area-tab'
+      data-group-tab={group.id}
+      aria-selected={selected}
+      aria-controls={panelId}
+      tabIndex={selected ? 0 : -1}
+      onClick={onSelect}
+      onKeyDown={onKeyDown}
+      {...spoken}
+    >
+      <img src={groupPicture(group.id)} alt='' draggable={false} />
+      <span className='wk-reading-text'>{t(label)}</span>
+    </button>
   );
 }
 

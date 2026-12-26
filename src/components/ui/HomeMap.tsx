@@ -4,6 +4,8 @@ import { HOME_PLACE_IDS, HOME_PLACES, type HomePlaceId } from './homePlaces.ts';
 export interface HomeMapPlace {
   /** The area's name, from the string catalog. Older bands see it; screen readers always read it. */
   label: string;
+  /** Overrides the place's default picture, such as for the oldest band. */
+  picture?: string;
   onSelect: () => void;
 }
 
@@ -34,7 +36,7 @@ export function HomeMap({ places, label }: HomeMapProps) {
               style={{ left: `${left * 100}%`, top: `${top * 100}%` }}
               onClick={places[id].onSelect}
             >
-              <img className='wk-home-place-picture' src={picture} alt='' draggable={false} />
+              <img className='wk-home-place-picture' src={places[id].picture ?? picture} alt='' draggable={false} />
               <span className='wk-home-place-label wk-reading-text'>{places[id].label}</span>
             </button>
           );

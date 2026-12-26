@@ -21,6 +21,13 @@ export interface PageArrow {
   readonly label: string;
   readonly onPointerEnter?: () => void;
   readonly onFocus?: () => void;
+  /** Label and action used when turning past the first or last page of this grid. */
+  readonly edge?: {
+    readonly label: string;
+    readonly onPointerEnter?: () => void;
+    readonly onFocus?: () => void;
+    readonly onTurn: () => void;
+  };
 }
 
 export interface PagedGridProps {
@@ -30,6 +37,8 @@ export interface PagedGridProps {
   anchor: string | null;
   /** An arrow or a swipe turned the page; the argument is that page's first item. */
   onAnchorChange: (key: string) => void;
+  /** Reserve gutter room for arrows even when this grid fits on one page. */
+  reserveArrows?: boolean;
   back: PageArrow;
   next: PageArrow;
 }
@@ -41,7 +50,7 @@ const sameLayout = (a: PageLayout | null, b: PageLayout) =>
   a !== null && a.columns === b.columns && a.rows === b.rows && a.perPage === b.perPage && a.pages === b.pages;
 
 /** Measures the tiles and the space they have, and says how they divide into pages. */
-function measure(box: HTMLElement): { layout: PageLayout; tileHeight: number } | null {
+function measure(box: HTMLElement, reserveArrows: boolean): { layout: PageLayout; tileHeight: number } | null {
   const list = box.querySelector('ul');
   const arrow = box.querySelector<HTMLElement>('[data-pages]');
   const marks = box.querySelector<HTMLElement>('.wk-pages-marks');
@@ -54,6 +63,7 @@ function measure(box: HTMLElement): { layout: PageLayout; tileHeight: number } |
     height: Math.max(0, ...cells.map((cell) => cell.offsetHeight)),
   };
   const style = getComputedStyle(box);
+  const sideControls = 2 * (arrow.offsetWidth + (Number.parseFloat(getComputedStyle(list).columnGap) || 0));
   const space = {
     width: box.clientWidth - Number.parseFloat(style.paddingLeft || '0') - Number.parseFloat(style.paddingRight || '0'),
     height:
@@ -61,7 +71,7 @@ function measure(box: HTMLElement): { layout: PageLayout; tileHeight: number } |
   };
   const gap = Number.parseFloat(getComputedStyle(list).columnGap) || 0;
   const layout = pageLayout(space, item, gap, cells.length, {
-    width: 2 * (arrow.offsetWidth + gap),
+    width: reserveArrows ? 0 : sideControls,
     height: marks.offsetHeight,
   });
   return { layout, tileHeight: item.height };
@@ -72,7 +82,7 @@ function measure(box: HTMLElement): { layout: PageLayout; tileHeight: number } |
  * page, and so does a sideways swipe of a finger or pen. Every tile stays in the page's markup,
  * so tiles are measured and keep their order; the ones on other pages are hidden.
  */
-export function PagedGrid({ items, anchor, onAnchorChange, back, next }: PagedGridProps) {
+export function PagedGrid({ items, anchor, onAnchorChange, reserveArrows = false, back, next }: PagedGridProps) {
   const box = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState<PageLayout | null>(null);
   const press = useRef<{ x: number; y: number; id: number } | null>(null);
@@ -82,13 +92,14 @@ export function PagedGrid({ items, anchor, onAnchorChange, back, next }: PagedGr
   const pages = layout?.pages ?? 1;
   const paged = pages > 1;
   const page = Math.min(pageOf(keys, anchor, perPage), pages - 1);
+  const hasArrows = paged || back.edge !== undefined || next.edge !== undefined;
 
   // After every render, as the tiles themselves may have changed; an unchanged layout is kept.
   useLayoutEffect(() => {
     const element = box.current;
     if (element === null) return undefined;
     const update = () => {
-      const measured = measure(element);
+      const measured = measure(element, reserveArrows);
       if (measured === null) return;
       if (measured.tileHeight > 0) {
         element.style.setProperty('--wk-page-tile-height', `${String(measured.tileHeight)}px`);
@@ -107,6 +118,8 @@ export function PagedGrid({ items, anchor, onAnchorChange, back, next }: PagedGr
   const turn = (by: number) => {
     const target = keys[(page + by) * perPage];
     if (target !== undefined) onAnchorChange(target);
+    else if (by < 0 && back.edge !== undefined) back.edge.onTurn();
+    else if (by > 0 && next.edge !== undefined) next.edge.onTurn();
   };
 
   const onPointerDown = (event: PointerEvent) => {
@@ -117,7 +130,7 @@ export function PagedGrid({ items, anchor, onAnchorChange, back, next }: PagedGr
   const onPointerUp = (event: PointerEvent) => {
     const start = press.current;
     press.current = null;
-    if (!paged || start === null || start.id !== event.pointerId) return;
+    if (!hasArrows || start === null || start.id !== event.pointerId) return;
     const across = event.clientX - start.x;
     if (Math.abs(across) < SWIPE_PX || Math.abs(across) < Math.abs(event.clientY - start.y) * 1.5) return;
     swiped.current = true;
@@ -136,25 +149,30 @@ export function PagedGrid({ items, anchor, onAnchorChange, back, next }: PagedGr
     event.stopPropagation();
   };
 
-  const arrow = (which: 'back' | 'next', control: PageArrow, atEnd: boolean) => (
-    <IconButton
-      className='wk-pages-arrow'
-      data-pages={which}
-      label={control.label}
-      icon={<InterfaceIcon name={which === 'back' ? 'page-back' : 'page-next'} />}
-      // Not `disabled`: a disabled button drops keyboard focus to the top of the page.
-      aria-disabled={atEnd}
-      onClick={() => turn(which === 'back' ? -1 : 1)}
-      onPointerEnter={control.onPointerEnter}
-      onFocus={control.onFocus}
-    />
-  );
+  const arrow = (which: 'back' | 'next', control: PageArrow, atEdge: boolean) => {
+    const active = atEdge && control.edge !== undefined ? control.edge : control;
+    return (
+      <IconButton
+        className='wk-pages-arrow'
+        data-pages={which}
+        label={active.label}
+        icon={<InterfaceIcon name={which === 'back' ? 'page-back' : 'page-next'} />}
+        // Not `disabled`: a disabled button drops keyboard focus to the top of the page.
+        aria-disabled={atEdge && control.edge === undefined}
+        onClick={() => turn(which === 'back' ? -1 : 1)}
+        onPointerEnter={active.onPointerEnter}
+        onFocus={active.onFocus}
+      />
+    );
+  };
 
   return (
     <div
       ref={box}
       className='wk-pages'
       data-paged={paged}
+      data-arrows={hasArrows}
+      data-gutter={reserveArrows}
       style={{ '--wk-page-columns': layout?.columns, '--wk-page-rows': layout?.rows }}
       onPointerDown={onPointerDown}
       onPointerUp={onPointerUp}

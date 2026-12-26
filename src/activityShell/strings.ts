@@ -19,5 +19,12 @@ export const strings = defineStrings('activity-shell', {
   'computer-skills': { text: 'Computer skills' },
   'toy-desktop': { text: 'Toy computer' },
   'early-learning': { text: 'Letters and numbers' },
+  'early-learning-older': { text: 'Words and math' },
   'robot-painter': { text: 'Robot painter' },
+  // Early-learning group names, shown on picture tabs and spoken when a group opens.
+  'group-letters': { text: 'Letters' },
+  'group-numbers': { text: 'Numbers' },
+  'group-shapes-and-body': { text: 'Shapes and body' },
+  'group-puzzles': { text: 'Puzzles' },
+  'group-our-world': { text: 'Our world' },
 });

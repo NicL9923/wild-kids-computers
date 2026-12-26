@@ -35,11 +35,13 @@ const playedAt = (at: number) => ({ recentRounds: [{ mistakes: 0, hintsUsed: 0, 
 /** Whether nothing on the screen can be scrolled into view, because nothing is out of it. */
 async function expectNoScroll(page: Page, where: string): Promise<void> {
   const overflow = await page.evaluate(() =>
-    [document.documentElement, ...document.querySelectorAll('.wk-screen-main, .wk-area, .wk-pages')].map((element) => ({
-      name: element.className,
-      x: element.scrollWidth - element.clientWidth,
-      y: element.scrollHeight - element.clientHeight,
-    })),
+    [document.documentElement, ...document.querySelectorAll('.wk-screen-main, .wk-area, .wk-area-tabs, .wk-pages')].map(
+      (element) => ({
+        name: element.className,
+        x: element.scrollWidth - element.clientWidth,
+        y: element.scrollHeight - element.clientHeight,
+      }),
+    ),
   );
   expect(
     overflow.filter((box) => box.x > 1 || box.y > 1),
@@ -102,9 +104,31 @@ test.describe('area screens', () => {
           await goTo(page, AREA_PATH(area), `.wk-area-screen[data-area="${area}"] ${ON_PAGE}`);
           await firstPage(page);
           const where = `${band} ${area} ${sizeName(size)}`;
-          const all = await page
-            .locator('[data-activity-tile]')
-            .evaluateAll((elements) => elements.map((element) => element.getAttribute('data-activity-tile') ?? ''));
+          const tabs = page.locator('[data-group-tab]');
+          const tabCount = await tabs.count();
+          const all: string[] = [];
+          if (tabCount > 1) {
+            for (let index = 0; index < tabCount; index += 1) {
+              await tabs.nth(index).click();
+              all.push(
+                ...(await page
+                  .locator('[data-activity-tile]')
+                  .evaluateAll((elements) =>
+                    elements.map((element) => element.getAttribute('data-activity-tile') ?? ''),
+                  )),
+              );
+            }
+            await tabs.first().click();
+            await firstPage(page);
+          } else {
+            all.push(
+              ...(await page
+                .locator('[data-activity-tile]')
+                .evaluateAll((elements) =>
+                  elements.map((element) => element.getAttribute('data-activity-tile') ?? ''),
+                )),
+            );
+          }
           const pages = await walkPages(page, where, LARGE_TARGET[band]);
           expect(pages.flat(), where).toEqual(all);
           await firstPage(page);
