@@ -164,6 +164,7 @@ export function jobSteps(level: ToyComputerJobsLevel): LessonStep[] {
       ];
     case 'my-picture-go': {
       const targetId = copyNodeId;
+      const originalName = targetId === undefined ? '' : (getNode(level.desktop.fs, targetId)?.name ?? '');
       const checkOpened = (state: DesktopState, events: readonly DesktopEvent[]) => {
         if (targetId === undefined) return false;
         if (
@@ -184,7 +185,7 @@ export function jobSteps(level: ToyComputerJobsLevel): LessonStep[] {
               const opened = checkOpened(state, events);
               const node = getNode(state.fs, targetId);
               if (!opened || node?.kind !== 'picture' || isTrashed(state.fs, node.id)) return false;
-              const renamed = !sameNameLoose(node.name, 'My painting') && !sameNameLoose(node.name, 'Mi pintura');
+              const renamed = !sameNameLoose(node.name, originalName);
               const movedToNewFolder =
                 node.parentId !== null &&
                 !startingFolderIds.includes(node.parentId) &&
@@ -207,8 +208,7 @@ export function jobSteps(level: ToyComputerJobsLevel): LessonStep[] {
               opened &&
               node?.kind === 'picture' &&
               !isTrashed(state.fs, node.id) &&
-              !sameNameLoose(node.name, 'My painting') &&
-              !sameNameLoose(node.name, 'Mi pintura')
+              !sameNameLoose(node.name, originalName)
             );
           },
           hint: () => hintAppIcon('file-explorer'),

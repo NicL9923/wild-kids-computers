@@ -3,7 +3,7 @@ import type { Band } from '../../../../core/bands.ts';
 import type { DesktopParts } from '../../desktop/parts.ts';
 import { buildDesktop, pathId, picture, type FileSpec, type TreeSpec } from '../../model/build.ts';
 import { LESSON_DESKTOP_SIZE, type LessonLevel } from '../harness/lesson.ts';
-import { filesOfKind, LESSON_PICTURES, type LessonPictureId } from '../harness/lessonFiles.ts';
+import { filesOfKind, lessonPictures, type LessonPictureId } from '../harness/lessonFiles.ts';
 
 /** How each difficulty sets up the round. */
 interface Shape {
@@ -71,7 +71,7 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Tr
   const difficultyNumber = clampDifficulty(difficulty);
   const shape = SHAPES[difficultyNumber];
   if (shape === undefined) throw new Error('trash: every clamped difficulty has a shape');
-  const shown = random.sample(LESSON_PICTURES, shape.pictures);
+  const shown = random.sample(lessonPictures(), shape.pictures);
   const target = random.pick(shown);
   const pictures: TreeSpec = Object.fromEntries(shown.map(({ id, name }) => [name, picture(id)]));
   const files: TreeSpec = shape.inFolder ? { [PICTURES_FOLDER]: pictures, Music: {}, Notes: {} } : pictures;

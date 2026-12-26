@@ -18,6 +18,7 @@ export interface ToyWebPage {
   readonly emoji: EmojiId;
   readonly links: readonly string[];
   readonly download?: ToyWebDownload;
+  readonly downloadEs?: ToyWebDownload;
 }
 
 export interface ToyWebSearchTopic {
@@ -48,6 +49,10 @@ export const TOY_WEB_PAGES = [
       name: 'Frog facts',
       text: 'Adult frogs eat insects and worms.\nThey catch bugs with sticky tongues.',
     },
+    downloadEs: {
+      name: 'Datos de ranas',
+      text: 'Las ranas adultas comen insectos y gusanos.\nAtrapan bichos con sus lenguas pegajosas.',
+    },
   },
   {
     id: 'ponds',
@@ -56,6 +61,10 @@ export const TOY_WEB_PAGES = [
     download: {
       name: 'Pond list',
       text: 'Frogs\nTadpoles\nDragonflies\nWater lilies',
+    },
+    downloadEs: {
+      name: 'Lista del estanque',
+      text: 'Ranas\nRenacuajos\nLibélulas\nNenúfares',
     },
   },
   { id: 'tadpoles', emoji: 'fish', links: ['frogs', 'ponds'] },
@@ -73,6 +82,10 @@ export const TOY_WEB_PAGES = [
       name: 'Kite tips',
       text: 'Fly a kite in open space.\nStay far from trees and wires.',
     },
+    downloadEs: {
+      name: 'Consejos para cometas',
+      text: 'Vuela una cometa en un lugar abierto.\nAléjate de árboles y cables.',
+    },
   },
   { id: 'wind', emoji: 'wind', links: ['kites', 'clouds', 'sailboats'] },
   { id: 'clouds', emoji: 'cloud', links: ['wind', 'rain', 'rainbow'] },
@@ -88,6 +101,10 @@ export const TOY_WEB_PAGES = [
       name: 'Owl facts',
       text: 'Owls can turn their heads far back.\nSoft feathers help them fly quietly.',
     },
+    downloadEs: {
+      name: 'Datos de búhos',
+      text: 'Los búhos pueden girar mucho la cabeza.\nSus plumas suaves los ayudan a volar en silencio.',
+    },
   },
   { id: 'bats', emoji: 'bat', links: ['owls', 'bees'] },
   {
@@ -97,6 +114,10 @@ export const TOY_WEB_PAGES = [
     download: {
       name: 'Star facts',
       text: 'The Sun is our closest star.\nStars glow with their own light.',
+    },
+    downloadEs: {
+      name: 'Datos de estrellas',
+      text: 'El Sol es nuestra estrella más cercana.\nLas estrellas brillan con luz propia.',
     },
   },
   { id: 'moon', emoji: 'moon', links: ['stars', 'planets'] },
@@ -108,6 +129,10 @@ export const TOY_WEB_PAGES = [
     download: {
       name: 'Bee facts',
       text: 'Honeybees collect nectar and pollen.\nNectar is turned into honey.',
+    },
+    downloadEs: {
+      name: 'Datos de abejas',
+      text: 'Las abejas recogen néctar y polen.\nEl néctar se convierte en miel.',
     },
   },
   { id: 'bee-slippers', emoji: 'sneaker', links: ['start'] },
@@ -121,6 +146,10 @@ export const TOY_WEB_PAGES = [
       name: 'Penguin facts',
       text: 'Thick feathers trap warm air.\nBlubber keeps penguins warm at sea.',
     },
+    downloadEs: {
+      name: 'Datos de pingüinos',
+      text: 'Sus plumas gruesas atrapan aire tibio.\nLa grasa los mantiene calientes en el mar.',
+    },
   },
   { id: 'penguin-mugs', emoji: 'present', links: ['start'] },
   {
@@ -130,6 +159,10 @@ export const TOY_WEB_PAGES = [
     download: {
       name: 'Whale facts',
       text: 'Blue whales are the biggest animals.\nThey eat tiny sea animals called krill.',
+    },
+    downloadEs: {
+      name: 'Datos de ballenas',
+      text: 'Las ballenas azules son los animales más grandes.\nComen pequeños animales del mar llamados kril.',
     },
   },
   { id: 'whale-pillows', emoji: 'bed', links: ['start'] },

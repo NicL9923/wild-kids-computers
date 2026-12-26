@@ -51,8 +51,13 @@ export function GamesVisibilitySection({
                 const isLast = visible && visibleCount <= 1;
                 const ownBand = activity.bands.includes(profile.band);
                 const nearest = nearestServedBand(activity.bands, profile.band);
+                const bandLabel = t(bandName(nearest));
+                const fromPrefix = t(strings.gameFromBand);
+                const bandNote = bandLabel.toLocaleLowerCase().startsWith(`${fromPrefix.toLocaleLowerCase()} `)
+                  ? `${bandLabel}.`
+                  : `${fromPrefix} ${bandLabel}.`;
                 const descriptionParts = [
-                  ownBand ? null : `${t(strings.gameFromBand)} ${t(bandName(nearest))}.`,
+                  ownBand ? null : bandNote,
                   t(activity.goal),
                   isLast ? t(strings.gameLastInArea) : null,
                 ].filter((part): part is string => part !== null);

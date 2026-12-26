@@ -134,10 +134,17 @@ export function FileDialogView({ window, layer }: { readonly window: WindowState
         </button>
         <span className='td-dialog-folder'>
           <Emoji id='open-folder' decorative className='td-tool-picture' />
-          {dialog.folderId === HOME_ID ? t(strings.home) : folder === undefined ? undefined : displayNodeName(folder)}
+          {dialog.folderId === HOME_ID
+            ? t(strings.home)
+            : folder === undefined
+              ? undefined
+              : displayNodeName(folder, desktop.state.fs)}
         </span>
       </div>
-      <ul className='td-dialog-list' aria-label={folder === undefined ? t(strings.home) : displayNodeName(folder)}>
+      <ul
+        className='td-dialog-list'
+        aria-label={folder === undefined ? t(strings.home) : displayNodeName(folder, desktop.state.fs)}
+      >
         {items.length === 0 && <li className='td-empty'>{t(strings.emptyFolder)}</li>}
         {items.map((node) => (
           <li key={node.id}>
@@ -150,7 +157,7 @@ export function FileDialogView({ window, layer }: { readonly window: WindowState
               onClick={() => run({ type: 'select', nodeId: node.id })}
             >
               <Emoji id={nodePicture(node)} decorative className='td-list-picture' />
-              <span className='td-list-name'>{displayNodeName(node)}</span>
+              <span className='td-list-name'>{displayNodeName(node, desktop.state.fs)}</span>
               <span className='wk-visually-hidden'>{t(nodeKindName(node))}</span>
             </button>
           </li>

@@ -6,7 +6,7 @@
 import { createEditor, type TextEditorState } from '../../model/textEditor.ts';
 import type { AppState, DesktopState } from '../../model/state.ts';
 import { GALLERY_PICTURE_PREFIX } from '../../desktop/labels.ts';
-import { createFolder, HOME_ID, nodeAtPath, saveNewFile } from '../../model/fileSystem.ts';
+import { createFolder, findSystemFolder, HOME_ID, saveNewFile } from '../../model/fileSystem.ts';
 import { uniqueName } from '../../model/names.ts';
 
 function withoutHistory(editor: TextEditorState): TextEditorState {
@@ -71,7 +71,7 @@ export function withPaintings(state: DesktopState, galleryIds: readonly string[]
     .filter((pictureId) => PICTURE_ID.test(pictureId) && !known.has(pictureId));
   if (fresh.length === 0) return state;
   let next = state;
-  let folder = nodeAtPath(next.fs, PAINTINGS_FOLDER);
+  let folder = findSystemFolder(next.fs, 'paintings');
   if (folder?.kind !== 'folder') {
     const made = createFolder(
       next.fs,
@@ -83,6 +83,7 @@ export function withPaintings(state: DesktopState, galleryIds: readonly string[]
           .map((node) => node.name),
       ),
       `n${String(next.nextId)}`,
+      'paintings',
     );
     if (!made.ok) return state;
     next = { ...next, fs: made.fs, nextId: next.nextId + 1 };

@@ -1,6 +1,6 @@
 import { createRandom } from '../../../../core/activityKit/random.ts';
 import type { Band } from '../../../../core/bands.ts';
-import { getActiveLocale } from '../../../../core/strings/defineStrings.ts';
+import { getActiveLocale, t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import type { DesktopParts } from '../../desktop/parts.ts';
 import {
   ALERT_SOUNDS,
@@ -14,12 +14,29 @@ import {
 import { buildDesktop } from '../../model/build.ts';
 import type { DesktopState } from '../../model/state.ts';
 import { LESSON_DESKTOP_SIZE, type LessonLevel } from '../harness/lesson.ts';
+import { strings } from './strings.ts';
 
 export type ControlKind = 'checkbox' | 'radio' | 'dropdown' | 'slider' | 'text' | 'list';
 
 /** Names a child can type and the card can show. */
 const COMPUTER_NAMES = ['Fox', 'Owl', 'Frog', 'Bee'] as const;
 export type ComputerName = (typeof COMPUTER_NAMES)[number];
+
+/** One localized handle per computer name, shared by the prompt, the card, and the match check. */
+export const COMPUTER_NAME_HANDLES: Readonly<Record<ComputerName, SpokenHandle>> = {
+  Fox: strings.fox,
+  Owl: strings.owl,
+  Frog: strings.frog,
+  Bee: strings.bee,
+};
+
+function foldName(value: string): string {
+  return value
+    .trim()
+    .normalize('NFD')
+    .replaceAll(/\p{Diacritic}/gu, '')
+    .toLowerCase();
+}
 
 /** One setting to change, and the value to change it to. */
 export type ControlTarget =
@@ -89,7 +106,7 @@ export function isMatched(state: DesktopState, target: ControlTarget): boolean {
         ? settings.brightness === BRIGHTNESS.min
         : Math.abs(settings.brightness - BRIGHTNESS_MIDDLE) <= MIDDLE_ROOM;
     case 'text':
-      return settings.computerName.trim().toLocaleLowerCase('en') === target.value.toLocaleLowerCase('en');
+      return foldName(settings.computerName) === foldName(t(COMPUTER_NAME_HANDLES[target.value]));
     case 'list':
       return settings.alertSound === target.value;
     default:

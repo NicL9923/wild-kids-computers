@@ -1,12 +1,13 @@
 import { createToyClipboard } from '../../../../app/inputGuards.ts';
 import { createRandom } from '../../../../core/activityKit/random.ts';
 import type { Band } from '../../../../core/bands.ts';
+import { getActiveLocale } from '../../../../core/strings/defineStrings.ts';
 import type { DesktopParts } from '../../desktop/parts.ts';
 import { TUNE_NOTES } from '../../model/apps/tune.ts';
 import { buildDesktop, tune, type WindowSpec } from '../../model/build.ts';
 import { reduceAll, type DesktopAction } from '../../model/desktop.ts';
 import { LESSON_DESKTOP_SIZE, type LessonLevel } from '../harness/lesson.ts';
-import { LESSON_TUNES } from '../harness/lessonFiles.ts';
+import { lessonTunes } from '../harness/lessonFiles.ts';
 
 type UndoApp = 'notepad' | 'music-box';
 export type Route = 'menu' | 'keys';
@@ -28,6 +29,14 @@ const SENTENCES: readonly (readonly [string, string])[] = [
   ['My dog can ', 'jump'],
   ['The sun is ', 'warm'],
   ['Let us go to the ', 'park'],
+];
+
+const SENTENCES_ES: readonly (readonly [string, string])[] = [
+  ['Me gustan las ', 'ranas'],
+  ['Vimos un ', 'arcoíris'],
+  ['Mi perro puede ', 'saltar'],
+  ['El sol está ', 'tibio'],
+  ['Vamos al ', 'parque'],
 ];
 
 /**
@@ -95,8 +104,8 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Un
   const difficultyNumber = clampDifficulty(difficulty);
   const shape = SHAPES[difficultyNumber];
   if (shape === undefined) throw new Error('undo-and-redo: every clamped difficulty has a shape');
-  const [before, word] = random.pick(SENTENCES);
-  const song = random.pick(LESSON_TUNES);
+  const [before, word] = random.pick(getActiveLocale() === 'es' ? SENTENCES_ES : SENTENCES);
+  const song = random.pick(lessonTunes());
   const taken = new Set(song.on.map(([step, note]) => `${String(step)}:${String(note)}`));
   const free = Array.from({ length: DOT_STEPS * DOT_ROWS }, (_, index) => ({
     step: Math.floor(index / DOT_ROWS),

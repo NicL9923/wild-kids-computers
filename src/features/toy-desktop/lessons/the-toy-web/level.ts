@@ -1,9 +1,9 @@
 import { createRandom } from '../../../../core/activityKit/random.ts';
 import type { Band } from '../../../../core/bands.ts';
 import type { DesktopParts } from '../../desktop/parts.ts';
+import { downloadForPage } from '../../model/apps/toyWeb.ts';
 import {
   DOWNLOADABLE_PAGES,
-  getToyWebPage,
   searchPageId,
   START_PAGE_ID,
   TOY_WEB_SEARCH_TOPICS,
@@ -121,7 +121,7 @@ export function generateLevel(seed: number, difficulty: number, band: Band): Toy
       const pageId = random.pick(DOWNLOADABLE_PAGES);
       startPage = pageId;
       targetPage = pageId;
-      downloadName = getToyWebPage(pageId)?.download?.name ?? null;
+      downloadName = downloadForPage(pageId)?.name ?? null;
       break;
     }
     default:

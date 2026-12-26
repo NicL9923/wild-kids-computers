@@ -4,7 +4,7 @@ import { strings } from '../../core/strings/shared/feedback.ts';
 export const translations = defineTranslations('es', strings, {
   yes: { text: 'Sí.' },
   thatsIt: { text: 'Así es.' },
-  youFoundIt: { text: 'Lo encontraste.' },
+  youFoundIt: { text: '¡Ahí está!' },
   thereItGoes: { text: 'Ahí va.' },
   goesSomewhereElse: { text: 'Ese va en otro lugar.' },
   tryAnother: { text: 'Prueba con otro.' },

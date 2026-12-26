@@ -193,7 +193,7 @@ export function FileExplorerApp({ windowId, app }: { readonly windowId: string; 
                   >
                     <Emoji id={nodePicture(node)} decorative className='td-item-picture' />
                     <span className='td-item-name' id={`${windowId}-${node.id}-name`}>
-                      {displayNodeName(node)}
+                      {displayNodeName(node, state.fs)}
                     </span>
                     <span className='wk-visually-hidden' id={`${windowId}-${node.id}-kind`}>
                       {t(nodeKindName(node))}
