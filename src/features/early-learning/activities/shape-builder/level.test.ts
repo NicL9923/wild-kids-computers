@@ -91,6 +91,21 @@ describe('generateLevel', () => {
     expect([...names].toSorted()).toEqual(PICTURES.map((picture) => picture.name).toSorted());
   });
 
+  it.each([
+    [1, 2],
+    [2, 3],
+    [3, 2],
+    [4, 3],
+    [5, 4],
+    [6, 4],
+  ])('at difficulty %i offers every picture with at least %i pieces', (difficulty, minPieces) => {
+    const expected = PICTURES.filter((picture) => picture.pieces.length >= minPieces)
+      .map((picture) => picture.name)
+      .toSorted();
+    const seen = new Set(SEEDS.map((seed) => generateLevel(seed, difficulty, 'band-6-8').picture.name));
+    expect([...seen].toSorted()).toEqual(expected);
+  });
+
   it('repeats a round for the same seed and changes it for another', () => {
     expect(generateLevel(3, 4, 'band-6-8')).toEqual(generateLevel(3, 4, 'band-6-8'));
     expect(generateLevel(3, 4, 'band-6-8')).not.toEqual(generateLevel(4, 4, 'band-6-8'));

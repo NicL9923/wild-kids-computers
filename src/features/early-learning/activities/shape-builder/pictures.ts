@@ -38,12 +38,12 @@ export const PICTURES: readonly Picture[] = [
   {
     name: 'house',
     pieces: [
-      { shape: 'triangle', x: 500, y: 190, width: 400, height: 180, paint: 'red' },
-      { shape: 'square', x: 500, y: 430, width: 300, height: 300, paint: 'yellow' },
+      { shape: 'triangle', x: 500, y: 235, width: 340, height: 150, paint: 'red' },
+      { shape: 'square', x: 500, y: 430, width: 240, height: 240, paint: 'yellow' },
     ],
     details: [
-      { on: 1, shape: 'rectangle', x: 445, y: 505, width: 90, height: 150, paint: 'brown' },
-      { on: 1, shape: 'square', x: 580, y: 400, width: 80, height: 80, paint: 'sky' },
+      { on: 1, shape: 'rectangle', x: 450, y: 490, width: 80, height: 120, paint: 'brown' },
+      { on: 1, shape: 'square', x: 560, y: 400, width: 64, height: 64, paint: 'sky' },
     ],
   },
   {
@@ -87,25 +87,25 @@ export const PICTURES: readonly Picture[] = [
   {
     name: 'car',
     pieces: [
-      { shape: 'rectangle', x: 470, y: 270, width: 260, height: 110, paint: 'blue' },
-      { shape: 'rectangle', x: 500, y: 400, width: 520, height: 150, paint: 'red' },
-      { shape: 'circle', x: 360, y: 535, width: 120, height: 120, paint: 'dark' },
-      { shape: 'circle', x: 640, y: 535, width: 120, height: 120, paint: 'dark' },
+      { shape: 'rectangle', x: 470, y: 275, width: 260, height: 110, paint: 'blue' },
+      { shape: 'rectangle', x: 500, y: 400, width: 440, height: 140, paint: 'red' },
+      { shape: 'circle', x: 360, y: 530, width: 120, height: 120, paint: 'dark' },
+      { shape: 'circle', x: 640, y: 530, width: 120, height: 120, paint: 'dark' },
     ],
     details: [
-      { on: 0, shape: 'square', x: 410, y: 270, width: 70, height: 70, paint: 'sky' },
-      { on: 0, shape: 'square', x: 530, y: 270, width: 70, height: 70, paint: 'sky' },
-      { on: 1, shape: 'circle', x: 730, y: 370, width: 36, height: 36, paint: 'yellow' },
-      { on: 2, shape: 'circle', x: 360, y: 535, width: 44, height: 44, paint: 'gray' },
-      { on: 3, shape: 'circle', x: 640, y: 535, width: 44, height: 44, paint: 'gray' },
+      { on: 0, shape: 'square', x: 410, y: 275, width: 70, height: 70, paint: 'sky' },
+      { on: 0, shape: 'square', x: 530, y: 275, width: 70, height: 70, paint: 'sky' },
+      { on: 1, shape: 'circle', x: 690, y: 375, width: 32, height: 32, paint: 'yellow' },
+      { on: 2, shape: 'circle', x: 360, y: 530, width: 44, height: 44, paint: 'gray' },
+      { on: 3, shape: 'circle', x: 640, y: 530, width: 44, height: 44, paint: 'gray' },
     ],
   },
   {
     name: 'sailboat',
     pieces: [
-      { shape: 'triangle', x: 395, y: 325, width: 230, height: 280, paint: 'white' },
-      { shape: 'triangle', x: 600, y: 365, width: 150, height: 200, paint: 'yellow' },
-      { shape: 'rectangle', x: 500, y: 520, width: 500, height: 100, paint: 'brown' },
+      { shape: 'triangle', x: 395, y: 330, width: 230, height: 280, paint: 'white' },
+      { shape: 'triangle', x: 600, y: 370, width: 150, height: 200, paint: 'yellow' },
+      { shape: 'rectangle', x: 500, y: 520, width: 440, height: 100, paint: 'brown' },
     ],
     details: [{ on: 2, shape: 'circle', x: 360, y: 520, width: 40, height: 40, paint: 'sky' }],
   },
@@ -148,16 +148,16 @@ export const PICTURES: readonly Picture[] = [
   {
     name: 'castle',
     pieces: [
-      { shape: 'triangle', x: 230, y: 250, width: 150, height: 120, paint: 'red' },
-      { shape: 'triangle', x: 770, y: 250, width: 150, height: 120, paint: 'red' },
-      { shape: 'rectangle', x: 230, y: 450, width: 120, height: 280, paint: 'gray' },
-      { shape: 'rectangle', x: 770, y: 450, width: 120, height: 280, paint: 'gray' },
-      { shape: 'rectangle', x: 500, y: 480, width: 420, height: 220, paint: 'gray' },
+      { shape: 'triangle', x: 280, y: 290, width: 150, height: 110, paint: 'red' },
+      { shape: 'triangle', x: 720, y: 290, width: 150, height: 110, paint: 'red' },
+      { shape: 'rectangle', x: 280, y: 460, width: 120, height: 230, paint: 'gray' },
+      { shape: 'rectangle', x: 720, y: 460, width: 120, height: 230, paint: 'gray' },
+      { shape: 'rectangle', x: 500, y: 495, width: 320, height: 160, paint: 'gray' },
     ],
     details: [
-      { on: 4, shape: 'rectangle', x: 500, y: 520, width: 100, height: 140, paint: 'brown' },
-      { on: 2, shape: 'square', x: 230, y: 400, width: 50, height: 50, paint: 'dark' },
-      { on: 3, shape: 'square', x: 770, y: 400, width: 50, height: 50, paint: 'dark' },
+      { on: 4, shape: 'rectangle', x: 500, y: 520, width: 84, height: 110, paint: 'brown' },
+      { on: 2, shape: 'square', x: 280, y: 410, width: 46, height: 46, paint: 'dark' },
+      { on: 3, shape: 'square', x: 720, y: 410, width: 46, height: 46, paint: 'dark' },
     ],
   },
   {

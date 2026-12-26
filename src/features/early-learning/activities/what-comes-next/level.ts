@@ -49,8 +49,8 @@ const TIERS: readonly Tier[] = [
   { units: ['abc'], shown: [6, 8], choices: 3 },
   { units: ['aabb', 'abbc', 'aabc', 'abcc'], shown: [8, 10], choices: 3 },
   { units: ['abcd', 'aabb', 'abbc'], shown: [8, 10], choices: 4 },
-  { units: ['aabbc', 'abcde', 'abacd'], shown: [10, 12], choices: 4 },
-  { units: ['aabbcc', 'abcdef', 'aabcdd'], shown: [12, 13], choices: 4 },
+  { units: ['aabbc', 'abcde', 'abacd'], shown: [10, 14], choices: 4 },
+  { units: ['aabbcc', 'abcdef', 'aabcdd'], shown: [12, 17], choices: 4 },
 ];
 
 export const MAX_DIFFICULTY = TIERS.length;

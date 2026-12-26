@@ -45,8 +45,8 @@ describe('generateLevel', () => {
     [4, [3], 6, 8, 3],
     [5, [4], 8, 10, 3],
     [6, [4], 8, 10, 4],
-    [7, [5], 10, 12, 4],
-    [8, [6], 12, 13, 4],
+    [7, [5], 10, 14, 4],
+    [8, [6], 12, 17, 4],
   ])(
     'at difficulty %i repeats a unit of %j in rows of %i to %i, with %i choices or more',
     (difficulty, lengths, min, max, choices) => {
@@ -97,6 +97,17 @@ describe('generateLevel', () => {
       }),
     );
     expect([...places].toSorted((a, b) => a - b)).toEqual([0, 1, 2, 3]);
+  });
+
+  it('makes the first picture right less than half the time at levels 7 and 8', () => {
+    const manySeeds = Array.from({ length: 1_000 }, (_, index) => index * 3_571 + 7);
+    for (const difficulty of [7, 8]) {
+      const firstHits = manySeeds.filter((seed) => {
+        const level = generateLevel(seed, difficulty, 'band-6-8');
+        return level.shown[0] === level.answer;
+      }).length;
+      expect(firstHits / manySeeds.length, `difficulty ${String(difficulty)}`).toBeLessThan(0.5);
+    }
   });
 
   it.each([0, MAX_DIFFICULTY + 1, 1.5])('rejects difficulty %s', (difficulty) => {

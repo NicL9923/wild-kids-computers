@@ -5,7 +5,7 @@
 
 .wn-stage {
   --wn-gap: var(--wk-space-item);
-  --wn-size: min(calc((100cqw - (var(--wn-slots) - 1) * var(--wn-gap)) / var(--wn-slots)), 24vh, 200px);
+  --wn-size: min(max(52px, calc((100cqw - (var(--wn-slots) - 1) * var(--wn-gap)) / var(--wn-slots))), 24vh, 200px);
   position: absolute;
   inset: 0;
   /* The row is as wide as the stage, which is narrower than the window. */
@@ -20,6 +20,8 @@
 
 .wn-row {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
   align-self: end;
   gap: var(--wn-gap);
