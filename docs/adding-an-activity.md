@@ -11,7 +11,8 @@ Read this with the "Activity kit" section of [architecture.md](architecture.md).
 | `.../<id>/level.test.ts`                               | Fairness tests with fixed seeds                              |
 | `.../<id>/strings.ts`                                  | `defineStrings('<id>', ...)`                                 |
 | `.../<id>/<Name>Activity.tsx`                          | The component, default export, plus its own `.css` if needed |
-| `src/features/<area>/together/strings.ts`              | One silent line for grown-ups, keyed by the activity id      |
+| `src/features/<area>/together/strings.ts`              | Silent parent line, keyed by activity id                     |
+| `src/features/<area>/finish/strings.ts`                | Spoken finish line, keyed by activity id                     |
 | `e2e/activities/<id>.spec.ts`                          | The one end-to-end spec                                      |
 | `assets/art/activities/<id>/*.svg` and `LICENSES.json` | Original art, if needed, each file listed by name            |
 
@@ -65,6 +66,8 @@ The registry test fails when a file in `stepsDirectory` is missing from `steps`.
 Kind `free`, for open play: `kind: 'free'` and `generateLevel: (seed, band) => startingState`. It has no rounds, no finish screen, and `kit.roundComplete` throws. Call `kit.checkpoint()` at calm moments (which also saves the day) and `const release = kit.holdCheckpoint()` while an action runs. A carry holds it automatically. The shell also checks after a pause with no input. Save state before a checkpoint; leaving unmounts the activity.
 
 Two more `rounds` fields: `questionKey(level)` names what a level asks, so the shell avoids session repeats (least recent when exhausted), and `review: true` brings missed questions back. Ages 9 to 12 start new activities mid-range and drop two levels on a hard round until their first clean round. Early learning levels need at least three questions.
+
+Add a spoken finish line in `src/features/<area>/finish/strings.ts`, keyed by id (e.g. `'count-the-flowers': { text: 'You counted flowers.' }`). Extra-click exemptions and one-button play derive from `inputs` and `kind`; override with `allowQuickClicks` or `oneButtonPlay` when needed.
 
 `defineActivity` throws at import on a missing goal, a silent title, a silent instruction, a band without a difficulty range, a range outside 1 to 10, or state defaults its schema rejects. `npm test` imports every definition, so these fail before a child sees them.
 
@@ -157,7 +160,7 @@ forEachBand(activity.bands, (band) => {
 
 - [ ] The definition states one learning goal and the bands it serves.
 - [ ] Every instruction is a spoken string; replay works. Missing clips are listed by `check:voice` for the coordinator.
-- [ ] The area's `together/strings.ts` has one thing a grown-up can do with the child after this activity.
+- [ ] The area's `together/strings.ts` has a parent line and `finish/strings.ts` has a spoken finish line.
 - [ ] Nothing from hard rule 4: no stars, points, badges, streaks, leaderboards, countdowns, or prompts to keep playing.
 - [ ] Timers, listeners, and sounds go through `kit.scope`; leaving cancels them.
 - [ ] Every drag uses `useCarry` and has a runnable `@click-to-place` test. Everything except pointer teaching works with the keyboard alone.

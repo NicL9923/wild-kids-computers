@@ -48,7 +48,7 @@ describe('defaults', () => {
   // behind the parent gate by default.
   it('gives a new profile the documented settings', () => {
     expect(settingsDocument.defaults()).toEqual({
-      version: 3,
+      version: 4,
       voiceVolume: 1,
       effectsVolume: 0.6,
       muted: false,
@@ -61,17 +61,21 @@ describe('defaults', () => {
       highContrast: false,
       pointerSize: 'normal',
       ignoreExtraClicks: false,
+      oneButtonPlay: false,
+      oneButtonSpeed: 'medium',
       hiddenActivities: [],
       shownActivities: [],
     });
   });
 
-  it('keeps everything a version 1 settings file saved, migrating through version 2 to version 3', () => {
+  it('keeps everything a version 1 settings file saved, migrating through version 2 and 3 to version 4', () => {
     const {
       captions: _c,
       highContrast: _h,
       pointerSize: _p,
       ignoreExtraClicks: _i,
+      oneButtonPlay: _ob,
+      oneButtonSpeed: _obs,
       hiddenActivities: _ha,
       shownActivities: _sa,
       ...old
@@ -81,22 +85,26 @@ describe('defaults', () => {
       migrated: true,
       value: {
         ...old,
-        version: 3,
+        version: 4,
         captions: false,
         highContrast: false,
         pointerSize: 'normal',
         ignoreExtraClicks: false,
+        oneButtonPlay: false,
+        oneButtonSpeed: 'medium',
         hiddenActivities: [],
         shownActivities: [],
       },
     });
   });
 
-  it('keeps everything a version 2 settings file saved with default contrast, steady hands, and visibility', () => {
+  it('keeps everything a version 2 settings file saved with default contrast, steady hands, one-button play, and visibility', () => {
     const {
       highContrast: _h,
       pointerSize: _p,
       ignoreExtraClicks: _i,
+      oneButtonPlay: _ob,
+      oneButtonSpeed: _obs,
       hiddenActivities: _ha,
       shownActivities: _sa,
       ...old
@@ -106,12 +114,32 @@ describe('defaults', () => {
       migrated: true,
       value: {
         ...old,
-        version: 3,
+        version: 4,
         highContrast: false,
         pointerSize: 'normal',
         ignoreExtraClicks: false,
+        oneButtonPlay: false,
+        oneButtonSpeed: 'medium',
         hiddenActivities: [],
         shownActivities: [],
+      },
+    });
+  });
+
+  it('keeps everything a version 3 settings file saved with one-button play turned off', () => {
+    const {
+      oneButtonPlay: _ob,
+      oneButtonSpeed: _obs,
+      ...old
+    } = { ...settingsDocument.defaults(), version: 3, highContrast: true, ignoreExtraClicks: true };
+    expect(parseDocument(JSON.stringify(old), settingsDocument)).toEqual({
+      ok: true,
+      migrated: true,
+      value: {
+        ...old,
+        version: 4,
+        oneButtonPlay: false,
+        oneButtonSpeed: 'medium',
       },
     });
   });
@@ -213,6 +241,8 @@ describe('settings schema', () => {
     ['an unknown pointer size', { pointerSize: 'huge' }, 'pointerSize'],
     ['a highContrast string', { highContrast: 'yes' }, 'highContrast'],
     ['an ignoreExtraClicks string', { ignoreExtraClicks: 'yes' }, 'ignoreExtraClicks'],
+    ['a oneButtonPlay string', { oneButtonPlay: 'yes' }, 'oneButtonPlay'],
+    ['an unknown oneButtonSpeed', { oneButtonSpeed: 'turbo' }, 'oneButtonSpeed'],
     ['an unsafe hidden activity id', { hiddenActivities: ['../bad'] }, 'hiddenActivities.0'],
     ['an unsafe shown activity id', { shownActivities: ['BAD_ID'] }, 'shownActivities.0'],
   ])('rejects %s', (_label, change, path) => {

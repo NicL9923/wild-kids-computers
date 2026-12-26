@@ -617,4 +617,26 @@
     gap: var(--wk-space-item);
     padding-top: var(--wk-space-unit);
   }
+
+  .wk-parent-one-button-area {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wk-space-unit);
+  }
+
+  .wk-parent-one-button-area h4 {
+    margin: 0;
+    font-size: var(--wk-text-body);
+    font-weight: var(--wk-font-weight-bold);
+  }
+
+  .wk-parent-one-button-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: calc(var(--wk-space-unit) * 1.5) var(--wk-space-container);
+    margin: 0;
+    padding-inline-start: var(--wk-space-container);
+    color: var(--wk-color-text-muted);
+    font-size: var(--wk-text-small);
+  }
 }

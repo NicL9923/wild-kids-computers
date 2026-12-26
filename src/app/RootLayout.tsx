@@ -4,6 +4,7 @@ import { CaptionLine } from './captions/CaptionLine.tsx';
 import { PlayTracker } from './closing/PlayTracker.tsx';
 import { SessionLimitGuard } from './closing/SessionLimitGuard.tsx';
 import { QuitGuard } from './kiosk/QuitGuard.tsx';
+import { OneButtonScanner } from './one-button/OneButtonScanner.tsx';
 import { ParentGateProvider } from './parent-gate/ParentGate.tsx';
 import { useSettings, useThemeSettings } from './session/sessionHooks.ts';
 import { installExtraClickGuard } from './theme/extraClicks.ts';
@@ -25,6 +26,7 @@ export default function RootLayout() {
       <ParentGateProvider>
         <QuitGuard>
           <PlayTracker />
+          <OneButtonScanner />
           <SessionLimitGuard>
             <Outlet />
           </SessionLimitGuard>
