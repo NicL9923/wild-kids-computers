@@ -16,6 +16,7 @@ import { resolveActivityLocale } from '../core/strings/localeSupport.ts';
 import { Screen } from '../components/ui/Screen.tsx';
 import { Tile } from '../components/ui/Tile.tsx';
 import { allActivityModules } from '../registry/activities.ts';
+import { resolvedVisibilityFor } from '../registry/activityVisibility.ts';
 import { activityIconUrl } from './activityIcon.ts';
 import { groupActivities, groupIndexFor, groupPicture, type ActivityGroupBucket } from './areaGroups.ts';
 import { lastTile, rememberTile } from './lastTile.ts';
@@ -75,8 +76,7 @@ function Area({ area }: { area: AreaId }) {
       visibleActivitiesFor(
         allActivityModules.map((module) => module.definition),
         area,
-        band,
-        settings,
+        resolvedVisibilityFor(band, settings),
       ),
     [area, band, settings],
   );

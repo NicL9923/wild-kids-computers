@@ -1,6 +1,3 @@
-import { useRef, useState } from 'react';
-import { strings as parentStrings } from '../../app/parent-corner/strings.ts';
-import { saveProfileWithBand } from '../../app/profiles/saveProfileWithBand.ts';
 import { strings as labels } from '../../app/profiles/strings.ts';
 import { useActiveProfile, useSessionStore } from '../../app/session/sessionHooks.ts';
 import { Avatar } from '../../components/ui/Avatar.tsx';
@@ -19,25 +16,11 @@ interface Props {
 export function ParentNotes({ journal, update }: Props) {
   const profile = useActiveProfile();
   const store = useSessionStore();
-  const busyRef = useRef(false);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
   if (!profile) return null;
 
-  const chooseBand = async (band: Band) => {
-    if (busyRef.current || band === profile.band) return;
-    busyRef.current = true;
-    setBusy(true);
-    setFailed(false);
-    try {
-      const saved = await saveProfileWithBand(store, profile.id, { band });
-      if (!saved.ok) setFailed(true);
-    } catch {
-      setFailed(true);
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
-    }
+  const chooseBand = (band: Band) => {
+    if (band === profile.band) return;
+    store.updateProfile(profile.id, { band });
   };
 
   return (
@@ -50,14 +33,12 @@ export function ParentNotes({ journal, update }: Props) {
             key={band}
             variant={band === profile.band ? 'primary' : 'secondary'}
             aria-pressed={profile.band === band}
-            disabled={busy}
-            onClick={() => void chooseBand(band)}
+            onClick={() => chooseBand(band)}
           >
             {t(labels[`band-${band}`])}
           </Button>
         ))}
       </div>
-      {failed && <p role='alert'>{t(parentStrings.saveProblem)}</p>}
       {!journal.completed.length && <p>{t(strings.empty)}</p>}
       {modules.map((topic) => {
         const lessons = topic.lessons.filter((l) => journal.completed.includes(l.id));

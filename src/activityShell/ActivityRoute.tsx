@@ -4,6 +4,7 @@ import { useActiveProfile, useBand, useSessionStatus, useSettings } from '../app
 import { isActivityVisible, nearestServedBand } from '../core/activityKit/visibility.ts';
 import { resolveActivityLocale } from '../core/strings/localeSupport.ts';
 import { activityById } from '../registry/activities.ts';
+import { resolvedVisibilityFor } from '../registry/activityVisibility.ts';
 import { ActivityRun } from './ActivityRun.tsx';
 import './activityShell.css';
 import { START_PATH } from '../app/paths.ts';
@@ -27,7 +28,9 @@ export default function ActivityRoute() {
 
   if (status === 'loading') return null;
   if (status !== 'ready' || profile === null || definition === undefined) return <Navigate to={START_PATH} replace />;
-  if (!isActivityVisible(definition, band, settings)) return <Navigate to={AREA_PATH(definition.area)} replace />;
+  if (!isActivityVisible(definition, resolvedVisibilityFor(band, settings))) {
+    return <Navigate to={AREA_PATH(definition.area)} replace />;
+  }
   const contentBand = nearestServedBand(definition.bands, band);
   const activityLocale = resolveActivityLocale(appLocale, namespacesForActivity(definition), translatedNamespaces);
   // Keyed so that another activity or another child starts a fresh visit with a fresh seed, and
