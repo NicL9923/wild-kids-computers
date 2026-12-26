@@ -1,12 +1,13 @@
 import { Navigate, useNavigate, useParams } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
-import { useActiveProfile, useBand, useProgress, useSessionStatus } from '../app/session/sessionHooks.ts';
+import { useActiveProfile, useBand, useProgress, useSessionStatus, useSettings } from '../app/session/sessionHooks.ts';
 import { useAudio } from '../audio/AudioProvider.tsx';
 import { isArea, type ActivityDefinition, type AreaId } from '../core/activityKit/defineActivity.ts';
+import { visibleActivitiesFor } from '../core/activityKit/visibility.ts';
 import { t } from '../core/strings/defineStrings.ts';
 import { Screen } from '../components/ui/Screen.tsx';
 import { Tile } from '../components/ui/Tile.tsx';
-import { activitiesFor } from '../registry/activities.ts';
+import { allActivityModules } from '../registry/activities.ts';
 import { activityIconUrl } from './activityIcon.ts';
 import { lastTile, rememberTile } from './lastTile.ts';
 import './activityShell.css';
@@ -46,7 +47,17 @@ function Area({ area }: { area: AreaId }) {
   const navigate = useNavigate();
   const profileId = useActiveProfile()?.id ?? '';
   const { progress } = useProgress();
-  const activities = useMemo(() => activitiesFor(area, band), [area, band]);
+  const { settings } = useSettings();
+  const activities = useMemo(
+    () =>
+      visibleActivitiesFor(
+        allActivityModules.map((module) => module.definition),
+        area,
+        band,
+        settings,
+      ),
+    [area, band, settings],
+  );
   const [anchor, setAnchor] = useState(() => placeInArea(profileId, area));
   const lately = useMemo(() => {
     if (activities.length <= FEW_ACTIVITIES) return [];

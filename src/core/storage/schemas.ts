@@ -123,13 +123,19 @@ export const profilesDocument = defineDocument<ProfilesDocument>({
 const TEXT_SIZES = ['standard', 'large', 'larger'] as const;
 const LETTER_SPACINGS = ['standard', 'wide', 'wider'] as const;
 const REDUCED_MOTION = ['system', 'on', 'off'] as const;
+const POINTER_SIZES = ['normal', 'big', 'biggest'] as const;
 const MIN_SESSION_MINUTES = 5;
 const MAX_SESSION_MINUTES = 240;
+const MAX_ACTIVITY_OVERRIDES = 500;
 
 const volume = z.number().min(0).max(1);
+const activityIdList = z
+  .array(safeId)
+  .max(MAX_ACTIVITY_OVERRIDES)
+  .transform((ids) => [...new Set(ids)].toSorted());
 
 const settingsSchema = z.object({
-  version: z.literal(2),
+  version: z.literal(3),
   voiceVolume: volume,
   effectsVolume: volume,
   muted: z.boolean(),
@@ -143,19 +149,38 @@ const settingsSchema = z.object({
   outputNeedsParentGate: z.boolean(),
   /** "Show the words": what is being said also appears in a line along the bottom of the screen. */
   captions: z.boolean(),
+  /** Strong contrast look: darker outlines, plain backgrounds, and no scenery behind controls. */
+  highContrast: z.boolean(),
+  /** Larger mouse or trackpad pointer for children who lose track of the small arrow. */
+  pointerSize: z.enum(POINTER_SIZES),
+  /** Drops a second pointer press within half a second, except where rapid presses are taught. */
+  ignoreExtraClicks: z.boolean(),
+  /** Activities in this child's band that a parent hid. */
+  hiddenActivities: activityIdList,
+  /** Activities from another band that a parent opened for this child. */
+  shownActivities: activityIdList,
 });
 
 export type Settings = z.infer<typeof settingsSchema>;
 
 export const settingsDocument = defineDocument<Settings>({
-  version: 2,
+  version: 3,
   schema: settingsSchema,
   migrations: {
     // Version 2 added "Show the words", off until a parent turns it on.
     1: (document) => ({ ...document, captions: false }),
+    // Version 3 added strong contrast, steady hands, and per-child activity visibility.
+    2: (document) => ({
+      ...document,
+      highContrast: false,
+      pointerSize: 'normal',
+      ignoreExtraClicks: false,
+      hiddenActivities: [],
+      shownActivities: [],
+    }),
   },
   defaults: () => ({
-    version: 2,
+    version: 3,
     voiceVolume: 1,
     effectsVolume: 0.6,
     muted: false,
@@ -165,6 +190,11 @@ export const settingsDocument = defineDocument<Settings>({
     sessionLengthMinutes: null,
     outputNeedsParentGate: true,
     captions: false,
+    highContrast: false,
+    pointerSize: 'normal',
+    ignoreExtraClicks: false,
+    hiddenActivities: [],
+    shownActivities: [],
   }),
 });
 

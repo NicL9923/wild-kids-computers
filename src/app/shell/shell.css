@@ -539,4 +539,18 @@
     border-radius: 0;
     background: transparent;
   }
+
+  /* Strong contrast removes meadow scenery behind the home map controls. */
+  [data-contrast='high'] .wk-home-map {
+    background: var(--wk-color-page);
+  }
+
+  [data-contrast='high'] .wk-home-map-art {
+    display: none;
+  }
+
+  [data-contrast='high'] .wk-home-place-label {
+    border-width: var(--wk-border-width);
+    border-color: var(--wk-color-border);
+  }
 }

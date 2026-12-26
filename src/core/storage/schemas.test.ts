@@ -48,7 +48,7 @@ describe('defaults', () => {
   // behind the parent gate by default.
   it('gives a new profile the documented settings', () => {
     expect(settingsDocument.defaults()).toEqual({
-      version: 2,
+      version: 3,
       voiceVolume: 1,
       effectsVolume: 0.6,
       muted: false,
@@ -58,15 +58,61 @@ describe('defaults', () => {
       sessionLengthMinutes: null,
       outputNeedsParentGate: true,
       captions: false,
+      highContrast: false,
+      pointerSize: 'normal',
+      ignoreExtraClicks: false,
+      hiddenActivities: [],
+      shownActivities: [],
     });
   });
 
-  it('keeps everything a version 1 settings file saved, with the words off', () => {
-    const { captions: _, ...old } = { ...settingsDocument.defaults(), version: 1, muted: true, textSize: 'large' };
+  it('keeps everything a version 1 settings file saved, migrating through version 2 to version 3', () => {
+    const {
+      captions: _c,
+      highContrast: _h,
+      pointerSize: _p,
+      ignoreExtraClicks: _i,
+      hiddenActivities: _ha,
+      shownActivities: _sa,
+      ...old
+    } = { ...settingsDocument.defaults(), version: 1, muted: true, textSize: 'large' };
     expect(parseDocument(JSON.stringify(old), settingsDocument)).toEqual({
       ok: true,
       migrated: true,
-      value: { ...old, version: 2, captions: false },
+      value: {
+        ...old,
+        version: 3,
+        captions: false,
+        highContrast: false,
+        pointerSize: 'normal',
+        ignoreExtraClicks: false,
+        hiddenActivities: [],
+        shownActivities: [],
+      },
+    });
+  });
+
+  it('keeps everything a version 2 settings file saved with default contrast, steady hands, and visibility', () => {
+    const {
+      highContrast: _h,
+      pointerSize: _p,
+      ignoreExtraClicks: _i,
+      hiddenActivities: _ha,
+      shownActivities: _sa,
+      ...old
+    } = { ...settingsDocument.defaults(), version: 2, captions: true, textSize: 'larger' };
+    expect(parseDocument(JSON.stringify(old), settingsDocument)).toEqual({
+      ok: true,
+      migrated: true,
+      value: {
+        ...old,
+        version: 3,
+        highContrast: false,
+        pointerSize: 'normal',
+        ignoreExtraClicks: false,
+        hiddenActivities: [],
+        shownActivities: [],
+      },
     });
   });
 
@@ -164,8 +210,24 @@ describe('settings schema', () => {
     ['an unknown letter spacing', { letterSpacing: 'tight' }, 'letterSpacing'],
     ['a reduced motion boolean', { reducedMotion: true }, 'reducedMotion'],
     ['a missing gate setting', { outputNeedsParentGate: undefined }, 'outputNeedsParentGate'],
+    ['an unknown pointer size', { pointerSize: 'huge' }, 'pointerSize'],
+    ['a highContrast string', { highContrast: 'yes' }, 'highContrast'],
+    ['an ignoreExtraClicks string', { ignoreExtraClicks: 'yes' }, 'ignoreExtraClicks'],
+    ['an unsafe hidden activity id', { hiddenActivities: ['../bad'] }, 'hiddenActivities.0'],
+    ['an unsafe shown activity id', { shownActivities: ['BAD_ID'] }, 'shownActivities.0'],
   ])('rejects %s', (_label, change, path) => {
     expect(issuePaths(settingsDocument.schema, settings(change))).toEqual([path]);
+  });
+
+  it('deduplicates and sorts activity visibility lists', () => {
+    const parsed = settingsDocument.schema.parse(
+      settings({
+        hiddenActivities: ['zoom-explorer', 'knock-knock', 'zoom-explorer'],
+        shownActivities: ['typing-course', 'big-letters', 'big-letters'],
+      }),
+    );
+    expect(parsed.hiddenActivities).toEqual(['knock-knock', 'zoom-explorer']);
+    expect(parsed.shownActivities).toEqual(['big-letters', 'typing-course']);
   });
 });
 

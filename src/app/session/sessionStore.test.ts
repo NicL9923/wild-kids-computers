@@ -198,7 +198,14 @@ describe('session start', () => {
       status: 'ready',
       activeProfile: OWL,
       testInfo: { seed: 7, difficulty: 3 },
-      theme: { band: 'band-9-12', textSize: 'larger', letterSpacing: 'standard', reducedMotion: 'on' },
+      theme: {
+        band: 'band-9-12',
+        textSize: 'larger',
+        letterSpacing: 'standard',
+        reducedMotion: 'on',
+        highContrast: false,
+        pointerSize: 'normal',
+      },
     });
   });
 
@@ -209,6 +216,8 @@ describe('session start', () => {
       textSize: 'standard',
       letterSpacing: 'standard',
       reducedMotion: 'system',
+      highContrast: false,
+      pointerSize: 'normal',
     });
     expect(store.getSnapshot().testInfo).toBeNull();
   });
