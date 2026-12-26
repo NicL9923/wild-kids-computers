@@ -69,6 +69,15 @@ forEachBand(activity.bands, (band) => {
       await expectAccessible(page);
       await saveBandScreenshot(page, band, activity.id, 'compare');
 
+      // The child compares by eye, so 0 and 2 must sit at the same place on both lines.
+      const lines = await page
+        .locator('.fol-line-board')
+        .evaluateAll((boards) =>
+          boards.map((board) => board.getBoundingClientRect()).map(({ x, width }) => ({ x, width })),
+        );
+      expect(lines).toHaveLength(2);
+      expect(lines[0]).toEqual(lines[1]);
+
       await page.locator(`[data-choice="${lineFractionKey(level.answer)}"]`).click();
       await expect(page.locator(`[data-choice="${lineFractionKey(level.answer)}"]`)).toHaveAttribute(
         'data-answer',
