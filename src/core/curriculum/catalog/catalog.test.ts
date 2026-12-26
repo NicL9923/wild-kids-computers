@@ -192,6 +192,7 @@ describe('field guide catalog', () => {
       'life-skills/fire-safety-band-6-8',
       'life-skills/stranger-awareness-band-6-8',
       'life-skills/emergency-numbers-band-9-12',
+      'life-skills/water-safety-band-3-5',
     ]);
     const giveaways: string[] = [];
     for (const topic of modules) {

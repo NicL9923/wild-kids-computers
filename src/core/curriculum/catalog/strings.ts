@@ -427,7 +427,7 @@ export const topics = catalogSchema.parse([
         band: 'band-9-12',
         title: 'Countries and borders',
         demoIcon: 'map',
-        demo: 'Borders divide nearly two hundred countries. They often follow big, lasting natural features rather than tiny things.',
+        demo: 'Borders divide nearly two hundred countries. Many follow long natural features that are easy to see.',
         question: 'Which natural feature often forms a border?',
         choices: [
           ['icon-river', 'A river'],
@@ -450,7 +450,7 @@ export const topics = catalogSchema.parse([
         band: 'band-3-5',
         title: 'Day and night',
         demoIcon: 'earth',
-        demo: 'Earth spins around. The side in bright sky light has day. The dark side has night.',
+        demo: 'Earth spins around. One side has day while the other side has night.',
         question: 'What shines on Earth to make daytime?',
         choices: [
           ['sun', 'The Sun'],
@@ -1368,7 +1368,7 @@ export const topics = catalogSchema.parse([
         band: 'band-3-5',
         title: 'A tiny shop',
         demoIcon: 'bouquet',
-        demo: 'My pretend shop sells pretty plants to put in a vase.',
+        demo: 'My pretend shop sells roses and daisies.',
         question: 'What belongs on my sign?',
         choices: [
           ['sneaker', 'A shoe'],
@@ -1619,7 +1619,7 @@ export const topics = catalogSchema.parse([
         band: 'band-3-5',
         title: 'Name a feeling',
         demoIcon: 'hug',
-        demo: 'I miss my friend. My heart feels quiet and empty. I ask a grown-up for a hug.',
+        demo: 'I miss my friend. I wish we could play. I ask a grown-up for a hug.',
         question: 'How do I feel?',
         choices: [
           ['icon-sad-face', 'Lonely'],
@@ -1636,7 +1636,7 @@ export const topics = catalogSchema.parse([
         band: 'band-3-5',
         title: 'Safe near water',
         demoIcon: 'wave',
-        demo: 'I wait before going near water. Someone who can swim and help stays close enough to reach me.',
+        demo: 'I wait for a grown-up before going near water. They watch me and stay close enough to reach me.',
         question: 'Who must be close enough to reach you?',
         choices: [
           ['person', 'A grown-up'],
@@ -1669,7 +1669,7 @@ export const topics = catalogSchema.parse([
         band: 'band-6-8',
         title: 'Our fire meeting place',
         demoIcon: 'fire',
-        demo: 'In a home fire, get out right away. Go to your family spot far from the house. Stay out.',
+        demo: 'In a home fire, get out right away. Go to your family meeting place outside. Stay outside.',
         question: 'Where do you wait for your family?',
         choices: [
           ['tree', 'At the meeting place outside'],
