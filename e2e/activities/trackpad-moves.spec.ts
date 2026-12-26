@@ -105,11 +105,16 @@ forEachBand(activity.bands, (band) => {
     const [find] = level.finds;
     if (find === undefined) throw new Error('A level has finds');
     await tabTo(page, windowOf(page));
-    for (let press = 0; press < 60; press += 1) {
-      if ((await stage(page).getAttribute('data-seen')) === 'true') break;
-      await page.keyboard.press(ARROW[find.direction]);
-    }
-    await expect(stage(page)).toHaveAttribute('data-seen', 'true');
+    // A press at a time, as a child does. The browser drops presses that come faster than it draws.
+    await expect
+      .poll(
+        async () => {
+          await page.keyboard.press(ARROW[find.direction]);
+          return stage(page).getAttribute('data-seen');
+        },
+        { intervals: [100], timeout: 15_000 },
+      )
+      .toBe('true');
     const thing = page.locator(`[data-thing="${find.id}"]`);
     await tabTo(page, thing);
     await page.keyboard.press('Enter');
