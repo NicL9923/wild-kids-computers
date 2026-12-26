@@ -1,7 +1,19 @@
-import { Film } from 'lucide-react';
+import { BookOpen, Film, Sticker } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ProfileWorks } from '../../../app/session/sessionStore.ts';
 import type { WorkSummary } from '../../../core/platform/bridge.ts';
+import type { WorkKind } from '../../../core/platform/names.ts';
+
+function FallbackIcon({ kind }: { kind: WorkKind }) {
+  switch (kind) {
+    case 'movie':
+      return <Film aria-hidden='true' className='wk-icon' />;
+    case 'book':
+      return <BookOpen aria-hidden='true' className='wk-icon' />;
+    case 'sticker-scene':
+      return <Sticker aria-hidden='true' className='wk-icon' />;
+  }
+}
 
 type Works = Pick<ProfileWorks, 'profileId' | 'readThumbnail'>;
 
@@ -55,6 +67,6 @@ function WorkPreview({ works, summary: { kind, id }, alt = '', className }: Work
     };
   }, [works, kind, id]);
 
-  if (url === null) return <Film aria-hidden='true' className='wk-icon' />;
+  if (url === null) return <FallbackIcon kind={kind} />;
   return <img src={url} className={className} alt={alt} draggable={false} onError={() => setUrl(null)} />;
 }

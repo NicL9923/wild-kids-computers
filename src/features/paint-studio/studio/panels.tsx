@@ -19,10 +19,14 @@ import { strings as emojiNames, type EmojiId } from '../../../core/strings/share
 import { coloringPagesFor } from '../../../registry/coloringPages.ts';
 import { stampCategories } from '../../../registry/stampCategories.ts';
 import type { ColoringPage } from '../coloringPage.ts';
+import { BookGlyph } from '../book/bookGlyphs.tsx';
+import { strings as bookStrings } from '../book/strings.ts';
 import { strings as effectNames } from '../effects/strings.ts';
 import { strings as ideaStrings } from '../ideas/strings.ts';
 import { MovieGlyph } from '../moving/movieGlyphs.tsx';
 import { strings as movingStrings } from '../moving/strings.ts';
+import { StickerGlyph } from '../stickers/stickerGlyphs.tsx';
+import { strings as stickerStrings } from '../stickers/strings.ts';
 import { strings } from '../strings.ts';
 import { EmojiPicture, Glyph, StudioButton } from './controls.tsx';
 import { effectPreview, effectPreviewBase, effectUsesColor, shapePreview, tipPreview } from './previews.ts';
@@ -344,6 +348,8 @@ export function PagePanel({
   onNewPaper,
   onOpenIdeas,
   onOpenMoving,
+  onOpenBook,
+  onOpenStickers,
   say,
 }: {
   band: Band;
@@ -352,6 +358,8 @@ export function PagePanel({
   onNewPaper?: () => void;
   onOpenIdeas?: () => void;
   onOpenMoving?: () => void;
+  onOpenBook?: () => void;
+  onOpenStickers?: () => void;
   say?: (handle: SpokenHandle) => void;
 }) {
   const youngest = isYoungest(band);
@@ -365,7 +373,11 @@ export function PagePanel({
   return (
     <PickerPanel title={t(strings.coloringPages)} onClose={onClose} wide>
       <div className={youngest ? 'wk-paint-paged-body' : undefined}>
-        {(onNewPaper !== undefined || onOpenIdeas !== undefined || onOpenMoving !== undefined) && (
+        {(onNewPaper !== undefined ||
+          onOpenIdeas !== undefined ||
+          onOpenMoving !== undefined ||
+          onOpenBook !== undefined ||
+          onOpenStickers !== undefined) && (
           <div className='wk-paint-page-extras'>
             {onNewPaper !== undefined && (
               <StudioButton
@@ -394,6 +406,28 @@ export function PagePanel({
                 onClick={() => {
                   onClose();
                   onOpenMoving();
+                }}
+              />
+            )}
+            {onOpenBook !== undefined && (
+              <StudioButton
+                className='wk-paint-page-extra'
+                label={t(bookStrings.title)}
+                picture={<BookGlyph name='book' />}
+                onClick={() => {
+                  onClose();
+                  onOpenBook();
+                }}
+              />
+            )}
+            {onOpenStickers !== undefined && (
+              <StudioButton
+                className='wk-paint-page-extra'
+                label={t(stickerStrings.title)}
+                picture={<StickerGlyph name='scene' />}
+                onClick={() => {
+                  onClose();
+                  onOpenStickers();
                 }}
               />
             )}

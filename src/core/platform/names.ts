@@ -106,7 +106,7 @@ export function pictureDirSegments(profileId: string, place: PicturePlace): stri
  * PNG assets). Adding a new kind here makes backup, restore, retention, copy, and both bridges
  * handle it uniformly.
  */
-export const WORK_KINDS = ['movie'] as const;
+export const WORK_KINDS = ['movie', 'book', 'sticker-scene'] as const;
 export type WorkKind = (typeof WORK_KINDS)[number];
 
 export function isWorkKind(value: unknown): value is WorkKind {

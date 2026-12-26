@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b7ddf0"/>
+      <stop offset="1" stop-color="#e7f4ee"/>
+    </linearGradient>
+    <linearGradient id="hills" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#bad99e"/>
+      <stop offset="1" stop-color="#9fcf82"/>
+    </linearGradient>
+    <linearGradient id="grass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#98cf78"/>
+      <stop offset="1" stop-color="#76b85f"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="520" fill="url(#sky)"/>
+  <!-- Warm sun -->
+  <circle cx="1320" cy="175" r="78" fill="#fbe07c"/>
+  <circle cx="1320" cy="175" r="96" fill="#fbe07c" opacity="0.28"/>
+  <!-- Soft clouds -->
+  <g fill="#ffffff" opacity="0.9">
+    <path d="M170 210c0-30 26-52 56-47 12-26 50-35 74-14 25-7 50 11 50 37 21 3 34 16 34 32H170z"/>
+    <path d="M680 140c0-22 20-38 42-34 9-19 37-26 55-10 19-5 38 9 38 28 15 2 25 12 25 24H680z"/>
+    <path d="M1060 270c0-18 16-30 34-27 7-15 30-21 44-8 15-4 30 7 30 22 12 2 20 10 20 19h-128z"/>
+  </g>
+  <!-- Rolling hills -->
+  <path d="M0 440C240 365 480 390 740 430s480-75 860-20v600H0z" fill="url(#hills)"/>
+  <!-- Distant trees on the ridge -->
+  <g fill="#73b165">
+    <rect x="200" y="340" width="22" height="72" rx="6" fill="#9a724d"/>
+    <circle cx="190" cy="332" r="40"/>
+    <circle cx="232" cy="322" r="46"/>
+    <circle cx="212" cy="296" r="36"/>
+  </g>
+  <g fill="#6ea961">
+    <rect x="1392" y="355" width="20" height="65" rx="6" fill="#8f6743"/>
+    <circle cx="1386" cy="348" r="38"/>
+    <circle cx="1420" cy="340" r="42"/>
+    <circle cx="1404" cy="316" r="32"/>
+  </g>
+  <!-- Foreground meadow -->
+  <path d="M0 530C300 480 580 520 880 540s460-48 720-12v480H0z" fill="url(#grass)"/>
+  <!-- Winding dirt path -->
+  <path d="M620 1020C640 870 760 800 840 725s120-115 90-195" fill="none" stroke="#ecdcb4" stroke-width="110" stroke-linecap="round"/>
+  <path d="M620 1020C640 870 760 800 840 725s120-115 90-195" fill="none" stroke="#f5ebd0" stroke-width="76" stroke-linecap="round"/>
+  <!-- Soft wildflowers kept low and sparse so stickers stand out -->
+  <g fill="#ffffff">
+    <circle cx="140" cy="670" r="10"/><circle cx="265" cy="830" r="9"/><circle cx="420" cy="705" r="8"/>
+    <circle cx="1170" cy="670" r="10"/><circle cx="1340" cy="800" r="9"/><circle cx="1470" cy="655" r="8"/>
+    <circle cx="1010" cy="910" r="9"/><circle cx="385" cy="920" r="8"/>
+  </g>
+  <g fill="#f5c542">
+    <circle cx="140" cy="670" r="4.5"/><circle cx="265" cy="830" r="4"/><circle cx="420" cy="705" r="3.5"/>
+    <circle cx="1170" cy="670" r="4.5"/><circle cx="1340" cy="800" r="4"/><circle cx="1470" cy="655" r="3.5"/>
+    <circle cx="1010" cy="910" r="4"/><circle cx="385" cy="920" r="3.5"/>
+  </g>
+  <g fill="#ea937e">
+    <circle cx="195" cy="760" r="8"/><circle cx="1265" cy="725" r="8"/><circle cx="1420" cy="900" r="9"/><circle cx="105" cy="895" r="8"/>
+  </g>
+</svg>

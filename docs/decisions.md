@@ -100,6 +100,7 @@ Choices the [product spec](spec.md) left open, with the reason for each. "Human"
 - **The undo cap is 256 MiB and at most 100 steps.** Thirty full-canvas steps take about 197 MB, and the step limit keeps many tiny steps from piling up.
 - **The effects tool is called "Effects", not "Magic".** Tux Paint calls its effects tools "Magic", so hard rule 2 rules the name out. The strings and file name scans flag "magic"; only the magic wand stamp, a real object, allows it. The tool's picture is sparkles, not the wand.
 - **Moving pictures cap playback at 3 pictures per second and switch to manual stepping under reduced motion (agent, 2026-12-25).** `band-3-5` gets up to 4 frames at 2 fps; `band-6-8` up to 12 frames and `band-9-12` up to 24 frames at 1, 2, or 3 fps. Reordering uses `useCarry` plus move left/right buttons, and the faint last-frame overlay never enters saved pixels.
+- **Books print through the existing `output.printPicture` path as 2x2 PNG sheets (agent, 2026-12-25).** Books for `band-3-5` stay pictures only (up to 6 pages); older bands add title, author, and text (8 pages for `band-6-8`, 12 for `band-9-12` with a full-page text toggle). Sticker scenes keep stickers movable on meadow, pond, or copied painting backgrounds (`band-3-5` up to 16 to move and remove; older bands up to 30 or 40 with copy, turn, resize, and bring to front), and "Paint it" flattens the scene into the studio's starting picture.
 
 ### Activities
 

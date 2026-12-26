@@ -139,5 +139,11 @@
     "source": "Original SVG drawn for this repository: the scenery of the four area screens and the toy desk",
     "author": "Wild Flowers Tech",
     "license": "MIT"
+  },
+  {
+    "files": ["scenes/meadow.svg", "scenes/pond.svg"],
+    "source": "Original SVG drawn for this repository: meadow and pond backgrounds for sticker scenes",
+    "author": "Wild Flowers Tech",
+    "license": "MIT"
   }
 ]
