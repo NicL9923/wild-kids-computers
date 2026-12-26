@@ -56,8 +56,8 @@
   text-align: center;
   overflow: hidden;
   transition:
-    border-color var(--wk-duration-fast),
-    background-color var(--wk-duration-fast);
+    border-color var(--wk-duration-quick),
+    background-color var(--wk-duration-quick);
 }
 
 .fg-doit-target[data-carry-valid='true'],

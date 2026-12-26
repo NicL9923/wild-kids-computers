@@ -97,8 +97,8 @@
 
 @container (max-height: 440px) {
   .tyn-stage {
-    gap: var(--wk-space-tight);
-    padding: var(--wk-space-tight) var(--wk-space-item);
+    gap: var(--wk-space-unit);
+    padding: var(--wk-space-unit) var(--wk-space-item);
   }
 
   .tyn-showcase {

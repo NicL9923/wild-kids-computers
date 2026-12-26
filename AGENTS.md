@@ -99,7 +99,7 @@ Electron tests need a display. On a machine without one, run them under `xvfb-ru
 
 The pre-commit hook runs lint-staged, which formats staged files. Lint the workflows with actionlint: `docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.12`.
 
-Rules that Oxlint cannot express run as unit tests in `tools/sourceRules.test.ts`: `src/core/` imports that leave `src/core/` by path, string literals in user-facing JSX attributes such as `aria-label`, `alt`, and `title`, and route paths written outside their owner's `paths.ts`.
+Rules that Oxlint cannot express run as unit tests in `tools/sourceRules.test.ts`: custom properties that stylesheets read but nothing sets, `src/core/` imports that leave `src/core/` by path, string literals in user-facing JSX attributes such as `aria-label`, `alt`, and `title`, and route paths written outside their owner's `paths.ts`.
 
 ## Project workflow
 

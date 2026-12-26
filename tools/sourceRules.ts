@@ -341,6 +341,26 @@ export function findViewportHeights(files: readonly SourceFile[]): Finding[] {
     );
 }
 
+/**
+ * Custom properties a stylesheet reads that nothing sets. The browser drops such a line without a
+ * word, so a wrong token name looks like a small spacing bug. A property may be set in any
+ * stylesheet, or by name in a component. A read with a fallback is allowed.
+ */
+export function findUnknownProperties(files: readonly SourceFile[]): Finding[] {
+  const known = new Set<string>();
+  for (const file of files) {
+    const set = file.path.endsWith('.css') ? /(--[\w-]+)\s*:/g : /['"`](--[\w-]+)['"`]/g;
+    for (const [, name] of withoutComments(file.text).matchAll(set)) if (name !== undefined) known.add(name);
+  }
+  return files
+    .filter((file) => file.path.endsWith('.css'))
+    .flatMap((file) =>
+      [...withoutComments(file.text).matchAll(/var\(\s*(--[\w-]+)\s*\)/g)]
+        .filter(([, name]) => name !== undefined && !known.has(name))
+        .map(([, name]) => ({ path: file.path, detail: `${String(name)} is not set anywhere` })),
+    );
+}
+
 function classNamesIn(file: SourceFile): Set<string> {
   const names = new Set<string>();
   const add = (text: string) => {

@@ -442,7 +442,7 @@
 @container (max-height: 440px) {
   .dials-stage {
     gap: var(--wk-space-container);
-    padding: var(--wk-space-tight) var(--wk-space-container);
+    padding: var(--wk-space-unit) var(--wk-space-container);
   }
 
   .dials-group {
