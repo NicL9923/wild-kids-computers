@@ -11,6 +11,7 @@ export const strings = defineStrings('pop-ups-and-tricks', {
   closeNow: { text: 'The grown-up says thank you. Now close it with the X.' },
   thanks: { text: 'The grown-up says thank you for telling.' },
   trick: { text: 'That button is a trick. Do not click it. Close it with the X.' },
+  trickTouch: { text: 'That button is a trick. Do not tap it. Close it with the X.' },
   popUp: { text: 'Pop-up', silent: 'decorative' },
   closeWindow: { text: 'Close the window' },
   tellGrownUp: { text: 'Tell a grown-up' },

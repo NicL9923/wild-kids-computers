@@ -55,10 +55,17 @@ export function LessonDesktop({ level, band, kit, steps, backdrop }: LessonDeskt
     live.current = { kit, steps };
   });
 
-  // The first step's own instruction replaces the definition's main one.
+  // The first step's own instruction replaces the definition's main one. Changing only device
+  // wording (e.g. click to tap) updates replay without interrupting the voice.
   const first = steps[0]?.instruction;
+  const spokeFirst = useRef(false);
   useEffect(() => {
     if (first === undefined) return;
+    if (spokeFirst.current) {
+      kit.setInstruction(first, { speak: false });
+      return;
+    }
+    spokeFirst.current = true;
     kit.setInstruction(first);
   }, [first, kit]);
 

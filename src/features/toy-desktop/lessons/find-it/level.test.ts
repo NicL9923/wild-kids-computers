@@ -9,8 +9,7 @@ import { playSteps } from '../harness/playSteps.ts';
 import activity from './activity.ts';
 import { generateLevel, type FindItLevel } from './level.ts';
 import { TARGETS } from './targets.ts';
-import { FIND, findItSteps } from './steps.ts';
-import { strings } from './strings.ts';
+import { FIND, findItSteps, OPEN } from './steps.ts';
 
 const ICON_ROOM = 320;
 const SEEDS = Array.from({ length: 200 }, (_, index) => index * 7_919 + 11);
@@ -202,8 +201,13 @@ describe('find it steps', () => {
     expect(played).toMatchObject({ done: 2, wrong: 0 });
   });
 
-  it('says to open it once it shows', () => {
-    expect(steps[1]?.instruction).toBe(strings.openIt);
+  it('says which file to open once it shows', () => {
+    expect(steps[1]?.instruction).toBe(OPEN[level.target]);
+    expect(OPEN[level.target]?.text).toContain(nameOf(level));
+    const touchOpen = findItSteps(level, true)[1]?.instruction;
+    expect(touchOpen !== undefined && !Array.isArray(touchOpen) && 'text' in touchOpen ? touchOpen.text : '').toBe(
+      `Now tap ${nameOf(level)} to open it.`,
+    );
     expect(listFolder(level.desktop.fs, HOME_ID).length).toBeGreaterThan(0);
   });
 });
@@ -223,6 +227,8 @@ describe('find it layout and files', () => {
       openMaximized: false,
       systemSound: false,
       toyKeys: false,
+      viewerAllPictures: false,
+      openDefaultPicture: false,
       hiddenCommands: ['empty-trash', 'rename'],
     });
   });
@@ -242,6 +248,7 @@ describe('find it layout and files', () => {
   it('names each file in its instruction, with look-alikes that share a word of its name', () => {
     for (const [index, target] of TARGETS.entries()) {
       expect(FIND[index]?.text).toContain(`called ${target.name}.`);
+      expect(OPEN[index]?.text).toBe(`Now click ${target.name} to open it.`);
       for (const decoy of target.decoys) {
         expect(decoy.name).not.toBe(target.name);
         expect(words(decoy.name).some((word) => words(target.name).includes(word))).toBe(true);

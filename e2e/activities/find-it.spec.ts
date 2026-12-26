@@ -4,8 +4,7 @@ import { strings as feedback } from '../../src/core/strings/shared/feedback.ts';
 import activity from '../../src/features/toy-desktop/lessons/find-it/activity.ts';
 import { generateLevel, type FindItLevel } from '../../src/features/toy-desktop/lessons/find-it/level.ts';
 import { TARGETS } from '../../src/features/toy-desktop/lessons/find-it/targets.ts';
-import { FIND } from '../../src/features/toy-desktop/lessons/find-it/steps.ts';
-import { strings } from '../../src/features/toy-desktop/lessons/find-it/strings.ts';
+import { FIND, OPEN } from '../../src/features/toy-desktop/lessons/find-it/steps.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import { expectInstructionSpoken, forEachBand, openActivity, REVIEW_SIZES, spokenIds } from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -51,7 +50,9 @@ forEachBand(activity.bands, (band) => {
     await clickCenter(page, search(explorer));
     await page.keyboard.type(name);
     await expect(item(explorer, name)).toBeVisible();
-    await expect.poll(() => spokenIds(page)).toContain(strings.openIt.id);
+    const openInstruction = OPEN[level.target];
+    if (openInstruction === undefined) throw new Error('No open instruction for the file');
+    await expect.poll(() => spokenIds(page)).toContain(openInstruction.id);
     await saveReviewScreenshot(page, band, `${activity.id}-found`);
     await expectAccessible(page);
 

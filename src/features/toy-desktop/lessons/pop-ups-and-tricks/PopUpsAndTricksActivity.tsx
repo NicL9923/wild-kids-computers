@@ -4,7 +4,9 @@ import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import type { EmojiId } from '../../../../core/strings/shared/emoji.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
+import { useInputKind } from '../../../computer-skills/shared/inputKind.ts';
 import { ControlGlyph } from '../../desktop/glyphs.tsx';
+import { GrownUpIcon } from '../harness/SafetyIcons.tsx';
 import { useStallHint } from '../harness/useStallHint.ts';
 import type { PopUpId, PopUpsLevel } from './level.ts';
 import { strings } from './strings.ts';
@@ -30,6 +32,7 @@ const TRICKS: Readonly<Record<PopUpId, { words: SpokenHandle; button: SpokenHand
  * inside, and tells a grown-up, in either order. Clicking the trick does nothing but say why.
  */
 export default function PopUpsAndTricksActivity({ level, band, kit }: ActivityProps<PopUpsLevel>) {
+  const { touch } = useInputKind();
   const [index, setIndex] = useState(0);
   const [closed, setClosed] = useState(false);
   const [told, setTold] = useState(false);
@@ -98,7 +101,7 @@ export default function PopUpsAndTricksActivity({ level, band, kit }: ActivityPr
   }
 
   function trick(button: HTMLElement): void {
-    kit.feedback.wrong({ at: button, say: strings.trick });
+    kit.feedback.wrong({ at: button, say: touch ? strings.trickTouch : strings.trick });
     tries.current += 1;
     if (tries.current === TRIES_BEFORE_HINT) point();
   }
@@ -148,7 +151,7 @@ export default function PopUpsAndTricksActivity({ level, band, kit }: ActivityPr
         {...sayName(strings.tellGrownUp)}
         onClick={tell}
       >
-        <Emoji id='person' decorative className='sl-button-picture' />
+        <GrownUpIcon className='sl-button-picture' />
         {t(strings.tellGrownUp)}
       </button>
     </div>

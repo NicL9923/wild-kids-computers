@@ -25,12 +25,39 @@ const SAY: Readonly<Record<Say, Readonly<Record<'menu' | OsFamily, SpokenHandle>
     linux: strings.undoDotNextCtrl,
     mac: strings.undoDotNextCmd,
   },
-  redo: { menu: strings.redo, windows: strings.redoCtrl, linux: strings.redoCtrl, mac: strings.redoCmd },
+  redo: { menu: strings.redo, windows: strings.redoWin, linux: strings.redoCtrl, mac: strings.redoCmd },
+};
+
+const SAY_TOUCH: Readonly<Record<Say, Readonly<Record<'menu' | OsFamily, SpokenHandle>>>> = {
+  undoWord: {
+    menu: strings.undoWordTouch,
+    windows: strings.undoWordCtrlTouch,
+    linux: strings.undoWordCtrlTouch,
+    mac: strings.undoWordCmdTouch,
+  },
+  undoDot: {
+    menu: strings.undoDotTouch,
+    windows: strings.undoDotCtrlTouch,
+    linux: strings.undoDotCtrlTouch,
+    mac: strings.undoDotCmdTouch,
+  },
+  undoDotNext: {
+    menu: strings.undoDotNextTouch,
+    windows: strings.undoDotNextCtrlTouch,
+    linux: strings.undoDotNextCtrlTouch,
+    mac: strings.undoDotNextCmdTouch,
+  },
+  redo: {
+    menu: strings.redoTouch,
+    windows: strings.redoWinTouch,
+    linux: strings.redoCtrlTouch,
+    mac: strings.redoCmdTouch,
+  },
 };
 
 /** What the child hears for a step: the menu route, or the shortcut with this computer's modifier. */
-export function undoRedoSay(say: Say, route: Route, os: OsFamily): SpokenHandle {
-  return SAY[say][route === 'menu' ? 'menu' : os];
+export function undoRedoSay(say: Say, route: Route, os: OsFamily, touch = false): SpokenHandle {
+  return (touch ? SAY_TOUCH : SAY)[say][route === 'menu' ? 'menu' : os];
 }
 
 /** Undo or redo in the other window is another try. */
@@ -63,8 +90,12 @@ const tookEffect = (
  * Undo then redo in each app of the round, in order. Each step is done by the event from the
  * right window, whether the child used the menu or the keys.
  */
-export function undoRedoSteps({ apps, route, windows, parts }: UndoRedoLevel, os: OsFamily): LessonStep[] {
-  const say = (which: Say) => undoRedoSay(which, route, os);
+export function undoRedoSteps(
+  { apps, route, windows, parts }: UndoRedoLevel,
+  os: OsFamily,
+  touch = false,
+): LessonStep[] {
+  const say = (which: Say) => undoRedoSay(which, route, os, touch);
   const pointIn =
     (windowId: string, command: 'undo' | 'redo') =>
     (state: DesktopState): HighlightTarget =>

@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { screenKit } from '../harness/screenKit.ts';
 import { STALL_HINT_MS } from '../harness/useStallHint.ts';
-import { CHOICES, generateLevel, isSafe, MESSAGES, type Choice, type MessageId } from './level.ts';
+import { generateLevel, MESSAGES, type Choice, type MessageId } from './level.ts';
 import MessagesAndStrangersActivity, { NEXT_PAUSE_MS } from './MessagesAndStrangersActivity.tsx';
 import { strings } from './strings.ts';
 
@@ -52,14 +52,51 @@ describe('Messages and strangers', () => {
     const lesson = start();
     const id = lesson.level.messages[0];
     if (id === undefined) throw new Error('no message');
-    const unsafe = CHOICES.find((choice) => !isSafe(id, choice));
-    if (unsafe === undefined) throw new Error('every choice is safe');
+    const kind = kindOf(id);
+    const unsafe = kind === 'answer' ? 'leave' : 'answer';
     lesson.press(unsafe);
     lesson.wait(NEXT_PAUSE_MS);
     expect(lesson.current()).toBe(id);
     expect([strings.knowThem.id, strings.dontKnowThem.id, strings.showThis.id]).toContain(lesson.heard.said.at(-1));
     lesson.press(unsafe);
-    expect(lesson.button(kindOf(id)).dataset.highlight).toBe('true');
+    expect(lesson.button(kind).dataset.highlight).toBe('true');
+  });
+
+  it('accepts showing a known person’s message to a grown-up with no mistake', () => {
+    const lesson = start(5);
+    const knownIndex = lesson.level.messages.findIndex((id) => kindOf(id) === 'answer');
+    if (knownIndex < 0) throw new Error('round has a known sender');
+    for (let i = 0; i < knownIndex; i += 1) {
+      const id = lesson.level.messages[i];
+      if (id !== undefined) lesson.press(kindOf(id));
+      lesson.wait(NEXT_PAUSE_MS);
+    }
+    lesson.press('show');
+    expect(lesson.heard.wrong).toBe(0);
+    // Difficulty 5 has 7 messages; if knownIndex happened to be last, praise is youDidIt.
+    const expected = knownIndex + 1 < lesson.level.messages.length ? strings.thanksKnown.id : 'feedback.youDidIt';
+    expect(lesson.heard.said.at(-1)).toBe(expected);
+  });
+
+  it('treats leaving a risky message alone as a first step with no mistake and lights up Show a grown-up', () => {
+    const lesson = start(5);
+    const riskyIndex = lesson.level.messages.findIndex((id) => kindOf(id) === 'show');
+    if (riskyIndex < 0) throw new Error('round has a risky message');
+    for (let i = 0; i < riskyIndex; i += 1) {
+      const id = lesson.level.messages[i];
+      if (id !== undefined) lesson.press(kindOf(id));
+      lesson.wait(NEXT_PAUSE_MS);
+    }
+    const riskyId = lesson.level.messages[riskyIndex];
+    lesson.press('leave');
+    expect(lesson.heard.wrong).toBe(0);
+    expect(lesson.current()).toBe(riskyId);
+    expect(lesson.button('show').dataset.highlight).toBe('true');
+    expect(lesson.heard.instruction).toEqual([strings.goodLeaveNowShow.id]);
+    lesson.press('show');
+    lesson.wait(NEXT_PAUSE_MS);
+    expect(lesson.heard.wrong).toBe(0);
+    expect(lesson.current()).not.toBe(riskyId);
   });
 
   it('takes one choice per message, however fast the child taps', () => {

@@ -4,6 +4,7 @@ import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import type { EmojiId } from '../../../../core/strings/shared/emoji.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
+import { GrownUpIcon, LeaveIcon } from '../harness/SafetyIcons.tsx';
 import { useStallHint } from '../harness/useStallHint.ts';
 import { CHOICES, isSafe, MESSAGES, type Choice, type MessageId, type MessagesLevel } from './level.ts';
 import { strings } from './strings.ts';
@@ -32,11 +33,17 @@ const WORDS: Readonly<Record<MessageId, SpokenHandle>> = {
 /** Stands in for the picture of a sender the child does not know. */
 const UNKNOWN_MARK = '?';
 
-const BUTTONS: Readonly<Record<Choice, { name: SpokenHandle; emoji: EmojiId; why: SpokenHandle }>> = {
+const BUTTONS: Readonly<Record<Choice, { name: SpokenHandle; emoji: EmojiId | null; why: SpokenHandle }>> = {
   answer: { name: strings.answer, emoji: 'pencil', why: strings.knowThem },
-  leave: { name: strings.leaveIt, emoji: 'door', why: strings.dontKnowThem },
-  show: { name: strings.showGrownUp, emoji: 'person', why: strings.showThis },
+  leave: { name: strings.leaveIt, emoji: null, why: strings.dontKnowThem },
+  show: { name: strings.showGrownUp, emoji: null, why: strings.showThis },
 };
+
+function ChoicePicture({ choice }: { readonly choice: Choice }) {
+  if (choice === 'show') return <GrownUpIcon className='sl-button-picture' />;
+  if (choice === 'leave') return <LeaveIcon className='sl-button-picture' />;
+  return <Emoji id='pencil' decorative className='sl-button-picture' />;
+}
 
 /**
  * Messages arrive one at a time. The child answers people they know, leaves a stranger's
@@ -76,6 +83,13 @@ export default function MessagesAndStrangersActivity({ level, band, kit }: Activ
   function choose(choice: Choice, button: HTMLElement): void {
     if (done || message === undefined) return;
     if (!isSafe(message.id, choice)) {
+      // Leaving a stranger's risky message alone is half of the right move: praise it and point to
+      // Show a grown-up, with no mistake counted.
+      if (choice === 'leave' && message.kind === 'show') {
+        setLit('show');
+        kit.setInstruction(strings.goodLeaveNowShow, { shown: strings.goodLeaveNowShow });
+        return;
+      }
       kit.feedback.wrong({ at: button, say: BUTTONS[message.kind].why });
       tries.current += 1;
       if (tries.current === TRIES_BEFORE_HINT) point();
@@ -84,7 +98,13 @@ export default function MessagesAndStrangersActivity({ level, band, kit }: Activ
     setDone(true);
     setLit(null);
     const last = index + 1 === level.messages.length;
-    const praise = last ? feedback.youDidIt : choice === 'show' ? strings.thanks : null;
+    const praise = last
+      ? feedback.youDidIt
+      : choice === 'show'
+        ? message.kind === 'answer'
+          ? strings.thanksKnown
+          : strings.thanks
+        : null;
     kit.feedback.correct(praise === null ? { at: button } : { at: button, say: praise });
     kit.scope.setTimeout(() => {
       if (last) {
@@ -132,7 +152,7 @@ export default function MessagesAndStrangersActivity({ level, band, kit }: Activ
             {...sayName(BUTTONS[choice].name)}
             onClick={(event) => choose(choice, event.currentTarget)}
           >
-            <Emoji id={BUTTONS[choice].emoji} decorative className='sl-button-picture' />
+            <ChoicePicture choice={choice} />
             {t(BUTTONS[choice].name)}
           </button>
         ))}

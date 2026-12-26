@@ -10,6 +10,8 @@ export const PART_NAMES: Readonly<Record<PartId, SpokenHandle>> = {
   trackpad: strings.trackpad,
   speaker: strings.speaker,
   camera: strings.camera,
+  headphones: strings.headphones,
+  charger: strings.charger,
 };
 
 const FIND: Readonly<Record<PartId, SpokenHandle>> = {
@@ -19,6 +21,8 @@ const FIND: Readonly<Record<PartId, SpokenHandle>> = {
   trackpad: strings.findTrackpad,
   speaker: strings.findSpeaker,
   camera: strings.findCamera,
+  headphones: strings.findHeadphones,
+  charger: strings.findCharger,
 };
 
 const CLUE: Readonly<Record<PartId, SpokenHandle>> = {
@@ -28,6 +32,8 @@ const CLUE: Readonly<Record<PartId, SpokenHandle>> = {
   trackpad: strings.clueTrackpad,
   speaker: strings.clueSpeaker,
   camera: strings.clueCamera,
+  headphones: strings.clueHeadphones,
+  charger: strings.clueCharger,
 };
 
 /** What the child hears for the round: the part's name, or what it does. */
