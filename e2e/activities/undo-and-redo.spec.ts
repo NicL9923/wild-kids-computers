@@ -8,6 +8,7 @@ import { generateLevel, type UndoRedoLevel } from '../../src/features/toy-deskto
 import { undoRedoSteps } from '../../src/features/toy-desktop/lessons/undo-and-redo/steps.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import { expectInstructionSpoken, forEachBand, openActivity, REVIEW_SIZES, spokenIds } from '../support/activity.ts';
+import { expectNudges } from '../support/audioLog.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
 import { clickCenter, saveReviewScreenshot, titleBar, windowOf } from '../support/toyDesktop.ts';
 import { expectTargetsAtLeast, lessonRange, pressShortcut } from '../support/toyLessons.ts';
@@ -112,7 +113,7 @@ forEachBand(activity.bands, (band) => {
     await runFromMenu(page, 'edit', 'undo');
     await expect(page.locator('.wk-feedback-mark[data-kind="wrong"]')).toHaveCount(1);
     await runFromMenu(page, 'edit', 'redo');
-    await expect(page.locator('.wk-feedback-mark[data-kind="wrong"]')).toHaveCount(2);
+    await expectNudges(page, 2);
     await expect.poll(() => spokenIds(page)).toContain(feedback.tryAnother.id);
     await expect(titleBar(windowOf(page, 'notepad'))).toHaveAttribute('data-highlight', 'true');
     await saveReviewScreenshot(page, band, `${activity.id}-hint`);

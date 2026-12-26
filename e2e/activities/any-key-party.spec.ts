@@ -30,7 +30,10 @@ const stage = (page: Page) => page.locator('.party-stage');
 
 /** Waits for the friends' arrival animations, so a screenshot shows them settled. */
 const settled = (page: Page) =>
-  page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
+  page.evaluate(async () => {
+    // `finished` rejects when an animation is interrupted, which also means it is over.
+    await Promise.allSettled(document.getAnimations().map((animation) => animation.finished));
+  });
 
 forEachBand(activity.bands, (band) => {
   test('every key brings a friend, letters and digits say their names, and a full meadow ends the round', async () => {

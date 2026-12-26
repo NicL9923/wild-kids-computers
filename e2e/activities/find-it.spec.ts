@@ -7,6 +7,7 @@ import { TARGETS } from '../../src/features/toy-desktop/lessons/find-it/targets.
 import { FIND, OPEN } from '../../src/features/toy-desktop/lessons/find-it/steps.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import { expectInstructionSpoken, forEachBand, openActivity, REVIEW_SIZES, spokenIds } from '../support/activity.ts';
+import { expectNudges } from '../support/audioLog.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
 import { clickCenter, saveReviewScreenshot, windowOf } from '../support/toyDesktop.ts';
 import { expectTargetsAtLeast, lessonRange } from '../support/toyLessons.ts';
@@ -77,7 +78,7 @@ forEachBand(activity.bands, (band) => {
     await expect(others).toHaveCount(2);
     for (let attempt = 0; attempt < 2; attempt += 1) {
       await clickCenter(page, others.nth(attempt).locator('.td-item-open'));
-      await expect(page.locator('.wk-feedback-mark[data-kind="wrong"]')).toHaveCount(attempt + 1);
+      await expectNudges(page, attempt + 1);
       await clickCenter(page, page.locator('[data-window][data-focused="true"] [data-window-control="close"]'));
     }
     await expect.poll(() => spokenIds(page)).toContain(feedback.tryAnother.id);

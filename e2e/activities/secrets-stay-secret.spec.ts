@@ -12,6 +12,7 @@ import { strings } from '../../src/features/toy-desktop/lessons/secrets-stay-sec
 import { expectAccessible } from '../support/accessibility.ts';
 import { expectInstructionSpoken, forEachBand, openActivity, REVIEW_SIZES, spokenIds } from '../support/activity.ts';
 import { tabTo } from '../support/keyboard.ts';
+import { expectNudges } from '../support/audioLog.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
 import { rangeOf } from '../support/reading.ts';
 import { clickCenter, saveReviewScreenshot, smallestTargets } from '../support/toyDesktop.ts';
@@ -105,7 +106,7 @@ forEachBand(activity.bands, (band) => {
     const other = right === 'private' ? 'share' : 'private';
     for (let attempt = 0; attempt < 2; attempt += 1) {
       await dragBy(page, card(page, fact), await offsetBetween(page, `[data-fact="${fact}"]`, `[data-bin="${other}"]`));
-      await expect(page.locator('.wk-feedback-mark[data-kind="wrong"]')).toHaveCount(attempt + 1);
+      await expectNudges(page, attempt + 1);
     }
     await expect.poll(() => spokenIds(page)).toContain((right === 'private' ? strings.isPrivate : strings.isFine).id);
     await expect(bin(page, right)).toHaveAttribute('data-hint', 'true');

@@ -12,6 +12,7 @@ import {
 import { copyPasteSteps } from '../../src/features/toy-desktop/lessons/copy-and-paste/steps.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import { expectInstructionSpoken, forEachBand, openActivity, REVIEW_SIZES, spokenIds } from '../support/activity.ts';
+import { expectNudges } from '../support/audioLog.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
 import { clickCenter, saveReviewScreenshot, windowOf } from '../support/toyDesktop.ts';
 import { expectTargetsAtLeast, expectWholeApp, lessonRange, pressShortcut } from '../support/toyLessons.ts';
@@ -118,7 +119,7 @@ forEachBand(activity.bands, (band) => {
     await pressShortcut(launched, 'C');
     for (let attempt = 0; attempt < 2; attempt += 1) {
       await pressShortcut(launched, 'V');
-      await expect(page.locator('.wk-feedback-mark[data-kind="wrong"]')).toHaveCount(attempt + 1);
+      await expectNudges(page, attempt + 1);
     }
     await expect.poll(() => spokenIds(page)).toContain(feedback.tryAnother.id);
     await expect(windowOf(page, 'notepad').locator('.td-title')).toHaveAttribute('data-highlight', 'true');
