@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import type { AudioLogEntry } from '../../audio/audioEngine.ts';
 import { documentNames } from '../../core/platform/names.ts';
 import { clearLocaleOverlay, englishText, setActiveLocale } from '../../core/strings/defineStrings.ts';
 import { appDocument, profilesDocument, progressDocument, settingsDocument } from '../../core/storage/schemas.ts';
@@ -67,6 +68,21 @@ const englishReady = () => ({
   app: json({ ...appDocument.defaults(), firstLaunchDone: true, lastActiveProfileId: 'fox-kid', language: 'en' }),
   profiles: json({ ...profilesDocument.defaults(), profiles: [FOX] }),
 });
+
+/** Presses Replay and returns the voice clips it asked for, in order. */
+async function replayedClips(audio: { readonly testLog?: readonly AudioLogEntry[] | undefined }, count: number) {
+  const start = audio.testLog?.length ?? 0;
+  fireEvent.click(screen.getByRole('button', { name: 'Escuchar otra vez' }));
+  const voice = () =>
+    (audio.testLog ?? [])
+      .slice(start)
+      .filter((entry) => entry.kind === 'voice')
+      .map((entry) => ({ clip: entry.clip, found: entry.found }));
+  await waitFor(() => {
+    expect(voice()).toHaveLength(count);
+  });
+  return voice();
+}
 
 describe('LocaleProvider and English-only place scoping', () => {
   it('shows Spanish home map with "En inglés" marks on untranslated places and English inside them', async () => {
@@ -411,6 +427,8 @@ describe('LocaleProvider and English-only place scoping', () => {
             entry.found === true,
         ),
       ).toBe(true);
+      expect(await replayedClips(harness.audio, 1)).toEqual([{ clip: mode === 'all' ? esClip : enClip, found: true }]);
+      expect(harness.audio.caption).toBe(expectText);
     },
   );
 
@@ -517,6 +535,11 @@ describe('LocaleProvider and English-only place scoping', () => {
       await waitFor(() => {
         expect(harness.audio.caption).toBe(`${expectHeading} ${expectLine}`);
       });
+      expect(await replayedClips(harness.audio, 2)).toEqual([
+        { clip: mode === 'none' ? enDone : esDone, found: true },
+        { clip: mode === 'all' ? esLine : enLine, found: true },
+      ]);
+      expect(harness.audio.caption).toBe(`${expectHeading} ${expectLine}`);
     },
   );
 
@@ -541,6 +564,8 @@ describe('LocaleProvider and English-only place scoping', () => {
         expect(harness.audio.caption).toBe(expectText);
       });
       expect(document.querySelector('.wk-caption-line')?.getAttribute('lang')).toBe(expectLang);
+      expect(await replayedClips(harness.audio, 1)).toEqual([{ clip: mode === 'all' ? esClip : enClip, found: true }]);
+      expect(harness.audio.caption).toBe(expectText);
     },
   );
 });

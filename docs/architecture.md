@@ -177,7 +177,7 @@ export const strings = defineStrings('pop-the-seed-pods', {
 - Because the name comes from the text, a changed string has no clip until someone generates it. Two strings with the same speech share one clip.
 - `npm run voice:generate` creates missing clips with Kokoro-82M and encodes them as mono Opus in an Ogg container. The generator lives in `tools/voice/` with its own `package.json`, so its dependencies stay out of the app. It reads the list of spoken strings from a file that a Vitest task writes. It writes a clip only after a speech recognizer hears all of its words.
 - `tools/voiceClipsPlugin.ts` copies the clips into a build under their own names and lists those names. `src/registry/voiceClips.ts` makes a clip's URL from its name, so the first script holds no URL table. Clips stay files, because the content security policy blocks fetching a `data:` URL.
-- `npm run check:voice` fails when a spoken string has no clip. It also fails when a clip matches no string, so the folder holds no stale audio. It fails on a hash collision between two different texts.
+- `npm run check:voice` fails when a spoken string has no clip in English or Spanish. It also fails when a clip matches no string, so the folder holds no stale audio. It fails on a hash collision between two different texts.
 - The voice profile records the model, voice, and speed. Changing it renames every clip, which forces regeneration.
 - During parallel work, feature branches do not generate clips. The coordinator generates clips on the integration branch after each merge. `check:voice` gates the integration branch and CI, not a feature branch. A missing clip at runtime plays nothing and still records the string in the test log.
 
