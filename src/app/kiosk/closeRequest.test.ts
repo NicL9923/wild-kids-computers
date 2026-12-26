@@ -68,6 +68,7 @@ function harness({
     flow,
     calls,
     timers,
+    work,
     holdPicture,
     queueSessionWrite: () => {
       sessionWrites++;
@@ -137,6 +138,17 @@ describe('quitting with unsaved work', () => {
     await settle();
     expect(quit).toBe(true);
     expect(calls).toEqual(['save hang', 'quit']);
+  });
+
+  it('quits at the deadline when held work says it finished but stays pending', async () => {
+    const { flow, calls, timers, work } = harness();
+    work.hold({ pending: () => true, finish: () => Promise.resolve(true) });
+    const quitting = flow.quit();
+    // The event loop stays free between passes, so the deadline can arrive.
+    await settle();
+    timers.advance(QUIT_DEADLINE_MS);
+    expect(await quitting).toBe(true);
+    expect(calls.at(-1)).toBe('quit');
   });
 
   it('quits at its own deadline while a profile removal waits for a list write that never ends', async () => {

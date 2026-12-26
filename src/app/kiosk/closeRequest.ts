@@ -1,4 +1,4 @@
-import type { Cancel } from '../../core/activityKit/scheduler.ts';
+import { systemScheduler, type Cancel } from '../../core/activityKit/scheduler.ts';
 import type { CloseRequest, PlatformBridge } from '../../core/platform/bridge.ts';
 import type { RequestParentGate } from '../parent-gate/reasons.ts';
 import type { QuitWorkRegistry } from './quitWork.ts';
@@ -74,6 +74,8 @@ export function createQuitFlow(options: QuitFlowOptions): QuitFlow {
         if (!finished) return 'failed';
         // Recheck editor work so edits made while session.flush() waited are saved before quitting.
         if (!options.work.pending()) return 'done';
+        // Work that says it finished but stays pending must not keep the deadline from firing.
+        await new Promise<void>((resolve) => systemScheduler().setTimeout(resolve, 0));
       }
     })();
     try {
