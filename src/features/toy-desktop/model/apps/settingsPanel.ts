@@ -3,6 +3,7 @@
  * on the desktop, so the panel's choices show on the desktop around it. Option ids are not
  * words a child sees; a screen maps each one to a picture and a spoken label.
  */
+import { getActiveLocale } from '../../../../core/strings/defineStrings.ts';
 import { createEditor, type TextEditorState } from '../textEditor.ts';
 
 /** Radio group: the desktop's background picture. */
@@ -60,7 +61,7 @@ export function defaultSettings(): ToySettings {
     wallpaper: 'meadow',
     iconSize: 'medium',
     brightness: 100,
-    computerName: 'My computer',
+    computerName: getActiveLocale() === 'es' ? 'Mi equipo' : 'My computer',
     alertSound: 'bell',
   };
 }

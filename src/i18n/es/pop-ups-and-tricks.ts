@@ -6,7 +6,7 @@ export const translations = defineTranslations('es', strings, {
   goal: {
     text: 'Distingue una ventana emergente engañosa de un mensaje de la computadora: se detiene, nunca hace clic en un engaño y avisa a un adulto.',
   },
-  instruction: { text: '¿Esto es de tu computadora o es un engaño? Detente y avisa a un adulto de confianza.' },
+  instruction: { text: '¿De tu computadora o engaño? Detente y avisa a un adulto.' },
   tellNow: { text: 'Cerraste la pestaña del navegador fuera de la página. Ahora avisa a un adulto de confianza.' },
   thanks: { text: 'El adulto te da las gracias por avisar.' },
   trick: { text: 'Ese botón está dentro de la ventana emergente. No hagas clic ahí. Avisa a un adulto de confianza.' },
@@ -16,7 +16,7 @@ export const translations = defineTranslations('es', strings, {
   honestAsk: { text: 'Esta pregunta es de tu bloc de notas. Puedes responderla.' },
   updateAsk: { text: 'Este es un aviso real de actualización. Pregunta a un adulto antes de cambiar tu computadora.' },
   popUp: { text: 'Ventana emergente' },
-  browserApp: { text: 'Web de juguete' },
+  browserApp: { text: 'Web' },
   toyApp: { text: 'Bloc de notas' },
   toyNoteText: { text: 'Mi cuento sobre ranas.' },
   closeBrowserTab: { text: 'Cerrar pestaña del navegador' },

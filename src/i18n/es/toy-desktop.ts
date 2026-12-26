@@ -15,12 +15,12 @@ export const translations = defineTranslations('es', strings, {
   notAnswering: { text: 'No responde' },
 
   notepad: { text: 'Bloc de notas' },
-  pictureViewer: { text: 'Visor de imágenes' },
+  pictureViewer: { text: 'Imágenes' },
   fileExplorer: { text: 'Archivos' },
   musicBox: { text: 'Caja musical' },
   calculator: { text: 'Calculadora' },
   settings: { text: 'Ajustes' },
-  browser: { text: 'Web de juguete' },
+  browser: { text: 'Web' },
 
   home: { text: 'Inicio' },
   trash: { text: 'Papelera' },

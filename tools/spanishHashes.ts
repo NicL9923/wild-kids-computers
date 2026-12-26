@@ -124,6 +124,22 @@ export function updateSavedHashes(
   return sorted;
 }
 
+/** Parses a saved `englishHashes.json` file safely without unsafe type assertions. */
+export function parseHashMap(text: string): Record<string, string> {
+  const parsed: unknown = JSON.parse(text);
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new Error('englishHashes.json must contain a JSON object.');
+  }
+  const map: Record<string, string> = {};
+  for (const [key, value] of Object.entries(parsed)) {
+    if (typeof value !== 'string') {
+      throw new Error(`englishHashes.json entry "${key}" must be a string.`);
+    }
+    map[key] = value;
+  }
+  return map;
+}
+
 /** Builds an English id -> handle map from `CatalogSource` objects. */
 export function indexEnglishHandles(
   catalogs: readonly { readonly handles: readonly StringHandle[] }[],

@@ -6,7 +6,12 @@ import { resolveActivityLocale } from '../../core/strings/localeSupport.ts';
 import { allActivityModules } from '../../registry/activities.ts';
 import { spanishCatalogs, spanishNamespaces, spanishOverlay } from '../../registry/spanishBundle.ts';
 import { catalogs as englishCatalogs } from '../../registry/strings.ts';
-import { findSpanishHashProblems, formatHashProblems, indexEnglishHandles } from '../../../tools/spanishHashes.ts';
+import {
+  findSpanishHashProblems,
+  formatHashProblems,
+  indexEnglishHandles,
+  parseHashMap,
+} from '../../../tools/spanishHashes.ts';
 import { namespacesForActivity, resolvePlaceLocale } from '../../app/i18n/LocaleProvider.tsx';
 import { strings as controls } from '../../core/strings/shared/controls.ts';
 import { strings as seedPods } from '../../features/computer-skills/activities/pop-the-seed-pods/strings.ts';
@@ -40,7 +45,7 @@ describe('Spanish translations', () => {
   });
 
   it('has an up-to-date English source hash for every Spanish line', () => {
-    const saved = JSON.parse(readFileSync('src/i18n/es/englishHashes.json', 'utf8')) as Record<string, string>;
+    const saved = parseHashMap(readFileSync('src/i18n/es/englishHashes.json', 'utf8'));
     const problems = findSpanishHashProblems(
       saved,
       spanishCatalogs.map((s) => s.catalog),

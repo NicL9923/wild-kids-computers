@@ -1,7 +1,7 @@
 import { createRandom } from '../../../../core/activityKit/random.ts';
 import type { Band } from '../../../../core/bands.ts';
 import { getActiveLocale } from '../../../../core/strings/defineStrings.ts';
-import { buildDesktop, note, picture, tune } from '../../model/build.ts';
+import { buildDesktop, note, picture, tune, type TreeSpec } from '../../model/build.ts';
 import { nodeAtPath } from '../../model/fileSystem.ts';
 import type { DesktopState } from '../../model/state.ts';
 import { LESSON_DESKTOP_SIZE, type LessonLevel } from '../harness/lesson.ts';
@@ -107,16 +107,16 @@ export function withGalleryPictureCopy(state: DesktopState, nodeId: string, pict
 
 function desktopForJob(job: JobId): DesktopState {
   const es = getActiveLocale() === 'es';
-  const baseFiles = es
+  const pictures: TreeSpec = es
+    ? { Zorro: picture('fox'), Arcoíris: picture('rainbow') }
+    : { Fox: picture('fox'), Rainbow: picture('rainbow') };
+  const baseFiles: TreeSpec = es
     ? {
         Notes: {
           'Nota vieja': note('lista vieja'),
           'Nota nueva': note('lista de hoy'),
         },
-        Pictures: {
-          Zorro: picture('fox'),
-          Arcoíris: picture('rainbow'),
-        },
+        Pictures: pictures,
         Music: {
           'Canto de rana': tune([
             [0, 1],
@@ -134,10 +134,7 @@ function desktopForJob(job: JobId): DesktopState {
           'Old note': note('old list'),
           'New note': note('today list'),
         },
-        Pictures: {
-          Fox: picture('fox'),
-          Rainbow: picture('rainbow'),
-        },
+        Pictures: pictures,
         Music: {
           'Frog song': tune([
             [0, 1],
@@ -198,7 +195,7 @@ function desktopForJob(job: JobId): DesktopState {
                 Clue: note('lantern'),
                 Answer: note(''),
               },
-          Pictures: baseFiles.Pictures,
+          Pictures: pictures,
         },
       });
     case 'restore-missing-pic':

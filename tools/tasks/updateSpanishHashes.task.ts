@@ -1,8 +1,8 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { it } from 'vitest';
+import { expect, it } from 'vitest';
 import { spanishCatalogs } from '../../src/registry/spanishBundle.ts';
 import { catalogs as englishCatalogs } from '../../src/registry/strings.ts';
-import { englishSourceHash, indexEnglishHandles, updateSavedHashes } from '../spanishHashes.ts';
+import { englishSourceHash, indexEnglishHandles, parseHashMap, updateSavedHashes } from '../spanishHashes.ts';
 
 const HASH_FILE = 'src/i18n/es/englishHashes.json';
 
@@ -34,9 +34,7 @@ it('updates Spanish source hashes for named lines', () => {
     );
   }
 
-  const saved: Record<string, string> = existsSync(HASH_FILE)
-    ? (JSON.parse(readFileSync(HASH_FILE, 'utf8')) as Record<string, string>)
-    : {};
+  const saved: Record<string, string> = existsSync(HASH_FILE) ? parseHashMap(readFileSync(HASH_FILE, 'utf8')) : {};
   const englishById = indexEnglishHandles(englishCatalogs);
   const catalogs = spanishCatalogs.map((s) => s.catalog);
   const spanishIds = new Set(catalogs.flatMap((c) => c.entries.map((e) => e.id)));
@@ -73,5 +71,6 @@ it('updates Spanish source hashes for named lines', () => {
       console.log(`  ${before === undefined ? 'add' : 'upd'} ${id}: ${before ?? '-'} -> ${after}`);
     }
   }
+  expect(Object.keys(next).length).toBeGreaterThan(0);
   console.log(`Updated ${String(changed)} hash(es) in ${HASH_FILE} (${String(Object.keys(next).length)} total).`);
 });

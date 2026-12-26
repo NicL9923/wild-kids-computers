@@ -9,7 +9,7 @@ export const translations = defineTranslations('es', strings, {
   instruction: { text: 'Busca una pista. ¿Quién escribió esto?' },
   windowTitle: { text: 'Mensaje de juego' },
   chatProgramTitle: { text: 'Programa de chat (no es una persona)' },
-  pretendNotice: { text: 'Escrito antes. Sin inteligencia artificial real.' },
+  pretendNotice: { text: 'Escrito antes. Sin IA real.' },
   person: { text: 'Persona' },
   computer: { text: 'Computadora' },
   cantTell: { text: 'No se puede saber' },
