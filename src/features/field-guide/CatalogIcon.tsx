@@ -98,6 +98,7 @@ function DigitGlyph({ value, className }: { value: string; className?: string })
 }
 
 const CLOCK_TICKS = [0, 90, 180, 270] as const;
+const CLOCK_NUMBERS = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const;
 
 function ClockGlyph({ hour, minute, className }: { hour: number; minute: number; className?: string }) {
   const minuteAngle = minute * 6;
@@ -107,32 +108,51 @@ function ClockGlyph({ hour, minute, className }: { hour: number; minute: number;
       <circle
         cx='32'
         cy='32'
-        r='27'
+        r='28'
         fill='var(--wk-color-surface)'
         stroke='var(--wk-color-primary-base)'
-        strokeWidth='4'
+        strokeWidth='3.5'
       />
       {CLOCK_TICKS.map((angle) => (
         <line
           key={angle}
           data-tick={angle}
           x1='32'
-          y1='7'
+          y1='5.5'
           x2='32'
-          y2='12'
+          y2='9'
           stroke='var(--wk-color-text)'
-          strokeWidth='2.5'
+          strokeWidth='2'
           strokeLinecap='round'
           transform={`rotate(${angle} 32 32)`}
         />
       ))}
+      {CLOCK_NUMBERS.map((num, index) => {
+        const angle = (index * Math.PI) / 6;
+        const x = 32 + 19.5 * Math.sin(angle);
+        const y = 32 - 19.5 * Math.cos(angle);
+        return (
+          <text
+            key={num}
+            x={x}
+            y={y}
+            textAnchor='middle'
+            dominantBaseline='central'
+            fontSize='7.5'
+            fontWeight='700'
+            fill='var(--wk-color-text)'
+          >
+            {num}
+          </text>
+        );
+      })}
       <line
         x1='32'
         y1='32'
         x2='32'
-        y2='18'
+        y2='21'
         stroke='var(--wk-color-primary-base)'
-        strokeWidth='5'
+        strokeWidth='4.2'
         strokeLinecap='round'
         transform={`rotate(${hourAngle} 32 32)`}
       />
@@ -140,14 +160,26 @@ function ClockGlyph({ hour, minute, className }: { hour: number; minute: number;
         x1='32'
         y1='32'
         x2='32'
-        y2='11'
+        y2='16.5'
         stroke='var(--wk-color-danger)'
-        strokeWidth='3'
+        strokeWidth='2.6'
         strokeLinecap='round'
         transform={`rotate(${minuteAngle} 32 32)`}
       />
-      <circle cx='32' cy='32' r='3' fill='var(--wk-color-text)' />
+      <circle cx='32' cy='32' r='2.8' fill='var(--wk-color-text)' />
     </svg>
+  );
+}
+
+/** Shared cap shape so "losing the hat" and "finding the hat" depict the exact same hat. */
+function CapDrawing() {
+  return (
+    <g stroke='var(--wk-color-text)' strokeWidth='2.5' strokeLinejoin='round' strokeLinecap='round'>
+      <path d='M10 34C10 19 20 12 31 12C41 12 48 19 48 34Z' fill='var(--wk-color-danger)' />
+      <path d='M25 13C24 21 24 28 24 34' fill='none' stroke='var(--wk-color-surface)' strokeWidth='1.8' />
+      <path d='M10 34H50C54 34 57 36 56 39C55 41 49 41 41 40L10 39Z' fill='var(--wk-color-primary-base)' />
+      <circle cx='29' cy='11' r='2.5' fill='var(--wk-color-accent)' />
+    </g>
   );
 }
 
@@ -194,6 +226,194 @@ function renderGlyph(id: FieldGuideGlyphId, className?: string): ReactNode {
       return <ClockGlyph hour={3} minute={0} className={className} />;
     case 'clock-3-30':
       return <ClockGlyph hour={3} minute={30} className={className} />;
+    case 'clock-4-15':
+      return <ClockGlyph hour={4} minute={15} className={className} />;
+    case 'organ-ribs':
+      return (
+        <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
+          <g fill='none' stroke='var(--wk-color-text)' strokeWidth='7.5' strokeLinecap='round'>
+            <path d='M32 14C17 13 10 19 14 25C17 28 24 27 29 22' />
+            <path d='M32 14C47 13 54 19 50 25C47 28 40 27 35 22' />
+            <path d='M32 25C16 24 10 31 15 37C19 40 25 38 29 33' />
+            <path d='M32 25C48 24 54 31 49 37C45 40 39 38 35 33' />
+            <path d='M32 36C18 35 13 42 18 47C21 49 26 48 29 44' />
+            <path d='M32 36C46 35 51 42 46 47C43 49 38 48 35 44' />
+          </g>
+          <g fill='none' stroke='var(--wk-color-surface)' strokeWidth='3.2' strokeLinecap='round'>
+            <path d='M32 14C17 13 10 19 14 25C17 28 24 27 29 22' />
+            <path d='M32 14C47 13 54 19 50 25C47 28 40 27 35 22' />
+            <path d='M32 25C16 24 10 31 15 37C19 40 25 38 29 33' />
+            <path d='M32 25C48 24 54 31 49 37C45 40 39 38 35 33' />
+            <path d='M32 36C18 35 13 42 18 47C21 49 26 48 29 44' />
+            <path d='M32 36C46 35 51 42 46 47C43 49 38 48 35 44' />
+          </g>
+          <rect
+            x='28.5'
+            y='10'
+            width='7'
+            height='35'
+            rx='3.5'
+            fill='var(--wk-color-surface)'
+            stroke='var(--wk-color-text)'
+            strokeWidth='2.5'
+          />
+          <path d='M32 45v8' stroke='var(--wk-color-text)' strokeWidth='6' strokeLinecap='round' />
+          <path d='M32 45v8' stroke='var(--wk-color-surface)' strokeWidth='2.5' strokeLinecap='round' />
+        </svg>
+      );
+    case 'organ-skull':
+      return (
+        <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
+          <path
+            d='M14 31C14 16 22 9 32 9C42 9 50 16 50 31C50 39 46 44 42 46V52C42 54 40 55 38 55H26C24 55 22 54 22 52V46C18 44 14 39 14 31Z'
+            fill='var(--wk-color-surface)'
+            stroke='var(--wk-color-text)'
+            strokeWidth='3'
+            strokeLinejoin='round'
+          />
+          <circle cx='24' cy='31' r='5' fill='var(--wk-color-border)' />
+          <circle cx='40' cy='31' r='5' fill='var(--wk-color-border)' />
+          <path d='M32 37L29.5 42H34.5Z' fill='var(--wk-color-border)' />
+          <path d='M26 48H38M29 48V53M35 48V53' stroke='var(--wk-color-text)' strokeWidth='2' strokeLinecap='round' />
+        </svg>
+      );
+    case 'sock-pair':
+      return (
+        <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
+          {[0, 26].map((offset) => (
+            <g
+              key={offset}
+              transform={`translate(${offset} 0)`}
+              stroke='var(--wk-color-text)'
+              strokeWidth='2.5'
+              strokeLinejoin='round'
+            >
+              <path
+                d='M10 10H23V35L30 43C33 47 30 54 24 54C20 54 16 51 11 45C9 42 10 38 10 35Z'
+                fill='var(--wk-profile-sky)'
+              />
+              <path d='M10 10H23V17H10Z' fill='var(--wk-color-accent)' />
+              <path d='M10 22H23V27H10Z' fill='var(--wk-color-surface)' />
+              <path d='M10 31H23V35H10Z' fill='var(--wk-color-accent)' />
+              <path d='M25 40C29 42 32 47 28 52C26 54 23 54 21 53L20 46Z' fill='var(--wk-color-accent)' />
+            </g>
+          ))}
+        </svg>
+      );
+    case 'pot-on-tray':
+      return (
+        <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
+          <path
+            d='M32 23C32 15 27 10 21 11C21 17 26 22 32 23ZM32 23C32 15 37 10 43 11C43 17 38 22 32 23Z'
+            fill='var(--wk-color-meadow-grass)'
+            stroke='var(--wk-color-text)'
+            strokeWidth='2'
+            strokeLinejoin='round'
+          />
+          <rect
+            x='17'
+            y='23'
+            width='30'
+            height='6'
+            rx='2'
+            fill='var(--wk-profile-poppy)'
+            stroke='var(--wk-color-text)'
+            strokeWidth='2.5'
+          />
+          <polygon
+            points='19,29 45,29 41,47 23,47'
+            fill='var(--wk-profile-poppy)'
+            stroke='var(--wk-color-text)'
+            strokeWidth='2.5'
+            strokeLinejoin='round'
+          />
+          <path
+            d='M11 47H53L49 56H15Z'
+            fill='var(--wk-profile-sky)'
+            stroke='var(--wk-color-text)'
+            strokeWidth='2.5'
+            strokeLinejoin='round'
+          />
+          <path d='M16 51H48' stroke='var(--wk-color-surface)' strokeWidth='2.2' strokeLinecap='round' />
+        </svg>
+      );
+    case 'hat-lost':
+      return (
+        <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
+          <g transform='translate(-2 6) rotate(-18 32 28)'>
+            <CapDrawing />
+          </g>
+          <path
+            d='M45 11C45 7 53 7 53 12C53 15 49 16 49 19'
+            fill='none'
+            stroke='var(--wk-color-primary-base)'
+            strokeWidth='3.5'
+            strokeLinecap='round'
+          />
+          <circle cx='49' cy='25' r='2.2' fill='var(--wk-color-primary-base)' />
+          <path
+            d='M10 53H54'
+            stroke='var(--wk-color-border)'
+            strokeWidth='3'
+            strokeLinecap='round'
+            strokeDasharray='5 5'
+          />
+        </svg>
+      );
+    case 'hat-found':
+      return (
+        <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
+          <path
+            d='M10 8V55M10 30H54M54 30V55'
+            fill='none'
+            stroke='var(--wk-color-text-muted)'
+            strokeWidth='4.5'
+            strokeLinecap='round'
+            strokeLinejoin='round'
+          />
+          <g transform='translate(14 31) scale(0.62)'>
+            <CapDrawing />
+          </g>
+          <circle cx='48' cy='15' r='9' fill='var(--wk-color-success)' />
+          <path
+            d='M43.5 15L46.8 18.2L52.8 12'
+            fill='none'
+            stroke='var(--wk-color-on-success)'
+            strokeWidth='2.8'
+            strokeLinecap='round'
+            strokeLinejoin='round'
+          />
+        </svg>
+      );
+    case 'icon-river':
+      return (
+        <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
+          <rect
+            x='4'
+            y='10'
+            width='56'
+            height='44'
+            rx='10'
+            fill='var(--wk-color-meadow-grass)'
+            stroke='var(--wk-color-text)'
+            strokeWidth='2.5'
+          />
+          <path
+            d='M26 10C22 20 38 22 34 32C30 42 18 44 16 54H39C42 44 50 40 46 30C42 20 36 18 36 10Z'
+            fill='var(--wk-profile-sky)'
+            stroke='var(--wk-color-primary-base)'
+            strokeWidth='2'
+            strokeLinejoin='round'
+          />
+          <path
+            d='M31 15C31 20 39 24 38 31M36 37C33 43 27 46 27 51'
+            fill='none'
+            stroke='var(--wk-color-surface)'
+            strokeWidth='2.5'
+            strokeLinecap='round'
+          />
+        </svg>
+      );
     case 'organ-lungs':
       return (
         <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>

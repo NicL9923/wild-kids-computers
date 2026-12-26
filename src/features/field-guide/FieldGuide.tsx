@@ -235,7 +235,7 @@ export function FieldGuide({ profile, exit, closeIfLimitReached, keepRef }: Prop
         return (
           <div className='fg-center'>
             <div className='fg-example' aria-hidden='true'>
-              <CatalogIcon id={view.lesson.demoIcon ?? view.topic.icon} />
+              <CatalogIcon id={view.lesson.demoIcon} />
             </div>
             <p className='fg-lesson-text'>{t(view.lesson.demo)}</p>
             <Button variant='primary' {...sayControl(strings.check)} onClick={() => go({ ...view, kind: 'check' })}>
@@ -352,7 +352,11 @@ export function FieldGuide({ profile, exit, closeIfLimitReached, keepRef }: Prop
       >
         <ScreenHeading
           className={
-            view.kind === 'shelf' || view.kind === 'check' || view.kind === 'paint' || view.kind === 'lab'
+            view.kind === 'shelf' ||
+            view.kind === 'check' ||
+            view.kind === 'paint' ||
+            view.kind === 'lab' ||
+            (view.kind === 'demo' && band !== 'band-3-5')
               ? 'wk-visually-hidden'
               : 'fg-title'
           }
