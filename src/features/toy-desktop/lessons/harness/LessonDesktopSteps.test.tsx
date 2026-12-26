@@ -8,6 +8,10 @@ import { feedback } from '../../../../core/strings/shared/index.ts';
 import { buildDesktop } from '../../model/build.ts';
 import { hasEvent, isAppOpen } from '../../model/goals.ts';
 import { strings } from '../open-and-close/strings.ts';
+import { generateLevel as undoRedoLevel } from '../undo-and-redo/level.ts';
+import { undoRedoSteps } from '../undo-and-redo/steps.ts';
+import { strings as undoStrings } from '../undo-and-redo/strings.ts';
+import { STALL_HINT_MS } from './useStallHint.ts';
 import { LessonDesktop, type LessonKit, type LessonView } from './LessonDesktop.tsx';
 import { LESSON_DESKTOP_SIZE, type LessonLevel, type LessonStep } from './lesson.ts';
 
@@ -159,5 +163,52 @@ describe('lesson steps', () => {
     click(view.container, 'music-box');
     expect(calls).toContainEqual({ call: 'hint', say: null });
     expect(calls).toContainEqual({ call: 'instruction', say: strings.openMusicBox.id });
+  });
+
+  it('replaces a stale step hint with the goal on Replay when advancing to a goal-only step', () => {
+    const scheduler = createManualScheduler({ wall: Date.UTC(2026, 10, 14) });
+    const calls: Call[] = [];
+    const kit: LessonKit = {
+      scope: createScope(scheduler),
+      play: () => undefined,
+      speak: () => Promise.resolve(),
+      speakLabel: () => Promise.resolve(),
+      pictures: {
+        list: () => Promise.reject(new Error('no pictures')),
+        read: () => Promise.reject(new Error('no pictures')),
+      },
+      setInstruction: (instruction) => {
+        const handles: readonly SpokenHandle[] = Array.isArray(instruction) ? instruction : [instruction];
+        calls.push({ call: 'instruction', say: handles.map((handle) => handle.id).join(' ') });
+      },
+      feedback: {
+        correct: (options) => calls.push({ call: 'correct', say: options?.say?.id ?? null }),
+        wrong: (options) => calls.push({ call: 'wrong', say: options?.say?.id ?? null }),
+      },
+      hint: (say) => calls.push({ call: 'hint', say: say?.id ?? null }),
+      roundComplete: () => calls.push({ call: 'round-complete', say: null }),
+    };
+
+    const round = undoRedoLevel(1, 5, 'band-9-12');
+    const roundSteps = undoRedoSteps(round, 'linux');
+    const view = render(<LessonDesktop level={round} band='band-9-12' kit={kit} steps={roundSteps} />);
+
+    // Initial instruction is the goal.
+    expect(calls.filter((c) => c.call === 'instruction').at(-1)?.say).toBe(undoStrings.goalDot.id);
+
+    // Wait for the stall hint: instruction switches to the Undo hint.
+    act(() => {
+      scheduler.advance(STALL_HINT_MS);
+    });
+    expect(calls.filter((c) => c.call === 'instruction').at(-1)?.say).toBe(undoStrings.undoDotCtrl.id);
+
+    // Perform Undo using the keyboard shortcut Ctrl+Z.
+    const musicWindow = view.container.querySelector<HTMLElement>('[data-app="music-box"]');
+    if (musicWindow === null) throw new Error('missing music box window');
+    fireEvent.keyDown(musicWindow, { key: 'z', ctrlKey: true });
+
+    // Now on step 1 (Redo): Replay must no longer say the stale Undo hint.
+    expect(view.container.querySelector('[data-lesson-step]')?.getAttribute('data-lesson-step')).toBe('1');
+    expect(calls.filter((c) => c.call === 'instruction').at(-1)?.say).toBe(undoStrings.goalDot.id);
   });
 });

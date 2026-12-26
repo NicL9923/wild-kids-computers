@@ -135,6 +135,7 @@ export function generateLevel(seed: number, difficulty: number, band: Band): Toy
         app: 'browser',
         page: startPage,
         searchSeed,
+        preferSearch: mode === 'search-type' || mode === 'search',
         at: { x: 16, y: 12 },
         size: { width: 820, height: 616 },
       },

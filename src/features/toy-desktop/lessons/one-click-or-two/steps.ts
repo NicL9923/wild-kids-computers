@@ -64,17 +64,17 @@ function targetHint(state: DesktopState, target: FileOptionName): HighlightTarge
 
 export function oneClickSteps({ target }: OneClickOrTwoLevel, touch = false): LessonStep[] {
   if (touch) {
-    return [
-      {
-        instruction: TAP_PROMPT[target],
-        done: (state) => windowWithFile(state, target) !== undefined,
-        possible: (state) => isTargetPossible(state, target),
-        wrong: (transition, action) =>
-          action.type === 'open-file' && windowWithFile(transition.state, target) === undefined,
-        nudge: strings.wrongFile,
-        hint: (state) => targetHint(state, target),
-      },
-    ];
+    const tapStep: LessonStep = {
+      instruction: TAP_PROMPT[target],
+      done: (state) => windowWithFile(state, target) !== undefined,
+      possible: (state) => isTargetPossible(state, target),
+      wrong: (transition, action) =>
+        action.type === 'open-file' && windowWithFile(transition.state, target) === undefined,
+      nudge: strings.wrongFile,
+      hint: (state) => targetHint(state, target),
+    };
+    // Keep the same two-step shape as mouse mode so switching input mid-round never strands progress.
+    return [tapStep, tapStep];
   }
   return [
     {

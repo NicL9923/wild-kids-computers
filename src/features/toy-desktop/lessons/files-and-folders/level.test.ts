@@ -122,6 +122,12 @@ describe('files and folders difficulty', () => {
     }
   });
 
+  it('names opening the folder in goal-only instructions so there is one clear order', () => {
+    for (const handle of [strings.goalPicture, strings.goalTune, strings.goalNote]) {
+      expect(handle.text).toContain('open that folder');
+    }
+  });
+
   it('keeps a difficulty outside the range at the nearest end', () => {
     expect(generateLevel(5, 0, 'band-6-8')).toEqual(generateLevel(5, 1, 'band-6-8'));
     expect(generateLevel(5, 12, 'band-9-12')).toEqual(generateLevel(5, 8, 'band-9-12'));

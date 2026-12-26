@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ActivityKit } from '../../../../activityShell/kit.ts';
 import { toyClipboard } from '../../../../app/inputGuards.ts';
 import type { Band } from '../../../../core/bands.ts';
+import type { SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
 import type { HighlightTarget } from '../../desktop/parts.ts';
 import { ToyDesktop } from '../../desktop/ToyDesktop.tsx';
@@ -57,31 +58,50 @@ export function LessonDesktop({ level, band, kit, steps, backdrop }: LessonDeskt
 
   // The first step's own instruction replaces the definition's main one. Changing only device
   // wording (e.g. click to tap) updates replay without interrupting the voice.
-  const first = steps[0]?.instruction;
+  const currentStep = steps[step];
+  const currentInstruction = currentStep?.instruction;
+  const currentHintInstruction = currentStep?.hintInstruction;
+  const firstInstruction = steps[0]?.instruction;
   const spokeFirst = useRef(false);
+  const lastStep = useRef(0);
+  const lastInstruction = useRef<SpokenHandle | readonly SpokenHandle[] | undefined>(undefined);
+  const baseInstruction = useRef<SpokenHandle | readonly SpokenHandle[] | undefined>(firstInstruction);
   useEffect(() => {
-    if (first === undefined) return;
-    if (spokeFirst.current) {
-      kit.setInstruction(first, { speak: false });
+    if (firstInstruction !== undefined && (step === 0 || baseInstruction.current === undefined)) {
+      baseInstruction.current = firstInstruction;
+    }
+    if (!spokeFirst.current) {
+      if (currentInstruction === undefined) return;
+      spokeFirst.current = true;
+      lastStep.current = step;
+      lastInstruction.current = currentInstruction;
+      baseInstruction.current = currentInstruction;
+      kit.setInstruction(currentInstruction);
       return;
     }
-    spokeFirst.current = true;
-    kit.setInstruction(first);
-  }, [first, kit]);
+    if (lastStep.current !== step) return;
+    const next =
+      progress.current.hinted && currentHintInstruction !== undefined ? currentHintInstruction : currentInstruction;
+    if (next === undefined || lastInstruction.current === next) return;
+    lastInstruction.current = next;
+    if (!progress.current.hinted) baseInstruction.current = next;
+    kit.setInstruction(next, { speak: false });
+  }, [step, currentInstruction, currentHintInstruction, firstInstruction, kit]);
 
   const { listen, replace, current } = desktop;
 
   // A step the child has not finished in a while gets its hint, whatever they tried or did not.
   useStallHint(kit, step < steps.length ? step : null, () => {
     if (progress.current.hinted) return;
-    const currentStep = steps[step];
-    const target = currentStep?.hint?.(current()) ?? null;
-    const hintLine = currentStep?.hintInstruction;
+    const stepNow = steps[step];
+    const target = stepNow?.hint?.(current()) ?? null;
+    const hintLine = stepNow?.hintInstruction;
     if (target === null && hintLine === undefined) return;
     progress.current = { ...progress.current, hinted: true };
     if (target !== null) setHighlight(target);
     if (hintLine !== undefined) {
       kit.hint();
+      lastInstruction.current = hintLine;
       kit.setInstruction(hintLine);
     } else {
       kit.hint(feedback.hereItIs);
@@ -92,11 +112,13 @@ export function LessonDesktop({ level, band, kit, steps, backdrop }: LessonDeskt
     () =>
       listen((transition, action) => {
         const { kit: kitNow, steps: stepsNow } = live.current;
+        const wasHinted = progress.current.hinted;
         const result = stepAfter(stepsNow, progress.current, transition, action, toyClipboard);
         const before = stepsNow[progress.current.step];
         progress.current = result.progress;
         switch (result.kind) {
           case 'done': {
+            lastStep.current = result.progress.step;
             setStep(result.progress.step);
             setHighlight(null);
             const following = stepsNow[result.progress.step];
@@ -106,7 +128,16 @@ export function LessonDesktop({ level, band, kit, steps, backdrop }: LessonDeskt
               kitNow.scope.setTimeout(() => kitNow.roundComplete(), LESSON_DONE_PAUSE_MS);
             } else {
               kitNow.feedback.correct();
-              if (following.instruction !== undefined) kitNow.setInstruction(following.instruction);
+              if (following.instruction !== undefined) {
+                spokeFirst.current = true;
+                baseInstruction.current = following.instruction;
+                lastInstruction.current = following.instruction;
+                kitNow.setInstruction(following.instruction);
+              } else if (wasHinted && before?.hintInstruction !== undefined && baseInstruction.current !== undefined) {
+                spokeFirst.current = true;
+                lastInstruction.current = baseInstruction.current;
+                kitNow.setInstruction(baseInstruction.current, { speak: false });
+              }
             }
             return;
           }
@@ -117,8 +148,10 @@ export function LessonDesktop({ level, band, kit, steps, backdrop }: LessonDeskt
               setHighlight(stepsNow[result.progress.step]?.hint?.(result.progress.start) ?? null);
             }
             if (before?.hintInstruction !== undefined && result.progress.hinted) {
+              lastInstruction.current = before.hintInstruction;
               kitNow.setInstruction(before.hintInstruction);
             } else if (before?.instruction !== undefined) {
+              lastInstruction.current = before.instruction;
               kitNow.setInstruction(before.instruction);
             }
             return;
@@ -129,6 +162,7 @@ export function LessonDesktop({ level, band, kit, steps, backdrop }: LessonDeskt
               if (result.hint !== null) setHighlight(result.hint);
               if (before?.hintInstruction !== undefined) {
                 kitNow.hint();
+                lastInstruction.current = before.hintInstruction;
                 kitNow.setInstruction(before.hintInstruction);
               } else {
                 kitNow.hint(feedback.hereItIs);
