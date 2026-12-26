@@ -301,16 +301,24 @@ export function overwriteFile(fs: FileSystem, id: string, content: FileContent):
   return { ok: true, fs: withNode(fs, updated), node: updated };
 }
 
+function foldSearchText(value: string): string {
+  return value
+    .trim()
+    .normalize('NFD')
+    .replaceAll(/\p{Diacritic}/gu, '')
+    .toLowerCase();
+}
+
 /**
- * Finds items whose name contains the query, ignoring case and spaces at either end. Items in
- * the trash are left out. Results are sorted by their place under home.
+ * Finds items whose name contains the query, ignoring case, diacritics, and spaces at either end.
+ * Items in the trash are left out. Results are sorted by their place under home.
  */
 export function searchByName(fs: FileSystem, query: string): FsNode[] {
-  const needle = query.trim().toLocaleLowerCase('en');
+  const needle = foldSearchText(query);
   if (needle === '') return [];
   return Object.values(fs.nodes)
     .filter((node) => !isFixed(node.id) && !isTrashed(fs, node.id))
-    .filter((node) => node.name.toLocaleLowerCase('en').includes(needle))
+    .filter((node) => foldSearchText(node.name).includes(needle))
     .toSorted((a, b) => pathOf(fs, a.id).localeCompare(pathOf(fs, b.id), 'en', { sensitivity: 'base', numeric: true }));
 }
 

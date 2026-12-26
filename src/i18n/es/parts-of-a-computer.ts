@@ -1,0 +1,37 @@
+import { defineTranslations } from '../../core/strings/defineTranslations.ts';
+import { strings } from '../../features/toy-desktop/lessons/parts-of-a-computer/strings.ts';
+
+export const translations = defineTranslations('es', strings, {
+  title: { text: 'Partes de una computadora' },
+  goal: {
+    text: 'Nombra la pantalla, el teclado, el mouse, el panel táctil, la bocina, la cámara, los audífonos y el cargador en computadora, laptop o tableta, y dice para qué sirve cada uno.',
+  },
+  instruction: { text: 'Encuentra la parte de la computadora que escuchas.' },
+  scene: { text: 'Una computadora sobre un escritorio' },
+  sceneLaptop: { text: 'Una laptop sobre un escritorio' },
+  sceneTablet: { text: 'Una tableta sobre un escritorio' },
+  screen: { text: 'Pantalla' },
+  keyboard: { text: 'Teclado' },
+  mouse: { text: 'Mouse' },
+  trackpad: { text: 'Panel táctil' },
+  speaker: { text: 'Bocina' },
+  camera: { text: 'Cámara' },
+  headphones: { text: 'Audífonos' },
+  charger: { text: 'Cargador' },
+  findScreen: { text: 'Encuentra la pantalla.' },
+  findKeyboard: { text: 'Encuentra el teclado.' },
+  findMouse: { text: 'Encuentra el mouse.' },
+  findTrackpad: { text: 'Encuentra el panel táctil.' },
+  findSpeaker: { text: 'Encuentra la bocina.' },
+  findCamera: { text: 'Encuentra la cámara.' },
+  findHeadphones: { text: 'Encuentra los audífonos.' },
+  findCharger: { text: 'Encuentra el cargador.' },
+  clueScreen: { text: 'Encuentra la parte que te muestra imágenes y palabras.' },
+  clueKeyboard: { text: 'Encuentra la parte con teclas que presionas para escribir.' },
+  clueMouse: { text: 'Encuentra la parte que sujetas en la mano para mover el puntero.' },
+  clueTrackpad: { text: 'Encuentra la parte plana donde deslizas el dedo para mover el puntero.' },
+  clueSpeaker: { text: 'Encuentra la parte que saca sonido para que todos escuchen.' },
+  clueCamera: { text: 'Encuentra la parte que te puede ver en una videollamada.' },
+  clueHeadphones: { text: 'Encuentra la parte que te pones en los oídos para escuchar sonidos.' },
+  clueCharger: { text: 'Encuentra la parte que le da energía a la computadora.' },
+});

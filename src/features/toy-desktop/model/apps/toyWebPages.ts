@@ -23,6 +23,8 @@ export interface ToyWebSearchTopic {
   readonly id: string;
   /** Words a child types in the address bar to reach this search. Lowercase. */
   readonly keywords: readonly string[];
+  /** Spanish keywords (compared with accents folded) so Spanish searches work with or without accents. */
+  readonly esKeywords: readonly string[];
   readonly helpful: string;
   readonly ad: string;
   readonly others: readonly [string, string];
@@ -144,6 +146,7 @@ export const TOY_WEB_SEARCH_TOPICS = [
   {
     id: 'frogs',
     keywords: ['frogs', 'frog', 'what do frogs eat', 'frog food'],
+    esKeywords: ['ranas', 'rana', 'que comen las ranas', 'comida de rana'],
     helpful: 'frogs',
     ad: 'frog-hats',
     others: ['frog-toys', 'frog-songs'],
@@ -151,6 +154,7 @@ export const TOY_WEB_SEARCH_TOPICS = [
   {
     id: 'bees',
     keywords: ['bees', 'bee', 'honeybees', 'honeybee'],
+    esKeywords: ['abejas', 'abeja', 'abeja de miel', 'miel'],
     helpful: 'bees',
     ad: 'bee-slippers',
     others: ['flowers', 'gardens'],
@@ -158,6 +162,7 @@ export const TOY_WEB_SEARCH_TOPICS = [
   {
     id: 'whales',
     keywords: ['whales', 'whale', 'blue whales', 'blue whale'],
+    esKeywords: ['ballenas', 'ballena', 'ballenas azules', 'ballena azul'],
     helpful: 'whales',
     ad: 'whale-pillows',
     others: ['penguins', 'sailboats'],
@@ -165,6 +170,7 @@ export const TOY_WEB_SEARCH_TOPICS = [
   {
     id: 'penguins',
     keywords: ['penguins', 'penguin'],
+    esKeywords: ['pinguinos', 'pinguino'],
     helpful: 'penguins',
     ad: 'penguin-mugs',
     others: ['icebergs', 'whales'],
@@ -172,6 +178,7 @@ export const TOY_WEB_SEARCH_TOPICS = [
   {
     id: 'tadpoles',
     keywords: ['tadpoles', 'tadpole'],
+    esKeywords: ['renacuajos', 'renacuajo'],
     helpful: 'tadpoles',
     ad: 'pond-stickers',
     others: ['ponds', 'water-lilies'],
@@ -179,11 +186,76 @@ export const TOY_WEB_SEARCH_TOPICS = [
   {
     id: 'rainbows',
     keywords: ['rainbows', 'rainbow'],
+    esKeywords: ['arcoiris', 'arco iris'],
     helpful: 'rainbow',
     ad: 'rainbow-socks',
     others: ['clouds', 'rain'],
   },
 ] as const satisfies readonly ToyWebSearchTopic[];
+
+/** Folds case and diacritics so typed Spanish matches whether or not the child adds accents. */
+function foldWebText(raw: string): string {
+  return raw
+    .trim()
+    .normalize('NFD')
+    .replaceAll(/\p{Diacritic}/gu, '')
+    .toLowerCase();
+}
+
+const SPANISH_PAGE_ALIASES: Readonly<Record<string, ToyWebPageId>> = {
+  inicio: 'start',
+  ranas: 'frogs',
+  rana: 'frogs',
+  estanques: 'ponds',
+  estanque: 'ponds',
+  renacuajos: 'tadpoles',
+  renacuajo: 'tadpoles',
+  sapos: 'toads',
+  sapo: 'toads',
+  libelulas: 'dragonflies',
+  libelula: 'dragonflies',
+  nenufares: 'water-lilies',
+  nenufar: 'water-lilies',
+  cometas: 'kites',
+  cometa: 'kites',
+  viento: 'wind',
+  nubes: 'clouds',
+  nube: 'clouds',
+  lluvia: 'rain',
+  arcoiris: 'rainbow',
+  'arco-iris': 'rainbow',
+  veleros: 'sailboats',
+  velero: 'sailboats',
+  buhos: 'owls',
+  buho: 'owls',
+  murcielagos: 'bats',
+  murcielago: 'bats',
+  estrellas: 'stars',
+  estrella: 'stars',
+  luna: 'moon',
+  'la-luna': 'moon',
+  planetas: 'planets',
+  planeta: 'planets',
+  abejas: 'bees',
+  abeja: 'bees',
+  flores: 'flowers',
+  flor: 'flowers',
+  jardines: 'gardens',
+  jardin: 'gardens',
+  pinguinos: 'penguins',
+  pinguino: 'penguins',
+  ballenas: 'whales',
+  ballena: 'whales',
+  icebergs: 'icebergs',
+  iceberg: 'icebergs',
+  volcanes: 'volcanoes',
+  volcan: 'volcanoes',
+  rocas: 'rocks',
+  roca: 'rocks',
+  islas: 'islands',
+  isla: 'islands',
+  arena: 'sand',
+};
 
 export type ToyWebSearchTopicId = (typeof TOY_WEB_SEARCH_TOPICS)[number]['id'];
 
@@ -240,14 +312,21 @@ export function resolveToyAddress(raw: string, options?: { readonly preferSearch
   const cleaned = raw.trim().toLowerCase();
   if (cleaned === '') return START_PAGE_ID;
   if (looksLikeRealAddress(cleaned)) return `${NOT_FOUND_PREFIX}outside`;
+  const folded = foldWebText(raw);
   if (cleaned.startsWith(SEARCH_PREFIX)) {
     const topic = TOPIC_BY_ID.get(cleaned.slice(SEARCH_PREFIX.length));
     return topic === undefined ? `${NOT_FOUND_PREFIX}unknown` : searchPageId(topic.id);
   }
   const slug = cleaned.replaceAll(/\s+/g, '-');
-  const topic = TOY_WEB_SEARCH_TOPICS.find((each) => (each.keywords as readonly string[]).includes(cleaned));
+  const foldedSlug = folded.replaceAll(/\s+/g, '-');
+  const topic = TOY_WEB_SEARCH_TOPICS.find(
+    (each) =>
+      (each.keywords as readonly string[]).includes(cleaned) || (each.esKeywords as readonly string[]).includes(folded),
+  );
   if (options?.preferSearch === true && topic !== undefined) return searchPageId(topic.id);
   if (PAGE_BY_ID.has(slug)) return slug;
+  const esAlias = SPANISH_PAGE_ALIASES[folded] ?? SPANISH_PAGE_ALIASES[foldedSlug];
+  if (esAlias !== undefined) return esAlias;
   if (topic !== undefined) return searchPageId(topic.id);
   return `${NOT_FOUND_PREFIX}unknown`;
 }

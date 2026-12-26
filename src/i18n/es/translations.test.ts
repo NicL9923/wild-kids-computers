@@ -72,7 +72,9 @@ describe('Spanish translations', () => {
     expect(resolvePlaceLocale('computer-skills', 'band-3-5', 'es', spanishNamespaces, defs)).toBe('es');
     expect(resolvePlaceLocale('computer-skills', 'band-6-8', 'es', spanishNamespaces, defs)).toBe('es');
     expect(resolvePlaceLocale('computer-skills', 'band-9-12', 'es', spanishNamespaces, defs)).toBe('es');
-    expect(resolvePlaceLocale('toy-desktop', 'band-3-5', 'es', spanishNamespaces, defs)).toBe('en');
+    expect(resolvePlaceLocale('toy-desktop', 'band-3-5', 'es', spanishNamespaces, defs)).toBe('es');
+    expect(resolvePlaceLocale('toy-desktop', 'band-6-8', 'es', spanishNamespaces, defs)).toBe('es');
+    expect(resolvePlaceLocale('toy-desktop', 'band-9-12', 'es', spanishNamespaces, defs)).toBe('es');
     expect(resolvePlaceLocale('early-learning', 'band-3-5', 'es', spanishNamespaces, defs)).toBe('en');
     expect(resolvePlaceLocale('robot-painter', 'band-3-5', 'es', spanishNamespaces, defs)).toBe('en');
     expect(resolvePlaceLocale('paint-studio', 'band-3-5', 'es', spanishNamespaces, defs)).toBe('en');
