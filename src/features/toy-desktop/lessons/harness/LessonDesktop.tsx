@@ -7,6 +7,7 @@ import { feedback } from '../../../../core/strings/shared/index.ts';
 import type { HighlightTarget } from '../../desktop/parts.ts';
 import { ToyDesktop } from '../../desktop/ToyDesktop.tsx';
 import { useDesktop } from '../../desktop/useDesktop.ts';
+import type { DesktopAction, Transition } from '../../model/desktop.ts';
 import type { DesktopState } from '../../model/state.ts';
 import type { LessonLevel, LessonStep } from './lesson.ts';
 import { startSteps, stepAfter } from './stepWalk.ts';
@@ -35,6 +36,8 @@ export interface LessonDesktopProps {
     next: DesktopState,
     movedWindowIds: ReadonlySet<string>,
   ) => DesktopState;
+  /** Called on every desktop transition before checking steps, so lessons can track cross-step state. */
+  readonly onDesktopEvent?: (transition: Transition, action: DesktopAction, restored: boolean) => void;
 }
 
 /** What a lesson's backdrop draws from. */
@@ -52,16 +55,24 @@ export interface LessonView {
  * wrong try, points at the answer after a couple of tries, and ends the round when the last step
  * is done.
  */
-export function LessonDesktop({ level, band, kit, steps, backdrop, onDesktopResize }: LessonDesktopProps) {
+export function LessonDesktop({
+  level,
+  band,
+  kit,
+  steps,
+  backdrop,
+  onDesktopResize,
+  onDesktopEvent,
+}: LessonDesktopProps) {
   const desktop = useDesktop(() => level.desktop, band);
   const [step, setStep] = useState(0);
   const [highlight, setHighlight] = useState<HighlightTarget | null>(null);
   const progress = useRef(startSteps(level.desktop));
   const lastState = useRef(level.desktop);
   const movedWindowIds = useRef(new Set<string>());
-  const live = useRef({ kit, steps, onDesktopResize });
+  const live = useRef({ kit, steps, onDesktopResize, onDesktopEvent });
   useEffect(() => {
-    live.current = { kit, steps, onDesktopResize };
+    live.current = { kit, steps, onDesktopResize, onDesktopEvent };
   });
 
   // The first step's own instruction replaces the definition's main one. Changing only device
@@ -119,7 +130,7 @@ export function LessonDesktop({ level, band, kit, steps, backdrop, onDesktopResi
   useEffect(
     () =>
       listen((transition, action) => {
-        const { kit: kitNow, steps: stepsNow, onDesktopResize: onResize } = live.current;
+        const { kit: kitNow, steps: stepsNow, onDesktopResize: onResize, onDesktopEvent: onEvent } = live.current;
         const prevState = lastState.current;
         let currentTransition = transition;
         if (action.type === 'set-desktop-size' && onResize !== undefined) {
@@ -134,6 +145,7 @@ export function LessonDesktop({ level, band, kit, steps, backdrop, onDesktopResi
             movedWindowIds.current.add(event.windowId);
           }
         }
+        onEvent?.(currentTransition, action, false);
         const wasHinted = progress.current.hinted;
         const result = stepAfter(stepsNow, progress.current, currentTransition, action, toyClipboard);
         const before = stepsNow[progress.current.step];
@@ -141,6 +153,7 @@ export function LessonDesktop({ level, band, kit, steps, backdrop, onDesktopResi
         const restored = result.kind === 'restore' || (result.kind === 'done' && result.putBack);
         if (restored) {
           movedWindowIds.current.clear();
+          onEvent?.({ ...currentTransition, state: result.progress.start, events: [] }, action, true);
           lastState.current = result.progress.start;
         } else {
           lastState.current = currentTransition.state;

@@ -127,4 +127,102 @@ describe('useStallHint speech and solved-step guards (F19 defect 6)', () => {
     act(() => made.scheduler.advance(STALL_HINT_MS));
     expect(made.hints).toEqual([]);
   });
+
+  it.each([
+    ['sound on', true],
+    ['muted', false],
+    ['no clip', false],
+  ])('resumes stall hints on the first two sorting cards in In and out after warmup (%s)', async (_label, delayed) => {
+    const scheduler = createManualScheduler({ wall: Date.UTC(2026, 10, 14) });
+    let finishClip: (() => void) | null = null;
+    let speaking = false;
+    const listeners = new Set<() => void>();
+    const hints: (string | null)[] = [];
+    const kit = createKit<never>({
+      scope: createScope(scheduler),
+      tally: createTally(),
+      state: null,
+      reducedMotion: false,
+      pictures: {
+        list: () => Promise.reject(new Error('no pictures')),
+        read: () => Promise.reject(new Error('no pictures')),
+      },
+      onRoundComplete: () => undefined,
+      onStepSolved: () => undefined,
+      onCheckpoint: () => undefined,
+      onHoldCheckpoint: () => () => undefined,
+      host: {
+        clock: { now: () => 0, monotonic: () => 0 },
+        activityId: 'in-and-out',
+        audio: {
+          speak: () => {
+            if (!delayed) return Promise.resolve();
+            speaking = true;
+            for (const listener of listeners) listener();
+            return new Promise<void>((resolve) => {
+              finishClip = () => {
+                speaking = false;
+                for (const listener of listeners) listener();
+                resolve();
+              };
+            });
+          },
+          speakSequence: () => Promise.resolve(),
+          speakLabel: () => Promise.resolve(),
+          cancelSpeech: () => undefined,
+          play: () => undefined,
+          startContinuous: () => ({ set: () => undefined, stop: () => undefined }),
+          get isSpeaking() {
+            return speaking;
+          },
+          onSpeakingChange: (listener) => {
+            listeners.add(listener);
+            return () => listeners.delete(listener);
+          },
+        },
+        onInstruction: () => undefined,
+        onFeedback: () => undefined,
+      },
+    });
+    vi.spyOn(kit, 'hint').mockImplementation((say) => {
+      hints.push(say?.id ?? null);
+    });
+
+    const level = inOutLevel(1, 1, 'band-6-8');
+    const view = render(<InAndOutActivity level={level} band='band-6-8' kit={kit} />);
+    const choice = view.container.querySelector<HTMLButtonElement>(`[data-warmup-choice="${level.warmup.answer}"]`);
+    if (choice === null) throw new Error('missing warmup answer');
+    fireEvent.click(choice);
+
+    await act(async () => {
+      scheduler.advance(1_000);
+      finishClip?.();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    // First sorting card gets a stall hint after STALL_HINT_MS.
+    const firstCard = level.cards[0];
+    if (firstCard === undefined) throw new Error('missing first card');
+    expect(view.container.querySelector(`[data-io-card="${firstCard.id}"]`)).not.toBeNull();
+    act(() => scheduler.advance(STALL_HINT_MS));
+    expect(hints).toHaveLength(1);
+
+    // Place card 0 into its right bin using keyboard carry.
+    const cardBtn = view.container.querySelector<HTMLButtonElement>(`[data-io-card="${firstCard.id}"]`);
+    const binBtn = view.container.querySelector<HTMLButtonElement>(`[data-io-bin="${firstCard.answer}"]`);
+    if (cardBtn === null || binBtn === null) throw new Error('missing card or bin');
+    fireEvent.keyDown(cardBtn, { key: 'Enter' });
+    if (binBtn.getAttribute('data-carry-over') !== 'true') {
+      fireEvent.keyDown(cardBtn, { key: 'ArrowRight' });
+    }
+    fireEvent.keyDown(cardBtn, { key: 'Enter' });
+
+    // Second sorting card also gets a stall hint after STALL_HINT_MS.
+    const secondCard = level.cards[1];
+    if (secondCard === undefined) throw new Error('missing second card');
+    expect(view.container.querySelector(`[data-io-card="${secondCard.id}"]`)).not.toBeNull();
+    act(() => scheduler.advance(STALL_HINT_MS));
+    expect(hints).toHaveLength(2);
+  });
 });

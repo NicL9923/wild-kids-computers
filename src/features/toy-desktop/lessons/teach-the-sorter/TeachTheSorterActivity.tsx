@@ -110,8 +110,8 @@ export default function TeachTheSorterActivity({ level, kit }: ActivityProps<Tea
     diagnosis !== null ? currentExamples.filter((ex) => ITEMS[ex.id].label !== ex.label).map((ex) => ex.id) : [];
 
   useEffect(() => {
-    if (phase === 'teach' && allStarterPlaced && hasBothBoxes && lastTestedSignature === null) {
-      kit.setInstruction(strings.testInstruction);
+    if (phase === 'teach' && allStarterPlaced && lastTestedSignature === null) {
+      kit.setInstruction(hasBothBoxes ? strings.testInstruction : strings.needBothBoxes);
     } else if (phase === 'results' && diagnosis !== null && diagnosis.kind !== 'all-right') {
       kit.setInstruction(diagnosisSpeech(diagnosis));
     } else if (phase === 'improve') {

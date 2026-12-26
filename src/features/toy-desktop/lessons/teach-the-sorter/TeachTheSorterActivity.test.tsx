@@ -294,4 +294,22 @@ describe('TeachTheSorterActivity review fixes', () => {
     }
     expect(failures).toEqual([]);
   });
+
+  it('F22: says both boxes need something when a box becomes empty before the first test', () => {
+    const level = generateLevel(0, 1, 'band-6-8');
+    const { kit, heard } = screenKit('teach-the-sorter');
+    render(<TeachTheSorterActivity level={level} band='band-6-8' kit={kit} />);
+
+    for (const id of level.starter) {
+      place(id, ITEMS[id].label);
+    }
+    expect(heard.instruction).toEqual([strings.testInstruction.id]);
+
+    for (const id of level.starter) {
+      if (ITEMS[id].label === 'not-fruit') place(id, 'fruit');
+    }
+    const tryBtn = document.querySelector<HTMLButtonElement>('[data-action="let-it-try"]');
+    expect(tryBtn?.disabled).toBe(true);
+    expect(heard.instruction).toEqual([strings.needBothBoxes.id]);
+  });
 });

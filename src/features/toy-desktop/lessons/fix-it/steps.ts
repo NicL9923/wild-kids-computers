@@ -104,7 +104,10 @@ function stillPossible(fault: Fault, state: DesktopState): boolean {
 }
 
 /** One step per problem, each with its own instruction, done when the problem is fixed any way. */
-export function fixSteps({ faults, problemOnly, parts, desktop }: FixItLevel): LessonStep[] {
+export function fixSteps(
+  { faults, problemOnly, parts, desktop }: FixItLevel,
+  solvedOffSide?: ReadonlySet<string>,
+): LessonStep[] {
   return faults.map((fault) => {
     const direct = faultInstruction(fault);
     return {
@@ -112,7 +115,12 @@ export function fixSteps({ faults, problemOnly, parts, desktop }: FixItLevel): L
       ...(problemOnly ? { hintInstruction: direct } : {}),
       done: (state, events) => {
         if (fault.kind === 'window-off-side') {
-          return !hasEvent(events, 'desktop-resized') && isFaultFixed(state, fault);
+          if (solvedOffSide?.has(fault.windowId) === true) return true;
+          return (
+            isFaultFixed(state, fault) &&
+            (hasEvent(events, 'window-moved', (event) => event.windowId === fault.windowId) ||
+              hasEvent(events, 'window-maximized', (event) => event.windowId === fault.windowId))
+          );
         }
         return isFaultFixed(state, fault);
       },
