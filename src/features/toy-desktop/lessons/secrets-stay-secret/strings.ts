@@ -9,6 +9,9 @@ export const strings = defineStrings('secrets-stay-secret', {
   instruction: {
     text: 'Make a pretend password. Never put a real password here. Click the pieces to make it long and strong.',
   },
+  instructionTouch: {
+    text: 'Make a pretend password. Never put a real password here. Tap the pieces to make it long and strong.',
+  },
   sort: {
     text: 'Now sort the cards. Private things go in the locked box. Things that are fine to share go in the open box.',
   },

@@ -228,6 +228,8 @@ describe('save and open layout', () => {
       openMaximized: false,
       systemSound: false,
       toyKeys: false,
+      viewerAllPictures: false,
+      openDefaultPicture: false,
       hiddenCommands: [],
     });
   });

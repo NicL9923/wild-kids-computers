@@ -45,9 +45,42 @@ const SAY: Readonly<Record<Say, Readonly<Record<'menu' | OsFamily, SpokenHandle>
   },
 };
 
+const SAY_TOUCH: Readonly<Record<Say, Readonly<Record<'menu' | OsFamily, SpokenHandle>>>> = {
+  calculatorCopy: {
+    menu: strings.calculatorCopyTouch,
+    windows: strings.calculatorCopyCtrlTouch,
+    linux: strings.calculatorCopyCtrlTouch,
+    mac: strings.calculatorCopyCmdTouch,
+  },
+  notePaste: {
+    menu: strings.notePasteTouch,
+    windows: strings.notePasteCtrlTouch,
+    linux: strings.notePasteCtrlTouch,
+    mac: strings.notePasteCmdTouch,
+  },
+  noteSelect: {
+    menu: strings.noteSelectTouch,
+    windows: strings.noteSelectCtrlTouch,
+    linux: strings.noteSelectCtrlTouch,
+    mac: strings.noteSelectCmdTouch,
+  },
+  noteCopy: {
+    menu: strings.noteCopyTouch,
+    windows: strings.noteCopyCtrlTouch,
+    linux: strings.noteCopyCtrlTouch,
+    mac: strings.noteCopyCmdTouch,
+  },
+  calculatorPaste: {
+    menu: strings.calculatorPasteTouch,
+    windows: strings.calculatorPasteCtrlTouch,
+    linux: strings.calculatorPasteCtrlTouch,
+    mac: strings.calculatorPasteCmdTouch,
+  },
+};
+
 /** What the child hears for a step: the menu route, or the shortcut with this computer's modifier. */
-export function copyPasteSay(say: Say, route: Route, os: OsFamily): SpokenHandle {
-  return SAY[say][route === 'menu' ? 'menu' : os];
+export function copyPasteSay(say: Say, route: Route, os: OsFamily, touch = false): SpokenHandle {
+  return (touch ? SAY_TOUCH : SAY)[say][route === 'menu' ? 'menu' : os];
 }
 
 /** The text selected in the note. */
@@ -80,8 +113,12 @@ const pastedElse =
  * Two steps from the calculator (copy, paste) or three from the note (select, copy, paste). Each
  * step's instruction names the menu items or, at higher difficulty, the shortcut keys.
  */
-export function copyPasteSteps({ direction, route, number, parts }: CopyPasteLevel, os: OsFamily): LessonStep[] {
-  const say = (which: Say) => copyPasteSay(which, route, os);
+export function copyPasteSteps(
+  { direction, route, number, parts }: CopyPasteLevel,
+  os: OsFamily,
+  touch = false,
+): LessonStep[] {
+  const say = (which: Say) => copyPasteSay(which, route, os, touch);
   /** Point at the window to click first, then at the Edit menu or the keys. */
   const pointIn =
     (windowId: string, command: CommandId) =>

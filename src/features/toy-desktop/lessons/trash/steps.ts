@@ -9,7 +9,7 @@ import type { LessonPictureId } from '../harness/lessonFiles.ts';
 import type { TrashLevel } from './level.ts';
 import { strings } from './strings.ts';
 
-const DELETE: Readonly<Record<LessonPictureId, SpokenHandle>> = {
+const DELETE_MOUSE: Readonly<Record<LessonPictureId, SpokenHandle>> = {
   fox: strings.deleteFox,
   sunflower: strings.deleteSunflower,
   sailboat: strings.deleteBoat,
@@ -18,8 +18,26 @@ const DELETE: Readonly<Record<LessonPictureId, SpokenHandle>> = {
   tractor: strings.deleteTractor,
 };
 
+const DELETE_TOUCH: Readonly<Record<LessonPictureId, SpokenHandle>> = {
+  fox: strings.deleteFoxTouch,
+  sunflower: strings.deleteSunflowerTouch,
+  sailboat: strings.deleteBoatTouch,
+  rainbow: strings.deleteRainbowTouch,
+  butterfly: strings.deleteButterflyTouch,
+  tractor: strings.deleteTractorTouch,
+};
+
+const DRAG: Readonly<Record<LessonPictureId, SpokenHandle>> = {
+  fox: strings.dragFox,
+  sunflower: strings.dragSunflower,
+  sailboat: strings.dragBoat,
+  rainbow: strings.dragRainbow,
+  butterfly: strings.dragButterfly,
+  tractor: strings.dragTractor,
+};
+
 /** Three steps: put the named picture in the trash, open the trash, and restore the picture. */
-export function trashSteps({ pictureId, fileId, parts }: TrashLevel): LessonStep[] {
+export function trashSteps({ pictureId, fileId, dragPrompt, parts }: TrashLevel, touch = false): LessonStep[] {
   type State = Parameters<LessonStep['done']>[0];
   // A picture in a folder that went in the trash is in the trash too, as on a real computer.
   const inTrash = (state: State) => isTrashed(state.fs, fileId);
@@ -36,7 +54,7 @@ export function trashSteps({ pictureId, fileId, parts }: TrashLevel): LessonStep
   };
   return [
     {
-      instruction: DELETE[pictureId],
+      instruction: dragPrompt ? DRAG[pictureId] : (touch ? DELETE_TOUCH : DELETE_MOUSE)[pictureId],
       done: inTrash,
       // Another picture in the trash, a move, or opening a picture instead is another try.
       wrong: ({ events }) =>
@@ -48,13 +66,13 @@ export function trashSteps({ pictureId, fileId, parts }: TrashLevel): LessonStep
         ),
     },
     {
-      instruction: strings.openTrash,
+      instruction: touch ? strings.openTrashTouch : strings.openTrash,
       done: (state) => explorerShows(state, TRASH_ID),
       hint: (state) =>
         inExplorer(state, trashIconHint(state, parts), () => ({ kind: 'key', key: `place:${TRASH_ID}` })),
     },
     {
-      instruction: strings.restore,
+      instruction: touch ? strings.restoreTouch : strings.restore,
       // Out of the trash. Restore puts it back in the folder it came from.
       done: (state) => state.fs.nodes[fileId] !== undefined && !isTrashed(state.fs, fileId),
       wrong: ({ events }) => hasEvent(events, 'node-restored', (event) => event.nodeId !== fileId),

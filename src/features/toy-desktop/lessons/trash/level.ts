@@ -37,6 +37,8 @@ export interface TrashLevel extends LessonLevel {
   readonly fileId: string;
   /** The folder it is in, and goes back to. */
   readonly folderId: string;
+  /** From difficulty 4, ask the child to drag the picture onto Trash instead of using its dots. */
+  readonly dragPrompt: boolean;
 }
 
 const EXPLORER = { at: { x: 24, y: 24 }, size: { width: 680, height: 592 } };
@@ -64,7 +66,8 @@ function clampDifficulty(difficulty: number): number {
  */
 export function generateLevel(seed: number, difficulty: number, _band: Band): TrashLevel {
   const random = createRandom(seed);
-  const shape = SHAPES[clampDifficulty(difficulty)];
+  const difficultyNumber = clampDifficulty(difficulty);
+  const shape = SHAPES[difficultyNumber];
   if (shape === undefined) throw new Error('trash: every clamped difficulty has a shape');
   const shown = random.sample(LESSON_PICTURES, shape.pictures);
   const target = random.pick(shown);
@@ -85,6 +88,7 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Tr
     pictureId: target.id,
     fileId: pathId(desktop, shape.inFolder ? `${PICTURES_FOLDER}/${target.name}` : target.name),
     folderId: pathId(desktop, folder),
+    dragPrompt: difficultyNumber >= 4,
     parts: PARTS,
     desktop,
   };

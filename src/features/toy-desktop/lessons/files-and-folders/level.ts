@@ -39,6 +39,8 @@ export interface FilesFoldersLevel extends LessonLevel {
   readonly folderId: string;
   /** The folder the explorer starts in, or null for home. */
   readonly startFolderId: string | null;
+  /** From difficulty 4, ask the child to drag the file instead of using its dots. */
+  readonly dragPrompt: boolean;
 }
 
 /** Room the explorer leaves at the right edge for the desktop icon. */
@@ -70,7 +72,8 @@ function clampDifficulty(difficulty: number): number {
  */
 export function generateLevel(seed: number, difficulty: number, _band: Band): FilesFoldersLevel {
   const random = createRandom(seed);
-  const shape = SHAPES[clampDifficulty(difficulty)];
+  const difficultyNumber = clampDifficulty(difficulty);
+  const shape = SHAPES[difficultyNumber];
   if (shape === undefined) throw new Error('files-and-folders: every clamped difficulty has a shape');
   const target = random.pick(FILE_KINDS_IN_FOLDERS);
   const others = random.shuffle(FILE_KINDS_IN_FOLDERS.filter((entry) => entry.kind !== target.kind));
@@ -108,6 +111,7 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Fi
     fileId: pathId(desktop, file.name),
     folderId: pathId(desktop, target.folder),
     startFolderId: away === null ? null : pathId(desktop, away.folder),
+    dragPrompt: difficultyNumber >= 4,
     parts: parts(),
     desktop,
   };

@@ -6,7 +6,7 @@ import type { LessonStep } from '../harness/lesson.ts';
 import type { OpenCloseLevel } from './level.ts';
 import { strings } from './strings.ts';
 
-const OPEN: Readonly<Partial<Record<AppKind, SpokenHandle>>> = {
+const OPEN_MOUSE: Readonly<Partial<Record<AppKind, SpokenHandle>>> = {
   notepad: strings.openNotepad,
   'picture-viewer': strings.openPictureViewer,
   'file-explorer': strings.openFileExplorer,
@@ -14,17 +14,26 @@ const OPEN: Readonly<Partial<Record<AppKind, SpokenHandle>>> = {
   calculator: strings.openCalculator,
 };
 
+const OPEN_TOUCH: Readonly<Partial<Record<AppKind, SpokenHandle>>> = {
+  notepad: strings.openNotepadTouch,
+  'picture-viewer': strings.openPictureViewerTouch,
+  'file-explorer': strings.openFileExplorerTouch,
+  'music-box': strings.openMusicBoxTouch,
+  calculator: strings.openCalculatorTouch,
+};
+
 /** Two steps: open the named app from its desktop icon, then close its window. */
-export function openCloseSteps({ app, parts }: OpenCloseLevel): LessonStep[] {
+export function openCloseSteps({ app, parts }: OpenCloseLevel, touch = false): LessonStep[] {
+  const open = touch ? OPEN_TOUCH : OPEN_MOUSE;
   return [
     {
-      instruction: OPEN[app] ?? strings.instruction,
+      instruction: open[app] ?? strings.instruction,
       done: (state) => isAppOpen(state, app),
       wrong: ({ events }) => hasEvent(events, 'window-opened', (event) => event.app !== app),
       hint: (state) => appIconHint(state, parts, app),
     },
     {
-      instruction: strings.close,
+      instruction: touch ? strings.closeTouch : strings.close,
       done: (state) => !isAppOpen(state, app),
       // Another window opening or closing, or this one shrinking or growing, is not closing it.
       wrong: ({ events }) =>

@@ -4,6 +4,7 @@ import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
+import { useDeviceInstruction } from '../../../computer-skills/shared/instruction.ts';
 import { useStallHint } from '../harness/useStallHint.ts';
 import { binOf, FACTS, strengthOf, type Bin, type FactId, type SecretsLevel, type Strength } from './level.ts';
 import { strings } from './strings.ts';
@@ -42,6 +43,7 @@ const STRENGTH_BARS: Readonly<Record<Strength, number>> = { empty: 0, weak: 1, o
  * into a locked box for private things and an open box for things that are fine to share.
  */
 export default function SecretsStaySecretActivity({ level, band, kit }: ActivityProps<SecretsLevel>) {
+  useDeviceInstruction(kit, { mouse: [strings.instruction], touch: [strings.instructionTouch] });
   const [used, setUsed] = useState<readonly string[]>([]);
   const [phase, setPhase] = useState<'password' | 'sort'>('password');
   const [sorted, setSorted] = useState<ReadonlyMap<FactId, Bin>>(new Map());
