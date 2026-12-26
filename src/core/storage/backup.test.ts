@@ -26,7 +26,12 @@ vi.mock('../platform/limits.ts', async (original) => {
   };
 });
 
-const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]);
+/** Real 1x1 PNG bytes so backup PNG decoding checks pass. */
+const PNG = Uint8Array.from(
+  atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4tYUBAARaAa+SVtFdAAAAAElFTkSuQmCC'),
+  (ch) => ch.charCodeAt(0),
+);
+const SIGNATURE_ONLY = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const ADA: Profile = { id: 'ada', avatarId: 'fox', colorId: 'sky', band: 'band-6-8', name: 'Ada' };
 const BO: Profile = { id: 'bo', avatarId: 'owl', colorId: 'fern', band: 'band-3-5' };
 
@@ -38,6 +43,15 @@ const child = (profile: object, parts: object = {}) => ({
   pictures: [],
   ...parts,
 });
+
+const manifestV2 = (works: unknown[]) =>
+  JSON.stringify({
+    format: 'wild-kids-backup',
+    version: 2,
+    appVersion: '0.5.0',
+    createdAt: 1_000,
+    profiles: [child(ADA, { works })],
+  });
 
 const manifest = (profiles: unknown[], header: object = {}) =>
   JSON.stringify({
@@ -292,8 +306,7 @@ describe('backup compatibility with v1 and saved works in v2', () => {
         readData: async () => movieData,
         readThumbnail: async () => PNG,
         listAssets: async () => ['f1', 'f2'],
-        readAsset: async (_pid: string, _kind: WorkKind, _id: string, assetId: string) =>
-          assetId === 'f1' ? Uint8Array.from([...PNG, 1]) : Uint8Array.from([...PNG, 2]),
+        readAsset: async () => PNG,
       },
     };
     const made = await createBackup(workSource, { profiles: [ADA], appVersion: '0.5.0', now: 2_000 });
@@ -305,5 +318,80 @@ describe('backup compatibility with v1 and saved works in v2', () => {
     expect(target.works).toHaveLength(1);
     expect(target.works[0]?.input.data).toBe(movieData);
     expect(Object.keys(target.works[0]?.input.putAssets ?? {}).toSorted()).toEqual(['f1', 'f2']);
+  });
+
+  it('omits works with missing assets, extra assets, or signature-only PNGs during export', async () => {
+    const movieData = JSON.stringify({ version: 1, kind: 'movie', speed: 'medium', frames: ['f1', 'f2'] });
+    const makeSource = (assetIds: string[], assetBytes: Uint8Array) => ({
+      documents: { read: async () => null, readBackup: async () => null, activities: async () => [] },
+      pictures: { list: async () => [], read: async () => PNG },
+      works: {
+        list: async (_pid: string, kind: WorkKind) =>
+          kind === 'movie' ? [{ id: 'm1', kind: 'movie' as const, updatedAt: 42 }] : [],
+        readData: async () => movieData,
+        readThumbnail: async () => PNG,
+        listAssets: async () => assetIds,
+        readAsset: async () => assetBytes,
+      },
+    });
+    const missing = await createBackup(makeSource(['f1'], PNG), { profiles: [ADA], appVersion: '0.5.0', now: 2_000 });
+    expect(missing.leftOut).toBe(1);
+    expect(inspectBackup(missing.bytes).children[0]?.works).toBe(0);
+
+    const extra = await createBackup(makeSource(['f1', 'f2', 'f3'], PNG), {
+      profiles: [ADA],
+      appVersion: '0.5.0',
+      now: 2_000,
+    });
+    expect(extra.leftOut).toBe(1);
+    expect(inspectBackup(extra.bytes).children[0]?.works).toBe(0);
+
+    const sigOnly = await createBackup(makeSource(['f1', 'f2'], SIGNATURE_ONLY), {
+      profiles: [ADA],
+      appVersion: '0.5.0',
+      now: 2_000,
+    });
+    expect(sigOnly.leftOut).toBe(1);
+    expect(inspectBackup(sigOnly.bytes).children[0]?.works).toBe(0);
+  });
+
+  it('refuses imports with missing work assets, signature-only PNGs, or duplicate page ids before writing', async () => {
+    const movieData = JSON.stringify({ version: 1, kind: 'movie', speed: 'medium', frames: ['f1', 'f2'] });
+
+    const missingFrame = archive({
+      'manifest.json': manifestV2([{ kind: 'movie', id: 'm1', updatedAt: 1, assets: ['f1'] }]),
+      'children/ada/works/movie/m1/data.json': movieData,
+      'children/ada/works/movie/m1/thumb.png': PNG,
+      'children/ada/works/movie/m1/assets/f1.png': PNG,
+    });
+    const fakeFrame = archive({
+      'manifest.json': manifestV2([{ kind: 'movie', id: 'm1', updatedAt: 1, assets: ['f1', 'f2'] }]),
+      'children/ada/works/movie/m1/data.json': movieData,
+      'children/ada/works/movie/m1/thumb.png': PNG,
+      'children/ada/works/movie/m1/assets/f1.png': SIGNATURE_ONLY,
+      'children/ada/works/movie/m1/assets/f2.png': PNG,
+    });
+    const dupPage = archive({
+      'manifest.json': manifestV2([{ kind: 'book', id: 'b1', updatedAt: 1, assets: [] }]),
+      'children/ada/works/book/b1/data.json': JSON.stringify({
+        version: 1,
+        kind: 'book',
+        title: 'Bad',
+        author: '',
+        pages: [
+          { id: 'p1', pictureAsset: null, text: 'A' },
+          { id: 'p1', pictureAsset: null, text: 'B' },
+        ],
+      }),
+      'children/ada/works/book/b1/thumb.png': PNG,
+    });
+
+    for (const file of [missingFrame, fakeFrame, dupPage]) {
+      expect(() => inspectBackup(file)).toThrow(new BackupError('damaged'));
+      const target = fakeTarget();
+      await expect(target.restore(file)).rejects.toEqual(new BackupError('damaged'));
+      expect(target.works).toEqual([]);
+      expect(target.writes).toEqual([]);
+    }
   });
 });

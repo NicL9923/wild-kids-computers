@@ -23,6 +23,8 @@ import { useChildPictures, useChildWorks, useListing, useWorkListing } from './u
 
 /** The name of a button that acts on one picture, such as "Save: Picture 2, May 3, 2026". */
 const action = (verb: StringHandle, label: string) => `${t(verb)}: ${label}`;
+const worksLoadError = (kinds: readonly WorkKind[]) =>
+  `${t(strings.worksLoadProblem)} ${kinds.map((kind) => t(strings[`work-${kind}`])).join(', ')}.`;
 
 /** What the last action did, in words: news in `status`, trouble in `problem`. */
 interface Report {
@@ -173,26 +175,36 @@ export function PicturesSection({ profile }: { profile: Profile }) {
           )}
         </PictureGrid>
       </section>
-      {workItems.length > 0 && (
+      {(workItems.length > 0 || savedWorks.failed) && (
         <section className='wk-parent-section' aria-labelledby={worksHeadingId}>
           <h2 id={worksHeadingId}>{t(strings.savedWorksTitle)}</h2>
           <p className='wk-parent-about'>{t(strings.savedWorksAbout)}</p>
-          <ul className='wk-parent-pictures'>
-            {workItems.map((item) => {
-              const kindLabel = t(strings[`work-${item.kind}`]);
-              const date = formatDate(item.updatedAt);
-              const alt = date === '' ? kindLabel : `${kindLabel}, ${date}`;
-              return (
-                <li key={`${item.kind}:${item.id}`} className='wk-parent-picture'>
-                  <div className='wk-parent-picture-frame'>
-                    <WorkThumbnail works={works} summary={item} alt={alt} className='wk-parent-picture-img' />
-                  </div>
-                  <p className='wk-parent-picture-date'>{kindLabel}</p>
-                  <p className='wk-parent-picture-date'>{date}</p>
-                </li>
-              );
-            })}
-          </ul>
+          {savedWorks.failed && (
+            <div className='wk-parent-row'>
+              <p role='alert' className='wk-parent-problem-text'>
+                {worksLoadError(savedWorks.failedKinds)}
+              </p>
+              <Button onClick={savedWorks.reload}>{t(strings.tryAgain)}</Button>
+            </div>
+          )}
+          {workItems.length > 0 && (
+            <ul className='wk-parent-pictures'>
+              {workItems.map((item) => {
+                const kindLabel = t(strings[`work-${item.kind}`]);
+                const date = formatDate(item.updatedAt);
+                const alt = date === '' ? kindLabel : `${kindLabel}, ${date}`;
+                return (
+                  <li key={`${item.kind}:${item.id}`} className='wk-parent-picture'>
+                    <div className='wk-parent-picture-frame'>
+                      <WorkThumbnail works={works} summary={item} alt={alt} className='wk-parent-picture-img' />
+                    </div>
+                    <p className='wk-parent-picture-date'>{kindLabel}</p>
+                    <p className='wk-parent-picture-date'>{date}</p>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </section>
       )}
       <RecentlyDeleted
@@ -228,9 +240,19 @@ function RecentlyDeleted({
   const { busy, report, run } = useOneAction();
   const items = [...(trash.items ?? []), ...(deleted.items ?? [])];
   const deletedWorks: readonly WorkSummary[] = [...(workTrash.items ?? []), ...(workDeleted.items ?? [])];
-  const failed = trash.failed || deleted.failed || workTrash.failed || workDeleted.failed;
+  const failedWorkKinds = [...new Set([...workTrash.failedKinds, ...workDeleted.failedKinds])];
+  const pictureFailed = trash.failed || deleted.failed;
+  const worksFailed = failedWorkKinds.length > 0;
+  const failed = pictureFailed || worksFailed;
   const loading =
     trash.items === null || deleted.items === null || workTrash.items === null || workDeleted.items === null;
+
+  const reloadDeleted = () => {
+    if (trash.failed) trash.reload();
+    if (deleted.failed) deleted.reload();
+    if (workTrash.failed) workTrash.reload();
+    if (workDeleted.failed) workDeleted.reload();
+  };
 
   const bringBack = (id: string) =>
     void run(
@@ -264,14 +286,25 @@ function RecentlyDeleted({
     <section className='wk-parent-section' aria-labelledby={headingId}>
       <h2 id={headingId}>{t(strings.deletedTitle)}</h2>
       <p className='wk-parent-about'>{t(strings.deletedAbout)}</p>
-      {failed && (
-        <p role='alert' className='wk-parent-problem-text'>
-          {t(strings.picturesLoadProblem)}
-        </p>
+      {pictureFailed && (
+        <div className='wk-parent-row'>
+          <p role='alert' className='wk-parent-problem-text'>
+            {t(strings.picturesLoadProblem)}
+          </p>
+          <Button onClick={reloadDeleted}>{t(strings.tryAgain)}</Button>
+        </div>
+      )}
+      {worksFailed && (
+        <div className='wk-parent-row'>
+          <p role='alert' className='wk-parent-problem-text'>
+            {worksLoadError(failedWorkKinds)}
+          </p>
+          <Button onClick={reloadDeleted}>{t(strings.tryAgain)}</Button>
+        </div>
       )}
       {loading ? (
         !failed && <p className='wk-parent-empty'>{t(strings.picturesLoading)}</p>
-      ) : items.length === 0 && deletedWorks.length === 0 ? (
+      ) : !failed && items.length === 0 && deletedWorks.length === 0 ? (
         <p className='wk-parent-empty'>{t(strings.deletedEmpty)}</p>
       ) : null}
       <output className='wk-parent-about'>{report.status}</output>

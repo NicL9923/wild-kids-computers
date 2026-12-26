@@ -184,4 +184,45 @@ describe('a child’s pictures in the parent corner', () => {
     await deleted().findByText(strings.workBroughtBack.text);
     await waitFor(() => expect(worksRegion.getAllByRole('listitem')).toHaveLength(4));
   });
+
+  it('keeps loaded work kinds visible with an error and retry when one kind fails', async () => {
+    const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]);
+    const harness = await openCorner();
+    await harness.fake.bridge.works.save(FOX.id, 'book', {
+      id: 'book-ok',
+      data: JSON.stringify({
+        version: 1,
+        kind: 'book',
+        title: 'Fox tale',
+        author: 'Sam',
+        pages: [{ id: 'p1', pictureAsset: null, text: 'Hello' }],
+      }),
+      thumbnail: png,
+    });
+    await harness.fake.bridge.works.save(FOX.id, 'movie', {
+      id: 'movie-later',
+      data: JSON.stringify({ version: 1, kind: 'movie', speed: 'medium', frames: ['f1'] }),
+      thumbnail: png,
+      putAssets: { f1: png },
+    });
+    const realList = harness.fake.bridge.works.list.bind(harness.fake.bridge.works);
+    let failMovies = true;
+    harness.fake.bridge.works.list = async (profileId, kind, place) => {
+      if (kind === 'movie' && place === 'saved' && failMovies) {
+        throw new BridgeError('io', 'movie list failed');
+      }
+      return realList(profileId, kind, place);
+    };
+    openTab('pictures');
+
+    await waitFor(() => expect(screen.getByRole('region', { name: strings.savedWorksTitle.text })).toBeTruthy());
+    const worksRegion = region(strings.savedWorksTitle);
+    await waitFor(() => expect(worksRegion.getByText(strings['work-book'].text)).toBeTruthy());
+    expect(worksRegion.getByRole('alert').textContent).toContain(strings['work-movie'].text);
+
+    failMovies = false;
+    fireEvent.click(worksRegion.getByRole('button', { name: strings.tryAgain.text }));
+    await waitFor(() => expect(worksRegion.getAllByRole('listitem')).toHaveLength(2));
+    expect(worksRegion.queryByRole('alert')).toBeNull();
+  });
 });

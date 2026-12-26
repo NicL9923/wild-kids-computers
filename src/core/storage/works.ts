@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Band } from '../bands.ts';
-import type { WorkKind } from '../platform/names.ts';
+import { MAX_DOCUMENT_BYTES, MAX_WORK_ASSETS, utf8ByteLength } from '../platform/limits.ts';
+import { isSafeId, type WorkKind } from '../platform/names.ts';
 import { safeIdSchema } from '../platform/validation.ts';
 
 /**
@@ -36,8 +37,12 @@ const movieWorkSchema = z.strictObject({
   version: z.literal(1),
   kind: z.literal('movie'),
   speed: z.enum(MOVIE_SPEEDS),
-  /** Ordered list of frame asset ids stored under this work's assets/. */
-  frames: z.array(safeIdSchema).min(1).max(MAX_MOVIE_FRAMES),
+  /** Ordered list of unique frame asset ids stored under this work's assets/. */
+  frames: z
+    .array(safeIdSchema)
+    .min(1)
+    .max(MAX_MOVIE_FRAMES)
+    .refine((frames) => new Set(frames).size === frames.length, 'frame ids must be unique'),
 });
 
 export type MovieWorkData = z.infer<typeof movieWorkSchema>;
@@ -68,7 +73,11 @@ const bookWorkSchema = z.strictObject({
   kind: z.literal('book'),
   title: z.string().max(MAX_BOOK_TITLE_CHARS),
   author: z.string().max(MAX_BOOK_AUTHOR_CHARS),
-  pages: z.array(bookPageSchema).min(1).max(MAX_BOOK_PAGES),
+  pages: z
+    .array(bookPageSchema)
+    .min(1)
+    .max(MAX_BOOK_PAGES)
+    .refine((pages) => new Set(pages.map((page) => page.id)).size === pages.length, 'page ids must be unique'),
 });
 
 export type BookWorkData = z.infer<typeof bookWorkSchema>;
@@ -110,7 +119,13 @@ const stickerSceneWorkSchema = z.strictObject({
   kind: z.literal('sticker-scene'),
   background: sceneBackgroundSchema,
   /** Ordered back-to-front; the last sticker draws on top. */
-  stickers: z.array(sceneStickerSchema).max(MAX_SCENE_STICKERS),
+  stickers: z
+    .array(sceneStickerSchema)
+    .max(MAX_SCENE_STICKERS)
+    .refine(
+      (stickers) => new Set(stickers.map((sticker) => sticker.id)).size === stickers.length,
+      'sticker ids must be unique',
+    ),
 });
 
 export type StickerSceneWorkData = z.infer<typeof stickerSceneWorkSchema>;
@@ -178,4 +193,66 @@ export function referencedWorkAssets<K extends WorkKind>(kind: K, data: WorkData
       return bg.kind === 'picture' ? [bg.assetId] : [];
     }
   }
+}
+
+export type WorkValidationResult<T> =
+  | { readonly ok: true; readonly value: T; readonly assets: readonly string[] }
+  | {
+      readonly ok: false;
+      readonly reason: 'invalid' | 'future-version' | 'too-large' | 'asset-mismatch';
+      readonly detail: string;
+    };
+
+/**
+ * Single validator for a saved work before write commit, on copy, and during backup export,
+ * inspection, and restore: enforces size caps, schema validity (including unique frame/page/sticker
+ * ids), and exact equality between `assetIds` and the manifest's referenced assets.
+ */
+export function validateWork<K extends WorkKind>(
+  kind: K,
+  text: string,
+  assetIds: Iterable<string>,
+): WorkValidationResult<WorkDataByKind[K]> {
+  if (utf8ByteLength(text) > MAX_DOCUMENT_BYTES) {
+    return { ok: false, reason: 'too-large', detail: `The ${kind} data is over ${MAX_DOCUMENT_BYTES} bytes.` };
+  }
+  const parsed = parseWorkData(kind, text);
+  if (!parsed.ok) {
+    return {
+      ok: false,
+      reason: parsed.reason,
+      detail:
+        parsed.reason === 'future-version'
+          ? `The ${kind} data was saved by a newer version.`
+          : `The ${kind} data is not valid.`,
+    };
+  }
+  const actual = new Set<string>();
+  for (const id of assetIds) {
+    if (!isSafeId(id)) {
+      return { ok: false, reason: 'invalid', detail: `Asset ${JSON.stringify(id)} is not a safe id.` };
+    }
+    if (actual.has(id)) {
+      return { ok: false, reason: 'invalid', detail: `Asset ${id} appears more than once.` };
+    }
+    actual.add(id);
+  }
+  if (actual.size > MAX_WORK_ASSETS) {
+    return { ok: false, reason: 'too-large', detail: `A ${kind} holds at most ${MAX_WORK_ASSETS} assets.` };
+  }
+  const expected = new Set(referencedWorkAssets(kind, parsed.value));
+  if (expected.size > MAX_WORK_ASSETS) {
+    return { ok: false, reason: 'too-large', detail: `A ${kind} holds at most ${MAX_WORK_ASSETS} assets.` };
+  }
+  for (const id of expected) {
+    if (!actual.has(id)) {
+      return { ok: false, reason: 'asset-mismatch', detail: `Missing referenced asset ${id}.` };
+    }
+  }
+  for (const id of actual) {
+    if (!expected.has(id)) {
+      return { ok: false, reason: 'asset-mismatch', detail: `Unexpected unreferenced asset ${id}.` };
+    }
+  }
+  return { ok: true, value: parsed.value, assets: [...actual].toSorted() };
 }

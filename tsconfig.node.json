@@ -14,6 +14,7 @@
     "tools",
     "vite.config.ts",
     "src/core/platform",
+    "src/core/storage/works.ts",
     "src/core/bands.ts",
     "src/core/paint",
     "src/core/strings"

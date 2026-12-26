@@ -243,6 +243,7 @@ export const strings = defineStrings('parent-corner', {
     text: 'Small previews of moving pictures, books, and sticker scenes this child made.',
     silent: 'parent',
   },
+  worksLoadProblem: { text: 'Some saved projects could not be loaded:', silent: 'parent' },
   'work-movie': { text: 'Moving picture', silent: 'parent' },
   'work-book': { text: 'Book', silent: 'parent' },
   'work-sticker-scene': { text: 'Sticker scene', silent: 'parent' },

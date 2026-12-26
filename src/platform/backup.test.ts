@@ -3,6 +3,7 @@ import { mkdtemp, rm, symlink, unlink } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PNG } from 'pngjs';
 import { createFileStore } from '../../electron/main/fileStore.ts';
 import { documentNames } from '../core/platform/names.ts';
 import { createBackup, inspectBackup, restoreBackup } from '../core/storage/backup.ts';
@@ -13,7 +14,14 @@ import { createFakeIdb, stubFakeKeyRange } from './testing/fakeIndexedDb.ts';
 // A family's backup from the desktop app, restored into an empty store of each kind, which is
 // how it moves to a new computer or to a tablet.
 
-const png = (marker: number) => Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, marker]);
+const png = (marker: number) => {
+  const image = new PNG({ width: 1, height: 1 });
+  image.data[0] = marker;
+  image.data[1] = 100;
+  image.data[2] = 200;
+  image.data[3] = 255;
+  return new Uint8Array(PNG.sync.write(image));
+};
 const NOW = new Date(2026, 11, 22, 14, 5).getTime();
 const PAINTED = Date.UTC(2026, 9, 1, 8, 30);
 const ADA: Profile = { id: 'ada', avatarId: 'fox', colorId: 'sky', band: 'band-6-8', name: 'Ada' };

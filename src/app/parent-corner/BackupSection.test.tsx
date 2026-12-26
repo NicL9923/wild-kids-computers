@@ -37,7 +37,11 @@ async function familyBackup(): Promise<Uint8Array> {
   return made.value.bytes;
 }
 
-const png = (tag: number) => new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, tag]);
+const VALID_PNG = Uint8Array.from(
+  atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4tYUBAARaAa+SVtFdAAAAAElFTkSuQmCC'),
+  (ch) => ch.charCodeAt(0),
+);
+const png = (_tag: number) => VALID_PNG.slice();
 
 /** The same file with its manifest rewritten. */
 function rewritten(bytes: Uint8Array, change: (manifest: string) => string): Uint8Array {
