@@ -17,8 +17,9 @@ import {
   reorderPageById,
   serializeBookData,
 } from './bookModel.ts';
-import { buildPrintPanels, chunkPanels, wrapTextLines } from './bookPrint.ts';
+import { buildPrintPanels, chunkPanels, renderBookPrintSheets, wrapTextLines } from './bookPrint.ts';
 import { parseWorkData } from '../../../core/storage/works.ts';
+import { afterEach, vi } from 'vitest';
 
 describe('bookModel', () => {
   it('enforces per-band page limits and text capabilities', () => {
@@ -108,5 +109,100 @@ describe('bookModel', () => {
     const wrapped = wrapTextLines('hello supercalifragilistic world', 6, (s) => s.length, 4);
     expect(wrapped).toHaveLength(4);
     for (const line of wrapped) expect(line.length).toBeLessThanOrEqual(6);
+  });
+});
+
+function stubPrintCanvas() {
+  const drawnText: string[] = [];
+  let drawnImages = 0;
+  const sheets: Array<{ text: string[]; images: number }> = [];
+  let current = { text: [] as string[], images: 0 };
+
+  vi.stubGlobal('createImageBitmap', async () => ({ width: 800, height: 500, close: () => undefined }));
+  vi.stubGlobal('document', {
+    createElement: () => {
+      current = { text: [], images: 0 };
+      return {
+        width: 0,
+        height: 0,
+        getContext: () => ({
+          fillStyle: '',
+          strokeStyle: '',
+          lineWidth: 0,
+          textAlign: 'left',
+          font: '',
+          fillRect: () => undefined,
+          strokeRect: () => undefined,
+          drawImage: () => {
+            drawnImages += 1;
+            current.images += 1;
+          },
+          measureText: (s: string) => ({ width: s.length * 12 }),
+          fillText: (s: string) => {
+            drawnText.push(s);
+            current.text.push(s);
+          },
+        }),
+        toBlob: (cb: (blob: Blob | null) => void) => {
+          sheets.push(current);
+          cb(new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' }));
+        },
+      };
+    },
+  });
+  return { drawnText: () => drawnText, drawnImages: () => drawnImages, sheets: () => sheets };
+}
+
+describe('bookPrint pagination and layout fidelity', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('prints every line including THE END when a page has a picture and six short lines', async () => {
+    const spy = stubPrintCanvas();
+    const book = {
+      title: 'Six lines',
+      author: 'Sam',
+      pages: [
+        {
+          id: 'p1',
+          pictureAsset: 'pic-1',
+          text: 'Line one\nLine two\nLine three\nLine four\nLine five\nTHE END',
+        },
+      ],
+    };
+    const assets = new Map<string, Uint8Array>([['pic-1', new Uint8Array([1])]]);
+    await renderBookPrintSheets(book, assets, true, 'By');
+    expect(spy.drawnText().join(' ')).toContain('THE END');
+  });
+
+  it('omits the hidden picture on a full-text page and keeps every word of an 807-character story', async () => {
+    const spy = stubPrintCanvas();
+    const longBody = `${'A tiny frog hopped over sunny lily pads and smiled at every bright butterfly. '.repeat(10)}FINALWORDS`;
+    expect(longBody.length).toBeGreaterThanOrEqual(770);
+    const book = {
+      title: 'Long story',
+      author: 'Ada',
+      pages: [{ id: 'p1', pictureAsset: 'pic-1', text: longBody }],
+    };
+    const assets = new Map<string, Uint8Array>([['pic-1', new Uint8Array([1])]]);
+    await renderBookPrintSheets(book, assets, true, 'By', new Set(['p1']));
+    // Only the cover draws the picture; the full-text page itself must not draw it.
+    expect(spy.drawnImages()).toBe(1);
+    expect(spy.drawnText().join(' ')).toContain('FINALWORDS');
+  });
+
+  it('prints picture-only books for ages 3-5 with no cover and no hidden text', async () => {
+    const spy = stubPrintCanvas();
+    const book = {
+      title: 'Hidden title',
+      author: 'Hidden author',
+      pages: [{ id: 'p1', pictureAsset: 'pic-1', text: 'Hidden story words' }],
+    };
+    const assets = new Map<string, Uint8Array>([['pic-1', new Uint8Array([1])]]);
+    await renderBookPrintSheets(book, assets, false, 'By');
+    expect(spy.drawnImages()).toBe(1);
+    expect(spy.drawnText().join(' ')).not.toContain('Hidden');
   });
 });

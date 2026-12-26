@@ -36,8 +36,6 @@ export const strings = defineStrings('make-a-book', {
   addPage: { text: 'Add page' },
   copyPage: { text: 'Copy page' },
   removePage: { text: 'Take this page away' },
-  moveLeft: { text: 'Move left' },
-  moveRight: { text: 'Move right' },
   pagesLabel: { text: 'Pages' },
   pageNumber: { text: 'Page', silent: 'decorative' },
   pageLimitReached: { text: 'That is all the pages for this book.' },
