@@ -1,12 +1,18 @@
 /*
- * Large readable sentence across the top with an optional speaker button, and wide square scene
- * cards below. Every position matches the prop SVG coordinates (0..100 viewBox).
+ * Large readable sentence across the top with an optional speaker button, and big square scene
+ * cards that fill desktop and iPad screens cleanly while tightening on landscape phones.
  */
 
 .rfp-stage {
-  --el-picture: clamp(128px, min(32vh, 21vw), 240px);
-  gap: var(--wk-space-container);
-  padding-inline: var(--wk-space-container);
+  --el-picture: clamp(160px, min(52vh, calc((100vw - 120px) / 3 - 28px)), 380px);
+  grid-template-rows: auto auto;
+  align-content: center;
+  gap: calc(var(--wk-space-container) * 1.4);
+  padding: 0 var(--wk-space-container) var(--wk-space-container);
+}
+
+.rfp-stage[data-count='4'] {
+  --el-picture: clamp(148px, min(52vh, calc((100vw - 120px) / 4 - 28px)), 310px);
 }
 
 .rfp-prompt {
@@ -17,28 +23,33 @@
 
 .rfp-read-button {
   flex: none;
-  width: max(var(--wk-target-min), 68px);
-  height: max(var(--wk-target-min), 68px);
+  width: max(var(--wk-target-min), min(84px, 11vh));
+  height: max(var(--wk-target-min), min(84px, 11vh));
 }
 
 .rfp-sentence {
   margin: 0;
-  padding: var(--wk-space-item) var(--wk-space-container);
+  padding: var(--wk-space-item) calc(var(--wk-space-container) * 1.25);
   border: var(--wk-border-width) solid var(--wk-color-divider);
   border-radius: var(--wk-radius-card);
   background: var(--wk-color-surface);
   color: var(--wk-color-text);
-  font-size: max(var(--wk-text-title), min(5vh, 3.2vw));
+  font-size: max(var(--wk-text-title), min(5.4vh, 3.4vw));
   font-weight: var(--wk-font-weight-bold);
   line-height: 1.25;
   text-align: center;
 }
 
+.rfp-stage .el-choices[data-kind='picture'] {
+  flex-wrap: nowrap;
+  gap: clamp(var(--wk-space-item), 2vw, var(--wk-space-section));
+}
+
 .rfp-stage .el-choices[data-kind='picture'] .el-choice > .rfp-scene {
   position: relative;
   display: block;
-  width: 92%;
-  height: 92%;
+  width: 96%;
+  height: 96%;
   border-radius: calc(var(--wk-radius-card) * 0.65);
   overflow: hidden;
   background: #edf5fc;
@@ -62,7 +73,7 @@
   z-index: 2;
   width: 34%;
   height: 34%;
-  translate: -50% -50%;
+  translate: -50% 0%;
   display: grid;
   place-items: center;
 }
@@ -77,7 +88,7 @@
   pointer-events: none;
 }
 
-/* Size variations for difficulty 4. */
+/* Size variations for difficulty 4, anchored by feet so every size rests on the same surface. */
 .rfp-scene[data-size='big'] .rfp-animal {
   width: 42%;
   height: 42%;
@@ -88,94 +99,148 @@
   height: 24%;
 }
 
-/* Exact animal anchors for each (place, prep) so every scene reads cleanly at any card size. */
+/* Exact bottom-anchored animal positions matching the prop SVG coordinates (ground = y 88 -> bottom 12%). */
 .rfp-scene[data-place='bed'][data-prep='on'] .rfp-animal {
   left: 52%;
-  top: 32%;
+  bottom: 53%;
 }
 
 .rfp-scene[data-place='bed'][data-prep='in'] .rfp-animal {
   left: 44%;
-  top: 40%;
+  bottom: 43%;
 }
 
 .rfp-scene[data-place='bed'][data-prep='under'] .rfp-animal {
   left: 50%;
-  top: 76%;
+  bottom: 12%;
+  width: 28%;
+  height: 28%;
+}
+
+.rfp-scene[data-place='bed'][data-prep='under'][data-size='big'] .rfp-animal {
+  width: 32%;
+  height: 32%;
+}
+
+.rfp-scene[data-place='bed'][data-prep='under'][data-size='little'] .rfp-animal {
+  width: 21%;
+  height: 21%;
 }
 
 .rfp-scene[data-place='box'][data-prep='on'] .rfp-animal {
   left: 50%;
-  top: 34%;
+  bottom: 50%;
 }
 
 .rfp-scene[data-place='box'][data-prep='in'] .rfp-animal {
   left: 50%;
-  top: 46%;
+  bottom: 38%;
 }
 
 .rfp-scene[data-place='box'][data-prep='next-to'] .rfp-animal {
-  left: 77%;
-  top: 71%;
+  left: 78%;
+  bottom: 12%;
 }
 
 .rfp-scene[data-place='van'][data-prep='on'] .rfp-animal {
-  left: 46%;
-  top: 23%;
+  left: 45%;
+  bottom: 59%;
 }
 
 .rfp-scene[data-place='van'][data-prep='in'] .rfp-animal {
   left: 37%;
-  top: 53%;
+  bottom: 33%;
   width: 24%;
   height: 24%;
 }
 
-.rfp-scene[data-place='van'][data-prep='under'] .rfp-animal {
-  left: 50%;
-  top: 76%;
+.rfp-scene[data-place='van'][data-prep='in'][data-size='big'] .rfp-animal {
+  width: 28%;
+  height: 28%;
+}
+
+.rfp-scene[data-place='van'][data-prep='in'][data-size='little'] .rfp-animal {
+  width: 19%;
+  height: 19%;
+}
+
+.rfp-scene[data-place='van'][data-prep='next-to'] .rfp-animal {
+  left: 80%;
+  bottom: 12%;
+}
+
+.rfp-scene[data-place='van'][data-prep='next-to'][data-size='big'] .rfp-animal {
+  left: 81%;
+  width: 36%;
+  height: 36%;
 }
 
 .rfp-scene[data-place='tent'][data-prep='on'] .rfp-animal {
   left: 50%;
-  top: 21%;
+  bottom: 63%;
 }
 
 .rfp-scene[data-place='tent'][data-prep='in'] .rfp-animal {
   left: 50%;
-  top: 72%;
+  bottom: 12%;
   width: 28%;
   height: 28%;
+}
+
+.rfp-scene[data-place='tent'][data-prep='in'][data-size='big'] .rfp-animal {
+  width: 34%;
+  height: 34%;
+}
+
+.rfp-scene[data-place='tent'][data-prep='in'][data-size='little'] .rfp-animal {
+  width: 21%;
+  height: 21%;
 }
 
 .rfp-scene[data-place='tent'][data-prep='next-to'] .rfp-animal {
   left: 78%;
-  top: 72%;
+  bottom: 12%;
 }
 
 .rfp-scene[data-place='chair'][data-prep='on'] .rfp-animal {
   left: 52%;
-  top: 35%;
+  bottom: 49%;
 }
 
 .rfp-scene[data-place='chair'][data-prep='under'] .rfp-animal {
   left: 50%;
-  top: 74%;
+  bottom: 12%;
   width: 28%;
   height: 28%;
 }
 
-.rfp-scene[data-place='chair'][data-prep='next-to'] .rfp-animal {
-  left: 78%;
-  top: 72%;
+.rfp-scene[data-place='chair'][data-prep='under'][data-size='big'] .rfp-animal {
+  width: 33%;
+  height: 33%;
 }
 
-/* On short landscape phones keep the sentence tidy and let 4 scenes stay in one row. */
+.rfp-scene[data-place='chair'][data-prep='under'][data-size='little'] .rfp-animal {
+  width: 21%;
+  height: 21%;
+}
+
+.rfp-scene[data-place='chair'][data-prep='next-to'] .rfp-animal {
+  left: 78%;
+  bottom: 12%;
+}
+
+/* On short landscape phones keep the sentence tidy and let all 4 scenes stay in one row. */
 @container (max-height: 440px) {
-  .rfp-stage {
+  .rfp-stage,
+  .rfp-stage[data-count='4'] {
     --el-picture: clamp(104px, min(42vh, 21vw), 160px);
     gap: var(--wk-space-item);
     padding-bottom: var(--wk-space-item);
+  }
+
+  .rfp-read-button {
+    width: max(var(--wk-target-min), 56px);
+    height: max(var(--wk-target-min), 56px);
   }
 
   .rfp-sentence {

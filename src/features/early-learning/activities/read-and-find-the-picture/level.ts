@@ -27,10 +27,10 @@ export type ScenePlace = (typeof ALL_PLACES)[number];
 export type Preposition = 'on' | 'in' | 'under' | 'next-to';
 type AnimalSize = 'normal' | 'big' | 'little';
 
-/** Only prepositions that look physically unmistakable for each place. */
+/** Only prepositions that look physically real and unmistakable for each place. */
 export const PREPS_FOR_PLACE: Readonly<Record<ScenePlace, readonly Preposition[]>> = {
   bed: ['on', 'in', 'under'],
-  van: ['on', 'in', 'under'],
+  van: ['on', 'in', 'next-to'],
   box: ['on', 'in', 'next-to'],
   tent: ['on', 'in', 'next-to'],
   chair: ['on', 'under', 'next-to'],

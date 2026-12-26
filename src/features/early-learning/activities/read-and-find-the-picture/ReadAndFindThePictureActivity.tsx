@@ -31,7 +31,7 @@ export default function ReadAndFindThePictureActivity({ level, kit }: ActivityPr
   });
 
   return (
-    <div className='rd-stage rfp-stage' data-sentence={answer}>
+    <div className='rd-stage rfp-stage' data-sentence={answer} data-count={level.choices.length}>
       <div className='rd-prompt rfp-prompt'>
         <button
           type='button'

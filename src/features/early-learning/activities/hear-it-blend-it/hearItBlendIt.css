@@ -1,19 +1,32 @@
 /*
  * Sound dots sit beside the listen button, light up in turn as each sound plays, and slide
- * together when the word blends. Everything scales cleanly down to landscape phone heights.
+ * together when the word blends. Fills desktop and iPad stages cleanly while tightening on phones.
  */
+
+.hb-stage {
+  --el-picture: clamp(148px, min(38vh, 21vw), 310px);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: clamp(var(--wk-space-item), 2.5vh, var(--wk-space-section));
+  padding: 0 var(--wk-space-container) var(--wk-space-container);
+}
+
+.hb-stage .rd-listen {
+  width: clamp(88px, min(22vh, 14vw), 180px);
+  height: clamp(88px, min(22vh, 14vw), 180px);
+}
 
 .hb-prompt {
   flex-direction: column;
-  gap: var(--wk-space-container);
+  flex-wrap: nowrap;
+  gap: clamp(var(--wk-space-item), 2.5vh, var(--wk-space-container) * 1.2);
 }
 
 .hb-dots {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: calc(var(--wk-space-section) * 1.1);
-  min-height: calc(var(--wk-target-min) * 0.6);
+  gap: calc(var(--wk-space-section) * 1.35);
+  min-height: clamp(26px, 5vh, 48px);
   transition: gap calc(var(--wk-duration-calm) * 1.5 * var(--wk-motion-scale)) var(--wk-ease-out);
 }
 
@@ -22,8 +35,8 @@
 }
 
 .hb-dot {
-  width: clamp(20px, 4.2vh, 38px);
-  height: clamp(20px, 4.2vh, 38px);
+  width: clamp(22px, 4.6vh, 42px);
+  height: clamp(22px, 4.6vh, 42px);
   border: var(--wk-border-width) solid var(--wk-color-primary-base);
   border-radius: var(--wk-radius-round);
   background: var(--wk-color-surface);
@@ -43,8 +56,30 @@
   border-color: var(--wk-color-success);
 }
 
-@container (max-height: 440px) {
+/* Compact row layout for smallest desktop windows (1024x640) and phones. */
+@media (max-height: 700px) {
+  .hb-stage {
+    --el-picture: clamp(104px, min(36vh, 21vw), 200px);
+    gap: var(--wk-space-item);
+    padding-bottom: var(--wk-space-item);
+  }
+
+  .hb-stage .rd-listen {
+    width: clamp(72px, 18vh, 130px);
+    height: clamp(72px, 18vh, 130px);
+  }
+
   .hb-prompt {
     flex-direction: row;
+    gap: var(--wk-space-container);
+  }
+
+  .hb-dots {
+    gap: calc(var(--wk-space-section) * 1.1);
+  }
+
+  .hb-dot {
+    width: clamp(20px, 4.2vh, 36px);
+    height: clamp(20px, 4.2vh, 36px);
   }
 }

@@ -58,7 +58,7 @@ forEachBand(activity.bands, (band) => {
     await expect.poll(() => spokenIds(page)).toContain(feedback.tryAnother.id);
 
     await page.locator(`[data-choice="${answerKey}"]`).click();
-    await expect.poll(() => spokenIds(page)).toContain(sceneSpeech(level.answer)[2]?.id ?? '');
+    await expect.poll(() => spokenIds(page)).toContain(sceneSpeech(level.answer)[1]?.id ?? '');
     await saveBandScreenshot(page, band, `${activity.id}-answered`);
     await expectRoundShows(page, secondLevel(activity, SEED, min, band));
   });

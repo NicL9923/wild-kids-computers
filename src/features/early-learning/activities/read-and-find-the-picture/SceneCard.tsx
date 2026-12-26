@@ -43,19 +43,14 @@ function PropBack({ place, prep }: { place: ScenePlace; prep: Scene['prep'] }) {
     case 'bed':
       return (
         <svg viewBox='0 0 100 100' aria-hidden='true' focusable='false'>
-          {/* Bed legs lifted high enough that "under" is unmistakably clear */}
+          {/* Bed legs rest squarely on the ground (y=88) with room underneath for "under". */}
           <rect x='14' y='52' width='6' height='36' rx='2' fill='#7c4d2b' />
           <rect x='80' y='58' width='6' height='30' rx='2' fill='#7c4d2b' />
-          {/* Headboard & footboard */}
           <rect x='12' y='30' width='8' height='30' rx='3' fill='#8f5b34' />
           <rect x='80' y='40' width='8' height='20' rx='3' fill='#8f5b34' />
-          {/* Mattress */}
           <rect x='18' y='46' width='64' height='14' rx='3' fill='#f8f4ec' stroke='#b9afa0' strokeWidth='1.5' />
-          {/* Pillow */}
           <ellipse cx='30' cy='45' rx='9' ry='5' fill='#ffffff' stroke='#b9afa0' strokeWidth='1.2' />
-          {/* Flat bedframe bar */}
           <rect x='14' y='56' width='72' height='5' rx='2' fill='#8f5b34' />
-          {/* Blanket rests lower when animal sits ON top of the bed */}
           {prep !== 'in' && <rect x='40' y='46' width='41' height='12' rx='3' fill='#5b8fd9' />}
         </svg>
       );
@@ -70,7 +65,6 @@ function PropBack({ place, prep }: { place: ScenePlace; prep: Scene['prep'] }) {
             </g>
           ) : (
             <g>
-              {/* Open top flaps when "in", closed lid when "on" */}
               {prep === 'in' ? (
                 <>
                   <polygon points='26,52 16,40 44,40 50,52' fill='#b67e47' stroke='#7a4f26' strokeWidth='1.8' />
@@ -88,31 +82,27 @@ function PropBack({ place, prep }: { place: ScenePlace; prep: Scene['prep'] }) {
           )}
         </svg>
       );
-    case 'van': {
-      // Shift the van higher in "under" rounds so there is clear space between the body and ground.
-      const shiftY = prep === 'under' ? -20 : 0;
+    case 'van':
       return (
         <svg viewBox='0 0 100 100' aria-hidden='true' focusable='false'>
-          <g transform={`translate(0, ${String(shiftY)})`}>
+          {/* Always parked firmly on the ground (wheel bottom = 79 + 9 = 88). */}
+          <g transform={prep === 'next-to' ? 'translate(-4, 22.88) scale(0.74)' : undefined}>
             <path
-              d='M12,72 L12,44 Q12,38 18,38 L66,38 Q71,38 74,43 L84,54 Q88,57 88,63 L88,72 Z'
+              d='M12,75 L12,47 Q12,41 18,41 L66,41 Q71,41 74,46 L84,57 Q88,60 88,66 L88,75 Z'
               fill='#4b86c9'
               stroke='#244b78'
               strokeWidth='2'
               strokeLinejoin='round'
             />
-            {/* Big clear window opening */}
-            <rect x='20' y='44' width='34' height='18' rx='3' fill='#d7ecff' stroke='#244b78' strokeWidth='1.6' />
-            <path d='M59,44 L69,44 L78,55 L59,55 Z' fill='#d7ecff' stroke='#244b78' strokeWidth='1.6' />
-            {/* Wheels */}
-            <circle cx='28' cy='76' r='9' fill='#2d3b45' />
-            <circle cx='28' cy='76' r='4' fill='#cbd5e1' />
-            <circle cx='72' cy='76' r='9' fill='#2d3b45' />
-            <circle cx='72' cy='76' r='4' fill='#cbd5e1' />
+            <rect x='20' y='47' width='34' height='18' rx='3' fill='#d7ecff' stroke='#244b78' strokeWidth='1.6' />
+            <path d='M59,47 L69,47 L78,58 L59,58 Z' fill='#d7ecff' stroke='#244b78' strokeWidth='1.6' />
+            <circle cx='28' cy='79' r='9' fill='#2d3b45' />
+            <circle cx='28' cy='79' r='4' fill='#cbd5e1' />
+            <circle cx='72' cy='79' r='9' fill='#2d3b45' />
+            <circle cx='72' cy='79' r='4' fill='#cbd5e1' />
           </g>
         </svg>
       );
-    }
     case 'tent':
       return (
         <svg viewBox='0 0 100 100' aria-hidden='true' focusable='false'>
@@ -133,12 +123,9 @@ function PropBack({ place, prep }: { place: ScenePlace; prep: Scene['prep'] }) {
       return (
         <svg viewBox='0 0 100 100' aria-hidden='true' focusable='false'>
           <g transform={prep === 'next-to' ? 'translate(-18, 0)' : undefined}>
-            {/* Chair back */}
             <rect x='28' y='20' width='7' height='36' rx='2' fill='#9a6437' />
             <rect x='30' y='24' width='38' height='8' rx='2' fill='#b67c49' stroke='#6e4320' strokeWidth='1.2' />
-            {/* Seat */}
             <rect x='26' y='50' width='48' height='7' rx='2' fill='#b67c49' stroke='#6e4320' strokeWidth='1.5' />
-            {/* Legs */}
             <rect x='29' y='57' width='6' height='31' rx='1.5' fill='#85532c' />
             <rect x='65' y='57' width='6' height='31' rx='1.5' fill='#85532c' />
           </g>
@@ -166,17 +153,15 @@ function PropFront({ place }: { place: ScenePlace }) {
     case 'van':
       return (
         <svg viewBox='0 0 100 100' aria-hidden='true' focusable='false'>
-          {/* Lower door frame overlaps the animal so it sits clearly inside the van window */}
-          <rect x='14' y='61' width='46' height='12' fill='#4b86c9' />
-          <line x1='19' y1='61' x2='55' y2='61' stroke='#244b78' strokeWidth='2' />
-          <circle cx='28' cy='76' r='9' fill='#2d3b45' />
-          <circle cx='28' cy='76' r='4' fill='#cbd5e1' />
+          <rect x='14' y='64' width='46' height='12' fill='#4b86c9' />
+          <line x1='19' y1='64' x2='55' y2='64' stroke='#244b78' strokeWidth='2' />
+          <circle cx='28' cy='79' r='9' fill='#2d3b45' />
+          <circle cx='28' cy='79' r='4' fill='#cbd5e1' />
         </svg>
       );
     case 'tent':
       return (
         <svg viewBox='0 0 100 100' aria-hidden='true' focusable='false'>
-          {/* Side tent flaps pulled back to frame the animal inside */}
           <polygon
             points='50,36 16,88 37,88'
             fill='#e06d53'
