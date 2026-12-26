@@ -203,10 +203,52 @@
   width: 100%;
 }
 
-/* Keys to tap take the room the hands had on a short stage; the finger is still named. */
-@container (max-height: 520px) {
+/* Keys to tap take the room the hands had on a short stage (phones lay out around 640px tall). */
+@container (max-height: 600px) {
+  .tc-stage:has(.screen-keys) {
+    grid-template-rows: auto auto auto;
+    align-content: space-between;
+    gap: var(--wk-space-unit);
+    padding: var(--wk-space-unit) var(--wk-space-item);
+  }
+
+  .tc-stage:has(.screen-keys) .tc-top {
+    gap: var(--wk-space-unit);
+  }
+
+  .tc-stage:has(.screen-keys) .tc-page {
+    width: 10px;
+    height: 10px;
+  }
+
+  .tc-stage:has(.screen-keys) .tc-line {
+    font-size: clamp(20px, min(2.8cqw, 5cqh), 36px);
+    line-height: 1.15;
+    padding: 2px var(--wk-space-item);
+  }
+
   .tc-stage:has(.screen-keys) .tc-hands {
     display: none;
+  }
+
+  .tc-stage:has(.screen-keys) .tc-hands-figure {
+    height: auto;
+    min-height: 0;
+  }
+
+  .tc-stage:has(.screen-keys) .tc-finger-name {
+    min-height: 1em;
+    font-size: clamp(var(--wk-text-body), 2.8cqh, 22px);
+    line-height: 1.1;
+  }
+
+  .tc-stage:has(.screen-keys) .screen-keys {
+    --sk-gap: var(--wk-space-unit);
+    --sk-height: clamp(
+      36px,
+      max(11cqh, min(var(--wk-target-floor, 0px), (84cqh - var(--sk-gap) * (var(--sk-rows) - 1)) / var(--sk-rows))),
+      92px
+    );
   }
 }
 
@@ -299,10 +341,4 @@
   stroke-width: 6;
 }
 
-/* A phone on its side gives the room to the keys. */
-@media (max-height: 500px) {
-  .tc-stage:has(.screen-keys) {
-    gap: var(--wk-space-unit);
-    padding: var(--wk-space-unit) var(--wk-space-item);
-  }
-}
+/* Phone-only extra spacing lives in the container query above. */
