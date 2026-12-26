@@ -429,6 +429,58 @@
     margin-inline-start: auto;
   }
 
+  .td-power {
+    display: flex;
+    align-items: center;
+    gap: var(--td-gap);
+    margin-inline-start: auto;
+  }
+
+  .td-power + .td-system-sound {
+    margin-inline-start: 0;
+  }
+
+  .td-power-status {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--wk-space-unit);
+    font-size: var(--wk-text-small);
+    font-weight: var(--wk-font-weight-bold);
+  }
+
+  .td-power[data-battery-low='true'] .td-power-status {
+    color: var(--wk-color-danger);
+  }
+
+  .td-tool.td-power-button {
+    width: auto;
+    gap: var(--wk-space-unit);
+    padding-inline: var(--wk-space-item);
+    border-color: var(--wk-color-primary-base);
+    background: var(--wk-color-primary);
+    color: var(--wk-color-on-primary);
+    font-size: var(--wk-text-small);
+    font-weight: var(--wk-font-weight-bold);
+  }
+
+  .td-tool.td-power-button:hover:not(:disabled) {
+    background: var(--wk-color-primary-hover);
+  }
+
+  .td-frozen-overlay {
+    position: absolute;
+    inset-block-start: calc(var(--td-control) + var(--wk-space-unit) * 2);
+    inset-inline: 0;
+    inset-block-end: 0;
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, var(--wk-color-surface) 78%, transparent);
+    color: var(--wk-color-text);
+    font-size: var(--wk-text-title);
+    font-weight: var(--wk-font-weight-bold);
+    pointer-events: auto;
+  }
+
   .td-slider {
     min-height: var(--td-control);
     accent-color: var(--wk-color-primary);
@@ -573,8 +625,13 @@
   }
 
   .td-window[data-app='calculator'] {
-    --td-need-w: max(calc(var(--td-control) * 4 + var(--wk-space-item) * 3), calc(var(--wk-text-body) * 10));
-    --td-need-h: calc(var(--td-control) * 7 + var(--wk-space-unit) * 8 + var(--td-gap) * 2);
+    --td-need-w: max(
+      calc(var(--td-control) * 4 + var(--wk-space-unit) * 3 + var(--td-gap) * 2 + var(--wk-border-width) * 2),
+      calc(var(--wk-text-body) * 10)
+    );
+    --td-need-h: calc(
+      var(--td-control) * 7 + var(--wk-space-unit) * 12 + var(--td-gap) * 3 + var(--wk-border-width) * 4
+    );
   }
 
   /*
@@ -1453,17 +1510,16 @@
     border-color: var(--wk-color-primary-base);
   }
 
-  .td-window[data-app='calculator'] > .td-window-body {
-    container: td-calculator / size;
-  }
-
   /*
- * On a short calculator window the five rows of keys do not fit under one another, so the number
- * goes beside the keys and the keys make four rows. Look at the window, not the desktop.
+ * On a short desktop the five rows of keys do not fit under one another, so the number goes beside
+ * the keys and the keys make four rows. Use the desktop container so the window itself also grows
+ * to fit all five columns without clipping or scrolling sideways.
  */
-  @container td-calculator (max-height: 17rem) {
+  @container td-desktop (max-height: 370px) {
     .td-window[data-app='calculator'] {
-      --td-need-w: calc(var(--td-control) * 5 + var(--wk-text-title) * 4 + var(--wk-space-item) * 3);
+      --td-need-w: calc(
+        var(--td-control) * 5 + var(--wk-text-title) * 4 + var(--wk-space-item) * 3 + var(--wk-border-width) * 2
+      );
       --td-need-h: calc(var(--td-control) * 5 + var(--wk-space-unit) * 12 + var(--td-gap) * 2);
     }
 
