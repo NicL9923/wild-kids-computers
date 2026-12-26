@@ -40,7 +40,7 @@ describe('recordRound', () => {
   it('keeps difficulty, counts a day once, and drops the oldest round past the limit', () => {
     const rounds = Array.from({ length: RECENT_ROUNDS }, (_, index) => ({ mistakes: 0, hintsUsed: 0, at: index }));
     const before: ProgressDocument = {
-      version: 1,
+      version: 2,
       activities: { 'pop-the-seed-pods': { difficulty: 4, recentRounds: rounds, daysPracticed: ['2026-11-13'] } },
     };
     const next = recordRound(before, 'pop-the-seed-pods', { mistakes: 1, hintsUsed: 0 }, finishedAt);
@@ -90,6 +90,23 @@ describe('recordRound', () => {
     expect(next.activities['find-the-key']?.recentRounds).toEqual([
       { mistakes: 0, hintsUsed: 0, level: 3, at: finishedAt.getTime() },
     ]);
+  });
+
+  it('persists hadCleanRound after the first clean round even after ten non-clean rounds push it out of history', () => {
+    let progress = recordRound(
+      progressDocument.defaults(),
+      'decimals-on-the-line',
+      { mistakes: 0, hintsUsed: 0, level: 6 },
+      finishedAt,
+      6,
+    );
+    expect(progress.activities['decimals-on-the-line']?.hadCleanRound).toBe(true);
+    for (let i = 0; i < RECENT_ROUNDS; i += 1) {
+      progress = recordRound(progress, 'decimals-on-the-line', { mistakes: 1, hintsUsed: 0, level: 6 }, finishedAt, 6);
+    }
+    const activity = progress.activities['decimals-on-the-line'];
+    expect(activity?.recentRounds.some((r) => r.mistakes === 0 && r.hintsUsed === 0)).toBe(false);
+    expect(activity?.hadCleanRound).toBe(true);
   });
 
   it.each([0, 11, 2.5])('rejects difficulty %s outside the 1 to 10 scale', (difficulty) => {
@@ -143,6 +160,7 @@ describe('recordStep', () => {
     expect(round.activities.constructor).toEqual({
       recentRounds: [{ mistakes: 0, hintsUsed: 0, at: finishedAt.getTime() }],
       daysPracticed: ['2026-11-13'],
+      hadCleanRound: true,
     });
     const step = recordStep(progressDocument.defaults(), 'constructor', 2, finishedAt);
     expect(step.activities.constructor).toEqual({

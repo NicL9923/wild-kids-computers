@@ -79,13 +79,14 @@ type Played = Pick<RoundOutcome, 'mistakes' | 'hintsUsed' | 'level' | 'choices'>
  * The level for the next round. `rounds` is the recent history, oldest first, ending with the
  * round just played. Each round's `level` says where it was played; a round without one never
  * counts toward a raise. For ages 9 to 12, a hard round drops two levels until the first clean
- * round.
+ * round (`hadCleanRound` remembers one even after it ages out of `rounds`).
  */
 export function nextDifficulty(
   current: number,
   rounds: readonly Played[],
   range: DifficultyRange,
   band?: Band,
+  hadCleanRound?: boolean,
 ): number {
   const level = clampDifficulty(current, range);
   const last = rounds.at(-1);
@@ -97,7 +98,7 @@ export function nextDifficulty(
     !isClean(last) &&
     rounds.slice(-TWO_CHOICE_WINDOW).filter((r) => r.level === level && !isClean(r)).length >= 2;
   if (struggled(last) || slipsAgain) {
-    const drop = band === 'band-9-12' && !rounds.some(isClean) ? 2 : 1;
+    const drop = band === 'band-9-12' && hadCleanRound !== true && !rounds.some(isClean) ? 2 : 1;
     return Math.max(range.min, level - drop);
   }
 

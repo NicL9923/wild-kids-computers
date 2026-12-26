@@ -160,6 +160,10 @@ describe('startingDifficulty', () => {
     expect(nextDifficulty(5, [round(5, 3)], nineToTwelve, 'band-9-12')).toBe(4);
     // Once any clean round has been played, a hard round drops by one.
     expect(nextDifficulty(6, [clean(6), round(6, 3)], nineToTwelve, 'band-9-12')).toBe(5);
+    // Even after the clean round drops off the ten-round history window, hadCleanRound keeps the drop at one.
+    const tenWithOneMistake = Array.from({ length: 10 }, () => round(6, 1));
+    expect(nextDifficulty(6, [...tenWithOneMistake, round(6, 2, 1)], nineToTwelve, 'band-9-12', true)).toBe(5);
+    expect(nextDifficulty(6, [...tenWithOneMistake, round(6, 2, 1)], nineToTwelve, 'band-9-12', false)).toBe(4);
   });
 
   it('keeps younger bands dropping by one before their first clean round', () => {

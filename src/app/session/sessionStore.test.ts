@@ -808,7 +808,7 @@ describe('progress', () => {
     const documents = savedApp([FOX, OWL], FOX.id);
     documents[documentNames.progress(FOX.id)] = json(
       progressDocument.schema.parse({
-        version: 1,
+        version: 2,
         activities: { 'find-the-key': { recentRounds: [], daysPracticed: ['2026-11-01'] } },
       }),
     );
@@ -1804,7 +1804,7 @@ describe('documents that could not be read', () => {
       const documents = savedApp(profiles, FOX.id, { sessionLengthMinutes: 15 });
       for (const profile of profiles) {
         documents[documentNames.progress(profile.id)] = json({
-          version: 1,
+          version: 2,
           activities: { old: { recentRounds: [], daysPracticed: [], furthestStep: 7 } },
         });
         documents[documentNames.activity(profile.id, 'typing-course')] = json({

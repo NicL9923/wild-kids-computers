@@ -10,7 +10,7 @@ const goals = [
 
 function progressOf(activities: Record<string, readonly string[]>): ProgressDocument {
   return {
-    version: 1,
+    version: 2,
     activities: Object.fromEntries(
       Object.entries(activities).map(([id, days]) => [id, { recentRounds: [], daysPracticed: [...days] }]),
     ),

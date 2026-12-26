@@ -297,7 +297,7 @@ describe('saveDocument', () => {
 describe('loadDocument with a hostile value', () => {
   it('sets aside a practice date that would make date parsing throw', async () => {
     const text = JSON.stringify({
-      version: 1,
+      version: 2,
       activities: { 'find-the-key': { recentRounds: [], daysPracticed: ['x2026-11-13'] } },
     });
     const { store, setAside } = memoryStore({ 'profile/p1/progress': text });
