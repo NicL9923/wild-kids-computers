@@ -1,3 +1,5 @@
+import { getActiveLocale } from '../../core/strings/defineStrings.ts';
+import { LOCALE_TAGS } from '../../core/strings/locale.ts';
 import type { ProgressDocument } from '../../core/storage/schemas.ts';
 import type { ActivityGoal } from '../../registry/activityGoals.ts';
 
@@ -94,8 +96,9 @@ export function notTriedSkills(progress: ProgressDocument, goals: readonly Activ
   });
 }
 
-/** A local YYYY-MM-DD date in words, such as "November 14, 2026", for the given locale. */
+/** A local YYYY-MM-DD date in words, such as "November 14, 2026", for the given or active locale. */
 export function formatPracticeDay(day: string, locale?: string): string {
   const [year = 0, month = 1, date = 1] = day.split('-').map(Number);
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(year, month - 1, date));
+  const tag = locale ?? (getActiveLocale() === 'es' ? LOCALE_TAGS.es : undefined);
+  return new Intl.DateTimeFormat(tag, { dateStyle: 'long' }).format(new Date(year, month - 1, date));
 }

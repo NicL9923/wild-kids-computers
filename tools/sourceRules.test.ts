@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   findCoreImportEscapes,
+  findDirectStringReads,
   findHoverSpeech,
   findJsxAttributeLiterals,
   findRawHeadings,
@@ -307,6 +308,10 @@ describe('the source tree', () => {
 
   it('has no user-facing JSX attribute literals', () => {
     expect(findJsxAttributeLiterals(files)).toEqual([]);
+  });
+
+  it('reads string handles only through t(), spokenText(), or englishText()', () => {
+    expect(findDirectStringReads(files)).toEqual([]);
   });
 
   it('keeps every route literal in its owner', () => {

@@ -77,12 +77,12 @@ def run_into(consonant: str, vowel: str, consonant_ms: int) -> np.ndarray:
 
 
 class Words:
-    def __init__(self, threads: int) -> None:
+    def __init__(self, threads: int, lang: str = "en") -> None:
         self.processor = WhisperProcessor.from_pretrained(TOKENIZER[0], revision=TOKENIZER[1])
         self.model = ctranslate2.models.Whisper(
             snapshot_download(WORDS[0], revision=WORDS[1]), device="cpu", compute_type="int8", intra_threads=threads
         )
-        tokens = ["<|startoftranscript|>", "<|en|>", "<|transcribe|>", "<|notimestamps|>"]
+        tokens = ["<|startoftranscript|>", f"<|{lang}|>", "<|transcribe|>", "<|notimestamps|>"]
         self.prompt = self.processor.tokenizer.convert_tokens_to_ids(tokens)
 
     def transcribe(self, audio: list[np.ndarray]) -> list[str]:
@@ -120,6 +120,7 @@ class Sounds:
 
 def main() -> None:
     threads = int(sys.argv[1])
+    lang = sys.argv[2] if len(sys.argv) > 2 else "en"
     torch.set_num_threads(threads)
     loaded: dict[str, Words | Sounds] = {}
     # Anything a library prints must not break the protocol, so replies go to the real stdout.
@@ -130,7 +131,7 @@ def main() -> None:
         request = json.loads(line)
         name = request["model"]
         if name not in loaded:
-            loaded[name] = Words(threads) if name == "words" else Sounds()
+            loaded[name] = Words(threads, lang) if name == "words" else Sounds()
         consonant_ms = request.get("consonantMs")
         audio = [
             join(paths, request["gapMs"]) if consonant_ms is None else run_into(paths[0], paths[1], consonant_ms)

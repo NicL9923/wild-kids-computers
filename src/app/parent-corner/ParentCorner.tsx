@@ -36,7 +36,7 @@ import { ThirdPartyNotices } from './ThirdPartyNotices.tsx';
 /** The pages about one child come first, then the family's and the app's. */
 const CHILD_TABS = ['overview', 'skills', 'pictures', 'settings'] as const;
 const TABS = [...CHILD_TABS, 'family', 'app'] as const;
-type Tab = (typeof TABS)[number];
+export type Tab = (typeof TABS)[number];
 
 const isTab = (value: string): value is Tab => (TABS as readonly string[]).includes(value);
 const isChildTab = (tab: Tab) => (CHILD_TABS as readonly string[]).includes(tab);
@@ -46,13 +46,21 @@ const isChildTab = (tab: Tab) => (CHILD_TABS as readonly string[]).includes(tab)
  * family's children and backup, and the app itself. Looking at a child never changes who is
  * playing.
  */
-export function ParentCorner() {
+export function ParentCorner({
+  tab: controlledTab,
+  onTabChange,
+}: {
+  tab?: Tab;
+  onTabChange?: (tab: Tab) => void;
+} = {}) {
   const navigate = useNavigate();
   const { profiles } = useProfiles();
   const active = useActiveProfile();
   const store = useSessionStore();
   const inView = useChildInView();
-  const [tab, setTab] = useState<Tab>('overview');
+  const [localTab, setLocalTab] = useState<Tab>('overview');
+  const tab = controlledTab ?? localTab;
+  const setTab = onTabChange ?? setLocalTab;
   const [picked, setPicked] = useState<string | null>(null);
   const child = profiles.find((profile) => profile.id === picked) ?? active ?? profiles[0] ?? null;
   const childId = child?.id ?? null;

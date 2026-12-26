@@ -1,12 +1,20 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { DEFAULT_PROCESS_OPTIONS, processSpeech } from './audioProcessing.ts';
 import { encodeOpus } from './encode.ts';
 import { heldSoundProblems } from './heldSound.ts';
 import { leadInsFor, loadKokoro, type Synthesizer } from './kokoro.ts';
 import { makeClips, vowelFile } from './makeClips.ts';
 import { startRecognizer } from './recognizer.ts';
 import { recipeFor, renderClip } from './render.ts';
-import { CLIP_DIR, SPOKEN_LIST_PATH, spokenListSchema, STAGING_DIR, type SpokenList } from './spokenList.ts';
+import {
+  clipDirFor,
+  parseVoiceLang,
+  spokenListPathFor,
+  spokenListSchema,
+  stagingDirFor,
+  type SpokenList,
+} from './spokenList.ts';
 import { checkClips, readAccepted } from './verify.ts';
 
 /**
@@ -21,6 +29,11 @@ import { checkClips, readAccepted } from './verify.ts';
  * `--redo <names or ids>` makes those clips again, and replaces each only if the new one passes.
  * `--prune` also deletes clips no string uses.
  */
+
+const LANG = parseVoiceLang(process.argv);
+const SPOKEN_LIST_PATH = spokenListPathFor(LANG);
+const CLIP_DIR = clipDirFor(LANG);
+const STAGING_DIR = stagingDirFor(LANG);
 
 type Clip = SpokenList['clips'][number];
 
@@ -61,20 +74,37 @@ function requested(clip: Clip, redo: readonly string[]): boolean {
 }
 
 /** Makes one clip in the staging folder, with the lead-in at `attempt` or a later one. */
-async function stage(clip: Clip, synthesizer: Synthesizer, attempt: number): Promise<{ attempt: number } | string> {
+async function stage(
+  clip: Clip,
+  synthesizer: Synthesizer,
+  attempt: number,
+  speed: number,
+): Promise<{ attempt: number } | string> {
   const kind = recipeFor(clip.ids)?.kind;
   // A consonant drawn out comes from its recipe, so another lead-in would make the same clip.
   const leadIns =
-    kind === undefined || kind === 'clipped' ? leadInsFor(clip.speech) : leadInsFor(clip.speech).slice(0, 1);
+    kind === undefined || kind === 'clipped'
+      ? leadInsFor(clip.speech, LANG)
+      : leadInsFor(clip.speech, LANG).slice(0, 1);
   let reason = 'No lead-in is left to try.';
   for (let next = attempt; next < leadIns.length; next += 1) {
     try {
-      const { samples, sampleRate } = await renderClip(clip, synthesizer, leadIns[next]);
+      let processed: Float32Array;
+      let sampleRate: number;
+      if (LANG === 'es' && leadIns[next] === '') {
+        const rendered = await synthesizer.synthesize(clip.speech, '', speed);
+        sampleRate = rendered.sampleRate;
+        processed = processSpeech(rendered.samples, { ...DEFAULT_PROCESS_OPTIONS, sampleRate });
+      } else {
+        const rendered = await renderClip(clip, synthesizer, leadIns[next]);
+        sampleRate = rendered.sampleRate;
+        processed = rendered.samples;
+      }
       if (kind === 'held' || kind === 'buzz') {
-        const problems = heldSoundProblems(samples, sampleRate);
+        const problems = heldSoundProblems(processed, sampleRate);
         if (problems.length > 0) return problems.join(' ');
       }
-      await encodeOpus(samples, sampleRate, path.join(STAGING_DIR, clip.clip));
+      await encodeOpus(processed, sampleRate, path.join(STAGING_DIR, clip.clip));
       return { attempt: next };
     } catch (error) {
       reason = error instanceof Error ? error.message : String(error);
@@ -106,18 +136,18 @@ async function main(): Promise<void> {
   if (missing.length === 0) return;
 
   // Before the model loads, so a missing recognizer fails at once.
-  const recognizer = startRecognizer();
+  const recognizer = startRecognizer(LANG);
   const accepted = readAccepted();
   const vowel = vowelFile(list, CLIP_DIR);
   let written = 0;
   let failed: readonly string[] = [];
   try {
-    const synthesizer = await loadKokoro(list.profile);
+    const synthesizer = await loadKokoro(list.profile, LANG);
     ({ failed } = await makeClips(missing, {
       vowelFile: vowel,
       exists: existsSync,
       stage: async (clip, attempt) => {
-        const made = await stage(clip, synthesizer, attempt);
+        const made = await stage(clip, synthesizer, attempt, list.profile.speed);
         return typeof made === 'string' ? made : { ...made, file: path.join(STAGING_DIR, clip.clip) };
       },
       check: (staged) => checkClips(staged, { recognizer, accepted, vowelFile: vowel }),

@@ -1,5 +1,6 @@
 import type { Band } from '../../../../core/bands.ts';
 import { createRandom } from '../../../../core/activityKit/random.ts';
+import { englishText } from '../../../../core/strings/defineStrings.ts';
 import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts';
 import { chooseWithAnswer } from '../../reading/choices.ts';
 import { soundsOfWord } from '../../reading/phonics.ts';
@@ -61,7 +62,7 @@ function tierFor(difficulty: number): Tier {
 }
 
 function soundIdsOf(word: BlendWord): string[] {
-  return soundsOfWord(emojiNames[word].text).map((handle) => handle.id);
+  return soundsOfWord(englishText(emojiNames[word])).map((handle) => handle.id);
 }
 
 /** True if two different words have the exact same phoneme sequence (which would make two answers). */
@@ -91,7 +92,7 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): He
   });
   return {
     answer,
-    soundCount: soundsOfWord(emojiNames[answer].text).length,
+    soundCount: soundsOfWord(englishText(emojiNames[answer])).length,
     choices,
   };
 }

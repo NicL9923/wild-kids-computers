@@ -14,6 +14,9 @@ import { IconButton } from '../../components/ui/IconButton.tsx';
 import { InterfaceIcon } from '../../components/ui/InterfaceIcon.tsx';
 import { t } from '../../core/strings/defineStrings.ts';
 import { useSessionLimit } from '../closing/useSessionLimit.ts';
+import { resolvePlaceLocale, useLocale } from '../i18n/LocaleProvider.tsx';
+import { FIELD_GUIDE_SPOKEN_ES, IN_ENGLISH_SPOKEN_ES } from '../i18n/spanishMarks.ts';
+import { strings as i18nStrings } from '../i18n/strings.ts';
 import { PARENT_CORNER_PATH, placePath, START_PATH } from '../paths.ts';
 import { useActiveProfile, useBand, useProfiles, useSessionStatus } from '../session/sessionHooks.ts';
 import { ReplayButton, useSpeakOnShow } from '../shell/Instruction.tsx';
@@ -61,6 +64,7 @@ function Meadow() {
   const { profiles } = useProfiles();
   const profile = useActiveProfile();
   const band = useBand();
+  const { appLocale, translatedNamespaces } = useLocale();
   const instruction = band === 'band-9-12' ? OLDER_INSTRUCTION : INSTRUCTION;
   const { closeIfLimitReached } = useSessionLimit();
   const spokenPlace = useRef<HomePlaceId | null>(null);
@@ -73,11 +77,14 @@ function Meadow() {
     void navigate({ to });
   };
 
+  const placeIsEnglish = (id: HomePlaceId | 'field-guide') =>
+    appLocale === 'es' && resolvePlaceLocale(id, band, appLocale, translatedNamespaces) === 'en';
   const placeLabel = (id: HomePlaceId) =>
     id === 'early-learning' && band === 'band-9-12' ? strings['place-early-learning-older'] : strings[`place-${id}`];
   const place = (id: HomePlaceId): HomeMapPlace => ({
     label: t(placeLabel(id)),
     picture: areaPicture(id, band),
+    ...(placeIsEnglish(id) ? { badge: t(i18nStrings.inEnglish) } : {}),
     onSelect: () => go(placePath(id)),
   });
   const places: Record<HomePlaceId, HomeMapPlace> = {
@@ -94,16 +101,19 @@ function Meadow() {
     const reached = target instanceof Element ? target.closest<HTMLElement>('[data-place]')?.dataset.place : undefined;
     if (!isPlaceId(reached) || reached === spokenPlace.current) return;
     spokenPlace.current = reached;
-    void audio.speakLabel(placeLabel(reached));
+    const label = placeLabel(reached);
+    void audio.speakLabel(placeIsEnglish(reached) ? [label, IN_ENGLISH_SPOKEN_ES] : label);
   };
   const forgetPlace = (event: PointerEvent | FocusEvent) => {
     const next = event.relatedTarget instanceof Element ? event.relatedTarget.closest('[data-place]') : null;
     if (next === null) spokenPlace.current = null;
   };
+  const guideIsEnglish = placeIsEnglish('field-guide');
   const speakGuide = () => {
     if (spokenGuide.current) return;
     spokenGuide.current = true;
-    void audio.speakLabel(guide.title);
+    const label = appLocale === 'es' ? FIELD_GUIDE_SPOKEN_ES : guide.title;
+    void audio.speakLabel(guideIsEnglish ? [label, IN_ENGLISH_SPOKEN_ES] : label);
   };
   const forgetGuide = () => {
     spokenGuide.current = false;
@@ -137,7 +147,8 @@ function Meadow() {
             onPointerEnter={speakGuide}
             onPointerLeave={forgetGuide}
           >
-            <span className='wk-reading-text'>{t(guide.title)}</span>
+            <span className='wk-reading-text'>{t(appLocale === 'es' ? i18nStrings.fieldGuideTitle : guide.title)}</span>
+            {guideIsEnglish && <span className='wk-lang-badge'>{t(i18nStrings.inEnglish)}</span>}
           </Button>
         </div>
         <div className='wk-screen-slot' data-slot='instruction'>

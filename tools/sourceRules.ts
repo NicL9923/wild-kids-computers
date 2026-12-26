@@ -441,6 +441,63 @@ export function findUnimportedSheets(files: readonly SourceFile[]): Finding[] {
   return findings;
 }
 
+const STRING_READ_ALLOW = new Set([
+  'src/core/strings/defineStrings.ts',
+  'src/core/strings/defineTranslations.ts',
+  'src/core/strings/checkCatalogs.ts',
+]);
+
+/**
+ * Direct reads of `.text` or `.speech` on a string handle bypass the active locale overlay.
+ * Code reads UI text with `t(handle)`, voice text with `spokenText(handle)`, and intrinsic
+ * English phonics spellings with `englishText(handle)`.
+ */
+export function findDirectStringReads(files: readonly SourceFile[]): Finding[] {
+  const findings: Finding[] = [];
+  for (const file of files) {
+    if (STRING_READ_ALLOW.has(file.path) || /\.test\.tsx?$/.test(file.path)) continue;
+    if (file.path.includes('/testing/')) continue;
+    const { program } = parseSync(file.path, file.text);
+    const catalogNames = new Set<string>();
+    new Visitor({
+      ImportDeclaration(node) {
+        const source = node.source.value;
+        const isCatalog = /(?:^|\/)strings\.ts$/.test(source) || /\/core\/strings\/shared\/[^/]+\.ts$/.test(source);
+        if (!isCatalog) return;
+        for (const specifier of node.specifiers) {
+          catalogNames.add(specifier.local.name);
+        }
+      },
+    }).visit(program);
+
+    const isCatalogExpr = (node: ESTree.Node): boolean => {
+      if (node.type === 'Identifier') return catalogNames.has(node.name);
+      if (node.type === 'MemberExpression') return isCatalogExpr(node.object);
+      if (node.type === 'ChainExpression') return isCatalogExpr(node.expression);
+      return false;
+    };
+
+    new Visitor({
+      MemberExpression(node) {
+        if (node.computed || node.property.type !== 'Identifier') return;
+        const prop = node.property.name;
+        if (prop !== 'text' && prop !== 'speech') return;
+        const obj = node.object;
+        const onCatalog = isCatalogExpr(obj);
+        const onHandle =
+          prop === 'speech' || (obj.type === 'Identifier' && (obj.name === 'handle' || obj.name === 'stringHandle'));
+        if (onCatalog || onHandle) {
+          findings.push({
+            path: file.path,
+            detail: `direct .${prop} read (${file.text.slice(node.start, node.end)}): use t(), spokenText(), or englishText()`,
+          });
+        }
+      },
+    }).visit(program);
+  }
+  return findings;
+}
+
 export function readSourceTree(root: string, dir: string, extension = /\.(ts|tsx)$/): SourceFile[] {
   return readdirSync(path.join(root, dir), { recursive: true, encoding: 'utf8' })
     .filter((file) => extension.test(file))

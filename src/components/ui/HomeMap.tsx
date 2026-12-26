@@ -6,6 +6,8 @@ export interface HomeMapPlace {
   label: string;
   /** Overrides the place's default picture, such as for the oldest band. */
   picture?: string;
+  /** Small visible mark shown when the place stays in another language (e.g. "En inglés"). */
+  badge?: string;
   onSelect: () => void;
 }
 
@@ -38,6 +40,7 @@ export function HomeMap({ places, label }: HomeMapProps) {
             >
               <img className='wk-home-place-picture' src={places[id].picture ?? picture} alt='' draggable={false} />
               <span className='wk-home-place-label wk-reading-text'>{places[id].label}</span>
+              {places[id].badge !== undefined && <span className='wk-lang-badge'>{places[id].badge}</span>}
             </button>
           );
         })}

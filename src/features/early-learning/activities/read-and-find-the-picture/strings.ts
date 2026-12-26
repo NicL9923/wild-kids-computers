@@ -1,4 +1,4 @@
-import { defineStrings, type SpokenHandle, type StringHandle } from '../../../../core/strings/defineStrings.ts';
+import { defineStrings, t, type SpokenHandle, type StringHandle } from '../../../../core/strings/defineStrings.ts';
 import type { Scene } from './level.ts';
 
 /**
@@ -80,7 +80,7 @@ function endingHandle(scene: Scene): SpokenHandle {
 
 /** The printed sentence for a scene, e.g. "The fox is on the bed." */
 export function sceneSentenceText(scene: Scene): string {
-  return `${subjectHandle(scene).text} ${endingHandle(scene).text}`;
+  return `${t(subjectHandle(scene))} ${t(endingHandle(scene))}`;
 }
 
 /** Two natural spoken phrases for a scene: subject and ending. */

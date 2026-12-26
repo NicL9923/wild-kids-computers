@@ -1,5 +1,8 @@
 import { Navigate, useNavigate, useParams } from '@tanstack/react-router';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { namespacesForActivity, ScopedLocale, useLocale, usePlaceLocale } from '../app/i18n/LocaleProvider.tsx';
+import { IN_ENGLISH_SPOKEN_ES } from '../app/i18n/spanishMarks.ts';
+import { strings as i18nStrings } from '../app/i18n/strings.ts';
 import { useActiveProfile, useBand, useProgress, useSessionStatus, useSettings } from '../app/session/sessionHooks.ts';
 import { useAudio } from '../audio/AudioProvider.tsx';
 import {
@@ -10,6 +13,7 @@ import {
 } from '../core/activityKit/defineActivity.ts';
 import { visibleActivitiesFor } from '../core/activityKit/visibility.ts';
 import { t } from '../core/strings/defineStrings.ts';
+import { resolveActivityLocale } from '../core/strings/localeSupport.ts';
 import { Screen } from '../components/ui/Screen.tsx';
 import { Tile } from '../components/ui/Tile.tsx';
 import { allActivityModules } from '../registry/activities.ts';
@@ -37,11 +41,21 @@ import { strings as controls } from '../core/strings/shared/controls.ts';
 export default function AreaScreen() {
   const params: Record<string, unknown> = useParams({ strict: false });
   const status = useSessionStatus();
+  const band = useBand();
   const areaId = params.areaId;
   if (status === 'loading') return null;
   if (status !== 'ready') return <Navigate to={START_PATH} replace />;
   if (!isArea(areaId)) return <Navigate to={HOME_PATH} replace />;
-  return <Area key={areaId} area={areaId} />;
+  return <AreaScoped area={areaId} band={band} />;
+}
+
+function AreaScoped({ area, band }: { area: AreaId; band: ReturnType<typeof useBand> }) {
+  const areaLocale = usePlaceLocale(area, band);
+  return (
+    <ScopedLocale locale={areaLocale}>
+      <Area key={`${area}-${areaLocale}`} area={area} />
+    </ScopedLocale>
+  );
 }
 
 /** More activities than this, and the child's last ones get a row of their own. */
@@ -288,11 +302,19 @@ function focusTile(tile: HTMLButtonElement | null): void {
 }
 
 function ActivityTile({ area, activity, onOpen }: TileProps & { area: AreaId }) {
-  const spoken = useSpokenLabel(activity.title);
+  const { locale, translatedNamespaces } = useLocale();
+  const isEnglishOnly =
+    locale === 'es' && resolveActivityLocale(locale, namespacesForActivity(activity), translatedNamespaces) === 'en';
+  const spokenLabel = useMemo(
+    () => (isEnglishOnly ? [activity.title, IN_ENGLISH_SPOKEN_ES] : activity.title),
+    [activity.title, isEnglishOnly],
+  );
+  const spoken = useSpokenLabel(spokenLabel);
   return (
     <Tile
       picture={activityIconUrl(activity.icon)}
       label={t(activity.title)}
+      badge={isEnglishOnly ? t(i18nStrings.inEnglish) : undefined}
       data-activity-tile={activity.id}
       ref={lastTile(area) === activity.id ? focusTile : undefined}
       onClick={() => onOpen(activity.id)}

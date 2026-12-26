@@ -1,5 +1,9 @@
+import { execFile } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
+import { promisify } from 'node:util';
+
+const runFile = promisify(execFile);
 
 /**
  * The Kokoro-82M v1.0 speech model through kokoro-js, on the CPU.
@@ -105,8 +109,11 @@ const LONG_LEAD_BEFORE_WORDS = 'ɹˈɛdi? . . ';
 /**
  * The lead-ins to try for a speech, best first. The generator moves to the next one when the cut
  * finds no clear break or the recognizer does not hear the whole speech.
+ * Spanish `ef_dora` uses no lead-in: Kokoro puts only 40-60 ms breaks after tested Spanish
+ * lead-ins, whereas bare sentences verified 5/5 verbatim in Whisper `es`.
  */
-export function leadInsFor(speech: string): readonly string[] {
+export function leadInsFor(speech: string, lang: 'en' | 'es' = 'en'): readonly string[] {
+  if (lang === 'es') return [''];
   return phonemesOf(speech) === undefined
     ? [LEAD_BEFORE_WORDS, LONG_LEAD_BEFORE_WORDS, LEAD_BEFORE_SOUNDS]
     : [LEAD_BEFORE_SOUNDS, LONG_LEAD_BEFORE_WORDS];
@@ -184,8 +191,39 @@ function keepPull(text: string, phonemes: string): string {
   return PULL_BEFORE_A_WORD.test(text) ? phonemes.replaceAll(/p([ˈˌ])ʊl/gu, 'p$1ʌl') : phonemes;
 }
 
-async function phonemesForPiece(piece: string, phonemize: Phonemize): Promise<string> {
-  const phonemes = toKokoroPhonemes((await phonemize(piece)).trim());
+/**
+ * Calls the system `espeak-ng` binary for Latin American Spanish (`es-419`) IPA phonemes.
+ * The bundled npm `phonemizer` package ships an English-only build of espeak-ng, so Spanish
+ * synthesis requires system `espeak-ng` (just as encoding requires system `ffmpeg`).
+ */
+async function phonemizeSpanish(text: string): Promise<string> {
+  try {
+    const { stdout } = await runFile('espeak-ng', ['-v', 'es-419', '-q', '--ipa', '--', text]);
+    return stdout.trim().replaceAll(/\s+/g, ' ');
+  } catch (error) {
+    throw new Error(
+      'Spanish voice synthesis requires system espeak-ng with the es-419 voice (the npm phonemizer package is English-only).',
+      { cause: error },
+    );
+  }
+}
+
+/**
+ * Maps espeak-ng Spanish phonemes to Kokoro's alphabet while preserving Spanish consonants such as
+ * tapped `ɾ`, trilled `r`, and velar `x` (which the English mapper rewrites to `ɹ` and `k`).
+ */
+export function toKokoroSpanishPhonemes(espeak: string): string {
+  return espeak.replaceAll('tʃ', 'ʧ').replaceAll('dʒ', 'ʤ').replaceAll('ː', '');
+}
+
+export function toKokoroPhonemesFor(lang: 'en' | 'es', espeak: string): string {
+  return lang === 'es' ? toKokoroSpanishPhonemes(espeak) : toKokoroPhonemes(espeak);
+}
+
+async function phonemesForPiece(piece: string, phonemize: Phonemize, lang: 'en' | 'es'): Promise<string> {
+  const raw = (await phonemize(piece)).trim();
+  if (lang === 'es') return toKokoroSpanishPhonemes(raw);
+  const phonemes = toKokoroPhonemes(raw);
   return keepPull(piece, voiceSpokenZ(piece, keepOpeningI(piece, phonemes)));
 }
 
@@ -197,26 +235,35 @@ async function phonemesForPiece(piece: string, phonemize: Phonemize): Promise<st
  * as "bad" and "worm" as "wham". A phrase left open for another clip gets a comma first. None of
  * this changes the clip name; make those clips again, or bump the profile revision.
  */
-export async function synthesisInput(speech: string, phonemize: Phonemize, leadIn?: string): Promise<string> {
+export async function synthesisInput(
+  speech: string,
+  phonemize: Phonemize,
+  leadIn?: string,
+  lang: 'en' | 'es' = 'en',
+): Promise<string> {
   const given = phonemesOf(speech);
   let body: string;
   if (given === undefined) {
     const pieces = speech.trim().split(PUNCTUATION);
     const converted = await Promise.all(
       pieces.map(async (piece, index) =>
-        index % 2 === 1 || piece.trim() === '' ? piece : phonemesForPiece(piece, phonemize),
+        index % 2 === 1 || piece.trim() === '' ? piece : phonemesForPiece(piece, phonemize, lang),
       ),
     );
     body = converted.join('').trim();
   } else {
     body = given.trim();
   }
-  if (OPEN_PHRASE.test(speech.trim())) body = `${body},`;
+  if (lang === 'en' && OPEN_PHRASE.test(speech.trim())) body = `${body},`;
   const ended = /[.!?…]$/u.test(body) ? body : `${body}.`;
-  return `${leadIn ?? (given === undefined ? LEAD_BEFORE_WORDS : LEAD_BEFORE_SOUNDS)}${ended}`;
+  const defaultLead = lang === 'es' ? '' : given === undefined ? LEAD_BEFORE_WORDS : LEAD_BEFORE_SOUNDS;
+  return `${leadIn ?? defaultLead}${ended}`;
 }
 
-export async function loadKokoro(profile: { model: string; voice: string; speed: number }): Promise<Synthesizer> {
+export async function loadKokoro(
+  profile: { model: string; voice: string; speed: number },
+  lang: 'en' | 'es' = 'en',
+): Promise<Synthesizer> {
   const repository = MODEL_REPOSITORIES[profile.model];
   if (repository === undefined) throw new Error(`No Kokoro repository for voice model "${profile.model}".`);
 
@@ -236,7 +283,8 @@ export async function loadKokoro(profile: { model: string; voice: string; speed:
   if (!isTransformers(transformers) || !isKokoro(kokoro) || !isPhonemizer(phonemizer)) {
     throw new Error('tools/voice has a kokoro-js, phonemizer, or transformers.js with an unexpected API.');
   }
-  const toPhonemes: Phonemize = async (text) => (await phonemizer.phonemize(text, 'en-us')).join(' ');
+  const toPhonemes: Phonemize =
+    lang === 'es' ? phonemizeSpanish : async (text) => (await phonemizer.phonemize(text, 'en-us')).join(' ');
   transformers.env.cacheDir = MODEL_CACHE_DIR;
   // Built by hand because KokoroTTS.from_pretrained passes no session options, and the runtime
   // otherwise takes every core of the machine.
@@ -249,7 +297,7 @@ export async function loadKokoro(profile: { model: string; voice: string; speed:
 
   return {
     async synthesize(speech, leadIn, speed = profile.speed) {
-      const input = await synthesisInput(speech, toPhonemes, leadIn);
+      const input = await synthesisInput(speech, toPhonemes, leadIn, lang);
       const ids = tts.tokenizer(input, { truncation: true }).input_ids;
       const audio = await tts.generate_from_ids(ids, { voice: profile.voice, speed });
       return { samples: audio.audio, sampleRate: audio.sampling_rate };

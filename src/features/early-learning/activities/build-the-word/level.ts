@@ -1,5 +1,6 @@
 import type { Band } from '../../../../core/bands.ts';
 import { createRandom } from '../../../../core/activityKit/random.ts';
+import { englishText } from '../../../../core/strings/defineStrings.ts';
 import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts';
 import { ALPHABET, isLetter, lookAlike, similarSound } from '../../reading/alphabet.ts';
 import {
@@ -40,9 +41,11 @@ interface Tier {
   readonly similar: boolean;
 }
 
-const FOUR_LETTER_WORDS: readonly BuildWord[] = LONGER_WORDS.filter((word) => emojiNames[word].text.length === 4);
+const FOUR_LETTER_WORDS: readonly BuildWord[] = LONGER_WORDS.filter(
+  (word) => englishText(emojiNames[word]).length === 4,
+);
 const FOUR_OR_FIVE_WORDS: readonly BuildWord[] = LONGER_WORDS.filter((word) => {
-  const length = emojiNames[word].text.length;
+  const length = englishText(emojiNames[word]).length;
   return length >= 4 && length <= 5;
 });
 const YOUNG_FOUR_WORDS: readonly BuildWord[] = [...SHORT_WORDS, ...CLEAN_FOUR_LETTER_WORDS];
@@ -88,7 +91,7 @@ function tierFor(difficulty: number): Tier {
 }
 
 export function lettersOfWord(word: BuildWord): Grapheme[] {
-  return graphemesOf(emojiNames[word].text);
+  return graphemesOf(englishText(emojiNames[word]));
 }
 
 function isNearGrapheme(own: Grapheme, other: Grapheme): boolean {

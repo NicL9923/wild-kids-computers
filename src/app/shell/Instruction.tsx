@@ -12,6 +12,7 @@ import { strings as controls } from '../../core/strings/shared/controls.ts';
 export function useSpeakOnShow(handles: readonly SpokenHandle[]): void {
   const audio = useAudio();
   useEffect(() => {
+    if (handles.length === 0) return undefined;
     void audio.speakSequence(handles);
     return () => audio.cancelSpeech();
   }, [audio, handles]);

@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useSyncExternalStore } from 'react';
 import { useAudio } from '../../audio/AudioProvider.tsx';
+import { LOCALE_TAGS } from '../../core/strings/locale.ts';
 import { useSettings } from '../session/sessionHooks.ts';
 import './captions.css';
 
@@ -17,6 +18,7 @@ function Words() {
   const audio = useAudio();
   const subscribe = useCallback((onChange: () => void) => audio.onCaptionChange(onChange), [audio]);
   const caption = useSyncExternalStore(subscribe, () => audio.caption);
+  const captionLocale = useSyncExternalStore(subscribe, () => audio.captionLocale);
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.toggleAttribute('data-captions', true);
@@ -26,7 +28,7 @@ function Words() {
   }, []);
   // Hidden from screen readers, which already have the instruction from the screen itself.
   return (
-    <p className='wk-caption-line' aria-hidden='true'>
+    <p className='wk-caption-line' lang={LOCALE_TAGS[captionLocale]} aria-hidden='true'>
       {caption}
     </p>
   );

@@ -1,7 +1,7 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useMute } from '../audio/AudioProvider.tsx';
 import { joinSpoken } from '../core/strings/joinSpoken.ts';
-import { t, type SpokenHandle, type StringHandle } from '../core/strings/defineStrings.ts';
+import { getActiveLocale, t, type SpokenHandle, type StringHandle } from '../core/strings/defineStrings.ts';
 import { IconButton } from '../components/ui/IconButton.tsx';
 import { InterfaceIcon } from '../components/ui/InterfaceIcon.tsx';
 import { strings as controls } from '../core/strings/shared/controls.ts';
@@ -59,7 +59,10 @@ export function InstructionControl({
         onClick={onReplay}
       />
       <p className='wk-instruction-text wk-reading-text' aria-live='polite'>
-        {joinSpoken(instruction.map((handle) => t(handle)))}
+        {joinSpoken(
+          instruction.map((handle) => t(handle)),
+          getActiveLocale(),
+        )}
       </p>
     </div>
   );

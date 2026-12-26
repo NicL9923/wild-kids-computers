@@ -10,10 +10,12 @@ export interface TileProps extends Omit<ComponentProps<'button'>, 'type' | 'chil
   selected?: boolean;
   /** For a picture that already shows the name, such as a step's number. Screen readers still read it. */
   labelHidden?: boolean;
+  /** Small visible mark shown when the tile stays in another language (e.g. "En inglés"). */
+  badge?: string;
 }
 
 /** A big picture choice for area pickers, activity pickers, and profile choices. */
-export function Tile({ picture, label, selected, labelHidden, className, ...props }: TileProps) {
+export function Tile({ picture, label, selected, labelHidden, badge, className, ...props }: TileProps) {
   return (
     <button
       {...props}
@@ -27,6 +29,7 @@ export function Tile({ picture, label, selected, labelHidden, className, ...prop
         picture
       )}
       <span className={labelHidden === true ? 'wk-visually-hidden' : 'wk-reading-text'}>{label}</span>
+      {badge !== undefined && <span className='wk-lang-badge'>{badge}</span>}
       {selected === true && (
         <span className='wk-tile-check' aria-hidden='true'>
           <Check strokeWidth={3.5} />
