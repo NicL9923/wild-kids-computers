@@ -3,10 +3,13 @@
   --wk-lab-gap: calc(2 * var(--wk-space-unit));
   container: lab / inline-size;
   display: grid;
+  flex: 1 0 auto;
+  align-content: center;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--wk-space-container);
   width: 100%;
-  max-width: calc(44 * var(--wk-space-container));
+  max-width: calc(48 * var(--wk-space-container));
+  min-height: 100%;
   margin-inline: auto;
   padding-block: var(--wk-space-item);
   font: var(--wk-text-body) / var(--wk-line-height) var(--wk-font-family);
@@ -105,7 +108,7 @@
 }
 
 .wk-lab-garden {
-  width: min(100%, calc(var(--wk-lab-size) * 7));
+  width: min(100%, clamp(180px, 76cqh, 520px));
   justify-self: center;
   display: grid;
   gap: var(--wk-space-unit);
@@ -248,7 +251,7 @@
 
 .wk-lab-guide,
 .wk-lab-done {
-  width: min(100%, calc(5 * var(--wk-lab-size)));
+  width: min(100%, clamp(160px, 64cqh, 460px));
   height: auto;
   aspect-ratio: 24 / 17;
   color: var(--wk-color-success);
@@ -357,7 +360,7 @@
 }
 
 .wk-lab-track button {
-  height: calc(var(--wk-lab-size) * 1.9 + var(--wk-text-small) * 1.2);
+  height: max(calc(var(--wk-lab-size) * 1.9 + var(--wk-text-small) * 1.2), 36cqh);
   flex-direction: column;
   flex-wrap: nowrap;
   justify-content: end;
@@ -369,7 +372,8 @@
   display: grid;
   place-items: center;
   width: 100%;
-  height: calc(var(--wk-lab-size) * (0.52 + var(--wk-lab-pitch)));
+  height: calc(32% + 48% * var(--wk-lab-pitch));
+  min-height: calc(var(--wk-lab-size) * 0.52);
   flex-shrink: 0;
   border-radius: var(--wk-radius-small);
   background: var(--wk-profile-marigold);
@@ -392,7 +396,7 @@
 }
 
 .wk-lab-clock {
-  width: min(100%, calc(var(--wk-lab-size) * 5));
+  width: min(100%, clamp(180px, 68cqh, 480px));
   height: auto;
   justify-self: center;
   font-weight: var(--wk-font-weight-bold);

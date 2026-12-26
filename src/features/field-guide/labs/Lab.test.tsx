@@ -8,6 +8,7 @@ import { makeGarden, solveGarden, walkGarden, type Move } from '../../../core/cu
 import type { SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { Lab, type LabProps, type LabTopic } from './Lab.tsx';
 import type { MotionInput } from './Motion.tsx';
+import { buildClockGoals } from './Time.tsx';
 import { strings } from './strings.ts';
 
 afterEach(() => {
@@ -35,6 +36,8 @@ function open(topic: LabTopic, band: LabProps['band'] = 'band-3-5', motionInput?
   act(() => clock.advance(0));
   return { ...view, props, speak, speakLabel, show, clock, advance: (ms: number) => act(() => clock.advance(ms)) };
 }
+
+const formatClock = (q: number) => `${Math.floor(q / 4) || 12}:${String((q % 4) * 15).padStart(2, '0')}`;
 
 const bee = () => screen.getByRole('img', { name: strings.bee.text }).parentElement;
 const time = () => screen.getByRole('status').textContent;
@@ -87,11 +90,13 @@ describe('field guide labs', () => {
     expect(replacement).not.toHaveBeenCalled();
     rerender(<Lab {...props} topic='time' muted />);
     flushSpeech();
-    expect(show).toHaveBeenLastCalledWith(strings.one);
+    const firstGoal = buildClockGoals('band-3-5', props.seed)[0];
+    if (!firstGoal) throw new Error('Missing first clock goal');
+    expect(show).toHaveBeenLastCalledWith(firstGoal.prompt);
     expect(speak).toHaveBeenCalledTimes(1);
     rerender(<Lab {...props} topic='time' />);
     flushSpeech();
-    expect(speak).toHaveBeenLastCalledWith(strings.one);
+    expect(speak).toHaveBeenLastCalledWith(firstGoal.prompt);
   });
 
   it('grows a new garden after the bee reaches the flower', () => {
@@ -237,9 +242,10 @@ describe('field guide labs', () => {
 
   it('cannot skip to a new clock challenge after the parent limit', () => {
     const { props, rerender } = open('time');
+    const before = time();
     rerender(<Lab {...props} checkpoint={() => true} />);
     click(strings.nextTime);
-    expect(time()).toBe('12:00');
+    expect(time()).toBe(before);
   });
 
   it('keeps coding prompts aligned with the Run button label', () => {
@@ -250,73 +256,108 @@ describe('field guide labs', () => {
     expect(strings.full.text.toLowerCase()).toContain('press run');
   });
 
+  it('builds varied seeded clock goals whose named hand never starts on its target', () => {
+    const wordToHour = new Map<string, number>([
+      ['one', 1],
+      ['two', 2],
+      ['three', 3],
+      ['four', 4],
+      ['five', 5],
+      ['six', 6],
+      ['seven', 7],
+      ['eight', 8],
+      ['nine', 9],
+      ['ten', 10],
+      ['eleven', 11],
+      ['twelve', 12],
+    ]);
+    for (const band of ['band-3-5', 'band-6-8', 'band-9-12'] as const) {
+      const orders = new Set<string>();
+      const violations: string[] = [];
+      for (let seed = 0; seed < 200; seed += 1) {
+        const goals = buildClockGoals(band, seed);
+        orders.add(goals.map((goal) => `${goal.start}->${goal.target}`).join(','));
+        for (const { start, target, prompt } of goals) {
+          if (start === target) violations.push(`${band} seed=${seed} start===target (${start})`);
+          const longMatch = /long hand (?:goes )?to ([a-z]+)/i.exec(prompt.text);
+          if (longMatch?.[1]) {
+            const targetMinuteTick = (wordToHour.get(longMatch[1].toLowerCase()) ?? 12) % 12;
+            if (((start % 4) * 3) % 12 === targetMinuteTick) {
+              violations.push(`${band} seed=${seed} ${prompt.text} start=${start}`);
+            }
+          }
+          const shortMatch = /short hand to ([a-z]+)/i.exec(prompt.text);
+          if (shortMatch?.[1]) {
+            const targetHour = wordToHour.get(shortMatch[1].toLowerCase()) ?? 12;
+            const startHour = Math.floor(start / 4) || 12;
+            if (startHour === targetHour) {
+              violations.push(`${band} seed=${seed} ${prompt.text} start=${start}`);
+            }
+          }
+        }
+      }
+      expect(violations).toEqual([]);
+      expect(orders.size).toBeGreaterThan(20);
+    }
+  });
+
   it('moves by whole hours only for ages 3 to 5', () => {
+    const goals = buildClockGoals('band-3-5', twoRightThenUp);
+    const first = goals[0];
+    const second = goals[1];
+    if (!first || !second) throw new Error('Missing 3-5 clock goals');
     const { speak } = open('time', 'band-3-5');
     expect(screen.queryByRole('button', { name: strings.half.text })).toBeNull();
     expect(screen.queryByRole('button', { name: strings.quarter.text })).toBeNull();
     expect(screen.queryByRole('button', { name: strings.back.text })).toBeNull();
-    click(strings.hour);
-    expect(time()).toBe('1:00');
+    const steps = ((first.target - first.start + 48) % 48) / 4;
+    for (let i = 0; i < steps; i += 1) click(strings.hour);
+    expect(time()).toBe(formatClock(first.target));
     flushSpeech();
     expect(speak).toHaveBeenLastCalledWith(strings.clockMatch);
     click(strings.nextTime);
-    expect(time()).toBe('1:00');
+    expect(time()).toBe(formatClock(second.start));
     click(strings.hour);
-    click(strings.hour);
-    expect(time()).toBe('3:00');
-    flushSpeech();
-    expect(speak).toHaveBeenLastCalledWith(strings.clockMatch);
     click(strings.reset);
-    expect(time()).toBe('1:00');
+    expect(time()).toBe(formatClock(second.start));
   });
 
   it('moves by hours and half hours for ages 6 to 8 and sets both hands between hour marks', () => {
+    const goals = buildClockGoals('band-6-8', twoRightThenUp);
+    const first = goals[0];
+    if (!first) throw new Error('Missing 6-8 clock goals');
     const { speak } = open('time', 'band-6-8');
     expect(screen.queryByRole('button', { name: strings.quarter.text })).toBeNull();
     expect(screen.queryByRole('button', { name: strings.back.text })).toBeNull();
-    click(strings.half);
-    expect(screen.getByRole('status').textContent).toBe('12:30');
+    const halfSteps = ((first.target - first.start + 48) % 48) / 2;
+    for (let i = 0; i < halfSteps; i += 1) click(strings.half);
+    expect(time()).toBe(formatClock(first.target));
     flushSpeech();
     expect(speak).toHaveBeenLastCalledWith(strings.clockMatch);
     const face = screen.getByRole('img');
-    expect(face.querySelector('path[transform="rotate(15)"]')).not.toBeNull();
-    click(strings.nextTime);
-    click(strings.half);
-    expect(screen.getByRole('status').textContent).toBe('1:00');
+    expect(face.querySelector(`path[transform="rotate(${first.target * 7.5})"]`)).not.toBeNull();
     click(strings.reset);
-    expect(screen.getByRole('status').textContent).toBe('12:30');
-    click(strings.nextTime);
-    click(strings.half);
-    expect(time()).toBe('3:30');
+    expect(time()).toBe(formatClock(first.start));
   });
 
   it('crosses twelve both ways, including a quarter to and a quarter past', () => {
-    const { speak } = open('time', 'band-9-12');
-    click(strings.half);
-    expect(time()).toBe('11:45');
-    flushSpeech();
-    expect(speak).toHaveBeenLastCalledWith(strings.clockMatch);
-    click(strings.nextTime);
-    click(strings.quarter);
-    expect(time()).toBe('12:00');
+    const goals = buildClockGoals('band-9-12', 0);
+    const { speak } = open('time', 'band-9-12', undefined, 0);
+    for (const goal of goals) {
+      expect(time()).toBe(formatClock(goal.start));
+      const diff = (goal.target - goal.start + 48) % 48;
+      for (let i = 0; i < diff; i += 1) click(strings.quarter);
+      expect(time()).toBe(formatClock(goal.target));
+      flushSpeech();
+      expect(speak).toHaveBeenLastCalledWith(strings.clockMatch);
+      click(strings.nextTime);
+    }
+    // Starting the next shuffled cycle avoids repeating the last target back to back.
+    const nextGoals = buildClockGoals('band-9-12', 1);
+    const expectedNext = nextGoals[0]?.target === goals.at(-1)?.target ? nextGoals[1] : nextGoals[0];
     click(strings.back);
-    expect(time()).toBe('11:45');
-    click(strings.half);
-    expect(time()).toBe('12:15');
-    flushSpeech();
-    expect(speak).toHaveBeenLastCalledWith(strings.clockMatch);
-    click(strings.hour);
-    expect(time()).toBe('1:15');
-    click(strings.nextTime);
-    expect(time()).toBe('4:00');
     click(strings.quarter);
-    expect(time()).toBe('4:15');
-    click(strings.nextTime);
-    expect(time()).toBe('4:30');
-    click(strings.quarter);
-    expect(time()).toBe('4:45');
-    click(strings.nextTime);
-    expect(time()).toBe('12:15');
+    expect(time()).toBe(formatClock(expectedNext?.start ?? 0));
   });
 
   it('speaks Time controls on focus and deduplicates pointermove followed by focus', () => {

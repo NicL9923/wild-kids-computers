@@ -1,30 +1,66 @@
 import { Check, RotateCcw, Shuffle } from 'lucide-react';
 import { useState } from 'react';
-import { t } from '../../../core/strings/defineStrings.ts';
+import { createRandom } from '../../../core/activityKit/random.ts';
+import type { Band } from '../../../core/bands.ts';
+import { t, type SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { useSpeakControl } from '../useSpeakControl.ts';
 import type { LabProps } from './Lab.tsx';
 import { LabFrame } from './LabFrame.tsx';
 import { strings } from './strings.ts';
 
+export interface ClockGoal {
+  readonly start: number;
+  readonly target: number;
+  readonly prompt: SpokenHandle;
+}
+
+interface GoalTemplate {
+  /** Valid starting quarters. Never equal to target and never already showing the hand the prompt asks to move. */
+  readonly starts: readonly number[];
+  readonly target: number;
+  readonly prompt: SpokenHandle;
+}
+
 // Count quarters from twelve so the short hand advances with the long one.
-const goals = {
+const GOAL_TEMPLATES: Readonly<Record<Band, readonly GoalTemplate[]>> = {
   'band-3-5': [
-    [0, 4, strings.one],
-    [4, 12, strings.three],
+    { starts: [0, 44, 40], target: 4, prompt: strings.oneHour },
+    { starts: [4, 0, 44], target: 8, prompt: strings.twoHour },
+    { starts: [4, 8, 0], target: 12, prompt: strings.threeHour },
+    { starts: [8, 12, 4], target: 16, prompt: strings.fourHour },
+    { starts: [12, 16, 8], target: 20, prompt: strings.fiveHour },
+    { starts: [16, 20, 12], target: 24, prompt: strings.sixHour },
   ],
   'band-6-8': [
-    [0, 2, strings.twelveHalf],
-    [2, 4, strings.one],
-    [12, 14, strings.threeHalf],
+    { starts: [0, 44, 4], target: 2, prompt: strings.twelveHalf },
+    { starts: [2, 46, 6], target: 4, prompt: strings.one },
+    { starts: [12, 8, 16], target: 14, prompt: strings.threeHalf },
+    { starts: [14, 10, 18], target: 16, prompt: strings.fourOClock },
+    { starts: [16, 12, 20], target: 18, prompt: strings.fourHalf },
+    { starts: [24, 20, 28], target: 26, prompt: strings.sixHalf },
   ],
   'band-9-12': [
-    [45, 47, strings.noonTo],
-    [47, 1, strings.noonQuarter],
-    [16, 17, strings.fourQuarter],
-    [18, 19, strings.fiveTo],
-    [1, 10, strings.twoHalf],
+    { starts: [45, 44, 46], target: 47, prompt: strings.noonTo },
+    { starts: [47, 46, 0], target: 1, prompt: strings.noonQuarter },
+    { starts: [16, 15, 18], target: 17, prompt: strings.fourQuarter },
+    { starts: [18, 17, 20], target: 19, prompt: strings.fiveTo },
+    { starts: [1, 4, 8], target: 10, prompt: strings.twoHalf },
+    { starts: [28, 26, 30], target: 29, prompt: strings.sevenQuarter },
+    { starts: [34, 32, 36], target: 35, prompt: strings.nineTo },
+    { starts: [24, 22, 26], target: 25, prompt: strings.sixQuarter },
   ],
-} as const;
+};
+
+/** Build a seeded order of clock challenges for a band, with valid starting times. */
+export function buildClockGoals(band: Band, seed: number): readonly ClockGoal[] {
+  const random = createRandom(seed);
+  const templates = random.shuffle(GOAL_TEMPLATES[band]);
+  return templates.map((template) => {
+    const start = random.pick(template.starts);
+    return { start, target: template.target, prompt: template.prompt };
+  });
+}
+
 const adjustments = [
   { amount: 4, label: strings.hour },
   { amount: 2, label: strings.half },
@@ -96,19 +132,37 @@ function Face({ quarters }: { quarters: number }) {
 }
 
 export function Time(props: LabProps) {
-  const challenges = goals[props.band];
   const sayControl = useSpeakControl(props.speakLabel, props.muted);
-  const [index, setIndex] = useState(0);
-  const [start, target, prompt] = challenges[index] ?? challenges[0];
+  const [round, setRound] = useState(() => {
+    const goals = buildClockGoals(props.band, props.seed);
+    return { seed: props.seed, goals, index: 0 };
+  });
+  const current = round.goals[round.index] ?? round.goals[0];
+  if (!current) throw new Error(`Missing clock goals for ${props.band}.`);
+  const { start, target, prompt } = current;
   const [time, setTime] = useState<number>(start);
   const matched = time === target;
   const count = props.band === 'band-3-5' ? 1 : props.band === 'band-6-8' ? 2 : 4;
 
   function next() {
     if (props.checkpoint?.()) return;
-    const i = (index + 1) % challenges.length;
-    setIndex(i);
-    setTime((challenges[i] ?? challenges[0])[0]);
+    let nextSeed = round.seed;
+    let nextGoals = round.goals;
+    let nextIndex = round.index + 1;
+    if (nextIndex >= nextGoals.length) {
+      nextSeed = (nextSeed + 1) >>> 0;
+      nextGoals = buildClockGoals(props.band, nextSeed);
+      // Avoid repeating the same target back to back when starting a new shuffled cycle.
+      if (nextGoals[0]?.target === target && nextGoals.length > 1) {
+        const [first, second, ...rest] = nextGoals;
+        if (first && second) nextGoals = [second, first, ...rest];
+      }
+      nextIndex = 0;
+    }
+    const upcoming = nextGoals[nextIndex];
+    if (!upcoming) return;
+    setRound({ seed: nextSeed, goals: nextGoals, index: nextIndex });
+    setTime(upcoming.start);
   }
 
   return (

@@ -47,7 +47,7 @@ const lesson = z
     id,
     band: z.enum(BANDS),
     title: text,
-    demoIcon: icon.optional(),
+    demoIcon: icon,
     demo: text,
     question: text,
     choices,

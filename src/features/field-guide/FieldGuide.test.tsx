@@ -140,7 +140,7 @@ describe('FieldGuide', () => {
     expect(container.textContent).not.toMatch(/\p{RGI_Emoji}/v);
   });
 
-  it('shows demoIcon or topic.icon on the demo screen instead of spoiling the answer icon', async () => {
+  it('shows each lesson demoIcon on the demo screen instead of spoiling the answer icon', async () => {
     const olderProfile: Profile = { ...PROFILE, id: 'fox-older', band: 'band-9-12' };
     const { container } = await openGuide(olderProfile);
     const music = modules.find((topic) => topic.id === 'music');
@@ -158,22 +158,40 @@ describe('FieldGuide', () => {
     expect(demoIconHtml).not.toBe(answer.container.innerHTML);
     answer.unmount();
 
-    // Also check a lesson without demoIcon falls back to topic.icon (never choices[answer].icon).
+    // Every lesson declares its own demoIcon (never falling back to topic.icon).
     cleanup();
     const midProfile: Profile = { ...PROFILE, id: 'fox-mid', band: 'band-6-8' };
     const mid = await openGuide(midProfile);
-    const anatomy = modules.find((topic) => topic.id === 'anatomy');
-    const skeleton = anatomy?.lessons.find((item) => item.id === 'skeleton-band-6-8');
-    if (!anatomy || !skeleton || skeleton.demoIcon !== undefined) throw new Error('Missing skeleton fixture');
-    fireEvent.click(await screen.findByRole('button', { name: anatomy.title.text }));
-    fireEvent.click(await screen.findByRole('button', { name: skeleton.title.text }));
-    const fallbackHtml = mid.container.querySelector('.fg-example')?.innerHTML;
-    const topicRender = render(<CatalogIcon id={anatomy.icon} />);
-    expect(fallbackHtml).toBe(topicRender.container.innerHTML);
+    const milestones = modules.find((topic) => topic.id === 'milestones');
+    const birdhouse = milestones?.lessons.find((item) => item.id === 'birdhouse-band-6-8');
+    if (!milestones || !birdhouse) throw new Error('Missing birdhouse fixture');
+    fireEvent.click(await screen.findByRole('button', { name: milestones.title.text }));
+    fireEvent.click(await screen.findByRole('button', { name: birdhouse.title.text }));
+    const birdhouseHtml = mid.container.querySelector('.fg-example')?.innerHTML;
+    const expectedBird = render(<CatalogIcon id='bird' />);
+    expect(birdhouseHtml).toBe(expectedBird.container.innerHTML);
+    expectedBird.unmount();
+    const topicRender = render(<CatalogIcon id={milestones.icon} />);
+    expect(birdhouseHtml).not.toBe(topicRender.container.innerHTML);
     topicRender.unmount();
-    const answerRender = render(<CatalogIcon id={skeleton.choices[skeleton.answer]?.icon ?? 'organ-brain'} />);
-    expect(fallbackHtml).not.toBe(answerRender.container.innerHTML);
-    answerRender.unmount();
+  });
+
+  it('hides the duplicate demo heading visually for older bands while keeping it for ages 3 to 5', async () => {
+    const young = await openGuide({ ...PROFILE, band: 'band-3-5' });
+    const topic = modules[0];
+    const youngLesson = topic?.lessons.find((item) => item.band === 'band-3-5');
+    if (!topic || !youngLesson) throw new Error('Missing young fixture');
+    fireEvent.click(await screen.findByRole('button', { name: topic.title.text }));
+    fireEvent.click(await screen.findByRole('button', { name: youngLesson.title.text }));
+    expect(young.container.querySelector('h1')?.className).toBe('fg-title');
+
+    cleanup();
+    const mid = await openGuide({ ...PROFILE, id: 'fox-mid', band: 'band-6-8' });
+    const midLesson = topic.lessons.find((item) => item.band === 'band-6-8');
+    if (!midLesson) throw new Error('Missing mid fixture');
+    fireEvent.click(await screen.findByRole('button', { name: topic.title.text }));
+    fireEvent.click(await screen.findByRole('button', { name: midLesson.title.text }));
+    expect(mid.container.querySelector('h1')?.className).toContain('wk-visually-hidden');
   });
 
   it('uses the same exit, replay, and mute controls as every activity', async () => {
@@ -191,7 +209,7 @@ describe('FieldGuide', () => {
     await waitFor(() => expect(exit).toHaveBeenCalledTimes(1));
   });
 
-  it('renders countable pips for digits 1 to 6 and cardinal ticks on clock glyphs', () => {
+  it('renders countable pips for digits 1 to 6, ticks, and numerals on clock glyphs', () => {
     for (const count of [1, 2, 3, 4, 5, 6] as const) {
       const rendered = render(<CatalogIcon id={`digit-${count}`} />);
       expect(rendered.container.querySelectorAll('circle[data-pip]')).toHaveLength(count);
@@ -199,6 +217,9 @@ describe('FieldGuide', () => {
     }
     const clock = render(<CatalogIcon id='clock-2-30' />);
     expect(clock.container.querySelectorAll('line[data-tick]')).toHaveLength(4);
+    expect(clock.container.querySelectorAll('text')).toHaveLength(12);
+    expect(clock.container.textContent).toContain('12');
+    expect(clock.container.textContent).toContain('6');
     clock.unmount();
   });
 });

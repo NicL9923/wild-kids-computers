@@ -84,7 +84,7 @@ describe('field guide catalog', () => {
           id: lesson.id,
           band: lesson.band,
           title: t(lesson.title),
-          ...(lesson.demoIcon ? { demoIcon: lesson.demoIcon } : {}),
+          demoIcon: lesson.demoIcon,
           demo: t(lesson.demo),
           question: t(lesson.question),
           choices: lesson.choices.map(({ icon: picture, label }) => [picture, t(label)]),
@@ -103,10 +103,9 @@ describe('field guide catalog', () => {
     for (const topic of modules) {
       expect(isCatalogIconId(topic.icon)).toBe(true);
       for (const lesson of topic.lessons) {
-        const resolvedDemoIcon = lesson.demoIcon ?? topic.icon;
-        expect(isCatalogIconId(resolvedDemoIcon)).toBe(true);
+        expect(isCatalogIconId(lesson.demoIcon)).toBe(true);
         const answer = lesson.choices[lesson.answer];
-        expect(resolvedDemoIcon, `${topic.id}/${lesson.id}`).not.toBe(answer?.icon);
+        expect(lesson.demoIcon, `${topic.id}/${lesson.id}`).not.toBe(answer?.icon);
         for (const choice of lesson.choices) {
           expect(isCatalogIconId(choice.icon)).toBe(true);
         }
@@ -119,12 +118,94 @@ describe('field guide catalog', () => {
     for (const topic of modules) {
       used.add(topic.icon);
       for (const lesson of topic.lessons) {
-        if (lesson.demoIcon) used.add(lesson.demoIcon);
+        used.add(lesson.demoIcon);
         for (const choice of lesson.choices) used.add(choice.icon);
       }
     }
     const unused = FIELD_GUIDE_GLYPHS.filter((glyph) => !used.has(glyph));
     expect(unused).toEqual([]);
+  });
+
+  it('never names only the answer choice in the lesson demonstration', () => {
+    const stop = new Set([
+      'a',
+      'an',
+      'the',
+      'is',
+      'are',
+      'in',
+      'on',
+      'at',
+      'of',
+      'to',
+      'for',
+      'by',
+      'with',
+      'it',
+      'my',
+      'your',
+      'and',
+      'or',
+      'from',
+      'that',
+      'this',
+      'be',
+      'can',
+      'do',
+      'we',
+      'i',
+      'you',
+      'not',
+      'no',
+      'one',
+      'two',
+      'three',
+      'four',
+      'five',
+      'six',
+      'seven',
+      'eight',
+      'nine',
+      'ten',
+      'both',
+      'all',
+      'them',
+      'they',
+      'his',
+      'her',
+      'its',
+    ]);
+    const tokens = (value: string) =>
+      value
+        .toLowerCase()
+        .split(/[\s.,?!;:"'()/-]+/)
+        .map((word) => word.replace(/[^a-z0-9]/g, ''))
+        .filter((word) => word.length >= 3 && !stop.has(word));
+    const namesChoice = (demoWords: Set<string>, label: string) =>
+      tokens(label).some(
+        (word) =>
+          demoWords.has(word) ||
+          (word.length >= 4 && [...demoWords].some((other) => other.startsWith(word) || word.startsWith(other))),
+      );
+    // Safety lessons intentionally state their exact rule wording verbatim in the demonstration.
+    const allowed = new Set([
+      'life-skills/fire-safety-band-6-8',
+      'life-skills/stranger-awareness-band-6-8',
+      'life-skills/emergency-numbers-band-9-12',
+    ]);
+    const giveaways: string[] = [];
+    for (const topic of modules) {
+      for (const lesson of topic.lessons) {
+        const key = `${topic.id}/${lesson.id}`;
+        if (allowed.has(key)) continue;
+        const demoWords = new Set(tokens(t(lesson.demo)));
+        const hits = lesson.choices.map((choice) => namesChoice(demoWords, t(choice.label)));
+        if (hits[lesson.answer] && !hits.some((hit, index) => index !== lesson.answer && hit)) {
+          giveaways.push(key);
+        }
+      }
+    }
+    expect(giveaways).toEqual([]);
   });
 });
 
@@ -137,6 +218,7 @@ describe('authoring errors', () => {
       id: `lesson-${band}`,
       band,
       title: 'Animals',
+      demoIcon: 'book',
       demo: 'A duck quacks.',
       question: 'Who quacks?',
       choices: [
@@ -172,6 +254,7 @@ describe('authoring errors', () => {
     ['conflicting band in lesson ID', { id: 'different-band-9-12' }, ['id'], 'custom'],
     ['unknown age band', { band: 'band-0-2' }, ['band'], 'invalid_value'],
     ['blank demo', { demo: ' ' }, ['demo'], 'too_small'],
+    ['missing demo icon', { demoIcon: undefined }, ['demoIcon'], 'invalid_type'],
     ['raw unicode demo icon', { demoIcon: '🗺️' }, ['demoIcon'], 'custom'],
     ['unknown demo icon', { demoIcon: 'not-a-bundled-icon' }, ['demoIcon'], 'custom'],
     ['missing because', { because: undefined }, ['because'], 'invalid_type'],
