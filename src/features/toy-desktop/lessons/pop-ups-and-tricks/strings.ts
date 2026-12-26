@@ -28,7 +28,11 @@ export const strings = defineStrings('pop-ups-and-tricks', {
   freeGame: { text: 'Here is a free game! Click here to play now.' },
   freePuppy: { text: 'Click here to get a free puppy!' },
   funnyVideo: { text: 'You have to see this video! Click here.' },
-  gameCoins: { text: 'You won 1,000 game coins! Type your password.', allow: ['winning', 'currency'] },
+  gameCoins: {
+    text: 'You won 1,000 game coins! Type your password.',
+    speech: 'You won one thousand game coins! Type your password.',
+    allow: ['winning', 'currency'],
+  },
   virusCall: { text: 'Your computer has a virus! Call this number.' },
   oneMinute: { text: 'Only 1 minute left! Click now.' },
   accountClose: { text: 'Your account will close soon! Fix it now.' },

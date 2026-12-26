@@ -34,6 +34,8 @@ describe('wordsMatch', () => {
     ['b', 'Bee, bee, bee.'],
     ['Knock knock', 'Knock, knock!'],
     ['nine one one', '9-1-1'],
+    ['one thousand game coins', '1,000 game coins'],
+    ['Click the link to whales', 'Click the link to Wales.'],
   ])('treats %j and %j as the same words', (expected, heard) => {
     expect(wordsMatch(expected, heard)).toBe(true);
   });
@@ -52,6 +54,8 @@ describe('wordsMatch', () => {
     ['or one one two', 'or one two'],
     ['Tap, tap, tap.', 'Tap, tap.'],
     ['Knock knock', 'Knock knock knock.'],
+    ['one thousand coins', '1 coins'],
+    ['one thousand coins', '1,001 coins'],
   ])('finds the lost or wrong word between %j and %j', (expected, heard) => {
     expect(wordsMatch(expected, heard)).toBe(false);
   });
@@ -146,6 +150,7 @@ describe('soundMatches', () => {
     ['c', 'k a', true],
     ['sh', 'ʃ a', true],
     ['sh', 's a', false],
+    ['sh', 's. a5', true],
     ['ch', 'tʃ ə', true],
     ['ch', 'ʃ ə', false],
     ['th', 'θ a', true],

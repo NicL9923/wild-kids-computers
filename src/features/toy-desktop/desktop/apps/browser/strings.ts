@@ -205,7 +205,7 @@ export const strings = defineStrings('toy-web-pages', {
 
   'page-pond-stickers-title': { text: 'Pond stickers' },
   'page-pond-stickers-body': { text: 'Shiny pretend stickers of frogs and water lilies for notebooks.' },
-  'page-pond-stickers-more': { text: 'This is a pretend ad, not a page about tadpoles.' },
+  'page-pond-stickers-more': { text: 'This is a pretend ad. It is not a page about tadpoles.' },
   'page-pond-stickers-snippet': { text: 'Shiny frog and lily stickers made for plain paper notebooks.' },
 
   // Earth and rock cluster.

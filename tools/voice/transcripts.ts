@@ -59,6 +59,7 @@ const HOMOPHONES = new Set([
   'donut doughnut',
   'genes jeans',
   'pair pear',
+  'pear pair',
   'thai tie',
   'lama llama',
   'peas piece',
@@ -76,6 +77,17 @@ const HOMOPHONES = new Set([
   'so sew',
   'anne an',
   'cite sight',
+  'chords cords',
+  'peaks peeks',
+  'bite byte',
+  'wales whales',
+  'add ad',
+  'bye by',
+  "b's bees",
+  "seed's seeds",
+  "parents parent's",
+  "you're your",
+  'fax facts',
 ]);
 
 /** Spellings that differ only on paper. */
@@ -109,6 +121,7 @@ export function normalizeWords(text: string): string[] {
     .replaceAll('’', "'")
     .replaceAll(/\$(\d+)/g, '$1 dollars')
     .replaceAll('%', ' percent ')
+    .replaceAll(/\b(\d{1,3}),000\b/g, '$1 thousand')
     .replaceAll('-', ' ')
     .split(/\s+/u)
     .map((word) => SPELLINGS[word.replaceAll(/[.,!?;:"]/g, '')] ?? word)
@@ -261,7 +274,8 @@ const LETTER_ONSETS: Readonly<Record<string, readonly string[]>> = {
   x: ['k s'],
   y: ['j'],
   z: ['z'],
-  sh: ['ʃ'],
+  // "s." is the recognizer's Mandarin symbol for a sh, which it writes before a lone vowel.
+  sh: ['ʃ', 's.'],
   ch: ['tʃ', 'tɕ', 'ʧ'],
   th: ['θ'],
   ai: ['eɪ', 'e', 'a'],

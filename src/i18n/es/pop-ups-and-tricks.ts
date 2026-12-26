@@ -29,6 +29,7 @@ export const translations = defineTranslations('es', strings, {
   funnyVideo: { text: '¡Tienes que ver este video! Haz clic aquí.' },
   gameCoins: {
     text: '¡Ganaste 1,000 monedas de juego! Escribe tu contraseña.',
+    speech: '¡Ganaste mil monedas de juego! Escribe tu contraseña.',
     allow: ['winning', 'currency'],
   },
   virusCall: { text: '¡Tu computadora tiene un virus! Llama a este número.' },

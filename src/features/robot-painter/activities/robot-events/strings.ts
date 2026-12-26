@@ -5,7 +5,7 @@ export const strings = defineStrings('robot-events', {
   goal: { text: 'Makes programs start when something happens, such as a press on the robot.', silent: 'parent' },
   instruction: { text: 'Pick a trigger and add blocks. Then press the robot and the flower to run them.' },
   instructionTouch: { text: 'Pick a trigger and add blocks. Then tap the robot and the flower to run them.' },
-  instructionSpace: { text: 'Pick a trigger and add blocks. Then press the robot and Space to run them.' },
+  instructionSpace: { text: 'Pick a trigger and add blocks. Then press the robot and press Space to run them.' },
   instructionSpaceTouch: {
     text: 'Pick a trigger and add blocks. Then tap the robot and the Space button to run them.',
   },

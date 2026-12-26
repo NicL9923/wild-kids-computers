@@ -30,7 +30,7 @@ export const strings = defineStrings('read-and-find-the-picture', {
   'subject-normal-frog': { text: 'The frog' },
   'subject-big-frog': { text: 'The big frog' },
   'subject-little-frog': { text: 'The little frog' },
-  'subject-normal-duck': { text: 'The duck' },
+  'subject-normal-duck': { text: 'The duck', speech: '/ðə dˈək/' },
   'subject-big-duck': { text: 'The big duck' },
   'subject-little-duck': { text: 'The little duck' },
   'subject-normal-crab': { text: 'The crab' },

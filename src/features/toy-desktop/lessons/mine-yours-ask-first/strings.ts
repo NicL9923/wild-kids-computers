@@ -35,7 +35,7 @@ export const strings = defineStrings('mine-yours-ask-first', {
   copyStays: { text: 'You took yours away. Their copy is still there.' },
   yourScreen: { text: 'Your screen' },
   theirScreen: { text: 'Their screen' },
-  sendCopy: { text: 'Send' },
+  sendCopy: { text: 'Send a copy' },
   deleteMine: { text: 'Delete mine' },
   emptyScreen: { text: 'No picture here', silent: 'decorative' },
   gotIt: { text: 'Got it' },

@@ -373,7 +373,7 @@ export const strings = defineStrings('read-and-find-out', {
   'binary-4': { text: 'Eight bits lined up in a row make one byte.' },
   'binary-5': { text: 'Because switches only hold numbers, computers use shared charts to match numbers to letters.' },
   'binary-6': {
-    text: 'In a chart called ASCII, capital A is number 65. Newer charts like Unicode add emoji and world alphabets.',
+    text: 'In a chart called ASCII, capital “A” is number 65. Newer charts like Unicode add emoji and world alphabets.',
   },
   'binary-q': { text: 'What is the main idea of this story?' },
   'binary-a': { text: 'Computers turn text into bits and bytes using code charts.' },

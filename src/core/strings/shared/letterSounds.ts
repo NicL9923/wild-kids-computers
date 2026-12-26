@@ -40,7 +40,7 @@ export const strings = defineStrings('letter-sounds', {
   // ck reuses k, ea reuses ee, and final-e a and o reuse ai and oa.
   sh: { text: 'sh', speech: '/ʃːː/' },
   ch: { text: 'ch', speech: '/ʧə/' },
-  th: { text: 'th', speech: '/θːː/' },
+  th: { text: 'th', speech: '/θʌ/' },
   ai: { text: 'ai', speech: '/ˈA/' },
   ee: { text: 'ee', speech: '/ˈiː/' },
   oa: { text: 'oa', speech: '/ˈO/' },
