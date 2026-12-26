@@ -136,6 +136,14 @@ export interface AudioEngine {
   readonly captionLocale: Locale;
   /** Locale-tagged runs for the current caption, so mixed-language lines tag each run accurately. */
   readonly captionSpans: readonly CaptionSpan[];
+  /**
+   * Resolves handles for display using the exact same clip check and English fallback as speech
+   * and captions, so visible instructions, captions, `lang`, and Replay always agree.
+   */
+  resolveLine(
+    handles: readonly StringHandle[],
+    options?: { readonly locale?: Locale },
+  ): { readonly text: string; readonly locale: Locale; readonly spans: readonly CaptionSpan[] };
   /** Calls `listener` whenever the caption changes. Returns an unsubscribe function. */
   onCaptionChange(listener: () => void): () => void;
   /**
@@ -665,6 +673,10 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
 
     get captionSpans() {
       return captionSpans;
+    },
+
+    resolveLine(handles, resolveOptions) {
+      return buildCaption(handles, resolveOptions?.locale ?? locale);
     },
 
     onCaptionChange(listener) {

@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AudioProvider } from '../audio/AudioProvider.tsx';
 import type { AudioEngine } from '../audio/audioEngine.ts';
+import { t } from '../core/strings/defineStrings.ts';
 import { strings as controls } from '../core/strings/shared/controls.ts';
 import { strings as feedback } from '../core/strings/shared/feedback.ts';
 import countTheFlowers from '../features/early-learning/activities/count-the-flowers/activity.ts';
@@ -27,6 +28,7 @@ function makeAudio() {
     setLocale: () => undefined,
     captionLocale: 'en',
     captionSpans: [],
+    resolveLine: (handles) => ({ text: handles.map((h) => t(h)).join(' '), locale: 'en', spans: [] }),
     caption: '',
     onCaptionChange: () => () => undefined,
     isSpeaking: false,

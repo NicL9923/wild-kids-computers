@@ -5,7 +5,7 @@ import { InterfaceIcon } from '../../components/ui/InterfaceIcon.tsx';
 import { Switch } from '../../components/ui/Switch.tsx';
 import { TextField } from '../../components/ui/TextField.tsx';
 import { MAX_PROFILE_NAME_LENGTH } from '../../core/storage/schemas.ts';
-import { t, type SpokenHandle } from '../../core/strings/defineStrings.ts';
+import { t, tIn, type SpokenHandle } from '../../core/strings/defineStrings.ts';
 import {
   detectPreferredLocale,
   LOCALE_NAMES,
@@ -79,7 +79,7 @@ type StepStatus =
  */
 export default function FirstLaunch() {
   const audio = useAudio();
-  const { changeLanguage } = useLocale();
+  const { locale, changeLanguage } = useLocale();
   const { profiles, createProfile, updateProfile, chooseProfile } = useProfiles();
   const { updateApp, setKioskLock } = useAppDocument();
   // Decided once: a profile this flow saves must not turn the remaining steps into a resume.
@@ -190,14 +190,22 @@ export default function FirstLaunch() {
     void audio.speakSequence(spoken);
   };
 
+  const headingHandle = instruction[0] ?? strings.animalHeading;
+  const headingLine = step === 'language' ? null : audio.resolveLine([headingHandle], { locale });
+  const headingText = headingLine === null ? languageHeading : tIn(headingHandle, headingLine.locale);
+
   return (
     <div className='wk-setup'>
       <header className='wk-setup-head'>
         {step !== 'language' && <ReplayButton handles={instruction} />}
         {/* A new heading per step takes focus as it appears, so keyboard and screen reader users
             begin each step at its question. */}
-        <ScreenHeading key={step} className='wk-setup-heading'>
-          {step === 'language' ? languageHeading : t(instruction[0] ?? strings.animalHeading)}
+        <ScreenHeading
+          key={step}
+          className='wk-setup-heading'
+          lang={headingLine === null ? undefined : LOCALE_TAGS[headingLine.locale]}
+        >
+          {headingText}
         </ScreenHeading>
       </header>
 

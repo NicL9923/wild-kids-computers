@@ -2,9 +2,18 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { documentNames } from '../../core/platform/names.ts';
-import { clearLocaleOverlay, setActiveLocale } from '../../core/strings/defineStrings.ts';
+import { clearLocaleOverlay, englishText, setActiveLocale } from '../../core/strings/defineStrings.ts';
 import { appDocument, profilesDocument, progressDocument, settingsDocument } from '../../core/storage/schemas.ts';
 import { voiceClipName, voiceProfileFor } from '../../core/strings/voice.ts';
+import { strings as activityShellStrings } from '../../activityShell/strings.ts';
+import { strings as closingStrings } from '../closing/strings.ts';
+import { strings as feedbackStrings } from '../../core/strings/shared/feedback.ts';
+import { strings as wakeStrings } from '../../features/computer-skills/activities/wake-the-meadow/strings.ts';
+import { strings as csFinishStrings } from '../../features/computer-skills/finish/strings.ts';
+import { strings as guideStrings } from '../../features/field-guide/strings.ts';
+import { FinishScreen } from '../../activityShell/FinishScreen.tsx';
+import wakeTheMeadow from '../../features/computer-skills/activities/wake-the-meadow/activity.ts';
+import { LocaleProvider } from './LocaleProvider.tsx';
 import { IN_ENGLISH_SPOKEN_ES } from './spanishMarks.ts';
 import { json, renderShell } from '../testing/shellHarness.tsx';
 
@@ -17,10 +26,11 @@ afterEach(() => {
 
 const FOX = { id: 'fox-kid', avatarId: 'fox', colorId: 'sky', band: 'band-3-5' } as const;
 const OWL = { id: 'owl-kid', avatarId: 'owl', colorId: 'fern', band: 'band-6-8' } as const;
+const BEAR = { id: 'bear-kid', avatarId: 'bear', colorId: 'berry', band: 'band-9-12' } as const;
 
 const spanishReady = (
   overrides: {
-    profile?: typeof FOX | typeof OWL;
+    profile?: typeof FOX | typeof OWL | typeof BEAR;
     captions?: boolean;
     recent?: readonly string[];
   } = {},
@@ -227,9 +237,9 @@ describe('LocaleProvider and English-only place scoping', () => {
   });
 
   it('falls back to English caption and lang when Spanish AreaScreen clips are missing', async () => {
-    const englishPickClip = voiceClipName('Pick a game', voiceProfileFor('en'));
+    const englishPickClip = voiceClipName(activityShellStrings.pickAGame.speech, voiceProfileFor('en'));
     const harness = await renderShell('/area/computer-skills', {
-      documents: spanishReady({ captions: true }),
+      documents: spanishReady({ profile: OWL, captions: true }),
       clipUrl: (clip, locale) => (locale !== 'es' && clip === englishPickClip ? `app://bundle/en/${clip}` : undefined),
     });
 
@@ -239,11 +249,24 @@ describe('LocaleProvider and English-only place scoping', () => {
       expect(harness.audio.captionLocale).toBe('en');
     });
     expect(document.querySelector('.wk-caption-line')?.getAttribute('lang')).toBe('en');
+    expect(
+      (harness.audio.testLog ?? []).some(
+        (entry) =>
+          entry.kind === 'voice' &&
+          entry.name === activityShellStrings.pickAGame.id &&
+          entry.clip === englishPickClip &&
+          entry.found === true,
+      ),
+    ).toBe(true);
+    // Visible instruction matches caption and speech in both text and lang.
+    const instruction = document.querySelector('.wk-instruction-text');
+    expect(instruction?.textContent).toBe('Pick a game.');
+    expect(instruction?.getAttribute('lang')).toBe('en');
   });
 
   it('gives the recently played tile the same "En inglés" badge and speech as the normal tile', async () => {
     const englishClip = voiceClipName('Big letters', voiceProfileFor('en'));
-    const spanishBadgeClip = voiceClipName(IN_ENGLISH_SPOKEN_ES.speech, voiceProfileFor('es'));
+    const spanishBadgeClip = voiceClipName('En inglés', voiceProfileFor('es'));
     const harness = await renderShell('/area/computer-skills', {
       documents: spanishReady({ profile: OWL, recent: ['big-letters'] }),
       clipUrl: (clip, locale) => {
@@ -259,6 +282,16 @@ describe('LocaleProvider and English-only place scoping', () => {
     if (normalTile === null || recentTile === null) throw new Error('Expected normal and recent big-letters tiles.');
     expect(normalTile.textContent).toContain('En inglés');
     expect(recentTile.textContent).toContain('En inglés');
+    // Both tiles expose separate title (lang="en") and badge (lang="es-419") texts to screen readers.
+    expect(normalTile.querySelector('[lang="en"]')?.textContent).toBe('Big letters');
+    expect(normalTile.querySelector('[lang="es-419"]')?.textContent).toBe('En inglés');
+    expect(recentTile.getAttribute('aria-label')).toBeNull();
+    const labelledBy = (recentTile.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean);
+    const labelNodes = labelledBy.map((id) => document.getElementById(id));
+    expect(labelNodes.map((node) => ({ text: node?.textContent, lang: node?.getAttribute('lang') }))).toEqual([
+      { text: 'Big letters', lang: 'en' },
+      { text: 'En inglés', lang: 'es-419' },
+    ]);
 
     const voiceSince = (start: number) =>
       (harness.audio.testLog ?? [])
@@ -279,4 +312,235 @@ describe('LocaleProvider and English-only place scoping', () => {
     fireEvent.focus(recentTile);
     await waitFor(() => expect(voiceSince(recentStart)).toEqual(expected));
   });
+
+  it('falls back to the bundled English Field guide clip when the special Spanish clips are absent', async () => {
+    const spanishHomeClip = voiceClipName('Elige un lugar para jugar.', voiceProfileFor('es'));
+    const englishGuideClip = voiceClipName(guideStrings.title.speech, voiceProfileFor('en'));
+    const harness = await renderShell('/home', {
+      documents: spanishReady({ captions: true }),
+      clipUrl: (clip, locale) => {
+        if (locale === 'es' && clip === spanishHomeClip) return `app://bundle/es/${clip}`;
+        if (locale !== 'es' && clip === englishGuideClip) return `app://bundle/en/${clip}`;
+        return undefined;
+      },
+    });
+
+    await screen.findByRole('navigation', { name: 'El prado' });
+    const guideButton = screen.getByRole('button', { name: /Guía de campo/ });
+    const start = harness.audio.testLog?.length ?? 0;
+    fireEvent.focus(guideButton);
+    await waitFor(() => {
+      const voice = (harness.audio.testLog ?? []).slice(start).filter((entry) => entry.kind === 'voice');
+      expect(voice.some((entry) => entry.clip === englishGuideClip && entry.found === true)).toBe(true);
+    });
+  });
+
+  it.each(['none', 'some', 'all'] as const)(
+    'matches visible instruction, caption, lang, speech, and replay on AreaScreen with %s Spanish clips',
+    async (mode) => {
+      const esAreaClip = voiceClipName('Habilidades de computadora', voiceProfileFor('es'));
+      const esPickClip = voiceClipName('Elige un juego.', voiceProfileFor('es'));
+      const enAreaClip = voiceClipName(activityShellStrings['computer-skills'].speech, voiceProfileFor('en'));
+      const enPickClip = voiceClipName(activityShellStrings.pickAGame.speech, voiceProfileFor('en'));
+      const presentEs = new Set(mode === 'all' ? [esAreaClip, esPickClip] : mode === 'some' ? [esAreaClip] : []);
+      const presentEn = new Set([enAreaClip, enPickClip]);
+      const harness = await renderShell('/area/computer-skills', {
+        documents: spanishReady({ profile: OWL, captions: true }),
+        clipUrl: (clip, locale) => {
+          if (locale === 'es' && presentEs.has(clip)) return `app://bundle/es/${clip}`;
+          if (locale !== 'es' && presentEn.has(clip)) return `app://bundle/en/${clip}`;
+          return undefined;
+        },
+      });
+
+      await screen.findByRole('heading', { level: 1, name: 'Habilidades de computadora' });
+      const expectText = mode === 'all' ? 'Elige un juego.' : 'Pick a game.';
+      const expectLang = mode === 'all' ? 'es-419' : 'en';
+      const expectLocale = mode === 'all' ? 'es' : 'en';
+
+      await waitFor(() => {
+        expect(harness.audio.caption).toBe(expectText);
+        expect(harness.audio.captionLocale).toBe(expectLocale);
+      });
+      expect(document.querySelector('.wk-instruction-text')?.textContent).toBe(expectText);
+      expect(document.querySelector('.wk-instruction-text')?.getAttribute('lang')).toBe(expectLang);
+      expect(document.querySelector('.wk-caption-line')?.getAttribute('lang')).toBe(expectLang);
+
+      const replayStart = harness.audio.testLog?.length ?? 0;
+      fireEvent.click(screen.getByRole('button', { name: 'Escuchar otra vez' }));
+      await waitFor(() => {
+        const voice = (harness.audio.testLog ?? []).slice(replayStart).filter((entry) => entry.kind === 'voice');
+        expect(voice.some((entry) => entry.name === activityShellStrings.pickAGame.id && entry.found === true)).toBe(
+          true,
+        );
+      });
+      expect(harness.audio.caption).toBe(expectText);
+      expect(harness.audio.captionLocale).toBe(expectLocale);
+    },
+  );
+
+  it.each(['none', 'all'] as const)(
+    'matches visible instruction, caption, lang, speech, and replay on ActivityRun with %s Spanish clips',
+    async (mode) => {
+      const esClip = voiceClipName('Pasa por el pasto para despertar las flores.', voiceProfileFor('es'));
+      const enClip = voiceClipName(wakeStrings.instruction.speech, voiceProfileFor('en'));
+      const harness = await renderShell('/activity/wake-the-meadow', {
+        documents: spanishReady({ profile: FOX, captions: true }),
+        clipUrl: (clip, locale) => {
+          if (locale === 'es' && mode === 'all' && clip === esClip) return `app://bundle/es/${clip}`;
+          if (locale !== 'es' && clip === enClip) return `app://bundle/en/${clip}`;
+          return undefined;
+        },
+      });
+
+      const expectText =
+        mode === 'all' ? 'Pasa por el pasto para despertar las flores.' : englishText(wakeStrings.instruction);
+      const expectLang = mode === 'all' ? 'es-419' : 'en';
+      await waitFor(() => {
+        expect(document.querySelector('.wk-instruction-text')?.textContent).toBe(expectText);
+        expect(harness.audio.caption).toBe(expectText);
+      });
+      expect(document.querySelector('.wk-instruction-text')?.getAttribute('lang')).toBe(expectLang);
+      expect(document.querySelector('.wk-caption-line')?.getAttribute('lang')).toBe(expectLang);
+      expect(
+        (harness.audio.testLog ?? []).some(
+          (entry) =>
+            entry.kind === 'voice' &&
+            entry.name === wakeStrings.instruction.id &&
+            entry.clip === (mode === 'all' ? esClip : enClip) &&
+            entry.found === true,
+        ),
+      ).toBe(true);
+    },
+  );
+
+  it.each(['none', 'all'] as const)(
+    'matches visible instruction, caption, lang, and speech on StepPicker with %s Spanish clips',
+    async (mode) => {
+      const esClip = voiceClipName('Elige una lección.', voiceProfileFor('es'));
+      const enClip = voiceClipName(activityShellStrings.chooseLesson.speech, voiceProfileFor('en'));
+      const docs = spanishReady({ profile: BEAR, captions: true });
+      const harness = await renderShell('/activity/shortcut-workshop', {
+        documents: {
+          ...docs,
+          [documentNames.progress(BEAR.id)]: json({
+            ...progressDocument.defaults(),
+            activities: {
+              'shortcut-workshop': {
+                difficulty: 1,
+                furthestStep: 1,
+                recentRounds: [],
+                daysPracticed: ['2026-11-14'],
+              },
+            },
+          }),
+        },
+        clipUrl: (clip, locale) => {
+          if (locale === 'es' && mode === 'all' && clip === esClip) return `app://bundle/es/${clip}`;
+          if (locale !== 'es' && clip === enClip) return `app://bundle/en/${clip}`;
+          return undefined;
+        },
+      });
+
+      const expectText = mode === 'all' ? 'Elige una lección.' : englishText(activityShellStrings.chooseLesson);
+      const expectLang = mode === 'all' ? 'es-419' : 'en';
+      await waitFor(() => {
+        expect(document.querySelector('.wk-instruction-text')?.textContent).toBe(expectText);
+        expect(harness.audio.caption).toBe(expectText);
+      });
+      expect(document.querySelector('.wk-instruction-text')?.getAttribute('lang')).toBe(expectLang);
+      expect(document.querySelector('.wk-caption-line')?.getAttribute('lang')).toBe(expectLang);
+      expect(
+        (harness.audio.testLog ?? []).some(
+          (entry) =>
+            entry.kind === 'voice' &&
+            entry.name === activityShellStrings.chooseLesson.id &&
+            entry.clip === (mode === 'all' ? esClip : enClip) &&
+            entry.found === true,
+        ),
+      ).toBe(true);
+    },
+  );
+
+  it.each(['none', 'some', 'all'] as const)(
+    'matches visible heading, finish line, caption, lang, and replay on FinishScreen with %s Spanish clips',
+    async (mode) => {
+      const esDone = voiceClipName('Listo.', voiceProfileFor('es'));
+      const esLine = voiceClipName('Moviste el puntero por el prado.', voiceProfileFor('es'));
+      const enDone = voiceClipName(feedbackStrings.allDone.speech, voiceProfileFor('en'));
+      const enLine = voiceClipName(csFinishStrings['wake-the-meadow'].speech, voiceProfileFor('en'));
+      const presentEs = new Set(mode === 'all' ? [esDone, esLine] : mode === 'some' ? [esDone] : []);
+      const presentEn = new Set([enDone, enLine]);
+      const harness = await renderShell('/home', {
+        documents: spanishReady({ profile: OWL, captions: true }),
+        clipUrl: (clip, locale) => {
+          if (locale === 'es' && presentEs.has(clip)) return `app://bundle/es/${clip}`;
+          if (locale !== 'es' && presentEn.has(clip)) return `app://bundle/en/${clip}`;
+          return undefined;
+        },
+      });
+      await screen.findByRole('navigation', { name: 'El prado' });
+      // Render FinishScreen inside the real LocaleProvider/AudioProvider context on a Spanish screen.
+      const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } =
+        await import('@tanstack/react-router');
+      const { render } = await import('@testing-library/react');
+      const { AudioProvider } = await import('../../audio/AudioProvider.tsx');
+      const { SessionProvider } = await import('../session/SessionProvider.tsx');
+      const finishRoot = createRootRoute({
+        component: () => (
+          <SessionProvider store={harness.store}>
+            <AudioProvider engine={harness.audio}>
+              <LocaleProvider>
+                <FinishScreen definition={wakeTheMeadow} onPlayAgain={() => undefined} />
+              </LocaleProvider>
+            </AudioProvider>
+          </SessionProvider>
+        ),
+      });
+      const finishRouter = createRouter({
+        routeTree: finishRoot,
+        history: createMemoryHistory({ initialEntries: ['/finish'] }),
+      });
+      cleanup();
+      render(<RouterProvider router={finishRouter} />);
+
+      const expectHeading = mode === 'none' ? englishText(feedbackStrings.allDone) : 'Listo.';
+      const expectHeadingLang = mode === 'none' ? 'en' : 'es-419';
+      const expectLine =
+        mode === 'all' ? 'Moviste el puntero por el prado.' : englishText(csFinishStrings['wake-the-meadow']);
+      const expectLineLang = mode === 'all' ? 'es-419' : 'en';
+      await screen.findByRole('heading', { level: 1, name: expectHeading });
+      expect(screen.getByRole('heading', { level: 1 }).getAttribute('lang')).toBe(expectHeadingLang);
+      const lineEl = document.querySelector('.wk-finish-line');
+      expect(lineEl?.textContent).toBe(expectLine);
+      expect(lineEl?.getAttribute('lang')).toBe(expectLineLang);
+      await waitFor(() => {
+        expect(harness.audio.caption).toBe(`${expectHeading} ${expectLine}`);
+      });
+    },
+  );
+
+  it.each(['none', 'all'] as const)(
+    'matches visible heading, caption, lang, and replay on ClosingScreen with %s Spanish clips',
+    async (mode) => {
+      const esClip = voiceClipName('Es hora de hacer otra cosa.', voiceProfileFor('es'));
+      const enClip = voiceClipName(closingStrings.heading.speech, voiceProfileFor('en'));
+      const harness = await renderShell('/closing', {
+        documents: spanishReady({ captions: true }),
+        clipUrl: (clip, locale) => {
+          if (locale === 'es' && mode === 'all' && clip === esClip) return `app://bundle/es/${clip}`;
+          if (locale !== 'es' && clip === enClip) return `app://bundle/en/${clip}`;
+          return undefined;
+        },
+      });
+      const expectText = mode === 'all' ? 'Es hora de hacer otra cosa.' : englishText(closingStrings.heading);
+      const expectLang = mode === 'all' ? 'es-419' : 'en';
+      const heading = await screen.findByRole('heading', { level: 1, name: expectText });
+      expect(heading.getAttribute('lang')).toBe(expectLang);
+      await waitFor(() => {
+        expect(harness.audio.caption).toBe(expectText);
+      });
+      expect(document.querySelector('.wk-caption-line')?.getAttribute('lang')).toBe(expectLang);
+    },
+  );
 });

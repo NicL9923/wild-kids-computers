@@ -1,4 +1,5 @@
 import { createElement, useEffect, useState, type ComponentType } from 'react';
+import { useLocale, useT } from '../app/i18n/LocaleProvider.tsx';
 import { useBand } from '../app/session/sessionHooks.ts';
 import { useAudio } from '../audio/AudioProvider.tsx';
 import type { ActivityDefinition, ActivityStep } from '../core/activityKit/defineActivity.ts';
@@ -71,14 +72,16 @@ export function StepPicker({
   onPick: (step: number) => void;
 }) {
   const audio = useAudio();
+  const { locale } = useLocale();
+  const tr = useT();
   const band = useBand();
   const prompt = band === 'band-9-12' ? strings.chooseLesson : strings.pickAStep;
   const steps = definition.steps.slice(0, Math.max(1, reachable));
   const [anchor, setAnchor] = useState(() => steps.at(-1)?.id ?? null);
   const Picture = useStepPicture(definition);
   useEffect(() => {
-    void audio.speak(prompt);
-  }, [audio, prompt]);
+    void audio.speak(prompt, { locale });
+  }, [audio, locale, prompt]);
 
   return (
     <div
@@ -89,11 +92,13 @@ export function StepPicker({
     >
       <Screen
         exit={<ExitControl to={AREA_PATH(definition.area)} label={controls.goBack} />}
-        instruction={<InstructionControl instruction={[prompt]} onReplay={() => void audio.speak(prompt)} />}
+        instruction={
+          <InstructionControl instruction={[prompt]} onReplay={() => void audio.speak(prompt, { locale })} />
+        }
         end={<MuteControl />}
       >
         <div className='wk-area'>
-          <ScreenHeading className='wk-visually-hidden'>{t(definition.title)}</ScreenHeading>
+          <ScreenHeading className='wk-visually-hidden'>{tr(definition.title)}</ScreenHeading>
           <ChoicePages
             anchor={anchor}
             onAnchorChange={setAnchor}

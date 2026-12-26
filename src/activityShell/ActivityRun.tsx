@@ -253,6 +253,7 @@ function ActivityRunWithState({
         return audio.isSpeaking;
       },
       onSpeakingChange: (listener) => audio.onSpeakingChange(listener),
+      resolveLine: (handles, options) => audio.resolveLine(handles, options),
       speechSettled: () => audio.speechSettled(),
     };
     const showMark = (kind: FeedbackMark['kind'], options: FeedbackOptions) => {
