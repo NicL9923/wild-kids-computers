@@ -1,7 +1,7 @@
 import { roundSeed } from './random.ts';
 
-/** How many seeds a round tries for a question unlike the last one. */
-const FRESH_ATTEMPTS = 32;
+/** How many seeds a round tries for a question not asked yet in this session. */
+export const FRESH_ATTEMPTS = 256;
 /**
  * How many seeds it tries to bring missed questions back, in one pass for all of them. The largest
  * level asks under a thousand questions, so one it can ask is nearly always found.
@@ -26,18 +26,21 @@ export interface RoundDrawOptions<L> {
   readonly round: number;
   readonly generate: (seed: number) => L;
   readonly keyOf: (level: L) => string;
-  /** The key of the round just played, which this round must not repeat. */
-  readonly previous: string | null;
+  /** Questions already asked in this session, oldest first; the last is the one just played. */
+  readonly asked: readonly string[];
   /** Missed questions to bring back, most wanted first. The first this level can ask is asked. */
   readonly wanted?: readonly string[];
 }
 
 /**
  * The level of one round. The first seed it tries is the round's own, so a round that repeats
- * nothing and brings nothing back is the same level the seed alone gives. Pure.
+ * nothing and brings nothing back is the same level the seed alone gives. It avoids every question
+ * already asked in the session, falling back to the least recently asked one when a level runs
+ * out. Review questions may come back even if asked earlier, just never twice in a row. Pure.
  */
 export function drawRound<L>(options: RoundDrawOptions<L>): RoundDraw<L> {
-  const { generate, keyOf, previous } = options;
+  const { generate, keyOf, asked } = options;
+  const previous = asked.at(-1);
   const wanted = (options.wanted ?? []).filter((key) => key !== previous);
   const base = roundSeed(options.sessionSeed, options.round);
   const draw = (attempt: number) => {
@@ -51,7 +54,15 @@ export function drawRound<L>(options: RoundDrawOptions<L>): RoundDraw<L> {
     if (rank !== -1 && (best === null || rank < best.rank)) best = { drawn, rank };
   }
   if (best !== null) return { ...best.drawn, unreached: wanted.slice(0, best.rank) };
-  let found = draw(0);
-  for (let attempt = 1; attempt < FRESH_ATTEMPTS && found.key === previous; attempt += 1) found = draw(attempt);
-  return { ...found, unreached: wanted };
+  const lastSeen = new Map<string, number>();
+  for (const [index, key] of asked.entries()) lastSeen.set(key, index);
+  let leastRecent: { readonly drawn: ReturnType<typeof draw>; readonly seenAt: number } | null = null;
+  for (let attempt = 0; attempt < FRESH_ATTEMPTS; attempt += 1) {
+    const drawn = draw(attempt);
+    const seenAt = lastSeen.get(drawn.key);
+    if (seenAt === undefined) return { ...drawn, unreached: wanted };
+    if (leastRecent === null || seenAt < leastRecent.seenAt) leastRecent = { drawn, seenAt };
+  }
+  // FRESH_ATTEMPTS is positive, so leastRecent is always set when no unasked question turned up.
+  return { ...(leastRecent?.drawn ?? draw(0)), unreached: wanted };
 }

@@ -60,6 +60,9 @@ function Fixture({ level, kit }: ActivityProps<string, { taps: number }>) {
       <button type='button' onClick={() => kit.checkpoint()}>
         checkpoint
       </button>
+      <button type='button' onClick={() => kit.recordPractice()}>
+        practice
+      </button>
       <button type='button' onClick={() => kit.feedback.wrong()}>
         wrong
       </button>
@@ -519,6 +522,26 @@ describe('the questions of a visit', () => {
     expect(await asked()).toBe('other');
   });
 
+  it('remembers every question asked earlier in the visit, not only the last', async () => {
+    const bank = ['alpha', 'beta', 'gamma'];
+    const definition = defineActivity<string>({
+      ...roundsFields('run-repeat-session'),
+      roundsPerSession: 3,
+      generateLevel: (seed: number) => bank[seed % bank.length] ?? 'alpha',
+      questionKey: (question: string) => question,
+      load,
+    });
+    await run(definition);
+    const seen: string[] = [];
+    for (let round = 0; round < 3; round += 1) {
+      const value = await asked();
+      expect(value).not.toBeNull();
+      seen.push(value ?? '');
+      if (round < 2) await finishRound();
+    }
+    expect(new Set(seen).size).toBe(3);
+  });
+
   it('saves a missed question and brings it back three rounds later', async () => {
     const h = await run(reviewing);
     const missed = await asked();
@@ -579,6 +602,97 @@ describe('a sequence activity', () => {
     await advance(BETWEEN_ROUNDS_MS);
     // Still on the solved step: solving does not end it.
     expect((await level()).textContent).toBe('step 0');
+  });
+
+  it('records the practice day on partway progress without advancing furthestStep', async () => {
+    const h = await run(sequence);
+    await level();
+    expect(h.store.getSnapshot().progress.activities[sequence.id]).toBeUndefined();
+    click('practice');
+    const saved = h.store.getSnapshot().progress.activities[sequence.id];
+    expect(saved?.daysPracticed).toHaveLength(1);
+    expect(saved?.furthestStep).toBeUndefined();
+    expect(saved?.recentRounds).toEqual([]);
+  });
+
+  it('records free play practice day on the first action, not on opening', async () => {
+    const h = await run(free);
+    await screen.findByRole('button', { name: 'checkpoint' });
+    expect(h.store.getSnapshot().progress.activities[free.id]).toBeUndefined();
+    click('checkpoint');
+    const saved = h.store.getSnapshot().progress.activities[free.id];
+    expect(saved?.daysPracticed).toHaveLength(1);
+    expect(saved?.difficulty).toBeUndefined();
+    expect(saved?.furthestStep).toBeUndefined();
+    expect(saved?.recentRounds).toEqual([]);
+  });
+
+  it('shows stepLabel in the step picker with number and label', async () => {
+    const labeled = defineActivity<string>({
+      id: 'run-steps-labeled',
+      area: 'robot-painter',
+      order: 1,
+      bands: ['band-3-5'],
+      goal: strings.goal,
+      title: strings.title,
+      icon: { emoji: 'flower' },
+      inputs: ['click'],
+      instruction: strings.say,
+      load,
+      kind: 'sequence',
+      steps: [{ id: 'a' }, { id: 'b' }, { id: 'c' }],
+      stepsDirectory: null,
+      generateLevel: (_seed, step) => `step ${String(step)}`,
+      stepLabel: (step) => `Step ${step.id.toUpperCase()}`,
+    });
+    await run(labeled, { furthestStep: 1 });
+    expect(await screen.findByRole('button', { name: '1: Step A' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '2: Step B' })).toBeTruthy();
+    expect(screen.getByText('Step A')).toBeTruthy();
+  });
+
+  it('loads step pictures lazily in the step picker and falls back to the number on failure', async () => {
+    const baseSeq = {
+      area: 'robot-painter' as const,
+      order: 1,
+      bands: ['band-3-5'] as const,
+      goal: strings.goal,
+      title: strings.title,
+      icon: { emoji: 'flower' as const },
+      inputs: ['click'] as const,
+      instruction: strings.say,
+      load,
+      kind: 'sequence' as const,
+      steps: [{ id: 'a' }, { id: 'b' }, { id: 'c' }],
+      stepsDirectory: null,
+      generateLevel: (_seed: number, step: number) => `step ${String(step)}`,
+    };
+    const pictured = defineActivity<string>({
+      ...baseSeq,
+      id: 'run-steps-pictured',
+      loadStepPicture: () =>
+        Promise.resolve({
+          default: ({ step }: { readonly step: { readonly id: string } }) => (
+            <span data-testid={`pic-${step.id}`}>{`pic-${step.id}`}</span>
+          ),
+        }),
+    });
+    await run(pictured, { furthestStep: 1 });
+    expect(await screen.findByTestId('pic-a')).toBeTruthy();
+    expect(screen.getByTestId('pic-b')).toBeTruthy();
+    cleanup();
+
+    const broken = defineActivity<string>({
+      ...baseSeq,
+      id: 'run-steps-broken-pic',
+      loadStepPicture: () => Promise.reject(new Error('missing preview')),
+    });
+    await run(broken, { furthestStep: 0 });
+    await level();
+    cleanup();
+    await run(broken, { furthestStep: 1 });
+    const button = await screen.findByRole('button', { name: '1' });
+    expect(button.querySelector('.wk-step-number')?.textContent).toBe('1');
   });
 
   it('never lowers the furthest step when an earlier step is solved again', async () => {

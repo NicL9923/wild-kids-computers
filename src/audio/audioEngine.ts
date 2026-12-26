@@ -122,6 +122,12 @@ export interface AudioEngine {
   /** Calls `listener` whenever the caption changes. Returns an unsubscribe function. */
   onCaptionChange(listener: () => void): () => void;
   /**
+   * True while non-label speech is loading or playing (the same state `speechSettled` waits for).
+   */
+  readonly isSpeaking: boolean;
+  /** Calls `listener` whenever `isSpeaking` changes. Returns an unsubscribe function. */
+  onSpeakingChange(listener: () => void): () => void;
+  /**
    * Resolves once no speech is in progress: the newest sequence ended, was cancelled, or could
    * not play. A sequence that starts while waiting is waited for too. Labels are not waited for.
    */
@@ -240,6 +246,15 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
   let abortSpeech: () => void = NOTHING;
   /** The newest sequence while it runs, so speechSettled can wait for it. */
   let speaking: Promise<void> | null = null;
+  const speakingListeners = new Set<() => void>();
+
+  function setSpeaking(next: Promise<void> | null): void {
+    const before = speaking !== null;
+    speaking = next;
+    if ((next !== null) !== before) {
+      for (const listener of speakingListeners) listener();
+    }
+  }
 
   function record(entry: Omit<AudioLogEntry, 'at'>): void {
     log?.push({ ...entry, at: environment.now() - startedAt });
@@ -375,10 +390,11 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
   }
 
   /** Ends the speech in progress: the clip playing, the clip loading, and the rest of the sequence. */
-  function silence(): void {
+  function silence(notify = true): void {
     speechGeneration += 1;
     late = null;
-    speaking = null;
+    if (notify) setSpeaking(null);
+    else speaking = null;
     stopCurrent();
     abortSpeech();
   }
@@ -470,7 +486,8 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
 
   /** Stops what is speaking and speaks `handles` in order. */
   async function sayInOrder(handles: readonly SpokenHandle[], delivery: Delivery): Promise<void> {
-    silence();
+    const wasSpeaking = speaking !== null;
+    silence(false);
     const generation = speechGeneration;
     const aborted = new Promise<void>((resolve) => {
       abortSpeech = resolve;
@@ -497,11 +514,16 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
         }
       }
     })();
-    if (delivery.important) speaking = run;
+    if (delivery.important) {
+      speaking = run;
+      if (!wasSpeaking) for (const listener of speakingListeners) listener();
+    } else if (wasSpeaking) {
+      for (const listener of speakingListeners) listener();
+    }
     try {
       await run;
     } finally {
-      if (speaking === run) speaking = null;
+      if (speaking === run) setSpeaking(null);
     }
   }
 
@@ -544,12 +566,21 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
       return () => captionListeners.delete(listener);
     },
 
+    get isSpeaking() {
+      return speaking !== null;
+    },
+
+    onSpeakingChange(listener) {
+      speakingListeners.add(listener);
+      return () => speakingListeners.delete(listener);
+    },
+
     async speechSettled() {
       while (speaking !== null) {
         const waiting = speaking;
         // speakOne never rejects, so neither does a sequence; the catch keeps the loop safe.
         await waiting.catch(() => undefined);
-        if (speaking === waiting) speaking = null;
+        if (speaking === waiting) setSpeaking(null);
       }
     },
 
@@ -626,6 +657,7 @@ export function createAudioEngine(options: AudioEngineOptions): AudioEngine {
       engine.cancelSpeech();
       stopWaking?.();
       captionListeners.clear();
+      speakingListeners.clear();
       for (const sound of running) sound.stop();
       running.clear();
       listeners.clear();

@@ -65,6 +65,21 @@ export function recordStep(
   });
 }
 
+/**
+ * Marks a day practiced without recording a round, level, or furthest step, so free play and a
+ * lesson left partway through still appear in the parent corner.
+ */
+export function recordPracticeDay(progress: ProgressDocument, activityId: string, practicedAt: Date): ProgressDocument {
+  if (!isSafeId(activityId)) throw new RangeError(`activityId must be a safe id: ${JSON.stringify(activityId)}`);
+  const current = currentActivityProgress(progress, activityId);
+  const day = localDateKey(practicedAt);
+  if (current.daysPracticed.includes(day)) return progress;
+  return withActivity(progress, activityId, {
+    ...current,
+    daysPracticed: [...current.daysPracticed, day],
+  });
+}
+
 /** Validates the activity id and new progress, trimming its lists, and puts it in a new document. */
 function withActivity(progress: ProgressDocument, activityId: string, next: unknown): ProgressDocument {
   if (!isSafeId(activityId)) throw new RangeError(`activityId must be a safe id: ${JSON.stringify(activityId)}`);

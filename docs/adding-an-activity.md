@@ -59,11 +59,11 @@ Kind `sequence`, for authored steps such as a typing course: replace the rounds 
   generateLevel: (seed, stepIndex, band) => levelFor(steps[stepIndex]),
 ```
 
-The registry test fails when a file in `stepsDirectory` is not in `steps`, so a new step cannot be forgotten. The kit saves the furthest step and shows a picker of the steps reached.
+The registry test fails when a file in `stepsDirectory` is missing from `steps`. The kit saves the furthest step and shows a picker of steps reached. Add `stepLabel(step, index)` or `loadStepPicture` for a picker label or lazy picture. Call `kit.recordPractice()` after partway progress, such as a finished typing line, to save the practice day.
 
-Kind `free`, for open play: `kind: 'free'` and `generateLevel: (seed, band) => startingState`. It has no rounds, no finish screen, and `kit.roundComplete` throws. The session length has no round to wait for, so call `kit.checkpoint()` at each calm moment, such as a finished action, and hold it with `const release = kit.holdCheckpoint()` while something the child started is still going. A carry holds it on its own. The shell also checks after a while with no input, so the session still ends if a checkpoint is missed. Save state before a checkpoint; leaving unmounts the activity.
+Kind `free`, for open play: `kind: 'free'` and `generateLevel: (seed, band) => startingState`. It has no rounds, no finish screen, and `kit.roundComplete` throws. Call `kit.checkpoint()` at calm moments (which also saves the day) and `const release = kit.holdCheckpoint()` while an action runs. A carry holds it automatically. The shell also checks after a pause with no input. Save state before a checkpoint; leaving unmounts the activity.
 
-Two more `rounds` fields: `questionKey(level)` names what a level asks, so one question never runs twice in a row, and `review: true` brings missed questions back. Every early learning level needs at least three questions.
+Two more `rounds` fields: `questionKey(level)` names what a level asks, so the shell avoids session repeats (least recent when exhausted), and `review: true` brings missed questions back. Ages 9 to 12 start new activities mid-range and drop two levels on a hard round until their first clean round. Early learning levels need at least three questions.
 
 `defineActivity` throws at import on a missing goal, a silent title, a silent instruction, a band without a difficulty range, a range outside 1 to 10, or state defaults its schema rejects. `npm test` imports every definition, so these fail before a child sees them.
 
@@ -89,7 +89,7 @@ export default function PackThePicnicActivity({ level, band, kit }: ActivityProp
 The shell already supplies the exit (top left, to the area screen), the replay control and the instruction text from `band-6-8` (top center), and the mute control (top right). It speaks `instruction` when each round starts. You cannot leave them out, so do not draw your own.
 
 - **Speech.** `kit.speak(handle)` and `kit.speakSequence([strings.find, numberHandle(3)])`. Strings have no interpolation; use the shared sets in `src/core/strings/shared/` for numbers, letters, colors, and shapes. `kit.setInstruction(handle)` changes what replay says until the round ends; `{ shown }` limits the text line when the spoken part would give the answer away. `kit.hint(say?)` counts a hint.
-- **Time.** Only `kit.scope.setTimeout`, `setInterval`, `requestFrame`, and `listen`. Leaving the round cancels them. A lint rule bans the global timer functions under `src/features/`. `kit.clock.now()` and `monotonic()` read time.
+- **Time.** Only `kit.scope.setTimeout`, `setInterval`, `requestFrame`, and `listen`. Leaving cancels them. Global timers are banned under `src/features/`. `kit.clock.now()` and `monotonic()` read time. `kit.onStill(fn)` fires once after 20 still seconds on the kit clock, reset by input or speech and cancelled on leave or rest.
 - **Sound.** `kit.play('pop')` for the names in `src/audio/sfx/sfxNames.ts`. `kit.startSound('brush')` for a sound the child's action drives.
 - **Outcome.** `kit.roundComplete()` uses the mistakes counted by `feedback.wrong` and the hints counted by `hint`. Pass `{ mistakes, hintsUsed }` only to override. A second call in a round does nothing.
 - **Look.** Real `<button>` elements with labels, `Emoji` for Fluent Emoji, original SVG for the rest. Sizes, colors, and durations from tokens; multiply movement by `--wk-motion-scale`. Color is never the only signal. No string literals in JSX: `t(strings.x)`. No stars, points, counts, timers, or praise that ranks the child.

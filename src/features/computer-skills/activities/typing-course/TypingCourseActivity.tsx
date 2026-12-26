@@ -90,6 +90,7 @@ export default function TypingCourseActivity({ level, kit }: ActivityProps<Typin
     const { missed, forgiven } = tally.current;
     const history = updateMissed(kit.state.value.missed, missed, forgiven);
     kit.state.update(() => ({ missed: history }));
+    kit.recordPractice();
     tally.current = { ...tally.current, missed: [], forgiven: [] };
     move({ ...filled, between: true });
     kit.feedback.correct({ at: area.current ?? undefined, say: strings.lineDone });

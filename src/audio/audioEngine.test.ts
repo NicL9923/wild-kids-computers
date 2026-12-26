@@ -830,6 +830,24 @@ describe('speakLabel', () => {
     await settle();
     expect(settled).toBe(true);
   });
+
+  it('reports speaking state changes for non-label speech only', async () => {
+    const { context, environment } = harness();
+    const engine = createAudioEngine({ environment, sfx, testLog: false });
+    const changes: boolean[] = [];
+    engine.onSpeakingChange(() => changes.push(engine.isSpeaking));
+    expect(engine.isSpeaking).toBe(false);
+    void engine.speakLabel(strings.b);
+    await settle();
+    expect(changes).toEqual([]);
+    const speaking = engine.speak(strings.find);
+    expect(engine.isSpeaking).toBe(true);
+    await settle();
+    finish(context.sources[0]);
+    await speaking;
+    expect(engine.isSpeaking).toBe(false);
+    expect(changes).toEqual([true, false]);
+  });
 });
 
 function slowDevice() {
