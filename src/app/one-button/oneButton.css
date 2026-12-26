@@ -24,4 +24,14 @@
     outline-offset: var(--wk-focus-offset);
     box-shadow: 0 0 0 calc(var(--wk-focus-offset) + var(--wk-focus-width) * 3) var(--wk-color-accent);
   }
+
+  /* Floating escape hatch shown while a typing field holds focus during one-button play. */
+  .wk-one-button-done-typing {
+    position: fixed;
+    inset-block-start: var(--wk-space-item);
+    inset-inline-end: var(--wk-space-item);
+    z-index: 40;
+    min-height: var(--wk-target-min);
+    box-shadow: var(--wk-shadow-overlay);
+  }
 }

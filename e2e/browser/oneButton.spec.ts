@@ -2,12 +2,14 @@ import { expect, test, type BrowserContext, type Locator, type Page } from '@pla
 import { ACTIVITY_PATH } from '../../src/activityShell/paths.ts';
 import { HOME_PATH } from '../../src/app/paths.ts';
 import { nextDifficulty } from '../../src/core/activityKit/difficulty.ts';
+import { roundSeed } from '../../src/core/activityKit/random.ts';
 import { drawRound, questionOf } from '../../src/core/activityKit/roundDraw.ts';
 import { documentNames } from '../../src/core/platform/names.ts';
 import type { ActivityProgress, RoundOutcome, Settings } from '../../src/core/storage/schemas.ts';
 import { strings as feedback } from '../../src/core/strings/shared/feedback.ts';
 import countTheFlowers from '../../src/features/early-learning/activities/count-the-flowers/activity.ts';
 import { strings as earlyFinish } from '../../src/features/early-learning/finish/strings.ts';
+import { generateLevel as generateIsItReal } from '../../src/features/toy-desktop/lessons/is-it-real/level.ts';
 import { savedProfiles } from '../shell/shellSupport.ts';
 import { testQuery } from '../support/browserProfile.ts';
 import { databaseWith, openTouchApp } from '../support/touchApp.ts';
@@ -133,6 +135,88 @@ for (const viewport of [
       for (const button of await page.locator('.wk-calm-panel-actions button').all()) {
         await expectInsideViewport(button, page, captionTop);
       }
+    });
+  });
+}
+
+function findDoubleTreeSeed(): number {
+  for (let seed = 1; seed < 500; seed += 1) {
+    if (generateIsItReal(roundSeed(seed, 0), 3, 'band-6-8').cards[0] === 'double-tree') return seed;
+  }
+  throw new Error('Could not find a seed whose first Is it real? card is double-tree');
+}
+
+for (const viewport of [
+  { width: 667, height: 375 },
+  { width: 1024, height: 640 },
+]) {
+  test.describe(`Is it real? one-button scroll reveal at ${viewport.width}x${viewport.height}`, () => {
+    test.use({
+      viewport,
+      screen: viewport,
+      deviceScaleFactor: 2,
+      hasTouch: viewport.width < 700,
+      isMobile: viewport.width < 700,
+    });
+
+    test('scrolls Not sure yet fully into view inside its scroll container at largest text', async ({
+      context,
+      page,
+    }) => {
+      const seed = findDoubleTreeSeed();
+      const profile = { id: 'e2e-child', avatarId: 'fox', colorId: 'sky', band: 'band-6-8' } as const;
+      const saved = databaseWith({
+        ...savedProfiles([profile], profile.id, {
+          oneButtonPlay: true,
+          oneButtonSpeed: 'fast',
+          captions: true,
+          textSize: 'larger',
+          reducedMotion: 'on',
+        }),
+        [documentNames.progress(profile.id)]: JSON.stringify({
+          version: 1,
+          activities: { 'is-it-real': { difficulty: 3, recentRounds: [], daysPracticed: [] } },
+        }),
+      });
+      await openTouchApp(context, page, saved, `?${testQuery({ seed })}`);
+      await expect(page.locator('.wk-home')).toBeVisible();
+
+      await page.evaluate((path) => {
+        location.hash = `#${path}`;
+      }, ACTIVITY_PATH('is-it-real'));
+      await expect(page.locator('[data-card="double-tree"]')).toBeVisible();
+
+      // Open all three double-tree clues via real clicks so the panel grows past the fold.
+      for (const clue of ['sender', 'elsewhere', 'grownup']) {
+        await page.locator(`[data-clue="${clue}"]`).evaluate((el) => {
+          if (el instanceof HTMLButtonElement) el.click();
+        });
+        await expect(page.locator(`[data-clue-text="${clue}"]`)).toBeVisible();
+      }
+
+      // Wait for the fast scanner to reach "Not sure yet".
+      const notSure = page.locator('[data-verdict="not-sure"]');
+      await expect(notSure).toHaveAttribute('data-scan-current', 'true', { timeout: 25_000 });
+
+      const bounds = await notSure.evaluate((el) => {
+        const scroller = el.closest('.sl-stage');
+        if (scroller === null) throw new Error('Missing .sl-stage scroll container');
+        const targetRect = el.getBoundingClientRect();
+        const scrollerRect = scroller.getBoundingClientRect();
+        return {
+          targetTop: targetRect.top,
+          targetBottom: targetRect.bottom,
+          scrollerTop: scrollerRect.top,
+          scrollerBottom: scrollerRect.bottom,
+          scrollTop: scroller.scrollTop,
+          scrollHeight: scroller.scrollHeight,
+          clientHeight: scroller.clientHeight,
+          viewportHeight: window.innerHeight,
+        };
+      });
+      expect(bounds.targetTop).toBeGreaterThanOrEqual(bounds.scrollerTop - 1);
+      expect(bounds.targetBottom).toBeLessThanOrEqual(bounds.scrollerBottom + 1);
+      expect(bounds.targetBottom).toBeLessThanOrEqual(bounds.viewportHeight + 1);
     });
   });
 }

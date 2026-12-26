@@ -295,10 +295,16 @@ export function ToyDesktop({
     if (element === null || element.contains(document.activeElement)) return;
     // Focus goes to the name in a dialog or the text of a notepad, ready to type, and otherwise to
     // the window itself, so opening a window never makes one of its buttons say its name.
+    // Under one-button play, keep focus on the window or dialog so switch scanning never stalls.
+    const oneButtonActive = document.documentElement.dataset.oneButtonActive === 'true';
     const target =
       dialog === null
-        ? (element.querySelector<HTMLElement>('textarea') ?? element)
-        : (dialog.querySelector<HTMLElement>('input, [data-dialog-item], [data-dialog-action]') ?? dialog);
+        ? oneButtonActive
+          ? element
+          : (element.querySelector<HTMLElement>('textarea') ?? element)
+        : oneButtonActive
+          ? dialog
+          : (dialog.querySelector<HTMLElement>('input, [data-dialog-item], [data-dialog-action]') ?? dialog);
     target.focus();
   }, [focusRequest]);
 

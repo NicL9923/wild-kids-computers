@@ -10,7 +10,12 @@ function mustGet(id: string): HTMLElement {
 
 const litText = () => document.querySelector('[data-scan-current="true"]')?.textContent;
 
-function pointer(type: 'pointerdown' | 'pointerup', target: Element, pointerId = 1, isPrimary = true): boolean {
+function pointer(
+  type: 'pointerdown' | 'pointerup' | 'pointercancel',
+  target: Element,
+  pointerId = 1,
+  isPrimary = true,
+): boolean {
   const event = new Event(type, { bubbles: true, cancelable: true });
   Object.defineProperty(event, 'pointerId', { value: pointerId });
   Object.defineProperty(event, 'isPrimary', { value: isPrimary });
@@ -155,9 +160,10 @@ describe('installOneButtonScanner', () => {
     stop();
   });
 
-  it('does not interfere with typing inside an input element', () => {
+  it('does not interfere with typing inside an input element, and exits typing on Escape or blur', () => {
     document.body.innerHTML = `
       <div class="wk-activity-screen" data-one-button="true">
+        <button id="exit">Back</button>
         <input id="box" type="text" />
         <button id="a">A</button>
       </div>
@@ -170,6 +176,170 @@ describe('installOneButtonScanner', () => {
     input.dispatchEvent(space);
     expect(space.defaultPrevented).toBe(false);
     expect(document.querySelector('[data-scan-current="true"]')).toBeNull();
+
+    // Escape leaves the typing field and resumes scanning.
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    vi.runOnlyPendingTimers();
+    expect(document.activeElement).not.toBe(input);
+    expect(litText()).toBe('Back');
+
+    // Focusing again and blurring to empty space (focusout with no focusin) also resumes scanning.
+    input.focus();
+    vi.runOnlyPendingTimers();
+    expect(document.querySelector('[data-scan-current="true"]')).toBeNull();
+    input.blur();
+    vi.runOnlyPendingTimers();
+    expect(litText()).toBe('Back');
     stop();
+  });
+
+  it('prevents a switch-activated non-editable button from leaving focus inside a text field', () => {
+    document.body.innerHTML = `
+      <div class="wk-activity-screen" data-one-button="true">
+        <button id="open">Open note</button>
+        <button id="close">Close</button>
+        <textarea id="editor"></textarea>
+      </div>
+    `;
+    mustGet('open').addEventListener('click', () => {
+      mustGet('editor').focus();
+    });
+    const stop = installOneButtonScanner(document, { intervalMs: 1200 });
+    vi.runOnlyPendingTimers();
+    expect(litText()).toBe('Open note');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
+    vi.advanceTimersByTime(0);
+    expect(document.activeElement).not.toBe(mustGet('editor'));
+    expect(document.querySelector('[data-scan-current="true"]')).not.toBeNull();
+    stop();
+  });
+
+  it('does not call focus when lighting a button, and skips background toy windows when a task strip exists', () => {
+    document.body.innerHTML = `
+      <div class="wk-activity-screen" data-one-button="true">
+        <button id="exit">Exit</button>
+        <section class="td-window" data-window="w1" data-focused="false">
+          <button id="bg-title">Music box</button>
+        </section>
+        <section class="td-window" data-window="w2" data-focused="true">
+          <button id="fg-close">Close</button>
+        </section>
+        <div class="td-task-strip" data-task-strip>
+          <button id="task-w1">Task Music box</button>
+        </div>
+      </div>
+    `;
+    const focusCalls: string[] = [];
+    for (const id of ['exit', 'bg-title', 'fg-close', 'task-w1']) {
+      mustGet(id).addEventListener('focus', () => focusCalls.push(id));
+    }
+    const root = findScanRoot(document);
+    if (root === null) throw new Error('Expected scan root');
+    expect(scannableButtons(root).map((el) => el.id)).toEqual(['exit', 'fg-close', 'task-w1']);
+
+    const stop = installOneButtonScanner(document, { intervalMs: 1200 });
+    vi.runOnlyPendingTimers();
+    vi.advanceTimersByTime(1200);
+    vi.advanceTimersByTime(1200);
+    expect(focusCalls).toEqual([]);
+    stop();
+  });
+
+  it('scrolls the target fully into view in its scroll container before lighting it', () => {
+    document.body.innerHTML = `
+      <div class="wk-activity-screen" data-one-button="true">
+        <div id="scroller" style="overflow: auto">
+          <button id="top">Top</button>
+          <button id="bottom">Not sure yet</button>
+        </div>
+      </div>
+    `;
+    const scroller = mustGet('scroller');
+    const top = mustGet('top');
+    const bottom = mustGet('bottom');
+    let scrollTop = 0;
+    Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 400 });
+    Object.defineProperty(scroller, 'scrollHeight', { configurable: true, value: 800 });
+    Object.defineProperty(scroller, 'clientTop', { configurable: true, value: 0 });
+    Object.defineProperty(scroller, 'scrollTop', {
+      configurable: true,
+      get: () => scrollTop,
+      set: (value: number) => {
+        scrollTop = value;
+      },
+    });
+    vi.spyOn(scroller, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, 100, 320, 400));
+    vi.spyOn(top, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, 120 - scrollTop, 100, 48));
+    vi.spyOn(bottom, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, 661 - scrollTop, 140, 48));
+
+    let scrollTopWhenLit: number | null = null;
+    const origSetAttribute = bottom.setAttribute.bind(bottom);
+    vi.spyOn(bottom, 'setAttribute').mockImplementation((name: string, value: string) => {
+      if (name === 'data-scan-current' && value === 'true') {
+        scrollTopWhenLit = scrollTop;
+      }
+      origSetAttribute(name, value);
+    });
+
+    const stop = installOneButtonScanner(document, { intervalMs: 1200 });
+    try {
+      vi.runOnlyPendingTimers();
+      vi.advanceTimersByTime(1200);
+      expect(litText()).toBe('Not sure yet');
+      expect(scrollTop).toBeGreaterThan(200);
+      const rect = bottom.getBoundingClientRect();
+      expect(rect.top).toBeGreaterThanOrEqual(100);
+      expect(rect.bottom).toBeLessThanOrEqual(500);
+      expect(scrollTopWhenLit).toBe(scrollTop);
+    } finally {
+      stop();
+    }
+  });
+
+  it('captures the lit control on pointerdown, pauses while held, activates only it on release, and resumes on cancel', () => {
+    document.body.innerHTML = `
+      <div class="wk-activity-screen" data-one-button="true">
+        <button id="exit">Exit</button>
+        <button id="replay">Replay</button>
+      </div>
+    `;
+    const hits: string[] = [];
+    mustGet('exit').addEventListener('click', () => hits.push('Exit'));
+    mustGet('replay').addEventListener('click', () => hits.push('Replay'));
+
+    const stop = installOneButtonScanner(document, { intervalMs: 1200 });
+    try {
+      vi.runOnlyPendingTimers();
+      expect(litText()).toBe('Exit');
+
+      // Press near the end of Exit's turn and hold past the tick boundary.
+      vi.advanceTimersByTime(1100);
+      expect(pointer('pointerdown', document.body)).toBe(false);
+      vi.advanceTimersByTime(150);
+      expect(litText()).toBe('Exit');
+      expect(pointer('pointerup', document.body)).toBe(false);
+      expect(hits).toEqual(['Exit']);
+
+      // Hold again and cancel: nothing fires and scanning resumes.
+      vi.advanceTimersByTime(0);
+      expect(litText()).toBe('Exit');
+      expect(pointer('pointerdown', document.body)).toBe(false);
+      vi.advanceTimersByTime(1500);
+      expect(litText()).toBe('Exit');
+      pointer('pointercancel', document.body);
+      expect(hits).toEqual(['Exit']);
+      vi.advanceTimersByTime(1200);
+      expect(litText()).toBe('Replay');
+
+      // Hold Replay, disable it before release: nothing fires and scanning resumes on Exit.
+      expect(pointer('pointerdown', document.body)).toBe(false);
+      mustGet('replay').setAttribute('disabled', '');
+      pointer('pointerup', document.body);
+      expect(hits).toEqual(['Exit']);
+      vi.advanceTimersByTime(0);
+      expect(litText()).toBe('Exit');
+    } finally {
+      stop();
+    }
   });
 });
