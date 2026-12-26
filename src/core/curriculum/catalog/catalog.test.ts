@@ -405,7 +405,7 @@ describe('field guide catalog', () => {
     expect(hurtDemo).not.toMatch(/911|nine one one/);
     expect(hurtBecause).not.toMatch(/911|nine one one/);
     expect(t(hurt.practice)).not.toMatch(/911|nine one one/);
-    expect(t(hurt.practice).toLowerCase()).toContain('never');
+    expect(t(hurt.practice)).toContain('Only call for real in an emergency.');
   });
 
   it('uses a bowl of dog food instead of a bone for a hungry dog', () => {

@@ -1940,16 +1940,16 @@ export const topics = catalogSchema.parse([
         band: 'band-3-5',
         title: 'Someone is hurt',
         demoIcon: 'ambulance',
-        demo: 'If someone is really hurt, tell a grown-up now. No grown-up there? Call your emergency number.',
-        question: 'A friend is hurt. Who helps now?',
+        demo: 'If someone is badly hurt, tell a grown-up now. No grown-up there? Call your emergency number.',
+        question: 'A friend is badly hurt. Who helps now?',
         choices: [
           ['person', 'A grown-up'],
           ['teddy-bear', 'A teddy bear'],
           ['book', 'Read a book'],
         ],
         answer: 0,
-        because: 'Tell a grown-up now. With no grown-up, call the emergency number.',
-        practice: 'Practice your emergency number on a paper phone with a grown-up. Never call for real.',
+        because: 'Tell a grown-up now. No grown-up there? Call your emergency number.',
+        practice: 'Practice on a paper phone with a grown-up. Only call for real in an emergency.',
       },
       // https://www.usfa.fema.gov/prevention/home-fires/prepare-for-fire/home-fire-escape-plans/
       {
@@ -1988,7 +1988,7 @@ export const topics = catalogSchema.parse([
         },
         because: 'Get out and stay out first. Then call and stay on the line.',
         practice:
-          'Ask a grown-up for your local emergency number. Practice your address on a paper phone. Never dial for real.',
+          'Ask a grown-up for your local emergency number. Practice your address on a paper phone. Only call for real in an emergency.',
       },
       // https://www.missingkids.org/kidsmartz
       {
