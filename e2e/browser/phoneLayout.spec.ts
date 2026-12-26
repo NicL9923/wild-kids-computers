@@ -47,6 +47,10 @@ const ALLOWED: Readonly<Record<string, Allowed>> = {
   // Both halves of a 10 by 10 grid must show at once, and ten 44 point squares are taller than
   // the phone. A wrong square only gets a nudge.
   'mirror-symmetry': { targetPoints: 24 },
+  // All 36 squares of a 6 by 6 grid and its 6 animal buttons must show at once on a phone.
+  'picture-sudoku': { targetPoints: 36 },
+  // All 36 squares of a 6 by 6 coordinate grid and both axes must show at once with the prompt.
+  'find-the-spot': { targetPoints: 30 },
   // Five rows of keys leave room for what to type only with keys under 44 points.
   'any-key-party': { keyPoints: 34 },
   'big-letters': { keyPoints: 34 },
@@ -59,6 +63,10 @@ const KEY_POINTS_WITH_WORDS = 27;
 const ALLOWED_WITH_WORDS: Readonly<Record<string, Allowed>> = {
   // Ten rows of squares share the height the words leave.
   'mirror-symmetry': { targetPoints: 20 },
+  // Six rows of squares and six animals share the height the words leave.
+  'picture-sudoku': { targetPoints: 28 },
+  // Six rows of squares, the prompt, and both axes share the height the words leave.
+  'find-the-spot': { targetPoints: 22 },
   // The child is drawn twice as wide as tall, as tall as the stage, and its places shrink with it.
   'find-the-part': { targetPoints: 36 },
 };
@@ -85,6 +93,8 @@ const LAYOUTS: Readonly<Record<string, (level: Level) => unknown>> = {
   'make-ten': (level) => level.sentence,
   // Things left over make the answers pairs of words.
   'share-it-out': (level) => Number(level.left) > 0,
+  // Quick look changes layout by dot pattern and choice kind.
+  'quick-look': (level) => `${String(level.pattern)} ${String(level.choiceMode)}`,
 };
 
 /** By default, everything the round holds: the longest text and the most things. */
@@ -132,6 +142,11 @@ const MEASURES: Readonly<Record<string, readonly Measure[]>> = {
   'match-numeral-to-quantity': [
     (level) =>
       listAt(level, 'groups').reduce<number>((sum, each) => sum + Number(Reflect.get(Object(each), 'count')), 0),
+  ],
+  // The most tens and the most ones on the mat.
+  'tens-and-ones': [
+    (level) => numberAt(level, 'startTens') * 100 + numberAt(level, 'startOnes'),
+    (level) => numberAt(level, 'startOnes') * 100 + numberAt(level, 'startTens'),
   ],
 };
 

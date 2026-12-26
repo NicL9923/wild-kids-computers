@@ -102,51 +102,53 @@ function PaintRound({ level, kit }: { level: FindTheSpotLevel; kit: ActivityProp
         <p className='fs-prompt-badge fs-done-badge'>{t(PICTURE_NAMES[level.name])}</p>
       )}
 
-      <div className='fs-grid-wrap'>
-        <div className='fs-y-axis' aria-hidden='true'>
-          {Array.from({ length: level.size }, (_, r) => (
-            <span
-              key={r}
-              className='fs-axis-num'
-              data-axis-lit={hinted !== null && current !== null && level.size - r === current.up}
-            >
-              {t(numberHandle(level.size - r))}
-            </span>
-          ))}
-        </div>
-        <fieldset className='fs-grid' aria-label={t(strings.gridLabel)}>
-          {Array.from({ length: level.size * level.size }, (_, idx) => {
-            const r = Math.floor(idx / level.size);
-            const c = idx % level.size;
-            const spot: Spot = { across: c + 1, up: level.size - r };
-            const key = spotKey(spot);
-            const isFilled = painted.has(key);
-            return (
-              <button
-                key={key}
-                type='button'
-                className='fs-cell'
-                data-spot={key}
-                data-filled={isFilled}
-                data-hint={hinted === key}
-                aria-label={formatPair(spot)}
-                disabled={done || isFilled}
-                onClick={(event) => press(spot, event.currentTarget)}
-              />
-            );
-          })}
-        </fieldset>
-        <div className='fs-axis-spacer' aria-hidden='true' />
-        <div className='fs-x-axis' aria-hidden='true'>
-          {Array.from({ length: level.size }, (_, c) => (
-            <span
-              key={c}
-              className='fs-axis-num'
-              data-axis-lit={hinted !== null && current !== null && c + 1 === current.across}
-            >
-              {t(numberHandle(c + 1))}
-            </span>
-          ))}
+      <div className='fs-board-area'>
+        <div className='fs-grid-wrap'>
+          <div className='fs-y-axis' aria-hidden='true'>
+            {Array.from({ length: level.size }, (_, r) => (
+              <span
+                key={r}
+                className='fs-axis-num'
+                data-axis-lit={hinted !== null && current !== null && level.size - r === current.up}
+              >
+                {t(numberHandle(level.size - r))}
+              </span>
+            ))}
+          </div>
+          <fieldset className='fs-grid' aria-label={t(strings.gridLabel)}>
+            {Array.from({ length: level.size * level.size }, (_, idx) => {
+              const r = Math.floor(idx / level.size);
+              const c = idx % level.size;
+              const spot: Spot = { across: c + 1, up: level.size - r };
+              const key = spotKey(spot);
+              const isFilled = painted.has(key);
+              return (
+                <button
+                  key={key}
+                  type='button'
+                  className='fs-cell'
+                  data-spot={key}
+                  data-filled={isFilled}
+                  data-hint={hinted === key}
+                  aria-label={formatPair(spot)}
+                  disabled={done || isFilled}
+                  onClick={(event) => press(spot, event.currentTarget)}
+                />
+              );
+            })}
+          </fieldset>
+          <div className='fs-axis-spacer' aria-hidden='true' />
+          <div className='fs-x-axis' aria-hidden='true'>
+            {Array.from({ length: level.size }, (_, c) => (
+              <span
+                key={c}
+                className='fs-axis-num'
+                data-axis-lit={hinted !== null && current !== null && c + 1 === current.across}
+              >
+                {t(numberHandle(c + 1))}
+              </span>
+            ))}
+          </div>
         </div>
       </div>
     </div>
@@ -175,45 +177,47 @@ function NameRound({ level, kit }: { level: FindTheSpotLevel; kit: ActivityProps
 
   return (
     <div className='fs-stage fs-name-stage' data-mode='name' style={style}>
-      <div className='fs-grid-wrap'>
-        <div className='fs-y-axis' aria-hidden='true'>
-          {Array.from({ length: level.size }, (_, r) => (
-            <span
-              key={r}
-              className='fs-axis-num'
-              data-axis-lit={round.hinted && level.size - r === level.targetSpot.up}
-            >
-              {t(numberHandle(level.size - r))}
-            </span>
-          ))}
-        </div>
-        <fieldset className='fs-grid' aria-label={t(strings.gridLabel)}>
-          {Array.from({ length: level.size * level.size }, (_, idx) => {
-            const r = Math.floor(idx / level.size);
-            const c = idx % level.size;
-            const spot: Spot = { across: c + 1, up: level.size - r };
-            const key = spotKey(spot);
-            const isTarget = key === answerKey;
-            return (
+      <div className='fs-board-area'>
+        <div className='fs-grid-wrap'>
+          <div className='fs-y-axis' aria-hidden='true'>
+            {Array.from({ length: level.size }, (_, r) => (
               <span
-                key={key}
-                className='fs-cell fs-static-cell'
-                data-spot={key}
-                data-filled={pictureSet.has(key)}
-                data-marked={isTarget}
+                key={r}
+                className='fs-axis-num'
+                data-axis-lit={round.hinted && level.size - r === level.targetSpot.up}
               >
-                {isTarget && <span className='fs-marker' aria-hidden='true' />}
+                {t(numberHandle(level.size - r))}
               </span>
-            );
-          })}
-        </fieldset>
-        <div className='fs-axis-spacer' aria-hidden='true' />
-        <div className='fs-x-axis' aria-hidden='true'>
-          {Array.from({ length: level.size }, (_, c) => (
-            <span key={c} className='fs-axis-num' data-axis-lit={round.hinted && c + 1 === level.targetSpot.across}>
-              {t(numberHandle(c + 1))}
-            </span>
-          ))}
+            ))}
+          </div>
+          <fieldset className='fs-grid' aria-label={t(strings.gridLabel)}>
+            {Array.from({ length: level.size * level.size }, (_, idx) => {
+              const r = Math.floor(idx / level.size);
+              const c = idx % level.size;
+              const spot: Spot = { across: c + 1, up: level.size - r };
+              const key = spotKey(spot);
+              const isTarget = key === answerKey;
+              return (
+                <span
+                  key={key}
+                  className='fs-cell fs-static-cell'
+                  data-spot={key}
+                  data-filled={pictureSet.has(key)}
+                  data-marked={isTarget}
+                >
+                  {isTarget && <span className='fs-marker' aria-hidden='true' />}
+                </span>
+              );
+            })}
+          </fieldset>
+          <div className='fs-axis-spacer' aria-hidden='true' />
+          <div className='fs-x-axis' aria-hidden='true'>
+            {Array.from({ length: level.size }, (_, c) => (
+              <span key={c} className='fs-axis-num' data-axis-lit={round.hinted && c + 1 === level.targetSpot.across}>
+                {t(numberHandle(c + 1))}
+              </span>
+            ))}
+          </div>
         </div>
       </div>
 

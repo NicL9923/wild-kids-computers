@@ -68,12 +68,14 @@ function BuildRound({ level, kit }: { level: TensAndOnesLevel; kit: ActivityProp
       const next = tens + 1;
       setTens(next);
       kit.play('put-down');
-      void kit.speakSequence([numberHandle(next * 10 + ones)]);
+      const nextTotal = next * 10 + ones;
+      void kit.speakSequence(nextTotal <= 100 ? [numberHandle(nextTotal)] : speakTensOnes(next, ones));
     } else if (kind === 'one' && ones < MAX_ONES) {
       const next = ones + 1;
       setOnes(next);
       kit.play('put-down');
-      void kit.speakSequence([numberHandle(tens * 10 + next)]);
+      const nextTotal = tens * 10 + next;
+      void kit.speakSequence(nextTotal <= 100 ? [numberHandle(nextTotal)] : speakTensOnes(tens, next));
     }
   }
 
@@ -116,7 +118,8 @@ function BuildRound({ level, kit }: { level: TensAndOnesLevel; kit: ActivityProp
       kit.hint();
       void kit.speakSequence([strings.makeNumber, numberHandle(level.target)]);
     } else {
-      void kit.speakSequence([numberHandle(total), feedback.tryAnother]);
+      const spokenTotal = total <= 100 ? [numberHandle(total)] : speakTensOnes(tens, ones);
+      void kit.speakSequence([...spokenTotal, feedback.tryAnother]);
     }
   }
 
@@ -142,7 +145,7 @@ function BuildRound({ level, kit }: { level: TensAndOnesLevel; kit: ActivityProp
           </span>
         </button>
         <div className='to-total-readout' data-total={total} aria-live='polite'>
-          <span className='to-total-eq'>{t(numberHandle(total))}</span>
+          <span className='to-total-eq'>{total <= 100 ? t(numberHandle(total)) : String(total)}</span>
         </div>
       </div>
 
