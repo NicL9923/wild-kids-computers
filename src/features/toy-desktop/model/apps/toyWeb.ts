@@ -3,8 +3,10 @@
  * Forward, a toy address bar, and saving a page's note into the toy `Downloads` folder.
  * Everything is bundled and offline; no network requests or real addresses exist here.
  */
+import { getActiveLocale } from '../../../../core/strings/defineStrings.ts';
 import { createEditor, type TextEditorState } from '../textEditor.ts';
 import {
+  formatToyAddress,
   getToyWebPage,
   isValidBrowserLocation,
   resolveToyAddress,
@@ -48,8 +50,8 @@ export type BrowserAction =
   | { readonly type: 'switch-tab'; readonly tabId: string }
   | { readonly type: 'download' };
 
-function addressEditor(text: string): TextEditorState {
-  return createEditor({ text, maxLength: ADDRESS_MAX_LENGTH });
+function addressEditor(pageId: string): TextEditorState {
+  return createEditor({ text: formatToyAddress(pageId, getActiveLocale()), maxLength: ADDRESS_MAX_LENGTH });
 }
 
 export function activeTab(browser: BrowserState): BrowserTab {

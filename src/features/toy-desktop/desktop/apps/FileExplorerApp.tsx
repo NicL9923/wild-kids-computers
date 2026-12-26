@@ -11,7 +11,7 @@ import type { FileExplorerState } from '../../model/state.ts';
 import { useDesktopContext } from '../desktopContext.ts';
 import { fileItem, fileTarget } from '../fileCarry.ts';
 import { ControlGlyph, type Glyph } from '../glyphs.tsx';
-import { COMMAND_NAMES, nodeKindName, nodePicture } from '../labels.ts';
+import { COMMAND_NAMES, displayNodeName, nodeKindName, nodePicture } from '../labels.ts';
 import { isHighlighted } from '../parts.ts';
 import { strings } from '../strings.ts';
 import { ToyTextField } from '../ToyTextField.tsx';
@@ -193,7 +193,7 @@ export function FileExplorerApp({ windowId, app }: { readonly windowId: string; 
                   >
                     <Emoji id={nodePicture(node)} decorative className='td-item-picture' />
                     <span className='td-item-name' id={`${windowId}-${node.id}-name`}>
-                      {node.name}
+                      {displayNodeName(node)}
                     </span>
                     <span className='wk-visually-hidden' id={`${windowId}-${node.id}-kind`}>
                       {t(nodeKindName(node))}

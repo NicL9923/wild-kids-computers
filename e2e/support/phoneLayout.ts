@@ -222,3 +222,37 @@ export async function playToAnswer(page: Page, id: string, check: (state: string
   await expect(stage.locator('[data-answer="true"]').first(), `${id} shows the answer`).toBeVisible();
   await check('answered');
 }
+
+/**
+ * Words that break across two lines inside a visible tile, label, or icon without a space or
+ * hyphen. A button whose words wrap cleanly at spaces passes.
+ */
+export function midWordBreaks(page: Page, selector: string): Promise<string[]> {
+  return page.locator(selector).evaluateAll((elements) => {
+    const broken = new Set<string>();
+    const range = document.createRange();
+    for (const element of elements) {
+      if (element.closest('.wk-visually-hidden, [hidden], [inert]') !== null) continue;
+      if (!element.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+        if (node.parentElement?.closest('.wk-visually-hidden, [hidden]') !== null) continue;
+        const text = node.textContent ?? '';
+        const pattern = /[^\s\-/]+/g;
+        for (let match = pattern.exec(text); match !== null; match = pattern.exec(text)) {
+          const word = match[0];
+          if (word.length < 2) continue;
+          range.setStart(node, match.index);
+          range.setEnd(node, match.index + word.length);
+          const tops: number[] = [];
+          for (const rect of range.getClientRects()) {
+            if (rect.width < 1 || rect.height < 1) continue;
+            if (!tops.some((top) => Math.abs(top - rect.top) <= 4)) tops.push(rect.top);
+          }
+          if (tops.length >= 2) broken.add(`${word} (${String(tops.length)} lines)`);
+        }
+      }
+    }
+    return [...broken];
+  });
+}

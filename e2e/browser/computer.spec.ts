@@ -2,11 +2,15 @@ import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test';
 import type { Band } from '../../src/core/bands.ts';
-import { MAX_PROFILE_NAME_LENGTH, type Settings } from '../../src/core/storage/schemas.ts';
+import { documentNames } from '../../src/core/platform/names.ts';
+import { MAX_PROFILE_NAME_LENGTH, progressDocument, type Settings } from '../../src/core/storage/schemas.ts';
+import type { Locale } from '../../src/core/strings/locale.ts';
 import { call, waitForBridge } from '../bridge/contract.ts';
 import { savedProfiles } from '../shell/shellSupport.ts';
 import { goToActivity } from '../support/activity.ts';
 import { FIXTURE_PROFILE } from '../support/launchApp.ts';
+import { midWordBreaks } from '../support/phoneLayout.ts';
+import { databaseWith, DEVICES, openTouchApp } from '../support/touchApp.ts';
 
 /**
  * Computer skills in the browser build: every activity fits its stage on tablets, phones, and
@@ -44,11 +48,11 @@ const ACTIVITIES: Readonly<Record<string, Band>> = {
 const LARGEST: Partial<Settings> = { textSize: 'larger', letterSpacing: 'wider' };
 
 /** Loads the app as a ready child in `band`. */
-async function start(page: Page, band: Band, settings: Partial<Settings> = {}): Promise<void> {
+async function start(page: Page, band: Band, settings: Partial<Settings> = {}, language: Locale = 'en'): Promise<void> {
   await page.goto('/?wkc-test=1');
   await waitForBridge(page);
   const profile = { ...FIXTURE_PROFILE, band };
-  for (const [name, text] of Object.entries(savedProfiles([profile], profile.id, settings))) {
+  for (const [name, text] of Object.entries(savedProfiles([profile], profile.id, settings, language))) {
     expect(await call(page, 'documents.write', name, text)).toMatchObject({ ok: true });
   }
   await page.reload();
@@ -317,5 +321,58 @@ test('fits the longest allowed name on every type-your-name sign at every size',
     if (showcase !== 'boat') {
       await expect(page.locator('.tyn-stage')).toHaveAttribute('data-done', 'false', { timeout: 5000 });
     }
+  }
+});
+
+const SPANISH_CS_SCREENS = [
+  { name: 'fitted phone', touch: true, use: { ...DEVICES['iPhone landscape'], hasTouch: true, isMobile: true } },
+  { name: 'iPad', touch: false, use: { width: 1180, height: 820 } },
+  { name: '1024x640', touch: false, use: { width: 1024, height: 640 } },
+  { name: '1920x1080', touch: false, use: { width: 1920, height: 1080 } },
+] as const;
+
+test.describe('Spanish computer activities', () => {
+  test.describe.configure({ mode: 'parallel' });
+
+  for (const screen of SPANISH_CS_SCREENS) {
+    test.describe(screen.name, () => {
+      if (screen.touch) test.use(screen.use);
+      else test.use({ viewport: screen.use });
+
+      for (const mode of [
+        { name: 'plain', settings: {} as Partial<Settings> },
+        { name: 'captions and larger wider text', settings: { captions: true, ...LARGEST } as Partial<Settings> },
+      ] as const) {
+        test(`fits every computer activity in Spanish (${mode.name})`, async ({ context, page }) => {
+          test.setTimeout(120_000);
+          const failures: Record<string, string[]> = {};
+          for (const band of ['band-3-5', 'band-6-8', 'band-9-12'] as const) {
+            if (screen.touch) {
+              const profile = { ...FIXTURE_PROFILE, band };
+              const saved = databaseWith({
+                ...savedProfiles([profile], profile.id, mode.settings, 'es'),
+                [documentNames.progress(profile.id)]: JSON.stringify(progressDocument.defaults()),
+              });
+              await openTouchApp(context, page, saved, '?wkc-test&wkc-seed=7');
+              await page.locator('.wk-home').waitFor();
+            } else {
+              await start(page, band, mode.settings, 'es');
+            }
+            for (const [id, its] of Object.entries(ACTIVITIES)) {
+              if (its !== band) continue;
+              const stage = await open(page, id);
+              const found = [
+                ...(await spills(stage)),
+                ...(await midWordBreaks(page, '.wk-activity-stage button, .wk-activity-stage label')).map(
+                  (word) => `mid-word break: ${word}`,
+                ),
+              ];
+              if (found.length > 0) failures[id] = found;
+            }
+          }
+          expect(failures).toEqual({});
+        });
+      }
+    });
   }
 });

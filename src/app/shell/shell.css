@@ -532,6 +532,16 @@
     .wk-home-place-picture {
       width: min(100%, 30cqh);
     }
+
+    :root:is([data-captions], [data-text-size='larger']):not([data-band='band-9-12']) .wk-home-place-picture {
+      width: min(100%, 20cqh);
+    }
+
+    :root:is([data-captions], [data-text-size='larger']):not([data-band='band-9-12']) .wk-home-place-label {
+      margin-top: calc(var(--wk-space-unit) * -1);
+      padding: calc(var(--wk-space-unit) * 0.5) var(--wk-space-unit);
+      font-size: var(--wk-text-small);
+    }
   }
 
   /* A phone on its side: the names shrink a step so the places keep their room. */
@@ -558,7 +568,7 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: var(--wk-space-container);
+    gap: clamp(var(--wk-space-item), 2.5cqh, var(--wk-space-container));
     width: min(100cqw - var(--wk-space-screen-edge) * 2, max(1100px, 60cqw));
     aspect-ratio: auto;
   }
@@ -566,9 +576,9 @@
   [data-band='band-9-12'] .wk-home-place {
     position: static;
     justify-content: center;
-    gap: var(--wk-space-item);
+    gap: clamp(var(--wk-space-unit), 1.5cqh, var(--wk-space-item));
     width: min(max(300px, 16cqw), 29cqw);
-    padding: var(--wk-space-item);
+    padding: clamp(var(--wk-space-unit), 2cqh, var(--wk-space-item));
     border: var(--wk-border-width) solid var(--wk-color-border);
     background: var(--wk-color-surface);
     box-shadow: var(--wk-shadow-raised);
@@ -579,7 +589,7 @@
   }
 
   [data-band='band-9-12'] .wk-home-place-picture {
-    width: min(max(160px, 9cqw), 22cqh, 60%);
+    width: min(max(112px, 9cqw), 20cqh, 60%);
   }
 
   [data-band='band-9-12'] .wk-home-place-label {
@@ -589,6 +599,22 @@
     border: 0;
     border-radius: 0;
     background: transparent;
+  }
+
+  @container (max-height: 540px) {
+    [data-band='band-9-12'] .wk-home-map-layout {
+      top: calc(50% + (var(--wk-target-min) + var(--wk-space-item)) / 2);
+      gap: var(--wk-space-item);
+    }
+
+    [data-band='band-9-12'] .wk-home-place {
+      gap: var(--wk-space-unit);
+      padding: var(--wk-space-unit) var(--wk-space-item);
+    }
+
+    [data-band='band-9-12'] .wk-home-place-picture {
+      width: min(140px, 17cqh, 52%);
+    }
   }
 
   /* Strong contrast removes meadow scenery behind the home map controls. */

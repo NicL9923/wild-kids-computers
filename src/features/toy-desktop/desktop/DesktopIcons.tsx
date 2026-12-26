@@ -3,7 +3,7 @@ import { t } from '../../../core/strings/defineStrings.ts';
 import { nodeAtPath, TRASH_ID } from '../model/fileSystem.ts';
 import { AppPicture } from './AppPicture.tsx';
 import { useDesktopContext } from './desktopContext.ts';
-import { APP_NAMES, nodePicture } from './labels.ts';
+import { APP_NAMES, displayNodeName, nodePicture } from './labels.ts';
 import { fileTarget } from './fileCarry.ts';
 import { isHighlighted, type DesktopIconSpec } from './parts.ts';
 import { strings } from './strings.ts';
@@ -85,7 +85,7 @@ export function DesktopIcons() {
     return {
       key: `file:${spec.file}`,
       folderId: node.kind === 'folder' ? node.id : undefined,
-      name: node.name,
+      name: displayNodeName(node),
       handle: null,
       picture: <Emoji id={nodePicture(node)} decorative />,
       run: () => (node.kind === 'folder' ? openFolder(node.id) : open({ type: 'open-file', fileId: node.id })),

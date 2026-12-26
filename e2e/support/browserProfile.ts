@@ -2,12 +2,14 @@ import { expect, type Page } from '@playwright/test';
 import type { Band } from '../../src/core/bands.ts';
 import { documentNames } from '../../src/core/platform/names.ts';
 import { appDocument, settingsDocument, type ActivityProgress, type Settings } from '../../src/core/storage/schemas.ts';
+import { DEFAULT_LOCALE, type Locale } from '../../src/core/strings/locale.ts';
 import { settle } from './screens.ts';
 
 const PROFILE_ID = 'layout-child';
 
 export interface BrowserProfile {
   readonly band: Band;
+  readonly language?: Locale;
   readonly settings?: Partial<Settings>;
   readonly progress?: Readonly<Record<string, ActivityProgress>>;
   /** Pins the round seed, so every run of a test asks the same questions. */
@@ -32,7 +34,12 @@ export async function openBrowserApp(page: Page, profile: BrowserProfile): Promi
   await page.goto(`/?${query}`);
   await page.waitForFunction(() => 'wkcTest' in window);
   const documents = {
-    app: { ...appDocument.defaults(), firstLaunchDone: true, lastActiveProfileId: PROFILE_ID },
+    app: {
+      ...appDocument.defaults(),
+      firstLaunchDone: true,
+      lastActiveProfileId: PROFILE_ID,
+      language: profile.language ?? DEFAULT_LOCALE,
+    },
     profiles: { version: 1, profiles: [{ id: PROFILE_ID, avatarId: 'fox', colorId: 'sky', band: profile.band }] },
     [documentNames.settings(PROFILE_ID)]: { ...settingsDocument.defaults(), ...profile.settings },
     [documentNames.progress(PROFILE_ID)]: { version: 2, activities: profile.progress ?? {} },

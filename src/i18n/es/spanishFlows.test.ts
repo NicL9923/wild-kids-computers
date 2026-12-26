@@ -4,16 +4,22 @@ import { resolveActivityLocale } from '../../core/strings/localeSupport.ts';
 import { namespacesForActivity } from '../../app/i18n/LocaleProvider.tsx';
 import { allActivityModules } from '../../registry/activities.ts';
 import { spanishNamespaces, spanishOverlay } from '../../registry/spanishBundle.ts';
-import { resolveToyAddress, searchPageId } from '../../features/toy-desktop/model/apps/toyWebPages.ts';
+import { createBrowser } from '../../features/toy-desktop/model/apps/toyWeb.ts';
+import {
+  formatToyAddress,
+  resolveToyAddress,
+  searchPageId,
+} from '../../features/toy-desktop/model/apps/toyWebPages.ts';
 import { buildDesktop, note } from '../../features/toy-desktop/model/build.ts';
-import { searchByName } from '../../features/toy-desktop/model/fileSystem.ts';
+import { displayFolderName, getNode, searchByName } from '../../features/toy-desktop/model/fileSystem.ts';
+import { displayNodeName } from '../../features/toy-desktop/desktop/labels.ts';
+import { windowTitle } from '../../features/toy-desktop/desktop/windowTitle.ts';
 import { generateLevel as generateFindItLevel } from '../../features/toy-desktop/lessons/find-it/level.ts';
 import { TARGETS_ES } from '../../features/toy-desktop/lessons/find-it/targets.ts';
 import { generateLevel as generateJobLevel } from '../../features/toy-desktop/lessons/toy-computer-jobs/level.ts';
 import { jobSteps } from '../../features/toy-desktop/lessons/toy-computer-jobs/steps.ts';
 import { generateLevel as generateNameLevel } from '../../features/computer-skills/activities/type-your-name/level.ts';
 import { generateLevel as generateShortcutLevel } from '../../features/computer-skills/activities/shortcut-workshop/level.ts';
-import { getNode } from '../../features/toy-desktop/model/fileSystem.ts';
 
 afterEach(() => {
   setActiveLocale('en');
@@ -33,6 +39,56 @@ describe('Spanish end-to-end flows and accent folding', () => {
     expect(resolveToyAddress('buhos')).toBe('owls');
     expect(resolveToyAddress('búhos')).toBe('owls');
     expect(resolveToyAddress('cometas')).toBe('kites');
+    expect(resolveToyAddress('buscar:abejas')).toBe(searchPageId('bees'));
+    expect(resolveToyAddress('buscar:pinguinos')).toBe(searchPageId('penguins'));
+    expect(resolveToyAddress('inicio')).toBe('start');
+  });
+
+  it('shows readable Spanish toy web addresses and keeps internal ids unchanged', () => {
+    setActiveLocale('es');
+    expect(formatToyAddress('start', 'es')).toBe('inicio');
+    expect(formatToyAddress('frogs', 'es')).toBe('ranas');
+    expect(formatToyAddress('search:bees', 'es')).toBe('buscar:abejas');
+    expect(formatToyAddress('search:rainbows', 'es')).toBe('buscar:arcoíris');
+    expect(createBrowser('start').address.text).toBe('inicio');
+    expect(createBrowser('search:bees').address.text).toBe('buscar:abejas');
+    expect(createBrowser('search:bees').tabs[0]?.history[0]).toBe('search:bees');
+    expect(formatToyAddress('start', 'en')).toBe('start');
+    expect(formatToyAddress('search:bees', 'en')).toBe('search:bees');
+  });
+
+  it('shows Spanish names for built-in Toy computer folders while keeping internal ids and names intact', () => {
+    setActiveLocale('es');
+    const desktop = buildDesktop({
+      size: { width: 1000, height: 600 },
+      files: {
+        Notes: { 'Lista de compras': note('leche') },
+        Pictures: {},
+        Music: {},
+        Downloads: {},
+        Paintings: {},
+      },
+      windows: [{ app: 'file-explorer', folder: 'Downloads' }],
+    });
+    const pairs: readonly [string, string][] = [
+      ['Notes', 'Notas'],
+      ['Pictures', 'Imágenes'],
+      ['Music', 'Música'],
+      ['Downloads', 'Descargas'],
+      ['Paintings', 'Pinturas'],
+    ];
+    for (const [internal, expected] of pairs) {
+      expect(displayFolderName(internal, true)).toBe(expected);
+      const node = Object.values(desktop.fs.nodes).find((each) => each.name === internal);
+      expect(node?.name).toBe(internal);
+      if (node === undefined) throw new Error(`Missing folder node ${internal}`);
+      expect(displayNodeName(node)).toBe(expected);
+    }
+    const downloadsWindow = desktop.windows[0];
+    if (downloadsWindow === undefined) throw new Error('Missing Downloads window');
+    expect(windowTitle(desktop, downloadsWindow).text).toBe('Descargas');
+    expect(searchByName(desktop.fs, 'imagenes').map((n) => n.name)).toEqual(['Pictures']);
+    expect(searchByName(desktop.fs, 'descargas').map((n) => n.name)).toEqual(['Downloads']);
   });
 
   it('matches Spanish file names in search without accents', () => {

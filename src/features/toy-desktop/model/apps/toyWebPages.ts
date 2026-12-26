@@ -4,6 +4,7 @@
  * with one helpful result, one ad, and two off-topic results. Text lives in
  * `desktop/apps/browserStrings.ts` so every visible line goes through `defineStrings`.
  */
+import type { Locale } from '../../../../core/strings/locale.ts';
 import type { EmojiId } from '../../../../core/strings/shared/emoji.ts';
 
 export interface ToyWebDownload {
@@ -307,6 +308,68 @@ export function looksLikeRealAddress(input: string): boolean {
   );
 }
 
+const SEARCH_PREFIX_ES = 'buscar:';
+
+const SPANISH_PAGE_LABELS: Readonly<Record<ToyWebPageId, string>> = {
+  start: 'inicio',
+  frogs: 'ranas',
+  ponds: 'estanques',
+  tadpoles: 'renacuajos',
+  toads: 'sapos',
+  'frog-hats': 'gorras-de-rana',
+  'frog-toys': 'ranas-de-juguete',
+  'frog-songs': 'cantos-de-rana',
+  dragonflies: 'libélulas',
+  'water-lilies': 'nenúfares',
+  kites: 'cometas',
+  wind: 'viento',
+  clouds: 'nubes',
+  rain: 'lluvia',
+  rainbow: 'arcoíris',
+  'rainbow-socks': 'calcetines-de-arcoíris',
+  sailboats: 'veleros',
+  owls: 'búhos',
+  bats: 'murciélagos',
+  stars: 'estrellas',
+  moon: 'la-luna',
+  planets: 'planetas',
+  bees: 'abejas',
+  'bee-slippers': 'pantuflas-de-abeja',
+  flowers: 'flores',
+  gardens: 'jardines',
+  penguins: 'pingüinos',
+  'penguin-mugs': 'tazas-de-pingüino',
+  whales: 'ballenas',
+  'whale-pillows': 'almohadas-de-ballena',
+  icebergs: 'icebergs',
+  'pond-stickers': 'calcomanías-de-estanque',
+  volcanoes: 'volcanes',
+  rocks: 'rocas',
+  islands: 'islas',
+  sand: 'arena',
+};
+
+const SPANISH_TOPIC_LABELS: Readonly<Record<ToyWebSearchTopicId, string>> = {
+  frogs: 'ranas',
+  bees: 'abejas',
+  whales: 'ballenas',
+  penguins: 'pingüinos',
+  tadpoles: 'renacuajos',
+  rainbows: 'arcoíris',
+};
+
+/** Formats an internal toy web location as a readable address in the active language. */
+export function formatToyAddress(pageId: string, locale: Locale): string {
+  if (locale !== 'es') return pageId;
+  if (pageId.startsWith(SEARCH_PREFIX)) {
+    const topicId = pageId.slice(SEARCH_PREFIX.length);
+    const label = (SPANISH_TOPIC_LABELS as Readonly<Record<string, string>>)[topicId];
+    return label === undefined ? `${SEARCH_PREFIX_ES}${topicId}` : `${SEARCH_PREFIX_ES}${label}`;
+  }
+  if (pageId.startsWith(NOT_FOUND_PREFIX)) return '';
+  return (SPANISH_PAGE_LABELS as Readonly<Record<string, string>>)[pageId] ?? pageId;
+}
+
 /** Resolves text typed in the toy address bar to a bundled page, search page, or polite missing state. */
 export function resolveToyAddress(raw: string, options?: { readonly preferSearch?: boolean }): string {
   const cleaned = raw.trim().toLowerCase();
@@ -315,6 +378,11 @@ export function resolveToyAddress(raw: string, options?: { readonly preferSearch
   const folded = foldWebText(raw);
   if (cleaned.startsWith(SEARCH_PREFIX)) {
     const topic = TOPIC_BY_ID.get(cleaned.slice(SEARCH_PREFIX.length));
+    return topic === undefined ? `${NOT_FOUND_PREFIX}unknown` : searchPageId(topic.id);
+  }
+  if (folded.startsWith(SEARCH_PREFIX_ES)) {
+    const query = folded.slice(SEARCH_PREFIX_ES.length).trim();
+    const topic = TOY_WEB_SEARCH_TOPICS.find((each) => (each.esKeywords as readonly string[]).includes(query));
     return topic === undefined ? `${NOT_FOUND_PREFIX}unknown` : searchPageId(topic.id);
   }
   const slug = cleaned.replaceAll(/\s+/g, '-');
@@ -327,6 +395,9 @@ export function resolveToyAddress(raw: string, options?: { readonly preferSearch
   if (PAGE_BY_ID.has(slug)) return slug;
   const esAlias = SPANISH_PAGE_ALIASES[folded] ?? SPANISH_PAGE_ALIASES[foldedSlug];
   if (esAlias !== undefined) return esAlias;
+  for (const [id, label] of Object.entries(SPANISH_PAGE_LABELS)) {
+    if (foldWebText(label) === foldedSlug) return id;
+  }
   if (topic !== undefined) return searchPageId(topic.id);
   return `${NOT_FOUND_PREFIX}unknown`;
 }

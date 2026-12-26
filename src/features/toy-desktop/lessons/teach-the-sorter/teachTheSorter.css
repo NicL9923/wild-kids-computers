@@ -4,7 +4,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   padding: clamp(var(--wk-space-unit), 2vh, var(--wk-space-container))
     clamp(var(--wk-space-item), 3vw, var(--wk-space-section));
   overflow: auto;
@@ -12,17 +12,17 @@
 
 .tts-board {
   display: flex;
+  flex: none;
   flex-direction: column;
   gap: clamp(var(--wk-space-unit), 2vh, var(--wk-space-item));
   width: min(100%, 74rem);
-  height: 100%;
-  max-height: 46rem;
-  min-height: 0;
+  min-height: min(100%, 34rem);
 }
 
 .tts-tray {
   box-sizing: border-box;
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
@@ -38,6 +38,7 @@
 .tts-banner {
   box-sizing: border-box;
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
   gap: var(--wk-space-item);
@@ -97,8 +98,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: clamp(var(--wk-space-item), 2.5vw, var(--wk-space-container));
-  flex: 1 1 auto;
-  min-height: 0;
+  flex: 1 0 auto;
 }
 
 .tts-box {
@@ -106,7 +106,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--wk-space-unit);
-  min-height: clamp(8rem, 26vh, 18rem);
+  min-height: clamp(6rem, 20vh, 14rem);
   padding: clamp(var(--wk-space-unit), 1.8vh, var(--wk-space-item));
   border: calc(var(--wk-border-width) * 1.5) dashed var(--wk-color-border);
   border-radius: var(--wk-radius-card);
@@ -143,9 +143,7 @@
   align-content: flex-start;
   justify-content: center;
   gap: clamp(var(--wk-space-unit), 1vw, var(--wk-space-item));
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: auto;
+  flex: 1 0 auto;
 }
 
 .tts-card {

@@ -301,6 +301,20 @@ export function overwriteFile(fs: FileSystem, id: string, content: FileContent):
   return { ok: true, fs: withNode(fs, updated), node: updated };
 }
 
+const SYSTEM_FOLDER_NAMES_ES: Readonly<Record<string, string>> = {
+  Notes: 'Notas',
+  Pictures: 'Imágenes',
+  Music: 'Música',
+  Downloads: 'Descargas',
+  Paintings: 'Pinturas',
+};
+
+/** Display label for built-in Toy computer folders while keeping internal ids and paths intact. */
+export function displayFolderName(name: string, isSpanish: boolean): string {
+  if (!isSpanish) return name;
+  return SYSTEM_FOLDER_NAMES_ES[name] ?? name;
+}
+
 function foldSearchText(value: string): string {
   return value
     .trim()
@@ -318,7 +332,13 @@ export function searchByName(fs: FileSystem, query: string): FsNode[] {
   if (needle === '') return [];
   return Object.values(fs.nodes)
     .filter((node) => !isFixed(node.id) && !isTrashed(fs, node.id))
-    .filter((node) => foldSearchText(node.name).includes(needle))
+    .filter((node) => {
+      if (foldSearchText(node.name).includes(needle)) return true;
+      if (node.kind === 'folder') {
+        return foldSearchText(displayFolderName(node.name, true)).includes(needle);
+      }
+      return false;
+    })
     .toSorted((a, b) => pathOf(fs, a.id).localeCompare(pathOf(fs, b.id), 'en', { sensitivity: 'base', numeric: true }));
 }
 

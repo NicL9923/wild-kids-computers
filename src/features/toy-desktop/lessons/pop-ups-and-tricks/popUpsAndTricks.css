@@ -7,6 +7,7 @@
 .pt-desktop {
   box-sizing: border-box;
   display: flex;
+  flex: none;
   flex-direction: column;
   width: min(100%, 60rem);
   min-height: min(26rem, 62vh);

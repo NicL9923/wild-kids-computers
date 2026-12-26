@@ -5,7 +5,7 @@ import { getNode, HOME_ID, listFolder, type FileKind } from '../model/fileSystem
 import type { AppKind, WindowState } from '../model/state.ts';
 import { useDesktopContext } from './desktopContext.ts';
 import { ControlGlyph } from './glyphs.tsx';
-import { nodeKindName, nodePicture, saveQuestionFor } from './labels.ts';
+import { displayNodeName, nodeKindName, nodePicture, saveQuestionFor } from './labels.ts';
 import { strings } from './strings.ts';
 import { ToyTextField } from './ToyTextField.tsx';
 import { WindowNotice } from './WindowNotice.tsx';
@@ -134,10 +134,10 @@ export function FileDialogView({ window, layer }: { readonly window: WindowState
         </button>
         <span className='td-dialog-folder'>
           <Emoji id='open-folder' decorative className='td-tool-picture' />
-          {dialog.folderId === HOME_ID ? t(strings.home) : folder?.name}
+          {dialog.folderId === HOME_ID ? t(strings.home) : folder === undefined ? undefined : displayNodeName(folder)}
         </span>
       </div>
-      <ul className='td-dialog-list' aria-label={folder?.name ?? t(strings.home)}>
+      <ul className='td-dialog-list' aria-label={folder === undefined ? t(strings.home) : displayNodeName(folder)}>
         {items.length === 0 && <li className='td-empty'>{t(strings.emptyFolder)}</li>}
         {items.map((node) => (
           <li key={node.id}>
@@ -150,7 +150,7 @@ export function FileDialogView({ window, layer }: { readonly window: WindowState
               onClick={() => run({ type: 'select', nodeId: node.id })}
             >
               <Emoji id={nodePicture(node)} decorative className='td-list-picture' />
-              <span className='td-list-name'>{node.name}</span>
+              <span className='td-list-name'>{displayNodeName(node)}</span>
               <span className='wk-visually-hidden'>{t(nodeKindName(node))}</span>
             </button>
           </li>

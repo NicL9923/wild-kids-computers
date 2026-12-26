@@ -318,11 +318,12 @@ function ActivityTile({ area, activity, onOpen, variant = 'tile' }: TileProps) {
   );
   const spoken = useSpokenLabel(spokenLabel);
   if (variant === 'recent') {
+    const recentLabel = badge !== undefined ? `${label}, ${badge}` : label;
     return (
       <button
         type='button'
         className='wk-lately-tile'
-        aria-label={badge !== undefined ? `${label}, ${badge}` : label}
+        aria-label={recentLabel}
         data-recent-tile={activity.id}
         onClick={() => onOpen(activity.id)}
         {...spoken}
