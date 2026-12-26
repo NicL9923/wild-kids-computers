@@ -1,5 +1,6 @@
 import { createRandom } from '../../../../core/activityKit/random.ts';
 import type { Band } from '../../../../core/bands.ts';
+import { getActiveLocale } from '../../../../core/strings/defineStrings.ts';
 
 export type NameShowcase = 'door-sign' | 'flag' | 'boat';
 type NameHelp = 'key' | 'row' | 'none';
@@ -13,6 +14,7 @@ export interface NameLevel {
 export const SHOWCASES: readonly NameShowcase[] = ['door-sign', 'flag', 'boat'];
 
 export const SAMPLE_NAMES: readonly string[] = ['Fox', 'Bear', 'Deer', 'Otter', 'Duck', 'Robin', 'Panda', 'Owl'];
+const SAMPLE_NAMES_ES: readonly string[] = ['Zorro', 'Oso', 'Venado', 'Nutria', 'Pato', 'Rana', 'Panda', 'Lobo'];
 
 /** Long enough to look at the finished sign after the tick over it has faded (900 ms). */
 export const DONE_PAUSE_MS = 2600;
@@ -188,8 +190,9 @@ export function generateLevel(seed: number, difficulty: number, band: Band): Nam
   }
   const random = createRandom(seed);
   const help: NameHelp = band === 'band-3-5' ? 'key' : difficulty <= 2 ? 'key' : difficulty <= 4 ? 'row' : 'none';
+  const names = getActiveLocale() === 'es' ? SAMPLE_NAMES_ES : SAMPLE_NAMES;
   return {
-    sampleName: random.pick(SAMPLE_NAMES),
+    sampleName: random.pick(names),
     showcase: random.pick(SHOWCASES),
     help,
   };

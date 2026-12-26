@@ -70,8 +70,8 @@ describe('Spanish translations', () => {
   it('derives Spanish place and activity support from existing translations', () => {
     const defs = allActivityModules.map((m) => m.definition);
     expect(resolvePlaceLocale('computer-skills', 'band-3-5', 'es', spanishNamespaces, defs)).toBe('es');
-    expect(resolvePlaceLocale('computer-skills', 'band-6-8', 'es', spanishNamespaces, defs)).toBe('en');
-    expect(resolvePlaceLocale('computer-skills', 'band-9-12', 'es', spanishNamespaces, defs)).toBe('en');
+    expect(resolvePlaceLocale('computer-skills', 'band-6-8', 'es', spanishNamespaces, defs)).toBe('es');
+    expect(resolvePlaceLocale('computer-skills', 'band-9-12', 'es', spanishNamespaces, defs)).toBe('es');
     expect(resolvePlaceLocale('toy-desktop', 'band-3-5', 'es', spanishNamespaces, defs)).toBe('en');
     expect(resolvePlaceLocale('early-learning', 'band-3-5', 'es', spanishNamespaces, defs)).toBe('en');
     expect(resolvePlaceLocale('robot-painter', 'band-3-5', 'es', spanishNamespaces, defs)).toBe('en');
@@ -79,9 +79,9 @@ describe('Spanish translations', () => {
     expect(resolvePlaceLocale('field-guide', 'band-3-5', 'es', spanishNamespaces, defs)).toBe('en');
 
     const pods = allActivityModules.find((m) => m.definition.id === 'pop-the-seed-pods')?.definition;
-    const wake = allActivityModules.find((m) => m.definition.id === 'wake-the-meadow')?.definition;
-    if (pods === undefined || wake === undefined) throw new Error('Expected pop-the-seed-pods and wake-the-meadow.');
+    const typing = allActivityModules.find((m) => m.definition.id === 'typing-course')?.definition;
+    if (pods === undefined || typing === undefined) throw new Error('Expected pop-the-seed-pods and typing-course.');
     expect(resolveActivityLocale('es', namespacesForActivity(pods), spanishNamespaces)).toBe('es');
-    expect(resolveActivityLocale('es', namespacesForActivity(wake), spanishNamespaces)).toBe('en');
+    expect(resolveActivityLocale('es', namespacesForActivity(typing), spanishNamespaces)).toBe('en');
   });
 });

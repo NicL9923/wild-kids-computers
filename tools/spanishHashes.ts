@@ -7,7 +7,7 @@ import type { TranslationCatalog } from '../src/core/strings/defineTranslations.
  * Stored in `src/i18n/es/englishHashes.json` and checked only by tests and tools so it never
  * enters the app bundle.
  */
-export function englishSourceHash(handle: Pick<StringHandle, 'kind' | 'text' | 'speech'>): string {
+export function englishSourceHash(handle: StringHandle): string {
   const payload = JSON.stringify({
     kind: handle.kind,
     text: handle.text,
