@@ -1,7 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
 import { Printer } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useCarry } from '../../../activityShell/carry/useCarry.ts';
 import { kitScheduler } from '../../../activityShell/kitTime.ts';
 import { MuteControl } from '../../../activityShell/ShellControls.tsx';
 import { TryAgainScreen } from '../../../activityShell/TryAgainScreen.tsx';
@@ -19,6 +18,7 @@ import { strings as controls } from '../../../core/strings/shared/controls.ts';
 import { getBridge } from '../../../platform/getBridge.ts';
 import { useBoundedPictures, useBoundedWorks } from '../boundedPictures.ts';
 import { WorkLibraryDialog, type WorkLibraryLabels } from '../gallery/WorkLibraryDialog.tsx';
+import { OrderMoveButton, OrderStrip, useOrderStrip } from '../OrderStrip.tsx';
 import { useRequestParentGate } from '../parentGate.ts';
 import { PAINT_STUDIO_PATH } from '../paths.ts';
 import { strings as paintStrings } from '../strings.ts';
@@ -143,7 +143,6 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
   const lastResetTokenRef = useRef<number | null>(draft.status === 'ready' ? draft.token : null);
   const pickerSeqRef = useRef(0);
   const mountedRef = useRef(true);
-  const carriedIdRef = useRef<string | null>(null);
 
   const changeOverlay = useCallback((next: Overlay) => {
     if (next !== 'picker') pickerSeqRef.current += 1;
@@ -229,11 +228,15 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
     [scope, audio, say, carryHolds],
   );
 
-  const carry = useCarry<string, string>(carryKit, {
-    kind: 'targets',
-    accepts: (sourceId, targetId) => sourceId !== targetId,
-    onDrop: (sourceId, targetId) => {
-      if (sourceId === targetId) return;
+  const orderStrip = useOrderStrip({
+    kit: carryKit,
+    onSelect: (id) => {
+      const current = bookRef.current;
+      if (current === null) return;
+      const index = current.pages.findIndex((page) => page.id === id);
+      if (index >= 0) setPageIndex(index);
+    },
+    onReorder: (sourceId, targetId) => {
       const current = bookRef.current;
       if (current === null) return;
       const reordered = reorderPageById(current.pages, sourceId, targetId);
@@ -243,11 +246,8 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
         audio.play('snap');
       }
     },
+    say,
   });
-
-  useLayoutEffect(() => {
-    carriedIdRef.current = carry.carried;
-  }, [carry.carried]);
 
   const handleBack = (): void => {
     void controller.leaveDraft(() => navigate({ to: PAINT_STUDIO_PATH }));
@@ -804,57 +804,46 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
           </div>
 
           <div className='wk-book-bar'>
-            <fieldset className='wk-book-strip' aria-label={t(strings.pagesLabel)}>
-              {withText && (
-                <button
-                  type='button'
-                  className='wk-book-page-card'
-                  data-selected={pageIndex === COVER_INDEX ? 'true' : undefined}
-                  aria-label={t(strings.coverPage)}
-                  aria-pressed={pageIndex === COVER_INDEX}
-                  onClick={() => setPageIndex(COVER_INDEX)}
-                >
-                  <BookGlyph name='cover' />
-                </button>
-              )}
-              {book.pages.map((page, index) => {
-                const selected = index === pageIndex;
-                const url = page.pictureAsset === null ? '' : (assetUrls.get(page.pictureAsset) ?? '');
-                const itemProps = carry.item(page.id);
-                const targetProps = carry.target(page.id);
-                return (
+            <OrderStrip
+              className='wk-book-strip'
+              cardClassName='wk-book-page-card'
+              cardDataAttr='data-page-index'
+              ariaLabel={t(strings.pagesLabel)}
+              controller={orderStrip}
+              leading={
+                withText ? (
                   <button
-                    key={page.id}
                     type='button'
                     className='wk-book-page-card'
-                    data-page-index={index}
-                    data-selected={selected ? 'true' : undefined}
-                    aria-label={`${t(strings.pageNumber)} ${String(index + 1)}`}
-                    {...itemProps}
-                    ref={(el) => {
-                      itemProps.ref(el);
-                      targetProps.ref(el);
-                    }}
-                    data-carry-target={targetProps['data-carry-target']}
-                    data-carry-valid={targetProps['data-carry-valid']}
-                    data-carry-over={targetProps['data-carry-over']}
-                    aria-pressed={selected || itemProps['aria-pressed']}
-                    onFocus={() => {
-                      if (carriedIdRef.current === null) setPageIndex(index);
-                    }}
-                    onPointerDown={(event) => {
-                      if (carriedIdRef.current === null) setPageIndex(index);
-                      itemProps.onPointerDown(event);
+                    data-selected={pageIndex === COVER_INDEX ? 'true' : undefined}
+                    aria-label={t(strings.coverPage)}
+                    aria-pressed={pageIndex === COVER_INDEX}
+                    onClick={() => {
+                      orderStrip.carry.cancel();
+                      setPageIndex(COVER_INDEX);
                     }}
                   >
-                    {url !== '' ? <img src={url} alt='' draggable={false} /> : null}
-                    <span className='wk-book-page-card-num' aria-hidden='true'>
-                      {index + 1}
-                    </span>
+                    <BookGlyph name='cover' />
                   </button>
-                );
+                ) : undefined
+              }
+              items={book.pages.map((page, index) => {
+                const url = page.pictureAsset === null ? '' : (assetUrls.get(page.pictureAsset) ?? '');
+                return {
+                  id: page.id,
+                  label: `${t(strings.pageNumber)} ${String(index + 1)}`,
+                  selected: index === pageIndex,
+                  content: (
+                    <>
+                      {url !== '' ? <img src={url} alt='' draggable={false} /> : null}
+                      <span className='wk-book-page-card-num' aria-hidden='true'>
+                        {index + 1}
+                      </span>
+                    </>
+                  ),
+                };
               })}
-            </fieldset>
+            />
 
             <div className='wk-book-actions'>
               <IconButton
@@ -862,6 +851,11 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
                 icon={<BookGlyph name='addPage' />}
                 disabled={deleting || book.pages.length >= maxPages}
                 onClick={handleAddPage}
+              />
+              <OrderMoveButton
+                activeId={pageIndex >= 0 ? (activePage?.id ?? null) : null}
+                disabled={deleting || book.pages.length <= 1}
+                controller={orderStrip}
               />
               <IconButton
                 label={t(strings.copyPage)}

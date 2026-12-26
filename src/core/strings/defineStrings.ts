@@ -32,8 +32,12 @@ interface HandleBase {
   readonly key: string;
   readonly text: string;
   readonly allow: readonly ContentRuleId[];
-  /** Language of the handle's own `text`/`speech` when not English (for Spanish-only marks). */
-  readonly nativeLocale?: Locale;
+}
+
+/** Optional non-English text carried on a standalone handle outside the lazy overlay. */
+interface InlineTranslation {
+  readonly text: string;
+  readonly speech?: string;
 }
 
 /** A string that is spoken. `speak` accepts only this kind. */
@@ -41,6 +45,8 @@ export interface SpokenHandle extends HandleBase {
   readonly kind: 'spoken';
   /** The text the voice model reads: `speech` when given, otherwise `text`. */
   readonly speech: string;
+  /** Optional inline translations for standalone marks not stored in `src/i18n/<locale>/`. */
+  readonly inline?: Readonly<Partial<Record<Exclude<Locale, 'en'>, InlineTranslation>>>;
 }
 
 /** @public A string that is never spoken. `t` accepts it; `speak` does not compile with it. */
@@ -205,23 +211,19 @@ export interface CaptionSpan {
 
 /**
  * Resolves a spoken handle's display text, spoken text, language, clip name, and URL in one place
- * so speech, caption, and `lang` always agree.
+ * so speech, caption, visible instructions, and `lang` always agree.
  *
- * - A handle whose `nativeLocale` is `'es'` always resolves against the Spanish voice profile.
- * - A string with no translation in `requestedLocale` resolves to English in all fields.
- * - A translated string whose clip is missing falls back to English in all fields.
+ * Every handle, including standalone marks with inline translations, goes through the same clip
+ * check: if the requested locale has no translation or its clip is missing, it falls back to
+ * English in all fields.
  */
 export function resolveSpoken(
   handle: SpokenHandle,
   requestedLocale: Locale,
   clipUrl: (clip: string, locale: Locale) => string | undefined,
 ): ResolvedSpoken {
-  if (handle.nativeLocale === 'es') {
-    const clip = voiceClipName(handle.speech, voiceProfileFor('es'));
-    return { text: handle.text, speech: handle.speech, locale: 'es', clip, url: clipUrl(clip, 'es') };
-  }
   if (requestedLocale !== 'en') {
-    const entry = overlays.get(requestedLocale)?.get(handle.id);
+    const entry = overlays.get(requestedLocale)?.get(handle.id) ?? handle.inline?.[requestedLocale];
     if (entry !== undefined) {
       const speech = entry.speech ?? entry.text;
       const clip = voiceClipName(speech, voiceProfileFor(requestedLocale));
@@ -236,7 +238,8 @@ export function resolveSpoken(
 }
 
 /**
- * Resolves one handle for a caption line using the exact same fallback rule as `resolveSpoken`.
+ * Resolves one handle for a caption or visible instruction using the exact same fallback rule as
+ * `resolveSpoken`.
  */
 export function resolveCaptionHandle(
   handle: StringHandle,
@@ -247,7 +250,6 @@ export function resolveCaptionHandle(
     const resolved = resolveSpoken(handle, requestedLocale, clipUrl);
     return { text: resolved.text, locale: resolved.locale };
   }
-  if (handle.nativeLocale === 'es') return { text: handle.text, locale: 'es' };
   if (requestedLocale !== 'en') {
     const entry = overlays.get(requestedLocale)?.get(handle.id);
     if (entry !== undefined) return { text: entry.text, locale: requestedLocale };

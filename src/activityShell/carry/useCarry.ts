@@ -79,6 +79,8 @@ export type CarryMode<I extends string, T extends string> =
       readonly onPlace: (item: I, point: Point) => void;
       /** Pixels per arrow key press. Defaults to 24. */
       readonly keyStep?: number;
+      /** Cancel pointer drops outside the visible area (for example on captions or overlays). */
+      readonly rejectOutside?: boolean;
     }
   | {
       readonly kind: 'axis';
@@ -133,6 +135,10 @@ export interface Carry<I extends string, T extends string> {
   readonly over: T | null;
   item(id: I): CarryItemProps;
   target(id: T): CarryTargetProps;
+  /** Programmatically pick up an item through the same carry state machine (for example from a Move button). */
+  pickUp(id: I, how?: 'clicked' | 'keyboard'): void;
+  /** Put back whatever is carried right now. */
+  cancel(): void;
 }
 
 /** Shell controls (exit, mute, replay) cancel a click-carry instead of dropping underneath them. */
@@ -373,6 +379,15 @@ export function useCarry<I extends string, T extends string = never>(
         return;
       }
       if (modeNow.kind === 'free') {
+        if (modeNow.rejectOutside === true && at !== undefined) {
+          const areaEl = modeNow.area.current;
+          const rect = areaEl?.getBoundingClientRect();
+          if (areaEl === null || rect === undefined || !inside(rect, at)) return;
+          if (typeof document.elementFromPoint === 'function') {
+            const under = document.elementFromPoint(at.x, at.y);
+            if (under === null || !areaEl.contains(under)) return;
+          }
+        }
         const offset = at === undefined ? carryOffset(now) : { x: at.x - now.start.x, y: at.y - now.start.y };
         const point = clampFreePoint(modeNow, items.current, now.item, offset);
         if (placed && point !== null) {
@@ -717,9 +732,59 @@ export function useCarry<I extends string, T extends string = never>(
     [active, mode, over],
   );
 
+  const pickUp = useCallback(
+    (id: I, how: 'clicked' | 'keyboard' = 'clicked'): void => {
+      if (isKitResting(kit)) return;
+      if (live.current.active !== null) {
+        finish(false);
+        return;
+      }
+      const element = items.current.get(id);
+      if (element === undefined) return;
+      const modeNow = live.current.mode;
+      play('pick-up');
+      const rect = element.getBoundingClientRect();
+      const start = center(rect);
+      const startValue = modeNow.kind === 'axis' ? modeNow.value(id) : 0;
+      if (how === 'keyboard') {
+        startCarry({
+          kind: 'keyboard',
+          item: id,
+          start,
+          offset: ZERO_OFFSET,
+          startValue,
+          currentValue: startValue,
+        });
+        element.focus();
+        if (modeNow.kind === 'targets') setOver(firstTarget(id), 'keyboard');
+        return;
+      }
+      startCarry({
+        kind: 'clicked',
+        item: id,
+        start,
+        home: rect,
+        offset: ZERO_OFFSET,
+        startValue,
+        currentValue: startValue,
+      });
+    },
+    [finish, firstTarget, kit, play, setOver, startCarry],
+  );
+
+  const cancel = useCallback(() => finish(false), [finish]);
+
   return useMemo(
-    () => ({ carried: active?.item ?? null, how: active === null ? null : carryHow(active), over, item, target }),
-    [active, over, item, target],
+    () => ({
+      carried: active?.item ?? null,
+      how: active === null ? null : carryHow(active),
+      over,
+      item,
+      target,
+      pickUp,
+      cancel,
+    }),
+    [active, over, item, target, pickUp, cancel],
   );
 }
 

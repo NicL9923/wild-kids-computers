@@ -5,6 +5,7 @@ import { useAudio } from '../audio/AudioProvider.tsx';
 import type { ActivityDefinition } from '../core/activityKit/defineActivity.ts';
 import { strings as controls } from '../core/strings/shared/controls.ts';
 import { strings as feedback } from '../core/strings/shared/feedback.ts';
+import { LOCALE_TAGS } from '../core/strings/locale.ts';
 import { Button } from '../components/ui/Button.tsx';
 import { CalmPanel } from '../components/ui/CalmPanel.tsx';
 import { IconButton } from '../components/ui/IconButton.tsx';
@@ -28,6 +29,8 @@ export function FinishScreen({ definition, onPlayAgain }: { definition: Activity
   const playAgainLabel = useSpokenLabel(strings.playAgain);
   const goBackLabel = useSpokenLabel(strings.goBack);
   const finishLine = finishLineFor(definition.id);
+  const headingLine = audio.resolveLine([feedback.allDone], { locale });
+  const detailLine = finishLine === undefined ? undefined : audio.resolveLine([finishLine], { locale });
 
   const speakFinish = useCallback(() => {
     const handles = finishLine === undefined ? [feedback.allDone] : [feedback.allDone, finishLine];
@@ -54,11 +57,16 @@ export function FinishScreen({ definition, onPlayAgain }: { definition: Activity
       </div>
       <CalmPanel
         picture='finish'
-        heading={tr(feedback.allDone)}
+        heading={headingLine.text}
+        headingLang={LOCALE_TAGS[headingLine.locale]}
         detail={
           <div className='wk-finish-detail'>
             <img className='wk-finish-game-icon' src={activityIconUrl(definition.icon)} alt='' draggable={false} />
-            {finishLine !== undefined && <p className='wk-finish-line wk-reading-text'>{tr(finishLine)}</p>}
+            {detailLine !== undefined && (
+              <p className='wk-finish-line wk-reading-text' lang={LOCALE_TAGS[detailLine.locale]}>
+                {detailLine.text}
+              </p>
+            )}
           </div>
         }
         actions={

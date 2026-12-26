@@ -202,4 +202,81 @@ describe('studio dialogs with spoken lines all provide their own replay', () => 
     fireEvent.click(screen.getByRole('button', { name: controls.replay.text }));
     expect(say).toHaveBeenLastCalledWith(ideaStrings.chooseGuide);
   });
+
+  it('replays actionFailed (not loadFailed) after a failed copy in both WorkLibraryDialog and MovingLibraryDialog', async () => {
+    const summary = {
+      id: 'w-1',
+      kind: 'book' as const,
+      updatedAt: 1_700_000_000_000,
+    };
+    const bookWorks: ProfileWorks = {
+      ...fakeWorks(),
+      list: async (_kind, place) => ({
+        ok: true,
+        value: { items: place === 'saved' ? [summary] : [], unreadable: 0 },
+      }),
+    };
+    const sayBook = vi.fn<(handle: SpokenHandle) => void>();
+    const book = render(
+      <WorkLibraryDialog
+        kind='book'
+        works={bookWorks}
+        currentId={null}
+        labels={{
+          title: bookStrings.library,
+          empty: bookStrings.noBooks,
+          open: bookStrings.openBook,
+          copy: bookStrings.copyBook,
+          remove: bookStrings.deleteBook,
+          gone: bookStrings.bookGone,
+          bringBack: bookStrings.bringBack,
+          loadFailed: bookStrings.loadFailed,
+          actionFailed: bookStrings.actionFailed,
+          newItem: bookStrings.newBook,
+        }}
+        onOpen={() => undefined}
+        onCopy={async () => ({ ok: false, reason: 'copy-failed', error: ioError() })}
+        onTrash={async () => ({ ok: false, reason: 'trash-failed', error: ioError() })}
+        onRestore={async () => ({ ok: false, error: ioError() })}
+        onClose={() => undefined}
+        say={sayBook}
+      />,
+    );
+    await screen.findByRole('button', { name: bookStrings.copyBook.text });
+    sayBook.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: bookStrings.copyBook.text }));
+    await waitFor(() => expect(sayBook).toHaveBeenCalledWith(bookStrings.actionFailed));
+    sayBook.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: controls.replay.text }));
+    expect(sayBook).toHaveBeenCalledWith(bookStrings.actionFailed);
+    book.unmount();
+
+    const movieWorks: ProfileWorks = {
+      ...fakeWorks(),
+      list: async (_kind, place) => ({
+        ok: true,
+        value: { items: place === 'saved' ? [{ ...summary, kind: 'movie' }] : [], unreadable: 0 },
+      }),
+    };
+    const sayMovie = vi.fn<(handle: SpokenHandle) => void>();
+    render(
+      <MovingLibraryDialog
+        works={movieWorks}
+        currentId={null}
+        onOpen={() => undefined}
+        onCopy={async () => ({ ok: false, reason: 'copy-failed', error: ioError() })}
+        onTrash={async () => ({ ok: false, reason: 'trash-failed', error: ioError() })}
+        onRestore={async () => ({ ok: false, error: ioError() })}
+        onClose={() => undefined}
+        say={sayMovie}
+      />,
+    );
+    await screen.findByRole('button', { name: movingStrings.copyMovie.text });
+    sayMovie.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: movingStrings.copyMovie.text }));
+    await waitFor(() => expect(sayMovie).toHaveBeenCalledWith(movingStrings.actionFailed));
+    sayMovie.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: controls.replay.text }));
+    expect(sayMovie).toHaveBeenCalledWith(movingStrings.actionFailed);
+  });
 });

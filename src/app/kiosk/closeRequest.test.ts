@@ -330,6 +330,61 @@ describe('quitting with unsaved work', () => {
     expect(flushes).toBe(1);
   });
 
+  it('stays open when the newest edit fails to save right after an older one landed', async () => {
+    const fake = createFakeBridge({
+      documents: {
+        app: JSON.stringify({ ...appDocument.defaults(), firstLaunchDone: true, lastActiveProfileId: KID.id }),
+        profiles: JSON.stringify({ version: 1, profiles: [KID] }),
+      },
+    });
+    const clock = { now: () => 5_000, monotonic: () => 5_000 };
+    // The retry of the first failed write never comes due, as in a quit within its first second.
+    const store = createSessionStore({ bridge: fake.bridge, timers: createManualScheduler({ wall: 0 }), clock });
+    await store.start();
+    await store.flush();
+    let quits = 0;
+    const flow = createQuitFlow({
+      window: {
+        acknowledgeCloseRequest: async () => undefined,
+        quit: async () => {
+          quits += 1;
+        },
+      },
+      canQuit: true,
+      askParent: async () => true,
+      work: createQuitWorkRegistry(),
+      session: store,
+      setTimeout: (callback, ms) => createManualScheduler({ wall: 0 }).setTimeout(callback, ms),
+    });
+    const choose = (band: Profile['band']) => store.updateProfile(KID.id, (profile) => ({ ...profile, band }));
+    const nthWrite = async (count: number) => {
+      await fake.heldWritesReach(count);
+      const write = fake.heldWrites[count - 1];
+      if (write === undefined) throw new Error(`No write ${String(count)}.`);
+      return write;
+    };
+    fake.holdWrites();
+
+    choose('band-9-12');
+    (await nthWrite(1)).fail(new Error('disk full'));
+    await settle();
+    choose('band-6-8');
+    const older = await nthWrite(2);
+    choose('band-3-5');
+    const closing = flow.closeRequested({ kioskLock: false });
+    older.release();
+    (await nthWrite(3)).fail(new Error('disk full'));
+    // Quit tries once more before it stays open.
+    (await nthWrite(4)).fail(new Error('disk full'));
+    expect(await closing).toBe(false);
+    expect(quits).toBe(0);
+
+    const again = flow.closeRequested({ kioskLock: false });
+    (await nthWrite(5)).release();
+    expect(await again).toBe(true);
+    expect(JSON.parse(fake.documents.get('profiles') ?? '')).toMatchObject({ profiles: [{ band: 'band-3-5' }] });
+  });
+
   it('runs one quit at a time when the adult closes twice quickly', async () => {
     const { flow, calls, holdPicture } = harness();
     holdPicture([true]);

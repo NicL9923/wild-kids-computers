@@ -13,6 +13,7 @@ import {
 } from '../core/activityKit/defineActivity.ts';
 import { visibleActivitiesFor } from '../core/activityKit/visibility.ts';
 import { resolveActivityLocale } from '../core/strings/localeSupport.ts';
+import { LOCALE_TAGS } from '../core/strings/locale.ts';
 import { Screen } from '../components/ui/Screen.tsx';
 import { Tile } from '../components/ui/Tile.tsx';
 import { allActivityModules } from '../registry/activities.ts';
@@ -308,36 +309,50 @@ function focusTile(tile: HTMLButtonElement | null): void {
 function ActivityTile({ area, activity, onOpen, variant = 'tile' }: TileProps) {
   const { locale, translatedNamespaces } = useLocale();
   const tr = useT();
+  const labelId = useId();
+  const badgeId = useId();
   const isEnglishOnly =
     locale === 'es' && resolveActivityLocale(locale, namespacesForActivity(activity), translatedNamespaces) === 'en';
   const label = tr(activity.title);
   const badge = isEnglishOnly ? tr(i18nStrings.inEnglish) : undefined;
+  const labelLang = isEnglishOnly ? LOCALE_TAGS.en : undefined;
+  const badgeLang = isEnglishOnly ? LOCALE_TAGS[locale] : undefined;
   const spokenLabel = useMemo(
     () => (isEnglishOnly ? [activity.title, IN_ENGLISH_SPOKEN_ES] : activity.title),
     [activity.title, isEnglishOnly],
   );
   const spoken = useSpokenLabel(spokenLabel);
   if (variant === 'recent') {
-    const recentLabel = badge !== undefined ? `${label}, ${badge}` : label;
     return (
-      <button
-        type='button'
-        className='wk-lately-tile'
-        aria-label={recentLabel}
-        data-recent-tile={activity.id}
-        onClick={() => onOpen(activity.id)}
-        {...spoken}
-      >
-        <img src={activityIconUrl(activity.icon)} alt='' draggable={false} />
-        {badge !== undefined && <span className='wk-lang-badge'>{badge}</span>}
-      </button>
+      <>
+        <button
+          type='button'
+          className='wk-lately-tile'
+          aria-labelledby={badge !== undefined ? `${labelId} ${badgeId}` : labelId}
+          data-recent-tile={activity.id}
+          onClick={() => onOpen(activity.id)}
+          {...spoken}
+        >
+          <img src={activityIconUrl(activity.icon)} alt='' draggable={false} />
+          {badge !== undefined && (
+            <span id={badgeId} className='wk-lang-badge' lang={badgeLang}>
+              {badge}
+            </span>
+          )}
+        </button>
+        <span id={labelId} className='wk-visually-hidden' lang={labelLang}>
+          {label}
+        </span>
+      </>
     );
   }
   return (
     <Tile
       picture={activityIconUrl(activity.icon)}
       label={label}
+      labelLang={labelLang}
       badge={badge}
+      badgeLang={badgeLang}
       data-activity-tile={activity.id}
       ref={lastTile(area) === activity.id ? focusTile : undefined}
       onClick={() => onOpen(activity.id)}

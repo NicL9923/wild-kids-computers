@@ -3,7 +3,7 @@ import { useLayoutEffect, type RefObject } from 'react';
 /** A visible height this much shorter than the page means an on-screen keyboard covers the rest. */
 const KEYBOARD_MIN_HEIGHT = 120;
 /** Under this height the paper would be too small to read a word on, so the page stays as it is. */
-const MIN_ROOM = 200;
+const MIN_ROOM = 260;
 /** Room under the text box for its focus ring. */
 const RING_ROOM = 8;
 

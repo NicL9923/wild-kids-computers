@@ -65,7 +65,7 @@ export function WorkLibraryDialog({
 }) {
   const [items, setItems] = useState<readonly WorkSummary[] | null>(null);
   const [trashed, setTrashed] = useState<ReadonlySet<string>>(new Set());
-  const [failed, setFailed] = useState(false);
+  const [errorLine, setErrorLine] = useState<SpokenHandle | null>(null);
   const [offer, setOffer] = useState<TrashOffer | null>(null);
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const pending = useRef(new Set<string>());
@@ -87,11 +87,11 @@ export function WorkLibraryDialog({
       purge: (id, deletionId) => void works.purge(kind, id, deletionId),
       onChange: setOffer,
       restore: async (id) => {
-        setFailed(false);
+        setErrorLine(null);
         const restored = await onRestoreRef.current(id);
         if (scope.disposed) return false;
         if (!restored.ok) {
-          setFailed(true);
+          setErrorLine(labels.actionFailed);
           say(labels.actionFailed);
           return false;
         }
@@ -106,7 +106,7 @@ export function WorkLibraryDialog({
       const [saved, trash] = await Promise.all([works.list(kind, 'saved'), works.list(kind, 'trash')]);
       if (scope.disposed) return;
       if (!saved.ok || !trash.ok) {
-        setFailed(true);
+        setErrorLine(labels.loadFailed);
         setItems([]);
         say(labels.loadFailed);
         return;
@@ -130,7 +130,7 @@ export function WorkLibraryDialog({
     if (pending.current.has(id)) return;
     pending.current.add(id);
     setBusy(new Set(pending.current));
-    setFailed(false);
+    setErrorLine(null);
     try {
       const result = await onCopy(id, newPictureId());
       if (!mounted.current) return;
@@ -139,7 +139,7 @@ export function WorkLibraryDialog({
           onCloseRef.current();
           return;
         }
-        setFailed(true);
+        setErrorLine(labels.actionFailed);
         say(labels.actionFailed);
         return;
       }
@@ -155,7 +155,7 @@ export function WorkLibraryDialog({
     if (pending.current.has(id)) return;
     pending.current.add(id);
     setBusy(new Set(pending.current));
-    setFailed(false);
+    setErrorLine(null);
     try {
       const deletionId = newPictureId();
       const result = await onTrash(id, deletionId);
@@ -165,7 +165,7 @@ export function WorkLibraryDialog({
           onCloseRef.current();
           return;
         }
-        setFailed(true);
+        setErrorLine(labels.actionFailed);
         say(labels.actionFailed);
         return;
       }
@@ -179,11 +179,7 @@ export function WorkLibraryDialog({
   };
 
   const visible = items === null ? null : items.filter((item) => !trashed.has(item.id));
-  const activeLine = failed
-    ? labels.loadFailed
-    : visible !== null && visible.length === 0
-      ? labels.empty
-      : labels.title;
+  const activeLine = errorLine ?? (visible !== null && visible.length === 0 ? labels.empty : labels.title);
 
   return (
     <PickerPanel title={t(labels.title)} onClose={onClose} onReplay={() => say(activeLine)} wide>
@@ -229,7 +225,7 @@ export function WorkLibraryDialog({
             </button>
           </output>
         )}
-        {failed && <output className='wk-paint-problem'>{t(labels.actionFailed)}</output>}
+        {errorLine !== null && <output className='wk-paint-problem'>{t(errorLine)}</output>}
         {visible !== null && visible.length === 0 && (
           <div className='wk-paint-empty'>
             <EmojiPicture id='picture' />

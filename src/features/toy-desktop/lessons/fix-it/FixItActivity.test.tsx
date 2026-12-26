@@ -1,20 +1,90 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createToyClipboard } from '../../../../app/inputGuards.ts';
-import { reduce } from '../../model/desktop.ts';
 import { isFaultFixed } from '../../model/faults.ts';
 import { findWindow } from '../../model/state.ts';
+import { LESSON_DONE_PAUSE_MS } from '../harness/LessonDesktop.tsx';
 import { screenKit } from '../harness/screenKit.ts';
-import { startSteps, stepAfter } from '../harness/stepWalk.ts';
 import FixItActivity from './FixItActivity.tsx';
 import { generateLevel } from './level.ts';
-import { fixSteps } from './steps.ts';
+
+function mockDesktopRects(getSize: () => { width: number; height: number }): void {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement): DOMRect {
+    const { width, height } = getSize();
+    if (this.classList.contains('td-viewport') || this.classList.contains('td-desktop')) {
+      return new DOMRect(0, 0, width, height);
+    }
+    const win = this.closest<HTMLElement>('[data-window]');
+    if (win !== null) {
+      const left = Number.parseFloat(win.style.left) || 0;
+      const top = Number.parseFloat(win.style.top) || 0;
+      const winW = Number.parseFloat(win.style.width) || 460;
+      const winH = Number.parseFloat(win.style.height) || 290;
+      if (this.classList.contains('td-title-bar') || this.classList.contains('td-title')) {
+        return new DOMRect(left, top, winW, 44);
+      }
+      return new DOMRect(left, top, winW, winH);
+    }
+    return new DOMRect(0, 0, 200, 100);
+  });
+}
+
+function dragTitleBar(container: HTMLElement, windowId: string, toX: number, toY: number, pointerId = 1): void {
+  const winEl = container.querySelector<HTMLElement>(`[data-window="${windowId}"]`);
+  const title = winEl?.querySelector<HTMLElement>('button.td-title') ?? null;
+  if (winEl === null || title === null) throw new Error(`missing title handle for ${windowId}`);
+  const startX = (Number.parseFloat(winEl.style.left) || 0) + 20;
+  const startY = (Number.parseFloat(winEl.style.top) || 0) + 20;
+  fireEvent.pointerDown(title, { clientX: startX, clientY: startY, button: 0, buttons: 1, pointerId });
+  fireEvent.pointerMove(window, { clientX: toX + 20, clientY: toY + 20, button: 0, buttons: 1, pointerId });
+  fireEvent.pointerUp(window, { clientX: toX + 20, clientY: toY + 20, button: 0, buttons: 0, pointerId });
+}
+
+function finishRemainingFaults(
+  container: HTMLElement,
+  faults: ReturnType<typeof generateLevel>['faults'],
+  startStep = 0,
+): void {
+  for (let i = startStep; i < faults.length; i += 1) {
+    const fault = faults[i];
+    if (fault === undefined) continue;
+    const stepNow = Number(container.querySelector('[data-lesson-step]')?.getAttribute('data-lesson-step') ?? '-1');
+    if (stepNow > i) continue;
+    if (fault.kind === 'sound-muted') {
+      const btn = container.querySelector<HTMLButtonElement>('[data-highlight-key="system-sound"]');
+      if (btn !== null) fireEvent.click(btn);
+    } else if (fault.kind === 'battery-low') {
+      const btn = container.querySelector<HTMLButtonElement>('[data-highlight-key="plug-charger"]');
+      if (btn !== null) fireEvent.click(btn);
+    } else if (fault.kind === 'app-frozen') {
+      const closeBtn = container.querySelector<HTMLButtonElement>(
+        `[data-window="${fault.windowId}"] [data-window-control="close"]`,
+      );
+      const iconBtn = container.querySelector<HTMLButtonElement>(`[data-desktop-icon="app:${fault.app}"]`);
+      if (closeBtn !== null) fireEvent.click(closeBtn);
+      if (iconBtn !== null) fireEvent.click(iconBtn);
+    } else if (
+      fault.kind === 'window-minimized' ||
+      fault.kind === 'window-behind' ||
+      fault.kind === 'wrong-app-in-front'
+    ) {
+      const taskBtn = container.querySelector<HTMLButtonElement>(`[data-task-window="${fault.windowId}"]`);
+      if (taskBtn !== null) fireEvent.click(taskBtn);
+    } else if (fault.kind === 'window-off-side') {
+      const taskBtn = container.querySelector<HTMLButtonElement>(`[data-task-window="${fault.windowId}"]`);
+      if (taskBtn?.dataset.minimized === 'true') fireEvent.click(taskBtn);
+      dragTitleBar(container, fault.windowId, 80, 60, 10 + i);
+    }
+  }
+}
 
 let fireResize: (() => void)[] = [];
 
 beforeEach(() => {
   fireResize = [];
+  if (typeof Element.prototype.scrollIntoView !== 'function') {
+    Element.prototype.scrollIntoView = () => undefined;
+  }
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -133,35 +203,36 @@ describe('FixItActivity right-side off-screen window placement', () => {
       throw new Error('expected app-frozen and window-off-side on d6 seed 5');
     }
 
-    let viewportWidth = 1024;
-    const viewportHeight = 640;
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement): DOMRect {
-      if (this.classList.contains('td-viewport')) return new DOMRect(0, 0, viewportWidth, viewportHeight);
-      return new DOMRect(0, 0, 200, 100);
-    });
+    let viewport = { width: 1024, height: 640 };
+    mockDesktopRects(() => viewport);
 
     const made = screenKit('fix-it');
     const view = render(<FixItActivity level={level} band='band-9-12' kit={made.kit} />);
     const offEl = view.container.querySelector<HTMLElement>(`[data-window="${offSide.windowId}"]`);
-    const titleBar = offEl?.querySelector<HTMLElement>('.td-title-bar');
-    if (offEl === null || titleBar === null) throw new Error('missing off-side window');
+    if (offEl === null) throw new Error('missing off-side window');
+    const beforeLeft = offEl.style.left;
 
-    // Move the off-side window into view with the keyboard carry/move path, then close it via Close button.
-    // Even if closed via close control, widening must never throw applyFault: no window.
-    const closeBtn = offEl.querySelector<HTMLButtonElement>('[data-window-control="close"]');
+    // Move the off-side window into view via its title bar, assert it moved, then close it.
+    dragTitleBar(view.container, offSide.windowId, 120, 80, 1);
+    expect(view.container.querySelector<HTMLElement>(`[data-window="${offSide.windowId}"]`)?.style.left).not.toBe(
+      beforeLeft,
+    );
+    const closeBtn = view.container.querySelector<HTMLButtonElement>(
+      `[data-window="${offSide.windowId}"] [data-window-control="close"]`,
+    );
     expect(closeBtn).not.toBeNull();
     if (closeBtn === null) return;
     fireEvent.click(closeBtn);
     expect(view.container.querySelector(`[data-window="${offSide.windowId}"]`)).toBeNull();
 
-    viewportWidth = 1366;
+    viewport = { width: 1366, height: 640 };
     expect(() => {
       act(() => {
         for (const trigger of fireResize) trigger();
       });
     }).not.toThrow();
 
-    // Closing the frozen app and reopening it brings the missing off-side window back for step 1.
+    // Closing and reopening the frozen app brings the missing off-side window back for step 1.
     const frozenClose = view.container.querySelector<HTMLButtonElement>(
       `[data-window="${frozen.windowId}"] [data-window-control="close"]`,
     );
@@ -171,6 +242,10 @@ describe('FixItActivity right-side off-screen window placement', () => {
     fireEvent.click(frozenIcon);
     expect(view.container.querySelector('[data-lesson-step]')?.getAttribute('data-lesson-step')).toBe('1');
     expect(view.container.querySelector(`[data-window="${offSide.windowId}"]`)).not.toBeNull();
+
+    finishRemainingFaults(view.container, level.faults, 1);
+    act(() => made.scheduler.advance(LESSON_DONE_PAUSE_MS));
+    expect(made.heard.rounds).toBe(1);
   });
 
   it('counts an off-side window moved fully onscreen before unmuting (F19 defect 2)', () => {
@@ -179,26 +254,28 @@ describe('FixItActivity right-side off-screen window placement', () => {
     if (sound?.kind !== 'sound-muted' || offSide?.kind !== 'window-off-side') {
       throw new Error(`expected sound-muted then window-off-side on d6 seed 35, got ${JSON.stringify(level.faults)}`);
     }
-    const env = { clipboard: createToyClipboard() };
-    const steps = fixSteps(level);
-    let progress = startSteps(level.desktop);
+    const viewport = { width: 1024, height: 640 };
+    mockDesktopRects(() => viewport);
+    const made = screenKit('fix-it');
+    const view = render(<FixItActivity level={level} band='band-9-12' kit={made.kit} />);
+    const beforeLeft = view.container.querySelector<HTMLElement>(`[data-window="${offSide.windowId}"]`)?.style.left;
 
     // Move the off-side window fully onscreen while step 0 (sound-muted) is still active.
-    const moveAction = { type: 'move-window' as const, windowId: offSide.windowId, x: 100, y: 80 };
-    const moved = reduce(level.desktop, moveAction, env);
-    expect(isFaultFixed(moved.state, offSide)).toBe(true);
-    progress = stepAfter(steps, progress, moved, moveAction, env.clipboard).progress;
-    expect(progress.step).toBe(0);
+    dragTitleBar(view.container, offSide.windowId, 100, 80, 1);
+    expect(view.container.querySelector<HTMLElement>(`[data-window="${offSide.windowId}"]`)?.style.left).not.toBe(
+      beforeLeft,
+    );
+    expect(view.container.querySelector('[data-lesson-step]')?.getAttribute('data-lesson-step')).toBe('0');
 
-    // Now unmute sound: both step 0 and the already-moved step 1 should be complete.
-    const unmuteAction = { type: 'set-muted' as const, muted: false };
-    const unmuted = reduce(moved.state, unmuteAction, env);
-    const result = stepAfter(steps, progress, unmuted, unmuteAction, env.clipboard);
-    expect(result.kind).toBe('done');
-    expect(result.progress.step).toBe(steps.length);
+    // Now unmute sound: both step 0 and the already-moved step 1 complete.
+    const soundBtn = view.container.querySelector<HTMLButtonElement>('[data-highlight-key="system-sound"]');
+    if (soundBtn === null) throw new Error('missing sound button');
+    fireEvent.click(soundBtn);
+    act(() => made.scheduler.advance(LESSON_DONE_PAUSE_MS));
+    expect(made.heard.rounds).toBe(1);
   });
 
-  it('handles every fault order across bands against close, minimize, early move, and three resizes (F19 defects 1 and 2)', () => {
+  it('handles every fault order across bands via task strip and title bar against close, minimize, early move, and three resizes (F22)', () => {
     const seenOrders = new Set<string>();
     const samples: ReturnType<typeof generateLevel>[] = [];
     for (const band of ['band-6-8', 'band-9-12'] as const) {
@@ -218,54 +295,166 @@ describe('FixItActivity right-side off-screen window placement', () => {
 
     const failures: string[] = [];
     for (const level of samples) {
+      const label = level.faults.map((f) => f.kind).join(',');
       for (const scenario of ['close', 'minimize', 'move-early'] as const) {
         cleanup();
-        let viewportWidth = 1024;
-        let viewportHeight = 640;
-        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
-          this: HTMLElement,
-        ): DOMRect {
-          if (this.classList.contains('td-viewport')) return new DOMRect(0, 0, viewportWidth, viewportHeight);
-          return new DOMRect(0, 0, 200, 100);
-        });
+        let viewport = { width: 1024, height: 640 };
+        mockDesktopRects(() => viewport);
         const made = screenKit('fix-it');
         const view = render(<FixItActivity level={level} band='band-9-12' kit={made.kit} />);
-        const env = { clipboard: createToyClipboard() };
         const target = level.faults.find(
           (f): f is Extract<typeof f, { windowId: string }> => 'windowId' in f && f.kind !== 'app-frozen',
         );
         if (target !== undefined) {
-          const winEl = view.container.querySelector<HTMLElement>(`[data-window="${target.windowId}"]`);
-          if (scenario === 'close' && winEl !== null) {
-            const closeBtn = winEl.querySelector<HTMLButtonElement>('[data-window-control="close"]');
-            if (closeBtn !== null) fireEvent.click(closeBtn);
-          } else if (scenario === 'minimize' && winEl !== null) {
-            const minBtn = winEl.querySelector<HTMLButtonElement>('[data-window-control="minimize"]');
-            if (minBtn !== null) fireEvent.click(minBtn);
-          } else if (scenario === 'move-early' && target.kind === 'window-off-side') {
-            const moved = reduce(level.desktop, { type: 'move-window', windowId: target.windowId, x: 40, y: 40 }, env);
-            if (!isFaultFixed(moved.state, target)) failures.push(`${scenario}: move-window did not fix off-side`);
+          const taskBtn = () =>
+            view.container.querySelector<HTMLButtonElement>(`[data-task-window="${target.windowId}"]`);
+          const winEl = () => view.container.querySelector<HTMLElement>(`[data-window="${target.windowId}"]`);
+          if (scenario === 'close') {
+            const isStep0Target = level.faults[0] === target;
+            const closeBtn = winEl()?.querySelector<HTMLButtonElement>('[data-window-control="close"]');
+            if (closeBtn !== null && closeBtn !== undefined) {
+              fireEvent.click(closeBtn);
+              if (!isStep0Target && winEl() !== null) failures.push(`${label} close: window did not close`);
+              if (isStep0Target && winEl() === null) {
+                failures.push(`${label} close: step 0 window did not restore`);
+              }
+            }
+          } else if (scenario === 'minimize') {
+            const btn = taskBtn();
+            if (btn !== null && btn.dataset.minimized !== 'true') {
+              if (btn.getAttribute('aria-current') !== 'true') fireEvent.click(btn);
+              fireEvent.click(taskBtn() ?? btn);
+              if (taskBtn()?.dataset.minimized !== 'true') failures.push(`${label} minimize: window did not minimize`);
+            }
+          } else if (target.kind === 'window-off-side') {
+            const before = winEl()?.style.left ?? '';
+            dragTitleBar(view.container, target.windowId, 60, 50, 3);
+            const after = winEl()?.style.left ?? '';
+            if (after === before) failures.push(`${label} move-early: title bar drag did not move window`);
           }
         }
 
-        // Three consecutive real viewport resizes must never crash.
+        const stepBeforeResize = view.container.querySelector('[data-lesson-step]')?.getAttribute('data-lesson-step');
         for (const [w, h] of [
           [1366, 640],
           [1920, 1080],
           [1280, 720],
         ] as const) {
-          viewportWidth = w;
-          viewportHeight = h;
+          viewport = { width: w, height: h };
           try {
             act(() => {
               for (const trigger of fireResize) trigger();
             });
           } catch (error) {
-            failures.push(`${scenario} resize ${String(w)}x${String(h)}: ${String(error)}`);
+            failures.push(`${label} ${scenario} resize ${String(w)}x${String(h)}: ${String(error)}`);
           }
+        }
+        const stepAfterResize = view.container.querySelector('[data-lesson-step]')?.getAttribute('data-lesson-step');
+        if (stepAfterResize !== stepBeforeResize) {
+          failures.push(
+            `${label} ${scenario}: resize changed step ${String(stepBeforeResize)} -> ${String(stepAfterResize)}`,
+          );
+        }
+        if (target?.kind === 'window-off-side' && scenario === 'minimize') {
+          const btn = view.container.querySelector<HTMLButtonElement>(`[data-task-window="${target.windowId}"]`);
+          if (btn?.dataset.minimized === 'true') fireEvent.click(btn);
+          const afterRestore = view.container.querySelector('[data-lesson-step]')?.getAttribute('data-lesson-step');
+          if (afterRestore !== stepBeforeResize) {
+            failures.push(`${label} minimize: restore alone completed step ${String(stepBeforeResize)}`);
+          }
+        }
+
+        try {
+          finishRemainingFaults(view.container, level.faults, 0);
+          act(() => made.scheduler.advance(LESSON_DONE_PAUSE_MS));
+          if (made.heard.rounds !== 1) failures.push(`${label} ${scenario}: round did not finish`);
+        } catch (error) {
+          failures.push(`${label} ${scenario} finish: ${String(error)}`);
         }
       }
     }
     expect(failures).toEqual([]);
+  }, 60_000);
+
+  it('keeps an untouched minimized off-side window off the edge across resize and restore (F22)', () => {
+    const level = generateLevel(26, 6, 'band-9-12');
+    const offSide = level.faults.find((fault) => fault.kind === 'window-off-side');
+    if (offSide?.kind !== 'window-off-side') throw new Error('expected off-side fault on d6 seed 26');
+
+    let viewport = { width: 1024, height: 640 };
+    mockDesktopRects(() => viewport);
+
+    const made = screenKit('fix-it');
+    const view = render(<FixItActivity level={level} band='band-9-12' kit={made.kit} />);
+    const taskBtn = () => view.container.querySelector<HTMLButtonElement>(`[data-task-window="${offSide.windowId}"]`);
+    const btn = taskBtn();
+    if (btn === null) throw new Error('missing task strip button');
+
+    if (btn.getAttribute('aria-current') !== 'true') fireEvent.click(btn);
+    fireEvent.click(taskBtn() ?? btn);
+    expect(taskBtn()?.dataset.minimized).toBe('true');
+
+    viewport = { width: 1366, height: 640 };
+    act(() => {
+      for (const trigger of fireResize) trigger();
+    });
+    expect(taskBtn()?.dataset.minimized).toBe('true');
+    expect(view.container.querySelector('[data-lesson-step]')?.getAttribute('data-lesson-step')).toBe('0');
+
+    const restoreBtn = taskBtn();
+    if (restoreBtn === null) throw new Error('missing task strip button');
+    fireEvent.click(restoreBtn);
+    expect(taskBtn()?.dataset.minimized).toBe('false');
+    expect(view.container.querySelector('[data-lesson-step]')?.getAttribute('data-lesson-step')).toBe('0');
+    const winEl = view.container.querySelector<HTMLElement>(`[data-window="${offSide.windowId}"]`);
+    if (winEl === null) throw new Error('missing restored window');
+    const leftAfterRestore = Number.parseFloat(winEl.style.left);
+    expect(viewport.width - leftAfterRestore).toBeLessThanOrEqual(125);
+
+    finishRemainingFaults(view.container, level.faults, 0);
+    act(() => made.scheduler.advance(LESSON_DONE_PAUSE_MS));
+    expect(made.heard.rounds).toBe(1);
+  });
+
+  it('never credits a resize-exposed window on an unrelated click (F22)', () => {
+    const level = generateLevel(26, 6, 'band-9-12');
+    const offSide = level.faults.find((fault) => fault.kind === 'window-off-side');
+    if (offSide?.kind !== 'window-off-side') throw new Error('expected off-side fault on d6 seed 26');
+    const other = level.desktop.windows.find((w) => w.id !== offSide.windowId);
+    if (other === undefined) throw new Error('missing other window');
+
+    let viewport = { width: 1024, height: 640 };
+    mockDesktopRects(() => viewport);
+
+    const made = screenKit('fix-it');
+    const view = render(<FixItActivity level={level} band='band-9-12' kit={made.kit} />);
+    const winEl = () => view.container.querySelector<HTMLElement>(`[data-window="${offSide.windowId}"]`);
+    const beforeLeft = Number.parseFloat(winEl()?.style.left ?? '0');
+
+    // Drag w3 partially to (484, 544) on 1024x640, assert it actually moved, and confirm step 0 stays open.
+    dragTitleBar(view.container, offSide.windowId, 484, 544, 2);
+    const movedLeft = Number.parseFloat(winEl()?.style.left ?? '0');
+    const movedTop = Number.parseFloat(winEl()?.style.top ?? '0');
+    expect(movedLeft).not.toBe(beforeLeft);
+    expect(Math.round(movedTop)).toBeGreaterThanOrEqual(500);
+    expect(view.container.querySelector('[data-lesson-step]')?.getAttribute('data-lesson-step')).toBe('0');
+
+    // Grow viewport height to 900: window must be kept off its edge, not left fully visible.
+    viewport = { width: 1024, height: 900 };
+    act(() => {
+      for (const trigger of fireResize) trigger();
+    });
+    const afterResizeLeft = Number.parseFloat(winEl()?.style.left ?? '0');
+    expect(viewport.width - afterResizeLeft).toBeLessThanOrEqual(125);
+
+    // Clicking another window must NOT credit step 0.
+    const otherTask = view.container.querySelector<HTMLButtonElement>(`[data-task-window="${other.id}"]`);
+    if (otherTask === null) throw new Error('missing other task button');
+    fireEvent.click(otherTask);
+    expect(view.container.querySelector('[data-lesson-step]')?.getAttribute('data-lesson-step')).toBe('0');
+
+    finishRemainingFaults(view.container, level.faults, 0);
+    act(() => made.scheduler.advance(LESSON_DONE_PAUSE_MS));
+    expect(made.heard.rounds).toBe(1);
   });
 });

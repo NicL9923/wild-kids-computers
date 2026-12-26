@@ -428,4 +428,63 @@ describe('youngest band paging without scrolling (PR-I5)', () => {
     expect(pageButtonCount()).toBeGreaterThan(0);
     expect(pageButtonCount()).toBeLessThanOrEqual(YOUNGEST_PAGES_PER_PAGE);
   });
+
+  it('keeps the chosen stamp visible when opening or resizing into a smaller measured page capacity', () => {
+    const callbacks: Array<() => void> = [];
+    let currentWidth = 430;
+    let currentHeight = 280;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        private cb: () => void;
+        constructor(cb: () => void) {
+          this.cb = cb;
+          callbacks.push(cb);
+        }
+        observe() {
+          this.cb();
+        }
+        disconnect() {}
+      },
+    );
+    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.classList.contains('wk-paint-stamp-layout')) {
+        return new DOMRect(0, 0, currentWidth, currentHeight);
+      }
+      if (this.classList.contains('wk-paint-size-probe')) {
+        return new DOMRect(0, 0, 72, 12);
+      }
+      return new DOMRect(0, 0, 0, 0);
+    });
+
+    // Rabbit is on Animals page 2 when only 6 stamps fit (1024x640 with larger text and captions).
+    render(
+      <StampPanel
+        band='band-3-5'
+        chosen='rabbit'
+        onPick={() => undefined}
+        onCategory={() => undefined}
+        onClose={() => undefined}
+      />,
+    );
+    expect(document.querySelector('[data-stamp="rabbit"]')).not.toBeNull();
+
+    // Grow to desktop (12 stamps fit) then shrink back to 1024x640 (6 stamps fit): rabbit stays visible!
+    currentWidth = 800;
+    currentHeight = 520;
+    act(() => {
+      for (const cb of callbacks) cb();
+    });
+    expect(document.querySelector('[data-stamp="rabbit"]')).not.toBeNull();
+
+    currentWidth = 430;
+    currentHeight = 280;
+    act(() => {
+      for (const cb of callbacks) cb();
+    });
+    expect(document.querySelector('[data-stamp="rabbit"]')).not.toBeNull();
+    rectSpy.mockRestore();
+  });
 });

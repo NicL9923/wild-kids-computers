@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useSyncExternalStore } from 'react';
 import { useAudio } from '../../audio/AudioProvider.tsx';
 import { LOCALE_TAGS } from '../../core/strings/locale.ts';
+import { LocaleSpans } from '../i18n/LocaleSpans.tsx';
 import { useSettings } from '../session/sessionHooks.ts';
 import './captions.css';
 
@@ -27,20 +28,10 @@ function Words() {
       root.toggleAttribute('data-captions', false);
     };
   }, []);
-  const hasMixed = captionSpans.some((span) => span.locale !== captionLocale);
   // Hidden from screen readers, which already have the instruction from the screen itself.
   return (
     <p className='wk-caption-line' lang={LOCALE_TAGS[captionLocale]} aria-hidden='true'>
-      {hasMixed
-        ? captionSpans.map((span, index) => (
-            <span
-              key={`${span.locale}-${String(index)}`}
-              lang={span.locale === captionLocale ? undefined : LOCALE_TAGS[span.locale]}
-            >
-              {index > 0 ? ` ${span.text}` : span.text}
-            </span>
-          ))
-        : caption}
+      <LocaleSpans line={{ text: caption, locale: captionLocale, spans: captionSpans }} />
     </p>
   );
 }

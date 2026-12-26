@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
+import { LOCALE_TAGS } from '../../../../core/strings/locale.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
 import { GrownUpIcon } from '../harness/SafetyIcons.tsx';
 import { useStallHint } from '../harness/useStallHint.ts';
@@ -307,11 +308,19 @@ export default function PersonOrComputerActivity({ level, band, kit }: ActivityP
             </button>
           )}
 
-          {phase === 'action' && (
-            <div className='poc-action-prompt' data-testid='poc-action-prompt'>
-              {t(strings.actionInstruction)}
-            </div>
-          )}
+          {phase === 'action' &&
+            (() => {
+              const actionLine = kit.resolveLine?.([strings.actionInstruction]);
+              return (
+                <div
+                  className='poc-action-prompt'
+                  data-testid='poc-action-prompt'
+                  lang={actionLine === undefined ? undefined : LOCALE_TAGS[actionLine.locale]}
+                >
+                  {actionLine === undefined ? t(strings.actionInstruction) : actionLine.text}
+                </div>
+              );
+            })()}
 
           <div className='poc-history'>
             <button

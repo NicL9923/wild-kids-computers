@@ -369,15 +369,28 @@
 
     .wk-moving-frame-actions {
       grid-area: actions;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
+      display: grid;
+      grid-template-columns: repeat(2, var(--wk-target-min));
+      align-content: center;
+      justify-items: center;
       gap: var(--wk-space-unit);
+    }
+
+    [data-band='band-3-5'] .wk-moving-frame-actions {
+      grid-template-columns: var(--wk-target-min);
     }
 
     .wk-moving-frame-actions .wk-button {
       margin-bottom: 0;
       box-shadow: 0 2px 0 var(--wk-button-base);
+    }
+
+    .wk-moving-bar .wk-paint-order-strip {
+      display: contents;
+    }
+
+    .wk-moving-bar .wk-paint-scroll-arrow {
+      display: none;
     }
 
     .wk-moving-strip {

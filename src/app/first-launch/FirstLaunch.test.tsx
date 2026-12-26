@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react
 import { afterEach, describe, expect, it } from 'vitest';
 import { describeDevice } from '../../core/platform/device.ts';
 import { appDocument, MAX_PROFILE_NAME_LENGTH, profilesDocument } from '../../core/storage/schemas.ts';
+import { voiceClipName, voiceProfileFor } from '../../core/strings/voice.ts';
 import { strings as platformStrings } from '../../platform/strings.ts';
 import { strings as homeStrings } from '../home/strings.ts';
 import { strings as profileStrings } from '../profiles/strings.ts';
@@ -97,12 +98,33 @@ describe('first launch', () => {
   });
 
   it('offers Spanish before anything is spoken and switches first launch into Spanish', async () => {
-    const harness = await renderShell('/');
+    const spanishAnimalClip = voiceClipName('¡Hola! Elige un animal para jugar.', voiceProfileFor('es'));
+    const harness = await renderShell('/', {
+      clipUrl: (clip, locale) =>
+        locale === 'es' && clip === spanishAnimalClip ? `app://bundle/es/${clip}` : undefined,
+    });
     await screen.findByRole('button', { name: 'Español' });
     expect(harness.spoken()).toEqual([]);
     await pickSpanish();
-    await heading('¡Hola! Elige un animal para jugar.');
+    const shown = await heading('¡Hola! Elige un animal para jugar.');
+    expect(shown.getAttribute('lang')).toBe('es-419');
     expect(document.documentElement.lang).toBe('es-419');
+    await waitFor(() => {
+      const app = appDocument.schema.parse(savedJson(harness, 'app'));
+      expect(app.language).toBe('es');
+    });
+  });
+
+  it('falls back to English heading and lang in first launch when the Spanish clip is missing', async () => {
+    const englishAnimalClip = voiceClipName(strings.animalHeading.speech, voiceProfileFor('en'));
+    const harness = await renderShell('/', {
+      clipUrl: (clip, locale) =>
+        locale !== 'es' && clip === englishAnimalClip ? `app://bundle/en/${clip}` : undefined,
+    });
+    await screen.findByRole('button', { name: 'Español' });
+    await pickSpanish();
+    const shown = await heading(strings.animalHeading.text);
+    expect(shown.getAttribute('lang')).toBe('en');
     await waitFor(() => {
       const app = appDocument.schema.parse(savedJson(harness, 'app'));
       expect(app.language).toBe('es');
