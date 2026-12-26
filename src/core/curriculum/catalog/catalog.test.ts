@@ -91,6 +91,8 @@ describe('field guide catalog', () => {
           answer: lesson.answer,
           because: t(lesson.because),
           practice: t(lesson.practice),
+          ...(lesson.paint !== undefined ? { paint: lesson.paint } : {}),
+          ...(lesson.activityId !== undefined ? { activityId: lesson.activityId } : {}),
           ...(Object.keys(allow).length ? { allow } : {}),
         };
       }),
@@ -260,6 +262,8 @@ describe('authoring errors', () => {
     ['unknown demo icon', { demoIcon: 'not-a-bundled-icon' }, ['demoIcon'], 'custom'],
     ['missing because', { because: undefined }, ['because'], 'invalid_type'],
     ['missing practice', { practice: undefined }, ['practice'], 'invalid_type'],
+    ['unknown paint guide', { paint: 'rainbow' }, ['paint'], 'invalid_value'],
+    ['invalid activity link ID', { activityId: 'Bad ID' }, ['activityId'], 'custom'],
     [
       'blank label',
       {

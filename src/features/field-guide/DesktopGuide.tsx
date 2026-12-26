@@ -1,8 +1,11 @@
 import { Navigate, useBlocker, useNavigate } from '@tanstack/react-router';
 import { useRef } from 'react';
+import { ACTIVITY_PATH } from '../../activityShell/paths.ts';
 import { useSessionLimit } from '../../app/closing/useSessionLimit.ts';
 import { HOME_PATH, START_PATH } from '../../app/paths.ts';
 import { useActiveProfile, useSessionStatus } from '../../app/session/sessionHooks.ts';
+import { buildPaintGuide } from '../../core/curriculum/paintGuides.ts';
+import { openPaintStudioWith } from '../paint-studio/startingPicture.ts';
 import { FieldGuide } from './FieldGuide.tsx';
 import type { KeepColoring } from './useColoringKeeper.ts';
 
@@ -25,6 +28,8 @@ export default function DesktopGuide() {
       profile={profile}
       keepRef={keep}
       exit={() => void navigate({ to: HOME_PATH })}
+      openPaint={(guide) => void navigate({ to: openPaintStudioWith(buildPaintGuide(guide)) })}
+      openActivity={(activityId) => void navigate({ to: ACTIVITY_PATH(activityId) })}
       closeIfLimitReached={closeIfLimitReached}
     />
   );

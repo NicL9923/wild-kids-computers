@@ -61,6 +61,11 @@ export const FIELD_GUIDE_GLYPHS = [
   'icon-handshake',
   'book-wide',
   'book-narrow',
+  'line-thick',
+  'line-thin',
+  'line-wavy',
+  'tree-near',
+  'tree-far',
 ] as const;
 
 export type FieldGuideGlyphId = (typeof FIELD_GUIDE_GLYPHS)[number];
