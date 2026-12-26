@@ -115,6 +115,23 @@
   fill: var(--wk-color-on-accent);
 }
 
+.trackpad-edge-thing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  box-sizing: border-box;
+  background: var(--wk-color-surface);
+  border: var(--wk-border-width) solid var(--wk-color-primary-base);
+}
+
+.trackpad-edge-thing img {
+  display: block;
+  width: 72%;
+  height: 72%;
+  object-fit: contain;
+}
+
 .trackpad-edge-arrow[data-direction='down'] {
   bottom: var(--wk-space-item);
   left: 50%;

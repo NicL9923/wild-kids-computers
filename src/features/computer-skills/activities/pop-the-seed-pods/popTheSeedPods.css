@@ -64,3 +64,44 @@
     scale: 1;
   }
 }
+
+/* First-round click or tap guide, placed in the top-left keep-out zone clear of every pod. */
+.pods-click-hint {
+  position: absolute;
+  left: 4%;
+  top: 5%;
+  width: clamp(56px, 9cqw, 96px);
+  pointer-events: none;
+  opacity: 0.92;
+}
+
+.pods-click-hint svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.pods-hint-body,
+.pods-hint-side {
+  fill: var(--wk-color-surface);
+  stroke: var(--wk-color-primary-base);
+  stroke-width: 4;
+}
+
+.pods-hint-key {
+  fill: var(--wk-color-accent);
+  stroke: var(--wk-color-primary-base);
+  stroke-width: 4;
+}
+
+.pods-hint-wheel,
+.pods-hint-dot {
+  fill: var(--wk-color-primary-base);
+}
+
+.pods-hint-ring {
+  fill: none;
+  stroke: var(--wk-color-accent);
+  stroke-width: 5;
+  stroke-dasharray: 8 6;
+}

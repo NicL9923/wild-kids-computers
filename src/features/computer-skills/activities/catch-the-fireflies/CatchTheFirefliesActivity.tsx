@@ -136,7 +136,7 @@ export default function CatchTheFirefliesActivity({ level, kit }: ActivityProps<
               aria-label={t(strings.firefly)}
               style={{ width: `${String((level.size / SKY.width) * 100)}cqw` }}
               onPointerDown={(event) => {
-                if (event.button === 0) catchIt(firefly.id, event.currentTarget);
+                catchIt(firefly.id, event.currentTarget);
               }}
               onClick={(event) => catchIt(firefly.id, event.currentTarget)}
             >

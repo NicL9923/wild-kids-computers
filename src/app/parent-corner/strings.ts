@@ -118,6 +118,10 @@ export const strings = defineStrings('parent-corner', {
     silent: 'parent',
   },
   kioskProblem: { text: 'That could not be changed on this computer.', silent: 'parent' },
+  typingCourseKeyboardNote: {
+    text: 'The typing course works best with a keyboard you can feel. An iPad can use one too.',
+    silent: 'parent',
+  },
   pin: { text: 'Parent PIN', silent: 'parent' },
   pinOff: { text: 'The gate asks for three numbers written as words.', silent: 'parent' },
   pinOn: { text: 'The gate asks for your PIN.', silent: 'parent' },

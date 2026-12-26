@@ -143,7 +143,12 @@ export default function FollowTheTrailActivity({ level, kit }: ActivityProps<Tra
         <div ref={home} className='trail-home' style={placeAt(end, bugSize)}>
           <Emoji id={level.traveler.home} decorative className='trail-picture' />
         </div>
-        <div className='trail-bug' data-waiting={!walk.with && !done} style={placeAt(bug, bugSize)}>
+        <div
+          className='trail-bug'
+          data-waiting={!walk.with && !done}
+          data-facing={level.traveler.bug === 'bee' || level.traveler.bug === 'snail' ? 'left' : 'right'}
+          style={placeAt(bug, bugSize)}
+        >
           <Emoji id={level.traveler.bug} decorative className='trail-picture' />
         </div>
       </div>

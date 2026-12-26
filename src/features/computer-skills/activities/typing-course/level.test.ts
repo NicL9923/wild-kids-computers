@@ -23,21 +23,28 @@ describe('the lessons', () => {
     for (const lesson of LESSONS) expect(lesson.newKeys.length, lesson.id).toBeLessThanOrEqual(2);
   });
 
-  it('use only keys taught so far, and practice each new key in its own line', () => {
+  it('uses only keys taught so far in both lines and extraLines, and practices each new key', () => {
     const known = new Set([' ']);
     const untaught: string[] = [];
     const unpracticed: string[] = [];
     for (const lesson of LESSONS) {
       for (const key of lesson.newKeys) known.add(key);
-      for (const char of lesson.lines.join('')) {
-        const lower = char.toLowerCase();
-        // A capital needs Shift taught as well as its letter.
-        if (!known.has(lower) || (char !== lower && !known.has(SHIFT))) untaught.push(`${lesson.id}: ${char}`);
-      }
-      for (const key of lesson.newKeys) {
-        const text = lesson.lines.join('');
-        const practiced = key === SHIFT ? /[A-Z]/.test(text) : text.includes(key);
-        if (!practiced) unpracticed.push(`${lesson.id}: ${key}`);
+      for (const [label, set] of [
+        ['lines', lesson.lines],
+        ['extraLines', lesson.extraLines],
+      ] as const) {
+        const text = set.join('');
+        for (const char of text) {
+          const lower = char.toLowerCase();
+          // A capital needs Shift taught as well as its letter.
+          if (!known.has(lower) || (char !== lower && !known.has(SHIFT))) {
+            untaught.push(`${lesson.id} (${label}): ${char}`);
+          }
+        }
+        for (const key of lesson.newKeys) {
+          const practiced = key === SHIFT ? /[A-Z]/.test(text) : text.includes(key);
+          if (!practiced) unpracticed.push(`${lesson.id} (${label}): ${key}`);
+        }
       }
     }
     expect(untaught).toEqual([]);
@@ -46,15 +53,23 @@ describe('the lessons', () => {
     expect(Array.from('abcdefghijklmnopqrstuvwxyz').filter((letter) => !known.has(letter))).toEqual([]);
   });
 
+  it('uses natural capitals in the Shift lesson and natural words in g-and-h', () => {
+    const shift = LESSONS.find((entry) => entry.id === 'shift');
+    expect(shift?.lines).toContain('Sam has a hat. Jo has a top. Uma ran.');
+    const gh = LESSONS.find((entry) => entry.id === 'g-and-h');
+    expect(gh?.lines).toContain('a glass; a hall; had a gag; ha ha');
+  });
+
   it('orders the b and n lesson left hand first to match its drill', () => {
     const lesson = LESSONS.find((entry) => entry.id === 'n-and-b');
     expect(lesson?.newKeys).toEqual(['b', 'n']);
   });
 
-  it('have several lines each, short and tidy, with every key on the keyboard picture', () => {
+  it('have several lines and extra lines each, short and tidy, with every key on the keyboard picture', () => {
     for (const lesson of LESSONS) {
       expect(lesson.lines.length, lesson.id).toBeGreaterThanOrEqual(3);
-      for (const line of lesson.lines) {
+      expect(lesson.extraLines.length, lesson.id).toBeGreaterThanOrEqual(3);
+      for (const line of [...lesson.lines, ...lesson.extraLines]) {
         expect(line.length, lesson.id).toBeGreaterThan(0);
         expect(line.length, lesson.id).toBeLessThanOrEqual(48);
         expect(line, lesson.id).not.toMatch(/^ | $| {2}/);

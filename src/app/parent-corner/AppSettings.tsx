@@ -20,6 +20,7 @@ export function PrivacySection() {
     <section className='wk-parent-section' aria-labelledby={headingId}>
       <h2 id={headingId}>{t(platformStrings.privacyTitle)}</h2>
       <p>{t(platformStrings.privacyStatement)}</p>
+      <p className='wk-parent-about'>{t(strings.typingCourseKeyboardNote)}</p>
     </section>
   );
 }

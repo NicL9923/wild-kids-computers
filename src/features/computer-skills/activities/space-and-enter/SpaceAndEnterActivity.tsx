@@ -8,7 +8,7 @@ import { usePlatformOs } from '../../../toy-desktop/desktop/usePlatformOs.ts';
 import { ActivityKeyboard, useKeyboardFace } from '../../shared/ActivityKeyboard.tsx';
 import type { KeyMark } from '../../shared/KeyboardPicture.tsx';
 import { KeyPlayArea } from '../../shared/KeyPlayArea.tsx';
-import { PATH, START_X, type JumpLevel, type StopKind } from './level.ts';
+import { LEFT_FACING_CRITTERS, PATH, START_X, type JumpLevel, type StopKind } from './level.ts';
 import './spaceAndEnter.css';
 import { strings } from './strings.ts';
 import { useTyping, type Stroke } from '../../shared/stroke.ts';
@@ -215,6 +215,7 @@ export default function SpaceAndEnterActivity({ level, kit }: ActivityProps<Jump
             className='jump-critter'
             data-hop={hops % 2}
             data-home={home}
+            data-facing={LEFT_FACING_CRITTERS.has(level.critter) ? 'left' : 'right'}
             style={{
               left: percentX(walk.x),
               width: percentX(CRITTER_SIZE),

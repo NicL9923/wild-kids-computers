@@ -473,6 +473,7 @@ function Round({
   onRecordPractice,
   session,
   rest: providedRest,
+  round,
 }: {
   definition: ActivityDefinition;
   band: Band;
@@ -486,6 +487,8 @@ function Round({
   session?: FreeSession;
   /** Free play's resting gate so closing flips the kit resting synchronously. */
   rest?: RestGate;
+  /** Zero-based round index for `rounds` activities. */
+  round?: number;
 }) {
   const scope = useScope();
   const [tally] = useState(createTally);
@@ -539,7 +542,7 @@ function Round({
     };
   }, [scope, host, instructionState, startInstruction, speakMainInstruction]);
 
-  return <RoundComponent definition={definition} level={level} band={band} kit={kit} />;
+  return <RoundComponent definition={definition} level={level} band={band} kit={kit} round={round} />;
 }
 
 /** The stepSolved handler of an activity that is not a sequence. */
@@ -571,13 +574,15 @@ function RoundComponent({
   level,
   band,
   kit,
+  round,
 }: {
   definition: ActivityDefinition;
   level: unknown;
   band: Band;
   kit: ActivityKit<unknown>;
+  round?: number;
 }) {
-  return createElement(componentOf(definition), { level, band, kit });
+  return createElement(componentOf(definition), { level, band, kit, ...(round === undefined ? {} : { round }) });
 }
 
 /** Runs `next` unless the session limit is reached, in which case it goes to the closing screen. */
@@ -701,6 +706,7 @@ function RoundsRun({
         band={band}
         level={level}
         player={player}
+        round={phase.round}
         onRoundComplete={onRoundComplete}
       />
     </Frame>
