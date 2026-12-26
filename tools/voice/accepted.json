@@ -423,5 +423,10 @@
     "speech": "er",
     "heard": "Ur.",
     "why": "The same sounds. Only spelling differs."
+  },
+  {
+    "speech": "Saved to",
+    "heard": "Saved, too.",
+    "why": "The same sounds. A folder name follows it in the app."
   }
 ]

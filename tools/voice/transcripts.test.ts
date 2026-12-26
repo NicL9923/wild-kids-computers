@@ -31,6 +31,8 @@ describe('wordsMatch', () => {
     ['Circus tent', 'circustent'],
     ['b', 'Bee.'],
     ['apple', 'apple, apple, apple'],
+    ["The constructor's hat", "The constructor's hat."],
+    ['constructor', 'Constructor.'],
     ['b', 'Bee, bee, bee.'],
     ['Knock knock', 'Knock, knock!'],
     ['nine one one', '9-1-1'],

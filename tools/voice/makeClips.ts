@@ -21,16 +21,15 @@ function isVowel(clip: Clip): boolean {
 
 /**
  * The committed clip of the sound "a", which the recognizer hears after a held consonant. Never
- * the staged one: that may be a take that failed.
+ * the staged one: that may be a take that failed. Undefined for a language with no letter sounds.
  */
-export function vowelFile(list: SpokenList, clipDir: string): string {
+export function vowelFile(list: SpokenList, clipDir: string): string | undefined {
   const clip = list.clips.find(isVowel)?.clip;
-  if (clip === undefined) throw new Error('No string says the letter sound "a".');
-  return path.join(clipDir, clip);
+  return clip === undefined ? undefined : path.join(clipDir, clip);
 }
 
 export interface ClipMaker {
-  readonly vowelFile: string;
+  readonly vowelFile: string | undefined;
   readonly exists: (file: string) => boolean;
   /** Makes one take with the lead-in at `attempt` or later. A string says why there is none. */
   readonly stage: (clip: Clip, attempt: number) => Promise<{ attempt: number; file: string } | string>;
@@ -58,7 +57,7 @@ export async function makeClips(
 
   for (const group of groups) {
     let waiting = group.map((clip) => ({ clip, attempt: 0, problem: '' }));
-    if (!maker.exists(maker.vowelFile)) {
+    if (maker.vowelFile === undefined || !maker.exists(maker.vowelFile)) {
       waiting = waiting.filter(({ clip }) => {
         // Only the held consonants are heard next to it.
         if (!isHeld(clip.ids)) return true;
