@@ -648,4 +648,43 @@
     width: calc(var(--wk-icon-size) * 0.6);
     height: calc(var(--wk-icon-size) * 0.6);
   }
+
+  .rp-step-thumb {
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: calc(var(--wk-space-unit) * 1.5);
+    box-sizing: border-box;
+  }
+
+  .rp-red-tile {
+    fill: color-mix(in srgb, var(--wk-color-focus) 28%, transparent);
+    stroke: var(--wk-color-focus);
+    stroke-width: 0.06;
+  }
+
+  .rp-size-badge {
+    position: absolute;
+    top: var(--wk-space-item);
+    right: var(--wk-space-item);
+    display: inline-flex;
+    align-items: center;
+    gap: calc(var(--wk-space-unit) * 1.5);
+    padding: calc(var(--wk-space-unit) * 1) var(--wk-space-item);
+    border: var(--wk-border-width) solid var(--wk-color-border);
+    border-radius: var(--wk-radius-control);
+    background: var(--wk-color-surface);
+    color: var(--wk-color-text);
+    font-size: var(--wk-text-small);
+    pointer-events: none;
+  }
+
+  .rp-size-badge strong {
+    font-size: var(--wk-text-body);
+    font-weight: var(--wk-font-weight-bold);
+  }
+
+  .rp-block[data-kind='if'] > .rp-list {
+    border-left-style: dashed;
+  }
 }
