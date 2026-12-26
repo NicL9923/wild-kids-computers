@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Tens and ones: two sticks of ten beside three single cubes. -->
+  <rect x="14" y="14" width="172" height="172" rx="18" fill="#fdfbf3" stroke="#2d3b45" stroke-width="6"/>
+  <rect x="36" y="28" width="28" height="144" rx="5" fill="#2c5fae" stroke="#2d3b45" stroke-width="4"/>
+  <path d="M36 42h28M36 56h28M36 70h28M36 84h28M36 98h28M36 112h28M36 126h28M36 140h28M36 154h28" stroke="#fdfbf3" stroke-width="2.5"/>
+  <rect x="74" y="28" width="28" height="144" rx="5" fill="#2c5fae" stroke="#2d3b45" stroke-width="4"/>
+  <path d="M74 42h28M74 56h28M74 70h28M74 84h28M74 98h28M74 112h28M74 126h28M74 140h28M74 154h28" stroke="#fdfbf3" stroke-width="2.5"/>
+  <rect x="128" y="144" width="28" height="28" rx="6" fill="#f5c542" stroke="#2d3b45" stroke-width="4"/>
+  <rect x="128" y="108" width="28" height="28" rx="6" fill="#f5c542" stroke="#2d3b45" stroke-width="4"/>
+  <rect x="128" y="72" width="28" height="28" rx="6" fill="#f5c542" stroke="#2d3b45" stroke-width="4"/>
+</svg>

@@ -152,7 +152,7 @@ function failing(
 }
 
 /** Activities whose picture is the whole explanation. */
-const SEEN_NOT_SAID = new Set(['big-and-small', 'what-comes-next']);
+const SEEN_NOT_SAID = new Set(['big-and-small']);
 
 /**
  * Renders rounds, tapping answers from each end, until one runs out of tries, and returns what

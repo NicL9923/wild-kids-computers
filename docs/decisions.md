@@ -205,6 +205,11 @@ Choices the [product spec](spec.md) left open, with the reason for each. "Human"
 - **Read and find the picture composes sentences from shared emoji names and stays quiet until asked (agent, 2026-12-25).** Each prop uses only physically clear prepositions (bed and van: on, in, under; box and tent: on, in, next to; chair: on, under, next to), so scenes never depend on floating props.
 - **Tell the time adds minute reading at level 9 and elapsed five-minute jumps at level 10, starting ages 9 to 12 at level 6 (agent, 2026-12-25).**
 - **Word parts and Big and little letters reuse the existing reading shells (agent, 2026-12-25).** `word-parts` uses `useSlotRound` with computer and everyday affixes that join without spelling changes; `big-and-little-letters` pairs a capital keycap with quiet lowercase choices, starting with matching shapes (`c`, `o`, `s`, `x`, `z`).
+- **Picture sudoku gives ages 9 to 12 three levels of 6 by 6 grids with 2 by 3 boxes (levels 8 to 10)**, starting at level 8, keeping every puzzle solvable by singles alone with a unique solution. Agent decision.
+- **What comes next gives ages 9 to 12 growing block and number patterns (levels 8 to 10)** with at least four terms, rejects any round where a second simple rule fits the shown terms, and speaks the rule after the answer. Agent decision.
+- **Quick look never times or flashes the dots:** the child presses to cover them with a leaf and may lift the leaf to look again as often as they like, with no peek counter or hint penalty. Agent decision.
+- **Tens and ones uses one remove button per column instead of clickable placed blocks** so every control stays at least `--wk-target-min` on phones and tablets and never interferes with dropping a carried block. Agent decision.
+- **Find the spot uses 1-based (across, up) coordinates** with column labels left to right and row labels bottom to top, matching elementary coordinate-plane lessons. Agent decision.
 
 ### Assets
 
