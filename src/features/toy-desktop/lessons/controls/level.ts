@@ -1,5 +1,6 @@
 import { createRandom } from '../../../../core/activityKit/random.ts';
 import type { Band } from '../../../../core/bands.ts';
+import { getActiveLocale } from '../../../../core/strings/defineStrings.ts';
 import type { DesktopParts } from '../../desktop/parts.ts';
 import {
   ALERT_SOUNDS,
@@ -157,7 +158,7 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Co
         iconSize: 'medium',
         brightness: BRIGHTNESS.max,
         // An empty name, so the child types a name rather than first deleting one.
-        computerName: kinds.includes('text') ? '' : 'My computer',
+        computerName: kinds.includes('text') ? '' : getActiveLocale() === 'es' ? 'Mi equipo' : 'My computer',
         alertSound: ALERT_SOUNDS[0],
       },
     }),

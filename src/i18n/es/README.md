@@ -60,7 +60,7 @@ Guía para todas las traducciones de Wild Kids - Computers. Español latinoameri
 | hear it again             | Escuchar otra vez          | Nombre único del botón de repetición        |
 | sound off                 | Sonido apagado             | Nombre único del control de silencio        |
 | go back                   | Volver                     |                                             |
-| seed pod                  | vaina de semillas          | Para `pop-the-seed-pods`                    |
+| seed pod                  | cápsula de semillas        | Para `pop-the-seed-pods` (evitar "vaina")   |
 | field guide               | guía de campo              |                                             |
 | paint studio              | estudio de pintura         |                                             |
 | toy computer              | computadora de juguete     |                                             |
@@ -74,7 +74,7 @@ Guía para todas las traducciones de Wild Kids - Computers. Español latinoameri
 
 1. `screen-controls.replay`: `Escuchar otra vez` vs `Volver a escuchar` vs `Escúchalo otra vez`.
 2. `home.place-toy-desktop`: `Computadora de juguete` (natural y corta) vs `Mi computadora de juguete`.
-3. `pop-the-seed-pods.title`: `Revienta las vainas de semillas` — verificar si "vaina" suena claro para un niño de 3 años en México/Colombia/Argentina/EE. UU., o si "semillas" / "cápsulas de semillas" es más común.
+3. `pop-the-seed-pods.title`: `Revienta las cápsulas de semillas` — verificar si "cápsulas de semillas" suena natural y claro para niños de 3 años.
 4. `pop-the-seed-pods.clickHow`: `Presiona el botón con tu dedo índice. Eso es hacer clic.` — verificar "dedo índice" vs "dedo".
 5. `profiles.color-marigold`: `Naranja cempasúchil` (muy cálido en México, quizá menos conocido en Sudamérica; alternativa: `Naranja caléndula`).
 6. `profiles.color-clover`: `Rosa trébol`.

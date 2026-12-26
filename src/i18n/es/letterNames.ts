@@ -1,0 +1,31 @@
+import { defineTranslations } from '../../core/strings/defineTranslations.ts';
+import { strings } from '../../core/strings/shared/letterNames.ts';
+
+export const translations = defineTranslations('es', strings, {
+  a: { text: 'a', speech: 'a.' },
+  b: { text: 'b', speech: 'be.' },
+  c: { text: 'c', speech: 'ce.' },
+  d: { text: 'd', speech: 'de.' },
+  e: { text: 'e', speech: 'e.' },
+  f: { text: 'f', speech: 'efe.' },
+  g: { text: 'g', speech: 'ge.' },
+  h: { text: 'h', speech: 'hache.' },
+  i: { text: 'i', speech: 'i.' },
+  j: { text: 'j', speech: 'jota.' },
+  k: { text: 'k', speech: 'ka.' },
+  l: { text: 'l', speech: 'ele.' },
+  m: { text: 'm', speech: 'eme.' },
+  n: { text: 'n', speech: 'ene.' },
+  o: { text: 'o', speech: 'o.' },
+  p: { text: 'p', speech: 'pe.' },
+  q: { text: 'q', speech: 'cu.' },
+  r: { text: 'r', speech: 'erre.' },
+  s: { text: 's', speech: 'ese.' },
+  t: { text: 't', speech: 'te.' },
+  u: { text: 'u', speech: 'u.' },
+  v: { text: 'v', speech: 'uve.' },
+  w: { text: 'w', speech: 'doble uve.' },
+  x: { text: 'x', speech: 'equis.' },
+  y: { text: 'y', speech: 'ye.' },
+  z: { text: 'z', speech: 'zeta.' },
+});

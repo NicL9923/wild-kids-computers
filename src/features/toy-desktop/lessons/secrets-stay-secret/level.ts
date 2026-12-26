@@ -1,5 +1,6 @@
 import { createRandom } from '../../../../core/activityKit/random.ts';
 import type { Band } from '../../../../core/bands.ts';
+import { getActiveLocale } from '../../../../core/strings/defineStrings.ts';
 import type { EmojiId } from '../../../../core/strings/shared/emoji.ts';
 
 /** A piece the child clicks to add to the toy password. Never anything the child types. */
@@ -77,6 +78,8 @@ export function binOf(fact: FactId): Bin {
 
 const WORDS = ['frog', 'moon', 'kite', 'pear', 'drum', 'leaf', 'boat', 'snow'] as const;
 const CAPITALS = ['Tiger', 'Ocean', 'Maple', 'Comet'] as const;
+const WORDS_ES = ['rana', 'luna', 'nube', 'pera', 'flor', 'hoja', 'bote', 'sol'] as const;
+const CAPITALS_ES = ['Tigre', 'Nieve', 'Viento', 'Roble'] as const;
 const NUMBERS = ['7', '42', '305', '9'] as const;
 const SYMBOLS = ['!', '#', '?', '*'] as const;
 
@@ -108,9 +111,12 @@ export function generateLevel(seed: number, difficulty: number, band: Band): Sec
     return { pieces: [], facts, pictureOnly: true };
   }
   const count = CARD_COUNTS[Math.min(Math.max(Math.round(difficulty), 1), CARD_COUNTS.length) - 1] ?? CARD_COUNTS[0];
+  const es = getActiveLocale() === 'es';
+  const words = es ? WORDS_ES : WORDS;
+  const capitals = es ? CAPITALS_ES : CAPITALS;
   const pieces = [
-    ...random.sample(WORDS, 3),
-    ...random.sample(CAPITALS, 2),
+    ...random.sample(words, 3),
+    ...random.sample(capitals, 2),
     ...random.sample(NUMBERS, 2),
     ...random.sample(SYMBOLS, 2),
   ].map((text, index) => ({ id: `p${String(index)}`, text }));

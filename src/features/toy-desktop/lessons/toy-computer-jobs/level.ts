@@ -1,6 +1,7 @@
 import { createRandom } from '../../../../core/activityKit/random.ts';
 import type { Band } from '../../../../core/bands.ts';
-import { buildDesktop, note, picture, tune } from '../../model/build.ts';
+import { getActiveLocale } from '../../../../core/strings/defineStrings.ts';
+import { buildDesktop, note, picture, tune, type TreeSpec } from '../../model/build.ts';
 import { nodeAtPath } from '../../model/fileSystem.ts';
 import type { DesktopState } from '../../model/state.ts';
 import { LESSON_DESKTOP_SIZE, type LessonLevel } from '../harness/lesson.ts';
@@ -105,27 +106,47 @@ export function withGalleryPictureCopy(state: DesktopState, nodeId: string, pict
 }
 
 function desktopForJob(job: JobId): DesktopState {
-  const baseFiles = {
-    Notes: {
-      'Old note': note('old list'),
-      'New note': note('today list'),
-    },
-    Pictures: {
-      Fox: picture('fox'),
-      Rainbow: picture('rainbow'),
-    },
-    Music: {
-      'Frog song': tune([
-        [0, 1],
-        [2, 3],
-        [4, 2],
-      ]),
-      Raindrops: tune([
-        [0, 4],
-        [3, 1],
-      ]),
-    },
-  };
+  const es = getActiveLocale() === 'es';
+  const pictures: TreeSpec = es
+    ? { Zorro: picture('fox'), Arcoíris: picture('rainbow') }
+    : { Fox: picture('fox'), Rainbow: picture('rainbow') };
+  const baseFiles: TreeSpec = es
+    ? {
+        Notes: {
+          'Nota vieja': note('lista vieja'),
+          'Nota nueva': note('lista de hoy'),
+        },
+        Pictures: pictures,
+        Music: {
+          'Canto de rana': tune([
+            [0, 1],
+            [2, 3],
+            [4, 2],
+          ]),
+          Gotitas: tune([
+            [0, 4],
+            [3, 1],
+          ]),
+        },
+      }
+    : {
+        Notes: {
+          'Old note': note('old list'),
+          'New note': note('today list'),
+        },
+        Pictures: pictures,
+        Music: {
+          'Frog song': tune([
+            [0, 1],
+            [2, 3],
+            [4, 2],
+          ]),
+          Raindrops: tune([
+            [0, 4],
+            [3, 1],
+          ]),
+        },
+      };
 
   switch (job) {
     case 'add-to-note':
@@ -143,7 +164,7 @@ function desktopForJob(job: JobId): DesktopState {
         size: LESSON_DESKTOP_SIZE,
         files: {
           ...baseFiles,
-          Butterfly: picture('butterfly'),
+          [es ? 'Mariposa' : 'Butterfly']: picture('butterfly'),
         },
       });
     case 'my-picture-go':
@@ -152,7 +173,7 @@ function desktopForJob(job: JobId): DesktopState {
         files: {
           ...baseFiles,
           Paintings: {
-            'My painting': picture('fox'),
+            [es ? 'Mi pintura' : 'My painting']: picture('fox'),
           },
         },
       });
@@ -165,11 +186,16 @@ function desktopForJob(job: JobId): DesktopState {
       return buildDesktop({
         size: LESSON_DESKTOP_SIZE,
         files: {
-          Notes: {
-            Clue: note('lantern'),
-            Answer: note(''),
-          },
-          Pictures: baseFiles.Pictures,
+          Notes: es
+            ? {
+                Pista: note('linterna'),
+                Respuesta: note(''),
+              }
+            : {
+                Clue: note('lantern'),
+                Answer: note(''),
+              },
+          Pictures: pictures,
         },
       });
     case 'restore-missing-pic':
@@ -177,7 +203,7 @@ function desktopForJob(job: JobId): DesktopState {
         size: LESSON_DESKTOP_SIZE,
         files: baseFiles,
         trash: {
-          Sunflower: { from: 'Pictures', item: picture('sunflower') },
+          [es ? 'Girasol' : 'Sunflower']: { from: 'Pictures', item: picture('sunflower') },
         },
       });
     case 'trash-old-note':
@@ -202,9 +228,13 @@ function desktopForJob(job: JobId): DesktopState {
         size: LESSON_DESKTOP_SIZE,
         files: {
           ...baseFiles,
-          Notes: {
-            Seeds: note('Seeds: '),
-          },
+          Notes: es
+            ? {
+                Semillas: note('Semillas: '),
+              }
+            : {
+                Seeds: note('Seeds: '),
+              },
         },
       });
     case 'move-and-rename-boat':
@@ -212,7 +242,7 @@ function desktopForJob(job: JobId): DesktopState {
         size: LESSON_DESKTOP_SIZE,
         files: {
           ...baseFiles,
-          Boat: picture('sailboat'),
+          [es ? 'Barco' : 'Boat']: picture('sailboat'),
         },
       });
     default:
@@ -228,7 +258,8 @@ export function generateLevel(seed: number, difficulty: number, band: Band): Toy
   const job = random.pick(pool.slice(0, limit));
   const sumVariant = job === 'multiply-to-scores' ? random.pick(MULTIPLY_VARIANTS) : random.pick(ADD_VARIANTS);
   const desktop = desktopForJob(job);
-  const copyNode = job === 'my-picture-go' ? nodeAtPath(desktop.fs, MY_PAINTING_PATH) : undefined;
+  const copyPath = getActiveLocale() === 'es' ? 'Paintings/Mi pintura' : MY_PAINTING_PATH;
+  const copyNode = job === 'my-picture-go' ? nodeAtPath(desktop.fs, copyPath) : undefined;
   return {
     job,
     band,

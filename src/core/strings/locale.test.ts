@@ -88,6 +88,6 @@ describe('Spanish voice profile and content rules', () => {
       expect.arrayContaining(['wrong', 'disappointment']),
     );
     expect(spanishContentRulesMatched('Efectos de magia')).toContain('reference-tool');
-    expect(spanishContentRulesMatched('Toca una vaina de semillas para reventarla.')).toEqual([]);
+    expect(spanishContentRulesMatched('Toca una cápsula de semillas para reventarla.')).toEqual([]);
   });
 });
