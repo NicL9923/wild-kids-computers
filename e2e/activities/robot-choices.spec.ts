@@ -5,6 +5,9 @@ import { steps } from '../../src/features/robot-painter/activities/robot-choices
 import { strings as choiceStrings } from '../../src/features/robot-painter/activities/robot-choices/strings.ts';
 import { toDraft } from '../../src/features/robot-painter/engine/program.ts';
 import { buildProgram } from '../../src/features/robot-painter/engine/validate.ts';
+import { boardWorld } from '../../src/features/robot-painter/engine/choices.ts';
+import { runProgram } from '../../src/features/robot-painter/engine/interpreter.ts';
+import { stepPause } from '../../src/features/robot-painter/timing.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import { expectInstructionSpoken, forEachBand, kitTime, saveBandScreenshot, spokenIds } from '../support/activity.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
@@ -30,8 +33,10 @@ forEachBand(activity.bands, (band) => {
 
     await enterBlocks(page, puzzle.toolbox, buildProgram([]), 'main', toDraft(puzzle.solution).blocks);
     await page.locator('[data-control="go"]').click();
-    // Advance the pinned kit clock so every step runs on both boards side by side.
-    for (let tick = 0; tick < 8; tick++) await kitTime(page).advance(300);
+    // Advance the pinned kit clock using the shared step pause so every step runs on both boards.
+    const maxSteps = Math.max(...puzzle.boards.map((board) => runProgram(puzzle.solution, boardWorld(board)).steps));
+    const pause = stepPause(maxSteps, band);
+    for (let tick = 0; tick < maxSteps + 2; tick++) await kitTime(page).advance(pause);
 
     await expect(page.locator('.rc-screen')).toHaveAttribute('data-solved', 'true', { timeout: 10_000 });
     await expect(page.locator('[data-choice="next"]')).toBeVisible();

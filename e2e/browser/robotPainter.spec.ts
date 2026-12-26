@@ -16,6 +16,11 @@ import { buildProgram } from '../../src/features/robot-painter/engine/validate.t
 import { steps as tier1 } from '../../src/features/robot-painter/activities/robot-first-steps/level.ts';
 import { steps as tier2 } from '../../src/features/robot-painter/activities/robot-patterns/level.ts';
 import { steps as tier3 } from '../../src/features/robot-painter/activities/robot-inventor/level.ts';
+import eventActivity from '../../src/features/robot-painter/activities/robot-events/activity.ts';
+import { steps as eventSteps } from '../../src/features/robot-painter/activities/robot-events/level.ts';
+import choiceActivity from '../../src/features/robot-painter/activities/robot-choices/activity.ts';
+import { steps as choiceSteps } from '../../src/features/robot-painter/activities/robot-choices/level.ts';
+import { settingsDocument } from '../../src/core/storage/schemas.ts';
 import { savedProfiles } from '../shell/shellSupport.ts';
 import { enterBlocks, type Press } from '../support/robotPainter.ts';
 import { databaseWith, expectNoPageScroll, openTouchApp, swipe } from '../support/touchApp.ts';
@@ -48,6 +53,7 @@ async function open(
   activity: string,
   band: Band,
   furthestStep = 0,
+  extraDocs: Record<string, string> = {},
 ) {
   await page.clock.install();
   const child = { id: 'e2e-child', avatarId: 'fox', colorId: 'sky', band } as const;
@@ -61,6 +67,7 @@ async function open(
     databaseWith({
       ...savedProfiles([child], child.id),
       [documentNames.progress(child.id)]: JSON.stringify(progress),
+      ...extraDocs,
     }),
   );
   await page.evaluate(
@@ -285,6 +292,161 @@ for (const [device, size] of Object.entries(SIZES)) {
           expect(app).toEqual({ outside: [], errors: [] });
         });
       }
+    }
+  });
+}
+
+const LARGE_TEXT_SIZES = [
+  { name: '1024x640', width: 1024, height: 640, isMobile: false, hasTouch: false },
+  { name: '667x375', width: 667, height: 375, isMobile: true, hasTouch: true },
+] as const;
+
+const LARGE_TEXT_SETTINGS = {
+  [documentNames.settings('e2e-child')]: JSON.stringify({
+    ...settingsDocument.defaults(),
+    textSize: 'larger',
+    letterSpacing: 'wider',
+  }),
+};
+
+async function expectAllControlsAndPapersOnScreen(page: Page, label: string): Promise<void> {
+  await expectNoPageScroll(page);
+  const report = await page.evaluate(() => {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const issues: string[] = [];
+    const papers = [...document.querySelectorAll('.rp-paper-sheet')];
+    if (papers.length === 0) issues.push('no .rp-paper-sheet rendered');
+    for (const [index, paper] of papers.entries()) {
+      const r = paper.getBoundingClientRect();
+      if (r.width < 120 || r.height < 80) {
+        issues.push(`paper[${String(index)}] too small: ${Math.round(r.width)}x${Math.round(r.height)}`);
+      }
+      if (r.left < -1 || r.top < -1 || r.right > vw + 1 || r.bottom > vh + 1) {
+        issues.push(
+          `paper[${String(index)}] clipped: (${Math.round(r.left)},${Math.round(r.top)})..(${Math.round(r.right)},${Math.round(r.bottom)}) in ${vw}x${vh}`,
+        );
+      }
+    }
+    const buttons = [...document.querySelectorAll('button')].filter((btn) => {
+      const style = getComputedStyle(btn);
+      if (style.display === 'none' || style.visibility === 'hidden') return false;
+      const r = btn.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    });
+    for (const btn of buttons) {
+      const r = btn.getBoundingClientRect();
+      // Allow buttons inside intentionally scrollable lists only if they can be reached — here check direct clipped buttons.
+      const inScroll = btn.closest('.rp-toolbox, .rp-program-scroll') !== null;
+      if (inScroll) continue;
+      if (r.left < -1 || r.top < -1 || r.right > vw + 1 || r.bottom > vh + 1) {
+        const name = btn.getAttribute('aria-label') ?? btn.getAttribute('data-control') ?? btn.textContent ?? 'button';
+        issues.push(
+          `button "${name.trim()}" clipped: (${Math.round(r.left)},${Math.round(r.top)})..(${Math.round(r.right)},${Math.round(r.bottom)}) in ${vw}x${vh}`,
+        );
+      }
+    }
+    return issues;
+  });
+  expect(report, label).toEqual([]);
+}
+
+for (const size of LARGE_TEXT_SIZES) {
+  test.describe(`Events and Choices with largest text and wide spacing at ${size.name}`, () => {
+    test.use({
+      viewport: { width: size.width, height: size.height },
+      screen: { width: size.width, height: size.height },
+      hasTouch: size.hasTouch,
+      isMobile: size.isMobile,
+    });
+
+    for (const band of eventActivity.bands) {
+      test(`every step of robot-events fits in ${band}`, async ({ context, page }) => {
+        const app = await open(page, context, eventActivity.id, band, eventSteps.length - 1, LARGE_TEXT_SETTINGS);
+        for (const [index, puzzle] of eventSteps.entries()) {
+          if (index > 0) {
+            await expect(page).toHaveURL(/\/area\//);
+            await page.evaluate(
+              (hash) => {
+                window.location.hash = hash;
+              },
+              `#${ACTIVITY_PATH(eventActivity.id)}`,
+            );
+          }
+          const tile = page.locator(`[data-step="${String(index)}"]`);
+          await expect(tile).toBeVisible();
+          await tile.click();
+          await expect(page.locator(`.re-screen[data-puzzle="${puzzle.id}"]`)).toBeVisible();
+          await expectAllControlsAndPapersOnScreen(
+            page,
+            `robot-events ${band} step ${String(index + 1)} (${puzzle.id})`,
+          );
+          const shotsDir = process.env['WKC_SAVE_SHOTS_DIR'];
+          if (shotsDir !== undefined && (index === 0 || index === 5)) {
+            await page.screenshot({ path: `${shotsDir}/events-${band}-step${String(index + 1)}-${size.name}.png` });
+          }
+          if (index === 0 || index === 5) {
+            for (const trigger of puzzle.fireOrder) {
+              const missing = puzzle.solution[trigger].slice(puzzle.starting[trigger].length);
+              if (missing.length > 0) {
+                await page.locator(`[data-tab="${trigger}"]`).click();
+                for (const block of missing) {
+                  if (block.kind === 'move') await page.locator(`[data-arrow="${block.direction}"]`).click();
+                  else if (block.kind === 'color') await page.locator(`[data-color="${block.color}"]`).click();
+                }
+              }
+            }
+            for (const trigger of puzzle.fireOrder) {
+              await page.locator(`[data-fire="${trigger}"]`).click();
+            }
+            await expect(page.locator('.re-screen')).toHaveAttribute('data-solved', 'true');
+            await expectAllControlsAndPapersOnScreen(
+              page,
+              `robot-events ${band} step ${String(index + 1)} (${puzzle.id}) solved`,
+            );
+            if (shotsDir !== undefined) {
+              await page.screenshot({
+                path: `${shotsDir}/events-${band}-step${String(index + 1)}-${size.name}-solved.png`,
+              });
+            }
+          }
+          await page.locator('[data-control="exit"], .wk-exit, button[aria-label="Go back"]').first().click();
+          await expect(page.locator(`.re-screen[data-puzzle="${puzzle.id}"]`)).toHaveCount(0);
+        }
+        expect(app).toEqual({ outside: [], errors: [] });
+      });
+    }
+
+    for (const band of choiceActivity.bands) {
+      test(`every step of robot-choices fits in ${band}`, async ({ context, page }) => {
+        const app = await open(page, context, choiceActivity.id, band, choiceSteps.length - 1, LARGE_TEXT_SETTINGS);
+        for (const [index, puzzle] of choiceSteps.entries()) {
+          if (index > 0) {
+            await expect(page).toHaveURL(/\/area\//);
+            await page.evaluate(
+              (hash) => {
+                window.location.hash = hash;
+              },
+              `#${ACTIVITY_PATH(choiceActivity.id)}`,
+            );
+          }
+          const tile = page.locator(`[data-step="${String(index)}"]`);
+          await expect(tile).toBeVisible();
+          await tile.click();
+          await expect(page.locator(`.rc-screen[data-puzzle="${puzzle.id}"]`)).toBeVisible();
+          await expectAllControlsAndPapersOnScreen(
+            page,
+            `robot-choices ${band} step ${String(index + 1)} (${puzzle.id})`,
+          );
+          const shotsDir = process.env['WKC_SAVE_SHOTS_DIR'];
+          if (shotsDir !== undefined && (index === 0 || index === 5)) {
+            await page.screenshot({ path: `${shotsDir}/choices-${band}-step${String(index + 1)}-${size.name}.png` });
+          }
+          await page.locator('[data-control="exit"], .wk-exit, button[aria-label="Go back"]').first().click();
+          await expect(page.locator(`.rc-screen[data-puzzle="${puzzle.id}"]`)).toHaveCount(0);
+        }
+        expect(app).toEqual({ outside: [], errors: [] });
+      });
     }
   });
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { steps } from '../activities/robot-events/level.ts';
-import { isEventSolved, runEventProgram } from './events.ts';
+import { fireEventTrigger, initialEventRun, isEventSolved, runEventProgram } from './events.ts';
+import { draft as d } from './program.ts';
 
 describe('robot event puzzles', () => {
   it('orders puzzles from 1 with no gaps and unique ids', () => {
@@ -31,5 +32,31 @@ describe('robot event puzzles', () => {
     if (spaceColor === undefined) throw new Error('Missing spaceColor');
     const wrongOrder = runEventProgram({ ...spaceColor, fireOrder: ['robot', 'second'] }, spaceColor.solution);
     expect(isEventSolved(spaceColor, wrongOrder)).toBe(false);
+  });
+
+  it('rejects spaceColor when robot sets the target color and second only changes color afterward', () => {
+    const spaceColor = steps.find((puzzle) => puzzle.id === 'spaceColor');
+    if (spaceColor === undefined) throw new Error('Missing spaceColor');
+    const program = {
+      robot: [d.color('red'), d.right(), d.right()],
+      second: [d.color('green')],
+    };
+    let state = initialEventRun(spaceColor);
+    state = fireEventTrigger(spaceColor, state, 'robot', program);
+    state = fireEventTrigger(spaceColor, state, 'second', program);
+    expect(isEventSolved(spaceColor, state)).toBe(false);
+  });
+
+  it('rejects spaceColor when second runs first with a different color while robot sets the target color', () => {
+    const spaceColor = steps.find((puzzle) => puzzle.id === 'spaceColor');
+    if (spaceColor === undefined) throw new Error('Missing spaceColor');
+    const program = {
+      robot: [d.color('red'), d.right(), d.right()],
+      second: [d.color('green')],
+    };
+    let state = initialEventRun(spaceColor);
+    state = fireEventTrigger(spaceColor, state, 'second', program);
+    state = fireEventTrigger(spaceColor, state, 'robot', program);
+    expect(isEventSolved(spaceColor, state)).toBe(false);
   });
 });

@@ -2,11 +2,11 @@
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template-columns: auto minmax(13rem, 0.75fr) minmax(0, 2fr);
+  grid-template-columns: auto minmax(10.5rem, 0.7fr) minmax(0, 2fr);
   grid-template-rows: minmax(0, 1fr) auto;
   grid-template-areas:
     'toolbox program stage'
-    'toolbox program controls';
+    'controls controls controls';
   gap: var(--wk-space-container);
 }
 
@@ -37,4 +37,20 @@
 
 .rc-controls {
   grid-area: controls;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 1100px), (max-height: 700px) {
+  .rc-screen {
+    grid-template-columns: auto minmax(9.5rem, 0.6fr) minmax(0, 2fr);
+    gap: var(--wk-space-item);
+  }
+
+  .rc-boards {
+    gap: calc(var(--wk-space-unit) * 1.5);
+  }
+
+  .rc-controls {
+    gap: calc(var(--wk-space-unit) * 1.5);
+  }
 }

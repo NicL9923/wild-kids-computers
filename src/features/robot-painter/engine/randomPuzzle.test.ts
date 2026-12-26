@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { drawRound, questionOf } from '../../../core/activityKit/roundDraw.ts';
+import newPicturesActivity from '../activities/robot-new-pictures/activity.ts';
 import { countBlocks, toDraft, type BlockDraft } from './program.ts';
 import { checkRun, runPuzzle } from './puzzle.ts';
 import { generateRandomRobotPuzzle } from './randomPuzzle.ts';
@@ -48,5 +50,47 @@ describe('generateRandomRobotPuzzle', () => {
     const b = generateRandomRobotPuzzle(42, 5, 'band-6-8');
     expect(a.target).toEqual(b.target);
     expect(toDraft(a.solution)).toEqual(toDraft(b.solution));
+  });
+
+  it('gives distinct ids across seeds, difficulties, and bands even modulo 100000', () => {
+    const a = generateRandomRobotPuzzle(1, 10, 'band-3-5');
+    const b = generateRandomRobotPuzzle(100001, 1, 'band-3-5');
+    const c = generateRandomRobotPuzzle(1, 1, 'band-3-5');
+    const d = generateRandomRobotPuzzle(1, 10, 'band-6-8');
+    expect(new Set([a.id, b.id, c.id, d.id]).size).toBe(4);
+  });
+
+  it('never draws the same visible picture twice in a row in robot-new-pictures', () => {
+    const roundsActivity = newPicturesActivity;
+    if (roundsActivity.kind !== 'rounds') throw new Error('Expected rounds activity');
+    for (const band of ['band-3-5', 'band-6-8'] as const) {
+      for (const difficulty of [1, 4, 8]) {
+        for (let sessionSeed = 1; sessionSeed <= 25; sessionSeed++) {
+          const asked: string[] = [];
+          let prevShape: string | null = null;
+          for (let round = 0; round < 5; round++) {
+            const drawn = drawRound({
+              sessionSeed,
+              round,
+              generate: (seed) => generateRandomRobotPuzzle(seed, difficulty, band),
+              keyOf: (level) => questionOf(roundsActivity, level),
+              asked,
+            });
+            const shape = JSON.stringify(
+              drawn.level.target.map((seg) => ({
+                fx: seg.from.x - drawn.level.world.start.x,
+                fy: seg.from.y - drawn.level.world.start.y,
+                tx: seg.to.x - drawn.level.world.start.x,
+                ty: seg.to.y - drawn.level.world.start.y,
+                color: seg.color,
+              })),
+            );
+            expect(shape).not.toBe(prevShape);
+            prevShape = shape;
+            asked.push(drawn.key);
+          }
+        }
+      }
+    }
   });
 });

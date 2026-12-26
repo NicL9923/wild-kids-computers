@@ -22,6 +22,7 @@ export const strings = defineStrings('robot-events', {
   runSpace: { text: 'Press Space' },
   hintFireBoth: { text: 'Try pressing both triggers to draw the whole picture.' },
   hintFireBothTouch: { text: 'Try tapping both triggers to draw the whole picture.' },
+  hintEmptyTrigger: { text: 'This trigger has no blocks yet. Add a block first.' },
   hintOrderColor: { text: 'Press the color trigger first, then the robot.' },
   slotFull: { text: 'This trigger is full. Take a block out to add another.' },
   editBlocks: { text: 'Blocks for this trigger', silent: 'decorative' },

@@ -2,8 +2,9 @@ import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import robotArt from '../../../../../assets/art/activities/robot-painter/robot.svg';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
-import { ACTIVITY_PATH } from '../../../../activityShell/paths.ts';
+import { ACTIVITY_PATH, AREA_PATH } from '../../../../activityShell/paths.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
+import type { Band } from '../../../../core/bands.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
 import { strings as freeDrawStrings } from '../robot-free-draw/strings.ts';
@@ -13,12 +14,15 @@ import {
   fireEventTrigger,
   initialEventRun,
   isEventSolved,
+  satisfiesColorOrder,
   type EventProgramDraft,
   type EventPuzzle,
   type EventRunState,
 } from '../../engine/events.ts';
 import { MOVE_DIRECTIONS, type BlockDraft, type PenColor } from '../../engine/program.ts';
-import type { RobotWork } from '../../savedWork.ts';
+import { eventKeys, packEventTrigger, savedEventProgram, type RobotWork } from '../../savedWork.ts';
+import { SavedRobotWork } from '../../screen/SavedRobotWork.tsx';
+import { useFreeDrawVisible } from '../../screen/useFreeDrawVisible.ts';
 import {
   ArrowPad,
   ColorChoices,
@@ -47,20 +51,38 @@ function useIsCoarsePointer(): boolean {
 
 const EVENT_COLORS: readonly PenColor[] = ['red', 'blue', 'green', 'orange'];
 
-export default function RobotEventsActivity({ level: puzzle, band, kit }: ActivityProps<EventPuzzle, RobotWork>) {
+export default function RobotEventsActivity(props: ActivityProps<EventPuzzle, RobotWork>) {
+  const workKey = `event:${props.level.id}`;
+  return (
+    <SavedRobotWork kit={props.kit} workKey={workKey}>
+      {(work) => <EventsScreen level={props.level} band={props.band} kit={props.kit} initialWork={work} />}
+    </SavedRobotWork>
+  );
+}
+
+function EventsScreen({
+  level: puzzle,
+  band,
+  kit,
+  initialWork,
+}: {
+  readonly level: EventPuzzle;
+  readonly band: Band;
+  readonly kit: ActivityProps<EventPuzzle, RobotWork>['kit'];
+  readonly initialWork: RobotWork;
+}) {
   const navigate = useNavigate();
   const touch = useIsCoarsePointer();
+  const freeDrawVisible = useFreeDrawVisible(band);
   const useSpace = band === 'band-6-8';
   const stepIndex = steps.findIndex((step) => step.id === puzzle.id);
   const isLast = stepIndex < 0 || stepIndex >= steps.length - 1;
+  const keys = eventKeys(puzzle.id);
 
+  const [program, setProgram] = useState<EventProgramDraft>(() => savedEventProgram(initialWork, puzzle));
   const [activeTab, setActiveTab] = useState<'robot' | 'second'>(() =>
-    puzzle.starting.robot.length > 0 && puzzle.starting.second.length === 0 ? 'second' : 'robot',
+    program.robot.length > 0 && program.second.length === 0 ? 'second' : 'robot',
   );
-  const [program, setProgram] = useState<EventProgramDraft>(() => ({
-    robot: [...puzzle.starting.robot],
-    second: [...puzzle.starting.second],
-  }));
   const [runState, setRunState] = useState<EventRunState>(() => initialEventRun(puzzle));
   const [solved, setSolved] = useState(false);
   const [lastFired, setLastFired] = useState<'robot' | 'second' | null>(null);
@@ -75,6 +97,17 @@ export default function RobotEventsActivity({ level: puzzle, band, kit }: Activi
     runRef.current = runState;
     solvedRef.current = solved;
   });
+
+  const saveProgram = (next: EventProgramDraft) => {
+    kit.state.update((work) => ({
+      ...work,
+      programs: {
+        ...work.programs,
+        [keys.robot]: packEventTrigger(next.robot),
+        [keys.second]: packEventTrigger(next.second),
+      },
+    }));
+  };
 
   const instruction = puzzle.allowColor
     ? strings.instructionColor
@@ -111,7 +144,7 @@ export default function RobotEventsActivity({ level: puzzle, band, kit }: Activi
     const currentProgram = programRef.current;
     if (currentProgram[trigger].length === 0) {
       kit.play('nudge');
-      void kit.speak(sharedStrings.hintNothingDrawn);
+      void kit.speak(strings.hintEmptyTrigger);
       return;
     }
     const next = fireEventTrigger(puzzle, runRef.current, trigger, currentProgram);
@@ -123,7 +156,12 @@ export default function RobotEventsActivity({ level: puzzle, band, kit }: Activi
       setSolved(true);
       kit.stepSolved();
       kit.feedback.correct(paperRef.current === null ? {} : { at: paperRef.current });
-      void kit.speakSequence([feedback.youDidIt, isLast ? sharedStrings.chooseFreeDraw : sharedStrings.choose]);
+      const afterPrompt = isLast
+        ? freeDrawVisible
+          ? sharedStrings.chooseFreeDraw
+          : sharedStrings.chooseArea
+        : sharedStrings.choose;
+      void kit.speakSequence([feedback.youDidIt, afterPrompt]);
       return;
     }
 
@@ -134,7 +172,8 @@ export default function RobotEventsActivity({ level: puzzle, band, kit }: Activi
     }
 
     if (next.fired.includes('robot') && next.fired.includes('second')) {
-      kit.hint(puzzle.allowColor ? strings.hintOrderColor : sharedStrings.hintAnotherWay);
+      const orderWrong = puzzle.allowColor === true && !satisfiesColorOrder(puzzle, next);
+      kit.hint(orderWrong ? strings.hintOrderColor : sharedStrings.hintAnotherWay);
       cancelReset.current = kit.scope.setTimeout(resetRun, RESULT_PAUSE_MS);
     } else {
       void kit.speak(touch ? strings.hintFireBothTouch : strings.hintFireBoth);
@@ -166,21 +205,27 @@ export default function RobotEventsActivity({ level: puzzle, band, kit }: Activi
       return;
     }
     kit.play('snap');
-    setProgram({ ...program, [activeTab]: [...current, block] });
+    const next = { ...program, [activeTab]: [...current, block] };
+    setProgram(next);
+    saveProgram(next);
     resetRun();
   };
 
   const removeBlock = (trigger: 'robot' | 'second', index: number) => {
     if (solved) return;
     kit.play('tap');
-    setProgram({ ...program, [trigger]: program[trigger].filter((_, i) => i !== index) });
+    const next = { ...program, [trigger]: program[trigger].filter((_, i) => i !== index) };
+    setProgram(next);
+    saveProgram(next);
     resetRun();
   };
 
   const startOver = () => {
     stopReset();
     setSolved(false);
-    setProgram({ robot: [...puzzle.starting.robot], second: [...puzzle.starting.second] });
+    const next = { robot: [...puzzle.starting.robot], second: [...puzzle.starting.second] };
+    setProgram(next);
+    saveProgram(next);
     setLastFired(null);
     setRunState(initialEventRun(puzzle));
   };
@@ -201,7 +246,7 @@ export default function RobotEventsActivity({ level: puzzle, band, kit }: Activi
 
   return (
     <div className='re-screen' data-solved={solved} data-puzzle={puzzle.id}>
-      <figure className='rp-stage-area' ref={paperRef} aria-label={t(sharedStrings.drawing)}>
+      <figure className='rp-stage-area' ref={paperRef} tabIndex={-1} aria-label={t(sharedStrings.drawing)}>
         <RobotStage
           canvas={puzzle.canvas}
           robot={runState.robot}
@@ -218,13 +263,27 @@ export default function RobotEventsActivity({ level: puzzle, band, kit }: Activi
           <div className='rp-choices' ref={choicesRef} tabIndex={-1} data-choices=''>
             <ControlButton
               kit={kit}
-              speech={[isLast ? freeDrawStrings.title : sharedStrings.nextPicture]}
-              picture={<NextPicture puzzle={isLast ? null : undefined} freeDraw={isLast} />}
+              speech={[
+                isLast
+                  ? freeDrawVisible
+                    ? freeDrawStrings.title
+                    : sharedStrings.robotPainterTitle
+                  : sharedStrings.nextPicture,
+              ]}
+              picture={
+                <NextPicture
+                  puzzle={isLast ? (freeDrawVisible ? null : undefined) : undefined}
+                  freeDraw={isLast && freeDrawVisible}
+                />
+              }
               className='rp-choice'
               data-choice='next'
               onClick={() => {
-                if (isLast) void navigate({ to: ACTIVITY_PATH('robot-free-draw') });
-                else kit.roundComplete();
+                if (isLast) {
+                  void navigate({
+                    to: freeDrawVisible ? ACTIVITY_PATH('robot-free-draw') : AREA_PATH('robot-painter'),
+                  });
+                } else kit.roundComplete();
               }}
             />
             <ControlButton
@@ -286,7 +345,12 @@ export default function RobotEventsActivity({ level: puzzle, band, kit }: Activi
                   data-variant='primary'
                   data-fire={trigger}
                   disabled={solved}
-                  onClick={() => fire(trigger)}
+                  onClick={(event) => {
+                    fire(trigger);
+                    // After a pointer press, move focus to the stage so Space fires the second trigger.
+                    // Keyboard activations (detail === 0) keep focus on the button.
+                    if (useSpace && event.detail > 0) paperRef.current?.focus({ preventScroll: true });
+                  }}
                 />
               </div>
               <ol className='re-slots' aria-label={t(strings.editBlocks)}>
