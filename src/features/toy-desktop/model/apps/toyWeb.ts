@@ -210,5 +210,7 @@ export function switchTab(browser: BrowserState, tabId: string): BrowserResult {
 }
 
 export function downloadForPage(pageId: string): ToyWebDownload | undefined {
-  return getToyWebPage(pageId)?.download;
+  const page = getToyWebPage(pageId);
+  if (page === undefined) return undefined;
+  return getActiveLocale() === 'es' ? (page.downloadEs ?? page.download) : page.download;
 }

@@ -21,7 +21,7 @@ export const translations = defineTranslations('es', strings, {
   rainbowPainting: { text: 'Un dibujo que hiciste de un arcoíris' },
   boatDrawing: { text: 'Tu dibujo de un barco' },
   samDrawing: { text: 'El dibujo de Sam' },
-  friendPhoto: { text: 'Una foto de tu amistad' },
+  friendPhoto: { text: 'Una foto de un amigo o una amiga' },
   mayaStory: { text: 'El cuento de Maya' },
   classPhoto: { text: 'Una foto de toda tu clase' },
   houseNumberPhoto: { text: 'Una foto donde sale el número de tu casa' },

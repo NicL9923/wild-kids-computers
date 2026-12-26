@@ -29,6 +29,7 @@ import {
   HOME_ID,
   MAX_NODES,
   MAX_NOTE_LENGTH,
+  SYSTEM_FOLDER_KEYS,
   TRASH_ID,
   type FileSystem,
   type FsNode,
@@ -92,7 +93,7 @@ const nodeFields = {
 };
 
 const nodeSchema = z.discriminatedUnion('kind', [
-  z.object({ ...nodeFields, kind: z.literal('folder') }),
+  z.object({ ...nodeFields, kind: z.literal('folder'), systemFolder: z.enum(SYSTEM_FOLDER_KEYS).optional() }),
   z.object({ ...nodeFields, kind: z.literal('note'), text: noteText }),
   z.object({ ...nodeFields, kind: z.literal('picture'), pictureId: id }),
   z.object({ ...nodeFields, kind: z.literal('tune'), tune: tuneSchema }),

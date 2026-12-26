@@ -4,7 +4,7 @@ import { IN_ENGLISH_SPOKEN_ES, FIELD_GUIDE_SPOKEN_ES } from '../../src/app/i18n/
 import { voiceProfileFor } from '../../src/core/strings/voice.ts';
 import { spanishCatalogs } from '../../src/registry/spanishBundle.ts';
 import { spokenStrings } from '../../src/registry/strings.ts';
-import { clipDirFor, parseVoiceLang } from '../voice/spokenList.ts';
+import { clipDirFor } from '../voice/spokenList.ts';
 import { checkVoiceClips, type SpokenString } from '../voiceCheck.ts';
 
 function markToSpoken(handle: typeof IN_ENGLISH_SPOKEN_ES): SpokenString {
@@ -24,13 +24,12 @@ function spanishSpokenStrings(): SpokenString[] {
 }
 
 // `npm run check:voice`: every spoken string has a clip, every clip belongs to a string, and no
-// two texts share a clip name. Set WKC_VOICE_LANG=es to check Spanish clips.
-it('has exactly one clip for every spoken string', () => {
-  const lang = parseVoiceLang(process.argv);
+// two texts share a clip name. Both languages are always checked. A Spanish line without a clip
+// falls back to English in the middle of a Spanish screen, so a build must never ship without one.
+it.each(['en', 'es'] as const)('has exactly one clip for every spoken string in %s', (lang) => {
   const clipDir = clipDirFor(lang);
-  const profile = voiceProfileFor(lang);
   const strings = lang === 'es' ? spanishSpokenStrings() : spokenStrings;
   const files = existsSync(clipDir) ? readdirSync(clipDir).filter((file) => file !== 'LICENSES.json') : [];
-  const problems = checkVoiceClips(strings, files, profile);
+  const problems = checkVoiceClips(strings, files, voiceProfileFor(lang));
   expect(problems.map((problem) => `[${problem.rule}] ${problem.detail}`)).toEqual([]);
 });

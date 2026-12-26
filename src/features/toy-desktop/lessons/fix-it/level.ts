@@ -2,8 +2,14 @@ import { createRandom } from '../../../../core/activityKit/random.ts';
 import type { Band } from '../../../../core/bands.ts';
 import type { DesktopParts } from '../../desktop/parts.ts';
 import { buildDesktop, picture, type WindowSpec } from '../../model/build.ts';
-import { applyFault, type Fault } from '../../model/faults.ts';
-import { clampDesktopSize, clampWindowRect, type Rect, type Size } from '../../model/geometry.ts';
+import { applyFault, MOSTLY_VISIBLE, type Fault } from '../../model/faults.ts';
+import {
+  clampDesktopSize,
+  clampWindowRect,
+  MIN_VISIBLE_TITLE_BAR,
+  type Rect,
+  type Size,
+} from '../../model/geometry.ts';
 import { findWindow, type AppKind, type DesktopState } from '../../model/state.ts';
 import { LESSON_DESKTOP_SIZE, type LessonLevel } from '../harness/lesson.ts';
 
@@ -181,26 +187,127 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Fi
       fault.kind === 'window-off-side' ? { ...fault, side: 'right' as const } : fault,
     );
     const rebuilt = adjusted.reduce<DesktopState>((state, fault) => applyFault(state, fault), start);
-    return { faults: adjusted, problemOnly: clamped >= 5, parts, desktop: rebuilt };
+    const placed = adjusted.reduce<DesktopState>(
+      (state, fault) =>
+        fault.kind === 'window-off-side'
+          ? placeOffSideWindow(state, fault, defaultOffSideMetrics(_band), parts.windowControls?.length ?? 0)
+          : state,
+      rebuilt,
+    );
+    return { faults: adjusted, problemOnly: clamped >= 5, parts, desktop: placed };
   }
-  return { faults, problemOnly: clamped >= 5, parts, desktop };
+  const placed = faults.reduce<DesktopState>(
+    (state, fault) =>
+      fault.kind === 'window-off-side'
+        ? placeOffSideWindow(state, fault, defaultOffSideMetrics(_band), parts.windowControls?.length ?? 0)
+        : state,
+    desktop,
+  );
+  return { faults, problemOnly: clamped >= 5, parts, desktop: placed };
+}
+
+export interface OffSideMetrics {
+  /** CSS pixels per desktop unit (from `fitDesktop`). */
+  readonly scale: number;
+  /** Smallest interactive target size in CSS pixels (`--wk-target-min` / `--td-control`). */
+  readonly targetPx: number;
+  /** Window border width on one side in CSS pixels (`--wk-border-width`). */
+  readonly borderPx: number;
+  /** Title bar inline padding on one side in CSS pixels (`--wk-space-unit`). */
+  readonly paddingPx: number;
+  /** Flex gap between window controls and the title button in CSS pixels (`--wk-space-unit`). */
+  readonly gapPx: number;
+  /** Which side of the title bar holds `.td-window-controls` (`'left'` on Mac, `'right'` otherwise). */
+  readonly controlSide: 'left' | 'right';
+}
+
+export interface OffSidePlacement extends OffSideMetrics {
+  readonly side: 'left' | 'right';
+  readonly desktopWidth: number;
+  readonly windowWidth: number;
+  /** Number of buttons in `.td-window-controls` on this window. */
+  readonly controlCount: number;
+}
+
+/** Fallback CSS chrome measurements per band before the DOM is mounted (or in jsdom without CSS). */
+export function defaultOffSideMetrics(band: Band, scale = 1, controlSide: 'left' | 'right' = 'right'): OffSideMetrics {
+  const targetPx = band === 'band-3-5' ? 72 : band === 'band-6-8' ? 56 : 44;
+  return { scale, targetPx, borderPx: 2, paddingPx: 4, gapPx: 4, controlSide };
 }
 
 /**
- * Places any right-side off-screen window from the measured desktop size so it stays off the right
- * edge by the same grab-sized strip on wider screens.
+ * Places an off-side window so at least one full `targetPx` of its title button is reachable
+ * inside the desktop away from any window buttons, after accounting for scale, border, padding,
+ * gap, and control side. Keeps the window strictly below MOSTLY_VISIBLE so the fault starts
+ * unsolved.
  */
-export function placeRightOffSide(level: FixItLevel, desktopSize: Size): FixItLevel {
-  const hasRight = level.faults.some((fault) => fault.kind === 'window-off-side' && fault.side === 'right');
-  if (!hasRight) return level;
+export function offSideWindowX({
+  side,
+  desktopWidth,
+  windowWidth,
+  scale,
+  targetPx,
+  borderPx,
+  paddingPx,
+  gapPx,
+  controlCount,
+  controlSide,
+}: OffSidePlacement): number {
+  const safeScale = scale > 0 && Number.isFinite(scale) ? scale : 1;
+  const controlsBetween =
+    controlCount > 0 && ((side === 'right' && controlSide === 'left') || (side === 'left' && controlSide === 'right'));
+  const controlsPx = controlsBetween ? controlCount * targetPx + controlCount * gapPx : 0;
+  const leadingPx = borderPx + paddingPx + controlsPx;
+  const requiredVisiblePx = leadingPx + targetPx;
+  // Add 1 CSS px of headroom for subpixel rounding and hit testing at fractional scales.
+  const minVisibleUnits = Math.max(MIN_VISIBLE_TITLE_BAR, Math.ceil((requiredVisiblePx + 1) / safeScale));
+  const maxVisibleUnits = Math.max(MIN_VISIBLE_TITLE_BAR, Math.ceil(MOSTLY_VISIBLE * windowWidth) - 1);
+  const visibleUnits = Math.min(minVisibleUnits, maxVisibleUnits);
+  return side === 'left' ? visibleUnits - windowWidth : desktopWidth - visibleUnits;
+}
+
+/** Places one off-side window using `offSideWindowX`, preserving minimized state. */
+export function placeOffSideWindow(
+  state: DesktopState,
+  fault: Extract<Fault, { kind: 'window-off-side' }>,
+  metrics: OffSideMetrics,
+  controlCount: number,
+): DesktopState {
+  const win = findWindow(state, fault.windowId);
+  if (win === undefined) return state;
+  const x = offSideWindowX({
+    ...metrics,
+    side: fault.side,
+    desktopWidth: state.size.width,
+    windowWidth: win.rect.width,
+    controlCount,
+  });
+  if (win.rect.x === x && !win.maximized) return state;
+  return {
+    ...state,
+    windows: state.windows.map((other) =>
+      other.id === fault.windowId ? { ...other, maximized: false, rect: { ...other.rect, x } } : other,
+    ),
+  };
+}
+
+/**
+ * Places all off-side windows for a level from the measured desktop size and title-bar chrome
+ * metrics, so every off-side window stays off-edge with a full draggable title target.
+ */
+export function placeOffSideLevel(level: FixItLevel, desktopSize: Size, metrics: OffSideMetrics): FixItLevel {
+  const hasOffSide = level.faults.some((fault) => fault.kind === 'window-off-side');
+  if (!hasOffSide) return level;
   const size = clampDesktopSize(desktopSize);
+  const controlCount = level.parts?.windowControls?.length ?? 0;
   const resized: DesktopState = {
     ...level.desktop,
     size,
     windows: level.desktop.windows.map((window) => ({ ...window, rect: clampWindowRect(window.rect, size) })),
   };
   const desktop = level.faults.reduce<DesktopState>(
-    (state, fault) => (fault.kind === 'window-off-side' && fault.side === 'right' ? applyFault(state, fault) : state),
+    (state, fault) =>
+      fault.kind === 'window-off-side' ? placeOffSideWindow(state, fault, metrics, controlCount) : state,
     resized,
   );
   return { ...level, desktop };

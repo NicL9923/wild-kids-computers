@@ -108,7 +108,7 @@ export default function InAndOutActivity({ level, kit }: ActivityProps<InOutLeve
       kit.feedback.wrong({ at: element, say: WARMUP_NUDGE[level.warmup.kind] });
       if (tries.current >= TRIES_BEFORE_HINT && !lit) {
         setLit(true);
-        kit.hint(feedback.hereItIs);
+        kit.hint();
       }
       return;
     }
@@ -128,7 +128,7 @@ export default function InAndOutActivity({ level, kit }: ActivityProps<InOutLeve
       kit.feedback.wrong({ at: element, say: WHY_WRONG[part] });
       if (tries.current >= TRIES_BEFORE_HINT && !lit) {
         setLit(true);
-        kit.hint(feedback.hereItIs);
+        kit.hint();
       }
       return;
     }

@@ -9,7 +9,7 @@ import type { AlertSound, IconSize, Wallpaper } from '../model/apps/settingsPane
 import type { CalculatorProblem } from '../model/apps/calculator.ts';
 import type { CommandId, ModifierKey } from '../model/commands.ts';
 import type { RejectReason } from '../model/events.ts';
-import { displayFolderName, type FsNode } from '../model/fileSystem.ts';
+import { displayNodeLabel, type FileSystem, type FsNode } from '../model/fileSystem.ts';
 import type { SAMPLE_PICTURE_IDS } from '../model/sampleContent.ts';
 import type { AppKind } from '../model/state.ts';
 import { strings } from './strings.ts';
@@ -246,10 +246,10 @@ export function nodeKindName(node: FsNode): SpokenHandle {
   }
 }
 
-/** Display name for a file or folder. Built-in folder names translate while ids stay unchanged. */
-export function displayNodeName(node: FsNode): string {
-  if (node.kind !== 'folder') return node.name;
-  return displayFolderName(node.name, getActiveLocale() === 'es');
+/** Display name for a file or folder. Only marked built-in folders translate while ids stay unchanged. */
+export function displayNodeName(node: FsNode, fs?: FileSystem): string {
+  if (node.kind !== 'folder' || node.systemFolder === undefined || fs === undefined) return node.name;
+  return displayNodeLabel(fs, node, getActiveLocale());
 }
 
 /** What a window asks as it closes with unsaved work. */

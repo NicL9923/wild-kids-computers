@@ -1,5 +1,6 @@
 import { createRandom } from '../../../../core/activityKit/random.ts';
 import type { Band } from '../../../../core/bands.ts';
+import { getActiveLocale } from '../../../../core/strings/defineStrings.ts';
 import type { DesktopParts } from '../../desktop/parts.ts';
 import { buildDesktop, pathId, type TreeSpec } from '../../model/build.ts';
 import { LESSON_DESKTOP_SIZE, type LessonLevel } from '../harness/lesson.ts';
@@ -44,6 +45,14 @@ export const WORK = [
   'I can hop on one foot.',
 ] as const;
 
+const WORK_ES = [
+  'Hoy vi una rana grande.',
+  'Mi cometa es roja y azul.',
+  'Hicimos panqueques para el almuerzo.',
+  'El gato duerme en mi cama.',
+  'Puedo saltar en un pie.',
+] as const;
+
 export interface SaveOpenLevel extends LessonLevel {
   /** The text in the notepad when the round starts, not saved yet. */
   readonly text: string;
@@ -75,7 +84,7 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Sa
   const difficultyNumber = clampDifficulty(difficulty);
   const shape = SHAPES[difficultyNumber];
   if (shape === undefined) throw new Error('save-and-open: every clamped difficulty has a shape');
-  const text = random.pick(WORK);
+  const text = random.pick(getActiveLocale() === 'es' ? WORK_ES : WORK);
   const notes = random.shuffle(filesOfKind('note'));
   const homeNotes = notes.slice(0, shape.homeNotes);
   const inFolder = notes.slice(shape.homeNotes, shape.homeNotes + shape.notesInFolder);
