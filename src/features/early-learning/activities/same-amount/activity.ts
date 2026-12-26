@@ -5,6 +5,7 @@ import { strings } from './strings.ts';
 export default defineActivity<SameLevel>({
   id: 'same-amount',
   area: 'early-learning',
+  group: 'numbers',
   order: 282,
   bands: ['band-9-12'],
   goal: strings.goal,

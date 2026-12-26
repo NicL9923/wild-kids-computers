@@ -5,6 +5,7 @@ import { strings } from './strings.ts';
 export default defineActivity<JigsawLevel>({
   id: 'jigsaw',
   area: 'early-learning',
+  group: 'puzzles',
   order: 430,
   bands: ['band-3-5', 'band-6-8', 'band-9-12'],
   goal: strings.goal,

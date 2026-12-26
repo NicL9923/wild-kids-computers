@@ -5,6 +5,7 @@ import { strings } from './strings.ts';
 export default defineActivity<FindThePartLevel>({
   id: 'find-the-part',
   area: 'early-learning',
+  group: 'shapes-and-body',
   order: 350,
   bands: ['band-3-5'],
   goal: strings.goal,

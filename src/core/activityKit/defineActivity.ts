@@ -23,6 +23,24 @@ export function isArea(value: unknown): value is AreaId {
   return (AREAS as readonly unknown[]).includes(value);
 }
 
+/**
+ * The named sub-groups of Early learning, in display order. Every early-learning activity picks
+ * one; the area screen folds any group of three or fewer into its neighbor for that band.
+ * @public
+ */
+export const EARLY_LEARNING_GROUPS = ['letters', 'numbers', 'shapes-and-body', 'puzzles', 'our-world'] as const;
+export type EarlyLearningGroup = (typeof EARLY_LEARNING_GROUPS)[number];
+export type ActivityGroup = EarlyLearningGroup;
+
+/** Which areas require a `group`, and the allowed values in tab order. */
+export const AREA_GROUPS: Readonly<Partial<Record<AreaId, readonly ActivityGroup[]>>> = {
+  'early-learning': EARLY_LEARNING_GROUPS,
+};
+
+export function isEarlyLearningGroup(value: unknown): value is EarlyLearningGroup {
+  return (EARLY_LEARNING_GROUPS as readonly unknown[]).includes(value);
+}
+
 /** @public */
 export const ACTIVITY_INPUTS = [
   'pointer-move',
@@ -58,6 +76,8 @@ interface DefinitionBase<L, S> {
   readonly area: AreaId;
   /** Position within the area, smallest first. */
   readonly order: number;
+  /** Sub-group within the area, shown as a picture tab. Required for early-learning. */
+  readonly group?: ActivityGroup;
   /** The bands it serves, youngest first. */
   readonly bands: readonly Band[];
   /** The one learning goal, in plain words a parent can read. Usually `silent: 'parent'`. */
@@ -224,6 +244,14 @@ export function defineActivity<L, S = never, P extends ActivityStep = ActivitySt
   const { id } = input;
   if (!isSafeId(id)) fail(id, 'the id must be kebab-case, such as "pop-the-seed-pods".');
   if (!isArea(input.area)) fail(id, `area must be one of ${AREAS.join(', ')}.`);
+  const allowedGroups = AREA_GROUPS[input.area];
+  if (allowedGroups !== undefined) {
+    if (input.group === undefined || !allowedGroups.includes(input.group)) {
+      fail(id, `group for ${input.area} must be one of ${allowedGroups.join(', ')}.`);
+    }
+  } else if (input.group !== undefined) {
+    fail(id, `area ${input.area} does not use groups.`);
+  }
   if (!Number.isInteger(input.order) || input.order < 0) fail(id, 'order must be a whole number from 0.');
   checkList(id, 'bands', input.bands, isBand);
   const bands = [...input.bands].toSorted((a, b) => BANDS.indexOf(a) - BANDS.indexOf(b));

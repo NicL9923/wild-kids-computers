@@ -3,6 +3,7 @@
     "files": [
       "home/computer-skills.svg",
       "home/early-learning.svg",
+      "home/early-learning-older.svg",
       "home/meadow.svg",
       "home/paint-studio.svg",
       "home/robot-painter.svg",
@@ -91,6 +92,7 @@
       "activities/tiles/find-the-key.svg",
       "activities/tiles/find-the-letter.svg",
       "activities/tiles/find-the-part.svg",
+      "activities/tiles/first-sound.svg",
       "activities/tiles/fix-the-sentence.svg",
       "activities/tiles/mazes.svg",
       "activities/tiles/memory-pairs.svg",
@@ -115,7 +117,12 @@
       "places/early-learning.svg",
       "places/robot-painter.svg",
       "places/toy-desk.svg",
-      "places/toy-desktop.svg"
+      "places/toy-desktop.svg",
+      "places/groups/letters.svg",
+      "places/groups/numbers.svg",
+      "places/groups/our-world.svg",
+      "places/groups/puzzles.svg",
+      "places/groups/shapes-and-body.svg"
     ],
     "source": "Original SVG drawn for this repository: the scenery of the four area screens and the toy desk",
     "author": "Wild Flowers Tech",

@@ -8,7 +8,7 @@ import { useEffect, useRef, type FocusEvent, type PointerEvent } from 'react';
 import { useAudio, useMute } from '../../audio/AudioProvider.tsx';
 import { Avatar } from '../../components/ui/Avatar.tsx';
 import { HomeMap, type HomeMapPlace } from '../../components/ui/HomeMap.tsx';
-import { HOME_PLACE_IDS, type HomePlaceId } from '../../components/ui/homePlaces.ts';
+import { areaPicture, HOME_PLACE_IDS, type HomePlaceId } from '../../components/ui/homePlaces.ts';
 import { systemScheduler } from '../../core/activityKit/scheduler.ts';
 import { IconButton } from '../../components/ui/IconButton.tsx';
 import { InterfaceIcon } from '../../components/ui/InterfaceIcon.tsx';
@@ -60,7 +60,8 @@ function Meadow() {
   const [muted, toggleMute] = useMute();
   const { profiles } = useProfiles();
   const profile = useActiveProfile();
-  const instruction = useBand() === 'band-9-12' ? OLDER_INSTRUCTION : INSTRUCTION;
+  const band = useBand();
+  const instruction = band === 'band-9-12' ? OLDER_INSTRUCTION : INSTRUCTION;
   const { closeIfLimitReached } = useSessionLimit();
   const spokenPlace = useRef<HomePlaceId | null>(null);
   const spokenGuide = useRef(false);
@@ -72,8 +73,11 @@ function Meadow() {
     void navigate({ to });
   };
 
+  const placeLabel = (id: HomePlaceId) =>
+    id === 'early-learning' && band === 'band-9-12' ? strings['place-early-learning-older'] : strings[`place-${id}`];
   const place = (id: HomePlaceId): HomeMapPlace => ({
-    label: t(strings[`place-${id}`]),
+    label: t(placeLabel(id)),
+    picture: areaPicture(id, band),
     onSelect: () => go(placePath(id)),
   });
   const places: Record<HomePlaceId, HomeMapPlace> = {
@@ -90,7 +94,7 @@ function Meadow() {
     const reached = target instanceof Element ? target.closest<HTMLElement>('[data-place]')?.dataset.place : undefined;
     if (!isPlaceId(reached) || reached === spokenPlace.current) return;
     spokenPlace.current = reached;
-    void audio.speakLabel(strings[`place-${reached}`]);
+    void audio.speakLabel(placeLabel(reached));
   };
   const forgetPlace = (event: PointerEvent | FocusEvent) => {
     const next = event.relatedTarget instanceof Element ? event.relatedTarget.closest('[data-place]') : null;
@@ -121,14 +125,19 @@ function Meadow() {
           {/* In the top bar, which no place reaches, so it can never cover a place's name. */}
           <Button
             className='wk-guide-launch'
-            icon={<BookOpen className='wk-lucide' aria-hidden='true' />}
+            icon={
+              <span className='wk-guide-launch-icons' aria-hidden='true'>
+                <Avatar avatarId='fox' size='var(--wk-guide-fox-size)' />
+                <BookOpen className='wk-lucide wk-guide-book' />
+              </span>
+            }
             onClick={() => go(GUIDE_PATH)}
             onFocus={speakGuide}
             onBlur={forgetGuide}
             onPointerEnter={speakGuide}
             onPointerLeave={forgetGuide}
           >
-            {t(guide.title)}
+            <span className='wk-reading-text'>{t(guide.title)}</span>
           </Button>
         </div>
         <div className='wk-screen-slot' data-slot='instruction'>

@@ -44,6 +44,10 @@
     --wk-place-landmark: url('../../assets/art/home/early-learning.svg');
   }
 
+  [data-band='band-9-12'] .wk-place[data-area='early-learning'] > .wk-screen {
+    --wk-place-landmark: url('../../assets/art/home/early-learning-older.svg');
+  }
+
   .wk-place[data-area='toy-desktop'] > .wk-screen {
     --wk-place-scenery: url('../../assets/art/places/toy-desktop.svg');
     --wk-place-landmark: url('../../assets/art/places/toy-desk.svg');

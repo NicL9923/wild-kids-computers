@@ -472,8 +472,31 @@
 @layer components {
   /* Its words stay on one line beside the other top controls. */
   .wk-home-bar .wk-guide-launch {
+    --wk-guide-fox-size: calc(var(--wk-target-min) * 0.65);
+
     align-self: start;
+    gap: var(--wk-space-unit);
+    padding-inline: var(--wk-space-item);
     white-space: nowrap;
+  }
+
+  .wk-guide-launch-icons {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(var(--wk-space-unit) * 1.5);
+  }
+
+  /* Youngest band sees Fern the fox and the open book larger, with the text kept for grown-ups. */
+  [data-band='band-3-5'] .wk-home-bar .wk-guide-launch {
+    --wk-guide-fox-size: calc(var(--wk-target-min) * 0.78);
+
+    gap: 0;
+    padding-inline: calc(var(--wk-space-unit) * 2);
+  }
+
+  [data-band='band-3-5'] .wk-home-bar .wk-guide-book {
+    width: calc(var(--wk-target-min) * 0.56);
+    height: calc(var(--wk-target-min) * 0.56);
   }
 
   /* A short window: the pictures give up a little height so the lower names stay inside it. */

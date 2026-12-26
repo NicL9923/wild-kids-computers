@@ -137,6 +137,7 @@ function roundsFields(id: string) {
   return {
     id,
     area: 'early-learning',
+    group: 'letters',
     order: 1,
     bands: ['band-3-5'],
     goal: strings.goal,
@@ -968,6 +969,7 @@ describe('the kit across renders', () => {
     const common = {
       id,
       area: 'early-learning',
+      group: 'letters',
       order: 1,
       bands: ['band-3-5'],
       goal: strings.goal,

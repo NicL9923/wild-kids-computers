@@ -5,11 +5,12 @@ import { strings } from './strings.ts';
 export default defineActivity<FirstSoundLevel>({
   id: 'first-sound',
   area: 'early-learning',
-  order: 120,
+  group: 'letters',
+  order: 110,
   bands: ['band-3-5', 'band-6-8'],
   goal: strings.goal,
   title: strings.title,
-  icon: { emoji: 'apple' },
+  icon: { art: 'tiles/first-sound' },
   kind: 'rounds',
   inputs: ['click', 'keyboard'],
   difficulty: {

@@ -203,6 +203,7 @@ describe('collectActivities', () => {
   const fixture = defineActivity({
     id: 'fixture-game',
     area: 'early-learning',
+    group: 'puzzles',
     order: 1,
     bands: ['band-3-5'],
     goal: strings.goal,

@@ -5,6 +5,7 @@ import { strings } from './strings.ts';
 export default defineActivity<ReadLevel>({
   id: 'read-and-find-out',
   area: 'early-learning',
+  group: 'letters',
   order: 190,
   bands: ['band-9-12'],
   goal: strings.goal,

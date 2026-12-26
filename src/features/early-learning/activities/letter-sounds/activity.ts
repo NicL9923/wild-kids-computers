@@ -5,7 +5,8 @@ import { strings } from './strings.ts';
 export default defineActivity<LetterSoundsLevel>({
   id: 'letter-sounds',
   area: 'early-learning',
-  order: 100,
+  group: 'letters',
+  order: 120,
   bands: ['band-3-5', 'band-6-8'],
   goal: strings.goal,
   title: strings.title,

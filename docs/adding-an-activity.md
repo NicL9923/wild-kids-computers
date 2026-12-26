@@ -36,6 +36,7 @@ export default defineActivity<PicnicLevel>({
   id: 'pack-the-picnic',
   area: 'computer-skills',
   order: 50, // position in the area; leave gaps
+  // Early-learning activities also require `group`: letters, numbers, shapes-and-body, puzzles, or our-world.
   bands: ['band-3-5', 'band-6-8'], // youngest first
   goal: strings.goal,
   title: strings.title,
