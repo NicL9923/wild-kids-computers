@@ -8,6 +8,7 @@ import type { HighlightTarget } from '../../desktop/parts.ts';
 import { ToyDesktop } from '../../desktop/ToyDesktop.tsx';
 import { useDesktop } from '../../desktop/useDesktop.ts';
 import type { DesktopAction, Transition } from '../../model/desktop.ts';
+import { hasEvent } from '../../model/goals.ts';
 import type { DesktopState } from '../../model/state.ts';
 import type { LessonLevel, LessonStep } from './lesson.ts';
 import { startSteps, stepAfter } from './stepWalk.ts';
@@ -136,8 +137,12 @@ export function LessonDesktop({
         const { kit: kitNow, steps: stepsNow, onDesktopResize: onResize, onDesktopEvent: onEvent } = live.current;
         const prevState = lastState.current;
         let currentTransition = transition;
-        if (action.type === 'set-desktop-size' && onResize !== undefined) {
-          const adjusted = onResize(prevState, transition.state, movedWindowIds.current);
+        if (
+          onResize !== undefined &&
+          (action.type === 'set-desktop-size' || hasEvent(transition.events, 'window-restored'))
+        ) {
+          const base = action.type === 'set-desktop-size' ? prevState : transition.state;
+          const adjusted = onResize(base, transition.state, movedWindowIds.current);
           if (adjusted !== transition.state) {
             replace(adjusted);
             currentTransition = { ...transition, state: adjusted };

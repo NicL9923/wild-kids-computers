@@ -78,6 +78,7 @@ export function DesktopWindow({ window, layer, focused, area }: DesktopWindowPro
   const { style: resizeStyle, ...resizeProps } = resize.item('corner');
   const moving = carryOffset(moveStyle.translate);
   const growing = carryOffset(resizeStyle.translate);
+  const controls = windowControls(parts.windowControls, openedHere(windowId), os);
 
   function control(kind: WindowControl) {
     if (kind === 'close') {
@@ -164,26 +165,28 @@ export function DesktopWindow({ window, layer, focused, area }: DesktopWindowPro
         <span id={hintId} hidden>
           {t(strings.moveHint)}
         </span>
-        <div className='td-window-controls'>
-          {windowControls(parts.windowControls, openedHere(windowId), os).map((kind) => {
-            const { label, run, glyph } = control(kind);
-            return (
-              <button
-                key={kind}
-                type='button'
-                className='td-window-control'
-                data-window-control={kind}
-                data-once
-                data-highlight={isHighlighted(highlight, { kind: 'window-control', windowId, control: kind })}
-                aria-label={t(label)}
-                {...sayName(label)}
-                onClick={run}
-              >
-                <ControlGlyph glyph={glyph} />
-              </button>
-            );
-          })}
-        </div>
+        {controls.length > 0 && (
+          <div className='td-window-controls'>
+            {controls.map((kind) => {
+              const { label, run, glyph } = control(kind);
+              return (
+                <button
+                  key={kind}
+                  type='button'
+                  className='td-window-control'
+                  data-window-control={kind}
+                  data-once
+                  data-highlight={isHighlighted(highlight, { kind: 'window-control', windowId, control: kind })}
+                  aria-label={t(label)}
+                  {...sayName(label)}
+                  onClick={run}
+                >
+                  <ControlGlyph glyph={glyph} />
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
       {/* A save or open dialog answers for the window, and a frozen window ignores clicks inside. */}
       <div className='td-window-body' inert={hasDialog(window.app) || window.frozen === true}>

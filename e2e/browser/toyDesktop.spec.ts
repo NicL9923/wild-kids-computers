@@ -1077,7 +1077,46 @@ test.describe('fix-it off-side title bar hit tests (F25)', () => {
       seed: 12,
       largeText: true,
       captions: true,
-      minimizeFirst: true,
+      minimizeAll: true,
+    },
+    {
+      name: '1024x640 linux largest captions wkc-seed 28 (left empty controls)',
+      viewport: { width: 1024, height: 640 },
+      shrinkTo: null,
+      os: 'linux' as const,
+      touch: false,
+      band: 'band-6-8' as Band,
+      difficulty: 6,
+      seed: 28,
+      largeText: true,
+      captions: true,
+      minimizeAll: false,
+    },
+    {
+      name: '1024x680->1024x640 linux largest captions wkc-seed 28 (minimize all, left empty controls)',
+      viewport: { width: 1024, height: 680 },
+      shrinkTo: { width: 1024, height: 640 },
+      os: 'linux' as const,
+      touch: false,
+      band: 'band-6-8' as Band,
+      difficulty: 6,
+      seed: 28,
+      largeText: true,
+      captions: true,
+      minimizeAll: true,
+    },
+    {
+      name: '1024x680->1024x640 mac largest captions band-9-12 wkc-seed 12 (minimize all, right + frozen)',
+      viewport: { width: 1024, height: 680 },
+      shrinkTo: { width: 1024, height: 640 },
+      os: 'mac' as const,
+      touch: false,
+      band: 'band-9-12' as Band,
+      difficulty: 6,
+      seed: 12,
+      largeText: true,
+      captions: true,
+      minimizeAll: true,
     },
     {
       name: '1024x640 mac largest captions wkc-seed 3 (file-explorer right + frozen)',
@@ -1090,7 +1129,7 @@ test.describe('fix-it off-side title bar hit tests (F25)', () => {
       seed: 3,
       largeText: true,
       captions: true,
-      minimizeFirst: false,
+      minimizeAll: false,
     },
     {
       name: '1024x640 linux largest captions wkc-seed 12 (right + frozen)',
@@ -1103,7 +1142,7 @@ test.describe('fix-it off-side title bar hit tests (F25)', () => {
       seed: 12,
       largeText: true,
       captions: true,
-      minimizeFirst: false,
+      minimizeAll: false,
     },
     {
       name: '1366x640 mac standard wkc-seed 12 (right + frozen)',
@@ -1116,7 +1155,7 @@ test.describe('fix-it off-side title bar hit tests (F25)', () => {
       seed: 12,
       largeText: false,
       captions: false,
-      minimizeFirst: false,
+      minimizeAll: false,
     },
     {
       name: '1920x1080 mac standard wkc-seed 12 (band-9-12 right + frozen)',
@@ -1129,7 +1168,7 @@ test.describe('fix-it off-side title bar hit tests (F25)', () => {
       seed: 12,
       largeText: false,
       captions: false,
-      minimizeFirst: false,
+      minimizeAll: false,
     },
     {
       name: '667x375 phone mac largest captions wkc-seed 12 (right + frozen)',
@@ -1142,7 +1181,7 @@ test.describe('fix-it off-side title bar hit tests (F25)', () => {
       seed: 12,
       largeText: true,
       captions: true,
-      minimizeFirst: false,
+      minimizeAll: false,
     },
     {
       name: '667x375 phone mac standard wkc-seed 12 (right + frozen)',
@@ -1155,7 +1194,7 @@ test.describe('fix-it off-side title bar hit tests (F25)', () => {
       seed: 12,
       largeText: false,
       captions: false,
-      minimizeFirst: false,
+      minimizeAll: false,
     },
     {
       name: '667x375 phone linux largest captions wkc-seed 3 (right + frozen)',
@@ -1168,7 +1207,7 @@ test.describe('fix-it off-side title bar hit tests (F25)', () => {
       seed: 3,
       largeText: true,
       captions: true,
-      minimizeFirst: false,
+      minimizeAll: false,
     },
     {
       name: '844x390 phone mac largest captions wkc-seed 12 (right + frozen)',
@@ -1181,7 +1220,7 @@ test.describe('fix-it off-side title bar hit tests (F25)', () => {
       seed: 12,
       largeText: true,
       captions: true,
-      minimizeFirst: false,
+      minimizeAll: false,
     },
   ]) {
     test(config.name, async ({ browser }) => {
@@ -1253,15 +1292,24 @@ test.describe('fix-it off-side title bar hit tests (F25)', () => {
         expect(offSideId, 'expected an off-side window').not.toBeNull();
         if (offSideId === null) return;
 
-        if (config.minimizeFirst && config.shrinkTo !== null) {
-          const taskBtn = page.locator(`[data-task-window="${offSideId}"]`);
-          if ((await taskBtn.getAttribute('aria-current')) !== 'true') await taskBtn.click();
-          await taskBtn.click();
-          await expect(taskBtn).toHaveAttribute('data-minimized', 'true');
+        if (config.minimizeAll && config.shrinkTo !== null) {
+          const allIds = await page
+            .locator('[data-task-window]')
+            .evaluateAll((buttons) => buttons.map((b) => b.getAttribute('data-task-window') ?? ''));
+          for (const id of [offSideId, ...allIds.filter((other) => other !== offSideId)]) {
+            const btn = page.locator(`[data-task-window="${id}"]`);
+            if ((await btn.getAttribute('data-minimized')) === 'true') continue;
+            if ((await btn.getAttribute('aria-current')) !== 'true') await btn.click();
+            await btn.click();
+            await expect(btn).toHaveAttribute('data-minimized', 'true');
+          }
+          expect(await page.locator('[data-window]').count()).toBe(0);
           await page.setViewportSize(config.shrinkTo);
           await page.waitForTimeout(200);
+          const taskBtn = page.locator(`[data-task-window="${offSideId}"]`);
           await taskBtn.click();
           await expect(taskBtn).toHaveAttribute('data-minimized', 'false');
+          await page.waitForTimeout(100);
         }
 
         const hit = await measureHitRun(page, offSideId);
