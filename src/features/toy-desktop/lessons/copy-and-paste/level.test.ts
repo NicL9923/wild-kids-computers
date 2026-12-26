@@ -286,6 +286,7 @@ describe('copy and paste layout', () => {
       toyKeys: difficulty === 3,
       viewerAllPictures: false,
       openDefaultPicture: false,
+      doubleClickToOpen: false,
       // No close button, so Close leaves the menus and shortcuts too.
       hiddenCommands: ['close'],
     });

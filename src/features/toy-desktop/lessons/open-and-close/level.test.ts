@@ -110,6 +110,7 @@ describe('open and close parts', () => {
       toyKeys: false,
       viewerAllPictures: false,
       openDefaultPicture: false,
+      doubleClickToOpen: false,
       hiddenCommands: [],
     });
     expect(level.desktop.settings.iconSize).toBe('large');
@@ -131,6 +132,7 @@ describe('open and close parts', () => {
       toyKeys: false,
       viewerAllPictures: false,
       openDefaultPicture: false,
+      doubleClickToOpen: false,
       hiddenCommands: [],
     });
     expect(level.desktop.settings.iconSize).toBe('medium');

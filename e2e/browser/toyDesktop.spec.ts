@@ -4,9 +4,10 @@ import { ACTIVITY_PATH } from '../../src/activityShell/paths.ts';
 import { roundSeed } from '../../src/core/activityKit/random.ts';
 import type { Band } from '../../src/core/bands.ts';
 import { documentNames, type DocumentName } from '../../src/core/platform/names.ts';
-import { appDocument, settingsDocument } from '../../src/core/storage/schemas.ts';
+import { appDocument, progressDocument, settingsDocument } from '../../src/core/storage/schemas.ts';
 import { generateLevel as generateControls } from '../../src/features/toy-desktop/lessons/controls/level.ts';
 import { generateLevel } from '../../src/features/toy-desktop/lessons/move-and-resize/level.ts';
+import { databaseWith, openTouchApp } from '../support/touchApp.ts';
 
 const PROFILE = 'e2e-child';
 
@@ -189,6 +190,116 @@ for (const viewport of [
         return !bar.contains(top);
       });
       expect(covered, app).toBe(false);
+    }
+  });
+}
+
+const IPHONE_VIEWPORTS = [
+  { width: 844, height: 390 },
+  { width: 667, height: 375 },
+] as const;
+
+const PHONE_TOY_LESSONS: readonly { activity: string; band: Band; difficulty: number; openApp?: string }[] = [
+  { activity: 'open-and-close', band: 'band-3-5', difficulty: 1, openApp: 'first' },
+  { activity: 'open-and-close', band: 'band-6-8', difficulty: 3, openApp: 'first' },
+  { activity: 'move-and-resize', band: 'band-6-8', difficulty: 3 },
+  { activity: 'switch-windows', band: 'band-6-8', difficulty: 3 },
+  { activity: 'menus', band: 'band-6-8', difficulty: 3 },
+  { activity: 'files-and-folders', band: 'band-6-8', difficulty: 3 },
+  { activity: 'trash', band: 'band-6-8', difficulty: 3 },
+  { activity: 'save-and-open', band: 'band-6-8', difficulty: 3 },
+  { activity: 'copy-and-paste', band: 'band-6-8', difficulty: 3 },
+  { activity: 'undo-and-redo', band: 'band-6-8', difficulty: 3 },
+  { activity: 'controls', band: 'band-6-8', difficulty: 3 },
+  { activity: 'find-it', band: 'band-9-12', difficulty: 3 },
+  { activity: 'fix-it', band: 'band-6-8', difficulty: 5 },
+  { activity: 'one-click-or-two', band: 'band-6-8', difficulty: 3 },
+  { activity: 'toy-computer-jobs', band: 'band-6-8', difficulty: 4, openApp: 'app:file-explorer' },
+  { activity: 'toy-desktop-free-play', band: 'band-6-8', difficulty: 1, openApp: 'app:calculator' },
+];
+
+for (const viewport of IPHONE_VIEWPORTS) {
+  test.describe(`toy desktop on iPhone held sideways (${String(viewport.width)}x${String(viewport.height)})`, () => {
+    test.use({ hasTouch: true, isMobile: true, viewport });
+
+    for (const lesson of PHONE_TOY_LESSONS) {
+      test(`${lesson.activity} (${lesson.band}) shows a usable window and reachable controls`, async ({
+        context,
+        page,
+      }) => {
+        const docs: Record<string, string> = {
+          [documentNames.app]: JSON.stringify({
+            ...appDocument.defaults(),
+            firstLaunchDone: true,
+            lastActiveProfileId: PROFILE,
+          }),
+          [documentNames.profiles]: JSON.stringify({
+            version: 1,
+            profiles: [{ id: PROFILE, avatarId: 'fox', colorId: 'sky', band: lesson.band }],
+          }),
+          [documentNames.settings(PROFILE)]: JSON.stringify(settingsDocument.defaults()),
+          [documentNames.progress(PROFILE)]: JSON.stringify({
+            ...progressDocument.defaults(),
+            activities: { [lesson.activity]: { difficulty: lesson.difficulty, recentRounds: [], daysPracticed: [] } },
+          }),
+        };
+        await openTouchApp(context, page, databaseWith(docs), '?wkc-test&wkc-seed=7');
+        await page.locator('.wk-home').waitFor();
+        await page.evaluate(
+          (hash) => {
+            window.location.hash = hash;
+          },
+          `#${ACTIVITY_PATH(lesson.activity)}`,
+        );
+        await page.locator('.td-desktop[data-measured="true"]').waitFor();
+        if (lesson.openApp === 'first') {
+          await page.locator('[data-desktop-icon]').first().click();
+        } else if (lesson.openApp !== undefined) {
+          await page.locator(`[data-desktop-icon="${lesson.openApp}"]`).click();
+        }
+        await page.locator('[data-window]').first().waitFor();
+
+        const report = await page.evaluate(() => {
+          const scale = window.visualViewport?.scale ?? 1;
+          const menu = document.querySelector('.td-menu-bar')?.getBoundingClientRect() ?? null;
+          const task = document.querySelector('.td-task-strip')?.getBoundingClientRect() ?? null;
+          const barsAligned = menu === null || task === null || Math.abs(menu.top - task.top) <= 2;
+          const windows = [...document.querySelectorAll('.td-window')].map((win) => {
+            const body = win.querySelector('.td-window-body');
+            const bodyRect = body?.getBoundingClientRect();
+            return {
+              app: win.getAttribute('data-app'),
+              bodyPt: bodyRect === undefined ? 0 : bodyRect.height * scale,
+              scrollX: body === null ? 0 : Math.max(0, body.scrollWidth - body.clientWidth),
+              scrollY: body === null ? 0 : Math.max(0, body.scrollHeight - body.clientHeight),
+            };
+          });
+          // Every visible button in the screen keeps at least a 44-point tap target on glass.
+          // `.td-item-select` and `.td-item-grip` expand their hit boxes with ::before to a full target.
+          const tooSmall = [...document.querySelectorAll('.td-screen button')]
+            .filter((el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
+            .flatMap((el) => {
+              const rect = el.getBoundingClientRect();
+              if (rect.width < 2 || rect.height < 2) return [];
+              const extra =
+                el.classList.contains('td-item-select') || el.classList.contains('td-item-grip') ? 1 / 0.75 : 1;
+              const pts = Math.min(rect.width, rect.height) * extra * scale;
+              return pts < 43.5 ? [`${el.className}: ${pts.toFixed(1)}pt`] : [];
+            });
+          return { device: document.documentElement.dataset.device, scale, barsAligned, windows, tooSmall };
+        });
+
+        expect(report.device).toBe('phone');
+        expect(report.scale).toBeLessThan(1);
+        expect(report.barsAligned, 'menu bar and task strip share one row').toBe(true);
+        expect(report.tooSmall, 'controls stay at or above 44pt').toEqual([]);
+        expect(report.windows.length).toBeGreaterThan(0);
+        for (const win of report.windows) {
+          expect(win.bodyPt, `${String(win.app)} work area height`).toBeGreaterThanOrEqual(44);
+          expect(win.scrollX, `${String(win.app)} horizontal overflow`).toBe(0);
+          expect(win.scrollY, `${String(win.app)} vertical overflow`).toBe(0);
+        }
+      });
     }
   });
 }

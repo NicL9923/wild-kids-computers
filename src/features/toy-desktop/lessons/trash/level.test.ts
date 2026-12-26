@@ -204,6 +204,7 @@ describe('trash layout', () => {
       toyKeys: false,
       viewerAllPictures: false,
       openDefaultPicture: false,
+      doubleClickToOpen: false,
       hiddenCommands: ['empty-trash'],
     });
   });
