@@ -1,5 +1,5 @@
 import { useBlocker } from '@tanstack/react-router';
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { quitWork } from '../../../app/kiosk/quitWork.ts';
 import type { ProfileWorks } from '../../../app/session/sessionStore.ts';
 import type { Scope } from '../../../core/activityKit/scope.ts';
@@ -65,22 +65,59 @@ export function useWorkDraft<K extends WorkKind, T>(
   return { controller, draft };
 }
 
-/** Manages object URLs for a draft's loaded PNG assets and revokes them when replaced or unmounted. */
+const EMPTY_URLS: ReadonlyMap<string, string> = new Map();
+
+/**
+ * Manages object URLs for a draft's loaded PNG assets. Reuses one URL per unchanged byte buffer
+ * and revokes removed, replaced, or unmounted URLs (StrictMode-safe).
+ */
 export function useAssetUrls(assets: ReadonlyMap<string, Uint8Array> | null): ReadonlyMap<string, string> {
-  const urls = useMemo(() => {
-    const next = new Map<string, string>();
-    if (assets === null) return next;
-    for (const [id, bytes] of assets) {
-      next.set(id, URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'image/png' })));
+  const cacheRef = useRef(new Map<string, { bytes: Uint8Array; url: string }>());
+  const [urls, setUrls] = useState<ReadonlyMap<string, string>>(EMPTY_URLS);
+
+  useEffect(() => {
+    const cache = cacheRef.current;
+    if (assets === null || assets.size === 0) {
+      if (cache.size > 0) {
+        for (const entry of cache.values()) URL.revokeObjectURL(entry.url);
+        cache.clear();
+        setUrls(EMPTY_URLS);
+      }
+      return;
     }
-    return next;
+
+    let changed = cache.size !== assets.size;
+    for (const [id, entry] of cache.entries()) {
+      const nextBytes = assets.get(id);
+      if (nextBytes === undefined || nextBytes !== entry.bytes) {
+        URL.revokeObjectURL(entry.url);
+        cache.delete(id);
+        changed = true;
+      }
+    }
+
+    for (const [id, bytes] of assets) {
+      if (!cache.has(id)) {
+        const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'image/png' }));
+        cache.set(id, { bytes, url });
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      const next = new Map<string, string>();
+      for (const [id, entry] of cache) next.set(id, entry.url);
+      setUrls(next);
+    }
   }, [assets]);
 
   useEffect(() => {
+    const cache = cacheRef.current;
     return () => {
-      for (const url of urls.values()) URL.revokeObjectURL(url);
+      for (const entry of cache.values()) URL.revokeObjectURL(entry.url);
+      cache.clear();
     };
-  }, [urls]);
+  }, []);
 
   return urls;
 }

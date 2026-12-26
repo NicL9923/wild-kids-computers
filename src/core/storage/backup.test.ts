@@ -265,7 +265,7 @@ describe('createBackup at the size cap', () => {
       read: async () => PNG,
     },
     works: {
-      list: async () => [],
+      list: async () => ({ items: [], unreadable: 0 }),
       readData: async () => '',
       readThumbnail: async () => PNG,
       listAssets: async () => [],
@@ -281,7 +281,7 @@ describe('createBackup at the size cap', () => {
     cap.bytes = length;
     const made = await createBackup(source, family);
     expect(made.bytes).toHaveLength(length);
-    expect(inspectBackup(made.bytes).children).toHaveLength(1);
+    expect((await inspectBackup(made.bytes)).children).toHaveLength(1);
 
     cap.bytes = length - 1;
     await expect(createBackup(source, family)).rejects.toMatchObject({ code: 'too-large' });
@@ -291,7 +291,7 @@ describe('createBackup at the size cap', () => {
 describe('backup compatibility with v1 and saved works in v2', () => {
   it('restores a v1 (0.4.0) backup cleanly with zero works', async () => {
     const file = archive(goodPicture);
-    expect(inspectBackup(file).children[0]).toMatchObject({ pictures: 1, works: 0 });
+    expect((await inspectBackup(file)).children[0]).toMatchObject({ pictures: 1, works: 0 });
     const target = fakeTarget();
     const result = await target.restore(file);
     expect(result.added).toHaveLength(1);
@@ -332,8 +332,10 @@ describe('backup compatibility with v1 and saved works in v2', () => {
       documents: { read: async () => null, readBackup: async () => null, activities: async () => [] },
       pictures: { list: async () => [], read: async () => PNG },
       works: {
-        list: async (_pid: string, kind: WorkKind) =>
-          kind === 'movie' ? [{ id: 'm1', kind: 'movie' as const, updatedAt: 42 }] : [],
+        list: async (_pid: string, kind: WorkKind) => ({
+          items: kind === 'movie' ? [{ id: 'm1', kind: 'movie' as const, updatedAt: 42 }] : [],
+          unreadable: 0,
+        }),
         readData: async () => movieData,
         readThumbnail: async () => PNG,
         listAssets: async () => ['f1', 'f2'],
@@ -342,7 +344,7 @@ describe('backup compatibility with v1 and saved works in v2', () => {
     };
     const made = await createBackup(workSource, { profiles: [ADA], appVersion: '0.5.0', now: 2_000 });
     expect(made.leftOut).toBe(0);
-    expect(inspectBackup(made.bytes).children[0]).toMatchObject({ pictures: 0, works: 1 });
+    expect((await inspectBackup(made.bytes)).children[0]).toMatchObject({ pictures: 0, works: 1 });
     const target = fakeTarget();
     const result = await target.restore(made.bytes);
     expect(result.added).toHaveLength(1);
@@ -351,23 +353,29 @@ describe('backup compatibility with v1 and saved works in v2', () => {
     expect(Object.keys(target.works[0]?.input.putAssets ?? {}).toSorted()).toEqual(['f1', 'f2']);
   });
 
-  it('omits works with missing assets, extra assets, or signature-only PNGs during export', async () => {
+  it('omits works with missing assets, extra assets, or signature-only PNGs during export, and counts unreadable listings', async () => {
     const movieData = JSON.stringify({ version: 1, kind: 'movie', speed: 'medium', frames: ['f1', 'f2'] });
-    const makeSource = (assetIds: string[], assetBytes: Uint8Array) => ({
+    const makeSource = (assetIds: string[], assetBytes: Uint8Array, unreadable = 0) => ({
       documents: { read: async () => null, readBackup: async () => null, activities: async () => [] },
       pictures: { list: async () => [], read: async () => PNG },
       works: {
-        list: async (_pid: string, kind: WorkKind) =>
-          kind === 'movie' ? [{ id: 'm1', kind: 'movie' as const, updatedAt: 42 }] : [],
+        list: async (_pid: string, kind: WorkKind) => ({
+          items: kind === 'movie' ? [{ id: 'm1', kind: 'movie' as const, updatedAt: 42 }] : [],
+          unreadable: kind === 'movie' ? unreadable : 0,
+        }),
         readData: async () => movieData,
         readThumbnail: async () => PNG,
         listAssets: async () => assetIds,
         readAsset: async () => assetBytes,
       },
     });
-    const missing = await createBackup(makeSource(['f1'], PNG), { profiles: [ADA], appVersion: '0.5.0', now: 2_000 });
-    expect(missing.leftOut).toBe(1);
-    expect(inspectBackup(missing.bytes).children[0]?.works).toBe(0);
+    const missing = await createBackup(makeSource(['f1'], PNG, 2), {
+      profiles: [ADA],
+      appVersion: '0.5.0',
+      now: 2_000,
+    });
+    expect(missing.leftOut).toBe(3);
+    expect((await inspectBackup(missing.bytes)).children[0]?.works).toBe(0);
 
     const extra = await createBackup(makeSource(['f1', 'f2', 'f3'], PNG), {
       profiles: [ADA],
@@ -375,7 +383,7 @@ describe('backup compatibility with v1 and saved works in v2', () => {
       now: 2_000,
     });
     expect(extra.leftOut).toBe(1);
-    expect(inspectBackup(extra.bytes).children[0]?.works).toBe(0);
+    expect((await inspectBackup(extra.bytes)).children[0]?.works).toBe(0);
 
     const sigOnly = await createBackup(makeSource(['f1', 'f2'], SIGNATURE_ONLY), {
       profiles: [ADA],
@@ -383,7 +391,7 @@ describe('backup compatibility with v1 and saved works in v2', () => {
       now: 2_000,
     });
     expect(sigOnly.leftOut).toBe(1);
-    expect(inspectBackup(sigOnly.bytes).children[0]?.works).toBe(0);
+    expect((await inspectBackup(sigOnly.bytes)).children[0]?.works).toBe(0);
   });
 
   it('refuses imports with missing work assets, signature-only PNGs, or duplicate page ids before writing', async () => {
@@ -418,7 +426,7 @@ describe('backup compatibility with v1 and saved works in v2', () => {
     });
 
     for (const file of [missingFrame, fakeFrame, dupPage]) {
-      expect(() => inspectBackup(file)).toThrow(new BackupError('damaged'));
+      await expect(inspectBackup(file)).rejects.toEqual(new BackupError('damaged'));
       const target = fakeTarget();
       await expect(target.restore(file)).rejects.toEqual(new BackupError('damaged'));
       expect(target.works).toEqual([]);

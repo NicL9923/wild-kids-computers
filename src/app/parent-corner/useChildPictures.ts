@@ -83,7 +83,7 @@ export function useWorkListing(works: ProfileWorks, place: WorkPlace): WorkListi
       if (turn !== newest.current) return;
       const failedKinds: WorkKind[] = [];
       for (const { kind, result } of results) {
-        if (result.ok) byKind.current[kind] = result.value;
+        if (result.ok) byKind.current[kind] = result.value.items;
         else failedKinds.push(kind);
       }
       const combined = WORK_KINDS.flatMap((kind) => byKind.current[kind] ?? []).toSorted(compareWorkSummaries);

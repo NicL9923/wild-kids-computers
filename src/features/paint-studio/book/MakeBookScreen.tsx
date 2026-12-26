@@ -142,6 +142,21 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
   const bookRef = useRef<BookDraft | null>(draft.status === 'ready' ? draft.data : null);
   const readyTokenRef = useRef<number | null>(null);
   const lastResetTokenRef = useRef<number | null>(draft.status === 'ready' ? draft.token : null);
+  const pickerSeqRef = useRef(0);
+  const mountedRef = useRef(true);
+
+  const changeOverlay = useCallback((next: Overlay) => {
+    if (next !== 'picker') pickerSeqRef.current += 1;
+    setOverlay(next);
+  }, []);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      pickerSeqRef.current += 1;
+    };
+  }, []);
 
   useLayoutEffect(() => {
     bookRef.current = draft.status === 'ready' ? draft.data : null;
@@ -246,12 +261,12 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
   const handleNewBook = async (): Promise<void> => {
     const started = await controller.newWork();
     if (!started) return;
-    setOverlay(null);
+    changeOverlay(null);
     say(withText ? strings.instruction : strings.instructionYoung);
   };
 
   const handleOpenBook = async (id: string): Promise<void> => {
-    setOverlay(null);
+    changeOverlay(null);
     await controller.openWork(id);
   };
 
@@ -285,6 +300,7 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
   const bookId = draft.id;
   const book = draft.data;
   const saveFailed = draft.saveFailed;
+  const deleting = draft.deleting;
   const activePage = pageIndex >= 0 ? book.pages[Math.min(pageIndex, book.pages.length - 1)] : undefined;
   const activePictureUrl =
     activePage?.pictureAsset === null || activePage === undefined ? '' : (assetUrls.get(activePage.pictureAsset) ?? '');
@@ -312,14 +328,15 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
 
   const handlePickPicture = async (pictureId: string): Promise<void> => {
     const targetPage = activePage ?? book.pages[0];
-    if (targetPage === undefined) return;
+    if (targetPage === undefined || deleting) return;
     const expectedToken = draft.token;
+    const myPick = ++pickerSeqRef.current;
     const read = await pictures.read(pictureId, 'picture');
+    if (pickerSeqRef.current !== myPick || readyTokenRef.current !== expectedToken) return;
     if (!read.ok) {
       say(strings.actionFailed);
       return;
     }
-    if (readyTokenRef.current !== expectedToken) return;
     const newAssetId = newPictureId();
     const applied = controller.edit(
       (current) => ({
@@ -329,6 +346,7 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
       { putAssets: { [newAssetId]: read.value }, expectedToken },
     );
     if (!applied) return;
+    pickerSeqRef.current += 1;
     setOverlay(null);
     audio.play('snap');
   };
@@ -406,28 +424,32 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
 
   const handlePrint = async (): Promise<void> => {
     if (printing) return;
+    const expectedToken = draft.token;
     setPrinting(true);
     setPrintStatus('idle');
     try {
       const saved = await controller.leaveDraft(async () => {
         if (!(await requestParentGate('print'))) return;
         const latest = controller.snapshot;
-        if (latest.status !== 'ready') return;
+        if (!mountedRef.current || latest.status !== 'ready' || latest.token !== expectedToken) return;
         const sheets = await renderBookPrintSheets(latest.data, latest.assets, withText, t(strings.authorLabel));
+        if (!mountedRef.current) return;
         const bridge = getBridge();
         for (const sheet of sheets) {
           const result = await bridge.output.printPicture(sheet);
-          if (result === 'cancelled') return;
+          if (result === 'cancelled' || !mountedRef.current) return;
         }
         setPrintStatus('printed');
         say(strings.printed);
       });
       if (!saved) return;
     } catch {
-      setPrintStatus('failed');
-      say(strings.printFailed);
+      if (mountedRef.current) {
+        setPrintStatus('failed');
+        say(strings.printFailed);
+      }
     } finally {
-      setPrinting(false);
+      if (mountedRef.current) setPrinting(false);
     }
   };
 
@@ -464,7 +486,7 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
               label={t(strings.library)}
               icon={<BookGlyph name='book' />}
               aria-expanded={overlay === 'library'}
-              onClick={() => setOverlay(overlay === 'library' ? null : 'library')}
+              onClick={() => changeOverlay(overlay === 'library' ? null : 'library')}
             />
             {!compact && (
               <>
@@ -558,7 +580,8 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
                         type='button'
                         className='wk-book-pick-empty'
                         aria-label={t(strings.pickPicture)}
-                        onClick={() => setOverlay('picker')}
+                        disabled={deleting}
+                        onClick={() => changeOverlay('picker')}
                       >
                         <span className='wk-book-add-badge' aria-hidden='true'>
                           <EmojiPicture id='picture' />
@@ -602,6 +625,7 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
                             className='wk-input'
                             value={book.title}
                             maxLength={MAX_BOOK_TITLE_CHARS}
+                            disabled={deleting}
                             placeholder={t(strings.bookTitlePlaceholder)}
                             onChange={(event) => updateTitle(event.target.value)}
                           />
@@ -613,6 +637,7 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
                             className='wk-input'
                             value={book.author}
                             maxLength={MAX_BOOK_AUTHOR_CHARS}
+                            disabled={deleting}
                             placeholder={t(strings.authorPlaceholder)}
                             onChange={(event) => updateAuthor(event.target.value)}
                           />
@@ -640,7 +665,8 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
                             type='button'
                             className='wk-book-pick-empty'
                             aria-label={t(strings.pickPicture)}
-                            onClick={() => setOverlay('picker')}
+                            disabled={deleting}
+                            onClick={() => changeOverlay('picker')}
                           >
                             <span className='wk-book-add-badge' aria-hidden='true'>
                               <EmojiPicture id='picture' />
@@ -672,11 +698,13 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
                             <IconButton
                               label={t(strings.changePicture)}
                               icon={<EmojiPicture id='picture' />}
-                              onClick={() => setOverlay('picker')}
+                              disabled={deleting}
+                              onClick={() => changeOverlay('picker')}
                             />
                             <IconButton
                               label={t(strings.removePicture)}
                               icon={<EmojiPicture id='trash-can' />}
+                              disabled={deleting}
                               onClick={handleClearPicture}
                             />
                           </div>
@@ -700,6 +728,7 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
                                   value={activePage.text}
                                   maxLength={MAX_BOOK_TEXT_CHARS}
                                   rows={isFullText ? 8 : 2}
+                                  disabled={deleting}
                                   placeholder={t(strings.pageWordsPlaceholder)}
                                   onChange={(event) => updatePageText(event.target.value)}
                                 />
@@ -709,6 +738,7 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
                                   className='wk-input'
                                   value={activePage.text}
                                   maxLength={MAX_BOOK_TEXT_CHARS}
+                                  disabled={deleting}
                                   placeholder={t(strings.pageWordsPlaceholder)}
                                   onChange={(event) => updatePageText(event.target.value)}
                                 />
@@ -744,7 +774,10 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
               />
             )}
 
-            {saveFailed && <output className='wk-paint-problem wk-book-notice'>{t(strings.saveFailed)}</output>}
+            {deleting && <output className='wk-paint-problem wk-book-notice'>{t(paintStrings.movingToTrash)}</output>}
+            {!deleting && saveFailed && (
+              <output className='wk-paint-problem wk-book-notice'>{t(strings.saveFailed)}</output>
+            )}
             {printStatus === 'failed' && (
               <output className='wk-paint-problem wk-book-notice'>{t(strings.printFailed)}</output>
             )}
@@ -762,7 +795,7 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
                 onRestore={(id) => controller.restoreWork(id)}
                 onNew={compact ? () => void handleNewBook() : undefined}
                 onPrint={compact ? () => void handlePrint() : undefined}
-                onClose={() => setOverlay(null)}
+                onClose={() => changeOverlay(null)}
                 say={say}
               />
             )}
@@ -772,7 +805,7 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
                 title={t(strings.pickPicture)}
                 onPick={(pictureId) => void handlePickPicture(pictureId)}
                 onGoPaint={() => void handleGoPaint()}
-                onClose={() => setOverlay(null)}
+                onClose={() => changeOverlay(null)}
                 say={say}
               />
             )}
@@ -830,13 +863,13 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
                   <IconButton
                     label={t(strings.moveLeft)}
                     icon={<BookGlyph name='moveLeft' />}
-                    disabled={pageIndex <= 0}
+                    disabled={deleting || pageIndex <= 0}
                     onClick={() => handleShiftPage(-1)}
                   />
                   <IconButton
                     label={t(strings.moveRight)}
                     icon={<BookGlyph name='moveRight' />}
-                    disabled={pageIndex < 0 || pageIndex >= book.pages.length - 1}
+                    disabled={deleting || pageIndex < 0 || pageIndex >= book.pages.length - 1}
                     onClick={() => handleShiftPage(1)}
                   />
                 </>
@@ -844,19 +877,19 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
               <IconButton
                 label={t(strings.addPage)}
                 icon={<BookGlyph name='addPage' />}
-                disabled={book.pages.length >= maxPages}
+                disabled={deleting || book.pages.length >= maxPages}
                 onClick={handleAddPage}
               />
               <IconButton
                 label={t(strings.copyPage)}
                 icon={<BookGlyph name='copyPage' />}
-                disabled={pageIndex < 0 || book.pages.length >= maxPages}
+                disabled={deleting || pageIndex < 0 || book.pages.length >= maxPages}
                 onClick={handleCopyPage}
               />
               <IconButton
                 label={t(strings.removePage)}
                 icon={<EmojiPicture id='trash-can' />}
-                disabled={pageIndex < 0 || book.pages.length <= 1}
+                disabled={deleting || pageIndex < 0 || book.pages.length <= 1}
                 onClick={handleRemovePage}
               />
             </div>

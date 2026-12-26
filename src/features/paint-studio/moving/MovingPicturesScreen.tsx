@@ -164,6 +164,16 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
   const [, setPaintTick] = useState(0);
   const [thumbUrls, setThumbUrls] = useState<ReadonlyMap<string, string>>(new Map());
   const [carryHolds, setCarryHolds] = useState(0);
+  const importSeqRef = useRef(0);
+  const readyTokenRef = useRef<number | null>(null);
+
+  const changeOverlay = useCallback((next: Overlay) => {
+    if (next !== 'gallery') {
+      importSeqRef.current += 1;
+      setImporting(false);
+    }
+    setOverlay(next);
+  }, []);
 
   const readyData = draft.status === 'ready' ? draft.data : null;
   const readyToken = draft.status === 'ready' ? draft.token : null;
@@ -178,8 +188,15 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
 
   useLayoutEffect(() => {
     framesRef.current = frames;
+    readyTokenRef.current = readyToken;
     if (activeFrame !== undefined) activeDocRef.current = activeFrame.doc;
   });
+
+  useEffect(() => {
+    return () => {
+      importSeqRef.current += 1;
+    };
+  }, []);
 
   const refreshThumbs = useCallback((list: readonly MovieFrame[]) => {
     const next = new Map<string, string>();
@@ -341,12 +358,14 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
     const started = await controller.newWork();
     if (!started) return;
     setOverlay(null);
+    importSeqRef.current += 1;
+    setImporting(false);
     say(strings.instruction);
   };
 
   const handleOpenMovie = async (id: string): Promise<void> => {
     canvasRef.current?.lift();
-    setOverlay(null);
+    changeOverlay(null);
     await controller.openWork(id);
   };
 
@@ -396,6 +415,7 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
   const workId = draft.id;
   const speed = draft.data.speed;
   const saveFailed = draft.saveFailed;
+  const deleting = draft.deleting;
 
   const handleAddBlank = (): void => {
     canvasRef.current?.lift();
@@ -466,29 +486,42 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
 
   const handleImportGallery = async (pictureIds: readonly string[]): Promise<void> => {
     if (importing) return;
+    const expectedToken = draft.token;
+    const myImport = ++importSeqRef.current;
     setImporting(true);
     try {
-      await controller.leaveDraft(async () => {
-        const imported: MovieFrame[] = [];
-        for (const picId of pictureIds.slice(0, maxFrames)) {
-          const read = await pictures.read(picId, 'picture');
-          if (!read.ok) continue;
-          const decoded = await decodePicture(read.value);
-          imported.push(createFrameFromSurface(newPictureId(), decoded.picture));
-        }
-        if (imported.length === 0) {
-          say(strings.pickMoreFailed);
-          return;
-        }
-        controller.startDraftWith(
-          { speed: 'medium', frames: imported },
-          { dirtyAssetIds: imported.map((frame) => frame.id) },
-        );
-        setOverlay(null);
-        say(reducedMotion ? strings.stepHint : strings.play);
-      });
+      const imported: MovieFrame[] = [];
+      for (const picId of pictureIds.slice(0, maxFrames)) {
+        const read = await pictures.read(picId, 'picture');
+        if (importSeqRef.current !== myImport || readyTokenRef.current !== expectedToken) return;
+        if (!read.ok) continue;
+        const decoded = await decodePicture(read.value);
+        if (importSeqRef.current !== myImport || readyTokenRef.current !== expectedToken) return;
+        imported.push(createFrameFromSurface(newPictureId(), decoded.picture));
+      }
+      if (imported.length === 0) {
+        if (importSeqRef.current === myImport) say(strings.pickMoreFailed);
+        return;
+      }
+      // Flush after decoding and immediately before replacing the draft so late edits are never lost.
+      for (;;) {
+        if (importSeqRef.current !== myImport || readyTokenRef.current !== expectedToken) return;
+        const flushed = await controller.flush();
+        if (!flushed || importSeqRef.current !== myImport) return;
+        const after = controller.snapshot;
+        if (after.status !== 'ready' || after.token !== expectedToken || after.deleting) return;
+        if (!controller.hasPendingChanges()) break;
+      }
+      const replaced = controller.startDraftWith(
+        { speed: 'medium', frames: imported },
+        { dirtyAssetIds: imported.map((frame) => frame.id), expectedToken, requireClean: true },
+      );
+      if (!replaced) return;
+      importSeqRef.current += 1;
+      setOverlay(null);
+      say(reducedMotion ? strings.stepHint : strings.play);
     } finally {
-      setImporting(false);
+      if (importSeqRef.current === myImport) setImporting(false);
     }
   };
 
@@ -524,6 +557,7 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
         label={t(paintStrings['tool-brush'])}
         picture={<EmojiPicture id='paintbrush' />}
         pressed={tool === 'brush' && !playing}
+        disabled={deleting}
         onClick={() => {
           setPlaying(false);
           setTool('brush');
@@ -535,6 +569,7 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
         label={t(paintStrings['tool-eraser'])}
         picture={<EmojiPicture id='sponge' />}
         pressed={tool === 'eraser' && !playing}
+        disabled={deleting}
         onClick={() => {
           setPlaying(false);
           setTool('eraser');
@@ -546,6 +581,7 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
         label={t(paintStrings['tool-fill'])}
         picture={<EmojiPicture id='bucket' />}
         pressed={tool === 'fill' && !playing}
+        disabled={deleting}
         onClick={() => {
           setPlaying(false);
           setTool('fill');
@@ -557,6 +593,7 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
         label={t(strings.showLast)}
         picture={<MovieGlyph name='ghost' />}
         pressed={showGhost}
+        disabled={deleting}
         onClick={() => {
           setShowGhost((on) => !on);
           say(strings.showLast);
@@ -566,13 +603,13 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
       <IconButton
         label={t(paintStrings.undo)}
         icon={<InterfaceIcon name='undo' />}
-        disabled={playing || !activeFrame.doc.canUndo}
+        disabled={deleting || playing || !activeFrame.doc.canUndo}
         onClick={() => activeFrame.doc.undo()}
       />
       <IconButton
         label={t(paintStrings.redo)}
         icon={<InterfaceIcon name='redo' />}
-        disabled={playing || !activeFrame.doc.canRedo}
+        disabled={deleting || playing || !activeFrame.doc.canRedo}
         onClick={() => activeFrame.doc.redo()}
       />
     </>
@@ -589,6 +626,7 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
           style={{ '--wk-swatch': `rgb(${entry.color.r} ${entry.color.g} ${entry.color.b})` }}
           aria-label={t(entry.name)}
           aria-pressed={selected}
+          disabled={deleting}
           onClick={() => {
             setColor(entry.color);
             say(entry.name);
@@ -613,15 +651,16 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
               label={t(strings.library)}
               icon={<MovieGlyph name='film' />}
               aria-expanded={overlay === 'library'}
-              onClick={() => setOverlay(overlay === 'library' ? null : 'library')}
+              onClick={() => changeOverlay(overlay === 'library' ? null : 'library')}
             />
             {compact ? (
               <>
                 <IconButton
                   label={t(paintStrings.tools)}
                   icon={<EmojiPicture id={TOOL_EMOJI[tool]} />}
+                  disabled={deleting}
                   aria-expanded={overlay === 'tools'}
-                  onClick={() => setOverlay(overlay === 'tools' ? null : 'tools')}
+                  onClick={() => changeOverlay(overlay === 'tools' ? null : 'tools')}
                 />
                 <IconButton
                   label={t(paintStrings.colors)}
@@ -632,8 +671,9 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
                       style={{ '--wk-swatch': `rgb(${color.r} ${color.g} ${color.b})` }}
                     />
                   }
+                  disabled={deleting}
                   aria-expanded={overlay === 'colors'}
-                  onClick={() => setOverlay(overlay === 'colors' ? null : 'colors')}
+                  onClick={() => changeOverlay(overlay === 'colors' ? null : 'colors')}
                 />
               </>
             ) : (
@@ -646,8 +686,9 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
                 <IconButton
                   label={t(strings.fromGallery)}
                   icon={<EmojiPicture id='picture' />}
+                  disabled={deleting}
                   aria-expanded={overlay === 'gallery'}
-                  onClick={() => setOverlay(overlay === 'gallery' ? null : 'gallery')}
+                  onClick={() => changeOverlay(overlay === 'gallery' ? null : 'gallery')}
                 />
               </>
             )}
@@ -667,6 +708,7 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
                 <IconButton
                   label={speedButtonLabel}
                   icon={<EmojiPicture id={SPEED_ICONS[speed]} />}
+                  disabled={deleting}
                   onClick={cycleSpeed}
                 />
               )}
@@ -730,7 +772,7 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
                   studio={activeFrame.doc}
                   driver={driver}
                   scope={scope}
-                  busy={overlay !== null}
+                  busy={overlay !== null || deleting}
                   zoomable={false}
                   moving={false}
                   onPenChange={() => undefined}
@@ -742,7 +784,12 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
                   }
                 />
               )}
-              {saveFailed && <output className='wk-paint-problem wk-moving-notice'>{t(strings.saveFailed)}</output>}
+              {deleting && (
+                <output className='wk-paint-problem wk-moving-notice'>{t(paintStrings.movingToTrash)}</output>
+              )}
+              {!deleting && saveFailed && (
+                <output className='wk-paint-problem wk-moving-notice'>{t(strings.saveFailed)}</output>
+              )}
 
               {overlay === 'library' && (
                 <MovingLibraryDialog
@@ -753,8 +800,8 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
                   onTrash={(id, deletionId) => controller.trashWork(id, deletionId)}
                   onRestore={(id) => controller.restoreWork(id)}
                   onNew={compact ? () => void handleNewMovie() : undefined}
-                  onFromGallery={compact ? () => setOverlay('gallery') : undefined}
-                  onClose={() => setOverlay(null)}
+                  onFromGallery={compact && !deleting ? () => changeOverlay('gallery') : undefined}
+                  onClose={() => changeOverlay(null)}
                   say={say}
                 />
               )}
@@ -765,12 +812,12 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
                   busy={importing}
                   onConfirm={(ids) => void handleImportGallery(ids)}
                   onGoPaint={handleBack}
-                  onClose={() => setOverlay(null)}
+                  onClose={() => changeOverlay(null)}
                   say={say}
                 />
               )}
               {overlay === 'tools' && compact && (
-                <PickerPanel title={t(paintStrings.tools)} onClose={() => setOverlay(null)} wide>
+                <PickerPanel title={t(paintStrings.tools)} onClose={() => changeOverlay(null)} wide>
                   <div
                     className='wk-moving-tools wk-moving-tools-compact'
                     role='toolbar'
@@ -781,7 +828,7 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
                 </PickerPanel>
               )}
               {overlay === 'colors' && compact && (
-                <PickerPanel title={t(paintStrings.colors)} onClose={() => setOverlay(null)} wide>
+                <PickerPanel title={t(paintStrings.colors)} onClose={() => changeOverlay(null)} wide>
                   <fieldset className='wk-moving-colors wk-moving-colors-compact' aria-label={t(paintStrings.colors)}>
                     {renderColorButtons(true)}
                   </fieldset>
@@ -815,6 +862,7 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
                         label={t(strings[`speed-${option}`])}
                         picture={<EmojiPicture id={SPEED_ICONS[option]} />}
                         pressed={speed === option}
+                        disabled={deleting}
                         onClick={() => setMovieSpeed(option)}
                       />
                     ))}
@@ -863,13 +911,13 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
                   <IconButton
                     label={t(strings.moveLeft)}
                     icon={<MovieGlyph name='moveLeft' />}
-                    disabled={activeIndex <= 0}
+                    disabled={deleting || activeIndex <= 0}
                     onClick={() => handleShiftFrame(-1)}
                   />
                   <IconButton
                     label={t(strings.moveRight)}
                     icon={<MovieGlyph name='moveRight' />}
-                    disabled={activeIndex >= frames.length - 1}
+                    disabled={deleting || activeIndex >= frames.length - 1}
                     onClick={() => handleShiftFrame(1)}
                   />
                 </>
@@ -877,19 +925,19 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
               <IconButton
                 label={t(strings.addBlank)}
                 icon={<MovieGlyph name='addFrame' />}
-                disabled={frames.length >= maxFrames}
+                disabled={deleting || frames.length >= maxFrames}
                 onClick={handleAddBlank}
               />
               <IconButton
                 label={t(strings.copyFrame)}
                 icon={<MovieGlyph name='copyFrame' />}
-                disabled={frames.length >= maxFrames}
+                disabled={deleting || frames.length >= maxFrames}
                 onClick={handleCopyFrame}
               />
               <IconButton
                 label={t(strings.removeFrame)}
                 icon={<EmojiPicture id='trash-can' />}
-                disabled={frames.length <= 1}
+                disabled={deleting || frames.length <= 1}
                 onClick={handleRemoveFrame}
               />
             </div>

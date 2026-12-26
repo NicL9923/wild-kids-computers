@@ -294,6 +294,7 @@ export const strings = defineStrings('parent-corner', {
   backupFull: { text: 'There is not enough free storage to make the backup.', silent: 'parent' },
   backupProblem: { text: 'The backup could not be made. Nothing on this device changed.', silent: 'parent' },
   backupLeftOut: { text: 'Some damaged items could not go into the backup.', silent: 'parent' },
+  backupLeftOutCount: { text: 'Items left out:', silent: 'parent' },
   backupUnsaved: {
     text: 'Some recent changes could not be saved on this device, so the backup may not have them.',
     silent: 'parent',

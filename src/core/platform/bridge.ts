@@ -150,6 +150,12 @@ export function compareWorkSummaries(a: WorkSummary, b: WorkSummary): number {
   return (b.deletedAt ?? b.updatedAt) - (a.deletedAt ?? a.updatedAt) || a.id.localeCompare(b.id);
 }
 
+export interface WorkListResult {
+  readonly items: WorkSummary[];
+  /** Number of saved work folders or records of this kind that could not be read. */
+  readonly unreadable: number;
+}
+
 export interface SaveWorkInput {
   /**
    * Saves under this id: creates or overwrites the saved work. Refused with `not-found` while a
@@ -160,10 +166,11 @@ export interface SaveWorkInput {
   data: string;
   /** PNG thumbnail shown in galleries, the library, and the parent corner. */
   thumbnail: Uint8Array;
-  /** PNG assets to create or overwrite. Keys must pass isSafeId. */
+  /**
+   * PNG assets to create or overwrite. Keys must pass isSafeId and be referenced by `data`.
+   * Stored assets not referenced by `data` are dropped atomically when the save commits.
+   */
   putAssets?: Readonly<Record<string, Uint8Array>>;
-  /** Existing asset ids to remove after the manifest commits. Entries must pass isSafeId. */
-  removeAssets?: readonly string[];
   /** The date to keep when restoring. Omit to date the work now. */
   updatedAt?: number;
 }
@@ -175,8 +182,8 @@ export interface SaveWorkInput {
  */
 export interface WorkStore {
   save(profileId: string, kind: WorkKind, input: SaveWorkInput): Promise<WorkSummary>;
-  /** Works in one place for one kind, newest first. An unknown profile has none. */
-  list(profileId: string, kind: WorkKind, place: WorkPlace): Promise<WorkSummary[]>;
+  /** Works in one place for one kind, newest first, plus how many could not be read. */
+  list(profileId: string, kind: WorkKind, place: WorkPlace): Promise<WorkListResult>;
   /** Profile ids that have any saved work stored, listed in the profile list or not. */
   profiles(): Promise<string[]>;
   readData(profileId: string, kind: WorkKind, id: string): Promise<string>;

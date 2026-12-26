@@ -203,7 +203,10 @@ describe('the family backup', () => {
     const { store } = await start();
     const backup = await store.createBackup('1.2.3');
     if (!backup.ok) throw backup.error;
-    expect(inspectBackup(backup.value.bytes).children.map((child) => child.profile.avatarId)).toEqual(['fox', 'owl']);
+    expect((await inspectBackup(backup.value.bytes)).children.map((child) => child.profile.avatarId)).toEqual([
+      'fox',
+      'owl',
+    ]);
 
     const restoring = store.restoreBackup(backup.value.bytes);
     expect(store.hasPendingWork()).toBe(true);

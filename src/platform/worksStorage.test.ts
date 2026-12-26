@@ -110,19 +110,18 @@ describe.each([
     });
     expect(saved.id).toBe('m1');
     expect(await works.profiles()).toEqual(['p1']);
-    expect((await works.list('p1', 'movie', 'saved')).map((w) => w.id)).toEqual(['m1']);
+    expect((await works.list('p1', 'movie', 'saved')).items.map((w) => w.id)).toEqual(['m1']);
     expect(await works.readData('p1', 'movie', 'm1')).toBe(movieData(['f1', 'f2']));
     expect(await works.readThumbnail('p1', 'movie', 'm1')).toEqual(png(1));
     expect(await works.listAssets('p1', 'movie', 'm1')).toEqual(['f1', 'f2']);
     expect(await works.readAsset('p1', 'movie', 'm1', 'f2')).toEqual(png(22));
 
-    // Incremental update: add f3, remove f1, keep f2 untouched.
+    // Incremental update: add f3, keep f2 untouched, and f1 is dropped automatically by the store.
     await works.save('p1', 'movie', {
       id: 'm1',
       data: movieData(['f2', 'f3']),
       thumbnail: png(2),
       putAssets: { f3: png(33) },
-      removeAssets: ['f1'],
     });
     expect(await works.listAssets('p1', 'movie', 'm1')).toEqual(['f2', 'f3']);
     expect(await works.readAsset('p1', 'movie', 'm1', 'f2')).toEqual(png(22));
@@ -140,19 +139,19 @@ describe.each([
     await expect(
       works.save('p1', 'movie', { id: 'm1-copy', data: movieData(['f2']), thumbnail: png(9) }),
     ).rejects.toMatchObject({ code: 'not-found' });
-    expect((await works.list('p1', 'movie', 'trash')).map((w) => w.id)).toEqual(['m1-copy']);
+    expect((await works.list('p1', 'movie', 'trash')).items.map((w) => w.id)).toEqual(['m1-copy']);
     await works.restore('p1', 'movie', 'm1-copy');
-    expect((await works.list('p1', 'movie', 'saved')).map((w) => w.id).toSorted()).toEqual(['m1', 'm1-copy']);
+    expect((await works.list('p1', 'movie', 'saved')).items.map((w) => w.id).toSorted()).toEqual(['m1', 'm1-copy']);
 
     await works.trash('p1', 'movie', 'm1-copy', 'del-2');
     await works.purge('p1', 'movie', 'm1-copy', 'del-2');
-    expect((await works.list('p1', 'movie', 'deleted')).map((w) => w.id)).toEqual(['m1-copy']);
+    expect((await works.list('p1', 'movie', 'deleted')).items.map((w) => w.id)).toEqual(['m1-copy']);
     await works.restore('p1', 'movie', 'm1-copy');
-    expect(await works.list('p1', 'movie', 'deleted')).toEqual([]);
+    expect((await works.list('p1', 'movie', 'deleted')).items).toEqual([]);
 
     // Removing the profile clears all works.
     await bridge.documents.removeProfile('p1');
-    expect(await works.list('p1', 'movie', 'saved')).toEqual([]);
+    expect((await works.list('p1', 'movie', 'saved')).items).toEqual([]);
     expect(await works.profiles()).toEqual([]);
   });
 
@@ -178,11 +177,11 @@ describe.each([
     await bridge.works.purge('p1', 'movie', 'new-movie');
 
     expect(await bridge.pictures.list('p1', 'deleted')).toEqual([]);
-    expect((await bridge.works.list('p1', 'movie', 'deleted')).map((w) => w.id)).toEqual(['new-movie']);
+    expect((await bridge.works.list('p1', 'movie', 'deleted')).items.map((w) => w.id)).toEqual(['new-movie']);
 
     // Past 30 days, the movie ages out too.
     setNow(t0 + 1_000 + RECENTLY_DELETED_MS + 1);
-    expect(await bridge.works.list('p1', 'movie', 'deleted')).toEqual([]);
+    expect((await bridge.works.list('p1', 'movie', 'deleted')).items).toEqual([]);
   });
 
   it('rejects bad work inputs with invalid-argument', async () => {
@@ -236,16 +235,19 @@ describe.each([
     // Copy, trash, restore both new kinds.
     await works.copy('p1', 'book', 'b1', 'b1-copy');
     await works.trash('p1', 'book', 'b1-copy', 'del-b');
-    expect((await works.list('p1', 'book', 'trash')).map((w) => w.id)).toEqual(['b1-copy']);
+    expect((await works.list('p1', 'book', 'trash')).items.map((w) => w.id)).toEqual(['b1-copy']);
     await works.restore('p1', 'book', 'b1-copy');
-    expect((await works.list('p1', 'book', 'saved')).map((w) => w.id).toSorted()).toEqual(['b1', 'b1-copy']);
+    expect((await works.list('p1', 'book', 'saved')).items.map((w) => w.id).toSorted()).toEqual(['b1', 'b1-copy']);
 
     await works.copy('p1', 'sticker-scene', 'sc1', 'sc1-copy');
     await works.trash('p1', 'sticker-scene', 'sc1-copy', 'del-s');
     await works.purge('p1', 'sticker-scene', 'sc1-copy', 'del-s');
-    expect((await works.list('p1', 'sticker-scene', 'deleted')).map((w) => w.id)).toEqual(['sc1-copy']);
+    expect((await works.list('p1', 'sticker-scene', 'deleted')).items.map((w) => w.id)).toEqual(['sc1-copy']);
     await works.restore('p1', 'sticker-scene', 'sc1-copy');
-    expect((await works.list('p1', 'sticker-scene', 'saved')).map((w) => w.id).toSorted()).toEqual(['sc1', 'sc1-copy']);
+    expect((await works.list('p1', 'sticker-scene', 'saved')).items.map((w) => w.id).toSorted()).toEqual([
+      'sc1',
+      'sc1-copy',
+    ]);
 
     // Backup v2 round trip into a fresh profile.
     const profile = { id: 'p1', avatarId: 'fox', colorId: 'poppy', band: 'band-6-8' as const, name: 'Sam' };
@@ -326,16 +328,24 @@ describe.each([
       thumbnail: png(1),
       putAssets: { f1: png(2) },
     });
-    // Removing a still-referenced frame must fail and preserve the existing work.
+    // A referenced frame absent from both putAssets and storage must fail and preserve existing work.
+    await expect(
+      works.save('p1', 'movie', {
+        id: 'm1',
+        data: movieData(['f1', 'missing']),
+        thumbnail: png(9),
+      }),
+    ).rejects.toMatchObject({ code: 'invalid-argument' });
+    // New asset bytes not referenced by the manifest must fail cleanly.
     await expect(
       works.save('p1', 'movie', {
         id: 'm1',
         data: movieData(['f1']),
         thumbnail: png(9),
-        removeAssets: ['f1'],
+        putAssets: { extra: png(3) },
       }),
     ).rejects.toMatchObject({ code: 'invalid-argument' });
-    // 64 new assets on top of 1 existing asset (65 total) must fail cleanly.
+    // 64 new assets on top of 1 existing asset must fail cleanly.
     const extra64: Record<string, Uint8Array> = {};
     for (let i = 0; i < 64; i += 1) extra64[`x-${i}`] = png(i + 10);
     await expect(
@@ -345,7 +355,7 @@ describe.each([
         thumbnail: png(9),
         putAssets: extra64,
       }),
-    ).rejects.toMatchObject({ code: 'too-large' });
+    ).rejects.toMatchObject({ code: 'invalid-argument' });
     expect(await works.listAssets('p1', 'movie', 'm1')).toEqual(['f1']);
     expect(await works.readThumbnail('p1', 'movie', 'm1')).toEqual(png(1));
   });
@@ -363,11 +373,11 @@ describe.each([
       });
       await works.copy('p1', 'movie', id, `${id}-copy`);
       await works.trash('p1', 'movie', id);
-      expect((await works.list('p1', 'movie', 'trash')).map((w) => w.id)).toEqual([id]);
+      expect((await works.list('p1', 'movie', 'trash')).items.map((w) => w.id)).toEqual([id]);
       await works.purge('p1', 'movie', id);
-      expect((await works.list('p1', 'movie', 'deleted')).map((w) => w.id)).toEqual([id]);
+      expect((await works.list('p1', 'movie', 'deleted')).items.map((w) => w.id)).toEqual([id]);
       await works.restore('p1', 'movie', id);
-      expect((await works.list('p1', 'movie', 'saved')).map((w) => w.id)).toContain(id);
+      expect((await works.list('p1', 'movie', 'saved')).items.map((w) => w.id)).toContain(id);
     }
   });
 
@@ -389,7 +399,7 @@ describe.each([
     await bridge.works.purge('p1', 'movie', 'movie-second');
 
     expect(await bridge.pictures.list('p1', 'deleted')).toEqual([]);
-    expect((await bridge.works.list('p1', 'movie', 'deleted')).map((w) => w.id)).toEqual(['movie-second']);
+    expect((await bridge.works.list('p1', 'movie', 'deleted')).items.map((w) => w.id)).toEqual(['movie-second']);
   });
 });
 
@@ -644,7 +654,7 @@ describe('browser write safety and scoped reads (findings 9, 14, 16)', () => {
     await bridge.works.purge('p1', 'movie', 'new-movie');
 
     expect(await bridge.pictures.list('p1', 'deleted')).toEqual([]);
-    expect((await bridge.works.list('p1', 'movie', 'deleted')).map((w) => w.id)).toEqual(['new-movie']);
+    expect((await bridge.works.list('p1', 'movie', 'deleted')).items.map((w) => w.id)).toEqual(['new-movie']);
   });
 });
 
@@ -688,12 +698,45 @@ describe('desktop damage isolation (finding 15)', () => {
     const reopened = createFileStore(root, { now: () => t0 + 1_000, maxDeletedBytes: 100 });
     expect((await reopened.pictures.list('p1', 'gallery')).map((p) => p.id)).toEqual(['sun']);
     expect(await reopened.pictures.read('p1', 'sun', 'picture')).toEqual(png(42));
-    expect((await reopened.works.list('p1', 'movie', 'deleted')).map((w) => w.id)).toEqual(['good-movie']);
+    expect((await reopened.works.list('p1', 'movie', 'deleted')).items.map((w) => w.id)).toEqual(['good-movie']);
     await expect(reopened.works.listAssets('p1', 'movie', 'broken-movie')).rejects.toMatchObject({ code: 'io' });
     // broken-movie folder is still on disk (never destroyed by the cap when its size is unknown).
     expect((await readdir(path.join(root, 'profile', 'p1', 'works', 'movie', 'deleted'))).toSorted()).toContain(
       'broken-movie',
     );
+  });
+
+  it('reports every unreadable movie in listing and backup leftOut (finding 5)', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'wkc-leftout-'));
+    dirs.push(root);
+    const t0 = 1_700_000_000_000;
+    const first = createFileStore(root, { now: () => t0 });
+    for (const id of ['intact', 'missing-frame', 'missing-manifest', 'bad-pointer']) {
+      await first.works.save('p1', 'movie', {
+        id,
+        data: movieData(['f1']),
+        thumbnail: VALID_PNG,
+        putAssets: { f1: VALID_PNG },
+      });
+    }
+    const base = path.join(root, 'profile', 'p1', 'works', 'movie', 'saved');
+    const missingFrameVer = (await readFile(path.join(base, 'missing-frame', 'current'), 'utf8')).trim();
+    await unlink(path.join(base, 'missing-frame', missingFrameVer, 'assets', 'f1.png'));
+    const missingManifestVer = (await readFile(path.join(base, 'missing-manifest', 'current'), 'utf8')).trim();
+    await unlink(path.join(base, 'missing-manifest', missingManifestVer, 'data.json'));
+    await writeFile(path.join(base, 'bad-pointer', 'current'), '!!!corrupt!!!');
+
+    const reopened = createFileStore(root, { now: () => t0 + 1_000 });
+    const listed = await reopened.works.list('p1', 'movie', 'saved');
+    expect(listed.items.map((w) => w.id).toSorted()).toEqual(['intact', 'missing-frame']);
+    expect(listed.unreadable).toBe(2);
+
+    const backup = await createBackup(reopened, {
+      profiles: [{ id: 'p1', avatarId: 'fox', colorId: 'poppy', band: 'band-6-8', name: 'Sam' }],
+      appVersion: '0.5.0-test',
+      now: t0 + 1_000,
+    });
+    expect(backup.leftOut).toBe(3);
   });
 
   it('counts a legacy 0.4.0 picture deletion stamp without sequence as older than a new work deletion', async () => {
@@ -719,7 +762,7 @@ describe('desktop damage isolation (finding 15)', () => {
     await store.works.purge('p1', 'movie', 'new-movie');
 
     expect(await store.pictures.list('p1', 'deleted')).toEqual([]);
-    expect((await store.works.list('p1', 'movie', 'deleted')).map((w) => w.id)).toEqual(['new-movie']);
+    expect((await store.works.list('p1', 'movie', 'deleted')).items.map((w) => w.id)).toEqual(['new-movie']);
   });
 });
 
@@ -809,7 +852,7 @@ describe('old saved data remains readable', () => {
       thumbnail: png(3),
       putAssets: { f1: png(9) },
     });
-    expect((await bridge.works.list('legacy', 'movie', 'saved')).map((w) => w.id)).toEqual(['first-movie']);
+    expect((await bridge.works.list('legacy', 'movie', 'saved')).items.map((w) => w.id)).toEqual(['first-movie']);
   });
 });
 
@@ -824,8 +867,8 @@ describe('browser multi-tab deletionId guard for works', () => {
     });
     await h.bridge.works.trash('p1', 'movie', 'm1', 'del-new');
     await h.bridge.works.purge('p1', 'movie', 'm1', 'del-old');
-    expect((await h.bridge.works.list('p1', 'movie', 'trash')).map((w) => w.id)).toEqual(['m1']);
+    expect((await h.bridge.works.list('p1', 'movie', 'trash')).items.map((w) => w.id)).toEqual(['m1']);
     await h.bridge.works.purge('p1', 'movie', 'm1', 'del-new');
-    expect((await h.bridge.works.list('p1', 'movie', 'deleted')).map((w) => w.id)).toEqual(['m1']);
+    expect((await h.bridge.works.list('p1', 'movie', 'deleted')).items.map((w) => w.id)).toEqual(['m1']);
   });
 });
