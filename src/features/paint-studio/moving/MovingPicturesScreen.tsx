@@ -1,10 +1,10 @@
-import { useBlocker, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useCarry } from '../../../activityShell/carry/useCarry.ts';
 import { kitScheduler } from '../../../activityShell/kitTime.ts';
 import { MuteControl } from '../../../activityShell/ShellControls.tsx';
+import { TryAgainScreen } from '../../../activityShell/TryAgainScreen.tsx';
 import { createScopeLifetime } from '../../../activityShell/useScope.ts';
-import { quitWork } from '../../../app/kiosk/quitWork.ts';
 import { useBand } from '../../../app/session/sessionHooks.ts';
 import { useReducedMotion } from '../../../app/theme/ThemeRoot.tsx';
 import { useAudio } from '../../../audio/AudioProvider.tsx';
@@ -15,7 +15,7 @@ import { ScreenHeading } from '../../../components/ui/ScreenHeading.tsx';
 import type { Color } from '../../../core/paint/color.ts';
 import { PAPER } from '../../../core/paint/document.ts';
 import { newPictureId } from '../../../core/storage/ids.ts';
-import { parseWorkData, type MovieSpeed } from '../../../core/storage/works.ts';
+import type { MovieSpeed } from '../../../core/storage/works.ts';
 import { t, type SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { strings as controls } from '../../../core/strings/shared/controls.ts';
 import type { EmojiId } from '../../../core/strings/shared/emoji.ts';
@@ -24,18 +24,19 @@ import { useBoundedPictures, useBoundedWorks } from '../boundedPictures.ts';
 import { PAINT_STUDIO_PATH } from '../paths.ts';
 import { strings as paintStrings } from '../strings.ts';
 import { EmojiPicture, Glyph, StudioButton } from '../studio/controls.tsx';
-import { decodePicture, encodePicture } from '../studio/pictureFile.ts';
 import { PickerPanel } from '../studio/panels.tsx';
+import { decodePicture, encodePicture } from '../studio/pictureFile.ts';
 import { StudioCanvas, type StudioCanvasHandle } from '../studio/StudioCanvas.tsx';
 import { isYoungest, paletteFor, sizesFor } from '../studio/studioOptions.ts';
 import { useCompactPhone } from '../studio/useCompactPhone.ts';
 import { useToolDriver } from '../studio/useToolDriver.ts';
+import { useWorkDraft } from '../works/useWorkDraft.ts';
+import type { WorkDraftAdapter } from '../works/workDraftController.ts';
 import { GalleryPickerDialog } from './GalleryPickerDialog.tsx';
 import { MovingLibraryDialog } from './MovingLibraryDialog.tsx';
 import { MovieGlyph } from './movieGlyphs.tsx';
 import {
   appendBlankFrame,
-  clampedSpeed,
   createBlankFrame,
   createFrameFromSurface,
   delayMsForBand,
@@ -55,6 +56,11 @@ import { strings } from './strings.ts';
 type MovieTool = 'brush' | 'eraser' | 'fill';
 type Overlay = 'library' | 'gallery' | 'tools' | 'colors' | null;
 
+interface MovieDraft {
+  readonly speed: MovieSpeed;
+  readonly frames: readonly MovieFrame[];
+}
+
 const TOOL_EMOJI: Readonly<Record<MovieTool, EmojiId>> = {
   brush: 'paintbrush',
   eraser: 'sponge',
@@ -67,11 +73,11 @@ const SPEED_ICONS: Readonly<Record<MovieSpeed, EmojiId>> = {
   fast: 'rabbit',
 };
 
-const AUTOSAVE_DELAY_MS = 1500;
 const THUMB_W = 192;
 const THUMB_H = 120;
 const GHOST_W = 640;
 const GHOST_H = 400;
+const LOAD_FAILED_MESSAGE = [strings.loadFailed] as const;
 
 export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: string | null }) {
   const band = useBand();
@@ -92,46 +98,88 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
   const sizes = sizesFor(band);
   const roundTip = useMemo(() => brushTips.find((tip) => tip.id === 'round') ?? brushTips[0], []);
 
-  const [workId, setWorkId] = useState<string | null>(initialMovieId);
-  const [frames, setFrames] = useState<MovieFrame[]>(() => [createBlankFrame(newPictureId())]);
+  const say = useCallback((handle: SpokenHandle) => void audio.speak(handle), [audio]);
+
+  const adapter = useMemo<WorkDraftAdapter<'movie', MovieDraft>>(
+    () => ({
+      kind: 'movie',
+      createEmpty: () => ({ speed: 'medium', frames: [createBlankFrame(newPictureId())] }),
+      hasContent: (data) => data.frames.some((frame) => !frame.doc.blank),
+      liveAssets: (data) => data.frames.map((frame) => frame.id),
+      fromLoaded: async (parsed, assets) => {
+        const loadedFrames: MovieFrame[] = [];
+        for (const frameId of parsed.frames) {
+          const bytes = assets.get(frameId);
+          if (bytes === undefined) throw new Error(`Missing frame ${frameId}`);
+          const decoded = await decodePicture(bytes);
+          loadedFrames.push(createFrameFromSurface(frameId, decoded.picture));
+        }
+        if (loadedFrames.length === 0) throw new Error('Empty movie');
+        // Keep the saved speed and all frames even if another band created them.
+        return { data: { speed: parsed.speed, frames: loadedFrames }, assets: new Map() };
+      },
+      beforeSnapshot: (data) => {
+        for (const frame of data.frames) frame.doc.end();
+      },
+      prepareSave: async ({ data, putAssetIds }) => {
+        const first = data.frames[0];
+        if (first === undefined) throw new Error('Empty movie');
+        const toPut = new Set(putAssetIds);
+        const putAssets: Record<string, Uint8Array> = {};
+        let firstThumbnail: Uint8Array | null = null;
+        for (const frame of data.frames) {
+          if (toPut.has(frame.id) || frame.id === first.id) {
+            const encoded = await encodePicture(frame.doc.doc, null);
+            if (toPut.has(frame.id)) putAssets[frame.id] = encoded.png;
+            if (frame.id === first.id) firstThumbnail = encoded.thumbnail;
+          }
+        }
+        if (firstThumbnail === null) throw new Error('Missing thumbnail');
+        return {
+          data: serializeMovieData(data.speed, data.frames),
+          thumbnail: firstThumbnail,
+          putAssets,
+        };
+      },
+    }),
+    [],
+  );
+
+  const { controller, draft } = useWorkDraft({
+    works,
+    adapter,
+    scope,
+    initialId: initialMovieId,
+    onSaveFailed: useCallback(() => say(strings.saveFailed), [say]),
+  });
+
   const [activeIndex, setActiveIndex] = useState(0);
-  const [speed, setSpeed] = useState<MovieSpeed>('medium');
   const [tool, setTool] = useState<MovieTool>('brush');
   const [color, setColor] = useState<Color>(() => palette[0]?.color ?? PAPER);
   const [showGhost, setShowGhost] = useState(true);
   const [playing, setPlaying] = useState(false);
   const [playIndex, setPlayIndex] = useState(0);
   const [overlay, setOverlay] = useState<Overlay>(null);
-  const [opening, setOpening] = useState(initialMovieId !== null);
   const [importing, setImporting] = useState(false);
-  const [saveFailed, setSaveFailed] = useState(false);
-  const [loadFailed, setLoadFailed] = useState(false);
   const [, setPaintTick] = useState(0);
   const [thumbUrls, setThumbUrls] = useState<ReadonlyMap<string, string>>(new Map());
   const [carryHolds, setCarryHolds] = useState(0);
 
-  const dirtyFramesRef = useRef<Set<string>>(new Set());
-  const savedAssetsRef = useRef<Set<string>>(new Set());
-  const dirtyMetaRef = useRef(false);
-  const hasContentRef = useRef(initialMovieId !== null);
-  const workIdRef = useRef<string | null>(workId);
-  const framesRef = useRef<MovieFrame[]>(frames);
-  const speedRef = useRef<MovieSpeed>(speed);
-  const savingRef = useRef<Promise<boolean> | null>(null);
-  const cancelSaveTimerRef = useRef<() => void>(() => undefined);
-  const activeDocRef = useRef(frames[0]?.doc ?? createBlankFrame('init').doc);
-
-  const activeFrame = frames[Math.min(activeIndex, frames.length - 1)] ?? frames[0];
+  const readyData = draft.status === 'ready' ? draft.data : null;
+  const readyToken = draft.status === 'ready' ? draft.token : null;
+  const frames = readyData?.frames ?? [];
+  const activeFrame = frames[Math.min(activeIndex, Math.max(0, frames.length - 1))] ?? frames[0];
   const prevFrame = activeIndex > 0 ? frames[activeIndex - 1] : undefined;
 
+  const [fallbackDoc] = useState(() => createBlankFrame('init').doc);
+  const framesRef = useRef<readonly MovieFrame[]>(frames);
+  const activeDocRef = useRef(activeFrame?.doc ?? fallbackDoc);
+  const lastResetTokenRef = useRef<number | null>(null);
+
   useLayoutEffect(() => {
-    workIdRef.current = workId;
     framesRef.current = frames;
-    speedRef.current = speed;
     if (activeFrame !== undefined) activeDocRef.current = activeFrame.doc;
   });
-
-  const say = useCallback((handle: SpokenHandle) => void audio.speak(handle), [audio]);
 
   const refreshThumbs = useCallback((list: readonly MovieFrame[]) => {
     const next = new Map<string, string>();
@@ -153,192 +201,51 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
   useEffect(() => {
     scopeLifetime.open();
     return () => {
-      cancelSaveTimerRef.current();
       scopeLifetime.close();
     };
   }, [scopeLifetime]);
 
-  const saveNow = useCallback(async (): Promise<boolean> => {
-    cancelSaveTimerRef.current();
-    while (savingRef.current !== null) await savingRef.current;
-
-    const currentFrames = framesRef.current;
-    const isDirty = dirtyMetaRef.current || dirtyFramesRef.current.size > 0;
-    if (!isDirty) return true;
-    const anyPainted = currentFrames.some((frame) => !frame.doc.blank);
-    if (!hasContentRef.current && !anyPainted) {
-      dirtyMetaRef.current = false;
-      dirtyFramesRef.current.clear();
-      return true;
-    }
-
-    const work = async (): Promise<boolean> => {
-      for (const frame of currentFrames) frame.doc.end();
-      const targetId = workIdRef.current ?? newPictureId();
-      const dirtyIds = [...dirtyFramesRef.current];
-      const putAssets: Record<string, Uint8Array> = {};
-      try {
-        for (const frame of currentFrames) {
-          if (dirtyIds.includes(frame.id) || !savedAssetsRef.current.has(frame.id)) {
-            const encoded = await encodePicture(frame.doc.doc, null);
-            putAssets[frame.id] = encoded.png;
-          }
-        }
-        const first = currentFrames[0];
-        if (first === undefined) return true;
-        const firstEncoded = await encodePicture(first.doc.doc, null);
-        const liveIds = new Set(currentFrames.map((frame) => frame.id));
-        const removeAssets = [...savedAssetsRef.current].filter((id) => !liveIds.has(id));
-        const data = serializeMovieData(speedRef.current, currentFrames);
-        const saved = await works.save('movie', {
-          id: targetId,
-          data,
-          thumbnail: firstEncoded.thumbnail,
-          putAssets,
-          removeAssets,
-        });
-        if (!saved.ok) {
-          setSaveFailed(true);
-          say(strings.saveFailed);
-          return false;
-        }
-        hasContentRef.current = true;
-        workIdRef.current = saved.value.id;
-        setWorkId(saved.value.id);
-        for (const id of Object.keys(putAssets)) savedAssetsRef.current.add(id);
-        for (const id of removeAssets) savedAssetsRef.current.delete(id);
-        for (const id of Object.keys(putAssets)) dirtyFramesRef.current.delete(id);
-        dirtyMetaRef.current = false;
-        setSaveFailed(false);
-        return true;
-      } catch {
-        setSaveFailed(true);
-        say(strings.saveFailed);
-        return false;
-      }
-    };
-
-    const run = work();
-    savingRef.current = run;
-    try {
-      return await run;
-    } finally {
-      savingRef.current = null;
-    }
-  }, [works, say]);
-
-  const scheduleSave = useCallback(() => {
-    cancelSaveTimerRef.current();
-    if (scope.disposed) return;
-    cancelSaveTimerRef.current = scope.setTimeout(() => void saveNow(), AUTOSAVE_DELAY_MS);
-  }, [scope, saveNow]);
-
-  // Subscribe to active frame's StudioDocument to mark dirty & update its strip thumbnail.
+  // Reset playback and strip thumbnails whenever a different movie draft becomes ready.
   useEffect(() => {
-    if (activeFrame === undefined) return undefined;
+    if (draft.status !== 'ready' || lastResetTokenRef.current === draft.token) return;
+    lastResetTokenRef.current = draft.token;
+    setActiveIndex(0);
+    setPlayIndex(0);
+    setPlaying(false);
+    refreshThumbs(draft.data.frames);
+  }, [draft, refreshThumbs]);
+
+  useEffect(() => {
+    if (initialMovieId !== null) return undefined;
+    const timer = scope.setTimeout(() => {
+      say(reducedMotion ? strings.instructionReduced : strings.instruction);
+    }, 0);
+    return timer;
+  }, [initialMovieId, reducedMotion, say, scope]);
+
+  // Subscribe to active frame's StudioDocument to record asset revision changes and refresh its thumbnail.
+  useEffect(() => {
+    if (activeFrame === undefined || readyToken === null) return undefined;
     let lastVersion = activeFrame.doc.version;
     return activeFrame.doc.subscribe(() => {
       setPaintTick((tick) => tick + 1);
       if (activeFrame.doc.version !== lastVersion) {
         lastVersion = activeFrame.doc.version;
-        dirtyFramesRef.current.add(activeFrame.id);
-        dirtyMetaRef.current = true;
-        hasContentRef.current = hasContentRef.current || !activeFrame.doc.blank;
+        controller.edit((curr) => curr, { dirtyAssetIds: [activeFrame.id], expectedToken: readyToken });
         refreshSingleThumb(activeFrame);
-        scheduleSave();
       }
     });
-  }, [activeFrame, refreshSingleThumb, scheduleSave]);
-
-  // Open an existing saved movie if requested.
-  const openMovie = useCallback(
-    async (id: string) => {
-      setOpening(true);
-      setLoadFailed(false);
-      setPlaying(false);
-      try {
-        const dataRes = await works.readData('movie', id);
-        if (!dataRes.ok) throw dataRes.error;
-        const parsed = parseWorkData('movie', dataRes.value);
-        if (!parsed.ok) throw new Error('Invalid movie data');
-        const loadedFrames: MovieFrame[] = [];
-        for (const frameId of parsed.value.frames) {
-          const assetRes = await works.readAsset('movie', id, frameId);
-          if (!assetRes.ok) throw assetRes.error;
-          const decoded = await decodePicture(assetRes.value);
-          loadedFrames.push(createFrameFromSurface(frameId, decoded.picture));
-        }
-        if (loadedFrames.length === 0) throw new Error('Empty movie');
-        savedAssetsRef.current = new Set(loadedFrames.map((frame) => frame.id));
-        dirtyFramesRef.current.clear();
-        dirtyMetaRef.current = false;
-        hasContentRef.current = true;
-        workIdRef.current = id;
-        setWorkId(id);
-        setFrames(loadedFrames);
-        setActiveIndex(0);
-        setPlayIndex(0);
-        setSpeed(clampedSpeed(band, parsed.value.speed));
-        refreshThumbs(loadedFrames);
-        setOverlay(null);
-      } catch {
-        setLoadFailed(true);
-        say(strings.loadFailed);
-      } finally {
-        setOpening(false);
-      }
-    },
-    [works, band, refreshThumbs, say],
-  );
-
-  useEffect(() => {
-    let cancelled = false;
-    if (initialMovieId !== null) {
-      void (async () => {
-        await Promise.resolve();
-        if (!cancelled) await openMovie(initialMovieId);
-      })();
-      return () => {
-        cancelled = true;
-      };
-    }
-    const timer = scope.setTimeout(() => {
-      if (cancelled) return;
-      refreshThumbs(framesRef.current);
-      say(reducedMotion ? strings.instructionReduced : strings.instruction);
-    }, 0);
-    return () => {
-      cancelled = true;
-      timer();
-    };
-  }, [initialMovieId, openMovie, refreshThumbs, reducedMotion, say, scope]);
-
-  // Flush unsaved edits on route change or app quit.
-  useBlocker({
-    shouldBlockFn: async ({ current, next }) => {
-      if (current.pathname === next.pathname) return false;
-      return !(await saveNow());
-    },
-    enableBeforeUnload: false,
-  });
-
-  useEffect(
-    () =>
-      quitWork.hold({
-        pending: () => dirtyMetaRef.current || dirtyFramesRef.current.size > 0,
-        finish: saveNow,
-      }),
-    [saveNow],
-  );
+  }, [activeFrame, readyToken, controller, refreshSingleThumb]);
 
   // Playback timer — strictly capped at <= 3 fps, and disabled when reduced motion is active.
+  const playbackSpeed: MovieSpeed = readyData?.speed ?? 'medium';
   useEffect(() => {
     if (!playing || reducedMotion || frames.length <= 1) return undefined;
-    const ms = delayMsForBand(band, speed);
+    const ms = delayMsForBand(band, playbackSpeed);
     return scope.setInterval(() => {
       setPlayIndex((current) => stepPlaybackIndex(current, frames.length, 1));
     }, ms);
-  }, [playing, reducedMotion, frames.length, band, speed, scope]);
+  }, [playing, reducedMotion, frames.length, band, playbackSpeed, scope]);
 
   // Arrow keys step frames while playing under reduced motion (or stopped in player).
   useEffect(() => {
@@ -417,13 +324,78 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
       if (sourceId === targetId) return;
       const reordered = reorderFrameById(framesRef.current, sourceId, targetId);
       const nextIndex = reordered.findIndex((frame) => frame.id === sourceId);
-      setFrames(reordered);
-      if (nextIndex >= 0) setActiveIndex(nextIndex);
-      dirtyMetaRef.current = true;
-      audio.play('snap');
-      scheduleSave();
+      if (controller.edit((curr) => ({ ...curr, frames: reorderFrameById(curr.frames, sourceId, targetId) }))) {
+        if (nextIndex >= 0) setActiveIndex(nextIndex);
+        audio.play('snap');
+      }
     },
   });
+
+  const handleBack = (): void => {
+    canvasRef.current?.lift();
+    void controller.leaveDraft(() => navigate({ to: PAINT_STUDIO_PATH }));
+  };
+
+  const handleNewMovie = async (): Promise<void> => {
+    canvasRef.current?.lift();
+    const started = await controller.newWork();
+    if (!started) return;
+    setOverlay(null);
+    say(strings.instruction);
+  };
+
+  const handleOpenMovie = async (id: string): Promise<void> => {
+    canvasRef.current?.lift();
+    setOverlay(null);
+    await controller.openWork(id);
+  };
+
+  const ghostUrl = useMemo(() => {
+    if (!showGhost || prevFrame === undefined || playing) return '';
+    return surfacePreviewUrl(prevFrame.doc.doc.paint, GHOST_W, GHOST_H);
+  }, [showGhost, prevFrame, playing]);
+
+  const currentPlayFrame = frames[playIndex % Math.max(1, frames.length)] ?? frames[0];
+  const playUrl = currentPlayFrame === undefined ? '' : (thumbUrls.get(currentPlayFrame.id) ?? '');
+  const fullPlayUrl = useMemo(() => {
+    if (!playing || currentPlayFrame === undefined) return '';
+    return surfacePreviewUrl(currentPlayFrame.doc.doc.paint, GHOST_W, GHOST_H);
+  }, [playing, currentPlayFrame]);
+
+  if (draft.status === 'loading') {
+    return (
+      <div className='wk-paint-screen wk-moving-screen'>
+        <Screen
+          exit={<IconButton label={t(controls.goBack)} icon={<InterfaceIcon name='exit' />} onClick={handleBack} />}
+        >
+          <output className='wk-paint-empty'>{t(paintStrings.loading)}</output>
+        </Screen>
+      </div>
+    );
+  }
+
+  if (draft.status === 'failed' || activeFrame === undefined) {
+    return (
+      <TryAgainScreen
+        message={LOAD_FAILED_MESSAGE}
+        onTryAgain={() => void controller.retryLoad()}
+        exit={
+          <>
+            <IconButton label={t(controls.goBack)} icon={<InterfaceIcon name='exit' />} onClick={handleBack} />
+            <IconButton
+              label={t(strings.newMovie)}
+              icon={<Glyph name='paper' />}
+              onClick={() => void handleNewMovie()}
+            />
+          </>
+        }
+      />
+    );
+  }
+
+  const workId = draft.id;
+  const speed = draft.data.speed;
+  const saveFailed = draft.saveFailed;
 
   const handleAddBlank = (): void => {
     canvasRef.current?.lift();
@@ -433,18 +405,18 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
       say(strings.frameLimitReached);
       return;
     }
-    setPlaying(false);
-    setFrames(added.frames);
-    setActiveIndex(added.index);
     const created = added.frames[added.index];
-    if (created !== undefined) {
-      dirtyFramesRef.current.add(created.id);
-      refreshSingleThumb(created);
+    if (
+      controller.edit((curr) => ({ ...curr, frames: added.frames }), {
+        dirtyAssetIds: created === undefined ? undefined : [created.id],
+      })
+    ) {
+      setPlaying(false);
+      setActiveIndex(added.index);
+      if (created !== undefined) refreshSingleThumb(created);
+      audio.play('page-turn');
+      say(strings.addBlank);
     }
-    dirtyMetaRef.current = true;
-    audio.play('page-turn');
-    say(strings.addBlank);
-    scheduleSave();
   };
 
   const handleCopyFrame = (): void => {
@@ -455,18 +427,18 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
       say(strings.frameLimitReached);
       return;
     }
-    setPlaying(false);
-    setFrames(added.frames);
-    setActiveIndex(added.index);
     const created = added.frames[added.index];
-    if (created !== undefined) {
-      dirtyFramesRef.current.add(created.id);
-      refreshSingleThumb(created);
+    if (
+      controller.edit((curr) => ({ ...curr, frames: added.frames }), {
+        dirtyAssetIds: created === undefined ? undefined : [created.id],
+      })
+    ) {
+      setPlaying(false);
+      setActiveIndex(added.index);
+      if (created !== undefined) refreshSingleThumb(created);
+      audio.play('snap');
+      say(strings.copyFrame);
     }
-    dirtyMetaRef.current = true;
-    audio.play('snap');
-    say(strings.copyFrame);
-    scheduleSave();
   };
 
   const handleRemoveFrame = (): void => {
@@ -474,79 +446,47 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
     activeDocRef.current.end();
     const removed = removeFrameAt(frames, activeIndex);
     if (removed === null) return;
-    setPlaying(false);
-    setFrames(removed.frames);
-    setActiveIndex(removed.index);
-    dirtyFramesRef.current.delete(removed.removedId);
-    dirtyMetaRef.current = true;
-    audio.play('whoosh');
-    say(strings.removeFrame);
-    scheduleSave();
+    if (controller.edit((curr) => ({ ...curr, frames: removed.frames }))) {
+      setPlaying(false);
+      setActiveIndex(removed.index);
+      audio.play('whoosh');
+      say(strings.removeFrame);
+    }
   };
 
   const handleShiftFrame = (delta: -1 | 1): void => {
     const moved = moveFrame(frames, activeIndex, activeIndex + delta);
     if (moved.index === activeIndex) return;
-    setFrames(moved.frames);
-    setActiveIndex(moved.index);
-    dirtyMetaRef.current = true;
-    audio.play('snap');
-    say(delta < 0 ? strings.moveLeft : strings.moveRight);
-    scheduleSave();
-  };
-
-  const handleNewMovie = async (): Promise<void> => {
-    canvasRef.current?.lift();
-    activeDocRef.current.end();
-    if (!(await saveNow())) return;
-    const fresh = [createBlankFrame(newPictureId())];
-    savedAssetsRef.current.clear();
-    dirtyFramesRef.current.clear();
-    dirtyMetaRef.current = false;
-    hasContentRef.current = false;
-    workIdRef.current = null;
-    setWorkId(null);
-    setFrames(fresh);
-    setActiveIndex(0);
-    setPlayIndex(0);
-    setPlaying(false);
-    setSpeed('medium');
-    setOverlay(null);
-    refreshThumbs(fresh);
-    say(strings.instruction);
+    if (controller.edit((curr) => ({ ...curr, frames: moved.frames }))) {
+      setActiveIndex(moved.index);
+      audio.play('snap');
+      say(delta < 0 ? strings.moveLeft : strings.moveRight);
+    }
   };
 
   const handleImportGallery = async (pictureIds: readonly string[]): Promise<void> => {
     if (importing) return;
     setImporting(true);
     try {
-      if (!(await saveNow())) return;
-      const imported: MovieFrame[] = [];
-      for (const picId of pictureIds.slice(0, maxFrames)) {
-        const read = await pictures.read(picId, 'picture');
-        if (!read.ok) continue;
-        const decoded = await decodePicture(read.value);
-        imported.push(createFrameFromSurface(newPictureId(), decoded.picture));
-      }
-      if (imported.length === 0) {
-        say(strings.pickMoreFailed);
-        return;
-      }
-      const nextId = newPictureId();
-      savedAssetsRef.current.clear();
-      dirtyFramesRef.current = new Set(imported.map((frame) => frame.id));
-      dirtyMetaRef.current = true;
-      hasContentRef.current = true;
-      workIdRef.current = nextId;
-      setWorkId(nextId);
-      setFrames(imported);
-      setActiveIndex(0);
-      setPlayIndex(0);
-      setPlaying(false);
-      setOverlay(null);
-      refreshThumbs(imported);
-      scheduleSave();
-      say(reducedMotion ? strings.stepHint : strings.play);
+      await controller.leaveDraft(async () => {
+        const imported: MovieFrame[] = [];
+        for (const picId of pictureIds.slice(0, maxFrames)) {
+          const read = await pictures.read(picId, 'picture');
+          if (!read.ok) continue;
+          const decoded = await decodePicture(read.value);
+          imported.push(createFrameFromSurface(newPictureId(), decoded.picture));
+        }
+        if (imported.length === 0) {
+          say(strings.pickMoreFailed);
+          return;
+        }
+        controller.startDraftWith(
+          { speed: 'medium', frames: imported },
+          { dirtyAssetIds: imported.map((frame) => frame.id) },
+        );
+        setOverlay(null);
+        say(reducedMotion ? strings.stepHint : strings.play);
+      });
     } finally {
       setImporting(false);
     }
@@ -565,35 +505,18 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
     say(reducedMotion ? strings.stepHint : strings.play);
   };
 
-  const ghostUrl = useMemo(() => {
-    if (!showGhost || prevFrame === undefined || playing) return '';
-    return surfacePreviewUrl(prevFrame.doc.doc.paint, GHOST_W, GHOST_H);
-  }, [showGhost, prevFrame, playing]);
+  const setMovieSpeed = (next: MovieSpeed): void => {
+    if (controller.edit((curr) => ({ ...curr, speed: next }))) {
+      say(strings[`speed-${next}`]);
+    }
+  };
 
-  const currentPlayFrame = frames[playIndex % frames.length] ?? frames[0];
-  const playUrl = currentPlayFrame === undefined ? '' : (thumbUrls.get(currentPlayFrame.id) ?? '');
-  const fullPlayUrl = useMemo(() => {
-    if (!playing || currentPlayFrame === undefined) return '';
-    return surfacePreviewUrl(currentPlayFrame.doc.doc.paint, GHOST_W, GHOST_H);
-  }, [playing, currentPlayFrame]);
-
-  if (opening || activeFrame === undefined) {
-    return (
-      <div className='wk-paint-screen wk-moving-screen'>
-        <Screen
-          exit={
-            <IconButton
-              label={t(controls.goBack)}
-              icon={<InterfaceIcon name='exit' />}
-              onClick={() => void navigate({ to: PAINT_STUDIO_PATH })}
-            />
-          }
-        >
-          <output className='wk-paint-empty'>{t(paintStrings.loading)}</output>
-        </Screen>
-      </div>
-    );
-  }
+  const cycleSpeed = (): void => {
+    const idx = allowedSpeeds.indexOf(speed);
+    const next = allowedSpeeds[(idx + 1) % allowedSpeeds.length] ?? 'medium';
+    setMovieSpeed(next);
+  };
+  const speedButtonLabel = `${t(strings.speed)}: ${t(strings[`speed-${speed}`])}`;
 
   const renderToolButtons = (closeOnPick: boolean) => (
     <>
@@ -675,16 +598,6 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
       );
     });
 
-  const cycleSpeed = (): void => {
-    const idx = allowedSpeeds.indexOf(speed);
-    const next = allowedSpeeds[(idx + 1) % allowedSpeeds.length] ?? 'medium';
-    setSpeed(next);
-    dirtyMetaRef.current = true;
-    say(strings[`speed-${next}`]);
-    scheduleSave();
-  };
-  const speedButtonLabel = `${t(strings.speed)}: ${t(strings[`speed-${speed}`])}`;
-
   return (
     <div
       className='wk-paint-screen wk-moving-screen'
@@ -695,11 +608,7 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
       <Screen
         exit={
           <>
-            <IconButton
-              label={t(controls.goBack)}
-              icon={<InterfaceIcon name='exit' />}
-              onClick={() => void navigate({ to: PAINT_STUDIO_PATH })}
-            />
+            <IconButton label={t(controls.goBack)} icon={<InterfaceIcon name='exit' />} onClick={handleBack} />
             <IconButton
               label={t(strings.library)}
               icon={<MovieGlyph name='film' />}
@@ -834,13 +743,15 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
                 />
               )}
               {saveFailed && <output className='wk-paint-problem wk-moving-notice'>{t(strings.saveFailed)}</output>}
-              {loadFailed && <output className='wk-paint-problem wk-moving-notice'>{t(strings.loadFailed)}</output>}
 
               {overlay === 'library' && (
                 <MovingLibraryDialog
                   works={works}
                   currentId={workId}
-                  onOpen={(id) => void openMovie(id)}
+                  onOpen={(id) => void handleOpenMovie(id)}
+                  onCopy={(id, destId) => controller.copyWork(id, destId)}
+                  onTrash={(id, deletionId) => controller.trashWork(id, deletionId)}
+                  onRestore={(id) => controller.restoreWork(id)}
                   onNew={compact ? () => void handleNewMovie() : undefined}
                   onFromGallery={compact ? () => setOverlay('gallery') : undefined}
                   onClose={() => setOverlay(null)}
@@ -853,11 +764,7 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
                   maxFrames={maxFrames}
                   busy={importing}
                   onConfirm={(ids) => void handleImportGallery(ids)}
-                  onGoPaint={() => {
-                    void (async () => {
-                      if (await saveNow()) void navigate({ to: PAINT_STUDIO_PATH });
-                    })();
-                  }}
+                  onGoPaint={handleBack}
                   onClose={() => setOverlay(null)}
                   say={say}
                 />
@@ -908,12 +815,7 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
                         label={t(strings[`speed-${option}`])}
                         picture={<EmojiPicture id={SPEED_ICONS[option]} />}
                         pressed={speed === option}
-                        onClick={() => {
-                          setSpeed(option);
-                          dirtyMetaRef.current = true;
-                          say(strings[`speed-${option}`]);
-                          scheduleSave();
-                        }}
+                        onClick={() => setMovieSpeed(option)}
                       />
                     ))}
                   </fieldset>

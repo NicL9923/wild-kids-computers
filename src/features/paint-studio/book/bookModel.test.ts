@@ -60,7 +60,7 @@ describe('bookModel', () => {
     expect(removePageAt(removed?.pages ?? [], 0)).toBeNull();
   });
 
-  it('strips text for ages 3 to 5 when serializing and round-trips through parseWorkData', () => {
+  it('preserves title, author, and page words when serializing and round-trips through parseWorkData', () => {
     const draft = {
       title: clampTitle('My fox book'),
       author: clampAuthor('Sam'),
@@ -72,23 +72,8 @@ describe('bookModel', () => {
     expect(coverAssetId(draft)).toBe('asset-1');
     expect([...liveBookAssets(draft)]).toEqual(['asset-1']);
 
-    const youngJson = serializeBookData(draft, false);
-    expect(parseWorkData('book', youngJson)).toEqual({
-      ok: true,
-      value: {
-        version: 1,
-        kind: 'book',
-        title: '',
-        author: '',
-        pages: [
-          { id: 'p1', pictureAsset: 'asset-1', text: '' },
-          { id: 'p2', pictureAsset: null, text: '' },
-        ],
-      },
-    });
-
-    const olderJson = serializeBookData(draft, true);
-    expect(parseWorkData('book', olderJson)).toEqual({
+    const json = serializeBookData(draft);
+    expect(parseWorkData('book', json)).toEqual({
       ok: true,
       value: {
         version: 1,

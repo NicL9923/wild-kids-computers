@@ -128,17 +128,17 @@ export function reorderPageById(pages: readonly BookPage[], sourceId: string, ta
   return movePage(pages, fromIndex, toIndex).pages;
 }
 
-export function serializeBookData(book: BookDraft, bandAllowsText: boolean): string {
+export function serializeBookData(book: BookDraft): string {
   const pages: BookPageData[] = book.pages.map((page) => ({
     id: page.id,
     pictureAsset: page.pictureAsset,
-    text: bandAllowsText ? clampPageText(page.text) : '',
+    text: clampPageText(page.text),
   }));
   const manifest: BookWorkData = {
     version: 1,
     kind: 'book',
-    title: bandAllowsText ? clampTitle(book.title) : '',
-    author: bandAllowsText ? clampAuthor(book.author) : '',
+    title: clampTitle(book.title),
+    author: clampAuthor(book.author),
     pages,
   };
   return JSON.stringify(manifest);

@@ -1,10 +1,10 @@
-import { useBlocker, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useCarry } from '../../../activityShell/carry/useCarry.ts';
 import { kitScheduler } from '../../../activityShell/kitTime.ts';
 import { MuteControl } from '../../../activityShell/ShellControls.tsx';
+import { TryAgainScreen } from '../../../activityShell/TryAgainScreen.tsx';
 import { createScopeLifetime } from '../../../activityShell/useScope.ts';
-import { quitWork } from '../../../app/kiosk/quitWork.ts';
 import { useBand } from '../../../app/session/sessionHooks.ts';
 import { useAudio } from '../../../audio/AudioProvider.tsx';
 import { IconButton } from '../../../components/ui/IconButton.tsx';
@@ -12,7 +12,7 @@ import { InterfaceIcon } from '../../../components/ui/InterfaceIcon.tsx';
 import { Screen } from '../../../components/ui/Screen.tsx';
 import { ScreenHeading } from '../../../components/ui/ScreenHeading.tsx';
 import { newPictureId } from '../../../core/storage/ids.ts';
-import { parseWorkData, type SceneBackgroundPreset } from '../../../core/storage/works.ts';
+import type { SceneBackgroundPreset } from '../../../core/storage/works.ts';
 import { t, type SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { strings as controls } from '../../../core/strings/shared/controls.ts';
 import { strings as emojiNames, type EmojiId } from '../../../core/strings/shared/emoji.ts';
@@ -24,6 +24,8 @@ import { openPaintStudioWith } from '../startingPicture.ts';
 import { strings as paintStrings } from '../strings.ts';
 import { EmojiPicture, Glyph, StudioButton } from '../studio/controls.tsx';
 import { useCompactPhone } from '../studio/useCompactPhone.ts';
+import { useAssetUrls, useWorkDraft } from '../works/useWorkDraft.ts';
+import type { WorkDraftAdapter } from '../works/workDraftController.ts';
 import { BackgroundPickerDialog } from './BackgroundPickerDialog.tsx';
 import {
   addSticker,
@@ -50,9 +52,9 @@ import { strings } from './strings.ts';
 
 type Overlay = 'library' | 'stickers' | 'backgrounds' | null;
 
-const AUTOSAVE_DELAY_MS = 1500;
 const FALLBACK_STAGE_W = 800;
 const FALLBACK_STAGE_H = 500;
+const LOAD_FAILED_MESSAGE = [strings.loadFailed] as const;
 
 const LIBRARY_LABELS: WorkLibraryLabels = {
   title: strings.library,
@@ -66,10 +68,6 @@ const LIBRARY_LABELS: WorkLibraryLabels = {
   actionFailed: strings.actionFailed,
   newItem: strings.newScene,
 };
-
-function makeBlobUrl(bytes: Uint8Array): string {
-  return URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'image/png' }));
-}
 
 function stickerPixelSize(size: number, width: number): number {
   return width * BASE_STICKER_RATIO * size;
@@ -93,67 +91,88 @@ export function StickerScenesScreen({ initialSceneId }: { initialSceneId: string
     setStageNode(el);
   }, []);
 
-  const [sceneId, setSceneId] = useState<string | null>(initialSceneId);
-  const [scene, setScene] = useState<StickerSceneDraft>(() => createEmptyScene());
+  const say = useCallback((handle: SpokenHandle) => void audio.speak(handle), [audio]);
+
+  const adapter = useMemo<WorkDraftAdapter<'sticker-scene', StickerSceneDraft>>(
+    () => ({
+      kind: 'sticker-scene',
+      createEmpty: createEmptyScene,
+      hasContent: hasSceneContent,
+      liveAssets: (data) => (data.background.kind === 'picture' ? [data.background.assetId] : []),
+      fromLoaded: (parsed, assets) => {
+        if (parsed.background.kind === 'picture' && !assets.has(parsed.background.assetId)) {
+          throw new Error(`Missing background picture ${parsed.background.assetId}`);
+        }
+        // Keep all stickers (including size, rotation, count over limit, and unknown emojis) intact.
+        return {
+          data: {
+            background: parsed.background,
+            stickers: [...parsed.stickers],
+          },
+          assets,
+        };
+      },
+      prepareSave: async ({ data, assets, putAssetIds }) => {
+        const putAssets: Record<string, Uint8Array> = {};
+        for (const assetId of putAssetIds) {
+          const bytes = assets.get(assetId);
+          if (bytes === undefined) throw new Error(`Missing background picture ${assetId}`);
+          putAssets[assetId] = bytes;
+        }
+        const bgBytes = data.background.kind === 'picture' ? (assets.get(data.background.assetId) ?? null) : null;
+        const thumbnail = await renderSceneThumbnail(data, bgBytes);
+        return {
+          data: serializeSceneData(data),
+          thumbnail,
+          putAssets,
+        };
+      },
+    }),
+    [],
+  );
+
+  const { controller, draft } = useWorkDraft({
+    works,
+    adapter,
+    scope,
+    initialId: initialSceneId,
+    onSaveFailed: useCallback(() => say(strings.saveFailed), [say]),
+  });
+
+  const assetUrls = useAssetUrls(draft.status === 'ready' ? draft.assets : null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [overlay, setOverlay] = useState<Overlay>(null);
-  const [opening, setOpening] = useState(initialSceneId !== null);
   const [sendingToStudio, setSendingToStudio] = useState(false);
-  const [saveFailed, setSaveFailed] = useState(false);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [bgUrl, setBgUrl] = useState<string>('');
   const [stageSize, setStageSize] = useState<{ width: number; height: number }>({
     width: FALLBACK_STAGE_W,
     height: FALLBACK_STAGE_H,
   });
   const [carryHolds, setCarryHolds] = useState(0);
 
-  const bgBytesRef = useRef<Uint8Array | null>(null);
-  const bgUrlRef = useRef<string | null>(null);
-  const dirtyBgAssetRef = useRef(false);
-  const savedAssetsRef = useRef<Set<string>>(new Set());
-  const dirtyMetaRef = useRef(false);
-  const hasSavedRef = useRef(initialSceneId !== null);
-  const sceneIdRef = useRef<string | null>(sceneId);
-  const sceneRef = useRef<StickerSceneDraft>(scene);
+  const sceneRef = useRef<StickerSceneDraft | null>(draft.status === 'ready' ? draft.data : null);
+  const readyTokenRef = useRef<number | null>(null);
   const stageSizeRef = useRef(stageSize);
-  const savingRef = useRef<Promise<boolean> | null>(null);
-  const cancelSaveTimerRef = useRef<() => void>(() => undefined);
+  const lastResetTokenRef = useRef<number | null>(draft.status === 'ready' ? draft.token : null);
 
   useLayoutEffect(() => {
-    sceneIdRef.current = sceneId;
-    sceneRef.current = scene;
+    sceneRef.current = draft.status === 'ready' ? draft.data : null;
+    readyTokenRef.current = draft.status === 'ready' ? draft.token : null;
     stageSizeRef.current = stageSize;
   });
-
-  const say = useCallback((handle: SpokenHandle) => void audio.speak(handle), [audio]);
-
-  const setPictureBg = useCallback((bytes: Uint8Array | null) => {
-    if (bgUrlRef.current !== null) {
-      URL.revokeObjectURL(bgUrlRef.current);
-      bgUrlRef.current = null;
-    }
-    bgBytesRef.current = bytes;
-    if (bytes !== null) {
-      const next = makeBlobUrl(bytes);
-      bgUrlRef.current = next;
-      setBgUrl(next);
-    } else {
-      setBgUrl('');
-    }
-  }, []);
 
   useEffect(() => {
     scopeLifetime.open();
     return () => {
-      cancelSaveTimerRef.current();
       scopeLifetime.close();
-      if (bgUrlRef.current !== null) {
-        URL.revokeObjectURL(bgUrlRef.current);
-        bgUrlRef.current = null;
-      }
     };
   }, [scopeLifetime]);
+
+  // Reset selection whenever a different scene draft becomes ready.
+  useEffect(() => {
+    if (draft.status !== 'ready' || lastResetTokenRef.current === draft.token) return;
+    lastResetTokenRef.current = draft.token;
+    setSelectedId(null);
+  }, [draft.status, draft.token]);
 
   // Measure the 16:10 stage so normalized sticker coordinates map accurately to CSS px for useCarry.
   useEffect(() => {
@@ -169,155 +188,13 @@ export function StickerScenesScreen({ initialSceneId }: { initialSceneId: string
     return () => observer.disconnect();
   }, [stageNode]);
 
-  const saveNow = useCallback(async (): Promise<boolean> => {
-    cancelSaveTimerRef.current();
-    while (savingRef.current !== null) await savingRef.current;
-
-    const current = sceneRef.current;
-    if (!dirtyMetaRef.current && !dirtyBgAssetRef.current) return true;
-    if (!hasSavedRef.current && !hasSceneContent(current)) {
-      dirtyMetaRef.current = false;
-      dirtyBgAssetRef.current = false;
-      return true;
-    }
-
-    const run = (async (): Promise<boolean> => {
-      const targetId = sceneIdRef.current ?? newPictureId();
-      try {
-        const putAssets: Record<string, Uint8Array> = {};
-        const liveAsset = current.background.kind === 'picture' ? current.background.assetId : null;
-        if (
-          liveAsset !== null &&
-          bgBytesRef.current !== null &&
-          (dirtyBgAssetRef.current || !savedAssetsRef.current.has(liveAsset))
-        ) {
-          putAssets[liveAsset] = bgBytesRef.current;
-        }
-        const removeAssets = [...savedAssetsRef.current].filter((id) => id !== liveAsset);
-        const thumbnail = await renderSceneThumbnail(current, bgBytesRef.current);
-        const data = serializeSceneData(current);
-        const saved = await works.save('sticker-scene', {
-          id: targetId,
-          data,
-          thumbnail,
-          putAssets,
-          removeAssets,
-        });
-        if (!saved.ok) {
-          setSaveFailed(true);
-          say(strings.saveFailed);
-          return false;
-        }
-        hasSavedRef.current = true;
-        sceneIdRef.current = saved.value.id;
-        setSceneId(saved.value.id);
-        for (const id of Object.keys(putAssets)) savedAssetsRef.current.add(id);
-        for (const id of removeAssets) savedAssetsRef.current.delete(id);
-        dirtyBgAssetRef.current = false;
-        dirtyMetaRef.current = false;
-        setSaveFailed(false);
-        return true;
-      } catch {
-        setSaveFailed(true);
-        say(strings.saveFailed);
-        return false;
-      }
-    })();
-
-    savingRef.current = run;
-    try {
-      return await run;
-    } finally {
-      savingRef.current = null;
-    }
-  }, [works, say]);
-
-  const scheduleSave = useCallback(() => {
-    cancelSaveTimerRef.current();
-    if (scope.disposed) return;
-    cancelSaveTimerRef.current = scope.setTimeout(() => void saveNow(), AUTOSAVE_DELAY_MS);
-  }, [scope, saveNow]);
-
-  const openScene = useCallback(
-    async (id: string) => {
-      setOpening(true);
-      setLoadFailed(false);
-      try {
-        const dataRes = await works.readData('sticker-scene', id);
-        if (!dataRes.ok) throw dataRes.error;
-        const parsed = parseWorkData('sticker-scene', dataRes.value);
-        if (!parsed.ok) throw new Error('Invalid scene data');
-        let loadedBytes: Uint8Array | null = null;
-        let nextBg = parsed.value.background;
-        if (nextBg.kind === 'picture') {
-          const assetRes = await works.readAsset('sticker-scene', id, nextBg.assetId);
-          if (assetRes.ok) {
-            loadedBytes = assetRes.value;
-          } else {
-            nextBg = { kind: 'preset', id: 'meadow' };
-          }
-        }
-        setPictureBg(loadedBytes);
-        savedAssetsRef.current =
-          nextBg.kind === 'picture' && loadedBytes !== null ? new Set([nextBg.assetId]) : new Set();
-        dirtyBgAssetRef.current = false;
-        dirtyMetaRef.current = false;
-        hasSavedRef.current = true;
-        sceneIdRef.current = id;
-        setSceneId(id);
-        setScene({
-          background: nextBg,
-          stickers: parsed.value.stickers.filter((sticker) => isEmojiId(sticker.emoji)),
-        });
-        setSelectedId(null);
-        setOverlay(null);
-      } catch {
-        setLoadFailed(true);
-        say(strings.loadFailed);
-      } finally {
-        setOpening(false);
-      }
-    },
-    [works, setPictureBg, say],
-  );
-
   useEffect(() => {
-    let cancelled = false;
-    if (initialSceneId !== null) {
-      void (async () => {
-        await Promise.resolve();
-        if (!cancelled) await openScene(initialSceneId);
-      })();
-      return () => {
-        cancelled = true;
-      };
-    }
+    if (initialSceneId !== null) return undefined;
     const cancel = scope.setTimeout(() => {
-      if (!cancelled) say(canArrange ? strings.instruction : strings.instructionYoung);
+      say(canArrange ? strings.instruction : strings.instructionYoung);
     }, 0);
-    return () => {
-      cancelled = true;
-      cancel();
-    };
-  }, [initialSceneId, openScene, canArrange, say, scope]);
-
-  // Flush unsaved edits on route change or app quit.
-  useBlocker({
-    shouldBlockFn: async ({ current, next }) => {
-      if (current.pathname === next.pathname) return false;
-      return !(await saveNow());
-    },
-    enableBeforeUnload: false,
-  });
-
-  useEffect(
-    () =>
-      quitWork.hold({
-        pending: () => dirtyMetaRef.current || dirtyBgAssetRef.current,
-        finish: saveNow,
-      }),
-    [saveNow],
-  );
+    return cancel;
+  }, [initialSceneId, canArrange, say, scope]);
 
   const carryKit = useMemo(
     () => ({
@@ -344,26 +221,78 @@ export function StickerScenesScreen({ initialSceneId }: { initialSceneId: string
     area: stageRef,
     keyStep: 20,
     position: (id) => {
-      const sticker = sceneRef.current.stickers.find((item) => item.id === id);
+      const sticker = sceneRef.current?.stickers.find((item) => item.id === id);
       const { width, height } = stageSizeRef.current;
       if (sticker === undefined) return { x: 0, y: 0 };
       const dim = stickerPixelSize(sticker.size, width);
       return { x: sticker.x * width - dim / 2, y: sticker.y * height - dim / 2 };
     },
     onPlace: (id, point) => {
-      const sticker = sceneRef.current.stickers.find((item) => item.id === id);
+      const sticker = sceneRef.current?.stickers.find((item) => item.id === id);
       const { width, height } = stageSizeRef.current;
       if (sticker === undefined || width <= 0 || height <= 0) return;
       const dim = stickerPixelSize(sticker.size, width);
       const nx = (point.x + dim / 2) / width;
       const ny = (point.y + dim / 2) / height;
-      setSelectedId(id);
-      setScene((current) => ({ ...current, stickers: moveSticker(current.stickers, id, nx, ny) }));
-      dirtyMetaRef.current = true;
-      audio.play('snap');
-      scheduleSave();
+      if (controller.edit((current) => ({ ...current, stickers: moveSticker(current.stickers, id, nx, ny) }))) {
+        setSelectedId(id);
+        audio.play('snap');
+      }
     },
   });
+
+  const handleBack = (): void => {
+    void controller.leaveDraft(() => navigate({ to: PAINT_STUDIO_PATH }));
+  };
+
+  const handleNewScene = async (): Promise<void> => {
+    const started = await controller.newWork();
+    if (!started) return;
+    setOverlay(null);
+    say(canArrange ? strings.instruction : strings.instructionYoung);
+  };
+
+  const handleOpenScene = async (id: string): Promise<void> => {
+    setOverlay(null);
+    await controller.openWork(id);
+  };
+
+  if (draft.status === 'loading') {
+    return (
+      <div className='wk-paint-screen wk-sticker-screen'>
+        <Screen
+          exit={<IconButton label={t(controls.goBack)} icon={<InterfaceIcon name='exit' />} onClick={handleBack} />}
+        >
+          <output className='wk-paint-empty'>{t(paintStrings.loading)}</output>
+        </Screen>
+      </div>
+    );
+  }
+
+  if (draft.status === 'failed') {
+    return (
+      <TryAgainScreen
+        message={LOAD_FAILED_MESSAGE}
+        onTryAgain={() => void controller.retryLoad()}
+        exit={
+          <>
+            <IconButton label={t(controls.goBack)} icon={<InterfaceIcon name='exit' />} onClick={handleBack} />
+            <IconButton
+              label={t(strings.newScene)}
+              icon={<Glyph name='paper' />}
+              onClick={() => void handleNewScene()}
+            />
+          </>
+        }
+      />
+    );
+  }
+
+  const sceneId = draft.id;
+  const scene = draft.data;
+  const saveFailed = draft.saveFailed;
+  const bgUrl = scene.background.kind === 'picture' ? (assetUrls.get(scene.background.assetId) ?? '') : '';
+  const backgroundUrl = scene.background.kind === 'preset' ? PRESET_BACKGROUND_URLS[scene.background.id] : bgUrl;
 
   const handleAddSticker = (emoji: EmojiId): void => {
     const added = addSticker(scene.stickers, maxStickers, newPictureId(), emoji);
@@ -371,41 +300,39 @@ export function StickerScenesScreen({ initialSceneId }: { initialSceneId: string
       say(strings.stickerLimitReached);
       return;
     }
-    setScene((current) => ({ ...current, stickers: added.stickers }));
-    setSelectedId(added.id);
-    setOverlay(null);
-    dirtyMetaRef.current = true;
-    audio.play('pop');
-    say(emojiNames[emoji]);
-    scheduleSave();
+    if (controller.edit((current) => ({ ...current, stickers: added.stickers }))) {
+      setSelectedId(added.id);
+      setOverlay(null);
+      audio.play('pop');
+      say(emojiNames[emoji]);
+    }
   };
 
   const handlePickPreset = (preset: SceneBackgroundPreset): void => {
-    setPictureBg(null);
-    dirtyBgAssetRef.current = false;
-    setScene((current) => ({ ...current, background: { kind: 'preset', id: preset } }));
-    dirtyMetaRef.current = true;
-    setOverlay(null);
-    audio.play('snap');
-    say(strings[`bg-${preset}`]);
-    scheduleSave();
+    if (controller.edit((current) => ({ ...current, background: { kind: 'preset', id: preset } }))) {
+      setOverlay(null);
+      audio.play('snap');
+      say(strings[`bg-${preset}`]);
+    }
   };
 
   const handlePickPictureBg = async (pictureId: string): Promise<void> => {
+    const expectedToken = draft.token;
     const read = await pictures.read(pictureId, 'picture');
     if (!read.ok) {
       say(strings.actionFailed);
       return;
     }
+    if (readyTokenRef.current !== expectedToken) return;
     const assetId = newPictureId();
-    setPictureBg(read.value);
-    dirtyBgAssetRef.current = true;
-    setScene((current) => ({ ...current, background: { kind: 'picture', assetId } }));
-    dirtyMetaRef.current = true;
+    const applied = controller.edit((current) => ({ ...current, background: { kind: 'picture', assetId } }), {
+      putAssets: { [assetId]: read.value },
+      expectedToken,
+    });
+    if (!applied) return;
     setOverlay(null);
     audio.play('snap');
     say(strings['bg-picture']);
-    scheduleSave();
   };
 
   const handleCopySelected = (): void => {
@@ -415,74 +342,65 @@ export function StickerScenesScreen({ initialSceneId }: { initialSceneId: string
       say(strings.stickerLimitReached);
       return;
     }
-    setScene((current) => ({ ...current, stickers: copied.stickers }));
-    setSelectedId(copied.id);
-    dirtyMetaRef.current = true;
-    audio.play('snap');
-    say(strings.copySticker);
-    scheduleSave();
+    if (controller.edit((current) => ({ ...current, stickers: copied.stickers }))) {
+      setSelectedId(copied.id);
+      audio.play('snap');
+      say(strings.copySticker);
+    }
   };
 
   const handleTurnSelected = (): void => {
     if (selectedId === null) return;
-    setScene((current) => ({ ...current, stickers: rotateSticker(current.stickers, selectedId) }));
-    dirtyMetaRef.current = true;
-    audio.play('snap');
-    say(strings.turnSticker);
-    scheduleSave();
+    const targetId = selectedId;
+    if (controller.edit((current) => ({ ...current, stickers: rotateSticker(current.stickers, targetId) }))) {
+      audio.play('snap');
+      say(strings.turnSticker);
+    }
   };
 
   const handleResizeSelected = (delta: number): void => {
     if (selectedId === null) return;
-    setScene((current) => ({ ...current, stickers: resizeSticker(current.stickers, selectedId, delta) }));
-    dirtyMetaRef.current = true;
-    audio.play('snap');
-    say(delta > 0 ? strings.biggerSticker : strings.smallerSticker);
-    scheduleSave();
+    const targetId = selectedId;
+    if (controller.edit((current) => ({ ...current, stickers: resizeSticker(current.stickers, targetId, delta) }))) {
+      audio.play('snap');
+      say(delta > 0 ? strings.biggerSticker : strings.smallerSticker);
+    }
   };
 
   const handleBringToFront = (): void => {
     if (selectedId === null) return;
-    setScene((current) => ({ ...current, stickers: bringStickerToFront(current.stickers, selectedId) }));
-    dirtyMetaRef.current = true;
-    audio.play('snap');
-    say(strings.bringToFront);
-    scheduleSave();
+    const targetId = selectedId;
+    if (controller.edit((current) => ({ ...current, stickers: bringStickerToFront(current.stickers, targetId) }))) {
+      audio.play('snap');
+      say(strings.bringToFront);
+    }
   };
 
   const handleRemoveSelected = (): void => {
     if (selectedId === null) return;
-    setScene((current) => ({ ...current, stickers: removeSticker(current.stickers, selectedId) }));
-    setSelectedId(null);
-    dirtyMetaRef.current = true;
-    audio.play('whoosh');
-    say(strings.removeSticker);
-    scheduleSave();
-  };
-
-  const handleNewScene = async (): Promise<void> => {
-    if (!(await saveNow())) return;
-    setPictureBg(null);
-    savedAssetsRef.current.clear();
-    dirtyBgAssetRef.current = false;
-    dirtyMetaRef.current = false;
-    hasSavedRef.current = false;
-    sceneIdRef.current = null;
-    setSceneId(null);
-    setScene(createEmptyScene());
-    setSelectedId(null);
-    setOverlay(null);
-    say(canArrange ? strings.instruction : strings.instructionYoung);
+    const targetId = selectedId;
+    if (controller.edit((current) => ({ ...current, stickers: removeSticker(current.stickers, targetId) }))) {
+      setSelectedId(null);
+      audio.play('whoosh');
+      say(strings.removeSticker);
+    }
   };
 
   const handlePaintIt = async (): Promise<void> => {
     if (sendingToStudio) return;
     setSendingToStudio(true);
     try {
-      await saveNow();
-      const pixels = await renderScenePixels(sceneRef.current, bgBytesRef.current);
-      const target = openPaintStudioWith({ kind: 'pixels', ...pixels });
-      await navigate({ to: target });
+      await controller.leaveDraft(async () => {
+        const latest = controller.snapshot;
+        if (latest.status !== 'ready') return;
+        const bgBytes =
+          latest.data.background.kind === 'picture'
+            ? (latest.assets.get(latest.data.background.assetId) ?? null)
+            : null;
+        const pixels = await renderScenePixels(latest.data, bgBytes);
+        const target = openPaintStudioWith({ kind: 'pixels', ...pixels });
+        await navigate({ to: target });
+      });
     } catch {
       say(strings.paintItFailed);
     } finally {
@@ -491,39 +409,15 @@ export function StickerScenesScreen({ initialSceneId }: { initialSceneId: string
   };
 
   const handleGoPaint = async (): Promise<void> => {
-    if (await saveNow()) void navigate({ to: PAINT_STUDIO_PATH });
+    await controller.leaveDraft(() => navigate({ to: PAINT_STUDIO_PATH }));
   };
-
-  const backgroundUrl = scene.background.kind === 'preset' ? PRESET_BACKGROUND_URLS[scene.background.id] : bgUrl;
-
-  if (opening) {
-    return (
-      <div className='wk-paint-screen wk-sticker-screen'>
-        <Screen
-          exit={
-            <IconButton
-              label={t(controls.goBack)}
-              icon={<InterfaceIcon name='exit' />}
-              onClick={() => void navigate({ to: PAINT_STUDIO_PATH })}
-            />
-          }
-        >
-          <output className='wk-paint-empty'>{t(paintStrings.loading)}</output>
-        </Screen>
-      </div>
-    );
-  }
 
   return (
     <div className='wk-paint-screen wk-sticker-screen' data-ready='true' data-compact={compact ? 'true' : undefined}>
       <Screen
         exit={
           <>
-            <IconButton
-              label={t(controls.goBack)}
-              icon={<InterfaceIcon name='exit' />}
-              onClick={() => void navigate({ to: PAINT_STUDIO_PATH })}
-            />
+            <IconButton label={t(controls.goBack)} icon={<InterfaceIcon name='exit' />} onClick={handleBack} />
             <IconButton
               label={t(strings.library)}
               icon={<StickerGlyph name='scene' />}
@@ -706,7 +600,6 @@ export function StickerScenesScreen({ initialSceneId }: { initialSceneId: string
             </div>
 
             {saveFailed && <output className='wk-paint-problem wk-sticker-notice'>{t(strings.saveFailed)}</output>}
-            {loadFailed && <output className='wk-paint-problem wk-sticker-notice'>{t(strings.loadFailed)}</output>}
 
             {overlay === 'library' && (
               <WorkLibraryDialog
@@ -714,7 +607,10 @@ export function StickerScenesScreen({ initialSceneId }: { initialSceneId: string
                 works={works}
                 currentId={sceneId}
                 labels={LIBRARY_LABELS}
-                onOpen={(id) => void openScene(id)}
+                onOpen={(id) => void handleOpenScene(id)}
+                onCopy={(id, destId) => controller.copyWork(id, destId)}
+                onTrash={(id, deletionId) => controller.trashWork(id, deletionId)}
+                onRestore={(id) => controller.restoreWork(id)}
                 onNew={compact ? () => void handleNewScene() : undefined}
                 onClose={() => setOverlay(null)}
                 say={say}

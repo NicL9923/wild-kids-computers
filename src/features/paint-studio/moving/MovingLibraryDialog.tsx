@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { IconButton } from '../../../components/ui/IconButton.tsx';
 import { InterfaceIcon } from '../../../components/ui/InterfaceIcon.tsx';
 import { createScope } from '../../../core/activityKit/scope.ts';
@@ -11,6 +11,7 @@ import { TrashUndo, type TrashOffer } from '../gallery/trashUndo.ts';
 import { WorkThumbnail } from '../gallery/WorkThumbnail.tsx';
 import { EmojiPicture, Glyph, StudioButton } from '../studio/controls.tsx';
 import { PickerPanel } from '../studio/panels.tsx';
+import type { WorkCopyResult, WorkRestoreResult, WorkTrashResult } from '../works/workDraftController.ts';
 import { strings } from './strings.ts';
 
 const UNDO_DELETE_MS = 12_000;
@@ -24,6 +25,9 @@ export function MovingLibraryDialog({
   works,
   currentId,
   onOpen,
+  onCopy,
+  onTrash,
+  onRestore,
   onNew,
   onFromGallery,
   onClose,
@@ -32,6 +36,9 @@ export function MovingLibraryDialog({
   works: ProfileWorks;
   currentId: string | null;
   onOpen: (id: string) => void;
+  onCopy: (id: string, destinationId: string) => Promise<WorkCopyResult>;
+  onTrash: (id: string, deletionId: string) => Promise<WorkTrashResult>;
+  onRestore: (id: string) => Promise<WorkRestoreResult>;
   onNew?: () => void;
   onFromGallery?: () => void;
   onClose: () => void;
@@ -45,6 +52,12 @@ export function MovingLibraryDialog({
   const pending = useRef(new Set<string>());
   const undo = useRef<TrashUndo | null>(null);
   const mounted = useRef(true);
+  const onRestoreRef = useRef(onRestore);
+  const onCloseRef = useRef(onClose);
+  useLayoutEffect(() => {
+    onRestoreRef.current = onRestore;
+    onCloseRef.current = onClose;
+  });
 
   useEffect(() => {
     mounted.current = true;
@@ -56,7 +69,7 @@ export function MovingLibraryDialog({
       onChange: setOffer,
       restore: async (id) => {
         setFailed(false);
-        const restored = await works.restore('movie', id);
+        const restored = await onRestoreRef.current(id);
         if (scope.disposed) return false;
         if (!restored.ok) {
           setFailed(true);
@@ -102,9 +115,13 @@ export function MovingLibraryDialog({
     setBusy(new Set(pending.current));
     setFailed(false);
     try {
-      const result = await works.copy('movie', id, newPictureId());
+      const result = await onCopy(id, newPictureId());
       if (!mounted.current) return;
       if (!result.ok) {
+        if (result.reason === 'save-failed') {
+          onCloseRef.current();
+          return;
+        }
         setFailed(true);
         say(strings.actionFailed);
         return;
@@ -124,9 +141,13 @@ export function MovingLibraryDialog({
     setFailed(false);
     try {
       const deletionId = newPictureId();
-      const result = await works.trash('movie', id, deletionId);
+      const result = await onTrash(id, deletionId);
       if (!mounted.current) return;
       if (!result.ok) {
+        if (result.reason === 'save-failed') {
+          onCloseRef.current();
+          return;
+        }
         setFailed(true);
         say(strings.actionFailed);
         return;

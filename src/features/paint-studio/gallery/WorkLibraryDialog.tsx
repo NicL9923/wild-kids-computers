@@ -1,5 +1,5 @@
 import { Printer } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { kitScheduler } from '../../../activityShell/kitTime.ts';
 import type { ProfileWorks } from '../../../app/session/sessionStore.ts';
 import { IconButton } from '../../../components/ui/IconButton.tsx';
@@ -13,6 +13,7 @@ import { TrashUndo, type TrashOffer } from '../gallery/trashUndo.ts';
 import { WorkThumbnail } from '../gallery/WorkThumbnail.tsx';
 import { EmojiPicture, Glyph, StudioButton } from '../studio/controls.tsx';
 import { PickerPanel } from '../studio/panels.tsx';
+import type { WorkCopyResult, WorkRestoreResult, WorkTrashResult } from '../works/workDraftController.ts';
 
 const UNDO_DELETE_MS = 12_000;
 
@@ -41,6 +42,9 @@ export function WorkLibraryDialog({
   currentId,
   labels,
   onOpen,
+  onCopy,
+  onTrash,
+  onRestore,
   onNew,
   onPrint,
   onClose,
@@ -51,6 +55,9 @@ export function WorkLibraryDialog({
   currentId: string | null;
   labels: WorkLibraryLabels;
   onOpen: (id: string) => void;
+  onCopy: (id: string, destinationId: string) => Promise<WorkCopyResult>;
+  onTrash: (id: string, deletionId: string) => Promise<WorkTrashResult>;
+  onRestore: (id: string) => Promise<WorkRestoreResult>;
   onNew?: () => void;
   onPrint?: () => void;
   onClose: () => void;
@@ -64,6 +71,12 @@ export function WorkLibraryDialog({
   const pending = useRef(new Set<string>());
   const undo = useRef<TrashUndo | null>(null);
   const mounted = useRef(true);
+  const onRestoreRef = useRef(onRestore);
+  const onCloseRef = useRef(onClose);
+  useLayoutEffect(() => {
+    onRestoreRef.current = onRestore;
+    onCloseRef.current = onClose;
+  });
 
   useEffect(() => {
     mounted.current = true;
@@ -75,7 +88,7 @@ export function WorkLibraryDialog({
       onChange: setOffer,
       restore: async (id) => {
         setFailed(false);
-        const restored = await works.restore(kind, id);
+        const restored = await onRestoreRef.current(id);
         if (scope.disposed) return false;
         if (!restored.ok) {
           setFailed(true);
@@ -119,9 +132,13 @@ export function WorkLibraryDialog({
     setBusy(new Set(pending.current));
     setFailed(false);
     try {
-      const result = await works.copy(kind, id, newPictureId());
+      const result = await onCopy(id, newPictureId());
       if (!mounted.current) return;
       if (!result.ok) {
+        if (result.reason === 'save-failed') {
+          onCloseRef.current();
+          return;
+        }
         setFailed(true);
         say(labels.actionFailed);
         return;
@@ -141,9 +158,13 @@ export function WorkLibraryDialog({
     setFailed(false);
     try {
       const deletionId = newPictureId();
-      const result = await works.trash(kind, id, deletionId);
+      const result = await onTrash(id, deletionId);
       if (!mounted.current) return;
       if (!result.ok) {
+        if (result.reason === 'save-failed') {
+          onCloseRef.current();
+          return;
+        }
         setFailed(true);
         say(labels.actionFailed);
         return;
