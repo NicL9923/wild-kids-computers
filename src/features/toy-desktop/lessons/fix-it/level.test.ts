@@ -7,7 +7,15 @@ import { nodeAtPath } from '../../model/fileSystem.ts';
 import { isFaultFixed, type Fault } from '../../model/faults.ts';
 import { findWindow, type DesktopState } from '../../model/state.ts';
 import activity from './activity.ts';
-import { DIFFICULTY, generateLevel, SLOTS, type FixItLevel } from './level.ts';
+import {
+  defaultOffSideMetrics,
+  DIFFICULTY,
+  generateLevel,
+  offSideWindowX,
+  placeOffSideLevel,
+  SLOTS,
+  type FixItLevel,
+} from './level.ts';
 import { faultInstruction, fixSteps } from './steps.ts';
 import { strings } from './strings.ts';
 
@@ -304,5 +312,101 @@ describe('fix it tries for a minimized window', () => {
     expect(isPlaying).toBe(false);
     expect(strings.soundProblem.text.toLowerCase()).not.toContain('music is playing');
     expect(strings.soundProblem.text.toLowerCase()).toContain('speaker');
+  });
+});
+
+describe('offSideWindowX reachability across sizes, controls, and seeds (F25 finding 1)', () => {
+  it('always leaves a full targetPx title span away from buttons while keeping the fault unsolved', () => {
+    const windowWidth = 460;
+    const desktopWidths = [1024, 1280, 1366, 1600, 1920, 2064];
+    const scales = [0.5, 0.55, 0.65, 0.75, 0.9, 1, 1.25, 1.6875];
+    const targets = [44, 56, 66, 72, 76];
+    const borders = [2, 3];
+    const controlSides = ['left', 'right'] as const;
+    const sides = ['left', 'right'] as const;
+    const controlCounts = [0, 1];
+    const failures: string[] = [];
+
+    for (const side of sides) {
+      for (const controlSide of controlSides) {
+        for (const controlCount of controlCounts) {
+          for (const targetPx of targets) {
+            for (const borderPx of borders) {
+              for (const scale of scales) {
+                for (const desktopWidth of desktopWidths) {
+                  const paddingPx = 4;
+                  const gapPx = 4;
+                  const x = offSideWindowX({
+                    side,
+                    desktopWidth,
+                    windowWidth,
+                    scale,
+                    targetPx,
+                    borderPx,
+                    paddingPx,
+                    gapPx,
+                    controlCount,
+                    controlSide,
+                  });
+                  const visibleUnits = side === 'left' ? x + windowWidth : desktopWidth - x;
+                  const visiblePx = visibleUnits * scale;
+                  const controlsBetween =
+                    controlCount > 0 &&
+                    ((side === 'right' && controlSide === 'left') || (side === 'left' && controlSide === 'right'));
+                  const chromePx = borderPx + paddingPx + (controlsBetween ? controlCount * (targetPx + gapPx) : 0);
+                  const reachableTitlePx = visiblePx - chromePx;
+                  const canFitUnsolved = (chromePx + targetPx + 1) / scale < 0.75 * windowWidth;
+                  if (visibleUnits / windowWidth >= 0.75) {
+                    failures.push(
+                      `fixed early: side=${side} cs=${controlSide} cc=${controlCount} t=${targetPx} s=${scale} dw=${desktopWidth}`,
+                    );
+                  }
+                  if (canFitUnsolved && reachableTitlePx < targetPx) {
+                    failures.push(
+                      `short title (${reachableTitlePx.toFixed(1)} < ${targetPx}): side=${side} cs=${controlSide} cc=${controlCount} t=${targetPx} b=${borderPx} s=${scale} dw=${desktopWidth}`,
+                    );
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  it('places seeds 95 and 174 with a full target title span on Mac and Linux controls', () => {
+    for (const seed of [95, 174]) {
+      const level = generateLevel(seed, 6, 'band-6-8');
+      const offSide = level.faults.find((fault) => fault.kind === 'window-off-side');
+      if (offSide?.kind !== 'window-off-side') throw new Error(`expected off-side fault on seed ${String(seed)}`);
+      for (const controlSide of ['left', 'right'] as const) {
+        for (const [width, height, scale] of [
+          [1024, 640, 0.55],
+          [1139, 640, 0.7],
+          [1366, 640, 1],
+          [1920, 1080, 1.5],
+        ] as const) {
+          const metrics = defaultOffSideMetrics('band-6-8', scale, controlSide);
+          const placed = placeOffSideLevel(level, { width, height }, metrics);
+          expect(isFaultFixed(placed.desktop, offSide)).toBe(false);
+          const win = findWindow(placed.desktop, offSide.windowId);
+          if (win === undefined) throw new Error('missing placed window');
+          const visibleUnits =
+            offSide.side === 'left' ? win.rect.x + win.rect.width : placed.desktop.size.width - win.rect.x;
+          const controlCount = level.parts?.windowControls?.length ?? 0;
+          const controlsBetween =
+            controlCount > 0 &&
+            ((offSide.side === 'right' && controlSide === 'left') ||
+              (offSide.side === 'left' && controlSide === 'right'));
+          const chromePx =
+            metrics.borderPx +
+            metrics.paddingPx +
+            (controlsBetween ? controlCount * (metrics.targetPx + metrics.gapPx) : 0);
+          expect(visibleUnits * scale - chromePx).toBeGreaterThanOrEqual(metrics.targetPx);
+        }
+      }
+    }
   });
 });
