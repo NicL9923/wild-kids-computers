@@ -6,6 +6,8 @@
  * hidden command or a missing button is out of reach here too.
  */
 import { TUNE_NOTES, TUNE_STEPS } from '../../model/apps/tune.ts';
+import { currentPageId, downloadForPage, MAX_BROWSER_TABS } from '../../model/apps/toyWeb.ts';
+import { getToyWebPage, searchTopicFromPageId } from '../../model/apps/toyWebPages.ts';
 import { ALERT_SOUNDS, BRIGHTNESS, ICON_SIZES, LIST_VISIBLE_ROWS, WALLPAPERS } from '../../model/apps/settingsPanel.ts';
 import type { CalculatorKey } from '../../model/apps/calculator.ts';
 import { APP_MENUS } from '../../model/appMenus.ts';
@@ -318,6 +320,57 @@ function appActions(state: DesktopState, window: WindowState, screen: Screen, pi
     // Its buttons are commands, which the toolbar offers.
     case 'picture-viewer':
       return [];
+    case 'browser': {
+      const send = (action: Extract<DesktopAction, { type: 'browser' }>['action']): DesktopAction => ({
+        type: 'browser',
+        windowId,
+        action,
+      });
+      const actions: DesktopAction[] =
+        screen.mode === 'play' ? [...textActions(window, 'address', screen, pick), send({ type: 'go-address' })] : [];
+      const pageId = currentPageId(app);
+      const page = getToyWebPage(pageId);
+      const topic = searchTopicFromPageId(pageId);
+      if (screen.mode === 'search') {
+        const wanted = screen.told.map((word) => word.trim().toLowerCase());
+        const typed = app.address.text.trim().toLowerCase();
+        const length = Array.from(app.address.text).length;
+        const selectedAll = length > 0 && app.address.anchor === 0 && app.address.caret === length;
+        if (typed !== '' && wanted.includes(typed)) actions.push(send({ type: 'go-address' }));
+        if (length > 0 && !selectedAll) {
+          actions.push({ type: 'text', windowId, field: 'address', op: { type: 'select', anchor: 0, caret: length } });
+        } else {
+          for (const word of screen.told) {
+            if (word.trim() === '' || word.trim().toLowerCase() === typed) continue;
+            actions.push({ type: 'text', windowId, field: 'address', op: { type: 'insert', text: word } });
+          }
+        }
+      }
+      if (page !== undefined) {
+        const links =
+          screen.mode === 'search' ? page.links.filter((linkId) => screen.told.includes(linkId)) : page.links;
+        for (const linkId of links) actions.push(send({ type: 'navigate', pageId: linkId, how: 'link' }));
+        if (downloadForPage(pageId) !== undefined) actions.push(send({ type: 'download' }));
+      }
+      if (topic !== undefined) {
+        const targets = screen.mode === 'search' ? [topic.helpful] : [topic.helpful, topic.ad, ...topic.others];
+        for (const target of targets) {
+          actions.push(send({ type: 'navigate', pageId: target, how: 'search' }));
+        }
+      }
+      actions.push(send({ type: 'back' }));
+      if (screen.mode === 'play') {
+        actions.push(send({ type: 'forward' }), send({ type: 'navigate', pageId: 'start', how: 'home' }));
+        if (app.tabs.length < MAX_BROWSER_TABS) actions.push(send({ type: 'new-tab' }));
+        for (const tab of app.tabs) {
+          if (tab.id !== app.activeTabId) actions.push(send({ type: 'switch-tab', tabId: tab.id }));
+          if (app.tabs.length > 1) actions.push(send({ type: 'close-tab', tabId: tab.id }));
+        }
+      } else if (app.tabs.length < 2) {
+        actions.push(send({ type: 'new-tab' }));
+      }
+      return actions;
+    }
     default:
       return app satisfies never;
   }

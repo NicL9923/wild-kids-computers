@@ -36,9 +36,9 @@ describe('free play level', () => {
     expect(nodeAtPath(sampleDesktop().fs, 'Pictures/Sunflower')?.kind).toBe('picture');
   });
 
-  it.each(['band-6-8', 'band-9-12'] as const)('gives %s the whole computer with all six toy apps', (band) => {
+  it.each(['band-6-8', 'band-9-12'] as const)('gives %s the whole computer with all seven toy apps', (band) => {
     const parts = withDefaults(generateLevel(1, band).parts);
-    const toyApps = ['calculator', 'file-explorer', 'music-box', 'notepad', 'picture-viewer', 'settings'];
+    const toyApps = ['browser', 'calculator', 'file-explorer', 'music-box', 'notepad', 'picture-viewer', 'settings'];
     expect(parts.launcher.toSorted(byName)).toEqual(toyApps);
     expect(parts.icons.flatMap((icon) => ('app' in icon ? [icon.app] : [])).toSorted(byName)).toEqual(toyApps);
     expect(parts.icons).toContainEqual({ trash: true });

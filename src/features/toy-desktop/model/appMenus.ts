@@ -36,6 +36,10 @@ export const APP_MENUS: Readonly<Record<AppKind, readonly { id: MenuId; commands
     { id: 'file', commands: ['close'] },
     { id: 'edit', commands: TEXT_EDIT },
   ],
+  browser: [
+    { id: 'file', commands: ['close'] },
+    { id: 'edit', commands: TEXT_EDIT },
+  ],
 };
 
 /** True when one of the app's menus has the command. */

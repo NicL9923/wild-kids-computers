@@ -1,0 +1,266 @@
+@layer components {
+  .td-browser {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    background: var(--wk-color-surface);
+  }
+
+  .td-browser-tabs {
+    display: flex;
+    flex: none;
+    align-items: stretch;
+    gap: var(--wk-space-unit);
+    padding: var(--wk-space-unit) var(--wk-space-unit) 0;
+    border-bottom: var(--wk-border-width) solid var(--wk-color-border);
+    background: var(--wk-color-surface-sunken);
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .td-browser-tab-wrap {
+    display: flex;
+    align-items: stretch;
+    min-width: 0;
+    border: var(--wk-border-width) solid var(--wk-color-border);
+    border-bottom: 0;
+    border-radius: var(--wk-radius-control) var(--wk-radius-control) 0 0;
+    background: var(--wk-color-surface-sunken);
+  }
+
+  .td-browser-tab-wrap[data-active='true'] {
+    background: var(--wk-color-surface);
+  }
+
+  .td-browser-tab {
+    display: inline-flex;
+    align-items: center;
+    min-width: var(--wk-target-min);
+    min-height: var(--wk-target-min);
+    max-width: 11rem;
+    padding: 0 var(--wk-space-item);
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: var(--wk-text-body);
+    font-weight: 700;
+  }
+
+  .td-browser-tab-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .td-browser-tab-close,
+  .td-browser-new-tab {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--wk-target-min);
+    min-height: var(--wk-target-min);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: var(--wk-text-title);
+    font-weight: 700;
+  }
+
+  .td-browser-new-tab {
+    border: var(--wk-border-width) solid var(--wk-color-border);
+    border-bottom: 0;
+    border-radius: var(--wk-radius-control) var(--wk-radius-control) 0 0;
+    background: var(--wk-color-surface);
+  }
+
+  .td-browser-bar {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--wk-space-unit);
+    padding: var(--wk-space-unit);
+    border-bottom: var(--wk-border-width) solid var(--wk-color-border);
+    background: var(--wk-color-surface);
+  }
+
+  .td-browser-nav {
+    flex: none;
+    min-width: var(--wk-target-min);
+    min-height: var(--wk-target-min);
+  }
+
+  .td-browser-address {
+    flex: 1 1 8rem;
+    min-width: 6rem;
+  }
+
+  .td-browser-address-input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: var(--wk-target-min);
+    padding: 0 var(--wk-space-item);
+  }
+
+  .td-browser-go {
+    flex: none;
+    min-height: var(--wk-target-min);
+  }
+
+  .td-browser-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    padding: var(--wk-space-unit) var(--wk-space-item);
+  }
+
+  .td-browser-page,
+  .td-browser-search {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wk-space-unit);
+  }
+
+  .td-browser-page-head {
+    display: flex;
+    align-items: center;
+    gap: var(--wk-space-item);
+  }
+
+  .td-browser-page-emoji {
+    flex: none;
+    width: var(--wk-target-min);
+    height: var(--wk-target-min);
+  }
+
+  .td-browser-heading {
+    margin: 0;
+    font-size: var(--wk-text-title);
+    line-height: 1.25;
+  }
+
+  .td-browser-search-heading {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wk-space-unit);
+  }
+
+  .td-browser-text {
+    margin: 0;
+    font-size: var(--wk-text-body);
+    line-height: 1.45;
+    max-width: 52ch;
+  }
+
+  .td-browser-download-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--wk-space-item);
+  }
+
+  .td-browser-download {
+    min-height: var(--wk-target-min);
+  }
+
+  .td-browser-downloaded {
+    font-size: var(--wk-text-body);
+    font-weight: 700;
+  }
+
+  .td-browser-links-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wk-space-unit);
+  }
+
+  .td-browser-links-label {
+    font-size: var(--wk-text-body);
+    font-weight: 700;
+  }
+
+  .td-browser-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wk-space-unit);
+  }
+
+  .td-browser-link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--wk-space-unit);
+    min-height: var(--wk-target-min);
+    padding: 0 var(--wk-space-item);
+    border: var(--wk-border-width) solid var(--wk-color-border);
+    border-radius: var(--wk-radius-control);
+    background: var(--wk-color-surface-sunken);
+    color: var(--wk-color-primary);
+    font: inherit;
+    font-size: var(--wk-text-body);
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .td-browser-results {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wk-space-unit);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .td-browser-result-button {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: calc(var(--wk-space-unit) * 0.5);
+    width: 100%;
+    min-height: var(--wk-target-min);
+    padding: var(--wk-space-unit) var(--wk-space-item);
+    border: var(--wk-border-width) solid var(--wk-color-border);
+    border-radius: var(--wk-radius-control);
+    background: var(--wk-color-surface-sunken);
+    color: inherit;
+    font: inherit;
+    text-align: start;
+  }
+
+  .td-browser-result-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--wk-space-unit);
+  }
+
+  .td-browser-result-title {
+    font-size: var(--wk-text-body);
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .td-browser-ad {
+    display: inline-block;
+    padding: 0.1em 0.5em;
+    border: var(--wk-border-width) solid var(--wk-color-border);
+    border-radius: var(--wk-radius-control);
+    background: var(--wk-color-accent);
+    color: var(--wk-color-on-accent);
+    font-size: var(--wk-text-small);
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .td-browser-result-snippet {
+    font-size: var(--wk-text-body);
+    line-height: 1.35;
+  }
+}

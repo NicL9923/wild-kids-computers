@@ -14,6 +14,7 @@ export const FIND: Readonly<Record<AppKind, SpokenHandle>> = {
   'music-box': strings.findMusicBox,
   calculator: strings.findCalculator,
   settings: strings.instruction,
+  browser: strings.instruction,
 };
 
 /**

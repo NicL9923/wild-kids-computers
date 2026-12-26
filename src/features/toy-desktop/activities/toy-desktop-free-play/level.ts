@@ -10,6 +10,7 @@ const TOY_APPS: readonly AppKind[] = [
   'music-box',
   'calculator',
   'settings',
+  'browser',
 ];
 
 /** What free play shows for a band. The desktop itself is the child's own, saved per profile. */

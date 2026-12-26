@@ -46,6 +46,7 @@ const COMFORT_IN_TARGETS: Readonly<Record<AppKind, Size>> = {
   'music-box': { width: 9.5, height: 8.5 },
   calculator: { width: 6.8, height: 9.2 },
   settings: { width: 11, height: 10 },
+  browser: { width: 13, height: 10 },
 };
 
 /** Room left around a new window, in desktop units, so it never opens over the desktop's edge. */

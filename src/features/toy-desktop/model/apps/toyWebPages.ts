@@ -1,0 +1,285 @@
+/**
+ * Pure data for the bundled toy web: 36 small original pages with plain slug ids (no dots, no
+ * protocols, no real addresses), links between them, optional note downloads, and 6 search topics
+ * with one helpful result, one ad, and two off-topic results. Text lives in
+ * `desktop/apps/browserStrings.ts` so every visible line goes through `defineStrings`.
+ */
+import type { EmojiId } from '../../../../core/strings/shared/emoji.ts';
+
+export interface ToyWebDownload {
+  /** File name saved inside the toy `Downloads` folder. No extensions. */
+  readonly name: string;
+  readonly text: string;
+}
+
+export interface ToyWebPage {
+  readonly id: string;
+  readonly emoji: EmojiId;
+  readonly links: readonly string[];
+  readonly download?: ToyWebDownload;
+}
+
+export interface ToyWebSearchTopic {
+  readonly id: string;
+  /** Words a child types in the address bar to reach this search. Lowercase. */
+  readonly keywords: readonly string[];
+  readonly helpful: string;
+  readonly ad: string;
+  readonly others: readonly [string, string];
+}
+
+export const START_PAGE_ID = 'start';
+const SEARCH_PREFIX = 'search:';
+export const NOT_FOUND_PREFIX = 'missing:';
+
+/** Featured pages shown on the toy web start page. */
+export const START_LINKS = ['frogs', 'kites', 'owls', 'bees', 'penguins', 'whales', 'stars', 'volcanoes'] as const;
+
+export const TOY_WEB_PAGES = [
+  { id: 'start', emoji: 'earth', links: START_LINKS },
+  {
+    id: 'frogs',
+    emoji: 'frog',
+    links: ['ponds', 'tadpoles', 'toads'],
+    download: {
+      name: 'Frog facts',
+      text: 'Adult frogs eat insects and worms.\nThey catch bugs with sticky tongues.',
+    },
+  },
+  {
+    id: 'ponds',
+    emoji: 'water-drop',
+    links: ['frogs', 'dragonflies', 'water-lilies'],
+    download: {
+      name: 'Pond list',
+      text: 'Frogs\nTadpoles\nDragonflies\nWater lilies',
+    },
+  },
+  { id: 'tadpoles', emoji: 'fish', links: ['frogs', 'ponds'] },
+  { id: 'toads', emoji: 'frog', links: ['frogs', 'gardens'] },
+  { id: 'frog-hats', emoji: 'top-hat', links: ['start'] },
+  { id: 'frog-toys', emoji: 'teddy-bear', links: ['start'] },
+  { id: 'frog-songs', emoji: 'music-note', links: ['frogs', 'ponds'] },
+  { id: 'dragonflies', emoji: 'butterfly', links: ['ponds', 'bees'] },
+  { id: 'water-lilies', emoji: 'flower', links: ['ponds', 'frogs'] },
+  {
+    id: 'kites',
+    emoji: 'kite',
+    links: ['wind', 'clouds'],
+    download: {
+      name: 'Kite tips',
+      text: 'Fly a kite in open space.\nStay far from trees and wires.',
+    },
+  },
+  { id: 'wind', emoji: 'wind', links: ['kites', 'clouds', 'sailboats'] },
+  { id: 'clouds', emoji: 'cloud', links: ['wind', 'rain', 'rainbow'] },
+  { id: 'rain', emoji: 'rain', links: ['clouds', 'rainbow', 'ponds'] },
+  { id: 'rainbow', emoji: 'rainbow', links: ['rain', 'clouds'] },
+  { id: 'rainbow-socks', emoji: 'socks', links: ['start'] },
+  { id: 'sailboats', emoji: 'sailboat', links: ['wind', 'whales'] },
+  {
+    id: 'owls',
+    emoji: 'owl',
+    links: ['bats', 'stars'],
+    download: {
+      name: 'Owl facts',
+      text: 'Owls can turn their heads far back.\nSoft feathers help them fly quietly.',
+    },
+  },
+  { id: 'bats', emoji: 'bat', links: ['owls', 'bees'] },
+  {
+    id: 'stars',
+    emoji: 'star',
+    links: ['moon', 'planets'],
+    download: {
+      name: 'Star facts',
+      text: 'The Sun is our closest star.\nStars glow with their own light.',
+    },
+  },
+  { id: 'moon', emoji: 'moon', links: ['stars', 'planets'] },
+  { id: 'planets', emoji: 'planet', links: ['stars', 'moon'] },
+  {
+    id: 'bees',
+    emoji: 'bee',
+    links: ['flowers', 'gardens', 'dragonflies'],
+    download: {
+      name: 'Bee facts',
+      text: 'Honeybees collect nectar and pollen.\nNectar is turned into honey.',
+    },
+  },
+  { id: 'bee-slippers', emoji: 'sneaker', links: ['start'] },
+  { id: 'flowers', emoji: 'sunflower', links: ['bees', 'gardens'] },
+  { id: 'gardens', emoji: 'seedling', links: ['flowers', 'bees', 'toads'] },
+  {
+    id: 'penguins',
+    emoji: 'penguin',
+    links: ['whales', 'icebergs'],
+    download: {
+      name: 'Penguin facts',
+      text: 'Thick feathers trap warm air.\nBlubber keeps penguins warm at sea.',
+    },
+  },
+  { id: 'penguin-mugs', emoji: 'present', links: ['start'] },
+  {
+    id: 'whales',
+    emoji: 'whale',
+    links: ['penguins', 'sailboats', 'icebergs'],
+    download: {
+      name: 'Whale facts',
+      text: 'Blue whales are the biggest animals.\nThey eat tiny shrimp called krill.',
+    },
+  },
+  { id: 'whale-pillows', emoji: 'bed', links: ['start'] },
+  { id: 'icebergs', emoji: 'snowflake', links: ['penguins', 'whales'] },
+  { id: 'pond-stickers', emoji: 'sparkles', links: ['start'] },
+  { id: 'volcanoes', emoji: 'volcano', links: ['rocks', 'islands'] },
+  { id: 'rocks', emoji: 'rock', links: ['volcanoes', 'islands'] },
+  { id: 'islands', emoji: 'island', links: ['volcanoes', 'whales'] },
+  { id: 'sand', emoji: 'beach', links: ['islands', 'rocks'] },
+] as const satisfies readonly ToyWebPage[];
+
+export type ToyWebPageId = (typeof TOY_WEB_PAGES)[number]['id'];
+
+export const TOY_WEB_SEARCH_TOPICS = [
+  {
+    id: 'frogs',
+    keywords: ['frogs', 'frog', 'what do frogs eat', 'frog food'],
+    helpful: 'frogs',
+    ad: 'frog-hats',
+    others: ['frog-toys', 'frog-songs'],
+  },
+  {
+    id: 'bees',
+    keywords: ['bees', 'bee', 'honeybees', 'honeybee'],
+    helpful: 'bees',
+    ad: 'bee-slippers',
+    others: ['flowers', 'gardens'],
+  },
+  {
+    id: 'whales',
+    keywords: ['whales', 'whale', 'blue whales', 'blue whale'],
+    helpful: 'whales',
+    ad: 'whale-pillows',
+    others: ['penguins', 'sailboats'],
+  },
+  {
+    id: 'penguins',
+    keywords: ['penguins', 'penguin'],
+    helpful: 'penguins',
+    ad: 'penguin-mugs',
+    others: ['icebergs', 'whales'],
+  },
+  {
+    id: 'tadpoles',
+    keywords: ['tadpoles', 'tadpole'],
+    helpful: 'tadpoles',
+    ad: 'pond-stickers',
+    others: ['ponds', 'water-lilies'],
+  },
+  {
+    id: 'rainbows',
+    keywords: ['rainbows', 'rainbow'],
+    helpful: 'rainbow',
+    ad: 'rainbow-socks',
+    others: ['clouds', 'rain'],
+  },
+] as const satisfies readonly ToyWebSearchTopic[];
+
+export type ToyWebSearchTopicId = (typeof TOY_WEB_SEARCH_TOPICS)[number]['id'];
+
+/** Pages that carry a downloadable note, used by the download step of the lesson. */
+export const DOWNLOADABLE_PAGES: readonly ToyWebPageId[] = TOY_WEB_PAGES.filter((page) => 'download' in page).map(
+  (page) => page.id,
+);
+
+const PAGE_BY_ID = new Map<string, ToyWebPage>(TOY_WEB_PAGES.map((page) => [page.id, page]));
+const TOPIC_BY_ID = new Map<string, ToyWebSearchTopic>(TOY_WEB_SEARCH_TOPICS.map((topic) => [topic.id, topic]));
+
+export function getToyWebPage(pageId: string): ToyWebPage | undefined {
+  return PAGE_BY_ID.get(pageId);
+}
+
+export function getSearchTopic(topicId: string): ToyWebSearchTopic | undefined {
+  return TOPIC_BY_ID.get(topicId);
+}
+
+function isToyWebPageId(pageId: string): pageId is ToyWebPageId {
+  return PAGE_BY_ID.has(pageId);
+}
+
+export function searchPageId(topicId: string): string {
+  return `${SEARCH_PREFIX}${topicId}`;
+}
+
+export function searchTopicFromPageId(pageId: string): ToyWebSearchTopic | undefined {
+  if (!pageId.startsWith(SEARCH_PREFIX)) return undefined;
+  return TOPIC_BY_ID.get(pageId.slice(SEARCH_PREFIX.length));
+}
+
+export function isValidBrowserLocation(pageId: string): boolean {
+  if (isToyWebPageId(pageId)) return true;
+  if (pageId.startsWith(SEARCH_PREFIX)) return searchTopicFromPageId(pageId) !== undefined;
+  if (pageId.startsWith(NOT_FOUND_PREFIX)) return pageId.length > NOT_FOUND_PREFIX.length;
+  return false;
+}
+
+/** True when a string looks like a real web address, which the toy web refuses politely. */
+export function looksLikeRealAddress(input: string): boolean {
+  const lower = input.trim().toLowerCase();
+  return (
+    lower.includes('://') ||
+    lower.startsWith('www.') ||
+    lower.startsWith('http:') ||
+    lower.startsWith('https:') ||
+    /\.[a-z]{2,}\b/.test(lower)
+  );
+}
+
+/** Resolves text typed in the toy address bar to a bundled page, search page, or polite missing state. */
+export function resolveToyAddress(raw: string): string {
+  const cleaned = raw.trim().toLowerCase();
+  if (cleaned === '') return START_PAGE_ID;
+  if (looksLikeRealAddress(cleaned)) return `${NOT_FOUND_PREFIX}outside`;
+  if (cleaned.startsWith(SEARCH_PREFIX)) {
+    const topic = TOPIC_BY_ID.get(cleaned.slice(SEARCH_PREFIX.length));
+    return topic === undefined ? `${NOT_FOUND_PREFIX}unknown` : searchPageId(topic.id);
+  }
+  const slug = cleaned.replaceAll(/\s+/g, '-');
+  if (PAGE_BY_ID.has(slug)) return slug;
+  const topic = TOY_WEB_SEARCH_TOPICS.find((each) => (each.keywords as readonly string[]).includes(cleaned));
+  if (topic !== undefined) return searchPageId(topic.id);
+  return `${NOT_FOUND_PREFIX}unknown`;
+}
+
+/** Orders the four search results deterministically from `seed` so the helpful page moves around. */
+export interface OrderedSearchResult {
+  readonly pageId: string;
+  readonly kind: 'helpful' | 'ad' | 'other';
+}
+
+export function orderedSearchResults(topic: ToyWebSearchTopic, seed: number): OrderedSearchResult[] {
+  const items: OrderedSearchResult[] = [
+    { pageId: topic.helpful, kind: 'helpful' },
+    { pageId: topic.ad, kind: 'ad' },
+    { pageId: topic.others[0], kind: 'other' },
+    { pageId: topic.others[1], kind: 'other' },
+  ];
+  // Simple deterministic Fisher-Yates using mulberry32 step so this module stays standalone.
+  let state = (seed | 0) + 0x6d2b79f5;
+  const next = () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+  };
+  for (let index = items.length - 1; index > 0; index -= 1) {
+    const swap = Math.floor(next() * (index + 1));
+    const current = items[index];
+    const other = items[swap];
+    if (current !== undefined && other !== undefined) {
+      items[index] = other;
+      items[swap] = current;
+    }
+  }
+  return items;
+}

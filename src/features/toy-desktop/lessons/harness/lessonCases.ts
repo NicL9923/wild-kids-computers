@@ -25,6 +25,8 @@ import saveOpenActivity from '../save-and-open/activity.ts';
 import { saveOpenSteps } from '../save-and-open/steps.ts';
 import switchActivity from '../switch-windows/activity.ts';
 import { switchSteps } from '../switch-windows/steps.ts';
+import toyWebActivity from '../the-toy-web/activity.ts';
+import { toyWebSteps } from '../the-toy-web/steps.ts';
 import trashActivity from '../trash/activity.ts';
 import { trashSteps } from '../trash/steps.ts';
 import undoRedoActivity from '../undo-and-redo/activity.ts';
@@ -73,6 +75,11 @@ export const LESSONS: readonly LessonCase[] = [
   ),
   lesson(findItActivity, findItSteps, (level) => [TARGETS[level.target]?.name ?? '']),
   lesson(fixItActivity, fixSteps),
+  lesson(toyWebActivity, toyWebSteps, (level) => [
+    level.startPage,
+    level.targetPage,
+    ...(level.topicId === null ? [] : [level.topicId]),
+  ]),
 ];
 
 /** Toy desktop lessons that draw no desktop, so nothing in them can close, delete, or hide. */
@@ -82,6 +89,7 @@ export const NOT_A_DESKTOP = new Set([
   'pop-ups-and-tricks',
   'messages-and-strangers',
   'mine-yours-ask-first',
+  'is-it-real',
 ]);
 
 /** Each band's easiest and hardest difficulty, with a few seeds each. */

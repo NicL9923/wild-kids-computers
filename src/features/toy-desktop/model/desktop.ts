@@ -14,12 +14,27 @@ import {
 } from './apps/calculator.ts';
 import { clearGrid, createGrid, play, redoGrid, stop, tick, toggleCell, undoGrid } from './apps/musicBox.ts';
 import { applySettingsAction, createSettingsPanel, type SettingsAction } from './apps/settingsPanel.ts';
+import {
+  closeTab,
+  createBrowser,
+  currentPageId,
+  downloadForPage,
+  DOWNLOADS_FOLDER,
+  goAddress,
+  goBack,
+  goForward,
+  navigateTo,
+  openTab,
+  switchTab,
+  type BrowserAction,
+} from './apps/toyWeb.ts';
 import { emptyTune, isEmptyTune } from './apps/tune.ts';
 import { appHasCommand } from './appMenus.ts';
 import type { CommandId } from './commands.ts';
 import type { DesktopEvent, RejectReason } from './events.ts';
 import { activeField, fieldAccess, type TextFieldId } from './fields.ts';
 import {
+  createFolder,
   createUntitledFolder,
   emptyTrash,
   filesOfKind,
@@ -31,6 +46,7 @@ import {
   listFolder,
   MAX_NOTE_LENGTH,
   moveNode,
+  nodeAtPath,
   overwriteFile,
   renameNode,
   restoreNode,
@@ -170,6 +186,7 @@ export type DesktopAction =
   | { type: 'music-box'; windowId: string; action: MusicBoxAction }
   | { type: 'calculator'; windowId: string; key: CalculatorKey }
   | { type: 'settings'; windowId: string; action: SettingsAction }
+  | { type: 'browser'; windowId: string; action: BrowserAction }
   | { type: 'set-volume'; volume: number }
   | { type: 'set-muted'; muted: boolean }
   | { type: 'plug-in-charger' };
@@ -188,6 +205,7 @@ const DEFAULT_WINDOW_SIZES: Readonly<Record<AppKind, Size>> = {
   'music-box': { width: 600, height: 400 },
   calculator: { width: 300, height: 420 },
   settings: { width: 520, height: 480 },
+  browser: { width: 680, height: 500 },
 };
 
 type Step = Transition | RejectReason;
@@ -225,6 +243,8 @@ function createApp(kind: AppKind, state: DesktopState): AppState {
       return createCalculator();
     case 'settings':
       return createSettingsPanel(state.settings);
+    case 'browser':
+      return createBrowser();
     default:
       return kind satisfies never;
   }
@@ -1144,6 +1164,77 @@ function settingsAction(state: DesktopState, window: WindowState, action: Settin
   return result.changed === null ? done(next) : done(next, { type: 'setting-changed', ...result.changed });
 }
 
+function browserAction(state: DesktopState, window: WindowState, action: BrowserAction): Step {
+  const app = window.app;
+  if (app.kind !== 'browser') return 'wrong-app';
+  const windowId = window.id;
+  if (action.type === 'download') {
+    const pageId = currentPageId(app);
+    const download = downloadForPage(pageId);
+    if (download === undefined) return 'not-a-file';
+    let next = state;
+    let folder = nodeAtPath(next.fs, DOWNLOADS_FOLDER);
+    if (folder?.kind !== 'folder') {
+      const folderId = `n${String(next.nextId)}`;
+      const made = createFolder(next.fs, HOME_ID, DOWNLOADS_FOLDER, folderId);
+      if (!made.ok) return made.problem;
+      next = { ...next, fs: made.fs, nextId: next.nextId + 1 };
+      folder = made.node;
+    }
+    const existing = listFolder(next.fs, folder.id).find(
+      (node) => node.kind === 'note' && sameName(node.name, download.name),
+    );
+    if (existing !== undefined) {
+      return done(next, {
+        type: 'browser-downloaded',
+        windowId,
+        pageId,
+        nodeId: existing.id,
+        folderId: folder.id,
+        name: existing.name,
+      });
+    }
+    const nodeId = `n${String(next.nextId)}`;
+    const saved = saveNewFile(next.fs, folder.id, download.name, { kind: 'note', text: download.text }, nodeId);
+    if (!saved.ok) return saved.problem;
+    return done(
+      { ...next, fs: saved.fs, nextId: next.nextId + 1 },
+      { type: 'browser-downloaded', windowId, pageId, nodeId, folderId: folder.id, name: saved.node.name },
+    );
+  }
+  const result = (() => {
+    switch (action.type) {
+      case 'navigate':
+        return navigateTo(app, action.pageId, action.how);
+      case 'go-address':
+        return goAddress(app);
+      case 'back':
+        return goBack(app);
+      case 'forward':
+        return goForward(app);
+      case 'new-tab':
+        return openTab(app, action.pageId);
+      case 'close-tab':
+        return closeTab(app, action.tabId);
+      case 'switch-tab':
+        return switchTab(app, action.tabId);
+      default:
+        return action satisfies never;
+    }
+  })();
+  if (!result.ok) return 'command-disabled';
+  const events: DesktopEvent[] = [];
+  if (result.navigated !== undefined) {
+    events.push({ type: 'browser-navigated', windowId, ...result.navigated });
+  }
+  if (result.tabOpened !== undefined) events.push({ type: 'browser-tab-opened', windowId, tabId: result.tabOpened });
+  if (result.tabClosed !== undefined) events.push({ type: 'browser-tab-closed', windowId, tabId: result.tabClosed });
+  if (result.tabSwitched !== undefined) {
+    events.push({ type: 'browser-tab-switched', windowId, tabId: result.tabSwitched });
+  }
+  return done(withApp(state, window, result.browser), ...events);
+}
+
 // Commands
 
 const TEXT_COMMANDS: Readonly<Partial<Record<CommandId, TextCommandOp>>> = {
@@ -1181,6 +1272,7 @@ function runCommand(state: DesktopState, window: WindowState, command: CommandId
       return calculatorCommand(state, window, app, command, env);
     // Its menus hold only Close and the edit commands, both handled above.
     case 'settings':
+    case 'browser':
       return 'command-disabled';
     default:
       return app satisfies never;
@@ -1309,6 +1401,8 @@ function windowAction(state: DesktopState, action: WindowAction, env: DesktopEnv
       return calculatorKey(state, window, action.key);
     case 'settings':
       return settingsAction(state, window, action.action);
+    case 'browser':
+      return browserAction(state, window, action.action);
     default:
       return action satisfies never;
   }
