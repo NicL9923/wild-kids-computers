@@ -1,0 +1,505 @@
+/*
+ * Make a book editor and reader. Every color, size, spacing, and radius comes from tokens in
+ * src/styles/tokens.css.
+ */
+
+@layer components {
+  .wk-book-screen .wk-screen {
+    height: var(--wk-screen-height);
+    min-height: 0;
+  }
+
+  .wk-book-screen .wk-screen-main {
+    display: flex;
+    min-height: 0;
+    overflow: hidden;
+    padding-top: var(--wk-space-item);
+  }
+
+  .wk-book-layout {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: var(--wk-space-item);
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .wk-book-stage {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    justify-items: center;
+    gap: var(--wk-space-item);
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .wk-book-sheet {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: min(100%, 960px);
+    height: 100%;
+    min-height: 0;
+    padding: var(--wk-space-container);
+    border: var(--wk-border-width) solid var(--wk-color-border);
+    border-radius: var(--wk-radius-card);
+    background: var(--wk-color-surface);
+    box-shadow: var(--wk-shadow-raised);
+    overflow: hidden;
+  }
+
+  .wk-book-cover {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: var(--wk-space-container);
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .wk-book-cover-art {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    border: var(--wk-border-width) solid var(--wk-color-divider);
+    border-radius: var(--wk-radius-small);
+    background: var(--wk-color-page);
+  }
+
+  .wk-book-cover-art img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .wk-book-cover-empty {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    background: var(--wk-color-page);
+  }
+
+  .wk-book-cover-empty .wk-paint-emoji {
+    width: min(45%, calc(var(--wk-target-min) * 2.2));
+    height: auto;
+  }
+
+  .wk-book-cover-fields {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wk-space-container);
+    min-width: 0;
+  }
+
+  .wk-book-cover-title {
+    margin: 0;
+    font-size: var(--wk-text-display);
+    line-height: var(--wk-line-height-tight);
+    overflow-wrap: anywhere;
+  }
+
+  .wk-book-cover-author {
+    margin: 0;
+    color: var(--wk-color-text-muted);
+    font-size: var(--wk-text-title);
+    overflow-wrap: anywhere;
+  }
+
+  .wk-book-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wk-space-unit);
+    min-width: 0;
+  }
+
+  .wk-book-field-label {
+    font-weight: var(--wk-font-weight-bold);
+    font-size: var(--wk-text-body);
+  }
+
+  .wk-book-page-inner {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--wk-space-item);
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .wk-book-picture-slot {
+    position: relative;
+    flex: 1 1 auto;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    min-height: 0;
+    overflow: hidden;
+    border: var(--wk-border-width) solid var(--wk-color-divider);
+    border-radius: var(--wk-radius-small);
+    background: var(--wk-color-page);
+  }
+
+  .wk-book-picture-slot img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .wk-book-pick-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--wk-space-item);
+    width: 100%;
+    height: 100%;
+    padding: var(--wk-space-container);
+    border: 0;
+    background: transparent;
+    color: var(--wk-color-text);
+    font: inherit;
+    font-weight: var(--wk-font-weight-bold);
+    cursor: pointer;
+  }
+
+  .wk-book-pick-empty .wk-paint-emoji {
+    width: min(32%, calc(var(--wk-target-min) * 2.2));
+    height: auto;
+  }
+
+  .wk-book-picture-overlay-actions {
+    position: absolute;
+    top: var(--wk-space-unit);
+    right: var(--wk-space-unit);
+    display: flex;
+    gap: var(--wk-space-unit);
+  }
+
+  .wk-book-text-slot {
+    flex: none;
+    min-width: 0;
+  }
+
+  .wk-book-sheet[data-full-text='true'] .wk-book-text-slot {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .wk-book-text-row {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--wk-space-unit);
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .wk-book-text-field {
+    flex: 1 1 auto;
+    height: 100%;
+  }
+
+  .wk-book-textarea {
+    padding-block: var(--wk-space-unit);
+    resize: none;
+    line-height: var(--wk-line-height);
+    height: 100%;
+    min-height: var(--wk-target-min);
+  }
+
+  .wk-book-read-text {
+    margin: 0;
+    font-size: var(--wk-text-title);
+    line-height: var(--wk-line-height);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 100%;
+    overflow: auto;
+  }
+
+  .wk-book-page-badge {
+    position: absolute;
+    left: var(--wk-space-unit);
+    bottom: var(--wk-space-unit);
+    min-width: 1.5em;
+    padding: 0 var(--wk-space-unit);
+    border-radius: var(--wk-radius-round);
+    background: var(--wk-color-surface-sunken);
+    color: var(--wk-color-text-muted);
+    font-size: var(--wk-text-small);
+    font-weight: var(--wk-font-weight-bold);
+    text-align: center;
+    pointer-events: none;
+  }
+
+  .wk-book-mode-btn,
+  .wk-book-inline-btn {
+    flex-direction: row;
+    gap: var(--wk-space-unit);
+    min-width: var(--wk-target-min);
+    min-height: var(--wk-target-min);
+    padding-inline: var(--wk-space-item);
+  }
+
+  .wk-book-mode-btn .wk-paint-glyph,
+  .wk-book-primary-icon .wk-paint-glyph {
+    color: inherit;
+  }
+
+  .wk-book-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--wk-space-item);
+    min-width: 0;
+    padding: var(--wk-space-unit) var(--wk-focus-offset);
+    border-radius: var(--wk-radius-card);
+    background: var(--wk-color-surface);
+    box-shadow: var(--wk-shadow-raised);
+  }
+
+  .wk-book-strip {
+    display: flex;
+    align-items: center;
+    gap: var(--wk-space-unit);
+    min-width: 0;
+    margin: 0;
+    padding: calc(var(--wk-border-width) * 2 + var(--wk-focus-offset));
+    overflow: auto hidden;
+    border: 0;
+  }
+
+  .wk-book-page-card {
+    position: relative;
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: calc(var(--wk-target-min) * 1.25);
+    min-width: var(--wk-target-min);
+    min-height: var(--wk-target-min);
+    aspect-ratio: 16 / 10;
+    padding: 0;
+    overflow: hidden;
+    border: var(--wk-border-width) solid var(--wk-color-border);
+    border-radius: var(--wk-radius-small);
+    background: var(--wk-color-surface);
+    color: var(--wk-color-text);
+    cursor: pointer;
+    touch-action: none;
+  }
+
+  .wk-book-page-card[data-selected='true'] {
+    border-width: calc(var(--wk-border-width) * 2);
+    border-color: var(--wk-color-primary);
+    box-shadow: 0 0 0 var(--wk-focus-offset) var(--wk-color-selected);
+  }
+
+  .wk-book-page-card[data-carry-over='true'] {
+    border-color: var(--wk-color-focus);
+    box-shadow: 0 0 0 var(--wk-focus-offset) var(--wk-color-accent);
+  }
+
+  .wk-book-page-card img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .wk-book-page-card-num {
+    position: absolute;
+    left: 2px;
+    bottom: 2px;
+    min-width: 1.4em;
+    padding: 0 var(--wk-space-unit);
+    border-radius: var(--wk-radius-round);
+    background: var(--wk-color-text);
+    color: var(--wk-color-surface);
+    font-size: var(--wk-text-small);
+    font-weight: var(--wk-font-weight-bold);
+    line-height: 1.2;
+    text-align: center;
+  }
+
+  .wk-book-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--wk-space-unit);
+  }
+
+  .wk-book-notice,
+  .wk-book-toast {
+    position: absolute;
+    inset: var(--wk-space-item) var(--wk-space-item) auto;
+    z-index: 2;
+    padding: var(--wk-space-unit) var(--wk-space-item);
+    border-radius: var(--wk-radius-control);
+    background: var(--wk-color-surface);
+    box-shadow: var(--wk-shadow-raised);
+  }
+
+  .wk-book-toast {
+    color: var(--wk-color-success);
+    font-weight: var(--wk-font-weight-bold);
+  }
+
+  .wk-book-dialog-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wk-space-item);
+    min-height: 0;
+  }
+
+  .wk-book-library-extras {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wk-space-item);
+  }
+
+  .wk-book-gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(calc(var(--wk-target-min) * 2.4), 1fr));
+    gap: var(--wk-space-item);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .wk-book-gallery-choice {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    padding: 0;
+    overflow: hidden;
+    border: var(--wk-border-width) solid var(--wk-color-border);
+    border-radius: var(--wk-radius-small);
+    background: var(--wk-color-surface);
+    cursor: pointer;
+  }
+
+  .wk-book-gallery-choice img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  /* Compact phones in landscape (667x375, 844x390): single top bar + side rails so the book
+     page gets well over half the screen width with zero clipped controls. */
+  @media (max-height: 450px) {
+    .wk-book-screen .wk-screen-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--wk-space-unit);
+      padding: 2px max(var(--wk-space-unit), env(safe-area-inset-right)) 0
+        max(var(--wk-space-unit), env(safe-area-inset-left));
+    }
+
+    .wk-book-screen .wk-screen-slot {
+      min-height: var(--wk-target-min);
+      gap: var(--wk-space-unit);
+    }
+
+    .wk-book-screen .wk-screen-bar .wk-button {
+      margin-bottom: 0;
+      box-shadow: 0 2px 0 var(--wk-button-base);
+    }
+
+    .wk-book-screen .wk-screen-main {
+      padding: 2px max(var(--wk-space-unit), env(safe-area-inset-right)) 2px
+        max(var(--wk-space-unit), env(safe-area-inset-left));
+    }
+
+    .wk-book-layout {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-rows: minmax(0, 1fr);
+      grid-template-areas: 'actions stage pages';
+      gap: var(--wk-space-unit);
+    }
+
+    .wk-book-bar {
+      display: contents;
+    }
+
+    .wk-book-stage {
+      grid-area: stage;
+      display: flex;
+      justify-content: center;
+      align-items: stretch;
+      padding: 0;
+    }
+
+    .wk-book-sheet {
+      width: 100%;
+      padding: var(--wk-space-unit) var(--wk-space-item);
+      border-radius: var(--wk-radius-control);
+    }
+
+    .wk-book-cover {
+      gap: var(--wk-space-item);
+    }
+
+    .wk-book-cover-fields {
+      gap: var(--wk-space-unit);
+    }
+
+    .wk-book-actions {
+      grid-area: actions;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: var(--wk-space-unit);
+    }
+
+    .wk-book-actions .wk-button {
+      margin-bottom: 0;
+      box-shadow: 0 2px 0 var(--wk-button-base);
+    }
+
+    .wk-book-strip {
+      grid-area: pages;
+      flex-direction: column;
+      justify-content: flex-start;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      overflow: hidden auto;
+    }
+
+    .wk-book-page-card {
+      width: var(--wk-target-min);
+      height: var(--wk-target-min);
+      aspect-ratio: 1;
+    }
+
+    .wk-book-screen[data-compact='true'] .wk-paint-panel {
+      position: fixed;
+      inset: calc(var(--wk-target-min) + var(--wk-space-unit) * 2) max(var(--wk-space-unit), env(safe-area-inset-right))
+        var(--wk-space-unit) max(var(--wk-space-unit), env(safe-area-inset-left));
+      z-index: 20;
+      width: auto;
+      height: auto;
+      max-height: none;
+    }
+
+    [data-band='band-3-5'] .wk-book-screen[data-compact='true'] .wk-paint-panel-body {
+      padding-inline-end: calc(var(--wk-target-min) + var(--wk-space-item) * 2);
+    }
+  }
+}

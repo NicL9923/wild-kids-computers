@@ -149,16 +149,39 @@ describe('a child’s pictures in the parent corner', () => {
     });
     await harness.fake.bridge.works.trash(FOX.id, 'movie', 'movie-gone');
     await harness.fake.bridge.works.purge(FOX.id, 'movie', 'movie-gone');
+    await harness.fake.bridge.works.save(FOX.id, 'book', {
+      id: 'book-saved',
+      data: JSON.stringify({
+        version: 1,
+        kind: 'book',
+        title: 'Fox tale',
+        author: 'Sam',
+        pages: [{ id: 'p1', pictureAsset: null, text: 'Hello' }],
+      }),
+      thumbnail: png,
+    });
+    await harness.fake.bridge.works.save(FOX.id, 'sticker-scene', {
+      id: 'scene-saved',
+      data: JSON.stringify({
+        version: 1,
+        kind: 'sticker-scene',
+        background: { kind: 'preset', id: 'meadow' },
+        stickers: [],
+      }),
+      thumbnail: png,
+    });
     openTab('pictures');
 
     await waitFor(() => expect(screen.getByRole('region', { name: strings.savedWorksTitle.text })).toBeTruthy());
     const worksRegion = region(strings.savedWorksTitle);
-    await waitFor(() => expect(worksRegion.getAllByRole('listitem')).toHaveLength(1));
+    await waitFor(() => expect(worksRegion.getAllByRole('listitem')).toHaveLength(3));
     expect(worksRegion.getByText(strings['work-movie'].text)).toBeTruthy();
+    expect(worksRegion.getByText(strings['work-book'].text)).toBeTruthy();
+    expect(worksRegion.getByText(strings['work-sticker-scene'].text)).toBeTruthy();
 
     await waitFor(() => expect(deleted().getAllByRole('listitem')).toHaveLength(1));
     fireEvent.click(deleted().getByRole('button', { name: buttonFor(strings.bringBack) }));
     await deleted().findByText(strings.workBroughtBack.text);
-    await waitFor(() => expect(worksRegion.getAllByRole('listitem')).toHaveLength(2));
+    await waitFor(() => expect(worksRegion.getAllByRole('listitem')).toHaveLength(4));
   });
 });

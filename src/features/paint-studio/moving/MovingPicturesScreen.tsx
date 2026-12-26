@@ -683,6 +683,7 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
     say(strings[`speed-${next}`]);
     scheduleSave();
   };
+  const speedButtonLabel = `${t(strings.speed)}: ${t(strings[`speed-${speed}`])}`;
 
   return (
     <div
@@ -755,7 +756,7 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
               />
               {allowedSpeeds.length > 1 && (
                 <IconButton
-                  label={`${t(strings.speed)}: ${t(strings[`speed-${speed}`])}`}
+                  label={speedButtonLabel}
                   icon={<EmojiPicture id={SPEED_ICONS[speed]} />}
                   onClick={cycleSpeed}
                 />

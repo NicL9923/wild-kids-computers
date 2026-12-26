@@ -1,0 +1,338 @@
+/*
+ * Sticker scenes editor. Every color, size, spacing, and radius comes from tokens in
+ * src/styles/tokens.css.
+ */
+
+@layer components {
+  .wk-sticker-screen .wk-screen {
+    height: var(--wk-screen-height);
+    min-height: 0;
+  }
+
+  .wk-sticker-screen .wk-screen-main {
+    display: flex;
+    min-height: 0;
+    overflow: hidden;
+    padding-top: var(--wk-space-item);
+  }
+
+  .wk-sticker-layout {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--wk-space-item);
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .wk-sticker-actions {
+    display: grid;
+    grid-auto-rows: max-content;
+    align-content: center;
+    gap: var(--wk-space-item);
+    margin: 0;
+    padding: calc(var(--wk-border-width) * 2 + var(--wk-focus-offset));
+  }
+
+  .wk-sticker-stage-wrap {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+    height: 100%;
+    container-type: size;
+  }
+
+  .wk-sticker-stage {
+    position: relative;
+    width: min(100cqw, 160cqh);
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    border: var(--wk-border-width) solid var(--wk-color-border);
+    border-radius: var(--wk-radius-small);
+    background: var(--wk-color-surface);
+    box-shadow: var(--wk-shadow-raised);
+    touch-action: none;
+  }
+
+  .wk-sticker-bg-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .wk-sticker-item {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    min-width: var(--wk-target-min);
+    min-height: var(--wk-target-min);
+    padding: 0;
+    border: var(--wk-border-width) dashed transparent;
+    border-radius: var(--wk-radius-small);
+    background: transparent;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .wk-sticker-item:active {
+    cursor: grabbing;
+  }
+
+  .wk-sticker-item[data-selected='true'] {
+    border-color: var(--wk-color-primary);
+    background: color-mix(in srgb, var(--wk-color-selected) 35%, transparent);
+    box-shadow: 0 0 0 var(--wk-focus-offset) var(--wk-color-surface);
+  }
+
+  .wk-sticker-item[data-carried='true'] {
+    border-color: var(--wk-color-focus);
+    box-shadow: var(--wk-shadow-overlay);
+  }
+
+  .wk-sticker-item img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .wk-sticker-paint-btn {
+    flex-direction: row;
+    gap: var(--wk-space-unit);
+    min-width: var(--wk-target-min);
+    min-height: var(--wk-target-min);
+    padding-inline: var(--wk-space-item);
+  }
+
+  .wk-sticker-primary-icon .wk-paint-emoji {
+    width: calc(var(--wk-target-min) * 0.62);
+    height: calc(var(--wk-target-min) * 0.62);
+  }
+
+  .wk-sticker-notice {
+    position: absolute;
+    inset: var(--wk-space-item) var(--wk-space-item) auto;
+    z-index: 10;
+    padding: var(--wk-space-unit) var(--wk-space-item);
+    border-radius: var(--wk-radius-control);
+    background: var(--wk-color-surface);
+    box-shadow: var(--wk-shadow-raised);
+  }
+
+  .wk-sticker-dialog-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wk-space-container);
+    min-height: 0;
+  }
+
+  .wk-sticker-bg-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(calc(var(--wk-target-min) * 2.8), 1fr));
+    gap: var(--wk-space-item);
+  }
+
+  .wk-sticker-gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(calc(var(--wk-target-min) * 2.2), 1fr));
+    gap: var(--wk-space-item);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .wk-sticker-bg-choice {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    padding: 0;
+    overflow: hidden;
+    border: var(--wk-border-width) solid var(--wk-color-border);
+    border-radius: var(--wk-radius-small);
+    background: var(--wk-color-surface);
+    cursor: pointer;
+  }
+
+  .wk-sticker-bg-choice[aria-pressed='true'] {
+    border-width: calc(var(--wk-border-width) * 2);
+    border-color: var(--wk-color-primary);
+    box-shadow: 0 0 0 var(--wk-focus-offset) var(--wk-color-selected);
+  }
+
+  .wk-sticker-bg-choice img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .wk-sticker-bg-label {
+    position: absolute;
+    left: var(--wk-space-unit);
+    bottom: var(--wk-space-unit);
+    padding: 2px var(--wk-space-item);
+    border-radius: var(--wk-radius-round);
+    background: var(--wk-color-surface);
+    color: var(--wk-color-text);
+    font-size: var(--wk-text-small);
+    font-weight: var(--wk-font-weight-bold);
+    box-shadow: var(--wk-shadow-raised);
+  }
+
+  .wk-sticker-subheading {
+    margin: 0;
+    font-size: var(--wk-text-title);
+  }
+
+  .wk-sticker-empty-row {
+    display: flex;
+    align-items: center;
+    gap: var(--wk-space-item);
+  }
+
+  .wk-sticker-empty-row .wk-paint-emoji {
+    width: var(--wk-target-min);
+    height: var(--wk-target-min);
+  }
+
+  .wk-sticker-tray-layout {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--wk-space-item);
+    min-height: 0;
+    height: 100%;
+  }
+
+  .wk-sticker-categories {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    align-content: start;
+    gap: var(--wk-space-unit);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden auto;
+  }
+
+  .wk-sticker-emoji-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(calc(var(--wk-target-min) * 1.15), 1fr));
+    align-content: start;
+    gap: var(--wk-space-unit);
+    overflow: hidden auto;
+    padding: var(--wk-space-unit);
+  }
+
+  .wk-sticker-choice {
+    min-height: var(--wk-target-min);
+    padding: var(--wk-space-unit);
+  }
+
+  .wk-sticker-choice .wk-paint-button-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Compact phones in landscape (667x375, 844x390): single top bar + compact side rail so the
+     scene stage stays well over half the screen width with zero clipped controls. */
+  @media (max-height: 450px) {
+    .wk-sticker-screen .wk-screen-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--wk-space-unit);
+      padding: 2px max(var(--wk-space-unit), env(safe-area-inset-right)) 0
+        max(var(--wk-space-unit), env(safe-area-inset-left));
+    }
+
+    .wk-sticker-screen .wk-screen-slot {
+      min-height: var(--wk-target-min);
+      gap: var(--wk-space-unit);
+    }
+
+    .wk-sticker-screen .wk-screen-bar .wk-button {
+      margin-bottom: 0;
+      box-shadow: 0 2px 0 var(--wk-button-base);
+    }
+
+    .wk-sticker-screen .wk-screen-main {
+      padding: 2px max(var(--wk-space-unit), env(safe-area-inset-right)) 2px
+        max(var(--wk-space-unit), env(safe-area-inset-left));
+    }
+
+    .wk-sticker-layout {
+      gap: var(--wk-space-unit);
+    }
+
+    .wk-sticker-actions {
+      grid-template-columns: var(--wk-target-min);
+      gap: var(--wk-space-unit);
+      padding: 0;
+    }
+
+    [data-band='band-6-8'] .wk-sticker-actions,
+    [data-band='band-9-12'] .wk-sticker-actions {
+      grid-template-columns: repeat(2, var(--wk-target-min));
+    }
+
+    .wk-sticker-actions .wk-button {
+      margin-bottom: 0;
+      box-shadow: 0 2px 0 var(--wk-button-base);
+    }
+
+    .wk-sticker-screen[data-compact='true'] .wk-paint-panel {
+      position: fixed;
+      inset: calc(var(--wk-target-min) + var(--wk-space-unit) * 2) max(var(--wk-space-unit), env(safe-area-inset-right))
+        var(--wk-space-unit) max(var(--wk-space-unit), env(safe-area-inset-left));
+      z-index: 20;
+      width: auto;
+      height: auto;
+      max-height: none;
+    }
+
+    .wk-sticker-screen[data-compact='true'] .wk-paint-panel-header {
+      padding: var(--wk-space-unit) var(--wk-space-item);
+    }
+
+    .wk-sticker-screen[data-compact='true'] .wk-paint-panel-body {
+      padding: var(--wk-space-item);
+    }
+
+    [data-band='band-3-5'] .wk-sticker-screen[data-compact='true'] .wk-paint-panel-body {
+      padding-inline-end: calc(var(--wk-target-min) + var(--wk-space-item) * 2);
+    }
+
+    .wk-sticker-categories {
+      grid-template-columns: var(--wk-target-min);
+    }
+
+    .wk-sticker-categories .wk-paint-button {
+      width: var(--wk-target-min);
+      min-height: var(--wk-target-min);
+      padding: 0;
+    }
+
+    .wk-sticker-categories .wk-paint-button-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+}
