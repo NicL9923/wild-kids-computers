@@ -30,7 +30,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--wk-space-item);
-  padding: var(--wk-space-tight) var(--wk-space-tight);
+  padding: var(--wk-space-unit);
 }
 
 .sbtn-screen {
@@ -140,13 +140,13 @@
 
 @container (max-height: 440px) {
   .sbtn-stage {
-    padding: var(--wk-space-tight) var(--wk-space-container);
+    padding: var(--wk-space-unit) var(--wk-space-container);
   }
 
   .sbtn-toy-frame {
     height: 94cqh;
-    gap: var(--wk-space-tight);
-    padding: var(--wk-space-tight) var(--wk-space-item) var(--wk-space-item);
+    gap: var(--wk-space-unit);
+    padding: var(--wk-space-unit) var(--wk-space-item) var(--wk-space-item);
   }
 
   .sbtn-friend {

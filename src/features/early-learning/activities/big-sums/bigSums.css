@@ -112,7 +112,7 @@
 /* Small phones, which lay out about 640 px tall, and the smallest window: less space, so nothing scrolls. */
 @media (max-height: 660px) {
   .bs-stage {
-    gap: var(--wk-space-tight);
+    gap: var(--wk-space-unit);
     padding-bottom: var(--wk-space-unit);
   }
 

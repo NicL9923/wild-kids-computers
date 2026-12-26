@@ -30,6 +30,7 @@
   gap: var(--wk-space-container);
   min-width: min(92%, calc(var(--wk-target-min) * 5));
   max-width: min(94%, 680px);
+  min-height: var(--wk-target-min);
   padding: var(--wk-space-item) var(--wk-space-section);
   border: calc(var(--wk-border-width) * 1.5) solid var(--wk-color-primary-base);
   border-radius: var(--wk-radius-card);
@@ -132,10 +133,10 @@
   width: 100%;
 }
 
-@container (max-height: 440px) {
+@container (max-height: 580px) {
   .numrow-stage {
-    gap: var(--wk-space-tight);
-    padding: var(--wk-space-tight) var(--wk-space-item);
+    gap: var(--wk-space-unit);
+    padding: var(--wk-space-unit) var(--wk-space-item);
   }
 
   .numrow-scene {
@@ -144,8 +145,8 @@
   }
 
   .numrow-card {
-    min-width: 0;
-    padding: var(--wk-space-tight) var(--wk-space-container);
+    min-width: var(--wk-target-min);
+    padding: var(--wk-space-unit) var(--wk-space-container);
   }
 
   .numrow-bowl {
