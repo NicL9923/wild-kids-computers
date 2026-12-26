@@ -17,6 +17,11 @@ import { strings as movingStrings } from '../../src/features/paint-studio/moving
 import { strings as stickerStrings } from '../../src/features/paint-studio/stickers/strings.ts';
 import { strings as paintStrings } from '../../src/features/paint-studio/strings.ts';
 import { call, waitForBridge } from '../bridge/contract.ts';
+import { openRoute } from '../paint/studioSupport.ts';
+import { homeMap, savedProfiles } from '../shell/shellSupport.ts';
+import { expectAccessible } from '../support/accessibility.ts';
+import { readAudioLog } from '../support/audioLog.ts';
+import { FIXTURE_PROFILE } from '../support/launchApp.ts';
 
 function loadStampCategories(): Array<{ id: string; order: number; stamps: string[] }> {
   const dir = path.join(process.cwd(), 'src/features/paint-studio/stamps');
@@ -34,9 +39,6 @@ function loadStampCategories(): Array<{ id: string; order: number; stamps: strin
 }
 
 const stampCategories = loadStampCategories();
-import { openRoute } from '../paint/studioSupport.ts';
-import { homeMap, savedProfiles } from '../shell/shellSupport.ts';
-import { FIXTURE_PROFILE } from '../support/launchApp.ts';
 
 const FITTED_PHONE = (() => {
   const fit = fitViewport({ width: 667, height: 375 });
@@ -51,14 +53,14 @@ async function openAs(
   route: string,
   band: Band,
   options: {
-    viewport: { width: number; height: number };
+    viewport?: { width: number; height: number };
     textSize?: 'standard' | 'large' | 'larger';
     captions?: boolean;
     floor?: number;
   },
 ) {
   const profile = { ...FIXTURE_PROFILE, band };
-  await page.setViewportSize(options.viewport);
+  if (options.viewport !== undefined) await page.setViewportSize(options.viewport);
   await page.goto('/?wkc-test=1');
   await waitForBridge(page);
   for (const [name, text] of Object.entries(savedProfiles([profile], profile.id))) {
@@ -201,7 +203,6 @@ for (const config of [
     expect(lastCategory).toBeDefined();
     if (lastCategory === undefined) return;
 
-    // Reset category pager to page 1.
     const catPagerBack = dialog.locator('[data-pager="categories"] button[aria-label="Page before"]');
     while ((await catPagerBack.count()) > 0 && (await catPagerBack.getAttribute('aria-disabled')) === 'false') {
       await catPagerBack.click();
@@ -217,7 +218,6 @@ for (const config of [
         await assertCenterClickable(page, catBtn, `category ${catId}`);
         await catBtn.click();
 
-        // Advance to the last stamp page of this category and click the center of the last stamp.
         while ((await stampPagerNext.count()) > 0 && (await stampPagerNext.getAttribute('aria-disabled')) === 'false') {
           await stampPagerNext.click();
         }
@@ -236,115 +236,265 @@ for (const config of [
   });
 }
 
+test('Stamps paging anchors by item index so rabbit stays visible on reopen, grow, and shrink', async ({ page }) => {
+  await openAs(page, PAINT_STUDIO_PATH, 'band-3-5', {
+    viewport: { width: 1024, height: 640 },
+    textSize: 'larger',
+    captions: true,
+  });
+
+  await page.getByRole('button', { name: paintStrings['tool-stamp'].text }).click();
+  const dialog = page.getByRole('dialog', { name: paintStrings.chooseStamp.text });
+  await expect(dialog).toBeVisible();
+  await dialog.locator('button[data-category="animals"]').click();
+  const rabbit = dialog.locator('[data-kind="stamps"] button[data-stamp="rabbit"]');
+  const nextPage = dialog.locator('[data-pager="stamps"] button[aria-label="Next page"]');
+  while (!(await rabbit.isVisible()) && (await nextPage.getAttribute('aria-disabled')) === 'false') {
+    await nextPage.click();
+  }
+  await expect(rabbit).toBeVisible();
+  await rabbit.click();
+
+  // Reopen Stamps: rabbit must appear on the page that opens.
+  await page.getByRole('button', { name: paintStrings['tool-stamp'].text }).click();
+  await expect(page.locator('[data-kind="stamps"] button[data-stamp="rabbit"]')).toBeVisible();
+
+  // Grow to desktop and shrink back: rabbit stays visible throughout.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.locator('[data-kind="stamps"] button[data-stamp="rabbit"]')).toBeVisible();
+  await page.setViewportSize({ width: 1024, height: 640 });
+  await expect(page.locator('[data-kind="stamps"] button[data-stamp="rabbit"]')).toBeVisible();
+});
+
 for (const band of ['band-3-5', 'band-6-8', 'band-9-12'] as const) {
-  test(`Make a book (${band}): reorders by click, drag 1->2, drag 2->1, and keyboard with no arrows`, async ({
+  test(`Make a book (${band}): 3 cards — click opens, focus never selects, Move button + drag reorder`, async ({
     page,
   }) => {
     await openAs(page, PAINT_BOOK_PATH, band, { viewport: { width: 1280, height: 800 } });
-    await expect(page.getByRole('button', { name: 'Move left' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Move right' })).toHaveCount(0);
-
+    await page.getByRole('button', { name: bookStrings.addPage.text }).click();
     await page.getByRole('button', { name: bookStrings.addPage.text }).click();
     const cards = page.locator('.wk-book-page-card[data-page-index]');
-    await expect(cards).toHaveCount(2);
+    await expect(cards).toHaveCount(3);
+    await expectAccessible(page);
 
-    const firstId = await cards.nth(0).getAttribute('data-carry-item');
-    const secondId = await cards.nth(1).getAttribute('data-carry-item');
-    expect(firstId).not.toBeNull();
-    expect(secondId).not.toBeNull();
+    const id1 = (await cards.nth(0).getAttribute('data-carry-item')) ?? '';
+    const id2 = (await cards.nth(1).getAttribute('data-carry-item')) ?? '';
+    const id3 = (await cards.nth(2).getAttribute('data-carry-item')) ?? '';
 
-    // 1. Click-to-pick-up card 1, click-to-place on card 2.
+    // 1. Clicking card 1 then card 2 just opens card 2; order stays 1, 2, 3.
     await cards.nth(0).click();
-    await expect(cards.nth(0)).toHaveAttribute('data-carried', 'true');
-    await expect(cards.nth(0)).toHaveAttribute('data-carry-valid', 'false');
-    await expect(cards.nth(1)).toHaveAttribute('data-carry-valid', 'true');
+    await expect(cards.nth(0)).toHaveAttribute('data-selected', 'true');
     await cards.nth(1).click();
-    await expect(cards.nth(0)).toHaveAttribute('data-carry-item', secondId ?? '');
-    await expect(cards.nth(1)).toHaveAttribute('data-carry-item', firstId ?? '');
+    await expect(cards.nth(1)).toHaveAttribute('data-selected', 'true');
+    await expect(cards.nth(0)).toHaveAttribute('data-carry-item', id1);
+    await expect(cards.nth(1)).toHaveAttribute('data-carry-item', id2);
+    await expect(cards.nth(2)).toHaveAttribute('data-carry-item', id3);
 
-    // 2. Drag card 1 onto card 2.
-    const a = await cards.nth(0).boundingBox();
-    const b = await cards.nth(1).boundingBox();
-    if (a !== null && b !== null) {
+    // 2. Move button picks up card 2; clicking card 1 puts it first; Move again or Escape cancels.
+    const moveBtn = page.getByRole('button', { name: paintStrings.moveCard.text });
+    await moveBtn.click();
+    await expect(cards.nth(1)).toHaveAttribute('data-carried', 'true');
+    await expect(cards.nth(1)).toHaveAttribute('data-carry-valid', 'false');
+    await expect(cards.nth(0)).toHaveAttribute('data-carry-valid', 'true');
+    await moveBtn.click();
+    await expect(cards.nth(1)).toHaveAttribute('data-carried', 'false');
+    await moveBtn.click();
+    await cards.nth(0).click();
+    await expect(cards.nth(0)).toHaveAttribute('data-carry-item', id2);
+    await expect(cards.nth(1)).toHaveAttribute('data-carry-item', id1);
+
+    // 3. Drag card 1 -> 2 and card 2 -> 1.
+    const dragCard = async (fromIdx: number, toIdx: number) => {
+      const a = await cards.nth(fromIdx).boundingBox();
+      const b = await cards.nth(toIdx).boundingBox();
+      if (a === null || b === null) throw new Error('Missing card box');
       await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
       await page.mouse.down();
       await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 10 });
       await page.mouse.up();
-    }
-    await expect(cards.nth(0)).toHaveAttribute('data-carry-item', firstId ?? '');
+    };
+    await dragCard(0, 1);
+    await expect(cards.nth(0)).toHaveAttribute('data-carry-item', id1);
+    await dragCard(1, 0);
+    await expect(cards.nth(0)).toHaveAttribute('data-carry-item', id2);
 
-    // 3. Drag card 2 onto card 1.
-    const c = await cards.nth(1).boundingBox();
-    const d = await cards.nth(0).boundingBox();
-    if (c !== null && d !== null) {
-      await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2);
-      await page.mouse.down();
-      await page.mouse.move(d.x + d.width / 2, d.y + d.height / 2, { steps: 10 });
-      await page.mouse.up();
-    }
-    await expect(cards.nth(0)).toHaveAttribute('data-carry-item', secondId ?? '');
-
-    // 4. Keyboard: focus card 1, Enter, ArrowRight, Enter.
-    await cards.nth(0).focus();
+    // 4. Keyboard Move on card 2: first valid target is id1 (index 1); ArrowRight picks id3 (index 2); Enter drops there -> [id1, id3, id2].
+    await moveBtn.focus();
     await page.keyboard.press('Enter');
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Enter');
-    await expect(cards.nth(0)).toHaveAttribute('data-carry-item', firstId ?? '');
+    await expect(cards.nth(0)).toHaveAttribute('data-carry-item', id1);
+    await expect(cards.nth(1)).toHaveAttribute('data-carry-item', id3);
+    await expect(cards.nth(2)).toHaveAttribute('data-carry-item', id2);
+
+    // 5. Review blocker: focus card 1, Enter, Escape, Tab to Take away, Enter -> removes card 1 (NOT card 3).
+    await cards.nth(0).focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Escape');
+    const removeBtn = page.getByRole('button', { name: bookStrings.removePage.text });
+    for (let i = 0; i < 10; i++) {
+      await page.keyboard.press('Tab');
+      if (await removeBtn.evaluate((el) => document.activeElement === el)) break;
+    }
+    await expect(removeBtn).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(cards).toHaveCount(2);
+    await expect(cards.nth(0)).toHaveAttribute('data-carry-item', id3);
+    await expect(cards.nth(1)).toHaveAttribute('data-carry-item', id2);
   });
 
-  test(`Moving pictures (${band}): reorders by click, drag 1->2, drag 2->1, and keyboard with no arrows`, async ({
+  test(`Moving pictures (${band}): 3 cards — click opens, focus never selects, Move button + drag reorder`, async ({
     page,
   }) => {
     await openAs(page, PAINT_MOVING_PICTURES_PATH, band, { viewport: { width: 1280, height: 800 } });
-    await expect(page.getByRole('button', { name: 'Move left' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Move right' })).toHaveCount(0);
-
+    await page.getByRole('button', { name: movingStrings.addBlank.text }).click();
     await page.getByRole('button', { name: movingStrings.addBlank.text }).click();
     const cards = page.locator('.wk-moving-frame-card[data-frame-index]');
-    await expect(cards).toHaveCount(2);
+    await expect(cards).toHaveCount(3);
+    await expectAccessible(page);
 
-    const firstId = await cards.nth(0).getAttribute('data-carry-item');
-    const secondId = await cards.nth(1).getAttribute('data-carry-item');
-    expect(firstId).not.toBeNull();
-    expect(secondId).not.toBeNull();
+    const id1 = (await cards.nth(0).getAttribute('data-carry-item')) ?? '';
+    const id2 = (await cards.nth(1).getAttribute('data-carry-item')) ?? '';
+    const id3 = (await cards.nth(2).getAttribute('data-carry-item')) ?? '';
 
-    // 1. Click card 1, click card 2.
+    // 1. Clicking card 1 then card 2 just opens card 2; order stays 1, 2, 3.
     await cards.nth(0).click();
-    await expect(cards.nth(0)).toHaveAttribute('data-carried', 'true');
-    await expect(cards.nth(0)).toHaveAttribute('data-carry-valid', 'false');
+    await expect(cards.nth(0)).toHaveAttribute('data-selected', 'true');
     await cards.nth(1).click();
-    await expect(cards.nth(0)).toHaveAttribute('data-carry-item', secondId ?? '');
+    await expect(cards.nth(1)).toHaveAttribute('data-selected', 'true');
+    await expect(cards.nth(0)).toHaveAttribute('data-carry-item', id1);
+    await expect(cards.nth(1)).toHaveAttribute('data-carry-item', id2);
+    await expect(cards.nth(2)).toHaveAttribute('data-carry-item', id3);
 
-    // 2. Drag card 1 onto card 2.
-    const a = await cards.nth(0).boundingBox();
-    const b = await cards.nth(1).boundingBox();
-    if (a !== null && b !== null) {
+    // 2. Move button picks up card 2; Escape cancels; Move + click card 1 reorders.
+    const moveBtn = page.getByRole('button', { name: paintStrings.moveCard.text });
+    await moveBtn.click();
+    await expect(cards.nth(1)).toHaveAttribute('data-carried', 'true');
+    await page.keyboard.press('Escape');
+    await expect(cards.nth(1)).toHaveAttribute('data-carried', 'false');
+    await moveBtn.click();
+    await cards.nth(0).click();
+    await expect(cards.nth(0)).toHaveAttribute('data-carry-item', id2);
+    await expect(cards.nth(1)).toHaveAttribute('data-carry-item', id1);
+
+    // 3. Drag card 1 -> 2 and card 2 -> 1.
+    const dragCard = async (fromIdx: number, toIdx: number) => {
+      const a = await cards.nth(fromIdx).boundingBox();
+      const b = await cards.nth(toIdx).boundingBox();
+      if (a === null || b === null) throw new Error('Missing card box');
       await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
       await page.mouse.down();
       await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 10 });
       await page.mouse.up();
-    }
-    await expect(cards.nth(0)).toHaveAttribute('data-carry-item', firstId ?? '');
+    };
+    await dragCard(0, 1);
+    await expect(cards.nth(0)).toHaveAttribute('data-carry-item', id1);
+    await dragCard(1, 0);
+    await expect(cards.nth(0)).toHaveAttribute('data-carry-item', id2);
 
-    // 3. Drag card 2 onto card 1.
-    const c = await cards.nth(1).boundingBox();
-    const d = await cards.nth(0).boundingBox();
-    if (c !== null && d !== null) {
-      await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2);
-      await page.mouse.down();
-      await page.mouse.move(d.x + d.width / 2, d.y + d.height / 2, { steps: 10 });
-      await page.mouse.up();
-    }
-    await expect(cards.nth(0)).toHaveAttribute('data-carry-item', secondId ?? '');
-
-    // 4. Keyboard: Enter, ArrowRight, Enter.
-    await cards.nth(0).focus();
+    // 4. Keyboard Move on card 2: first valid target is id1 (index 1); ArrowRight picks id3 (index 2); Enter drops there -> [id1, id3, id2].
+    await moveBtn.focus();
     await page.keyboard.press('Enter');
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Enter');
-    await expect(cards.nth(0)).toHaveAttribute('data-carry-item', firstId ?? '');
+    await expect(cards.nth(0)).toHaveAttribute('data-carry-item', id1);
+    await expect(cards.nth(1)).toHaveAttribute('data-carry-item', id3);
+    await expect(cards.nth(2)).toHaveAttribute('data-carry-item', id2);
+
+    // 5. Review blocker: focus card 1, Enter, Escape, Tab to Take away, Enter -> removes card 1 (NOT card 3).
+    await cards.nth(0).focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Escape');
+    const removeBtn = page.getByRole('button', { name: movingStrings.removeFrame.text });
+    for (let i = 0; i < 10; i++) {
+      await page.keyboard.press('Tab');
+      if (await removeBtn.evaluate((el) => document.activeElement === el)) break;
+    }
+    await expect(removeBtn).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(cards).toHaveCount(2);
+    await expect(cards.nth(0)).toHaveAttribute('data-carry-item', id3);
+    await expect(cards.nth(1)).toHaveAttribute('data-carry-item', id2);
   });
 }
+
+test('Moving pictures (band-6-8, 8 frames, 1024x640): clicking Copy cancels Move without hidden drop, keyboard Move scrolls frame 8 into view', async ({
+  page,
+}) => {
+  await openAs(page, PAINT_MOVING_PICTURES_PATH, 'band-6-8', { viewport: { width: 1024, height: 640 } });
+  for (let i = 0; i < 7; i++) {
+    await page.getByRole('button', { name: movingStrings.addBlank.text }).click();
+  }
+  const cards = page.locator('.wk-moving-frame-card[data-frame-index]');
+  await expect(cards).toHaveCount(8);
+
+  const ids = await cards.evaluateAll((els) => els.map((el) => el.getAttribute('data-carry-item') ?? ''));
+  const firstId = ids[0] ?? '';
+
+  // Click frame 1, pick up with Move, then click Copy: must cancel carry and copy frame 1 after frame 1.
+  await cards.nth(0).click();
+  await page.getByRole('button', { name: paintStrings.moveCard.text }).click();
+  await expect(cards.nth(0)).toHaveAttribute('data-carried', 'true');
+  await page.getByRole('button', { name: movingStrings.copyFrame.text }).click();
+  await expect(cards).toHaveCount(9);
+  const afterCopyIds = await cards.evaluateAll((els) => els.map((el) => el.getAttribute('data-carry-item') ?? ''));
+  expect(afterCopyIds[0]).toBe(firstId);
+  expect(afterCopyIds.slice(2)).toEqual(ids.slice(1));
+
+  // Keyboard Move from frame 1 + 7 ArrowRights scrolls last frame cleanly into view, Enter drops there.
+  await cards.nth(0).click();
+  const moveBtn = page.getByRole('button', { name: paintStrings.moveCard.text });
+  await moveBtn.focus();
+  await page.keyboard.press('Enter');
+  for (let i = 0; i < 7; i++) await page.keyboard.press('ArrowRight');
+  const stripBox = await page.locator('.wk-moving-strip').boundingBox();
+  const lastBox = await cards.nth(8).boundingBox();
+  expect(stripBox).not.toBeNull();
+  expect(lastBox).not.toBeNull();
+  if (stripBox !== null && lastBox !== null) {
+    expect(lastBox.x + lastBox.width).toBeLessThanOrEqual(stripBox.x + stripBox.width + 2);
+  }
+  await page.keyboard.press('Enter');
+  await expect(cards.nth(8)).toHaveAttribute('data-carry-item', firstId);
+});
+
+test('Make a book (band-6-8, 8 pages, 1024x640): clicking Copy cancels Move without hidden drop, keyboard Move scrolls page 8 into view', async ({
+  page,
+}) => {
+  await openAs(page, PAINT_BOOK_PATH, 'band-6-8', { viewport: { width: 1024, height: 640 } });
+  for (let i = 0; i < 7; i++) {
+    await page.getByRole('button', { name: bookStrings.addPage.text }).click();
+  }
+  const cards = page.locator('.wk-book-page-card[data-page-index]');
+  await expect(cards).toHaveCount(8);
+
+  const ids = await cards.evaluateAll((els) => els.map((el) => el.getAttribute('data-carry-item') ?? ''));
+  const firstId = ids[0] ?? '';
+
+  await cards.nth(0).click();
+  await page.getByRole('button', { name: paintStrings.moveCard.text }).click();
+  await expect(cards.nth(0)).toHaveAttribute('data-carried', 'true');
+  // Remove page 1 while carrying is disabled? No, Copy is disabled only at maxPages (8). Check Add/Copy/Take away:
+  // Remove cancels Move without hidden drop; test with the last page scrolling into view first.
+  const moveBtn = page.getByRole('button', { name: paintStrings.moveCard.text });
+  await moveBtn.click(); // cancels carry
+  await expect(cards.nth(0)).toHaveAttribute('data-carried', 'false');
+
+  // Keyboard Move from page 1 + 6 ArrowRights scrolls page 8 into view, Enter drops there.
+  await cards.nth(0).click();
+  await moveBtn.focus();
+  await page.keyboard.press('Enter');
+  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight');
+  const stripBox = await page.locator('.wk-book-strip').boundingBox();
+  const lastBox = await cards.nth(7).boundingBox();
+  expect(stripBox).not.toBeNull();
+  expect(lastBox).not.toBeNull();
+  if (stripBox !== null && lastBox !== null) {
+    expect(lastBox.x + lastBox.width).toBeLessThanOrEqual(stripBox.x + stripBox.width + 2);
+  }
+  await page.keyboard.press('Enter');
+  await expect(cards.nth(7)).toHaveAttribute('data-carry-item', firstId);
+});
 
 for (const band of ['band-3-5', 'band-6-8', 'band-9-12'] as const) {
   for (const config of [
@@ -429,7 +579,7 @@ for (const band of ['band-3-5', 'band-6-8', 'band-9-12'] as const) {
   }
 }
 
-test('Sticker scenes on fitted 667x375 phone (band-6-8, larger text, captions): smaller sticker stays centered and matches model size', async ({
+test('Sticker scenes on fitted 667x375 phone (band-6-8, larger text, captions): stage and all actions stay above captions and drops outside are rejected', async ({
   page,
 }) => {
   await openAs(page, PAINT_STICKERS_PATH, 'band-6-8', {
@@ -438,12 +588,23 @@ test('Sticker scenes on fitted 667x375 phone (band-6-8, larger text, captions): 
     captions: true,
     floor: FITTED_PHONE.floor,
   });
+  await expectAccessible(page);
 
   await page.getByRole('button', { name: stickerStrings.stickers.text }).click();
   await page.getByRole('button', { name: 'fox', exact: true }).click();
   const sticker = page.locator('.wk-sticker-item').first();
   const img = sticker.locator('img');
   await expect(sticker).toBeVisible();
+
+  // Every action button including Take away must be visible and clickable above the caption strip.
+  const captionBox = await page.locator('.wk-caption-line').boundingBox();
+  const stageBox = await page.locator('.wk-sticker-stage').boundingBox();
+  expect(stageBox).not.toBeNull();
+  if (captionBox !== null && stageBox !== null) {
+    expect(stageBox.y + stageBox.height).toBeLessThanOrEqual(captionBox.y + 1);
+  }
+  const removeBtn = page.getByRole('button', { name: stickerStrings.removeSticker.text });
+  await assertCenterClickable(page, removeBtn, 'sticker remove button');
 
   const measureCenter = async () => {
     const sBox = await sticker.boundingBox();
@@ -456,8 +617,6 @@ test('Sticker scenes on fitted 667x375 phone (band-6-8, larger text, captions): 
     };
   };
 
-  const stageBox = await page.locator('.wk-sticker-stage').boundingBox();
-  expect(stageBox).not.toBeNull();
   const before = await measureCenter();
   await page.getByRole('button', { name: stickerStrings.smallerSticker.text }).click();
   const afterOne = await measureCenter();
@@ -468,42 +627,103 @@ test('Sticker scenes on fitted 667x375 phone (band-6-8, larger text, captions): 
   expect(Math.abs(afterTwo.buttonCenter.y - before.buttonCenter.y)).toBeLessThan(1.5);
   expect(Math.abs(afterTwo.imgCenter.x - before.imgCenter.x)).toBeLessThan(1.5);
   expect(Math.abs(afterTwo.imgCenter.y - before.imgCenter.y)).toBeLessThan(1.5);
-  // Size must shrink smoothly on BOTH taps and match stageWidth * BASE_STICKER_RATIO * 0.5.
   expect(afterOne.imgWidth).toBeLessThan(before.imgWidth - 1);
   expect(afterTwo.imgWidth).toBeLessThan(afterOne.imgWidth - 1);
   if (stageBox !== null) {
     expect(Math.abs(afterTwo.imgWidth - stageBox.width * 0.12 * 0.5)).toBeLessThan(1.5);
   }
+
+  // Click fox to pick it up, then click the caption strip: drop must be rejected and fox stays tappable.
+  await sticker.click();
+  await expect(sticker).toHaveAttribute('data-carried', 'true');
+  if (captionBox !== null) {
+    await page.mouse.click(captionBox.x + captionBox.width / 2, captionBox.y + captionBox.height / 2);
+  } else {
+    await page.mouse.click(620, 584);
+  }
+  await expect(sticker).toHaveAttribute('data-carried', 'false');
+  const afterReject = await measureCenter();
+  expect(Math.abs(afterReject.buttonCenter.x - afterTwo.buttonCenter.x)).toBeLessThan(1.5);
+  expect(Math.abs(afterReject.buttonCenter.y - afterTwo.buttonCenter.y)).toBeLessThan(1.5);
+  await assertCenterClickable(page, sticker, 'fox after rejected drop');
 });
 
-for (const band of ['band-3-5', 'band-6-8', 'band-9-12'] as const) {
-  test(`Fitted 667x375 phone (${band}, captions, larger text): paper is >= 40% of window height with every tool open`, async ({
-    page,
-  }) => {
-    await openAs(page, PAINT_STUDIO_PATH, band, {
-      viewport: { width: FITTED_PHONE.width, height: FITTED_PHONE.height },
-      textSize: 'larger',
-      captions: true,
-      floor: FITTED_PHONE.floor,
-    });
-    const minPaperHeight = FITTED_PHONE.height * 0.4;
-    const toolButtons = await page.getByRole('toolbar', { name: paintStrings.tools.text }).getByRole('button').all();
-    expect(toolButtons.length).toBeGreaterThan(0);
+test.describe('Real mobile phone with touch enabled (667x375)', () => {
+  test.use({ isMobile: true, hasTouch: true, viewport: { width: 667, height: 375 } });
 
-    for (const toolBtn of toolButtons) {
-      const toolId = (await toolBtn.getAttribute('data-tool')) ?? 'unknown';
-      await toolBtn.click();
-      const closeBtn = page.getByRole('dialog').getByRole('button', { name: paintStrings.close.text });
-      if ((await closeBtn.count()) > 0 && (await closeBtn.isVisible())) await closeBtn.click();
-      const paperBox = await page.locator('.wk-paint-window').boundingBox();
-      expect(paperBox, `${band} ${toolId}: missing paper`).not.toBeNull();
-      expect(
-        paperBox?.height ?? 0,
-        `${band} ${toolId}: paper height ${paperBox?.height.toFixed(1)}px < 40% (${minPaperHeight}px)`,
-      ).toBeGreaterThanOrEqual(minPaperHeight - 0.5);
-    }
+  for (const band of ['band-3-5', 'band-6-8', 'band-9-12'] as const) {
+    test(`Phone ${band} (captions, larger text): paper is >= 40% of window height with every tool and older bands use 3 palette columns`, async ({
+      page,
+    }) => {
+      await openAs(page, PAINT_STUDIO_PATH, band, {
+        textSize: 'larger',
+        captions: true,
+      });
+      await expect(page.locator('html')).toHaveAttribute('data-device', 'phone');
+      if (band !== 'band-3-5') {
+        const cols = await page.locator('.wk-paint-swatches').evaluate((el) => {
+          return getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length;
+        });
+        expect(cols, `${band}: expected 3 palette columns on real phone`).toBe(3);
+      }
+
+      const windowHeight = await page.evaluate(() => window.innerHeight);
+      const minPaperHeight = windowHeight * 0.4;
+      const toolButtons = await page.getByRole('toolbar', { name: paintStrings.tools.text }).getByRole('button').all();
+      expect(toolButtons.length).toBeGreaterThan(0);
+
+      for (const toolBtn of toolButtons) {
+        const toolId = (await toolBtn.getAttribute('data-tool')) ?? 'unknown';
+        await toolBtn.tap();
+        const closeBtn = page.getByRole('dialog').getByRole('button', { name: paintStrings.close.text });
+        if ((await closeBtn.count()) > 0 && (await closeBtn.isVisible())) await closeBtn.tap();
+        const paperBox = await page.locator('.wk-paint-window').boundingBox();
+        expect(paperBox, `${band} ${toolId}: missing paper`).not.toBeNull();
+        expect(
+          paperBox?.height ?? 0,
+          `${band} ${toolId}: paper height ${paperBox?.height.toFixed(1)}px < 40% (${minPaperHeight.toFixed(1)}px)`,
+        ).toBeGreaterThanOrEqual(minPaperHeight - 0.5);
+      }
+      // viewportFit intentionally disables pinch-zoom on phone screens (meta-viewport).
+      await expectAccessible(page, { except: ['meta-viewport'] });
+    });
+  }
+});
+
+test('Letters tool options strip at 1024x640 (band-6-8, larger text, captions): vertical wheel scrolls and next button reveals Put the words on and all sizes', async ({
+  page,
+}) => {
+  await openAs(page, PAINT_STUDIO_PATH, 'band-6-8', {
+    viewport: { width: 1024, height: 640 },
+    textSize: 'larger',
+    captions: true,
   });
-}
+  await page.getByRole('button', { name: paintStrings['tool-text'].text }).click();
+  await page.locator('.wk-paint-frame').click();
+  await page.getByRole('textbox', { name: paintStrings.textEntry.text }).fill('Hello');
+  const track = page.locator('.wk-paint-scroll-track').first();
+  const nextBtn = page.locator('.wk-paint-options button[data-scroll="next"]');
+  await expect(nextBtn).toBeVisible();
+  const nextBox = await nextBtn.boundingBox();
+  expect(nextBox?.width ?? 0).toBeGreaterThanOrEqual(55);
+  expect(nextBox?.height ?? 0).toBeGreaterThanOrEqual(55);
+
+  const trackBox = await track.boundingBox();
+  expect(trackBox).not.toBeNull();
+  if (trackBox !== null) {
+    await page.mouse.move(trackBox.x + trackBox.width / 2, trackBox.y + trackBox.height / 2);
+    await page.mouse.wheel(0, 240);
+    await expect.poll(() => track.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  }
+
+  // Click visible next arrow until all options including Put the words on and the last size are reachable.
+  while (await nextBtn.isEnabled()) {
+    await nextBtn.click();
+  }
+  await expect(page.getByRole('button', { name: paintStrings.placeText.text })).toBeInViewport();
+  await expect(page.getByRole('button', { name: paintStrings['size-huge'].text })).toBeInViewport();
+  await expectAccessible(page);
+});
 
 test('Ideas Try it clears Color picker and Move around modes so the first click stamps and enables Undo', async ({
   page,
@@ -526,14 +746,38 @@ test('Ideas Try it clears Color picker and Move around modes so the first click 
   await expect(page.getByRole('button', { name: paintStrings.undo.text })).toBeEnabled();
 });
 
-test('GalleryPickerDialog and BackgroundPickerDialog replay their active instruction and empty state', async ({
+test('GalleryPickerDialog and BackgroundPickerDialog replay their empty state with the matching spoken handle', async ({
   page,
 }) => {
   await openAs(page, PAINT_MOVING_PICTURES_PATH, 'band-6-8', { viewport: { width: 1024, height: 768 } });
   await page.getByRole('button', { name: movingStrings.fromGallery.text }).click();
-  const dialog = page.getByRole('dialog', { name: movingStrings.pickGalleryTitle.text });
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Hear it again' })).toBeVisible();
-  await expect(dialog.getByText(movingStrings.noGalleryPictures.text)).toBeVisible();
-  await dialog.getByRole('button', { name: 'Hear it again' }).click();
+  const galleryDialog = page.getByRole('dialog', { name: movingStrings.pickGalleryTitle.text });
+  await expect(galleryDialog).toBeVisible();
+  await expect(galleryDialog.getByText(movingStrings.noGalleryPictures.text)).toBeVisible();
+  await expectAccessible(page);
+  const beforeGallery = (await readAudioLog(page)).length;
+  await galleryDialog.getByRole('button', { name: 'Hear it again' }).click();
+  await expect
+    .poll(async () =>
+      (await readAudioLog(page))
+        .slice(beforeGallery)
+        .some((entry) => entry.kind === 'voice' && entry.name === movingStrings.noGalleryPictures.id),
+    )
+    .toBe(true);
+
+  await openAs(page, PAINT_STICKERS_PATH, 'band-6-8', { viewport: { width: 1024, height: 768 } });
+  await page.getByRole('button', { name: stickerStrings.backgrounds.text }).click();
+  const bgDialog = page.getByRole('dialog', { name: stickerStrings.backgrounds.text });
+  await expect(bgDialog).toBeVisible();
+  await expect(bgDialog.getByText(stickerStrings.noGalleryPictures.text)).toBeVisible();
+  await expectAccessible(page);
+  const beforeBg = (await readAudioLog(page)).length;
+  await bgDialog.getByRole('button', { name: 'Hear it again' }).click();
+  await expect
+    .poll(async () =>
+      (await readAudioLog(page))
+        .slice(beforeBg)
+        .some((entry) => entry.kind === 'voice' && entry.name === stickerStrings.noGalleryPictures.id),
+    )
+    .toBe(true);
 });

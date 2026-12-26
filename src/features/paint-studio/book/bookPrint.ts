@@ -27,6 +27,7 @@ const PIC_TEXT_FONT = '24px Andika, sans-serif';
 const PIC_TEXT_LINE_H = 31;
 const FULL_TEXT_FONT = '26px Andika, sans-serif';
 const FULL_TEXT_LINE_H = 34;
+const GRAPHEME_SEGMENTER = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
 export function buildPrintPanels(
   book: BookDraft,
@@ -98,13 +99,13 @@ export function wrapTextLines(
           current = word;
         } else {
           let chunk = '';
-          for (const ch of word) {
-            if (measure(chunk + ch) > maxWidth && chunk !== '') {
+          for (const { segment: grapheme } of GRAPHEME_SEGMENTER.segment(word)) {
+            if (measure(chunk + grapheme) > maxWidth && chunk !== '') {
               lines.push(chunk);
               if (lines.length >= maxLines) return lines;
-              chunk = ch;
+              chunk = grapheme;
             } else {
-              chunk += ch;
+              chunk += grapheme;
             }
           }
           current = chunk;
@@ -290,8 +291,12 @@ export async function renderBookPrintSheets(
           if (panel.author !== '') {
             ctx.font = '28px Andika, sans-serif';
             ctx.fillStyle = '#4a5d4f';
-            ctx.fillText(`${byPrefix} ${panel.author}`, x + cellW / 2, cursorY + 8);
-            cursorY += 46;
+            const authorLines = wrapTextLines(`${byPrefix} ${panel.author}`, innerW, (s) => ctx.measureText(s).width);
+            cursorY += 8;
+            for (const line of authorLines) {
+              ctx.fillText(line, x + cellW / 2, cursorY);
+              cursorY += 38;
+            }
           }
           if (pic !== undefined) {
             const availH = Math.max(80, y + cellH - PANEL_PAD - cursorY - 12);

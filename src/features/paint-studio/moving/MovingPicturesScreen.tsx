@@ -1,6 +1,5 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useCarry } from '../../../activityShell/carry/useCarry.ts';
 import { kitScheduler } from '../../../activityShell/kitTime.ts';
 import { MuteControl } from '../../../activityShell/ShellControls.tsx';
 import { TryAgainScreen } from '../../../activityShell/TryAgainScreen.tsx';
@@ -21,6 +20,7 @@ import { strings as controls } from '../../../core/strings/shared/controls.ts';
 import type { EmojiId } from '../../../core/strings/shared/emoji.ts';
 import { brushTips } from '../../../registry/paint.ts';
 import { useBoundedPictures, useBoundedWorks } from '../boundedPictures.ts';
+import { OrderMoveButton, OrderStrip, useOrderStrip } from '../OrderStrip.tsx';
 import { PAINT_STUDIO_PATH } from '../paths.ts';
 import { strings as paintStrings } from '../strings.ts';
 import { EmojiPicture, Glyph, StudioButton } from '../studio/controls.tsx';
@@ -164,8 +164,6 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
   const [carryHolds, setCarryHolds] = useState(0);
   const importSeqRef = useRef(0);
   const readyTokenRef = useRef<number | null>(null);
-  const carriedIdRef = useRef<string | null>(null);
-  const playingRef = useRef(playing);
 
   const changeOverlay = useCallback((next: Overlay) => {
     if (next !== 'gallery') {
@@ -325,11 +323,17 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
     [scope, audio, say, carryHolds],
   );
 
-  const carry = useCarry<string, string>(carryKit, {
-    kind: 'targets',
-    accepts: (sourceId, targetId) => sourceId !== targetId,
-    onDrop: (sourceId, targetId) => {
-      if (sourceId === targetId) return;
+  const orderStrip = useOrderStrip({
+    kit: carryKit,
+    onSelect: (id) => {
+      const index = framesRef.current.findIndex((frame) => frame.id === id);
+      if (index < 0) return;
+      canvasRef.current?.lift();
+      activeDocRef.current.end();
+      setPlaying(false);
+      setActiveIndex(index);
+    },
+    onReorder: (sourceId, targetId) => {
       const reordered = reorderFrameById(framesRef.current, sourceId, targetId);
       const nextIndex = reordered.findIndex((frame) => frame.id === sourceId);
       if (controller.edit((curr) => ({ ...curr, frames: reorderFrameById(curr.frames, sourceId, targetId) }))) {
@@ -337,12 +341,8 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
         audio.play('snap');
       }
     },
+    say,
   });
-
-  useLayoutEffect(() => {
-    carriedIdRef.current = carry.carried;
-    playingRef.current = playing;
-  }, [carry.carried, playing]);
 
   const handleBack = (): void => {
     canvasRef.current?.lift();
@@ -856,55 +856,30 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
               </div>
             )}
 
-            <fieldset className='wk-moving-strip' aria-label={t(strings.framesLabel)}>
-              {frames.map((frame, index) => {
-                const selected = index === activeIndex && !playing;
+            <OrderStrip
+              className='wk-moving-strip'
+              cardClassName='wk-moving-frame-card'
+              cardDataAttr='data-frame-index'
+              ariaLabel={t(strings.framesLabel)}
+              controller={orderStrip}
+              items={frames.map((frame, index) => {
                 const url = thumbUrls.get(frame.id) ?? '';
-                const itemProps = carry.item(frame.id);
-                const targetProps = carry.target(frame.id);
-                return (
-                  <button
-                    key={frame.id}
-                    type='button'
-                    className='wk-moving-frame-card'
-                    data-frame-index={index}
-                    data-selected={selected ? 'true' : undefined}
-                    data-playing-now={playing && index === playIndex ? 'true' : undefined}
-                    aria-label={`${t(strings.frameNumber)} ${String(index + 1)}`}
-                    {...itemProps}
-                    ref={(el) => {
-                      itemProps.ref(el);
-                      targetProps.ref(el);
-                    }}
-                    data-carry-target={targetProps['data-carry-target']}
-                    data-carry-valid={targetProps['data-carry-valid']}
-                    data-carry-over={targetProps['data-carry-over']}
-                    aria-pressed={selected || itemProps['aria-pressed']}
-                    onFocus={() => {
-                      if (carriedIdRef.current === null && !playingRef.current) {
-                        canvasRef.current?.lift();
-                        activeDocRef.current.end();
-                        setActiveIndex(index);
-                      }
-                    }}
-                    onPointerDown={(event) => {
-                      if (carriedIdRef.current === null) {
-                        canvasRef.current?.lift();
-                        activeDocRef.current.end();
-                        setPlaying(false);
-                        setActiveIndex(index);
-                      }
-                      itemProps.onPointerDown(event);
-                    }}
-                  >
-                    {url !== '' ? <img src={url} alt='' draggable={false} /> : null}
-                    <span className='wk-moving-frame-num' aria-hidden='true'>
-                      {index + 1}
-                    </span>
-                  </button>
-                );
+                return {
+                  id: frame.id,
+                  label: `${t(strings.frameNumber)} ${String(index + 1)}`,
+                  selected: index === activeIndex && !playing,
+                  playing: playing && index === playIndex,
+                  content: (
+                    <>
+                      {url !== '' ? <img src={url} alt='' draggable={false} /> : null}
+                      <span className='wk-moving-frame-num' aria-hidden='true'>
+                        {index + 1}
+                      </span>
+                    </>
+                  ),
+                };
               })}
-            </fieldset>
+            />
 
             <div className='wk-moving-frame-actions'>
               <IconButton
@@ -912,6 +887,11 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
                 icon={<MovieGlyph name='addFrame' />}
                 disabled={deleting || frames.length >= maxFrames}
                 onClick={handleAddBlank}
+              />
+              <OrderMoveButton
+                activeId={activeFrame.id}
+                disabled={deleting || frames.length <= 1}
+                controller={orderStrip}
               />
               <IconButton
                 label={t(strings.copyFrame)}

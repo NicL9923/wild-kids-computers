@@ -514,20 +514,27 @@
     .wk-book-actions {
       grid-area: actions;
       display: grid;
-      grid-template-columns: var(--wk-target-min);
+      grid-template-columns: repeat(2, var(--wk-target-min));
       align-content: center;
       justify-items: center;
       gap: var(--wk-space-unit);
     }
 
-    [data-band='band-6-8'] .wk-book-actions,
-    [data-band='band-9-12'] .wk-book-actions {
-      grid-template-columns: repeat(2, var(--wk-target-min));
+    [data-band='band-3-5'] .wk-book-actions {
+      grid-template-columns: var(--wk-target-min);
     }
 
     .wk-book-actions .wk-button {
       margin-bottom: 0;
       box-shadow: 0 2px 0 var(--wk-button-base);
+    }
+
+    .wk-book-bar .wk-paint-order-strip {
+      display: contents;
+    }
+
+    .wk-book-bar .wk-paint-scroll-arrow {
+      display: none;
     }
 
     .wk-book-strip {
