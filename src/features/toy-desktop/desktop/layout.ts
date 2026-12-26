@@ -44,7 +44,7 @@ const COMFORT_IN_TARGETS: Readonly<Record<AppKind, Size>> = {
   'picture-viewer': { width: 10, height: 8 },
   'file-explorer': { width: 13, height: 9 },
   'music-box': { width: 9.5, height: 8.5 },
-  calculator: { width: 5.5, height: 8.6 },
+  calculator: { width: 6.8, height: 9.2 },
   settings: { width: 11, height: 10 },
 };
 

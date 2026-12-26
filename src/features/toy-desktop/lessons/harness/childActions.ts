@@ -379,6 +379,9 @@ function everyAction(state: DesktopState, screen: Screen, clipboard: TextClipboa
     // Under a dialog the window takes no clicks or keys. The edit commands still reach the dialog's name.
     if (!('dialog' in front.app) || front.app.dialog === null) actions.push(...appActions(state, front, screen, pick));
   }
+  if (screen.parts.power && state.system.batteryLow) {
+    actions.push({ type: 'plug-in-charger' });
+  }
   if (screen.parts.systemSound) {
     const { volume, muted } = state.system;
     actions.push(volume === 0 ? { type: 'set-volume', volume: 50 } : { type: 'set-muted', muted: !muted });

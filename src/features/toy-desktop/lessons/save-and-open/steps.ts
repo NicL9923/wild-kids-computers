@@ -19,7 +19,7 @@ function notepads(state: DesktopState): { id: string; app: NotepadState }[] {
  */
 export function saveOpenSteps(level: SaveOpenLevel, touch = false): LessonStep[] {
   const start = level.desktop.fs.nodes;
-  const { folderId } = level;
+  const { folderId, goalOnly } = level;
 
   /**
    * The child's notes: notes saved during the round, or notes whose text changed, as when the
@@ -76,7 +76,7 @@ export function saveOpenSteps(level: SaveOpenLevel, touch = false): LessonStep[]
     return { kind: 'key', key: 'dialog:home' };
   };
 
-  return [
+  const ordered: LessonStep[] = [
     {
       instruction: touch ? strings.saveTouch : strings.save,
       done: (state) =>
@@ -121,4 +121,10 @@ export function saveOpenSteps(level: SaveOpenLevel, touch = false): LessonStep[]
       hint: findPlace,
     },
   ];
+  if (!goalOnly) return ordered;
+  return ordered.map((step, index) => ({
+    ...step,
+    instruction: index === 0 ? strings.goalInNotes : undefined,
+    hintInstruction: step.instruction,
+  }));
 }

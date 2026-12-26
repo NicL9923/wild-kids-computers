@@ -47,6 +47,8 @@ export interface UndoRedoLevel extends LessonLevel {
   readonly sentence?: { readonly before: string; readonly after: string };
   /** The dot the child added last in the music box. */
   readonly dot?: { readonly step: number; readonly note: number };
+  /** On the top two levels, give only the goal at first and keep step lines as hints. */
+  readonly goalOnly: boolean;
 }
 
 function clampDifficulty(difficulty: number): number {
@@ -90,7 +92,8 @@ function placements(apps: readonly UndoApp[]): Record<UndoApp, Pick<WindowSpec, 
  */
 export function generateLevel(seed: number, difficulty: number, _band: Band): UndoRedoLevel {
   const random = createRandom(seed);
-  const shape = SHAPES[clampDifficulty(difficulty)];
+  const difficultyNumber = clampDifficulty(difficulty);
+  const shape = SHAPES[difficultyNumber];
   if (shape === undefined) throw new Error('undo-and-redo: every clamped difficulty has a shape');
   const [before, word] = random.pick(SENTENCES);
   const song = random.pick(LESSON_TUNES);
@@ -134,6 +137,7 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Un
     windows,
     ...(shape.apps.includes('notepad') ? { sentence: { before, after: `${before}${word}` } } : {}),
     ...(shape.apps.includes('music-box') ? { dot } : {}),
+    goalOnly: difficultyNumber >= 5,
     parts: parts(shape.route),
     desktop,
   };

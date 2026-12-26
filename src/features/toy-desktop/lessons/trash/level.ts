@@ -39,6 +39,8 @@ export interface TrashLevel extends LessonLevel {
   readonly folderId: string;
   /** From difficulty 4, ask the child to drag the picture onto Trash instead of using its dots. */
   readonly dragPrompt: boolean;
+  /** On the top two levels, give only the goal at first and keep step lines as hints. */
+  readonly goalOnly: boolean;
 }
 
 const EXPLORER = { at: { x: 24, y: 24 }, size: { width: 680, height: 592 } };
@@ -89,6 +91,7 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Tr
     fileId: pathId(desktop, shape.inFolder ? `${PICTURES_FOLDER}/${target.name}` : target.name),
     folderId: pathId(desktop, folder),
     dragPrompt: difficultyNumber >= 4,
+    goalOnly: difficultyNumber >= 7,
     parts: PARTS,
     desktop,
   };

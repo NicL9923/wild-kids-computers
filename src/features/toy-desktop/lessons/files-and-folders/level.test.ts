@@ -117,7 +117,8 @@ describe('files and folders difficulty', () => {
       expect(home.filter((node) => node.kind === 'folder')).toHaveLength(folders);
       expect(home.filter((node) => node.kind !== 'folder')).toHaveLength(others + 1);
       expect(level.startFolderId !== null).toBe(away);
-      expect(filesFoldersSteps(level)[0]?.instruction === strings.goHome).toBe(away);
+      const first = filesFoldersSteps(level)[0];
+      expect((level.goalOnly ? first?.hintInstruction : first?.instruction) === strings.goHome).toBe(away);
     }
   });
 
@@ -243,6 +244,7 @@ describe('files and folders layout', () => {
       resize: false,
       openMaximized: false,
       systemSound: false,
+      power: false,
       toyKeys: false,
       viewerAllPictures: false,
       openDefaultPicture: false,
@@ -260,7 +262,9 @@ describe('files and folders layout', () => {
     for (const difficulty of [4, 5, 6, 7, 8]) {
       const level = generateLevel(11, difficulty, 'band-9-12');
       expect(level.dragPrompt).toBe(true);
-      const moveStep = filesFoldersSteps(level).find((step) => instructionText(step.instruction).startsWith('Drag'));
+      const moveStep = filesFoldersSteps(level).find((step) =>
+        instructionText(level.goalOnly ? step.hintInstruction : step.instruction).startsWith('Drag'),
+      );
       expect(moveStep).toBeDefined();
     }
   });
