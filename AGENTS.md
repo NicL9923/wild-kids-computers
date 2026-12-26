@@ -65,6 +65,8 @@ End-to-end screenshots are for human and agent review. No test compares them.
 
 Use the Node version pinned in [`.node-version`](.node-version) and `engines`. `.npmrc` sets `engine-strict` and `save-exact`, so npm will not install with another Node version and always saves exact versions. `npm run` warns under another version.
 
+On NicolasDESKTOP and LaptopServer, the two `e2e` scripts take a slot in the job queue all projects share. Run other Playwright, mutation and `dist` commands through `~/.agents/tools/linux-heavy-lock.sh`.
+
 | Command                                               | What it does                                                                                                                                                                                                                                     |
 | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `npm run dev`                                         | Vite dev server and Electron together. Renderer changes hot-reload. Restart for main or preload changes.                                                                                                                                         |

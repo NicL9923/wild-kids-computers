@@ -15,6 +15,7 @@
     "src",
     "e2e",
     "playwright.config.ts",
+    "tools/heavyQueue.ts",
     "tools/coloringPages.ts",
     "tools/tasks/*.task.ts",
     "tools/voiceCheck.ts",
