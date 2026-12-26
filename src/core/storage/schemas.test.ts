@@ -458,11 +458,37 @@ describe('progress schema', () => {
         },
       });
       const parsedRound = parseDocument(savedRound, progressDocumentForBand(band));
-      expect(parsedRound.ok && parsedRound.value.activities['sentence-builder']?.difficulty, String(band)).toBe(2);
+      expect(parsedRound.ok && parsedRound.value.activities['sentence-builder']?.difficulty, String(band)).toBe(
+        band === 'band-9-12' ? 2 : 6,
+      );
       expect(
         parsedRound.ok && parsedRound.value.activities['sentence-builder']?.recentRounds[0]?.level,
         String(band),
       ).toBe(3);
+
+      // Mixed histories: saved 5 and 6 stay untouched outside band-9-12 even when level 7 is present.
+      const savedMixed = JSON.stringify({
+        version: 1,
+        activities: {
+          'sentence-builder': {
+            difficulty: 5,
+            recentRounds: [
+              { mistakes: 0, hintsUsed: 0, at: 1, level: 7 },
+              { mistakes: 0, hintsUsed: 0, at: 2, level: 6 },
+              { mistakes: 3, hintsUsed: 0, at: 3, level: 5 },
+            ],
+            daysPracticed: [],
+          },
+        },
+      });
+      const parsedMixed = parseDocument(savedMixed, progressDocumentForBand(band));
+      expect(parsedMixed.ok && parsedMixed.value.activities['sentence-builder']?.difficulty, String(band)).toBe(
+        band === 'band-9-12' ? 1 : 5,
+      );
+      expect(
+        parsedMixed.ok && parsedMixed.value.activities['sentence-builder']?.recentRounds.map((entry) => entry.level),
+        String(band),
+      ).toEqual(band === 'band-9-12' ? [3, 2, 1] : [3, 6, 5]);
     }
   });
 
