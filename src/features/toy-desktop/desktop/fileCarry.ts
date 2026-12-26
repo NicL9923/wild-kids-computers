@@ -63,6 +63,10 @@ export function useFileCarry(kit: DesktopKit, desktop: DesktopHandle): FileCarry
       const { windowId, nodeId } = parse(item);
       desktop.dispatch({ type: 'explorer', windowId, action: { type: 'move', nodeId, toId: folderOf(target) } });
     },
+    // Put down where nothing takes it, over another file for example, which must not open.
+    onMiss: () => {
+      placing.current = true;
+    },
   });
   const carriedItem = carry.carried;
   return {

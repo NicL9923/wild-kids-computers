@@ -1685,23 +1685,23 @@ describe('pickUp, cancel, and rejectOutside', () => {
     const apple = screen.getByRole('button', { name: 'apple' });
     // A row 300 wide over 700 of content, with the plate at the far end.
     placeAt(row, 0, 0, 300, 100);
-    Object.defineProperties(screen.getByText('plate'), { offsetLeft: { value: 600 }, offsetWidth: { value: 100 } });
     let scrolled = 0;
+    let appleAt = 0;
     Object.defineProperties(row, {
       // The apple hangs over the end of the row once it has followed the pointer there.
-      scrollWidth: { get: () => Math.max(700, scrolled + 340) },
+      scrollWidth: { get: () => (apple.style.translate === 'none' ? 700 : Math.max(700, scrolled + 340)) },
       clientWidth: { value: 300 },
       scrollLeft: {
         get: () => scrolled,
         set: (to: number) => {
           scrolled = Math.max(0, Math.min(row.scrollWidth - 300, to));
+          placeAt(apple, appleAt - scrolled, 0, 100, 100);
           placeAt(screen.getByText('basket'), 200 - scrolled, 0, 100, 100);
           placeAt(screen.getByText('plate'), 600 - scrolled, 0, 100, 100);
         },
       },
     });
     row.scrollLeft = 0;
-    placeAt(apple, 0, 0, 100, 100);
     const wait = (ms: number) =>
       act(() => {
         for (let at = 0; at < ms; at += 100) {
@@ -1734,7 +1734,8 @@ describe('pickUp, cancel, and rejectOutside', () => {
     expect(drops).toEqual(['apple -> plate']);
 
     // And back the other way. Letting go stops it.
-    placeAt(apple, 200, 0, 100, 100);
+    appleAt = 600;
+    row.scrollLeft = 400;
     down(apple, { x: 250, y: 50 });
     move({ x: 10, y: 50 });
     wait(300);
@@ -1768,7 +1769,13 @@ describe('pickUp, cancel, and rejectOutside', () => {
     render(<Page />);
     const page = screen.getByTestId('page');
     const apple = screen.getByRole('button', { name: 'apple' });
+    // The page is 100 high over 200 of content. An apple that hangs over its end adds to it.
+    Object.defineProperties(page, {
+      clientHeight: { value: 100 },
+      scrollHeight: { get: () => (apple.style.translate === 'none' ? 200 : 900) },
+    });
     const scrollTo = (top: number) => {
+      placeAt(apple, 0, -top, 100, 100);
       placeAt(screen.getByText('basket'), 0, 200 - top, 100, 100);
       placeAt(screen.getByText('plate'), 0, 300 - top, 100, 100);
       act(() => {
@@ -1777,7 +1784,6 @@ describe('pickUp, cancel, and rejectOutside', () => {
       });
     };
     scrollTo(0);
-    placeAt(apple, 0, 0, 100, 100);
     for (const how of ['drag', 'click'] as const) {
       down(apple, { x: 50, y: 50 });
       if (how === 'click') up({ x: 50, y: 50 });
@@ -1790,10 +1796,31 @@ describe('pickUp, cancel, and rejectOutside', () => {
       expect(screen.getByText('plate').dataset.carryOver).toBe('true');
       expect(shift(apple)).toEqual({ x: 0, y: 300 });
       expect(shift(screen.getByTestId('copy'))).toEqual({ x: 0, y: 200 });
+      // The page stops at the end of its content, not of the apple.
+      scrollTo(400);
+      expect(page.scrollTop).toBe(100);
+      scrollTo(100);
       up(to);
       expect(drops.pop()).toBe('apple -> plate');
       expect(screen.getByTestId('copy').style.translate).toBe('');
       scrollTo(0);
     }
+  });
+
+  it('keeps a clicked item at the pointer when the page scrolls or changes size before the pointer moves', () => {
+    const { apple } = renderToolbox();
+    down(apple, { x: 20, y: 30 });
+    up({ x: 20, y: 30 });
+    placeAt(apple, 0, -120, 100, 100);
+    act(() => {
+      document.dispatchEvent(new Event('scroll'));
+    });
+    expect(shift(apple)).toEqual({ x: 0, y: 120 });
+    placeAt(apple, 300, 40, 60, 60);
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+    // Held where it was, 30 left of and 20 above its center.
+    expect(shift(apple)).toEqual({ x: 20 + 30 - 330, y: 30 + 20 - 70 });
   });
 });

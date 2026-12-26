@@ -187,8 +187,8 @@ type CarryState<I> =
       readonly kind: 'pressing';
       readonly item: I;
       readonly start: Point;
-      /** The item's box when it was pressed, before it moved. */
-      readonly home: DOMRect;
+      /** Where the pointer took hold, from the item's center. */
+      readonly grip: Point;
       readonly startValue: number;
       readonly currentValue: number;
       readonly pointerId: number;
@@ -197,10 +197,10 @@ type CarryState<I> =
       readonly kind: 'dragging';
       readonly item: I;
       readonly start: Point;
-      readonly home: DOMRect;
+      readonly grip: Point;
       readonly offset: Point;
-      /** How far the item was scrolled since it was picked up. */
-      readonly scrolled: Point;
+      /** How far to move the item from where its page puts it now. */
+      readonly shift: Point;
       readonly startValue: number;
       readonly currentValue: number;
       readonly pointerId: number;
@@ -209,10 +209,10 @@ type CarryState<I> =
       readonly kind: 'clicked';
       readonly item: I;
       readonly start: Point;
-      readonly home: DOMRect;
+      readonly grip: Point;
       readonly offset: Point;
-      /** How far the item was scrolled since it was picked up. */
-      readonly scrolled: Point;
+      /** How far to move the item from where its page puts it now. */
+      readonly shift: Point;
       readonly startValue: number;
       readonly currentValue: number;
     }
@@ -236,14 +236,9 @@ function carryOffset<I>(state: CarryState<I>): Point {
   return state.kind === 'pressing' ? ZERO_OFFSET : state.offset;
 }
 
-/**
- * How far to move an item from where its page puts it. What scrolled it away from the pointer is
- * added. A free move keeps the item in its area, so it counts from there alone.
- */
-function carryShift<I extends string, T extends string>(state: CarryState<I>, mode: CarryMode<I, T>): Point {
-  const offset = carryOffset(state);
-  if (mode.kind !== 'targets' || (state.kind !== 'dragging' && state.kind !== 'clicked')) return offset;
-  return { x: offset.x + state.scrolled.x, y: offset.y + state.scrolled.y };
+/** How far to move the carried item itself. A copy of it, fixed to the window, moves by the offset alone. */
+function itemShift<I>(state: CarryState<I>): Point {
+  return state.kind === 'dragging' || state.kind === 'clicked' ? state.shift : carryOffset(state);
 }
 
 function pointerPoint(event: PointerEvent): Point {
@@ -267,37 +262,30 @@ function scrollerOf<I extends string, T extends string>(mode: CarryMode<I, T>): 
   return mode.kind === 'targets' ? (mode.scroller?.current ?? null) : null;
 }
 
-/** How far everything around an element has scrolled it. */
-function scrolledBy(element: HTMLElement | undefined): Point {
-  let x = 0;
-  let y = 0;
-  for (let around = element?.parentElement ?? null; around !== null; around = around.parentElement) {
-    x += around.scrollLeft;
-    y += around.scrollTop;
+/**
+ * Reads the layout with an element back where its page puts it. A moved item is not at its own
+ * place, and one that hangs over the end of its page makes the page scroll further.
+ */
+function atRest<R>(element: HTMLElement, read: () => R): R {
+  const { translate } = element.style;
+  element.style.translate = 'none';
+  try {
+    return read();
+  } finally {
+    element.style.translate = translate;
   }
-  return { x, y };
 }
 
-/**
- * How far a scroller can go until its last child is in view. A carried item hangs over the end
- * and makes `scrollWidth` grow with it, but an element's offset leaves out where it is moved to.
- */
-function contentEnd(scroller: HTMLElement): Point {
-  let right = 0;
-  let bottom = 0;
-  for (const child of scroller.children) {
-    if (!(child instanceof HTMLElement)) continue;
-    const own = child.offsetParent === scroller;
-    const left = child.offsetLeft - (own ? 0 : scroller.offsetLeft + scroller.clientLeft);
-    const top = child.offsetTop - (own ? 0 : scroller.offsetTop + scroller.clientTop);
-    right = Math.max(right, left + child.offsetWidth);
-    bottom = Math.max(bottom, top + child.offsetHeight);
-  }
-  const style = getComputedStyle(scroller);
-  return {
-    x: Math.max(0, Math.ceil(right + (Number.parseFloat(style.paddingRight) || 0) - scroller.clientWidth)),
-    y: Math.max(0, Math.ceil(bottom + (Number.parseFloat(style.paddingBottom) || 0) - scroller.clientHeight)),
-  };
+/** Brings everything around an item back to where it would stop without the item hanging over its end. */
+function stopAtContentEnd(item: HTMLElement): void {
+  atRest(item, () => {
+    for (let around = item.parentElement; around !== null; around = around.parentElement) {
+      const right = around.scrollWidth - around.clientWidth;
+      const bottom = around.scrollHeight - around.clientHeight;
+      if (around.scrollLeft > right) around.scrollLeft = right;
+      if (around.scrollTop > bottom) around.scrollTop = bottom;
+    }
+  });
 }
 
 /** -1 or 1 when a point dragged from `start` is at that edge of a range, or past it. */
@@ -309,8 +297,11 @@ function edgeOf(at: number, start: number, low: number, high: number): number {
 }
 
 /** Scrolls toward the edge the point is at. False when there is nothing left to scroll there. */
-function scrollAtEdge(scroller: HTMLElement, start: Point, at: Point, distance: number): boolean {
-  const end = contentEnd(scroller);
+function scrollAtEdge(scroller: HTMLElement, item: HTMLElement, start: Point, at: Point, distance: number): boolean {
+  const end = atRest(item, () => ({
+    x: scroller.scrollWidth - scroller.clientWidth,
+    y: scroller.scrollHeight - scroller.clientHeight,
+  }));
   const box = scroller.getBoundingClientRect();
   if (end.x >= end.y) {
     if (at.y < box.top - EDGE_ZONE || at.y > box.bottom + EDGE_ZONE) return false;
@@ -385,9 +376,7 @@ export function useCarry<I extends string, T extends string = never>(
   // Set for a moment after a pick-up by pointer, while a click may be a double click's second half.
   const settling = useRef<{ readonly stop: () => void } | null>(null);
   const items = useRef(new Map<I, HTMLElement>());
-  /** How far the item was scrolled when it was picked up. */
-  const scrollStart = useRef<Point>(ZERO_OFFSET);
-  /** Where the pointer that carries the item was last. Null until it moves. */
+  /** Where the pointer that carries the item was last. Null when no pointer has touched it yet. */
   const lastPoint = useRef<Point | null>(null);
   const edgeScroll = useRef<(() => void) | null>(null);
   // The newest values for window listeners, which outlive a render, and for the next input when
@@ -528,12 +517,13 @@ export function useCarry<I extends string, T extends string = never>(
       edgeScroll.current = null;
       const { active: now, mode: modeNow } = live.current;
       const scroller = scrollerOf(modeNow);
-      if (now?.kind !== 'dragging' || scroller === null || lastPoint.current === null) return;
+      const element = now === null ? undefined : items.current.get(now.item);
+      if (now?.kind !== 'dragging' || element === undefined || scroller === null || lastPoint.current === null) return;
       const elapsed = last === null ? 0 : Math.min(LONGEST_FRAME_MS, time - last);
       // A distance under one pixel can round to nothing, so it waits for the next frame.
       const distance = elapsed * EDGE_PIXELS_PER_MS;
       if (distance >= 1 || last === null) last = time;
-      if (distance >= 1 && !scrollAtEdge(scroller, now.start, lastPoint.current, distance)) return;
+      if (distance >= 1 && !scrollAtEdge(scroller, element, now.start, lastPoint.current, distance)) return;
       edgeScroll.current = scope.requestFrame(frame);
     };
     edgeScroll.current = scope.requestFrame(frame);
@@ -545,8 +535,7 @@ export function useCarry<I extends string, T extends string = never>(
       const modeNow = live.current.mode;
       lastPoint.current = point;
       const offset = { x: point.x - now.start.x, y: point.y - now.start.y };
-      const around = scrolledBy(items.current.get(now.item));
-      const scrolled = { x: around.x - scrollStart.current.x, y: around.y - scrollStart.current.y };
+      let shift = offset;
       let currentValue = now.currentValue;
       if (modeNow.kind === 'axis') {
         const value = axisValue(point);
@@ -557,19 +546,23 @@ export function useCarry<I extends string, T extends string = never>(
       }
       if (modeNow.kind === 'targets') {
         if (now.kind === 'pressing' && modeNow.quietPress?.(now.item) === true) play('pick-up');
+        // Measured each time, so the item stays at the pointer when its page scrolls or changes size.
+        const element = items.current.get(now.item);
+        const rest = element === undefined ? null : atRest(element, () => center(element.getBoundingClientRect()));
+        if (rest !== null) shift = { x: point.x - now.grip.x - rest.x, y: point.y - now.grip.y - rest.y };
         setOver(targetAt(now.item, point), carryHow(now));
       }
       if (now.kind === 'clicked') {
-        setActive({ ...now, offset, scrolled, currentValue });
+        setActive({ ...now, offset, shift, currentValue });
         return;
       }
       setActive({
         kind: 'dragging',
         item: now.item,
         start: now.start,
-        home: now.home,
+        grip: now.grip,
         offset,
-        scrolled,
+        shift,
         startValue: now.startValue,
         currentValue,
         pointerId: now.pointerId,
@@ -584,8 +577,7 @@ export function useCarry<I extends string, T extends string = never>(
   const startCarry = useCallback(
     (next: CarryState<I>) => {
       stopListeners();
-      scrollStart.current = scrolledBy(items.current.get(next.item));
-      lastPoint.current = null;
+      lastPoint.current = next.kind === 'pressing' ? next.start : null;
       setActive(next);
       const stops: Array<() => void> = [
         // Losing the window, such as to another program, puts back whatever is carried, however.
@@ -627,9 +619,9 @@ export function useCarry<I extends string, T extends string = never>(
             kind: 'clicked',
             item: now.item,
             start: now.start,
-            home: now.home,
+            grip: now.grip,
             offset: ZERO_OFFSET,
-            scrolled: ZERO_OFFSET,
+            shift: ZERO_OFFSET,
             startValue: now.startValue,
             currentValue: now.currentValue,
           });
@@ -641,27 +633,23 @@ export function useCarry<I extends string, T extends string = never>(
           releaseOrPromotePress(now);
         };
         /** True over the item's own box with no target there to take it. */
-        const backHome = (now: PointerCarry<I>, at: Point): boolean =>
-          live.current.mode.kind === 'targets' && inside(now.home, at) && targetAt(now.item, at) === null;
+        const backHome = (now: PointerCarry<I>, at: Point): boolean => {
+          const element = items.current.get(now.item);
+          if (live.current.mode.kind !== 'targets' || element === undefined) return false;
+          const home = atRest(element, () => element.getBoundingClientRect());
+          return inside(home, at) && targetAt(now.item, at) === null;
+        };
+        /** Keeps the item and its target at a pointer that stays still while the page moves under it. */
+        const followPage = () => {
+          const { active: now, mode: modeNow } = live.current;
+          if (modeNow.kind !== 'targets' || (now?.kind !== 'dragging' && now?.kind !== 'clicked')) return;
+          const element = items.current.get(now.item);
+          if (element !== undefined) stopAtContentEnd(element);
+          if (lastPoint.current !== null) follow(now, lastPoint.current);
+        };
         stops.push(
-          // What scrolls under a pointer that stays still brings another target to it.
-          scope.listen(
-            window,
-            'scroll',
-            () => {
-              const { active: now, mode: modeNow } = live.current;
-              if (modeNow.kind !== 'targets' || (now?.kind !== 'dragging' && now?.kind !== 'clicked')) return;
-              const scroller = scrollerOf(modeNow);
-              if (scroller !== null) {
-                // A wheel or a finger could go past the last target, along the item that hangs over it.
-                const end = contentEnd(scroller);
-                if (scroller.scrollLeft > end.x) scroller.scrollLeft = end.x;
-                if (scroller.scrollTop > end.y) scroller.scrollTop = end.y;
-              }
-              if (lastPoint.current !== null) follow(now, lastPoint.current);
-            },
-            { capture: true },
-          ),
+          scope.listen(window, 'scroll', followPage, { capture: true }),
+          scope.listen(window, 'resize', followPage),
           scope.listen(window, 'pointermove', (event: PointerEvent) => {
             const now = carriedFor(event);
             if (now === null) return;
@@ -796,7 +784,7 @@ export function useCarry<I extends string, T extends string = never>(
     (id: I): CarryItemProps => {
       const carried = active?.item === id;
       // An axis move changes a value, not the item's place, so only the other moves follow.
-      const offset = carried && mode.kind !== 'axis' ? carryShift(active, mode) : null;
+      const offset = carried && mode.kind !== 'axis' ? itemShift(active) : null;
       return {
         ref: (element) => {
           if (element === null) items.current.delete(id);
@@ -820,12 +808,13 @@ export function useCarry<I extends string, T extends string = never>(
           event.preventDefault();
           if (mode.kind !== 'targets' || mode.quietPress?.(id) !== true) play('pick-up');
           pickUpPress.current = event.nativeEvent;
+          const middle = center(event.currentTarget.getBoundingClientRect());
           const startValue = mode.kind === 'axis' ? mode.value(id) : 0;
           startCarry({
             kind: 'pressing',
             item: id,
             start: { x: event.clientX, y: event.clientY },
-            home: event.currentTarget.getBoundingClientRect(),
+            grip: { x: event.clientX - middle.x, y: event.clientY - middle.y },
             startValue,
             currentValue: startValue,
             pointerId: event.pointerId,
@@ -911,8 +900,7 @@ export function useCarry<I extends string, T extends string = never>(
       if (element === undefined) return;
       const modeNow = live.current.mode;
       play('pick-up');
-      const rect = element.getBoundingClientRect();
-      const start = center(rect);
+      const start = center(element.getBoundingClientRect());
       const startValue = modeNow.kind === 'axis' ? modeNow.value(id) : 0;
       if (how === 'keyboard') {
         startCarry({
@@ -931,9 +919,9 @@ export function useCarry<I extends string, T extends string = never>(
         kind: 'clicked',
         item: id,
         start,
-        home: rect,
+        grip: ZERO_OFFSET,
         offset: ZERO_OFFSET,
-        scrolled: ZERO_OFFSET,
+        shift: ZERO_OFFSET,
         startValue,
         currentValue: startValue,
       });

@@ -8,7 +8,7 @@ import { LessonDesktop } from '../lessons/harness/LessonDesktop.tsx';
 
 /** Two explorers: home, with a picture and a folder, and the folder. */
 const desktop = buildDesktop({
-  files: { Fox: picture('fox'), Trips: {} },
+  files: { Fox: picture('fox'), Owl: picture('owl'), Trips: {} },
   windows: [
     { app: 'file-explorer', folder: '' },
     { app: 'file-explorer', folder: 'Trips' },
@@ -17,6 +17,7 @@ const desktop = buildDesktop({
 
 const ITEM = '[data-window="w1"] [data-item="Fox"] .td-item-open';
 const GRIP = '[data-window="w1"] [data-item="Fox"] .td-item-grip';
+const OTHER_FILE = '[data-window="w1"] [data-item="Owl"] .td-item-open';
 const TRASH_ICON = '[data-desktop-icon="trash"]';
 const OTHER_LIST = '[data-window="w2"] .td-items';
 
@@ -26,6 +27,7 @@ const PLACES: ReadonlyArray<readonly [string, number]> = [
   [GRIP, 0],
   [TRASH_ICON, 200],
   [OTHER_LIST, 400],
+  [OTHER_FILE, 600],
 ];
 
 const at = (selector: string) => ({
@@ -108,6 +110,17 @@ describe('carrying a file', () => {
     click(TRASH_ICON);
     expect(all('[data-item="Fox"]')).toHaveLength(0);
     expect(all('[data-window]')).toHaveLength(2);
+  });
+
+  it('puts a file back when it is placed on another file, and opens neither', () => {
+    const { all, click } = show();
+    click(GRIP);
+    click(OTHER_FILE);
+    expect(all('[data-app="picture-viewer"]')).toHaveLength(0);
+    expect(all('[data-carried="true"]')).toHaveLength(0);
+    // The next click opens as always.
+    click(OTHER_FILE);
+    expect(all('[data-app="picture-viewer"]')).toHaveLength(1);
   });
 
   it('still opens a file with one click on it, picking nothing up', () => {
