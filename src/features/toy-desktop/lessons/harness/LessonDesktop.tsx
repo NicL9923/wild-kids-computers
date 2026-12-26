@@ -8,6 +8,7 @@ import type { HighlightTarget } from '../../desktop/parts.ts';
 import { ToyDesktop } from '../../desktop/ToyDesktop.tsx';
 import { useDesktop } from '../../desktop/useDesktop.ts';
 import type { DesktopAction, Transition } from '../../model/desktop.ts';
+import { hasEvent } from '../../model/goals.ts';
 import type { DesktopState } from '../../model/state.ts';
 import type { LessonLevel, LessonStep } from './lesson.ts';
 import { startSteps, stepAfter } from './stepWalk.ts';
@@ -116,7 +117,7 @@ export function LessonDesktop({
   useStallHint(kit, step < steps.length ? step : null, () => {
     if (progress.current.hinted) return;
     const stepNow = steps[step];
-    const target = stepNow?.hint?.(current()) ?? null;
+    const target = stepNow?.hint?.(current(), progress.current.memory) ?? null;
     const hintLine = stepNow?.hintInstruction;
     if (target === null && hintLine === undefined) return;
     progress.current = { ...progress.current, hinted: true };
@@ -136,8 +137,12 @@ export function LessonDesktop({
         const { kit: kitNow, steps: stepsNow, onDesktopResize: onResize, onDesktopEvent: onEvent } = live.current;
         const prevState = lastState.current;
         let currentTransition = transition;
-        if (action.type === 'set-desktop-size' && onResize !== undefined) {
-          const adjusted = onResize(prevState, transition.state, movedWindowIds.current);
+        if (
+          onResize !== undefined &&
+          (action.type === 'set-desktop-size' || hasEvent(transition.events, 'window-restored'))
+        ) {
+          const base = action.type === 'set-desktop-size' ? prevState : transition.state;
+          const adjusted = onResize(base, transition.state, movedWindowIds.current);
           if (adjusted !== transition.state) {
             replace(adjusted);
             currentTransition = { ...transition, state: adjusted };
@@ -195,7 +200,7 @@ export function LessonDesktop({
             // What the step needs is back, and the child hears the step again. Nothing counts.
             replace(restoredState);
             if (result.progress.hinted) {
-              setHighlight(stepsNow[result.progress.step]?.hint?.(restoredState) ?? null);
+              setHighlight(stepsNow[result.progress.step]?.hint?.(restoredState, result.progress.memory) ?? null);
             }
             if (before?.hintInstruction !== undefined && result.progress.hinted) {
               lastInstruction.current = before.hintInstruction;
@@ -218,13 +223,17 @@ export function LessonDesktop({
                 kitNow.hint(feedback.hereItIs);
               }
             } else if (result.progress.hinted) {
-              setHighlight(stepsNow[result.progress.step]?.hint?.(currentTransition.state) ?? null);
+              setHighlight(
+                stepsNow[result.progress.step]?.hint?.(currentTransition.state, result.progress.memory) ?? null,
+              );
             }
             return;
           }
           case 'none':
             if (result.progress.hinted) {
-              setHighlight(stepsNow[result.progress.step]?.hint?.(currentTransition.state) ?? null);
+              setHighlight(
+                stepsNow[result.progress.step]?.hint?.(currentTransition.state, result.progress.memory) ?? null,
+              );
             }
             return;
           default:

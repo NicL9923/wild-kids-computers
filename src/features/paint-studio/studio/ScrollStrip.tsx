@@ -30,7 +30,7 @@ interface ScrollState {
 
 const EMPTY_STATE: ScrollState = { overflows: false, showArrows: false, canBack: false, canNext: false };
 
-/** Tracks horizontal overflow and exposes step-scrolling for visible arrow controls. */
+/** Tracks horizontal (or vertical column) overflow and exposes step-scrolling for visible arrow controls. */
 export function useHorizontalOverflow<E extends HTMLElement>(
   ref: React.RefObject<E | null>,
 ): ScrollState & { readonly step: (direction: -1 | 1) => void } {
@@ -41,6 +41,23 @@ export function useHorizontalOverflow<E extends HTMLElement>(
   const measure = useCallback((): void => {
     const el = ref.current;
     if (el === null) return;
+    const vertical = getComputedStyle(el).flexDirection === 'column';
+    if (vertical) {
+      const maxScroll = el.scrollHeight - el.clientHeight;
+      const overflows = maxScroll > 2;
+      const showArrows = overflows;
+      const canBack = overflows && el.scrollTop > 1;
+      const canNext = overflows && el.scrollTop < maxScroll - 1;
+      setState((prev) =>
+        prev.overflows === overflows &&
+        prev.showArrows === showArrows &&
+        prev.canBack === canBack &&
+        prev.canNext === canNext
+          ? prev
+          : { overflows, showArrows, canBack, canNext },
+      );
+      return;
+    }
     const maxScroll = el.scrollWidth - el.clientWidth;
     const overflows = maxScroll > 2;
     const stripWidth = el.parentElement?.clientWidth ?? el.clientWidth;
@@ -79,8 +96,13 @@ export function useHorizontalOverflow<E extends HTMLElement>(
     (direction: -1 | 1): void => {
       const el = ref.current;
       if (el === null) return;
-      const delta = Math.max(80, Math.round(el.clientWidth * 0.75)) * direction;
-      el.scrollLeft += delta;
+      if (getComputedStyle(el).flexDirection === 'column') {
+        const delta = Math.max(60, Math.round(el.clientHeight * 0.75)) * direction;
+        el.scrollTop += delta;
+      } else {
+        const delta = Math.max(80, Math.round(el.clientWidth * 0.75)) * direction;
+        el.scrollLeft += delta;
+      }
       measure();
     },
     [ref, measure],

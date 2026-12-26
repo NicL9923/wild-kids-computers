@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "state": {
+    "programs": {
+      "twinBoxes": {
+        "blocks": [
+          { "id": "b0", "kind": "repeat", "count": 2, "body": [{ "kind": "move", "direction": "right", "id": "b0.0" }] }
+        ],
+        "definitions": []
+      }
+    },
+    "walks": {}
+  }
+}

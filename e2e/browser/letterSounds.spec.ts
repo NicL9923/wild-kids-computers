@@ -16,7 +16,7 @@ const held = Object.values(strings).filter((handle) => {
 
 // The clips as committed, decoded as the app decodes them.
 test('every held letter sound is held, with no vowel after it', async ({ page }) => {
-  expect(held.map((handle) => handle.key)).toEqual(['f', 'l', 'm', 'n', 's', 'v', 'z', 'sh', 'th']);
+  expect(held.map((handle) => handle.key)).toEqual(['f', 'l', 'm', 'n', 's', 'v', 'z', 'sh']);
   const problems: string[] = [];
   for (const handle of held) {
     if (handle.kind !== 'spoken') continue;

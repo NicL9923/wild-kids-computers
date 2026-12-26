@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "kind": "sticker-scene",
+  "background": { "kind": "picture", "assetId": "bg" },
+  "stickers": [{ "id": "s1", "emoji": "fox", "x": 0.25, "y": 0.75, "size": 1.5, "rotation": -45 }]
+}

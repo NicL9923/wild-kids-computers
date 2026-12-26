@@ -118,10 +118,100 @@ export function listFolder(fs: FileSystem, folderId: string): FsNode[] {
     .toSorted(compareNodes);
 }
 
-function siblingNames(fs: FileSystem, folderId: string, exceptId?: string): string[] {
+function siblingRawNames(fs: FileSystem, folderId: string, exceptId?: string): string[] {
   return listFolder(fs, folderId)
     .filter((node) => node.id !== exceptId)
     .map((node) => node.name);
+}
+
+function foldSearchText(value: string): string {
+  return value
+    .trim()
+    .normalize('NFD')
+    .replaceAll(/\p{Diacritic}/gu, '')
+    .toLowerCase();
+}
+
+function foldForLocale(value: string, locale: Locale): string {
+  return locale === 'es' ? foldSearchText(value) : value.trim().toLocaleLowerCase('en');
+}
+
+function isMarkedBuiltIn(node: FsNode): node is FolderNode & { systemFolder: SystemFolderKey } {
+  return node.kind === 'folder' && node.systemFolder !== undefined;
+}
+
+/**
+ * Pure per-folder label allocator: computes every direct child's visible label at once.
+ * Child-owned names (files, unmarked folders, renamed folders) claim their exact text first and
+ * never change. Marked built-in folders then take the first free Spanish label in a fixed order,
+ * independent of node insertion or list order.
+ */
+export function labelsForFolder(
+  fs: FileSystem,
+  folderId: string,
+  locale: Locale = getActiveLocale(),
+): Map<string, string> {
+  const children = Object.values(fs.nodes).filter((node) => node.parentId === folderId);
+  const labels = new Map<string, string>();
+  if (locale !== 'es') {
+    for (const child of children) labels.set(child.id, child.name);
+    return labels;
+  }
+  const taken = new Set<string>();
+  const builtIns: (FolderNode & { systemFolder: SystemFolderKey })[] = [];
+  for (const child of children) {
+    if (isMarkedBuiltIn(child)) {
+      builtIns.push(child);
+    } else {
+      labels.set(child.id, child.name);
+      taken.add(foldSearchText(child.name));
+    }
+  }
+  builtIns.sort(
+    (a, b) =>
+      SYSTEM_FOLDER_KEYS.indexOf(a.systemFolder) - SYSTEM_FOLDER_KEYS.indexOf(b.systemFolder) ||
+      a.id.localeCompare(b.id, 'en', { numeric: true }),
+  );
+  for (const folder of builtIns) {
+    const base = SYSTEM_FOLDER_LABELS_ES[folder.systemFolder];
+    if (!taken.has(foldSearchText(base))) {
+      labels.set(folder.id, base);
+      taken.add(foldSearchText(base));
+      continue;
+    }
+    for (let suffix = 2; ; suffix += 1) {
+      const candidate = `${base} ${String(suffix)}`;
+      const folded = foldSearchText(candidate);
+      if (!taken.has(folded)) {
+        labels.set(folder.id, candidate);
+        taken.add(folded);
+        break;
+      }
+    }
+  }
+  return labels;
+}
+
+/** Displayed labels of siblings in `folderId`, optionally excluding one node. */
+function siblingDisplayNames(
+  fs: FileSystem,
+  folderId: string,
+  locale: Locale = getActiveLocale(),
+  exceptId?: string,
+): string[] {
+  const labels = labelsForFolder(fs, folderId, locale);
+  if (exceptId !== undefined) labels.delete(exceptId);
+  return Array.from(labels.values());
+}
+
+/** Combined raw and displayed sibling names so both the schema and the screen stay unique. */
+export function takenSiblingNames(
+  fs: FileSystem,
+  folderId: string,
+  locale: Locale = getActiveLocale(),
+  exceptId?: string,
+): string[] {
+  return [...siblingRawNames(fs, folderId, exceptId), ...siblingDisplayNames(fs, folderId, locale, exceptId)];
 }
 
 /**
@@ -202,11 +292,14 @@ export function createFolder(
   name: string,
   id: string,
   systemFolder?: SystemFolderKey,
+  locale: Locale = getActiveLocale(),
 ): FsResult<{ node: FolderNode }> {
   const problem = openFolder(fs, parentId);
   if (problem !== null) return { ok: false, problem };
   if (isFull(fs)) return { ok: false, problem: 'full' };
-  const check = checkName(name, siblingNames(fs, parentId));
+  // Marked built-ins let `labelsForFolder` pick a free visible suffix if a child owns their Spanish label.
+  const taken = systemFolder === undefined ? takenSiblingNames(fs, parentId, locale) : siblingRawNames(fs, parentId);
+  const check = checkName(name, taken);
   if (!check.ok) return { ok: false, problem: check.problem };
   const node: FolderNode = {
     id,
@@ -225,23 +318,34 @@ export function createUntitledFolder(
   parentId: string,
   base: string,
   id: string,
+  locale: Locale = getActiveLocale(),
 ): FsResult<{ node: FolderNode }> {
-  return createFolder(fs, parentId, uniqueName(base, siblingNames(fs, parentId)), id);
+  return createFolder(fs, parentId, uniqueName(base, takenSiblingNames(fs, parentId, locale)), id, undefined, locale);
 }
 
-export function renameNode(fs: FileSystem, id: string, name: string): FsResult<{ node: FsNode; from: string }> {
+export function renameNode(
+  fs: FileSystem,
+  id: string,
+  name: string,
+  locale: Locale = getActiveLocale(),
+): FsResult<{ node: FsNode; from: string }> {
   const node = getNode(fs, id);
   if (node === undefined) return { ok: false, problem: 'not-found' };
   if (isFixed(id)) return { ok: false, problem: 'fixed-folder' };
   if (isTrashed(fs, id)) return { ok: false, problem: 'in-trash' };
+  const trimmed = name.trim();
+  const currentDisplay = displayNodeLabel(fs, node, locale);
+  // Committing the unchanged visible label on a marked built-in preserves its mark and emits name-kept.
+  if (isMarkedBuiltIn(node) && trimmed === currentDisplay) {
+    return { ok: true, fs, node, from: node.name };
+  }
   // A node that is not fixed always has a parent.
-  const check = checkName(name, siblingNames(fs, node.parentId ?? HOME_ID, id));
+  const check = checkName(name, takenSiblingNames(fs, node.parentId ?? HOME_ID, locale, id));
   if (!check.ok) return { ok: false, problem: check.problem };
   // Renaming a built-in folder turns it into the child's own folder so it never translates again.
-  const renamed: FsNode =
-    node.kind === 'folder' && node.systemFolder !== undefined
-      ? { id: node.id, name: check.name, parentId: node.parentId, trashedFrom: node.trashedFrom, kind: 'folder' }
-      : { ...node, name: check.name };
+  const renamed: FsNode = isMarkedBuiltIn(node)
+    ? { id: node.id, name: check.name, parentId: node.parentId, trashedFrom: node.trashedFrom, kind: 'folder' }
+    : { ...node, name: check.name };
   return { ok: true, fs: withNode(fs, renamed), node: renamed, from: node.name };
 }
 
@@ -253,6 +357,7 @@ export function moveNode(
   fs: FileSystem,
   id: string,
   toId: string,
+  locale: Locale = getActiveLocale(),
 ): FsResult<{ node: FsNode; fromId: string; changed: boolean }> {
   if (toId === TRASH_ID) {
     const trashed = trashNode(fs, id);
@@ -267,7 +372,10 @@ export function moveNode(
   if (fromId === toId) return { ok: true, fs, node, fromId, changed: false };
   if (isInside(fs, toId, id)) return { ok: false, problem: 'into-itself' };
   if (fromId !== TRASH_ID && isTrashed(fs, id)) return { ok: false, problem: 'in-trash' };
-  const check = checkName(node.name, siblingNames(fs, toId));
+  const rawTaken = siblingRawNames(fs, toId);
+  const check = isMarkedBuiltIn(node)
+    ? checkName(node.name, rawTaken)
+    : checkName(node.name, takenSiblingNames(fs, toId, locale));
   if (!check.ok) return { ok: false, problem: check.problem };
   const moved = { ...node, parentId: toId, trashedFrom: null };
   return { ok: true, fs: withNode(fs, moved), node: moved, fromId, changed: true };
@@ -289,13 +397,18 @@ export function trashNode(fs: FileSystem, id: string): FsResult<{ node: FsNode; 
  * trash itself, the item goes to home. When its name is taken there, it gets the next free
  * name, such as "Cat 2", so a restore never fails because of a name.
  */
-export function restoreNode(fs: FileSystem, id: string): FsResult<{ node: FsNode; toId: string; renamed: boolean }> {
+export function restoreNode(
+  fs: FileSystem,
+  id: string,
+  locale: Locale = getActiveLocale(),
+): FsResult<{ node: FsNode; toId: string; renamed: boolean }> {
   const node = getNode(fs, id);
   if (node === undefined) return { ok: false, problem: 'not-found' };
   if (node.parentId !== TRASH_ID) return { ok: false, problem: 'not-in-trash' };
   const from = node.trashedFrom;
   const toId = from !== null && openFolder(fs, from) === null ? from : HOME_ID;
-  const name = uniqueName(node.name, siblingNames(fs, toId));
+  const taken = isMarkedBuiltIn(node) ? siblingRawNames(fs, toId) : takenSiblingNames(fs, toId, locale);
+  const name = uniqueName(node.name, taken);
   const restored = { ...node, name, parentId: toId, trashedFrom: null };
   return { ok: true, fs: withNode(fs, restored), node: restored, toId, renamed: name !== node.name };
 }
@@ -315,11 +428,12 @@ export function saveNewFile(
   name: string,
   content: FileContent,
   id: string,
+  locale: Locale = getActiveLocale(),
 ): FsResult<{ node: FileNode }> {
   const problem = openFolder(fs, folderId);
   if (problem !== null) return { ok: false, problem };
   if (isFull(fs)) return { ok: false, problem: 'full' };
-  const check = checkName(name, siblingNames(fs, folderId));
+  const check = checkName(name, takenSiblingNames(fs, folderId, locale));
   if (!check.ok) return { ok: false, problem: check.problem };
   const node: FileNode = { id, name: check.name, parentId: folderId, trashedFrom: null, ...content };
   return { ok: true, fs: withNode(fs, node), node };
@@ -336,56 +450,57 @@ export function overwriteFile(fs: FileSystem, id: string, content: FileContent):
 }
 
 /** Finds the marked built-in folder at the top level of Home, if present. */
-export function findSystemFolder(fs: FileSystem, key: SystemFolderKey): FolderNode | undefined {
+function findSystemFolder(fs: FileSystem, key: SystemFolderKey): FolderNode | undefined {
   return listFolder(fs, HOME_ID).find(
     (node): node is FolderNode => node.kind === 'folder' && node.systemFolder === key,
   );
 }
 
-function foldSearchText(value: string): string {
-  return value
-    .trim()
-    .normalize('NFD')
-    .replaceAll(/\p{Diacritic}/gu, '')
-    .toLowerCase();
-}
-
 /**
- * Visible name for a file or folder in `locale`. Only folders marked with `systemFolder` are
- * translated; child-created or renamed folders keep their exact text. If a translated built-in
- * name collides with a sibling in the same folder, the built-in label gets a free suffix.
+ * Finds a destination folder for downloads or gallery imports: prefers a marked built-in folder
+ * at Home, then falls back to an unmarked folder with the pre-mark English name so older saves
+ * keep reusing their folder instead of creating a duplicate.
  */
+export function findDestinationFolder(
+  fs: FileSystem,
+  key: SystemFolderKey,
+  legacyEnglishName: string,
+): FolderNode | undefined {
+  const marked = findSystemFolder(fs, key);
+  if (marked !== undefined) return marked;
+  const target = legacyEnglishName.trim().toLocaleLowerCase('en');
+  return listFolder(fs, HOME_ID).find(
+    (node): node is FolderNode =>
+      node.kind === 'folder' && node.systemFolder === undefined && node.name.trim().toLocaleLowerCase('en') === target,
+  );
+}
+
+/** Visible name for a file or folder in `locale`, allocated once across its whole folder. */
 export function displayNodeLabel(fs: FileSystem, node: FsNode, locale: Locale = getActiveLocale()): string {
-  if (node.kind !== 'folder' || node.systemFolder === undefined || locale !== 'es') return node.name;
-  const base = SYSTEM_FOLDER_LABELS_ES[node.systemFolder];
-  if (node.parentId === null) return base;
-  const siblingLabels = listFolder(fs, node.parentId)
-    .filter((sibling) => sibling.id !== node.id)
-    .map((sibling) =>
-      sibling.kind === 'folder' && sibling.systemFolder !== undefined
-        ? SYSTEM_FOLDER_LABELS_ES[sibling.systemFolder]
-        : sibling.name,
-    );
-  const foldedBase = foldSearchText(base);
-  const collides = siblingLabels.some((label) => foldSearchText(label) === foldedBase);
-  if (!collides) return base;
-  const taken = new Set(siblingLabels.map((label) => foldSearchText(label)));
-  for (let suffix = 2; ; suffix += 1) {
-    const candidate = `${base} ${String(suffix)}`;
-    if (!taken.has(foldSearchText(candidate))) return candidate;
-  }
+  if (node.parentId === null) return node.name;
+  return labelsForFolder(fs, node.parentId, locale).get(node.id) ?? node.name;
 }
 
 /**
- * Finds items whose visible name in `locale` contains the query, ignoring case, diacritics, and
- * spaces at either end. Items in the trash are left out. Results are sorted by their place under home.
+ * Finds items whose visible name in `locale` contains the query. Spanish folds accents and case;
+ * English folds case only (matching 0.4.0). Items in the trash are left out.
  */
 export function searchByName(fs: FileSystem, query: string, locale: Locale = getActiveLocale()): FsNode[] {
-  const needle = foldSearchText(query);
+  const needle = foldForLocale(query, locale);
   if (needle === '') return [];
+  const folderLabels = new Map<string, Map<string, string>>();
+  const labelOf = (node: FsNode) => {
+    if (node.parentId === null) return node.name;
+    let labels = folderLabels.get(node.parentId);
+    if (labels === undefined) {
+      labels = labelsForFolder(fs, node.parentId, locale);
+      folderLabels.set(node.parentId, labels);
+    }
+    return labels.get(node.id) ?? node.name;
+  };
   return Object.values(fs.nodes)
     .filter((node) => !isFixed(node.id) && !isTrashed(fs, node.id))
-    .filter((node) => foldSearchText(displayNodeLabel(fs, node, locale)).includes(needle))
+    .filter((node) => foldForLocale(labelOf(node), locale).includes(needle))
     .toSorted((a, b) => pathOf(fs, a.id).localeCompare(pathOf(fs, b.id), 'en', { sensitivity: 'base', numeric: true }));
 }
 

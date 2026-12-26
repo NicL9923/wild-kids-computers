@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useCarry, type Carry } from '../../activityShell/carry/useCarry.ts';
 import type { ActivityKit } from '../../activityShell/kit.ts';
 import { strings as shellStrings } from '../../activityShell/strings.ts';
@@ -18,9 +18,16 @@ export interface OrderStripItem {
 
 export interface OrderStripController {
   readonly carry: Carry<string, string>;
-  readonly toggleMove: (activeId: string, event: React.MouseEvent<HTMLButtonElement>) => void;
+  readonly isCarryingRef: React.RefObject<boolean>;
+  readonly liveLabel: string;
+  readonly selectCard: (id: string) => void;
+  readonly toggleMove: (
+    activeId: string | null,
+    event: React.MouseEvent<HTMLButtonElement>,
+    onBeforePickUp?: () => string | null | undefined,
+  ) => void;
   readonly handleMovePointerDown: () => void;
-  readonly registerTarget: (id: string, element: HTMLElement | null) => void;
+  readonly registerTarget: (id: string, element: HTMLElement | null, label: string) => void;
 }
 
 type OrderCarryKit = Pick<ActivityKit<unknown>, 'scope' | 'play'> &
@@ -28,10 +35,11 @@ type OrderCarryKit = Pick<ActivityKit<unknown>, 'scope' | 'play'> &
 
 /**
  * Shared reordering controller for Make a book pages and Moving pictures frames:
- * - Click, tap, or Enter on a card opens it (`onSelect`). Focus never selects anything.
+ * - Click, tap, DOM click, or Enter on a card opens it (`onSelect`). Focus never selects anything.
  * - Dragging a card moves it through `useCarry` (`topmost: true`, self-drop excluded).
  * - The Move button picks up the open card through `useCarry` so click-to-place and keyboard
  *   arrow + Enter reordering work identically in every age band.
+ * - Strip paging arrows and Replay keep the active move alive.
  */
 export function useOrderStrip({
   kit,
@@ -45,11 +53,18 @@ export function useOrderStrip({
   say: (handle: SpokenHandle) => void;
 }): OrderStripController {
   const targetElementsRef = useRef(new Map<string, HTMLElement>());
+  const targetLabelsRef = useRef(new Map<string, string>());
   const skipMoveClickRef = useRef(false);
+  const [liveLabel, setLiveLabel] = useState('');
 
-  const registerTarget = useCallback((id: string, element: HTMLElement | null) => {
-    if (element === null) targetElementsRef.current.delete(id);
-    else targetElementsRef.current.set(id, element);
+  const registerTarget = useCallback((id: string, element: HTMLElement | null, label: string) => {
+    if (element === null) {
+      targetElementsRef.current.delete(id);
+      targetLabelsRef.current.delete(id);
+    } else {
+      targetElementsRef.current.set(id, element);
+      targetLabelsRef.current.set(id, label);
+    }
   }, []);
 
   const carry = useCarry<string, string>(kit, {
@@ -57,24 +72,36 @@ export function useOrderStrip({
     topmost: true,
     accepts: (sourceId, targetId) => sourceId !== targetId,
     quietPress: () => true,
+    ignoreRelease: (target) =>
+      target instanceof Element &&
+      target.closest('[data-scroll], [data-control="replay"], [data-paint-replay]') !== null,
     onClick: (id) => {
       onSelect(id);
       return true;
     },
     onOverChange: (targetId, how) => {
-      if (targetId === null || how !== 'keyboard') return;
+      if (targetId === null) {
+        setLiveLabel('');
+        return;
+      }
+      if (how !== 'keyboard') return;
       targetElementsRef.current.get(targetId)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      setLiveLabel(targetLabelsRef.current.get(targetId) ?? '');
     },
     onDrop: (sourceId, targetId) => {
       if (sourceId === targetId) return;
+      setLiveLabel('');
       onReorder(sourceId, targetId);
     },
   });
 
   const carriedRef = useRef<string | null>(carry.carried);
+  const isCarryingRef = useRef(carry.carried !== null);
   useLayoutEffect(() => {
     carriedRef.current = carry.carried;
+    isCarryingRef.current = carry.carried !== null;
   }, [carry.carried]);
+  const effectiveLiveLabel = carry.carried === null ? '' : liveLabel;
 
   const handleMovePointerDown = useCallback(() => {
     // When a card is already carried, window pointerup cancels it right before this button's click fires.
@@ -82,7 +109,11 @@ export function useOrderStrip({
   }, []);
 
   const toggleMove = useCallback(
-    (activeId: string, event: React.MouseEvent<HTMLButtonElement>) => {
+    (
+      activeId: string | null,
+      event: React.MouseEvent<HTMLButtonElement>,
+      onBeforePickUp?: () => string | null | undefined,
+    ) => {
       if (skipMoveClickRef.current) {
         skipMoveClickRef.current = false;
         return;
@@ -91,14 +122,24 @@ export function useOrderStrip({
         carry.cancel();
         return;
       }
+      const resolvedId = onBeforePickUp?.() ?? activeId;
+      if (resolvedId === null) return;
       const how = event.detail === 0 ? 'keyboard' : 'clicked';
-      carry.pickUp(activeId, how);
+      carry.pickUp(resolvedId, how);
       say(strings.moveCardHint);
     },
     [carry, say],
   );
 
-  return { carry, toggleMove, handleMovePointerDown, registerTarget };
+  return {
+    carry,
+    isCarryingRef,
+    liveLabel: effectiveLiveLabel,
+    selectCard: onSelect,
+    toggleMove,
+    handleMovePointerDown,
+    registerTarget,
+  };
 }
 
 /** Shared horizontal/vertical strip rendering page or frame cards with wheel scroll, arrows, and topmost carry. */
@@ -120,6 +161,7 @@ export function OrderStrip({
   controller: OrderStripController;
 }) {
   const stripRef = useRef<HTMLFieldSetElement | null>(null);
+  const sawPointerRef = useRef(new Set<string>());
   const scroll = useHorizontalOverflow(stripRef);
 
   return (
@@ -153,12 +195,21 @@ export function OrderStrip({
               ref={(el) => {
                 itemProps.ref(el);
                 targetProps.ref(el);
-                controller.registerTarget(entry.id, el);
+                controller.registerTarget(entry.id, el, entry.label);
               }}
               data-carry-target={targetProps['data-carry-target']}
               data-carry-valid={targetProps['data-carry-valid']}
               data-carry-over={targetProps['data-carry-over']}
               aria-pressed={entry.selected || itemProps['aria-pressed']}
+              onPointerDown={(event) => {
+                sawPointerRef.current.add(entry.id);
+                itemProps.onPointerDown(event);
+              }}
+              onClick={() => {
+                if (sawPointerRef.current.delete(entry.id)) return;
+                if (controller.isCarryingRef.current) return;
+                controller.selectCard(entry.id);
+              }}
             >
               {entry.content}
             </button>
@@ -175,6 +226,9 @@ export function OrderStrip({
           onClick={() => scroll.step(1)}
         />
       )}
+      <output aria-live='polite' aria-atomic='true' className='wk-paint-sr-only'>
+        {controller.liveLabel}
+      </output>
     </div>
   );
 }
@@ -184,10 +238,12 @@ export function OrderMoveButton({
   activeId,
   disabled,
   controller,
+  onBeforePickUp,
 }: {
   activeId: string | null;
   disabled: boolean;
   controller: OrderStripController;
+  onBeforePickUp?: () => string | null | undefined;
 }) {
   const isCarrying = controller.carry.carried !== null;
   return (
@@ -205,11 +261,11 @@ export function OrderMoveButton({
           />
         </svg>
       }
-      aria-pressed={isCarrying}
-      disabled={disabled || activeId === null}
+      pressed={isCarrying}
+      disabled={disabled || (activeId === null && onBeforePickUp === undefined)}
       onPointerDown={controller.handleMovePointerDown}
       onClick={(event) => {
-        if (activeId !== null) controller.toggleMove(activeId, event);
+        controller.toggleMove(activeId, event, onBeforePickUp);
       }}
     />
   );

@@ -136,7 +136,7 @@
     align-items: center;
     gap: var(--wk-space-container);
     min-width: 0;
-    padding-block: calc(var(--wk-border-width) * 2 + var(--wk-focus-offset));
+    padding: calc(var(--wk-border-width) * 2 + var(--wk-focus-offset)) var(--wk-focus-offset);
   }
 
   .wk-paint-scroll-arrow {
@@ -1390,8 +1390,11 @@
     }
 
     .wk-paint-text-field {
-      flex: 1 0 15em;
+      flex: 1 0 min(15em, calc(100% - var(--wk-focus-offset) * 2));
+      max-width: calc(100% - var(--wk-focus-offset) * 2);
+      min-width: 0;
       width: auto;
+      box-sizing: border-box;
     }
 
     /* Real phones use a 3-column palette from touch.css even when viewportFit scales height to

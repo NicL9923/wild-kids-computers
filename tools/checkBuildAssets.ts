@@ -45,7 +45,7 @@ export function findForeignBuildFiles(buildFiles: readonly BuildFile[], assetFil
  * a request the main process serves, and one lazy glob once doubled the area screen's count
  * without failing anything. Adding an activity adds about one file to the area screen.
  */
-export const STARTUP_BUDGET = { homeFiles: 60, homeBytes: 900_000, areaFiles: 135 };
+export const STARTUP_BUDGET = { homeFiles: 60, homeBytes: 800_000, areaFiles: 95 };
 
 /** Script files index.html names: the entry and its module preloads. */
 const HTML_SCRIPT = /(?:src|href)="\.\/([^"]+\.js)"/g;

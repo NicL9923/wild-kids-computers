@@ -435,7 +435,7 @@ export function ToyDesktop({
   const layers = new Map(state.windows.map((window, index) => [window.id, index + 1]));
   return (
     <DesktopContext.Provider value={context}>
-      <div className='td-monitor' data-band={band} style={{ '--wk-zoom': zoom }}>
+      <div className='td-monitor' data-band={band} data-os={os} style={{ '--wk-zoom': zoom }}>
         <section
           className='td-screen'
           aria-label={t(strings.screen)}

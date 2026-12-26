@@ -37,14 +37,16 @@ import { activeField, fieldAccess, type TextFieldId } from './fields.ts';
 import {
   createFolder,
   createUntitledFolder,
+  displayNodeLabel,
   emptyTrash,
   filesOfKind,
-  findSystemFolder,
+  findDestinationFolder,
   getNode,
   HOME_ID,
   isFile,
   isFolder,
   isTrashed,
+  labelsForFolder,
   listFolder,
   MAX_NOTE_LENGTH,
   moveNode,
@@ -53,6 +55,7 @@ import {
   restoreNode,
   saveNewFile,
   searchByName,
+  takenSiblingNames,
   trashNode,
   TRASH_ID,
   type FileContent,
@@ -662,7 +665,10 @@ function confirmSave(state: DesktopState, window: WindowState, app: SavableApp, 
   const content = documentContent(app);
   const check = checkName(dialog.name.text, []);
   if (!check.ok) return check.problem;
-  const existing = listFolder(state.fs, dialog.folderId).find((node) => sameName(node.name, check.name));
+  const folderLabels = labelsForFolder(state.fs, dialog.folderId);
+  const existing = listFolder(state.fs, dialog.folderId).find(
+    (node) => sameName(node.name, check.name) || sameName(folderLabels.get(node.id) ?? node.name, check.name),
+  );
   const windowId = window.id;
   const saved = (fs: FileSystem, nodeId: string, how: 'new' | 'update' | 'replace', nextId: number): Step => {
     const next = done(
@@ -890,7 +896,11 @@ function startRename(state: DesktopState, window: WindowState, explorer: FileExp
   if (node.parentId === null) return 'fixed-folder';
   if (isTrashed(state.fs, nodeId)) return 'in-trash';
   return done(
-    withApp(state, window, { ...explorer, selectedId: nodeId, rename: { nodeId, field: selectedName(node.name) } }),
+    withApp(state, window, {
+      ...explorer,
+      selectedId: nodeId,
+      rename: { nodeId, field: selectedName(displayNodeLabel(state.fs, node)) },
+    }),
     {
       type: 'rename-started',
       windowId: window.id,
@@ -1179,7 +1189,7 @@ function browserAction(state: DesktopState, window: WindowState, action: Browser
     const download = downloadForPage(pageId);
     if (download === undefined) return 'not-a-file';
     let next = state;
-    let folder = findSystemFolder(next.fs, 'downloads');
+    let folder = findDestinationFolder(next.fs, 'downloads', DOWNLOADS_FOLDER);
     if (folder?.kind !== 'folder') {
       const folderId = `n${String(next.nextId)}`;
       const folderName = uniqueName(
@@ -1210,10 +1220,7 @@ function browserAction(state: DesktopState, window: WindowState, action: Browser
         name: existing.name,
       });
     }
-    const name = uniqueName(
-      download.name,
-      siblings.map((node) => node.name),
-    );
+    const name = uniqueName(download.name, takenSiblingNames(next.fs, folder.id));
     const nodeId = `n${String(next.nextId)}`;
     const saved = saveNewFile(next.fs, folder.id, name, { kind: 'note', text: download.text }, nodeId);
     if (!saved.ok) return saved.problem;

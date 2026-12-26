@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "kind": "book",
+  "title": "The big puddle",
+  "author": "Robin",
+  "pages": [
+    { "id": "p1", "pictureAsset": "a1", "text": "It rained." },
+    { "id": "p2", "pictureAsset": null, "text": "We jumped!" }
+  ]
+}

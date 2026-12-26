@@ -22,6 +22,8 @@ export interface StepProgress {
   readonly start: DesktopState;
   /** The desktop the round began with. */
   readonly round: DesktopState;
+  /** Immutable cross-step values captured by `LessonStep.remember` (such as downloaded node IDs). */
+  readonly memory?: Readonly<Record<string, string>>;
 }
 
 export type StepResult =
@@ -45,9 +47,14 @@ export type StepResult =
   | { readonly kind: 'none'; readonly progress: StepProgress };
 
 /** The first step from `from` on that is not done already, or the step count when all are. */
-function firstOpenStep(steps: readonly LessonStep[], from: number, state: DesktopState): number {
+function firstOpenStep(
+  steps: readonly LessonStep[],
+  from: number,
+  state: DesktopState,
+  memory?: Readonly<Record<string, string>>,
+): number {
   let index = from;
-  while (index < steps.length && steps[index]?.done(state, []) === true) index += 1;
+  while (index < steps.length && steps[index]?.done(state, [], memory) === true) index += 1;
   return index;
 }
 
@@ -73,17 +80,30 @@ export function stepAfter(
   // After the last step there is no current step, so nothing the child does counts.
   if (current === undefined) return { kind: 'none', progress };
   const { state } = transition;
-  if (current.done(state, transition.events)) {
-    const step = firstOpenStep(steps, progress.step + 1, state);
-    const putBack = steps[step]?.possible?.(state, clipboard) === false;
+  if (current.done(state, transition.events, progress.memory)) {
+    const captured = current.remember?.(transition.events) ?? null;
+    const memory = captured === null ? progress.memory : { ...progress.memory, ...captured };
+    const step = firstOpenStep(steps, progress.step + 1, state, memory);
+    const putBack = steps[step]?.possible?.(state, clipboard, memory) === false;
     const start = putBack ? progress.round : state;
-    return { kind: 'done', putBack, progress: { step, tries: 0, hinted: false, start, round: progress.round } };
+    return {
+      kind: 'done',
+      putBack,
+      progress: {
+        step,
+        tries: 0,
+        hinted: false,
+        start,
+        round: progress.round,
+        ...(memory === undefined ? {} : { memory }),
+      },
+    };
   }
-  if (current.possible?.(state, clipboard) === false) return { kind: 'restore', progress };
+  if (current.possible?.(state, clipboard, progress.memory) === false) return { kind: 'restore', progress };
   if (current.wrong?.(transition, action) !== true) return { kind: 'none', progress };
   const tries = progress.tries + 1;
   const earns = tries >= HINT_AFTER_TRIES && !progress.hinted;
-  const target = earns ? (current.hint?.(state) ?? null) : null;
+  const target = earns ? (current.hint?.(state, progress.memory) ?? null) : null;
   const earnedHint = earns && (target !== null || current.hintInstruction !== undefined);
   return {
     kind: 'wrong',

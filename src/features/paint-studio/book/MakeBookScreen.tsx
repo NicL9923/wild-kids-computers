@@ -190,9 +190,11 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
 
   const minIndex = withText ? COVER_INDEX : 0;
   const maxIndex = draft.status === 'ready' ? draft.data.pages.length - 1 : 0;
+  const carryActiveRef = useRef(false);
   useEffect(() => {
     if (!reading) return undefined;
     const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || carryActiveRef.current) return;
       if (event.key === 'ArrowRight') {
         event.preventDefault();
         setPageIndex((curr) => Math.min(maxIndex, curr + 1));
@@ -248,6 +250,10 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
     },
     say,
   });
+
+  useLayoutEffect(() => {
+    carryActiveRef.current = orderStrip.carry.carried !== null;
+  }, [orderStrip.carry.carried]);
 
   const handleBack = (): void => {
     void controller.leaveDraft(() => navigate({ to: PAINT_STUDIO_PATH }));
@@ -520,9 +526,18 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
                 onClick={() => turnPage(1)}
               />
               <IconButton
+                data-paint-replay='true'
                 label={t(controls.replay)}
                 icon={<InterfaceIcon name='replay' />}
-                onClick={() => say(withText ? strings.instruction : strings.instructionYoung)}
+                onClick={() =>
+                  say(
+                    orderStrip.isCarryingRef.current
+                      ? paintStrings.moveCardHint
+                      : withText
+                        ? strings.instruction
+                        : strings.instructionYoung,
+                  )
+                }
               />
             </>
           ) : (
@@ -535,9 +550,18 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
                 onClick={() => setReading((on) => !on)}
               />
               <IconButton
+                data-paint-replay='true'
                 label={t(controls.replay)}
                 icon={<InterfaceIcon name='replay' />}
-                onClick={() => say(withText ? strings.instruction : strings.instructionYoung)}
+                onClick={() =>
+                  say(
+                    orderStrip.isCarryingRef.current
+                      ? paintStrings.moveCardHint
+                      : withText
+                        ? strings.instruction
+                        : strings.instructionYoung,
+                  )
+                }
               />
             </>
           )
@@ -706,6 +730,9 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
 
                     {withText && (
                       <div className='wk-book-text-slot'>
+                        <span className='wk-book-page-badge' aria-hidden='true'>
+                          {pageIndex + 1}
+                        </span>
                         {reading ? (
                           activePage.text.trim() !== '' && (
                             <p className='wk-book-read-text wk-reading-text'>{activePage.text}</p>
@@ -748,9 +775,11 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
                         )}
                       </div>
                     )}
-                    <span className='wk-book-page-badge' aria-hidden='true'>
-                      {pageIndex + 1}
-                    </span>
+                    {!withText && (
+                      <span className='wk-book-page-badge wk-book-page-badge-corner' aria-hidden='true'>
+                        {pageIndex + 1}
+                      </span>
+                    )}
                   </div>
                 )
               )}
