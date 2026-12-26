@@ -8,6 +8,7 @@ import type { TeachTheSorterLevel } from './level.ts';
 import {
   diagnose,
   evaluate,
+  placementSignature,
   type Diagnosis,
   type Prediction,
   type SortLabel,
@@ -21,26 +22,33 @@ const FINISH_PAUSE_MS = 1800;
 const CHECK_MARK = '✓';
 const MISS_MARK = '!';
 
-const DIAGNOSIS_TEXT: Readonly<Record<Diagnosis, SpokenHandle>> = {
-  'all-right': strings.allRight,
-  'check-labels': strings.checkLabels,
-  'need-yellow-fruit': strings.needYellowFruit,
-  'need-green-fruit': strings.needGreenFruit,
-  'need-orange-fruit': strings.needOrangeFruit,
-  'need-more-examples': strings.needMoreExamples,
-};
+function diagnosisSpeech(diagnosis: Diagnosis): readonly SpokenHandle[] {
+  switch (diagnosis.kind) {
+    case 'all-right':
+      return [strings.allRight];
+    case 'check-labels': {
+      const lead = diagnosis.luckyMatch ? strings.checkLabelsLucky : strings.checkLabels;
+      const single = diagnosis.mislabeledIds.length === 1 ? diagnosis.mislabeledIds[0] : undefined;
+      return single !== undefined ? [lead, emojiNames[single]] : [lead];
+    }
+    case 'try-adding':
+      return [strings.tryAddingLead, emojiNames[diagnosis.itemId]];
+    case 'need-more-examples':
+      return [strings.needMoreExamples];
+  }
+}
 
 /**
  * Real nearest-match teaching game. The child places example pictures into Fruit and Not fruit,
- * lets the machine classify four unseen pictures by visual distance, reads the honest diagnosis,
- * and adds missing examples to watch the guesses change.
+ * lets the machine classify four unseen pictures by visual distance, reads an honest diagnosis
+ * that separates label quality from lucky matches, and fixes labels or adds helpful examples.
  */
 export default function TeachTheSorterActivity({ level, kit }: ActivityProps<TeachTheSorterLevel>) {
   const [placed, setPlaced] = useState<Partial<Record<SorterItemId, SortLabel>>>({});
   const [phase, setPhase] = useState<'teach' | 'results' | 'improve'>('teach');
   const [predictions, setPredictions] = useState<readonly Prediction[]>([]);
   const [diagnosis, setDiagnosis] = useState<Diagnosis | null>(null);
-  const [testedCount, setTestedCount] = useState(0);
+  const [lastTestedSignature, setLastTestedSignature] = useState<string | null>(null);
   const [extrasUnlocked, setExtrasUnlocked] = useState(false);
 
   const visibleIds: readonly SorterItemId[] = extrasUnlocked ? [...level.starter, ...level.extras] : level.starter;
@@ -49,17 +57,20 @@ export default function TeachTheSorterActivity({ level, kit }: ActivityProps<Tea
   const notFruitExamples = visibleIds.filter((id) => placed[id] === 'not-fruit');
   const allStarterPlaced = level.starter.every((id) => placed[id] !== undefined);
   const hasBothBoxes = fruitExamples.length > 0 && notFruitExamples.length > 0;
-  const canTest = phase !== 'results' && allStarterPlaced && hasBothBoxes;
+  const currentSignature = placementSignature(placed);
+  const hasChangedSinceTest = lastTestedSignature === null || currentSignature !== lastTestedSignature;
+  const canTest = phase !== 'results' && allStarterPlaced && hasBothBoxes && hasChangedSinceTest;
+  const mislabeledIds: readonly SorterItemId[] = diagnosis?.kind === 'check-labels' ? diagnosis.mislabeledIds : [];
 
   useEffect(() => {
-    if (phase === 'teach' && allStarterPlaced && hasBothBoxes && testedCount === 0) {
+    if (phase === 'teach' && allStarterPlaced && hasBothBoxes && lastTestedSignature === null) {
       kit.setInstruction(strings.testInstruction);
-    } else if (phase === 'results' && diagnosis !== null && diagnosis !== 'all-right') {
-      kit.setInstruction(DIAGNOSIS_TEXT[diagnosis]);
+    } else if (phase === 'results' && diagnosis !== null && diagnosis.kind !== 'all-right') {
+      kit.setInstruction(diagnosisSpeech(diagnosis));
     } else if (phase === 'improve') {
-      kit.setInstruction(strings.improveInstruction);
+      kit.setInstruction(mislabeledIds.length > 0 ? strings.fixLabels : strings.improveInstruction);
     }
-  }, [phase, allStarterPlaced, hasBothBoxes, testedCount, diagnosis, kit]);
+  }, [phase, allStarterPlaced, hasBothBoxes, lastTestedSignature, diagnosis, mislabeledIds.length, kit]);
 
   function placeItem(id: SorterItemId, box: SortLabel): void {
     setPlaced((prev) => ({ ...prev, [id]: box }));
@@ -77,26 +88,31 @@ export default function TeachTheSorterActivity({ level, kit }: ActivityProps<Tea
       kit.feedback.wrong({ at: button, say: strings.needBothBoxes });
       return;
     }
+    if (phase === 'improve' && !hasChangedSinceTest) {
+      void kit.speak(strings.changeFirst);
+      return;
+    }
     const examples: TrainingExample[] = visibleIds.flatMap((id) => {
       const label = placed[id];
       return label === undefined ? [] : [{ id, label }];
     });
+    const availableAfter = level.extras.filter((id) => placed[id] === undefined);
     const nextPredictions = evaluate(examples, level.tests);
-    const nextDiagnosis = diagnose(examples, nextPredictions);
+    const nextDiagnosis = diagnose(examples, nextPredictions, availableAfter, level.tests);
     setPredictions(nextPredictions);
     setDiagnosis(nextDiagnosis);
+    setLastTestedSignature(currentSignature);
     setPhase('results');
-    setTestedCount((count) => count + 1);
     setExtrasUnlocked(true);
 
-    if (nextDiagnosis === 'all-right') {
+    if (nextDiagnosis.kind === 'all-right') {
       kit.feedback.correct({ at: button, say: strings.allRight });
       kit.scope.setTimeout(() => kit.roundComplete(), FINISH_PAUSE_MS);
     }
   }
 
   function finishRound(): void {
-    kit.feedback.correct({ say: feedback.allDone });
+    void kit.speak(feedback.allDone);
     kit.roundComplete();
   }
 
@@ -107,8 +123,37 @@ export default function TeachTheSorterActivity({ level, kit }: ActivityProps<Tea
     <div className='tts-stage'>
       <div className='tts-board'>
         {phase === 'results' && diagnosis !== null ? (
-          <output className='tts-banner' data-kind={diagnosis} data-testid='tts-diagnosis'>
-            <span>{t(DIAGNOSIS_TEXT[diagnosis])}</span>
+          <output
+            className='tts-banner'
+            data-kind={diagnosis.kind}
+            data-suggested-item={diagnosis.kind === 'try-adding' ? diagnosis.itemId : undefined}
+            data-testid='tts-diagnosis'
+          >
+            {diagnosis.kind === 'all-right' && <span>{t(strings.allRight)}</span>}
+            {diagnosis.kind === 'need-more-examples' && <span>{t(strings.needMoreExamples)}</span>}
+            {diagnosis.kind === 'try-adding' && (
+              <div className='tts-banner-line'>
+                <span>{t(strings.tryAddingLead)}</span>
+                <span className='tts-suggested-chip'>
+                  <Emoji id={diagnosis.itemId} decorative className='tts-match-art' />
+                  <span>{t(emojiNames[diagnosis.itemId])}</span>
+                </span>
+              </div>
+            )}
+            {diagnosis.kind === 'check-labels' && (
+              <div className='tts-banner-stack'>
+                <span>{t(diagnosis.luckyMatch ? strings.checkLabelsLucky : strings.checkLabels)}</span>
+                <div className='tts-mislabeled-list'>
+                  {diagnosis.mislabeledIds.map((id) => (
+                    <span key={id} className='tts-mislabeled-chip' data-mislabeled-chip={id}>
+                      <span aria-hidden='true'>{MISS_MARK}</span>
+                      <Emoji id={id} decorative className='tts-match-art' />
+                      <span>{t(emojiNames[id])}</span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
           </output>
         ) : (
           <div
@@ -167,38 +212,70 @@ export default function TeachTheSorterActivity({ level, kit }: ActivityProps<Tea
                         </span>
                       </div>
                     ))
-                  : boxItems(box).map((id) => (
-                      <button
-                        key={id}
-                        type='button'
-                        className='tts-card'
-                        data-placed={box}
-                        data-item={id}
-                        aria-label={t(emojiNames[id])}
-                        {...carry.item(id)}
-                      >
-                        <Emoji id={id} decorative className='tts-card-art' />
-                        <span>{t(emojiNames[id])}</span>
-                      </button>
-                    ))}
+                  : boxItems(box).map((id) => {
+                      const isOff = mislabeledIds.includes(id);
+                      return (
+                        <button
+                          key={id}
+                          type='button'
+                          className='tts-card'
+                          data-placed={box}
+                          data-item={id}
+                          data-mislabeled={isOff ? 'true' : undefined}
+                          aria-label={t(emojiNames[id])}
+                          {...carry.item(id)}
+                        >
+                          <Emoji id={id} decorative className='tts-card-art' />
+                          <span>{t(emojiNames[id])}</span>
+                          {isOff && (
+                            <span className='tts-card-flag'>
+                              <span aria-hidden='true'>{MISS_MARK}</span>
+                              {t(strings.checkMark)}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
               </div>
             </div>
           ))}
         </div>
 
         <div className='tts-actions'>
-          {phase === 'results' && diagnosis !== 'all-right' ? (
+          {phase === 'results' && diagnosis !== null && diagnosis.kind !== 'all-right' ? (
             <>
               <button
                 type='button'
                 className='tts-button'
-                data-action='add-more'
+                data-action={diagnosis.kind === 'check-labels' ? 'fix-labels' : 'add-more'}
                 data-highlight='true'
                 onClick={() => setPhase('improve')}
               >
-                {t(strings.addMore)}
+                {t(diagnosis.kind === 'check-labels' ? strings.fixLabels : strings.addMore)}
               </button>
-              {testedCount >= 2 && (
+              <button
+                type='button'
+                className='tts-button'
+                data-secondary='true'
+                data-action='finish'
+                onClick={finishRound}
+              >
+                {t(strings.doneButton)}
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type='button'
+                className='tts-button'
+                data-action='let-it-try'
+                data-highlight={canTest}
+                disabled={!canTest}
+                onClick={(event) => runTest(event.currentTarget)}
+              >
+                {t(strings.letItTry)}
+              </button>
+              {phase === 'improve' && (
                 <button
                   type='button'
                   className='tts-button'
@@ -210,17 +287,6 @@ export default function TeachTheSorterActivity({ level, kit }: ActivityProps<Tea
                 </button>
               )}
             </>
-          ) : (
-            <button
-              type='button'
-              className='tts-button'
-              data-action='let-it-try'
-              data-highlight={canTest}
-              disabled={!canTest}
-              onClick={(event) => runTest(event.currentTarget)}
-            >
-              {t(strings.letItTry)}
-            </button>
           )}
         </div>
       </div>
