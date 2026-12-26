@@ -706,6 +706,9 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
 
                     {withText && (
                       <div className='wk-book-text-slot'>
+                        <span className='wk-book-page-badge' aria-hidden='true'>
+                          {pageIndex + 1}
+                        </span>
                         {reading ? (
                           activePage.text.trim() !== '' && (
                             <p className='wk-book-read-text wk-reading-text'>{activePage.text}</p>
@@ -748,9 +751,11 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
                         )}
                       </div>
                     )}
-                    <span className='wk-book-page-badge' aria-hidden='true'>
-                      {pageIndex + 1}
-                    </span>
+                    {!withText && (
+                      <span className='wk-book-page-badge wk-book-page-badge-corner' aria-hidden='true'>
+                        {pageIndex + 1}
+                      </span>
+                    )}
                   </div>
                 )
               )}
