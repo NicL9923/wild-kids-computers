@@ -48,7 +48,7 @@ const FITTED_PHONE = (() => {
 
 async function openAs(
   page: Page,
-  path: string,
+  route: string,
   band: Band,
   options: {
     viewport: { width: number; height: number };
@@ -95,7 +95,7 @@ async function openAs(
       document.documentElement.style.setProperty('--wk-target-floor', `${floor}px`);
     }, options.floor);
   }
-  await openRoute(page, `#${path}`);
+  await openRoute(page, `#${route}`);
   await expect(page.locator('[data-ready="true"]').first()).toBeVisible();
 }
 
