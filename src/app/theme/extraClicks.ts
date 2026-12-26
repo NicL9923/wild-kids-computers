@@ -1,33 +1,18 @@
 /**
  * Drops a second pointer press within half a second when "Ignore extra clicks" is on.
  *
- * Exempt:
- * - Knock knock (teaches double-click)
- * - Typing activities (children tap keys quickly on the screen keyboard)
+ * Activity exemptions are derived from each activity definition via `isExemptFromExtraClicks`
+ * and marked on the activity frame with `data-extra-clicks-exempt="true"`, so new typing and
+ * double-click games cannot be forgotten.
+ *
+ * Also exempt:
  * - Toy calculator keys (children tap repeated digits like 11 or 100)
  * - The parent corner (adults changing settings)
  */
 
 export const EXTRA_CLICK_WINDOW_MS = 500;
 
-export const EXEMPT_ACTIVITIES = [
-  'knock-knock',
-  'any-key-party',
-  'find-the-key',
-  'arrow-key-maze',
-  'space-and-enter',
-  'type-the-word',
-  'big-letters',
-  'fix-the-sentence',
-  'typing-course',
-  'shortcut-workshop',
-] as const;
-
-const EXEMPT_SELECTOR = [
-  ...EXEMPT_ACTIVITIES.map((id) => `[data-activity="${id}"]`),
-  '[data-calculator-key]',
-  '.wk-parent',
-].join(', ');
+const EXEMPT_SELECTOR = ['[data-extra-clicks-exempt="true"]', '[data-calculator-key]', '.wk-parent'].join(', ');
 
 function isExempt(doc: Document, target: EventTarget | null): boolean {
   // When the parent corner is open, its screen, gate, and portaled dialogs stay responsive.
