@@ -26,6 +26,7 @@ function makeAudio() {
     locale: 'en',
     setLocale: () => undefined,
     captionLocale: 'en',
+    captionSpans: [],
     caption: '',
     onCaptionChange: () => () => undefined,
     isSpeaking: false,

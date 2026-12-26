@@ -19,6 +19,7 @@ function Words() {
   const subscribe = useCallback((onChange: () => void) => audio.onCaptionChange(onChange), [audio]);
   const caption = useSyncExternalStore(subscribe, () => audio.caption);
   const captionLocale = useSyncExternalStore(subscribe, () => audio.captionLocale);
+  const captionSpans = useSyncExternalStore(subscribe, () => audio.captionSpans);
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.toggleAttribute('data-captions', true);
@@ -26,10 +27,20 @@ function Words() {
       root.toggleAttribute('data-captions', false);
     };
   }, []);
+  const hasMixed = captionSpans.some((span) => span.locale !== captionLocale);
   // Hidden from screen readers, which already have the instruction from the screen itself.
   return (
     <p className='wk-caption-line' lang={LOCALE_TAGS[captionLocale]} aria-hidden='true'>
-      {caption}
+      {hasMixed
+        ? captionSpans.map((span, index) => (
+            <span
+              key={`${span.locale}-${String(index)}`}
+              lang={span.locale === captionLocale ? undefined : LOCALE_TAGS[span.locale]}
+            >
+              {index > 0 ? ` ${span.text}` : span.text}
+            </span>
+          ))
+        : caption}
     </p>
   );
 }
