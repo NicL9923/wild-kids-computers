@@ -59,6 +59,11 @@ export default function NumberLineActivity({ level, kit }: ActivityProps<LineLev
     choices: placing ? level.marks.filter((mark) => !mark.labeled).length : level.choices.length,
     answer: placing ? level.target : level.answer,
     onRight: [number, feedback.thatsIt],
+    onWrong: (choice) => {
+      if (!placing) return [numberHandle(choice)];
+      const mark = level.marks.find((each) => each.index === choice);
+      return mark === undefined ? [] : [numberHandle(mark.value)];
+    },
     explain: walk.map((mark) => [numberHandle(mark.value)]),
   });
 

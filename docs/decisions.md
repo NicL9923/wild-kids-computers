@@ -184,6 +184,9 @@ Choices the [product spec](spec.md) left open, with the reason for each. "Human"
 - **Read and find out waits for the child to move on.** The explanation is text to read, so no timer ends the round.
 - **Big sums takes one digit at a time, right to left,** with the carried or borrowed one shown when the column is right. It teaches the method, so a typed whole answer would skip the goal.
 - **Same amount number rows can go past the whole, up to 12.** Stopping at the denominator would put the answer near the top of the row.
+- **Odd one out level 1 keeps the non-answer pictures the same main color,** so a three-year-old never sees a second answer by color. Bugs, whose bundled pictures share no main color, appear from level 2 and as odd pictures at level 1.
+- **Add and take away counts on from the larger group for ages 6 and up,** and counts back when taking away at most five and no more than what is left. Ages 3 to 5 keep counting every thing from one.
+- **Count the flowers rings scattered beds left to right in groups of five** when explaining counts past ten, so rings never tangle across the bed.
 
 ### Assets
 

@@ -31,6 +31,15 @@ export default function FractionsActivity({ level, kit }: ActivityProps<Fraction
     choices: pickPicture ? level.pictures.length : level.fractions.length,
     answer: level.answer,
     onRight: [name, feedback.thatsIt],
+    onWrong: (choice) => {
+      if (pickPicture) {
+        const chosen = level.pictures.find((each) => each.id === choice);
+        if (chosen === undefined) return [];
+        return chosen.fraction === null ? [strings.notEqual] : [fractionName(chosen.fraction)];
+      }
+      const chosen = level.fractions.find((each) => fractionKey(each) === choice);
+      return chosen === undefined ? [] : [fractionName(chosen)];
+    },
     explain: whyOf(level),
   });
 

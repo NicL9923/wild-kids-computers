@@ -42,6 +42,15 @@ export default function SameAmountActivity({ level, kit }: ActivityProps<SameLev
     choices: level.pictures.length + level.fractions.length + level.choices.length,
     answer: level.answer,
     onRight: same,
+    onWrong: (choice) => {
+      if (mode === 'picture') {
+        const picture = level.pictures.find((each) => each.id === choice);
+        return picture?.fraction == null ? [] : spokenFraction(picture.fraction);
+      }
+      if (mode === 'count') return typeof choice === 'number' ? [numberHandle(choice)] : [];
+      const fraction = level.fractions.find((each) => fractionKey(each) === choice);
+      return fraction === undefined ? [] : spokenFraction(fraction);
+    },
     explain: [[rule, numberHandle(factor)], same],
   });
 
