@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
-import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
+import { getActiveLocale, t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
+import { getNode } from '../../model/fileSystem.ts';
+import { displayNodeName } from '../labels.ts';
 import {
   activeTab,
   canGoBack,
@@ -49,7 +51,7 @@ function tabTitle(pageId: string): SpokenHandle {
  */
 export function BrowserApp({ windowId, app }: { readonly windowId: string; readonly app: BrowserState }) {
   const { desktop, sayName } = useDesktopContext();
-  const [downloadedPage, setDownloadedPage] = useState<string | null>(null);
+  const [downloaded, setDownloaded] = useState<{ pageId: string; folderId: string } | null>(null);
   const send = (action: BrowserAction) => desktop.dispatch({ type: 'browser', windowId, action });
   const tab = activeTab(app);
   const pageId = currentPageId(app);
@@ -276,16 +278,26 @@ export function BrowserApp({ windowId, app }: { readonly windowId: string; reado
                   data-highlight-key='browser:download'
                   onClick={() => {
                     const result = send({ type: 'download' });
-                    if (result.events.some((event) => event.type === 'browser-downloaded')) {
-                      setDownloadedPage(page.id);
+                    const dl = result.events.find((event) => event.type === 'browser-downloaded');
+                    if (dl?.type === 'browser-downloaded') {
+                      setDownloaded({ pageId: page.id, folderId: dl.folderId });
                     }
                   }}
                 >
                   <Emoji id='save-disk' decorative className='td-tool-picture' />
                   <span>{t(strings.download)}</span>
                 </button>
-                {downloadedPage === page.id && (
-                  <output className='td-browser-downloaded'>{t(strings.downloaded)}</output>
+                {downloaded?.pageId === page.id && (
+                  <output className='td-browser-downloaded'>
+                    {(() => {
+                      const folder = getNode(desktop.state.fs, downloaded.folderId);
+                      const label = folder === undefined ? null : displayNodeName(folder, desktop.state.fs);
+                      const standard = getActiveLocale() === 'es' ? 'Descargas' : 'Downloads';
+                      return label === null || label === standard
+                        ? t(strings.downloaded)
+                        : `${t(strings.savedTo)} ${label}.`;
+                    })()}
+                  </output>
                 )}
               </div>
             )}

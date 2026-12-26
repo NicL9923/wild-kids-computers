@@ -13,6 +13,7 @@ export const translations = defineTranslations('es', strings, {
   links: { text: 'Enlaces' },
   download: { text: 'Guardar nota en Descargas' },
   downloaded: { text: 'Guardada en Descargas.' },
+  savedTo: { text: 'Guardada en' },
   adTag: { text: 'Anuncio' },
   searchHeading: { text: 'Resultados de búsqueda para' },
   searchLabel: { text: 'Buscar' },

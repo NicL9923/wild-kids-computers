@@ -17,6 +17,7 @@ export const strings = defineStrings('toy-web-pages', {
   links: { text: 'Links' },
   download: { text: 'Save note to Downloads' },
   downloaded: { text: 'Saved to Downloads.' },
+  savedTo: { text: 'Saved to' },
   adTag: { text: 'Ad' },
   searchHeading: { text: 'Search results for' },
   searchLabel: { text: 'Search' },

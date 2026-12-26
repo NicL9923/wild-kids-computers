@@ -1,6 +1,6 @@
 import type { SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import type { HighlightTarget } from '../../desktop/parts.ts';
-import { HOME_ID, isTrashed, TRASH_ID } from '../../model/fileSystem.ts';
+import { displayNodeLabel, HOME_ID, isTrashed, TRASH_ID } from '../../model/fileSystem.ts';
 import { hasEvent, windowsOf } from '../../model/goals.ts';
 import type { DesktopState, FileExplorerState } from '../../model/state.ts';
 import { explorerShows, pointToward } from '../harness/explorerGoals.ts';
@@ -53,7 +53,12 @@ export function filesFoldersSteps(level: FilesFoldersLevel, touch = false): Less
   const folderInPlace = (state: DesktopState) => {
     const now = state.fs.nodes[folderId];
     const then = level.desktop.fs.nodes[folderId];
-    return now?.parentId === then?.parentId && now?.name === then?.name;
+    if (now === undefined || then === undefined) return false;
+    return (
+      now.parentId === then.parentId &&
+      now.name === then.name &&
+      displayNodeLabel(state.fs, now) === displayNodeLabel(level.desktop.fs, then)
+    );
   };
   const newFolders = (state: DesktopState) =>
     Object.keys(state.fs.nodes).filter((nodeId) => isNew(nodeId) && !isTrashed(state.fs, nodeId));

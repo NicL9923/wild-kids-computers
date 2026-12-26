@@ -20,8 +20,12 @@ import {
   getNode,
   HOME_ID,
   renameNode,
+  restoreNode,
   searchByName,
+  trashNode,
 } from '../../features/toy-desktop/model/fileSystem.ts';
+import { startSteps, stepAfter } from '../../features/toy-desktop/lessons/harness/stepWalk.ts';
+import type { Band } from '../../core/bands.ts';
 import { sampleDesktop } from '../../features/toy-desktop/model/sampleContent.ts';
 import { displayNodeName } from '../../features/toy-desktop/desktop/labels.ts';
 import { windowTitle } from '../../features/toy-desktop/desktop/windowTitle.ts';
@@ -87,6 +91,22 @@ const withComputerName = (computerName: string) => {
   return { ...base, settings: { ...base.settings, computerName } };
 };
 
+function servedRounds(activityId: string): { band: Band; difficulty: number }[] {
+  const mod = allActivityModules.find(({ definition }) => definition.id === activityId);
+  if (mod === undefined || mod.definition.kind !== 'rounds') {
+    throw new Error(`Missing rounds activity ${activityId}`);
+  }
+  const rounds: { band: Band; difficulty: number }[] = [];
+  for (const band of mod.definition.bands) {
+    const range = mod.definition.difficulty[band];
+    if (range === undefined) continue;
+    for (let d = range.min; d <= range.max; d += 1) {
+      rounds.push({ band, difficulty: d });
+    }
+  }
+  return rounds;
+}
+
 describe('Spanish end-to-end flows, localization, and accent folding', () => {
   it('resolves Spanish toy web pages and searches with or without accents', () => {
     expect(resolveToyAddress('ranas')).toBe('frogs');
@@ -148,9 +168,15 @@ describe('Spanish end-to-end flows, localization, and accent folding', () => {
     if (downloadsWindow === undefined) throw new Error('Missing Downloads window');
     expect(windowTitle(desktop, downloadsWindow).text).toBe('Descargas');
 
-    // Child-created "Notas" beside built-in "Notes" keeps "Notas" and disambiguates the built-in.
-    const childNotas = createFolder(desktop.fs, HOME_ID, 'Notas', 'c1');
-    if (!childNotas.ok) throw new Error('Could not create Notas');
+    // Creating "Notas" in Spanish beside built-in "Notas" is rejected as duplicate so built-in stays "Notas".
+    expect(createFolder(desktop.fs, HOME_ID, 'Notas', 'c1', undefined, 'es')).toEqual({
+      ok: false,
+      problem: 'duplicate',
+    });
+    // If the child created "Notas" in English (no collision with "Notes") and then switched to Spanish,
+    // the child's "Notas" keeps its name and the built-in disambiguates to "Notas 2".
+    const childNotas = createFolder(desktop.fs, HOME_ID, 'Notas', 'c1', undefined, 'en');
+    if (!childNotas.ok) throw new Error('Could not create Notas in English');
     const notesNode = Object.values(childNotas.fs.nodes).find((each) => each.name === 'Notes');
     if (notesNode === undefined) throw new Error('Missing Notes');
     expect(displayNodeLabel(childNotas.fs, childNotas.node, 'es')).toBe('Notas');
@@ -201,17 +227,191 @@ describe('Spanish end-to-end flows, localization, and accent folding', () => {
       expect(esDownload?.text, `${pageId} download text`).not.toBe(enDownload?.text);
     }
 
-    // Downloading and reopening in Spanish finds the saved node even if the language switches or a sibling shares the name.
+    // Downloading and reopening in Spanish tracks the saved node by ID across language switches.
     const webLevel = generateToyWebLevel(2, 6, 'band-9-12');
     const steps = toyWebSteps(webLevel, false);
     const saved = reduce(webLevel.desktop, { type: 'browser', windowId: 'w1', action: { type: 'download' } }, env);
     const dlEvent = saved.events.find((e) => e.type === 'browser-downloaded');
     if (dlEvent === undefined || dlEvent.type !== 'browser-downloaded') throw new Error('Expected browser-downloaded');
-    expect(steps[0]?.done(saved.state, saved.events)).toBe(true);
+    let progress = startSteps(webLevel.desktop);
+    progress = stepAfter(
+      steps,
+      progress,
+      saved,
+      { type: 'browser', windowId: 'w1', action: { type: 'download' } },
+      env.clipboard,
+    ).progress;
+    expect(progress.step).toBe(1);
     setActiveLocale('en');
     const opened = reduce(saved.state, { type: 'open-file', fileId: dlEvent.nodeId }, env);
-    expect(steps[1]?.done(opened.state, opened.events)).toBe(true);
+    progress = stepAfter(
+      steps,
+      progress,
+      opened,
+      { type: 'open-file', fileId: dlEvent.nodeId },
+      env.clipboard,
+    ).progress;
+    expect(progress.step).toBe(2);
     setActiveLocale('es');
+  });
+
+  it('prevents duplicate Descargas collisions after trash + re-download + restore (finding 3)', () => {
+    setLocaleOverlay('es', spanishOverlay);
+    setActiveLocale('es');
+    const env = { clipboard: createToyClipboard() };
+    const start = buildDesktop({ windows: [{ app: 'browser', page: 'frogs' }] });
+    const first = reduce(start, { type: 'browser', windowId: 'w1', action: { type: 'download' } }, env);
+    const dl1 = first.events.find((e) => e.type === 'browser-downloaded');
+    if (dl1 === undefined || dl1.type !== 'browser-downloaded') throw new Error('Expected first download');
+    const trashed = trashNode(first.state.fs, dl1.folderId);
+    if (!trashed.ok) throw new Error(trashed.problem);
+    const second = reduce(
+      { ...first.state, fs: trashed.fs },
+      { type: 'browser', windowId: 'w1', action: { type: 'download' } },
+      env,
+    );
+    const dl2 = second.events.find((e) => e.type === 'browser-downloaded');
+    if (dl2 === undefined || dl2.type !== 'browser-downloaded') throw new Error('Expected second download');
+    const restored = restoreNode(second.state.fs, dl1.folderId);
+    if (!restored.ok) throw new Error(restored.problem);
+    const f1 = getNode(restored.fs, dl1.folderId);
+    const f2 = getNode(restored.fs, dl2.folderId);
+    if (f1 === undefined || f2 === undefined) throw new Error('Missing restored folders');
+    const labels = [displayNodeLabel(restored.fs, f1, 'es'), displayNodeLabel(restored.fs, f2, 'es')].toSorted();
+    expect(labels).toEqual(['Descargas', 'Descargas 2']);
+    expect(
+      searchByName(restored.fs, 'descargas', 'es')
+        .map((n) => displayNodeLabel(restored.fs, n, 'es'))
+        .toSorted(),
+    ).toEqual(['Descargas', 'Descargas 2']);
+  });
+
+  it('rejects spoofing a download via Save As in both Spanish and English (finding 4)', () => {
+    setLocaleOverlay('es', spanishOverlay);
+    for (const locale of ['es', 'en'] as const) {
+      setActiveLocale(locale);
+      const env = { clipboard: createToyClipboard() };
+      const level = generateToyWebLevel(2, 6, 'band-9-12');
+      expect(level.targetPage).toBe('kites');
+      const steps = toyWebSteps(level, false);
+      let state = level.desktop;
+      let progress = startSteps(state);
+      const goFrogs = {
+        type: 'browser' as const,
+        windowId: 'w1',
+        action: { type: 'navigate' as const, pageId: 'frogs', how: 'link' as const },
+      };
+      let tr = reduce(state, goFrogs, env);
+      progress = stepAfter(steps, progress, tr, goFrogs, env.clipboard).progress;
+      state = tr.state;
+      const dlFrog = { type: 'browser' as const, windowId: 'w1', action: { type: 'download' as const } };
+      tr = reduce(state, dlFrog, env);
+      progress = stepAfter(steps, progress, tr, dlFrog, env.clipboard).progress;
+      state = tr.state;
+      const frogDl = tr.events.find((e) => e.type === 'browser-downloaded');
+      if (frogDl === undefined || frogDl.type !== 'browser-downloaded') throw new Error('Expected frog download');
+      const openFrog = { type: 'open-file' as const, fileId: frogDl.nodeId };
+      tr = reduce(state, openFrog, env);
+      progress = stepAfter(steps, progress, tr, openFrog, env.clipboard).progress;
+      state = tr.state;
+      const notepadWin = state.windows.find((w) => w.app.kind === 'notepad');
+      if (notepadWin === undefined) throw new Error('Expected notepad');
+      const saveAs = { type: 'command' as const, windowId: notepadWin.id, command: 'save-as' as const };
+      tr = reduce(state, saveAs, env);
+      progress = stepAfter(steps, progress, tr, saveAs, env.clipboard).progress;
+      state = tr.state;
+      const openDl = {
+        type: 'dialog' as const,
+        windowId: notepadWin.id,
+        action: { type: 'open-folder' as const, folderId: frogDl.folderId },
+      };
+      tr = reduce(state, openDl, env);
+      progress = stepAfter(steps, progress, tr, openDl, env.clipboard).progress;
+      state = tr.state;
+      const spoofName = locale === 'es' ? 'Kite tips' : 'Consejos para cometas';
+      const selectAll = {
+        type: 'text' as const,
+        windowId: notepadWin.id,
+        field: 'file-name' as const,
+        op: { type: 'select' as const, anchor: 0, caret: 99 },
+      };
+      tr = reduce(state, selectAll, env);
+      state = tr.state;
+      const typeName = {
+        type: 'text' as const,
+        windowId: notepadWin.id,
+        field: 'file-name' as const,
+        op: { type: 'insert' as const, text: spoofName },
+      };
+      tr = reduce(state, typeName, env);
+      state = tr.state;
+      const confirm = { type: 'dialog' as const, windowId: notepadWin.id, action: { type: 'confirm' as const } };
+      tr = reduce(state, confirm, env);
+      progress = stepAfter(steps, progress, tr, confirm, env.clipboard).progress;
+      expect(progress.step, `${locale} spoofed download credited`).toBe(0);
+    }
+  });
+
+  it('reuses unmarked pre-mark Downloads folder on download in English (finding 5)', () => {
+    setActiveLocale('en');
+    const env = { clipboard: createToyClipboard() };
+    const base = buildDesktop({
+      files: { Downloads: { 'Kite tips': note('Fly a kite in open space.\nStay far from trees and wires.') } },
+      windows: [{ app: 'browser', page: 'kites' }],
+    });
+    const oldFolder = Object.values(base.fs.nodes).find((n) => n.name === 'Downloads');
+    if (oldFolder?.kind !== 'folder') throw new Error('Missing Downloads');
+    const unmarked = {
+      id: oldFolder.id,
+      name: 'Downloads',
+      parentId: HOME_ID,
+      trashedFrom: null,
+      kind: 'folder' as const,
+    };
+    const start = { ...base, fs: { nodes: { ...base.fs.nodes, [oldFolder.id]: unmarked } } };
+    const res = reduce(start, { type: 'browser', windowId: 'w1', action: { type: 'download' } }, env);
+    const homeFolders = Object.values(res.state.fs.nodes).filter((n) => n.parentId === HOME_ID && n.kind === 'folder');
+    expect(homeFolders.map((n) => n.name)).toEqual(['Downloads']);
+    const notesInDl = Object.values(res.state.fs.nodes).filter((n) => n.parentId === oldFolder.id);
+    expect(notesInDl).toHaveLength(1);
+    expect(res.events.find((e) => e.type === 'browser-downloaded')).toMatchObject({ folderId: oldFolder.id });
+  });
+
+  it('starts rename from the displayed Spanish name and keeps the mark when unchanged (finding 6)', () => {
+    setLocaleOverlay('es', spanishOverlay);
+    setActiveLocale('es');
+    const env = { clipboard: createToyClipboard() };
+    const start = buildDesktop({
+      files: { Pictures: {} },
+      windows: [{ app: 'file-explorer', folder: '' }],
+    });
+    const pics = Object.values(start.fs.nodes).find((n) => n.name === 'Pictures');
+    if (pics === undefined) throw new Error('Missing Pictures');
+    const started = reduce(
+      start,
+      { type: 'explorer', windowId: 'w1', action: { type: 'start-rename', nodeId: pics.id } },
+      env,
+    );
+    const exp = started.state.windows[0]?.app;
+    if (exp?.kind !== 'file-explorer' || exp.rename === null) throw new Error('Expected rename field');
+    expect(exp.rename.field.text).toBe('Imágenes');
+    const committed = reduce(
+      started.state,
+      { type: 'explorer', windowId: 'w1', action: { type: 'commit-rename' } },
+      env,
+    );
+    expect(committed.events).toContainEqual({ type: 'name-kept', nodeId: pics.id });
+    const after = getNode(committed.state.fs, pics.id);
+    expect(after?.kind === 'folder' && after.systemFolder).toBe('pictures');
+  });
+
+  it('does not fold accents in English Controls answers (finding 9)', () => {
+    setActiveLocale('en');
+    const owlTarget = { kind: 'text' as const, value: 'Owl' as const };
+    expect(isControlMatched(withComputerName('Owl'), owlTarget)).toBe(true);
+    expect(isControlMatched(withComputerName('owl'), owlTarget)).toBe(true);
+    expect(isControlMatched(withComputerName('Öwl'), owlTarget)).toBe(false);
+    expect(isControlMatched(withComputerName('Búho'), owlTarget)).toBe(false);
   });
 
   it('matches localized Controls computer names ignoring accents and rejects English', () => {
@@ -286,122 +486,125 @@ describe('Spanish end-to-end flows, localization, and accent folding', () => {
     const fresh = sampleDesktop();
     checkNames('sampleDesktop', fresh.fs.nodes);
 
-    for (const band of ['band-3-5', 'band-6-8', 'band-9-12'] as const) {
-      for (const seed of seeds) {
-        for (let d = 1; d <= 8; d += 1) {
-          const ctl = generateControlsLevel(seed, d, band);
-          for (const target of ctl.targets) {
-            if (target.kind === 'text') {
-              const shown = t(COMPUTER_NAME_HANDLES[target.value]);
-              if (shown === target.value) leaked.push(`controls ${band} d${d} s${seed}: target "${shown}"`);
-              if (!isControlMatched(withComputerName(shown), target)) {
-                leaked.push(`controls ${band} d${d} s${seed}: rejected Spanish "${shown}"`);
-              }
-              if (isControlMatched(withComputerName(target.value), target)) {
-                leaked.push(`controls ${band} d${d} s${seed}: accepted English "${target.value}"`);
-              }
+    for (const seed of seeds) {
+      for (const { band, difficulty: d } of servedRounds('controls')) {
+        const ctl = generateControlsLevel(seed, d, band);
+        for (const target of ctl.targets) {
+          if (target.kind === 'text') {
+            const shown = t(COMPUTER_NAME_HANDLES[target.value]);
+            if (shown === target.value) leaked.push(`controls ${band} d${d} s${seed}: target "${shown}"`);
+            if (!isControlMatched(withComputerName(shown), target)) {
+              leaked.push(`controls ${band} d${d} s${seed}: rejected Spanish "${shown}"`);
+            }
+            if (isControlMatched(withComputerName(target.value), target)) {
+              leaked.push(`controls ${band} d${d} s${seed}: accepted English "${target.value}"`);
             }
           }
+        }
+      }
 
-          if (d <= 4) {
-            const cp = generateCopyPasteLevel(seed, d, band);
-            for (const win of cp.desktop.windows) {
-              if (win.app.kind === 'notepad' && win.app.editor.text.includes('The answer is')) {
-                leaked.push(`copy-and-paste ${band} d${d} s${seed}: "${win.app.editor.text}"`);
-              }
+      for (const { band, difficulty: d } of servedRounds('copy-and-paste')) {
+        const cp = generateCopyPasteLevel(seed, d, band);
+        for (const win of cp.desktop.windows) {
+          if (win.app.kind === 'notepad' && win.app.editor.text.includes('The answer is')) {
+            leaked.push(`copy-and-paste ${band} d${d} s${seed}: "${win.app.editor.text}"`);
+          }
+        }
+      }
+
+      for (const { band, difficulty: d } of servedRounds('files-and-folders')) {
+        checkNames(`files-and-folders ${band} d${d} s${seed}`, generateFilesLevel(seed, d, band).desktop.fs.nodes);
+      }
+
+      for (const { band, difficulty: d } of servedRounds('find-it')) {
+        const findIt = generateFindItLevel(seed, d, band);
+        checkNames(`find-it ${band} d${d} s${seed}`, findIt.desktop.fs.nodes);
+        const targetNode = getNode(findIt.desktop.fs, findIt.fileId);
+        if (!TARGETS_ES.some((item) => item.name === targetNode?.name)) {
+          leaked.push(`find-it ${band} d${d} s${seed}: target "${targetNode?.name}"`);
+        }
+      }
+
+      for (const { band, difficulty: d } of servedRounds('menus')) {
+        const menus = generateMenusLevel(seed, d, band);
+        checkNames(`menus ${band} d${d} s${seed}`, menus.desktop.fs.nodes);
+        for (const win of menus.desktop.windows) {
+          if (win.app.kind === 'notepad' && win.app.editor.text.includes('Frogs can jump far.')) {
+            leaked.push(`menus ${band} d${d} s${seed}: note text`);
+          }
+        }
+      }
+
+      for (const { band, difficulty: d } of servedRounds('move-and-resize')) {
+        checkNames(`move-and-resize ${band} d${d} s${seed}`, generateMoveResizeLevel(seed, d, band).desktop.fs.nodes);
+      }
+
+      for (const { band, difficulty: d } of servedRounds('one-click-or-two')) {
+        const oc = generateOneClickLevel(seed, d, band);
+        checkNames(`one-click-or-two ${band} d${d} s${seed}`, oc.desktop.fs.nodes);
+        const ocSteps = oneClickSteps(oc, false);
+        if (ocSteps.length !== 2) {
+          leaked.push(`one-click-or-two ${band} d${d} s${seed}: expected 2 steps, got ${ocSteps.length}`);
+        }
+      }
+
+      for (const { band, difficulty: d } of servedRounds('open-and-close')) {
+        checkNames(`open-and-close ${band} d${d} s${seed}`, generateOpenCloseLevel(seed, d, band).desktop.fs.nodes);
+      }
+
+      for (const { band, difficulty: d } of servedRounds('save-and-open')) {
+        const saveOpen = generateSaveOpenLevel(seed, d, band);
+        checkNames(`save-and-open ${band} d${d} s${seed}`, saveOpen.desktop.fs.nodes);
+        if ((WORK as readonly string[]).includes(saveOpen.text)) {
+          leaked.push(`save-and-open ${band} d${d} s${seed}: "${saveOpen.text}"`);
+        }
+      }
+
+      for (const { band, difficulty: d } of servedRounds('switch-windows')) {
+        checkNames(`switch-windows ${band} d${d} s${seed}`, generateSwitchLevel(seed, d, band).desktop.fs.nodes);
+      }
+
+      for (const { band, difficulty: d } of servedRounds('the-toy-web')) {
+        const tw = generateToyWebLevel(seed, d, band);
+        if (tw.mode === 'download' && tw.downloadName !== null) {
+          const esDownload = downloadForPage(tw.targetPage);
+          setActiveLocale('en');
+          const englishDownload = downloadForPage(tw.targetPage);
+          setActiveLocale('es');
+          if (esDownload?.name === englishDownload?.name || esDownload?.text === englishDownload?.text) {
+            leaked.push(`the-toy-web ${band} d${d} s${seed}: "${tw.downloadName}"`);
+          }
+        }
+        for (const win of tw.desktop.windows) {
+          if (win.app.kind === 'browser') {
+            const addr = win.app.address.text.toLowerCase();
+            if (addr === 'start' || addr.startsWith('search:')) {
+              leaked.push(`the-toy-web ${band} d${d} s${seed}: address "${addr}"`);
             }
           }
+        }
+      }
 
-          const files = generateFilesLevel(seed, d, band);
-          checkNames(`files-and-folders ${band} d${d} s${seed}`, files.desktop.fs.nodes);
+      for (const { band, difficulty: d } of servedRounds('toy-computer-jobs')) {
+        const job = generateJobLevel(seed, d, band);
+        checkNames(`toy-computer-jobs ${band} d${d} s${seed}`, job.desktop.fs.nodes);
+        if (jobSteps(job).length === 0) {
+          leaked.push(`toy-computer-jobs ${band} d${d} s${seed}: no steps`);
+        }
+      }
 
-          if (d <= 6) {
-            const findIt = generateFindItLevel(seed, d, band);
-            checkNames(`find-it ${band} d${d} s${seed}`, findIt.desktop.fs.nodes);
-            const targetNode = getNode(findIt.desktop.fs, findIt.fileId);
-            if (!TARGETS_ES.some((item) => item.name === targetNode?.name)) {
-              leaked.push(`find-it ${band} d${d} s${seed}: target "${targetNode?.name}"`);
-            }
-          }
+      for (const { band, difficulty: d } of servedRounds('trash')) {
+        checkNames(`trash ${band} d${d} s${seed}`, generateTrashLevel(seed, d, band).desktop.fs.nodes);
+      }
 
-          if (d <= 7) {
-            const menus = generateMenusLevel(seed, d, band);
-            checkNames(`menus ${band} d${d} s${seed}`, menus.desktop.fs.nodes);
-            for (const win of menus.desktop.windows) {
-              if (win.app.kind === 'notepad' && win.app.editor.text.includes('Frogs can jump far.')) {
-                leaked.push(`menus ${band} d${d} s${seed}: note text`);
-              }
-            }
-          }
-
-          const mr = generateMoveResizeLevel(seed, d, band);
-          checkNames(`move-and-resize ${band} d${d} s${seed}`, mr.desktop.fs.nodes);
-
-          if (d <= 4) {
-            const oc = generateOneClickLevel(seed, d, band);
-            checkNames(`one-click-or-two ${band} d${d} s${seed}`, oc.desktop.fs.nodes);
-            const ocSteps = oneClickSteps(oc, false);
-            if (ocSteps.length !== 2) {
-              leaked.push(`one-click-or-two ${band} d${d} s${seed}: expected 2 steps, got ${ocSteps.length}`);
-            }
-          }
-
-          const openClose = generateOpenCloseLevel(seed, d, band);
-          checkNames(`open-and-close ${band} d${d} s${seed}`, openClose.desktop.fs.nodes);
-
-          const saveOpen = generateSaveOpenLevel(seed, d, band);
-          checkNames(`save-and-open ${band} d${d} s${seed}`, saveOpen.desktop.fs.nodes);
-          if ((WORK as readonly string[]).includes(saveOpen.text)) {
-            leaked.push(`save-and-open ${band} d${d} s${seed}: "${saveOpen.text}"`);
-          }
-
-          if (d <= 7) {
-            const sw = generateSwitchLevel(seed, d, band);
-            checkNames(`switch-windows ${band} d${d} s${seed}`, sw.desktop.fs.nodes);
-          }
-
-          if (d <= 6) {
-            const tw = generateToyWebLevel(seed, d, band);
-            if (tw.mode === 'download' && tw.downloadName !== null) {
-              const esDownload = downloadForPage(tw.targetPage);
-              setActiveLocale('en');
-              const englishDownload = downloadForPage(tw.targetPage);
-              setActiveLocale('es');
-              if (esDownload?.name === englishDownload?.name || esDownload?.text === englishDownload?.text) {
-                leaked.push(`the-toy-web ${band} d${d} s${seed}: "${tw.downloadName}"`);
-              }
-            }
-            for (const win of tw.desktop.windows) {
-              if (win.app.kind === 'browser') {
-                const addr = win.app.address.text.toLowerCase();
-                if (addr === 'start' || addr.startsWith('search:')) {
-                  leaked.push(`the-toy-web ${band} d${d} s${seed}: address "${addr}"`);
-                }
-              }
-            }
-          }
-
-          if (band !== 'band-3-5' && d <= 5) {
-            const job = generateJobLevel(seed, d, band);
-            checkNames(`toy-computer-jobs ${band} d${d} s${seed}`, job.desktop.fs.nodes);
-            if (jobSteps(job).length === 0) {
-              leaked.push(`toy-computer-jobs ${band} d${d} s${seed}: no steps`);
-            }
-          }
-
-          const tr = generateTrashLevel(seed, d, band);
-          checkNames(`trash ${band} d${d} s${seed}`, tr.desktop.fs.nodes);
-
-          if (d <= 6) {
-            const ur = generateUndoRedoLevel(seed, d, band);
-            checkNames(`undo-and-redo ${band} d${d} s${seed}`, ur.desktop.fs.nodes);
-            if (
-              ur.sentence !== undefined &&
-              /I like |We saw a |My dog can |The sun is |Let us go/.test(ur.sentence.after)
-            ) {
-              leaked.push(`undo-and-redo ${band} d${d} s${seed}: "${ur.sentence.after}"`);
-            }
-          }
+      for (const { band, difficulty: d } of servedRounds('undo-and-redo')) {
+        const ur = generateUndoRedoLevel(seed, d, band);
+        checkNames(`undo-and-redo ${band} d${d} s${seed}`, ur.desktop.fs.nodes);
+        if (
+          ur.sentence !== undefined &&
+          /I like |We saw a |My dog can |The sun is |Let us go/.test(ur.sentence.after)
+        ) {
+          leaked.push(`undo-and-redo ${band} d${d} s${seed}: "${ur.sentence.after}"`);
         }
       }
     }
