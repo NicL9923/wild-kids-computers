@@ -1089,6 +1089,17 @@
     height: var(--wk-target-large);
   }
 
+  /* The one way forward from an empty picker, so it is the largest thing in it. */
+  .wk-paint-empty > .wk-paint-button {
+    min-width: calc(var(--wk-target-large) * 1.5);
+    min-height: var(--wk-target-large);
+  }
+
+  .wk-paint-empty > .wk-paint-button .wk-paint-emoji {
+    width: calc(var(--wk-target-large) * 0.6);
+    height: calc(var(--wk-target-large) * 0.6);
+  }
+
   /* ---- small screens ---- */
 
   /* On phone widths (667x375, 844x390), move New paper and Ideas inside Coloring pages so all
