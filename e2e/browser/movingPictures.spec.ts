@@ -103,6 +103,128 @@ for (const viewport of [
   }
 }
 
+for (const viewport of [
+  { name: 'landscape phone 844x390', width: 844, height: 390 },
+  { name: 'compact phone 667x375', width: 667, height: 375 },
+] as const) {
+  for (const band of ['band-3-5', 'band-6-8', 'band-9-12'] as const) {
+    test(`phone canvas gets half the width and controls stay unclipped at ${viewport.name}, ${band}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await openMovingAs(page, band);
+
+      const checkVisibleControls = async (label: string) => {
+        const result = await page.evaluate((minSize) => {
+          const vw = window.innerWidth;
+          const vh = window.innerHeight;
+          const canvas = document.querySelector<HTMLElement>('.wk-moving-stage canvas');
+          const canvasRect = canvas?.getBoundingClientRect() ?? null;
+          const bar = document.querySelector<HTMLElement>('.wk-moving-bar');
+          const barRect = bar?.getBoundingClientRect() ?? null;
+          const controls = [
+            ...document.querySelectorAll<HTMLButtonElement>(
+              '.wk-screen-bar button, .wk-moving-tools button, .wk-moving-colors button, .wk-paint-panel button, .wk-moving-frame-actions button, .wk-moving-strip button, .wk-moving-bar button',
+            ),
+          ].filter((el) => {
+            const style = getComputedStyle(el);
+            const r = el.getBoundingClientRect();
+            return style.display !== 'none' && style.visibility !== 'hidden' && r.width > 0 && r.height > 0;
+          });
+
+          const clipped: string[] = [];
+          const tooSmall: string[] = [];
+          const coveredByBar: string[] = [];
+          for (const el of controls) {
+            const r = el.getBoundingClientRect();
+            const name = el.getAttribute('aria-label') ?? el.textContent ?? '';
+            if (r.left < -0.5 || r.right > vw + 0.5 || r.top < -0.5 || r.bottom > vh + 0.5) {
+              clipped.push(
+                `${name} (${r.left.toFixed(0)},${r.top.toFixed(0)}..${r.right.toFixed(0)},${r.bottom.toFixed(0)})`,
+              );
+            }
+            // Check scroll-container clipping (for example, tools/colors scrolling under their container bottom).
+            let parent = el.parentElement;
+            while (parent !== null && parent !== document.body) {
+              const ps = getComputedStyle(parent);
+              if (
+                ps.display !== 'contents' &&
+                (ps.overflowY === 'auto' ||
+                  ps.overflowY === 'scroll' ||
+                  ps.overflowY === 'hidden' ||
+                  ps.overflowX === 'auto' ||
+                  ps.overflowX === 'scroll' ||
+                  ps.overflowX === 'hidden')
+              ) {
+                const pr = parent.getBoundingClientRect();
+                if (r.bottom > pr.bottom + 1 || r.top < pr.top - 1 || r.right > pr.right + 1 || r.left < pr.left - 1) {
+                  clipped.push(`${name} clipped by ${parent.className || parent.tagName}`);
+                  break;
+                }
+              }
+              parent = parent.parentElement;
+            }
+            if (r.width < minSize - 0.5 || r.height < minSize - 0.5) {
+              tooSmall.push(`${name} (${r.width.toFixed(0)}x${r.height.toFixed(0)} < ${minSize})`);
+            }
+            if (
+              barRect !== null &&
+              bar !== null &&
+              !bar.contains(el) &&
+              r.left < barRect.right - 0.5 &&
+              r.right > barRect.left + 0.5 &&
+              r.top < barRect.bottom - 0.5 &&
+              r.bottom > barRect.top + 0.5
+            ) {
+              coveredByBar.push(`${name} behind bottom bar`);
+            }
+          }
+          return {
+            vw,
+            canvasWidth: canvasRect?.width ?? 0,
+            clipped,
+            tooSmall,
+            coveredByBar,
+          };
+        }, BAND_MIN_TARGET[band]);
+
+        expect(result.clipped, `${label}: clipped controls`).toEqual([]);
+        expect(result.tooSmall, `${label}: undersized controls`).toEqual([]);
+        expect(result.coveredByBar, `${label}: controls covered by bar`).toEqual([]);
+        return result;
+      };
+
+      const main = await checkVisibleControls('main view');
+      expect(
+        main.canvasWidth,
+        `canvas width (${main.canvasWidth.toFixed(1)}) must be >= half viewport (${viewport.width / 2})`,
+      ).toBeGreaterThanOrEqual(viewport.width / 2 - 0.5);
+
+      // For ages 3 to 5, adding all 4 frames must still leave every frame card visible with no clipping.
+      if (band === 'band-3-5') {
+        const addBtn = page.getByRole('button', { name: strings.addBlank.text });
+        await addBtn.click();
+        await addBtn.click();
+        await addBtn.click();
+        await checkVisibleControls('four frames');
+      }
+
+      // If tools or colors live behind a compact picker toggle on phones, verify every entry fits when opened.
+      for (const pickerName of ['Tools', 'Colors'] as const) {
+        const toggle = page
+          .locator('.wk-screen-bar button')
+          .filter({ hasText: new RegExp(`^${pickerName}$`) })
+          .or(page.locator(`.wk-screen-bar button[aria-label="${pickerName}"]`));
+        if ((await toggle.count()) > 0 && (await toggle.first().isVisible())) {
+          await toggle.first().click();
+          await checkVisibleControls(`${pickerName} picker`);
+          await page.getByRole('button', { name: 'Close' }).click();
+        }
+      }
+    });
+  }
+}
+
 test('shows a faint copy of the previous frame, respects band speed/limits, and steps manually under reduced motion', async ({
   page,
 }) => {

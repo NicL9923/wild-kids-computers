@@ -9,7 +9,7 @@ import { t, type SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import type { ProfileWorks } from '../../../app/session/sessionStore.ts';
 import { TrashUndo, type TrashOffer } from '../gallery/trashUndo.ts';
 import { WorkThumbnail } from '../gallery/WorkThumbnail.tsx';
-import { EmojiPicture } from '../studio/controls.tsx';
+import { EmojiPicture, Glyph, StudioButton } from '../studio/controls.tsx';
 import { PickerPanel } from '../studio/panels.tsx';
 import { strings } from './strings.ts';
 
@@ -24,12 +24,16 @@ export function MovingLibraryDialog({
   works,
   currentId,
   onOpen,
+  onNew,
+  onFromGallery,
   onClose,
   say,
 }: {
   works: ProfileWorks;
   currentId: string | null;
   onOpen: (id: string) => void;
+  onNew?: () => void;
+  onFromGallery?: () => void;
   onClose: () => void;
   say: (handle: SpokenHandle) => void;
 }) {
@@ -141,6 +145,29 @@ export function MovingLibraryDialog({
   return (
     <PickerPanel title={t(strings.library)} onClose={onClose} wide>
       <div className='wk-moving-dialog-body'>
+        {(onNew !== undefined || onFromGallery !== undefined) && (
+          <div className='wk-moving-library-extras'>
+            {onNew !== undefined && (
+              <StudioButton
+                className='wk-moving-confirm-btn'
+                label={t(strings.newMovie)}
+                picture={<Glyph name='paper' />}
+                onClick={() => {
+                  onClose();
+                  onNew();
+                }}
+              />
+            )}
+            {onFromGallery !== undefined && (
+              <StudioButton
+                className='wk-moving-confirm-btn'
+                label={t(strings.fromGallery)}
+                picture={<EmojiPicture id='picture' />}
+                onClick={onFromGallery}
+              />
+            )}
+          </div>
+        )}
         {offer !== null && (
           <output className='wk-paint-undo-delete'>
             <span className='wk-reading-text'>{t(strings.movieGone)}</span>
