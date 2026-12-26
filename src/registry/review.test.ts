@@ -31,6 +31,17 @@ const levels = allActivityModules.flatMap(({ definition }) => {
 const keyAt = (definition: Reviewing, band: Band, difficulty: number, seed: number) =>
   questionOf(definition, definition.generateLevel(seed, difficulty, band));
 
+/** The first level that asks a question the level below it cannot, if the activity has one. */
+function firstStepUp({ definition, band, difficulties }: (typeof levels)[number]) {
+  for (const [index, difficulty] of difficulties.slice(1).entries()) {
+    const below = difficulties[index] ?? difficulty;
+    const asked = new Set(Array.from({ length: 2000 }, (_, seed) => keyAt(definition, band, below, seed)));
+    const question = keyAt(definition, band, difficulty, 1234);
+    if (!asked.has(question)) return { below, difficulty, question };
+  }
+  return null;
+}
+
 /** Plays clean rounds as the shell does, and reports what each asked and how much it drew. */
 function play(definition: Reviewing, band: Band) {
   let queue: ReviewQueue;
@@ -65,10 +76,15 @@ function play(definition: Reviewing, band: Band) {
 }
 
 describe('every activity that brings missed questions back', () => {
-  it('asks a later question on time when an earlier one is out of reach, and searches for it once', () => {
+  it('finds activities to check', () => {
     expect(levels.length).toBeGreaterThan(0);
-    const wrong: string[] = [];
-    for (const { definition, band, difficulties, name } of levels) {
+  });
+
+  // One test each, because every level draws many rounds and all of them together take many seconds.
+  it.each(levels)(
+    '$name asks a later question on time when an earlier one is out of reach, and searches for it once',
+    ({ definition, band, difficulties }) => {
+      const wrong: string[] = [];
       const sampled = new Set([0, 0.5, 1].map((at) => difficulties[Math.round(at * (difficulties.length - 1))] ?? 1));
       for (const difficulty of sampled) {
         const native = keyAt(definition, band, difficulty, 1234);
@@ -78,38 +94,29 @@ describe('every activity that brings missed questions back', () => {
         // The second saved question is due REVIEW_GAP rounds after the first, in round 1.
         const due = 1 + REVIEW_GAP;
         if (!rounds.slice(0, due + 1).some(({ key }) => key === native))
-          wrong.push(`${name} at ${String(difficulty)}: did not ask ${native}`);
+          wrong.push(`at ${String(difficulty)}: did not ask ${native}`);
         const searches = rounds.filter(({ draws }) => draws > PLAIN_DRAWS).length;
         const most = rounds.reduce((sum, { draws }) => sum + draws, 0);
         if (searches > 2 || most > WANTED_ATTEMPTS * 2 + rounds.length * PLAIN_DRAWS)
-          wrong.push(`${name} at ${String(difficulty)}: ${String(most)} draws in ${String(searches)} searches`);
+          wrong.push(`at ${String(difficulty)}: ${String(most)} draws in ${String(searches)} searches`);
       }
-    }
-    expect(wrong).toEqual([]);
+      expect(wrong).toEqual([]);
+    },
+  );
+
+  it('finds a question to come back to', () => {
+    expect(levels.some((level) => firstStepUp(level) !== null)).toBe(true);
   });
 
-  it('brings a question back once the child is at a level that can ask it', () => {
-    const lost: string[] = [];
-    let crossed = 0;
-    for (const { definition, band, difficulties, name } of levels) {
-      // The first step up whose question the level below cannot ask.
-      for (const [index, difficulty] of difficulties.slice(1).entries()) {
-        const below = difficulties[index] ?? difficulty;
-        const asked = new Set(Array.from({ length: 2000 }, (_, seed) => keyAt(definition, band, below, seed)));
-        const above = keyAt(definition, band, difficulty, 1234);
-        if (asked.has(above)) continue;
-        crossed += 1;
-        // Missed at the higher level, which the child then drops below and later returns to.
-        const visit = play(definition, band);
-        visit.start([above]);
-        visit.round(below);
-        visit.round(below);
-        visit.round(below);
-        if (visit.round(difficulty).key !== above) lost.push(`${name} at ${String(difficulty)}: ${above}`);
-        break;
-      }
-    }
-    expect(crossed).toBeGreaterThan(0);
-    expect(lost).toEqual([]);
+  it.each(levels)('$name brings a question back once the child is at a level that can ask it', (level) => {
+    const step = firstStepUp(level);
+    if (step === null) return;
+    // Missed at the higher level, which the child then drops below and later returns to.
+    const visit = play(level.definition, level.band);
+    visit.start([step.question]);
+    visit.round(step.below);
+    visit.round(step.below);
+    visit.round(step.below);
+    expect(visit.round(step.difficulty).key).toBe(step.question);
   });
 });
