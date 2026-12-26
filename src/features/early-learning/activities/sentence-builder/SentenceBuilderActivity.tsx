@@ -1,14 +1,34 @@
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
-import { t } from '../../../../core/strings/defineStrings.ts';
+import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import { numberHandle } from '../../../../core/strings/shared/index.ts';
 import { useRoundInstruction } from '../../reading/useRoundInstruction.ts';
 import { slotId, useSlotRound } from '../../reading/useSlotRound.ts';
 import type { SentenceBuilderLevel } from './level.ts';
+import { isHomophone } from './sentences.ts';
 import { sentenceHandle, strings } from './strings.ts';
 import '../../reading/reading.css';
+import './sentenceBuilder.css';
 
-const NOTHING_TO_SAY = () => [];
+function isCapitalized(word: string): boolean {
+  const first = word.charAt(0);
+  return first !== '' && first === first.toUpperCase() && first !== first.toLowerCase();
+}
+
+/** Explains why a word does not fit: capital letter placement or a sound-alike spelling. */
+function missReason(value: string, slotIndex: number, expected: string | undefined): readonly SpokenHandle[] {
+  if (expected === undefined) return [];
+  if (value.toLowerCase() === expected.toLowerCase()) {
+    return [slotIndex === 0 ? strings.capitalStart : strings.capitalLater];
+  }
+  if (slotIndex > 0 && isCapitalized(value) && value !== 'I') {
+    return [strings.capitalLater];
+  }
+  if (isHomophone(value, expected)) {
+    return [strings.homophone];
+  }
+  return [];
+}
 
 /**
  * A picture of the sentence, a row of empty places ending in a period, and word tiles. The child
@@ -21,15 +41,20 @@ export default function SentenceBuilderActivity({ level, kit }: ActivityProps<Se
   const { carry, filled, hint, attachTileRow } = useSlotRound(kit, {
     tiles: level.tiles.map((tile) => ({ id: tile.id, value: tile.word })),
     answers: level.words,
-    onPlaced: NOTHING_TO_SAY,
+    onPlaced: () => [],
     onDone: [sentence],
-    onMiss: NOTHING_TO_SAY,
+    onMiss: (value, slotIndex) => missReason(value, slotIndex, level.words[slotIndex]),
     targetName: (index) => numberHandle(index + 1),
   });
   const placed = new Set(filled);
 
   return (
-    <div className='rd-stage' data-sentence={level.sentence} data-crowded={level.tiles.length > 6}>
+    <div
+      className='rd-stage sb-stage'
+      data-sentence={level.sentence}
+      data-crowded={level.tiles.length > 6}
+      data-long={level.words.length > 6}
+    >
       <div className='rd-prompt rd-prompt-stack'>
         <button
           type='button'

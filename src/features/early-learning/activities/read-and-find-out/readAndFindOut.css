@@ -1,7 +1,6 @@
 /*
- * The story on a card, the answers side by side, and then the reason with the button to move
- * on. The question shows with the instruction above. Text takes the reading size and a
- * comfortable line.
+ * The story on a card, the question below it, the answers side by side, and then the reason with
+ * the button to move on. Story text matches the instruction size on roomy screens.
  */
 
 .rf-stage {
@@ -12,11 +11,11 @@
   align-items: center;
   justify-content: safe center;
   gap: var(--wk-space-item);
-  padding-bottom: var(--wk-space-container);
+  padding-bottom: var(--wk-space-item);
   overflow: auto;
   /* A phone shows the page smaller, so the story keeps at least 11 points on the glass. */
   font-size: max(var(--wk-text-body), var(--wk-phone-floor, 0px) * 0.28);
-  line-height: var(--wk-line-height);
+  line-height: var(--wk-line-height-tight);
 }
 
 /* The container is around the stage, so the rules for a short one can change the stage itself. */
@@ -25,16 +24,23 @@
 }
 
 .rf-story {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--wk-space-item);
-  width: min(100%, 46rem);
-  padding: var(--wk-space-container);
+  width: min(100%, 70rem);
+  padding: var(--wk-space-item) var(--wk-space-container);
   box-sizing: border-box;
   border: var(--wk-border-width) solid var(--wk-color-divider);
   border-radius: var(--wk-radius-card);
   background: var(--wk-color-surface);
+  font-size: max(var(--wk-text-title), var(--wk-phone-floor, 0px) * 0.28);
+  line-height: var(--wk-line-height-tight);
+}
+
+.rf-stage[data-long='true'] .rf-story {
+  width: min(100%, 60ch);
+  padding: var(--wk-space-item) var(--wk-space-container);
+}
+
+.rf-story section {
+  width: 100%;
 }
 
 .rf-story p {
@@ -42,20 +48,61 @@
   text-align: center;
 }
 
-.rf-after {
+.rf-stage[data-long='true'] .rf-story p {
+  display: inline;
+  margin-inline-end: 0.3em;
+  text-align: left;
+}
+
+.rf-stage[data-long='true'] .rf-story section {
+  text-align: left;
+}
+
+.rf-mid {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: center;
-  gap: var(--wk-space-container);
+  gap: var(--wk-space-item);
+  width: 100%;
+}
+
+.rf-mid .rf-button {
+  flex: none;
+  padding-inline: var(--wk-space-item);
+}
+
+.rf-question {
+  max-width: 100%;
+  margin: 0;
+  padding-inline: var(--wk-space-unit);
+  text-align: center;
+  font-size: max(var(--wk-text-body), var(--wk-phone-floor, 0px) * 0.28);
+  font-weight: var(--wk-font-weight-bold);
+  line-height: var(--wk-line-height-tight);
+}
+
+.rf-after {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-item);
+  width: 100%;
   min-height: var(--wk-target-min);
+  max-width: 100%;
 }
 
 .rf-why {
-  max-width: 34rem;
+  flex: 1;
+  max-width: 68ch;
   margin: 0;
-  padding: var(--wk-space-item);
+  padding: 2px var(--wk-space-item);
   text-align: center;
+}
+
+.rf-stage[data-long='true'] .rf-why {
+  text-align: left;
 }
 
 .rf-button {
@@ -68,6 +115,7 @@
   color: var(--wk-color-text);
   box-shadow: 0 var(--wk-press-depth) 0 var(--wk-color-primary-base);
   font: inherit;
+  font-size: max(var(--wk-text-body), var(--wk-phone-floor, 0px) * 0.28);
   font-weight: var(--wk-font-weight-bold);
   cursor: pointer;
 }
@@ -76,62 +124,86 @@
   background: var(--wk-color-selected);
 }
 
-/* The answers are short, so they sit side by side and leave the height to the story. */
+/* The answers sit side by side and leave the height to the story and question. */
 .rf-stage .el-choices[data-kind='sentence'] {
   flex-direction: row;
+  flex-wrap: nowrap;
   align-items: stretch;
+  gap: var(--wk-space-item);
   width: 100%;
 }
 
 .rf-stage .el-choices[data-kind='sentence'] .el-choice {
-  width: 18rem;
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  min-height: var(--wk-target-min);
+  padding: var(--wk-space-unit) var(--wk-space-item);
+  font-size: max(var(--wk-text-body), var(--wk-phone-floor, 0px) * 0.28);
+  line-height: var(--wk-line-height-tight);
 }
 
 /*
- * A short stage, such as a phone's with the words shown, has the button beside the story and the
- * three answers in one row, so the story, the answers, and why all fit without scrolling.
+ * A short stage, such as the smallest window, a phone, or larger text with captions, trims gaps
+ * and flows the story across the full width so every element fits without scrolling.
  */
-@container (max-height: 460px) {
-  /* The space between the rows goes to the rows. */
+@container (max-height: 620px) {
   .rf-stage {
-    gap: var(--wk-space-unit);
+    gap: 2px;
     padding-bottom: 0;
+    line-height: 1.08;
   }
 
-  .rf-story {
-    flex-direction: row;
+  .rf-story,
+  .rf-stage[data-long='true'] .rf-story {
     width: 100%;
-    padding: var(--wk-space-item);
-  }
-
-  .rf-story .rf-button {
-    flex: none;
-    max-width: 12rem;
+    padding: var(--wk-space-unit) var(--wk-space-item);
+    font-size: max(var(--wk-text-body), var(--wk-phone-floor, 0px) * 0.28);
+    line-height: 1.08;
   }
 
   .rf-story section {
-    flex: 1;
+    text-align: left;
   }
 
-  /* The sentences run on as one paragraph, which takes about half the lines. */
   .rf-story p {
     display: inline;
     margin-inline-end: 0.3em;
   }
 
-  .rf-stage .el-choices[data-kind='sentence'] {
-    flex-wrap: nowrap;
-    gap: var(--wk-space-item);
+  .rf-mid {
+    gap: var(--wk-space-unit);
   }
 
   .rf-stage .el-choices[data-kind='sentence'] .el-choice {
-    flex: 1 1 0;
-    width: auto;
-    min-height: var(--wk-target-min);
-    padding-inline: var(--wk-space-item);
+    padding: 2px var(--wk-space-unit);
+    line-height: 1.08;
   }
 
   .rf-after {
-    flex-wrap: nowrap;
+    gap: var(--wk-space-unit);
+    min-height: var(--wk-target-min);
+  }
+
+  .rf-why {
+    max-width: none;
+    padding-block: 0;
+    line-height: 1.08;
+  }
+
+  .rf-button {
+    box-shadow: 0 2px 0 var(--wk-color-primary-base);
+  }
+}
+
+/* On a short stage with captions, trim card and choice padding so the hint border never scrolls. */
+@container (max-height: 620px) {
+  :root[data-captions] .rf-stage .rf-story {
+    padding-block: 2px;
+  }
+
+  :root[data-captions] .rf-stage .el-choices[data-kind='sentence'] .el-choice {
+    padding-block: 0;
   }
 }

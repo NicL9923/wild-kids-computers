@@ -605,6 +605,8 @@ interface RoundsAt {
   readonly difficulty: number;
   /** Every question asked in this visit, oldest first; the last is the one just played. */
   readonly asked: readonly string[];
+  /** The level of the round just played, when any. */
+  readonly previousLevel?: unknown;
   readonly review: ReviewQueue;
 }
 
@@ -650,8 +652,12 @@ function RoundsRun({
         keyOf: (each) => questionOf(definition, each),
         asked: phase.asked,
         wanted: wantedKeys(phase.review, phase.round, phase.difficulty),
+        ...(phase.previousLevel !== undefined &&
+          definition.canFollow !== undefined && {
+            canFollow: (each) => definition.canFollow?.(phase.previousLevel, each) ?? true,
+          }),
       }),
-    [definition, sessionSeed, phase.round, phase.difficulty, phase.asked, phase.review, band],
+    [definition, sessionSeed, phase.round, phase.difficulty, phase.asked, phase.previousLevel, phase.review, band],
   );
 
   // Stable, so the round's kit is made once. The effect below does the work.
@@ -680,6 +686,7 @@ function RoundsRun({
       round: roundsDone,
       difficulty: next,
       asked: [...phase.asked, key],
+      previousLevel: level,
       review: reviewed?.queue ?? phase.review,
     };
     player.afterRest(() => {
