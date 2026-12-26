@@ -1,0 +1,25 @@
+import { defineStrings } from '../../../../core/strings/defineStrings.ts';
+
+export const strings = defineStrings('find-the-spot', {
+  title: { text: 'Find the spot' },
+  goal: { text: 'Finds a square on a grid using two numbers, across and then up.', silent: 'parent' },
+  paintInstruction: { text: 'Paint the square' },
+  acrossWord: { text: 'across and' },
+  upWord: { text: 'up.' },
+  nameInstruction: { text: 'Which numbers name the marked square? Across first, then up.' },
+  thatIs: { text: 'That is' },
+  acrossLabel: { text: 'Across', silent: 'decorative' },
+  upLabel: { text: 'Up', silent: 'decorative' },
+  gridLabel: { text: 'Coordinate grid', silent: 'decorative' },
+  choicesLabel: { text: 'Coordinates to choose from', silent: 'decorative' },
+  heart: { text: 'heart' },
+  cup: { text: 'cup' },
+  crown: { text: 'crown' },
+  tree: { text: 'tree' },
+  house: { text: 'house' },
+  boat: { text: 'boat' },
+  arrow: { text: 'arrow' },
+  smile: { text: 'smile' },
+  star: { text: 'star', allow: ['star'] },
+  flower: { text: 'flower' },
+});

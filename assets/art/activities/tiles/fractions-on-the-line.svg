@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Fractions on the line: a line from 0 to 1 cut into fourths with an arrow on three fourths. -->
+  <path d="M16 122h168" fill="none" stroke="#2d3b45" stroke-width="9" stroke-linecap="round"/>
+  <path d="M24 98v48M176 98v48" fill="none" stroke="#2d3b45" stroke-width="8" stroke-linecap="round"/>
+  <path d="M62 106v32M100 106v32M138 106v32" fill="none" stroke="#2c5fae" stroke-width="7" stroke-linecap="round"/>
+  <path d="M24 122h114" fill="none" stroke="#2f7a45" stroke-width="10" stroke-linecap="round"/>
+  <path d="M138 92l-18 -26h36z" fill="#c8372d" stroke="#2d3b45" stroke-width="4" stroke-linejoin="round"/>
+  <circle cx="24" cy="166" r="10" fill="#2d3b45"/>
+  <rect x="166" y="156" width="20" height="20" rx="4" fill="#2d3b45"/>
+  <circle cx="138" cy="122" r="11" fill="#f5c542" stroke="#2d3b45" stroke-width="4"/>
+</svg>

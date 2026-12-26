@@ -187,6 +187,11 @@ Choices the [product spec](spec.md) left open, with the reason for each. "Human"
 - **Odd one out level 1 keeps the non-answer pictures the same main color,** so a three-year-old never sees a second answer by color. Bugs, whose bundled pictures share no main color, appear from level 2 and as odd pictures at level 1.
 - **Add and take away counts on from the larger group for ages 6 and up,** and counts back when taking away at most five and no more than what is left. Ages 3 to 5 keep counting every thing from one.
 - **Count the flowers rings scattered beds left to right in groups of five** when explaining counts past ten, so rings never tangle across the bed.
+- **Picture sudoku gives ages 9 to 12 three levels of 6 by 6 grids with 2 by 3 boxes (levels 8 to 10)**, starting at level 8, keeping every puzzle solvable by singles alone with a unique solution. Agent decision.
+- **What comes next gives ages 9 to 12 growing block and number patterns (levels 8 to 10)** with at least four terms, rejects any round where a second simple rule fits the shown terms, and speaks the rule after the answer. Agent decision.
+- **Quick look never times or flashes the dots:** the child presses to cover them with a leaf and may lift the leaf to look again as often as they like, with no peek counter or hint penalty. Agent decision.
+- **Tens and ones uses one remove button per column instead of clickable placed blocks** so every control stays at least `--wk-target-min` on phones and tablets and never interferes with dropping a carried block. Agent decision.
+- **Find the spot uses 1-based (across, up) coordinates** with column labels left to right and row labels bottom to top, matching elementary coordinate-plane lessons. Agent decision.
 
 ### Assets
 
