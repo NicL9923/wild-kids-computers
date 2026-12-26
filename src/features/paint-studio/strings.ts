@@ -53,6 +53,8 @@ export const strings = defineStrings('paint-studio', {
   zoomIn: { text: 'Zoom in' },
   zoomOut: { text: 'Zoom out' },
   moveAround: { text: 'Move around' },
+  moveCard: { text: 'Move' },
+  moveCardHint: { text: 'Pick where to put it.' },
   size: { text: 'Size' },
   'size-tiny': { text: 'Tiny' },
   'size-small': { text: 'Small' },

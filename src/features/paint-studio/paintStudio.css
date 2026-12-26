@@ -112,8 +112,38 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--wk-space-container);
+    min-width: 0;
     min-height: calc(var(--wk-target-min) + var(--wk-press-depth));
     padding: 0 var(--wk-focus-offset);
+  }
+
+  .wk-paint-scroll-strip {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--wk-space-unit);
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .wk-paint-scroll-strip:not(:has(> .wk-paint-scroll-arrow)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wk-paint-scroll-track {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--wk-space-container);
+    min-width: 0;
+    padding-block: calc(var(--wk-border-width) * 2 + var(--wk-focus-offset));
+  }
+
+  .wk-paint-scroll-arrow {
+    flex: none;
+    min-width: var(--wk-target-min);
+    min-height: var(--wk-target-min);
+    margin-bottom: 0;
   }
 
   .wk-paint-option-group {
@@ -1243,16 +1273,21 @@
     }
 
     .wk-paint-options,
+    .wk-paint-scroll-track,
     .wk-paint-option-group {
       flex-wrap: nowrap;
     }
 
     .wk-paint-options {
+      overflow: visible;
+    }
+
+    .wk-paint-scroll-track {
       padding-block: calc(var(--wk-border-width) * 4 + var(--wk-focus-offset));
       overflow: auto hidden;
     }
 
-    .wk-paint-options > *,
+    .wk-paint-scroll-track > *,
     .wk-paint-option-group > * {
       flex-shrink: 0;
     }
@@ -1261,17 +1296,22 @@
   /* A phone, either way up: the options keep to one line so the paper keeps its room. */
   @media (max-height: 599px), (max-width: 599px) {
     .wk-paint-options,
+    .wk-paint-scroll-track,
     .wk-paint-option-group {
       flex-wrap: nowrap;
     }
 
     /* A scrolling row clips, so it keeps room for the check badge and the focus ring. */
     .wk-paint-options {
+      overflow: visible;
+    }
+
+    .wk-paint-scroll-track {
       padding-block: calc(var(--wk-border-width) * 4 + var(--wk-focus-offset));
       overflow: auto hidden;
     }
 
-    .wk-paint-options > *,
+    .wk-paint-scroll-track > *,
     .wk-paint-option-group > * {
       flex-shrink: 0;
     }
@@ -1294,17 +1334,23 @@
     }
 
     .wk-paint-options,
+    .wk-paint-scroll-track,
     .wk-paint-option-group {
       flex-wrap: nowrap;
     }
 
     .wk-paint-options {
       min-height: calc(var(--wk-target-min) + var(--wk-press-depth));
+      padding-block: 0;
+      overflow: visible;
+    }
+
+    .wk-paint-scroll-track {
       padding-block: calc(var(--wk-border-width) * 2 + var(--wk-focus-offset));
       overflow: auto hidden;
     }
 
-    .wk-paint-options > *,
+    .wk-paint-scroll-track > *,
     .wk-paint-option-group > * {
       flex-shrink: 0;
     }
@@ -1339,13 +1385,38 @@
     }
 
     /* The button stands beside the box, not under it, where a phone's own keyboard covers it. */
-    .wk-paint-options:has(> .wk-paint-text-field) {
+    .wk-paint-scroll-track:has(> .wk-paint-text-field) {
       align-items: flex-end;
     }
 
     .wk-paint-text-field {
-      flex: 1 0 14em;
+      flex: 1 0 15em;
       width: auto;
+    }
+
+    /* Real phones use a 3-column palette from touch.css even when viewportFit scales height to
+       640px. Pair that with a compact 2-column icon-only tool rail so the paper stays >= 40%. */
+    html[data-device='phone']:is([data-band='band-6-8'], [data-band='band-9-12']) .wk-paint-tools {
+      grid-template-columns: repeat(2, max-content);
+      row-gap: calc(var(--wk-space-item) / 2);
+    }
+
+    html[data-device='phone']:is([data-band='band-6-8'], [data-band='band-9-12']) .wk-paint-tools .wk-paint-button {
+      justify-content: center;
+      width: var(--wk-target-min);
+      min-width: 0;
+      padding: 0;
+    }
+
+    html[data-device='phone']:is([data-band='band-6-8'], [data-band='band-9-12'])
+      .wk-paint-tools
+      .wk-paint-button-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
   }
 

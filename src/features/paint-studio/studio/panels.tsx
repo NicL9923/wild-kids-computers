@@ -331,19 +331,15 @@ export function StampPanel({
     : { cols: 4, rows: Math.ceil(allStamps.length / 4), perPage: allStamps.length };
 
   const catPageCount = youngest ? Math.max(1, Math.ceil(stampCategories.length / catCapacity.perPage)) : 1;
-  const [catPage, setCatPage] = useState(() =>
-    youngest ? Math.floor(initialCategoryIndex / YOUNGEST_CATEGORIES_PER_PAGE) : 0,
-  );
-  const currentCatPage = Math.min(catPage, catPageCount - 1);
+  const [catAnchor, setCatAnchor] = useState(() => (youngest ? initialCategoryIndex : 0));
+  const currentCatPage = youngest ? Math.min(catPageCount - 1, Math.floor(catAnchor / catCapacity.perPage)) : 0;
   const visibleCategories = youngest
     ? stampCategories.slice(currentCatPage * catCapacity.perPage, (currentCatPage + 1) * catCapacity.perPage)
     : stampCategories;
 
-  const [page, setPage] = useState(() =>
-    youngest && initialIndex >= 0 ? Math.floor(initialIndex / YOUNGEST_STAMPS_PER_PAGE) : 0,
-  );
+  const [stampAnchor, setStampAnchor] = useState(() => (youngest && initialIndex >= 0 ? initialIndex : 0));
   const pageCount = youngest ? Math.max(1, Math.ceil(allStamps.length / stampCapacity.perPage)) : 1;
-  const currentPage = Math.min(page, pageCount - 1);
+  const currentPage = youngest ? Math.min(pageCount - 1, Math.floor(stampAnchor / stampCapacity.perPage)) : 0;
   const visibleStamps = youngest
     ? allStamps.slice(currentPage * stampCapacity.perPage, (currentPage + 1) * stampCapacity.perPage)
     : allStamps;
@@ -379,7 +375,7 @@ export function StampPanel({
                 pressed={item.id === category?.id}
                 onClick={() => {
                   setCategoryId(item.id);
-                  setPage(0);
+                  setStampAnchor(0);
                   onCategory(item);
                 }}
               />
@@ -389,7 +385,7 @@ export function StampPanel({
             <StudioPager
               page={currentCatPage}
               pages={catPageCount}
-              onPage={setCatPage}
+              onPage={(nextPage) => setCatAnchor(nextPage * catCapacity.perPage)}
               say={say}
               compact
               dataPager='categories'
@@ -415,7 +411,7 @@ export function StampPanel({
             <StudioPager
               page={currentPage}
               pages={pageCount}
-              onPage={setPage}
+              onPage={(nextPage) => setStampAnchor(nextPage * stampCapacity.perPage)}
               say={say}
               compact
               dataPager='stamps'
@@ -578,7 +574,7 @@ export function PagePanel({
   const youngest = isYoungest(band);
   const { containerRef, probeRef, metrics } = useContainerMetrics(youngest);
   const allPages = coloringPagesFor(band);
-  const [page, setPage] = useState(0);
+  const [pageAnchor, setPageAnchor] = useState(0);
   const buttonHeight = metrics.targetMin + metrics.pressDepth;
   const pageCap = youngest
     ? computePageCapacity({
@@ -595,7 +591,7 @@ export function PagePanel({
       })
     : { cols: 3, rows: Math.ceil(allPages.length / 3), perPage: allPages.length };
   const pageCount = youngest ? Math.max(1, Math.ceil(allPages.length / pageCap.perPage)) : 1;
-  const currentPage = Math.min(page, pageCount - 1);
+  const currentPage = youngest ? Math.min(pageCount - 1, Math.floor(pageAnchor / pageCap.perPage)) : 0;
   const visiblePages = youngest
     ? allPages.slice(currentPage * pageCap.perPage, (currentPage + 1) * pageCap.perPage)
     : allPages;
@@ -682,7 +678,15 @@ export function PagePanel({
               />
             ))}
           </div>
-          {youngest && <StudioPager page={currentPage} pages={pageCount} onPage={setPage} say={say} compact />}
+          {youngest && (
+            <StudioPager
+              page={currentPage}
+              pages={pageCount}
+              onPage={(nextPage) => setPageAnchor(nextPage * pageCap.perPage)}
+              say={say}
+              compact
+            />
+          )}
         </div>
       </div>
     </PickerPanel>

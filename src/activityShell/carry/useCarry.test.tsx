@@ -1432,3 +1432,126 @@ describe('onMiss callback for targets mode', () => {
     expect(misses).toEqual(['apple:held']);
   });
 });
+
+describe('pickUp, cancel, and rejectOutside', () => {
+  it('picks up programmatically in clicked or keyboard mode and puts back on cancel', () => {
+    const drops: string[] = [];
+    const kit = fakeKit();
+    function MovePicnic() {
+      const carry = useCarry<Fruit, Place>(kit, {
+        kind: 'targets',
+        onDrop: (item, target) => drops.push(`${item} -> ${target}`),
+      });
+      return (
+        <div>
+          <button type='button' {...carry.item('apple')}>
+            apple
+          </button>
+          <button type='button' onClick={() => carry.pickUp('apple', 'clicked')}>
+            move-click
+          </button>
+          <button type='button' onClick={() => carry.pickUp('apple', 'keyboard')}>
+            move-key
+          </button>
+          <button type='button' onClick={() => carry.cancel()}>
+            cancel
+          </button>
+          <div {...carry.target('basket')}>basket</div>
+          <div {...carry.target('plate')}>plate</div>
+        </div>
+      );
+    }
+    render(<MovePicnic />);
+    const apple = screen.getByRole('button', { name: 'apple' });
+    const basket = screen.getByText('basket');
+    const plate = screen.getByText('plate');
+    placeAt(apple, 10, 10, 80, 80);
+    placeAt(basket, 200, 10, 80, 80);
+    placeAt(plate, 320, 10, 80, 80);
+
+    // Clicked pick-up then cancel drops nothing.
+    fireEvent.click(screen.getByRole('button', { name: 'move-click' }));
+    expect(apple.dataset.carried).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'cancel' }));
+    expect(apple.dataset.carried).toBe('false');
+    expect(drops).toEqual([]);
+
+    // Clicked pick-up then click on basket drops onto basket.
+    fireEvent.click(screen.getByRole('button', { name: 'move-click' }));
+    up({ x: 240, y: 50 });
+    expect(drops).toEqual(['apple -> basket']);
+
+    // Keyboard pick-up focuses the item, highlights the first target, and arrows + Enter drop onto plate.
+    fireEvent.click(screen.getByRole('button', { name: 'move-key' }));
+    expect(document.activeElement).toBe(apple);
+    expect(apple.dataset.carried).toBe('true');
+    key(apple, 'ArrowRight');
+    key(apple, 'Enter');
+    expect(drops).toEqual(['apple -> basket', 'apple -> plate']);
+  });
+
+  it('rejects free pointer drops outside the area or behind an overlay when rejectOutside is true', () => {
+    const placed: Point[] = [];
+    const kit = fakeKit();
+    function GuardedArea() {
+      const area = useRef<HTMLDivElement | null>(null);
+      const carry = useCarry<'window'>(kit, {
+        kind: 'free',
+        area,
+        rejectOutside: true,
+        position: () => ({ x: 20, y: 20 }),
+        onPlace: (_item, point) => placed.push(point),
+      });
+      return (
+        <div>
+          <div ref={area} data-testid='area'>
+            <button type='button' {...carry.item('window')}>
+              window
+            </button>
+          </div>
+          <div data-testid='caption'>caption</div>
+        </div>
+      );
+    }
+    render(<GuardedArea />);
+    const area = screen.getByTestId('area');
+    const win = screen.getByRole('button', { name: 'window' });
+    const caption = screen.getByTestId('caption');
+    placeAt(area, 0, 0, 300, 200);
+    placeAt(win, 20, 20, 60, 60);
+    placeAt(caption, 0, 220, 300, 60);
+
+    const hadOwn = Object.hasOwn(document, 'elementFromPoint');
+    const originalDescriptor = Object.getOwnPropertyDescriptor(document, 'elementFromPoint');
+    Object.defineProperty(document, 'elementFromPoint', {
+      configurable: true,
+      writable: true,
+      value: (_x: number, y: number) => (y >= 180 ? caption : area),
+    });
+    try {
+      // Outside rect is rejected.
+      down(win, { x: 40, y: 40 });
+      up({ x: 40, y: 40 });
+      up({ x: 40, y: 240 });
+      expect(placed).toEqual([]);
+
+      // Inside rect but covered by caption element is rejected.
+      down(win, { x: 40, y: 40 });
+      up({ x: 40, y: 40 });
+      up({ x: 40, y: 190 });
+      expect(placed).toEqual([]);
+
+      // Inside rect and uncovered succeeds.
+      down(win, { x: 40, y: 40 });
+      up({ x: 40, y: 40 });
+      up({ x: 100, y: 100 });
+      expect(placed).toHaveLength(1);
+    } finally {
+      if (hadOwn && originalDescriptor !== undefined) {
+        Object.defineProperty(document, 'elementFromPoint', originalDescriptor);
+      } else {
+        Reflect.deleteProperty(document, 'elementFromPoint');
+      }
+    }
+  });
+});

@@ -46,7 +46,7 @@ export function MovingLibraryDialog({
 }) {
   const [items, setItems] = useState<readonly WorkSummary[] | null>(null);
   const [trashed, setTrashed] = useState<ReadonlySet<string>>(new Set());
-  const [failed, setFailed] = useState(false);
+  const [errorLine, setErrorLine] = useState<SpokenHandle | null>(null);
   const [offer, setOffer] = useState<TrashOffer | null>(null);
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const pending = useRef(new Set<string>());
@@ -68,11 +68,11 @@ export function MovingLibraryDialog({
       purge: (id, deletionId) => void works.purge('movie', id, deletionId),
       onChange: setOffer,
       restore: async (id) => {
-        setFailed(false);
+        setErrorLine(null);
         const restored = await onRestoreRef.current(id);
         if (scope.disposed) return false;
         if (!restored.ok) {
-          setFailed(true);
+          setErrorLine(strings.actionFailed);
           say(strings.actionFailed);
           return false;
         }
@@ -87,7 +87,7 @@ export function MovingLibraryDialog({
       const [saved, trash] = await Promise.all([works.list('movie', 'saved'), works.list('movie', 'trash')]);
       if (scope.disposed) return;
       if (!saved.ok || !trash.ok) {
-        setFailed(true);
+        setErrorLine(strings.loadFailed);
         setItems([]);
         say(strings.loadFailed);
         return;
@@ -113,7 +113,7 @@ export function MovingLibraryDialog({
     if (pending.current.has(id)) return;
     pending.current.add(id);
     setBusy(new Set(pending.current));
-    setFailed(false);
+    setErrorLine(null);
     try {
       const result = await onCopy(id, newPictureId());
       if (!mounted.current) return;
@@ -122,7 +122,7 @@ export function MovingLibraryDialog({
           onCloseRef.current();
           return;
         }
-        setFailed(true);
+        setErrorLine(strings.actionFailed);
         say(strings.actionFailed);
         return;
       }
@@ -138,7 +138,7 @@ export function MovingLibraryDialog({
     if (pending.current.has(id)) return;
     pending.current.add(id);
     setBusy(new Set(pending.current));
-    setFailed(false);
+    setErrorLine(null);
     try {
       const deletionId = newPictureId();
       const result = await onTrash(id, deletionId);
@@ -148,7 +148,7 @@ export function MovingLibraryDialog({
           onCloseRef.current();
           return;
         }
-        setFailed(true);
+        setErrorLine(strings.actionFailed);
         say(strings.actionFailed);
         return;
       }
@@ -162,11 +162,7 @@ export function MovingLibraryDialog({
   };
 
   const visible = items === null ? null : items.filter((item) => !trashed.has(item.id));
-  const activeLine = failed
-    ? strings.loadFailed
-    : visible !== null && visible.length === 0
-      ? strings.noMovies
-      : strings.library;
+  const activeLine = errorLine ?? (visible !== null && visible.length === 0 ? strings.noMovies : strings.library);
 
   return (
     <PickerPanel title={t(strings.library)} onClose={onClose} onReplay={() => say(activeLine)} wide>
@@ -209,7 +205,7 @@ export function MovingLibraryDialog({
             </button>
           </output>
         )}
-        {failed && <output className='wk-paint-problem'>{t(strings.actionFailed)}</output>}
+        {errorLine !== null && <output className='wk-paint-problem'>{t(errorLine)}</output>}
         {visible !== null && visible.length === 0 && (
           <div className='wk-paint-empty'>
             <EmojiPicture id='picture' />

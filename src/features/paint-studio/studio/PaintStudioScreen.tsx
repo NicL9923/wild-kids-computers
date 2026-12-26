@@ -40,6 +40,7 @@ import { IdeaPanel } from './IdeaPanel.tsx';
 import { Palette, sameColor } from './Palette.tsx';
 import { EffectPanel, PagePanel, ShapePanel, StampPanel, TipPanel } from './panels.tsx';
 import { ShapeGuideBar, ShapeGuideOverlay } from './ShapeGuideLayer.tsx';
+import { ScrollStrip, useHorizontalWheel } from './ScrollStrip.tsx';
 import { StudioCanvas, type StudioCanvasHandle } from './StudioCanvas.tsx';
 import { StudioDocument } from './studioDocument.ts';
 import {
@@ -92,6 +93,8 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
   const [scopeLifetime] = useState(() => createScopeLifetime(kitScheduler));
   const scope = scopeLifetime.scope;
   const canvasRef = useRef<StudioCanvasHandle | null>(null);
+  const toolsRef = useRef<HTMLDivElement | null>(null);
+  useHorizontalWheel(toolsRef);
 
   const [tool, setTool] = useState<StudioToolId>('brush');
   const [color, setColor] = useState<Color>(() => paletteFor(band)[0]?.color ?? PAPER);
@@ -481,7 +484,13 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
       >
         <ScreenHeading className='wk-paint-sr-only'>{t(strings.title)}</ScreenHeading>
         <div className='wk-paint-studio'>
-          <div className='wk-paint-tools' role='toolbar' aria-orientation='vertical' aria-label={t(strings.tools)}>
+          <div
+            ref={toolsRef}
+            className='wk-paint-tools'
+            role='toolbar'
+            aria-orientation='vertical'
+            aria-label={t(strings.tools)}
+          >
             {tools.map((id) => (
               <StudioButton
                 key={id}
@@ -673,29 +682,31 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
               )}
             </div>
             <div className='wk-paint-options'>
-              <StudioOptions
-                tool={tool}
-                youngest={youngest}
-                color={color}
-                panel={panel}
-                onPanelChange={setPanel}
-                say={say}
-                sizes={sizes}
-                sizeIndex={sizeIndex}
-                onSizeChange={setSizeIndex}
-                tip={tip}
-                onTipChange={setTipId}
-                shape={shape}
-                onShapeChange={setShape}
-                fillStyleId={fillStyleId}
-                onFillStyleChange={setFillStyleId}
-                stamp={stamp}
-                onStampChange={setStamp}
-                effect={effect}
-                textTool={textTool}
-                mirror={mirror}
-                onMirrorChange={setMirror}
-              />
+              <ScrollStrip>
+                <StudioOptions
+                  tool={tool}
+                  youngest={youngest}
+                  color={color}
+                  panel={panel}
+                  onPanelChange={setPanel}
+                  say={say}
+                  sizes={sizes}
+                  sizeIndex={sizeIndex}
+                  onSizeChange={setSizeIndex}
+                  tip={tip}
+                  onTipChange={setTipId}
+                  shape={shape}
+                  onShapeChange={setShape}
+                  fillStyleId={fillStyleId}
+                  onFillStyleChange={setFillStyleId}
+                  stamp={stamp}
+                  onStampChange={setStamp}
+                  effect={effect}
+                  textTool={textTool}
+                  mirror={mirror}
+                  onMirrorChange={setMirror}
+                />
+              </ScrollStrip>
               {kept.saveFailed && <output className='wk-paint-problem'>{t(strings.pictureNotSaved)}</output>}
               {wholePicture.failed && <output className='wk-paint-problem'>{t(strings.effectFailed)}</output>}
             </div>

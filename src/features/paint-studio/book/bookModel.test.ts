@@ -205,4 +205,42 @@ describe('bookPrint pagination and layout fidelity', () => {
     expect(spy.drawnImages()).toBe(1);
     expect(spy.drawnText().join(' ')).not.toContain('Hidden');
   });
+
+  it('wraps a 60-W author byline within the cover cell width', async () => {
+    const spy = stubPrintCanvas();
+    const author = 'W'.repeat(60);
+    const book = {
+      title: 'Cover test',
+      author,
+      pages: [{ id: 'p1', pictureAsset: null, text: 'Page one' }],
+    };
+    await renderBookPrintSheets(book, new Map(), true, 'By');
+    // Cover cell inner width is (1600 - 96 - 36)/2 - 56 = 678px; at 12px/char that fits <= 56 chars per line.
+    const authorLines = spy.drawnText().filter((line) => line.includes('WWW'));
+    expect(authorLines.length).toBeGreaterThan(1);
+    for (const line of authorLines) expect(line.length * 12).toBeLessThanOrEqual(678);
+    expect(authorLines.join('')).toContain(author);
+  });
+
+  it('wraps consecutive ZWJ family emoji by grapheme cluster without splitting any family', async () => {
+    const family = '👨‍👩‍👧‍👦';
+    const text = family.repeat(95);
+    const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+    // Realistic canvas measureText treats ZWJ emoji sequences wider than individual code points until combined.
+    // 3 full families = 90; 3 + partial 4th family = 108..118; 4 full families = 120.
+    const wrapped = wrapTextLines(text, 115, (s) => {
+      const bareCodePoints = Array.from(s).length;
+      const clusters = Array.from(segmenter.segment(s)).length;
+      return clusters * 18 + (bareCodePoints - clusters) * 2;
+    });
+    let count = 0;
+    for (const line of wrapped) {
+      const clusters = Array.from(segmenter.segment(line), (part) => part.segment);
+      for (const cluster of clusters) {
+        expect(cluster).toBe(family);
+        count += 1;
+      }
+    }
+    expect(count).toBe(95);
+  });
 });

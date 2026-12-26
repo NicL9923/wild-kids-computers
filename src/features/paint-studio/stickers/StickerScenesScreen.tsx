@@ -236,6 +236,7 @@ export function StickerScenesScreen({ initialSceneId }: { initialSceneId: string
     kind: 'free',
     area: stageRef,
     keyStep: 20,
+    rejectOutside: true,
     position: (id) => {
       const sticker = sceneRef.current?.stickers.find((item) => item.id === id);
       const { width, height } = stageSizeRef.current;
