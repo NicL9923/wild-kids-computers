@@ -453,9 +453,18 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
   const saveFailed = draft.saveFailed;
   const deleting = draft.deleting;
 
+  const currentFrameIndex = (): number => {
+    if (frames.length === 0) return 0;
+    if (playingRef.current) {
+      return playIndexRef.current % frames.length;
+    }
+    return Math.min(activeIndex, frames.length - 1);
+  };
+
   const handleAddBlank = (): void => {
     settleStroke();
-    const added = appendBlankFrame(frames, activeIndex, maxFrames, newPictureId());
+    const targetIndex = currentFrameIndex();
+    const added = appendBlankFrame(frames, targetIndex, maxFrames, newPictureId());
     if (added === null) {
       say(strings.frameLimitReached);
       return;
@@ -476,7 +485,8 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
 
   const handleCopyFrame = (): void => {
     settleStroke();
-    const added = duplicateFrameAt(frames, activeIndex, maxFrames, newPictureId());
+    const targetIndex = currentFrameIndex();
+    const added = duplicateFrameAt(frames, targetIndex, maxFrames, newPictureId());
     if (added === null) {
       say(strings.frameLimitReached);
       return;
@@ -497,7 +507,8 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
 
   const handleRemoveFrame = (): void => {
     settleStroke();
-    const removed = removeFrameAt(frames, activeIndex);
+    const targetIndex = currentFrameIndex();
+    const removed = removeFrameAt(frames, targetIndex);
     if (removed === null) return;
     if (controller.edit((curr) => ({ ...curr, frames: removed.frames }))) {
       setPlaying(false);
@@ -580,6 +591,7 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
         pressed={tool === 'brush' && !playing}
         disabled={deleting}
         onClick={() => {
+          if (playingRef.current) setActiveIndex(currentFrameIndex());
           setPlaying(false);
           setTool('brush');
           say(paintStrings['tool-brush']);
@@ -592,6 +604,7 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
         pressed={tool === 'eraser' && !playing}
         disabled={deleting}
         onClick={() => {
+          if (playingRef.current) setActiveIndex(currentFrameIndex());
           setPlaying(false);
           setTool('eraser');
           say(paintStrings['tool-eraser']);
@@ -604,6 +617,7 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
         pressed={tool === 'fill' && !playing}
         disabled={deleting}
         onClick={() => {
+          if (playingRef.current) setActiveIndex(currentFrameIndex());
           setPlaying(false);
           setTool('fill');
           say(paintStrings['tool-fill']);
@@ -737,15 +751,17 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
                 data-paint-replay='true'
                 label={t(controls.replay)}
                 icon={<InterfaceIcon name='replay' />}
-                onClick={() =>
-                  say(
-                    orderStrip.isCarryingRef.current
-                      ? paintStrings.moveCardHint
-                      : reducedMotion
-                        ? strings.instructionReduced
-                        : strings.instruction,
-                  )
-                }
+                onMouseDown={(event) => {
+                  if (orderStrip.isCarryingRef.current) event.preventDefault();
+                }}
+                onClick={() => {
+                  if (orderStrip.isCarryingRef.current) {
+                    say(paintStrings.moveCardHint);
+                    orderStrip.focusCarried();
+                    return;
+                  }
+                  say(reducedMotion ? strings.instructionReduced : strings.instruction);
+                }}
               />
             </>
           ) : (
@@ -753,15 +769,17 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
               data-paint-replay='true'
               label={t(controls.replay)}
               icon={<InterfaceIcon name='replay' />}
-              onClick={() =>
-                say(
-                  orderStrip.isCarryingRef.current
-                    ? paintStrings.moveCardHint
-                    : reducedMotion
-                      ? strings.instructionReduced
-                      : strings.instruction,
-                )
-              }
+              onMouseDown={(event) => {
+                if (orderStrip.isCarryingRef.current) event.preventDefault();
+              }}
+              onClick={() => {
+                if (orderStrip.isCarryingRef.current) {
+                  say(paintStrings.moveCardHint);
+                  orderStrip.focusCarried();
+                  return;
+                }
+                say(reducedMotion ? strings.instructionReduced : strings.instruction);
+              }}
             />
           )
         }

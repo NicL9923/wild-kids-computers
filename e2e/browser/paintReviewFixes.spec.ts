@@ -474,8 +474,10 @@ test('Make a book (band-6-8, below limit -> 6 pages, 1024x640): clicking Copy ca
   const ids = await cards.evaluateAll((els) => els.map((el) => el.getAttribute('data-carry-item') ?? ''));
   const firstId = ids[0] ?? '';
 
-  // Start below maxPages (8) so Copy is enabled: clicking Copy cancels carry without hidden drop and copies page 1.
+  // Start below maxPages (8) so Copy is enabled: give page 1 distinct words, click Copy, and assert the duplicate.
   await cards.nth(0).click();
+  const pageWords = page.locator('.wk-book-text-field .wk-input');
+  await pageWords.fill('Unique fox story');
   await page.getByRole('button', { name: paintStrings.moveCard.text }).click();
   await expect(cards.nth(0)).toHaveAttribute('data-carried', 'true');
   await page.getByRole('button', { name: bookStrings.copyPage.text }).click();
@@ -484,6 +486,8 @@ test('Make a book (band-6-8, below limit -> 6 pages, 1024x640): clicking Copy ca
   const afterCopyIds = await cards.evaluateAll((els) => els.map((el) => el.getAttribute('data-carry-item') ?? ''));
   expect(afterCopyIds[0]).toBe(firstId);
   expect(afterCopyIds.slice(2)).toEqual(ids.slice(1));
+  await cards.nth(1).click();
+  await expect(pageWords).toHaveValue('Unique fox story');
 
   // Keyboard Move from page 1 + 5 ArrowRights scrolls page 7 into view, Enter drops there.
   await cards.nth(0).click();

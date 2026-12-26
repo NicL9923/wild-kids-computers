@@ -11,6 +11,7 @@ import { strings as paintStrings } from '../../src/features/paint-studio/strings
 import { call, waitForBridge } from '../bridge/contract.ts';
 import { openRoute } from '../paint/studioSupport.ts';
 import { homeMap, savedProfiles } from '../shell/shellSupport.ts';
+import { expectAccessible } from '../support/accessibility.ts';
 import { FIXTURE_PROFILE } from '../support/launchApp.ts';
 
 async function openAs(
@@ -93,6 +94,7 @@ for (const size of SIZES) {
         }
         const cards = page.locator('.wk-moving-frame-card[data-frame-index]');
         await expect(cards).toHaveCount(8);
+        await expectAccessible(page, size.hasTouch ? { except: ['meta-viewport'] } : {});
 
         const strip = page.locator('.wk-moving-strip');
         const stripBox = await strip.boundingBox();

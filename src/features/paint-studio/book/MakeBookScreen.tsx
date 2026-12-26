@@ -529,15 +529,17 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
                 data-paint-replay='true'
                 label={t(controls.replay)}
                 icon={<InterfaceIcon name='replay' />}
-                onClick={() =>
-                  say(
-                    orderStrip.isCarryingRef.current
-                      ? paintStrings.moveCardHint
-                      : withText
-                        ? strings.instruction
-                        : strings.instructionYoung,
-                  )
-                }
+                onMouseDown={(event) => {
+                  if (orderStrip.isCarryingRef.current) event.preventDefault();
+                }}
+                onClick={() => {
+                  if (orderStrip.isCarryingRef.current) {
+                    say(paintStrings.moveCardHint);
+                    orderStrip.focusCarried();
+                    return;
+                  }
+                  say(withText ? strings.instruction : strings.instructionYoung);
+                }}
               />
             </>
           ) : (
@@ -553,15 +555,17 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
                 data-paint-replay='true'
                 label={t(controls.replay)}
                 icon={<InterfaceIcon name='replay' />}
-                onClick={() =>
-                  say(
-                    orderStrip.isCarryingRef.current
-                      ? paintStrings.moveCardHint
-                      : withText
-                        ? strings.instruction
-                        : strings.instructionYoung,
-                  )
-                }
+                onMouseDown={(event) => {
+                  if (orderStrip.isCarryingRef.current) event.preventDefault();
+                }}
+                onClick={() => {
+                  if (orderStrip.isCarryingRef.current) {
+                    say(paintStrings.moveCardHint);
+                    orderStrip.focusCarried();
+                    return;
+                  }
+                  say(withText ? strings.instruction : strings.instructionYoung);
+                }}
               />
             </>
           )

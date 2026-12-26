@@ -7,6 +7,7 @@ import { strings as paintStrings } from '../../src/features/paint-studio/strings
 import { call, waitForBridge } from '../bridge/contract.ts';
 import { openRoute } from '../paint/studioSupport.ts';
 import { homeMap, savedProfiles } from '../shell/shellSupport.ts';
+import { expectAccessible } from '../support/accessibility.ts';
 import { readAudioLog } from '../support/audioLog.ts';
 import { FIXTURE_PROFILE } from '../support/launchApp.ts';
 
@@ -71,12 +72,30 @@ test('F24 Finding 1: dragging frame 1 onto 2 while drawing on frame 3 preserves 
   await page.getByRole('button', { name: movingStrings.addBlank.text }).click();
   const cards = page.locator('.wk-moving-frame-card[data-frame-index]');
   await expect(cards).toHaveCount(3);
+  await expectAccessible(page);
   const id1 = (await cards.nth(0).getAttribute('data-carry-item')) ?? '';
   const id2 = (await cards.nth(1).getAttribute('data-carry-item')) ?? '';
   const id3 = (await cards.nth(2).getAttribute('data-carry-item')) ?? '';
 
+  // Draw a small mark on frame 1 so the three-frame movie saves, then reopen it before testing mid-stroke reorder.
+  await cards.nth(0).click();
+  const initialBox = await page.locator('.wk-paint-frame').boundingBox();
+  if (initialBox === null) throw new Error('Missing paint frame');
+  await page.mouse.click(initialBox.x + initialBox.width * 0.25, initialBox.y + initialBox.height * 0.25);
+
+  // Save and reopen the three-frame movie first so the test verifies updating an already-saved movie.
+  await page.getByRole('button', { name: 'Go back' }).click();
+  await expect(page.locator('.wk-moving-screen')).toHaveCount(0);
+  await page.getByRole('button', { name: movingStrings.title.text, exact: true }).click();
+  await expect(page.locator('.wk-moving-screen')).toBeVisible();
+  await page.locator('.wk-moving-screen').getByRole('button', { name: movingStrings.library.text }).click();
+  await page.locator('.wk-paint-card-open').first().click();
+  await expect(cards).toHaveCount(3);
+  await expect(cards.nth(0)).toHaveAttribute('data-carry-item', id1);
+
   // Wait for frame 3 active canvas and start a red touch stroke without releasing.
   await cards.nth(2).click();
+  await expect(cards.nth(2)).toHaveAttribute('data-selected', 'true');
   const frameBox = await page.locator('.wk-paint-frame').boundingBox();
   const c1 = await cards.nth(0).boundingBox();
   const c2 = await cards.nth(1).boundingBox();
@@ -138,6 +157,8 @@ test('F24 Finding 1: dragging frame 1 onto 2 while drawing on frame 3 preserves 
   const rgb = await centerPixelRgb(page, '.wk-paint-frame canvas[data-layer="paint"]');
   expect(rgb[0], `expected red pixel on frame 3, got rgb(${rgb.join(',')})`).toBeGreaterThan(180);
   expect(rgb[1]).toBeLessThan(80);
+  // Compare with the pre-reorder frame 3 snapshot (it had no red before we drew).
+  await expect(cards.nth(2)).toHaveAttribute('data-carry-item', id3);
 });
 
 test('F24 Finding 2: reader ArrowRight does not turn page while moving a card in Read mode', async ({ page }) => {

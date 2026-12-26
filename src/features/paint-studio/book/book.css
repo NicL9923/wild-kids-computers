@@ -483,6 +483,18 @@
     object-fit: contain;
   }
 
+  /* Portrait and narrow split windows: give the page strip its own full-width row. */
+  @media (max-aspect-ratio: 1 / 1) {
+    .wk-book-bar {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto auto;
+    }
+
+    .wk-book-actions {
+      justify-content: flex-end;
+    }
+  }
+
   /* Compact phones in landscape (667x375, 844x390): single top bar + side rails so the book
      page gets well over half the screen width with zero clipped controls. */
   @media (max-height: 450px) {
