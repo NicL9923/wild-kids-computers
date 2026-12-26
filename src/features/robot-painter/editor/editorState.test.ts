@@ -71,4 +71,16 @@ describe('the editor state', () => {
     const next = commit(state, appendBlock(start, MAIN, d.repeat(2, []), 50), 'n1').state;
     expect(next.target).toBe('n1');
   });
+
+  it('starts inside an empty definition when present and returns there on clearProgram', () => {
+    const withEmptyBox = buildProgram([d.call('box')], [d.define('box', [])]);
+    const started = startEditor(withEmptyBox);
+    expect(started.target).toBe('d0');
+
+    const withMove = commit(started, appendBlock(started.program, 'd0', d.right(), 50), MAIN).state;
+    expect(withMove.target).toBe(MAIN);
+
+    const reset = clearProgram(withMove, withEmptyBox);
+    expect(reset.target).toBe('d0');
+  });
 });

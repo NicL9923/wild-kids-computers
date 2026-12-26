@@ -11,9 +11,10 @@ export default definePuzzle({
   tier: 'tier-3',
   order: 1,
   kind: 'build',
+  intro: 'turtle',
   canvas: { width: 24, height: 15 },
   start: { x: 10, y: 11 },
   toolbox: [FORWARD, ...turns([90]), { kind: 'repeat' }],
-  blockLimit: 40,
+  blockLimit: 6,
   solution: buildProgram([d.repeat(4, [d.forward(4), d.turnRight(90)])]),
 });
