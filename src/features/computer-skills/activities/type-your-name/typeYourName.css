@@ -1,0 +1,107 @@
+/* Type your name: big letter cards that turn into a door sign, flag, or boat when complete. */
+
+.tyn-stage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  align-items: center;
+  gap: var(--wk-space-container);
+  padding: var(--wk-space-item) var(--wk-space-container) var(--wk-space-container);
+  container-type: size;
+}
+
+.tyn-scene {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.tyn-slots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: clamp(6px, 1.4cqw, 16px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-width: 96%;
+}
+
+.tyn-slot {
+  display: grid;
+  place-items: center;
+  min-width: clamp(42px, min(8cqw, 14cqh), 92px);
+  height: clamp(54px, min(10cqw, 18cqh), 116px);
+  padding: 0 0.18em;
+  border: calc(var(--wk-border-width) * 1.5) solid var(--wk-color-border);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface);
+  color: var(--wk-color-text-muted);
+  font-size: clamp(28px, min(6cqw, 11cqh), 72px);
+  font-weight: var(--wk-font-weight-bold);
+  line-height: 1;
+}
+
+.tyn-slot[data-space='true'] {
+  min-width: clamp(28px, 5cqw, 56px);
+  border-style: dashed;
+}
+
+.tyn-slot[data-state='typed'] {
+  border-color: var(--wk-color-primary-base);
+  background: color-mix(in srgb, var(--wk-color-meadow-grass) 28%, var(--wk-color-surface));
+  color: var(--wk-color-text);
+}
+
+.tyn-slot[data-state='next'] {
+  border-color: var(--wk-color-primary);
+  background: var(--wk-color-selected);
+  color: var(--wk-color-text);
+  outline: var(--wk-focus-width) solid var(--wk-color-accent);
+  outline-offset: 2px;
+}
+
+.tyn-showcase {
+  margin: 0;
+  width: min(86cqw, 460px);
+}
+
+.tyn-showcase svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.tyn-showcase-text {
+  font-size: 46px;
+  font-weight: var(--wk-font-weight-bold);
+  fill: var(--wk-color-text);
+}
+
+.tyn-showcase-flag-text,
+.tyn-showcase-boat-text {
+  fill: #fdfbf3;
+}
+
+.tyn-keyboard {
+  width: min(100%, 125cqh);
+}
+
+.tyn-keyboard[data-screen='true'] {
+  width: 100%;
+}
+
+@container (max-height: 440px) {
+  .tyn-stage {
+    gap: var(--wk-space-tight);
+    padding: var(--wk-space-tight) var(--wk-space-item);
+  }
+
+  .tyn-showcase {
+    width: min(56cqw, 300px);
+  }
+}

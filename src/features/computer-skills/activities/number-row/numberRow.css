@@ -1,0 +1,154 @@
+/* Number row: a big digit card with apples that roll into a bowl above the number row. */
+
+.numrow-stage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  align-items: center;
+  gap: var(--wk-space-container);
+  padding: var(--wk-space-item) var(--wk-space-container) var(--wk-space-container);
+  container-type: size;
+}
+
+.numrow-scene {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-item);
+  width: 100%;
+  min-height: 0;
+  height: 100%;
+}
+
+.numrow-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-container);
+  min-width: min(92%, calc(var(--wk-target-min) * 5));
+  max-width: min(94%, 680px);
+  padding: var(--wk-space-item) var(--wk-space-section);
+  border: calc(var(--wk-border-width) * 1.5) solid var(--wk-color-primary-base);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface);
+  box-shadow: 0 var(--wk-press-depth) 0 var(--wk-color-border);
+  cursor: pointer;
+}
+
+.numrow-digit {
+  font-size: clamp(56px, min(14cqh, 11cqw), 132px);
+  font-weight: var(--wk-font-weight-bold);
+  line-height: 1;
+  color: var(--wk-color-text);
+}
+
+.numrow-apples {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  max-width: 300px;
+}
+
+.numrow-apple {
+  display: inline-grid;
+  width: clamp(44px, min(11cqh, 7cqw), 74px);
+  aspect-ratio: 1;
+  transition:
+    translate calc(var(--wk-duration-base) * var(--wk-motion-scale)) var(--wk-ease-out),
+    opacity calc(var(--wk-duration-base) * var(--wk-motion-scale)) var(--wk-ease-out);
+}
+
+.numrow-apple img,
+.numrow-bowl-apple img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.numrow-apples[data-rolled='true'] .numrow-apple {
+  translate: 0 calc(90px * var(--wk-motion-scale));
+  opacity: 0;
+}
+
+.numrow-bowl {
+  position: relative;
+  width: clamp(180px, 32cqw, 280px);
+  aspect-ratio: 180 / 72;
+  display: grid;
+  place-items: center;
+}
+
+.numrow-bowl-art {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.numrow-bowl-body {
+  fill: var(--wk-color-accent);
+  stroke: var(--wk-color-primary-base);
+  stroke-width: 5;
+  stroke-linejoin: round;
+}
+
+.numrow-bowl-rim {
+  fill: color-mix(in srgb, var(--wk-color-accent) 45%, var(--wk-color-surface));
+  stroke: var(--wk-color-primary-base);
+  stroke-width: 5;
+}
+
+.numrow-bowl[data-filled='true'] .numrow-bowl-body {
+  fill: var(--wk-color-meadow-grass);
+}
+
+.numrow-bowl-apples {
+  position: absolute;
+  inset: 0 12% 38% 12%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.numrow-bowl-apple {
+  width: clamp(22px, 3.6cqw, 34px);
+  aspect-ratio: 1;
+  display: inline-grid;
+}
+
+.numrow-keyboard {
+  width: min(100%, 125cqh);
+}
+
+.numrow-keyboard[data-screen='true'] {
+  width: 100%;
+}
+
+@container (max-height: 440px) {
+  .numrow-stage {
+    gap: var(--wk-space-tight);
+    padding: var(--wk-space-tight) var(--wk-space-item);
+  }
+
+  .numrow-scene {
+    flex-direction: row;
+    gap: var(--wk-space-container);
+  }
+
+  .numrow-card {
+    min-width: 0;
+    padding: var(--wk-space-tight) var(--wk-space-container);
+  }
+
+  .numrow-bowl {
+    width: clamp(110px, 20cqw, 160px);
+  }
+}

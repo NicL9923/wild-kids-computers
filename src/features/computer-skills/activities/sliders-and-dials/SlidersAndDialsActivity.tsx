@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useCarry, type Point } from '../../../../activityShell/carry/useCarry.ts';
 import type { ActivityKit, ActivityProps } from '../../../../activityShell/kit.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
@@ -72,16 +72,22 @@ export default function SlidersAndDialsActivity({ level, kit }: ActivityProps<Di
   });
 
   return (
-    <div className='dials-stage' data-finished={finished}>
+    <div
+      className='dials-stage'
+      data-finished={finished}
+      data-count={level.controls.length}
+      data-sliders={sliders.length}
+      data-dials={dials.length}
+    >
       {sliders.length > 0 && (
-        <div className='dials-sliders'>
+        <div className='dials-group dials-sliders'>
           {sliders.map((control) => (
             <Slider key={control.id} {...props(control)} />
           ))}
         </div>
       )}
       {dials.length > 0 && (
-        <div className='dials-dials'>
+        <div className='dials-group dials-dials'>
           {dials.map((control) => (
             <Dial key={control.id} {...props(control)} />
           ))}
@@ -184,82 +190,166 @@ function Check(): ReactNode {
   );
 }
 
-/** A rising sun above a hill: sliding the knob lifts the sun to meet the dashed target ring. */
+/** Linear mix between two RGB colors at `amount` in [0, 1]. */
+function mixRgb(a: readonly [number, number, number], b: readonly [number, number, number], amount: number): string {
+  const ratio = Math.min(1, Math.max(0, amount));
+  const r = Math.round(a[0] + (b[0] - a[0]) * ratio);
+  const g = Math.round(a[1] + (b[1] - a[1]) * ratio);
+  const bl = Math.round(a[2] + (b[2] - a[2]) * ratio);
+  return `rgb(${String(r)} ${String(g)} ${String(bl)})`;
+}
+
+/** A rising sun over meadow hills: sliding the knob lifts the sun, brightens the sky, and wakes flowers. */
 function SunScene({ value, target, max, matched }: { value: number; target: number; max: number; matched: boolean }) {
+  const clipId = useId();
   const frac = max <= 0 ? 0 : value / max;
   const targetFrac = max <= 0 ? 0 : target / max;
-  const sunY = 58 - frac * 38;
-  const targetY = 58 - targetFrac * 38;
-  const rayOpacity = 0.25 + frac * 0.75;
+  const sunY = 128 - frac * 84;
+  const targetY = 128 - targetFrac * 84;
+  const skyColor = mixRgb([56, 74, 128], [136, 208, 250], frac);
+  const glowColor = mixRgb([120, 108, 168], [255, 224, 130], frac);
+  const hillBack = mixRgb([58, 96, 68], [116, 178, 86], frac);
+  const hillFront = mixRgb([44, 78, 56], [88, 152, 66], frac);
+  const rayLength = 26 + frac * 14;
+  const blossomScale = 0.72 + frac * 0.4;
   return (
-    <svg className='dials-scene dials-sun-scene' viewBox='0 0 220 72' aria-hidden='true' data-matched={matched}>
-      <rect
-        className='dials-sun-sky'
-        x='2'
-        y='2'
-        width='216'
-        height='68'
-        rx='14'
-        style={{ fillOpacity: 0.28 + frac * 0.72 }}
-      />
-      <circle className='dials-sun-target' cx='110' cy={targetY} r='13' />
-      <g transform={`translate(110 ${String(sunY)})`}>
-        <g className='dials-sun-rays' style={{ opacity: rayOpacity }}>
-          {[0, 45, 90, 135, 180, 225, 270, 315].map((angle) => (
-            <line key={angle} x1={0} y1={-15} x2={0} y2={-20 - frac * 3} transform={`rotate(${String(angle)})`} />
-          ))}
+    <svg className='dials-scene dials-sun-scene' viewBox='0 0 320 156' aria-hidden='true' data-matched={matched}>
+      <defs>
+        <clipPath id={clipId}>
+          <rect x='3' y='3' width='314' height='150' rx='22' />
+        </clipPath>
+      </defs>
+      <g clipPath={`url(#${clipId})`}>
+        <rect className='dials-sun-sky' x='3' y='3' width='314' height='150' rx='22' style={{ fill: skyColor }} />
+        <circle
+          className='dials-sun-horizon-glow'
+          cx='160'
+          cy='122'
+          r={50 + frac * 68}
+          style={{ fill: glowColor, fillOpacity: 0.25 + frac * 0.45 }}
+        />
+        {/* Faint stars fade away as the sun rises */}
+        <g className='dials-sun-stars' style={{ opacity: Math.max(0, 1 - frac * 1.9) }}>
+          <circle cx='58' cy='38' r='3' />
+          <circle cx='108' cy='28' r='2.5' />
+          <circle cx='226' cy='34' r='3' />
+          <circle cx='268' cy='50' r='2.5' />
         </g>
-        <circle className='dials-sun-disc' r='11' />
+        {/* Clouds brighten and drift apart as the sky warms */}
+        <g
+          className='dials-sun-cloud'
+          transform={`translate(${String(58 - frac * 14)} ${String(44 - frac * 8)})`}
+          style={{ opacity: 0.35 + frac * 0.6 }}
+        >
+          <path d='M-22 10h44a10 10 0 0 0 0-20 14 14 0 0 0-26-4 11 11 0 0 0-18 10z' />
+        </g>
+        <g
+          className='dials-sun-cloud'
+          transform={`translate(${String(258 + frac * 14)} ${String(50 - frac * 10)})`}
+          style={{ opacity: 0.35 + frac * 0.6 }}
+        >
+          <path d='M-18 8h36a8 8 0 0 0 0-16 12 12 0 0 0-22-3 9 9 0 0 0-14 8z' />
+        </g>
+        {/* Target height guide line and dashed ring */}
+        <line className='dials-sun-target-line' x1='16' y1={targetY} x2='304' y2={targetY} />
+        <circle className='dials-sun-target' cx='160' cy={targetY} r='26' />
+        <g transform={`translate(160 ${String(sunY)})`}>
+          <circle className='dials-sun-halo' r={26 + frac * 12} style={{ fillOpacity: 0.16 + frac * 0.28 }} />
+          <g className='dials-sun-rays' style={{ opacity: 0.25 + frac * 0.75 }}>
+            {[0, 45, 90, 135, 180, 225, 270, 315].map((angle) => (
+              <line key={angle} x1={0} y1={-25} x2={0} y2={-rayLength} transform={`rotate(${String(angle)})`} />
+            ))}
+          </g>
+          <circle className='dials-sun-disc' r='20' />
+        </g>
+        {/* Rolling hills */}
+        <path className='dials-sun-hill' d='M3 118 Q84 94 164 116 T317 110 V153 H3 Z' style={{ fill: hillBack }} />
+        <path
+          className='dials-sun-hill-front'
+          d='M3 132 Q110 112 210 130 T317 126 V153 H3 Z'
+          style={{ fill: hillFront }}
+        />
+        {/* Tiny meadow blossoms brighten and open right on the hill */}
+        <g transform={`translate(68 134) scale(${String(blossomScale)})`} style={{ opacity: 0.4 + frac * 0.6 }}>
+          <circle r='6' className='dials-blossom' />
+          <circle r='2.5' className='dials-blossom-center' />
+        </g>
+        <g transform={`translate(248 132) scale(${String(blossomScale)})`} style={{ opacity: 0.4 + frac * 0.6 }}>
+          <circle r='6' className='dials-blossom dials-blossom-alt' />
+          <circle r='2.5' className='dials-blossom-center' />
+        </g>
       </g>
-      <path className='dials-sun-hill' d='M2 54 Q110 38 218 54 V56 A14 14 0 0 1 204 70 H16 A14 14 0 0 1 2 56 Z' />
-      <rect className='dials-scene-frame' x='2' y='2' width='216' height='68' rx='14' />
+      <rect className='dials-scene-frame' x='3' y='3' width='314' height='150' rx='22' />
     </svg>
   );
 }
 
-const LAMP_RAY_ANGLES = [-70, -35, 0, 35, 70] as const;
-const lampRayEnd = (amount: number) => 22 + amount * 14;
+const LAMP_RAY_ANGLES = [-72, -36, 0, 36, 72] as const;
+const lampRayEnd = (amount: number) => 42 + amount * 30;
 
-/** A lamp bulb whose rays grow as the dial turns up, matched against dashed target rays. */
+/** A cozy room lamp whose bulb glow and rays expand as the dial turns up, matched against dashed target rays. */
 function LampScene({ value, target, max, matched }: { value: number; target: number; max: number; matched: boolean }) {
+  const clipId = useId();
   const frac = max <= 0 ? 0 : value / max;
   const targetFrac = max <= 0 ? 0 : target / max;
+  const roomColor = mixRgb([44, 52, 82], [250, 232, 178], frac);
+  const floorColor = mixRgb([34, 38, 60], [216, 178, 122], frac);
   return (
-    <svg className='dials-scene dials-lamp-scene' viewBox='0 0 96 76' aria-hidden='true' data-matched={matched}>
-      <g transform='translate(48 38)'>
-        {LAMP_RAY_ANGLES.map((angle) => (
-          <line
-            key={`t-${String(angle)}`}
-            className='dials-lamp-target-ray'
-            x1={0}
-            y1={-19}
-            x2={0}
-            y2={-lampRayEnd(targetFrac)}
-            transform={`rotate(${String(angle)})`}
-          />
-        ))}
-        {frac > 0 &&
-          LAMP_RAY_ANGLES.map((angle) => (
+    <svg className='dials-scene dials-lamp-scene' viewBox='0 0 240 156' aria-hidden='true' data-matched={matched}>
+      <defs>
+        <clipPath id={clipId}>
+          <rect x='3' y='3' width='234' height='150' rx='22' />
+        </clipPath>
+      </defs>
+      <g clipPath={`url(#${clipId})`}>
+        <rect className='dials-lamp-room' x='3' y='3' width='234' height='150' rx='22' style={{ fill: roomColor }} />
+        <path d='M3 122 H237 V153 H3 Z' style={{ fill: floorColor }} />
+        <g transform='translate(120 84)'>
+          <circle className='dials-lamp-halo' r={24 + frac * 54} style={{ fillOpacity: frac * 0.42 }} />
+          {LAMP_RAY_ANGLES.map((angle) => (
             <line
-              key={`r-${String(angle)}`}
-              className='dials-lamp-ray'
+              key={`t-${String(angle)}`}
+              className='dials-lamp-target-ray'
               x1={0}
-              y1={-19}
+              y1={-34}
               x2={0}
-              y2={-lampRayEnd(frac)}
+              y2={-lampRayEnd(targetFrac)}
               transform={`rotate(${String(angle)})`}
             />
           ))}
-        <circle className='dials-lamp-glow' r={12 + frac * 14} style={{ fillOpacity: frac * 0.45 }} />
-        <path
-          className='dials-lamp-bulb'
-          d='M-12 -2 A13 13 0 1 1 12 -2 C12 5 7 9 7 15 H-7 C-7 9 -12 5 -12 -2 Z'
-          style={{ fillOpacity: 0.15 + frac * 0.85 }}
-        />
-        <path className='dials-lamp-outline' d='M-12 -2 A13 13 0 1 1 12 -2 C12 5 7 9 7 15 H-7 C-7 9 -12 5 -12 -2 Z' />
-        <rect className='dials-lamp-base' x='-7' y='16' width='14' height='10' rx='3' />
-        <line className='dials-lamp-thread' x1='-6' y1='21' x2='6' y2='21' />
+          {frac > 0 &&
+            LAMP_RAY_ANGLES.map((angle) => (
+              <line
+                key={`r-${String(angle)}`}
+                className='dials-lamp-ray'
+                x1={0}
+                y1={-34}
+                x2={0}
+                y2={-lampRayEnd(frac)}
+                transform={`rotate(${String(angle)})`}
+              />
+            ))}
+          <path
+            className='dials-lamp-bulb'
+            d='M-24 -6 A26 26 0 1 1 24 -6 C24 8 14 16 14 28 H-14 C-14 16 -24 8 -24 -6 Z'
+            style={{ fillOpacity: 0.14 + frac * 0.86 }}
+          />
+          <path
+            className='dials-lamp-outline'
+            d='M-24 -6 A26 26 0 1 1 24 -6 C24 8 14 16 14 28 H-14 C-14 16 -24 8 -24 -6 Z'
+          />
+          {/* Filament */}
+          <path
+            className='dials-lamp-filament'
+            d='M-7 22 V6 L-3 0 L0 5 L3 0 L7 6 V22'
+            style={{ opacity: 0.45 + frac * 0.55 }}
+          />
+          <rect className='dials-lamp-base' x='-14' y='28' width='28' height='20' rx='6' />
+          <line className='dials-lamp-thread' x1='-12' y1='35' x2='12' y2='35' />
+          <line className='dials-lamp-thread' x1='-12' y1='42' x2='12' y2='42' />
+        </g>
       </g>
+      <rect className='dials-scene-frame' x='3' y='3' width='234' height='150' rx='22' />
     </svg>
   );
 }

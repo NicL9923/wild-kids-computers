@@ -78,12 +78,18 @@ const pressFor = (char: string): KeyPress => ({
 function typeLesson(shown: ReturnType<typeof show>, layout: EmulatedLayout = US): number {
   let lines = 0;
   while (shown.stage.dataset.done === 'false' && lines < 10) {
-    const presses = Array.from(shown.line(), (char) => {
+    const fix = shown.level.fixLines?.[lines];
+    const erasePresses: KeyPress[] = fix
+      ? Array.from({ length: fix.erase }, () => ({ key: 'Backspace', code: 'Backspace', shiftKey: false }))
+      : [];
+    const targetText = fix ? fix.rest : shown.line();
+    const presses = Array.from(targetText, (char) => {
+      if (char === '↵') return { key: 'Enter', code: 'Enter', shiftKey: false };
       const press = layout.pressFor(char);
       if (press === null) throw new Error(`${layout.name} cannot type ${char}`);
       return press;
     });
-    pressBeforeRender(presses);
+    pressBeforeRender([...erasePresses, ...presses]);
     shown.pause();
     lines += 1;
   }

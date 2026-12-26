@@ -1,4 +1,4 @@
-import { LESSONS, SHIFT } from './lessons.ts';
+import { BACKSPACE, ENTER, LESSONS, SHIFT } from './lessons.ts';
 import { MISSED_KEPT } from './state.ts';
 
 /**
@@ -34,14 +34,16 @@ export function updateMissed(missed: string, added: readonly string[], forgiven:
 export function reviewLine(missed: string, lesson: number): string | null {
   const taught = LESSONS.slice(0, lesson + 1);
   const hasShift = taught.some((entry) => entry.newKeys.includes(SHIFT));
-  const known = new Set(taught.flatMap((entry) => entry.newKeys).filter((key) => key !== SHIFT));
+  const known = new Set(
+    taught.flatMap((entry) => entry.newKeys).filter((key) => key !== SHIFT && key !== ENTER && key !== BACKSPACE),
+  );
   if (hasShift) known.add(SHIFT_MARK);
   const counts = new Map<string, number>();
   for (const char of missed) if (known.has(char)) counts.set(char, (counts.get(char) ?? 0) + 1);
   const worst = [...counts].toSorted((a, b) => b[1] - a[1]).slice(0, REVIEW_KEYS);
   if (worst.length === 0) return null;
 
-  const rawWords = taught.flatMap((entry) => entry.lines.flatMap((line) => line.split(' ')));
+  const rawWords = taught.flatMap((entry) => entry.lines.flatMap((line) => line.split(/\s+/)));
   const lowerWords = [...new Set(rawWords.map((word) => word.toLowerCase()))];
   const letterWords = [
     ...new Set(

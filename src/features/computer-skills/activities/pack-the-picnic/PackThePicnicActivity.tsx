@@ -5,6 +5,7 @@ import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { emojiNames, feedback } from '../../../../core/strings/shared/index.ts';
 import { useInputKind } from '../../shared/inputKind.ts';
+import { useStillHint } from '../../shared/stillHint.ts';
 import { belongs, BLANKET, PACKED_PAUSE_MS, SCENE, TRIES_BEFORE_HINT, type PicnicLevel } from './level.ts';
 import { strings } from './strings.ts';
 import './packThePicnic.css';
@@ -61,10 +62,12 @@ function Blanket() {
  */
 const EARLY_DROPS_BEFORE_HINT = 2;
 
-export default function PackThePicnicActivity({ level, kit }: ActivityProps<PicnicLevel>) {
+export default function PackThePicnicActivity({ level, band, kit }: ActivityProps<PicnicLevel>) {
   const [packed, setPacked] = useState<ReadonlyMap<string, string>>(new Map());
   const [lit, setLit] = useState<string | null>(null);
   const { touch } = useInputKind();
+  const still = useStillHint(kit, band, [level.mode === 'spots' ? strings.spots : strings.instruction]);
+  const firstUnpackedId = level.pieces.find((piece) => !packed.has(piece.id))?.id ?? null;
   const tries = useRef(new Map<string, number>());
   const earlyDrops = useRef(0);
   const earlyHinted = useRef(false);
@@ -167,6 +170,7 @@ export default function PackThePicnicActivity({ level, kit }: ActivityProps<Picn
                 {...item}
                 className='picnic-piece'
                 data-piece={piece.id}
+                data-still-hint={still && piece.id === firstUnpackedId}
                 aria-label={t(emojiNames[piece.food])}
                 style={{ ...item.style, ...cornerAt(piece.x, piece.y, level.size) }}
               >

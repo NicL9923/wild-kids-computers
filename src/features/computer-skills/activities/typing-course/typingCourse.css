@@ -100,6 +100,35 @@
   font-weight: var(--wk-font-weight-bold);
 }
 
+.tc-char[data-state='erase'],
+.tc-char[data-state='erase-next'] {
+  color: var(--wk-color-text);
+  text-decoration: line-through;
+  text-decoration-thickness: 0.1em;
+  background: color-mix(in srgb, var(--wk-profile-marigold) 28%, var(--wk-color-surface));
+}
+
+.tc-char[data-state='erase-next'] {
+  border-bottom-color: var(--wk-color-primary);
+  outline: calc(var(--wk-border-width) * 1.5) solid var(--wk-color-primary);
+  outline-offset: 0.04em;
+  font-weight: var(--wk-font-weight-bold);
+}
+
+.tc-char[data-enter='true'] {
+  color: var(--wk-color-primary);
+  min-width: 1em;
+}
+
+.tc-enter-wrap {
+  display: contents;
+}
+
+.tc-line-break {
+  flex-basis: 100%;
+  height: 0;
+}
+
 /* A key that was not the next one: the line waits, and the next character is ringed. */
 .tc-line[data-waiting='true'] .tc-char[data-state='next'] {
   outline: calc(var(--wk-border-width) * 1.5) dashed var(--wk-color-text-muted);
@@ -199,7 +228,9 @@
     [data-key='Semicolon'],
     [data-key='Quote'],
     [data-key='Backslash'],
-    [data-key='Slash']
+    [data-key='Slash'],
+    [data-key='Enter'],
+    [data-key='Backspace']
   ) {
   --tc-tint: var(--tc-little);
 }

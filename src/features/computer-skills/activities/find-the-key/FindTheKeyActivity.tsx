@@ -5,6 +5,7 @@ import { emojiNames, letterNames } from '../../../../core/strings/shared/index.t
 import { usePlatformOs } from '../../../toy-desktop/desktop/usePlatformOs.ts';
 import { ActivityKeyboard, useKeyboardFace } from '../../shared/ActivityKeyboard.tsx';
 import { useInstruction } from '../../shared/instruction.ts';
+import { useStillHint } from '../../shared/stillHint.ts';
 import { rowOf, isLetter } from '../../shared/keyboardLayout.ts';
 import type { KeyMark } from '../../shared/KeyboardPicture.tsx';
 import { useTyping, type Stroke } from '../../shared/stroke.ts';
@@ -25,7 +26,7 @@ const PRESSED_MS = 300;
  * Keys can come faster than the screen draws, so the key handler reads and writes the wrong count
  * and whether the letter is found in one live record, never the values of the last render.
  */
-export default function FindTheKeyActivity({ level, kit }: ActivityProps<KeyLevel>) {
+export default function FindTheKeyActivity({ level, band, kit }: ActivityProps<KeyLevel>) {
   const [index, setIndex] = useState(0);
   const [wrong, setWrong] = useState(0);
   const [pressed, setPressed] = useState<string | null>(null);
@@ -39,7 +40,9 @@ export default function FindTheKeyActivity({ level, kit }: ActivityProps<KeyLeve
   const face = useKeyboardFace(os === 'mac', letter, wrong);
 
   // Each letter is named as it comes up.
-  useInstruction(kit, `${String(index)}-${letter}`, [face.screen ? strings.tapLetter : strings.press, name]);
+  const prompt = [face.screen ? strings.tapLetter : strings.press, name] as const;
+  useInstruction(kit, `${String(index)}-${letter}`, prompt);
+  const still = useStillHint(kit, band, prompt, `${String(index)}-${letter}`);
 
   function light(code: string): void {
     setPressed(code);
@@ -84,7 +87,7 @@ export default function FindTheKeyActivity({ level, kit }: ActivityProps<KeyLeve
   useTyping(kit, onStroke);
 
   const target = face.layout.placeOf(letter)?.code;
-  const showKey = level.help === 'key' || wrong >= WRONG_BEFORE_HELP || found;
+  const showKey = level.help === 'key' || wrong >= WRONG_BEFORE_HELP || found || still;
   const marks: Record<string, KeyMark> = {};
   if (showKey && target !== undefined) marks[target] = 'target';
   if (pressed !== null) marks[pressed] = 'pressed';

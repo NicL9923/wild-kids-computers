@@ -6,16 +6,31 @@ import type { ActivityStep } from '../../../../core/activityKit/defineActivity.t
  * whole sentences. Each line uses only keys taught so far; a unit test checks that.
  */
 
+export interface FixLine {
+  /** Text already on screen with extra character(s) at the end to erase with Backspace. */
+  readonly start: string;
+  /** How many characters at the end of `start` must be erased with Backspace. */
+  readonly erase: number;
+  /** The rest of the line typed after the slip is erased. */
+  readonly rest: string;
+}
+
 export interface Lesson extends ActivityStep {
-  /** The keys this lesson brings in, characters or Shift, in the order they are named. Empty for practice. */
+  /** The keys this lesson brings in, characters or Shift/Enter/Backspace, in order. Empty for practice. */
   readonly newKeys: readonly string[];
   /** The lines to type, in order. */
   readonly lines: readonly string[];
   /** More lines used when the child chooses "Practice more". */
   readonly extraLines: readonly string[];
+  /** Starting slips for the Backspace lesson, matching `lines` by index. */
+  readonly fixLines?: readonly FixLine[];
+  /** Starting slips for the Backspace lesson's extra lines, matching `extraLines` by index. */
+  readonly extraFixLines?: readonly FixLine[];
 }
 
 export const SHIFT = 'Shift';
+export const ENTER = '\n';
+export const BACKSPACE = '\b';
 
 export const LESSONS: readonly Lesson[] = [
   {
@@ -227,6 +242,50 @@ export const LESSONS: readonly Lesson[] = [
     ],
   },
   {
+    id: 'apostrophe',
+    newKeys: ["'"],
+    lines: ["it's Sam's hat; don't run.", "I'm glad; we're here; it's Zoe's.", "Dan's cup isn't here; let's look."],
+    extraLines: [
+      "don't skip; it's Pat's red bike.",
+      "I've got Kim's bag; we're ready.",
+      "he's fast; she's kind; it's fun.",
+    ],
+  },
+  {
+    id: 'question-and-exclamation',
+    newKeys: ['?', '!'],
+    lines: ['Who is it? It is me!', 'Can we run? Yes, we can!', 'Where is Sam? Look right there!'],
+    extraLines: ['Is it hot? No, it is cool!', "What's that? It's a quick fox!", 'May I help? Yes, thank you!'],
+  },
+  {
+    id: 'enter',
+    newKeys: [ENTER],
+    lines: ['Sam sat.\nPat ran.', 'Big tree.\nRed leaf.', 'Hello!\nHow are you?'],
+    extraLines: ['One cup.\nTwo figs.', 'Go left.\nStop now!', 'Is it dry?\nYes, it is.'],
+  },
+  {
+    id: 'backspace',
+    newKeys: [BACKSPACE],
+    lines: ['cat sat. Pat ran.', 'dog dug. Sam hid.', 'red cup. Ten figs.'],
+    extraLines: ['hat fell. Jo ran.', 'box open. Max hid.', 'big kite. Zoe smiles.'],
+    fixLines: [
+      { start: 'catt', erase: 1, rest: ' sat. Pat ran.' },
+      { start: 'dogg', erase: 1, rest: ' dug. Sam hid.' },
+      { start: 'redzz', erase: 2, rest: ' cup. Ten figs.' },
+    ],
+    extraFixLines: [
+      { start: 'hatx', erase: 1, rest: ' fell. Jo ran.' },
+      { start: 'boxq', erase: 1, rest: ' open. Max hid.' },
+      { start: 'bigqq', erase: 2, rest: ' kite. Zoe smiles.' },
+    ],
+  },
+  {
+    id: 'digits',
+    newKeys: ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'],
+    lines: ['1 2 3 4 5 6 7 8 9 0', 'We saw 10 ducks and 24 frogs.', 'Call 567 or buy 89 plums!'],
+    extraLines: ['0 9 8 7 6 5 4 3 2 1', 'Room 12 has 345 books inside.', 'Count 67 bees and 80 ants!'],
+  },
+  {
     id: 'sentence-park',
     newKeys: [],
     lines: ['My dog likes to run in the park.', 'We fed the ducks at the pond.', 'Sam and I ride bikes up the hill.'],
@@ -276,7 +335,10 @@ const FINGER_PLACES: readonly (readonly [finger: Finger, codes: string])[] = [
   ['right-pointer', 'Digit6 Digit7 KeyY KeyU KeyH KeyJ KeyN KeyM'],
   ['right-middle', 'Digit8 KeyI KeyK Comma'],
   ['right-ring', 'Digit9 KeyO KeyL Period'],
-  ['right-little', 'Digit0 Minus Equal KeyP BracketLeft BracketRight Semicolon Quote Backslash Slash IntlRo IntlYen'],
+  [
+    'right-little',
+    'Digit0 Minus Equal KeyP BracketLeft BracketRight Semicolon Quote Backslash Slash IntlRo IntlYen Enter Backspace',
+  ],
   ['thumb', 'Space'],
 ];
 
@@ -289,7 +351,7 @@ const fingerOnKey = (code: string): Finger | undefined =>
  * its letter's finger.
  */
 export function fingerFor(char: string, code?: string): Finger {
-  if (char !== ' ' && !/^[a-z;,./]$/i.test(char)) {
+  if (char !== ' ' && char !== ENTER && char !== BACKSPACE && !/^[a-z0-9;,./'?!]$/i.test(char)) {
     throw new RangeError(`The typing course has no finger for "${char}".`);
   }
   const finger = (code === undefined ? undefined : fingerOnKey(code)) ?? fingerOnKey(codeFor(char));
@@ -302,14 +364,18 @@ export function shiftFor(finger: Finger): 'left-little' | 'right-little' {
   return finger.startsWith('left') ? 'right-little' : 'left-little';
 }
 
-/** The Shift a capital needs on a US keyboard. */
+/** The Shift a capital or shifted symbol needs on a US keyboard. */
 export function shiftFingerFor(char: string): Finger | null {
-  return char === char.toLowerCase() ? null : shiftFor(fingerFor(char));
+  const needsShift = char !== char.toLowerCase() || char === '?' || char === '!';
+  return needsShift ? shiftFor(fingerFor(char)) : null;
 }
 
 /** The `KeyboardEvent.code` of the key for a character on the keyboard picture. */
 export function codeFor(char: string): string {
   if (char === ' ') return 'Space';
+  if (char === ENTER) return 'Enter';
+  if (char === BACKSPACE) return 'Backspace';
+  if (/^[0-9]$/.test(char)) return `Digit${char}`;
   const lower = char.toLowerCase();
   if (/^[a-z]$/.test(lower)) return `Key${lower.toUpperCase()}`;
   const code = PUNCTUATION_CODES[char];
@@ -322,6 +388,9 @@ const PUNCTUATION_CODES: Readonly<Record<string, string>> = {
   ',': 'Comma',
   '.': 'Period',
   '/': 'Slash',
+  "'": 'Quote',
+  '?': 'Slash',
+  '!': 'Digit1',
 };
 
 /** The pause after the last character, so the child sees the whole line typed. */

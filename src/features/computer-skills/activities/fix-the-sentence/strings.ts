@@ -25,7 +25,8 @@ export const strings = defineStrings('fix-the-sentence', {
     text: 'Tap Shift, then an arrow, to select the word that does not belong. Type the right one.',
   },
   tipExtraLetter: { text: 'Move with the arrow keys, then take out the extra letter.' },
-  tipMissing: { text: 'Move with the arrow keys to the gap and type the letter that belongs there.' },
+  tipClickHere: { text: 'Click where you want to type.' },
+  tipTapHere: { text: 'Tap where you want to type.' },
   tipChangedLetter: { text: 'Move to the letter that does not belong and change it.' },
   tipExtraWord: { text: 'Hold Shift and press an arrow key to select the extra word, then take it out.' },
   tipChangedWord: {
