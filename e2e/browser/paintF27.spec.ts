@@ -342,31 +342,37 @@ test('dragging a card to either end of a phone strip scrolls it, and the card la
     const [first = '', ...rest] = ids;
     const last = rest.at(-1) ?? '';
     const strip = page.locator(stripSel);
-    await cards.nth(0).scrollIntoViewIfNeeded();
 
-    const dragToEnd = async (from: number, edge: 'left' | 'right', target: string) => {
+    // A phone held sideways stacks the pages in a column, and the frames in a row.
+    const column = await strip.evaluate((element) => getComputedStyle(element).flexDirection === 'column');
+    const dragToEnd = async (from: number, edge: 'start' | 'end', target: string) => {
+      await cards.nth(from).scrollIntoViewIfNeeded();
       const start = await cards.nth(from).boundingBox();
       const box = await strip.boundingBox();
       if (start === null || box === null) throw new Error('Missing the strip');
+      const x = start.x + start.width / 2;
       const y = start.y + start.height / 2;
-      const x = edge === 'right' ? box.x + box.width - 12 : box.x + 12;
-      await page.mouse.move(start.x + start.width / 2, y);
+      const to = column
+        ? { x, y: edge === 'end' ? box.y + box.height - 12 : box.y + 12 }
+        : { x: edge === 'end' ? box.x + box.width - 12 : box.x + 12, y };
+      await page.mouse.move(x, y);
       await page.mouse.down();
-      await page.mouse.move(x, y, { steps: 8 });
+      await page.mouse.move(to.x, to.y, { steps: 8 });
       // The pointer stays still, and the strip brings the far card to it.
       const far = page.locator(`[data-carry-target="${target}"]`);
       await expect(far).toHaveAttribute('data-carry-over', 'true', { timeout: 10_000 });
       // The carried card is still under the pointer.
       const card = await cards.nth(from).boundingBox();
       if (card === null) throw new Error('The card is gone');
-      expect(Math.abs(card.x + card.width / 2 - x)).toBeLessThan(24);
+      expect(Math.abs(card.x + card.width / 2 - to.x)).toBeLessThan(24);
+      expect(Math.abs(card.y + card.height / 2 - to.y)).toBeLessThan(24);
       await page.mouse.up();
     };
     const order = () => cards.evaluateAll((els) => els.map((el) => el.getAttribute('data-carry-item') ?? ''));
 
-    await dragToEnd(0, 'right', last);
+    await dragToEnd(0, 'end', last);
     await expect.poll(order).toEqual([...rest, first]);
-    await dragToEnd(7, 'left', rest[0] ?? '');
+    await dragToEnd(7, 'start', rest[0] ?? '');
     await expect.poll(order).toEqual(ids);
     await expectAccessible(page, { except: ['meta-viewport'] });
   }
