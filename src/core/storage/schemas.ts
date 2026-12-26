@@ -124,6 +124,7 @@ const TEXT_SIZES = ['standard', 'large', 'larger'] as const;
 const LETTER_SPACINGS = ['standard', 'wide', 'wider'] as const;
 const REDUCED_MOTION = ['system', 'on', 'off'] as const;
 const POINTER_SIZES = ['normal', 'big', 'biggest'] as const;
+export const ONE_BUTTON_SPEEDS = ['slow', 'medium', 'fast'] as const;
 const MIN_SESSION_MINUTES = 5;
 const MAX_SESSION_MINUTES = 240;
 const MAX_ACTIVITY_OVERRIDES = 500;
@@ -135,7 +136,7 @@ const activityIdList = z
   .transform((ids) => [...new Set(ids)].toSorted());
 
 const settingsSchema = z.object({
-  version: z.literal(3),
+  version: z.literal(4),
   voiceVolume: volume,
   effectsVolume: volume,
   muted: z.boolean(),
@@ -155,6 +156,10 @@ const settingsSchema = z.object({
   pointerSize: z.enum(POINTER_SIZES),
   /** Drops a second pointer press within half a second, except where rapid presses are taught. */
   ignoreExtraClicks: z.boolean(),
+  /** One-button play: choices light up in turn and one key or tap picks the lit one. */
+  oneButtonPlay: z.boolean(),
+  /** How fast one-button play moves from one choice to the next. */
+  oneButtonSpeed: z.enum(ONE_BUTTON_SPEEDS),
   /** Activities in this child's band that a parent hid. */
   hiddenActivities: activityIdList,
   /** Activities from another band that a parent opened for this child. */
@@ -164,7 +169,7 @@ const settingsSchema = z.object({
 export type Settings = z.infer<typeof settingsSchema>;
 
 export const settingsDocument = defineDocument<Settings>({
-  version: 3,
+  version: 4,
   schema: settingsSchema,
   migrations: {
     // Version 2 added "Show the words", off until a parent turns it on.
@@ -178,9 +183,15 @@ export const settingsDocument = defineDocument<Settings>({
       hiddenActivities: [],
       shownActivities: [],
     }),
+    // Version 4 added one-button play, off until a parent turns it on.
+    3: (document) => ({
+      ...document,
+      oneButtonPlay: false,
+      oneButtonSpeed: 'medium',
+    }),
   },
   defaults: () => ({
-    version: 3,
+    version: 4,
     voiceVolume: 1,
     effectsVolume: 0.6,
     muted: false,
@@ -193,6 +204,8 @@ export const settingsDocument = defineDocument<Settings>({
     highContrast: false,
     pointerSize: 'normal',
     ignoreExtraClicks: false,
+    oneButtonPlay: false,
+    oneButtonSpeed: 'medium',
     hiddenActivities: [],
     shownActivities: [],
   }),

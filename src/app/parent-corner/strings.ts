@@ -101,7 +101,25 @@ export const strings = defineStrings('parent-corner', {
   'pointer-biggest': { text: 'Biggest', silent: 'parent' },
   ignoreExtraClicks: { text: 'Ignore extra clicks', silent: 'parent' },
   ignoreExtraClicksAbout: {
-    text: 'Drops a second press within half a second. Knock knock, typing games, and calculator keys still take quick presses.',
+    text: 'Drops a second press within half a second. Typing games, double-click games, and calculator keys still take quick presses.',
+    silent: 'parent',
+  },
+  oneButtonPlay: { text: 'One-button play', silent: 'parent' },
+  oneButtonPlayAbout: {
+    text: 'Choices light up in turn. Press Space or Enter, or tap or click anywhere, to pick the lit one.',
+    silent: 'parent',
+  },
+  oneButtonSpeed: { text: 'Scan speed', silent: 'parent' },
+  'one-button-speed-slow': { text: 'Slow', silent: 'parent' },
+  'one-button-speed-medium': { text: 'Medium', silent: 'parent' },
+  'one-button-speed-fast': { text: 'Fast', silent: 'parent' },
+  oneButtonGames: { text: 'Which games work with one-button play', silent: 'parent' },
+  oneButtonGamesAbout: {
+    text: 'Also works on the home map, area screens, finish screens, and Field guide lessons except coloring, labs, and drag steps. Exit and replay are always part of the turn.',
+    silent: 'parent',
+  },
+  oneButtonGamesExcluded: {
+    text: 'Games that need typing, dragging, moving the pointer, scrolling, zooming, holding, double-clicking, right-clicking, or free-play tools do not use scanning.',
     silent: 'parent',
   },
   gamesVisibility: { text: 'Games for this child', silent: 'parent' },
@@ -340,11 +358,11 @@ export const strings = defineStrings('parent-corner', {
     silent: 'parent',
   },
   accessHelpMore: {
-    text: 'Strong contrast, letter spacing, larger mouse pointers, and ignoring extra clicks are under Child settings. Every screen works with the keyboard except pointer practice games, and color is never the only signal.',
+    text: 'One-button play, strong contrast, letter spacing, larger mouse pointers, and ignoring extra clicks are under Child settings. Every screen works with the keyboard except pointer practice games, and color is never the only signal.',
     silent: 'parent',
   },
   accessHelpMissing: {
-    text: 'Not here yet: single-switch scanning, screen-reader testing with VoiceOver, NVDA, or Orca, a slower voice setting, and languages other than English.',
+    text: 'Not here yet: screen-reader testing with VoiceOver, NVDA, or Orca, a slower voice setting, and languages other than English.',
     silent: 'parent',
   },
   qrName: { text: 'QR code for the address of newer versions', silent: 'parent' },

@@ -100,7 +100,7 @@ Removing the app leaves each child's profiles, settings, and pictures. Delete th
 
 ### Access help
 
-Every drag also works as two clicks. Every instruction can be heard again. The words can show on screen. Text can be larger. Movement can be reduced. Child settings add strong contrast, spacing, larger pointers, and extra-click filtering. Missing: switch scanning, screen-reader testing, slower voice, non-English languages.
+Every drag also works as two clicks. Every instruction can be heard again. The words can show on screen. Text can be larger. Movement can be reduced. Child settings add one-button play, strong contrast, spacing, larger pointers, and extra-click filtering. Missing: screen-reader testing, slower voice, non-English languages.
 
 ### The parent corner and gate
 
