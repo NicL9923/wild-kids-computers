@@ -35,11 +35,6 @@
     "why": "The phoneme recognizer hears \"add half\". The \"d\" is devoiced before \"h\"."
   },
   {
-    "speech": "Gravity and orbits",
-    "heard": "Gravity in Orbits",
-    "why": "A reduced \"and\". Whisper small hears \"gravity and orbits\"."
-  },
-  {
     "speech": "You matched the moves.",
     "heard": "You match the moves.",
     "why": "The past \"t\" is not released before \"th\", as in natural speech."
@@ -86,8 +81,8 @@
   },
   {
     "speech": "twelfths",
-    "heard": "12th",
-    "why": "The ordinal written as digits. The phoneme recognizer hears the last \"s\"."
+    "heard": "12ths",
+    "why": "The same word, written as a number."
   },
   {
     "speech": "Where is the mouth?",
@@ -428,5 +423,15 @@
     "speech": "Saved to",
     "heard": "Saved, too.",
     "why": "The same sounds. A folder name follows it in the app."
+  },
+  {
+    "speech": "Copia el número de la nota. Primero toca la nota, luego toca Comando y A.",
+    "heard": "Copia el número de la nota. Primero toca la nota, luego toca Comando IA.",
+    "why": "The same sounds, \"i\" and then \"a\". The phoneme recognizer hears both."
+  },
+  {
+    "speech": "Wood block",
+    "heard": "would block.",
+    "why": "\"Wood\" and \"would\" sound the same."
   }
 ]
