@@ -1,20 +1,16 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { isActivityVisible } from '../../core/activityKit/visibility.ts';
 import type { Profile, ProgressDocument, Settings } from '../../core/storage/schemas.ts';
-import { t } from '../../core/strings/defineStrings.ts';
+import { t, tIn } from '../../core/strings/defineStrings.ts';
 import { activityById, allActivityModules } from '../../registry/activities.ts';
 import { loadActivityGoals, type ActivityGoal } from '../../registry/activityGoals.ts';
+import { useLocale, useT } from '../i18n/LocaleProvider.tsx';
 import { strings as home } from '../home/strings.ts';
 import { howItGoes } from './overview.ts';
 import { ProfileBadge } from './ProfilesSection.tsx';
 import { formatPracticeDay, notTriedSkills, practicedSkills, type PracticedArea } from './skills.ts';
 import { strings } from './strings.ts';
 import { TOGETHER_LINES } from './togetherLines.ts';
-
-/** The name the child knows the place by. */
-function areaName(area: PracticedArea['area']): string {
-  return t(area === 'other' ? strings['area-other'] : home[`place-${area}`]);
-}
 
 /**
  * What a child has practiced and when, in the plain words of each activity's goal, grouped by
@@ -30,6 +26,10 @@ export function SkillsPracticed({
   progress: ProgressDocument;
   settings: Settings;
 }) {
+  const { locale } = useLocale();
+  const tr = useT();
+  const areaName = (area: PracticedArea['area']): string =>
+    tr(area === 'other' ? strings['area-other'] : home[`place-${area}`]);
   const [goals, setGoals] = useState<readonly ActivityGoal[]>([]);
   const headingId = useId();
 
@@ -37,7 +37,7 @@ export function SkillsPracticed({
     let live = true;
     void (async () => {
       try {
-        const loaded = await loadActivityGoals();
+        const loaded = await loadActivityGoals(locale);
         if (live) setGoals(loaded);
       } catch {
         // Without goals, each practiced activity still shows under "Other activities".
@@ -46,7 +46,7 @@ export function SkillsPracticed({
     return () => {
       live = false;
     };
-  }, []);
+  }, [locale]);
 
   const areas = practicedSkills(progress, goals);
   const notTried = useMemo(() => {
@@ -57,18 +57,18 @@ export function SkillsPracticed({
         id: definition.id,
         area: definition.area,
         order: definition.order,
-        goal: t(definition.goal),
+        goal: tIn(definition.goal, locale),
       }));
     return notTriedSkills(progress, visibleGoals);
-  }, [profile.band, progress, settings]);
+  }, [locale, profile.band, progress, settings]);
 
   return (
     <section className='wk-parent-section' aria-labelledby={headingId}>
-      <h2 id={headingId}>{t(strings.skills)}</h2>
-      <p className='wk-parent-about'>{t(strings.skillsAbout)}</p>
+      <h2 id={headingId}>{tr(strings.skills)}</h2>
+      <p className='wk-parent-about'>{tr(strings.skillsAbout)}</p>
       <ProfileBadge profile={profile} />
       {areas.length === 0 ? (
-        <p className='wk-parent-empty'>{t(strings.skillsEmpty)}</p>
+        <p className='wk-parent-empty'>{tr(strings.skillsEmpty)}</p>
       ) : (
         areas.map(({ area, skills }) => (
           <div key={area} className='wk-parent-group'>

@@ -1,6 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
-import { defineStrings } from '../core/strings/defineStrings.ts';
-import { voiceClipName } from '../core/strings/voice.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  clearLocaleOverlay,
+  defineStrings,
+  setLocaleOverlay,
+  type LocaleOverlayEntry,
+} from '../core/strings/defineStrings.ts';
+import { voiceClipName, voiceProfileFor } from '../core/strings/voice.ts';
 import {
   CLIP_LOAD_DEADLINE_MS,
   RESUME_DEADLINE_MS,
@@ -1034,5 +1039,117 @@ describe('captions', () => {
     void engine.speak(strings.done);
     void engine.speakLabel(strings.b);
     expect(engine.caption).toBe('All done.');
+  });
+});
+
+describe('language fallback between speech, caption, and lang', () => {
+  afterEach(() => {
+    clearLocaleOverlay('es');
+  });
+
+  const esStrings = defineStrings('audio-es-test', {
+    pick: { text: 'Pick a game' },
+    untranslated: { text: 'Wake the meadow' },
+  });
+
+  const overlay = (text: string): ReadonlyMap<string, LocaleOverlayEntry> =>
+    new Map([
+      [
+        esStrings.pick.id,
+        {
+          id: esStrings.pick.id,
+          namespace: esStrings.pick.namespace,
+          key: esStrings.pick.key,
+          kind: 'spoken',
+          text,
+          allow: [],
+        },
+      ],
+    ]);
+
+  it('uses the English clip, English caption, and lang="en" for an untranslated string in Spanish mode', async () => {
+    setLocaleOverlay('es', overlay('Elige un juego'));
+    const englishClip = voiceClipName('Wake the meadow', voiceProfileFor('en'));
+    const { context, environment } = harness({
+      clipUrl: (clip, locale) => (locale !== 'es' && clip === englishClip ? `app://bundle/en/${clip}` : undefined),
+    });
+    const engine = createAudioEngine({ environment, sfx, testLog: true });
+    engine.setLocale('es');
+
+    const done = engine.speak(esStrings.untranslated);
+    await settle();
+    expect(engine.caption).toBe('Wake the meadow.');
+    expect(engine.captionLocale).toBe('en');
+    expect(playingClips(context)).toEqual([`app://bundle/en/${englishClip}`]);
+    expect(engine.testLog).toEqual([
+      expect.objectContaining({ kind: 'voice', name: esStrings.untranslated.id, clip: englishClip, found: true }),
+    ]);
+    finish(context.sources[0]);
+    await done;
+  });
+
+  it('falls back to English in speech, caption, and lang when a translated Spanish clip is missing', async () => {
+    setLocaleOverlay('es', overlay('Elige un juego'));
+    const englishClip = voiceClipName('Pick a game', voiceProfileFor('en'));
+    const { context, environment } = harness({
+      clipUrl: (clip, locale) => (locale !== 'es' && clip === englishClip ? `app://bundle/en/${clip}` : undefined),
+    });
+    const engine = createAudioEngine({ environment, sfx, testLog: true });
+    engine.setLocale('es');
+
+    const done = engine.speak(esStrings.pick);
+    await settle();
+    expect(engine.caption).toBe('Pick a game.');
+    expect(engine.captionLocale).toBe('en');
+    expect(playingClips(context)).toEqual([`app://bundle/en/${englishClip}`]);
+    expect(engine.testLog).toEqual([
+      expect.objectContaining({ kind: 'voice', name: esStrings.pick.id, clip: englishClip, found: true }),
+    ]);
+    finish(context.sources[0]);
+    await done;
+  });
+
+  it('keeps Spanish speech, caption, and lang="es" when the Spanish clip is present', async () => {
+    setLocaleOverlay('es', overlay('Elige un juego'));
+    const spanishClip = voiceClipName('Elige un juego', voiceProfileFor('es'));
+    const { context, environment } = harness({
+      clipUrl: (clip, locale) => (locale === 'es' && clip === spanishClip ? `app://bundle/es/${clip}` : undefined),
+    });
+    const engine = createAudioEngine({ environment, sfx, testLog: true });
+    engine.setLocale('es');
+
+    const done = engine.speak(esStrings.pick);
+    await settle();
+    expect(engine.caption).toBe('Elige un juego.');
+    expect(engine.captionLocale).toBe('es');
+    expect(playingClips(context)).toEqual([`app://bundle/es/${spanishClip}`]);
+    finish(context.sources[0]);
+    await done;
+  });
+
+  it('tags each run accurately in captionSpans when a sequence mixes Spanish and English', async () => {
+    setLocaleOverlay('es', overlay('Elige un juego'));
+    const spanishClip = voiceClipName('Elige un juego', voiceProfileFor('es'));
+    const englishClip = voiceClipName('Wake the meadow', voiceProfileFor('en'));
+    const { context, environment } = harness({
+      clipUrl: (clip, locale) => {
+        if (locale === 'es' && clip === spanishClip) return `app://bundle/es/${clip}`;
+        if (locale !== 'es' && clip === englishClip) return `app://bundle/en/${clip}`;
+        return undefined;
+      },
+    });
+    const engine = createAudioEngine({ environment, sfx, testLog: true });
+    engine.setLocale('es');
+
+    const done = engine.speakSequence([esStrings.pick, esStrings.untranslated]);
+    await settle();
+    expect(engine.captionSpans).toEqual([
+      { text: 'Elige un juego.', locale: 'es' },
+      { text: 'Wake the meadow.', locale: 'en' },
+    ]);
+    finish(context.sources[0]);
+    await settle();
+    finish(context.sources[1]);
+    await done;
   });
 });

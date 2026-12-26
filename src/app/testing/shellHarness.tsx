@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { act, configure, fireEvent, render } from '@testing-library/react';
-import { createAudioEngine, type AudioEngine } from '../../audio/audioEngine.ts';
+import { createAudioEngine, type AudioEngine, type AudioEnvironment } from '../../audio/audioEngine.ts';
 import { AudioProvider } from '../../audio/AudioProvider.tsx';
 import { CONTINUOUS } from '../../audio/sfx/continuous.ts';
 import { ONE_SHOTS } from '../../audio/sfx/oneShots.ts';
@@ -73,6 +73,8 @@ export interface ShellOptions extends FakeBridgeOptions {
   strictMode?: boolean;
   /** The device the screens see. The default is the desktop that the fake bridge says it is. */
   traits?: DeviceTraits;
+  /** Optional clip resolver for tests that exercise speech fallback and captions. */
+  clipUrl?: AudioEnvironment['clipUrl'];
 }
 
 export async function renderShell(path: string, options: ShellOptions = {}): Promise<ShellHarness> {
@@ -102,7 +104,7 @@ export async function renderShell(path: string, options: ShellOptions = {}): Pro
   const audio = createAudioEngine({
     environment: {
       createContext: () => null,
-      clipUrl: () => undefined,
+      clipUrl: options.clipUrl ?? (() => undefined),
       fetchClip: () => Promise.reject(new Error('No clips in unit tests.')),
       now: () => 0,
     },

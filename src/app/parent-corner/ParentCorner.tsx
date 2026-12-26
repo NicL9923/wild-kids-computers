@@ -9,6 +9,7 @@ import type { Profile } from '../../core/storage/schemas.ts';
 import { t } from '../../core/strings/defineStrings.ts';
 import { strings as controls } from '../../core/strings/shared/controls.ts';
 import { strings as gateStrings } from '../parent-gate/strings.ts';
+import { useLocale } from '../i18n/LocaleProvider.tsx';
 import { HOME_PATH } from '../paths.ts';
 import {
   useActiveProfile,
@@ -54,6 +55,8 @@ export function ParentCorner({
   onTabChange?: (tab: Tab) => void;
 } = {}) {
   const navigate = useNavigate();
+  // Subscribe so switching languages updates every section in place without remounting.
+  useLocale();
   const { profiles } = useProfiles();
   const active = useActiveProfile();
   const store = useSessionStore();

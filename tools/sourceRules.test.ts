@@ -310,7 +310,7 @@ describe('the source tree', () => {
     expect(findJsxAttributeLiterals(files)).toEqual([]);
   });
 
-  it('reads string handles only through t(), spokenText(), or englishText()', () => {
+  it('reads string handles only through t(), tIn(), resolveSpoken(), or englishText()', () => {
     expect(findDirectStringReads(files)).toEqual([]);
   });
 

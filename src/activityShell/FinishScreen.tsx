@@ -1,8 +1,8 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect } from 'react';
+import { useLocale, useT } from '../app/i18n/LocaleProvider.tsx';
 import { useAudio } from '../audio/AudioProvider.tsx';
 import type { ActivityDefinition } from '../core/activityKit/defineActivity.ts';
-import { t } from '../core/strings/defineStrings.ts';
 import { strings as controls } from '../core/strings/shared/controls.ts';
 import { strings as feedback } from '../core/strings/shared/feedback.ts';
 import { Button } from '../components/ui/Button.tsx';
@@ -22,6 +22,8 @@ import { useSpokenLabel } from './useSpokenLabel.ts';
  */
 export function FinishScreen({ definition, onPlayAgain }: { definition: ActivityDefinition; onPlayAgain: () => void }) {
   const audio = useAudio();
+  const { locale } = useLocale();
+  const tr = useT();
   const navigate = useNavigate();
   const playAgainLabel = useSpokenLabel(strings.playAgain);
   const goBackLabel = useSpokenLabel(strings.goBack);
@@ -29,8 +31,8 @@ export function FinishScreen({ definition, onPlayAgain }: { definition: Activity
 
   const speakFinish = useCallback(() => {
     const handles = finishLine === undefined ? [feedback.allDone] : [feedback.allDone, finishLine];
-    void audio.speakSequence(handles);
-  }, [audio, finishLine]);
+    void audio.speakSequence(handles, { locale });
+  }, [audio, finishLine, locale]);
 
   useEffect(() => {
     speakFinish();
@@ -40,7 +42,7 @@ export function FinishScreen({ definition, onPlayAgain }: { definition: Activity
     <div className='wk-finish' data-screen='finish' data-activity={definition.id}>
       <div className='wk-finish-start'>
         <IconButton
-          label={t(controls.replay)}
+          label={tr(controls.replay)}
           icon={<InterfaceIcon name='replay' />}
           variant='primary'
           data-control='replay'
@@ -52,11 +54,11 @@ export function FinishScreen({ definition, onPlayAgain }: { definition: Activity
       </div>
       <CalmPanel
         picture='finish'
-        heading={t(feedback.allDone)}
+        heading={tr(feedback.allDone)}
         detail={
           <div className='wk-finish-detail'>
             <img className='wk-finish-game-icon' src={activityIconUrl(definition.icon)} alt='' draggable={false} />
-            {finishLine !== undefined && <p className='wk-finish-line wk-reading-text'>{t(finishLine)}</p>}
+            {finishLine !== undefined && <p className='wk-finish-line wk-reading-text'>{tr(finishLine)}</p>}
           </div>
         }
         actions={
@@ -67,7 +69,7 @@ export function FinishScreen({ definition, onPlayAgain }: { definition: Activity
               onClick={onPlayAgain}
               {...playAgainLabel}
             >
-              {t(strings.playAgain)}
+              {tr(strings.playAgain)}
             </Button>
             <Button
               variant='primary'
@@ -75,7 +77,7 @@ export function FinishScreen({ definition, onPlayAgain }: { definition: Activity
               onClick={() => void navigate({ to: AREA_PATH(definition.area) })}
               {...goBackLabel}
             >
-              {t(strings.goBack)}
+              {tr(strings.goBack)}
             </Button>
           </>
         }

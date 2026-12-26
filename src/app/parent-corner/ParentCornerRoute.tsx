@@ -1,6 +1,5 @@
 import { Navigate, useNavigate } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
-import { useLocale } from '../i18n/LocaleProvider.tsx';
 import { useParentGate } from '../parent-gate/ParentGate.tsx';
 import { HOME_PATH, START_PATH } from '../paths.ts';
 import { useSessionStatus, useThemeSettings } from '../session/sessionHooks.ts';
@@ -50,9 +49,8 @@ export default function ParentCornerRoute() {
 
 function OpenCorner() {
   const status = useSessionStatus();
-  const { appLocale } = useLocale();
   const [tab, setTab] = useState<Tab>('overview');
   // With no profile left there is nothing to set up here; first launch makes one.
   if (status === 'needs-first-launch') return <Navigate to={START_PATH} replace />;
-  return <ParentCorner key={appLocale} tab={tab} onTabChange={setTab} />;
+  return <ParentCorner tab={tab} onTabChange={setTab} />;
 }
