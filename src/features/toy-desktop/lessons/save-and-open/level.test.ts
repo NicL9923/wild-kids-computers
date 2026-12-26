@@ -234,6 +234,7 @@ describe('save and open layout', () => {
       toyKeys: false,
       viewerAllPictures: false,
       openDefaultPicture: false,
+      doubleClickToOpen: false,
       hiddenCommands: [],
     });
   });

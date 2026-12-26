@@ -159,6 +159,7 @@ describe('fix it difficulty', () => {
       toyKeys: false,
       viewerAllPictures: false,
       openDefaultPicture: false,
+      doubleClickToOpen: false,
       launcher: [],
       windowControls: [],
       move: true,

@@ -230,6 +230,7 @@ describe('find it layout and files', () => {
       toyKeys: false,
       viewerAllPictures: false,
       openDefaultPicture: false,
+      doubleClickToOpen: false,
       hiddenCommands: ['empty-trash', 'rename'],
     });
   });

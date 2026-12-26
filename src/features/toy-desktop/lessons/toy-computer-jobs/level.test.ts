@@ -1,0 +1,142 @@
+import { describe, expect, it } from 'vitest';
+import { createToyClipboard } from '../../../../app/inputGuards.ts';
+import { nodeAtPath } from '../../model/fileSystem.ts';
+import { playSteps } from '../harness/playSteps.ts';
+import activity from './activity.ts';
+import { generateLevel, JOB_ORDER, withGalleryPictureCopy, type ToyComputerJobsLevel } from './level.ts';
+import { jobSteps } from './steps.ts';
+
+function levelForJob(
+  job: (typeof JOB_ORDER)[number],
+  band: 'band-6-8' | 'band-9-12' = 'band-9-12',
+): ToyComputerJobsLevel {
+  for (let seed = 1; seed <= 500; seed += 1) {
+    const made = generateLevel(seed, 6, band);
+    if (made.job === job) return made;
+  }
+  throw new Error(`could not generate job ${job} for ${band}`);
+}
+
+describe('toy-computer-jobs level', () => {
+  it('stays deterministic for every band and difficulty', () => {
+    if (activity.kind !== 'rounds') throw new Error('expected rounds activity');
+    for (const band of activity.bands) {
+      const range = activity.difficulty[band];
+      if (range === undefined) continue;
+      for (const difficulty of [range.min, range.max]) {
+        expect(generateLevel(99, difficulty, band)).toEqual(generateLevel(99, difficulty, band));
+      }
+    }
+  });
+
+  it('reaches all 12 jobs across seeds at band-9-12', () => {
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 200; seed += 1) {
+      seen.add(generateLevel(seed, 6, 'band-9-12').job);
+    }
+    expect(seen).toEqual(new Set(JOB_ORDER));
+  });
+
+  it('copies a gallery picture strictly in memory without changing other nodes', () => {
+    const level = levelForJob('my-picture-go', 'band-6-8');
+    if (level.copyNodeId === undefined) throw new Error('missing copyNodeId');
+    const copied = withGalleryPictureCopy(level.desktop, level.copyNodeId, 'g-abc123');
+    const node = copied.fs.nodes[level.copyNodeId];
+    expect(node?.kind === 'picture' && node.pictureId).toBe('g-abc123');
+    expect(level.desktop.fs.nodes[level.copyNodeId]).not.toEqual(node);
+  });
+
+  it('solves quiet-and-pond by muting sound and picking Pond', () => {
+    const level = levelForJob('quiet-and-pond');
+    const steps = jobSteps(level);
+    const result = playSteps(
+      level.desktop,
+      steps,
+      [
+        () => ({ type: 'set-muted', muted: true }),
+        () => ({ type: 'open-app', app: 'settings' }),
+        () => ({ type: 'settings', windowId: 'w1', action: { type: 'set-wallpaper', value: 'pond' } }),
+      ],
+      { clipboard: createToyClipboard() },
+    );
+    expect(result.done).toBe(steps.length);
+  });
+
+  it('solves my-picture-go on band-9-12 by renaming the copy and moving it into a new folder', () => {
+    const level = levelForJob('my-picture-go', 'band-9-12');
+    const copyId = level.copyNodeId;
+    if (copyId === undefined) throw new Error('missing copyNodeId');
+    const steps = jobSteps(level);
+    const result = playSteps(
+      level.desktop,
+      steps,
+      [
+        () => ({ type: 'open-app', app: 'file-explorer' }),
+        () => ({ type: 'command', windowId: 'w1', command: 'new-folder' }),
+        () => ({
+          type: 'explorer',
+          windowId: 'w1',
+          action: { type: 'start-rename', nodeId: copyId },
+        }),
+        () => ({
+          type: 'text',
+          windowId: 'w1',
+          field: 'rename',
+          op: { type: 'select', anchor: 0, caret: 99 },
+        }),
+        () => ({
+          type: 'text',
+          windowId: 'w1',
+          field: 'rename',
+          op: { type: 'insert', text: 'Sunset' },
+        }),
+        () => ({
+          type: 'explorer',
+          windowId: 'w1',
+          action: { type: 'commit-rename' },
+        }),
+      ],
+      { clipboard: createToyClipboard() },
+    );
+    // Not done yet until moved into the new folder!
+    expect(result.done).toBe(0);
+    const newFolder = Object.values(result.state.fs.nodes).find(
+      (node) => node.kind === 'folder' && !level.startingFolderIds.includes(node.id),
+    );
+    if (newFolder === undefined) throw new Error('missing created folder');
+    const moved = playSteps(
+      result.state,
+      steps,
+      [
+        () => ({
+          type: 'explorer',
+          windowId: 'w1',
+          action: { type: 'move', nodeId: copyId, toId: newFolder.id },
+        }),
+      ],
+      { clipboard: createToyClipboard() },
+    );
+    expect(moved.done).toBe(steps.length);
+    expect(nodeAtPath(moved.state.fs, 'New folder/Sunset')?.kind).toBe('picture');
+  });
+
+  it('solves trash-old-note by trashing Old note and opening New note', () => {
+    const level = levelForJob('trash-old-note');
+    const oldNote = nodeAtPath(level.desktop.fs, 'Notes/Old note');
+    const newNote = nodeAtPath(level.desktop.fs, 'Notes/New note');
+    if (oldNote === undefined || newNote === undefined) throw new Error('missing notes');
+    const steps = jobSteps(level);
+    const result = playSteps(
+      level.desktop,
+      steps,
+      [
+        () => ({ type: 'open-app', app: 'file-explorer' }),
+        () => ({ type: 'explorer', windowId: 'w1', action: { type: 'select', nodeId: oldNote.id } }),
+        () => ({ type: 'command', windowId: 'w1', command: 'delete' }),
+        () => ({ type: 'open-file', fileId: newNote.id }),
+      ],
+      { clipboard: createToyClipboard() },
+    );
+    expect(result.done).toBe(steps.length);
+  });
+});
