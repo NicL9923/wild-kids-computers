@@ -1,9 +1,9 @@
-import { ArrowRight, BookOpen, HandHeart, Paintbrush, Play, Users } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, FileText, Paintbrush, Play, Users } from 'lucide-react';
 import { useCallback, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { InstructionControl, MuteControl } from '../../activityShell/ShellControls.tsx';
 import '../../activityShell/activityShell.css';
 import { useParentGate } from '../../app/parent-gate/ParentGate.tsx';
-import { useActivityState, useStorageProblems, useTestInfo } from '../../app/session/sessionHooks.ts';
+import { useActivityState, useSettings, useStorageProblems, useTestInfo } from '../../app/session/sessionHooks.ts';
 import { useSpeakOnShow } from '../../app/shell/Instruction.tsx';
 import { useAudio, useMute } from '../../audio/AudioProvider.tsx';
 import { Avatar } from '../../components/ui/Avatar.tsx';
@@ -11,11 +11,16 @@ import { Button } from '../../components/ui/Button.tsx';
 import { IconButton } from '../../components/ui/IconButton.tsx';
 import { InterfaceIcon } from '../../components/ui/InterfaceIcon.tsx';
 import { Screen } from '../../components/ui/Screen.tsx';
+import { isActivityVisible } from '../../core/activityKit/visibility.ts';
 import { modules, type Lesson, type Topic } from '../../core/curriculum/catalog/index.ts';
+import type { PaintGuide } from '../../core/curriculum/catalog/schema.ts';
 import { choiceOrder } from '../../core/curriculum/checks.ts';
 import { completeLesson, journalDocument } from '../../core/curriculum/journal.ts';
 import type { Profile } from '../../core/storage/schemas.ts';
 import { t, type SpokenHandle } from '../../core/strings/defineStrings.ts';
+import { strings as controls } from '../../core/strings/shared/controls.ts';
+import { strings as feedback } from '../../core/strings/shared/feedback.ts';
+import { activityById } from '../../registry/activities.ts';
 import { CatalogIcon } from './CatalogIcon.tsx';
 import { ColoringScreen } from './ColoringScreen.tsx';
 import { GuideArt, PAGE_HEIGHT, PAGE_WIDTH } from './GuideArt.tsx';
@@ -27,7 +32,6 @@ import type { KeepColoring } from './useColoringKeeper.ts';
 import { useSpeakControl } from './useSpeakControl.ts';
 import './guide.css';
 import { ScreenHeading } from '../../components/ui/ScreenHeading.tsx';
-import { strings as controls } from '../../core/strings/shared/controls.ts';
 
 type View =
   | { kind: 'shelf' }
@@ -54,7 +58,10 @@ function instruction(view: View, seed: number): { shown: SpokenHandle[]; spoken:
       return { shown: [question], spoken: [question, ...labels] };
     }
     case 'practice':
-      return { shown: [strings.practice], spoken: [view.lesson.because, strings.practice, view.lesson.practice] };
+      return {
+        shown: [strings.practice],
+        spoken: [feedback.yes, view.lesson.because, strings.practice, view.lesson.practice],
+      };
     case 'lab':
     case 'notes':
       return same();
@@ -68,17 +75,21 @@ function freshSeed(): number {
 interface Props {
   profile: Profile;
   exit: () => void;
+  openPaint?: (guide: PaintGuide) => void;
+  openActivity?: (activityId: string) => void;
   closeIfLimitReached?: () => boolean;
   /** Set while there is work to save. Whoever leaves the guide calls it and stays if it says so. */
   keepRef: RefObject<KeepColoring | null>;
 }
-export function FieldGuide({ profile, exit, closeIfLimitReached, keepRef }: Props) {
+export function FieldGuide({ profile, exit, openPaint, openActivity, closeIfLimitReached, keepRef }: Props) {
   const [view, setView] = useState<View>({ kind: 'shelf' });
-  const [retry, setRetry] = useState(false);
+  const [misses, setMisses] = useState(0);
+  const [paperChosen, setPaperChosen] = useState(false);
   const [shelfPage, setShelfPage] = useState(0);
   const [lessonPage, setLessonPage] = useState(0);
   const [labPrompt, setLabPrompt] = useState<SpokenHandle | null>(null);
   const { state, update, loaded, unreadable, reopen } = useActivityState('field-guide', journalDocument);
+  const { settings } = useSettings();
   const { saveProblem } = useStorageProblems();
   const { band } = profile;
   const audio = useAudio();
@@ -109,7 +120,8 @@ export function FieldGuide({ profile, exit, closeIfLimitReached, keepRef }: Prop
   const replay = view.kind === 'lab' && labPrompt ? [labPrompt] : handles;
   const go = (next: View) => {
     if (closeIfLimitReached?.()) return;
-    setRetry(false);
+    setMisses(0);
+    setPaperChosen(false);
     setLabPrompt(null);
     if (view.kind === 'shelf') setLessonPage(0);
     setView(next);
@@ -189,9 +201,18 @@ export function FieldGuide({ profile, exit, closeIfLimitReached, keepRef }: Prop
         const play = hasLab(topic.id)
           ? [{ key: 'lab', node: tile(strings.lab, <Play className='wk-lucide' />, () => go({ kind: 'lab', topic })) }]
           : [];
+        const savedPage = state.pages[topic.id];
+        const hasSavedArt =
+          savedPage !== undefined && (savedPage.fills.some((fill) => fill !== null) || savedPage.lines.length > 0);
         const paint = {
           key: 'paint',
-          node: tile(strings.paint, <Paintbrush className='wk-lucide' />, () => go({ kind: 'paint', topic })),
+          node: tile(
+            strings.paint,
+            <svg viewBox={`0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}`}>
+              <GuideArt topic={topic.id} page={savedPage} preview={!hasSavedArt} />
+            </svg>,
+            () => go({ kind: 'paint', topic }),
+          ),
         };
         return (
           <PagedGrid
@@ -248,10 +269,13 @@ export function FieldGuide({ profile, exit, closeIfLimitReached, keepRef }: Prop
         const { lesson } = view;
         const choose = (index: number) => {
           if (lesson.answer !== index) {
-            setRetry(true);
-            void audio.speakSequence([strings.retry, lesson.demo, lesson.because]);
+            const next = misses + 1;
+            setMisses(next);
+            if (next === 1) void audio.speakSequence([strings.retry, lesson.demo]);
+            else void audio.speakSequence([strings.retry, lesson.demo, lesson.because]);
             return;
           }
+          audio.play('chime');
           update((prev) => completeLesson(prev, lesson.id, new Date()));
           go({ ...view, kind: 'practice' });
         };
@@ -269,7 +293,12 @@ export function FieldGuide({ profile, exit, closeIfLimitReached, keepRef }: Prop
               })}
             />
             <output className='fg-clue'>
-              {retry && (
+              {misses === 1 && (
+                <>
+                  <span>{t(strings.retry)}</span> <span>{t(lesson.demo)}</span>
+                </>
+              )}
+              {misses >= 2 && (
                 <>
                   <span>{t(strings.retry)}</span> <span>{t(lesson.because)}</span>
                 </>
@@ -278,12 +307,59 @@ export function FieldGuide({ profile, exit, closeIfLimitReached, keepRef }: Prop
           </>
         );
       }
-      case 'practice':
+      case 'practice': {
+        const { lesson } = view;
+        const answerIcon = lesson.choices[lesson.answer]?.icon ?? lesson.demoIcon;
+        const linkedActivity = lesson.activityId ? activityById(lesson.activityId) : undefined;
+        const canOpenLinkedActivity =
+          linkedActivity !== undefined &&
+          openActivity !== undefined &&
+          isActivityVisible(linkedActivity, band, settings);
+        const canPaint = lesson.paint !== undefined && openPaint !== undefined;
         return (
           <div className='fg-center'>
-            <HandHeart className='fg-example' aria-hidden='true' />
-            <p className='fg-lesson-text'>{t(view.lesson.because)}</p>
-            <p className='fg-lesson-text'>{t(view.lesson.practice)}</p>
+            <div className='fg-example fg-practice-art' aria-hidden='true'>
+              <CatalogIcon id={answerIcon} />
+              <span className='fg-practice-check'>
+                <Check />
+              </span>
+            </div>
+            <p className='fg-lesson-text'>{t(lesson.because)}</p>
+            <p className='fg-lesson-text'>{t(lesson.practice)}</p>
+            {canPaint && (
+              <div className='fg-row'>
+                <Button
+                  {...sayControl(strings.paintIt)}
+                  onClick={() => {
+                    if (lesson.paint !== undefined) openPaint(lesson.paint);
+                  }}
+                >
+                  <Paintbrush />
+                  {t(strings.paintIt)}
+                </Button>
+                <Button
+                  aria-pressed={paperChosen}
+                  {...sayControl(strings.onPaper)}
+                  onClick={() => {
+                    setPaperChosen(true);
+                    void audio.speak(strings.onPaperSay);
+                  }}
+                >
+                  <FileText />
+                  {t(strings.onPaper)}
+                </Button>
+              </div>
+            )}
+            {paperChosen && <output className='fg-paper-note'>{t(strings.onPaperSay)}</output>}
+            {canOpenLinkedActivity && (
+              <div className='fg-row'>
+                <Button {...sayControl(linkedActivity.title)} onClick={() => openActivity(linkedActivity.id)}>
+                  <Play />
+                  <span>{t(strings.tryInApp)}</span>
+                  <span className='fg-link-name'>{t(linkedActivity.title)}</span>
+                </Button>
+              </div>
+            )}
             <div className='fg-row'>
               <Button variant='primary' {...sayControl(view.topic.title)} onClick={() => void back()}>
                 <BookOpen />
@@ -296,6 +372,7 @@ export function FieldGuide({ profile, exit, closeIfLimitReached, keepRef }: Prop
             </div>
           </div>
         );
+      }
     }
   }
 

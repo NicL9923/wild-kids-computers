@@ -179,6 +179,39 @@
   color: var(--wk-color-primary);
 }
 
+.fg-practice-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-item);
+}
+
+.fg-practice-check {
+  display: grid;
+  place-items: center;
+  width: var(--wk-target-min);
+  height: var(--wk-target-min);
+  flex: none;
+  border-radius: var(--wk-radius-round);
+  background: var(--wk-color-success);
+  color: var(--wk-color-on-success);
+}
+
+.fg-practice-check svg {
+  width: calc(var(--wk-target-min) * 0.6);
+  height: calc(var(--wk-target-min) * 0.6);
+}
+
+.fg-paper-note {
+  margin: 0;
+  font-weight: var(--wk-font-weight-bold);
+  color: var(--wk-color-primary-base);
+}
+
+.fg-link-name {
+  font-weight: var(--wk-font-weight-normal);
+}
+
 .fg-lesson-text {
   margin: 0;
   max-width: 34ch;

@@ -23,6 +23,11 @@ import { labs } from './labs/Lab.tsx';
 import type { KeepColoring } from './useColoringKeeper.ts';
 import { strings } from './strings.ts';
 import { strings as controls } from '../../core/strings/shared/controls.ts';
+import { strings as feedback } from '../../core/strings/shared/feedback.ts';
+import { activityById } from '../../registry/activities.ts';
+import type { PaintGuide } from '../../core/curriculum/catalog/schema.ts';
+import { settingsDocument } from '../../core/storage/schemas.ts';
+import { documentNames } from '../../core/platform/names.ts';
 
 // jsdom has no canvas to draw on. The browser tests read the real picture back.
 vi.mock('./coloringPicture.ts', () => ({ encodeColoring: vi.fn<typeof encodeColoring>() }));
@@ -39,13 +44,27 @@ afterEach(() => {
 
 const PROFILE: Profile = { id: 'fox-kid', avatarId: 'fox', colorId: 'sky', band: 'band-3-5' };
 
-async function openGuide(profile: Profile = PROFILE, closeIfLimitReached?: () => boolean) {
-  const fake = createFakeBridge({
-    documents: {
-      app: JSON.stringify({ ...appDocument.defaults(), firstLaunchDone: true, lastActiveProfileId: profile.id }),
-      profiles: JSON.stringify({ version: 1, profiles: [profile] }),
-    },
-  });
+async function openGuide(
+  profile: Profile = PROFILE,
+  options: {
+    closeIfLimitReached?: () => boolean;
+    openPaint?: (guide: PaintGuide) => void;
+    openActivity?: (activityId: string) => void;
+    hiddenActivities?: string[];
+  } = {},
+) {
+  const { closeIfLimitReached, openPaint, openActivity, hiddenActivities } = options;
+  const documents: Record<string, string> = {
+    app: JSON.stringify({ ...appDocument.defaults(), firstLaunchDone: true, lastActiveProfileId: profile.id }),
+    profiles: JSON.stringify({ version: 1, profiles: [profile] }),
+  };
+  if (hiddenActivities !== undefined) {
+    documents[documentNames.settings(profile.id)] = JSON.stringify({
+      ...settingsDocument.defaults(),
+      hiddenActivities,
+    });
+  }
+  const fake = createFakeBridge({ documents });
   const store = createSessionStore({ bridge: fake.bridge });
   await store.start();
   const engine = createAudioEngine({
@@ -61,18 +80,26 @@ async function openGuide(profile: Profile = PROFILE, closeIfLimitReached?: () =>
   const speak = vi.spyOn(engine, 'speak');
   const speakLabel = vi.spyOn(engine, 'speakLabel');
   const speakSequence = vi.spyOn(engine, 'speakSequence');
+  const play = vi.spyOn(engine, 'play');
   const keepRef: { current: KeepColoring | null } = { current: null };
   const exit = vi.fn<() => void>();
   const view = render(
     <SessionProvider store={store}>
       <AudioProvider engine={engine}>
         <ParentGateProvider>
-          <FieldGuide profile={profile} exit={exit} keepRef={keepRef} closeIfLimitReached={closeIfLimitReached} />
+          <FieldGuide
+            profile={profile}
+            exit={exit}
+            openPaint={openPaint}
+            openActivity={openActivity}
+            keepRef={keepRef}
+            closeIfLimitReached={closeIfLimitReached}
+          />
         </ParentGateProvider>
       </AudioProvider>
     </SessionProvider>,
   );
-  return { ...view, speak, speakLabel, speakSequence, engine, store, fake, exit, keepRef };
+  return { ...view, speak, speakLabel, speakSequence, play, engine, store, fake, exit, keepRef };
 }
 
 describe('FieldGuide', () => {
@@ -270,25 +297,138 @@ describe('a Field Guide check', () => {
     expect(orders.size).toBeGreaterThan(2);
   });
 
-  it('explains the answer after a miss and keeps the order for another try', async () => {
+  it('gives a clue before the explanation and keeps the order for another try', async () => {
     const { lesson, other, speakSequence, store } = await openCheck();
     const before = shownChoices(lesson);
     await press(other.label.text);
+    expect(screen.getByRole('status').textContent).toContain(strings.retry.text);
+    expect(screen.getByRole('status').textContent).toContain(lesson.demo.text);
+    expect(screen.getByRole('status').textContent).not.toContain(lesson.because.text);
+    expect(speakSequence).toHaveBeenLastCalledWith([strings.retry, lesson.demo]);
+    expect(shownChoices(lesson)).toEqual(before);
+    await press(other.label.text);
     expect(screen.getByRole('status').textContent).toContain(lesson.because.text);
     expect(speakSequence).toHaveBeenLastCalledWith([strings.retry, lesson.demo, lesson.because]);
-    expect(shownChoices(lesson)).toEqual(before);
     expect(store.getSnapshot().activityStates['field-guide']?.state).toMatchObject({ completed: [] });
   });
 
-  it('explains the answer after the right pick and records the day', async () => {
-    const { lesson, answer, speakSequence, store } = await openCheck();
+  it('plays a chime, speaks yes, shows the answer picture on the task screen, and records the day', async () => {
+    const { lesson, answer, speakSequence, play, store, container } = await openCheck();
     await press(answer.label.text);
+    expect(play).toHaveBeenCalledWith('chime');
     expect(screen.getByText(lesson.because.text)).toBeTruthy();
-    expect(speakSequence).toHaveBeenLastCalledWith([lesson.because, strings.practice, lesson.practice]);
+    expect(speakSequence).toHaveBeenLastCalledWith([feedback.yes, lesson.because, strings.practice, lesson.practice]);
+    const example = container.querySelector('.fg-example');
+    expect(example).not.toBeNull();
+    const expectedIcon = render(<CatalogIcon id={answer.icon} />);
+    expect(example?.innerHTML).toContain(expectedIcon.container.innerHTML);
+    expectedIcon.unmount();
+    expect(example?.querySelector('.fg-practice-check')).not.toBeNull();
     expect(store.getSnapshot().activityStates['field-guide']?.state).toMatchObject({
       completed: [lesson.id],
       days: { [lesson.id]: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) },
     });
+  });
+
+  it('shows the real coloring page outline and saved fills on the Color this picture tile', async () => {
+    const guide = await openGuide();
+    await press(lessonOf('anatomy', PROFILE.band).topic.title.text);
+    const paintTile = await screen.findByRole('button', { name: strings.paint.text });
+    expect(paintTile.querySelector('svg[viewBox="0 0 800 500"]')).not.toBeNull();
+    fireEvent.click(paintTile);
+    fireEvent.keyDown(await screen.findByRole('button', { name: `${strings.region.text} 1` }), { key: 'Enter' });
+    await press(controls.goBack.text);
+    const updatedTile = await screen.findByRole('button', { name: strings.paint.text });
+    const firstPath = updatedTile.querySelector('svg[viewBox="0 0 800 500"] path');
+    expect(firstPath?.getAttribute('fill')).toBe('var(--wk-profile-sky)');
+    guide.unmount();
+  });
+
+  it('offers equal Paint it and On paper choices on drawing tasks', async () => {
+    const openPaint = vi.fn<(guide: PaintGuide) => void>();
+    const storyProfile: Profile = { ...PROFILE, id: 'fox-story', band: 'band-9-12' };
+    const { speak } = await openGuide(storyProfile, { openPaint });
+    const capstones = modules.find((item) => item.id === 'capstones');
+    const story = capstones?.lessons.find((item) => item.id === 'big-creative-project-band-9-12');
+    if (!capstones || !story) throw new Error('Missing storyboard lesson');
+    await press(capstones.title.text);
+    await press(story.title.text);
+    await press(strings.check.text);
+    const answer = story.choices[story.answer];
+    if (!answer) throw new Error('Missing story answer');
+    await press(answer.label.text);
+    const paintButton = await screen.findByRole('button', { name: strings.paintIt.text });
+    const paperButton = screen.getByRole('button', { name: strings.onPaper.text });
+    expect(paintButton.dataset.variant).toBe(paperButton.dataset.variant);
+    expect(paintButton.dataset.variant).not.toBe('primary');
+    fireEvent.click(paperButton);
+    expect(paperButton.getAttribute('aria-pressed')).toBe('true');
+    expect(speak).toHaveBeenCalledWith(strings.onPaperSay);
+    fireEvent.click(paintButton);
+    expect(openPaint).toHaveBeenCalledWith('storyboard');
+  });
+
+  it('links only to activities that exist for the lesson band and hides them when a parent turns them off', async () => {
+    for (const topic of modules) {
+      for (const lesson of topic.lessons) {
+        if (!lesson.activityId) continue;
+        const target = activityById(lesson.activityId);
+        expect(target, `${topic.id}/${lesson.id} -> ${lesson.activityId}`).toBeDefined();
+        expect(target?.bands, `${topic.id}/${lesson.id} band ${lesson.band}`).toContain(lesson.band);
+      }
+    }
+
+    const openActivity = vi.fn<(activityId: string) => void>();
+    await openGuide(PROFILE, { openActivity });
+    const { topic, lesson } = lessonOf('coding', PROFILE.band);
+    await press(topic.title.text);
+    await press(lesson.title.text);
+    await press(strings.check.text);
+    const answer = lesson.choices[lesson.answer];
+    if (!answer) throw new Error('Missing coding answer');
+    await press(answer.label.text);
+    const link = await screen.findByRole('button', { name: new RegExp(strings.tryInApp.text) });
+    fireEvent.click(link);
+    expect(openActivity).toHaveBeenCalledWith('robot-first-steps');
+
+    cleanup();
+    const hiddenOpen = vi.fn<(activityId: string) => void>();
+    await openGuide(PROFILE, { openActivity: hiddenOpen, hiddenActivities: ['robot-first-steps'] });
+    await press(topic.title.text);
+    await press(lesson.title.text);
+    await press(strings.check.text);
+    await press(answer.label.text);
+    expect(screen.queryByRole('button', { name: new RegExp(strings.tryInApp.text) })).toBeNull();
+  });
+
+  it('offers the new Thick and thin lines and Near and far drawing lessons with Paint it', async () => {
+    const openPaint = vi.fn<(guide: PaintGuide) => void>();
+    await openGuide(PROFILE, { openPaint });
+    const drawing = modules.find((item) => item.id === 'drawing');
+    const thick = drawing?.lessons.find((item) => item.id === 'thick-and-thin-band-3-5');
+    if (!drawing || !thick) throw new Error('Missing thick-and-thin lesson');
+    await press(drawing.title.text);
+    await press(thick.title.text);
+    await press(strings.check.text);
+    const thickAnswer = thick.choices[thick.answer];
+    if (!thickAnswer) throw new Error('Missing thick answer');
+    await press(thickAnswer.label.text);
+    fireEvent.click(await screen.findByRole('button', { name: strings.paintIt.text }));
+    expect(openPaint).toHaveBeenCalledWith('blank');
+
+    cleanup();
+    const midOpenPaint = vi.fn<(guide: PaintGuide) => void>();
+    await openGuide({ ...PROFILE, id: 'fox-mid', band: 'band-6-8' }, { openPaint: midOpenPaint });
+    const near = drawing.lessons.find((item) => item.id === 'near-and-far-band-6-8');
+    if (!near) throw new Error('Missing near-and-far lesson');
+    await press(drawing.title.text);
+    await press(near.title.text);
+    await press(strings.check.text);
+    const nearAnswer = near.choices[near.answer];
+    if (!nearAnswer) throw new Error('Missing near answer');
+    await press(nearAnswer.label.text);
+    fireEvent.click(await screen.findByRole('button', { name: strings.paintIt.text }));
+    expect(midOpenPaint).toHaveBeenCalledWith('blank');
   });
 });
 
@@ -363,7 +503,7 @@ const savedLines = () => vi.mocked(encodeColoring).mock.lastCall?.[1].lines.map(
 
 /** Clicks once with the brush and moves the mouse away, leaving a line that follows the pointer. */
 async function startLine(closeIfLimitReached?: () => boolean) {
-  const guide = await openGuide(PROFILE, closeIfLimitReached);
+  const guide = await openGuide(PROFILE, { closeIfLimitReached });
   await press(lessonOf('anatomy', PROFILE.band).topic.title.text);
   await press(strings.paint.text);
   await press(strings.brush.text);
