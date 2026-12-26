@@ -29,6 +29,8 @@ export interface LessonDesktopProps {
   readonly steps: readonly LessonStep[];
   /** Lesson marks on the desktop under the windows, such as a place to move a window to. */
   readonly backdrop?: (view: LessonView) => ReactNode;
+  /** Called after the real viewport resizes the desktop, before checking step completion. */
+  readonly onDesktopResize?: (prev: DesktopState, next: DesktopState) => DesktopState;
 }
 
 /** What a lesson's backdrop draws from. */
@@ -46,14 +48,15 @@ export interface LessonView {
  * wrong try, points at the answer after a couple of tries, and ends the round when the last step
  * is done.
  */
-export function LessonDesktop({ level, band, kit, steps, backdrop }: LessonDesktopProps) {
+export function LessonDesktop({ level, band, kit, steps, backdrop, onDesktopResize }: LessonDesktopProps) {
   const desktop = useDesktop(() => level.desktop, band);
   const [step, setStep] = useState(0);
   const [highlight, setHighlight] = useState<HighlightTarget | null>(null);
   const progress = useRef(startSteps(level.desktop));
-  const live = useRef({ kit, steps });
+  const lastState = useRef(level.desktop);
+  const live = useRef({ kit, steps, onDesktopResize });
   useEffect(() => {
-    live.current = { kit, steps };
+    live.current = { kit, steps, onDesktopResize };
   });
 
   // The first step's own instruction replaces the definition's main one. Changing only device
@@ -111,11 +114,24 @@ export function LessonDesktop({ level, band, kit, steps, backdrop }: LessonDeskt
   useEffect(
     () =>
       listen((transition, action) => {
-        const { kit: kitNow, steps: stepsNow } = live.current;
+        const { kit: kitNow, steps: stepsNow, onDesktopResize: onResize } = live.current;
+        const prevState = lastState.current;
+        let currentTransition = transition;
+        if (action.type === 'set-desktop-size' && onResize !== undefined) {
+          const adjusted = onResize(prevState, transition.state);
+          if (adjusted !== transition.state) {
+            replace(adjusted);
+            currentTransition = { ...transition, state: adjusted };
+          }
+        }
         const wasHinted = progress.current.hinted;
-        const result = stepAfter(stepsNow, progress.current, transition, action, toyClipboard);
+        const result = stepAfter(stepsNow, progress.current, currentTransition, action, toyClipboard);
         const before = stepsNow[progress.current.step];
         progress.current = result.progress;
+        lastState.current =
+          result.kind === 'restore' || (result.kind === 'done' && result.putBack)
+            ? result.progress.start
+            : currentTransition.state;
         switch (result.kind) {
           case 'done': {
             lastStep.current = result.progress.step;
@@ -168,13 +184,13 @@ export function LessonDesktop({ level, band, kit, steps, backdrop }: LessonDeskt
                 kitNow.hint(feedback.hereItIs);
               }
             } else if (result.progress.hinted) {
-              setHighlight(stepsNow[result.progress.step]?.hint?.(transition.state) ?? null);
+              setHighlight(stepsNow[result.progress.step]?.hint?.(currentTransition.state) ?? null);
             }
             return;
           }
           case 'none':
             if (result.progress.hinted) {
-              setHighlight(stepsNow[result.progress.step]?.hint?.(transition.state) ?? null);
+              setHighlight(stepsNow[result.progress.step]?.hint?.(currentTransition.state) ?? null);
             }
             return;
           default:

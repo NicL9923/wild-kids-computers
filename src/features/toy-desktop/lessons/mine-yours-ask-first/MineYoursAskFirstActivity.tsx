@@ -3,6 +3,7 @@ import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
+import { afterSpeech } from '../harness/afterSpeech.ts';
 import { useStallHint } from '../harness/useStallHint.ts';
 import { CARDS, CHOICES, isSafeChoice, kindOf, type CardId, type Choice, type MineYoursLevel } from './level.ts';
 import { strings } from './strings.ts';
@@ -92,12 +93,10 @@ export default function MineYoursAskFirstActivity({ level, band, kit }: Activity
     setLit(null);
     const lastCard = index + 1 === level.cards.length;
     const cautionSay = choice !== expected ? (choice === 'keep' ? strings.keptSafe : strings.shareOptional) : null;
-    if (lastCard && !level.showCopyStep) {
-      kit.feedback.correct({ at: button, say: cautionSay ?? feedback.youDidIt });
-    } else {
-      kit.feedback.correct(cautionSay === null ? { at: button } : { at: button, say: cautionSay });
-    }
-    kit.scope.setTimeout(() => {
+    const spoken = lastCard && !level.showCopyStep ? (cautionSay ?? feedback.youDidIt) : cautionSay;
+    kit.feedback.correct({ at: button });
+    if (spoken !== null) kit.setInstruction(spoken, { speak: false });
+    afterSpeech(kit, spoken, NEXT_PAUSE_MS, () => {
       if (lastCard) {
         if (level.showCopyStep) {
           setBusy(false);
@@ -110,7 +109,7 @@ export default function MineYoursAskFirstActivity({ level, band, kit }: Activity
       tries.current = 0;
       setBusy(false);
       setIndex(index + 1);
-    }, NEXT_PAUSE_MS);
+    });
   }
 
   if (phase !== 'sort') {

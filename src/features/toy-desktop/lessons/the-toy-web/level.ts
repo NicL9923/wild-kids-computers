@@ -128,14 +128,16 @@ export function generateLevel(seed: number, difficulty: number, band: Band): Toy
       mode satisfies never;
   }
 
+  const preferSearch = mode === 'search-type' || mode === 'search';
   const desktop = buildDesktop({
     size: LESSON_DESKTOP_SIZE,
+    browserDefaults: { searchSeed, ...(preferSearch ? { preferSearch: true } : {}) },
     windows: [
       {
         app: 'browser',
         page: startPage,
         searchSeed,
-        preferSearch: mode === 'search-type' || mode === 'search',
+        preferSearch,
         at: { x: 16, y: 12 },
         size: { width: 820, height: 616 },
       },

@@ -165,6 +165,7 @@ export interface KitHost {
   > & {
     readonly isSpeaking?: boolean;
     readonly onSpeakingChange?: (listener: () => void) => () => void;
+    readonly speechSettled?: () => Promise<void>;
   };
   readonly clock: KitClock;
   readonly activityId: string;
@@ -234,6 +235,7 @@ interface KitRestControl {
 }
 
 const restControls = new WeakMap<object, KitRestControl>();
+const speechControls = new WeakMap<object, () => Promise<void>>();
 
 /** True once the round has ended or free play has entered its closing pause. */
 export function isKitResting(kit: object): boolean {
@@ -247,6 +249,11 @@ export function isKitResting(kit: object): boolean {
  */
 export function onKitRest(kit: object, listener: () => void): () => void {
   return restControls.get(kit)?.onRest(listener) ?? (() => undefined);
+}
+
+/** Resolves once the kit's current non-label speech (and any speech started meanwhile) finishes. */
+export function speechSettled(kit: object): Promise<void> {
+  return speechControls.get(kit)?.() ?? Promise.resolve();
 }
 
 export interface KitParts<S> {
@@ -424,5 +431,6 @@ export function createKit<S>(parts: KitParts<S>): ActivityKit<S> {
     isResting,
     onRest: (listener) => rest.onRest(listener),
   });
+  speechControls.set(kit, () => host.audio.speechSettled?.() ?? Promise.resolve());
   return kit;
 }

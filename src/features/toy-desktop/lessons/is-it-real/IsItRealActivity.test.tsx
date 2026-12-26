@@ -25,7 +25,7 @@ describe('IsItRealActivity', () => {
     expect(document.querySelector('.iir-clues')?.getAttribute('data-highlight')).toBe('true');
   });
 
-  it('reveals clues, gives neutral feedback on misses, hints after two tries, and completes the round', () => {
+  it('reveals clues, gives neutral feedback on misses, hints after two tries, and completes the round', async () => {
     const { kit, heard, scheduler } = screenKit('is-it-real');
     const level: IsItRealLevel = { cards: ['meadow-glow', 'rainbow-arc'] };
     render(<IsItRealActivity level={level} band='band-9-12' kit={kit} />);
@@ -47,8 +47,10 @@ describe('IsItRealActivity', () => {
     const right = document.querySelector<HTMLElement>(`[data-verdict="${verdictOf('meadow-glow')}"]`);
     if (right === null) return;
     fireEvent.click(right);
-    act(() => {
+    await act(async () => {
       scheduler.advance(NEXT_PAUSE_MS);
+      await Promise.resolve();
+      await Promise.resolve();
     });
 
     expect(document.querySelector('[data-card="rainbow-arc"]')).not.toBeNull();
@@ -59,8 +61,10 @@ describe('IsItRealActivity', () => {
     if (grownup === null || real === null) return;
     fireEvent.click(grownup);
     fireEvent.click(real);
-    act(() => {
+    await act(async () => {
       scheduler.advance(NEXT_PAUSE_MS);
+      await Promise.resolve();
+      await Promise.resolve();
     });
     expect(heard.rounds).toBe(1);
     expect(heard.hints).toBe(1);

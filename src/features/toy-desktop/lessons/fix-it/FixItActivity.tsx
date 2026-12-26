@@ -1,6 +1,8 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
+import { applyFault, isFaultFixed } from '../../model/faults.ts';
 import type { Size } from '../../model/geometry.ts';
+import type { DesktopState } from '../../model/state.ts';
 import { fitDesktop } from '../../desktop/layout.ts';
 import { LessonDesktop } from '../harness/LessonDesktop.tsx';
 import { placeRightOffSide, type FixItLevel } from './level.ts';
@@ -29,6 +31,15 @@ export default function FixItActivity({ level, band, kit }: ActivityProps<FixItL
     [level, measuredSize],
   );
   const steps = useMemo(() => fixSteps(placedLevel), [placedLevel]);
+  const onDesktopResize = useCallback(
+    (prev: DesktopState, next: DesktopState): DesktopState =>
+      placedLevel.faults.reduce((current, fault) => {
+        if (fault.kind !== 'window-off-side' || fault.side !== 'right') return current;
+        if (isFaultFixed(prev, fault)) return current;
+        return applyFault(current, fault);
+      }, next),
+    [placedLevel.faults],
+  );
 
   if (!hasRightOffSide) {
     return <LessonDesktop level={level} band={band} kit={kit} steps={steps} />;
@@ -41,6 +52,7 @@ export default function FixItActivity({ level, band, kit }: ActivityProps<FixItL
         band={band}
         kit={kit}
         steps={steps}
+        onDesktopResize={onDesktopResize}
       />
     </div>
   );

@@ -3,6 +3,7 @@ import { useCarry } from '../../../../activityShell/carry/useCarry.ts';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { t, type SpokenHandle, type StringHandle } from '../../../../core/strings/defineStrings.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
+import { afterSpeech } from '../harness/afterSpeech.ts';
 import { useStallHint } from '../harness/useStallHint.ts';
 import { DirectionArrow, FlowArrow, IoPartArt, QuestionMark, WarmupInputArt } from './InOutArt.tsx';
 import type { Direction, InOutLevel, IoPartId, WarmupKind } from './level.ts';
@@ -110,8 +111,10 @@ export default function InAndOutActivity({ level, kit }: ActivityProps<InOutLeve
     tries.current = 0;
     setLit(false);
     setWarmupSolved(true);
-    kit.feedback.correct({ at: element, say: WARMUP_DONE[level.warmup.kind] });
-    kit.scope.setTimeout(() => setPhase('sort'), WARMUP_PAUSE_MS);
+    const doneLine = WARMUP_DONE[level.warmup.kind];
+    kit.feedback.correct({ at: element });
+    kit.setInstruction(doneLine, { speak: false });
+    afterSpeech(kit, doneLine, WARMUP_PAUSE_MS, () => setPhase('sort'));
   }
 
   function sortInto(part: IoPartId, bin: Direction, element?: HTMLElement): void {
