@@ -417,3 +417,21 @@ test('a tap by a second finger does not take a card from the drag that holds it'
     .toEqual([two, one, three]);
   await expectAccessible(page);
 });
+
+test('Next reaches the last picture after the window shrinks while a picture is picked up', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await openAs(page, PAINT_MOVING_PICTURES_PATH, 'band-6-8', { textSize: 'larger', captions: true });
+  for (let i = 0; i < 7; i += 1) await page.getByRole('button', { name: movingStrings.addBlank.text }).click();
+  const cards = page.locator('.wk-moving-frame-card[data-frame-index]');
+  await cards.nth(0).click();
+  await page.getByRole('button', { name: paintStrings.moveCard.text }).click();
+  await page.setViewportSize({ width: 1024, height: 640 });
+  const next = page.locator('.wk-moving-bar button[data-scroll="next"]');
+  await expect(next).toBeVisible();
+  for (let presses = 0; presses < 6 && (await next.isEnabled()); presses += 1) await next.click();
+  await expect(cards.nth(7)).toBeInViewport({ ratio: 0.95 });
+  const first = await cards.nth(0).getAttribute('data-carry-item');
+  await cards.nth(7).click();
+  await expect(cards.nth(7)).toHaveAttribute('data-carry-item', first ?? '');
+  await expectAccessible(page);
+});

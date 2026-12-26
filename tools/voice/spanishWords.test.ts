@@ -37,6 +37,7 @@ describe('Spanish words', () => {
     ['Cuenta y grafica', 'Cuenta y gráfica'],
     ['La gráfica', 'La grafica'],
     ['Toca Control y Z', 'Toca Control ye Z'],
+    ['y', '2 ye 3'],
     ['e', 'Y'],
     ['e', 'i'],
     ['Suma 14 y 27', 'Suma 14 y 26'],

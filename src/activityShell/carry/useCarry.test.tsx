@@ -1679,6 +1679,7 @@ describe('pickUp, cancel, and rejectOutside', () => {
     const apple = screen.getByRole('button', { name: 'apple' });
     // A row 300 wide over 700 of content, with the plate at the far end.
     placeAt(row, 0, 0, 300, 100);
+    Object.defineProperties(screen.getByText('plate'), { offsetLeft: { value: 600 }, offsetWidth: { value: 100 } });
     let scrolled = 0;
     Object.defineProperties(row, {
       // The apple hangs over the end of the row once it has followed the pointer there.
@@ -1739,19 +1740,58 @@ describe('pickUp, cancel, and rejectOutside', () => {
     expect(kit.scope.pending()).toBe(0);
   });
 
-  it('leaves a copy that is drawn outside the scroller under the pointer when the page scrolls', () => {
-    const { apple } = renderPicnic();
-    const page = apple.parentElement;
-    if (page === null) throw new Error('Missing the picnic');
-    down(apple, { x: 50, y: 50 });
-    move({ x: 150, y: 60 });
-    const before = apple.style.translate;
-    act(() => {
-      page.scrollTop = 120;
-      page.dispatchEvent(new Event('scroll'));
-    });
-    move({ x: 150, y: 60 });
-    expect(apple.style.translate).toBe(before);
-    up({ x: 150, y: 60 });
+  it('keeps an item, its copy, and its target at the pointer when the page around them scrolls', () => {
+    const kit = fakeKit();
+    const drops: string[] = [];
+    function Page() {
+      const carry = useCarry<Fruit, Place>(kit, {
+        kind: 'targets',
+        onDrop: (item, target) => drops.push(`${item} -> ${target}`),
+      });
+      return (
+        <div data-testid='page'>
+          <button type='button' {...carry.item('apple')}>
+            apple
+          </button>
+          <div {...carry.target('basket')}>basket</div>
+          <div {...carry.target('plate')}>plate</div>
+          <i data-testid='copy' style={{ translate: carry.copyTranslate }} />
+        </div>
+      );
+    }
+    render(<Page />);
+    const page = screen.getByTestId('page');
+    const apple = screen.getByRole('button', { name: 'apple' });
+    const shift = (element: HTMLElement) => {
+      const [x = 0, y = 0] = element.style.translate.split(' ').map((part) => Number.parseFloat(part));
+      return { x, y };
+    };
+    const scrollTo = (top: number) => {
+      placeAt(screen.getByText('basket'), 0, 200 - top, 100, 100);
+      placeAt(screen.getByText('plate'), 0, 300 - top, 100, 100);
+      act(() => {
+        page.scrollTop = top;
+        page.dispatchEvent(new Event('scroll'));
+      });
+    };
+    scrollTo(0);
+    placeAt(apple, 0, 0, 100, 100);
+    for (const how of ['drag', 'click'] as const) {
+      down(apple, { x: 50, y: 50 });
+      if (how === 'click') up({ x: 50, y: 50 });
+      const to = { x: 50, y: 250 };
+      if (how === 'click') hover(to);
+      else move(to);
+      expect(screen.getByText('basket').dataset.carryOver).toBe('true');
+      // The page brings the plate under a pointer that stays still.
+      scrollTo(100);
+      expect(screen.getByText('plate').dataset.carryOver).toBe('true');
+      expect(shift(apple)).toEqual({ x: 0, y: 300 });
+      expect(shift(screen.getByTestId('copy'))).toEqual({ x: 0, y: 200 });
+      up(to);
+      expect(drops.pop()).toBe('apple -> plate');
+      expect(screen.getByTestId('copy').style.translate).toBe('');
+      scrollTo(0);
+    }
   });
 });

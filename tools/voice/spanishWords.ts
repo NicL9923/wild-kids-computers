@@ -117,7 +117,7 @@ export function spanishWords(text: string): string[] {
       .replaceAll(/\bdoble u\b/g, 'w')
       // Only the name of the letter. Anywhere else "y" is the word for "and", with another sound.
       .replaceAll(/\bla ye\b/g, 'la y')
-      .replace(/^\P{L}*ye\P{L}*$/u, 'y')
+      .replace(/^[\p{P}\s]*ye[\p{P}\s]*$/u, 'y')
       .replaceAll(/\b\d{1,3}\b/g, (digits) => numberWords(Number(digits)))
       .replaceAll(/[^a-z0-9áéíóúüñ]+/g, ' ')
       .split(' ')

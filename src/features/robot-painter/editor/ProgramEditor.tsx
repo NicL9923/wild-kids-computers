@@ -167,8 +167,7 @@ export function ProgramEditor(props: ProgramEditorProps) {
 
   const choose = (list: ListKey) => onChange(chooseTarget(live.current.editor, list));
   const carried = carry.carried;
-  const carriedTranslate = carried === null ? undefined : carry.item(carried).style.translate;
-  const isFlying = carried !== null && carriedTranslate !== undefined;
+  const isFlying = carried !== null && carry.copyTranslate !== undefined;
   const ghost =
     carried !== null && isFlying && homeRect !== null && homeRect.id === carried
       ? carryGhostOf(carried, palette, editor.program)
@@ -283,7 +282,7 @@ export function ProgramEditor(props: ProgramEditorProps) {
             top: `${String(homeRect.rect.top)}px`,
             width: `${String(homeRect.rect.width)}px`,
             height: `${String(homeRect.rect.height)}px`,
-            translate: carriedTranslate,
+            translate: carry.copyTranslate,
           }}
         >
           {ghost.content}
