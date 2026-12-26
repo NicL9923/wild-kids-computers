@@ -182,11 +182,17 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
   const [fallbackDoc] = useState(() => createBlankFrame('init').doc);
   const framesRef = useRef<readonly MovieFrame[]>(frames);
   const activeDocRef = useRef(activeFrame?.doc ?? fallbackDoc);
+  const settledVersionsRef = useRef(new WeakMap<typeof fallbackDoc, number>());
   const lastResetTokenRef = useRef<number | null>(null);
+  const playingRef = useRef(playing);
+  const playIndexRef = useRef(playIndex);
+  const carryActiveRef = useRef(false);
 
   useLayoutEffect(() => {
     framesRef.current = frames;
     readyTokenRef.current = readyToken;
+    playingRef.current = playing;
+    playIndexRef.current = playIndex;
     if (activeFrame !== undefined) activeDocRef.current = activeFrame.doc;
   });
 
@@ -238,14 +244,30 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
     return timer;
   }, [initialMovieId, reducedMotion, say, scope]);
 
+  // Ends any in-progress stroke and marks its frame dirty synchronously before switching frames, reordering, or leaving.
+  const settleStroke = useCallback((): void => {
+    canvasRef.current?.lift();
+    const doc = activeDocRef.current;
+    doc.end();
+    const frame = framesRef.current.find((item) => item.doc === doc);
+    const token = readyTokenRef.current;
+    if (frame === undefined || token === null) return;
+    const settled = settledVersionsRef.current.get(doc);
+    if (settled === doc.version) return;
+    settledVersionsRef.current.set(doc, doc.version);
+    controller.edit((curr) => curr, { dirtyAssetIds: [frame.id], expectedToken: token });
+    refreshSingleThumb(frame);
+  }, [controller, refreshSingleThumb]);
+
   // Subscribe to active frame's StudioDocument to record asset revision changes and refresh its thumbnail.
   useEffect(() => {
     if (activeFrame === undefined || readyToken === null) return undefined;
-    let lastVersion = activeFrame.doc.version;
-    return activeFrame.doc.subscribe(() => {
+    const doc = activeFrame.doc;
+    if (!settledVersionsRef.current.has(doc)) settledVersionsRef.current.set(doc, doc.version);
+    return doc.subscribe(() => {
       setPaintTick((tick) => tick + 1);
-      if (activeFrame.doc.version !== lastVersion) {
-        lastVersion = activeFrame.doc.version;
+      if (doc.version !== settledVersionsRef.current.get(doc)) {
+        settledVersionsRef.current.set(doc, doc.version);
         controller.edit((curr) => curr, { dirtyAssetIds: [activeFrame.id], expectedToken: readyToken });
         refreshSingleThumb(activeFrame);
       }
@@ -266,6 +288,7 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
   useEffect(() => {
     if (!playing) return undefined;
     const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || carryActiveRef.current) return;
       if (event.key === 'ArrowRight') {
         event.preventDefault();
         setPlayIndex((current) => stepPlaybackIndex(current, frames.length, 1));
@@ -328,12 +351,12 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
     onSelect: (id) => {
       const index = framesRef.current.findIndex((frame) => frame.id === id);
       if (index < 0) return;
-      canvasRef.current?.lift();
-      activeDocRef.current.end();
+      settleStroke();
       setPlaying(false);
       setActiveIndex(index);
     },
     onReorder: (sourceId, targetId) => {
+      settleStroke();
       const reordered = reorderFrameById(framesRef.current, sourceId, targetId);
       const nextIndex = reordered.findIndex((frame) => frame.id === sourceId);
       if (controller.edit((curr) => ({ ...curr, frames: reorderFrameById(curr.frames, sourceId, targetId) }))) {
@@ -344,13 +367,30 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
     say,
   });
 
+  useLayoutEffect(() => {
+    carryActiveRef.current = orderStrip.carry.carried !== null;
+  }, [orderStrip.carry.carried]);
+
+  const handleMoveStart = (): string | null => {
+    settleStroke();
+    const list = framesRef.current;
+    if (list.length === 0) return null;
+    if (playingRef.current) {
+      const shownIndex = playIndexRef.current % list.length;
+      setPlaying(false);
+      setActiveIndex(shownIndex);
+      return list[shownIndex]?.id ?? null;
+    }
+    return list[Math.min(activeIndex, list.length - 1)]?.id ?? null;
+  };
+
   const handleBack = (): void => {
-    canvasRef.current?.lift();
+    settleStroke();
     void controller.leaveDraft(() => navigate({ to: PAINT_STUDIO_PATH }));
   };
 
   const handleNewMovie = async (): Promise<void> => {
-    canvasRef.current?.lift();
+    settleStroke();
     const started = await controller.newWork();
     if (!started) return;
     setOverlay(null);
@@ -360,7 +400,7 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
   };
 
   const handleOpenMovie = async (id: string): Promise<void> => {
-    canvasRef.current?.lift();
+    settleStroke();
     changeOverlay(null);
     await controller.openWork(id);
   };
@@ -414,8 +454,7 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
   const deleting = draft.deleting;
 
   const handleAddBlank = (): void => {
-    canvasRef.current?.lift();
-    activeDocRef.current.end();
+    settleStroke();
     const added = appendBlankFrame(frames, activeIndex, maxFrames, newPictureId());
     if (added === null) {
       say(strings.frameLimitReached);
@@ -436,8 +475,7 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
   };
 
   const handleCopyFrame = (): void => {
-    canvasRef.current?.lift();
-    activeDocRef.current.end();
+    settleStroke();
     const added = duplicateFrameAt(frames, activeIndex, maxFrames, newPictureId());
     if (added === null) {
       say(strings.frameLimitReached);
@@ -458,8 +496,7 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
   };
 
   const handleRemoveFrame = (): void => {
-    canvasRef.current?.lift();
-    activeDocRef.current.end();
+    settleStroke();
     const removed = removeFrameAt(frames, activeIndex);
     if (removed === null) return;
     if (controller.edit((curr) => ({ ...curr, frames: removed.frames }))) {
@@ -511,8 +548,7 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
   };
 
   const togglePlay = (): void => {
-    canvasRef.current?.lift();
-    activeDocRef.current.end();
+    settleStroke();
     if (playing) {
       setPlaying(false);
       say(strings.stop);
@@ -698,16 +734,34 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
                 />
               )}
               <IconButton
+                data-paint-replay='true'
                 label={t(controls.replay)}
                 icon={<InterfaceIcon name='replay' />}
-                onClick={() => say(reducedMotion ? strings.instructionReduced : strings.instruction)}
+                onClick={() =>
+                  say(
+                    orderStrip.isCarryingRef.current
+                      ? paintStrings.moveCardHint
+                      : reducedMotion
+                        ? strings.instructionReduced
+                        : strings.instruction,
+                  )
+                }
               />
             </>
           ) : (
             <IconButton
+              data-paint-replay='true'
               label={t(controls.replay)}
               icon={<InterfaceIcon name='replay' />}
-              onClick={() => say(reducedMotion ? strings.instructionReduced : strings.instruction)}
+              onClick={() =>
+                say(
+                  orderStrip.isCarryingRef.current
+                    ? paintStrings.moveCardHint
+                    : reducedMotion
+                      ? strings.instructionReduced
+                      : strings.instruction,
+                )
+              }
             />
           )
         }
@@ -892,6 +946,7 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
                 activeId={activeFrame.id}
                 disabled={deleting || frames.length <= 1}
                 controller={orderStrip}
+                onBeforePickUp={handleMoveStart}
               />
               <IconButton
                 label={t(strings.copyFrame)}

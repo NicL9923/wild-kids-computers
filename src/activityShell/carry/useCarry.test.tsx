@@ -1554,4 +1554,44 @@ describe('pickUp, cancel, and rejectOutside', () => {
       }
     }
   });
+
+  it('keeps click-carry active when ignoreRelease matches the released element (arrows or replay)', () => {
+    const drops: string[] = [];
+    const kit = fakeKit();
+    function StripWithArrow() {
+      const carry = useCarry<Fruit, Place>(kit, {
+        kind: 'targets',
+        topmost: true,
+        ignoreRelease: (target) => target instanceof Element && target.closest('[data-keep-carry]') !== null,
+        onDrop: (item, target) => drops.push(`${item} -> ${target}`),
+      });
+      return (
+        <div>
+          <button type='button' {...carry.item('apple')}>
+            apple
+          </button>
+          <button type='button' data-keep-carry='true'>
+            next
+          </button>
+          <div {...carry.target('basket')}>basket</div>
+        </div>
+      );
+    }
+    render(<StripWithArrow />);
+    const apple = screen.getByRole('button', { name: 'apple' });
+    const next = screen.getByRole('button', { name: 'next' });
+    const basket = screen.getByText('basket');
+    placeAt(apple, 10, 10, 80, 80);
+    placeAt(next, 120, 10, 60, 60);
+    placeAt(basket, 300, 10, 80, 80);
+
+    down(apple, { x: 40, y: 40 });
+    up({ x: 40, y: 40 });
+    fireEvent.pointerUp(next, { clientX: 140, clientY: 40, button: 0, pointerId: MOUSE, pointerType: 'mouse' });
+    expect(apple.dataset.carried).toBe('true');
+    expect(drops).toEqual([]);
+
+    up({ x: 340, y: 50 });
+    expect(drops).toEqual(['apple -> basket']);
+  });
 });
