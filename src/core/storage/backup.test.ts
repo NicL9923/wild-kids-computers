@@ -81,12 +81,16 @@ const goodPicture = { 'manifest.json': manifest([withPicture]), [PICTURE]: PNG, 
 /** A target that records every write, and a profile list that accepts every child. */
 function fakeTarget(options: Partial<RestoreOptions> = {}) {
   const writes: string[] = [];
+  const texts: string[] = [];
   const pictures: SavePictureInput[] = [];
   const works: Array<{ kind: WorkKind; input: SaveWorkInput }> = [];
   const removed: string[] = [];
   const target = {
     documents: {
-      write: async (name: string) => void writes.push(name),
+      write: async (name: string, text: string) => {
+        writes.push(name);
+        texts.push(text);
+      },
       removeProfile: async (id: string) => void removed.push(id),
     },
     pictures: {
@@ -107,7 +111,7 @@ function fakeTarget(options: Partial<RestoreOptions> = {}) {
     addProfile: async (id, profile) => ({ ok: true, value: { ...profile, id } }),
     ...options,
   };
-  return { writes, pictures, works, removed, restore: (file: Uint8Array) => restoreBackup(target, file, all) };
+  return { writes, texts, pictures, works, removed, restore: (file: Uint8Array) => restoreBackup(target, file, all) };
 }
 
 describe('restoreBackup with a file it cannot use', () => {
@@ -293,6 +297,26 @@ describe('backup compatibility with v1 and saved works in v2', () => {
     expect(result.added).toHaveLength(1);
     expect(target.pictures).toHaveLength(1);
     expect(target.works).toHaveLength(0);
+  });
+
+  it.each([
+    ['band-9-12', 1],
+    ['band-6-8', 5],
+  ] as const)('moves a 0.4.0 Sentence builder level to its new place for %s', async (band, difficulty) => {
+    const target = fakeTarget();
+    await target.restore(
+      archive({
+        'manifest.json': manifest([child({ ...ADA, band }, { progress: true })]),
+        'children/ada/progress.json': JSON.stringify({
+          version: 1,
+          activities: { 'sentence-builder': { recentRounds: [], daysPracticed: [], difficulty: 5 } },
+        }),
+      }),
+    );
+    expect(JSON.parse(target.texts[0] ?? '')).toMatchObject({
+      version: 2,
+      activities: { 'sentence-builder': { difficulty } },
+    });
   });
 
   it('restores a 0.4.0 backup whose painting is cut off, as 0.4.0 did, instead of refusing the whole family', async () => {

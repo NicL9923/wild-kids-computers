@@ -13,7 +13,14 @@ import {
 import { parseDocument, type DocumentSpec } from './document.ts';
 import { newProfileId } from './ids.ts';
 import { localDateKey } from './progress.ts';
-import { MAX_PROFILES, profileSchema, progressDocument, settingsDocument, type Profile } from './schemas.ts';
+import {
+  MAX_PROFILES,
+  profileSchema,
+  progressDocument,
+  progressDocumentForBand,
+  settingsDocument,
+  type Profile,
+} from './schemas.ts';
 import { checkPng, PICTURE_PNG_LIMITS, THUMBNAIL_PNG_LIMITS } from './pngCheck.ts';
 import { validateWork } from './works.ts';
 import { MAX_ZIP_ENTRIES, readZip, writeZip, ZIP_END_BYTES, zipEntryBytes, type ZipEntry } from './zip.ts';
@@ -384,7 +391,8 @@ function readBackupFile(bytes: Uint8Array): { createdAt: number; children: Check
       documents.push({ name: documentNames.settings, text: migrated(take(settingsPath(pid)), settingsDocument) });
     }
     if (entry.progress) {
-      documents.push({ name: documentNames.progress, text: migrated(take(progressPath(pid)), progressDocument) });
+      const spec = progressDocumentForBand(entry.profile.band);
+      documents.push({ name: documentNames.progress, text: migrated(take(progressPath(pid)), spec) });
     }
     for (const activity of entry.activities) {
       const state = text(take(activityPath(pid, activity)));
