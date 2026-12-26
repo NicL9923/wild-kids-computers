@@ -164,6 +164,13 @@ describe('toy-computer-jobs level', () => {
       `Seeds: 1${mulLevel.sumVariant.answer}`,
       `Seeds: ${mulLevel.sumVariant.answer}.5`,
       `Seeds: -${mulLevel.sumVariant.answer}`,
+      `Seeds: .${mulLevel.sumVariant.answer}`,
+      `Seeds: ,${mulLevel.sumVariant.answer}`,
+      `Seeds: ${mulLevel.sumVariant.answer}.`,
+      `Seeds: ${mulLevel.sumVariant.answer} is wrong. Answer: 28`,
+      `Seeds: ${mulLevel.sumVariant.answer} 28`,
+      `.${mulLevel.sumVariant.answer}`,
+      `${mulLevel.sumVariant.answer} seeds`,
     ]) {
       const steps = jobSteps(mulLevel);
       const played = playSteps(
@@ -179,23 +186,31 @@ describe('toy-computer-jobs level', () => {
       );
       expect(played.done, `should reject "${wrongText}"`).toBe(0);
     }
-    const rightSteps = jobSteps(mulLevel);
-    const rightPlayed = playSteps(
-      mulLevel.desktop,
-      rightSteps,
-      [
-        () => ({ type: 'open-file', fileId: seeds.id }),
-        () => ({
-          type: 'text',
-          windowId: 'w1',
-          field: 'document',
-          op: { type: 'insert', text: mulLevel.sumVariant.answer },
-        }),
-        () => ({ type: 'command', windowId: 'w1', command: 'save' }),
-      ],
-      env,
-    );
-    expect(rightPlayed.done).toBe(rightSteps.length);
+    for (const rightText of [
+      mulLevel.sumVariant.answer,
+      `  ${mulLevel.sumVariant.answer}  `,
+      `Seeds: ${mulLevel.sumVariant.answer}`,
+      `Seeds:  ${mulLevel.sumVariant.answer}  `,
+    ]) {
+      const rightSteps = jobSteps(mulLevel);
+      const rightPlayed = playSteps(
+        mulLevel.desktop,
+        rightSteps,
+        [
+          () => ({ type: 'open-file', fileId: seeds.id }),
+          () => ({ type: 'text', windowId: 'w1', field: 'document', op: { type: 'select', anchor: 0, caret: 99 } }),
+          () => ({
+            type: 'text',
+            windowId: 'w1',
+            field: 'document',
+            op: { type: 'insert', text: rightText },
+          }),
+          () => ({ type: 'command', windowId: 'w1', command: 'save' }),
+        ],
+        env,
+      );
+      expect(rightPlayed.done, `should accept "${rightText}"`).toBe(rightSteps.length);
+    }
 
     // write-and-play accepts Raindrops once the child adds a note to it and plays it.
     const writeLevel = generateLevel(20, 4, 'band-9-12');
@@ -214,6 +229,95 @@ describe('toy-computer-jobs level', () => {
       env,
     );
     expect(playedWithNote.done).toBe(writeSteps.length);
+
+    // Finding 17: saving unchanged Raindrops as Copy, adding a note in a second Music box,
+    // and playing unchanged Copy in the first must NOT pass.
+    const copySteps = jobSteps(writeLevel);
+    const playedUnchangedCopy = playSteps(
+      writeLevel.desktop,
+      copySteps,
+      [
+        () => ({ type: 'open-file', fileId: raindrops.id }),
+        () => ({ type: 'command', windowId: 'w1', command: 'save-as' }),
+        () => ({ type: 'text', windowId: 'w1', field: 'file-name', op: { type: 'select', anchor: 0, caret: 99 } }),
+        () => ({ type: 'text', windowId: 'w1', field: 'file-name', op: { type: 'insert', text: 'Copy' } }),
+        () => ({ type: 'dialog', windowId: 'w1', action: { type: 'confirm' } }),
+        () => ({ type: 'open-app', app: 'music-box' }),
+        () => ({ type: 'music-box', windowId: 'w2', action: { type: 'toggle', step: 0, note: 0 } }),
+        () => ({ type: 'focus-window', windowId: 'w1' }),
+        () => ({ type: 'command', windowId: 'w1', command: 'play' }),
+      ],
+      env,
+    );
+    expect(playedUnchangedCopy.done, 'unchanged Copy must not pass when note was added in another window').toBe(0);
+
+    // Adding a note to Copy itself (after Save As) and playing Copy passes.
+    const copyEditedSteps = jobSteps(writeLevel);
+    const playedEditedCopy = playSteps(
+      writeLevel.desktop,
+      copyEditedSteps,
+      [
+        () => ({ type: 'open-file', fileId: raindrops.id }),
+        () => ({ type: 'command', windowId: 'w1', command: 'save-as' }),
+        () => ({ type: 'text', windowId: 'w1', field: 'file-name', op: { type: 'select', anchor: 0, caret: 99 } }),
+        () => ({ type: 'text', windowId: 'w1', field: 'file-name', op: { type: 'insert', text: 'Copy' } }),
+        () => ({ type: 'dialog', windowId: 'w1', action: { type: 'confirm' } }),
+        () => ({ type: 'music-box', windowId: 'w1', action: { type: 'toggle', step: 1, note: 0 } }),
+        () => ({ type: 'command', windowId: 'w1', command: 'play' }),
+      ],
+      env,
+    );
+    expect(playedEditedCopy.done, 'Copy with an added note must pass').toBe(copyEditedSteps.length);
+
+    // Reopening Copy in another window after adding a note and saving also passes.
+    const copyReopenSteps = jobSteps(writeLevel);
+    const savedCopy = playSteps(
+      writeLevel.desktop,
+      copyReopenSteps,
+      [
+        () => ({ type: 'open-file', fileId: raindrops.id }),
+        () => ({ type: 'command', windowId: 'w1', command: 'save-as' }),
+        () => ({ type: 'text', windowId: 'w1', field: 'file-name', op: { type: 'select', anchor: 0, caret: 99 } }),
+        () => ({ type: 'text', windowId: 'w1', field: 'file-name', op: { type: 'insert', text: 'Copy' } }),
+        () => ({ type: 'dialog', windowId: 'w1', action: { type: 'confirm' } }),
+        () => ({ type: 'music-box', windowId: 'w1', action: { type: 'toggle', step: 1, note: 0 } }),
+        () => ({ type: 'command', windowId: 'w1', command: 'save' }),
+        () => ({ type: 'close-window', windowId: 'w1' }),
+      ],
+      env,
+    );
+    const copyNode = nodeAtPath(savedCopy.state.fs, 'Music/Copy');
+    if (copyNode === undefined) throw new Error('missing saved Copy');
+    const replayedCopy = playSteps(
+      savedCopy.state,
+      copyReopenSteps,
+      [
+        () => ({ type: 'open-file', fileId: copyNode.id }),
+        () => ({ type: 'command', windowId: 'w2', command: 'play' }),
+      ],
+      env,
+    );
+    expect(replayedCopy.done, 'reopened Copy with an added note must pass').toBe(copyReopenSteps.length);
+
+    // Replacing Frog song with unchanged Raindrops must NOT pass.
+    const frogSong = nodeAtPath(writeLevel.desktop.fs, 'Music/Frog song');
+    if (frogSong === undefined) throw new Error('missing Frog song');
+    const replaceSteps = jobSteps(writeLevel);
+    const replacedUnchanged = playSteps(
+      writeLevel.desktop,
+      replaceSteps,
+      [
+        () => ({ type: 'open-file', fileId: raindrops.id }),
+        () => ({ type: 'command', windowId: 'w1', command: 'save-as' }),
+        () => ({ type: 'text', windowId: 'w1', field: 'file-name', op: { type: 'select', anchor: 0, caret: 99 } }),
+        () => ({ type: 'text', windowId: 'w1', field: 'file-name', op: { type: 'insert', text: 'Frog song' } }),
+        () => ({ type: 'dialog', windowId: 'w1', action: { type: 'confirm' } }),
+        () => ({ type: 'dialog', windowId: 'w1', action: { type: 'confirm' } }),
+        () => ({ type: 'command', windowId: 'w1', command: 'play' }),
+      ],
+      env,
+    );
+    expect(replacedUnchanged.done, 'replacing another tune with unchanged Raindrops must not pass').toBe(0);
 
     // my-picture-go on band-9-12 must also require opening the picture, not just renaming and moving.
     const picLevel = levelForJob('my-picture-go', 'band-9-12');
@@ -248,8 +352,13 @@ describe('toy-computer-jobs level', () => {
     const addLevel = levelForJob('add-to-note');
     for (const wrongText of [
       `Total: ${addLevel.sumVariant.answer}0`,
+      `Total: ${addLevel.sumVariant.answer}`,
       `1${addLevel.sumVariant.answer}`,
       `${addLevel.sumVariant.answer}.5`,
+      `.${addLevel.sumVariant.answer}`,
+      `,${addLevel.sumVariant.answer}`,
+      `${addLevel.sumVariant.answer} is wrong. Answer: 99`,
+      `${addLevel.sumVariant.answer} 99`,
     ]) {
       const steps = jobSteps(addLevel);
       const played = playSteps(
@@ -265,6 +374,22 @@ describe('toy-computer-jobs level', () => {
         env,
       );
       expect(played.done, `should reject "${wrongText}"`).toBe(0);
+    }
+    for (const rightText of [addLevel.sumVariant.answer, `  ${addLevel.sumVariant.answer}  `]) {
+      const steps = jobSteps(addLevel);
+      const played = playSteps(
+        addLevel.desktop,
+        steps,
+        [
+          () => ({ type: 'open-app', app: 'notepad' }),
+          () => ({ type: 'text', windowId: 'w1', field: 'document', op: { type: 'insert', text: rightText } }),
+          () => ({ type: 'command', windowId: 'w1', command: 'save-as' }),
+          () => ({ type: 'text', windowId: 'w1', field: 'file-name', op: { type: 'insert', text: 'Total' } }),
+          () => ({ type: 'dialog', windowId: 'w1', action: { type: 'confirm' } }),
+        ],
+        env,
+      );
+      expect(played.done, `should accept "${rightText}"`).toBe(steps.length);
     }
   });
 
