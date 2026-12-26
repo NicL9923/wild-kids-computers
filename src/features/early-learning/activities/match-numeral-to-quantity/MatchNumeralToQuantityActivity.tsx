@@ -24,6 +24,10 @@ export default function MatchNumeralToQuantityActivity({ level, kit }: ActivityP
     choices: level.groups.length,
     answer: level.answer,
     onRight: [number, feedback.thatsIt],
+    onWrong: (groupId) => {
+      const group = level.groups.find((each) => each.id === groupId);
+      return group === undefined ? [] : [numberHandle(group.count)];
+    },
     explain: numberSteps(counts),
   });
   // Every card has room for the largest group, so the things are one size in every card.

@@ -15,6 +15,7 @@ export const strings = defineStrings('fractions', {
   cutInto: { text: 'cut into', silent: 'decorative' },
   equalParts: { text: 'equal parts', silent: 'decorative' },
   unequalParts: { text: 'parts that are not the same size', silent: 'decorative' },
+  notEqual: { text: 'Those parts are not the same size.' },
   shaded: { text: 'shaded', silent: 'decorative' },
   partShaded: { text: 'part is shaded, out of' },
   partsShaded: { text: 'parts are shaded, out of' },
