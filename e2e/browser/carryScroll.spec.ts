@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { ACTIVITY_PATH } from '../../src/activityShell/paths.ts';
 import sorter from '../../src/features/toy-desktop/lessons/teach-the-sorter/activity.ts';
+import { expectAccessible } from '../support/accessibility.ts';
 import { goTo, openBrowserApp } from '../support/browserProfile.ts';
 
 // The stage is shorter than its cards and boxes here, so it scrolls.
@@ -17,6 +18,7 @@ for (const how of ['drag', 'click'] as const) {
       settings: { textSize: 'larger', letterSpacing: 'wider', captions: true },
     });
     await goTo(page, ACTIVITY_PATH(sorter.id), '.tts-card');
+    await expectAccessible(page);
     const card = page.locator('.tts-tray .tts-card').first();
     const boxes = page.locator('.tts-box');
     /** How far the card's middle is from the pointer. */
@@ -76,5 +78,6 @@ for (const how of ['drag', 'click'] as const) {
     if (how === 'click') await page.mouse.down();
     await page.mouse.up();
     await expect(boxes.first().locator('.tts-card')).toHaveCount(1);
+    await expectAccessible(page);
   });
 }

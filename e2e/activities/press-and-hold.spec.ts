@@ -44,6 +44,7 @@ forEachBand(activity.bands, (band) => {
     // The screen shows the growth in its next render, a moment after the frames run.
     await expect(page.locator('.hold-stage')).not.toHaveAttribute('data-growth', '0');
     const partial = Number(await page.locator('.hold-stage').getAttribute('data-growth'));
+    expect(partial).toBeGreaterThan(0);
     expect(partial).toBeLessThan(100);
     await page.mouse.up();
     // Growth is kept after letting go early.
