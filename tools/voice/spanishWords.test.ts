@@ -17,6 +17,11 @@ describe('Spanish words', () => {
     ['El plátano y el arcoíris', 'El platano y el arco iris'],
     ['Pingüinos', 'Pinguinos'],
     ['El casco de constructor', 'El casco de constructor.'],
+    ['r', 'Erre.'],
+    ['w', 'Doble U.'],
+    ['Toca Control y la ye.', 'Toca Control y la Y.'],
+    ['Mantén Control y presiona V.', 'Mantén Control y presiona uve.'],
+    ['yoyó', 'Yo-yo.'],
   ])('hears %j in %j', (expected, heard) => {
     expect(wordsMatch(expected, heard, 'es')).toBe(true);
   });
@@ -28,6 +33,9 @@ describe('Spanish words', () => {
     ['Toca la pera.', 'Toca la perra.'],
     ['ocho', 'oco'],
     ['Presiona C.', 'Presiona X.'],
+    ['Presiona V.', 'Presiona B.'],
+    ['e', 'Y'],
+    ['e', 'i'],
     ['Suma 14 y 27', 'Suma 14 y 26'],
     ['Pega la guía', 'Pega la gía'],
     ['Haz clic', ''],

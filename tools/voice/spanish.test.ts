@@ -12,6 +12,18 @@ describe('Spanish voice synthesis helpers', () => {
     expect(toKokoroPhonemesFor('en', 'rˈɛd')).toBe('ɹˈɛd');
   });
 
+  it('says borrowed words as Spanish speakers do, and leaves words like them alone', () => {
+    expect(toKokoroSpanishPhonemes('enkwˈɛntɾa el mˈowse.')).toBe('enkwˈɛntɾa el mˈaʊs.');
+    expect(toKokoroSpanishPhonemes('¿dexˈaɾ la ˈapp?')).toBe('¿dexˈaɾ la ˈap?');
+    expect(toKokoroSpanishPhonemes('kon las ˈapps ðe xuɣˈete')).toBe('kon las ˈaps ðe xuɣˈete');
+    expect(toKokoroSpanishPhonemes('el tʃˈefe')).toBe('el ʧˈefe');
+  });
+
+  it('says the letter V by its name, and no V inside a word', async () => {
+    expect(await synthesisInput('Toca Control y V.', echo, undefined, 'es')).toBe('Toca Control y uve.');
+    expect(await synthesisInput('Venus y Ve.', echo, undefined, 'es')).toBe('Venus y Ve.');
+  });
+
   it('uses no lead-in for Spanish and does not apply English-only phrase commas or I/Z rules', async () => {
     const out = await synthesisInput('¡Hola! ¿Me escuchas?', echo, undefined, 'es');
     expect(out).toBe('¡Hola! ¿Me escuchas?');
@@ -51,10 +63,10 @@ describe('cutSpan', () => {
       ...audio([0.9], 300),
       ...audio([0], 100),
       ...audio([0.5], 200),
-      ...audio([0], 100),
+      ...audio([0], 200),
       ...audio([0.7], 100),
     ]);
-    const cut = cutSpan(samples, [0, 30, 5, 5, 20, 5, 5, 10, 0], { start: 4, end: 5 }, RATE);
+    const cut = cutSpan(samples, [0, 30, 5, 5, 20, 5, 15, 10, 0], { start: 4, end: 5 }, RATE);
     expect(cut.filter((sample) => sample === 0.5)).toHaveLength(200);
     expect(cut.some((sample) => sample > 0.5)).toBe(false);
   });

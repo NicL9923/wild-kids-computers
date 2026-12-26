@@ -1,6 +1,6 @@
 # Voice generator
 
-Makes the voice clips in `assets/voice/en/` with Kokoro-82M v1.0 (Apache-2.0). It has its own `package.json` and lockfile, so the model runtime never enters the app's dependency tree.
+Makes the voice clips in `assets/voice/en/` and `assets/voice/es/` with Kokoro-82M v1.0 (Apache-2.0). It has its own `package.json` and lockfile, so the model runtime never enters the app's dependency tree.
 
 ## Set up a machine
 
@@ -51,6 +51,12 @@ Listen to the staged file, then pick one:
 5. ffmpeg encodes mono Opus in Ogg at 24 kbit/s, voice mode, with no metadata.
 
 A speech wrapped in slashes, such as `/bə/`, is read as Kokoro phonemes.
+
+### Spanish clips
+
+Set `WKC_VOICE_LANG=es` for any voice command. Spanish needs `espeak-ng` with the `es-419` voice installed on the system.
+
+Kokoro garbles the edges of a lone short Spanish word, whatever the lead-in: "hombre" came out as "sombre". So a speech of three words or fewer is said in the middle of a longer line and cut out where the model says it starts and ends (`spanishVoice.ts`). A short clip that is not heard right alone is heard again after a longer clip, because the recognizer guesses at a lone word. `spanishWords.ts` writes words as they sound in Latin America, so "vaca" and "baca" match.
 
 ### Letter sounds
 

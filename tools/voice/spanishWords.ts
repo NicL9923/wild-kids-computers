@@ -10,12 +10,28 @@ const ONES =
   );
 const TENS = 'treinta cuarenta cincuenta sesenta setenta ochenta noventa'.split(' ');
 
-/** The names of the letters that shortcuts use. */
+/**
+ * The names of the letters. The recognizer writes the name of a letter as the letter. A vowel is
+ * its own name, and a lone "y" is the word for "and".
+ */
 const LETTER_NAMES: ReadonlyMap<string, string> = new Map([
   ['b', 'be'],
   ['c', 'ce'],
+  ['d', 'de'],
+  ['f', 'efe'],
+  ['g', 'ge'],
+  ['h', 'hache'],
+  ['j', 'jota'],
+  ['k', 'ka'],
+  ['l', 'ele'],
+  ['m', 'eme'],
+  ['n', 'ene'],
+  ['p', 'pe'],
+  ['q', 'cu'],
+  ['r', 'erre'],
   ['s', 'ese'],
-  ['v', 've'],
+  ['t', 'te'],
+  ['v', 'uve'],
   ['x', 'equis'],
   ['z', 'zeta'],
 ]);
@@ -29,6 +45,8 @@ const SPELLINGS: ReadonlyMap<string, string> = new Map([
   ['pinguino', 'pingüino'],
   ['pinguinos', 'pingüinos'],
   ['krill', 'kril'],
+  // The letter, which the recognizer writes either way.
+  ['ye', 'y'],
 ]);
 
 /**
@@ -89,6 +107,8 @@ export function spanishWords(text: string): string[] {
     .replaceAll(/\b(\d{1,3})[.,]000\b/g, '$1 mil')
     .replaceAll(/\b1 mil\b/g, 'mil')
     .replaceAll('%', ' por ciento ')
+    .replaceAll(/\byo[ -]yo\b/g, 'yoyó')
+    .replaceAll(/\bdoble u\b/g, 'w')
     .replaceAll(/\b\d{1,3}\b/g, (digits) => numberWords(Number(digits)))
     .replaceAll(/[^a-z0-9áéíóúüñ]+/g, ' ')
     .split(' ')

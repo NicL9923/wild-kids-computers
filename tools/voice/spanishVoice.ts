@@ -12,6 +12,8 @@ import { loadTimedKokoro, phonemizeSpanish, synthesisInput } from './kokoro.ts';
 export interface Frame {
   readonly before: string;
   readonly after: string;
+  /** A slower take of the same words, when the usual one is not clear. */
+  readonly speed?: number;
 }
 
 /**
@@ -19,10 +21,19 @@ export interface Frame {
  * speech. A word after that starts with a stop leaves a silence to cut in, as the mouth closes.
  */
 const FRAMES: readonly Frame[] = [
+  { before: 'ˈesta ˈes la lˈetɾa ', after: ', la lˈetɾa, la lˈetɾa.' },
+  { before: 'la lˈetɾa, la lˈetɾa, la lˈetɾa. ', after: '. la lˈetɾa, la lˈetɾa, la lˈetɾa.' },
+  { before: 'ˈesta ˈes la lˈetɾa ', after: ', la lˈetɾa, la lˈetɾa.', speed: 0.7 },
+  { before: 'la lˈetɾa, la lˈetɾa, la lˈetɾa. ', after: '. la lˈetɾa, la lˈetɾa, la lˈetɾa.', speed: 0.7 },
   { before: 'sˈopa, sˈopa, sˈopa. ', after: '. pˈaɾa, pˈaɾa, pˈaɾa.' },
   { before: 'mˈiɾa, mˈiɾa, mˈiɾa, ', after: ', pˈaɾa, pˈaɾa, pˈaɾa.' },
   { before: 'mˈiɾa, mˈiɾa, mˈiɾa. ', after: '. mˈiɾa, mˈiɾa, mˈiɾa.' },
   { before: 'mˈiɾa, mˈiɾa, mˈiɾa. ', after: '. pˈaɾa, pˈaɾa, pˈaɾa.' },
+  { before: 'sˈopa, sˈopa, sˈopa. ', after: '. mˈiɾa, mˈiɾa, mˈiɾa.' },
+  { before: 'sˈopa, sˈopa, sˈopa. ', after: '. pˈaɾa, pˈaɾa, pˈaɾa.', speed: 0.8 },
+  { before: 'aˈoɾa, aˈoɾa, aˈoɾa. ', after: '. pˈaɾa, pˈaɾa, pˈaɾa.' },
+  { before: 'sˈopa, sˈopa, sˈopa, sˈopa, sˈopa. ', after: '. kˈopa, kˈopa, kˈopa, kˈopa, kˈopa.' },
+  { before: 'la pˈapa, la pˈapa, la pˈapa, ', after: ', la pˈapa, la pˈapa, la pˈapa.' },
 ];
 
 /** A longer speech has clean edges of its own. */
@@ -37,7 +48,7 @@ export function spanishTakes(speech: string): readonly (Frame | null)[] {
 const REACH_MS = 25;
 const QUIET_WINDOW_MS = 10;
 /** Long enough that no click or start of the next word is left at the cut. */
-const CUT_FADE_MS = 30;
+const CUT_FADE_MS = 60;
 
 /** The middle of the quietest stretch between two samples, and of equal ones the most central. */
 function quietest(samples: Float32Array, from: number, to: number, window: number): number {
@@ -112,7 +123,7 @@ export async function loadSpanishVoice(profile: { voice: string; speed: number }
       const body = kokoro.tokens(said.replace(/\.$/u, ''));
       const after = kokoro.tokens(/[!?]$/u.test(said) ? take.after.replace(/^[.,]/u, '') : take.after);
       const before = kokoro.tokens(take.before);
-      const { samples, frames } = await kokoro.generate([...before, ...body, ...after]);
+      const { samples, frames } = await kokoro.generate([...before, ...body, ...after], take.speed);
       // The model puts a token of its own before the first one.
       const start = 1 + before.length;
       return finish(cutSpan(samples, frames, { start, end: start + body.length }, sampleRate));

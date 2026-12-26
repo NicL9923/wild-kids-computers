@@ -226,16 +226,42 @@ export async function phonemizeSpanish(text: string): Promise<string> {
  * tapped `ɾ`, trilled `r`, and velar `x` (which the English mapper rewrites to `ɹ` and `k`).
  */
 export function toKokoroSpanishPhonemes(espeak: string): string {
-  return espeak.replaceAll('tʃ', 'ʧ').replaceAll('dʒ', 'ʤ').replaceAll('ː', '');
+  return espeak
+    .replaceAll(BORROWED_SOUNDS, (sounds) => BORROWED.get(sounds) ?? sounds)
+    .replaceAll('tʃ', 'ʧ')
+    .replaceAll('dʒ', 'ʤ')
+    .replaceAll('ː', '');
 }
 
 export function toKokoroPhonemesFor(lang: 'en' | 'es', espeak: string): string {
   return lang === 'es' ? toKokoroSpanishPhonemes(espeak) : toKokoroPhonemes(espeak);
 }
 
+/**
+ * Words from English that espeak-ng reads letter by letter in Spanish, as it writes them, and the
+ * sounds that Spanish speakers in Latin America say. "Mouse" came out as "mow-seh". They are found
+ * in the sounds of the whole text, because cutting the text there would change the words beside it.
+ */
+const BORROWED: ReadonlyMap<string, string> = new Map([
+  ['mˈowse', 'mˈaʊs'],
+  ['xˈeans', 'ʤˈins'],
+  ['lapːtˈop', 'lˈaptop'],
+  ['ˌiseβˈeɾɡ', 'ˈaɪsbeɾɡ'],
+  ['ˌiseβˈeɾɣ', 'ˈaɪsbeɾɡ'],
+  ['tʃˈef', 'ʃˈef'],
+  ['wˈaffle', 'wˈafle'],
+  ['ˈot ðˈoɡ', 'xˈot dˈoɡ'],
+  ['ˈapp', 'ˈap'],
+  ['ˈapps', 'ˈaps'],
+]);
+const BORROWED_SOUNDS = new RegExp(`(?<![^\\s¿¡])(${[...BORROWED.keys()].join('|')})(?![^\\s.,;:!?])`, 'gu');
+
+/** The letter V by the name the letter game gives it. "Ve" sounds the same as "be", the name of B. */
+const LETTER_V = /(?<!\p{L})V(?!\p{L})/gu;
+
 async function phonemesForPiece(piece: string, phonemize: Phonemize, lang: 'en' | 'es'): Promise<string> {
+  if (lang === 'es') return toKokoroSpanishPhonemes((await phonemize(piece.replaceAll(LETTER_V, 'uve'))).trim());
   const raw = (await phonemize(piece)).trim();
-  if (lang === 'es') return toKokoroSpanishPhonemes(raw);
   const phonemes = toKokoroPhonemes(raw);
   return keepPull(piece, voiceSpokenZ(piece, keepOpeningI(piece, phonemes)));
 }
@@ -319,7 +345,7 @@ export interface TimedKokoro {
   /** The model's tokens for phonemes, one for each. */
   tokens(phonemes: string): number[];
   /** The samples, and for each token, with one added at each end, how many steps it lasts. */
-  generate(tokens: readonly number[]): Promise<{ samples: Float32Array; frames: number[] }>;
+  generate(tokens: readonly number[], speed?: number): Promise<{ samples: Float32Array; frames: number[] }>;
 }
 
 interface TensorLike {
@@ -366,14 +392,14 @@ export async function loadTimedKokoro(profile: { voice: string; speed: number })
     sampleRate: SAMPLE_RATE,
     // The tokenizer adds the model's own token at each end.
     tokens: (phonemes) => [...tokenizer(phonemes).input_ids.data].slice(1, -1).map(Number),
-    async generate(tokens) {
+    async generate(tokens, speed = profile.speed) {
       if (tokens.length > LONGEST_STYLE) throw new Error('The speech is too long for the speech model.');
       const ids = BigInt64Array.from([0, ...tokens, 0], BigInt);
       const style = styles.slice(tokens.length * STYLE_SIZE, (tokens.length + 1) * STYLE_SIZE);
       const { waveform, durations } = await model({
         input_ids: new Tensor('int64', ids, [1, ids.length]),
         style: new Tensor('float32', style, [1, STYLE_SIZE]),
-        speed: new Tensor('float32', Float32Array.of(profile.speed), [1]),
+        speed: new Tensor('float32', Float32Array.of(speed), [1]),
       });
       return {
         samples: waveform.data,

@@ -51,7 +51,8 @@ export const translations = defineTranslations('es', strings, {
   },
   redoWin: {
     text: 'Ahora tráelo de vuelta. Mantén Ctrl y presiona Y.',
-    speech: 'Ahora tráelo de vuelta. Mantén Control y presiona Y.',
+    // A lone "Y" is read as the word for "and".
+    speech: 'Ahora tráelo de vuelta. Mantén Control y presiona la ye.',
   },
   undoWordCtrlTouch: {
     text: 'Deshaz la última palabra. Toca Ctrl y Z.',
@@ -73,7 +74,7 @@ export const translations = defineTranslations('es', strings, {
   },
   redoWinTouch: {
     text: 'Ahora tráelo de vuelta. Toca Ctrl y Y.',
-    speech: 'Ahora tráelo de vuelta. Toca Control y Y.',
+    speech: 'Ahora tráelo de vuelta. Toca Control y la ye.',
   },
   undoWordCmd: { text: 'Deshaz la última palabra. Mantén Comando y presiona Z.' },
   undoDotCmd: {
@@ -94,5 +95,8 @@ export const translations = defineTranslations('es', strings, {
     text: 'Ahora toca la caja musical. Deshaz su último punto: toca Comando y Z.',
     allow: ['point'],
   },
-  redoCmdTouch: { text: 'Ahora tráelo de vuelta. Toca Comando, Mayús y Z.' },
+  redoCmdTouch: {
+    text: 'Ahora tráelo de vuelta. Toca Comando, Mayús y Z.',
+    speech: 'Ahora tráelo de vuelta. Toca Comando, Mayúsculas y Z.',
+  },
 });
