@@ -232,6 +232,7 @@ export function FieldGuide({ profile, exit, openPaint, openActivity, closeIfLimi
               topic={view.topic.id}
               speak={speak}
               speakLabel={speakLabel}
+              play={(name) => audio.play(name)}
               show={setLabPrompt}
               muted={muted}
               effects={audio.volume.effects}

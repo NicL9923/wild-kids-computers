@@ -50,6 +50,22 @@ const button = (name: SpokenHandle) => screen.getByRole('button', { name: name.t
 const click = (name: SpokenHandle) => fireEvent.click(button(name));
 
 const gardenOnScreen = () => screen.getByLabelText(strings.flower.text).closest('.wk-lab-garden')?.innerHTML;
+const hourButton = (root: HTMLElement) => {
+  const found = root.querySelector('button[data-hand="hour"]');
+  if (!(found instanceof HTMLButtonElement)) throw new Error('Missing hour hand button');
+  return found;
+};
+const minuteButton = (root: HTMLElement) => {
+  const found = root.querySelector('button[data-hand="minute"]');
+  if (!(found instanceof HTMLButtonElement)) throw new Error('Missing minute hand button');
+  return found;
+};
+const clockWrap = (root: HTMLElement) => {
+  const found = root.querySelector('.wk-lab-clock-wrap');
+  if (!(found instanceof HTMLDivElement)) throw new Error('Missing clock wrap');
+  vi.spyOn(found, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 200));
+  return found;
+};
 
 describe('field guide labs', () => {
   it('starts after the host clears the previous lesson speech and cancels on rapid exit', () => {
@@ -527,26 +543,56 @@ describe('field guide labs', () => {
     expect(turnClockHand(16, 'hour', 120, null, 1)).toBe(16); // 4:00 at 120 deg
     expect(turnClockHand(18, 'hour', 127.5, null, 1)).toBe(18); // preserves :30
 
-    // UI test: tap 3 o'clock on band-3-5 dial.
+    // UI tests via useCarry: drag, click-then-click, arrow keys, Escape put-back, pointercancel put-back.
+    // 1. Drag short hand to 3:00 on band-3-5.
     const young = open('time', 'band-3-5', undefined, 0);
-    const svg = young.container.querySelector('svg.wk-lab-clock');
-    if (!(svg instanceof SVGSVGElement)) throw new Error('Missing clock SVG');
-    vi.spyOn(svg, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 200));
-    fireEvent.pointerDown(svg, { clientX: 180, clientY: 100, pointerId: 1 });
+    clockWrap(young.container);
+    const youngHour = hourButton(young.container);
+    fireEvent.focus(youngHour);
+    expect(young.speakLabel).toHaveBeenLastCalledWith(strings.shortHand);
+    fireEvent.pointerDown(youngHour, { button: 0, buttons: 1, clientX: 100, clientY: 50, pointerId: 1 });
+    fireEvent.pointerMove(window, { buttons: 1, clientX: 180, clientY: 100, pointerId: 1 });
+    fireEvent.pointerUp(window, { button: 0, clientX: 180, clientY: 100, pointerId: 1 });
     expect(time()).toBe('3:00');
     young.unmount();
 
-    // UI test: click-to-pick-up minute hand then click 6 on band-6-8 dial.
+    // 2. Click-to-pick-up then click-to-place long hand to :30 on band-6-8.
     const mid = open('time', 'band-6-8', undefined, 0);
-    const midSvg = mid.container.querySelector('svg.wk-lab-clock');
-    const minuteHand = mid.container.querySelector('[data-hand="minute"]');
-    if (!(midSvg instanceof SVGSVGElement) || !minuteHand) throw new Error('Missing mid clock');
-    vi.spyOn(midSvg, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 200));
-    fireEvent.pointerDown(minuteHand, { clientX: 100, clientY: 40, pointerId: 1 });
-    fireEvent.pointerUp(midSvg, { clientX: 100, clientY: 40, pointerId: 1 });
-    expect(minuteHand.getAttribute('data-selected')).toBe('true');
-    fireEvent.pointerDown(midSvg, { clientX: 100, clientY: 180, pointerId: 1 });
+    clockWrap(mid.container);
+    const midMinute = minuteButton(mid.container);
+    fireEvent.focus(midMinute);
+    expect(mid.speakLabel).toHaveBeenLastCalledWith(strings.longHand);
+    fireEvent.pointerDown(midMinute, { button: 0, buttons: 1, clientX: 100, clientY: 40, pointerId: 1 });
+    fireEvent.pointerUp(window, { button: 0, clientX: 100, clientY: 40, pointerId: 1 });
+    expect(midMinute.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.pointerMove(window, { buttons: 0, clientX: 100, clientY: 180, pointerId: 1 });
+    fireEvent.pointerUp(window, { button: 0, clientX: 100, clientY: 180, pointerId: 1 });
+    expect(midMinute.getAttribute('aria-pressed')).toBe('false');
     expect(time().endsWith(':30')).toBe(true);
+
+    // 3. Arrow keys turn directly when focused, and also when picked up with Enter.
+    const beforeArrow = time();
+    fireEvent.keyDown(midMinute, { key: 'ArrowRight' });
+    expect(time()).not.toBe(beforeArrow);
+
+    // 4. Escape puts the hand back to where it was when picked up with Enter.
+    const beforePick = time();
+    fireEvent.keyDown(midMinute, { key: 'Enter' });
+    expect(midMinute.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.keyDown(midMinute, { key: 'ArrowRight' });
+    expect(time()).not.toBe(beforePick);
+    fireEvent.keyDown(midMinute, { key: 'Escape' });
+    expect(midMinute.getAttribute('aria-pressed')).toBe('false');
+    expect(time()).toBe(beforePick);
+
+    // 5. Cancelled pointer puts the hand back during a drag.
+    const beforeCancel = time();
+    const midHour = hourButton(mid.container);
+    fireEvent.pointerDown(midHour, { button: 0, buttons: 1, clientX: 100, clientY: 50, pointerId: 2 });
+    fireEvent.pointerMove(window, { buttons: 1, clientX: 20, clientY: 100, pointerId: 2 });
+    expect(time()).not.toBe(beforeCancel);
+    fireEvent.pointerCancel(window, { pointerId: 2 });
+    expect(time()).toBe(beforeCancel);
     mid.unmount();
   });
 });

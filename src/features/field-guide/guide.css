@@ -149,10 +149,10 @@
 
 .fg-center {
   display: flex;
-  flex: 1;
+  flex: 1 0 auto;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   gap: var(--wk-space-item);
   min-height: 0;
   padding: var(--wk-space-item);
@@ -160,6 +160,39 @@
   border-radius: var(--wk-radius-card);
   box-shadow: var(--wk-shadow-raised);
   text-align: center;
+}
+
+@media (max-height: 460px) {
+  .fg-center {
+    gap: var(--wk-space-unit);
+    padding: var(--wk-space-unit) var(--wk-space-item);
+  }
+
+  .fg-example {
+    flex: 0 0 auto;
+    min-height: 0;
+    height: 64px;
+  }
+
+  .fg-example .fg-icon {
+    width: 60px;
+    height: 60px;
+  }
+
+  .fg-practice-check {
+    width: 36px;
+    height: 36px;
+  }
+
+  .fg-practice-check svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .fg-lesson-text {
+    font-size: var(--wk-text-body);
+    max-width: 52ch;
+  }
 }
 
 .fg-example {

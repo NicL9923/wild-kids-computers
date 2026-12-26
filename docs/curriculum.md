@@ -41,7 +41,7 @@ The labs are open practice. Only a lesson check records completion. A project ch
 
 ## Shared package
 
-Desktop, iPad and iPhone build from the same renderer. The catalog schema validates topic IDs, bands, pictures, three choices, the answer and the because line. The topic IDs are a fixed tuple in `topicIds.ts`, so a misspelled lab or outline key does not compile. Keep catalog IDs and the region order in `outlines.ts` stable. A word budget per band runs with the string checks. Garden generation and solving are in `garden.ts`, and a test solves every band's gardens over many seeds.
+Desktop, iPad and iPhone build from the same renderer. The catalog schema validates topic IDs, bands, pictures, three choices, the answer and the because line. The topic IDs are a fixed tuple in `topicIds.ts`, so a misspelled lab or outline key does not compile. Keep catalog IDs and the region order in `outlines.ts` stable. A word budget per band runs with the string checks. Garden generation and solving are in `garden.ts`, and a test solves every band's gardens over many seeds. Interactive lessons and labs reuse `useGuideCarryKit` (`src/features/field-guide/useGuideCarryKit.ts`) to feed `useCarry` scope, sound, speech, and checkpoint holds.
 
 ## Coloring
 
