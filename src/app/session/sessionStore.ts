@@ -908,6 +908,9 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   function wrote<T>(cell: Cell<T>, revision: number): void {
     cell.savedRevision = Math.max(cell.savedRevision, revision);
     cell.failures = 0;
+    // The wait belonged to a write before this one. Left running, it would hide the next failure.
+    cell.cancelRetry?.();
+    cell.cancelRetry = null;
     if (!cell.dirty) forgetUnsaved(cell);
     clearProblem(cell.name);
   }
