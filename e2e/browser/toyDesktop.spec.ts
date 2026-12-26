@@ -34,18 +34,8 @@ async function openLesson(
   page: Page,
   { activity, band, seed, difficulty, largeText = false, captions = false, language = 'en' }: Start,
 ): Promise<void> {
-  // The session seed is the one place the app draws a single 32 bit number.
-  await page.addInitScript((value) => {
-    const random = crypto.getRandomValues.bind(crypto);
-    crypto.getRandomValues = (array) => {
-      if (array instanceof Uint32Array && array.length === 1) {
-        array[0] = value;
-        return array;
-      }
-      return random(array);
-    };
-  }, seed);
-  await page.goto('/?wkc-test=1');
+  const query = `?wkc-test=1&wkc-seed=${String(seed)}`;
+  await page.goto(`/${query}`);
   await page.waitForFunction(() => window.wkcTest !== undefined);
   const text = largeText ? { textSize: 'larger', letterSpacing: 'wider' } : {};
   const caps = captions ? { captions: true } : {};
@@ -64,6 +54,7 @@ async function openLesson(
       [name, JSON.stringify(document)] as const,
     );
   }
+  await page.goto(`/${query}#/`);
   await page.reload();
   await page.locator('.wk-home').waitFor();
   await page.evaluate(

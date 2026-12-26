@@ -235,7 +235,7 @@
   }
 }
 
-@media (max-height: 520px) {
+@media (max-height: 560px) {
   .sw-stage:has(.screen-keys) {
     gap: 4px;
     padding-block: 2px;
@@ -244,8 +244,12 @@
   .sw-stage:has(.screen-keys) .sw-titlebar {
     padding-block: 2px;
   }
+}
 
-  .sw-stage:has(.screen-keys) .sw-keyboard .screen-key {
-    min-height: 38px;
-  }
+/*
+ * A phone with captions keeps the note box reachable at full target height while the keyboard
+ * takes the height left over.
+ */
+:root[data-captions][data-device='phone'] .sw-stage .screen-keys {
+  --sk-height: clamp(38px, calc((100cqh - 2.4 * var(--wk-phone-floor, 0px)) / var(--sk-rows)), 56px);
 }

@@ -519,6 +519,34 @@ test.describe('Spanish shell, home, area, step picker, and parent corner', () =>
           if (size.width === 1024 && mode.name !== 'plain' && area === 'toy-desktop') {
             await saveShot(page, 'area-td-es-1024x640-max.png');
           }
+          if (area === 'computer-skills') {
+            const recentIssues = await page.evaluate(() => {
+              const found: string[] = [];
+              for (const tile of document.querySelectorAll('.wk-lately-tile')) {
+                const tr = tile.getBoundingClientRect();
+                const img = tile.querySelector('img');
+                if (img !== null) {
+                  const ir = img.getBoundingClientRect();
+                  const dx = Math.abs(ir.left + ir.width / 2 - (tr.left + tr.width / 2));
+                  const dy = Math.abs(ir.top + ir.height / 2 - (tr.top + tr.height / 2));
+                  if (dx > 2 || dy > 2) found.push(`recent image off center (${dx.toFixed(1)}, ${dy.toFixed(1)})`);
+                }
+                const badge = tile.querySelector('.wk-lang-badge');
+                if (badge !== null) {
+                  const br = badge.getBoundingClientRect();
+                  const bx = Math.abs(br.left + br.width / 2 - (tr.left + tr.width / 2));
+                  if (bx > 2) found.push(`recent badge off center (${bx.toFixed(1)})`);
+                  if (br.top < tr.bottom - 1)
+                    found.push(`recent badge overlaps circle by ${(tr.bottom - br.top).toFixed(1)}px`);
+                }
+              }
+              return found;
+            });
+            expect(recentIssues, `es ${area} recent tile ${sizeName(size)} ${mode.name}`).toEqual([]);
+            if (size.width === 1024 && mode.name !== 'plain') {
+              await saveShot(page, 'area-cs-recent-es-1024x640-max.png');
+            }
+          }
         }
 
         await goTo(page, ACTIVITY_PATH('typing-course'), `[data-screen="steps"] ${ON_PAGE}`);

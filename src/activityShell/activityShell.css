@@ -229,7 +229,12 @@
     list-style: none;
   }
 
+  .wk-lately:has(.wk-lang-badge) {
+    margin-bottom: calc(var(--wk-space-unit) * 3);
+  }
+
   .wk-lately-tile {
+    position: relative;
     display: grid;
     place-items: center;
     width: max(var(--wk-target-min), calc(var(--wk-tile-grow) * 0.5));
@@ -239,6 +244,14 @@
     border-radius: var(--wk-radius-round);
     background: var(--wk-color-surface);
     cursor: pointer;
+  }
+
+  .wk-lately-tile .wk-lang-badge {
+    position: absolute;
+    top: calc(100% + var(--wk-space-unit) * 0.5);
+    left: 50%;
+    margin: 0;
+    translate: -50% 0;
   }
 
   .wk-lately-tile img {
