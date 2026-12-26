@@ -163,4 +163,35 @@ describe('toy browser navigation, tabs, and downloads', () => {
     const second = reduce(first.state, { type: 'browser', windowId: 'w1', action: { type: 'download' } }, env);
     expect(listFolder(second.state.fs, folder.id).map((node) => node.name)).toEqual(['Frog facts']);
   });
+
+  it('prefers search results when preferSearch is set, while free play still opens pages by name', () => {
+    expect(resolveToyAddress('bees')).toBe('bees');
+    expect(resolveToyAddress('bees', { preferSearch: true })).toBe('search:bees');
+    expect(resolveToyAddress('frogs', { preferSearch: true })).toBe('search:frogs');
+    expect(resolveToyAddress('ponds', { preferSearch: true })).toBe('ponds');
+    expect(resolveToyAddress('https://example.com', { preferSearch: true })).toBe('missing:outside');
+  });
+
+  it('keeps an unrelated note in Downloads and gives conflicting downloads a distinct name', () => {
+    const env = { clipboard: createToyClipboard() };
+    const start = buildDesktop({
+      files: { Downloads: { 'Whale facts': { kind: 'note', text: 'My own whale poem' } } },
+      windows: [{ app: 'browser', page: 'whales' }],
+    });
+    const first = reduce(start, { type: 'browser', windowId: 'w1', action: { type: 'download' } }, env);
+    const folder = nodeAtPath(first.state.fs, DOWNLOADS_FOLDER);
+    if (folder?.kind !== 'folder') throw new Error('missing Downloads folder');
+    const notes = listFolder(first.state.fs, folder.id);
+    expect(notes.map((node) => node.name)).toEqual(['Whale facts', 'Whale facts 2']);
+    expect(notes[0]?.kind === 'note' ? notes[0].text : null).toBe('My own whale poem');
+    expect(notes[1]?.kind === 'note' ? notes[1].text : null).toContain('Blue whales');
+    expect(first.events).toContainEqual(expect.objectContaining({ type: 'browser-downloaded', name: 'Whale facts 2' }));
+
+    // Downloading again reuses the identical downloaded note instead of adding Whale facts 3.
+    const second = reduce(first.state, { type: 'browser', windowId: 'w1', action: { type: 'download' } }, env);
+    expect(listFolder(second.state.fs, folder.id).map((node) => node.name)).toEqual(['Whale facts', 'Whale facts 2']);
+    expect(second.events).toContainEqual(
+      expect.objectContaining({ type: 'browser-downloaded', name: 'Whale facts 2' }),
+    );
+  });
 });

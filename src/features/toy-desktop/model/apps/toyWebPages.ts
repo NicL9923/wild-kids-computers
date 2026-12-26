@@ -236,7 +236,7 @@ export function looksLikeRealAddress(input: string): boolean {
 }
 
 /** Resolves text typed in the toy address bar to a bundled page, search page, or polite missing state. */
-export function resolveToyAddress(raw: string): string {
+export function resolveToyAddress(raw: string, options?: { readonly preferSearch?: boolean }): string {
   const cleaned = raw.trim().toLowerCase();
   if (cleaned === '') return START_PAGE_ID;
   if (looksLikeRealAddress(cleaned)) return `${NOT_FOUND_PREFIX}outside`;
@@ -245,8 +245,9 @@ export function resolveToyAddress(raw: string): string {
     return topic === undefined ? `${NOT_FOUND_PREFIX}unknown` : searchPageId(topic.id);
   }
   const slug = cleaned.replaceAll(/\s+/g, '-');
-  if (PAGE_BY_ID.has(slug)) return slug;
   const topic = TOY_WEB_SEARCH_TOPICS.find((each) => (each.keywords as readonly string[]).includes(cleaned));
+  if (options?.preferSearch === true && topic !== undefined) return searchPageId(topic.id);
+  if (PAGE_BY_ID.has(slug)) return slug;
   if (topic !== undefined) return searchPageId(topic.id);
   return `${NOT_FOUND_PREFIX}unknown`;
 }

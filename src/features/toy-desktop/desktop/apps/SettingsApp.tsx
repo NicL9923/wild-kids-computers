@@ -47,7 +47,7 @@ export function SettingsApp({ windowId, app }: { readonly windowId: string; read
               <input
                 type='radio'
                 name={`${windowId}-wallpaper`}
-                checked={settings.wallpaper === wallpaper}
+                checked={(settings.wallpaperPictureId ?? null) === null && settings.wallpaper === wallpaper}
                 onChange={() => send({ type: 'set-wallpaper', value: wallpaper })}
               />
               <span className='td-swatch' data-wallpaper={wallpaper} aria-hidden='true' />
