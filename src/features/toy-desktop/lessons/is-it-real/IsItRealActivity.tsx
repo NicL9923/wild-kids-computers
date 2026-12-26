@@ -133,7 +133,7 @@ export default function IsItRealActivity({ level, band, kit }: ActivityProps<IsI
   if (cardId === undefined) return null;
 
   return (
-    <div className='sl-stage iir-stage' data-card={cardId}>
+    <div className='sl-stage iir-stage' data-card={cardId} data-resting={busy}>
       <section className='sl-window iir-window' aria-label={t(strings.windowTitle)}>
         <div className='sl-title-bar'>
           <span>{t(strings.windowTitle)}</span>

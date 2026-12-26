@@ -151,7 +151,7 @@ export function LessonDesktop({ level, band, kit, steps, backdrop }: LessonDeskt
   );
 
   return (
-    <div className='td-lesson' data-lesson-step={step}>
+    <div className='td-lesson' data-lesson-step={step} data-resting={step >= steps.length}>
       <ToyDesktop
         desktop={desktop}
         kit={kit}

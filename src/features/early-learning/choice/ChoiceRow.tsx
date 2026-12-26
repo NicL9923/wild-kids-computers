@@ -41,6 +41,7 @@ export function ChoiceRow<K extends string | number>({
     <fieldset
       className='el-choices'
       data-kind={kind}
+      data-resting={round.resting}
       aria-label={label}
       style={{ '--el-count': items.length } as CSSProperties}
     >

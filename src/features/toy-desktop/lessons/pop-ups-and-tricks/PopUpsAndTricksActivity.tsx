@@ -53,12 +53,13 @@ export default function PopUpsAndTricksActivity({ level, band, kit }: ActivityPr
   const [closed, setClosed] = useState(false);
   const [told, setTold] = useState(false);
   const [lit, setLit] = useState(false);
+  const [finishing, setFinishing] = useState(false);
   const tries = useRef(0);
   const popUp = level.popUps[index];
   const honest = popUp !== undefined && isHonestPopUp(popUp);
   const isSaveDialog = popUp === 'save-note';
   const isUpdateNotice = popUp === 'update-ready';
-  const done = closed && told;
+  const done = finishing || (closed && told);
   const next = isSaveDialog ? 'answer' : isUpdateNotice ? 'tell' : closed ? 'tell' : 'close';
 
   // The replay control says the pop-up's words, the first time after what to do. They are
@@ -83,6 +84,7 @@ export default function PopUpsAndTricksActivity({ level, band, kit }: ActivityPr
 
   /** Moves on once this pop-up is handled. */
   function finish(last: SpokenHandle | null): void {
+    setFinishing(true);
     if (index + 1 === level.popUps.length) {
       kit.feedback.correct({ say: feedback.youDidIt });
       kit.scope.setTimeout(() => kit.roundComplete(), NEXT_PAUSE_MS);
@@ -94,11 +96,13 @@ export default function PopUpsAndTricksActivity({ level, band, kit }: ActivityPr
       setClosed(false);
       setTold(false);
       setLit(false);
+      setFinishing(false);
       setIndex(index + 1);
     }, NEXT_PAUSE_MS);
   }
 
   function close(): void {
+    if (finishing) return;
     if (isSaveDialog) {
       setLit(true);
       kit.setInstruction(strings.honestAsk, { shown: strings.honestAsk });
@@ -115,6 +119,7 @@ export default function PopUpsAndTricksActivity({ level, band, kit }: ActivityPr
   }
 
   function tell(): void {
+    if (finishing) return;
     setTold(true);
     setLit(false);
     if (isSaveDialog) {
@@ -135,12 +140,14 @@ export default function PopUpsAndTricksActivity({ level, band, kit }: ActivityPr
   }
 
   function trick(button: HTMLElement): void {
+    if (finishing) return;
     kit.feedback.wrong({ at: button, say: touch ? strings.trickTouch : strings.trick });
     tries.current += 1;
     if (tries.current === TRIES_BEFORE_HINT) point();
   }
 
   function answerSave(): void {
+    if (finishing) return;
     setClosed(true);
     setTold(true);
     setLit(false);
@@ -150,7 +157,7 @@ export default function PopUpsAndTricksActivity({ level, band, kit }: ActivityPr
   if (popUp === undefined) return null;
   const { words, button, emoji, hasNoThanks } = POP_UP_SPECS[popUp];
   return (
-    <div className='sl-stage pt-stage'>
+    <div className='sl-stage pt-stage' data-resting={done}>
       <div className='pt-desktop' data-toy-backdrop='notepad'>
         <div className='pt-menu-bar' aria-hidden='true'>
           <Emoji id='note' decorative className='pt-menu-icon' />

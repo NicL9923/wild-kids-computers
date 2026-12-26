@@ -64,7 +64,7 @@ function Pick({ level, kit }: { level: BigAndSmallLevel; kit: ActivityKit }) {
     explain: [],
   });
   return (
-    <div className='bs-stage' data-mode='pick' style={rowStyle(level.items)}>
+    <div className='bs-stage' data-mode='pick' data-resting={round.resting} style={rowStyle(level.items)}>
       <ul className='bs-row' aria-label={t(strings.pictures)}>
         {level.items.map((item) => (
           <li key={item.id} className='bs-spot' style={sizeStyle(item, level.items)}>
@@ -129,7 +129,7 @@ function Order({ level, kit }: { level: BigAndSmallLevel; kit: ActivityKit }) {
   }
 
   return (
-    <div className='bs-stage' data-mode='order' style={rowStyle(level.items)}>
+    <div className='bs-stage' data-mode='order' data-resting={done} style={rowStyle(level.items)}>
       <ul ref={row} className='bs-row' aria-label={t(strings.pictures)}>
         {level.items.map((item) => (
           <li key={item.id} className='bs-spot' style={sizeStyle(item, level.items)}>
