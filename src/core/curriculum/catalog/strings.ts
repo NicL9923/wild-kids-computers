@@ -764,7 +764,7 @@ export const topics = catalogSchema.parse([
         demo: 'A kite costs five dollars. I saved three. I need two more to buy it.',
         doIt: {
           kind: 'split',
-          prompt: 'The kite costs six. Put four saved. Sort the rest.',
+          prompt: 'Show four dollars saved and how many you still need.',
           total: 6,
           itemIcon: 'dollar-bill',
           itemLabel: 'One dollar',
