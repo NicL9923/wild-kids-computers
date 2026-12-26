@@ -28,8 +28,8 @@
   border-radius: var(--wk-radius-round);
   background: var(--wk-color-surface);
   transition:
-    background var(--wk-duration-fast) var(--wk-ease-out),
-    scale calc(var(--wk-duration-fast) * var(--wk-motion-scale)) var(--wk-ease-out);
+    background var(--wk-duration-quick) var(--wk-ease-out),
+    scale calc(var(--wk-duration-quick) * var(--wk-motion-scale)) var(--wk-ease-out);
 }
 
 .hb-dot[data-lit='true'] {
