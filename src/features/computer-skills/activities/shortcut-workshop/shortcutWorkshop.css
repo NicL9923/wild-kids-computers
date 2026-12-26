@@ -43,6 +43,13 @@
 }
 
 /* Under tall keys on a short stage, the shortcuts and the button sit side by side. */
+@media (max-height: 680px) {
+  .sw-stage {
+    gap: var(--wk-space-unit);
+    padding-block: var(--wk-space-unit);
+  }
+}
+
 @container (max-height: 520px) {
   .sw-stage:has(.screen-keys) .sw-panel {
     --sw-cap: 48px;
@@ -56,11 +63,6 @@
 
   .sw-stage:has(.screen-keys) .sw-titlebar {
     padding-block: var(--wk-space-unit);
-  }
-
-  .sw-stage:has(.screen-keys) .sw-note {
-    padding: var(--wk-space-unit) var(--wk-space-item);
-    line-height: var(--wk-line-height-tight);
   }
 }
 
@@ -217,4 +219,33 @@
   color: var(--wk-color-text);
   font-size: calc(var(--sw-cap) * 0.42);
   font-weight: var(--wk-font-weight-bold);
+}
+
+@container (max-height: 520px) {
+  .sw-note {
+    padding: var(--wk-space-unit) var(--wk-space-item);
+    font-size: clamp(15px, 3.4cqh, 24px);
+    line-height: 1.15;
+  }
+
+  .sw-stage:has(.screen-keys) .sw-note {
+    padding: 2px var(--wk-space-item);
+    font-size: 13px;
+    line-height: 1.1;
+  }
+}
+
+@media (max-height: 520px) {
+  .sw-stage:has(.screen-keys) {
+    gap: 4px;
+    padding-block: 2px;
+  }
+
+  .sw-stage:has(.screen-keys) .sw-titlebar {
+    padding-block: 2px;
+  }
+
+  .sw-stage:has(.screen-keys) .sw-keyboard .screen-key {
+    min-height: 38px;
+  }
 }

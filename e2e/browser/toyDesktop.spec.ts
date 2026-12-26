@@ -1,13 +1,21 @@
 /** The toy desktop on a tablet and on a small screen with large text, in the browser build. */
+import { existsSync, mkdirSync } from 'node:fs';
+import { homedir } from 'node:os';
+import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { ACTIVITY_PATH } from '../../src/activityShell/paths.ts';
 import { roundSeed } from '../../src/core/activityKit/random.ts';
 import type { Band } from '../../src/core/bands.ts';
 import { documentNames, type DocumentName } from '../../src/core/platform/names.ts';
 import { appDocument, progressDocument, settingsDocument } from '../../src/core/storage/schemas.ts';
+import type { Locale } from '../../src/core/strings/locale.ts';
 import { generateLevel as generateControls } from '../../src/features/toy-desktop/lessons/controls/level.ts';
 import { generateLevel } from '../../src/features/toy-desktop/lessons/move-and-resize/level.ts';
-import { databaseWith, openTouchApp } from '../support/touchApp.ts';
+import { ITEMS as SORTER_ITEMS } from '../../src/features/toy-desktop/lessons/teach-the-sorter/model.ts';
+import { midWordBreaks } from '../support/phoneLayout.ts';
+import { databaseWith, DEVICES, openTouchApp } from '../support/touchApp.ts';
+
+const L1C_SHOTS = path.join(homedir(), '.cache', 'wild-kids-proposal', 'shots', 'l1c');
 
 const PROFILE = 'e2e-child';
 
@@ -17,10 +25,15 @@ interface Start {
   readonly seed: number;
   readonly difficulty: number;
   readonly largeText?: boolean;
+  readonly captions?: boolean;
+  readonly language?: Locale;
 }
 
 /** Opens a lesson for a ready profile, with the round's seed and difficulty fixed. */
-async function openLesson(page: Page, { activity, band, seed, difficulty, largeText = false }: Start): Promise<void> {
+async function openLesson(
+  page: Page,
+  { activity, band, seed, difficulty, largeText = false, captions = false, language = 'en' }: Start,
+): Promise<void> {
   // The session seed is the one place the app draws a single 32 bit number.
   await page.addInitScript((value) => {
     const random = crypto.getRandomValues.bind(crypto);
@@ -35,11 +48,12 @@ async function openLesson(page: Page, { activity, band, seed, difficulty, largeT
   await page.goto('/?wkc-test=1');
   await page.waitForFunction(() => window.wkcTest !== undefined);
   const text = largeText ? { textSize: 'larger', letterSpacing: 'wider' } : {};
+  const caps = captions ? { captions: true } : {};
   const progress = { [activity]: { difficulty, recentRounds: [], daysPracticed: [] } };
   const documents: [DocumentName, unknown][] = [
-    [documentNames.app, { ...appDocument.defaults(), firstLaunchDone: true, lastActiveProfileId: PROFILE }],
+    [documentNames.app, { ...appDocument.defaults(), firstLaunchDone: true, lastActiveProfileId: PROFILE, language }],
     [documentNames.profiles, { version: 1, profiles: [{ id: PROFILE, avatarId: 'fox', colorId: 'sky', band }] }],
-    [documentNames.settings(PROFILE), { ...settingsDocument.defaults(), ...text }],
+    [documentNames.settings(PROFILE), { ...settingsDocument.defaults(), ...text, ...caps }],
     [documentNames.progress(PROFILE), { version: 2, activities: progress }],
   ];
   for (const [name, document] of documents) {
@@ -58,7 +72,7 @@ async function openLesson(page: Page, { activity, band, seed, difficulty, largeT
     },
     `#${ACTIVITY_PATH(activity)}`,
   );
-  await page.locator('.td-desktop[data-measured="true"]').waitFor();
+  await page.locator(`[data-activity="${activity}"] .wk-activity-stage`).waitFor();
 }
 
 const box = async (page: Page, selector: string) => {
@@ -583,3 +597,432 @@ for (const viewport of [
     expect(issues).toEqual([]);
   });
 }
+
+const ENGLISH_SYSTEM_FOLDERS = ['Notes', 'Pictures', 'Music', 'Downloads', 'Paintings'];
+
+const ES_TOY_ACTIVITIES: readonly {
+  readonly activity: string;
+  readonly band: Band;
+  readonly difficulty: number;
+  readonly desktop?: boolean;
+  readonly openApp?: string;
+}[] = [
+  { activity: 'controls', band: 'band-9-12', difficulty: 6, desktop: true },
+  { activity: 'copy-and-paste', band: 'band-6-8', difficulty: 3, desktop: true },
+  { activity: 'count-it-and-chart-it', band: 'band-9-12', difficulty: 3 },
+  { activity: 'files-and-folders', band: 'band-6-8', difficulty: 3, desktop: true },
+  { activity: 'find-it', band: 'band-9-12', difficulty: 3, desktop: true },
+  { activity: 'fix-it', band: 'band-6-8', difficulty: 5, desktop: true },
+  { activity: 'in-and-out', band: 'band-6-8', difficulty: 3 },
+  { activity: 'is-it-real', band: 'band-9-12', difficulty: 3 },
+  { activity: 'menus', band: 'band-6-8', difficulty: 3, desktop: true },
+  { activity: 'messages-and-strangers', band: 'band-9-12', difficulty: 3 },
+  { activity: 'mine-yours-ask-first', band: 'band-6-8', difficulty: 3 },
+  { activity: 'move-and-resize', band: 'band-6-8', difficulty: 8, desktop: true },
+  { activity: 'one-click-or-two', band: 'band-6-8', difficulty: 3, desktop: true },
+  { activity: 'open-and-close', band: 'band-6-8', difficulty: 8, desktop: true, openApp: 'first' },
+  { activity: 'parts-of-a-computer', band: 'band-6-8', difficulty: 3 },
+  { activity: 'person-or-computer', band: 'band-9-12', difficulty: 3 },
+  { activity: 'pop-ups-and-tricks', band: 'band-9-12', difficulty: 3 },
+  { activity: 'save-and-open', band: 'band-6-8', difficulty: 3, desktop: true },
+  { activity: 'secrets-stay-secret', band: 'band-9-12', difficulty: 3 },
+  { activity: 'switch-windows', band: 'band-6-8', difficulty: 3, desktop: true },
+  { activity: 'teach-the-sorter', band: 'band-9-12', difficulty: 3 },
+  { activity: 'the-toy-web', band: 'band-9-12', difficulty: 6, desktop: true },
+  { activity: 'toy-computer-jobs', band: 'band-9-12', difficulty: 5, desktop: true, openApp: 'app:file-explorer' },
+  { activity: 'toy-desktop-free-play', band: 'band-9-12', difficulty: 1, desktop: true, openApp: 'app:browser' },
+  { activity: 'trash', band: 'band-6-8', difficulty: 3, desktop: true },
+  { activity: 'undo-and-redo', band: 'band-6-8', difficulty: 3, desktop: true },
+  { activity: 'wake-charge-sleep', band: 'band-6-8', difficulty: 3 },
+];
+
+async function checkSpanishToyScreen(page: Page, activity: string): Promise<string[]> {
+  const problems: string[] = [];
+  const broken = await midWordBreaks(page, '.td-icon-name, .td-menu, .td-task, .sl-button, .tts-box-header, .tts-card');
+  for (const b of broken) problems.push(`mid-word break: ${b}`);
+
+  const leaks = await page.evaluate((folders) => {
+    const found: string[] = [];
+    const nameEls = document.querySelectorAll(
+      '.td-icon-name, .td-item-name, .td-list-name, .td-title-text, .td-task-text',
+    );
+    for (const el of nameEls) {
+      const text = (el.textContent ?? '').trim();
+      if (folders.includes(text)) found.push(`English folder name shown: ${text}`);
+    }
+    const addr = document.querySelector<HTMLInputElement>('.td-browser-address-input');
+    if (addr) {
+      const val = addr.value.trim().toLowerCase();
+      if (val === 'start' || val.startsWith('search:')) {
+        found.push(`English browser address shown: ${addr.value}`);
+      }
+    }
+    return found;
+  }, ENGLISH_SYSTEM_FOLDERS);
+  problems.push(...leaks);
+
+  const checks = await page.evaluate((id) => {
+    const found: string[] = [];
+    const stage = document.querySelector('.wk-activity-stage');
+    if (!stage) return ['missing activity stage'];
+    const sr = stage.getBoundingClientRect();
+    const bottomLimit = Math.min(sr.bottom, window.innerHeight) + 2;
+
+    if (id === 'pop-ups-and-tricks') {
+      const popup = document.querySelector('.pt-popup, .pt-honest');
+      if (!popup) {
+        found.push('pop-up card missing');
+      } else {
+        const pr = popup.getBoundingClientRect();
+        const body = popup.querySelector('.sl-body');
+        if (pr.height < 60) found.push(`pop-up card too short (${Math.round(pr.height)}px)`);
+        if (body && body.scrollHeight > body.clientHeight + 2 && body.clientHeight < 44) {
+          found.push(`pop-up body clipped (${body.clientHeight}px of ${body.scrollHeight}px)`);
+        }
+        const desktop = document.querySelector('.pt-desktop');
+        if (desktop) {
+          const dr = desktop.getBoundingClientRect();
+          if (pr.bottom > dr.bottom + 2) {
+            found.push(`pop-up extends below desktop by ${Math.round(pr.bottom - dr.bottom)}px`);
+          }
+        }
+      }
+    }
+    if (id === 'messages-and-strangers') {
+      const buttons = [...document.querySelectorAll('.ms-choices button')];
+      if (buttons.length === 0) found.push('no message answer buttons');
+      for (const btn of buttons) {
+        const br = btn.getBoundingClientRect();
+        if (br.height < 30 || br.bottom > bottomLimit) {
+          found.push(`answer button cut off: ${btn.textContent?.trim() ?? ''}`);
+        }
+      }
+    }
+    if (id === 'teach-the-sorter') {
+      const cards = [...document.querySelectorAll('.tts-tray .tts-card')];
+      const boxes = [...document.querySelectorAll('.tts-box')];
+      const actions = document.querySelector('.tts-actions');
+      const banner = document.querySelector('.tts-banner');
+      // oxlint-disable-next-line unicorn/consistent-function-scoping -- runs inside page.evaluate
+      const overlaps = (a: Element, b: Element) => {
+        const ar = a.getBoundingClientRect();
+        const br = b.getBoundingClientRect();
+        return (
+          Math.min(ar.right, br.right) - Math.max(ar.left, br.left) > 2 &&
+          Math.min(ar.bottom, br.bottom) - Math.max(ar.top, br.top) > 2
+        );
+      };
+      for (const card of cards) {
+        for (const target of boxes) {
+          if (overlaps(card, target)) found.push(`sorter box covers card ${card.textContent?.trim() ?? ''}`);
+        }
+      }
+      for (const target of boxes) {
+        if (actions !== null && overlaps(actions, target)) found.push('sorter actions overlap box');
+        if (banner !== null && overlaps(banner, target)) found.push('sorter banner overlaps box');
+      }
+    }
+
+    for (const body of document.querySelectorAll('.td-window-body')) {
+      const style = getComputedStyle(body);
+      const sx = Math.max(0, body.scrollWidth - body.clientWidth);
+      const sy = Math.max(0, body.scrollHeight - body.clientHeight);
+      if (sx > 2) found.push(`window body horizontal overflow ${Math.round(sx)}px`);
+      if (sy > 2 && style.overflowY !== 'auto' && style.overflowY !== 'scroll') {
+        found.push(`window body clipped vertically ${Math.round(sy)}px`);
+      }
+    }
+
+    const icons = [...document.querySelectorAll('.td-icon')].map((el) => ({
+      name: (el.textContent ?? '').trim(),
+      rect: el.getBoundingClientRect(),
+    }));
+    for (let i = 0; i < icons.length; i += 1) {
+      for (let j = i + 1; j < icons.length; j += 1) {
+        const a = icons[i];
+        const b = icons[j];
+        if (a === undefined || b === undefined) continue;
+        const ox = Math.min(a.rect.right, b.rect.right) - Math.max(a.rect.left, b.rect.left);
+        const oy = Math.min(a.rect.bottom, b.rect.bottom) - Math.max(a.rect.top, b.rect.top);
+        if (ox > 2 && oy > 2) found.push(`desktop icons overlap: ${a.name} and ${b.name}`);
+      }
+    }
+    return found;
+  }, activity);
+  problems.push(...checks);
+  return problems;
+}
+
+function saveShot(page: Page, name: string): Promise<Buffer> {
+  if (!existsSync(L1C_SHOTS)) mkdirSync(L1C_SHOTS, { recursive: true });
+  return page.screenshot({ path: path.join(L1C_SHOTS, name) });
+}
+
+test.describe('Spanish toy desktop', () => {
+  test.describe.configure({ mode: 'parallel' });
+
+  const SCREENS = [
+    { name: 'fitted phone', use: { ...DEVICES['iPhone landscape'], hasTouch: true, isMobile: true }, touch: true },
+    { name: 'iPad', use: { width: 1180, height: 820 }, touch: false },
+    { name: '1024x640', use: { width: 1024, height: 640 }, touch: false },
+    { name: '1920x1080', use: { width: 1920, height: 1080 }, touch: false },
+  ] as const;
+
+  const SHOTS = new Set([
+    'pop-ups-and-tricks',
+    'messages-and-strangers',
+    'teach-the-sorter',
+    'the-toy-web',
+    'toy-computer-jobs',
+    'toy-desktop-free-play',
+  ]);
+
+  for (const screen of SCREENS) {
+    test.describe(screen.name, () => {
+      if (screen.touch) test.use(screen.use);
+      else test.use({ viewport: screen.use });
+
+      for (const mode of [
+        { name: 'plain', max: false },
+        { name: 'captions and larger wider text', max: true },
+      ] as const) {
+        test(`all 27 Toy computer activities fit in Spanish (${mode.name})`, async ({ context, page }) => {
+          test.setTimeout(180_000);
+          const failures: Record<string, string[]> = {};
+          for (const lesson of ES_TOY_ACTIVITIES) {
+            if (screen.touch) {
+              const settings = mode.max
+                ? {
+                    ...settingsDocument.defaults(),
+                    captions: true,
+                    textSize: 'larger' as const,
+                    letterSpacing: 'wider' as const,
+                  }
+                : settingsDocument.defaults();
+              const docs: Record<string, string> = {
+                [documentNames.app]: JSON.stringify({
+                  ...appDocument.defaults(),
+                  firstLaunchDone: true,
+                  lastActiveProfileId: PROFILE,
+                  language: 'es',
+                }),
+                [documentNames.profiles]: JSON.stringify({
+                  version: 1,
+                  profiles: [{ id: PROFILE, avatarId: 'fox', colorId: 'sky', band: lesson.band }],
+                }),
+                [documentNames.settings(PROFILE)]: JSON.stringify(settings),
+                [documentNames.progress(PROFILE)]: JSON.stringify({
+                  ...progressDocument.defaults(),
+                  activities: {
+                    [lesson.activity]: { difficulty: lesson.difficulty, recentRounds: [], daysPracticed: [] },
+                  },
+                }),
+              };
+              await openTouchApp(context, page, databaseWith(docs), '?wkc-test&wkc-seed=7');
+              await page.locator('.wk-home').waitFor();
+              await page.evaluate(
+                (hash) => {
+                  window.location.hash = hash;
+                },
+                `#${ACTIVITY_PATH(lesson.activity)}`,
+              );
+            } else {
+              await openLesson(page, {
+                activity: lesson.activity,
+                band: lesson.band,
+                seed: 7,
+                difficulty: lesson.difficulty,
+                largeText: mode.max,
+                captions: mode.max,
+                language: 'es',
+              });
+            }
+            const READY_SELECTORS: Readonly<Record<string, string>> = {
+              'count-it-and-chart-it': '.cic-board',
+              'in-and-out': '.io-stage',
+              'is-it-real': '.iir-picture',
+              'messages-and-strangers': '.ms-choices button',
+              'mine-yours-ask-first': '.sl-window',
+              'parts-of-a-computer': '.poc-scene',
+              'person-or-computer': '.poc-window',
+              'pop-ups-and-tricks': '.pt-desktop',
+              'secrets-stay-secret': '.sss-stage',
+              'teach-the-sorter': '.tts-board',
+              'wake-charge-sleep': '.wcs-stage',
+            };
+            if (lesson.desktop) await page.locator('.td-desktop[data-measured="true"]').waitFor();
+            else {
+              const ready =
+                READY_SELECTORS[lesson.activity] ?? `[data-activity="${lesson.activity}"] .wk-activity-stage`;
+              await page.locator(ready).first().waitFor();
+            }
+            if (lesson.openApp === 'first') await page.locator('[data-desktop-icon]').first().click();
+            else if (lesson.openApp !== undefined)
+              await page.locator(`[data-desktop-icon="${lesson.openApp}"]`).click();
+            if (lesson.openApp !== undefined) await page.locator('[data-window]').first().waitFor();
+
+            const wrong = await checkSpanishToyScreen(page, lesson.activity);
+            if (wrong.length > 0) failures[lesson.activity] = wrong;
+
+            if (
+              mode.max &&
+              SHOTS.has(lesson.activity) &&
+              (screen.name === '1024x640' || screen.name === 'fitted phone')
+            ) {
+              const slug = screen.name.replaceAll(' ', '-');
+              await saveShot(page, `${lesson.activity}-${slug}-max.png`);
+            }
+          }
+          expect(failures).toEqual({});
+        });
+      }
+    });
+  }
+});
+
+// Reviewer repro: pop-ups-and-tricks at ages 6-8, level 1, seed 14 (funny video), with captions
+// and the largest, widest text. Every choice's center must be reachable by scrolling the stage in
+// both English and Spanish at 1024x640 and on a fitted 667x375 phone.
+test.describe('pop-ups-and-tricks every choice reachable', () => {
+  for (const language of ['en', 'es'] as const) {
+    for (const screen of [
+      { name: '1024x640', touch: false, viewport: { width: 1024, height: 640 } },
+      { name: 'fitted 667x375 phone', touch: true, viewport: { width: 667, height: 375 } },
+    ] as const) {
+      test.describe(`${language} at ${screen.name}`, () => {
+        test.use(
+          screen.touch
+            ? {
+                viewport: screen.viewport,
+                screen: screen.viewport,
+                deviceScaleFactor: 2,
+                hasTouch: true,
+                isMobile: true,
+              }
+            : { viewport: screen.viewport },
+        );
+
+        test('every choice center is reachable and clickable', async ({ context, page }) => {
+          if (screen.touch) {
+            const settings = {
+              ...settingsDocument.defaults(),
+              captions: true,
+              textSize: 'larger' as const,
+              letterSpacing: 'wider' as const,
+            };
+            const docs: Record<string, string> = {
+              [documentNames.app]: JSON.stringify({
+                ...appDocument.defaults(),
+                firstLaunchDone: true,
+                lastActiveProfileId: PROFILE,
+                language,
+              }),
+              [documentNames.profiles]: JSON.stringify({
+                version: 1,
+                profiles: [{ id: PROFILE, avatarId: 'fox', colorId: 'sky', band: 'band-6-8' }],
+              }),
+              [documentNames.settings(PROFILE)]: JSON.stringify(settings),
+              [documentNames.progress(PROFILE)]: JSON.stringify({
+                ...progressDocument.defaults(),
+                activities: { 'pop-ups-and-tricks': { difficulty: 1, recentRounds: [], daysPracticed: [] } },
+              }),
+            };
+            await openTouchApp(context, page, databaseWith(docs), '?wkc-test&wkc-seed=14');
+            await page.locator('.wk-home').waitFor();
+            await page.evaluate(
+              (hash) => {
+                window.location.hash = hash;
+              },
+              `#${ACTIVITY_PATH('pop-ups-and-tricks')}`,
+            );
+          } else {
+            await openLesson(page, {
+              activity: 'pop-ups-and-tricks',
+              band: 'band-6-8',
+              seed: 14,
+              difficulty: 1,
+              largeText: true,
+              captions: true,
+              language,
+            });
+          }
+          await page.locator('.pt-popup, .pt-honest').first().waitFor();
+          const choices = page.locator('.pt-actions button, .pt-tell, .pt-close');
+          const count = await choices.count();
+          expect(count).toBeGreaterThanOrEqual(3);
+          for (let index = 0; index < count; index += 1) {
+            const button = choices.nth(index);
+            await button.scrollIntoViewIfNeeded();
+            await button.click({ trial: true });
+            const hit = await button.evaluate((el) => {
+              const rect = el.getBoundingClientRect();
+              const top = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+              return top !== null && (el.contains(top) || top.contains(el));
+            });
+            expect(hit, `${language} ${screen.name} choice #${String(index)} center reachable`).toBe(true);
+          }
+          await saveShot(page, `pop-ups-seed14-${language}-${screen.name.replaceAll(' ', '-')}.png`);
+        });
+      });
+    }
+  }
+});
+
+// Reviewer repro: teach-the-sorter at 1024x640 with larger, wider text, level 1, seed 0.
+// Reversing every starter label triggers the full mislabeled banner and "Fix the labels" button;
+// the boxes must keep their minimum height without overlapping the button or banner.
+test.describe('teach-the-sorter reversed labels never overlap', () => {
+  test.use({ viewport: { width: 1024, height: 640 } });
+
+  for (const language of ['en', 'es'] as const) {
+    test(`${language} at 1024x640 with larger wider text`, async ({ page }) => {
+      await openLesson(page, {
+        activity: 'teach-the-sorter',
+        band: 'band-6-8',
+        seed: 0,
+        difficulty: 1,
+        largeText: true,
+        language,
+      });
+      await page.locator('.tts-tray .tts-card').first().waitFor();
+      const ids = await page
+        .locator('.tts-tray .tts-card')
+        .evaluateAll((cards) => cards.map((card) => card.getAttribute('data-item') ?? ''));
+      expect(ids.length).toBeGreaterThanOrEqual(4);
+      for (const id of ids) {
+        const entry = Object.entries(SORTER_ITEMS).find(([key]) => key === id);
+        if (entry === undefined) throw new Error(`Unknown sorter item: ${id}`);
+        const wrongBox = entry[1].label === 'fruit' ? 'not-fruit' : 'fruit';
+        await page.locator(`.tts-tray .tts-card[data-item="${id}"]`).click();
+        await page.locator(`.tts-box[data-box="${wrongBox}"]`).click();
+      }
+      await page.locator('[data-action="let-it-try"]').click();
+      const fixButton = page.locator('[data-action="fix-labels"]');
+      await expect(fixButton).toBeVisible();
+      const overlaps = await page.evaluate(() => {
+        const hits: string[] = [];
+        const actions = document.querySelector('.tts-actions');
+        const banner = document.querySelector('.tts-banner');
+        const boxes = [...document.querySelectorAll('.tts-box, .tts-result-card')];
+        // oxlint-disable-next-line unicorn/consistent-function-scoping -- runs inside page.evaluate
+        const collides = (a: Element, b: Element) => {
+          const ar = a.getBoundingClientRect();
+          const br = b.getBoundingClientRect();
+          return (
+            Math.min(ar.right, br.right) - Math.max(ar.left, br.left) > 2 &&
+            Math.min(ar.bottom, br.bottom) - Math.max(ar.top, br.top) > 2
+          );
+        };
+        for (const target of boxes) {
+          if (actions !== null && collides(actions, target)) hits.push(`actions overlap ${target.className}`);
+          if (banner !== null && collides(banner, target)) hits.push(`banner overlap ${target.className}`);
+        }
+        return hits;
+      });
+      expect(overlaps).toEqual([]);
+      await fixButton.scrollIntoViewIfNeeded();
+      await fixButton.click({ trial: true });
+      await saveShot(page, `sorter-reversed-${language}-1024x640-max.png`);
+    });
+  }
+});

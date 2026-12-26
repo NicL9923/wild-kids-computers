@@ -8,6 +8,7 @@ import { BANDS, type Band } from '../../src/core/bands.ts';
 import { roundSeed } from '../../src/core/activityKit/random.ts';
 import { documentNames } from '../../src/core/platform/names.ts';
 import type { ActivityProgress, Settings } from '../../src/core/storage/schemas.ts';
+import type { Locale } from '../../src/core/strings/locale.ts';
 import { homeMap, savedProfiles } from '../shell/shellSupport.ts';
 import { goTo, openBrowserApp, testQuery } from '../support/browserProfile.ts';
 import { firstPage, ON_PAGE, turnTo } from '../support/pages.ts';
@@ -15,6 +16,7 @@ import {
   COUNTING_POINTS,
   expectFittedPage,
   layoutProblems,
+  midWordBreaks,
   playToAnswer,
   smallestPoints,
   type Allowed,
@@ -155,6 +157,7 @@ const PER_TEST = 6;
 
 interface Child {
   readonly band: Band;
+  readonly language?: Locale;
   readonly progress: Readonly<Record<string, ActivityProgress>>;
   readonly settings?: Partial<Settings>;
   /** The session seed of each activity, ahead of SEED. */
@@ -162,14 +165,14 @@ interface Child {
 }
 
 async function openTouch(context: BrowserContext, page: Page, child: Child): Promise<void> {
-  const { band, progress, settings, seeds } = child;
+  const { band, language = 'en', progress, settings, seeds } = child;
   const profile = { id: 'e2e-child', avatarId: 'fox', colorId: 'sky', band } as const;
   const saved = databaseWith({
-    ...savedProfiles([profile], profile.id, settings),
+    ...savedProfiles([profile], profile.id, settings, language),
     [documentNames.progress(profile.id)]: JSON.stringify({ version: 2, activities: progress }),
   });
   await openTouchApp(context, page, saved, `?${testQuery({ seed: SEED, ...(seeds && { seeds }) })}`);
-  await expect(homeMap(page)).toBeVisible();
+  await expect(language === 'es' ? page.locator('.wk-home') : homeMap(page)).toBeVisible();
 }
 
 async function openPhone(context: BrowserContext, page: Page, child: Child): Promise<void> {
@@ -578,3 +581,69 @@ test.describe('iPhone reading and counting', () => {
     expect(looked).toBeGreaterThan(0);
   });
 });
+
+// Spanish Computer skills: one band per activity, hardest level, across fitted phone, iPad,
+// 1024x640, and 1920x1080, both plain and with captions plus largest, widest text.
+const ES_CS_ACTIVITIES: readonly { readonly id: string; readonly band: Band; readonly difficulty: number }[] =
+  definitions
+    .filter((definition) => definition.area === 'computer-skills')
+    .map((definition) => {
+      const band = definition.bands.at(-1) ?? 'band-9-12';
+      const difficulty = definition.kind === 'rounds' ? (definition.difficulty[band]?.max ?? 1) : 1;
+      return { id: definition.id, band, difficulty };
+    });
+
+const ES_SCREENS = [
+  { name: 'fitted phone', use: { ...DEVICES['iPhone landscape'], hasTouch: true, isMobile: true }, open: openPhone },
+  { name: 'iPad', use: { ...DEVICES['iPad landscape'], hasTouch: true, isMobile: true }, open: openTouch },
+  { name: '1024x640', use: { viewport: { width: 1024, height: 640 } }, open: openWindow },
+  { name: '1920x1080', use: { viewport: { width: 1920, height: 1080 } }, open: openWindow },
+] as const;
+
+for (const screen of ES_SCREENS) {
+  test.describe(`Spanish computer-skills on ${screen.name}`, () => {
+    test.use(screen.use);
+
+    for (const mode of [
+      { name: 'plain', settings: {} },
+      {
+        name: 'captions and larger wider text',
+        settings: { captions: true, textSize: 'larger', letterSpacing: 'wider' },
+      },
+    ] as const) {
+      test(`every computer-skills activity fits (${mode.name})`, async ({ context, page }) => {
+        test.setTimeout(120_000);
+        const problems: Record<string, string[]> = {};
+        for (const band of BANDS) {
+          const items = ES_CS_ACTIVITIES.filter((each) => each.band === band);
+          if (items.length === 0) continue;
+          const progress = Object.fromEntries(
+            items.map(({ id, difficulty }) => [
+              id,
+              { difficulty, recentRounds: [], daysPracticed: [], furthestStep: 0 },
+            ]),
+          );
+          await screen.open(context, page, { band, language: 'es', progress, settings: mode.settings });
+          for (const { id } of items) {
+            await goTo(page, ACTIVITY_PATH(id), `[data-activity="${id}"]`);
+            const steps = page.locator('[data-step]');
+            if ((await steps.count()) > 0) await steps.first().click();
+            await expect(page.locator(shownIn(id)).first()).toBeVisible();
+            const allow: Allowed = {
+              ...ALLOWED[id],
+              ...(mode.name === 'plain' ? {} : { keyPoints: KEY_POINTS_WITH_WORDS, ...ALLOWED_WITH_WORDS[id] }),
+            };
+            const wrong = [
+              ...(await layoutProblems(page, allow)),
+              ...(await midWordBreaks(page, '.wk-activity-stage button, .wk-activity-stage label')).map(
+                (word) => `mid-word break: ${word}`,
+              ),
+            ];
+            if (wrong.length > 0) problems[id] = wrong;
+          }
+        }
+        expect(problems).toEqual({});
+      });
+    }
+  });
+}

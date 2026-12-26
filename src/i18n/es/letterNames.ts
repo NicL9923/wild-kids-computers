@@ -24,7 +24,7 @@ export const translations = defineTranslations('es', strings, {
   t: { text: 't', speech: 'te.' },
   u: { text: 'u', speech: 'u.' },
   v: { text: 'v', speech: 'uve.' },
-  w: { text: 'w', speech: 'doble uve.' },
+  w: { text: 'w', speech: 'doble u.' },
   x: { text: 'x', speech: 'equis.' },
   y: { text: 'y', speech: 'ye.' },
   z: { text: 'z', speech: 'zeta.' },

@@ -2,14 +2,14 @@
  * What the screen calls each thing in the model, and the picture it shows for it. Model ids are
  * never shown to a child; these maps turn each one into a spoken string and an emoji.
  */
-import type { SpokenHandle } from '../../../core/strings/defineStrings.ts';
+import { getActiveLocale, type SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import type { EmojiId } from '../../../core/strings/shared/emoji.ts';
 import type { MenuId } from '../model/appMenus.ts';
 import type { AlertSound, IconSize, Wallpaper } from '../model/apps/settingsPanel.ts';
 import type { CalculatorProblem } from '../model/apps/calculator.ts';
 import type { CommandId, ModifierKey } from '../model/commands.ts';
 import type { RejectReason } from '../model/events.ts';
-import type { FsNode } from '../model/fileSystem.ts';
+import { displayFolderName, type FsNode } from '../model/fileSystem.ts';
 import type { SAMPLE_PICTURE_IDS } from '../model/sampleContent.ts';
 import type { AppKind } from '../model/state.ts';
 import { strings } from './strings.ts';
@@ -244,6 +244,12 @@ export function nodeKindName(node: FsNode): SpokenHandle {
     default:
       return node satisfies never;
   }
+}
+
+/** Display name for a file or folder. Built-in folder names translate while ids stay unchanged. */
+export function displayNodeName(node: FsNode): string {
+  if (node.kind !== 'folder') return node.name;
+  return displayFolderName(node.name, getActiveLocale() === 'es');
 }
 
 /** What a window asks as it closes with unsaved work. */

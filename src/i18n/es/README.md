@@ -69,6 +69,17 @@ Guía para todas las traducciones de Wild Kids - Computers. Español latinoameri
 | backup                    | respaldo                   | Nunca "copia de seguridad" salvo aclaración |
 | profile                   | perfil                     |                                             |
 | in English                | En inglés                  | Marca para lugares aún sin español          |
+| W (letter)                | doble u                    | En Latinoamérica; evitar "doble uve"        |
+| ladybug                   | mariquita                  | Evitar "catarina"                           |
+| peanuts / peas            | maní / guisantes           | Evitar "cacahuates" / "chícharos"           |
+| croissant / pancakes      | cruasán / panqueques       | Evitar "cuerno de pan" / "hot cakes"        |
+| cupcake / pie             | pastelito / tarta          | Evitar "panquecito" / "pay"                 |
+| scooter / bucket          | monopatín / balde          | Evitar "patín del diablo" / "cubeta"        |
+| light bulb                | bombilla                   | Evitar "foco"                               |
+| screwdriver / gear        | destornillador / engranaje | Evitar "desarmador" / "engrane"             |
+| ribbon / flip-flop        | cinta / sandalia           | Evitar "listón" / "chancla"                 |
+| tent / slide              | carpa / tobogán            | Evitar "casa de campaña" / "resbaladilla"   |
+| basketball / bowling      | baloncesto / bolos         | Evitar "básquetbol" / "boliche"             |
 
 ## Líneas para revisión de hablante nativo
 
@@ -87,3 +98,5 @@ Guía para todas las traducciones de Wild Kids - Computers. Español latinoameri
 13. `platform.guidedSteps`: `Acceso guiado` (nombre oficial de Apple en español).
 14. `parent-corner.backupPrivate`: `El archivo no tiene contraseña` (más claro que "no está bloqueado" para familias).
 15. `together-computer-skills.pop-the-seed-pods`: revisar el uso de `déjalo` vs lenguaje neutro sin género (`deja que` / `pídele que`). En español preferimos formas neutras (`deja que haga clic`, `pídele que`) para no asumir género del niño.
+16. `letter-names.w`: `doble u` (latinoamericano neutro; evitar `doble uve` de España).
+17. `emoji.ts`: revisar reemplazos de regionalismos (`mariquita`, `maní`, `guisantes`, `cruasán`, `panqueques`, `pastelito`, `tarta`, `monopatín`, `balde`, `bombilla`, `destornillador`, `engranaje`, `cinta`, `sandalia`, `carpa`, `tobogán`, `baloncesto`, `bolos`, `jeans`).

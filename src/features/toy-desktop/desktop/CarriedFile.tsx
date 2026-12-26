@@ -1,7 +1,7 @@
 import { Emoji } from '../../../components/ui/Emoji.tsx';
 import { getNode } from '../model/fileSystem.ts';
 import { useDesktopContext } from './desktopContext.ts';
-import { nodePicture } from './labels.ts';
+import { displayNodeName, nodePicture } from './labels.ts';
 
 /**
  * The file or folder being carried, drawn over every window so it never slides under an edge. It
@@ -20,7 +20,7 @@ export function CarriedFile() {
       style={{ left: from.left, top: from.top, width: from.width, translate: files.carry.item(item).style.translate }}
     >
       <Emoji id={nodePicture(node)} decorative className='td-item-picture' />
-      <span className='td-item-name'>{node.name}</span>
+      <span className='td-item-name'>{displayNodeName(node)}</span>
     </div>
   );
 }

@@ -37,12 +37,19 @@
   }
 
   /*
-   * A phone with the words shown along the bottom says the instruction twice, and both copies take
-   * height from the activity. The one above drops to reading size and uses the width it has.
+   * With captions shown along the bottom, the same instruction appears twice and competes for
+   * height on phones and short windows. Drop the top copy to reading size and widen it.
    */
   :root[data-captions][data-device='phone'] .wk-instruction-text {
     max-width: none;
     font-size: var(--wk-text-body);
+  }
+
+  @media (max-height: 700px) {
+    :root[data-captions] .wk-instruction-text {
+      max-width: none;
+      font-size: var(--wk-text-body);
+    }
   }
 
   /* ---- feedback ---- */
