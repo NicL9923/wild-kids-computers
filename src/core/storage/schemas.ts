@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { MAX_MISSED } from '../activityKit/review.ts';
 import { BANDS } from '../bands.ts';
 import { isSafeId } from '../platform/names.ts';
+import { DEFAULT_LOCALE, LOCALES } from '../strings/locale.ts';
 import { defineDocument, type DocumentSpec, type JsonObject, type Migration } from './document.ts';
 
 /**
@@ -47,28 +48,34 @@ export const parentPinSchema = z.object({
 export type ParentPinRecord = z.infer<typeof parentPinSchema>;
 
 const appSchema = z.object({
-  version: z.literal(1),
+  version: z.literal(2),
   firstLaunchDone: z.boolean(),
   kioskLock: z.boolean(),
   /** A salted hash. The PIN itself is never stored. Null means the default word gate. */
   parentPin: parentPinSchema.nullable(),
   lastActiveProfileId: safeId.nullable(),
+  /** Whole-app display and voice language. Defaults to English for older saves. */
+  language: z.enum(LOCALES),
 });
 
 export type AppDocument = z.infer<typeof appSchema>;
 
 export const appDocument = defineDocument<AppDocument>({
-  version: 1,
+  version: 2,
   schema: appSchema,
-  migrations: {},
+  migrations: {
+    // Version 2 added the whole-app language setting, defaulting to English.
+    1: (document) => ({ ...document, language: DEFAULT_LOCALE }),
+  },
   // The documented way to remove a forgotten PIN is to delete app.json.
   deletable: true,
   defaults: () => ({
-    version: 1,
+    version: 2,
     firstLaunchDone: false,
     kioskLock: false,
     parentPin: null,
     lastActiveProfileId: null,
+    language: DEFAULT_LOCALE,
   }),
 });
 

@@ -1,5 +1,6 @@
 import type { Band } from '../../../../core/bands.ts';
 import { createRandom } from '../../../../core/activityKit/random.ts';
+import { englishText } from '../../../../core/strings/defineStrings.ts';
 import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts';
 import { ALPHABET, isLetter, lookAlike, similarSound, VOWELS, type Letter } from '../../reading/alphabet.ts';
 import { chooseWithAnswer } from '../../reading/choices.ts';
@@ -119,7 +120,7 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Mi
   const tier = tierFor(difficulty);
   const random = createRandom(seed);
   const word = random.pick(tier.words);
-  const letters = graphemesOf(emojiNames[word].text);
+  const letters = graphemesOf(englishText(emojiNames[word]));
   const gap = gapIndex(tier.gap, letters, (allowed) => random.pick(allowed));
   const answer = letters[gap];
   if (answer === undefined) throw new RangeError(`No tile ${String(gap)} in ${word}.`);

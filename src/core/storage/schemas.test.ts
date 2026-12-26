@@ -144,13 +144,33 @@ describe('defaults', () => {
     });
   });
 
-  it('starts at first launch with no lock, PIN, or profile', () => {
-    expect(appDocument.defaults()).toEqual({
+  it('migrates app version 1 to version 2 with English as the default language', () => {
+    const old = {
       version: 1,
+      firstLaunchDone: true,
+      kioskLock: true,
+      parentPin: null,
+      lastActiveProfileId: 'kid-fox',
+    };
+    expect(parseDocument(JSON.stringify(old), appDocument)).toEqual({
+      ok: true,
+      migrated: true,
+      value: {
+        ...old,
+        version: 2,
+        language: 'en',
+      },
+    });
+  });
+
+  it('starts at first launch with no lock, PIN, or profile, in English', () => {
+    expect(appDocument.defaults()).toEqual({
+      version: 2,
       firstLaunchDone: false,
       kioskLock: false,
       parentPin: null,
       lastActiveProfileId: null,
+      language: 'en',
     });
   });
 });

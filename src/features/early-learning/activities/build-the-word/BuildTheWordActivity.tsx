@@ -1,6 +1,6 @@
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
-import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
+import { englishText, t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts';
 import { numberHandle } from '../../../../core/strings/shared/index.ts';
 import { letterName } from '../../reading/alphabet.ts';
@@ -31,7 +31,7 @@ function tileCueFor(value: string, word: string, graphemes: readonly Grapheme[])
  */
 export default function BuildTheWordActivity({ level, kit }: ActivityProps<BuildTheWordLevel>) {
   const word = emojiNames[level.word];
-  const wordText = word.text;
+  const wordText = englishText(word);
   const cuesOf = (value: string) => tileCueFor(value, wordText, level.letters);
   useRoundInstruction(kit, [strings.instruction, word], [strings.instruction]);
   const { carry, filled, hint, attachTileRow } = useSlotRound(kit, {

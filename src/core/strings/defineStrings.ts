@@ -1,4 +1,5 @@
-import type { ContentRuleId } from './contentRules.ts';
+import { DEFAULT_LOCALE, type Locale } from './locale.ts';
+import type { ContentRuleId, SpanishContentRuleId } from './contentRules.ts';
 
 /**
  * @public
@@ -52,9 +53,62 @@ export type Strings<S extends Readonly<Record<string, StringSpec>>> = {
   readonly [K in keyof S]: S[K] extends { readonly silent: SilentReason } ? SilentHandle : SpokenHandle;
 };
 
+/** One translated string stored in a lazy locale overlay, keyed by `handle.id`. */
+export interface LocaleOverlayEntry {
+  readonly id: string;
+  readonly namespace: string;
+  readonly key: string;
+  readonly kind: 'spoken' | 'silent';
+  readonly text: string;
+  readonly speech?: string;
+  readonly allow: readonly SpanishContentRuleId[];
+}
+
 const NAMESPACE_PATTERN = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const KEY_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const SILENT_REASONS: readonly SilentReason[] = ['parent', 'decorative'];
+
+let activeLocale: Locale = DEFAULT_LOCALE;
+const activeLocaleListeners = new Set<() => void>();
+const overlays = new Map<Locale, ReadonlyMap<string, LocaleOverlayEntry>>();
+
+/** Sets the active display/speech locale used by `t` and `spokenText` when no locale is passed. */
+export function setActiveLocale(locale: Locale): void {
+  if (activeLocale === locale) return;
+  activeLocale = locale;
+  for (const listener of activeLocaleListeners) listener();
+}
+
+/** Subscribes to active locale changes. */
+export function subscribeActiveLocale(listener: () => void): () => void {
+  activeLocaleListeners.add(listener);
+  return () => {
+    activeLocaleListeners.delete(listener);
+  };
+}
+
+/** The currently active locale. */
+export function getActiveLocale(): Locale {
+  return activeLocale;
+}
+
+/** Registers the loaded translation overlay for a non-English locale. */
+export function setLocaleOverlay(
+  locale: Exclude<Locale, 'en'>,
+  entries: ReadonlyMap<string, LocaleOverlayEntry>,
+): void {
+  overlays.set(locale, entries);
+}
+
+/** Removes the loaded translation overlay for a locale (used by tests). */
+export function clearLocaleOverlay(locale: Exclude<Locale, 'en'>): void {
+  overlays.delete(locale);
+}
+
+/** Returns the loaded translation overlay for a locale, if any. */
+export function getLocaleOverlay(locale: Locale): ReadonlyMap<string, LocaleOverlayEntry> | undefined {
+  return overlays.get(locale);
+}
 
 /**
  * Declares the strings for one namespace and returns a typed handle per key.
@@ -112,7 +166,28 @@ function toHandle(namespace: string, key: string, spec: StringSpec): StringHandl
   return Object.freeze({ ...base, kind: 'spoken', speech: spec.speech ?? spec.text });
 }
 
-/** The text to show for a string. */
+/** The text to show for a string in the active locale. Keeps a 1-argument signature so `.map(t)` stays valid. */
 export function t(handle: StringHandle): string {
+  return tIn(handle, activeLocale);
+}
+
+/** The text to show for a string in an explicit locale. */
+export function tIn(handle: StringHandle, locale: Locale): string {
+  if (locale === 'en') return handle.text;
+  return overlays.get(locale)?.get(handle.id)?.text ?? handle.text;
+}
+
+/** The text the voice model says for a spoken string in the given or active locale. */
+export function spokenText(handle: SpokenHandle, locale: Locale = activeLocale): string {
+  if (locale === 'en') return handle.speech;
+  const entry = overlays.get(locale)?.get(handle.id);
+  return entry?.speech ?? entry?.text ?? handle.speech;
+}
+
+/**
+ * The intrinsic English spelling of a handle. Use ONLY for English-only phonics logic (such as
+ * reading the letters of an English word), never for UI text or captions.
+ */
+export function englishText(handle: StringHandle): string {
   return handle.text;
 }

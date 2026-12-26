@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
-import { t } from '../../../../core/strings/defineStrings.ts';
+import { englishText, t } from '../../../../core/strings/defineStrings.ts';
 import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts';
 import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
 import { useChoiceRound } from '../../choice/useChoiceRound.ts';
@@ -18,13 +18,13 @@ import './hearItBlendIt.css';
  */
 export default function HearItBlendItActivity({ level, kit }: ActivityProps<HearItBlendItLevel>) {
   const answerWord = emojiNames[level.answer];
-  const sounds = soundsOfWord(answerWord.text);
+  const sounds = soundsOfWord(englishText(answerWord));
   const [activeDot, setActiveDot] = useState<number | null>(null);
   const interacted = useRef(false);
 
   useEffect(() => {
     let active = true;
-    const roundSounds = soundsOfWord(emojiNames[level.answer].text);
+    const roundSounds = soundsOfWord(englishText(emojiNames[level.answer]));
     kit.setInstruction([strings.instruction, ...roundSounds], { speak: false, shown: strings.instruction });
     // Run on the next tick so the shell's mount instruction does not cancel the dot-lit sequence,
     // and guard against StrictMode's throwaway first mount.

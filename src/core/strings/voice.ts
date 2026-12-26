@@ -1,3 +1,5 @@
+import type { Locale } from './locale.ts';
+
 /**
  * Voice clip naming. The generator and the runtime share `voiceClipName`, so a clip file name is
  * a pure function of the voice profile and the spoken text. A changed string has no clip until
@@ -19,8 +21,8 @@ export interface VoiceProfile {
 }
 
 /**
- * The one voice the app speaks with. Changing any field renames every clip, which forces a full
- * regeneration. docs/decisions.md records why this voice and speed.
+ * The one voice the English app speaks with. Changing any field renames every clip, which forces a
+ * full regeneration. docs/decisions.md records why this voice and speed.
  */
 export const VOICE_PROFILE: VoiceProfile = Object.freeze({
   model: 'kokoro-82m-v1.0',
@@ -28,6 +30,19 @@ export const VOICE_PROFILE: VoiceProfile = Object.freeze({
   speed: 0.9,
   revision: 2,
 });
+
+/** The voice used for Latin American Spanish clips in `assets/voice/es/`. */
+export const VOICE_PROFILE_ES: VoiceProfile = Object.freeze({
+  model: 'kokoro-82m-v1.0',
+  voice: 'ef_dora',
+  speed: 0.9,
+  revision: 1,
+});
+
+/** The voice profile for the given locale. */
+export function voiceProfileFor(locale: Locale): VoiceProfile {
+  return locale === 'es' ? VOICE_PROFILE_ES : VOICE_PROFILE;
+}
 
 export const VOICE_CLIP_EXTENSION = '.ogg';
 

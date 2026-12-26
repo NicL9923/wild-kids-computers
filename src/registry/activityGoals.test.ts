@@ -7,7 +7,14 @@ describe('activity goals for the parent corner', () => {
       id: 'pop-the-seed-pods',
       area: 'computer-skills',
       order: 3,
-      goal: { text: 'Click a target.' },
+      goal: {
+        id: 'pop-the-seed-pods.goal',
+        namespace: 'pop-the-seed-pods',
+        key: 'goal',
+        kind: 'silent',
+        text: 'Click a target.',
+        allow: [],
+      },
     };
     expect(toActivityGoal(definition)).toEqual({
       id: 'pop-the-seed-pods',
