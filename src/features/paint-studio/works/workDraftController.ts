@@ -29,6 +29,8 @@ export type WorkDraftState<T> =
       readonly assets: ReadonlyMap<string, Uint8Array>;
       readonly dirty: boolean;
       readonly saveFailed: boolean;
+      /** True while a deletion request for this open draft is still waiting on storage. */
+      readonly deleting: boolean;
     };
 
 interface WorkLoadResult<T> {
@@ -119,8 +121,14 @@ interface ReadyInternal<T> {
   readonly token: number;
   readonly id: string;
   persisted: boolean;
+  /** True once a save call has been issued for this draft (even if it timed out or failed). */
+  saveAttempted: boolean;
   data: T;
   readonly assets: Map<string, Uint8Array>;
+  assetsVersion: number;
+  cachedAssetsVersion: number;
+  cachedAssets: ReadonlyMap<string, Uint8Array>;
+  readonly inFlightAssetCounts: Map<string, number>;
   metaRevision: number;
   savedMetaRevision: number;
   readonly assetRevisions: Map<string, number>;
@@ -141,8 +149,10 @@ type InternalState<T> = LoadingInternal | FailedInternal | ReadyInternal<T>;
  * - Each draft allocates one id before its first save attempt and reuses it across retries.
  * - An existing work id is bound only after its manifest and every referenced asset load.
  * - Every edit increments draft and asset revisions; a save clears only the revisions it wrote.
- * - A save belongs to the draft that started it and is ignored if another draft is now active.
- * - Leaving, opening another, starting new, copying, and trashing the active work flush first.
+ * - A save sends every live asset it has no acknowledgement for; the store computes the final set.
+ * - Once any save has been attempted, an emptied draft stays pending until storage agrees.
+ * - A pending deletion exposes `deleting: true`, blocks edits, and still allows leaving or New.
+ * - Unreferenced asset bytes are dropped once no in-flight save snapshot needs them.
  */
 export class WorkDraftController<K extends WorkKind, T> {
   private readonly works: ProfileWorks;
@@ -155,6 +165,7 @@ export class WorkDraftController<K extends WorkKind, T> {
 
   private nextToken = 1;
   private loadSequence = 0;
+  private intentSequence = 0;
   private active = false;
   private needsInitialLoad: boolean;
   private detachedTrashedId: string | null = null;
@@ -233,6 +244,7 @@ export class WorkDraftController<K extends WorkKind, T> {
     if (options.putAssets !== undefined) {
       for (const [assetId, bytes] of Object.entries(options.putAssets)) {
         draft.assets.set(assetId, bytes);
+        draft.assetsVersion += 1;
         draft.assetRevisions.set(assetId, (draft.assetRevisions.get(assetId) ?? 0) + 1);
       }
     }
@@ -242,7 +254,9 @@ export class WorkDraftController<K extends WorkKind, T> {
       }
     }
 
-    if (!draft.persisted && !this.adapter.hasContent(draft.data)) {
+    this.pruneUnreferencedAssets(draft);
+
+    if (!draft.persisted && !draft.saveAttempted && !this.adapter.hasContent(draft.data)) {
       draft.saveFailed = false;
       this.cancelTimer();
     } else if (options.schedule !== false) {
@@ -256,16 +270,18 @@ export class WorkDraftController<K extends WorkKind, T> {
   /**
    * Loops until storage holds every edit on screen for the active draft.
    * Returns true only when nothing newer is waiting to be saved.
-   * Returns true when no draft is loaded (loading or failed), so the child is never trapped.
+   * Returns true when no draft is loaded (loading or failed), or when the draft is already flushed
+   * and locked for deletion, so the child is never trapped.
    */
   async flush(): Promise<boolean> {
     this.cancelTimer();
     const draft = this.internal;
     if (draft.status !== 'ready') return true;
-    if (draft.locked) return false;
+    if (draft.locked) return !this.draftHasPendingChanges(draft);
 
     for (;;) {
       if (this.internal !== draft) return false;
+      if (draft.locked) return !this.draftHasPendingChanges(draft);
       if (draft.inFlight !== null) {
         await draft.inFlight;
         if (this.internal !== draft) return false;
@@ -297,16 +313,18 @@ export class WorkDraftController<K extends WorkKind, T> {
    * and the child stays on their current work.
    */
   async leaveDraft(action: () => void | Promise<void>): Promise<boolean> {
+    const myIntent = ++this.intentSequence;
     const flushed = await this.flush();
-    if (!flushed) return false;
+    if (!flushed || myIntent !== this.intentSequence) return false;
     await action();
     return true;
   }
 
   /** Flushes the current draft, then loads `id` into a fresh draft token. */
   async openWork(id: string): Promise<boolean> {
+    const myIntent = ++this.intentSequence;
     const flushed = await this.flush();
-    if (!flushed) return false;
+    if (!flushed || myIntent !== this.intentSequence) return false;
     this.detachedTrashedId = null;
     return this.loadIntoDraft(id);
   }
@@ -314,13 +332,15 @@ export class WorkDraftController<K extends WorkKind, T> {
   /** Retries the work whose load most recently failed. */
   async retryLoad(): Promise<boolean> {
     if (this.internal.status !== 'failed') return false;
+    this.intentSequence += 1;
     return this.loadIntoDraft(this.internal.requestedId);
   }
 
   /** Flushes the current draft, then moves to a brand-new blank draft with a fresh id. */
   async newWork(): Promise<boolean> {
+    const myIntent = ++this.intentSequence;
     const flushed = await this.flush();
-    if (!flushed) return false;
+    if (!flushed || myIntent !== this.intentSequence) return false;
     this.detachedTrashedId = null;
     this.enterNewDraft(this.adapter.createEmpty(), false, undefined);
     return true;
@@ -328,7 +348,7 @@ export class WorkDraftController<K extends WorkKind, T> {
 
   /**
    * Replaces the current draft with a pre-built new draft (such as frames imported from the
-   * gallery). Callers must flush via `leaveDraft` first.
+   * gallery). Callers must flush via `flush` / `leaveDraft` immediately beforehand.
    */
   startDraftWith(
     data: T,
@@ -336,8 +356,19 @@ export class WorkDraftController<K extends WorkKind, T> {
       putAssets?: Readonly<Record<string, Uint8Array>>;
       dirtyAssetIds?: readonly string[];
       schedule?: boolean;
+      expectedToken?: number;
+      requireClean?: boolean;
     } = {},
   ): boolean {
+    if (options.expectedToken !== undefined && this.internal.token !== options.expectedToken) return false;
+    if (
+      options.requireClean === true &&
+      this.internal.status === 'ready' &&
+      (this.internal.locked || this.draftHasPendingChanges(this.internal))
+    ) {
+      return false;
+    }
+    this.intentSequence += 1;
     this.detachedTrashedId = null;
     this.enterNewDraft(data, true, options.putAssets, options.dirtyAssetIds);
     if (options.schedule !== false) this.scheduleAutosave();
@@ -361,8 +392,9 @@ export class WorkDraftController<K extends WorkKind, T> {
   }
 
   /**
-   * Trashes a work. When trashing the open draft, flushes first, locks the draft while trash runs,
-   * and detaches to a fresh blank draft on success so edits can never target a trashed id.
+   * Trashes a work. When trashing the open draft, flushes first, locks the draft with
+   * `deleting: true` while trash runs (still allowing the child to leave or start a new one),
+   * and detaches to a fresh blank draft on success if the child is still on that draft.
    */
   async trashWork(id: string, deletionId?: string): Promise<WorkTrashResult> {
     const current = this.internal;
@@ -377,12 +409,14 @@ export class WorkDraftController<K extends WorkKind, T> {
     if (lockedDraft !== null) {
       this.cancelTimer();
       lockedDraft.locked = true;
+      this.emit();
     }
 
     const res = await this.works.trash(this.adapter.kind, id, deletionId ?? this.newId());
     if (!res.ok) {
       if (lockedDraft !== null && this.internal === lockedDraft) {
         lockedDraft.locked = false;
+        this.emit();
       }
       return { ok: false, reason: 'trash-failed', error: res.error };
     }
@@ -390,6 +424,7 @@ export class WorkDraftController<K extends WorkKind, T> {
     let detached = false;
     if (lockedDraft !== null && this.internal === lockedDraft) {
       this.detachedTrashedId = id;
+      this.intentSequence += 1;
       this.enterNewDraft(this.adapter.createEmpty(), false, undefined);
       detached = true;
     }
@@ -398,10 +433,12 @@ export class WorkDraftController<K extends WorkKind, T> {
 
   /** Restores a trashed work. If it was the open draft that was just trashed, opens it again. */
   async restoreWork(id: string): Promise<WorkRestoreResult> {
+    const tokenBefore = this.internal.token;
+    const intentBefore = this.intentSequence;
     const res = await this.works.restore(this.adapter.kind, id);
     if (!res.ok) return { ok: false, error: res.error };
     let reopened = false;
-    if (this.detachedTrashedId === id) {
+    if (this.detachedTrashedId === id && this.internal.token === tokenBefore && this.intentSequence === intentBefore) {
       this.detachedTrashedId = null;
       reopened = await this.openWork(id);
     }
@@ -432,7 +469,7 @@ export class WorkDraftController<K extends WorkKind, T> {
   }
 
   private draftHasPendingChanges(draft: ReadyInternal<T>): boolean {
-    if (!draft.persisted && !this.adapter.hasContent(draft.data)) return false;
+    if (!draft.persisted && !draft.saveAttempted && !this.adapter.hasContent(draft.data)) return false;
     if (draft.metaRevision > draft.savedMetaRevision) return true;
     const liveIds = new Set(this.adapter.liveAssets(draft.data));
     for (const assetId of liveIds) {
@@ -447,14 +484,31 @@ export class WorkDraftController<K extends WorkKind, T> {
     return false;
   }
 
+  private pruneUnreferencedAssets(draft: ReadyInternal<T>): boolean {
+    const liveIds = new Set(this.adapter.liveAssets(draft.data));
+    let removed = false;
+    for (const assetId of draft.assets.keys()) {
+      if (liveIds.has(assetId)) continue;
+      if ((draft.inFlightAssetCounts.get(assetId) ?? 0) > 0) continue;
+      draft.assets.delete(assetId);
+      draft.assetsVersion += 1;
+      removed = true;
+      if (!draft.savedAssetIds.has(assetId)) {
+        draft.assetRevisions.delete(assetId);
+        draft.savedAssetRevisions.delete(assetId);
+      }
+    }
+    return removed;
+  }
+
   private saveOnce(draft: ReadyInternal<T>): Promise<boolean> {
     const snapMetaRev = draft.metaRevision;
     const snapData = draft.data;
-    const liveIds = new Set(this.adapter.liveAssets(snapData));
+    const snapLiveIds = new Set(this.adapter.liveAssets(snapData));
     const putAssetIds: string[] = [];
     const snapAssetRevs = new Map<string, number>();
 
-    for (const assetId of liveIds) {
+    for (const assetId of snapLiveIds) {
       const rev = draft.assetRevisions.get(assetId) ?? 0;
       const savedRev = draft.savedAssetRevisions.get(assetId) ?? 0;
       if (!draft.savedAssetIds.has(assetId) || rev > savedRev) {
@@ -462,8 +516,23 @@ export class WorkDraftController<K extends WorkKind, T> {
         snapAssetRevs.set(assetId, rev);
       }
     }
-    const removeAssets = [...draft.savedAssetIds].filter((assetId) => !liveIds.has(assetId));
-    const assetsCopy = new Map(draft.assets);
+
+    // Snapshot only the live assets referenced by this save, and hold their refs until settled.
+    const assetsCopy = new Map<string, Uint8Array>();
+    for (const assetId of snapLiveIds) {
+      const bytes = draft.assets.get(assetId);
+      if (bytes !== undefined) assetsCopy.set(assetId, bytes);
+      draft.inFlightAssetCounts.set(assetId, (draft.inFlightAssetCounts.get(assetId) ?? 0) + 1);
+    }
+
+    const releaseAssetRefs = (): boolean => {
+      for (const assetId of snapLiveIds) {
+        const nextCount = (draft.inFlightAssetCounts.get(assetId) ?? 1) - 1;
+        if (nextCount <= 0) draft.inFlightAssetCounts.delete(assetId);
+        else draft.inFlightAssetCounts.set(assetId, nextCount);
+      }
+      return this.pruneUnreferencedAssets(draft);
+    };
 
     const run = (async (): Promise<boolean> => {
       try {
@@ -474,12 +543,13 @@ export class WorkDraftController<K extends WorkKind, T> {
         });
         if (this.internal !== draft || draft.locked) return false;
 
+        // Mark before the bridge call so an emptied draft after a timed-out first save reconciles.
+        draft.saveAttempted = true;
         const saved = await this.works.save(this.adapter.kind, {
           id: draft.id,
           data: prepared.data,
           thumbnail: prepared.thumbnail,
           putAssets: prepared.putAssets,
-          removeAssets,
         });
 
         // A save belongs to the draft that started it. Ignore completions from previous drafts.
@@ -502,16 +572,10 @@ export class WorkDraftController<K extends WorkKind, T> {
             draft.savedAssetRevisions.set(assetId, Math.max(prevSaved, snapRev));
           }
         }
-        for (const assetId of removeAssets) {
-          draft.savedAssetIds.delete(assetId);
-          draft.savedAssetRevisions.delete(assetId);
-        }
-
-        // Release removed asset bytes only if the current draft no longer references them.
-        const currentLive = new Set(this.adapter.liveAssets(draft.data));
-        for (const assetId of removeAssets) {
-          if (!currentLive.has(assetId)) {
-            draft.assets.delete(assetId);
+        for (const assetId of draft.savedAssetIds) {
+          if (!snapLiveIds.has(assetId)) {
+            draft.savedAssetIds.delete(assetId);
+            draft.savedAssetRevisions.delete(assetId);
           }
         }
 
@@ -530,6 +594,8 @@ export class WorkDraftController<K extends WorkKind, T> {
     draft.inFlight = run;
     return run.finally(() => {
       if (draft.inFlight === run) draft.inFlight = null;
+      const pruned = releaseAssetRefs();
+      if (pruned && this.internal === draft) this.emit();
     });
   }
 
@@ -570,13 +636,19 @@ export class WorkDraftController<K extends WorkKind, T> {
         savedAssetRevisions.set(assetId, 1);
       }
 
+      const copiedAssets = new Map(loaded.assets);
       this.internal = {
         status: 'ready',
         token: this.allocateToken(),
         id: requestedId,
         persisted: true,
+        saveAttempted: true,
         data: loaded.data,
-        assets: new Map(loaded.assets),
+        assets: copiedAssets,
+        assetsVersion: 1,
+        cachedAssetsVersion: 1,
+        cachedAssets: new Map(copiedAssets),
+        inFlightAssetCounts: new Map(),
         metaRevision: 0,
         savedMetaRevision: 0,
         assetRevisions,
@@ -637,8 +709,13 @@ export class WorkDraftController<K extends WorkKind, T> {
       token: this.allocateToken(),
       id: this.newId(),
       persisted: false,
+      saveAttempted: false,
       data,
       assets,
+      assetsVersion: 1,
+      cachedAssetsVersion: 1,
+      cachedAssets: new Map(assets),
+      inFlightAssetCounts: new Map(),
       metaRevision: markDirty ? 1 : 0,
       savedMetaRevision: 0,
       assetRevisions,
@@ -658,15 +735,20 @@ export class WorkDraftController<K extends WorkKind, T> {
       case 'failed':
         return { status: 'failed', requestedId: current.requestedId, token: current.token };
       case 'ready':
+        if (current.cachedAssetsVersion !== current.assetsVersion) {
+          current.cachedAssets = new Map(current.assets);
+          current.cachedAssetsVersion = current.assetsVersion;
+        }
         return {
           status: 'ready',
           token: current.token,
           id: current.id,
           persisted: current.persisted,
           data: current.data,
-          assets: new Map(current.assets),
+          assets: current.cachedAssets,
           dirty: this.draftHasPendingChanges(current),
           saveFailed: current.saveFailed,
+          deleting: current.locked,
         };
     }
   }

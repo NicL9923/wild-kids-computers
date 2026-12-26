@@ -13,6 +13,7 @@ import {
   type PlatformBridge,
   type SavePictureInput,
   type SaveWorkInput,
+  type WorkListResult,
   type WorkStore,
   type WorkSummary,
 } from '../../core/platform/bridge.ts';
@@ -186,7 +187,7 @@ type WorkWrite = 'save-work' | 'copy-work' | 'trash-work' | 'restore-work' | 'pu
  */
 export interface ProfileWorks {
   readonly profileId: string;
-  readonly list: (kind: WorkKind, place: WorkPlace) => Promise<BridgeResult<WorkSummary[]>>;
+  readonly list: (kind: WorkKind, place: WorkPlace) => Promise<BridgeResult<WorkListResult>>;
   readonly readData: (kind: WorkKind, id: string) => Promise<BridgeResult<string>>;
   readonly readThumbnail: (kind: WorkKind, id: string) => Promise<BridgeResult<Uint8Array>>;
   readonly listAssets: (kind: WorkKind, id: string) => Promise<BridgeResult<string[]>>;

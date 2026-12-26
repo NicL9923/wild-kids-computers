@@ -54,7 +54,7 @@ import {
   requireWorkKind,
   requireWorkPlace,
 } from '../../src/core/platform/validation.ts';
-import { validateWork } from '../../src/core/storage/works.ts';
+import { resolveWorkAssets, validateWork } from '../../src/core/storage/works.ts';
 import { errorCode, KeyedQueue, renameWithRetry, writeFileAtomic, type PathCheck } from './atomicWrite.ts';
 
 export interface FileStoreOptions {
@@ -331,6 +331,7 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
   async function pruneDeletedAll(profileId: string): Promise<{
     pictures: PictureSummary[];
     works: Map<WorkKind, WorkSummary[]>;
+    unreadableWorks: Map<WorkKind, number>;
   }> {
     const picDir = await unlinked(pictureDirName(profileId, 'deleted'));
     const fileOf = (id: string, suffix: string) => path.join(picDir, `${id}${suffix}`);
@@ -364,14 +365,21 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
         bytes: (await sizeOf(fileOf(id, PICTURE_SUFFIX))) + (await sizeOf(fileOf(id, THUMBNAIL_SUFFIX))),
       });
     }
+    const unreadableWorks = new Map<WorkKind, number>(WORK_KINDS.map((kind) => [kind, 0]));
     for (const kind of WORK_KINDS) {
       let dir: string;
       let ids: string[];
       try {
         dir = await unlinked(workDirName(profileId, kind, 'deleted'));
-        ids = await listWorkIds(dir);
+        const scanned = await scanWorkEntries(dir, 'deleted');
+        ids = scanned.ids;
+        if (scanned.unreadable > 0) {
+          hasUnknownSize = true;
+          unreadableWorks.set(kind, (unreadableWorks.get(kind) ?? 0) + scanned.unreadable);
+        }
       } catch (error) {
         hasUnknownSize = true;
+        unreadableWorks.set(kind, (unreadableWorks.get(kind) ?? 0) + 1);
         console.error('Could not list deleted works.', errorCode(error));
         continue;
       }
@@ -381,17 +389,20 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
           const version = await readActiveVersion(workDir);
           if (version === null) {
             hasUnknownSize = true;
+            unreadableWorks.set(kind, (unreadableWorks.get(kind) ?? 0) + 1);
             continue;
           }
           const versionDir = path.join(workDir, version);
           const work = await listedWorkFromVersion(versionDir, kind, id);
           if (work === null) {
             hasUnknownSize = true;
+            unreadableWorks.set(kind, (unreadableWorks.get(kind) ?? 0) + 1);
             continue;
           }
           const bytes = await sizeOfWork(versionDir);
           if (bytes === null) {
             hasUnknownSize = true;
+            unreadableWorks.set(kind, (unreadableWorks.get(kind) ?? 0) + 1);
             continue;
           }
           const stamp = await readWorkDeletionStamp(profileId, kind, id);
@@ -405,6 +416,7 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
           });
         } catch (error) {
           hasUnknownSize = true;
+          unreadableWorks.set(kind, (unreadableWorks.get(kind) ?? 0) + 1);
           console.error('Skipping damaged deleted work.', errorCode(error));
         }
       }
@@ -455,7 +467,7 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
         });
       }
     }
-    return { pictures, works };
+    return { pictures, works, unreadableWorks };
   }
 
   async function pruneDeleted(profileId: string): Promise<PictureSummary[]> {
@@ -521,6 +533,25 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
     await unlinked(paths.thumbnail);
     await unlinked(paths.assetsDir);
     return paths;
+  }
+
+  async function scanWorkEntries(dir: string, place: WorkPlace): Promise<{ ids: string[]; unreadable: number }> {
+    const names = await listOrEmpty(dir);
+    const ids: string[] = [];
+    let unreadable = 0;
+    for (const name of names) {
+      if (place === 'deleted' && name.endsWith(DELETED_SUFFIX)) continue;
+      if (!isSafeId(name)) {
+        unreadable += 1;
+        continue;
+      }
+      if ((await fileInfo(path.join(dir, name)))?.isDirectory() === true) {
+        ids.push(name);
+      } else {
+        unreadable += 1;
+      }
+    }
+    return { ids, unreadable };
   }
 
   async function listWorkIds(dir: string): Promise<string[]> {
@@ -1186,15 +1217,11 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
         const activeAssetsDir = activeVersion === null ? null : path.join(workDir, activeVersion, WORK_ASSETS_DIR);
         const existingAssetIds = activeAssetsDir === null ? [] : await listWorkAssetsIn(activeAssetsDir);
         const putAssets = checked.putAssets ?? {};
-        const removeSet = new Set(checked.removeAssets ?? []);
-        const finalAssetIds = new Set(existingAssetIds);
-        for (const assetId of Object.keys(putAssets)) finalAssetIds.add(assetId);
-        for (const assetId of removeSet) finalAssetIds.delete(assetId);
-        const validated = validateWork(checkedKind, checked.data, finalAssetIds);
-        if (!validated.ok) throw new BridgeError(validationErrorCode(validated.reason), validated.detail);
+        const plan = resolveWorkAssets(checkedKind, checked.data, existingAssetIds, Object.keys(putAssets));
+        if (!plan.ok) throw new BridgeError(validationErrorCode(plan.reason), plan.detail);
 
         const nextAssets = new Map<string, Uint8Array>();
-        for (const assetId of validated.assets) {
+        for (const assetId of plan.assets) {
           const put = putAssets[assetId];
           if (put !== undefined) {
             nextAssets.set(assetId, put);
@@ -1224,20 +1251,27 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
       const where = requireWorkPlace(place);
       return inPictureQueue(pid, async () => {
         if (where === 'deleted') {
-          return ((await pruneDeletedAll(pid)).works.get(checkedKind) ?? []).toSorted(compareWorkSummaries);
+          const pruned = await pruneDeletedAll(pid);
+          return {
+            items: (pruned.works.get(checkedKind) ?? []).toSorted(compareWorkSummaries),
+            unreadable: pruned.unreadableWorks.get(checkedKind) ?? 0,
+          };
         }
         const dir = await unlinked(workDirName(pid, checkedKind, where));
-        const ids = await listWorkIds(dir);
+        const scanned = await scanWorkEntries(dir, where);
         const items: WorkSummary[] = [];
-        for (const id of ids) {
+        let unreadable = scanned.unreadable;
+        for (const id of scanned.ids) {
           try {
             const item = await listedWork(pid, checkedKind, where, id);
             if (item !== null) items.push(item);
+            else unreadable += 1;
           } catch (error) {
+            unreadable += 1;
             console.error('Skipping damaged saved work.', errorCode(error));
           }
         }
-        return items.toSorted(compareWorkSummaries);
+        return { items: items.toSorted(compareWorkSummaries), unreadable };
       });
     },
 

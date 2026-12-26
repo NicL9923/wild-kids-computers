@@ -153,6 +153,21 @@ export function StickerScenesScreen({ initialSceneId }: { initialSceneId: string
   const readyTokenRef = useRef<number | null>(null);
   const stageSizeRef = useRef(stageSize);
   const lastResetTokenRef = useRef<number | null>(draft.status === 'ready' ? draft.token : null);
+  const bgPickSeqRef = useRef(0);
+  const mountedRef = useRef(true);
+
+  const changeOverlay = useCallback((next: Overlay) => {
+    if (next !== 'backgrounds') bgPickSeqRef.current += 1;
+    setOverlay(next);
+  }, []);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      bgPickSeqRef.current += 1;
+    };
+  }, []);
 
   useLayoutEffect(() => {
     sceneRef.current = draft.status === 'ready' ? draft.data : null;
@@ -248,12 +263,12 @@ export function StickerScenesScreen({ initialSceneId }: { initialSceneId: string
   const handleNewScene = async (): Promise<void> => {
     const started = await controller.newWork();
     if (!started) return;
-    setOverlay(null);
+    changeOverlay(null);
     say(canArrange ? strings.instruction : strings.instructionYoung);
   };
 
   const handleOpenScene = async (id: string): Promise<void> => {
-    setOverlay(null);
+    changeOverlay(null);
     await controller.openWork(id);
   };
 
@@ -291,6 +306,7 @@ export function StickerScenesScreen({ initialSceneId }: { initialSceneId: string
   const sceneId = draft.id;
   const scene = draft.data;
   const saveFailed = draft.saveFailed;
+  const deleting = draft.deleting;
   const bgUrl = scene.background.kind === 'picture' ? (assetUrls.get(scene.background.assetId) ?? '') : '';
   const backgroundUrl = scene.background.kind === 'preset' ? PRESET_BACKGROUND_URLS[scene.background.id] : bgUrl;
 
@@ -317,19 +333,22 @@ export function StickerScenesScreen({ initialSceneId }: { initialSceneId: string
   };
 
   const handlePickPictureBg = async (pictureId: string): Promise<void> => {
+    if (deleting) return;
     const expectedToken = draft.token;
+    const myPick = ++bgPickSeqRef.current;
     const read = await pictures.read(pictureId, 'picture');
+    if (bgPickSeqRef.current !== myPick || readyTokenRef.current !== expectedToken) return;
     if (!read.ok) {
       say(strings.actionFailed);
       return;
     }
-    if (readyTokenRef.current !== expectedToken) return;
     const assetId = newPictureId();
     const applied = controller.edit((current) => ({ ...current, background: { kind: 'picture', assetId } }), {
       putAssets: { [assetId]: read.value },
       expectedToken,
     });
     if (!applied) return;
+    bgPickSeqRef.current += 1;
     setOverlay(null);
     audio.play('snap');
     say(strings['bg-picture']);
@@ -388,23 +407,29 @@ export function StickerScenesScreen({ initialSceneId }: { initialSceneId: string
 
   const handlePaintIt = async (): Promise<void> => {
     if (sendingToStudio) return;
+    const expectedToken = draft.token;
     setSendingToStudio(true);
     try {
       await controller.leaveDraft(async () => {
         const latest = controller.snapshot;
-        if (latest.status !== 'ready') return;
+        if (!mountedRef.current || latest.status !== 'ready' || latest.token !== expectedToken) return;
         const bgBytes =
           latest.data.background.kind === 'picture'
             ? (latest.assets.get(latest.data.background.assetId) ?? null)
             : null;
         const pixels = await renderScenePixels(latest.data, bgBytes);
+        if (!mountedRef.current) return;
+        const afterRender = controller.snapshot;
+        if (afterRender.status !== 'ready' || afterRender.token !== expectedToken || controller.hasPendingChanges()) {
+          return;
+        }
         const target = openPaintStudioWith({ kind: 'pixels', ...pixels });
         await navigate({ to: target });
       });
     } catch {
-      say(strings.paintItFailed);
+      if (mountedRef.current) say(strings.paintItFailed);
     } finally {
-      setSendingToStudio(false);
+      if (mountedRef.current) setSendingToStudio(false);
     }
   };
 
@@ -422,7 +447,7 @@ export function StickerScenesScreen({ initialSceneId }: { initialSceneId: string
               label={t(strings.library)}
               icon={<StickerGlyph name='scene' />}
               aria-expanded={overlay === 'library'}
-              onClick={() => setOverlay(overlay === 'library' ? null : 'library')}
+              onClick={() => changeOverlay(overlay === 'library' ? null : 'library')}
             />
             {!compact && (
               <IconButton
@@ -434,14 +459,16 @@ export function StickerScenesScreen({ initialSceneId }: { initialSceneId: string
             <IconButton
               label={t(strings.stickers)}
               icon={<StickerGlyph name='stickers' />}
+              disabled={deleting}
               aria-expanded={overlay === 'stickers'}
-              onClick={() => setOverlay(overlay === 'stickers' ? null : 'stickers')}
+              onClick={() => changeOverlay(overlay === 'stickers' ? null : 'stickers')}
             />
             <IconButton
               label={t(strings.backgrounds)}
               icon={<StickerGlyph name='background' />}
+              disabled={deleting}
               aria-expanded={overlay === 'backgrounds'}
-              onClick={() => setOverlay(overlay === 'backgrounds' ? null : 'backgrounds')}
+              onClick={() => changeOverlay(overlay === 'backgrounds' ? null : 'backgrounds')}
             />
           </>
         }
@@ -490,31 +517,31 @@ export function StickerScenesScreen({ initialSceneId }: { initialSceneId: string
                 <IconButton
                   label={t(strings.copySticker)}
                   icon={<StickerGlyph name='copy' />}
-                  disabled={selectedId === null || scene.stickers.length >= maxStickers}
+                  disabled={deleting || selectedId === null || scene.stickers.length >= maxStickers}
                   onClick={handleCopySelected}
                 />
                 <IconButton
                   label={t(strings.turnSticker)}
                   icon={<StickerGlyph name='turn' />}
-                  disabled={selectedId === null}
+                  disabled={deleting || selectedId === null}
                   onClick={handleTurnSelected}
                 />
                 <IconButton
                   label={t(strings.biggerSticker)}
                   icon={<StickerGlyph name='bigger' />}
-                  disabled={selectedId === null}
+                  disabled={deleting || selectedId === null}
                   onClick={() => handleResizeSelected(SIZE_STEP)}
                 />
                 <IconButton
                   label={t(strings.smallerSticker)}
                   icon={<StickerGlyph name='smaller' />}
-                  disabled={selectedId === null}
+                  disabled={deleting || selectedId === null}
                   onClick={() => handleResizeSelected(-SIZE_STEP)}
                 />
                 <IconButton
                   label={t(strings.bringToFront)}
                   icon={<StickerGlyph name='front' />}
-                  disabled={selectedId === null}
+                  disabled={deleting || selectedId === null}
                   onClick={handleBringToFront}
                 />
               </>
@@ -522,7 +549,7 @@ export function StickerScenesScreen({ initialSceneId }: { initialSceneId: string
             <IconButton
               label={t(strings.removeSticker)}
               icon={<EmojiPicture id='trash-can' />}
-              disabled={selectedId === null}
+              disabled={deleting || selectedId === null}
               onClick={handleRemoveSelected}
             />
           </div>
@@ -545,7 +572,8 @@ export function StickerScenesScreen({ initialSceneId }: { initialSceneId: string
                   className='wk-button wk-sticker-start-btn'
                   data-variant='primary'
                   aria-label={t(strings.stickers)}
-                  onClick={() => setOverlay('stickers')}
+                  disabled={deleting}
+                  onClick={() => changeOverlay('stickers')}
                 >
                   <span className='wk-sticker-start-badge' aria-hidden='true'>
                     <StickerGlyph name='stickers' />
@@ -573,6 +601,7 @@ export function StickerScenesScreen({ initialSceneId }: { initialSceneId: string
                     data-selected={selected ? 'true' : undefined}
                     aria-label={t(emojiNames[sticker.emoji])}
                     {...itemProps}
+                    disabled={deleting}
                     aria-pressed={selected || itemProps['aria-pressed']}
                     style={{
                       ...itemProps.style,
@@ -599,7 +628,12 @@ export function StickerScenesScreen({ initialSceneId }: { initialSceneId: string
               })}
             </div>
 
-            {saveFailed && <output className='wk-paint-problem wk-sticker-notice'>{t(strings.saveFailed)}</output>}
+            {deleting && (
+              <output className='wk-paint-problem wk-sticker-notice'>{t(paintStrings.movingToTrash)}</output>
+            )}
+            {!deleting && saveFailed && (
+              <output className='wk-paint-problem wk-sticker-notice'>{t(strings.saveFailed)}</output>
+            )}
 
             {overlay === 'library' && (
               <WorkLibraryDialog
@@ -612,12 +646,12 @@ export function StickerScenesScreen({ initialSceneId }: { initialSceneId: string
                 onTrash={(id, deletionId) => controller.trashWork(id, deletionId)}
                 onRestore={(id) => controller.restoreWork(id)}
                 onNew={compact ? () => void handleNewScene() : undefined}
-                onClose={() => setOverlay(null)}
+                onClose={() => changeOverlay(null)}
                 say={say}
               />
             )}
             {overlay === 'stickers' && (
-              <StickerTrayDialog band={band} onPick={handleAddSticker} onClose={() => setOverlay(null)} say={say} />
+              <StickerTrayDialog band={band} onPick={handleAddSticker} onClose={() => changeOverlay(null)} say={say} />
             )}
             {overlay === 'backgrounds' && (
               <BackgroundPickerDialog
@@ -626,7 +660,7 @@ export function StickerScenesScreen({ initialSceneId }: { initialSceneId: string
                 onPickPreset={handlePickPreset}
                 onPickPicture={(pictureId) => void handlePickPictureBg(pictureId)}
                 onGoPaint={() => void handleGoPaint()}
-                onClose={() => setOverlay(null)}
+                onClose={() => changeOverlay(null)}
                 say={say}
               />
             )}
