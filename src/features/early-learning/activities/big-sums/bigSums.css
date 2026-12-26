@@ -29,7 +29,7 @@
 }
 
 .bs-name {
-  font-size: var(--wk-text-small);
+  font-size: var(--wk-text-body);
   font-weight: var(--wk-font-weight-regular);
   color: var(--wk-color-text-muted);
 }
