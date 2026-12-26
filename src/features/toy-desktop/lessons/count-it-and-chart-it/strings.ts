@@ -22,6 +22,9 @@ export const strings = defineStrings('count-it-and-chart-it', {
   countOneMore: { text: 'Add one', silent: 'decorative' },
   countOneLess: { text: 'Take away one', silent: 'decorative' },
   checkCountsNudge: { text: 'Count that row again and change the number.' },
-  tryMost: { text: 'Look for the tallest bar or biggest number.' },
-  tryFewest: { text: 'Look for the shortest bar or smallest number.' },
+  checkRowShort: { text: 'Count again', silent: 'decorative' },
+  tryMostMeadow: { text: 'Look for the row with the most pictures or the biggest number.' },
+  tryFewestMeadow: { text: 'Look for the row with the fewest pictures or the smallest number.' },
+  tryMostBar: { text: 'Look for the longest bar or the biggest number.' },
+  tryFewestBar: { text: 'Look for the shortest bar or the smallest number.' },
 });
