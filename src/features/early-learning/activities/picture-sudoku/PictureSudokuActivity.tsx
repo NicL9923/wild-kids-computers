@@ -107,6 +107,7 @@ export default function PictureSudokuActivity({ level, kit }: ActivityProps<Sudo
         data-filled={shown}
         data-active={active === key}
         data-conflict={conflicts.has(key)}
+        data-scan-skip={active === key ? 'true' : undefined}
         aria-pressed={active === key}
         aria-label={shown ? undefined : t(strings.empty)}
         onClick={() => select(key)}
@@ -119,7 +120,7 @@ export default function PictureSudokuActivity({ level, kit }: ActivityProps<Sudo
   const [boxRows, boxCols] = boxShape(level.size);
   const layout = { '--ps-size': level.size } as CSSProperties;
   return (
-    <div className='ps-stage' style={layout} data-size={level.size}>
+    <div className='ps-stage' style={layout} data-size={level.size} data-resting={done}>
       <div className='ps-board-area'>
         <fieldset className='ps-grid' aria-label={t(strings.grid)} data-boxes={level.boxes} data-size={level.size}>
           {level.boxes

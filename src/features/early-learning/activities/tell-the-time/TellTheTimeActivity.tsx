@@ -153,7 +153,7 @@ function SetTheClock({ level, start, kit }: { level: TellTheTimeLevel; start: Cl
   );
 
   return (
-    <div className='tt-stage' data-mode='set' data-time={digital(time)}>
+    <div className='tt-stage' data-mode='set' data-time={digital(time)} data-resting={done}>
       <ClockFace time={time} ghost={hinted ? level.time : null} />
       <div className='tt-controls'>
         <p className='tt-target' data-target={digital(level.time)}>

@@ -87,7 +87,7 @@ function PaintRound({ level, kit }: { level: FindTheSpotLevel; kit: ActivityProp
   const style = { '--fs-size': level.size, '--fs-paint': PAINT[level.paint] } as CSSProperties;
 
   return (
-    <div className='fs-stage' data-mode='paint' style={style}>
+    <div className='fs-stage' data-mode='paint' data-resting={done} style={style}>
       {current !== null ? (
         <button
           type='button'

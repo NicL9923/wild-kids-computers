@@ -73,7 +73,7 @@ export default function PartsOfAComputerActivity({ level, kit }: ActivityProps<P
   }
 
   return (
-    <div className='poc-stage'>
+    <div className='poc-stage' data-resting={found}>
       <section
         className='poc-scene'
         aria-label={t(SCENE_LABELS[level.scene])}

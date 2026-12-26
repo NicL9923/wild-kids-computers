@@ -188,7 +188,7 @@ export default function MineYoursAskFirstActivity({ level, band, kit }: Activity
 
   if (card === undefined) return null;
   return (
-    <div className='sl-stage' data-phase='sort'>
+    <div className='sl-stage' data-phase='sort' data-resting={busy}>
       <section className='sl-window' aria-label={t(strings.windowTitle)}>
         <div className='sl-title-bar'>
           <span>{t(strings.windowTitle)}</span>

@@ -132,7 +132,7 @@ export default function MessagesAndStrangersActivity({ level, band, kit }: Activ
   }
 
   return (
-    <div className='sl-stage'>
+    <div className='sl-stage' data-resting={done}>
       <section className='sl-window' aria-label={t(strings.messages)}>
         <div className='sl-title-bar'>
           <span>{t(strings.messages)}</span>

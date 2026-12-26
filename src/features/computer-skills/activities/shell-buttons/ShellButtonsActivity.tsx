@@ -140,7 +140,13 @@ export default function ShellButtonsActivity({ level, band, kit }: ActivityProps
   const friend = pageIndex === 0 ? level.friend : level.secondFriend;
 
   return (
-    <div className='sbtn-stage' data-step={step} data-step-index={stepIndex} data-muted={pretendMuted}>
+    <div
+      className='sbtn-stage'
+      data-step={step}
+      data-step-index={stepIndex}
+      data-muted={pretendMuted}
+      data-resting={busy}
+    >
       <fieldset className='sbtn-toy-frame' aria-label={t(strings.pretendGame)}>
         <div className='sbtn-top-bar'>
           <button

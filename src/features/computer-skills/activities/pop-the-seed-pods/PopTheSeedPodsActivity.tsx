@@ -169,7 +169,7 @@ export default function PopTheSeedPodsActivity({ level, band, kit, round }: Acti
   }
 
   return (
-    <div className='pods-stage'>
+    <div className='pods-stage' data-resting={popped.size === level.pods.length}>
       <div className='pods-board' onPointerDown={missed} data-pods-left={level.pods.length - popped.size}>
         {firstRound && popped.size === 0 && <ClickHint touch={touch} pods={level.pods} />}
         {level.pods.map((pod) => {

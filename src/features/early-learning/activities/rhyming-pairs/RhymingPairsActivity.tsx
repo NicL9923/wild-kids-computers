@@ -86,7 +86,7 @@ export default function RhymingPairsActivity({ level, kit }: ActivityProps<Rhymi
 
   const layout = { '--rd-columns': columns, '--rd-rows': rows } as CSSProperties;
   return (
-    <div className='rd-stage rd-stage-board'>
+    <div className='rd-stage rd-stage-board' data-resting={matched.size === level.cards.length}>
       <div className='rd-board'>
         <ul className='rd-cards' style={layout} aria-label={t(strings.cards)}>
           {level.cards.map((card) => {
