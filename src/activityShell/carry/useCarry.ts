@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type FocusEvent as ReactFocusEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type RefObject,
@@ -49,9 +50,11 @@ export type CarryMode<I extends string, T extends string> =
       readonly kind: 'targets';
       /** Whether a target takes this item. A target that does not is never marked valid. */
       readonly accepts?: (item: I, target: T) => boolean;
-      readonly onDrop: (item: I, target: T) => void;
-      /** Keep click-carry active when the placing click lands on matching UI (for example strip arrows or replay). */
-      readonly ignoreRelease?: (target: EventTarget | null) => boolean;
+      readonly onDrop: (item: I, target: T, how: CarryHow) => void;
+      /** Let click events place a click-carried item instead of pointerup, so drags and taps stay distinct. */
+      readonly placeOnClick?: boolean;
+      /** Keep a keyboard carry alive when focus moves to matching UI (for example a Replay button). */
+      readonly keepFocus?: (relatedTarget: EventTarget | null) => boolean;
       /** Called when a placed or dragged item ends away from any valid target. */
       readonly onMiss?: (item: I, how: CarryHow) => void;
       /** Called when the target under a carried item changes, such as as arrow keys step through targets. */
@@ -115,7 +118,7 @@ export interface CarryItemProps {
   readonly 'aria-pressed': boolean;
   readonly onPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
   readonly onKeyDown: (event: ReactKeyboardEvent<HTMLElement>) => void;
-  readonly onBlur: () => void;
+  readonly onBlur: (event?: ReactFocusEvent<HTMLElement>) => void;
   readonly style: CSSProperties;
 }
 
@@ -139,6 +142,10 @@ export interface Carry<I extends string, T extends string> {
   target(id: T): CarryTargetProps;
   /** Programmatically pick up an item through the same carry state machine (for example from a Move button). */
   pickUp(id: I, how?: 'clicked' | 'keyboard'): void;
+  /** Place the currently carried item onto a specific valid target. */
+  place(targetId: T): void;
+  /** Return focus to the currently carried item element. */
+  focusCarried(): void;
   /** Put back whatever is carried right now. */
   cancel(): void;
 }
@@ -374,7 +381,7 @@ export function useCarry<I extends string, T extends string = never>(
         const target = at === undefined ? chosen : targetAt(now.item, at);
         if (placed && target !== null && stillTakes(now.item, target)) {
           play('put-down');
-          modeNow.onDrop(now.item, target);
+          modeNow.onDrop(now.item, target, carryHow(now));
         } else if (placed) {
           modeNow.onMiss?.(now.item, carryHow(now));
         }
@@ -461,9 +468,13 @@ export function useCarry<I extends string, T extends string = never>(
           event.preventDefault();
           finish(false);
         }),
-        // Starting a pointer press while keyboard-carrying cancels the keyboard carry cleanly.
-        scope.listen(window, 'pointerdown', () => {
-          if (live.current.active?.kind === 'keyboard') finish(false);
+        // Starting a pointer press while keyboard-carrying cancels the keyboard carry cleanly,
+        // except on controls the caller marks with keepFocus (such as Replay).
+        scope.listen(window, 'pointerdown', (event: PointerEvent) => {
+          if (live.current.active?.kind !== 'keyboard') return;
+          const modeNow = live.current.mode;
+          if (modeNow.kind === 'targets' && modeNow.keepFocus?.(event.target) === true) return;
+          finish(false);
         }),
       ];
       if (next.kind !== 'keyboard') {
@@ -477,7 +488,7 @@ export function useCarry<I extends string, T extends string = never>(
         /** A press that ends as a click: it acts, or it picks the item up to be placed later. */
         const releaseOrPromotePress = (now: PointerCarry<I>) => {
           const modeNow = live.current.mode;
-          if (modeNow.kind === 'targets' && modeNow.onClick?.(now.item) === true) {
+          if (modeNow.kind === 'targets' && (modeNow.placeOnClick === true || modeNow.onClick?.(now.item) === true)) {
             stopListeners();
             setActive(null);
             setOver(null);
@@ -530,11 +541,7 @@ export function useCarry<I extends string, T extends string = never>(
               return;
             }
             const modeNow = live.current.mode;
-            if (
-              now.kind === 'clicked' &&
-              modeNow.kind === 'targets' &&
-              modeNow.ignoreRelease?.(event.target) === true
-            ) {
+            if (now.kind === 'clicked' && modeNow.kind === 'targets' && modeNow.placeOnClick === true) {
               return;
             }
             if (
@@ -654,8 +661,9 @@ export function useCarry<I extends string, T extends string = never>(
         style: {
           touchAction: 'none',
           translate: offset === null ? undefined : `${String(offset.x)}px ${String(offset.y)}px`,
-          // The carried item lets the pointer reach the target under it.
-          pointerEvents: carried && active.kind !== 'keyboard' ? 'none' : undefined,
+          // Only a moving item lets the pointer reach the target under it; during `pressing`,
+          // keeping pointer events ensures the button still receives its native `click`.
+          pointerEvents: carried && active.kind !== 'keyboard' && active.kind !== 'pressing' ? 'none' : undefined,
         },
         onPointerDown(event) {
           if (event.button !== 0 || isKitResting(kit)) return;
@@ -687,6 +695,7 @@ export function useCarry<I extends string, T extends string = never>(
           const isPick = event.key === 'Enter' || event.key === ' ';
           if (now === null) {
             if (!isPick) return;
+            if (mode.kind === 'targets' && mode.placeOnClick === true) return;
             event.preventDefault();
             if (mode.kind === 'targets' && mode.onClick?.(id) === true) return;
             play('pick-up');
@@ -720,9 +729,12 @@ export function useCarry<I extends string, T extends string = never>(
           event.preventDefault();
           moveByKey(now, direction);
         },
-        onBlur() {
+        onBlur(event) {
           const now = live.current.active;
-          if (now?.kind === 'keyboard' && now.item === id) finish(false);
+          if (now?.kind === 'keyboard' && now.item === id) {
+            if (mode.kind === 'targets' && mode.keepFocus?.(event?.relatedTarget ?? null) === true) return;
+            finish(false);
+          }
         },
       };
     },
@@ -782,6 +794,26 @@ export function useCarry<I extends string, T extends string = never>(
     [finish, firstTarget, kit, play, setOver, startCarry],
   );
 
+  const place = useCallback(
+    (targetId: T): void => {
+      const { active: now, mode: modeNow } = live.current;
+      if (now === null || modeNow.kind !== 'targets') return;
+      if (!stillTakes(now.item, targetId)) return;
+      stopListeners();
+      setActive(null);
+      setOver(null);
+      play('put-down');
+      modeNow.onDrop(now.item, targetId, carryHow(now));
+    },
+    [play, setActive, setOver, stillTakes, stopListeners],
+  );
+
+  const focusCarried = useCallback((): void => {
+    const now = live.current.active;
+    if (now === null) return;
+    items.current.get(now.item)?.focus();
+  }, []);
+
   const cancel = useCallback(() => finish(false), [finish]);
 
   return useMemo(
@@ -792,9 +824,11 @@ export function useCarry<I extends string, T extends string = never>(
       item,
       target,
       pickUp,
+      place,
+      focusCarried,
       cancel,
     }),
-    [active, over, item, target, pickUp, cancel],
+    [active, over, item, target, pickUp, place, focusCarried, cancel],
   );
 }
 

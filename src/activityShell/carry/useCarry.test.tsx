@@ -1555,43 +1555,88 @@ describe('pickUp, cancel, and rejectOutside', () => {
     }
   });
 
-  it('keeps click-carry active when ignoreRelease matches the released element (arrows or replay)', () => {
+  it('supports placeOnClick, place(), keepFocus, and focusCarried without changing default callers', () => {
     const drops: string[] = [];
+    const clicks: string[] = [];
     const kit = fakeKit();
-    function StripWithArrow() {
+    function ClickOrderStrip() {
       const carry = useCarry<Fruit, Place>(kit, {
         kind: 'targets',
         topmost: true,
-        ignoreRelease: (target) => target instanceof Element && target.closest('[data-keep-carry]') !== null,
-        onDrop: (item, target) => drops.push(`${item} -> ${target}`),
+        placeOnClick: true,
+        onClick: (item) => {
+          clicks.push(item);
+          return true;
+        },
+        keepFocus: (target) => target instanceof Element && target.closest('[data-keep-focus]') !== null,
+        onDrop: (item, target, how) => drops.push(`${item} -> ${target} (${how})`),
       });
       return (
         <div>
           <button type='button' {...carry.item('apple')}>
             apple
           </button>
-          <button type='button' data-keep-carry='true'>
-            next
+          <button type='button' onClick={() => carry.pickUp('apple', 'clicked')}>
+            move-apple
+          </button>
+          <button type='button' onClick={() => carry.pickUp('apple', 'keyboard')}>
+            move-apple-kb
+          </button>
+          <button type='button' data-keep-focus='true' onClick={() => carry.focusCarried()}>
+            replay
           </button>
           <div {...carry.target('basket')}>basket</div>
+          <button type='button' onClick={() => carry.place('basket')}>
+            place-basket
+          </button>
         </div>
       );
     }
-    render(<StripWithArrow />);
+    render(<ClickOrderStrip />);
     const apple = screen.getByRole('button', { name: 'apple' });
-    const next = screen.getByRole('button', { name: 'next' });
+    const moveApple = screen.getByRole('button', { name: 'move-apple' });
+    const moveAppleKb = screen.getByRole('button', { name: 'move-apple-kb' });
+    const replay = screen.getByRole('button', { name: 'replay' });
     const basket = screen.getByText('basket');
     placeAt(apple, 10, 10, 80, 80);
-    placeAt(next, 120, 10, 60, 60);
     placeAt(basket, 300, 10, 80, 80);
 
+    // placeOnClick: pointerup neither runs onClick nor promotes a press into click-carry.
     down(apple, { x: 40, y: 40 });
     up({ x: 40, y: 40 });
-    fireEvent.pointerUp(next, { clientX: 140, clientY: 40, button: 0, pointerId: MOUSE, pointerType: 'mouse' });
+    expect(apple.dataset.carried).toBe('false');
+    expect(clicks).toEqual([]);
+
+    // Once picked up, pointerup never finishes a click-carry; place() commits it with how='clicked'.
+    fireEvent.click(moveApple);
+    expect(apple.dataset.carried).toBe('true');
+    up({ x: 340, y: 50 });
     expect(apple.dataset.carried).toBe('true');
     expect(drops).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'place-basket' }));
+    expect(apple.dataset.carried).toBe('false');
+    expect(drops).toEqual(['apple -> basket (clicked)']);
 
-    up({ x: 340, y: 50 });
-    expect(drops).toEqual(['apple -> basket']);
+    // placeOnClick: Enter/Space with nothing carried leaves activation to native click.
+    apple.focus();
+    key(apple, 'Enter');
+    expect(apple.dataset.carried).toBe('false');
+    expect(clicks).toEqual([]);
+
+    // keepFocus: pointerdown and blur to replay keep keyboard carry alive, and focusCarried returns focus.
+    fireEvent.click(moveAppleKb);
+    expect(apple.dataset.carried).toBe('true');
+    expect(document.activeElement).toBe(apple);
+    fireEvent.pointerDown(replay, { button: 0 });
+    expect(apple.dataset.carried).toBe('true');
+    fireEvent.blur(apple, { relatedTarget: replay });
+    expect(apple.dataset.carried).toBe('true');
+    fireEvent.click(replay);
+    expect(document.activeElement).toBe(apple);
+    expect(apple.dataset.carried).toBe('true');
+
+    // A pointerdown outside keepFocus still cancels keyboard carry.
+    fireEvent.pointerDown(basket, { button: 0 });
+    expect(apple.dataset.carried).toBe('false');
   });
 });

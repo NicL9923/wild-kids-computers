@@ -342,6 +342,32 @@
     }
   }
 
+  /* Portrait and narrow split windows (for example 375x820 fitted to 1024x2240 with 96px targets):
+     give the frame strip its own full-width row so both arrows and whole cards stay visible. */
+  @media (max-aspect-ratio: 1 / 1) {
+    .wk-moving-bar {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: auto auto;
+      grid-template-areas:
+        'strip strip'
+        'controls actions';
+    }
+
+    .wk-moving-bar .wk-paint-order-strip {
+      grid-area: strip;
+    }
+
+    .wk-moving-controls {
+      grid-area: controls;
+      justify-self: start;
+    }
+
+    .wk-moving-frame-actions {
+      grid-area: actions;
+      justify-self: end;
+    }
+  }
+
   /* Compact phones in landscape (667x375, 844x390): single top bar + side rails so the canvas
      keeps more than half the screen width in every band with zero clipped or hidden controls. */
   @media (max-height: 450px) {
