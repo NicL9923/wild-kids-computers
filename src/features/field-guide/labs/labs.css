@@ -330,6 +330,7 @@
 
 /* Keep each row the same length so each beat stays aligned with the one above. */
 @container lab (min-width: 220px) {
+  .wk-lab-track[data-beats='3'],
   .wk-lab-track[data-beats='6'] {
     --wk-lab-columns: 3;
   }
@@ -360,7 +361,7 @@
 }
 
 .wk-lab-track button {
-  height: max(calc(var(--wk-lab-size) * 1.9 + var(--wk-text-small) * 1.2), 36cqh);
+  height: max(calc(var(--wk-lab-size) * 1.65 + var(--wk-text-small) * 1.2), 28cqh);
   flex-direction: column;
   flex-wrap: nowrap;
   justify-content: end;
@@ -401,6 +402,57 @@
   justify-self: center;
   font-weight: var(--wk-font-weight-bold);
   letter-spacing: normal;
+  touch-action: none;
+  user-select: none;
+}
+
+.wk-lab-hand {
+  cursor: grab;
+}
+
+.wk-lab-hand:active {
+  cursor: grabbing;
+}
+
+.wk-lab-hand-ring {
+  stroke: var(--wk-color-surface);
+  stroke-width: 2;
+  fill-opacity: 0.92;
+}
+
+.wk-lab-hand[data-selected='true'] .wk-lab-hand-ring {
+  stroke: var(--wk-color-focus);
+  stroke-width: 4;
+  fill: var(--wk-color-selected);
+  fill-opacity: 0.85;
+}
+
+.wk-lab-hand:focus-visible {
+  outline: none;
+}
+
+.wk-lab-hand:focus-visible .wk-lab-hand-ring {
+  stroke: var(--wk-color-focus);
+  stroke-width: 4;
+}
+
+.wk-lab-tune-dots {
+  display: flex;
+  justify-content: center;
+  gap: var(--wk-space-item);
+}
+
+.wk-lab-tune-dot {
+  width: calc(var(--wk-space-container) * 1.1);
+  height: calc(var(--wk-space-container) * 1.1);
+  border-radius: var(--wk-radius-round);
+  border: var(--wk-border-width) solid var(--wk-color-primary-base);
+  background: var(--wk-color-surface);
+}
+
+.wk-lab-tune-dot[data-active='true'] {
+  background: var(--wk-color-accent);
+  border-color: var(--wk-color-primary-base);
 }
 
 .wk-lab-readout {

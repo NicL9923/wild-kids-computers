@@ -8,7 +8,8 @@ import { makeGarden, solveGarden, walkGarden, type Move } from '../../../core/cu
 import type { SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { Lab, type LabProps, type LabTopic } from './Lab.tsx';
 import type { MotionInput } from './Motion.tsx';
-import { buildClockGoals } from './Time.tsx';
+import { buildTuneChallenge } from './Music.tsx';
+import { buildClockGoals, turnClockHand } from './Time.tsx';
 import { strings } from './strings.ts';
 
 afterEach(() => {
@@ -458,5 +459,94 @@ describe('field guide labs', () => {
     music.speakLabel.mockClear();
     fireEvent.focus(button(strings.melody));
     expect(music.speakLabel).not.toHaveBeenCalled();
+  });
+
+  it('builds valid Copy my tune challenges and lets the child match Fern or return to free play', () => {
+    for (const band of ['band-3-5', 'band-6-8', 'band-9-12'] as const) {
+      const expectedLength = band === 'band-3-5' ? 3 : 4;
+      const maxNote = band === 'band-3-5' ? 3 : band === 'band-6-8' ? 4 : 5;
+      for (let seed = 0; seed < 50; seed += 1) {
+        const rhythm = buildTuneChallenge(band, 'rhythm', seed);
+        expect(rhythm).toHaveLength(expectedLength);
+        expect(rhythm.filter((v) => v > 0).length).toBeGreaterThanOrEqual(2);
+        for (const v of rhythm) expect(v).toBeGreaterThanOrEqual(0);
+        for (const v of rhythm) expect(v).toBeLessThanOrEqual(2);
+
+        const melody = buildTuneChallenge(band, 'melody', seed);
+        expect(melody).toHaveLength(expectedLength);
+        expect(new Set(melody).size).toBeGreaterThanOrEqual(2);
+        for (const v of melody) expect(v).toBeGreaterThanOrEqual(1);
+        for (const v of melody) expect(v).toBeLessThanOrEqual(maxNote);
+      }
+    }
+
+    const { advance, speak } = open('music', 'band-3-5', undefined, 7);
+    const target = buildTuneChallenge('band-3-5', 'rhythm', 7);
+    click(strings.copyTune);
+    // Target plays automatically across its beats.
+    advance(680 * target.length);
+    const beats = screen.getAllByRole('button', { name: new RegExp(`^${strings.beat.text} `) });
+    expect(beats).toHaveLength(target.length);
+
+    // Pressing Play before matching highlights differing boxes calmly.
+    click(strings.play);
+    advance(680 * target.length);
+    flushSpeech();
+    expect(speak).toHaveBeenLastCalledWith(strings.tuneTryAgain);
+    expect(document.querySelectorAll('[data-miss="true"]').length).toBeGreaterThan(0);
+
+    // Cycle each box from 0 to its target value to match the tune.
+    target.forEach((value, index) => {
+      const box = screen.getAllByRole('button', { name: new RegExp(`^${strings.beat.text} ${index + 1} `) })[0];
+      if (!box) throw new Error(`Missing beat ${index + 1}`);
+      for (let clicks = 0; clicks < value; clicks += 1) fireEvent.click(box);
+    });
+    flushSpeech();
+    expect(speak).toHaveBeenLastCalledWith(strings.tuneMatched);
+
+    // Return to free play keeps all 4 default beats.
+    click(strings.freePlay);
+    expect(screen.getAllByRole('button', { name: new RegExp(`^${strings.beat.text} `) })).toHaveLength(4);
+  });
+
+  it('turns clock hands directly by drag or tap, with geared hour rollover', () => {
+    // Whole-hour steps (band-3-5)
+    expect(turnClockHand(0, 'hour', 90, null, 4)).toBe(12); // 3:00
+    expect(turnClockHand(12, 'hour', 180, null, 4)).toBe(24); // 6:00
+    expect(turnClockHand(24, 'hour', 0, null, 4)).toBe(0); // 12:00
+
+    // Half-hour steps (band-6-8) geared crossing 3 and 9
+    expect(turnClockHand(0, 'minute', 100, 80, 2)).toBe(2); // 12:00 -> 12:30
+    expect(turnClockHand(2, 'minute', 80, 100, 2)).toBe(0); // 12:30 -> 12:00
+    expect(turnClockHand(2, 'minute', 280, 260, 2)).toBe(4); // 12:30 -> 1:00
+    expect(turnClockHand(4, 'minute', 260, 280, 2)).toBe(2); // 1:00 -> 12:30
+
+    // Quarter-hour steps (band-9-12) geared across 12 (boundary between :45 and :00 is at 315 deg)
+    expect(turnClockHand(47, 'minute', 320, 310, 1)).toBe(0); // 11:45 -> 12:00
+    expect(turnClockHand(0, 'minute', 310, 320, 1)).toBe(47); // 12:00 -> 11:45
+    expect(turnClockHand(16, 'hour', 120, null, 1)).toBe(16); // 4:00 at 120 deg
+    expect(turnClockHand(18, 'hour', 127.5, null, 1)).toBe(18); // preserves :30
+
+    // UI test: tap 3 o'clock on band-3-5 dial.
+    const young = open('time', 'band-3-5', undefined, 0);
+    const svg = young.container.querySelector('svg.wk-lab-clock');
+    if (!(svg instanceof SVGSVGElement)) throw new Error('Missing clock SVG');
+    vi.spyOn(svg, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 200));
+    fireEvent.pointerDown(svg, { clientX: 180, clientY: 100, pointerId: 1 });
+    expect(time()).toBe('3:00');
+    young.unmount();
+
+    // UI test: click-to-pick-up minute hand then click 6 on band-6-8 dial.
+    const mid = open('time', 'band-6-8', undefined, 0);
+    const midSvg = mid.container.querySelector('svg.wk-lab-clock');
+    const minuteHand = mid.container.querySelector('[data-hand="minute"]');
+    if (!(midSvg instanceof SVGSVGElement) || !minuteHand) throw new Error('Missing mid clock');
+    vi.spyOn(midSvg, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 200));
+    fireEvent.pointerDown(minuteHand, { clientX: 100, clientY: 40, pointerId: 1 });
+    fireEvent.pointerUp(midSvg, { clientX: 100, clientY: 40, pointerId: 1 });
+    expect(minuteHand.getAttribute('data-selected')).toBe('true');
+    fireEvent.pointerDown(midSvg, { clientX: 100, clientY: 180, pointerId: 1 });
+    expect(time().endsWith(':30')).toBe(true);
+    mid.unmount();
   });
 });
