@@ -2,7 +2,7 @@ import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test';
 import type { Band } from '../../src/core/bands.ts';
-import type { Settings } from '../../src/core/storage/schemas.ts';
+import { MAX_PROFILE_NAME_LENGTH, type Settings } from '../../src/core/storage/schemas.ts';
 import { call, waitForBridge } from '../bridge/contract.ts';
 import { savedProfiles } from '../shell/shellSupport.ts';
 import { goToActivity } from '../support/activity.ts';
@@ -266,4 +266,55 @@ test('letters are never joined, so each one a child types or a mark points at st
     return measured;
   }, JOINED_PAIRS);
   for (const width of widths) expect(width).toBeGreaterThan(4);
+});
+
+const SIGN_SAFE_BOXES = {
+  'door-sign': { left: 46, right: 374, top: 72, bottom: 164 },
+  flag: { left: 58, right: 342, top: 34, bottom: 138 },
+  boat: { left: 78, right: 342, top: 106, bottom: 164 },
+} as const;
+
+const SIGN_VIEWPORTS = [
+  { name: 'desktop', width: 1280, height: 800 },
+  { name: 'ipad', width: 1180, height: 820 },
+  { name: 'ipad-portrait', width: 820, height: 1180 },
+  { name: 'iphone', width: 667, height: 375 },
+] as const;
+
+test('fits the longest allowed name on every type-your-name sign at every size', async ({ page }) => {
+  const longest = 'W'.repeat(MAX_PROFILE_NAME_LENGTH);
+  await page.goto('/?wkc-test=1');
+  await waitForBridge(page);
+  const profile = { ...FIXTURE_PROFILE, band: 'band-3-5' as const, name: longest };
+  for (const [name, text] of Object.entries(savedProfiles([profile], profile.id))) {
+    expect(await call(page, 'documents.write', name, text)).toMatchObject({ ok: true });
+  }
+  await page.reload();
+  await goToActivity(page, 'type-your-name');
+
+  for (const showcase of ['door-sign', 'flag', 'boat'] as const) {
+    await expect(page.locator('.tyn-stage')).toHaveAttribute('data-showcase', showcase);
+    await expect(page.locator('.tyn-stage')).toHaveAttribute('data-done', 'false');
+    await page.keyboard.type(longest.toLowerCase());
+    await expect(page.locator('.tyn-stage')).toHaveAttribute('data-done', 'true');
+    await expect(page.locator(`.tyn-showcase[data-showcase="${showcase}"]`)).toBeVisible();
+
+    const safe = SIGN_SAFE_BOXES[showcase];
+    for (const vp of SIGN_VIEWPORTS) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await expect
+        .poll(async () => {
+          const box = await page.locator(`.tyn-showcase[data-showcase="${showcase}"] svg text`).evaluate((node) => {
+            const rect = (node as SVGTextElement).getBBox();
+            return { left: rect.x, right: rect.x + rect.width, top: rect.y, bottom: rect.y + rect.height };
+          });
+          return box.left >= safe.left && box.right <= safe.right && box.top >= safe.top && box.bottom <= safe.bottom;
+        }, `${showcase} at ${vp.name}`)
+        .toBe(true);
+    }
+    // Wait for the next round (or finish after the 3rd sign).
+    if (showcase !== 'boat') {
+      await expect(page.locator('.tyn-stage')).toHaveAttribute('data-done', 'false', { timeout: 5000 });
+    }
+  }
 });

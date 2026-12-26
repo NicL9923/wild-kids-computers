@@ -1,6 +1,6 @@
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { AlertDialog as AlertDialogPrimitive } from 'radix-ui';
-import { useId, useRef, useState, type RefObject } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react';
 import { Avatar } from '../../components/ui/Avatar.tsx';
 import { AVATAR_IDS } from '../../components/ui/avatars.ts';
 import { Button } from '../../components/ui/Button.tsx';
@@ -9,9 +9,11 @@ import { PROFILE_COLOR_IDS } from '../../components/ui/profileColors.ts';
 import { ProfileColorMark } from '../../components/ui/ProfileColorMark.tsx';
 import { TextField } from '../../components/ui/TextField.tsx';
 import { useReturnFocus } from '../../components/ui/useReturnFocus.ts';
+import { ensureVisibleForBand } from '../../core/activityKit/visibility.ts';
 import { type Band } from '../../core/bands.ts';
 import { t } from '../../core/strings/defineStrings.ts';
-import { MAX_PROFILE_NAME_LENGTH, MAX_PROFILES, type Profile } from '../../core/storage/schemas.ts';
+import { MAX_PROFILE_NAME_LENGTH, MAX_PROFILES, type Profile, type Settings } from '../../core/storage/schemas.ts';
+import { allActivityModules } from '../../registry/activities.ts';
 import { ChoiceGroup, type ChoiceOption } from '../profiles/ChoiceGroup.tsx';
 import { avatarOptions, bandName, bandOptions, colorOptions } from '../profiles/profileChoices.tsx';
 import { profileCues, samePair, suggestedPair } from '../profiles/profileIdentity.ts';
@@ -129,6 +131,32 @@ export function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: (
   const busyRef = useRef(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [editingSettings, setEditingSettings] = useState<Settings | null>(null);
+  const allDefinitions = useMemo(() => allActivityModules.map((module) => module.definition), []);
+  const originalId = original?.id ?? null;
+
+  useEffect(() => {
+    if (originalId === null) return;
+    let cancelled = false;
+    async function load() {
+      if (originalId === null) return;
+      const loaded = await store.readSettingsFor(originalId);
+      if (!cancelled) setEditingSettings(loaded);
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [originalId, store]);
+
+  const restoredGames = useMemo(() => {
+    if (original === undefined || editingSettings === null || band === null || band === original.band) return [];
+    return ensureVisibleForBand(allDefinitions, band, editingSettings).restored;
+  }, [allDefinitions, band, editingSettings, original]);
+  const restoredNote =
+    restoredGames.length === 0
+      ? null
+      : `${t(strings.bandRestoresGames)} ${restoredGames.map((activity) => t(activity.title)).join(', ')}.`;
 
   /** A new child is added only once the list that names them is saved, so the dialog waits for it. */
   const save = async () => {
@@ -145,6 +173,12 @@ export function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: (
     setFailed(false);
     try {
       if (editing.kind === 'edit') {
+        if (band !== editing.profile.band) {
+          store.updateSettingsFor(editing.profile.id, (current) => ({
+            ...current,
+            ...ensureVisibleForBand(allDefinitions, band, current).next,
+          }));
+        }
         // A function replaces the whole profile, so clearing the name removes it.
         updateProfile(editing.profile.id, () => profile);
         onDone();
@@ -206,6 +240,7 @@ export function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: (
             setMissingBand(false);
           }}
         />
+        {restoredNote !== null && <output className='wk-parent-about'>{restoredNote}</output>}
         <ChoiceGroup
           legend={t(strings.avatarLabel)}
           layout='pictures'

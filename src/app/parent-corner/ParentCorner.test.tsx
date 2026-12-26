@@ -475,6 +475,34 @@ describe('parent corner', () => {
       expect(remaining[0]).toHaveProperty('disabled', true);
     });
   });
+
+  it('restores a visible activity when changing age would leave an area empty, and tells the parent before saving', async () => {
+    const mid = { ...OWL, id: 'p-mid', band: 'band-6-8' as const };
+    const harness = await openCorner({
+      documents: {
+        ...savedProfiles([FOX, mid], FOX.id),
+        [documentNames.settings('p-mid')]: json({
+          ...settingsDocument.defaults(),
+          hiddenActivities: ['robot-free-draw', 'robot-first-steps', 'robot-events', 'robot-new-pictures'],
+          shownActivities: [],
+        }),
+      },
+    });
+    openTab('family');
+    fireEvent.click(within(rowOf('p-mid')).getByRole('button', { name: strings.edit.text }));
+    const dialog = await screen.findByRole('dialog', { name: strings.editTitle.text });
+    fireEvent.click(within(dialog).getByRole('radio', { name: new RegExp(profileStrings['band-band-3-5'].text) }));
+
+    const firstSteps = activityById('robot-first-steps');
+    if (firstSteps === undefined) throw new Error('Missing robot-first-steps');
+    await within(dialog).findByText(new RegExp(firstSteps.title.text));
+
+    fireEvent.click(within(dialog).getByRole('button', { name: strings.save.text }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: strings.editTitle.text })).toBeNull());
+
+    const updatedSettings = settingsDocument.schema.parse(saved(harness, documentNames.settings('p-mid')));
+    expect(updatedSettings.hiddenActivities).not.toContain('robot-first-steps');
+  });
 });
 
 const notices = () => within(screen.getByRole('region', { name: strings.notices.text }));

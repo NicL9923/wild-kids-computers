@@ -302,6 +302,10 @@ export interface SessionStore {
 
   /** Throws when no profile is active, because there are no settings to save. */
   readonly updateSettings: (update: Update<Settings>) => void;
+  /** Reads one listed child's settings without changing who is playing or in view. */
+  readonly readSettingsFor: (profileId: string) => Promise<Settings | null>;
+  /** Updates one listed child's settings without changing who is playing or in view. */
+  readonly updateSettingsFor: (profileId: string, update: Update<Settings>) => void;
 
   readonly progressOf: (activityId: string) => ActivityProgress | undefined;
   /**
@@ -1585,6 +1589,26 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
 
     holdDefaultVolume,
     updateSettings,
+    async readSettingsFor(profileId) {
+      if (!isListed(profileId)) return null;
+      const held = heldProfile(profileId);
+      if (held !== null) {
+        await readInto(held.settings);
+        return held.settings.loaded ? held.settings.value : null;
+      }
+      const cell = openCell(documentNames.settings(profileId), settingsDocument);
+      await readInto(cell);
+      return cell.loaded ? cell.value : null;
+    },
+    updateSettingsFor(profileId, update) {
+      if (!isListed(profileId)) return;
+      const held = heldProfile(profileId);
+      if (held !== null) {
+        updateSettingsOf(held, update);
+        return;
+      }
+      change(openCell(documentNames.settings(profileId), settingsDocument), update);
+    },
 
     progressOf: (activityId) => snapshot.progress.activities[activityId],
 

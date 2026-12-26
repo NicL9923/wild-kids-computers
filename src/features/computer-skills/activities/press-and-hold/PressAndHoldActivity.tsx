@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { useDeviceInstruction } from '../../shared/instruction.ts';
@@ -29,7 +29,13 @@ export default function PressAndHoldActivity({ level, band, kit }: ActivityProps
   const [earlyReleases, setEarlyReleases] = useState(0);
   const canRef = useRef<HTMLButtonElement>(null);
   const flowerRef = useRef<SVGGElement>(null);
-  const live = useRef({ growth: 0, holding: false, bloomed: false, pointerId: null as number | null });
+  const live = useRef({
+    growth: 0,
+    holding: false,
+    bloomed: false,
+    pointerId: null as number | null,
+    heldKey: null as ' ' | 'Enter' | null,
+  });
   const touch = useDeviceInstruction(kit, {
     mouse: [strings.instruction],
     touch: [strings.touchInstruction],
@@ -46,7 +52,7 @@ export default function PressAndHoldActivity({ level, band, kit }: ActivityProps
         live.current = { ...live.current, growth: next };
         setGrowth(next);
         if (next >= 1) {
-          live.current = { ...live.current, holding: false, bloomed: true, pointerId: null };
+          live.current = { ...live.current, holding: false, bloomed: true, pointerId: null, heldKey: null };
           setHolding(false);
           setBloomed(true);
           kit.play('bloom');
@@ -59,16 +65,16 @@ export default function PressAndHoldActivity({ level, band, kit }: ActivityProps
     return () => cancel();
   }, [kit, level.holdMs]);
 
-  function startHold(pointerId: number | null): void {
+  function startHold(pointerId: number | null, heldKey: ' ' | 'Enter' | null): void {
     if (live.current.bloomed) return;
-    live.current = { ...live.current, holding: true, pointerId };
+    live.current = { ...live.current, holding: true, pointerId, heldKey };
     setHolding(true);
     kit.play('tap');
   }
 
   function stopHold(): void {
     if (!live.current.holding) return;
-    live.current = { ...live.current, holding: false, pointerId: null };
+    live.current = { ...live.current, holding: false, pointerId: null, heldKey: null };
     setHolding(false);
     if (!live.current.bloomed && live.current.growth < 1) {
       setEarlyReleases((count) => {
@@ -79,36 +85,51 @@ export default function PressAndHoldActivity({ level, band, kit }: ActivityProps
     }
   }
 
+  const onWindowPointerEnd = useEffectEvent((event: globalThis.PointerEvent) => {
+    if (live.current.pointerId === event.pointerId) stopHold();
+  });
+  const onWindowKeyUp = useEffectEvent((event: globalThis.KeyboardEvent) => {
+    if (live.current.heldKey !== null && event.key === live.current.heldKey) stopHold();
+  });
+  const onWindowBlur = useEffectEvent(() => stopHold());
+  const onVisibilityChange = useEffectEvent(() => {
+    if (document.hidden) stopHold();
+  });
+
   useEffect(() => {
-    const offUp = kit.scope.listen(window, 'pointerup', (event: globalThis.PointerEvent) => {
-      if (live.current.pointerId === event.pointerId) stopHold();
-    });
-    const offCancel = kit.scope.listen(window, 'pointercancel', (event: globalThis.PointerEvent) => {
-      if (live.current.pointerId === event.pointerId) stopHold();
-    });
-    const offBlur = kit.scope.listen(window, 'blur', () => stopHold());
+    const offUp = kit.scope.listen(window, 'pointerup', onWindowPointerEnd);
+    const offCancel = kit.scope.listen(window, 'pointercancel', onWindowPointerEnd);
+    const offKeyUp = kit.scope.listen(window, 'keyup', onWindowKeyUp);
+    const offBlur = kit.scope.listen(window, 'blur', onWindowBlur);
+    const offVisibility = kit.scope.listen(document, 'visibilitychange', onVisibilityChange);
     return () => {
       offUp();
       offCancel();
+      offKeyUp();
       offBlur();
+      offVisibility();
     };
-  });
+  }, [kit.scope]);
 
   function onPointerDown(event: PointerEvent<HTMLButtonElement>): void {
     event.preventDefault();
-    startHold(event.pointerId);
+    startHold(event.pointerId, null);
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>): void {
     if (event.repeat || (event.key !== ' ' && event.key !== 'Enter')) return;
     event.preventDefault();
-    startHold(null);
+    startHold(null, event.key);
   }
 
   function onKeyUp(event: KeyboardEvent<HTMLButtonElement>): void {
     if (event.key !== ' ' && event.key !== 'Enter') return;
     event.preventDefault();
     stopHold();
+  }
+
+  function onCanBlur(): void {
+    if (live.current.heldKey !== null) stopHold();
   }
 
   const stemHeight = 28 + growth * 155;
@@ -215,6 +236,7 @@ export default function PressAndHoldActivity({ level, band, kit }: ActivityProps
           onPointerDown={onPointerDown}
           onKeyDown={onKeyDown}
           onKeyUp={onKeyUp}
+          onBlur={onCanBlur}
         >
           <svg className='hold-ring' viewBox='0 0 140 140' aria-hidden='true'>
             <circle cx='70' cy='70' r={RING_RADIUS} className='hold-ring-track' />
