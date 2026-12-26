@@ -151,4 +151,33 @@ describe('TheToyWebActivity', () => {
     });
     expect(fake.roundComplete).toHaveBeenCalledTimes(1);
   });
+
+  it('shows search results for a typed keyword and finishes only when clicking the helpful result', () => {
+    const base = generateLevel(8, 5, 'band-9-12');
+    expect(base.mode).toBe('search-type');
+    expect(base.topicId).toBe('bees');
+    const fake = setup(base, 'band-9-12');
+    const input = document.querySelector<HTMLInputElement>('.td-browser-address-input');
+    const go = document.querySelector<HTMLElement>('[data-browser-go]');
+    if (input === null || go === null) throw new Error('missing address bar controls');
+
+    fireEvent.change(input, { target: { value: 'bees' } });
+    fireEvent.click(go);
+
+    expect(document.querySelector('[data-browser-page]')?.getAttribute('data-browser-page')).toBe('search:bees');
+    expect(document.querySelector('[data-lesson-step]')?.getAttribute('data-lesson-step')).toBe('1');
+    act(() => {
+      fake.scheduler.advance(LESSON_DONE_PAUSE_MS);
+    });
+    expect(fake.roundComplete).not.toHaveBeenCalled();
+
+    const helpful = document.querySelector<HTMLElement>('[data-browser-result="bees"]');
+    expect(helpful).not.toBeNull();
+    if (helpful === null) return;
+    fireEvent.click(helpful);
+    act(() => {
+      fake.scheduler.advance(LESSON_DONE_PAUSE_MS);
+    });
+    expect(fake.roundComplete).toHaveBeenCalledTimes(1);
+  });
 });

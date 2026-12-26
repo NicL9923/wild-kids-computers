@@ -5,7 +5,7 @@ export const CHAT_CHOICES = ['person', 'computer', 'cant-tell', 'show'] as const
 export type ChatChoice = (typeof CHAT_CHOICES)[number];
 
 export type SenderName = 'dad' | 'grandma' | 'teacher' | 'mom';
-export type PersonEmoji = 'man' | 'grandparent' | 'teacher' | 'woman';
+type PersonEmoji = 'man' | 'grandparent' | 'teacher' | 'woman';
 
 export type ChatClue =
   | { readonly kind: 'person-seen'; readonly person: SenderName; readonly emoji: PersonEmoji }

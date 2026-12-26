@@ -51,7 +51,12 @@ export type WindowSpec = WindowPlacement &
   (
     | { app: 'notepad'; /** Unsaved text in a new note. */ text?: string }
     | { app: 'file-explorer'; /** The folder it shows, as a path under home. */ folder?: string }
-    | { app: 'browser'; /** The starting bundled page id. */ page?: string; searchSeed?: number }
+    | {
+        app: 'browser';
+        /** The starting bundled page id. */ page?: string;
+        searchSeed?: number;
+        preferSearch?: boolean;
+      }
     | { app: Exclude<AppKind, 'notepad' | 'file-explorer' | 'browser'> }
     /** A file to open in its app, as a path under home, such as "Pictures/Fox". */
     | { file: string }
@@ -143,9 +148,15 @@ function openWindow(state: DesktopState, spec: WindowSpec): DesktopState {
   }
   if (
     app.kind === 'browser' &&
-    (('page' in spec && spec.page !== undefined) || ('searchSeed' in spec && spec.searchSeed !== undefined))
+    (('page' in spec && spec.page !== undefined) ||
+      ('searchSeed' in spec && spec.searchSeed !== undefined) ||
+      ('preferSearch' in spec && spec.preferSearch !== undefined))
   ) {
-    app = createBrowser('page' in spec ? spec.page : undefined, 'searchSeed' in spec ? spec.searchSeed : 1);
+    app = createBrowser(
+      'page' in spec ? spec.page : undefined,
+      'searchSeed' in spec ? spec.searchSeed : 1,
+      'preferSearch' in spec ? spec.preferSearch : false,
+    );
   }
   const rect = clampWindowRect({ ...window.rect, ...spec.at, ...spec.size }, state.size);
   const placed: WindowState = {

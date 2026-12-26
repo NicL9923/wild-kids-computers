@@ -9,6 +9,7 @@ import { ControlGlyph } from '../../desktop/glyphs.tsx';
 import { GrownUpIcon } from '../harness/SafetyIcons.tsx';
 import { useStallHint } from '../harness/useStallHint.ts';
 import { isHonestPopUp, type PopUpId, type PopUpsLevel } from './level.ts';
+import { strings as desktopStrings } from '../../desktop/strings.ts';
 import { strings } from './strings.ts';
 import '../harness/screenLesson.css';
 import './popUpsAndTricks.css';
@@ -160,6 +161,7 @@ export default function PopUpsAndTricksActivity({ level, band, kit }: ActivityPr
 
   if (popUp === undefined) return null;
   const { words, button, emoji, hasNoThanks } = POP_UP_SPECS[popUp];
+  const closeName = honest ? desktopStrings.close : strings.closeBrowserTab;
   return (
     <div className='sl-stage pt-stage' data-resting={done}>
       <div className='pt-desktop' data-toy-backdrop={honest ? 'notepad' : 'browser'}>
@@ -172,9 +174,9 @@ export default function PopUpsAndTricksActivity({ level, band, kit }: ActivityPr
             type='button'
             className='sl-button pt-close'
             data-browser-control='close-tab'
-            aria-label={t(strings.closeBrowserTab)}
+            aria-label={t(closeName)}
             disabled={closed || advancing}
-            {...sayName(strings.closeBrowserTab)}
+            {...sayName(closeName)}
             onClick={closeTab}
           >
             <ControlGlyph glyph='close' />

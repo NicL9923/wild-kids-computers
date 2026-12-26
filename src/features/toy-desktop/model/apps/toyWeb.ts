@@ -32,6 +32,8 @@ export interface BrowserState {
   readonly nextTabId: number;
   /** Controls the order of the four results on a search page. Optional for older saves. */
   readonly searchSeed?: number;
+  /** When true, typed search keywords show the search results list before matching a page id. */
+  readonly preferSearch?: boolean;
 }
 
 export type BrowserNavigateHow = 'link' | 'address' | 'back' | 'forward' | 'search' | 'home';
@@ -72,7 +74,11 @@ function defaultTab(pageId: string): BrowserTab {
   return { id: 't1', history: [isValidBrowserLocation(pageId) ? pageId : START_PAGE_ID], index: 0 };
 }
 
-export function createBrowser(initialPageId: string = START_PAGE_ID, searchSeed = 1): BrowserState {
+export function createBrowser(
+  initialPageId: string = START_PAGE_ID,
+  searchSeed = 1,
+  preferSearch = false,
+): BrowserState {
   const start = isValidBrowserLocation(initialPageId) ? initialPageId : START_PAGE_ID;
   return {
     kind: 'browser',
@@ -81,6 +87,7 @@ export function createBrowser(initialPageId: string = START_PAGE_ID, searchSeed 
     address: addressEditor(start),
     nextTabId: 2,
     searchSeed,
+    ...(preferSearch ? { preferSearch: true } : {}),
   };
 }
 
@@ -126,7 +133,7 @@ export function navigateTo(browser: BrowserState, rawPageId: string, how: Browse
 }
 
 export function goAddress(browser: BrowserState): BrowserResult {
-  const pageId = resolveToyAddress(browser.address.text);
+  const pageId = resolveToyAddress(browser.address.text, { preferSearch: browser.preferSearch });
   return navigateTo(browser, pageId, 'address');
 }
 
