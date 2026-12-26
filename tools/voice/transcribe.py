@@ -16,8 +16,10 @@ sounds. All comparing happens in Node (transcripts.ts), where it is unit-tested.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 import ctranslate2
 import numpy as np
@@ -32,6 +34,9 @@ SOUNDS = ("facebook/wav2vec2-lv-60-espeak-cv-ft", "ae45363bf3413b374fecd9dc8bc1d
 RATE = 16000
 PAD = np.zeros(RATE // 4, np.float32)
 BATCH = 4
+# `WKC_VOICE_DEVICE=cuda` hears the words on an NVIDIA card, with the same model and 8-bit weights.
+DEVICE = os.environ.get("WKC_VOICE_DEVICE", "cpu")
+COMPUTE = "int8_float16" if DEVICE == "cuda" else "int8"
 # Anything quieter than this is the silence around a clip.
 SILENCE = 0.01
 OVERLAP = RATE * 30 // 1000
@@ -49,10 +54,12 @@ def decode(path: str) -> np.ndarray:
 def join(paths: list[str], gap_ms: int) -> np.ndarray:
     gap = np.zeros(RATE * gap_ms // 1000, np.float32)
     parts = [PAD]
-    for index, path in enumerate(paths):
-        if index:
-            parts.append(gap)
-        parts.append(decode(path))
+    # Most of a decode is starting ffmpeg, so the clips are decoded side by side.
+    with ThreadPoolExecutor(4) as pool:
+        for index, samples in enumerate(pool.map(decode, paths)):
+            if index:
+                parts.append(gap)
+            parts.append(samples)
     parts.append(PAD)
     return np.concatenate(parts)
 
@@ -80,7 +87,10 @@ class Words:
     def __init__(self, threads: int, lang: str = "en") -> None:
         self.processor = WhisperProcessor.from_pretrained(TOKENIZER[0], revision=TOKENIZER[1])
         self.model = ctranslate2.models.Whisper(
-            snapshot_download(WORDS[0], revision=WORDS[1]), device="cpu", compute_type="int8", intra_threads=threads
+            snapshot_download(WORDS[0], revision=WORDS[1]),
+            device=DEVICE,
+            compute_type=COMPUTE,
+            intra_threads=threads,
         )
         tokens = ["<|startoftranscript|>", f"<|{lang}|>", "<|transcribe|>", "<|notimestamps|>"]
         self.prompt = self.processor.tokenizer.convert_tokens_to_ids(tokens)
