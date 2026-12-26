@@ -12,8 +12,15 @@ import {
 import { useAudio } from '../../audio/AudioProvider.tsx';
 import type { ActivityDefinition, AreaId } from '../../core/activityKit/defineActivity.ts';
 import type { Band } from '../../core/bands.ts';
-import { getActiveLocale, setActiveLocale, subscribeActiveLocale } from '../../core/strings/defineStrings.ts';
+import {
+  getActiveLocale,
+  setActiveLocale,
+  subscribeActiveLocale,
+  tIn,
+  type StringHandle,
+} from '../../core/strings/defineStrings.ts';
 import { DEFAULT_LOCALE, LOCALE_TAGS, type Locale } from '../../core/strings/locale.ts';
+import type { AudioEngine } from '../../audio/audioEngine.ts';
 import { useAppDocument, useSessionStatus } from '../session/sessionHooks.ts';
 import {
   ensureLocaleLoaded,
@@ -36,6 +43,40 @@ interface LocaleContextValue {
 }
 
 const EMPTY_NAMESPACES: ReadonlySet<string> = new Set();
+
+// Tracks the saved app locale separately from active override scopes so outgoing `ScopedLocale`
+// cleanups and parent/child `useLayoutEffect` ordering can never leave the wrong language active.
+let baseLocale: Locale = DEFAULT_LOCALE;
+const scopeStack: Array<{ readonly id: symbol; readonly locale: Locale }> = [];
+
+function effectiveScopeLocale(): Locale {
+  return scopeStack.at(-1)?.locale ?? baseLocale;
+}
+
+function syncEffectiveLocale(audio: AudioEngine): void {
+  const next = effectiveScopeLocale();
+  setActiveLocale(next);
+  audio.setLocale(next);
+}
+
+function setBaseLocale(locale: Locale, audio: AudioEngine): void {
+  baseLocale = locale;
+  syncEffectiveLocale(audio);
+}
+
+function enterLocaleScope(id: symbol, locale: Locale, audio: AudioEngine): void {
+  const existing = scopeStack.findIndex((entry) => entry.id === id);
+  if (existing !== -1) scopeStack.splice(existing, 1);
+  scopeStack.push({ id, locale });
+  syncEffectiveLocale(audio);
+}
+
+function leaveLocaleScope(id: symbol, audio: AudioEngine): void {
+  const existing = scopeStack.findIndex((entry) => entry.id === id);
+  if (existing === -1) return;
+  scopeStack.splice(existing, 1);
+  syncEffectiveLocale(audio);
+}
 
 const LocaleContext = createContext<LocaleContextValue>({
   appLocale: DEFAULT_LOCALE,
@@ -62,8 +103,7 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     let active = true;
     void ensureLocaleLoaded(requested).then((namespaces) => {
       if (!active) return undefined;
-      setActiveLocale(requested);
-      audio.setLocale(requested);
+      setBaseLocale(requested, audio);
       document.documentElement.lang = LOCALE_TAGS[requested];
       setLoaded({ locale: requested, namespaces });
       return undefined;
@@ -86,8 +126,7 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
 
   useLayoutEffect(() => {
     if (requested !== 'en' && !ready) return;
-    setActiveLocale(effectiveLocale);
-    audio.setLocale(effectiveLocale);
+    setBaseLocale(effectiveLocale, audio);
     document.documentElement.lang = LOCALE_TAGS[effectiveLocale];
   }, [requested, ready, effectiveLocale, audio]);
 
@@ -95,8 +134,7 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     async (next: Locale) => {
       audio.cancelSpeech();
       const loadedNamespaces = await ensureLocaleLoaded(next);
-      setActiveLocale(next);
-      audio.setLocale(next);
+      setBaseLocale(next, audio);
       document.documentElement.lang = LOCALE_TAGS[next];
       setLoaded({ locale: next, namespaces: loadedNamespaces });
       updateApp({ language: next });
@@ -131,35 +169,44 @@ export function useLocale(): LocaleContextValue {
   return use(LocaleContext);
 }
 
+/** Resolves strings directly from the active React `LocaleContext`, independent of effect order. */
+export function useT(): (handle: StringHandle) => string {
+  const { locale } = useLocale();
+  return useCallback((handle: StringHandle) => tIn(handle, locale), [locale]);
+}
+
 /** Standalone place namespaces (non-activity areas on the home map). */
 
 /**
  * Forces a subtree (such as an English-only area or activity inside a Spanish app) to run
  * completely in `locale`, including `t`, speech, captions, and the DOM `lang` attribute.
+ *
+ * Also waits for the global `activeLocale` (used by legacy `t()` calls inside activities) to match
+ * `locale` before mounting children, whether entering or leaving an override scope.
  */
 export function ScopedLocale({ locale, children }: { locale: Locale; children: ReactNode }) {
   const parent = use(LocaleContext);
   const audio = useAudio();
+  const [scopeId] = useState(() => Symbol('ScopedLocale'));
   const currentActive = useSyncExternalStore(subscribeActiveLocale, getActiveLocale, () => DEFAULT_LOCALE);
 
-  const switching = locale !== parent.locale;
+  const isOverride = locale !== parent.locale;
 
   useLayoutEffect(() => {
-    if (!switching) return undefined;
-    const prevLocale = getActiveLocale();
-    const prevAudioLocale = audio.locale;
-    setActiveLocale(locale);
-    audio.setLocale(locale);
+    if (!isOverride) {
+      leaveLocaleScope(scopeId, audio);
+      return undefined;
+    }
+    enterLocaleScope(scopeId, locale, audio);
     return () => {
-      setActiveLocale(prevLocale);
-      audio.setLocale(prevAudioLocale);
+      leaveLocaleScope(scopeId, audio);
     };
-  }, [switching, locale, audio]);
+  }, [isOverride, scopeId, locale, audio]);
 
   const value = useMemo<LocaleContextValue>(() => ({ ...parent, locale }), [parent, locale]);
 
-  if (!switching) return children;
   if (currentActive !== locale) return null;
+  if (!isOverride) return children;
 
   return (
     <LocaleContext value={value}>

@@ -1,5 +1,6 @@
 import { useRouterState } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { ACTIVITY_ROUTE_PREFIX, AREA_ROUTE_PREFIX } from '../../activityShell/paths.ts';
 import { GUIDE_PATH } from '../../features/field-guide/paths.ts';
 import {
   PAINT_BOOK_PATH,
@@ -26,7 +27,11 @@ const PAINT_PATHS = new Set<string>([
  * Also keys non-start routes by `appLocale` so switching language rebuilds the active screen.
  */
 export function RouteLocaleScope({ children }: { children: ReactNode }) {
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  // Read the committed match pathname so the scope never disagrees with the component `<Outlet />`
+  // is currently rendering during a navigation transition.
+  const pathname = useRouterState({
+    select: (state) => state.matches.at(-1)?.pathname ?? state.location.pathname,
+  });
   const band = useBand();
   const { appLocale } = useLocale();
   const paintLocale = usePlaceLocale('paint-studio', band);
@@ -39,12 +44,23 @@ export function RouteLocaleScope({ children }: { children: ReactNode }) {
     return <ScopedLocale locale={guideLocale}>{children}</ScopedLocale>;
   }
   // Keep StartScreen (FirstLaunch) and ParentCornerRoute mounted across language switches so setup
-  // does not jump back to step 0 and the parent gate does not re-open. ParentCornerRoute keys its
-  // inner view instead.
-  if (pathname === START_PATH || pathname === PARENT_CORNER_PATH) return children;
+  // does not jump back to step 0 and the parent gate does not re-open.
+  if (pathname === START_PATH || pathname === PARENT_CORNER_PATH) {
+    return <ScopedLocale locale={appLocale}>{children}</ScopedLocale>;
+  }
+  // AreaScreen and ActivityRoute wrap themselves in ScopedLocale with the area or activity locale.
+  if (pathname.startsWith(AREA_ROUTE_PREFIX) || pathname.startsWith(ACTIVITY_ROUTE_PREFIX)) {
+    return (
+      <div key={appLocale} style={{ display: 'contents' }}>
+        {children}
+      </div>
+    );
+  }
   return (
-    <div key={appLocale} style={{ display: 'contents' }}>
-      {children}
-    </div>
+    <ScopedLocale locale={appLocale}>
+      <div key={appLocale} style={{ display: 'contents' }}>
+        {children}
+      </div>
+    </ScopedLocale>
   );
 }

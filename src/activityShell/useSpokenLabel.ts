@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useLocale } from '../app/i18n/LocaleProvider.tsx';
 import { useAudio } from '../audio/AudioProvider.tsx';
 import type { SpokenHandle } from '../core/strings/defineStrings.ts';
 
@@ -11,8 +12,9 @@ export function useSpokenLabel(handle: SpokenHandle | readonly SpokenHandle[]): 
   onFocus: () => void;
 } {
   const audio = useAudio();
+  const { locale } = useLocale();
   return useMemo(() => {
-    const say = () => void audio.speakLabel(handle);
+    const say = () => void audio.speakLabel(handle, { locale });
     return { onPointerEnter: say, onFocus: say };
-  }, [audio, handle]);
+  }, [audio, handle, locale]);
 }
