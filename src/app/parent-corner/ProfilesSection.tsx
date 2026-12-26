@@ -17,6 +17,7 @@ import { allActivityModules } from '../../registry/activities.ts';
 import { ChoiceGroup, type ChoiceOption } from '../profiles/ChoiceGroup.tsx';
 import { avatarOptions, bandName, bandOptions, colorOptions } from '../profiles/profileChoices.tsx';
 import { profileCues, samePair, suggestedPair } from '../profiles/profileIdentity.ts';
+import { saveProfileWithBand } from '../profiles/saveProfileWithBand.ts';
 import { useProfiles, useSessionStore } from '../session/sessionHooks.ts';
 import type { NewProfile } from '../session/sessionStore.ts';
 import { strings } from './strings.ts';
@@ -117,7 +118,7 @@ function known<T extends string>(ids: readonly T[], value: string): T | null {
 }
 
 export function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: () => void }) {
-  const { profiles, createProfile, updateProfile } = useProfiles();
+  const { profiles, createProfile } = useProfiles();
   const store = useSessionStore();
   const original = editing.kind === 'edit' ? editing.profile : undefined;
   const [pair, setPair] = useState<Pick<Profile, 'avatarId' | 'colorId'>>(() => original ?? suggestedPair(profiles));
@@ -173,14 +174,12 @@ export function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: (
     setFailed(false);
     try {
       if (editing.kind === 'edit') {
-        if (band !== editing.profile.band) {
-          store.updateSettingsFor(editing.profile.id, (current) => ({
-            ...current,
-            ...ensureVisibleForBand(allDefinitions, band, current).next,
-          }));
+        // Persist any visibility repair before committing the new band; keep the old band on error.
+        const saved = await saveProfileWithBand(store, editing.profile.id, () => profile);
+        if (!saved.ok) {
+          setFailed(true);
+          return;
         }
-        // A function replaces the whole profile, so clearing the name removes it.
-        updateProfile(editing.profile.id, () => profile);
         onDone();
         return;
       }
@@ -216,7 +215,13 @@ export function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: (
               : missingBand
                 ? t(strings.bandRequired)
                 : failed
-                  ? t(editing.kind === 'adopt' ? strings.adoptProblem : strings.addProblem)
+                  ? t(
+                      editing.kind === 'adopt'
+                        ? strings.adoptProblem
+                        : editing.kind === 'edit'
+                          ? strings.saveProblem
+                          : strings.addProblem,
+                    )
                   : ''}
           </p>
           <Button disabled={busy} onClick={onDone}>

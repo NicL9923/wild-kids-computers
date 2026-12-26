@@ -1,6 +1,8 @@
 import type { AudioEngine, VolumeSettings } from '../../audio/audioEngine.ts';
+import type { ActivityDefinition } from '../../core/activityKit/defineActivity.ts';
 import { withDeadline } from '../../core/activityKit/deadline.ts';
 import { type Cancel, systemScheduler, type Scheduler } from '../../core/activityKit/scheduler.ts';
+import { ensureVisibleForBand } from '../../core/activityKit/visibility.ts';
 import { DEFAULT_BAND, type Band } from '../../core/bands.ts';
 import {
   BridgeError,
@@ -35,6 +37,7 @@ import { localDateKey, recordPracticeDay, recordRound, recordStep } from '../../
 import {
   appDocument,
   profilesDocument,
+  profileSchema,
   playDocument,
   progressDocument,
   progressDocumentForBand,
@@ -281,6 +284,15 @@ export interface SessionStore {
    */
   readonly adoptProfile: (profileId: string, profile: NewProfile) => Promise<BridgeResult<Profile>>;
   readonly updateProfile: (profileId: string, update: Update<NewProfile>) => void;
+  /**
+   * Saves a profile update and waits for writes to finish. When the band changes and an area
+   * would be left empty, writes the visibility repair first and stops on error with the old band.
+   */
+  readonly saveProfile: (
+    profileId: string,
+    update: Update<NewProfile>,
+    definitions?: readonly Pick<ActivityDefinition, 'id' | 'area' | 'order' | 'bands'>[],
+  ) => Promise<BridgeResult<Profile>>;
   /**
    * Removes a profile with its documents and pictures, after an adult confirmed it. The removal
    * happens at one write of the profile list without it, and this resolves only when that write
@@ -1582,6 +1594,69 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
         const next = applyUpdate<NewProfile>(profile, update);
         const list = current.profiles.with(index, { ...next, id: profileId });
         return { ...current, profiles: list };
+      });
+    },
+
+    async saveProfile(profileId, update, definitions = []) {
+      if (!profiles.loaded) throw new Error('Saving a profile needs the profile list open.');
+      const initialIndex = profiles.value.profiles.findIndex((p) => p.id === profileId);
+      const initialProfile = profiles.value.profiles[initialIndex];
+      if (initialProfile === undefined) {
+        return { ok: false, error: new BridgeError('not-found', `No profile with id ${profileId}.`) };
+      }
+      const preview = profileSchema.parse({ ...applyUpdate<NewProfile>(initialProfile, update), id: profileId });
+
+      if (preview.band !== initialProfile.band && definitions.length > 0) {
+        const settingsCell =
+          heldProfile(profileId)?.settings ?? openCell(documentNames.settings(profileId), settingsDocument);
+        const settingsResult = await runFor(settingsCell, async (): Promise<BridgeResult<void>> => {
+          await settingsCell.ready;
+          if (!settingsCell.loaded) {
+            return {
+              ok: false,
+              error: reportProblem(settingsCell.name, 'write', new BridgeError('io', 'Settings could not be loaded.')),
+            };
+          }
+          const repaired = ensureVisibleForBand(definitions, preview.band, settingsCell.value);
+          if (repaired.restored.length === 0) return { ok: true, value: undefined };
+          const nextSettings = settingsCell.spec.schema.parse({ ...settingsCell.value, ...repaired.next });
+          const nextRevision = settingsCell.revision + 1;
+          try {
+            await sendWrite(settingsCell, nextSettings).landed;
+            settingsCell.value = nextSettings;
+            settingsCell.revision = nextRevision;
+            wrote(settingsCell, nextRevision);
+            emit();
+            return { ok: true, value: undefined };
+          } catch (error) {
+            return { ok: false, error: reportProblem(settingsCell.name, 'write', error) };
+          }
+        });
+        if (!settingsResult.ok) return settingsResult;
+      }
+
+      return runFor(profiles, async (): Promise<BridgeResult<Profile>> => {
+        const index = profiles.value.profiles.findIndex((p) => p.id === profileId);
+        const current = profiles.value.profiles[index];
+        if (current === undefined) {
+          return { ok: false, error: new BridgeError('not-found', `No profile with id ${profileId}.`) };
+        }
+        let nextProfile: Profile;
+        let nextList: ProfilesDocument;
+        try {
+          nextProfile = profileSchema.parse({ ...applyUpdate<NewProfile>(current, update), id: profileId });
+          nextList = { ...profiles.value, profiles: profiles.value.profiles.with(index, nextProfile) };
+        } catch (error) {
+          return { ok: false, error: reportProblem(profiles.name, 'write', error) };
+        }
+        const written = await writeProfileList(nextList);
+        if (!written.ok) return { ok: false, error: reportProblem(profiles.name, 'write', written.error) };
+        const liveIndex = profiles.value.profiles.findIndex((p) => p.id === profileId);
+        if (liveIndex !== -1) {
+          profiles.value = { ...profiles.value, profiles: profiles.value.profiles.with(liveIndex, nextProfile) };
+        }
+        emit();
+        return { ok: true, value: nextProfile };
       });
     },
 

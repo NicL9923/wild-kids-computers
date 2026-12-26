@@ -59,4 +59,23 @@ describe('robot event puzzles', () => {
     state = fireEventTrigger(spaceColor, state, 'robot', program);
     expect(isEventSolved(spaceColor, state)).toBe(false);
   });
+
+  it('accepts spaceColor when second sets red first and robot has a redundant red before moving', () => {
+    const spaceColor = steps.find((puzzle) => puzzle.id === 'spaceColor');
+    if (spaceColor === undefined) throw new Error('Missing spaceColor');
+    const program = {
+      robot: [d.color('red'), d.right(), d.right()],
+      second: [d.color('red')],
+    };
+    let state = initialEventRun(spaceColor);
+    state = fireEventTrigger(spaceColor, state, 'second', program);
+    state = fireEventTrigger(spaceColor, state, 'robot', program);
+    expect(isEventSolved(spaceColor, state)).toBe(true);
+
+    // Firing robot first still fails the color-order rule.
+    let reversed = initialEventRun(spaceColor);
+    reversed = fireEventTrigger(spaceColor, reversed, 'robot', program);
+    reversed = fireEventTrigger(spaceColor, reversed, 'second', program);
+    expect(isEventSolved(spaceColor, reversed)).toBe(false);
+  });
 });

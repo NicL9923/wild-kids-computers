@@ -10,6 +10,7 @@ export const strings = defineStrings('tens-and-ones', {
   makeNumber: { text: 'Make' },
   howManyTens: { text: 'How many tens are on the mat?' },
   howManyOnes: { text: 'How many ones are on the mat?' },
+  whatNumber: { text: 'What number is on the mat?' },
   tradeInstruction: { text: 'Trade ten ones for one ten.' },
   tradeThenTens: { text: 'Trade ten ones for one ten, then pick how many tens.' },
   tradeThenTotal: { text: 'Trade ten ones for one ten, then pick the number.' },

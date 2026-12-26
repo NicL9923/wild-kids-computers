@@ -56,12 +56,15 @@ export default function QuickLookActivity({ level, kit }: ActivityProps<QuickLoo
   });
 
   // Automatically reveal dots when answered or when explaining after two wrong tries.
+  const canCover = !round.answered && !round.hinted && round.explaining === null;
   const showDots = !covered || round.answered || round.explaining !== null;
   const litCount = round.explaining === null ? 0 : (counts[round.explaining] ?? 0);
 
   useEffect(() => {
-    kit.setInstruction(covered ? strings.howMany : strings.instruction);
-  }, [kit, covered]);
+    // When a hint removes the leaf, update Replay silently so it never names a missing control or interrupts speech.
+    if (!canCover) kit.setInstruction(strings.howMany, { speak: false });
+    else kit.setInstruction(covered ? strings.howMany : strings.instruction);
+  }, [kit, covered, canCover]);
 
   function cover(): void {
     if (round.answered) return;
@@ -84,7 +87,7 @@ export default function QuickLookActivity({ level, kit }: ActivityProps<QuickLoo
           {!showDots && <LeafCover />}
         </div>
 
-        {!round.answered && !round.hinted && round.explaining === null && (
+        {canCover && (
           <div className='ql-controls'>
             {!covered ? (
               <button

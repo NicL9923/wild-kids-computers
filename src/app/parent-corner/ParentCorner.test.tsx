@@ -8,7 +8,7 @@ import { describeDevice } from '../../core/platform/device.ts';
 import { documentNames } from '../../core/platform/names.ts';
 import { hashParentPin, verifyParentPin } from '../../core/storage/parentPin.ts';
 import { appDocument, MAX_PROFILE_NAME_LENGTH, settingsDocument } from '../../core/storage/schemas.ts';
-import { activityById } from '../../registry/activities.ts';
+import { allActivityModules, activityById } from '../../registry/activities.ts';
 import { strings as captionStrings } from '../captions/strings.ts';
 import { strings as gateStrings } from '../parent-gate/strings.ts';
 import { strings as profileStrings } from '../profiles/strings.ts';
@@ -503,6 +503,60 @@ describe('parent corner', () => {
     const updatedSettings = settingsDocument.schema.parse(saved(harness, documentNames.settings('p-mid')));
     expect(updatedSettings.hiddenActivities).not.toContain('robot-first-steps');
   });
+
+  it.each(['settings', 'profiles'] as const)(
+    'keeps the old band, stays open, and survives restart when the %s write fails while switching band',
+    async (failingDoc) => {
+      const mid = { ...OWL, id: 'p-mid', band: 'band-6-8' as const };
+      const hidden = allActivityModules
+        .map((m) => m.definition)
+        .filter((d) => (d.area === 'robot-painter' || d.area === 'toy-desktop') && d.bands.includes('band-3-5'))
+        .map((d) => d.id)
+        .toSorted();
+      expect(hidden.length).toBeGreaterThanOrEqual(9);
+      const settingsName = documentNames.settings('p-mid');
+      const harness = await openCorner({
+        documents: {
+          ...savedProfiles([FOX, mid], FOX.id),
+          [settingsName]: json({
+            ...settingsDocument.defaults(),
+            hiddenActivities: hidden,
+            shownActivities: [],
+          }),
+        },
+      });
+      const events: string[] = [];
+      const failTarget = failingDoc === 'settings' ? settingsName : documentNames.profiles;
+      const originalWrite = harness.fake.bridge.documents.write.bind(harness.fake.bridge.documents);
+      harness.fake.bridge.documents.write = async (name, text) => {
+        events.push(name);
+        if (name === failTarget) throw new BridgeError('io', 'disk full');
+        return originalWrite(name, text);
+      };
+
+      openTab('family');
+      fireEvent.click(within(rowOf('p-mid')).getByRole('button', { name: strings.edit.text }));
+      const dialog = await screen.findByRole('dialog', { name: strings.editTitle.text });
+      fireEvent.click(within(dialog).getByRole('radio', { name: new RegExp(profileStrings['band-band-3-5'].text) }));
+      fireEvent.click(within(dialog).getByRole('button', { name: strings.save.text }));
+
+      await waitFor(() => expect(within(dialog).getByRole('alert').textContent).toBe(strings.saveProblem.text));
+      expect(screen.getByRole('dialog', { name: strings.editTitle.text })).toBeTruthy();
+      expect(harness.store.getSnapshot().profiles.find((p) => p.id === 'p-mid')?.band).toBe('band-6-8');
+      const expectedEvents = failingDoc === 'settings' ? [settingsName] : [settingsName, documentNames.profiles];
+      expect(events).toEqual(expectedEvents);
+
+      // Restart from disk: the old band must persist (and when settings failed, settings stayed untouched).
+      cleanup();
+      harness.fake.bridge.documents.write = originalWrite;
+      const restarted = await openCorner({
+        documents: Object.fromEntries(harness.fake.documents.entries()),
+      });
+      expect(restarted.store.getSnapshot().profiles.find((p) => p.id === 'p-mid')?.band).toBe('band-6-8');
+      const afterSettings = settingsDocument.schema.parse(saved(restarted, settingsName));
+      expect(afterSettings.hiddenActivities.length === hidden.length).toBe(failingDoc === 'settings');
+    },
+  );
 });
 
 const notices = () => within(screen.getByRole('region', { name: strings.notices.text }));

@@ -241,6 +241,20 @@ describe('RobotEventsActivity', () => {
     expect(colorStep.spoken()).toContain(sharedStrings.hintAnotherWay.id);
   });
 
+  it('solves step 6 when Space sets Red and Robot runs Red, Right, Right after Space', async () => {
+    const colorStep = await mountEvents(5, 'band-6-8');
+    await waitFor(() => expect(colorStep.view.container.querySelector('.re-screen')).not.toBeNull());
+    fireEvent.click(colorStep.pick('[data-color="red"]'));
+    fireEvent.click(colorStep.pick('[data-arrow="right"]'));
+    fireEvent.click(colorStep.pick('[data-arrow="right"]'));
+    fireEvent.click(colorStep.pick('[data-fire="second"]'));
+    fireEvent.click(colorStep.pick('[data-fire="robot"]'));
+    await waitFor(() =>
+      expect(colorStep.view.container.querySelector('.re-screen')?.getAttribute('data-solved')).toBe('true'),
+    );
+    expect(colorStep.spoken()).not.toContain(strings.hintOrderColor.id);
+  });
+
   it('returns to the Robot painter area instead of promising hidden Free Draw on step 6', async () => {
     const { view, pick, spoken, currentPath } = await mountEvents(5, 'band-6-8', {
       hiddenActivities: ['robot-free-draw'],

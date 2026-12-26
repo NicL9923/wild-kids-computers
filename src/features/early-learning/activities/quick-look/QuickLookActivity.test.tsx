@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { generateLevel } from './level.ts';
 import QuickLookActivity from './QuickLookActivity.tsx';
+import { strings } from './strings.ts';
 
 afterEach(cleanup);
 
@@ -50,5 +51,26 @@ describe('QuickLookActivity', () => {
     expect(container.querySelector('[data-action="cover"]')).toBeNull();
     expect(container.querySelector('[data-action="peek"]')).toBeNull();
     expect(container.querySelector('.ql-stage')?.getAttribute('data-covered')).toBe('false');
+  });
+
+  it('switches the replayable instruction away from the leaf when a hint removes it before covering', () => {
+    const level = generateLevel(12, 3, 'band-3-5');
+    const fake = createFakeKit();
+    const { container } = render(<QuickLookActivity level={level} band='band-3-5' kit={fake.kit} />);
+    const wrong = [...container.querySelectorAll<HTMLButtonElement>('[data-tried]')].filter(
+      (button) => button.textContent !== String(level.answer),
+    );
+    const [firstWrong, secondWrong] = wrong;
+    if (!firstWrong || !secondWrong) throw new Error('Expected at least two wrong choices on level 3');
+
+    fireEvent.click(firstWrong);
+    fireEvent.click(secondWrong);
+
+    expect(container.querySelector('[data-action="cover"]')).toBeNull();
+    expect(container.querySelector('[data-action="peek"]')).toBeNull();
+    const instructions = fake.calls.filter((call) => call.call === 'instruction');
+    const last = instructions.at(-1);
+    expect(last && 'ids' in last ? last.ids : undefined).toEqual([strings.howMany.id]);
+    expect(last && 'speak' in last ? last.speak : undefined).toBe(false);
   });
 });

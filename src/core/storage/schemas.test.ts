@@ -437,6 +437,33 @@ describe('progress schema', () => {
       const standalone = parseDocument(saved, progressDocument);
       expect(standalone.ok && standalone.value.activities['sentence-builder']?.difficulty).toBe(level);
     }
+
+    // Level 7 or higher can only come from the older 9-12 bank, whatever the band is now.
+    for (const band of ['band-3-5', 'band-6-8', 'band-9-12', undefined] as const) {
+      const savedDiff = JSON.stringify({
+        version: 1,
+        activities: { 'sentence-builder': { difficulty: 7, recentRounds: [], daysPracticed: [] } },
+      });
+      const parsedDiff = parseDocument(savedDiff, progressDocumentForBand(band));
+      expect(parsedDiff.ok && parsedDiff.value.activities['sentence-builder']?.difficulty, String(band)).toBe(3);
+
+      const savedRound = JSON.stringify({
+        version: 1,
+        activities: {
+          'sentence-builder': {
+            difficulty: 6,
+            recentRounds: [{ mistakes: 0, hintsUsed: 0, at: 3, level: 7 }],
+            daysPracticed: [],
+          },
+        },
+      });
+      const parsedRound = parseDocument(savedRound, progressDocumentForBand(band));
+      expect(parsedRound.ok && parsedRound.value.activities['sentence-builder']?.difficulty, String(band)).toBe(2);
+      expect(
+        parsedRound.ok && parsedRound.value.activities['sentence-builder']?.recentRounds[0]?.level,
+        String(band),
+      ).toBe(3);
+    }
   });
 
   it('migrates 0.4.0 typing-course furthestStep 18 to 23 and 19 to 24 once', () => {

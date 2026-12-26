@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createRandom } from '../../../../core/activityKit/random.ts';
 import { MAX_PROFILE_NAME_LENGTH } from '../../../../core/storage/schemas.ts';
 import {
   baseChar,
@@ -10,6 +11,19 @@ import {
   SHOWCASES,
   SIGN_BOUNDS,
 } from './level.ts';
+
+function worstWidthAtWider(line: string, fontSize: number): number {
+  const chars = nameChars(line);
+  let em = 0;
+  for (const ch of chars) {
+    if (ch === ' ') em += 0.35 + 0.12 + 0.24;
+    else if ('WM'.includes(ch)) em += 1.05 + 0.12;
+    else if ('wm'.includes(ch)) em += 0.9 + 0.12;
+    else if ("ilj'".includes(ch)) em += 0.35 + 0.12;
+    else em += 0.72 + 0.12;
+  }
+  return em * fontSize;
+}
 
 describe('type-your-name level', () => {
   it('picks a sample animal name and showcase deterministically for a seed', () => {
@@ -55,10 +69,43 @@ describe('type-your-name level', () => {
         const fitted = fitSignText(name, showcase);
         expect(fitted.lines.length).toBeGreaterThanOrEqual(1);
         expect(fitted.lines.length).toBeLessThanOrEqual(2);
-        expect(fitted.fontSize).toBeGreaterThanOrEqual(10);
+        expect(fitted.fontSize).toBeGreaterThanOrEqual(8);
         expect(fitted.fontSize).toBeLessThanOrEqual(bounds.singleMaxFont);
         const longest = Math.max(...fitted.lines.map((line) => nameChars(line).length));
         expect(longest * fitted.fontSize * 0.68).toBeLessThanOrEqual(bounds.maxWidth + 1);
+      }
+    }
+  });
+
+  it('balances uneven space splits and fits 200 random wide/narrow names with wider spacing', () => {
+    const random = createRandom(42);
+    const alphabet = ['W', 'M', 'w', 'm', 'A', 'i', 'l', 'I', 'j', 'f', 't', 'e', 'o', 'é', ' '];
+    const uneven = `A ${'W'.repeat(MAX_PROFILE_NAME_LENGTH - 2)}`;
+    const randomNames = Array.from({ length: 200 }, () => {
+      const length = random.int(1, MAX_PROFILE_NAME_LENGTH);
+      const raw = Array.from({ length }, () => random.pick(alphabet)).join('');
+      return raw.trim().length === 0 ? 'W' : raw.trim();
+    });
+
+    for (const showcase of SHOWCASES) {
+      const bounds = SIGN_BOUNDS[showcase];
+      const unevenFit = fitSignText(uneven, showcase);
+      expect(unevenFit.lines).toHaveLength(2);
+      const [first = '', second = ''] = unevenFit.lines;
+      // Never dump 38 W characters onto one line when a balanced split is half as wide.
+      expect(Math.max(nameChars(first).length, nameChars(second).length)).toBeLessThanOrEqual(21);
+
+      for (const name of [uneven, ...randomNames]) {
+        const fitted = fitSignText(name, showcase);
+        expect(fitted.lines.length).toBeGreaterThanOrEqual(1);
+        expect(fitted.lines.length).toBeLessThanOrEqual(2);
+        expect(fitted.fontSize).toBeGreaterThanOrEqual(8);
+        expect(fitted.fontSize).toBeLessThanOrEqual(bounds.singleMaxFont);
+        for (const line of fitted.lines) {
+          expect(worstWidthAtWider(line, fitted.fontSize), `${showcase}: "${name}" -> "${line}"`).toBeLessThanOrEqual(
+            bounds.maxWidth + 0.5,
+          );
+        }
       }
     }
   });

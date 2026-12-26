@@ -300,16 +300,18 @@ describe('backup compatibility with v1 and saved works in v2', () => {
   });
 
   it.each([
-    ['band-9-12', 1],
-    ['band-6-8', 5],
-  ] as const)('moves a 0.4.0 Sentence builder level to its new place for %s', async (band, difficulty) => {
+    ['band-9-12', 5, 1],
+    ['band-6-8', 5, 5],
+    ['band-6-8', 7, 3],
+    ['band-3-5', 8, 3],
+  ] as const)('moves a 0.4.0 Sentence builder level %i to %i for %s', async (band, from, difficulty) => {
     const target = fakeTarget();
     await target.restore(
       archive({
         'manifest.json': manifest([child({ ...ADA, band }, { progress: true })]),
         'children/ada/progress.json': JSON.stringify({
           version: 1,
-          activities: { 'sentence-builder': { recentRounds: [], daysPracticed: [], difficulty: 5 } },
+          activities: { 'sentence-builder': { recentRounds: [], daysPracticed: [], difficulty: from } },
         }),
       }),
     );
