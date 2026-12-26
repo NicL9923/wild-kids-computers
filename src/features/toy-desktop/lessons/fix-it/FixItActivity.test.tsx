@@ -18,6 +18,13 @@ function orderKey(band: 'band-6-8' | 'band-9-12', faults: ReturnType<typeof gene
   return `${band}:${faults.map((f) => `${f.kind}${f.kind === 'window-off-side' ? `-${f.side}` : ''}`).join(',')}`;
 }
 
+/** The window a scenario closes, minimizes, or moves. A frozen app only waits. */
+function windowFault(level: ReturnType<typeof generateLevel>) {
+  return level.faults.find(
+    (fault): fault is Extract<typeof fault, { windowId: string }> => 'windowId' in fault && fault.kind !== 'app-frozen',
+  );
+}
+
 function mockDesktopRects(getSize: () => { width: number; height: number }): void {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement): DOMRect {
     if (this.style.visibility === 'hidden') return new DOMRect(0, 0, 0, 0);
@@ -305,9 +312,11 @@ describe('FixItActivity right-side off-screen window placement', () => {
     expect(made.heard.rounds).toBe(1);
   });
 
-  it('handles every fault order across bands via task strip and title bar against close, minimize, early move, and three resizes (F25)', () => {
+  type SampleBand = 'band-6-8' | 'band-9-12';
+  /** One level for every order of faults a band can be given. */
+  const orderSamples = (band: SampleBand) => {
     const expectedOrders = new Set<string>();
-    const sampleByKey = new Map<string, { band: 'band-6-8' | 'band-9-12'; level: ReturnType<typeof generateLevel> }>();
+    const sampleByKey = new Map<string, ReturnType<typeof generateLevel>>();
 
     const collectPermutations = (
       kinds: readonly (typeof DIFFICULTY)[number]['kinds'][number][],
@@ -315,7 +324,6 @@ describe('FixItActivity right-side off-screen window placement', () => {
       maxWindows: number,
       chosen: (typeof DIFFICULTY)[number]['kinds'][number][],
       used: number,
-      band: 'band-6-8' | 'band-9-12',
     ): void => {
       if (chosen.length === count) {
         const hasFrozen = chosen.includes('app-frozen');
@@ -330,45 +338,51 @@ describe('FixItActivity right-side off-screen window placement', () => {
         const nextUsed = used + windowsUsed(kind);
         if (nextUsed > maxWindows) continue;
         chosen.push(kind);
-        collectPermutations(kinds, count, maxWindows, chosen, nextUsed, band);
+        collectPermutations(kinds, count, maxWindows, chosen, nextUsed);
         chosen.pop();
       }
     };
 
     if (activity.kind !== 'rounds') throw new Error('fix-it is a rounds activity');
-    for (const band of ['band-6-8', 'band-9-12'] as const) {
-      const range = activity.difficulty[band];
-      if (range === undefined) throw new Error(`missing range for ${band}`);
-      for (let d = range.min; d <= range.max; d += 1) {
-        const row = DIFFICULTY[d - 1];
-        if (row === undefined) throw new Error(`missing DIFFICULTY row ${String(d)}`);
-        collectPermutations(row.kinds, row.faults, row.windows, [], 0, band);
-        for (let seed = 1; seed <= 1200; seed += 1) {
-          const level = generateLevel(seed, d, band);
-          const key = orderKey(band, level.faults);
-          if (!sampleByKey.has(key)) {
-            sampleByKey.set(key, { band, level });
-          }
-        }
+    const range = activity.difficulty[band];
+    if (range === undefined) throw new Error(`missing range for ${band}`);
+    for (let d = range.min; d <= range.max; d += 1) {
+      const row = DIFFICULTY[d - 1];
+      if (row === undefined) throw new Error(`missing DIFFICULTY row ${String(d)}`);
+      collectPermutations(row.kinds, row.faults, row.windows, [], 0);
+      for (let seed = 1; seed <= 1200; seed += 1) {
+        const level = generateLevel(seed, d, band);
+        const key = orderKey(band, level.faults);
+        if (!sampleByKey.has(key)) sampleByKey.set(key, level);
       }
     }
-    const missingOrders = [...expectedOrders].filter((key) => !sampleByKey.has(key));
-    expect(missingOrders).toEqual([]);
-    const samples = [...sampleByKey.values()];
-    expect(samples.length).toBeGreaterThanOrEqual(expectedOrders.size);
+    return { sampleByKey, missing: [...expectedOrders].filter((key) => !sampleByKey.has(key)) };
+  };
 
-    const failures: string[] = [];
-    for (const { band, level } of samples) {
-      const label = `${band}:${level.faults.map((f) => f.kind).join(',')}`;
-      for (const scenario of ['close', 'minimize', 'move-early'] as const) {
+  // One test for each, so none is long enough to run out of time on a busy machine.
+  it.each(
+    (['band-6-8', 'band-9-12'] as const).flatMap((band) =>
+      (['close', 'minimize', 'move-early'] as const).map((scenario) => ({ band, scenario })),
+    ),
+  )(
+    'finishes every fault order for $band after $scenario and three resizes (F25)',
+    ({ band, scenario }) => {
+      const { sampleByKey, missing } = orderSamples(band);
+      expect(missing).toEqual([]);
+      const failures: string[] = [];
+      let played = 0;
+      for (const level of sampleByKey.values()) {
+        const label = `${band}:${level.faults.map((f) => f.kind).join(',')}`;
+        const target = windowFault(level);
+        // Without a window for the scenario, a round only resizes. One scenario plays those.
+        const applies = scenario === 'move-early' ? target?.kind === 'window-off-side' : target !== undefined;
+        if (!applies && !(target === undefined && scenario === 'close')) continue;
+        played += 1;
         cleanup();
         let viewport = { width: 1024, height: 640 };
         mockDesktopRects(() => viewport);
         const made = screenKit('fix-it');
         const view = render(<FixItActivity level={level} band={band} kit={made.kit} />);
-        const target = level.faults.find(
-          (f): f is Extract<typeof f, { windowId: string }> => 'windowId' in f && f.kind !== 'app-frozen',
-        );
         if (target !== undefined) {
           const taskBtn = () =>
             view.container.querySelector<HTMLButtonElement>(`[data-task-window="${target.windowId}"]`);
@@ -436,9 +450,11 @@ describe('FixItActivity right-side off-screen window placement', () => {
           failures.push(`${label} ${scenario} finish: ${String(error)}`);
         }
       }
-    }
-    expect(failures).toEqual([]);
-  }, 60_000);
+      expect(played).toBeGreaterThan(0);
+      expect(failures).toEqual([]);
+    },
+    60_000,
+  );
 
   it('keeps an untouched minimized off-side window off the edge across resize and restore (F22)', () => {
     const level = generateLevel(26, 6, 'band-9-12');
