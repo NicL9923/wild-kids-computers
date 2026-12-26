@@ -94,21 +94,22 @@ const HOMOPHONES = new Set([
 ]);
 
 /** Spellings that differ only on paper. */
-const SPELLINGS: Readonly<Record<string, string>> = {
-  '1st': 'first',
-  '2nd': 'second',
-  '3rd': 'third',
-  '4th': 'fourth',
-  '5th': 'fifth',
-  '6th': 'sixth',
-  '7th': 'seventh',
-  '8th': 'eighth',
-  '9th': 'ninth',
-  '10th': 'tenth',
-  okay: 'ok',
-  ctrl: 'control',
-  cmd: 'command',
-};
+// A map, not an object: a text may say "constructor", and every object has one.
+const SPELLINGS: ReadonlyMap<string, string> = new Map([
+  ['1st', 'first'],
+  ['2nd', 'second'],
+  ['3rd', 'third'],
+  ['4th', 'fourth'],
+  ['5th', 'fifth'],
+  ['6th', 'sixth'],
+  ['7th', 'seventh'],
+  ['8th', 'eighth'],
+  ['9th', 'ninth'],
+  ['10th', 'tenth'],
+  ['okay', 'ok'],
+  ['ctrl', 'control'],
+  ['cmd', 'command'],
+]);
 
 function numberWords(value: number): string {
   if (value < 20) return ONES[value] ?? String(value);
@@ -127,7 +128,7 @@ export function normalizeWords(text: string): string[] {
     .replaceAll(/\b(\d{1,3}),000\b/g, '$1 thousand')
     .replaceAll('-', ' ')
     .split(/\s+/u)
-    .map((word) => SPELLINGS[word.replaceAll(/[.,!?;:"]/g, '')] ?? word)
+    .map((word) => SPELLINGS.get(word.replaceAll(/[.,!?;:"]/g, '')) ?? word)
     .join(' ')
     .replaceAll(/\b\d{1,3}\b/g, (digits) => numberWords(Number(digits)))
     .replaceAll(/[^a-z0-9' ]+/g, ' ');

@@ -8,6 +8,7 @@ import { clipDirFor, parseVoiceLang, spokenListPathFor, spokenListSchema, type S
 import { oggDurationMs, type Accepted } from './transcripts.ts';
 import {
   checkClips,
+  leadClip,
   expectedText,
   passKey,
   readAccepted,
@@ -158,6 +159,7 @@ async function main(): Promise<void> {
         accepted,
         vowelFile: vowel,
         lang: LANG,
+        lead: leadClip(list, CLIP_DIR),
         windows: { durationMs: (entry) => oggDurationMs(entry.bytes) },
         onVerdicts: (verdicts) => {
           for (const verdict of verdicts) if (verdict.result === 'ok') passed[verdict.clip.key] = verdict.heard;

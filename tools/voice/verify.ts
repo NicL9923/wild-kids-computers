@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { z } from 'zod';
 import type { Locale } from '../../src/core/strings/locale.ts';
 import { phonemesOf } from './kokoro.ts';
@@ -85,6 +86,24 @@ export function passKey(
   return hash.digest('hex');
 }
 
+export interface Lead {
+  readonly file: string;
+  readonly speech: string;
+}
+
+/** Longer clips have context of their own. */
+const LEAD_WORDS = 3;
+const LEAD_GAP_MS = 100;
+
+/** The Spanish clip to use as the lead. It ends in a vowel, so it can hide no stray consonant. */
+export function leadClip(
+  list: { readonly clips: readonly { clip: string; speech: string; ids: readonly string[] }[] },
+  clipDir: string,
+): Lead | undefined {
+  const clip = list.clips.find(({ ids }) => ids.includes('type-your-name.sampleInstruction'));
+  return clip === undefined ? undefined : { file: path.join(clipDir, clip.clip), speech: clip.speech };
+}
+
 export interface CheckOptions<T extends ClipToCheck> {
   readonly recognizer: Recognizer;
   readonly accepted: readonly Accepted[];
@@ -92,6 +111,11 @@ export interface CheckOptions<T extends ClipToCheck> {
   readonly vowelFile: string | undefined;
   /** The language the words are in. English when left out. */
   readonly lang?: Locale;
+  /**
+   * A committed clip to play before a short Spanish one that was not heard right alone. With no
+   * context, Whisper guesses at a lone Spanish word.
+   */
+  readonly lead?: Lead | undefined;
   /** Transcribe many clips together. Those that differ are transcribed again, alone. */
   readonly windows?: { readonly durationMs: (clip: T) => number };
   /** Called with the verdicts of each batch, so a long run can report and resume. */
@@ -192,13 +216,26 @@ export async function checkClips<T extends ClipToCheck>(
       batch.map((clip) => [clip.file]),
       GAP_MS,
     );
-    report(
-      batch.map((clip, index) => {
-        const said = heard[index] ?? '';
-        const expected = expectedText(clip);
-        return judge(clip, said, wordsMatch(expected, said, options.lang), expected);
-      }),
+    const matches = batch.map((clip, index) => wordsMatch(expectedText(clip), heard[index] ?? '', options.lang));
+    const texts = [...heard];
+    const { lead } = options;
+    const again = batch.flatMap((clip, index) =>
+      matches[index] === true || clip.speech.split(' ').length > LEAD_WORDS ? [] : [{ clip, index }],
     );
+    if (options.lang === 'es' && lead !== undefined && existsSync(lead.file) && again.length > 0) {
+      const inContext = await recognizer.transcribe(
+        'words',
+        again.map(({ clip }) => [lead.file, clip.file]),
+        LEAD_GAP_MS,
+      );
+      for (const [position, { clip, index }] of again.entries()) {
+        const said = inContext[position] ?? '';
+        if (!wordsMatch(`${lead.speech} ${expectedText(clip)}`, said, 'es')) continue;
+        matches[index] = true;
+        texts[index] = said;
+      }
+    }
+    report(batch.map((clip, index) => judge(clip, texts[index] ?? '', matches[index] === true, expectedText(clip))));
   }
   return verdicts;
 }

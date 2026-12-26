@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -26,6 +27,16 @@ export const MODEL_THREADS = Math.min(Number(process.env.WKC_VOICE_THREADS) || 1
 const MODEL_REPOSITORIES: Readonly<Record<string, string>> = {
   'kokoro-82m-v1.0': 'onnx-community/Kokoro-82M-v1.0-ONNX',
 };
+
+/** The same model, exported so that it also says how long each phoneme lasts. */
+const TIMED_MODEL = {
+  repository: 'onnx-community/Kokoro-82M-v1.0-ONNX-timestamped',
+  revision: 'dd4401a9add81ac692d20e240d22ec9dda82cc29',
+};
+const SAMPLE_RATE = 24_000;
+/** One voice file holds a style of this many numbers for each length of input. */
+const STYLE_SIZE = 256;
+const LONGEST_STYLE = 509;
 
 interface RawAudioLike {
   readonly audio: Float32Array;
@@ -112,12 +123,10 @@ const LONG_LEAD_BEFORE_WORDS = 'ɹˈɛdi? . . ';
 
 /**
  * The lead-ins to try for a speech, best first. The generator moves to the next one when the cut
- * finds no clear break or the recognizer does not hear the whole speech.
- * Spanish `ef_dora` uses no lead-in: Kokoro puts only 40-60 ms breaks after tested Spanish
- * lead-ins, whereas bare sentences verified 5/5 verbatim in Whisper `es`.
+ * finds no clear break or the recognizer does not hear the whole speech. Spanish has its own way,
+ * in spanishVoice.ts, because Kokoro leaves almost no break after a Spanish lead-in.
  */
-export function leadInsFor(speech: string, lang: 'en' | 'es' = 'en'): readonly string[] {
-  if (lang === 'es') return [''];
+export function leadInsFor(speech: string): readonly string[] {
   return phonemesOf(speech) === undefined
     ? [LEAD_BEFORE_WORDS, LONG_LEAD_BEFORE_WORDS, LEAD_BEFORE_SOUNDS]
     : [LEAD_BEFORE_SOUNDS, LONG_LEAD_BEFORE_WORDS];
@@ -200,7 +209,7 @@ function keepPull(text: string, phonemes: string): string {
  * The bundled npm `phonemizer` package ships an English-only build of espeak-ng, so Spanish
  * synthesis requires system `espeak-ng` (just as encoding requires system `ffmpeg`).
  */
-async function phonemizeSpanish(text: string): Promise<string> {
+export async function phonemizeSpanish(text: string): Promise<string> {
   try {
     const { stdout } = await runFile('espeak-ng', ['-v', 'es-419', '-q', '--ipa', '--', text]);
     return stdout.trim().replaceAll(/\s+/g, ' ');
@@ -264,10 +273,7 @@ export async function synthesisInput(
   return `${leadIn ?? defaultLead}${ended}`;
 }
 
-export async function loadKokoro(
-  profile: { model: string; voice: string; speed: number },
-  lang: 'en' | 'es' = 'en',
-): Promise<Synthesizer> {
+export async function loadKokoro(profile: { model: string; voice: string; speed: number }): Promise<Synthesizer> {
   const repository = MODEL_REPOSITORIES[profile.model];
   if (repository === undefined) throw new Error(`No Kokoro repository for voice model "${profile.model}".`);
 
@@ -287,8 +293,7 @@ export async function loadKokoro(
   if (!isTransformers(transformers) || !isKokoro(kokoro) || !isPhonemizer(phonemizer)) {
     throw new Error('tools/voice has a kokoro-js, phonemizer, or transformers.js with an unexpected API.');
   }
-  const toPhonemes: Phonemize =
-    lang === 'es' ? phonemizeSpanish : async (text) => (await phonemizer.phonemize(text, 'en-us')).join(' ');
+  const toPhonemes: Phonemize = async (text) => (await phonemizer.phonemize(text, 'en-us')).join(' ');
   transformers.env.cacheDir = MODEL_CACHE_DIR;
   // Built by hand because KokoroTTS.from_pretrained passes no session options, and the runtime
   // otherwise takes every core of the machine.
@@ -301,10 +306,80 @@ export async function loadKokoro(
 
   return {
     async synthesize(speech, leadIn, speed = profile.speed) {
-      const input = await synthesisInput(speech, toPhonemes, leadIn, lang);
+      const input = await synthesisInput(speech, toPhonemes, leadIn);
       const ids = tts.tokenizer(input, { truncation: true }).input_ids;
       const audio = await tts.generate_from_ids(ids, { voice: profile.voice, speed });
       return { samples: audio.audio, sampleRate: audio.sampling_rate };
+    },
+  };
+}
+
+export interface TimedKokoro {
+  readonly sampleRate: number;
+  /** The model's tokens for phonemes, one for each. */
+  tokens(phonemes: string): number[];
+  /** The samples, and for each token, with one added at each end, how many steps it lasts. */
+  generate(tokens: readonly number[]): Promise<{ samples: Float32Array; frames: number[] }>;
+}
+
+interface TensorLike {
+  readonly data: Iterable<number | bigint>;
+}
+
+interface TimedModule extends TransformersModule {
+  Tensor: new (type: string, data: BigInt64Array | Float32Array, dims: number[]) => unknown;
+}
+
+function isTimedModule(value: unknown): value is TimedModule {
+  return isTransformers(value) && 'Tensor' in value && typeof value.Tensor === 'function';
+}
+
+function isTokenizer(value: unknown): value is (text: string) => { input_ids: TensorLike } {
+  return typeof value === 'function';
+}
+
+function isTimedModel(
+  value: unknown,
+): value is (inputs: object) => Promise<{ waveform: { data: Float32Array }; durations: TensorLike }> {
+  return typeof value === 'function';
+}
+
+/** Kokoro through its model alone, because kokoro-js drops the lengths of the phonemes. */
+export async function loadTimedKokoro(profile: { voice: string; speed: number }): Promise<TimedKokoro> {
+  const transformersName = '@huggingface/transformers';
+  const transformers: unknown = await import(transformersName);
+  if (!isTimedModule(transformers)) throw new Error('tools/voice has a transformers.js with an unexpected API.');
+  transformers.env.cacheDir = MODEL_CACHE_DIR;
+  const { repository, revision } = TIMED_MODEL;
+  const model = await transformers.StyleTextToSpeech2Model.from_pretrained(repository, {
+    revision,
+    dtype: 'fp32',
+    device: 'cpu',
+    session_options: { intraOpNumThreads: MODEL_THREADS },
+  });
+  const tokenizer = await transformers.AutoTokenizer.from_pretrained(repository, { revision });
+  if (!isTimedModel(model) || !isTokenizer(tokenizer)) throw new Error('The speech model has an unexpected API.');
+  const voiceFile = path.join(import.meta.dirname, 'node_modules', 'kokoro-js', 'voices', `${profile.voice}.bin`);
+  const styles = new Float32Array(new Uint8Array(readFileSync(voiceFile)).buffer);
+  const { Tensor } = transformers;
+  return {
+    sampleRate: SAMPLE_RATE,
+    // The tokenizer adds the model's own token at each end.
+    tokens: (phonemes) => [...tokenizer(phonemes).input_ids.data].slice(1, -1).map(Number),
+    async generate(tokens) {
+      if (tokens.length > LONGEST_STYLE) throw new Error('The speech is too long for the speech model.');
+      const ids = BigInt64Array.from([0, ...tokens, 0], BigInt);
+      const style = styles.slice(tokens.length * STYLE_SIZE, (tokens.length + 1) * STYLE_SIZE);
+      const { waveform, durations } = await model({
+        input_ids: new Tensor('int64', ids, [1, ids.length]),
+        style: new Tensor('float32', style, [1, STYLE_SIZE]),
+        speed: new Tensor('float32', Float32Array.of(profile.speed), [1]),
+      });
+      return {
+        samples: waveform.data,
+        // The model itself rounds each length, to one step at least.
+        frames: Array.from(durations.data, (length) => Math.max(1, Math.round(Number(length)))),
+      };
     },
   };
 }

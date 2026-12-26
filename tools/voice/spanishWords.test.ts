@@ -14,6 +14,9 @@ describe('Spanish words', () => {
     ['El búho', 'El búo.'],
     ['la guitarra', 'La guitarra'],
     ['enchufe', 'enchufe, enchufe'],
+    ['El plátano y el arcoíris', 'El platano y el arco iris'],
+    ['Pingüinos', 'Pinguinos'],
+    ['El casco de constructor', 'El casco de constructor.'],
   ])('hears %j in %j', (expected, heard) => {
     expect(wordsMatch(expected, heard, 'es')).toBe(true);
   });
@@ -21,6 +24,7 @@ describe('Spanish words', () => {
   it.each([
     ['Hablo con mamá.', 'Habló con mamá.'],
     ['El año', 'El ano'],
+    ['Está aquí', 'Esta aquí'],
     ['Toca la pera.', 'Toca la perra.'],
     ['ocho', 'oco'],
     ['Presiona C.', 'Presiona X.'],

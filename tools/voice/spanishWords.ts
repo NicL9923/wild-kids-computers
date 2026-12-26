@@ -11,16 +11,25 @@ const ONES =
 const TENS = 'treinta cuarenta cincuenta sesenta setenta ochenta noventa'.split(' ');
 
 /** The names of the letters that shortcuts use. */
-const LETTER_NAMES: Readonly<Record<string, string>> = {
-  b: 'be',
-  c: 'ce',
-  s: 'ese',
-  v: 've',
-  x: 'equis',
-  z: 'zeta',
-};
+const LETTER_NAMES: ReadonlyMap<string, string> = new Map([
+  ['b', 'be'],
+  ['c', 'ce'],
+  ['s', 'ese'],
+  ['v', 've'],
+  ['x', 'equis'],
+  ['z', 'zeta'],
+]);
 
-const SPELLINGS: Readonly<Record<string, string>> = { ctrl: 'control', cmd: 'comando', okay: 'ok' };
+// Maps, not objects: the text says "constructor", and every object has one.
+const SPELLINGS: ReadonlyMap<string, string> = new Map([
+  ['ctrl', 'control'],
+  ['cmd', 'comando'],
+  ['okay', 'ok'],
+  // How the recognizer writes them.
+  ['pinguino', 'pingüino'],
+  ['pinguinos', 'pingüinos'],
+  ['krill', 'kril'],
+]);
 
 /**
  * Words written with and without an accent that sound the same. Everywhere else the accent marks
@@ -43,15 +52,25 @@ function withoutAccents(word: string): string {
   return word.replaceAll(/[áéíóú]/g, (vowel) => vowel.normalize('NFD').charAt(0));
 }
 
-function vowelGroups(word: string): number {
-  return word.match(/[aeiouáéíóúü]+/g)?.length ?? 0;
+const VOWEL_GROUPS = /[aeiouáéíóúü]+/g;
+
+/**
+ * Keeps an accent only on the last vowels of a longer word, where it tells "habló" from "hablo".
+ * The recognizer often leaves it out anywhere else, as in "platano", which is no other word that
+ * our texts use.
+ */
+function meaningfulAccents(word: string): string {
+  // An h between vowels is silent, so "búho" sounds the same as "búo".
+  const spoken = word.replaceAll('h', (h, at: number) => (word[at - 1] === 'c' ? h : ''));
+  const last = [...spoken.matchAll(VOWEL_GROUPS)].at(-1)?.index ?? 0;
+  const groups = spoken.match(VOWEL_GROUPS)?.length ?? 0;
+  if (groups <= 1 || SILENT_ACCENTS.has(word)) return withoutAccents(spoken);
+  return withoutAccents(spoken.slice(0, last)) + spoken.slice(last);
 }
 
 function sound(word: string): string {
-  const plain = vowelGroups(word) <= 1 || SILENT_ACCENTS.has(word) ? withoutAccents(word) : word;
-  return plain
+  return meaningfulAccents(word)
     .replaceAll('ch', 'ʧ')
-    .replaceAll('h', '')
     .replaceAll('ll', 'y')
     .replaceAll('v', 'b')
     .replaceAll(/g(?=[eiéí])/g, 'j')
@@ -74,5 +93,5 @@ export function spanishWords(text: string): string[] {
     .replaceAll(/[^a-z0-9áéíóúüñ]+/g, ' ')
     .split(' ')
     .filter((word) => word !== '')
-    .map((word) => sound(LETTER_NAMES[word] ?? SPELLINGS[word] ?? word));
+    .map((word) => sound(LETTER_NAMES.get(word) ?? SPELLINGS.get(word) ?? word));
 }
