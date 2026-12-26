@@ -27,7 +27,7 @@ export const strings = defineStrings('finish-computer-skills', {
   'type-the-word': { text: 'You typed the words.' },
   'type-your-name': { text: 'You typed your name.' },
   'put-the-cursor-there': { text: 'You moved the cursor to fix words.' },
-  'typing-course': { text: 'You practiced typing on the home row.' },
+  'typing-course': { text: 'You practiced typing with all your fingers.' },
   'fix-the-sentence': { text: 'You fixed the sentences.' },
   'shortcut-workshop': { text: 'You practiced keyboard shortcuts.' },
 });

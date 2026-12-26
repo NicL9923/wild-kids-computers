@@ -45,4 +45,12 @@ export const strings = defineStrings('finish-early-learning', {
   'picture-sudoku': { text: 'You filled in the picture grid.' },
   'find-the-part': { text: 'You found the body parts.' },
   'build-a-body': { text: 'You put the body together.' },
+  'quick-look': { text: 'You saw how many without counting each one.' },
+  'tens-and-ones': { text: 'You built numbers with tens and ones.' },
+  'find-the-spot': { text: 'You found spots by going across, then up.' },
+  'fractions-on-the-line': { text: 'You placed fractions on the number line.' },
+  'hear-it-blend-it': { text: 'You blended sounds into words.' },
+  'word-parts': { text: 'You built words from word parts.' },
+  'big-and-little-letters': { text: 'You matched big and little letters.' },
+  'read-and-find-the-picture': { text: 'You read sentences and found the pictures.' },
 });

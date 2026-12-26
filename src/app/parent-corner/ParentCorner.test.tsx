@@ -9,7 +9,6 @@ import { documentNames } from '../../core/platform/names.ts';
 import { hashParentPin, verifyParentPin } from '../../core/storage/parentPin.ts';
 import { appDocument, MAX_PROFILE_NAME_LENGTH, settingsDocument } from '../../core/storage/schemas.ts';
 import { activityById } from '../../registry/activities.ts';
-import { strings as homeStrings } from '../home/strings.ts';
 import { strings as captionStrings } from '../captions/strings.ts';
 import { strings as gateStrings } from '../parent-gate/strings.ts';
 import { strings as profileStrings } from '../profiles/strings.ts';

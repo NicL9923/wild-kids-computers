@@ -27,4 +27,6 @@ export const strings = defineStrings('finish-toy-desktop', {
   'mine-yours-ask-first': { text: 'You practiced asking before you share.' },
   'toy-computer-jobs': { text: 'You finished a job with the toy apps.' },
   'toy-desktop-free-play': { text: 'You explored the toy computer.' },
+  'the-toy-web': { text: 'You found your way around the toy web.' },
+  'is-it-real': { text: 'You looked for clues before you decided.' },
 });
