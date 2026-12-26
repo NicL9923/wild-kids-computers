@@ -765,6 +765,8 @@ describe('the resting and closing input gate', () => {
     const voice = new FakeAudioContext();
     const h = await run(keyRounds, { voice });
     await level();
+    // The level can show a moment before the round speaks, and a click in between would count both.
+    await waitFor(() => expect(h.spoken()).toContain(strings.say.id));
     const spokenBeforeFinish = h.spoken().length;
 
     click('finish');
