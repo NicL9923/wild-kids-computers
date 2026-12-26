@@ -191,7 +191,7 @@
     grid-template-columns: auto minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
     gap: var(--wk-space-container);
-    padding: 0 var(--wk-space-container) var(--wk-space-unit);
+    padding: 0 var(--wk-space-container);
   }
 
   .fs-name-stage {
@@ -213,13 +213,22 @@
   }
 
   .fs-grid-wrap {
-    --fs-axis: clamp(24px, 6cqh, 30px);
-    --fs-axis-gap: var(--wk-space-unit);
-    --fs-cell-gap: 2px;
-    --fs-grid-padding: 2px;
+    --fs-axis: 20px;
+    --fs-axis-gap: 2px;
+    --fs-cell-gap: 1px;
+    --fs-grid-padding: 1px;
+    --fs-grid-inset: calc(var(--wk-border-width) + var(--fs-grid-padding));
     --fs-board: min(
       calc(100cqh - var(--fs-axis) - var(--fs-axis-gap)),
       calc(100cqw - var(--fs-axis) - var(--fs-axis-gap))
     );
+  }
+
+  .fs-grid {
+    border-width: var(--wk-border-width);
+  }
+
+  .fs-axis-num {
+    font-size: min(var(--wk-text-small), calc(var(--fs-axis) - 2px));
   }
 }

@@ -79,6 +79,9 @@
 .tyn-showcase-text {
   font-size: 46px;
   font-weight: var(--wk-font-weight-bold);
+  /* Resolve spacing against the sign text's own font size, not the larger document root font size. */
+  letter-spacing: var(--wk-letter-spacing);
+  word-spacing: var(--wk-word-spacing);
   fill: var(--wk-color-text);
 }
 

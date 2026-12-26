@@ -147,38 +147,72 @@ export interface FittedSignText {
   readonly maxWidth: number;
 }
 
+/** Worst-case em width using the widest letter-spacing (0.12em) and word-spacing (0.24em) tokens. */
+function estimateLineEmWidth(graphemes: readonly string[]): number {
+  let width = 0;
+  for (const ch of graphemes) {
+    if (ch === ' ') width += 0.35 + 0.12 + 0.24;
+    else if (ch === 'W' || ch === 'M') width += 1.05 + 0.12;
+    else if (ch === 'w' || ch === 'm') width += 0.9 + 0.12;
+    else if (ch === 'i' || ch === 'l' || ch === 'j' || ch === "'") width += 0.35 + 0.12;
+    else width += 0.72 + 0.12;
+  }
+  return width;
+}
+
 /** Splits a long name into at most two balanced lines and picks an initial SVG font size. */
 export function fitSignText(name: string, showcase: NameShowcase): FittedSignText {
   const bounds = SIGN_BOUNDS[showcase];
   const graphemes = nameChars(name);
   const lines = splitNameLines(graphemes, bounds.singleBreakAt);
-  const longestLine = Math.max(1, ...lines.map((line) => nameChars(line).length));
+  const widestLineEm = Math.max(1, ...lines.map((line) => estimateLineEmWidth(nameChars(line))));
   const maxFont = lines.length === 1 ? bounds.singleMaxFont : bounds.doubleMaxFont;
   const maxByHeight = lines.length === 1 ? bounds.maxHeight : bounds.maxHeight / (lines.length * 1.15);
-  const estimatedByWidth = bounds.maxWidth / (longestLine * 0.68);
-  const fontSize = Math.max(10, Math.min(maxFont, maxByHeight, estimatedByWidth));
+  const estimatedByWidth = bounds.maxWidth / widestLineEm;
+  const fontSize = Math.max(8, Math.min(maxFont, maxByHeight, estimatedByWidth));
   return { lines, fontSize, maxWidth: bounds.maxWidth };
 }
 
 function splitNameLines(graphemes: readonly string[], singleBreakAt: number): string[] {
   const full = graphemes.join('');
   if (graphemes.length <= singleBreakAt) return [full];
-  const mid = graphemes.length / 2;
+
+  // Find the most visually balanced grapheme split as the baseline.
+  let bestSplit = Math.ceil(graphemes.length / 2);
+  let bestBalancedWidth = Number.POSITIVE_INFINITY;
+  for (let index = 1; index < graphemes.length; index += 1) {
+    const left = estimateLineEmWidth(graphemes.slice(0, index));
+    const right = estimateLineEmWidth(graphemes.slice(index));
+    const wider = Math.max(left, right);
+    if (wider < bestBalancedWidth) {
+      bestBalancedWidth = wider;
+      bestSplit = index;
+    }
+  }
+
+  // Prefer a space break only when it stays reasonably close to the balanced width.
   let bestSpace = -1;
-  let bestDistance = Number.POSITIVE_INFINITY;
+  let bestSpaceWidth = Number.POSITIVE_INFINITY;
   graphemes.forEach((ch, index) => {
-    if (ch !== ' ') return;
-    const distance = Math.abs(index - mid);
-    if (distance < bestDistance) {
-      bestDistance = distance;
+    if (ch !== ' ' || index <= 0 || index >= graphemes.length - 1) return;
+    const left = estimateLineEmWidth(graphemes.slice(0, index));
+    const right = estimateLineEmWidth(graphemes.slice(index + 1));
+    const wider = Math.max(left, right);
+    if (wider < bestSpaceWidth) {
+      bestSpaceWidth = wider;
       bestSpace = index;
     }
   });
-  if (bestSpace > 0 && bestSpace < graphemes.length - 1) {
-    return [graphemes.slice(0, bestSpace).join(''), graphemes.slice(bestSpace + 1).join('')];
+  if (bestSpace > 0 && bestSpaceWidth <= bestBalancedWidth * 1.25) {
+    return [
+      graphemes.slice(0, bestSpace).join('').trim(),
+      graphemes
+        .slice(bestSpace + 1)
+        .join('')
+        .trim(),
+    ];
   }
-  const split = Math.ceil(graphemes.length / 2);
-  return [graphemes.slice(0, split).join(''), graphemes.slice(split).join('')];
+  return [graphemes.slice(0, bestSplit).join('').trim(), graphemes.slice(bestSplit).join('').trim()];
 }
 
 export function generateLevel(seed: number, difficulty: number, band: Band): NameLevel {
