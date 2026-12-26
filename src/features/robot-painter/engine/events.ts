@@ -110,12 +110,16 @@ export function fireEventTrigger(
   if (!checked.ok) return state;
   const gen = stepProgram(checked.program, { canvas: puzzle.canvas, start: state.robot });
   let colorSource: ColorSource = state.colorSource;
+  let prevColor: PenColor = state.robot.color;
   const newSources: ColorSource[] = [];
   let next = gen.next();
   while (next.done !== true) {
     const event = next.value.event;
     if (event.kind === 'color') {
-      colorSource = trigger;
+      if (next.value.robot.color !== prevColor) {
+        colorSource = trigger;
+      }
+      prevColor = next.value.robot.color;
     } else if (event.kind === 'moved' && event.segment !== null) {
       newSources.push(colorSource);
     }

@@ -14,8 +14,10 @@ import {
   PagePanel,
   PickerPanel,
   StampPanel,
+  YOUNGEST_CATEGORIES_PER_PAGE,
   YOUNGEST_PAGES_PER_PAGE,
   YOUNGEST_STAMPS_PER_PAGE,
+  computePageCapacity,
 } from './panels.tsx';
 import * as previews from './previews.ts';
 
@@ -330,7 +332,57 @@ const stampButtonCount = () => document.querySelectorAll('.wk-paint-grid[data-ki
 const pageButtonCount = () => document.querySelectorAll('.wk-paint-grid[data-kind="pages"] button').length;
 
 describe('youngest band paging without scrolling (PR-I5)', () => {
-  it('pages stamps twelve at a time and resets to page 1 on category change', () => {
+  it('pages categories and stamps by available height, reserving pager room when items overflow', () => {
+    // 1024x640 with larger text and captions leaves ~284px inside the panel body.
+    const cats = computePageCapacity({
+      availableWidth: 234,
+      availableHeight: 284,
+      cols: 3,
+      minCols: 3,
+      cellWidth: 72,
+      cellHeight: 76,
+      gap: 6,
+      pagerHeight: 76,
+      itemCount: 13,
+      fallbackPerPage: YOUNGEST_CATEGORIES_PER_PAGE,
+    });
+    expect(cats.cols).toBe(3);
+    expect(cats.rows).toBe(2);
+    expect(cats.perPage).toBe(6);
+
+    // Tighter height drops to 1 row so buttons + pager never clip.
+    const tight = computePageCapacity({
+      availableWidth: 234,
+      availableHeight: 200,
+      cols: 3,
+      minCols: 3,
+      cellWidth: 72,
+      cellHeight: 76,
+      gap: 6,
+      pagerHeight: 76,
+      itemCount: 13,
+      fallbackPerPage: YOUNGEST_CATEGORIES_PER_PAGE,
+    });
+    expect(tight.rows).toBe(1);
+    expect(tight.perPage).toBe(3);
+
+    // Tall container fits every item with no pager needed.
+    const tall = computePageCapacity({
+      availableWidth: 234,
+      availableHeight: 600,
+      cols: 3,
+      minCols: 3,
+      cellWidth: 72,
+      cellHeight: 76,
+      gap: 6,
+      pagerHeight: 76,
+      itemCount: 13,
+      fallbackPerPage: YOUNGEST_CATEGORIES_PER_PAGE,
+    });
+    expect(tall.perPage).toBe(13);
+  });
+
+  it('pages stamps and categories, and resets stamps to page 1 on category change', () => {
     render(
       <StampPanel
         band='band-3-5'
@@ -341,13 +393,31 @@ describe('youngest band paging without scrolling (PR-I5)', () => {
       />,
     );
     expect(stampButtonCount()).toBe(YOUNGEST_STAMPS_PER_PAGE);
+    expect(document.querySelectorAll('.wk-paint-categories button').length).toBe(YOUNGEST_CATEGORIES_PER_PAGE);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
-    expect(screen.getByRole('button', { name: 'Page before' }).getAttribute('aria-disabled')).toBe('false');
+    const stampPager = document.querySelector('[data-pager="stamps"]');
+    const catPager = document.querySelector('[data-pager="categories"]');
+    if (!(stampPager instanceof HTMLElement) || !(catPager instanceof HTMLElement)) {
+      throw new Error('Expected separate pagers for categories and stamps.');
+    }
+
+    const nextStampPage = stampPager.querySelector('button[aria-label="Next page"]');
+    if (!(nextStampPage instanceof HTMLButtonElement)) throw new Error('Expected stamp Next page button.');
+    fireEvent.click(nextStampPage);
+    expect(stampPager.querySelector('button[aria-label="Page before"]')?.getAttribute('aria-disabled')).toBe('false');
+
+    // Page categories until "Computers and tools" is visible.
+    while (screen.queryByRole('button', { name: 'Computers and tools' }) === null) {
+      const next = catPager.querySelector('button[aria-label="Next page"]');
+      if (!(next instanceof HTMLButtonElement) || next.getAttribute('aria-disabled') === 'true') {
+        throw new Error('Could not reach Computers and tools category.');
+      }
+      fireEvent.click(next);
+    }
 
     fireEvent.click(screen.getByRole('button', { name: 'Computers and tools' }));
     expect(stampButtonCount()).toBe(YOUNGEST_STAMPS_PER_PAGE);
-    expect(screen.getByRole('button', { name: 'Page before' }).getAttribute('aria-disabled')).toBe('true');
+    expect(stampPager.querySelector('button[aria-label="Page before"]')?.getAttribute('aria-disabled')).toBe('true');
   });
 
   it('pages coloring pages six at a time for band-3-5', () => {

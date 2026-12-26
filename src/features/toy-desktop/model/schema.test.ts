@@ -450,6 +450,17 @@ describe('toy web browser app', () => {
       });
     });
     expect(withoutSeed.ok).toBe(true);
+
+    const withDefaults = buildDesktop({
+      browserDefaults: { searchSeed: 19, preferSearch: true },
+      windows: [{ app: 'browser', page: 'start' }],
+    });
+    expect(load(withDefaults).browserDefaults).toEqual({ searchSeed: 19, preferSearch: true });
+
+    const withoutDefaults = parseEdited((state) => {
+      delete state.browserDefaults;
+    });
+    expect(withoutDefaults.ok).toBe(true);
   });
 
   it('rejects a browser tab pointing at an unbundled page', () => {

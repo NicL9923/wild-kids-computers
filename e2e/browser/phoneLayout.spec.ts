@@ -51,8 +51,6 @@ const ALLOWED: Readonly<Record<string, Allowed>> = {
   'mirror-symmetry': { targetPoints: 24 },
   // All 36 squares of a 6 by 6 grid and its 6 animal buttons must show at once on a phone.
   'picture-sudoku': { targetPoints: 43 },
-  // All 36 squares of a 6 by 6 coordinate grid and both axes must show at once beside the prompt.
-  'find-the-spot': { targetPoints: 42 },
   // Five rows of keys leave room for what to type only with keys under 44 points.
   'any-key-party': { keyPoints: 34 },
   'big-letters': { keyPoints: 34 },

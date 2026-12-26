@@ -11,6 +11,7 @@ export const IN_ENGLISH_SPOKEN_ES: SpokenHandle = Object.freeze({
   kind: 'spoken',
   text: 'En inglés',
   speech: 'En inglés',
+  nativeLocale: 'es',
   allow: Object.freeze([]),
 });
 
@@ -21,5 +22,6 @@ export const FIELD_GUIDE_SPOKEN_ES: SpokenHandle = Object.freeze({
   kind: 'spoken',
   text: 'Guía de campo',
   speech: 'Guía de campo',
+  nativeLocale: 'es',
   allow: Object.freeze([]),
 });

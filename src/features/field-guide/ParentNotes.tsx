@@ -1,14 +1,11 @@
-import { useMemo } from 'react';
 import { strings as labels } from '../../app/profiles/strings.ts';
-import { useActiveProfile, useProfiles, useSettings } from '../../app/session/sessionHooks.ts';
+import { useActiveProfile, useSessionStore } from '../../app/session/sessionHooks.ts';
 import { Avatar } from '../../components/ui/Avatar.tsx';
-import { ensureVisibleForBand } from '../../core/activityKit/visibility.ts';
-import { BANDS } from '../../core/bands.ts';
+import { BANDS, type Band } from '../../core/bands.ts';
 import { Button } from '../../components/ui/Button.tsx';
 import { modules } from '../../core/curriculum/catalog/index.ts';
 import type { Journal } from '../../core/curriculum/journal.ts';
 import { t } from '../../core/strings/defineStrings.ts';
-import { allActivityModules } from '../../registry/activities.ts';
 import { strings } from './strings.ts';
 
 interface Props {
@@ -18,10 +15,14 @@ interface Props {
 
 export function ParentNotes({ journal, update }: Props) {
   const profile = useActiveProfile();
-  const { updateProfile } = useProfiles();
-  const { updateSettings } = useSettings();
-  const allDefinitions = useMemo(() => allActivityModules.map((module) => module.definition), []);
+  const store = useSessionStore();
   if (!profile) return null;
+
+  const chooseBand = (band: Band) => {
+    if (band === profile.band) return;
+    store.updateProfile(profile.id, { band });
+  };
+
   return (
     <section className='fg-notes'>
       <div className='fg-row'>
@@ -32,15 +33,7 @@ export function ParentNotes({ journal, update }: Props) {
             key={band}
             variant={band === profile.band ? 'primary' : 'secondary'}
             aria-pressed={profile.band === band}
-            onClick={() => {
-              if (band !== profile.band) {
-                updateSettings((current) => ({
-                  ...current,
-                  ...ensureVisibleForBand(allDefinitions, band, current).next,
-                }));
-              }
-              updateProfile(profile.id, { band });
-            }}
+            onClick={() => chooseBand(band)}
           >
             {t(labels[`band-${band}`])}
           </Button>

@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { generateLevel } from './level.ts';
+import { strings } from './strings.ts';
 import TensAndOnesActivity from './TensAndOnesActivity.tsx';
 
 afterEach(cleanup);
@@ -71,5 +72,32 @@ describe('TensAndOnesActivity', () => {
     fireEvent.click(secondWrong);
     expect(container.textContent).toContain(`Tens: ${String(level.tens)}`);
     expect(container.textContent).toContain(`Ones: ${String(level.ones)}`);
+  });
+
+  it('switches the replayable instruction away from trading once the trade button is gone', () => {
+    const levelTens = generateLevel(3, 6, 'band-6-8');
+    const fakeTens = createFakeKit();
+    const tensView = render(<TensAndOnesActivity level={levelTens} band='band-6-8' kit={fakeTens.kit} />);
+    const tradeTensBtn = tensView.container.querySelector<HTMLButtonElement>('[data-action="trade"]');
+    if (!tradeTensBtn) throw new Error('Missing trade button on level 6');
+    fireEvent.click(tradeTensBtn);
+    expect(tensView.container.querySelector('[data-action="trade"]')).toBeNull();
+    const lastTens = fakeTens.calls.filter((call) => call.call === 'instruction').at(-1);
+    expect(lastTens && 'ids' in lastTens ? lastTens.ids : undefined).toEqual([strings.howManyTens.id]);
+    expect(fakeTens.calls.filter((call) => call.call === 'say')).toEqual([]);
+    cleanup();
+
+    const levelTotal = generateLevel(1, 5, 'band-6-8');
+    expect(levelTotal.mode).toBe('trade');
+    expect(levelTotal.ask).toBe('total');
+    const fakeTotal = createFakeKit();
+    const totalView = render(<TensAndOnesActivity level={levelTotal} band='band-6-8' kit={fakeTotal.kit} />);
+    const tradeTotalBtn = totalView.container.querySelector<HTMLButtonElement>('[data-action="trade"]');
+    if (!tradeTotalBtn) throw new Error('Missing trade button on level 5');
+    fireEvent.click(tradeTotalBtn);
+    expect(totalView.container.querySelector('[data-action="trade"]')).toBeNull();
+    const lastTotal = fakeTotal.calls.filter((call) => call.call === 'instruction').at(-1);
+    expect(lastTotal && 'ids' in lastTotal ? lastTotal.ids : undefined).not.toEqual([strings.tradeThenTotal.id]);
+    expect(fakeTotal.calls.filter((call) => call.call === 'say')).toEqual([]);
   });
 });

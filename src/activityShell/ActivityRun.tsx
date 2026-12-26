@@ -253,6 +253,7 @@ function ActivityRunWithState({
         return audio.isSpeaking;
       },
       onSpeakingChange: (listener) => audio.onSpeakingChange(listener),
+      speechSettled: () => audio.speechSettled(),
     };
     const showMark = (kind: FeedbackMark['kind'], options: FeedbackOptions) => {
       const { x, y } = spotCenter(options.at, stage.current?.getBoundingClientRect());

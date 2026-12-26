@@ -162,9 +162,14 @@ export function MovingLibraryDialog({
   };
 
   const visible = items === null ? null : items.filter((item) => !trashed.has(item.id));
+  const activeLine = failed
+    ? strings.loadFailed
+    : visible !== null && visible.length === 0
+      ? strings.noMovies
+      : strings.library;
 
   return (
-    <PickerPanel title={t(strings.library)} onClose={onClose} wide>
+    <PickerPanel title={t(strings.library)} onClose={onClose} onReplay={() => say(activeLine)} wide>
       <div className='wk-moving-dialog-body'>
         {(onNew !== undefined || onFromGallery !== undefined) && (
           <div className='wk-moving-library-extras'>

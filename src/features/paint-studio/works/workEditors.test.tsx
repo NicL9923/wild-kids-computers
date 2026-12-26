@@ -430,6 +430,37 @@ describe('saved work editors wired to WorkDraftController', { timeout: 20_000 },
     expect(data.ok && data.value.frames).toHaveLength(2);
   });
 
+  it('Moving pictures: opening From gallery right after a successful import leaves choices enabled', async () => {
+    const { shell, navigate } = await startShell();
+    await shell.fake.bridge.pictures.save(child.id, {
+      id: 'gallery-pic-1',
+      png: frameBytes,
+      thumbnail: thumbBytes,
+    });
+
+    await navigate(PAINT_MOVING_PICTURES_PATH);
+    await waitFor(() => expect(document.querySelector('.wk-moving-screen[data-ready="true"]')).not.toBeNull());
+
+    // First import succeeds and closes the gallery picker.
+    fireEvent.click(screen.getByRole('button', { name: movieStrings.fromGallery.text }));
+    const firstDialog = await screen.findByRole('dialog', { name: movieStrings.pickGalleryTitle.text });
+    const firstChoice = await within(firstDialog).findByRole<HTMLButtonElement>('button', {
+      name: `${movieStrings.frameNumber.text} 1`,
+    });
+    expect(firstChoice.disabled).toBe(false);
+    fireEvent.click(firstChoice);
+    fireEvent.click(within(firstDialog).getByRole('button', { name: movieStrings.makeFromPicked.text }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: movieStrings.pickGalleryTitle.text })).toBeNull());
+
+    // Immediately reopen From gallery: the same choice must still be enabled.
+    fireEvent.click(screen.getByRole('button', { name: movieStrings.fromGallery.text }));
+    const secondDialog = await screen.findByRole('dialog', { name: movieStrings.pickGalleryTitle.text });
+    const secondChoice = await within(secondDialog).findByRole<HTMLButtonElement>('button', {
+      name: `${movieStrings.frameNumber.text} 1`,
+    });
+    expect(secondChoice.disabled).toBe(false);
+  });
+
   it('Make a book (finding 4): pending deletion disables editing, shows status, and allows New and Back', async () => {
     const { works, navigate } = await startShell();
     await works.save(child.id, 'book', {

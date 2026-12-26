@@ -1,4 +1,4 @@
-import type { Cancel } from '../../core/activityKit/scheduler.ts';
+import { systemScheduler, type Cancel } from '../../core/activityKit/scheduler.ts';
 import type { CloseRequest, PlatformBridge } from '../../core/platform/bridge.ts';
 import type { RequestParentGate } from '../parent-gate/reasons.ts';
 import type { QuitWorkRegistry } from './quitWork.ts';
@@ -58,17 +58,31 @@ export function createQuitFlow(options: QuitFlowOptions): QuitFlow {
 
   async function finishWork(): Promise<'done' | 'failed' | 'late'> {
     let cancel = NOTHING;
+    let lateFired = false;
     const late = new Promise<'late'>((resolve) => {
-      cancel = options.setTimeout(() => resolve('late'), deadlineMs);
+      cancel = options.setTimeout(() => {
+        lateFired = true;
+        resolve('late');
+      }, deadlineMs);
     });
     const work = (async () => {
-      const finished = await options.work.finish();
-      await options.session.flush();
-      return finished ? 'done' : 'failed';
+      for (;;) {
+        const finished = await options.work.finish();
+        if (lateFired) return 'late';
+        await options.session.flush();
+        if (lateFired) return 'late';
+        if (!finished) return 'failed';
+        // Recheck editor work so edits made while session.flush() waited are saved before quitting.
+        if (!options.work.pending()) return 'done';
+        // Work that says it finished but stays pending must not keep the deadline from firing.
+        await new Promise<void>((resolve) => systemScheduler().setTimeout(resolve, 0));
+        if (lateFired) return 'late';
+      }
     })();
     try {
       return await Promise.race([work, late]);
     } finally {
+      lateFired = true;
       cancel();
     }
   }

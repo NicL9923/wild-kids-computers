@@ -5,11 +5,21 @@ import type { ActivityDefinition, AreaId } from './defineActivity.ts';
 /** Per-child overrides for showing or hiding single activities. */
 export type ActivityVisibility = Pick<Settings, 'hiddenActivities' | 'shownActivities'>;
 
+const RESOLVED_VISIBILITY: unique symbol = Symbol('ResolvedActivityVisibility');
+const RESOLVED_SAVED: unique symbol = Symbol('ResolvedVisibilitySaved');
+
 /**
- * True when an activity is open to a child with `band` and parent overrides.
- * `hiddenActivities` always wins if an id somehow appears in both lists.
+ * Visibility lists after keeping at least one open game in every area for `band`.
+ * Only `resolveActivityVisibility` creates this type, so no reader can skip the rule.
  */
-export function isActivityVisible(
+export interface ResolvedVisibility extends ActivityVisibility {
+  readonly [RESOLVED_VISIBILITY]: true;
+  readonly [RESOLVED_SAVED]: ActivityVisibility;
+  readonly band: Band;
+  readonly restoredIds: readonly string[];
+}
+
+function isVisibleRaw(
   definition: Pick<ActivityDefinition, 'id' | 'bands'>,
   band: Band,
   visibility: ActivityVisibility,
@@ -17,6 +27,51 @@ export function isActivityVisible(
   if (visibility.hiddenActivities.includes(definition.id)) return false;
   if (definition.bands.includes(band)) return true;
   return visibility.shownActivities.includes(definition.id);
+}
+
+function visibleRawFor<T extends Pick<ActivityDefinition, 'id' | 'area' | 'order' | 'bands'>>(
+  all: readonly T[],
+  area: AreaId,
+  band: Band,
+  visibility: ActivityVisibility,
+): T[] {
+  return all
+    .filter((definition) => definition.area === area && isVisibleRaw(definition, band, visibility))
+    .toSorted((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+}
+
+/**
+ * Resolves what is open to a child in `band` under saved `visibility`, reopening one game in any
+ * area that would otherwise be empty. The result is computed on read and never written back.
+ */
+export function resolveActivityVisibility(
+  all: readonly Pick<ActivityDefinition, 'id' | 'area' | 'order' | 'bands'>[],
+  band: Band,
+  visibility: ActivityVisibility,
+): ResolvedVisibility {
+  const { next, restored } = ensureVisibleForBand(all, band, visibility);
+  return {
+    [RESOLVED_VISIBILITY]: true,
+    [RESOLVED_SAVED]: {
+      hiddenActivities: visibility.hiddenActivities,
+      shownActivities: visibility.shownActivities,
+    },
+    band,
+    hiddenActivities: next.hiddenActivities,
+    shownActivities: next.shownActivities,
+    restoredIds: restored.map((item) => item.id),
+  };
+}
+
+/**
+ * True when an activity is open under a resolved visibility.
+ * `hiddenActivities` always wins if an id somehow appears in both lists.
+ */
+export function isActivityVisible(
+  definition: Pick<ActivityDefinition, 'id' | 'bands'>,
+  visibility: ResolvedVisibility,
+): boolean {
+  return isVisibleRaw(definition, visibility.band, visibility);
 }
 
 /**
@@ -43,40 +98,51 @@ export function nearestServedBand(served: readonly Band[], childBand: Band): Ban
 export function visibleActivitiesFor<T extends Pick<ActivityDefinition, 'id' | 'area' | 'order' | 'bands'>>(
   all: readonly T[],
   area: AreaId,
-  band: Band,
-  visibility: ActivityVisibility,
+  visibility: ResolvedVisibility,
 ): T[] {
-  return all
-    .filter((definition) => definition.area === area && isActivityVisible(definition, band, visibility))
-    .toSorted((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+  return visibleRawFor(all, area, visibility.band, visibility);
 }
 
 /**
- * Next visibility lists after a parent turns one activity on or off for a child.
+ * Next saved visibility lists after a parent turns one activity on or off for a child.
  * Returns null when turning it off would leave the area with no visible activity.
+ *
+ * Turning on another game in an area with a read-time reopened game keeps that reopened game on so
+ * the UI matches what the parent saw, without altering saved choices in any other area.
  */
 export function toggleActivityVisibility(
   all: readonly Pick<ActivityDefinition, 'id' | 'area' | 'order' | 'bands'>[],
   definition: Pick<ActivityDefinition, 'id' | 'area' | 'bands'>,
-  band: Band,
-  visibility: ActivityVisibility,
+  visibility: ResolvedVisibility,
   show: boolean,
 ): ActivityVisibility | null {
-  const hidden = visibility.hiddenActivities.filter((id) => id !== definition.id);
-  const shown = visibility.shownActivities.filter((id) => id !== definition.id);
+  const { band } = visibility;
+  const saved = visibility[RESOLVED_SAVED];
+  const hidden = new Set(saved.hiddenActivities.filter((id) => id !== definition.id));
+  const shown = new Set(saved.shownActivities.filter((id) => id !== definition.id));
   if (show) {
+    if (visibility.restoredIds.length > 0) {
+      const restored = new Set(visibility.restoredIds);
+      for (const item of all) {
+        if (item.area !== definition.area || !restored.has(item.id)) continue;
+        if (item.bands.includes(band)) hidden.delete(item.id);
+        else shown.add(item.id);
+      }
+    }
+    if (!definition.bands.includes(band)) shown.add(definition.id);
     return {
-      hiddenActivities: hidden,
-      shownActivities: definition.bands.includes(band) ? shown : [...shown, definition.id].toSorted(),
+      hiddenActivities: [...hidden].toSorted(),
+      shownActivities: [...shown].toSorted(),
     };
   }
-  const currentlyVisible = visibleActivitiesFor(all, definition.area, band, visibility);
+  const currentlyVisible = visibleActivitiesFor(all, definition.area, visibility);
   if (currentlyVisible.length <= 1 && currentlyVisible.some((item) => item.id === definition.id)) {
     return null;
   }
+  if (definition.bands.includes(band)) hidden.add(definition.id);
   return {
-    hiddenActivities: definition.bands.includes(band) ? [...hidden, definition.id].toSorted() : hidden,
-    shownActivities: shown,
+    hiddenActivities: [...hidden].toSorted(),
+    shownActivities: [...shown].toSorted(),
   };
 }
 
@@ -96,9 +162,7 @@ export function ensureVisibleForBand<T extends Pick<ActivityDefinition, 'id' | '
   const restored: T[] = [];
 
   for (const area of areas) {
-    if (
-      visibleActivitiesFor(all, area, band, { hiddenActivities: [...hidden], shownActivities: [...shown] }).length > 0
-    ) {
+    if (visibleRawFor(all, area, band, { hiddenActivities: [...hidden], shownActivities: [...shown] }).length > 0) {
       continue;
     }
     const candidates = all

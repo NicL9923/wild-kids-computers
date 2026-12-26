@@ -1,6 +1,6 @@
 import type { SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import type { DesktopEvent } from '../../model/events.ts';
-import { isEmptyTune, type Tune } from '../../model/apps/tune.ts';
+import { emptyTune, isEmptyTune, type Tune } from '../../model/apps/tune.ts';
 import { getNode, isTrashed, listFolder, nodeAtPath, type FsNode } from '../../model/fileSystem.ts';
 import { fileExists, hasEvent, isInFolder, isInTrash, noteContains, windowWithFile } from '../../model/goals.ts';
 import { sameName } from '../../model/names.ts';
@@ -77,9 +77,18 @@ function hasPlayingTune(state: DesktopState, events: readonly DesktopEvent[], na
   );
 }
 
-function containsExactNumber(text: string, expected: string): boolean {
+function isExactAnswer(text: string, expected: string, labelPrefixes: readonly string[] = []): boolean {
   const escaped = expected.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`(?<![\\d-])(?<!\\d[.,])${escaped}(?![.,]\\d)(?!\\d)`).test(text);
+  let body = foldJobText(text);
+  for (const prefix of labelPrefixes) {
+    const escapedPrefix = foldJobText(prefix).replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const match = new RegExp(`^${escapedPrefix}\\s*:\\s*(.*)$`).exec(body);
+    if (match !== null) {
+      body = (match[1] ?? '').trim();
+      break;
+    }
+  }
+  return new RegExp(`^${escaped}$`).test(body);
 }
 
 function hasAddedNote(current: Tune, initial: Tune): boolean {
@@ -97,10 +106,21 @@ function hintAppIcon(
 export function jobSteps(level: ToyComputerJobsLevel): LessonStep[] {
   const { job, band, sumVariant, startingFolderIds, copyNodeId } = level;
   let openedTarget = false;
-  let everAddedNote = false;
-  const initialTunes = new Map<string, Tune>(
+  const baselineByFileId = new Map<string, Tune>(
     Object.values(level.desktop.fs.nodes).flatMap((node) =>
       node.kind === 'tune' ? [[node.id, node.tune] as const] : [],
+    ),
+  );
+  const windowSourceBaseline = new Map<string, Tune>(
+    level.desktop.windows.flatMap((window) =>
+      window.app.kind === 'music-box'
+        ? [
+            [
+              window.id,
+              window.app.fileId === null ? emptyTune() : (baselineByFileId.get(window.app.fileId) ?? emptyTune()),
+            ] as const,
+          ]
+        : [],
     ),
   );
   const startingSunflowerId = Object.values(level.desktop.fs.nodes).find(
@@ -118,7 +138,7 @@ export function jobSteps(level: ToyComputerJobsLevel): LessonStep[] {
           hintInstruction: strings.hintAddToNote,
           done: (state) => {
             const note = findSavedNote(state, ['Total']);
-            return note !== undefined && containsExactNumber(note.text, sumVariant.answer);
+            return note !== undefined && isExactAnswer(note.text, sumVariant.answer);
           },
           hint: () => ({ kind: 'launcher' }),
         },
@@ -272,15 +292,32 @@ export function jobSteps(level: ToyComputerJobsLevel): LessonStep[] {
           instruction: strings.writeAndPlay,
           hintInstruction: strings.hintWriteAndPlay,
           done: (state, events) => {
-            if (hasEvent(events, 'note-toggled', (event) => event.on)) everAddedNote = true;
+            for (const event of events) {
+              if (event.type === 'window-opened' && event.app === 'music-box') {
+                windowSourceBaseline.set(event.windowId, emptyTune());
+              } else if (event.type === 'file-opened') {
+                const node = getNode(state.fs, event.nodeId);
+                if (node?.kind === 'tune') {
+                  windowSourceBaseline.set(event.windowId, baselineByFileId.get(event.nodeId) ?? emptyTune());
+                }
+              } else if (event.type === 'file-saved' && event.kind === 'tune') {
+                const sourceBaseline = windowSourceBaseline.get(event.windowId) ?? emptyTune();
+                if (event.how === 'new' || event.how === 'replace' || !baselineByFileId.has(event.nodeId)) {
+                  baselineByFileId.set(event.nodeId, sourceBaseline);
+                }
+                windowSourceBaseline.set(event.windowId, baselineByFileId.get(event.nodeId) ?? sourceBaseline);
+              }
+            }
             return state.windows.some((window) => {
               if (window.app.kind !== 'music-box' || isEmptyTune(window.app.tune)) return false;
               const isPlaying =
                 window.app.playing ||
                 hasEvent(events, 'playback-changed', (event) => event.windowId === window.id && event.playing);
               if (!isPlaying) return false;
-              const initial = window.app.fileId === null ? undefined : initialTunes.get(window.app.fileId);
-              return initial === undefined ? everAddedNote : hasAddedNote(window.app.tune, initial);
+              const baseline =
+                windowSourceBaseline.get(window.id) ??
+                (window.app.fileId === null ? emptyTune() : (baselineByFileId.get(window.app.fileId) ?? emptyTune()));
+              return hasAddedNote(window.app.tune, baseline);
             });
           },
           hint: () => hintAppIcon('music-box'),
@@ -293,7 +330,7 @@ export function jobSteps(level: ToyComputerJobsLevel): LessonStep[] {
           hintInstruction: strings.hintMultiplyToScores,
           done: (state) => {
             const note = findSavedNote(state, ['Seeds', 'Semillas']);
-            return note !== undefined && containsExactNumber(note.text, sumVariant.answer);
+            return note !== undefined && isExactAnswer(note.text, sumVariant.answer, ['Seeds', 'Semillas']);
           },
           hint: () => hintAppIcon('calculator'),
         },

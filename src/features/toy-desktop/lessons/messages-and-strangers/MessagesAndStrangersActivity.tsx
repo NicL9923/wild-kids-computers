@@ -4,6 +4,7 @@ import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import type { EmojiId } from '../../../../core/strings/shared/emoji.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
+import { afterSpeech } from '../harness/afterSpeech.ts';
 import { GrownUpIcon, LeaveIcon } from '../harness/SafetyIcons.tsx';
 import { useStallHint } from '../harness/useStallHint.ts';
 import { CHOICES, isSafe, MESSAGES, type Choice, type MessageId, type MessagesLevel } from './level.ts';
@@ -133,8 +134,9 @@ export default function MessagesAndStrangersActivity({ level, band, kit }: Activ
             ? strings.okLeave
             : strings.ordinaryAnswer
           : null;
-    kit.feedback.correct(praise === null ? { at: button } : { at: button, say: praise });
-    kit.scope.setTimeout(() => {
+    kit.feedback.correct({ at: button });
+    if (praise !== null) kit.setInstruction(praise, { speak: false });
+    afterSpeech(kit, praise, NEXT_PAUSE_MS, () => {
       if (last) {
         kit.roundComplete();
         return;
@@ -142,7 +144,7 @@ export default function MessagesAndStrangersActivity({ level, band, kit }: Activ
       tries.current = 0;
       setDone(false);
       setIndex(index + 1);
-    }, NEXT_PAUSE_MS);
+    });
   }
 
   return (

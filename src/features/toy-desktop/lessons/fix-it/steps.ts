@@ -110,7 +110,16 @@ export function fixSteps({ faults, problemOnly, parts, desktop }: FixItLevel): L
     return {
       instruction: problemOnly ? faultProblem(fault, desktop) : direct,
       ...(problemOnly ? { hintInstruction: direct } : {}),
-      done: (state) => isFaultFixed(state, fault),
+      done: (state, events) => {
+        if (fault.kind === 'window-off-side') {
+          return (
+            isFaultFixed(state, fault) &&
+            (hasEvent(events, 'window-moved', (event) => event.windowId === fault.windowId) ||
+              hasEvent(events, 'window-maximized', (event) => event.windowId === fault.windowId))
+          );
+        }
+        return isFaultFixed(state, fault);
+      },
       possible: (state) => stillPossible(fault, state),
       wrong: (transition, action) => !isFaultFixed(transition.state, fault) && isWrongTry(fault, transition, action),
       nudge: feedback.lookAgain,

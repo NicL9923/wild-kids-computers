@@ -91,9 +91,9 @@ export const topics = catalogSchema.parse([
         demo: 'An animal helper cares for a dog. They give water, food and a leash.',
         question: 'The dog is hungry. What helps?',
         choices: [
-          ['bone', 'Dog food'],
+          ['dog-food-bowl', 'Dog food'],
           ['water-drop', 'Water'],
-          ['ribbon', 'A leash'],
+          ['dog-leash', 'A leash'],
         ],
         answer: 0,
         because: 'Food helps a hungry dog. Water helps a thirsty dog.',
@@ -838,15 +838,15 @@ export const topics = catalogSchema.parse([
         band: 'band-3-5',
         title: 'Find the beat',
         demoIcon: 'music-note',
-        demo: 'I play a steady beat. Tap, tap, tap. Each tap is a beat.',
-        question: 'Which one do you tap for a beat?',
+        demo: 'I play a steady beat with two sticks. Tap, tap, tap.',
+        question: 'Which one uses drumsticks?',
         choices: [
           ['trumpet', 'A trumpet'],
           ['drum', 'A drum'],
           ['piano', 'A piano'],
         ],
         answer: 1,
-        because: 'You tap a drum with hands or sticks for each beat.',
+        because: 'You use drumsticks on a drum for each beat.',
         practice: 'Tap your knees with a grown-up. Try to tap together.',
       },
       {
@@ -1657,7 +1657,7 @@ export const topics = catalogSchema.parse([
         choices: [
           ['book', 'A book'],
           ['box', 'A box'],
-          ['basket', 'A basket'],
+          ['spoon', 'A spoon'],
         ],
         answer: 1,
         because: 'The little box is now a home for crayons.',
@@ -1917,22 +1917,39 @@ export const topics = catalogSchema.parse([
         because: 'Waiting gives the other person time to answer.',
         practice: 'Practice asking for a turn with a grown-up. Give them time to answer.',
       },
-      // https://health.clevelandclinic.org/teach-child-to-call-911
+      // https://www.usfa.fema.gov/downloads/pdf/publications/ss_educators_guide.pdf#page=24
       {
         id: 'emergency-help-band-3-5',
         band: 'band-3-5',
-        title: 'Get help fast',
+        title: 'Fire and smoke',
         demoIcon: 'fire-truck',
-        demo: 'A fire or big hurt is an emergency. Go tell a trusted grown-up right away.',
-        question: 'What needs a grown-up right away?',
+        demo: 'For smoke or fire, get out. Stay out. Tell a grown-up outside.',
+        question: 'You see smoke. What comes first?',
         choices: [
-          ['fire', 'Smoke in the house'],
-          ['teddy-bear', 'A lost teddy bear'],
-          ['puzzle-piece', 'A tricky puzzle piece'],
+          ['door', 'Get out'],
+          ['teddy-bear', 'Grab a toy'],
+          ['bed', 'Hide in bed'],
         ],
         answer: 0,
-        because: 'Smoke is an emergency. Go outside and tell a grown-up.',
-        practice: 'Ask a grown-up who helps if there is an emergency at home.',
+        because: 'Get out and stay out. Then tell a grown-up outside.',
+        practice: 'With a grown-up, find your meeting place outside your home.',
+      },
+      // https://www.911.gov/calling-911/
+      {
+        id: 'someone-hurt-band-3-5',
+        band: 'band-3-5',
+        title: 'Someone is hurt',
+        demoIcon: 'ambulance',
+        demo: 'If someone is badly hurt, tell a grown-up now. No grown-up there? Call your emergency number.',
+        question: 'A friend is badly hurt. Who helps now?',
+        choices: [
+          ['person', 'A grown-up'],
+          ['teddy-bear', 'A teddy bear'],
+          ['book', 'Read a book'],
+        ],
+        answer: 0,
+        because: 'Tell a grown-up now. No grown-up there? Call your emergency number.',
+        practice: 'Practice on a paper phone with a grown-up. Only call for real in an emergency.',
       },
       // https://www.usfa.fema.gov/prevention/home-fires/prepare-for-fire/home-fire-escape-plans/
       {
@@ -1969,8 +1986,9 @@ export const topics = catalogSchema.parse([
             { id: 'stay', icon: 'ear', label: 'Stay on the line' },
           ],
         },
-        because: 'Get outside first, then call and stay on the line with the helper.',
-        practice: 'With a grown-up, practice your address on a paper phone. Never dial for real.',
+        because: 'Get out and stay out first. Then call and stay on the line.',
+        practice:
+          'Ask a grown-up for your local emergency number. Practice your address on a paper phone. Only call for real in an emergency.',
       },
       // https://www.missingkids.org/kidsmartz
       {

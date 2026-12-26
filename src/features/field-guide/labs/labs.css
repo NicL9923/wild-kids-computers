@@ -413,6 +413,10 @@
   user-select: none;
 }
 
+.wk-lab button.wk-lab-hand-btn {
+  z-index: 1;
+}
+
 .wk-lab button.wk-lab-hand-btn,
 .wk-lab button.wk-lab-hand-btn[aria-pressed='true'],
 .wk-lab button.wk-lab-hand-btn[data-carry-item]:not(:disabled) {
@@ -426,6 +430,28 @@
   color: inherit;
   cursor: grab;
   touch-action: none;
+}
+
+.wk-lab button.wk-lab-hand-btn[data-active-hand='true'] {
+  z-index: 3;
+}
+
+.wk-lab-hand-choice {
+  flex: 1 1 0;
+}
+
+.wk-lab-hand-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: var(--wk-radius-round);
+  border: 2px solid var(--wk-color-surface);
+  background: var(--wk-color-primary-base);
+}
+
+.wk-lab-hand-swatch[data-hand='minute'] {
+  background: var(--wk-color-danger);
 }
 
 .wk-lab button.wk-lab-hand-btn[data-carry-item]:not(:disabled):hover,
@@ -456,9 +482,10 @@
   background: var(--wk-color-danger);
 }
 
-.wk-lab button.wk-lab-hand-btn[data-carried='true'] .wk-lab-hand-knob {
+.wk-lab button.wk-lab-hand-btn[data-carried='true'] .wk-lab-hand-knob,
+.wk-lab button.wk-lab-hand-btn[data-active-hand='true'] .wk-lab-hand-knob {
   outline: var(--wk-focus-width) solid var(--wk-color-focus);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 
 .wk-lab button.wk-lab-hand-btn:focus-visible {

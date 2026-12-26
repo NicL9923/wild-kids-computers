@@ -43,14 +43,21 @@ export function BackgroundPickerDialog({
         return;
       }
       setItems(result.value);
+      if (result.value.length === 0) say(strings.noGalleryPictures);
     })();
     return () => {
       live = false;
     };
   }, [pictures, say]);
 
+  const activeLine = failed
+    ? strings.actionFailed
+    : items !== null && items.length === 0
+      ? strings.noGalleryPictures
+      : strings.backgrounds;
+
   return (
-    <PickerPanel title={t(strings.backgrounds)} onClose={onClose} wide>
+    <PickerPanel title={t(strings.backgrounds)} onClose={onClose} onReplay={() => say(activeLine)} wide>
       <div className='wk-sticker-dialog-body'>
         <div className='wk-sticker-bg-grid'>
           {SCENE_BACKGROUNDS.map((preset) => {

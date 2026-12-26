@@ -271,6 +271,9 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
   async function openPage(page: ColoringPage): Promise<void> {
     if (isLocked() || scope.disposed) return;
     const release = acquireLock('opening-page');
+    setPicking(false);
+    setWantsToMove(false);
+    wholePicture.clearFailed();
     setPanel(null);
     settle();
     say(page.title);
@@ -298,6 +301,9 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
 
   function tryIdea(card: IdeaCard): void {
     settle();
+    wholePicture.clearFailed();
+    setPicking(false);
+    setWantsToMove(false);
     const action = card.action;
     switch (action.kind) {
       case 'tool': {
@@ -487,162 +493,182 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
               />
             ))}
           </div>
-          <div className='wk-paint-center' ref={centerRef}>
-            <div className='wk-paint-stage'>
-              <StudioCanvas
-                studio={studio}
-                driver={driver}
-                scope={scope}
-                busy={locked || !ready}
-                zoomable={zoomable}
-                moving={moving}
-                onZoomChange={setZoomScale}
-                onPenChange={setPenIsDown}
-                onStickyChange={handleStickyChange}
-                handleRef={canvasRef}
-                badges={
-                  <>
-                    {penIsDown && (
-                      <output className='wk-paint-pen-badge'>
-                        <EmojiPicture id='paintbrush' />
-                        <span className='wk-reading-text'>{t(strings.penDown)}</span>
-                      </output>
-                    )}
-                    {busy && (
-                      <output className='wk-paint-busy' data-testid='effect-busy'>
-                        <EmojiPicture id='sparkles' />
-                        <span className='wk-reading-text'>{t(strings.effectWorking)}</span>
-                      </output>
-                    )}
-                  </>
-                }
-                overlay={
-                  <>
-                    {guide !== null && <ShapeGuideOverlay guide={guide} stepIndex={guideStep} />}
-                    {mirroring && <span className='wk-paint-mirror-line' aria-hidden='true' />}
-                    {caret !== null && (
-                      <span
-                        className='wk-paint-text-caret'
-                        aria-hidden='true'
-                        style={{
-                          left: `${(caret.x / DOCUMENT_WIDTH) * 100}%`,
-                          top: `${(caret.y / DOCUMENT_HEIGHT) * 100}%`,
-                          height: `${(caret.height / DOCUMENT_HEIGHT) * 100}%`,
-                        }}
-                      />
-                    )}
-                  </>
-                }
+          <div
+            className='wk-paint-center'
+            ref={centerRef}
+            data-has-guide={guide !== null && panel === null ? 'true' : undefined}
+          >
+            {guide !== null && panel === null && (
+              <ShapeGuideBar
+                guide={guide}
+                stepIndex={guideStep}
+                onStepChange={setGuideStep}
+                onDone={() => setGuide(null)}
+                say={say}
               />
-              {guide !== null && panel === null && (
-                <ShapeGuideBar
-                  guide={guide}
-                  stepIndex={guideStep}
-                  onStepChange={setGuideStep}
-                  onDone={() => setGuide(null)}
-                  say={say}
-                />
-              )}
-              {panel === 'ideas' && (
-                <IdeaPanel
-                  band={band}
-                  ideaIndex={ideaIndex}
-                  onIdeaIndexChange={setIdeaIndex}
-                  onTryIdea={tryIdea}
-                  activeGuideId={guide?.id ?? null}
-                  onPickGuide={(picked) => {
-                    setGuide(picked);
-                    setGuideStep(0);
-                    setPanel(null);
-                    const firstStep = picked.steps[0];
-                    if (firstStep !== undefined) say(firstStep.prompt);
-                  }}
-                  onClose={() => setPanel(null)}
-                  say={say}
-                />
-              )}
-              {panel === 'stamps' && (
-                <StampPanel
-                  band={band}
-                  chosen={stamp.id}
-                  onPick={(id) => {
-                    setStamp({ ...stamp, id });
-                    setPanel(null);
-                    say(emojiNames[id]);
-                  }}
-                  onCategory={(category) => say(category.title)}
-                  onClose={() => setPanel(null)}
-                  say={say}
-                />
-              )}
-              {panel === 'effects' && (
-                <EffectPanel
-                  band={band}
-                  effects={effects}
-                  doc={studio.doc}
-                  version={studio.version}
+            )}
+            <div className='wk-paint-paper-row'>
+              <div className='wk-paint-stage'>
+                <StudioCanvas
+                  studio={studio}
+                  driver={driver}
                   scope={scope}
-                  color={color}
-                  chosen={effectId}
-                  onPick={(chosen) => {
-                    setEffectId(chosen.id);
-                    setPanel(null);
-                    say(effectName(chosen.id));
-                    if (chosen.group === 'whole-picture') void wholePicture.run(chosen);
-                  }}
-                  onClose={() => setPanel(null)}
+                  busy={locked || !ready}
+                  zoomable={zoomable}
+                  moving={moving}
+                  onZoomChange={setZoomScale}
+                  onPenChange={setPenIsDown}
+                  onStickyChange={handleStickyChange}
+                  handleRef={canvasRef}
+                  badges={
+                    <>
+                      {penIsDown && (
+                        <output className='wk-paint-pen-badge'>
+                          <EmojiPicture id='paintbrush' />
+                          <span className='wk-reading-text'>{t(strings.penDown)}</span>
+                        </output>
+                      )}
+                      {busy && (
+                        <output className='wk-paint-busy' data-testid='effect-busy'>
+                          <EmojiPicture id='sparkles' />
+                          <span className='wk-reading-text'>{t(strings.effectWorking)}</span>
+                        </output>
+                      )}
+                    </>
+                  }
+                  overlay={
+                    <>
+                      {guide !== null && <ShapeGuideOverlay guide={guide} stepIndex={guideStep} />}
+                      {mirroring && <span className='wk-paint-mirror-line' aria-hidden='true' />}
+                      {caret !== null && (
+                        <span
+                          className='wk-paint-text-caret'
+                          aria-hidden='true'
+                          style={{
+                            left: `${(caret.x / DOCUMENT_WIDTH) * 100}%`,
+                            top: `${(caret.y / DOCUMENT_HEIGHT) * 100}%`,
+                            height: `${(caret.height / DOCUMENT_HEIGHT) * 100}%`,
+                          }}
+                        />
+                      )}
+                    </>
+                  }
                 />
-              )}
-              {panel === 'pages' && (
-                <PagePanel
-                  band={band}
-                  onPick={(page) => void openPage(page)}
-                  onClose={() => setPanel(null)}
-                  onNewPaper={newPaper}
-                  onOpenIdeas={() => {
-                    setPanel('ideas');
-                    const card = ideaCardsFor(band)[ideaIndex % ideaCardsFor(band).length];
-                    if (card !== undefined) say(card.text);
-                  }}
-                  onOpenMoving={() => {
-                    say(movingStrings.title);
-                    leave(PAINT_MOVING_PICTURES_PATH);
-                  }}
-                  onOpenBook={() => {
-                    say(bookStrings.title);
-                    leave(PAINT_BOOK_PATH);
-                  }}
-                  onOpenStickers={() => {
-                    say(stickerStrings.title);
-                    leave(PAINT_STICKERS_PATH);
+                {panel === 'ideas' && (
+                  <IdeaPanel
+                    band={band}
+                    ideaIndex={ideaIndex}
+                    onIdeaIndexChange={setIdeaIndex}
+                    onTryIdea={tryIdea}
+                    activeGuideId={guide?.id ?? null}
+                    onPickGuide={(picked) => {
+                      setPicking(false);
+                      setWantsToMove(false);
+                      setGuide(picked);
+                      setGuideStep(0);
+                      setPanel(null);
+                      const firstStep = picked.steps[0];
+                      if (firstStep !== undefined) say(firstStep.prompt);
+                    }}
+                    onClose={() => setPanel(null)}
+                    say={say}
+                  />
+                )}
+                {panel === 'stamps' && (
+                  <StampPanel
+                    band={band}
+                    chosen={stamp.id}
+                    onPick={(id) => {
+                      setStamp({ ...stamp, id });
+                      setPanel(null);
+                      say(emojiNames[id]);
+                    }}
+                    onCategory={(category) => say(category.title)}
+                    onClose={() => setPanel(null)}
+                    say={say}
+                  />
+                )}
+                {panel === 'effects' && (
+                  <EffectPanel
+                    band={band}
+                    effects={effects}
+                    doc={studio.doc}
+                    version={studio.version}
+                    scope={scope}
+                    color={color}
+                    chosen={effectId}
+                    onPick={(chosen) => {
+                      setEffectId(chosen.id);
+                      setPanel(null);
+                      say(effectName(chosen.id));
+                      if (chosen.group === 'whole-picture') void wholePicture.run(chosen);
+                    }}
+                    onClose={() => setPanel(null)}
+                  />
+                )}
+                {panel === 'pages' && (
+                  <PagePanel
+                    band={band}
+                    onPick={(page) => void openPage(page)}
+                    onClose={() => setPanel(null)}
+                    onNewPaper={newPaper}
+                    onOpenIdeas={() => {
+                      setPanel('ideas');
+                      const card = ideaCardsFor(band)[ideaIndex % ideaCardsFor(band).length];
+                      if (card !== undefined) say(card.text);
+                    }}
+                    onOpenMoving={() => {
+                      say(movingStrings.title);
+                      leave(PAINT_MOVING_PICTURES_PATH);
+                    }}
+                    onOpenBook={() => {
+                      say(bookStrings.title);
+                      leave(PAINT_BOOK_PATH);
+                    }}
+                    onOpenStickers={() => {
+                      say(stickerStrings.title);
+                      leave(PAINT_STICKERS_PATH);
+                    }}
+                    say={say}
+                  />
+                )}
+                {panel === 'tips' && (
+                  <TipPanel
+                    tips={brushTips}
+                    color={color}
+                    chosen={tipId}
+                    onPick={(chosen) => {
+                      setTipId(chosen.id);
+                      setPanel(null);
+                      say(tipName(chosen.id));
+                    }}
+                    onClose={() => setPanel(null)}
+                  />
+                )}
+                {panel === 'shapes' && (
+                  <ShapePanel
+                    color={color}
+                    style={shape.style}
+                    chosen={shape.kind}
+                    onPick={(kind) => {
+                      setShape({ ...shape, kind });
+                      setPanel(null);
+                      say(SHAPE_NAMES[kind]);
+                    }}
+                    onClose={() => setPanel(null)}
+                  />
+                )}
+              </div>
+              {zoomable && (
+                <ZoomControls
+                  scale={zoomScale}
+                  moving={moving}
+                  onZoom={(direction) => canvasRef.current?.zoom(direction)}
+                  onMovingChange={(next) => {
+                    settle();
+                    setWantsToMove(next);
                   }}
                   say={say}
-                />
-              )}
-              {panel === 'tips' && (
-                <TipPanel
-                  tips={brushTips}
-                  color={color}
-                  chosen={tipId}
-                  onPick={(chosen) => {
-                    setTipId(chosen.id);
-                    setPanel(null);
-                    say(tipName(chosen.id));
-                  }}
-                  onClose={() => setPanel(null)}
-                />
-              )}
-              {panel === 'shapes' && (
-                <ShapePanel
-                  color={color}
-                  style={shape.style}
-                  chosen={shape.kind}
-                  onPick={(kind) => {
-                    setShape({ ...shape, kind });
-                    setPanel(null);
-                    say(SHAPE_NAMES[kind]);
-                  }}
-                  onClose={() => setPanel(null)}
                 />
               )}
             </div>
@@ -670,18 +696,6 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
                 mirror={mirror}
                 onMirrorChange={setMirror}
               />
-              {zoomable && (
-                <ZoomControls
-                  scale={zoomScale}
-                  moving={moving}
-                  onZoom={(direction) => canvasRef.current?.zoom(direction)}
-                  onMovingChange={(next) => {
-                    settle();
-                    setWantsToMove(next);
-                  }}
-                  say={say}
-                />
-              )}
               {kept.saveFailed && <output className='wk-paint-problem'>{t(strings.pictureNotSaved)}</output>}
               {wholePicture.failed && <output className='wk-paint-problem'>{t(strings.effectFailed)}</output>}
             </div>

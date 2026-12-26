@@ -117,7 +117,7 @@ function known<T extends string>(ids: readonly T[], value: string): T | null {
 }
 
 export function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: () => void }) {
-  const { profiles, createProfile, updateProfile } = useProfiles();
+  const { profiles, createProfile } = useProfiles();
   const store = useSessionStore();
   const original = editing.kind === 'edit' ? editing.profile : undefined;
   const [pair, setPair] = useState<Pick<Profile, 'avatarId' | 'colorId'>>(() => original ?? suggestedPair(profiles));
@@ -168,22 +168,16 @@ export function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: (
     const trimmed = name.trim();
     const profile: NewProfile =
       trimmed === '' ? { avatarId, colorId, band } : { avatarId, colorId, band, name: trimmed };
+    if (editing.kind === 'edit') {
+      // Pass a function so clearing an optional name removes it instead of merging with the old one.
+      store.updateProfile(editing.profile.id, () => profile);
+      onDone();
+      return;
+    }
     busyRef.current = true;
     setBusy(true);
     setFailed(false);
     try {
-      if (editing.kind === 'edit') {
-        if (band !== editing.profile.band) {
-          store.updateSettingsFor(editing.profile.id, (current) => ({
-            ...current,
-            ...ensureVisibleForBand(allDefinitions, band, current).next,
-          }));
-        }
-        // A function replaces the whole profile, so clearing the name removes it.
-        updateProfile(editing.profile.id, () => profile);
-        onDone();
-        return;
-      }
       const created = await (editing.kind === 'adopt'
         ? store.adoptProfile(editing.profileId, profile)
         : createProfile(profile));
@@ -216,7 +210,13 @@ export function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: (
               : missingBand
                 ? t(strings.bandRequired)
                 : failed
-                  ? t(editing.kind === 'adopt' ? strings.adoptProblem : strings.addProblem)
+                  ? t(
+                      editing.kind === 'adopt'
+                        ? strings.adoptProblem
+                        : editing.kind === 'edit'
+                          ? strings.saveProblem
+                          : strings.addProblem,
+                    )
                   : ''}
           </p>
           <Button disabled={busy} onClick={onDone}>
@@ -261,6 +261,7 @@ export function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: (
           label={t(strings.nameLabel)}
           hint={t(strings.nameHint)}
           value={name}
+          disabled={busy}
           maxLength={MAX_PROFILE_NAME_LENGTH}
           autoComplete='off'
           autoCorrect='off'

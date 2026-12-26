@@ -1,16 +1,6 @@
 import type { ReactNode } from 'react';
 
-type MovieGlyphName =
-  | 'film'
-  | 'play'
-  | 'stop'
-  | 'stepBack'
-  | 'stepNext'
-  | 'addFrame'
-  | 'copyFrame'
-  | 'ghost'
-  | 'moveLeft'
-  | 'moveRight';
+type MovieGlyphName = 'film' | 'play' | 'stop' | 'stepBack' | 'stepNext' | 'addFrame' | 'copyFrame' | 'ghost';
 
 const MOVIE_GLYPHS: Readonly<Record<MovieGlyphName, ReactNode>> = {
   film: (
@@ -77,26 +67,6 @@ const MOVIE_GLYPHS: Readonly<Record<MovieGlyphName, ReactNode>> = {
       />
       <rect x='8.5' y='3.5' width='12' height='12' rx='2' fill='none' stroke='currentColor' strokeWidth='2.4' />
     </>
-  ),
-  moveLeft: (
-    <path
-      d='M15 5l-7 7 7 7M8.5 12H20'
-      fill='none'
-      stroke='currentColor'
-      strokeWidth='2.6'
-      strokeLinecap='round'
-      strokeLinejoin='round'
-    />
-  ),
-  moveRight: (
-    <path
-      d='M9 5l7 7-7 7M15.5 12H4'
-      fill='none'
-      stroke='currentColor'
-      strokeWidth='2.6'
-      strokeLinecap='round'
-      strokeLinejoin='round'
-    />
   ),
 };
 

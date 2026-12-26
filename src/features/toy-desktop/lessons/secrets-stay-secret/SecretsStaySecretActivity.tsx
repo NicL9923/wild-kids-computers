@@ -5,6 +5,7 @@ import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
 import { useDeviceInstruction } from '../../../computer-skills/shared/instruction.ts';
+import { afterSpeech } from '../harness/afterSpeech.ts';
 import { useStallHint } from '../harness/useStallHint.ts';
 import { binOf, FACTS, strengthOf, type Bin, type FactId, type SecretsLevel, type Strength } from './level.ts';
 import { strings } from './strings.ts';
@@ -100,9 +101,10 @@ export default function SecretsStaySecretActivity({ level, band, kit }: Activity
       void kit.speak(STRENGTH_WORDS[after]);
       return;
     }
-    kit.feedback.correct({ say: strings.strong });
+    kit.feedback.correct({});
+    kit.setInstruction(strings.strong, { speak: false });
     setPhase('sort');
-    kit.scope.setTimeout(() => kit.setInstruction(strings.sort), DONE_PAUSE_MS);
+    afterSpeech(kit, strings.strong, DONE_PAUSE_MS, () => kit.setInstruction(strings.sort));
   }
 
   const carry = useCarry<FactId, Bin>(kit, {
@@ -121,8 +123,9 @@ export default function SecretsStaySecretActivity({ level, band, kit }: Activity
         setPointed(null);
         kit.feedback.correct({ at: element, silent: true });
         if (next.size === level.facts.length) {
-          kit.feedback.correct({ say: feedback.youDidIt });
-          kit.scope.setTimeout(() => kit.roundComplete(), DONE_PAUSE_MS);
+          kit.feedback.correct({});
+          kit.setInstruction(feedback.youDidIt, { speak: false });
+          afterSpeech(kit, feedback.youDidIt, DONE_PAUSE_MS, () => kit.roundComplete());
         }
         return;
       }

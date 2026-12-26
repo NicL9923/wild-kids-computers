@@ -27,7 +27,7 @@ import { EmojiPicture, Glyph, StudioButton } from '../studio/controls.tsx';
 import { PickerPanel } from '../studio/panels.tsx';
 import { decodePicture, encodePicture } from '../studio/pictureFile.ts';
 import { StudioCanvas, type StudioCanvasHandle } from '../studio/StudioCanvas.tsx';
-import { isYoungest, paletteFor, sizesFor } from '../studio/studioOptions.ts';
+import { paletteFor, sizesFor } from '../studio/studioOptions.ts';
 import { useCompactPhone } from '../studio/useCompactPhone.ts';
 import { useToolDriver } from '../studio/useToolDriver.ts';
 import { useWorkDraft } from '../works/useWorkDraft.ts';
@@ -42,7 +42,6 @@ import {
   delayMsForBand,
   duplicateFrameAt,
   maxFramesFor,
-  moveFrame,
   removeFrameAt,
   reorderFrameById,
   serializeMovieData,
@@ -81,7 +80,6 @@ const LOAD_FAILED_MESSAGE = [strings.loadFailed] as const;
 
 export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: string | null }) {
   const band = useBand();
-  const youngest = isYoungest(band);
   const compact = useCompactPhone();
   const reducedMotion = useReducedMotion();
   const audio = useAudio();
@@ -166,6 +164,8 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
   const [carryHolds, setCarryHolds] = useState(0);
   const importSeqRef = useRef(0);
   const readyTokenRef = useRef<number | null>(null);
+  const carriedIdRef = useRef<string | null>(null);
+  const playingRef = useRef(playing);
 
   const changeOverlay = useCallback((next: Overlay) => {
     if (next !== 'gallery') {
@@ -327,16 +327,7 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
 
   const carry = useCarry<string, string>(carryKit, {
     kind: 'targets',
-    onClick: (frameId) => {
-      const idx = framesRef.current.findIndex((frame) => frame.id === frameId);
-      if (idx >= 0) {
-        canvasRef.current?.lift();
-        activeDocRef.current.end();
-        setPlaying(false);
-        setActiveIndex(idx);
-      }
-      return true;
-    },
+    accepts: (sourceId, targetId) => sourceId !== targetId,
     onDrop: (sourceId, targetId) => {
       if (sourceId === targetId) return;
       const reordered = reorderFrameById(framesRef.current, sourceId, targetId);
@@ -347,6 +338,11 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
       }
     },
   });
+
+  useLayoutEffect(() => {
+    carriedIdRef.current = carry.carried;
+    playingRef.current = playing;
+  }, [carry.carried, playing]);
 
   const handleBack = (): void => {
     canvasRef.current?.lift();
@@ -474,16 +470,6 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
     }
   };
 
-  const handleShiftFrame = (delta: -1 | 1): void => {
-    const moved = moveFrame(frames, activeIndex, activeIndex + delta);
-    if (moved.index === activeIndex) return;
-    if (controller.edit((curr) => ({ ...curr, frames: moved.frames }))) {
-      setActiveIndex(moved.index);
-      audio.play('snap');
-      say(delta < 0 ? strings.moveLeft : strings.moveRight);
-    }
-  };
-
   const handleImportGallery = async (pictureIds: readonly string[]): Promise<void> => {
     if (importing) return;
     const expectedToken = draft.token;
@@ -517,8 +503,7 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
         { dirtyAssetIds: imported.map((frame) => frame.id), expectedToken, requireClean: true },
       );
       if (!replaced) return;
-      importSeqRef.current += 1;
-      setOverlay(null);
+      changeOverlay(null);
       say(reducedMotion ? strings.stepHint : strings.play);
     } finally {
       if (importSeqRef.current === myImport) setImporting(false);
@@ -894,7 +879,23 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
                     data-carry-target={targetProps['data-carry-target']}
                     data-carry-valid={targetProps['data-carry-valid']}
                     data-carry-over={targetProps['data-carry-over']}
-                    aria-pressed={selected}
+                    aria-pressed={selected || itemProps['aria-pressed']}
+                    onFocus={() => {
+                      if (carriedIdRef.current === null && !playingRef.current) {
+                        canvasRef.current?.lift();
+                        activeDocRef.current.end();
+                        setActiveIndex(index);
+                      }
+                    }}
+                    onPointerDown={(event) => {
+                      if (carriedIdRef.current === null) {
+                        canvasRef.current?.lift();
+                        activeDocRef.current.end();
+                        setPlaying(false);
+                        setActiveIndex(index);
+                      }
+                      itemProps.onPointerDown(event);
+                    }}
                   >
                     {url !== '' ? <img src={url} alt='' draggable={false} /> : null}
                     <span className='wk-moving-frame-num' aria-hidden='true'>
@@ -906,22 +907,6 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
             </fieldset>
 
             <div className='wk-moving-frame-actions'>
-              {!youngest && (
-                <>
-                  <IconButton
-                    label={t(strings.moveLeft)}
-                    icon={<MovieGlyph name='moveLeft' />}
-                    disabled={deleting || activeIndex <= 0}
-                    onClick={() => handleShiftFrame(-1)}
-                  />
-                  <IconButton
-                    label={t(strings.moveRight)}
-                    icon={<MovieGlyph name='moveRight' />}
-                    disabled={deleting || activeIndex >= frames.length - 1}
-                    onClick={() => handleShiftFrame(1)}
-                  />
-                </>
-              )}
               <IconButton
                 label={t(strings.addBlank)}
                 icon={<MovieGlyph name='addFrame' />}

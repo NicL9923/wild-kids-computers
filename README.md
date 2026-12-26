@@ -114,9 +114,9 @@ The parent corner holds profiles, sound, text, contrast, pointer, game visibilit
    - macOS: `~/Library/Application Support/Wild Kids - Computers/data`
    - Windows: `%APPDATA%\Wild Kids - Computers\data`
 3. Delete the file `app.json`. Leave everything else.
-4. Start the app. It keeps every profile, setting, and picture. It asks you to check the sound and choose whether closing asks a grown-up again, and the gate goes back to the three numbers.
+4. Start the app. It keeps every profile, setting, and picture. It asks you to pick the language, check the sound, and choose whether closing asks a grown-up again, and the gate goes back to the three numbers.
 
-`app.json` holds only the PIN hash, kiosk lock, whether setup is done, and the last child who played. The gate's "Forgot the PIN?" link shows the same steps.
+`app.json` holds only the PIN hash, language, kiosk lock, whether setup is done, and the last child who played. The gate's "Forgot the PIN?" link shows the same steps.
 
 On an iPhone or iPad, open the Settings app, tap Wild Kids, turn on **Remove parent PIN**, and open Wild Kids again.
 

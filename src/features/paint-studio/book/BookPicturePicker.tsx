@@ -46,8 +46,14 @@ export function BookPicturePicker({
     };
   }, [pictures, say]);
 
+  const activeLine = failed
+    ? strings.actionFailed
+    : items !== null && items.length === 0
+      ? strings.noGalleryPictures
+      : strings.pickPicture;
+
   return (
-    <PickerPanel title={title} onClose={onClose} wide>
+    <PickerPanel title={title} onClose={onClose} onReplay={() => say(activeLine)} wide>
       <div className='wk-book-dialog-body'>
         {failed && <output className='wk-paint-problem'>{t(strings.actionFailed)}</output>}
         {items !== null && items.length === 0 && (

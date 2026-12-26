@@ -8,7 +8,7 @@ import { describeDevice } from '../../core/platform/device.ts';
 import { documentNames } from '../../core/platform/names.ts';
 import { hashParentPin, verifyParentPin } from '../../core/storage/parentPin.ts';
 import { appDocument, MAX_PROFILE_NAME_LENGTH, settingsDocument } from '../../core/storage/schemas.ts';
-import { activityById } from '../../registry/activities.ts';
+import { allActivityModules, activityById } from '../../registry/activities.ts';
 import { strings as captionStrings } from '../captions/strings.ts';
 import { strings as gateStrings } from '../parent-gate/strings.ts';
 import { strings as profileStrings } from '../profiles/strings.ts';
@@ -476,14 +476,15 @@ describe('parent corner', () => {
     });
   });
 
-  it('restores a visible activity when changing age would leave an area empty, and tells the parent before saving', async () => {
+  it('keeps one game open on read when changing age would leave an area empty, tells the parent before saving, and keeps saved choices', async () => {
     const mid = { ...OWL, id: 'p-mid', band: 'band-6-8' as const };
+    const hidden = ['robot-free-draw', 'robot-first-steps', 'robot-events', 'robot-new-pictures'];
     const harness = await openCorner({
       documents: {
         ...savedProfiles([FOX, mid], FOX.id),
         [documentNames.settings('p-mid')]: json({
           ...settingsDocument.defaults(),
-          hiddenActivities: ['robot-free-draw', 'robot-first-steps', 'robot-events', 'robot-new-pictures'],
+          hiddenActivities: hidden,
           shownActivities: [],
         }),
       },
@@ -500,8 +501,84 @@ describe('parent corner', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: strings.save.text }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: strings.editTitle.text })).toBeNull());
 
+    // Saved choices stay untouched so changing the band back restores them.
+    await harness.store.flush();
     const updatedSettings = settingsDocument.schema.parse(saved(harness, documentNames.settings('p-mid')));
-    expect(updatedSettings.hiddenActivities).not.toContain('robot-first-steps');
+    expect(updatedSettings.hiddenActivities).toEqual(hidden.toSorted());
+
+    // In Games for this child, the reopened game appears as ON and cannot be turned off.
+    openTab('settings');
+    lookAt(OWL_CHOICE);
+    await waitFor(() => expect(harness.store.getSnapshot().inView?.profileId).toBe('p-mid'));
+    const robotDetails = document.querySelector<HTMLDetailsElement>('details[data-games-area="robot-painter"]');
+    if (robotDetails === null) throw new Error('Missing robot painter details.');
+    robotDetails.open = true;
+    const firstStepsSwitch = within(robotDetails).getByRole('switch', { name: firstSteps.title.text });
+    expect(firstStepsSwitch.getAttribute('aria-checked')).toBe('true');
+    expect(firstStepsSwitch).toHaveProperty('disabled', true);
+
+    // Skills practiced includes the reopened game under "not tried yet".
+    openTab('skills');
+    const notTried = await screen.findByText(strings.notTriedYet.text);
+    const details = notTried.closest('details');
+    if (details === null) throw new Error('Missing not tried yet details.');
+    details.open = true;
+    expect(within(details).getByText(firstSteps.title.text)).toBeTruthy();
+  });
+
+  it('switches band and survives restart with open games even when settings writes fail, and reports profile write failures', async () => {
+    const mid = { ...OWL, id: 'p-mid', band: 'band-6-8' as const };
+    const hidden = allActivityModules
+      .map((m) => m.definition)
+      .filter((d) => (d.area === 'robot-painter' || d.area === 'toy-desktop') && d.bands.includes('band-3-5'))
+      .map((d) => d.id)
+      .toSorted();
+    expect(hidden.length).toBeGreaterThanOrEqual(9);
+    const settingsName = documentNames.settings('p-mid');
+    const harness = await openCorner({
+      documents: {
+        ...savedProfiles([FOX, mid], FOX.id),
+        [settingsName]: json({
+          ...settingsDocument.defaults(),
+          hiddenActivities: hidden,
+          shownActivities: [],
+        }),
+      },
+    });
+    const originalWrite = harness.fake.bridge.documents.write.bind(harness.fake.bridge.documents);
+    harness.fake.bridge.documents.write = async (name, text) => {
+      if (name === settingsName) throw new BridgeError('io', 'disk full');
+      return originalWrite(name, text);
+    };
+
+    openTab('family');
+    fireEvent.click(within(rowOf('p-mid')).getByRole('button', { name: strings.edit.text }));
+    const dialog = await screen.findByRole('dialog', { name: strings.editTitle.text });
+    fireEvent.click(within(dialog).getByRole('radio', { name: new RegExp(profileStrings['band-band-3-5'].text) }));
+    fireEvent.click(within(dialog).getByRole('button', { name: strings.save.text }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: strings.editTitle.text })).toBeNull());
+    await harness.store.flush();
+    expect(harness.store.getSnapshot().profiles.find((p) => p.id === 'p-mid')?.band).toBe('band-3-5');
+
+    // Restart from disk: band persisted and saved hidden choices stayed untouched.
+    cleanup();
+    harness.fake.bridge.documents.write = originalWrite;
+    const restarted = await openCorner({
+      documents: Object.fromEntries(harness.fake.documents.entries()),
+    });
+    expect(restarted.store.getSnapshot().profiles.find((p) => p.id === 'p-mid')?.band).toBe('band-3-5');
+    const afterSettings = settingsDocument.schema.parse(saved(restarted, settingsName));
+    expect(afterSettings.hiddenActivities).toEqual(hidden);
+
+    // When the profile list write fails, the normal save warning reports it.
+    restarted.fake.failNext('write', documentNames.profiles, new BridgeError('io', 'disk full'));
+    openTab('family');
+    fireEvent.click(within(rowOf('p-mid')).getByRole('button', { name: strings.edit.text }));
+    const failDialog = await screen.findByRole('dialog', { name: strings.editTitle.text });
+    fireEvent.click(within(failDialog).getByRole('radio', { name: new RegExp(profileStrings['band-band-9-12'].text) }));
+    fireEvent.click(within(failDialog).getByRole('button', { name: strings.save.text }));
+    await waitFor(() => expect(alertText()).toContain(strings.saveProblem.text));
   });
 });
 

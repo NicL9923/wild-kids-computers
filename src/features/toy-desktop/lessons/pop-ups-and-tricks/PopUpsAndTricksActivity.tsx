@@ -6,6 +6,7 @@ import type { EmojiId } from '../../../../core/strings/shared/emoji.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
 import { useInputKind } from '../../../computer-skills/shared/inputKind.ts';
 import { ControlGlyph } from '../../desktop/glyphs.tsx';
+import { afterSpeech } from '../harness/afterSpeech.ts';
 import { GrownUpIcon } from '../harness/SafetyIcons.tsx';
 import { useStallHint } from '../harness/useStallHint.ts';
 import { isHonestPopUp, type PopUpId, type PopUpsLevel } from './level.ts';
@@ -93,15 +94,17 @@ export default function PopUpsAndTricksActivity({ level, band, kit }: ActivityPr
     setLit(false);
     const targetIndex = activeIndex.current;
     if (targetIndex + 1 === level.popUps.length) {
-      kit.feedback.correct({ say: feedback.youDidIt });
-      kit.scope.setTimeout(() => {
+      kit.feedback.correct({});
+      kit.setInstruction(feedback.youDidIt, { speak: false });
+      afterSpeech(kit, feedback.youDidIt, NEXT_PAUSE_MS, () => {
         if (activeIndex.current !== targetIndex) return;
         kit.roundComplete();
-      }, NEXT_PAUSE_MS);
+      });
       return;
     }
-    kit.feedback.correct(last === null ? {} : { say: last });
-    kit.scope.setTimeout(() => {
+    kit.feedback.correct({});
+    if (last !== null) kit.setInstruction(last, { speak: false });
+    afterSpeech(kit, last, NEXT_PAUSE_MS, () => {
       if (activeIndex.current !== targetIndex) return;
       activeIndex.current = targetIndex + 1;
       tries.current = 0;
@@ -111,7 +114,7 @@ export default function PopUpsAndTricksActivity({ level, band, kit }: ActivityPr
       setTold(false);
       setLit(false);
       setIndex(targetIndex + 1);
-    }, NEXT_PAUSE_MS);
+    });
   }
 
   /** Uses the toy browser's own tab control outside the page. Never closes honest system notices. */

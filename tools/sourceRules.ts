@@ -489,7 +489,7 @@ export function findDirectStringReads(files: readonly SourceFile[]): Finding[] {
         if (onCatalog || onHandle) {
           findings.push({
             path: file.path,
-            detail: `direct .${prop} read (${file.text.slice(node.start, node.end)}): use t(), spokenText(), or englishText()`,
+            detail: `direct .${prop} read (${file.text.slice(node.start, node.end)}): use t(), tIn(), resolveSpoken(), or englishText()`,
           });
         }
       },

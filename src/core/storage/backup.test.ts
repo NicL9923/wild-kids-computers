@@ -300,16 +300,18 @@ describe('backup compatibility with v1 and saved works in v2', () => {
   });
 
   it.each([
-    ['band-9-12', 1],
-    ['band-6-8', 5],
-  ] as const)('moves a 0.4.0 Sentence builder level to its new place for %s', async (band, difficulty) => {
+    ['band-9-12', 5, 1],
+    ['band-6-8', 5, 5],
+    ['band-6-8', 7, 3],
+    ['band-3-5', 8, 3],
+  ] as const)('moves a 0.4.0 Sentence builder level %i to %i for %s', async (band, from, difficulty) => {
     const target = fakeTarget();
     await target.restore(
       archive({
         'manifest.json': manifest([child({ ...ADA, band }, { progress: true })]),
         'children/ada/progress.json': JSON.stringify({
           version: 1,
-          activities: { 'sentence-builder': { recentRounds: [], daysPracticed: [], difficulty: 5 } },
+          activities: { 'sentence-builder': { recentRounds: [], daysPracticed: [], difficulty: from } },
         }),
       }),
     );
@@ -318,6 +320,44 @@ describe('backup compatibility with v1 and saved works in v2', () => {
       activities: { 'sentence-builder': { difficulty } },
     });
   });
+
+  it.each([
+    ['band-6-8', 6, [3, 6, 5]],
+    ['band-9-12', 2, [3, 2, 1]],
+  ] as const)(
+    'maps each 0.4.0 Sentence builder value independently when restoring a mixed history for %s',
+    async (band, difficulty, roundLevels) => {
+      const target = fakeTarget();
+      await target.restore(
+        archive({
+          'manifest.json': manifest([child({ ...ADA, band }, { progress: true })]),
+          'children/ada/progress.json': JSON.stringify({
+            version: 1,
+            activities: {
+              'sentence-builder': {
+                difficulty: 6,
+                recentRounds: [
+                  { mistakes: 0, hintsUsed: 0, at: 1, level: 7 },
+                  { mistakes: 0, hintsUsed: 0, at: 2, level: 6 },
+                  { mistakes: 3, hintsUsed: 0, at: 3, level: 5 },
+                ],
+                daysPracticed: [],
+              },
+            },
+          }),
+        }),
+      );
+      expect(JSON.parse(target.texts[0] ?? '')).toMatchObject({
+        version: 2,
+        activities: {
+          'sentence-builder': {
+            difficulty,
+            recentRounds: roundLevels.map((level, index) => ({ level, at: index + 1 })),
+          },
+        },
+      });
+    },
+  );
 
   it('restores a 0.4.0 backup whose painting is cut off, as 0.4.0 did, instead of refusing the whole family', async () => {
     const target = fakeTarget();

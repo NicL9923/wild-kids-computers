@@ -79,6 +79,8 @@ export const FIELD_GUIDE_GLYPHS = [
   'icon-handshake',
   'book-wide',
   'book-narrow',
+  'dog-food-bowl',
+  'dog-leash',
   'line-thick',
   'line-thin',
   'line-wavy',

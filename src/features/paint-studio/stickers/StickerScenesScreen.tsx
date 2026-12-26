@@ -148,6 +148,7 @@ export function StickerScenesScreen({ initialSceneId }: { initialSceneId: string
     height: FALLBACK_STAGE_H,
   });
   const [carryHolds, setCarryHolds] = useState(0);
+  const itemElementsRef = useRef(new Map<string, HTMLButtonElement>());
 
   const sceneRef = useRef<StickerSceneDraft | null>(draft.status === 'ready' ? draft.data : null);
   const readyTokenRef = useRef<number | null>(null);
@@ -240,15 +241,21 @@ export function StickerScenesScreen({ initialSceneId }: { initialSceneId: string
       const { width, height } = stageSizeRef.current;
       if (sticker === undefined) return { x: 0, y: 0 };
       const dim = stickerPixelSize(sticker.size, width);
-      return { x: sticker.x * width - dim / 2, y: sticker.y * height - dim / 2 };
+      const rect = itemElementsRef.current.get(id)?.getBoundingClientRect();
+      const boxW = rect !== undefined && rect.width > 0 ? rect.width : dim;
+      const boxH = rect !== undefined && rect.height > 0 ? rect.height : dim;
+      return { x: sticker.x * width - boxW / 2, y: sticker.y * height - boxH / 2 };
     },
     onPlace: (id, point) => {
       const sticker = sceneRef.current?.stickers.find((item) => item.id === id);
       const { width, height } = stageSizeRef.current;
       if (sticker === undefined || width <= 0 || height <= 0) return;
       const dim = stickerPixelSize(sticker.size, width);
-      const nx = (point.x + dim / 2) / width;
-      const ny = (point.y + dim / 2) / height;
+      const rect = itemElementsRef.current.get(id)?.getBoundingClientRect();
+      const boxW = rect !== undefined && rect.width > 0 ? rect.width : dim;
+      const boxH = rect !== undefined && rect.height > 0 ? rect.height : dim;
+      const nx = (point.x + boxW / 2) / width;
+      const ny = (point.y + boxH / 2) / height;
       if (controller.edit((current) => ({ ...current, stickers: moveSticker(current.stickers, id, nx, ny) }))) {
         setSelectedId(id);
         audio.play('snap');
@@ -588,8 +595,8 @@ export function StickerScenesScreen({ initialSceneId }: { initialSceneId: string
               {scene.stickers.map((sticker, index) => {
                 if (!isEmojiId(sticker.emoji)) return null;
                 const dim = stickerPixelSize(sticker.size, stageSize.width);
-                const left = sticker.x * stageSize.width - dim / 2;
-                const top = sticker.y * stageSize.height - dim / 2;
+                const centerX = sticker.x * stageSize.width;
+                const centerY = sticker.y * stageSize.height;
                 const selected = sticker.id === selectedId;
                 const itemProps = carry.item(sticker.id);
                 return (
@@ -601,12 +608,17 @@ export function StickerScenesScreen({ initialSceneId }: { initialSceneId: string
                     data-selected={selected ? 'true' : undefined}
                     aria-label={t(emojiNames[sticker.emoji])}
                     {...itemProps}
+                    ref={(el) => {
+                      if (el === null) itemElementsRef.current.delete(sticker.id);
+                      else itemElementsRef.current.set(sticker.id, el);
+                      itemProps.ref(el);
+                    }}
                     disabled={deleting}
                     aria-pressed={selected || itemProps['aria-pressed']}
                     style={{
                       ...itemProps.style,
-                      left: `${left}px`,
-                      top: `${top}px`,
+                      left: `${centerX}px`,
+                      top: `${centerY}px`,
                       width: `${dim}px`,
                       height: `${dim}px`,
                       zIndex: selected ? scene.stickers.length + 2 : index + 1,
@@ -621,7 +633,11 @@ export function StickerScenesScreen({ initialSceneId }: { initialSceneId: string
                       src={emojiUrl(sticker.emoji)}
                       alt=''
                       draggable={false}
-                      style={{ transform: `rotate(${sticker.rotation}deg)` }}
+                      style={{
+                        width: `${dim}px`,
+                        height: `${dim}px`,
+                        transform: `translate(-50%, -50%) rotate(${sticker.rotation}deg)`,
+                      }}
                     />
                   </button>
                 );

@@ -1133,4 +1133,45 @@ describe('tool replay instructions, young tips, ideas, and shape guides', { time
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(document.querySelector('.wk-paint-shape-guide')).toBeNull();
   });
+
+  it('clears Color picker and Move around modes when trying an idea so the first click applies it', async () => {
+    await openWithScreen('band-6-8', false);
+    const canvas = canvasElement();
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 800, 500));
+
+    // Turn on Color picker, then Ideas -> Another idea (stamp tree) -> Try it.
+    fireEvent.click(screen.getByRole('button', { name: strings.pickColor.text }));
+    expect(screen.getByRole('button', { name: strings.pickColor.text }).getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ideas' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Another idea' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try it' }));
+
+    expect(screen.getByRole('button', { name: strings.pickColor.text }).getAttribute('aria-pressed')).toBe('false');
+    expect(document.querySelector('.wk-paint-screen')?.getAttribute('data-tool')).toBe('stamp');
+
+    // Repeat with the first idea (brush with mirror): first click paints immediately instead of sampling white.
+    fireEvent.click(screen.getByRole('button', { name: strings.pickColor.text }));
+    expect(screen.getByRole('button', { name: strings.pickColor.text }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Ideas' }));
+    for (let i = 0; i < 9; i++) fireEvent.click(screen.getByRole('button', { name: 'Another idea' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try it' }));
+
+    expect(screen.getByRole('button', { name: strings.pickColor.text }).getAttribute('aria-pressed')).toBe('false');
+    fireEvent.pointerDown(canvas, { button: 0, clientX: 400, clientY: 250, pointerId: 1, pointerType: 'mouse' });
+    fireEvent.pointerUp(canvas, { button: 0, clientX: 400, clientY: 250, pointerId: 1, pointerType: 'mouse' });
+    await waitFor(() => expect(enabled(strings.undo.text)).toBe(true));
+  });
+
+  it('places the shape guide bar outside the paper stage so nothing sits over the canvas', async () => {
+    await openWithScreen('band-6-8', false);
+    fireEvent.click(screen.getByRole('button', { name: 'Ideas' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Draw with shapes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cat' }));
+
+    const stage = document.querySelector('.wk-paint-stage');
+    const guideBar = document.querySelector('.wk-paint-guide-bar');
+    expect(guideBar).not.toBeNull();
+    expect(stage?.contains(guideBar)).toBe(false);
+  });
 });

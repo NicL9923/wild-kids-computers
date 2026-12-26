@@ -344,28 +344,24 @@ function migrateProgressV1ToV2(document: JsonObject, band?: Band): JsonObject {
       next = { ...next, furthestStep: mapOldTypingCourseStep(next.furthestStep) };
     }
     if (id === 'sentence-builder') {
-      const rounds = Array.isArray(next.recentRounds) ? next.recentRounds : [];
-      const seenAboveSix =
-        (typeof next.difficulty === 'number' && next.difficulty >= 7) ||
-        rounds.some((entry) => isPlainObject(entry) && typeof entry.level === 'number' && entry.level >= 7);
-      const isOlderBank = band === 'band-9-12' || (band === undefined && seenAboveSix);
-      if (isOlderBank) {
-        if (typeof next.difficulty === 'number' && Number.isInteger(next.difficulty) && next.difficulty >= 5) {
-          next = { ...next, difficulty: mapOldSentenceBuilderLevel(next.difficulty) };
-        }
-        if (Array.isArray(next.recentRounds)) {
-          next = {
-            ...next,
-            recentRounds: next.recentRounds.map((entry) =>
-              isPlainObject(entry) &&
-              typeof entry.level === 'number' &&
-              Number.isInteger(entry.level) &&
-              entry.level >= 5
-                ? { ...entry, level: mapOldSentenceBuilderLevel(entry.level) }
-                : entry,
-            ),
-          };
-        }
+      // Map each saved value on its own: 7+ only existed in the 0.4.0 9-12 bank, while 5-6 also
+      // existed in the 6-8 bank and only maps when the child is in band-9-12.
+      const shouldMap = (value: unknown): value is number =>
+        typeof value === 'number' &&
+        Number.isInteger(value) &&
+        ((value >= 7 && value <= MAX_DIFFICULTY) || (band === 'band-9-12' && value >= 5 && value <= 6));
+      if (shouldMap(next.difficulty)) {
+        next = { ...next, difficulty: mapOldSentenceBuilderLevel(next.difficulty) };
+      }
+      if (Array.isArray(next.recentRounds)) {
+        next = {
+          ...next,
+          recentRounds: next.recentRounds.map((entry) =>
+            isPlainObject(entry) && shouldMap(entry.level)
+              ? { ...entry, level: mapOldSentenceBuilderLevel(entry.level) }
+              : entry,
+          ),
+        };
       }
     }
     migrated[id] = next;
