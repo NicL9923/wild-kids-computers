@@ -448,6 +448,13 @@ describe('built-in folder marks', () => {
     expect(displayNodeLabel(fs, notes, 'es')).toBe('Notes');
     expect(displayNodeLabel(fs, downloads, 'es')).toBe('Downloads');
   });
+  it('loads a save made before rename startText existed', () => {
+    const older = parseEdited((state) => {
+      const explorer = at(windows(state)[2], 'app');
+      delete at(explorer, 'rename').startText;
+    });
+    expect(older.ok).toBe(true);
+  });
 });
 
 describe('background picture setting', () => {

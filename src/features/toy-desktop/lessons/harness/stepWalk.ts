@@ -80,34 +80,37 @@ export function stepAfter(
   // After the last step there is no current step, so nothing the child does counts.
   if (current === undefined) return { kind: 'none', progress };
   const { state } = transition;
-  if (current.done(state, transition.events, progress.memory)) {
-    const captured = current.remember?.(transition.events) ?? null;
-    const memory = captured === null ? progress.memory : { ...progress.memory, ...captured };
+  const captured = current.remember?.(transition.events, state, progress.memory) ?? null;
+  const memory = captured === null ? progress.memory : { ...progress.memory, ...captured };
+  const withMemory = (next: StepProgress): StepProgress => (memory === undefined ? next : { ...next, memory });
+  if (current.done(state, transition.events, memory)) {
     const step = firstOpenStep(steps, progress.step + 1, state, memory);
     const putBack = steps[step]?.possible?.(state, clipboard, memory) === false;
     const start = putBack ? progress.round : state;
     return {
       kind: 'done',
       putBack,
-      progress: {
-        step,
-        tries: 0,
-        hinted: false,
-        start,
-        round: progress.round,
-        ...(memory === undefined ? {} : { memory }),
-      },
+      progress: withMemory({ step, tries: 0, hinted: false, start, round: progress.round }),
     };
   }
-  if (current.possible?.(state, clipboard, progress.memory) === false) return { kind: 'restore', progress };
-  if (current.wrong?.(transition, action) !== true) return { kind: 'none', progress };
+  if (current.possible?.(state, clipboard, memory) === false) {
+    const back = current.backToStep?.(state, memory) ?? null;
+    if (back !== null) {
+      return {
+        kind: 'restore',
+        progress: withMemory({ step: back, tries: 0, hinted: false, start: state, round: progress.round }),
+      };
+    }
+    return { kind: 'restore', progress: withMemory({ ...progress, step: progress.step, start: progress.round }) };
+  }
+  if (current.wrong?.(transition, action) !== true) return { kind: 'none', progress: withMemory(progress) };
   const tries = progress.tries + 1;
   const earns = tries >= HINT_AFTER_TRIES && !progress.hinted;
-  const target = earns ? (current.hint?.(state, progress.memory) ?? null) : null;
+  const target = earns ? (current.hint?.(state, memory) ?? null) : null;
   const earnedHint = earns && (target !== null || current.hintInstruction !== undefined);
   return {
     kind: 'wrong',
-    progress: { ...progress, tries, hinted: progress.hinted || earnedHint },
+    progress: withMemory({ ...progress, tries, hinted: progress.hinted || earnedHint }),
     hint: target,
     earnedHint,
   };

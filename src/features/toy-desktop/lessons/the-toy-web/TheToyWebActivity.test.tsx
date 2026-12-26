@@ -45,6 +45,7 @@ describe('TheToyWebActivity', () => {
       topicId: null,
       searchSeed: 1,
       downloadName: null,
+      downloadsFolderId: null,
       parts: {
         icons: [{ app: 'browser' }],
         launcher: [],
@@ -83,6 +84,7 @@ describe('TheToyWebActivity', () => {
       topicId: 'frogs',
       searchSeed: 3,
       downloadName: null,
+      downloadsFolderId: null,
       parts: {
         icons: [{ app: 'browser' }],
         launcher: [],

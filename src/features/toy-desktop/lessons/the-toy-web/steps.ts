@@ -2,7 +2,8 @@ import type { SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import type { HighlightTarget } from '../../desktop/parts.ts';
 import { currentPageId } from '../../model/apps/toyWeb.ts';
 import { getSearchTopic, searchPageId } from '../../model/apps/toyWebPages.ts';
-import { getNode, isTrashed } from '../../model/fileSystem.ts';
+import { displayNodeLabel, getNode, HOME_ID, isTrashed } from '../../model/fileSystem.ts';
+import type { DesktopEvent } from '../../model/events.ts';
 import { hasEvent, windowsOf } from '../../model/goals.ts';
 import { findWindow, type DesktopState } from '../../model/state.ts';
 import { appIconHint, windowBlock } from '../harness/hints.ts';
@@ -65,8 +66,65 @@ function inBrowser(state: DesktopState, level: ToyWebLevel, point: (pageId: stri
   return windowBlock(state, level.parts, window.id) ?? point(currentPageId(window.app));
 }
 
+interface SavedDownloadCopy {
+  readonly id: string;
+  readonly text: string;
+}
+
+function readDownloadedCopies(memory?: Readonly<Record<string, string>>): SavedDownloadCopy[] {
+  const raw = memory?.downloadedCopies;
+  if (raw === undefined) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is SavedDownloadCopy =>
+        typeof item === 'object' &&
+        item !== null &&
+        'id' in item &&
+        'text' in item &&
+        typeof item.id === 'string' &&
+        typeof item.text === 'string',
+    );
+  } catch {
+    return [];
+  }
+}
+
 function rememberedDownloadId(memory?: Readonly<Record<string, string>>): string | null {
   return memory?.downloadedNodeId ?? null;
+}
+
+function recordTargetDownloads(
+  targetPage: string,
+  events: readonly DesktopEvent[],
+  state: DesktopState,
+  memory?: Readonly<Record<string, string>>,
+): Readonly<Record<string, string>> | null {
+  const matches = events.filter((each) => each.type === 'browser-downloaded' && each.pageId === targetPage);
+  if (matches.length === 0) return null;
+  const copies = readDownloadedCopies(memory);
+  let latestId = rememberedDownloadId(memory);
+  for (const event of matches) {
+    if (event.type !== 'browser-downloaded') continue;
+    const node = getNode(state.fs, event.nodeId);
+    if (node?.kind !== 'note') continue;
+    latestId = event.nodeId;
+    const existingIndex = copies.findIndex((copy) => copy.id === event.nodeId);
+    const entry: SavedDownloadCopy = { id: event.nodeId, text: node.text };
+    if (existingIndex >= 0) copies[existingIndex] = entry;
+    else copies.push(entry);
+  }
+  if (latestId === null) return null;
+  return { downloadedNodeId: latestId, downloadedCopies: JSON.stringify(copies) };
+}
+
+function isWholeInFolder(state: DesktopState, copy: SavedDownloadCopy, folderId: string | null): boolean {
+  if (folderId === null) return false;
+  const node = getNode(state.fs, copy.id);
+  return (
+    node?.kind === 'note' && node.parentId === folderId && !isTrashed(state.fs, copy.id) && node.text === copy.text
+  );
 }
 
 function typeLine(id: string): SpokenHandle {
@@ -171,17 +229,34 @@ export function toyWebSteps(level: ToyWebLevel, touch = false): LessonStep[] {
         pickStep,
       ];
     }
-    case 'download':
+    case 'download': {
+      const folderId = level.downloadsFolderId;
+      const startFolder = folderId === null ? undefined : getNode(level.desktop.fs, folderId);
+      const downloadsFolderInPlace = (state: DesktopState) => {
+        if (folderId === null || startFolder === undefined) return false;
+        const now = getNode(state.fs, folderId);
+        return (
+          now !== undefined &&
+          now.kind === 'folder' &&
+          now.parentId === HOME_ID &&
+          !isTrashed(state.fs, folderId) &&
+          now.name === startFolder.name &&
+          displayNodeLabel(state.fs, now) === displayNodeLabel(level.desktop.fs, startFolder)
+        );
+      };
+      const remember = (
+        events: readonly DesktopEvent[],
+        state: DesktopState,
+        memory?: Readonly<Record<string, string>>,
+      ) => recordTargetDownloads(level.targetPage, events, state, memory);
       return [
         {
           instruction: DOWNLOAD_LINES[level.targetPage] ?? strings.instruction,
           // Only a real download event for this round's page completes step 0; names and text never count.
           done: (_state, events) =>
             hasEvent(events, 'browser-downloaded', (event) => event.pageId === level.targetPage),
-          remember: (events) => {
-            const event = events.find((each) => each.type === 'browser-downloaded' && each.pageId === level.targetPage);
-            return event?.type === 'browser-downloaded' ? { downloadedNodeId: event.nodeId } : null;
-          },
+          possible: downloadsFolderInPlace,
+          remember,
           hint: (state) =>
             inBrowser(state, level, (pageId) =>
               pageId === level.targetPage
@@ -191,31 +266,35 @@ export function toyWebSteps(level: ToyWebLevel, touch = false): LessonStep[] {
         },
         {
           instruction: strings.openDownloads,
+          remember,
           done: (state, events, memory) => {
-            const nodeId = rememberedDownloadId(memory);
-            if (nodeId === null) return false;
-            const showsNote = (windowId: string) => {
+            if (!downloadsFolderInPlace(state)) return false;
+            const copies = readDownloadedCopies(memory);
+            const wholeIds = new Set(copies.filter((copy) => isWholeInFolder(state, copy, folderId)).map((c) => c.id));
+            if (wholeIds.size === 0) return false;
+            const showsWholeNote = (windowId: string) => {
               const app = findWindow(state, windowId)?.app;
-              return app?.kind === 'notepad' && app.fileId === nodeId;
+              return app?.kind === 'notepad' && app.fileId !== null && wholeIds.has(app.fileId);
             };
+            // Require an actual open or focus event so Save As overwriting a note never counts as opening it.
             return (
-              (state.focusedWindowId !== null && showsNote(state.focusedWindowId)) ||
-              hasEvent(events, 'file-opened', (event) => event.nodeId === nodeId) ||
-              hasEvent(events, 'window-focused', (event) => showsNote(event.windowId))
+              hasEvent(events, 'file-opened', (event) => wholeIds.has(event.nodeId)) ||
+              hasEvent(events, 'window-focused', (event) => showsWholeNote(event.windowId))
             );
           },
           possible: (state, _clipboard, memory) => {
-            const nodeId = rememberedDownloadId(memory);
-            return nodeId !== null && getNode(state.fs, nodeId)?.kind === 'note' && !isTrashed(state.fs, nodeId);
+            if (!downloadsFolderInPlace(state)) return false;
+            const latestId = rememberedDownloadId(memory);
+            const latest = readDownloadedCopies(memory).find((copy) => copy.id === latestId);
+            return latest !== undefined && isWholeInFolder(state, latest, folderId);
           },
+          backToStep: (state) => (downloadsFolderInPlace(state) ? 0 : null),
           hint: (state, memory) => {
             const explorer = windowsOf(state, 'file-explorer').at(-1);
             if (explorer === undefined) return appIconHint(state, level.parts, 'file-explorer');
             const blocked = windowBlock(state, level.parts, explorer.id);
             if (blocked !== null) return blocked;
             const nodeId = rememberedDownloadId(memory);
-            const node = getNode(state.fs, nodeId);
-            const folderId = node?.parentId ?? null;
             if (explorer.app.kind !== 'file-explorer') return null;
             if (folderId !== null && explorer.app.folderId === folderId && nodeId !== null) {
               return { kind: 'key', key: `item:${nodeId}` };
@@ -225,6 +304,7 @@ export function toyWebSteps(level: ToyWebLevel, touch = false): LessonStep[] {
           },
         },
       ];
+    }
     default:
       return level.mode satisfies never;
   }

@@ -42,11 +42,20 @@ export interface LessonStep {
     memory?: Readonly<Record<string, string>>,
   ) => boolean;
   /**
-   * Optional values captured from the events that finished this step, stored immutably on
+   * Optional values captured from transitions while on this step, stored immutably on
    * `StepProgress.memory` so later steps (and BFS dead-end searches) keep exact node IDs without
    * mutating closures.
    */
-  readonly remember?: (events: readonly DesktopEvent[]) => Readonly<Record<string, string>> | null;
+  readonly remember?: (
+    events: readonly DesktopEvent[],
+    state: DesktopState,
+    memory?: Readonly<Record<string, string>>,
+  ) => Readonly<Record<string, string>> | null;
+  /**
+   * When `possible` returns false, optionally jump back to an earlier step index while keeping the
+   * child's current desktop state instead of rewinding the desktop to `progress.start`.
+   */
+  readonly backToStep?: (state: DesktopState, memory?: Readonly<Record<string, string>>) => number | null;
   /**
    * True when an action is a wrong try for this step, such as opening another app. A wrong try
    * gets the kit's neutral nudge and counts toward a hint. Leave it out when nothing is wrong.

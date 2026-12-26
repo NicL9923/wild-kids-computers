@@ -196,20 +196,26 @@ export function LessonDesktop({
             }
             return;
           }
-          case 'restore':
-            // What the step needs is back, and the child hears the step again. Nothing counts.
+          case 'restore': {
+            // What the step needs is back (or we stepped back to an earlier step), and the child hears it again. Nothing counts.
+            const targetStep = stepsNow[result.progress.step];
+            lastStep.current = result.progress.step;
+            setStep(result.progress.step);
             replace(restoredState);
             if (result.progress.hinted) {
-              setHighlight(stepsNow[result.progress.step]?.hint?.(restoredState, result.progress.memory) ?? null);
+              setHighlight(targetStep?.hint?.(restoredState, result.progress.memory) ?? null);
+            } else {
+              setHighlight(null);
             }
-            if (before?.hintInstruction !== undefined && result.progress.hinted) {
-              lastInstruction.current = before.hintInstruction;
-              kitNow.setInstruction(before.hintInstruction);
-            } else if (before?.instruction !== undefined) {
-              lastInstruction.current = before.instruction;
-              kitNow.setInstruction(before.instruction);
+            if (targetStep?.hintInstruction !== undefined && result.progress.hinted) {
+              lastInstruction.current = targetStep.hintInstruction;
+              kitNow.setInstruction(targetStep.hintInstruction);
+            } else if (targetStep?.instruction !== undefined) {
+              lastInstruction.current = targetStep.instruction;
+              kitNow.setInstruction(targetStep.instruction);
             }
             return;
+          }
           case 'wrong': {
             const nudge = typeof before?.nudge === 'function' ? before.nudge(action) : before?.nudge;
             kitNow.feedback.wrong({ say: nudge ?? feedback.tryAnother });
