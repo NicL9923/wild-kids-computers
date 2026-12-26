@@ -184,6 +184,86 @@ function Check(): ReactNode {
   );
 }
 
+/** A rising sun above a hill: sliding the knob lifts the sun to meet the dashed target ring. */
+function SunScene({ value, target, max, matched }: { value: number; target: number; max: number; matched: boolean }) {
+  const frac = max <= 0 ? 0 : value / max;
+  const targetFrac = max <= 0 ? 0 : target / max;
+  const sunY = 58 - frac * 38;
+  const targetY = 58 - targetFrac * 38;
+  const rayOpacity = 0.25 + frac * 0.75;
+  return (
+    <svg className='dials-scene dials-sun-scene' viewBox='0 0 220 72' aria-hidden='true' data-matched={matched}>
+      <rect
+        className='dials-sun-sky'
+        x='2'
+        y='2'
+        width='216'
+        height='68'
+        rx='14'
+        style={{ fillOpacity: 0.28 + frac * 0.72 }}
+      />
+      <circle className='dials-sun-target' cx='110' cy={targetY} r='13' />
+      <g transform={`translate(110 ${String(sunY)})`}>
+        <g className='dials-sun-rays' style={{ opacity: rayOpacity }}>
+          {[0, 45, 90, 135, 180, 225, 270, 315].map((angle) => (
+            <line key={angle} x1={0} y1={-15} x2={0} y2={-20 - frac * 3} transform={`rotate(${String(angle)})`} />
+          ))}
+        </g>
+        <circle className='dials-sun-disc' r='11' />
+      </g>
+      <path className='dials-sun-hill' d='M2 54 Q110 38 218 54 V56 A14 14 0 0 1 204 70 H16 A14 14 0 0 1 2 56 Z' />
+      <rect className='dials-scene-frame' x='2' y='2' width='216' height='68' rx='14' />
+    </svg>
+  );
+}
+
+const LAMP_RAY_ANGLES = [-70, -35, 0, 35, 70] as const;
+const lampRayEnd = (amount: number) => 22 + amount * 14;
+
+/** A lamp bulb whose rays grow as the dial turns up, matched against dashed target rays. */
+function LampScene({ value, target, max, matched }: { value: number; target: number; max: number; matched: boolean }) {
+  const frac = max <= 0 ? 0 : value / max;
+  const targetFrac = max <= 0 ? 0 : target / max;
+  return (
+    <svg className='dials-scene dials-lamp-scene' viewBox='0 0 96 76' aria-hidden='true' data-matched={matched}>
+      <g transform='translate(48 38)'>
+        {LAMP_RAY_ANGLES.map((angle) => (
+          <line
+            key={`t-${String(angle)}`}
+            className='dials-lamp-target-ray'
+            x1={0}
+            y1={-19}
+            x2={0}
+            y2={-lampRayEnd(targetFrac)}
+            transform={`rotate(${String(angle)})`}
+          />
+        ))}
+        {frac > 0 &&
+          LAMP_RAY_ANGLES.map((angle) => (
+            <line
+              key={`r-${String(angle)}`}
+              className='dials-lamp-ray'
+              x1={0}
+              y1={-19}
+              x2={0}
+              y2={-lampRayEnd(frac)}
+              transform={`rotate(${String(angle)})`}
+            />
+          ))}
+        <circle className='dials-lamp-glow' r={12 + frac * 14} style={{ fillOpacity: frac * 0.45 }} />
+        <path
+          className='dials-lamp-bulb'
+          d='M-12 -2 A13 13 0 1 1 12 -2 C12 5 7 9 7 15 H-7 C-7 9 -12 5 -12 -2 Z'
+          style={{ fillOpacity: 0.15 + frac * 0.85 }}
+        />
+        <path className='dials-lamp-outline' d='M-12 -2 A13 13 0 1 1 12 -2 C12 5 7 9 7 15 H-7 C-7 9 -12 5 -12 -2 Z' />
+        <rect className='dials-lamp-base' x='-7' y='16' width='14' height='10' rx='3' />
+        <line className='dials-lamp-thread' x1='-6' y1='21' x2='6' y2='21' />
+      </g>
+    </svg>
+  );
+}
+
 function Slider(props: ControlProps) {
   const { control, value, helped } = props;
   const { track, button, carried } = useKnob(props);
@@ -199,6 +279,7 @@ function Slider(props: ControlProps) {
       data-helped={helped}
       data-color={control.color}
     >
+      <SunScene value={value} target={control.target} max={max} matched={matched} />
       <div ref={track} className='dials-track'>
         {Array.from({ length: control.stops }, (_, stop) => (
           <span key={stop} className='dials-tick' style={{ left: percent(stop, max) }} />
@@ -267,6 +348,7 @@ function Dial(props: ControlProps) {
       data-helped={helped}
       data-color={control.color}
     >
+      <LampScene value={value} target={control.target} max={max} matched={matched} />
       <div ref={track} className='dials-face'>
         <svg viewBox='0 0 200 118' className='dials-face-art' aria-hidden='true'>
           <path

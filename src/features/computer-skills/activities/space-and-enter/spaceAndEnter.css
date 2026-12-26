@@ -73,6 +73,11 @@
   height: auto;
 }
 
+/* Fluent Emoji critters drawn facing left are mirrored so they walk forward along the path. */
+.jump-critter[data-facing='left'] img {
+  scale: -1 1;
+}
+
 .jump-critter {
   z-index: 1;
 }

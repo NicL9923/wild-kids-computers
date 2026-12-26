@@ -82,10 +82,13 @@
   {
     "files": [
       "activities/tiles/alphabet-order.svg",
+      "activities/tiles/any-key-party.svg",
+      "activities/tiles/arrow-key-maze.svg",
       "activities/tiles/big-letters.svg",
       "activities/tiles/build-a-body.svg",
       "activities/tiles/build-the-word.svg",
       "activities/tiles/find-it.svg",
+      "activities/tiles/find-the-key.svg",
       "activities/tiles/find-the-letter.svg",
       "activities/tiles/find-the-part.svg",
       "activities/tiles/fix-the-sentence.svg",

@@ -6,6 +6,7 @@ import {
   FIRST_STOP_X,
   generateLevel,
   LAST_STOP_X,
+  LEFT_FACING_CRITTERS,
   MAX_JUMP_DIFFICULTY,
   PATH,
   STAND_GAP,
@@ -79,6 +80,14 @@ describe('generateLevel', () => {
     );
     expect(orders.size).toBe(3);
     expect(FIRST_STOP_X).toBeLessThan(LAST_STOP_X);
+  });
+
+  it('uses only full-body or forward-facing critters and flips the left-facing ones', () => {
+    expect(CRITTERS).not.toContain('fox');
+    for (const left of ['rabbit', 'kangaroo', 'chick', 'duck'] as const) {
+      expect(LEFT_FACING_CRITTERS.has(left)).toBe(true);
+    }
+    expect(LEFT_FACING_CRITTERS.has('frog')).toBe(false);
   });
 
   it.each([0, MAX_JUMP_DIFFICULTY + 1, 3.5])('rejects difficulty %s', (difficulty) => {

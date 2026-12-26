@@ -11,15 +11,15 @@
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  gap: var(--wk-space-section);
-  padding: var(--wk-space-container) var(--wk-space-section);
+  gap: var(--wk-space-container);
+  padding: var(--wk-space-item) var(--wk-space-section) var(--wk-space-container);
   container-type: size;
 }
 
 .dials-sliders {
   display: flex;
   flex-direction: column;
-  gap: var(--wk-space-section);
+  gap: var(--wk-space-container);
   width: min(100%, calc(var(--wk-target-min) * 16));
 }
 
@@ -28,6 +28,106 @@
   justify-content: center;
   gap: var(--wk-space-section);
   width: 100%;
+}
+
+/* ---- sun and lamp pictures ---- */
+
+.dials-scene {
+  display: block;
+  margin: 0 auto;
+  overflow: visible;
+}
+
+.dials-sun-scene {
+  width: min(46%, calc(var(--wk-target-min) * 3.8));
+  height: auto;
+  margin-bottom: calc(var(--wk-target-min) * 0.55);
+}
+
+.dials-sun-sky {
+  fill: var(--wk-color-meadow-sky);
+}
+
+.dials-sun-target {
+  fill: none;
+  stroke: var(--wk-color-primary-base);
+  stroke-width: 2.5;
+  stroke-dasharray: 4 3;
+}
+
+.dials-sun-disc {
+  fill: var(--wk-profile-marigold);
+  stroke: var(--wk-color-primary-base);
+  stroke-width: 2;
+}
+
+.dials-sun-rays line {
+  stroke: var(--wk-profile-marigold);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.dials-sun-hill {
+  fill: var(--wk-color-meadow-grass);
+  stroke: var(--wk-color-primary-base);
+  stroke-width: 2;
+}
+
+.dials-scene-frame {
+  fill: none;
+  stroke: var(--wk-color-primary-base);
+  stroke-width: 2.5;
+}
+
+.dials-lamp-scene {
+  width: min(38%, calc(var(--wk-target-min) * 1.9));
+  height: auto;
+  margin: 0 auto calc(var(--wk-target-min) * 0.15);
+}
+
+.dials-lamp-glow {
+  fill: var(--wk-profile-marigold);
+}
+
+.dials-lamp-bulb {
+  fill: var(--wk-profile-marigold);
+}
+
+.dials-lamp-outline {
+  fill: none;
+  stroke: var(--wk-color-primary-base);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.dials-lamp-target-ray {
+  stroke: var(--wk-color-primary-base);
+  stroke-width: 2;
+  stroke-dasharray: 3 3;
+  stroke-linecap: round;
+}
+
+.dials-lamp-ray {
+  stroke: var(--wk-profile-marigold);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+}
+
+.dials-lamp-base {
+  fill: var(--wk-color-surface-sunken);
+  stroke: var(--wk-color-primary-base);
+  stroke-width: 2;
+}
+
+.dials-lamp-thread {
+  stroke: var(--wk-color-primary-base);
+  stroke-width: 1.5;
+}
+
+.dials-dial {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 .dials-control {
@@ -45,7 +145,7 @@
 /* ---- slider ---- */
 
 .dials-slider {
-  padding-top: calc(var(--wk-target-min) * 0.9);
+  padding-top: calc(var(--wk-target-min) * 0.2);
 }
 
 .dials-track {
@@ -153,8 +253,8 @@
 
 .dials-face {
   position: relative;
-  width: min(38cqw, calc(var(--wk-target-min) * 7.5), calc((100cqh - var(--wk-target-min) * 5) * 200 / 118));
-  min-width: calc(var(--wk-target-min) * 4);
+  width: min(36cqw, calc(var(--wk-target-min) * 6.2), calc((100cqh - var(--wk-target-min) * 6.2) * 200 / 118));
+  min-width: calc(var(--wk-target-min) * 3.6);
   aspect-ratio: 200 / 118;
 }
 
