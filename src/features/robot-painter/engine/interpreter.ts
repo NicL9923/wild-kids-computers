@@ -79,6 +79,8 @@ export interface RunResult {
   readonly steps: number;
   /** Moves made with the pen up, which drew nothing. */
   readonly penUpMoves: number;
+  /** Calls executed against a defined block with nothing inside it. */
+  readonly emptyCalls: number;
 }
 
 /** The path above the program's own blocks. One array, so both entry points start the same. */
@@ -97,9 +99,11 @@ class Machine {
   readonly bumps: Bump[] = [];
   steps = 0;
   penUpMoves = 0;
+  emptyCalls = 0;
   halted = false;
   private readonly definitions: readonly Definition[];
   private readonly known = new Map<Block, boolean>();
+  private readonly emptyKnown = new Map<Block, boolean>();
   private readonly canvas: Canvas;
   private readonly limit: number;
 
@@ -131,9 +135,30 @@ class Machine {
     return known;
   }
 
+  /** Whether running a block reaches a call to a defined block whose body is empty. */
+  private callsEmpty(block: Block): boolean {
+    if (block.kind !== 'call' && block.kind !== 'repeat') return false;
+    let known = this.emptyKnown.get(block);
+    if (known === undefined) {
+      if (block.kind === 'repeat') {
+        known = block.count > 0 && block.body.some((inner) => this.callsEmpty(inner));
+      } else {
+        const definition = this.definitions.find((each) => each.name === block.name);
+        known =
+          definition !== undefined &&
+          (definition.body.length === 0 || definition.body.some((inner) => this.callsEmpty(inner)));
+      }
+      this.emptyKnown.set(block, known);
+    }
+    return known;
+  }
+
   *run(blocks: readonly Block[], within: readonly string[]): Generator<StepRecord, void> {
     for (const block of blocks) {
-      if (!this.takesSteps(block)) continue;
+      if (!this.takesSteps(block)) {
+        if (this.callsEmpty(block)) this.emptyCalls++;
+        continue;
+      }
       if (block.kind === 'repeat') {
         const inner = [...within, block.id];
         for (let pass = 0; pass < block.count && !this.halted; pass++) yield* this.run(block.body, inner);
@@ -204,6 +229,7 @@ class Machine {
       bumps: [...this.bumps],
       steps: this.steps,
       penUpMoves: this.penUpMoves,
+      emptyCalls: this.emptyCalls,
     };
   }
 }

@@ -1,10 +1,13 @@
 import type { ComponentProps, ReactNode } from 'react';
+import freeDrawArt from '../../../../assets/art/activities/robot-painter/free-draw.svg';
 import type { ActivityKit } from '../../../activityShell/kit.ts';
 import { InterfaceIcon } from '../../../components/ui/InterfaceIcon.tsx';
 import { t, type SpokenHandle } from '../../../core/strings/defineStrings.ts';
-import { ArrowPicture, BlockPicture, ColorPicture } from '../blocks/BlockPicture.tsx';
+import { emojiUrl } from '../../../registry/emoji.ts';
+import { ArrowPicture, BlockPicture, ColorPicture, penColorCss } from '../blocks/BlockPicture.tsx';
 import { blockSpeech } from '../blocks/speech.ts';
 import type { Block, BlockDraft, MoveDirection, PenColor } from '../engine/program.ts';
+import type { Puzzle } from '../engine/puzzle.ts';
 import { strings } from '../strings.ts';
 
 /** The controls the robot painter screens share: the arrow pad, the plan strip, and labelled buttons. */
@@ -234,12 +237,70 @@ export function StartOverPicture() {
   );
 }
 
-export function NextPicture() {
+/** Small forward chevron shown beside a thumbnail so the button reads as "go on to this". */
+function ForwardChevron() {
   return (
-    <Svg>
-      <path d='M6 24h28' stroke='currentColor' strokeWidth='6' strokeLinecap='round' />
-      <path d='M28 10l16 14-16 14z' fill='currentColor' />
-    </Svg>
+    <svg className='rp-next-chevron' viewBox='0 0 24 24' aria-hidden='true' focusable='false'>
+      <path
+        d='M8 4l8 8-8 8'
+        fill='none'
+        stroke='currentColor'
+        strokeWidth='4'
+        strokeLinecap='round'
+        strokeLinejoin='round'
+      />
+    </svg>
+  );
+}
+
+/**
+ * Picture for the "next" choice after solving a puzzle. Shows the next puzzle's drawing with a
+ * small arrow so it never looks like a movement arrow, or the robot drawing picture after the
+ * last puzzle.
+ */
+export function NextPicture({ puzzle }: { puzzle?: Puzzle | null }) {
+  if (puzzle === undefined || puzzle === null) {
+    return (
+      <span className='rp-next-preview' aria-hidden='true'>
+        <img className='rp-next-free-art' src={freeDrawArt} alt='' />
+        <ForwardChevron />
+      </span>
+    );
+  }
+  const { canvas, target, finish, goal } = puzzle;
+  const pad = Math.max(0.6, canvas.width / 8);
+  const stroke = Math.max(0.24, canvas.width / 22);
+  const viewBox = `${String(-pad)} ${String(-pad)} ${String(canvas.width + pad * 2)} ${String(canvas.height + pad * 2)}`;
+  const flower = Math.max(0.9, canvas.width / 7);
+  const showFinish = goal.kind === 'reach' || goal.end !== null;
+  return (
+    <span className='rp-next-preview' aria-hidden='true'>
+      <svg className='rp-next-thumb' viewBox={viewBox} preserveAspectRatio='xMidYMid meet' focusable='false'>
+        <rect className='rp-next-thumb-sheet' x={0} y={0} width={canvas.width} height={canvas.height} rx={pad * 0.4} />
+        {target.map((segment, index) => (
+          <line
+            key={index}
+            x1={segment.from.x}
+            y1={segment.from.y}
+            x2={segment.to.x}
+            y2={segment.to.y}
+            stroke={penColorCss(segment.color)}
+            strokeWidth={stroke}
+            strokeLinecap='round'
+          />
+        ))}
+        {showFinish && (
+          <image
+            href={emojiUrl('sunflower')}
+            x={finish.x - flower / 2}
+            y={finish.y - flower / 2}
+            width={flower}
+            height={flower}
+          />
+        )}
+      </svg>
+      <ForwardChevron />
+    </span>
   );
 }
 

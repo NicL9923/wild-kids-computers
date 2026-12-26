@@ -121,6 +121,16 @@
     stroke: var(--wk-color-text);
   }
 
+  .rp-color-ring {
+    fill: none;
+    stroke: var(--wk-color-surface);
+  }
+
+  .rp-shape-mark .rp-color-ring {
+    fill: none;
+    stroke: currentColor;
+  }
+
   /* ---- buttons ---- */
 
   .rp-control {
@@ -340,6 +350,22 @@
   .rp-tool[data-carried='true'],
   .rp-block-button[data-carried='true'] {
     z-index: 2;
+    border-color: var(--wk-color-primary);
+    box-shadow: var(--wk-shadow-overlay);
+  }
+
+  .rp-tool[data-ghosted='true'],
+  .rp-block-button[data-ghosted='true'] {
+    opacity: 0.35;
+    border-style: dashed;
+    box-shadow: none;
+  }
+
+  .rp-carry-ghost {
+    position: fixed;
+    z-index: calc(var(--wk-z-scrim) - 10);
+    margin: 0;
+    pointer-events: none;
     border-color: var(--wk-color-primary);
     box-shadow: var(--wk-shadow-overlay);
   }
@@ -589,5 +615,37 @@
   .rp-choice .wk-icon {
     width: calc(var(--wk-icon-size) * 1.3);
     height: calc(var(--wk-icon-size) * 1.3);
+  }
+
+  .rp-next-preview {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: calc(var(--wk-space-unit) * 1);
+  }
+
+  .rp-next-thumb,
+  .rp-next-free-art {
+    display: block;
+    width: calc(var(--wk-icon-size) * 1.6);
+    height: calc(var(--wk-icon-size) * 1.15);
+  }
+
+  .rp-next-free-art {
+    width: calc(var(--wk-icon-size) * 1.25);
+    height: calc(var(--wk-icon-size) * 1.25);
+    border-radius: var(--wk-radius-small);
+  }
+
+  .rp-next-thumb-sheet {
+    fill: var(--wk-color-surface);
+    stroke: var(--wk-color-border);
+    stroke-width: 0.2;
+  }
+
+  .rp-next-chevron {
+    display: block;
+    width: calc(var(--wk-icon-size) * 0.6);
+    height: calc(var(--wk-icon-size) * 0.6);
   }
 }

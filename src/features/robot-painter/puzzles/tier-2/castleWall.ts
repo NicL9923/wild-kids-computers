@@ -12,6 +12,6 @@ export default definePuzzle({
   canvas: { width: 8, height: 5 },
   start: { x: 1, y: 4 },
   toolbox: [...arrows(), { kind: 'repeat' }, ...pen(), ...colors()],
-  blockLimit: 24,
+  blockLimit: 8,
   solution: buildProgram([d.repeat(3, [d.up(), d.right(), d.down(), d.right()])]),
 });

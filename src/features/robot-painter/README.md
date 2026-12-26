@@ -91,18 +91,19 @@ const picture = toPaintPicture(next.value.segments, puzzle.world.canvas);
 
 `checkRun` returns `{ solved: false, hints }` in the order to say them. Each is neutral and carries the geometry so the screen can point at the place. Suggested wording for the string catalog:
 
-| Hint            | Suggested words                       | Data                        |
-| --------------- | ------------------------------------- | --------------------------- |
-| `step-limit`    | "The robot stopped to rest."          |                             |
-| `bumped`        | "The robot bumped the edge."          | `blockIds`                  |
-| `not-there-yet` | "Keep going to the flower."           | `at`, `goal`                |
-| `nothing-drawn` | "Add some blocks, then press go."     |                             |
-| `pen-up`        | "The pen is up."                      |                             |
-| `did-not-move`  | "The robot did not move."             |                             |
-| `wrong-color`   | "This line wants another color."      | `stretches` with `expected` |
-| `missing-line`  | "A line is missing here."             | `segments`                  |
-| `extra-line`    | "The drawing has an extra line here." | `segments`                  |
-| `wrong-end`     | "The picture is ready. Now end here." | `at`, `goal`                |
+| Hint               | Suggested words                                  | Data                        |
+| ------------------ | ------------------------------------------------ | --------------------------- |
+| `step-limit`       | "The robot stopped to rest."                     |                             |
+| `bumped`           | "The robot bumped the edge."                     | `blockIds`                  |
+| `not-there-yet`    | "Keep going to the flower."                      | `at`, `goal`                |
+| `nothing-drawn`    | "Add some blocks, then press go."                |                             |
+| `empty-definition` | "Your new block is empty. Put blocks inside it." |                             |
+| `pen-up`           | "The pen is up."                                 |                             |
+| `did-not-move`     | "The robot did not move."                        |                             |
+| `wrong-color`      | "Part of the picture wants another color."       | `stretches` with `expected` |
+| `missing-line`     | "Part of the picture is missing."                | `segments`                  |
+| `extra-line`       | "The drawing has an extra line here."            | `segments`                  |
+| `wrong-end`        | "The picture is ready. Now end here."            | `at`, `goal`                |
 
 `blocks/speech.ts` holds the words the screen says for each hint.
 
@@ -130,7 +131,7 @@ Four activities under `activities/`: `robot-first-steps` (tier 1, `band-3-5` and
 
 - **Layouts.** `direct` for direct puzzles and the youngest free play: arrows that move the robot at once. `plan` for the youngest build puzzles: four arrows with go in the middle and a row of places; pressing a placed arrow takes it out. `editor` for every older band: toolbox, program, and the controls go, one step, robot back to the start, undo, and start over.
 - **Editing.** A click on a toolbox block adds it at the end of the chosen list; a new repeat or defined block becomes the chosen list. Dragging a toolbox block puts it into any gap. A placed block is picked up by a click or a drag and put into a gap or onto "take the block out". Enter does the same from the keyboard. `useCarry`'s `onClick` option lets the toolbox click add instead of picking up.
-- **Checking.** After a run the engine checks the picture. Solved: the kit's confirmation, then two equal choices, next picture or stay here; "next" ends the step. Not solved: the first hint is spoken, the robot goes back to the start after `RESULT_PAUSE_MS`, and the program stays. From the second unsolved run the paper also shows where the drawing differs.
+- **Checking.** After a run the engine checks the picture. Solved: the kit's confirmation, then two equal choices, next picture (or Robot drawing after the last puzzle) or stay here. Not solved: the first hint is spoken (or a combined hint when a plan has both missing and extra lines), the robot goes back to the start after `RESULT_PAUSE_MS`, and the program stays. The paper shows where the drawing differs from the first unsolved run for `band-3-5` and from the second elsewhere.
 - **Keeping work.** Each activity declares `savedWork.ts` as its state. The screen starts from what is saved and saves as the program changes. A puzzle's paper stays clean until go; free play and arrow walks show their drawing at once.
 - **Running.** Go turns into Stop while the robot moves. A run over 200 steps covers several steps per pause, so any program ends in about twelve seconds. A held key counts as one press.
 - **Paint it.** Free mode sends the drawing with `toPaintPicture` and `openPaintStudioWith`, and the studio opens with it.

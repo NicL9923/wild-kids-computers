@@ -51,8 +51,8 @@ export function ColorShape({ color }: { color: PenColor }) {
       return <path d='M24 12 36 24 24 36 12 24z' {...common} />;
     case 'hexagon':
       return <path d='M24 13 34 19v12l-10 6-10-6V19z' {...common} />;
-    case 'cross':
-      return <path d='M19 13h10v6h6v10h-6v6H19v-6h-6V19h6z' {...common} />;
+    case 'ring':
+      return <circle cx='24' cy='24' r='10' className='rp-color-shape rp-color-ring' strokeWidth='5' />;
   }
 }
 
