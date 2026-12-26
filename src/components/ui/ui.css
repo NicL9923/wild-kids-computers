@@ -424,6 +424,13 @@
     border-radius: var(--wk-radius-card);
   }
 
+  .wk-calm-panel-words {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--wk-space-item);
+  }
+
   .wk-calm-panel-heading {
     margin: 0;
     font-size: var(--wk-text-title);
@@ -435,6 +442,24 @@
     flex-wrap: wrap;
     justify-content: center;
     gap: var(--wk-space-container);
+  }
+
+  @media (max-height: 520px) {
+    .wk-calm-panel {
+      padding-block: var(--wk-space-item);
+    }
+
+    .wk-calm-panel-body {
+      gap: var(--wk-space-item);
+    }
+
+    .wk-calm-panel-words {
+      gap: calc(var(--wk-space-unit) * 1);
+    }
+
+    .wk-calm-panel-actions {
+      gap: var(--wk-space-item);
+    }
   }
 
   /* ---- Dialog and AlertDialog ---- */
