@@ -36,6 +36,7 @@ forEachBand(activity.bands, (band) => {
       for (let i = 0; i < count; i++) {
         await clickCenter(page, items.nth(i));
       }
+      await saveReviewScreenshot(page, band, `${activity.id}-finished`);
       await clickCenter(page, page.locator(`[data-chart-choice="${level.answer}"]`));
       await expect(page.locator('[data-meadow-item][data-counted="false"]')).toHaveCount(
         generateLevel(roundSeed(SEED, 1), min, band).meadowItems.length,

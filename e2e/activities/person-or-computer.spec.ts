@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { roundSeed } from '../../src/core/activityKit/random.ts';
 import activity from '../../src/features/toy-desktop/lessons/person-or-computer/activity.ts';
-import { CHAT_LINES, generateLevel } from '../../src/features/toy-desktop/lessons/person-or-computer/level.ts';
+import { findChatLine, generateLevel } from '../../src/features/toy-desktop/lessons/person-or-computer/level.ts';
 import { strings } from '../../src/features/toy-desktop/lessons/person-or-computer/strings.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import { expectInstructionSpoken, forEachBand, openActivity } from '../support/activity.ts';
@@ -18,7 +18,7 @@ test.afterEach(async () => {
 });
 
 forEachBand(activity.bands, (band) => {
-  test('answers every chat line, checks the wrong fact, and finishes round 1 into round 2', async () => {
+  test('checks clues for Person, name-claim, wrong-fact chat program, and safety line into round 2', async () => {
     const { min } = rangeOf(activity, band);
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: min });
     const { page } = launched;
@@ -29,9 +29,21 @@ forEachBand(activity.bands, (band) => {
     await expectAccessible(page);
 
     for (const lineId of level.lines) {
-      const line = CHAT_LINES.find((each) => each.id === lineId);
-      if (line === undefined) throw new Error(`Unknown line ${lineId}`);
+      const line = findChatLine(lineId);
       await expect(page.locator(`[data-line="${lineId}"]`)).toBeVisible();
+
+      if (line.kind === 'person') {
+        await expect(page.locator('[data-clue="person-seen"]')).toBeVisible();
+        await saveReviewScreenshot(page, band, `${activity.id}-person`);
+      } else if (line.kind === 'cant-tell' && line.claimsName !== null) {
+        await expect(page.locator('[data-clue]')).toHaveCount(0);
+        await saveReviewScreenshot(page, band, `${activity.id}-claim`);
+      } else if (line.wrongFact) {
+        await expect(page.locator('[data-window-kind="chat-program"]')).toBeVisible();
+        await expect(page.locator('[data-clue="chat-program"]')).toBeVisible();
+        await saveReviewScreenshot(page, band, `${activity.id}-wrong-fact`);
+      }
+
       await clickCenter(page, page.locator(`[data-choice="${line.kind}"]`));
       if (line.wrongFact) {
         await expect(page.locator('[data-note-kind="fact"]')).toBeVisible();

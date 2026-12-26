@@ -2,6 +2,57 @@
   width: min(100%, 66rem);
 }
 
+.poc-window[data-window-kind='chat-program'] {
+  border-color: var(--wk-color-primary);
+  border-width: calc(var(--wk-border-width) * 1.5);
+}
+
+.poc-window[data-window-kind='chat-program'] .poc-title-bar {
+  background: var(--wk-color-selected);
+}
+
+.poc-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wk-space-unit);
+}
+
+.poc-title-icon {
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.poc-clue {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--wk-space-item);
+  width: 100%;
+  min-height: var(--wk-target-min);
+  padding: var(--wk-space-unit) var(--wk-space-item);
+  border: var(--wk-border-width) solid var(--wk-color-success);
+  border-radius: var(--wk-radius-control);
+  background: var(--wk-color-page);
+  color: var(--wk-color-text);
+  font: inherit;
+  font-size: var(--wk-text-body);
+  font-weight: var(--wk-font-weight-bold);
+  text-align: start;
+  cursor: pointer;
+}
+
+.poc-clue[data-clue='chat-program'] {
+  border-color: var(--wk-color-primary);
+  background: var(--wk-color-selected);
+}
+
+.poc-clue-icon {
+  flex: none;
+  width: clamp(2.5rem, 6vh, 3.6rem);
+  height: clamp(2.5rem, 6vh, 3.6rem);
+}
+
 .poc-pretend-tag {
   padding: 2px var(--wk-space-item);
   border: var(--wk-border-width) solid var(--wk-color-border);
@@ -30,8 +81,8 @@
   justify-content: flex-start;
   gap: var(--wk-space-item);
   width: 100%;
-  min-height: clamp(6.5rem, 22vh, 13rem);
-  padding: clamp(var(--wk-space-item), 3vh, var(--wk-space-container)) var(--wk-space-container);
+  min-height: clamp(5.5rem, 18vh, 11rem);
+  padding: clamp(var(--wk-space-item), 2.4vh, var(--wk-space-container)) var(--wk-space-container);
   border: var(--wk-border-width) solid var(--wk-color-border);
   border-radius: var(--wk-radius-card);
   background: var(--wk-color-surface-sunken);

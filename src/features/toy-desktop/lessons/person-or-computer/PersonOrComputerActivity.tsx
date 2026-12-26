@@ -7,17 +7,20 @@ import { GrownUpIcon } from '../harness/SafetyIcons.tsx';
 import { useStallHint } from '../harness/useStallHint.ts';
 import {
   CHAT_CHOICES,
-  CHAT_LINES,
+  findChatLine,
   isChatLineSafe,
   type ChatChoice,
+  type ChatClue,
   type ChatLineId,
   type PersonOrComputerLevel,
+  type SenderName,
 } from './level.ts';
 import { strings } from './strings.ts';
 import '../harness/screenLesson.css';
 import './personOrComputer.css';
 
 const TRIES_BEFORE_HINT = 2;
+const UNKNOWN_MARK = '?';
 
 const LINE_TEXT: Readonly<Record<ChatLineId, SpokenHandle>> = {
   'bot-not-person': strings.botNotPerson,
@@ -29,10 +32,14 @@ const LINE_TEXT: Readonly<Record<ChatLineId, SpokenHandle>> = {
   'bot-planets': strings.botPlanets,
   'bot-moon': strings.botMoon,
   'bot-octopus': strings.botOctopus,
-  'person-dad': strings.personDad,
-  'person-grandma': strings.personGrandma,
-  'person-teacher': strings.personTeacher,
-  'person-coach': strings.personCoach,
+  'person-dad-seen': strings.msgDad,
+  'person-grandma-seen': strings.msgGrandma,
+  'person-teacher-seen': strings.msgTeacher,
+  'person-mom-seen': strings.msgMom,
+  'claim-dad': strings.msgDad,
+  'claim-grandma': strings.msgGrandma,
+  'claim-teacher': strings.msgTeacher,
+  'claim-mom': strings.msgMom,
   'unclear-hello': strings.unclearHello,
   'unclear-weather': strings.unclearWeather,
   'unclear-ideas': strings.unclearIdeas,
@@ -51,14 +58,49 @@ const FACT_FIX: Partial<Readonly<Record<ChatLineId, SpokenHandle>>> = {
   'bot-octopus': strings.fixOctopus,
 };
 
-const CHOICE_META: Readonly<Record<ChatChoice, { label: SpokenHandle; why: SpokenHandle }>> = {
-  person: { label: strings.person, why: strings.whyPerson },
-  computer: { label: strings.computer, why: strings.whyComputer },
-  'cant-tell': { label: strings.cantTell, why: strings.whyCantTell },
-  show: { label: strings.showGrownUp, why: strings.whyShow },
+const SEEN_CLUE: Readonly<Record<SenderName, SpokenHandle>> = {
+  dad: strings.clueDadSeen,
+  grandma: strings.clueGrandmaSeen,
+  teacher: strings.clueTeacherSeen,
+  mom: strings.clueMomSeen,
 };
 
-const UNKNOWN_MARK = '?';
+const SEEN_WHY: Readonly<Record<SenderName, SpokenHandle>> = {
+  dad: strings.whyDadSeen,
+  grandma: strings.whyGrandmaSeen,
+  teacher: strings.whyTeacherSeen,
+  mom: strings.whyMomSeen,
+};
+
+const CLAIM_WHY: Readonly<Record<SenderName, SpokenHandle>> = {
+  dad: strings.whyClaimDad,
+  grandma: strings.whyClaimGrandma,
+  teacher: strings.whyClaimTeacher,
+  mom: strings.whyClaimMom,
+};
+
+const CHOICE_LABELS: Readonly<Record<ChatChoice, SpokenHandle>> = {
+  person: strings.person,
+  computer: strings.computer,
+  'cant-tell': strings.cantTell,
+  show: strings.showGrownUp,
+};
+
+function clueLine(clue: ChatClue | null): SpokenHandle | null {
+  if (clue === null) return null;
+  if (clue.kind === 'person-seen') return SEEN_CLUE[clue.person];
+  if (clue.kind === 'chat-program') return strings.clueChatProgram;
+  return null;
+}
+
+function explanationFor(lineId: ChatLineId): SpokenHandle {
+  const line = findChatLine(lineId);
+  if (line.kind === 'person' && line.clue?.kind === 'person-seen') return SEEN_WHY[line.clue.person];
+  if (line.kind === 'cant-tell' && line.claimsName !== null) return CLAIM_WHY[line.claimsName];
+  if (line.kind === 'computer') return strings.whyComputer;
+  if (line.kind === 'show') return strings.whyShow;
+  return strings.whyCantTell;
+}
 
 function ChoiceArt({ choice }: { readonly choice: ChatChoice }) {
   if (choice === 'show') return <GrownUpIcon className='sl-button-picture' />;
@@ -72,9 +114,9 @@ function ChoiceArt({ choice }: { readonly choice: ChatChoice }) {
 }
 
 /**
- * Toy chat window with written replies only (no text input, no real AI). Messages arrive one at a
- * time; the child picks Person, Computer, Can't tell, or Show a grown-up. Showing a grown-up is
- * always safe. Confident wrong facts trigger a "Check it" correction card.
+ * Toy message screen with written replies only (no text input, no real AI). Person answers always
+ * show a picture and spoken clue outside the words; Computer answers sit in a marked chat program
+ * window or plainly say they are a program; name-only claims have no clue and answer Can't tell.
  */
 export default function PersonOrComputerActivity({ level, band, kit }: ActivityProps<PersonOrComputerLevel>) {
   const [index, setIndex] = useState(0);
@@ -85,25 +127,28 @@ export default function PersonOrComputerActivity({ level, band, kit }: ActivityP
   const tries = useRef(0);
 
   const lineId = level.lines[index];
-  const line = CHAT_LINES.find((each) => each.id === lineId);
+  const line = lineId === undefined ? null : findChatLine(lineId);
   const talkative = band !== 'band-9-12';
+  const outsideClue = line === null ? null : clueLine(line.clue);
+  const isChatProgram = line?.clue?.kind === 'chat-program';
 
   useEffect(() => {
-    if (lineId === undefined) return;
-    kit.setInstruction(index === 0 ? [strings.instruction, LINE_TEXT[lineId]] : LINE_TEXT[lineId], {
-      shown: strings.instruction,
-    });
-  }, [lineId, index, kit]);
+    if (line === null) return;
+    const spokenParts: SpokenHandle[] = index === 0 ? [strings.instruction] : [];
+    if (outsideClue !== null) spokenParts.push(outsideClue);
+    spokenParts.push(LINE_TEXT[line.id]);
+    kit.setInstruction(spokenParts, { shown: strings.instruction });
+  }, [line, outsideClue, index, kit]);
 
   function point(): void {
-    if (lit !== null || line === undefined) return;
+    if (lit !== null || line === null) return;
     setLit(line.kind);
     kit.hint(feedback.hereItIs);
   }
 
   useStallHint(kit, note !== null ? null : index, point);
 
-  if (line === undefined) return null;
+  if (line === null) return null;
 
   const isLast = index + 1 === level.lines.length;
 
@@ -119,9 +164,10 @@ export default function PersonOrComputerActivity({ level, band, kit }: ActivityP
   }
 
   function pick(choice: ChatChoice, button: HTMLElement): void {
-    if (note !== null || line === undefined) return;
+    if (note !== null || line === null) return;
+    const why = explanationFor(line.id);
     if (!isChatLineSafe(line.id, choice)) {
-      kit.feedback.wrong({ at: button, say: CHOICE_META[line.kind].why });
+      kit.feedback.wrong({ at: button, say: why });
       tries.current += 1;
       if (tries.current === TRIES_BEFORE_HINT) point();
       return;
@@ -143,8 +189,8 @@ export default function PersonOrComputerActivity({ level, band, kit }: ActivityP
       return;
     }
 
-    kit.feedback.correct({ at: button, say: CHOICE_META[line.kind].why });
-    setNote({ kind: 'done', text: CHOICE_META[line.kind].why });
+    kit.feedback.correct({ at: button, say: why });
+    setNote({ kind: 'done', text: why });
   }
 
   const sayName = (handle: SpokenHandle) =>
@@ -152,12 +198,42 @@ export default function PersonOrComputerActivity({ level, band, kit }: ActivityP
 
   return (
     <div className='sl-stage'>
-      <section className='sl-window poc-window' aria-label={t(strings.windowTitle)}>
-        <div className='sl-title-bar'>
-          <span>{t(strings.windowTitle)}</span>
+      <section
+        className='sl-window poc-window'
+        data-window-kind={isChatProgram ? 'chat-program' : 'message'}
+        aria-label={t(isChatProgram ? strings.chatProgramTitle : strings.windowTitle)}
+      >
+        <div className='sl-title-bar poc-title-bar'>
+          <span className='poc-title-group'>
+            {isChatProgram && <Emoji id='laptop' decorative className='poc-title-icon' />}
+            <span>{t(isChatProgram ? strings.chatProgramTitle : strings.windowTitle)}</span>
+          </span>
           <span className='poc-pretend-tag'>{t(strings.pretendNotice)}</span>
         </div>
         <div className='sl-body poc-body'>
+          {line.clue?.kind === 'person-seen' && outsideClue !== null && (
+            <button
+              type='button'
+              className='poc-clue'
+              data-clue='person-seen'
+              onClick={() => void kit.speak(outsideClue)}
+            >
+              <Emoji id={line.clue.emoji} decorative className='poc-clue-icon' />
+              <span>{t(outsideClue)}</span>
+            </button>
+          )}
+          {isChatProgram && outsideClue !== null && (
+            <button
+              type='button'
+              className='poc-clue'
+              data-clue='chat-program'
+              onClick={() => void kit.speak(outsideClue)}
+            >
+              <Emoji id='laptop' decorative className='poc-clue-icon' />
+              <span>{t(outsideClue)}</span>
+            </button>
+          )}
+
           <div className='poc-history'>
             <button
               type='button'
@@ -199,11 +275,11 @@ export default function PersonOrComputerActivity({ level, band, kit }: ActivityP
               className='sl-button'
               data-choice={choice}
               data-highlight={lit === choice}
-              {...sayName(CHOICE_META[choice].label)}
+              {...sayName(CHOICE_LABELS[choice])}
               onClick={(event) => pick(choice, event.currentTarget)}
             >
               <ChoiceArt choice={choice} />
-              <span>{t(CHOICE_META[choice].label)}</span>
+              <span>{t(CHOICE_LABELS[choice])}</span>
             </button>
           ))}
         </div>
