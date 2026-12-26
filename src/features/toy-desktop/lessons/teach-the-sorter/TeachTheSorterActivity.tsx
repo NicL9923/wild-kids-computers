@@ -39,6 +39,47 @@ function diagnosisSpeech(diagnosis: Diagnosis): readonly SpokenHandle[] {
   }
 }
 
+export interface ImproveAdviceInput {
+  readonly allStarterPlaced: boolean;
+  readonly hasBothBoxes: boolean;
+  readonly canTest: boolean;
+  readonly hasChangedSinceTest: boolean;
+  readonly mislabeledIds: readonly SorterItemId[];
+  readonly diagnosis: Diagnosis | null;
+  readonly currentExamples: readonly TrainingExample[];
+  readonly unplaced: readonly SorterItemId[];
+  readonly tests: readonly SorterItemId[];
+  readonly includeItemName: boolean;
+}
+
+/**
+ * Advice worked out from the boxes as they are now, never from a stale test. Never asks the
+ * child to press Let it try while that button is disabled.
+ */
+export function sorterImproveAdvice(input: ImproveAdviceInput): readonly SpokenHandle[] {
+  if (input.mislabeledIds.length > 0) {
+    if (!input.includeItemName) return [strings.fixLabels];
+    const lead =
+      !input.hasChangedSinceTest && input.diagnosis?.kind === 'check-labels' && input.diagnosis.luckyMatch
+        ? strings.checkLabelsLucky
+        : strings.checkLabels;
+    const single = input.mislabeledIds.length === 1 ? input.mislabeledIds[0] : undefined;
+    return single !== undefined ? [lead, emojiNames[single]] : [lead];
+  }
+  if (input.canTest) return [strings.testInstruction];
+  if (!input.allStarterPlaced || !input.hasBothBoxes) return [strings.needBothBoxes];
+  if (input.currentExamples.length > 0) {
+    const fresh = diagnose(
+      input.currentExamples,
+      evaluate(input.currentExamples, input.tests),
+      input.unplaced,
+      input.tests,
+    );
+    if (fresh.kind === 'try-adding') return diagnosisSpeech(fresh);
+  }
+  return [strings.improveInstruction];
+}
+
 /**
  * Real nearest-match teaching game. The child places example pictures into Fruit and Not fruit,
  * lets the machine classify four unseen pictures by visual distance, reads an honest diagnosis
@@ -66,9 +107,7 @@ export default function TeachTheSorterActivity({ level, kit }: ActivityProps<Tea
     return label === undefined ? [] : [{ id, label }];
   });
   const mislabeledIds: readonly SorterItemId[] =
-    diagnosis?.kind === 'check-labels'
-      ? currentExamples.filter((ex) => ITEMS[ex.id].label !== ex.label).map((ex) => ex.id)
-      : [];
+    diagnosis !== null ? currentExamples.filter((ex) => ITEMS[ex.id].label !== ex.label).map((ex) => ex.id) : [];
 
   useEffect(() => {
     if (phase === 'teach' && allStarterPlaced && hasBothBoxes && lastTestedSignature === null) {
@@ -76,24 +115,35 @@ export default function TeachTheSorterActivity({ level, kit }: ActivityProps<Tea
     } else if (phase === 'results' && diagnosis !== null && diagnosis.kind !== 'all-right') {
       kit.setInstruction(diagnosisSpeech(diagnosis));
     } else if (phase === 'improve') {
-      if (mislabeledIds.length > 0) {
-        kit.setInstruction(strings.fixLabels);
-      } else if (diagnosis?.kind === 'check-labels' || hasChangedSinceTest) {
-        kit.setInstruction(strings.testInstruction);
-      } else {
-        kit.setInstruction(strings.improveInstruction);
-      }
+      const visible: readonly SorterItemId[] = extrasUnlocked ? [...level.starter, ...level.extras] : level.starter;
+      const examples: TrainingExample[] = visible.flatMap((id) => {
+        const label = placed[id];
+        return label === undefined ? [] : [{ id, label }];
+      });
+      const left = visible.filter((id) => placed[id] === undefined);
+      const bad = diagnosis !== null ? examples.filter((ex) => ITEMS[ex.id].label !== ex.label).map((ex) => ex.id) : [];
+      const changed = lastTestedSignature === null || placementSignature(placed) !== lastTestedSignature;
+      const ready =
+        level.starter.every((id) => placed[id] !== undefined) &&
+        examples.some((ex) => ex.label === 'fruit') &&
+        examples.some((ex) => ex.label === 'not-fruit') &&
+        changed;
+      kit.setInstruction(
+        sorterImproveAdvice({
+          allStarterPlaced: level.starter.every((id) => placed[id] !== undefined),
+          hasBothBoxes: examples.some((ex) => ex.label === 'fruit') && examples.some((ex) => ex.label === 'not-fruit'),
+          canTest: ready,
+          hasChangedSinceTest: changed,
+          mislabeledIds: bad,
+          diagnosis,
+          currentExamples: examples,
+          unplaced: left,
+          tests: level.tests,
+          includeItemName: false,
+        }),
+      );
     }
-  }, [
-    phase,
-    allStarterPlaced,
-    hasBothBoxes,
-    hasChangedSinceTest,
-    lastTestedSignature,
-    diagnosis,
-    mislabeledIds.length,
-    kit,
-  ]);
+  }, [phase, allStarterPlaced, hasBothBoxes, lastTestedSignature, diagnosis, extrasUnlocked, placed, level, kit]);
 
   function placeItem(id: SorterItemId, box: SortLabel): void {
     setPlaced((prev) => ({ ...prev, [id]: box }));
@@ -136,20 +186,20 @@ export default function TeachTheSorterActivity({ level, kit }: ActivityProps<Tea
 
   function finishRound(): void {
     const nextLine: readonly SpokenHandle[] =
-      mislabeledIds.length > 0
-        ? (() => {
-            const lead =
-              diagnosis?.kind === 'check-labels' && diagnosis.luckyMatch
-                ? strings.checkLabelsLucky
-                : strings.checkLabels;
-            const single = mislabeledIds.length === 1 ? mislabeledIds[0] : undefined;
-            return single !== undefined ? [lead, emojiNames[single]] : [lead];
-          })()
-        : diagnosis?.kind === 'check-labels' || hasChangedSinceTest
-          ? [strings.testInstruction]
-          : diagnosis !== null && diagnosis.kind !== 'all-right'
-            ? diagnosisSpeech(diagnosis)
-            : [strings.improveInstruction];
+      phase === 'results' && diagnosis !== null && diagnosis.kind !== 'all-right'
+        ? diagnosisSpeech(diagnosis)
+        : sorterImproveAdvice({
+            allStarterPlaced,
+            hasBothBoxes,
+            canTest,
+            hasChangedSinceTest,
+            mislabeledIds,
+            diagnosis,
+            currentExamples,
+            unplaced,
+            tests: level.tests,
+            includeItemName: true,
+          });
     kit.hint();
     kit.setInstruction(nextLine);
     kit.roundComplete();
