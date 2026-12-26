@@ -1,0 +1,46 @@
+import mask from '../../../../assets/coloring/community-garden.png?no-inline';
+import thumbnail from '../../../../assets/coloring/src/community-garden.svg?no-inline';
+import { defineColoringPage } from '../coloringPage.ts';
+import { strings } from './strings.ts';
+
+export default defineColoringPage({
+  id: 'community-garden',
+  order: 330,
+  title: strings.communityGarden,
+  bands: ['band-9-12'],
+  mask,
+  thumbnail,
+  background: { x: 0, y: 0 },
+  regions: [
+    { x: 994, y: 217 },
+    { x: 261, y: 135 },
+    { x: 1389, y: 144 },
+    { x: 629, y: 363 },
+    { x: 671, y: 366 },
+    { x: 115, y: 390 },
+    { x: 285, y: 390 },
+    { x: 455, y: 390 },
+    { x: 1140, y: 390 },
+    { x: 1310, y: 390 },
+    { x: 1480, y: 390 },
+    { x: 671, y: 412 },
+    { x: 889, y: 424 },
+    { x: 108, y: 590 },
+    { x: 674, y: 581 },
+    { x: 889, y: 518 },
+    { x: 374, y: 538 },
+    { x: 1224, y: 538 },
+    { x: 219, y: 543 },
+    { x: 1394, y: 548 },
+    { x: 877, y: 666 },
+    { x: 645, y: 660 },
+    { x: 674, y: 657 },
+    { x: 703, y: 660 },
+    { x: 149, y: 704 },
+    { x: 1099, y: 704 },
+    { x: 889, y: 719 },
+    { x: 152, y: 787 },
+    { x: 1102, y: 787 },
+    { x: 99, y: 899 },
+  ],
+});
