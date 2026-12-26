@@ -27,5 +27,9 @@ export const strings = defineStrings('together-toy-desktop', {
     text: 'The next time a pop-up shows, look at it together before closing it.',
     silent: 'parent',
   },
+  'mine-yours-ask-first': {
+    text: 'Before sharing a family photo, ask each person in it together.',
+    silent: 'parent',
+  },
   'toy-desktop-free-play': { text: 'Ask them to show you a file they made and where they keep it.', silent: 'parent' },
 });

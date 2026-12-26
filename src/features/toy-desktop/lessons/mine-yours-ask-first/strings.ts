@@ -1,0 +1,42 @@
+import { defineStrings } from '../../../../core/strings/defineStrings.ts';
+
+export const strings = defineStrings('mine-yours-ask-first', {
+  title: { text: 'Mine, yours, ask first' },
+  goal: {
+    text: 'Asks before sharing something that belongs to someone else or shows someone else, and sees that sent copies stay on another screen.',
+    silent: 'parent',
+  },
+  instruction: { text: 'Before you share a picture, think: Share, Ask first, or Keep?' },
+  windowTitle: { text: 'Picture', silent: 'decorative' },
+  share: { text: 'Share' },
+  askFirst: { text: 'Ask first' },
+  keep: { text: 'Keep' },
+  whyShare: { text: 'This is yours and shows nothing private. It is fine to share.' },
+  whyAsk: { text: 'That belongs to someone else or shows them. Ask first.' },
+  whyKeep: { text: 'That shows something private. Keep it.' },
+  keptSafe: { text: 'Keeping it safe is fine. Asking first is okay too.' },
+  shareOptional: { text: 'Good being careful. This one is yours, so sharing it is fine too.' },
+  // Cards.
+  foxPainting: { text: 'Your painting of a fox' },
+  kiteDrawing: { text: 'Your drawing of a kite' },
+  rainbowPainting: { text: 'A picture you made of a rainbow' },
+  boatDrawing: { text: 'Your drawing of a boat' },
+  samDrawing: { text: "Sam's drawing" },
+  friendPhoto: { text: 'A photo of your friend' },
+  mayaStory: { text: "Maya's story" },
+  classPhoto: { text: 'A photo of your whole class' },
+  houseNumberPhoto: { text: 'A photo that shows your house number' },
+  frontDoorPhoto: { text: 'A photo of your front door and street' },
+  momWorkCard: { text: "A photo of your mom's work card" },
+  brotherNotes: { text: "Your brother's private notebook page" },
+  // Second step for ages 9 to 12.
+  sendInstruction: { text: 'Send this picture to the other screen.' },
+  deleteInstruction: { text: 'Now delete your copy.' },
+  copyStays: { text: 'You took yours away. Their copy is still there.' },
+  yourScreen: { text: 'Your screen' },
+  theirScreen: { text: 'Their screen' },
+  sendCopy: { text: 'Send' },
+  deleteMine: { text: 'Delete mine' },
+  emptyScreen: { text: 'No picture here', silent: 'decorative' },
+  gotIt: { text: 'Got it' },
+});
