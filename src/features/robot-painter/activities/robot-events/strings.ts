@@ -2,7 +2,7 @@ import { defineStrings } from '../../../../core/strings/defineStrings.ts';
 
 export const strings = defineStrings('robot-events', {
   title: { text: 'When this happens' },
-  goal: { text: 'Start a short robot program with an event trigger.', silent: 'parent' },
+  goal: { text: 'Makes programs start when something happens, such as a press on the robot.', silent: 'parent' },
   instruction: { text: 'Pick a trigger and add blocks. Then press the robot and the flower to run them.' },
   instructionTouch: { text: 'Pick a trigger and add blocks. Then tap the robot and the flower to run them.' },
   instructionSpace: { text: 'Pick a trigger and add blocks. Then press the robot and Space to run them.' },

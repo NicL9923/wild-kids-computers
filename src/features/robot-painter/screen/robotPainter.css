@@ -658,8 +658,8 @@
   }
 
   .rp-red-tile {
-    fill: color-mix(in srgb, var(--wk-color-focus) 28%, transparent);
-    stroke: var(--wk-color-focus);
+    fill: color-mix(in srgb, var(--wk-color-danger) 45%, transparent);
+    stroke: var(--wk-color-danger);
     stroke-width: 0.06;
   }
 
