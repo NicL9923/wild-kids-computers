@@ -244,7 +244,7 @@ function createApp(kind: AppKind, state: DesktopState): AppState {
     case 'settings':
       return createSettingsPanel(state.settings);
     case 'browser':
-      return createBrowser();
+      return createBrowser(undefined, state.browserDefaults?.searchSeed, state.browserDefaults?.preferSearch);
     default:
       return kind satisfies never;
   }

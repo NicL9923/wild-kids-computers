@@ -130,6 +130,11 @@ export interface DesktopState {
   nextWindowId: number;
   /** Unsaved notes and tunes to bring back when their app or file opens again, newest last. */
   keptDrafts?: KeptDraft[];
+  /** Default options applied whenever this desktop opens a new browser window. */
+  browserDefaults?: {
+    searchSeed?: number;
+    preferSearch?: boolean;
+  };
 }
 
 export function findWindow(state: DesktopState, windowId: string): WindowState | undefined {

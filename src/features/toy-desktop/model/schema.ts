@@ -294,6 +294,12 @@ export const desktopStateSchema = z
     // Earlier versions kept one note here and no tune.
     keptNote: z.object(noteFields).nullable().optional(),
     keptDrafts: z.array(keptDraftSchema).max(MAX_WINDOWS).optional(),
+    browserDefaults: z
+      .object({
+        searchSeed: z.int().optional(),
+        preferSearch: z.boolean().optional(),
+      })
+      .optional(),
   })
   .transform(({ keptNote, ...state }) =>
     repairLoaded(keptNote ? { ...state, keptDrafts: [{ kind: 'notepad', ...keptNote }] } : state),

@@ -73,6 +73,8 @@ export interface DesktopSpec {
   focus?: number;
   system?: Partial<SystemState>;
   settings?: Partial<ToySettings>;
+  /** Default options applied whenever this desktop opens a new browser window. */
+  browserDefaults?: DesktopState['browserDefaults'];
 }
 
 /** A desktop with an empty home folder and no windows. */
@@ -154,8 +156,12 @@ function openWindow(state: DesktopState, spec: WindowSpec): DesktopState {
   ) {
     app = createBrowser(
       'page' in spec ? spec.page : undefined,
-      'searchSeed' in spec ? spec.searchSeed : 1,
-      'preferSearch' in spec ? spec.preferSearch : false,
+      'searchSeed' in spec && spec.searchSeed !== undefined
+        ? spec.searchSeed
+        : (state.browserDefaults?.searchSeed ?? 1),
+      'preferSearch' in spec && spec.preferSearch !== undefined
+        ? spec.preferSearch
+        : (state.browserDefaults?.preferSearch ?? false),
     );
   }
   const rect = clampWindowRect({ ...window.rect, ...spec.at, ...spec.size }, state.size);
@@ -192,6 +198,7 @@ export function buildDesktop(spec: DesktopSpec = {}): DesktopState {
     ...state,
     system: { ...state.system, ...spec.system },
     settings: { ...state.settings, ...spec.settings },
+    ...(spec.browserDefaults === undefined ? {} : { browserDefaults: spec.browserDefaults }),
   };
   const windowIds: string[] = [];
   for (const windowSpec of spec.windows ?? []) {

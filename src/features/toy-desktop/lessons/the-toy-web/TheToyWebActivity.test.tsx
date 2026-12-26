@@ -180,4 +180,62 @@ describe('TheToyWebActivity', () => {
     });
     expect(fake.roundComplete).toHaveBeenCalledTimes(1);
   });
+
+  it('keeps the lesson search preference and seed after closing and reopening the browser on level 5 (finding 11)', () => {
+    const base = generateLevel(8, 5, 'band-9-12');
+    expect(base.mode).toBe('search-type');
+    expect(base.topicId).toBe('bees');
+    setup(base, 'band-9-12');
+
+    const close = document.querySelector<HTMLElement>('[data-window-control="close"]');
+    expect(close).not.toBeNull();
+    if (close === null) return;
+    fireEvent.click(close);
+    expect(document.querySelector('[data-app="browser"]')).toBeNull();
+
+    const browserIcon = document.querySelector<HTMLElement>('[data-desktop-icon="app:browser"]');
+    expect(browserIcon).not.toBeNull();
+    if (browserIcon === null) return;
+    fireEvent.click(browserIcon);
+
+    const input = document.querySelector<HTMLInputElement>('.td-browser-address-input');
+    const go = document.querySelector<HTMLElement>('[data-browser-go]');
+    if (input === null || go === null) throw new Error('missing address bar controls');
+    fireEvent.change(input, { target: { value: 'bees' } });
+    fireEvent.click(go);
+
+    expect(document.querySelector('[data-browser-page]')?.getAttribute('data-browser-page')).toBe('search:bees');
+    expect(document.querySelector('[data-lesson-step]')?.getAttribute('data-lesson-step')).toBe('1');
+  });
+
+  it('keeps the lesson search preference after closing and reopening the browser on level 4 search (finding 11)', () => {
+    const level4 = (() => {
+      for (let seed = 1; seed <= 100; seed += 1) {
+        const candidate = generateLevel(seed, 4, 'band-9-12');
+        if (candidate.mode === 'search' && candidate.topicId !== null) return candidate;
+      }
+      throw new Error('no level 4 search seed found');
+    })();
+    const topicId = level4.topicId;
+    if (topicId === null) throw new Error('missing topicId');
+    setup(level4, 'band-9-12');
+
+    const close = document.querySelector<HTMLElement>('[data-window-control="close"]');
+    expect(close).not.toBeNull();
+    if (close === null) return;
+    fireEvent.click(close);
+
+    const browserIcon = document.querySelector<HTMLElement>('[data-desktop-icon="app:browser"]');
+    expect(browserIcon).not.toBeNull();
+    if (browserIcon === null) return;
+    fireEvent.click(browserIcon);
+
+    const input = document.querySelector<HTMLInputElement>('.td-browser-address-input');
+    const go = document.querySelector<HTMLElement>('[data-browser-go]');
+    if (input === null || go === null) throw new Error('missing address bar controls');
+    fireEvent.change(input, { target: { value: topicId } });
+    fireEvent.click(go);
+
+    expect(document.querySelector('[data-browser-page]')?.getAttribute('data-browser-page')).toBe(`search:${topicId}`);
+  });
 });
