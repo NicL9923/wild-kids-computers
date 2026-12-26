@@ -442,11 +442,11 @@ describe.each([
               faulty.holdNextTrash = rng.next() < 0.5;
               const tp = controller.trashWork(snap.id, `del-${run}-${step}`);
               if (rng.next() < 0.5) await controller.newWork();
-              let tpDone = false;
+              const deletion = { done: false };
               void tp.finally(() => {
-                tpDone = true;
+                deletion.done = true;
               });
-              while (!tpDone) {
+              while (!deletion.done) {
                 await faulty.drainTrashes();
                 await new Promise<void>((resolve) => {
                   setImmediate(resolve);
