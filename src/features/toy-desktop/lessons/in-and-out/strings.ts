@@ -1,0 +1,48 @@
+import { defineStrings } from '../../../../core/strings/defineStrings.ts';
+
+export const strings = defineStrings('in-and-out', {
+  title: { text: 'In and out' },
+  goal: {
+    text: 'Tells parts that send things into a computer from parts that bring things out, and sees that a touch screen does both.',
+    silent: 'parent',
+  },
+  instruction: { text: 'You press a key. What comes out?' },
+  warmupKey: { text: 'You press a key. What comes out?' },
+  warmupKeyDone: { text: 'A letter comes out on the screen.' },
+  warmupSong: { text: 'You play a song. What comes out?' },
+  warmupSongDone: { text: 'Music comes out of the speaker.' },
+  warmupPrint: { text: 'You print a picture. What comes out?' },
+  warmupPrintDone: { text: 'Paper comes out of the printer.' },
+  sortInstruction: { text: 'Put each part where it belongs. Does it go in, or come out?' },
+  sortInstructionBoth: { text: 'Put each part where it belongs: in, out, or both.' },
+  binIn: { text: 'Goes in' },
+  binOut: { text: 'Comes out' },
+  binBoth: { text: 'Does both' },
+  // Part names.
+  keyboard: { text: 'Keyboard' },
+  mouse: { text: 'Mouse' },
+  camera: { text: 'Camera' },
+  microphone: { text: 'Microphone' },
+  screen: { text: 'Screen' },
+  speaker: { text: 'Speaker' },
+  printer: { text: 'Printer' },
+  touchScreen: { text: 'Touch screen' },
+  // Gentle explanations on a wrong sort.
+  whyKeyboard: { text: 'You press keys to send letters in.' },
+  whyMouse: { text: 'You move the mouse to send moves in.' },
+  whyCamera: { text: 'A camera sends your picture in.' },
+  whyMicrophone: { text: 'You talk into a microphone to send sound in.' },
+  whyScreen: { text: 'A screen brings pictures and words out to you.' },
+  whySpeaker: { text: 'A speaker brings sounds out to you.' },
+  whyPrinter: { text: 'A printer brings paper out to you.' },
+  whyTouchScreen: { text: 'A touch screen shows pictures out and feels taps in. It does both.' },
+  // Diagram labels.
+  diagramScene: { text: 'How a computer gets input and gives output', silent: 'decorative' },
+  computerBox: { text: 'Computer', silent: 'decorative' },
+  keyPressed: { text: 'Key A', silent: 'decorative' },
+  playPressed: { text: 'Play song', silent: 'decorative' },
+  printPressed: { text: 'Print page', silent: 'decorative' },
+  warmupNudgeScreen: { text: 'Pressing a key shows a letter on the screen.' },
+  warmupNudgeSpeaker: { text: 'Playing a song sends sound out of the speaker.' },
+  warmupNudgePrinter: { text: 'Printing a picture sends paper out of the printer.' },
+});

@@ -1,0 +1,31 @@
+import { defineStrings } from '../../../../core/strings/defineStrings.ts';
+
+export const strings = defineStrings('wake-charge-sleep', {
+  title: { text: 'Wake, charge, and sleep' },
+  goal: {
+    text: 'Looks after a computer: wakes it up, plugs in the charger, and puts it to sleep or shuts it down.',
+    silent: 'parent',
+  },
+  instruction: { text: 'The computer is asleep. Press a key to wake it.' },
+  wakeTablet: { text: 'The tablet is asleep. Press the top button.' },
+  charge: { text: 'It is hungry for power. Plug it in.' },
+  closeLid: { text: 'All done. Close the lid.' },
+  sleepTablet: { text: 'All done. Press the top button.' },
+  shutDownPrompt: { text: 'All done. Shut down the computer.' },
+  turnOffTablet: { text: 'All done. Turn off the tablet.' },
+  wakeKeyLabel: { text: 'Wake key' },
+  topButtonLabel: { text: 'Top button' },
+  plugLabel: { text: 'Power plug' },
+  socketLabel: { text: 'Power socket' },
+  closeLidLabel: { text: 'Close the lid' },
+  sleepLabel: { text: 'Sleep' },
+  shutDownLabel: { text: 'Shut down' },
+  nudgeCharge: { text: 'Plug the cord into the socket.' },
+  nudgeCloseLid: { text: 'Close the lid to let it rest.' },
+  nudgeSleepTablet: { text: 'Press the top button to let it rest.' },
+  nudgeShutDown: { text: 'Use Shut down to turn it all the way off.' },
+  deviceScene: { text: 'A pretend computer', silent: 'decorative' },
+  pluggedIn: { text: 'Charging now!' },
+  sleepingNow: { text: 'Resting now.' },
+  shutDownNow: { text: 'All turned off.' },
+});
