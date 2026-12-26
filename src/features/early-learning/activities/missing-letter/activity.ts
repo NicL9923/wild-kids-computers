@@ -6,6 +6,7 @@ import { strings } from './strings.ts';
 export default defineActivity<MissingLetterLevel>({
   id: 'missing-letter',
   area: 'early-learning',
+  group: 'letters',
   order: 170,
   bands: ['band-6-8'],
   goal: strings.goal,

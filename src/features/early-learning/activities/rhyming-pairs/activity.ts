@@ -5,7 +5,8 @@ import { strings } from './strings.ts';
 export default defineActivity<RhymingPairsLevel>({
   id: 'rhyming-pairs',
   area: 'early-learning',
-  order: 140,
+  group: 'letters',
+  order: 100,
   bands: ['band-3-5', 'band-6-8'],
   goal: strings.goal,
   title: strings.title,

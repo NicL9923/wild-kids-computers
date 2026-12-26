@@ -5,6 +5,7 @@ import { strings } from './strings.ts';
 export default defineActivity<BuildABodyLevel>({
   id: 'build-a-body',
   area: 'early-learning',
+  group: 'shapes-and-body',
   order: 360,
   bands: ['band-3-5'],
   goal: strings.goal,

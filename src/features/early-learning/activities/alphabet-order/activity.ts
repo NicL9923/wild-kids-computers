@@ -5,7 +5,8 @@ import { strings } from './strings.ts';
 export default defineActivity<AlphabetOrderLevel>({
   id: 'alphabet-order',
   area: 'early-learning',
-  order: 130,
+  group: 'letters',
+  order: 150,
   bands: ['band-3-5', 'band-6-8'],
   goal: strings.goal,
   title: strings.title,

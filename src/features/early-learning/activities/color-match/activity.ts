@@ -6,6 +6,7 @@ import { strings } from './strings.ts';
 export default defineActivity<ColorMatchLevel, ColorMatchState>({
   id: 'color-match',
   area: 'early-learning',
+  group: 'shapes-and-body',
   order: 300,
   bands: ['band-3-5'],
   goal: strings.goal,

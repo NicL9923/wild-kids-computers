@@ -5,6 +5,7 @@ import { strings } from './strings.ts';
 export default defineActivity<TellTheTimeLevel>({
   id: 'tell-the-time',
   area: 'early-learning',
+  group: 'our-world',
   order: 500,
   bands: ['band-6-8', 'band-9-12'],
   goal: strings.goal,

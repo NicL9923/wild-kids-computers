@@ -5,6 +5,7 @@ import { strings } from './strings.ts';
 export default defineActivity<SudokuLevel>({
   id: 'picture-sudoku',
   area: 'early-learning',
+  group: 'puzzles',
   order: 440,
   bands: ['band-3-5', 'band-6-8', 'band-9-12'],
   goal: strings.goal,
