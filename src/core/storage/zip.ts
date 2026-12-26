@@ -36,7 +36,8 @@ const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, index) => {
   return value >>> 0;
 });
 
-function crc32(bytes: Uint8Array): number {
+/** Computes the IEEE 802.3 CRC-32 checksum used by ZIP entries and PNG chunks. */
+export function crc32(bytes: Uint8Array): number {
   let crc = 0xffffffff;
   for (let index = 0; index < bytes.length; index += 1) {
     // Both indexes are in range: the loop bound and the 0xff mask see to it.

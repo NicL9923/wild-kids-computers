@@ -128,8 +128,7 @@ export function isWorkPlace(value: unknown): value is WorkPlace {
 export function workDirSegments(profileId: string, kind: WorkKind, place: WorkPlace): string[] {
   if (!isWorkKind(kind)) throw new TypeError(`Not a work kind: ${JSON.stringify(kind)}`);
   if (!isWorkPlace(place)) throw new TypeError(`Not a work place: ${JSON.stringify(place)}`);
-  const base = [...profileDirSegments(profileId), 'works', kind];
-  return place === 'saved' ? base : [...base, place];
+  return [...profileDirSegments(profileId), 'works', kind, place];
 }
 
 /** Path segments of one saved work's directory, which holds data.json, thumb.png, and assets/. */

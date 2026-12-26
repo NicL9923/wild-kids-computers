@@ -13,6 +13,7 @@ import {
   movieFrameDelayMs,
   parseWorkData,
   referencedWorkAssets,
+  validateWork,
 } from './works.ts';
 
 describe('movie work schema and limits', () => {
@@ -238,5 +239,59 @@ describe('sticker-scene work schema and limits', () => {
         }),
       ),
     ).toEqual({ ok: false, reason: 'invalid' });
+  });
+});
+
+describe('unique identities and validateWork', () => {
+  it('rejects duplicate frame, page, and sticker ids', () => {
+    expect(
+      parseWorkData('movie', JSON.stringify({ version: 1, kind: 'movie', speed: 'slow', frames: ['f1', 'f1'] })),
+    ).toEqual({ ok: false, reason: 'invalid' });
+    expect(
+      parseWorkData(
+        'book',
+        JSON.stringify({
+          version: 1,
+          kind: 'book',
+          title: 'Dup',
+          author: '',
+          pages: [
+            { id: 'p1', pictureAsset: null, text: 'One' },
+            { id: 'p1', pictureAsset: null, text: 'Two' },
+          ],
+        }),
+      ),
+    ).toEqual({ ok: false, reason: 'invalid' });
+    expect(
+      parseWorkData(
+        'sticker-scene',
+        JSON.stringify({
+          version: 1,
+          kind: 'sticker-scene',
+          background: { kind: 'preset', id: 'meadow' },
+          stickers: [
+            { id: 's1', emoji: 'fox', x: 0.2, y: 0.2, size: 1, rotation: 0 },
+            { id: 's1', emoji: 'owl', x: 0.8, y: 0.8, size: 1, rotation: 0 },
+          ],
+        }),
+      ),
+    ).toEqual({ ok: false, reason: 'invalid' });
+  });
+
+  it('requires asset ids to equal referenced assets and rejects duplicate or unsafe asset ids', () => {
+    const movie = JSON.stringify({ version: 1, kind: 'movie', speed: 'medium', frames: ['f2', 'f1'] });
+    expect(validateWork('movie', movie, ['f1', 'f2'])).toMatchObject({ ok: true, assets: ['f1', 'f2'] });
+    expect(validateWork('movie', movie, ['f1'])).toMatchObject({ ok: false, reason: 'asset-mismatch' });
+    expect(validateWork('movie', movie, ['f1', 'f2', 'extra'])).toMatchObject({ ok: false, reason: 'asset-mismatch' });
+    expect(validateWork('movie', movie, ['f1', 'f1', 'f2'])).toMatchObject({ ok: false, reason: 'invalid' });
+    expect(validateWork('movie', movie, ['f1', '../bad'])).toMatchObject({ ok: false, reason: 'invalid' });
+    expect(
+      validateWork(
+        'movie',
+        movie,
+        Array.from({ length: 65 }, (_, i) => `a-${i}`),
+      ),
+    ).toMatchObject({ ok: false, reason: 'too-large' });
+    expect(validateWork('movie', '{', [])).toMatchObject({ ok: false, reason: 'invalid' });
   });
 });

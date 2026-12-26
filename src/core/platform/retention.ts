@@ -15,6 +15,8 @@ export interface DeletedPicture {
   readonly id: string;
   /** Milliseconds since the epoch. */
   readonly deletedAt: number;
+  /** Monotonic deletion sequence shared across pictures and works. Items from 0.4.0 without one count as 0 (older). */
+  readonly deletedSeq?: number;
   /** The picture and thumbnail together. */
   readonly bytes: number;
 }
@@ -29,7 +31,9 @@ export function expiredDeletions(
   now: number,
   maxBytes: number = MAX_RECENTLY_DELETED_BYTES,
 ): string[] {
-  const newestFirst = pictures.toSorted((a, b) => b.deletedAt - a.deletedAt || a.id.localeCompare(b.id));
+  const newestFirst = pictures.toSorted(
+    (a, b) => b.deletedAt - a.deletedAt || (b.deletedSeq ?? 0) - (a.deletedSeq ?? 0) || a.id.localeCompare(b.id),
+  );
   const expired: string[] = [];
   let total = 0;
   for (const [index, picture] of newestFirst.entries()) {
