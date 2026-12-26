@@ -1,8 +1,9 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useLocale, useT } from '../app/i18n/LocaleProvider.tsx';
-import { useMute } from '../audio/AudioProvider.tsx';
-import { joinSpoken } from '../core/strings/joinSpoken.ts';
+import { LocaleSpans } from '../app/i18n/LocaleSpans.tsx';
+import { useAudio, useMute } from '../audio/AudioProvider.tsx';
 import type { SpokenHandle, StringHandle } from '../core/strings/defineStrings.ts';
+import { LOCALE_TAGS } from '../core/strings/locale.ts';
 import { IconButton } from '../components/ui/IconButton.tsx';
 import { InterfaceIcon } from '../components/ui/InterfaceIcon.tsx';
 import { strings as controls } from '../core/strings/shared/controls.ts';
@@ -52,8 +53,10 @@ export function InstructionControl({
   instruction: readonly StringHandle[];
   onReplay: () => void;
 }) {
+  const audio = useAudio();
   const { locale } = useLocale();
   const tr = useT();
+  const resolved = audio.resolveLine(instruction, { locale });
   return (
     <div className='wk-instruction'>
       <IconButton
@@ -63,11 +66,8 @@ export function InstructionControl({
         data-control='replay'
         onClick={onReplay}
       />
-      <p className='wk-instruction-text wk-reading-text' aria-live='polite'>
-        {joinSpoken(
-          instruction.map((handle) => tr(handle)),
-          locale,
-        )}
+      <p className='wk-instruction-text wk-reading-text' lang={LOCALE_TAGS[resolved.locale]} aria-live='polite'>
+        <LocaleSpans line={resolved} />
       </p>
     </div>
   );

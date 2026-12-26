@@ -98,6 +98,11 @@ export interface ActivityKit<S = never> {
    * `speak: false`. The round starts with the definition's first spoken string.
    */
   readonly setInstruction: (instruction: SpokenHandle | readonly SpokenHandle[], options?: InstructionOptions) => void;
+  /**
+   * Resolves spoken handles through the audio engine's clip check and English fallback so visible
+   * text matches what is spoken and captioned.
+   */
+  readonly resolveLine?: AudioEngine['resolveLine'];
   /** Plays a short sound effect. */
   readonly play: (name: SfxName) => void;
   /** Starts a sound the child's action drives, such as a brush. The scope stops it on leave. */
@@ -166,6 +171,7 @@ export interface KitHost {
     readonly isSpeaking?: boolean;
     readonly onSpeakingChange?: (listener: () => void) => () => void;
     readonly speechSettled?: () => Promise<void>;
+    readonly resolveLine?: AudioEngine['resolveLine'];
   };
   readonly clock: KitClock;
   readonly activityId: string;
@@ -327,6 +333,7 @@ export function createKit<S>(parts: KitParts<S>): ActivityKit<S> {
     speak: (handle) => (isInactive() ? Promise.resolve() : host.audio.speak(handle)),
     speakSequence,
     speakLabel: (label) => (isInactive() ? Promise.resolve() : host.audio.speakLabel(label)),
+    ...(host.audio.resolveLine === undefined ? {} : { resolveLine: host.audio.resolveLine }),
     setInstruction(instruction, options) {
       if (isInactive()) return;
       const handles: readonly SpokenHandle[] = Array.isArray(instruction) ? instruction : [instruction];

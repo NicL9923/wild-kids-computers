@@ -77,13 +77,15 @@ describe('resolveSpoken and resolveCaptionHandle', () => {
       untranslated: { text: 'Big letters' },
     });
     const esMark: SpokenHandle = Object.freeze({
-      id: 'i18n.inEnglishSpoken',
+      id: 'i18n.fieldGuideSpoken',
       namespace: 'i18n',
-      key: 'inEnglishSpoken',
+      key: 'fieldGuideSpoken',
       kind: 'spoken',
-      text: 'En inglés',
-      speech: 'En inglés',
-      nativeLocale: 'es',
+      text: 'Field guide',
+      speech: 'Field guide',
+      inline: Object.freeze({
+        es: Object.freeze({ text: 'Guía de campo', speech: 'Guía de campo' }),
+      }),
       allow: Object.freeze([]),
     });
     setLocaleOverlay(
@@ -106,7 +108,8 @@ describe('resolveSpoken and resolveCaptionHandle', () => {
       const esClip = voiceClipName('Elige un juego', voiceProfileFor('es'));
       const enClip = voiceClipName('Pick a game', voiceProfileFor('en'));
       const untransClip = voiceClipName('Big letters', voiceProfileFor('en'));
-      const markClip = voiceClipName('En inglés', voiceProfileFor('es'));
+      const markEsClip = voiceClipName('Guía de campo', voiceProfileFor('es'));
+      const markEnClip = voiceClipName('Field guide', voiceProfileFor('en'));
 
       // Spanish clip present -> Spanish everywhere.
       expect(
@@ -141,17 +144,30 @@ describe('resolveSpoken and resolveCaptionHandle', () => {
         ),
       ).toEqual({ text: 'Big letters', locale: 'en' });
 
-      // Native Spanish handle always uses the Spanish voice profile.
+      // Inline Spanish mark uses the Spanish clip when present...
       expect(
         resolveSpoken(esMark, 'es', (clip, locale) =>
-          locale === 'es' && clip === markClip ? `es/${clip}` : undefined,
+          locale === 'es' && clip === markEsClip ? `es/${clip}` : undefined,
         ),
       ).toEqual({
-        text: 'En inglés',
-        speech: 'En inglés',
+        text: 'Guía de campo',
+        speech: 'Guía de campo',
         locale: 'es',
-        clip: markClip,
-        url: `es/${markClip}`,
+        clip: markEsClip,
+        url: `es/${markEsClip}`,
+      });
+
+      // ...and falls back through the ordinary English clip check when the Spanish clip is absent.
+      expect(
+        resolveSpoken(esMark, 'es', (clip, locale) =>
+          locale === 'en' && clip === markEnClip ? `en/${clip}` : undefined,
+        ),
+      ).toEqual({
+        text: 'Field guide',
+        speech: 'Field guide',
+        locale: 'en',
+        clip: markEnClip,
+        url: `en/${markEnClip}`,
       });
     } finally {
       clearLocaleOverlay('es');
