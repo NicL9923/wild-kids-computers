@@ -33,7 +33,7 @@ export const translations = defineTranslations('es', strings, {
   copyStays: { text: 'Quitaste tu copia. La suya sigue ahí.' },
   yourScreen: { text: 'Tu pantalla' },
   theirScreen: { text: 'Su pantalla' },
-  sendCopy: { text: 'Enviar' },
+  sendCopy: { text: 'Enviar una copia' },
   deleteMine: { text: 'Borrar la mía' },
   emptyScreen: { text: 'No hay imagen aquí' },
   gotIt: { text: 'Entendido' },

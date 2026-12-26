@@ -307,7 +307,7 @@ export const topics = catalogSchema.parse([
       {
         id: 'exact-steps-band-3-5',
         band: 'band-3-5',
-        title: 'Exactly what I say',
+        title: 'Exactly as I say',
         demoIcon: 'bee-down-flower-right',
         demo: 'Computers follow every word. Say down to the bee, and it goes down. It cannot guess.',
         question: 'You say up. Where does the bee go?',
@@ -1240,7 +1240,7 @@ export const topics = catalogSchema.parse([
       {
         id: 'kind-message-band-6-8',
         band: 'band-6-8',
-        title: 'Kind words in a message',
+        title: 'A message with kind words',
         demoIcon: 'envelope',
         demo: 'Messages have no voice or face. Kind words tell a friend what you noticed and liked.',
         question: 'A friend sent a cat drawing. What reply helps?',
@@ -1272,7 +1272,7 @@ export const topics = catalogSchema.parse([
       {
         id: 'kind-message-band-9-12',
         band: 'band-9-12',
-        title: 'Kind words in a message',
+        title: 'A message with kind words',
         demoIcon: 'envelope',
         demo: 'Online readers cannot see your smile. Clear, helpful replies name one good part and one kind tip.',
         question: 'A friend asks about their sketch. Which reply helps most?',
@@ -1368,7 +1368,7 @@ export const topics = catalogSchema.parse([
         band: 'band-3-5',
         title: 'Taste journal',
         demoIcon: 'notebook',
-        demo: 'I draw a fruit I tasted in my book. A grown-up writes how it tasted.',
+        demo: 'I tasted a fruit. I draw it in my book. A grown-up writes how it tasted.',
         question: 'Which fruit usually tastes sweet?',
         choices: [
           ['pear', 'A pear'],

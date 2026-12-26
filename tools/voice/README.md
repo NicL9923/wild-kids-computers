@@ -13,6 +13,13 @@ python3 -m venv ~/.cache/wkc/venv-asr
 
 Both halves need ffmpeg on PATH. The models download on first use to `~/.cache/wkc/` and later runs reuse them. Synthesis and recognition use at most 12 CPU threads.
 
+With an NVIDIA card, the words are recognized many times faster. Install the CUDA library next to the environment, then set two variables for any voice command:
+
+```sh
+uv pip install --python ~/.cache/wkc/venv-asr/bin/python --target ~/.cache/wkc/cuda12 --no-deps nvidia-cublas-cu12==12.9.3.13
+export WKC_VOICE_DEVICE=cuda LD_LIBRARY_PATH=~/.cache/wkc/cuda12/nvidia/cublas/lib
+```
+
 ## Generate clips
 
 ```sh
@@ -26,6 +33,7 @@ A clip reaches `assets/voice/en/` only after a recognizer hears all of its words
 
 - `npm run voice:generate -- --redo <clip names or string ids>` makes those clips again. Each old clip is replaced only if the new one passes.
 - `npm run voice:generate -- --prune` also deletes clips that no string uses.
+- `npm run voice:generate -- --shard 1/3` makes one of three equal parts. Set `WKC_VOICE_THREADS=4` and run the parts side by side on a busy machine.
 
 ### When a clip fails
 

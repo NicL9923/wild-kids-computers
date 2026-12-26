@@ -16,8 +16,12 @@ const runFile = promisify(execFile);
 /** Where every run on this machine caches downloaded models, so later runs reuse them. */
 const MODEL_CACHE_DIR = path.join(os.homedir(), '.cache', 'wkc', 'transformers');
 
-/** CPU threads for the speech model and the recognizers, so other work keeps running. */
-export const MODEL_THREADS = Math.min(12, os.availableParallelism());
+/**
+ * CPU threads for the speech model and the recognizers, so other work keeps running.
+ * `WKC_VOICE_THREADS` lowers it. The threads wait for each other, so on a busy machine 4 are
+ * faster than 12, and several `--shard` runs with 4 each are faster still.
+ */
+export const MODEL_THREADS = Math.min(Number(process.env.WKC_VOICE_THREADS) || 12, os.availableParallelism());
 
 const MODEL_REPOSITORIES: Readonly<Record<string, string>> = {
   'kokoro-82m-v1.0': 'onnx-community/Kokoro-82M-v1.0-ONNX',
