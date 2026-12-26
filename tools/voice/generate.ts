@@ -166,7 +166,7 @@ async function main(): Promise<void> {
         const made = await stage(clip, synthesizer, attempt, list.profile.speed);
         return typeof made === 'string' ? made : { ...made, file: path.join(STAGING_DIR, clip.clip) };
       },
-      check: (staged) => checkClips(staged, { recognizer, accepted, vowelFile: vowel }),
+      check: (staged) => checkClips(staged, { recognizer, accepted, vowelFile: vowel, lang: LANG }),
       promote: (file, clip) => {
         renameSync(file, path.join(CLIP_DIR, clip.clip));
         written += 1;

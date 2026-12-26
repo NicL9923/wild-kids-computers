@@ -1,3 +1,6 @@
+import type { Locale } from '../../src/core/strings/locale.ts';
+import { spanishWords } from './spanishWords.ts';
+
 /**
  * Compares what a recognizer heard with what a clip should say. Pure, so each rule has a unit test.
  * The recognizers cannot tell some spellings apart, and they write numbers as digits, so both
@@ -135,20 +138,24 @@ export function normalizeWords(text: string): string[] {
     .filter((word) => word !== '');
 }
 
+function wordsOf(text: string, lang: Locale): string[] {
+  return lang === 'es' ? spanishWords(text) : normalizeWords(text);
+}
+
 function sameWord(heard: string, expected: string): boolean {
   return heard === expected || HOMOPHONES.has(`${heard} ${expected}`);
 }
 
 /** Whether the heard words say the expected ones. Spacing is not heard: "tea cup" is "teacup". */
-export function wordsMatch(expected: string, heard: string): boolean {
-  const want = normalizeWords(expected);
-  let got = normalizeWords(heard);
+export function wordsMatch(expected: string, heard: string, lang: Locale = 'en'): boolean {
+  const want = wordsOf(expected, lang);
+  let got = wordsOf(heard, lang);
   // Whisper sometimes loops on a clip of one word ("apple, apple, apple"). Only there is a repeat
   // surely the recognizer's: a clip of more words must be heard to say each as often as written.
   if (want.length === 1 && got.every((word) => word === got[0])) got = got.slice(0, 1);
   if (want.length === 1 && got.length === 1) {
     const only = got[0] ?? '';
-    if (want[0]?.length === 1) got = [LETTER_HOMOPHONES[only] ?? only];
+    if (lang === 'en' && want[0]?.length === 1) got = [LETTER_HOMOPHONES[only] ?? only];
   }
   if (want.join('') === got.join('')) return true;
   return want.length === got.length && want.every((word, index) => sameWord(got[index] ?? '', word));
@@ -178,16 +185,16 @@ function prefixDistances(words: readonly string[], got: readonly string[]): (i: 
  * alignments can be equally short, as when two clips share a word and it is heard once, so every
  * clip that any of them faults is a suspect.
  */
-export function suspectsIn(expected: readonly string[], heard: string): number[] {
+export function suspectsIn(expected: readonly string[], heard: string, lang: Locale = 'en'): number[] {
   const words: string[] = [];
   const owners: number[] = [];
   for (const [clip, text] of expected.entries()) {
-    for (const word of normalizeWords(text)) {
+    for (const word of wordsOf(text, lang)) {
       words.push(word);
       owners.push(clip);
     }
   }
-  const got = normalizeWords(heard);
+  const got = wordsOf(heard, lang);
   const before = prefixDistances(words, got);
   const fromEnd = prefixDistances(words.toReversed(), got.toReversed());
   const total = before(words.length, got.length);

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
+import type { Locale } from '../../src/core/strings/locale.ts';
 import { phonemesOf } from './kokoro.ts';
 import { recipeFor } from './render.ts';
 import type { Recognizer } from './recognizer.ts';
@@ -64,7 +65,7 @@ export function expectedText(clip: ClipToCheck): string {
 /** Changes when the rules that judge a clip change, so no verdict of older rules is kept. */
 export function rulesDigest(): string {
   const hash = createHash('sha256');
-  for (const source of ['transcripts.ts', 'verify.ts', 'transcribe.py']) {
+  for (const source of ['transcripts.ts', 'spanishWords.ts', 'verify.ts', 'transcribe.py']) {
     hash.update(readFileSync(new URL(source, import.meta.url)));
   }
   return hash.digest('hex');
@@ -88,7 +89,9 @@ export interface CheckOptions<T extends ClipToCheck> {
   readonly recognizer: Recognizer;
   readonly accepted: readonly Accepted[];
   /** The clip of the sound "a", said after a held consonant so the recognizer can name it. */
-  readonly vowelFile: string;
+  readonly vowelFile: string | undefined;
+  /** The language the words are in. English when left out. */
+  readonly lang?: Locale;
   /** Transcribe many clips together. Those that differ are transcribed again, alone. */
   readonly windows?: { readonly durationMs: (clip: T) => number };
   /** Called with the verdicts of each batch, so a long run can report and resume. */
@@ -141,7 +144,9 @@ export async function checkClips<T extends ClipToCheck>(
     sounds.filter((clip) => isHeld(clip.ids)),
     BATCH,
   )) {
-    const windows = batch.map((clip) => [clip.file, options.vowelFile]);
+    const { vowelFile } = options;
+    if (vowelFile === undefined) throw new Error('A held consonant needs the clip of the sound "a" next to it.');
+    const windows = batch.map((clip) => [clip.file, vowelFile]);
     const takes: string[][] = [];
     for (const consonantMs of CONSONANT_MS) takes.push(await recognizer.transcribe('sounds', windows, 0, consonantMs));
     report(
@@ -170,7 +175,7 @@ export async function checkClips<T extends ClipToCheck>(
         GAP_MS,
       );
       for (const [index, window] of batch.entries()) {
-        const suspects = new Set(suspectsIn(window.map(expectedText), heard[index] ?? ''));
+        const suspects = new Set(suspectsIn(window.map(expectedText), heard[index] ?? '', options.lang));
         const doubtful = (clip: T, position: number) => suspects.has(position) || recorded.has(clip.speech);
         report(
           window
@@ -191,7 +196,7 @@ export async function checkClips<T extends ClipToCheck>(
       batch.map((clip, index) => {
         const said = heard[index] ?? '';
         const expected = expectedText(clip);
-        return judge(clip, said, wordsMatch(expected, said), expected);
+        return judge(clip, said, wordsMatch(expected, said, options.lang), expected);
       }),
     );
   }

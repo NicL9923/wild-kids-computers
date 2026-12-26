@@ -120,10 +120,10 @@ async function main(): Promise<void> {
   );
   const vowel = vowelFile(list, CLIP_DIR);
   // In English, the held consonants are heard next to the sound "a".
-  if (LANG === 'en' && !existsSync(vowel)) {
-    throw new Error(`The clip of the sound "a" is missing: ${vowel}. Run voice:generate.`);
+  if (LANG === 'en' && (vowel === undefined || !existsSync(vowel))) {
+    throw new Error('The clip of the sound "a" is missing. Run voice:generate.');
   }
-  const vowelBytes = existsSync(vowel) ? readFileSync(vowel) : Buffer.alloc(0);
+  const vowelBytes = vowel === undefined ? Buffer.alloc(0) : readFileSync(vowel);
   const rules = rulesDigest();
   const missing: string[] = [];
   const entries: Entry[] = [];
@@ -157,6 +157,7 @@ async function main(): Promise<void> {
         recognizer,
         accepted,
         vowelFile: vowel,
+        lang: LANG,
         windows: { durationMs: (entry) => oggDurationMs(entry.bytes) },
         onVerdicts: (verdicts) => {
           for (const verdict of verdicts) if (verdict.result === 'ok') passed[verdict.clip.key] = verdict.heard;
@@ -185,7 +186,9 @@ async function main(): Promise<void> {
     console.log(`Wrote ${REPORT}`);
     const used = new Set(done.filter((verdict) => verdict.result === 'accepted').map((verdict) => verdict.clip.speech));
     for (const entry of accepted) {
-      if (!used.has(entry.speech)) console.log(`accepted.json: "${entry.speech}" no longer differs. Remove it.`);
+      const said = list.clips.some((clip) => clip.speech === entry.speech);
+      if (said && !used.has(entry.speech))
+        console.log(`accepted.json: "${entry.speech}" no longer differs. Remove it.`);
     }
   }
   console.log(`${String(entries.length)} clips, ${String(different.length)} unexplained differences.`);
