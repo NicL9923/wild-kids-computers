@@ -19,6 +19,7 @@ import {
   type LoadProblem,
   type NewProfile,
   type ProfilePictures,
+  type ProfileWorks,
   type ProfileWrites,
   type SaveProblem,
   type SessionSnapshot,
@@ -131,21 +132,26 @@ function useProfileWrites(): () => ProfileWrites {
   }, [store, profileId]);
 }
 
-/** The active profile's progress, and the functions that record a finished round or step. */
+/** The active profile's progress, and the functions that record a finished round, step, or practice day. */
 export function useProgress(): {
   progress: ProgressDocument;
   progressOf: (activityId: string) => ActivityProgress | undefined;
   recordRound: ProfileWrites['recordRound'];
   recordStep: ProfileWrites['recordStep'];
+  recordPracticeDay: ProfileWrites['recordPracticeDay'];
 } {
   const writes = useProfileWrites();
   const progress = useSnapshot((s) => s.progress);
   const progressOf = useCallback((activityId: string) => progress.activities[activityId], [progress]);
   const recordRound = useCallback<ProfileWrites['recordRound']>((...round) => writes().recordRound(...round), [writes]);
   const recordStep = useCallback<ProfileWrites['recordStep']>((...step) => writes().recordStep(...step), [writes]);
+  const recordPracticeDay = useCallback<ProfileWrites['recordPracticeDay']>(
+    (...practice) => writes().recordPracticeDay(...practice),
+    [writes],
+  );
   return useMemo(
-    () => ({ progress, progressOf, recordRound, recordStep }),
-    [progress, progressOf, recordRound, recordStep],
+    () => ({ progress, progressOf, recordRound, recordStep, recordPracticeDay }),
+    [progress, progressOf, recordRound, recordStep, recordPracticeDay],
   );
 }
 
@@ -185,6 +191,16 @@ export function usePictures(): ProfilePictures {
   return useMemo(() => {
     if (profileId === null) throw new Error('usePictures needs an active profile.');
     return store.pictures();
+  }, [store, profileId]);
+}
+
+/** The active profile's saved works. Each call resolves to a result and never rejects. Throws with no profile. */
+export function useWorks(): ProfileWorks {
+  const store = useSessionStore();
+  const profileId = useSnapshot((s) => s.activeProfile?.id ?? null);
+  return useMemo(() => {
+    if (profileId === null) throw new Error('useWorks needs an active profile.');
+    return store.works();
   }, [store, profileId]);
 }
 

@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { ActivityKit } from '../../../activityShell/kit.ts';
-import type { SpokenHandle } from '../../../core/strings/defineStrings.ts';
+import type { SpokenHandle, StringHandle } from '../../../core/strings/defineStrings.ts';
 import { useInputKind } from './inputKind.ts';
 
 /**
@@ -13,7 +13,7 @@ export function useInstruction(
   kit: Pick<ActivityKit<unknown>, 'setInstruction'>,
   about: string | null,
   handles: readonly SpokenHandle[],
-  shown: readonly SpokenHandle[] = handles,
+  shown: readonly StringHandle[] = handles,
 ): void {
   const said = useRef<string | null>(null);
   const set = useEffectEvent((speak: boolean) =>

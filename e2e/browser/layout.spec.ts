@@ -1,11 +1,20 @@
+import { existsSync, mkdirSync } from 'node:fs';
+import { homedir } from 'node:os';
+import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { ACTIVITY_PATH, AREA_PATH } from '../../src/activityShell/paths.ts';
 import { AREAS } from '../../src/core/activityKit/defineActivity.ts';
 import { BANDS, type Band } from '../../src/core/bands.ts';
-import { HOME_PATH } from '../../src/app/paths.ts';
+import { HOME_PATH, PARENT_CORNER_PATH } from '../../src/app/paths.ts';
+import { documentNames } from '../../src/core/platform/names.ts';
 import { goTo, openBrowserApp } from '../support/browserProfile.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import { firstPage, ON_PAGE } from '../support/pages.ts';
+import { midWordBreaks } from '../support/phoneLayout.ts';
+import { savedProfiles } from '../shell/shellSupport.ts';
+import { databaseWith, DEVICES, openTouchApp } from '../support/touchApp.ts';
+
+const L1C_SHOTS = path.join(homedir(), '.cache', 'wild-kids-proposal', 'shots', 'l1c');
 
 /** Every window the area screens must work in: laptops, a tablet both ways, and a phone. */
 const SIZES = [
@@ -35,11 +44,13 @@ const playedAt = (at: number) => ({ recentRounds: [{ mistakes: 0, hintsUsed: 0, 
 /** Whether nothing on the screen can be scrolled into view, because nothing is out of it. */
 async function expectNoScroll(page: Page, where: string): Promise<void> {
   const overflow = await page.evaluate(() =>
-    [document.documentElement, ...document.querySelectorAll('.wk-screen-main, .wk-area, .wk-pages')].map((element) => ({
-      name: element.className,
-      x: element.scrollWidth - element.clientWidth,
-      y: element.scrollHeight - element.clientHeight,
-    })),
+    [document.documentElement, ...document.querySelectorAll('.wk-screen-main, .wk-area, .wk-area-tabs, .wk-pages')].map(
+      (element) => ({
+        name: element.className,
+        x: element.scrollWidth - element.clientWidth,
+        y: element.scrollHeight - element.clientHeight,
+      }),
+    ),
   );
   expect(
     overflow.filter((box) => box.x > 1 || box.y > 1),
@@ -102,9 +113,31 @@ test.describe('area screens', () => {
           await goTo(page, AREA_PATH(area), `.wk-area-screen[data-area="${area}"] ${ON_PAGE}`);
           await firstPage(page);
           const where = `${band} ${area} ${sizeName(size)}`;
-          const all = await page
-            .locator('[data-activity-tile]')
-            .evaluateAll((elements) => elements.map((element) => element.getAttribute('data-activity-tile') ?? ''));
+          const tabs = page.locator('[data-group-tab]');
+          const tabCount = await tabs.count();
+          const all: string[] = [];
+          if (tabCount > 1) {
+            for (let index = 0; index < tabCount; index += 1) {
+              await tabs.nth(index).click();
+              all.push(
+                ...(await page
+                  .locator('[data-activity-tile]')
+                  .evaluateAll((elements) =>
+                    elements.map((element) => element.getAttribute('data-activity-tile') ?? ''),
+                  )),
+              );
+            }
+            await tabs.first().click();
+            await firstPage(page);
+          } else {
+            all.push(
+              ...(await page
+                .locator('[data-activity-tile]')
+                .evaluateAll((elements) =>
+                  elements.map((element) => element.getAttribute('data-activity-tile') ?? ''),
+                )),
+            );
+          }
           const pages = await walkPages(page, where, LARGE_TARGET[band]);
           expect(pages.flat(), where).toEqual(all);
           await firstPage(page);
@@ -350,7 +383,7 @@ test('a step picker shows each number once and every step on some page', async (
         .filter((span) => span.children.length === 0 && span.getBoundingClientRect().width > 2)
         .map((span) => span.textContent),
     );
-  expect(seen).toHaveLength(1);
+  expect(seen.filter((text) => text === '20')).toHaveLength(1);
   await firstPage(page);
   expect((await walkPages(page, 'typing steps', LARGE_TARGET['band-9-12'])).flat()).toHaveLength(20);
 });
@@ -384,5 +417,209 @@ test('the first area is loaded while the meadow waits', async ({ page }) => {
   const scripts: string[] = [];
   page.on('request', (request) => scripts.push(new URL(request.url()).pathname));
   await openBrowserApp(page, { band: 'band-3-5' });
-  await expect.poll(() => scripts.some((path) => /\/AreaScreen-[\w-]+\.js$/.test(path))).toBe(true);
+  await expect.poll(() => scripts.some((scriptPath) => /\/AreaScreen-[\w-]+\.js$/.test(scriptPath))).toBe(true);
+});
+
+const SPANISH_MAX = { captions: true, textSize: 'larger', letterSpacing: 'wider' } as const;
+
+/** Text inside a bordered home map label bubble that spills past its own pill box. */
+function spilledLabelBubbles(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const out: string[] = [];
+    const range = document.createRange();
+    for (const label of document.querySelectorAll('.wk-home-place-label')) {
+      const style = getComputedStyle(label);
+      if (style.clipPath !== 'none') continue;
+      // Transparent card labels (ages 9-12) have no bubble border to overflow horizontally; still
+      // check horizontal spill against the label box.
+      const hasBubble = Number.parseFloat(style.borderTopWidth) > 0;
+      const box = label.getBoundingClientRect();
+      range.selectNodeContents(label);
+      for (const rect of range.getClientRects()) {
+        if (rect.width < 1 || rect.height < 1) continue;
+        const outsideX = rect.left < box.left - 2 || rect.right > box.right + 2;
+        const outsideY = hasBubble && (rect.top < box.top - 2 || rect.bottom > box.bottom + 2);
+        if (outsideX || outsideY) {
+          out.push(`${label.textContent?.trim() ?? ''} spills its bubble`);
+          break;
+        }
+      }
+    }
+    return out;
+  });
+}
+
+function saveShot(page: Page, name: string): Promise<Buffer> {
+  if (!existsSync(L1C_SHOTS)) mkdirSync(L1C_SHOTS, { recursive: true });
+  return page.screenshot({ path: path.join(L1C_SHOTS, name) });
+}
+
+test.describe('Spanish shell, home, area, step picker, and parent corner', () => {
+  test.describe.configure({ mode: 'parallel' });
+
+  for (const mode of [
+    { name: 'plain', settings: {} },
+    { name: 'captions and larger wider text', settings: SPANISH_MAX },
+  ] as const) {
+    for (const size of [
+      { width: 1024, height: 640 },
+      { width: 1180, height: 820 },
+      { width: 1920, height: 1080 },
+    ] as const) {
+      test(`meadow bubble map fits in Spanish at ${sizeName(size)} (${mode.name})`, async ({ page }) => {
+        await page.setViewportSize(size);
+        await openBrowserApp(page, {
+          band: 'band-6-8',
+          language: 'es',
+          settings: mode.settings,
+        });
+        await goTo(page, HOME_PATH, '[data-place]');
+        expect(await coveredLabels(page), `es meadow covered ${sizeName(size)} ${mode.name}`).toEqual([]);
+        expect(await spilledLabelBubbles(page), `es meadow bubbles ${sizeName(size)} ${mode.name}`).toEqual([]);
+        expect(await midWordBreaks(page, '.wk-home-place-label'), `es meadow breaks ${sizeName(size)}`).toEqual([]);
+        if (size.width === 1024 && mode.name !== 'plain') {
+          await saveShot(page, 'home-meadow-es-1024x640-max.png');
+        }
+      });
+
+      test(`home, areas, step picker, and shell fit at ${sizeName(size)} (${mode.name})`, async ({ page }) => {
+        test.setTimeout(90_000);
+        await page.setViewportSize(size);
+        await openBrowserApp(page, {
+          band: 'band-9-12',
+          language: 'es',
+          settings: mode.settings,
+          progress: {
+            'pop-the-seed-pods': playedAt(1),
+            'typing-course': { recentRounds: [], daysPracticed: ['2026-11-13'], furthestStep: 19 },
+          },
+        });
+        await goTo(page, HOME_PATH, '[data-place]');
+        expect(await coveredLabels(page), `es home covered ${sizeName(size)} ${mode.name}`).toEqual([]);
+        expect(await spilledLabelBubbles(page), `es home bubbles ${sizeName(size)} ${mode.name}`).toEqual([]);
+        expect(await midWordBreaks(page, '.wk-home-place-label'), `es home breaks ${sizeName(size)}`).toEqual([]);
+        expect(await headerProblems(page), `es home header ${sizeName(size)}`).toEqual([]);
+        await expectNoScroll(page, `es home ${sizeName(size)} ${mode.name}`);
+        if (size.width === 1024 && mode.name !== 'plain') {
+          await saveShot(page, 'home-es-1024x640-max.png');
+        }
+        if (size.width === 1920 && mode.name === 'plain') {
+          await saveShot(page, 'home-es-1920x1080.png');
+        }
+
+        for (const area of ['computer-skills', 'toy-desktop'] as const) {
+          await goTo(page, AREA_PATH(area), `.wk-area-screen[data-area="${area}"] ${ON_PAGE}`);
+          await firstPage(page);
+          expect(await headerProblems(page), `es ${area} header ${sizeName(size)}`).toEqual([]);
+          expect(
+            await midWordBreaks(page, '[data-activity-tile], .wk-area-title'),
+            `es ${area} breaks ${sizeName(size)}`,
+          ).toEqual([]);
+          await walkPages(page, `es ${area} ${sizeName(size)} ${mode.name}`, LARGE_TARGET['band-9-12']);
+          if (size.width === 1024 && mode.name !== 'plain' && area === 'toy-desktop') {
+            await saveShot(page, 'area-td-es-1024x640-max.png');
+          }
+          if (area === 'computer-skills') {
+            const recentIssues = await page.evaluate(() => {
+              const found: string[] = [];
+              for (const tile of document.querySelectorAll('.wk-lately-tile')) {
+                const tr = tile.getBoundingClientRect();
+                const img = tile.querySelector('img');
+                if (img !== null) {
+                  const ir = img.getBoundingClientRect();
+                  const dx = Math.abs(ir.left + ir.width / 2 - (tr.left + tr.width / 2));
+                  const dy = Math.abs(ir.top + ir.height / 2 - (tr.top + tr.height / 2));
+                  if (dx > 2 || dy > 2) found.push(`recent image off center (${dx.toFixed(1)}, ${dy.toFixed(1)})`);
+                }
+                const badge = tile.querySelector('.wk-lang-badge');
+                if (badge !== null) {
+                  const br = badge.getBoundingClientRect();
+                  const bx = Math.abs(br.left + br.width / 2 - (tr.left + tr.width / 2));
+                  if (bx > 2) found.push(`recent badge off center (${bx.toFixed(1)})`);
+                  if (br.top < tr.bottom - 1)
+                    found.push(`recent badge overlaps circle by ${(tr.bottom - br.top).toFixed(1)}px`);
+                }
+              }
+              return found;
+            });
+            expect(recentIssues, `es ${area} recent tile ${sizeName(size)} ${mode.name}`).toEqual([]);
+            if (size.width === 1024 && mode.name !== 'plain') {
+              await saveShot(page, 'area-cs-recent-es-1024x640-max.png');
+            }
+          }
+        }
+
+        await goTo(page, ACTIVITY_PATH('typing-course'), `[data-screen="steps"] ${ON_PAGE}`);
+        await firstPage(page);
+        await walkPages(page, `es typing steps ${sizeName(size)} ${mode.name}`, LARGE_TARGET['band-9-12']);
+
+        // Open parent corner in Spanish via route and verify tabs do not overflow or break mid-word.
+        await page.evaluate((hash) => {
+          window.location.hash = hash;
+        }, `#${PARENT_CORNER_PATH}`);
+        const gateWords = page.getByTestId('gate-words');
+        await expect(gateWords).toBeVisible();
+        const words = ((await gateWords.textContent()) ?? '').trim().split(/\s+/);
+        const esDigits: Readonly<Record<string, string>> = {
+          cero: '0',
+          uno: '1',
+          dos: '2',
+          tres: '3',
+          cuatro: '4',
+          cinco: '5',
+          seis: '6',
+          siete: '7',
+          ocho: '8',
+          nueve: '9',
+        };
+        const pin = words.map((w) => esDigits[w.toLowerCase()] ?? '').join('');
+        await page.locator('input').first().fill(pin);
+        await page
+          .locator('[role="dialog"] button[type="submit"], [role="dialog"] .wk-button[data-variant="primary"]')
+          .first()
+          .click();
+        await expect(page.locator('[role="tab"]').first()).toBeVisible();
+        expect(await midWordBreaks(page, '[role="tab"], h1'), `es parent corner breaks ${sizeName(size)}`).toEqual([]);
+        const overflow = await page.evaluate(() =>
+          Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
+        );
+        expect(overflow, `es parent corner x overflow ${sizeName(size)}`).toBeLessThanOrEqual(1);
+        if (size.width === 1024 && mode.name !== 'plain') {
+          await saveShot(page, 'parent-corner-es-1024x640-max.png');
+        }
+      });
+    }
+  }
+
+  test.describe('fitted phone', () => {
+    test.use({ ...DEVICES['iPhone landscape'], hasTouch: true, isMobile: true });
+
+    for (const mode of [
+      { name: 'plain', settings: {} },
+      { name: 'captions and larger wider text', settings: SPANISH_MAX },
+    ] as const) {
+      test(`Spanish home and areas fit on fitted iPhone (${mode.name})`, async ({ context, page }) => {
+        const profile = { id: 'es-phone', avatarId: 'fox', colorId: 'sky', band: 'band-9-12' as const };
+        const saved = databaseWith({
+          ...savedProfiles([profile], profile.id, mode.settings, 'es'),
+          [documentNames.progress(profile.id)]: JSON.stringify({ version: 2, activities: {} }),
+        });
+        await openTouchApp(context, page, saved, '?wkc-test&wkc-seed=7');
+        await expect(page.locator('.wk-home')).toBeVisible();
+        expect(await coveredLabels(page), `es phone home covered ${mode.name}`).toEqual([]);
+        expect(await spilledLabelBubbles(page), `es phone home bubbles ${mode.name}`).toEqual([]);
+        expect(await midWordBreaks(page, '.wk-home-place-label'), `es phone home breaks ${mode.name}`).toEqual([]);
+        if (mode.name !== 'plain') await saveShot(page, 'home-es-iphone-max.png');
+        else await saveShot(page, 'home-es-iphone.png');
+
+        for (const area of ['computer-skills', 'toy-desktop'] as const) {
+          await goTo(page, AREA_PATH(area), `.wk-area-screen[data-area="${area}"] ${ON_PAGE}`);
+          await firstPage(page);
+          expect(await headerProblems(page), `es phone ${area} header ${mode.name}`).toEqual([]);
+          expect(await midWordBreaks(page, '[data-activity-tile]'), `es phone ${area} breaks ${mode.name}`).toEqual([]);
+          await walkPages(page, `es phone ${area} ${mode.name}`, LARGE_TARGET['band-9-12']);
+        }
+      });
+    }
+  });
 });

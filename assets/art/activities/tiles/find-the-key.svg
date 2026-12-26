@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Find the key: one big highlighted letter key cap with a bottom bevel. -->
+  <rect x="34" y="34" width="132" height="142" rx="22" fill="#c9ced6" stroke="#2d3b45" stroke-width="6"/>
+  <rect x="34" y="22" width="132" height="132" rx="22" fill="#f5c542" stroke="#2d3b45" stroke-width="6"/>
+  <path d="M74 118l26 -64l26 64M84 96h32" fill="none" stroke="#2d3b45" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M56 38h28" fill="none" stroke="#fdfbf3" stroke-width="7" stroke-linecap="round"/>
+</svg>

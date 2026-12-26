@@ -1,5 +1,10 @@
+import { execFile } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { promisify } from 'node:util';
+
+const runFile = promisify(execFile);
 
 /**
  * The Kokoro-82M v1.0 speech model through kokoro-js, on the CPU.
@@ -12,12 +17,26 @@ import path from 'node:path';
 /** Where every run on this machine caches downloaded models, so later runs reuse them. */
 const MODEL_CACHE_DIR = path.join(os.homedir(), '.cache', 'wkc', 'transformers');
 
-/** CPU threads for the speech model and the recognizers, so other work keeps running. */
-export const MODEL_THREADS = Math.min(12, os.availableParallelism());
+/**
+ * CPU threads for the speech model and the recognizers, so other work keeps running.
+ * `WKC_VOICE_THREADS` lowers it. The threads wait for each other, so on a busy machine 4 are
+ * faster than 12, and several `--shard` runs with 4 each are faster still.
+ */
+export const MODEL_THREADS = Math.min(Number(process.env.WKC_VOICE_THREADS) || 12, os.availableParallelism());
 
 const MODEL_REPOSITORIES: Readonly<Record<string, string>> = {
   'kokoro-82m-v1.0': 'onnx-community/Kokoro-82M-v1.0-ONNX',
 };
+
+/** The same model, exported so that it also says how long each phoneme lasts. */
+const TIMED_MODEL = {
+  repository: 'onnx-community/Kokoro-82M-v1.0-ONNX-timestamped',
+  revision: 'dd4401a9add81ac692d20e240d22ec9dda82cc29',
+};
+const SAMPLE_RATE = 24_000;
+/** One voice file holds a style of this many numbers for each length of input. */
+const STYLE_SIZE = 256;
+const LONGEST_STYLE = 509;
 
 interface RawAudioLike {
   readonly audio: Float32Array;
@@ -104,7 +123,8 @@ const LONG_LEAD_BEFORE_WORDS = 'ɹˈɛdi? . . ';
 
 /**
  * The lead-ins to try for a speech, best first. The generator moves to the next one when the cut
- * finds no clear break or the recognizer does not hear the whole speech.
+ * finds no clear break or the recognizer does not hear the whole speech. Spanish has its own way,
+ * in spanishVoice.ts, because Kokoro leaves almost no break after a Spanish lead-in.
  */
 export function leadInsFor(speech: string): readonly string[] {
   return phonemesOf(speech) === undefined
@@ -184,8 +204,65 @@ function keepPull(text: string, phonemes: string): string {
   return PULL_BEFORE_A_WORD.test(text) ? phonemes.replaceAll(/p([ˈˌ])ʊl/gu, 'p$1ʌl') : phonemes;
 }
 
-async function phonemesForPiece(piece: string, phonemize: Phonemize): Promise<string> {
-  const phonemes = toKokoroPhonemes((await phonemize(piece)).trim());
+/**
+ * Calls the system `espeak-ng` binary for Latin American Spanish (`es-419`) IPA phonemes.
+ * The bundled npm `phonemizer` package ships an English-only build of espeak-ng, so Spanish
+ * synthesis requires system `espeak-ng` (just as encoding requires system `ffmpeg`).
+ */
+export async function phonemizeSpanish(text: string): Promise<string> {
+  try {
+    const { stdout } = await runFile('espeak-ng', ['-v', 'es-419', '-q', '--ipa', '--', text]);
+    return stdout.trim().replaceAll(/\s+/g, ' ');
+  } catch (error) {
+    throw new Error(
+      'Spanish voice synthesis requires system espeak-ng with the es-419 voice (the npm phonemizer package is English-only).',
+      { cause: error },
+    );
+  }
+}
+
+/**
+ * Maps espeak-ng Spanish phonemes to Kokoro's alphabet while preserving Spanish consonants such as
+ * tapped `ɾ`, trilled `r`, and velar `x` (which the English mapper rewrites to `ɹ` and `k`).
+ */
+export function toKokoroSpanishPhonemes(espeak: string): string {
+  return espeak
+    .replaceAll(BORROWED_SOUNDS, (sounds) => BORROWED.get(sounds) ?? sounds)
+    .replaceAll('tʃ', 'ʧ')
+    .replaceAll('dʒ', 'ʤ')
+    .replaceAll('ː', '');
+}
+
+export function toKokoroPhonemesFor(lang: 'en' | 'es', espeak: string): string {
+  return lang === 'es' ? toKokoroSpanishPhonemes(espeak) : toKokoroPhonemes(espeak);
+}
+
+/**
+ * Words from English that espeak-ng reads letter by letter in Spanish, as it writes them, and the
+ * sounds that Spanish speakers in Latin America say. "Mouse" came out as "mow-seh". They are found
+ * in the sounds of the whole text, because cutting the text there would change the words beside it.
+ */
+const BORROWED: ReadonlyMap<string, string> = new Map([
+  ['mˈowse', 'mˈaʊs'],
+  ['xˈeans', 'ʤˈins'],
+  ['lapːtˈop', 'lˈaptop'],
+  ['ˌiseβˈeɾɡ', 'ˈaɪsbeɾɡ'],
+  ['ˌiseβˈeɾɣ', 'ˈaɪsbeɾɡ'],
+  ['tʃˈef', 'ʃˈef'],
+  ['wˈaffle', 'wˈafle'],
+  ['ˈot ðˈoɡ', 'xˈot dˈoɡ'],
+  ['ˈapp', 'ˈap'],
+  ['ˈapps', 'ˈaps'],
+]);
+const BORROWED_SOUNDS = new RegExp(`(?<![^\\s¿¡])(${[...BORROWED.keys()].join('|')})(?![^\\s.,;:!?])`, 'gu');
+
+/** The letter V by the name the letter game gives it. "Ve" sounds the same as "be", the name of B. */
+const LETTER_V = /(?<!\p{L})V(?!\p{L})/gu;
+
+async function phonemesForPiece(piece: string, phonemize: Phonemize, lang: 'en' | 'es'): Promise<string> {
+  if (lang === 'es') return toKokoroSpanishPhonemes((await phonemize(piece.replaceAll(LETTER_V, 'uve'))).trim());
+  const raw = (await phonemize(piece)).trim();
+  const phonemes = toKokoroPhonemes(raw);
   return keepPull(piece, voiceSpokenZ(piece, keepOpeningI(piece, phonemes)));
 }
 
@@ -197,23 +274,29 @@ async function phonemesForPiece(piece: string, phonemize: Phonemize): Promise<st
  * as "bad" and "worm" as "wham". A phrase left open for another clip gets a comma first. None of
  * this changes the clip name; make those clips again, or bump the profile revision.
  */
-export async function synthesisInput(speech: string, phonemize: Phonemize, leadIn?: string): Promise<string> {
+export async function synthesisInput(
+  speech: string,
+  phonemize: Phonemize,
+  leadIn?: string,
+  lang: 'en' | 'es' = 'en',
+): Promise<string> {
   const given = phonemesOf(speech);
   let body: string;
   if (given === undefined) {
     const pieces = speech.trim().split(PUNCTUATION);
     const converted = await Promise.all(
       pieces.map(async (piece, index) =>
-        index % 2 === 1 || piece.trim() === '' ? piece : phonemesForPiece(piece, phonemize),
+        index % 2 === 1 || piece.trim() === '' ? piece : phonemesForPiece(piece, phonemize, lang),
       ),
     );
     body = converted.join('').trim();
   } else {
     body = given.trim();
   }
-  if (OPEN_PHRASE.test(speech.trim())) body = `${body},`;
+  if (lang === 'en' && OPEN_PHRASE.test(speech.trim())) body = `${body},`;
   const ended = /[.!?…]$/u.test(body) ? body : `${body}.`;
-  return `${leadIn ?? (given === undefined ? LEAD_BEFORE_WORDS : LEAD_BEFORE_SOUNDS)}${ended}`;
+  const defaultLead = lang === 'es' ? '' : given === undefined ? LEAD_BEFORE_WORDS : LEAD_BEFORE_SOUNDS;
+  return `${leadIn ?? defaultLead}${ended}`;
 }
 
 export async function loadKokoro(profile: { model: string; voice: string; speed: number }): Promise<Synthesizer> {
@@ -253,6 +336,76 @@ export async function loadKokoro(profile: { model: string; voice: string; speed:
       const ids = tts.tokenizer(input, { truncation: true }).input_ids;
       const audio = await tts.generate_from_ids(ids, { voice: profile.voice, speed });
       return { samples: audio.audio, sampleRate: audio.sampling_rate };
+    },
+  };
+}
+
+export interface TimedKokoro {
+  readonly sampleRate: number;
+  /** The model's tokens for phonemes, one for each. */
+  tokens(phonemes: string): number[];
+  /** The samples, and for each token, with one added at each end, how many steps it lasts. */
+  generate(tokens: readonly number[], speed?: number): Promise<{ samples: Float32Array; frames: number[] }>;
+}
+
+interface TensorLike {
+  readonly data: Iterable<number | bigint>;
+}
+
+interface TimedModule extends TransformersModule {
+  Tensor: new (type: string, data: BigInt64Array | Float32Array, dims: number[]) => unknown;
+}
+
+function isTimedModule(value: unknown): value is TimedModule {
+  return isTransformers(value) && 'Tensor' in value && typeof value.Tensor === 'function';
+}
+
+function isTokenizer(value: unknown): value is (text: string) => { input_ids: TensorLike } {
+  return typeof value === 'function';
+}
+
+function isTimedModel(
+  value: unknown,
+): value is (inputs: object) => Promise<{ waveform: { data: Float32Array }; durations: TensorLike }> {
+  return typeof value === 'function';
+}
+
+/** Kokoro through its model alone, because kokoro-js drops the lengths of the phonemes. */
+export async function loadTimedKokoro(profile: { voice: string; speed: number }): Promise<TimedKokoro> {
+  const transformersName = '@huggingface/transformers';
+  const transformers: unknown = await import(transformersName);
+  if (!isTimedModule(transformers)) throw new Error('tools/voice has a transformers.js with an unexpected API.');
+  transformers.env.cacheDir = MODEL_CACHE_DIR;
+  const { repository, revision } = TIMED_MODEL;
+  const model = await transformers.StyleTextToSpeech2Model.from_pretrained(repository, {
+    revision,
+    dtype: 'fp32',
+    device: 'cpu',
+    session_options: { intraOpNumThreads: MODEL_THREADS },
+  });
+  const tokenizer = await transformers.AutoTokenizer.from_pretrained(repository, { revision });
+  if (!isTimedModel(model) || !isTokenizer(tokenizer)) throw new Error('The speech model has an unexpected API.');
+  const voiceFile = path.join(import.meta.dirname, 'node_modules', 'kokoro-js', 'voices', `${profile.voice}.bin`);
+  const styles = new Float32Array(new Uint8Array(readFileSync(voiceFile)).buffer);
+  const { Tensor } = transformers;
+  return {
+    sampleRate: SAMPLE_RATE,
+    // The tokenizer adds the model's own token at each end.
+    tokens: (phonemes) => [...tokenizer(phonemes).input_ids.data].slice(1, -1).map(Number),
+    async generate(tokens, speed = profile.speed) {
+      if (tokens.length > LONGEST_STYLE) throw new Error('The speech is too long for the speech model.');
+      const ids = BigInt64Array.from([0, ...tokens, 0], BigInt);
+      const style = styles.slice(tokens.length * STYLE_SIZE, (tokens.length + 1) * STYLE_SIZE);
+      const { waveform, durations } = await model({
+        input_ids: new Tensor('int64', ids, [1, ids.length]),
+        style: new Tensor('float32', style, [1, STYLE_SIZE]),
+        speed: new Tensor('float32', Float32Array.of(speed), [1]),
+      });
+      return {
+        samples: waveform.data,
+        // The model itself rounds each length, to one step at least.
+        frames: Array.from(durations.data, (length) => Math.max(1, Math.round(Number(length)))),
+      };
     },
   };
 }

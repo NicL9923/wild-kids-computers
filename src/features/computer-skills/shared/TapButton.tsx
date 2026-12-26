@@ -6,17 +6,20 @@ type TapButtonProps = Omit<
   'type' | 'onClick' | 'onPointerDown' | 'onPointerUp' | 'onPointerCancel'
 > & {
   readonly onTap: (element: HTMLButtonElement) => void;
+  /** Counts any mouse button as soon as it goes down, forgiving slip-offs and right-clicks. */
+  readonly anyMouseDown?: boolean;
 };
 
 /**
  * A button that forgives a small child's finger. A browser drops the click when a finger wobbles,
  * so a finger or pencil counts as soon as it lifts over the button it came down on. A mouse and a
- * keyboard go by the click, as usual. Its CSS needs `touch-action: none` or `manipulation`.
+ * keyboard go by the click, unless `anyMouseDown` is set, in which case any mouse button counts on
+ * pointer down. Its CSS needs `touch-action: none` or `manipulation`.
  */
-export function TapButton({ onTap, children, ...rest }: TapButtonProps) {
+export function TapButton({ onTap, anyMouseDown = false, children, ...rest }: TapButtonProps) {
   /** The finger now down on the button. */
   const down = useRef<number | null>(null);
-  /** True once a finger counted, so the click that may follow does not count again. */
+  /** True once a pointer press counted, so the click that may follow does not count again. */
   const counted = useRef(false);
   return (
     <button
@@ -24,7 +27,14 @@ export function TapButton({ onTap, children, ...rest }: TapButtonProps) {
       type='button'
       onPointerDown={(event) => {
         counted.current = false;
-        if (event.pointerType !== 'mouse') down.current = event.pointerId;
+        if (event.pointerType === 'mouse') {
+          if (anyMouseDown) {
+            counted.current = true;
+            onTap(event.currentTarget);
+          }
+          return;
+        }
+        down.current = event.pointerId;
       }}
       onPointerUp={(event) => {
         if (down.current !== event.pointerId) return;

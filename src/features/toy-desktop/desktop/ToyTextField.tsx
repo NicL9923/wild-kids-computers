@@ -89,7 +89,9 @@ export function ToyTextField({
   });
 
   useLayoutEffect(() => {
-    if (focusOnMount === true) ref.current?.focus();
+    if (focusOnMount === true && document.documentElement.dataset.oneButtonActive !== 'true') {
+      ref.current?.focus();
+    }
   }, [focusOnMount]);
 
   // On a tablet the system keyboard shrinks the app, which can leave the box below the fold of

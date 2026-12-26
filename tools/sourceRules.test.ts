@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   findCoreImportEscapes,
+  findDirectStringReads,
   findHoverSpeech,
   findJsxAttributeLiterals,
   findRawHeadings,
   findRouteLiterals,
   findUnimportedSheets,
+  findUnknownProperties,
   findViewportHeights,
   importSpecifiers,
   isRouteOwner,
@@ -223,6 +225,23 @@ describe('findViewportHeights', () => {
   });
 });
 
+const look = (text: string) => ({ path: 'src/features/x/look.css', text });
+
+describe('findUnknownProperties', () => {
+  it('reports a property nothing sets, even beside one that is set', () => {
+    const tokens = { path: 'src/styles/tokens.css', text: ':root { --wk-space-unit: 4px; }' };
+    expect(
+      findUnknownProperties([tokens, look('.x { padding: var(--wk-space-unit) var(--wk-space-tight); }')]),
+    ).toEqual([{ path: 'src/features/x/look.css', detail: '--wk-space-tight is not set anywhere' }]);
+  });
+
+  it('allows a property a component sets, a fallback, and a comment', () => {
+    const row = { path: 'src/features/x/Row.tsx', text: "export const style = { '--row-turn': '4deg' };" };
+    const sheet = look('/* var(--gone) */ .x { rotate: var(--row-turn); gap: var(--row-gap, 4px); }');
+    expect(findUnknownProperties([row, sheet])).toEqual([]);
+  });
+});
+
 const component = (text: string) => ({ path: 'src/features/x/activities/a/A.tsx', text });
 
 describe('findUnimportedSheets', () => {
@@ -278,12 +297,21 @@ describe('the source tree', () => {
     expect(findUnimportedSheets(tree)).toEqual([]);
   });
 
+  it('reads only custom properties that are set', () => {
+    const tree = readSourceTree(process.cwd(), 'src', /\.(ts|tsx|css)$/);
+    expect(findUnknownProperties(tree)).toEqual([]);
+  });
+
   it('gives every screen a heading that takes focus', () => {
     expect(findRawHeadings(files)).toEqual([]);
   });
 
   it('has no user-facing JSX attribute literals', () => {
     expect(findJsxAttributeLiterals(files)).toEqual([]);
+  });
+
+  it('reads string handles only through t(), tIn(), resolveSpoken(), or englishText()', () => {
+    expect(findDirectStringReads(files)).toEqual([]);
   });
 
   it('keeps every route literal in its owner', () => {

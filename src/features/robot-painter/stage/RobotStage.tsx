@@ -34,6 +34,10 @@ export interface RobotStageProps {
   readonly target: readonly Segment[] | null;
   /** A flower to reach, or null. */
   readonly finish: Point | null;
+  /** Optional rocks the robot cannot cross. */
+  readonly rocks?: readonly Point[];
+  /** Optional red tiles for `if the tile is red`. */
+  readonly redTiles?: readonly Point[];
   /** Hints to show on the paper after a few runs, or null. */
   readonly hints: readonly Hint[] | null;
   readonly bump: StageBump | null;
@@ -224,6 +228,7 @@ function HintMarks({ hints, line, canvas }: { hints: readonly Hint[]; line: numb
           }
           case 'bumped':
           case 'did-not-move':
+          case 'empty-definition':
           case 'nothing-drawn':
           case 'pen-up':
           case 'step-limit':
@@ -235,7 +240,7 @@ function HintMarks({ hints, line, canvas }: { hints: readonly Hint[]; line: numb
 }
 
 export function RobotStage(props: RobotStageProps) {
-  const { canvas, robot, drawing, target, finish, hints, bump, tweenMs } = props;
+  const { canvas, robot, drawing, target, finish, rocks, redTiles, hints, bump, tweenMs } = props;
   const size = sizes(canvas);
   const angle = useContinuousHeading(robot.heading);
   const animateNewest = useAnimateNewest(drawing.length, robot.x, robot.y, robot.heading);
@@ -257,15 +262,45 @@ export function RobotStage(props: RobotStageProps) {
       data-robot-x={robot.x.toFixed(3)}
       data-robot-y={robot.y.toFixed(3)}
       data-robot-heading={robot.heading}
+      data-robot-size={robot.size}
       data-pen={robot.penDown ? 'down' : 'up'}
       data-lines={drawing.length}
     >
       <rect className='rp-paper-sheet' x={0} y={0} width={canvas.width} height={canvas.height} />
+      {redTiles !== undefined && redTiles.length > 0 && (
+        <g className='rp-red-tiles'>
+          {redTiles.map((tile) => (
+            <rect
+              key={`${String(tile.x)}-${String(tile.y)}`}
+              className='rp-red-tile'
+              x={tile.x - 0.42}
+              y={tile.y - 0.42}
+              width={0.84}
+              height={0.84}
+              rx={0.14}
+            />
+          ))}
+        </g>
+      )}
       <g className='rp-dots'>
         {dots.map((dot) => (
           <circle key={`${String(dot.x)}-${String(dot.y)}`} cx={dot.x} cy={dot.y} r={size.line * 0.38} />
         ))}
       </g>
+      {rocks !== undefined && rocks.length > 0 && (
+        <g className='rp-rocks'>
+          {rocks.map((rock) => (
+            <image
+              key={`${String(rock.x)}-${String(rock.y)}`}
+              href={emojiUrl('rock')}
+              x={rock.x - size.flower / 2}
+              y={rock.y - size.flower / 2}
+              width={size.flower}
+              height={size.flower}
+            />
+          ))}
+        </g>
+      )}
       {target !== null && (
         <g className='rp-target' data-target-lines={target.length}>
           {target.map((segment, index) => (

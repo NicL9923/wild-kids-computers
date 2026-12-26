@@ -1,7 +1,7 @@
 import { t } from '../../../core/strings/defineStrings.ts';
 import { getNode, HOME_ID, TRASH_ID } from '../model/fileSystem.ts';
 import { hasUnsavedChanges, type DesktopState, type WindowState } from '../model/state.ts';
-import { APP_NAMES } from './labels.ts';
+import { APP_NAMES, displayNodeName } from './labels.ts';
 import { strings } from './strings.ts';
 
 /** What a window's title bar and task strip button say. */
@@ -19,11 +19,12 @@ export function windowTitle(state: DesktopState, window: WindowState): WindowTit
     if (app.search.text.trim() !== '') return { text: t(strings.search), unsaved };
     if (app.folderId === HOME_ID) return { text: t(strings.home), unsaved };
     if (app.folderId === TRASH_ID) return { text: t(strings.trash), unsaved };
-    return { text: getNode(state.fs, app.folderId)?.name ?? t(APP_NAMES[app.kind]), unsaved };
+    const folder = getNode(state.fs, app.folderId);
+    return { text: folder === undefined ? t(APP_NAMES[app.kind]) : displayNodeName(folder, state.fs), unsaved };
   }
   if ('fileId' in app) {
     const file = getNode(state.fs, app.fileId);
-    if (file !== undefined) return { text: file.name, unsaved };
+    if (file !== undefined) return { text: displayNodeName(file, state.fs), unsaved };
   }
   return { text: t(APP_NAMES[app.kind]), unsaved };
 }

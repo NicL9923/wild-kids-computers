@@ -1,12 +1,28 @@
 import { z } from 'zod';
-import { BridgeError, type DocumentStore, type PictureStore } from '../platform/bridge.ts';
-import { MAX_BACKUP_BYTES, MAX_DOCUMENT_BYTES } from '../platform/limits.ts';
-import { documentNames, type DocumentName } from '../platform/names.ts';
-import { assertStoredPng, documentVersionSchema, safeIdSchema, timestampSchema } from '../platform/validation.ts';
+import { BridgeError, type DocumentStore, type PictureStore, type WorkStore } from '../platform/bridge.ts';
+import { MAX_BACKUP_BYTES, MAX_DOCUMENT_BYTES, MAX_WORK_ASSETS } from '../platform/limits.ts';
+import { documentNames, WORK_KINDS, type DocumentName, type WorkKind } from '../platform/names.ts';
+import {
+  assertStoredPng,
+  assertStoredWorkAsset,
+  documentVersionSchema,
+  safeIdSchema,
+  timestampSchema,
+  workKindSchema,
+} from '../platform/validation.ts';
 import { parseDocument, type DocumentSpec } from './document.ts';
 import { newProfileId } from './ids.ts';
 import { localDateKey } from './progress.ts';
-import { MAX_PROFILES, profileSchema, progressDocument, settingsDocument, type Profile } from './schemas.ts';
+import {
+  MAX_PROFILES,
+  profileSchema,
+  progressDocument,
+  progressDocumentForBand,
+  settingsDocument,
+  type Profile,
+} from './schemas.ts';
+import { checkPng, PICTURE_PNG_LIMITS, THUMBNAIL_PNG_LIMITS } from './pngCheck.ts';
+import { validateWork } from './works.ts';
 import { MAX_ZIP_ENTRIES, readZip, writeZip, ZIP_END_BYTES, zipEntryBytes, type ZipEntry } from './zip.ts';
 
 /**
@@ -20,16 +36,24 @@ import { MAX_ZIP_ENTRIES, readZip, writeZip, ZIP_END_BYTES, zipEntryBytes, type 
  */
 
 const FORMAT = 'wild-kids-backup';
-const VERSION = 1;
+const VERSION = 2;
 const MANIFEST = 'manifest.json';
 const MAX_ACTIVITIES = 500;
 const MAX_PICTURES = 20_000;
+const MAX_WORKS = 20_000;
 /** A ZIP's entry limit allows no more pictures than a few megabytes of manifest can list. */
 const MAX_MANIFEST_BYTES = 16 * 1024 * 1024;
 
-const manifestSchema = z.strictObject({
+const workEntrySchema = z.strictObject({
+  kind: workKindSchema,
+  id: safeIdSchema,
+  updatedAt: timestampSchema,
+  assets: z.array(safeIdSchema).max(MAX_WORK_ASSETS),
+});
+
+const manifestSchemaV1 = z.strictObject({
   format: z.literal(FORMAT),
-  version: z.literal(VERSION),
+  version: z.literal(1),
   appVersion: z.string().max(64),
   createdAt: timestampSchema,
   profiles: z
@@ -49,6 +73,29 @@ const manifestSchema = z.strictObject({
     ),
 });
 
+const manifestSchema = z.strictObject({
+  format: z.literal(FORMAT),
+  version: z.literal(VERSION),
+  appVersion: z.string().max(64),
+  createdAt: timestampSchema,
+  profiles: z
+    .array(
+      z.strictObject({
+        profile: profileSchema.strict(),
+        settings: z.boolean(),
+        progress: z.boolean(),
+        activities: z.array(safeIdSchema).max(MAX_ACTIVITIES),
+        pictures: z.array(z.strictObject({ id: safeIdSchema, updatedAt: timestampSchema })).max(MAX_PICTURES),
+        works: z.array(workEntrySchema).max(MAX_WORKS),
+      }),
+    )
+    .max(MAX_PROFILES)
+    .refine(
+      (list) => new Set(list.map(({ profile }) => profile.id)).size === list.length,
+      'profile ids must be unique',
+    ),
+});
+
 type Manifest = z.infer<typeof manifestSchema>;
 
 /** The part of an activity's state document every version shares. */
@@ -59,6 +106,10 @@ const progressPath = (pid: string) => `children/${pid}/progress.json`;
 const activityPath = (pid: string, activity: string) => `children/${pid}/activities/${activity}.json`;
 const picturePath = (pid: string, id: string) => `children/${pid}/pictures/${id}.png`;
 const thumbnailPath = (pid: string, id: string) => `children/${pid}/pictures/${id}.thumb.png`;
+const workDataPath = (pid: string, kind: WorkKind, id: string) => `children/${pid}/works/${kind}/${id}/data.json`;
+const workThumbPath = (pid: string, kind: WorkKind, id: string) => `children/${pid}/works/${kind}/${id}/thumb.png`;
+const workAssetPath = (pid: string, kind: WorkKind, id: string, assetId: string) =>
+  `children/${pid}/works/${kind}/${id}/assets/${assetId}.png`;
 
 /** A file name stem with the local date, such as `Wild Kids backup 2026-12-22`. */
 export function datedFileStem(label: string, time: number): string {
@@ -68,6 +119,7 @@ export function datedFileStem(label: string, time: number): string {
 export interface BackupSource {
   readonly documents: Pick<DocumentStore, 'read' | 'readBackup' | 'activities'>;
   readonly pictures: Pick<PictureStore, 'list' | 'read'>;
+  readonly works: Pick<WorkStore, 'list' | 'readData' | 'readThumbnail' | 'listAssets' | 'readAsset'>;
 }
 
 export interface Backup {
@@ -159,7 +211,56 @@ export async function createBackup(
       add(thumbnailPath(pid, id), thumbnail);
       pictures.push({ id, updatedAt });
     }
-    profiles.push({ profile, settings, progress, activities, pictures });
+    const works: Manifest['profiles'][number]['works'] = [];
+    for (const kind of WORK_KINDS) {
+      const listed = await source.works.list(pid, kind, 'saved');
+      leftOut += listed.unreadable;
+      for (const { id, updatedAt } of listed.items) {
+        let data: string;
+        let thumbnail: Uint8Array;
+        let assetIds: string[];
+        let checkedAssets: readonly string[];
+        let assetEntries: Array<[string, Uint8Array]>;
+        try {
+          data = await source.works.readData(pid, kind, id);
+          assetIds = await source.works.listAssets(pid, kind, id);
+          const validated = validateWork(kind, data, assetIds);
+          if (!validated.ok) {
+            leftOut += 1;
+            continue;
+          }
+          checkedAssets = validated.assets;
+          thumbnail = await source.works.readThumbnail(pid, kind, id);
+          if (!(await checkPng(thumbnail, THUMBNAIL_PNG_LIMITS)).ok) {
+            leftOut += 1;
+            continue;
+          }
+          assetEntries = [];
+          let badAsset = false;
+          for (const assetId of checkedAssets) {
+            const assetBytes = await source.works.readAsset(pid, kind, id, assetId);
+            if (!(await checkPng(assetBytes, PICTURE_PNG_LIMITS)).ok) {
+              badAsset = true;
+              break;
+            }
+            assetEntries.push([assetId, assetBytes]);
+          }
+          if (badAsset) {
+            leftOut += 1;
+            continue;
+          }
+        } catch (error) {
+          if (!isDamaged(error)) throw error;
+          leftOut += 1;
+          continue;
+        }
+        add(workDataPath(pid, kind, id), encoder.encode(data));
+        add(workThumbPath(pid, kind, id), thumbnail);
+        for (const [assetId, bytes] of assetEntries) add(workAssetPath(pid, kind, id, assetId), bytes);
+        works.push({ kind, id, updatedAt, assets: [...checkedAssets] });
+      }
+    }
+    profiles.push({ profile, settings, progress, activities, pictures, works });
   }
 
   const manifest: Manifest = manifestSchema.parse({
@@ -195,15 +296,25 @@ export class BackupError extends Error {
   }
 }
 
+interface CheckedWork {
+  readonly kind: WorkKind;
+  readonly id: string;
+  readonly updatedAt: number;
+  readonly data: string;
+  readonly thumbnail: Uint8Array;
+  readonly putAssets: Readonly<Record<string, Uint8Array>>;
+}
+
 interface CheckedChild {
   readonly profile: Profile;
   /** Document text by the kind that names it under the new profile id. */
   readonly documents: ReadonlyArray<{ name: (profileId: string) => DocumentName; text: string }>;
   readonly pictures: ReadonlyArray<{ id: string; updatedAt: number; png: Uint8Array; thumbnail: Uint8Array }>;
+  readonly works: readonly CheckedWork[];
 }
 
 /** Checks every part of a backup and returns what to write. Throws BackupError. */
-function readBackupFile(bytes: Uint8Array): { createdAt: number; children: CheckedChild[] } {
+async function readBackupFile(bytes: Uint8Array): Promise<{ createdAt: number; children: CheckedChild[] }> {
   if (bytes.length > MAX_BACKUP_BYTES) throw new BackupError('too-large');
   const files = readZip(bytes);
   const manifestBytes = files?.get(MANIFEST);
@@ -229,8 +340,20 @@ function readBackupFile(bytes: Uint8Array): { createdAt: number; children: Check
   const header = z.object({ format: z.literal(FORMAT), version: z.int() }).safeParse(parsed);
   if (!header.success) throw new BackupError('not-a-backup');
   if (header.data.version > VERSION) throw new BackupError('newer');
-  const manifest = manifestSchema.safeParse(parsed);
-  if (!manifest.success) throw new BackupError('damaged');
+  let manifest: Manifest;
+  if (header.data.version === 1) {
+    const legacy = manifestSchemaV1.safeParse(parsed);
+    if (!legacy.success) throw new BackupError('damaged');
+    manifest = {
+      ...legacy.data,
+      version: VERSION,
+      profiles: legacy.data.profiles.map((entry) => ({ ...entry, works: [] })),
+    };
+  } else {
+    const current = manifestSchema.safeParse(parsed);
+    if (!current.success) throw new BackupError('damaged');
+    manifest = current.data;
+  }
 
   const used = new Set([MANIFEST]);
   /** The entry at a path the manifest implies, each exactly once. */
@@ -246,6 +369,10 @@ function readBackupFile(bytes: Uint8Array): { createdAt: number; children: Check
     if (!result.ok) throw new BackupError(result.reason === 'future-version' ? 'newer' : 'damaged');
     return JSON.stringify(result.value);
   };
+  /**
+   * A painting passes the check 0.4.0 made. A stricter one would refuse a whole older backup over one
+   * painting that opened before. Works get the full decode below, because export made sure of them.
+   */
   const picture = (data: Uint8Array, file: 'picture' | 'thumbnail', id: string): Uint8Array => {
     try {
       return assertStoredPng(data, file, id);
@@ -253,15 +380,22 @@ function readBackupFile(bytes: Uint8Array): { createdAt: number; children: Check
       throw new BackupError('damaged');
     }
   };
+  const workThumbnail = async (data: Uint8Array, id: string): Promise<Uint8Array> => {
+    const checked = picture(data, 'thumbnail', id);
+    if (!(await checkPng(checked, THUMBNAIL_PNG_LIMITS)).ok) throw new BackupError('damaged');
+    return checked;
+  };
 
-  const children = manifest.data.profiles.map((entry): CheckedChild => {
+  const children: CheckedChild[] = [];
+  for (const entry of manifest.profiles) {
     const pid = entry.profile.id;
     const documents: Array<CheckedChild['documents'][number]> = [];
     if (entry.settings) {
       documents.push({ name: documentNames.settings, text: migrated(take(settingsPath(pid)), settingsDocument) });
     }
     if (entry.progress) {
-      documents.push({ name: documentNames.progress, text: migrated(take(progressPath(pid)), progressDocument) });
+      const spec = progressDocumentForBand(entry.profile.band);
+      documents.push({ name: documentNames.progress, text: migrated(take(progressPath(pid)), spec) });
     }
     for (const activity of entry.activities) {
       const state = text(take(activityPath(pid, activity)));
@@ -276,27 +410,57 @@ function readBackupFile(bytes: Uint8Array): { createdAt: number; children: Check
       const thumbnail = picture(take(thumbnailPath(pid, id)), 'thumbnail', id);
       return { id, updatedAt, png, thumbnail };
     });
-    return { profile: entry.profile, documents, pictures };
-  });
+    const workKeys = new Set<string>();
+    const works: CheckedWork[] = [];
+    for (const { kind, id, updatedAt, assets } of entry.works) {
+      const key = `${kind}/${id}`;
+      if (workKeys.has(key)) throw new BackupError('damaged');
+      workKeys.add(key);
+      const data = text(take(workDataPath(pid, kind, id)));
+      const validated = validateWork(kind, data, assets);
+      if (!validated.ok) throw new BackupError(validated.reason === 'future-version' ? 'newer' : 'damaged');
+      const thumbnail = await workThumbnail(take(workThumbPath(pid, kind, id)), id);
+      const putAssets: Record<string, Uint8Array> = {};
+      for (const assetId of validated.assets) {
+        try {
+          const assetBytes = assertStoredWorkAsset(take(workAssetPath(pid, kind, id, assetId)), assetId);
+          if (!(await checkPng(assetBytes, PICTURE_PNG_LIMITS)).ok) throw new BackupError('damaged');
+          putAssets[assetId] = assetBytes;
+        } catch {
+          throw new BackupError('damaged');
+        }
+      }
+      works.push({ kind, id, updatedAt, data, thumbnail, putAssets });
+    }
+    children.push({ profile: entry.profile, documents, pictures, works });
+  }
   if (used.size !== files.size) throw new BackupError('damaged');
-  return { createdAt: manifest.data.createdAt, children };
+  return { createdAt: manifest.createdAt, children };
 }
 
 /** What a backup holds, for an adult to read before anything is restored. */
 export interface BackupContents {
   readonly createdAt: number;
-  readonly children: ReadonlyArray<{ readonly profile: Profile; readonly pictures: number }>;
+  readonly children: ReadonlyArray<{ readonly profile: Profile; readonly pictures: number; readonly works: number }>;
 }
 
 /** Checks the whole file as restoring does, and writes nothing. Throws BackupError. */
-export function inspectBackup(bytes: Uint8Array): BackupContents {
-  const { createdAt, children } = readBackupFile(bytes);
-  return { createdAt, children: children.map(({ profile, pictures }) => ({ profile, pictures: pictures.length })) };
+export async function inspectBackup(bytes: Uint8Array): Promise<BackupContents> {
+  const { createdAt, children } = await readBackupFile(bytes);
+  return {
+    createdAt,
+    children: children.map(({ profile, pictures, works }) => ({
+      profile,
+      pictures: pictures.length,
+      works: works.length,
+    })),
+  };
 }
 
 export interface RestoreTarget {
   readonly documents: Pick<DocumentStore, 'write' | 'removeProfile'>;
   readonly pictures: Pick<PictureStore, 'save'>;
+  readonly works: Pick<WorkStore, 'save'>;
 }
 
 export interface RestoreOptions {
@@ -328,7 +492,7 @@ export async function restoreBackup(
   bytes: Uint8Array,
   options: RestoreOptions,
 ): Promise<RestoreResult> {
-  const { children } = readBackupFile(bytes);
+  const { children } = await readBackupFile(bytes);
   const room = Math.max(MAX_PROFILES - options.profileCount, 0);
   const added: Profile[] = [];
   const skipped = Math.max(children.length - room, 0);
@@ -338,6 +502,15 @@ export async function restoreBackup(
     try {
       for (const document of child.documents) await target.documents.write(document.name(id), document.text);
       for (const picture of child.pictures) await target.pictures.save(id, picture);
+      for (const work of child.works) {
+        await target.works.save(id, work.kind, {
+          id: work.id,
+          data: work.data,
+          thumbnail: work.thumbnail,
+          updatedAt: work.updatedAt,
+          putAssets: work.putAssets,
+        });
+      }
       const listed = await options.addProfile(id, profile);
       if (!listed.ok) throw listed.error;
       added.push(listed.value);

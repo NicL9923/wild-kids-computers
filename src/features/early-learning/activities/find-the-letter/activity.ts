@@ -5,7 +5,8 @@ import { strings } from './strings.ts';
 export default defineActivity<FindTheLetterLevel>({
   id: 'find-the-letter',
   area: 'early-learning',
-  order: 110,
+  group: 'letters',
+  order: 130,
   bands: ['band-3-5', 'band-6-8'],
   goal: strings.goal,
   title: strings.title,

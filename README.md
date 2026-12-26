@@ -24,14 +24,14 @@ Milestone 1 is complete. Installers for Linux, macOS, and Windows are on the [re
 
 Download the file for your system from the [releases page](https://github.com/NicL9923/wild-kids-computers/releases). The installers are not signed, so each system warns before it opens the app the first time; the steps below say what you will see. To check a download, put it beside the release's `SHA256SUMS` file and run `sha256sum --check --ignore-missing SHA256SUMS`.
 
-Replace `0.4.0` below with the version you downloaded. The app never needs the internet after it is installed.
+Replace `0.5.0` below with the version you downloaded. The app never needs the internet after it is installed.
 
 ### Omarchy and Arch Linux
 
 Install the Arch package:
 
 ```sh
-sudo pacman -U ./wild-kids-computers-0.4.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./wild-kids-computers-0.5.0-1-x86_64.pkg.tar.zst
 ```
 
 Open it from the app launcher (Super + Space on Omarchy) as Wild Kids - Computers, or run `wild-kids-computers`. Remove it with `sudo pacman -R wild-kids-computers`.
@@ -43,7 +43,7 @@ On Omarchy the app runs as a native Wayland window, with no setting needed. Supe
 ### Debian and Ubuntu
 
 ```sh
-sudo apt install ./wild-kids-computers-0.4.0-linux-amd64.deb
+sudo apt install ./wild-kids-computers-0.5.0-linux-amd64.deb
 ```
 
 This works on Debian 12 and 13 and Ubuntu 22.04 and later. On Ubuntu 24.04 and later, the package also installs the AppArmor permission the app's sandbox needs. Remove it with `sudo apt remove wild-kids-computers`.
@@ -51,7 +51,7 @@ This works on Debian 12 and 13 and Ubuntu 22.04 and later. On Ubuntu 24.04 and l
 ### Fedora
 
 ```sh
-sudo dnf install ./wild-kids-computers-0.4.0-linux-x86_64.rpm
+sudo dnf install ./wild-kids-computers-0.5.0-linux-x86_64.rpm
 ```
 
 Use `dnf`. Plain `rpm -i` refuses an unsigned package on current Fedora. Remove it with `sudo dnf remove wild-kids-computers`. The package names libraries rather than Fedora package names, so it may also install on openSUSE with `zypper`, which has not been tested.
@@ -59,8 +59,8 @@ Use `dnf`. Plain `rpm -i` refuses an unsigned package on current Fedora. Remove 
 ### AppImage, for other Linux systems
 
 ```sh
-chmod +x wild-kids-computers-0.4.0-linux-x86_64.AppImage
-./wild-kids-computers-0.4.0-linux-x86_64.AppImage
+chmod +x wild-kids-computers-0.5.0-linux-x86_64.AppImage
+./wild-kids-computers-0.5.0-linux-x86_64.AppImage
 ```
 
 It needs FUSE 3 (`fusermount3`, from the `fuse3` package), which most desktops already have. Without FUSE, add `--appimage-extract-and-run`. Remove it by deleting the file.
@@ -70,8 +70,8 @@ Do not use the AppImage on Ubuntu 24.04 or later. Ubuntu blocks the sandbox the 
 ### Tarball
 
 ```sh
-tar -xzf wild-kids-computers-0.4.0-linux-x64.tar.gz
-./wild-kids-computers-0.4.0-linux-x64/wild-kids-computers
+tar -xzf wild-kids-computers-0.5.0-linux-x64.tar.gz
+./wild-kids-computers-0.5.0-linux-x64/wild-kids-computers
 ```
 
 It needs the same libraries as any desktop browser, which a desktop system already has. Remove it by deleting the folder.
@@ -98,9 +98,13 @@ Removing the app leaves each child's profiles, settings, and pictures. Delete th
 
 ## For grown-ups
 
-### The parent corner and the parent gate
+### Access help
 
-The parent corner holds profiles, sound, text, session length, kiosk lock, and what each child has practiced. It also brings back deleted pictures and backs up the family. Open it with the padlock button in the bottom right corner of the meadow. The parent gate asks you to type three numbers that it shows as words, such as "four seven two". You can set a PIN of 4 to 8 digits in the parent corner to use instead. The app stores only a salted hash of the PIN.
+Every drag also works as two clicks. Every instruction can be heard again. The words can show on screen. Text can be larger. Movement can be reduced. Child settings add one-button play, strong contrast, spacing, larger pointers, and extra-click filtering. Missing: screen-reader testing, slower voice, non-English languages.
+
+### The parent corner and gate
+
+The parent corner holds profiles, sound, text, contrast, pointer, game visibility, session length, kiosk lock, progress, deleted pictures, and family backup. Open it from the padlock at the meadow's bottom right. By default the gate asks you to type three digits shown as words, such as "four seven two". You can replace it with a 4 to 8 digit PIN, stored only as a salted hash.
 
 ### Forgot the parent PIN?
 
@@ -110,9 +114,9 @@ The parent corner holds profiles, sound, text, session length, kiosk lock, and w
    - macOS: `~/Library/Application Support/Wild Kids - Computers/data`
    - Windows: `%APPDATA%\Wild Kids - Computers\data`
 3. Delete the file `app.json`. Leave everything else.
-4. Start the app. It keeps every profile, setting, and picture. It asks you to check the sound and choose whether closing asks a grown-up again, and the gate goes back to the three numbers.
+4. Start the app. It keeps every profile, setting, and picture. It asks you to pick the language, check the sound, and choose whether closing asks a grown-up again, and the gate goes back to the three numbers.
 
-`app.json` holds only the PIN hash, kiosk lock, whether setup is done, and the last child who played. The gate's "Forgot the PIN?" link shows the same steps.
+`app.json` holds only the PIN hash, language, kiosk lock, whether setup is done, and the last child who played. The gate's "Forgot the PIN?" link shows the same steps.
 
 On an iPhone or iPad, open the Settings app, tap Wild Kids, turn on **Remove parent PIN**, and open Wild Kids again.
 

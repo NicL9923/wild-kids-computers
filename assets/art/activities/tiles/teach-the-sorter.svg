@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Teach the sorter: a picture goes into a sorting box, splitting into two trays. -->
+  <path d="M100 18c-16 0-28 11-28 26 0 18 14 32 28 32s28-14 28-32c0-15-12-26-28-26z" fill="#e64545" stroke="#2d3b45" stroke-width="5"/>
+  <path d="M100 20c2-7 8-12 16-12" fill="none" stroke="#5b4032" stroke-width="6" stroke-linecap="round"/>
+  <path d="M106 16c9-8 20-5 22 4-9 8-20 5-22-4z" fill="#5da855" stroke="#2d3b45" stroke-width="3"/>
+  <rect x="52" y="84" width="96" height="44" rx="14" fill="#dce8f8" stroke="#2d3b45" stroke-width="6"/>
+  <circle cx="80" cy="106" r="7" fill="#2c5fae"/>
+  <circle cx="100" cy="106" r="7" fill="#2f7a45"/>
+  <circle cx="120" cy="106" r="7" fill="#f5c542" stroke="#2d3b45" stroke-width="2"/>
+  <path d="M74 128l-22 24M126 128l22 24" fill="none" stroke="#2d3b45" stroke-width="6" stroke-linecap="round"/>
+  <rect x="18" y="152" width="68" height="32" rx="10" fill="#eef5e6" stroke="#2f7a45" stroke-width="6"/>
+  <rect x="114" y="152" width="68" height="32" rx="10" fill="#fdfbf3" stroke="#68758a" stroke-width="6"/>
+  <circle cx="52" cy="168" r="8" fill="#e64545"/>
+  <rect x="138" y="160" width="20" height="16" rx="4" fill="#2c5fae"/>
+</svg>

@@ -4,7 +4,7 @@ import { parseDocument } from '../../../core/storage/document.ts';
 import { ALERT_SOUNDS, LIST_VISIBLE_ROWS } from './apps/settingsPanel.ts';
 import { buildDesktop, note, pathId, picture, tune } from './build.ts';
 import { reduceAll, type DesktopAction } from './desktop.ts';
-import { HOME_ID, MAX_NODES, TRASH_ID } from './fileSystem.ts';
+import { displayNodeLabel, HOME_ID, MAX_NODES, TRASH_ID } from './fileSystem.ts';
 import { sampleDesktop } from './sampleContent.ts';
 import { desktopDocument } from './schema.ts';
 import { MAX_WINDOWS, type DesktopState, type WindowState } from './state.ts';
@@ -126,6 +126,8 @@ function withoutHistory(state: DesktopState): DesktopState {
         return { ...window, app: { ...app, dialog, playing: false, position: 0, undo: [], redo: [] } };
       case 'settings':
         return { ...window, app: { ...app, nameField: noHistory(app.nameField) } };
+      case 'browser':
+        return { ...window, app: { ...app, address: noHistory(app.address) } };
       case 'calculator':
         return window;
     }
@@ -420,5 +422,88 @@ describe('unsaved work kept for the youngest', () => {
     const opened = reduceAll(loaded.value.state, [{ type: 'open-app', app: 'notepad' }], env).state;
     expect(opened.windows[0]?.app).toMatchObject({ kind: 'notepad', editor: { text: 'frogs' } });
     expect(opened.keptDrafts).toEqual([]);
+  });
+});
+
+describe('built-in folder marks', () => {
+  it('loads a save made before systemFolder existed unchanged and leaves unmarked folders untranslated', () => {
+    const older = parseEdited((state) => {
+      for (const node of Object.values(nodes(state))) {
+        delete json(node, 'a node').systemFolder;
+      }
+      nodes(state).child1 = {
+        id: 'child1',
+        name: 'Downloads',
+        parentId: HOME_ID,
+        trashedFrom: null,
+        kind: 'folder',
+      };
+    });
+    if (!older.ok) throw new Error(older.detail);
+    const { fs } = older.value.state;
+    const notes = Object.values(fs.nodes).find((node) => node.name === 'Notes');
+    const downloads = fs.nodes.child1;
+    if (notes === undefined || downloads === undefined) throw new Error('missing expected folders');
+    expect(notes.kind === 'folder' && notes.systemFolder).toBeUndefined();
+    expect(displayNodeLabel(fs, notes, 'es')).toBe('Notes');
+    expect(displayNodeLabel(fs, downloads, 'es')).toBe('Downloads');
+  });
+  it('loads a save made before rename startText existed', () => {
+    const older = parseEdited((state) => {
+      const explorer = at(windows(state)[2], 'app');
+      delete at(explorer, 'rename').startText;
+    });
+    expect(older.ok).toBe(true);
+  });
+});
+
+describe('background picture setting', () => {
+  it('saves and loads wallpaperPictureId, and loads older desktops without it', () => {
+    const withPicture = buildDesktop({ settings: { wallpaperPictureId: 'sunflower' } });
+    expect(load(withPicture).settings.wallpaperPictureId).toBe('sunflower');
+    const older = parseEdited((state) => {
+      delete at(state, 'settings').wallpaperPictureId;
+    });
+    expect(older.ok).toBe(true);
+  });
+});
+
+describe('toy web browser app', () => {
+  it('saves and loads a browser window, and still loads older desktops without one', () => {
+    const withBrowser = buildDesktop({ windows: [{ app: 'browser', page: 'frogs', searchSeed: 7 }] });
+    const loaded = load(withBrowser);
+    expect(loaded.windows[0]?.app).toMatchObject({ kind: 'browser', activeTabId: 't1', searchSeed: 7 });
+
+    const withoutSeed = parseEdited((state) => {
+      state.windows = withBrowser.windows.map((window) => {
+        if (window.app.kind !== 'browser') return window;
+        const { searchSeed: _, ...app } = window.app;
+        return { ...window, app };
+      });
+    });
+    expect(withoutSeed.ok).toBe(true);
+
+    const withDefaults = buildDesktop({
+      browserDefaults: { searchSeed: 19, preferSearch: true },
+      windows: [{ app: 'browser', page: 'start' }],
+    });
+    expect(load(withDefaults).browserDefaults).toEqual({ searchSeed: 19, preferSearch: true });
+
+    const withoutDefaults = parseEdited((state) => {
+      delete state.browserDefaults;
+    });
+    expect(withoutDefaults.ok).toBe(true);
+  });
+
+  it('rejects a browser tab pointing at an unbundled page', () => {
+    const withBrowser = buildDesktop({ windows: [{ app: 'browser', page: 'frogs' }] });
+    const bad = parseEdited((state) => {
+      state.windows = withBrowser.windows.map((window) =>
+        window.app.kind === 'browser'
+          ? { ...window, app: { ...window.app, tabs: [{ id: 't1', history: ['https://example.com'], index: 0 }] } }
+          : window,
+      );
+    });
+    expect(bad.ok).toBe(false);
   });
 });

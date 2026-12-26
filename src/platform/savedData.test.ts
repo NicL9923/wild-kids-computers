@@ -7,19 +7,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import packageJson from '../../package.json' with { type: 'json' };
 import { createFileStore } from '../../electron/main/fileStore.ts';
-import { journalDocument } from '../core/curriculum/journal.ts';
-import type { DocumentName } from '../core/platform/names.ts';
+import { WORK_KINDS } from '../core/platform/names.ts';
 import { requireDocumentName } from '../core/platform/validation.ts';
-import { loadDocument, type DocumentSpec } from '../core/storage/document.ts';
-import {
-  activityStateDocument,
-  appDocument,
-  playDocument,
-  profilesDocument,
-  progressDocument,
-  settingsDocument,
-} from '../core/storage/schemas.ts';
-import { activityById, allActivityModules } from '../registry/activities.ts';
+import { loadDocument } from '../core/storage/document.ts';
+import { validateWork } from '../core/storage/works.ts';
+import { allActivityModules } from '../registry/activities.ts';
+import { specFor } from './testing/savedDocuments.ts';
 
 const FIXTURES = path.join(import.meta.dirname, '../core/storage/fixtures');
 /** When the 0.4.0 folder's picture was deleted. A later clock would age it out. */
@@ -27,20 +20,6 @@ const DELETED_AT = 1_797_900_000_000;
 const versions = readdirSync(FIXTURES, { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name);
-
-/** The schema the app reads this document with today. */
-function specFor(name: DocumentName): DocumentSpec<unknown> {
-  if (name === 'app') return appDocument;
-  if (name === 'profiles') return profilesDocument;
-  if (name.endsWith('/settings')) return settingsDocument;
-  if (name.endsWith('/progress')) return progressDocument;
-  if (name.endsWith('/play')) return playDocument;
-  const activity = name.split('/')[3] ?? '';
-  if (activity === 'field-guide') return journalDocument;
-  const state = activityById(activity)?.state;
-  if (state === undefined) throw new Error(`Nothing reads the saved state of "${activity}" any more.`);
-  return activityStateDocument(state);
-}
 
 /** What a saved document holds besides its version, which a migration raises. */
 function savedValue(text: string): Record<string, unknown> {
@@ -68,7 +47,7 @@ async function install(version: string) {
 
 describe('saved data from earlier releases', () => {
   it('has a folder for every release so far', () => {
-    expect(versions).toEqual(expect.arrayContaining(['0.1.0', '0.2.0', '0.3.0', '0.4.0']));
+    expect(versions).toEqual(expect.arrayContaining(['0.1.0', '0.2.0', '0.3.0', '0.4.0', '0.5.0']));
   });
 
   it('holds every kind of document in the folder of the version in package.json', async () => {
@@ -91,10 +70,23 @@ describe('saved data from earlier releases', () => {
     );
   });
 
+  it('holds every kind of saved work, in every place, in the folder of the version in package.json', async () => {
+    const { store } = await install(packageJson.version);
+    for (const profileId of await store.works.profiles()) {
+      for (const kind of WORK_KINDS) {
+        for (const place of ['saved', 'trash', 'deleted'] as const) {
+          const { items, unreadable } = await store.works.list(profileId, kind, place);
+          expect({ kind, place, found: items.length, unreadable }).toEqual({ kind, place, found: 1, unreadable: 0 });
+        }
+      }
+    }
+    expect(await store.works.profiles()).toHaveLength(1);
+  });
+
   describe.each(versions)('%s', (version) => {
     it('opens every document with nothing lost and nothing set aside', async () => {
       const { data, files, store } = await install(version);
-      const documents = files.filter((file) => file.endsWith('.json'));
+      const documents = files.filter((file) => file.endsWith('.json') && !file.includes('/works/'));
       expect(documents.length).toBeGreaterThanOrEqual(6);
       for (const file of documents) {
         const name = requireDocumentName(file.slice(0, -'.json'.length));
@@ -109,6 +101,33 @@ describe('saved data from earlier releases', () => {
       );
     });
 
+    it('opens every saved work whole', async () => {
+      const { data, files, store } = await install(version);
+      const saved = files.filter((file) => file.includes('/works/') && file.endsWith('/data.json'));
+      let opened = 0;
+      for (const profileId of await store.works.profiles()) {
+        for (const kind of WORK_KINDS) {
+          // Restoring moves a work to the saved ones, so those are counted first.
+          for (const place of ['saved', 'trash', 'deleted'] as const) {
+            for (const { id } of (await store.works.list(profileId, kind, place)).items) {
+              if (place !== 'saved') await store.works.restore(profileId, kind, id);
+              const assets = await store.works.listAssets(profileId, kind, id);
+              expect(validateWork(kind, await store.works.readData(profileId, kind, id), assets)).toMatchObject({
+                ok: true,
+              });
+              for (const asset of assets) {
+                expect((await store.works.readAsset(profileId, kind, id, asset)).length).toBeGreaterThan(0);
+              }
+              expect((await store.works.readThumbnail(profileId, kind, id)).length).toBeGreaterThan(0);
+              opened += 1;
+            }
+          }
+        }
+      }
+      expect(opened).toBe(saved.length);
+      expect((await readdir(data, { recursive: true })).filter((file) => /corrupt|newer/.test(file))).toEqual([]);
+    });
+
     it('lists every picture where it was, and reads the gallery ones', async () => {
       const { data, files, store } = await install(version);
       const pictures = files.flatMap((file) => {
@@ -119,7 +138,7 @@ describe('saved data from earlier releases', () => {
         return found === null ? [] : [{ file, profileId, place, id, kind } as const];
       });
       expect(pictures.length).toBeGreaterThanOrEqual(4);
-      expect(pictures.length).toBe(files.filter((file) => file.endsWith('.png')).length);
+      expect(pictures.length).toBe(files.filter((file) => file.includes('/pictures/') && file.endsWith('.png')).length);
       for (const { file, profileId, place, id } of pictures) {
         const listed = await store.pictures.list(profileId, place);
         expect(

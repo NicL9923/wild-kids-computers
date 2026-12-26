@@ -2,14 +2,14 @@
  * What the screen calls each thing in the model, and the picture it shows for it. Model ids are
  * never shown to a child; these maps turn each one into a spoken string and an emoji.
  */
-import type { SpokenHandle } from '../../../core/strings/defineStrings.ts';
+import { getActiveLocale, type SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import type { EmojiId } from '../../../core/strings/shared/emoji.ts';
 import type { MenuId } from '../model/appMenus.ts';
 import type { AlertSound, IconSize, Wallpaper } from '../model/apps/settingsPanel.ts';
 import type { CalculatorProblem } from '../model/apps/calculator.ts';
 import type { CommandId, ModifierKey } from '../model/commands.ts';
 import type { RejectReason } from '../model/events.ts';
-import type { FsNode } from '../model/fileSystem.ts';
+import { displayNodeLabel, type FileSystem, type FsNode } from '../model/fileSystem.ts';
 import type { SAMPLE_PICTURE_IDS } from '../model/sampleContent.ts';
 import type { AppKind } from '../model/state.ts';
 import { strings } from './strings.ts';
@@ -21,6 +21,7 @@ export const APP_NAMES: Readonly<Record<AppKind, SpokenHandle>> = {
   'music-box': strings.musicBox,
   calculator: strings.calculator,
   settings: strings.settings,
+  browser: strings.browser,
 };
 
 /** The calculator has no emoji of its own, so it draws an original picture instead. */
@@ -31,6 +32,7 @@ export const APP_PICTURES: Readonly<Record<AppKind, EmojiId | 'calculator'>> = {
   'music-box': 'music-note',
   calculator: 'calculator',
   settings: 'gear',
+  browser: 'earth',
 };
 
 export const MENU_NAMES: Readonly<Record<MenuId, SpokenHandle>> = {
@@ -64,6 +66,7 @@ export const COMMAND_NAMES: Readonly<Record<CommandId, SpokenHandle>> = {
   play: strings.play,
   stop: strings.stop,
   clear: strings.clear,
+  'use-as-background': strings.useAsBackground,
 };
 
 export const MODIFIER_NAMES: Readonly<Record<ModifierKey, SpokenHandle>> = {
@@ -108,6 +111,8 @@ export function rejectionSentence(reason: RejectReason): SpokenHandle | null {
       return strings.computerFull;
     case 'too-many-windows':
       return strings.tooManyWindows;
+    case 'app-frozen':
+      return strings.notAnswering;
     case 'into-itself':
     case 'in-trash':
     case 'fixed-folder':
@@ -239,6 +244,12 @@ export function nodeKindName(node: FsNode): SpokenHandle {
     default:
       return node satisfies never;
   }
+}
+
+/** Display name for a file or folder. Only marked built-in folders translate while ids stay unchanged. */
+export function displayNodeName(node: FsNode, fs?: FileSystem): string {
+  if (node.kind !== 'folder' || node.systemFolder === undefined || fs === undefined) return node.name;
+  return displayNodeLabel(fs, node, getActiveLocale());
 }
 
 /** What a window asks as it closes with unsaved work. */

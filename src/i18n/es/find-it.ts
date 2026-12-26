@@ -1,0 +1,32 @@
+import { defineTranslations } from '../../core/strings/defineTranslations.ts';
+import { strings } from '../../features/toy-desktop/lessons/find-it/strings.ts';
+
+export const translations = defineTranslations('es', strings, {
+  title: { text: 'Búscalo' },
+  goal: { text: 'Busca un archivo escribiendo su nombre en la barra de búsqueda y lo abre.' },
+  instruction: { text: 'Encuentra un archivo con la barra de búsqueda y ábrelo.' },
+  findKitePlan: { text: 'Busca la nota llamada Plan de cometa. Escribe su nombre en la barra de búsqueda.' },
+  findOwlFacts: { text: 'Busca la nota llamada Datos de búho. Escribe su nombre en la barra de búsqueda.' },
+  findCakeRecipe: { text: 'Busca la nota llamada Receta de pastel. Escribe su nombre en la barra de búsqueda.' },
+  findFrogSong: { text: 'Busca la melodía llamada Canto de rana. Escribe su nombre en la barra de búsqueda.' },
+  findMoonDance: { text: 'Busca la melodía llamada Danza de luna. Escribe su nombre en la barra de búsqueda.' },
+  findBoatTrip: { text: 'Busca la imagen llamada Paseo en barco. Escribe su nombre en la barra de búsqueda.' },
+  findRedTractor: { text: 'Busca la imagen llamada Tractor rojo. Escribe su nombre en la barra de búsqueda.' },
+  findFoxDen: { text: 'Busca la imagen llamada Guarida de zorro. Escribe su nombre en la barra de búsqueda.' },
+  openKitePlan: { text: 'Ahora haz clic en Plan de cometa para abrirla.' },
+  openOwlFacts: { text: 'Ahora haz clic en Datos de búho para abrirla.' },
+  openCakeRecipe: { text: 'Ahora haz clic en Receta de pastel para abrirla.' },
+  openFrogSong: { text: 'Ahora haz clic en Canto de rana para abrirla.' },
+  openMoonDance: { text: 'Ahora haz clic en Danza de luna para abrirla.' },
+  openBoatTrip: { text: 'Ahora haz clic en Paseo en barco para abrirla.' },
+  openRedTractor: { text: 'Ahora haz clic en Tractor rojo para abrirla.' },
+  openFoxDen: { text: 'Ahora haz clic en Guarida de zorro para abrirla.' },
+  openKitePlanTouch: { text: 'Ahora toca Plan de cometa para abrirla.' },
+  openOwlFactsTouch: { text: 'Ahora toca Datos de búho para abrirla.' },
+  openCakeRecipeTouch: { text: 'Ahora toca Receta de pastel para abrirla.' },
+  openFrogSongTouch: { text: 'Ahora toca Canto de rana para abrirla.' },
+  openMoonDanceTouch: { text: 'Ahora toca Danza de luna para abrirla.' },
+  openBoatTripTouch: { text: 'Ahora toca Paseo en barco para abrirla.' },
+  openRedTractorTouch: { text: 'Ahora toca Tractor rojo para abrirla.' },
+  openFoxDenTouch: { text: 'Ahora toca Guarida de zorro para abrirla.' },
+});

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../../../core/strings/defineStrings.ts';
-import { Emoji } from '../../../components/ui/Emoji.tsx';
 import { AppPicture } from './AppPicture.tsx';
 import { useDesktopContext } from './desktopContext.ts';
+import { ControlGlyph } from './glyphs.tsx';
 import { APP_NAMES } from './labels.ts';
 import { isHighlighted } from './parts.ts';
 import { strings } from './strings.ts';
@@ -45,7 +45,7 @@ export function TaskStrip() {
             {...sayName(strings.apps)}
             onClick={() => setLauncherOpen(!launcherOpen)}
           >
-            <Emoji id='house' decorative className='td-task-picture' />
+            <ControlGlyph glyph='apps' className='td-task-picture' />
             {t(strings.apps)}
           </button>
           {launcherOpen && (

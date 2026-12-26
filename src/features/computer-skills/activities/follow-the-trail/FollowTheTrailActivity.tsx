@@ -2,6 +2,7 @@ import { useRef, useState, type PointerEvent } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { useDeviceInstruction } from '../../shared/instruction.ts';
+import { useStillHint } from '../../shared/stillHint.ts';
 import {
   ARRIVE_PAUSE_MS,
   arrived,
@@ -49,7 +50,7 @@ function placeAt(point: Point, size: number) {
  * Pointer moves can come faster than the screen draws, so the handlers read and write the walk and
  * the arrival in one live record, never the values of the last render.
  */
-export default function FollowTheTrailActivity({ level, kit }: ActivityProps<TrailLevel>) {
+export default function FollowTheTrailActivity({ level, band, kit }: ActivityProps<TrailLevel>) {
   const [walk, setWalk] = useState<Walk>({ progress: 0, with: false });
   const [done, setDone] = useState(false);
   /** Where each pointer over the field was last. */
@@ -57,6 +58,7 @@ export default function FollowTheTrailActivity({ level, kit }: ActivityProps<Tra
   /** The pointer the bug is walking with. Only it can leave the bug behind. */
   const walker = useRef<number | null>(null);
   const touch = useDeviceInstruction(kit, { mouse: [strings.instruction], touch: [strings.slideInstruction] });
+  const still = useStillHint(kit, band, [touch ? strings.slideInstruction : strings.instruction]);
   const leaves = useRef(0);
   const home = useRef<HTMLDivElement>(null);
   const live = useRef({ walk, done });
@@ -143,7 +145,13 @@ export default function FollowTheTrailActivity({ level, kit }: ActivityProps<Tra
         <div ref={home} className='trail-home' style={placeAt(end, bugSize)}>
           <Emoji id={level.traveler.home} decorative className='trail-picture' />
         </div>
-        <div className='trail-bug' data-waiting={!walk.with && !done} style={placeAt(bug, bugSize)}>
+        <div
+          className='trail-bug'
+          data-waiting={!walk.with && !done}
+          data-still-hint={still && !done}
+          data-facing={level.traveler.bug === 'bee' || level.traveler.bug === 'snail' ? 'left' : 'right'}
+          style={placeAt(bug, bugSize)}
+        >
           <Emoji id={level.traveler.bug} decorative className='trail-picture' />
         </div>
       </div>

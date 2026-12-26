@@ -1,7 +1,7 @@
 import { strings as labels } from '../../app/profiles/strings.ts';
-import { useActiveProfile, useProfiles } from '../../app/session/sessionHooks.ts';
+import { useActiveProfile, useSessionStore } from '../../app/session/sessionHooks.ts';
 import { Avatar } from '../../components/ui/Avatar.tsx';
-import { BANDS } from '../../core/bands.ts';
+import { BANDS, type Band } from '../../core/bands.ts';
 import { Button } from '../../components/ui/Button.tsx';
 import { modules } from '../../core/curriculum/catalog/index.ts';
 import type { Journal } from '../../core/curriculum/journal.ts';
@@ -15,8 +15,14 @@ interface Props {
 
 export function ParentNotes({ journal, update }: Props) {
   const profile = useActiveProfile();
-  const { updateProfile } = useProfiles();
+  const store = useSessionStore();
   if (!profile) return null;
+
+  const chooseBand = (band: Band) => {
+    if (band === profile.band) return;
+    store.updateProfile(profile.id, { band });
+  };
+
   return (
     <section className='fg-notes'>
       <div className='fg-row'>
@@ -27,7 +33,7 @@ export function ParentNotes({ journal, update }: Props) {
             key={band}
             variant={band === profile.band ? 'primary' : 'secondary'}
             aria-pressed={profile.band === band}
-            onClick={() => updateProfile(profile.id, { band })}
+            onClick={() => chooseBand(band)}
           >
             {t(labels[`band-${band}`])}
           </Button>

@@ -4,6 +4,7 @@
  * paste reads. Writing the same content twice is harmless, so calling it twice for one action
  * is safe.
  */
+import { getActiveLocale } from '../../../core/strings/defineStrings.ts';
 import {
   copyableNumber,
   createCalculator,
@@ -14,20 +15,38 @@ import {
 } from './apps/calculator.ts';
 import { clearGrid, createGrid, play, redoGrid, stop, tick, toggleCell, undoGrid } from './apps/musicBox.ts';
 import { applySettingsAction, createSettingsPanel, type SettingsAction } from './apps/settingsPanel.ts';
+import {
+  closeTab,
+  createBrowser,
+  currentPageId,
+  downloadForPage,
+  DOWNLOADS_FOLDER,
+  goAddress,
+  goBack,
+  goForward,
+  navigateTo,
+  openTab,
+  switchTab,
+  type BrowserAction,
+} from './apps/toyWeb.ts';
 import { emptyTune, isEmptyTune } from './apps/tune.ts';
 import { appHasCommand } from './appMenus.ts';
 import type { CommandId } from './commands.ts';
 import type { DesktopEvent, RejectReason } from './events.ts';
 import { activeField, fieldAccess, type TextFieldId } from './fields.ts';
 import {
+  createFolder,
   createUntitledFolder,
+  displayNodeLabel,
   emptyTrash,
   filesOfKind,
+  findDestinationFolder,
   getNode,
   HOME_ID,
   isFile,
   isFolder,
   isTrashed,
+  labelsForFolder,
   listFolder,
   MAX_NOTE_LENGTH,
   moveNode,
@@ -36,6 +55,7 @@ import {
   restoreNode,
   saveNewFile,
   searchByName,
+  takenSiblingNames,
   trashNode,
   TRASH_ID,
   type FileContent,
@@ -55,7 +75,7 @@ import {
   type Rect,
   type Size,
 } from './geometry.ts';
-import { checkName, MAX_NAME_LENGTH, sameName } from './names.ts';
+import { checkName, MAX_NAME_LENGTH, sameName, uniqueName } from './names.ts';
 import {
   findWindow,
   hasUnsavedChanges,
@@ -93,6 +113,11 @@ export interface DesktopEnv {
    * it and bring it back when its app or file opens again. Without either, it is dropped.
    */
   unsavedNotes?: 'ask' | 'keep';
+  /**
+   * When true, the picture viewer's Previous and Next step through every non-trashed picture
+   * (paintings newest first, then sample pictures), for ages 3 to 5 who have no Files app.
+   */
+  viewerAllPictures?: boolean;
 }
 
 export interface Transition {
@@ -165,11 +190,18 @@ export type DesktopAction =
   | { type: 'music-box'; windowId: string; action: MusicBoxAction }
   | { type: 'calculator'; windowId: string; key: CalculatorKey }
   | { type: 'settings'; windowId: string; action: SettingsAction }
+  | { type: 'browser'; windowId: string; action: BrowserAction }
   | { type: 'set-volume'; volume: number }
-  | { type: 'set-muted'; muted: boolean };
+  | { type: 'set-muted'; muted: boolean }
+  | { type: 'plug-in-charger' };
 
 /** The name a new folder gets before the child types one. A file system name, not interface text. */
 export const NEW_FOLDER_NAME = 'New folder';
+const NEW_FOLDER_NAME_ES = 'Nueva carpeta';
+
+function defaultNewFolderName(): string {
+  return getActiveLocale() === 'es' ? NEW_FOLDER_NAME_ES : NEW_FOLDER_NAME;
+}
 
 /** How many unsaved notes and tunes are kept; the oldest goes first. */
 const MAX_KEPT_DRAFTS = MAX_WINDOWS;
@@ -182,6 +214,7 @@ const DEFAULT_WINDOW_SIZES: Readonly<Record<AppKind, Size>> = {
   'music-box': { width: 600, height: 400 },
   calculator: { width: 300, height: 420 },
   settings: { width: 520, height: 480 },
+  browser: { width: 680, height: 500 },
 };
 
 type Step = Transition | RejectReason;
@@ -219,6 +252,8 @@ function createApp(kind: AppKind, state: DesktopState): AppState {
       return createCalculator();
     case 'settings':
       return createSettingsPanel(state.settings);
+    case 'browser':
+      return createBrowser(undefined, state.browserDefaults?.searchSeed, state.browserDefaults?.preferSearch);
     default:
       return kind satisfies never;
   }
@@ -500,7 +535,7 @@ function setVolume(state: DesktopState, volume: number): Step {
   // Moving the volume up unmutes, as on real computers.
   const muted = state.system.muted && level === 0;
   if (muted !== state.system.muted) events.push({ type: 'mute-changed', muted });
-  return done({ ...state, system: { volume: level, muted } }, ...events);
+  return done({ ...state, system: { ...state.system, volume: level, muted } }, ...events);
 }
 
 function setMuted(state: DesktopState, muted: boolean): Transition {
@@ -630,7 +665,10 @@ function confirmSave(state: DesktopState, window: WindowState, app: SavableApp, 
   const content = documentContent(app);
   const check = checkName(dialog.name.text, []);
   if (!check.ok) return check.problem;
-  const existing = listFolder(state.fs, dialog.folderId).find((node) => sameName(node.name, check.name));
+  const folderLabels = labelsForFolder(state.fs, dialog.folderId);
+  const existing = listFolder(state.fs, dialog.folderId).find(
+    (node) => sameName(node.name, check.name) || sameName(folderLabels.get(node.id) ?? node.name, check.name),
+  );
   const windowId = window.id;
   const saved = (fs: FileSystem, nodeId: string, how: 'new' | 'update' | 'replace', nextId: number): Step => {
     const next = done(
@@ -784,10 +822,28 @@ function documentCommand(state: DesktopState, window: WindowState, app: SavableA
 
 // The picture viewer
 
-function stepPicture(state: DesktopState, window: WindowState, app: PictureViewerState, direction: 1 | -1): Step {
+function allViewerPictures(fs: FileSystem): FileNode[] {
+  const all = Object.values(fs.nodes).filter(
+    (node): node is Extract<FileNode, { kind: 'picture' }> => node.kind === 'picture' && !isTrashed(fs, node.id),
+  );
+  // Gallery paintings are appended in newest-first order when free play loads them.
+  const paintings = all.filter((node) => node.pictureId.startsWith('g-'));
+  const others = all.filter((node) => !node.pictureId.startsWith('g-'));
+  return [...paintings, ...others];
+}
+
+function stepPicture(
+  state: DesktopState,
+  window: WindowState,
+  app: PictureViewerState,
+  direction: 1 | -1,
+  includeAll = false,
+): Step {
   const file = getNode(state.fs, app.fileId);
   if (!isFile(file) || isTrashed(state.fs, file.id)) return 'command-disabled';
-  const pictures = filesOfKind(state.fs, file.parentId ?? HOME_ID, 'picture');
+  const pictures = includeAll
+    ? allViewerPictures(state.fs)
+    : filesOfKind(state.fs, file.parentId ?? HOME_ID, 'picture');
   if (pictures.length < 2) return 'command-disabled';
   const index = pictures.findIndex((picture) => picture.id === file.id);
   const next = pictures[(index + direction + pictures.length) % pictures.length] ?? file;
@@ -798,9 +854,23 @@ function stepPicture(state: DesktopState, window: WindowState, app: PictureViewe
   });
 }
 
-function viewerCommand(state: DesktopState, window: WindowState, app: PictureViewerState, command: CommandId): Step {
+function viewerCommand(
+  state: DesktopState,
+  window: WindowState,
+  app: PictureViewerState,
+  command: CommandId,
+  env: DesktopEnv,
+): Step {
   if (command === 'open') return openDialog(state, window, app, 'open');
-  return stepPicture(state, window, app, command === 'next' ? 1 : -1);
+  if (command === 'use-as-background') {
+    const file = getNode(state.fs, app.fileId);
+    if (!isFile(file) || file.kind !== 'picture' || isTrashed(state.fs, file.id)) return 'command-disabled';
+    return done(
+      { ...state, settings: { ...state.settings, wallpaperPictureId: file.pictureId } },
+      { type: 'setting-changed', setting: 'wallpaperPictureId', value: file.pictureId },
+    );
+  }
+  return stepPicture(state, window, app, command === 'next' ? 1 : -1, env.viewerAllPictures === true);
 }
 
 // File explorer
@@ -825,8 +895,13 @@ function startRename(state: DesktopState, window: WindowState, explorer: FileExp
   if (node === undefined) return 'not-found';
   if (node.parentId === null) return 'fixed-folder';
   if (isTrashed(state.fs, nodeId)) return 'in-trash';
+  const startText = displayNodeLabel(state.fs, node);
   return done(
-    withApp(state, window, { ...explorer, selectedId: nodeId, rename: { nodeId, field: selectedName(node.name) } }),
+    withApp(state, window, {
+      ...explorer,
+      selectedId: nodeId,
+      rename: { nodeId, field: selectedName(startText), startText },
+    }),
     {
       type: 'rename-started',
       windowId: window.id,
@@ -843,9 +918,12 @@ function finishRename(state: DesktopState, window: WindowState, explorer: FileEx
   const { rename } = explorer;
   if (rename === null) return done(state);
   const next = { ...explorer, rename: null };
-  const renamed = renameNode(state.fs, rename.nodeId, rename.field.text);
+  const { nodeId, field, startText } = rename;
+  if (startText !== undefined && field.text.trim() === startText.trim()) {
+    return done(withApp(state, window, next), { type: 'name-kept', nodeId });
+  }
+  const renamed = renameNode(state.fs, nodeId, field.text);
   if (!renamed.ok) return done(withApp(state, window, next));
-  const { nodeId } = rename;
   return done(
     withApp({ ...state, fs: renamed.fs }, window, next),
     renamed.from === renamed.node.name
@@ -901,7 +979,10 @@ function explorerAction(state: DesktopState, window: WindowState, action: Explor
       return startRename(state, window, explorer, action.nodeId);
     case 'commit-rename': {
       if (explorer.rename === null) return 'no-text-field';
-      const { nodeId, field } = explorer.rename;
+      const { nodeId, field, startText } = explorer.rename;
+      if (startText !== undefined && field.text.trim() === startText.trim()) {
+        return done(withApp(state, window, { ...explorer, rename: null }), { type: 'name-kept', nodeId });
+      }
       const renamed = renameNode(state.fs, nodeId, field.text);
       if (!renamed.ok) return renamed.problem;
       const next = withApp({ ...state, fs: renamed.fs }, window, { ...explorer, rename: null });
@@ -939,7 +1020,7 @@ function explorerCommand(
     case 'new-folder': {
       if (rename !== null || explorer.folderId === TRASH_ID) return 'command-disabled';
       const nodeId = `n${state.nextId}`;
-      const created = createUntitledFolder(state.fs, explorer.folderId, NEW_FOLDER_NAME, nodeId);
+      const created = createUntitledFolder(state.fs, explorer.folderId, defaultNewFolderName(), nodeId);
       if (!created.ok) return created.problem;
       const clearedExplorer = explorer.search.text === '' ? explorer : { ...explorer, search: nameEditor() };
       const next = { ...state, fs: created.fs, nextId: state.nextId + 1 };
@@ -1106,6 +1187,88 @@ function settingsAction(state: DesktopState, window: WindowState, action: Settin
   return result.changed === null ? done(next) : done(next, { type: 'setting-changed', ...result.changed });
 }
 
+function browserAction(state: DesktopState, window: WindowState, action: BrowserAction): Step {
+  const app = window.app;
+  if (app.kind !== 'browser') return 'wrong-app';
+  const windowId = window.id;
+  if (action.type === 'download') {
+    const pageId = currentPageId(app);
+    const download = downloadForPage(pageId);
+    if (download === undefined) return 'not-a-file';
+    let next = state;
+    let folder = findDestinationFolder(next.fs, 'downloads', DOWNLOADS_FOLDER);
+    if (folder?.kind !== 'folder') {
+      const folderId = `n${String(next.nextId)}`;
+      const folderName = uniqueName(
+        DOWNLOADS_FOLDER,
+        listFolder(next.fs, HOME_ID).map((node) => node.name),
+      );
+      const made = createFolder(next.fs, HOME_ID, folderName, folderId, 'downloads');
+      if (!made.ok) return made.problem;
+      next = { ...next, fs: made.fs, nextId: next.nextId + 1 };
+      folder = made.node;
+    }
+    const siblings = listFolder(next.fs, folder.id);
+    const matchesDownloadName = (name: string) => {
+      if (sameName(name, download.name)) return true;
+      const escaped = download.name.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return new RegExp(`^${escaped} \\d+$`, 'i').test(name);
+    };
+    const existing = siblings.find(
+      (node) => node.kind === 'note' && matchesDownloadName(node.name) && node.text === download.text,
+    );
+    if (existing !== undefined) {
+      return done(next, {
+        type: 'browser-downloaded',
+        windowId,
+        pageId,
+        nodeId: existing.id,
+        folderId: folder.id,
+        name: existing.name,
+      });
+    }
+    const name = uniqueName(download.name, takenSiblingNames(next.fs, folder.id));
+    const nodeId = `n${String(next.nextId)}`;
+    const saved = saveNewFile(next.fs, folder.id, name, { kind: 'note', text: download.text }, nodeId);
+    if (!saved.ok) return saved.problem;
+    return done(
+      { ...next, fs: saved.fs, nextId: next.nextId + 1 },
+      { type: 'browser-downloaded', windowId, pageId, nodeId, folderId: folder.id, name: saved.node.name },
+    );
+  }
+  const result = (() => {
+    switch (action.type) {
+      case 'navigate':
+        return navigateTo(app, action.pageId, action.how);
+      case 'go-address':
+        return goAddress(app);
+      case 'back':
+        return goBack(app);
+      case 'forward':
+        return goForward(app);
+      case 'new-tab':
+        return openTab(app, action.pageId);
+      case 'close-tab':
+        return closeTab(app, action.tabId);
+      case 'switch-tab':
+        return switchTab(app, action.tabId);
+      default:
+        return action satisfies never;
+    }
+  })();
+  if (!result.ok) return 'command-disabled';
+  const events: DesktopEvent[] = [];
+  if (result.navigated !== undefined) {
+    events.push({ type: 'browser-navigated', windowId, ...result.navigated });
+  }
+  if (result.tabOpened !== undefined) events.push({ type: 'browser-tab-opened', windowId, tabId: result.tabOpened });
+  if (result.tabClosed !== undefined) events.push({ type: 'browser-tab-closed', windowId, tabId: result.tabClosed });
+  if (result.tabSwitched !== undefined) {
+    events.push({ type: 'browser-tab-switched', windowId, tabId: result.tabSwitched });
+  }
+  return done(withApp(state, window, result.browser), ...events);
+}
+
 // Commands
 
 const TEXT_COMMANDS: Readonly<Partial<Record<CommandId, TextCommandOp>>> = {
@@ -1134,7 +1297,7 @@ function runCommand(state: DesktopState, window: WindowState, command: CommandId
     case 'notepad':
       return documentCommand(state, window, app, command) ?? 'command-disabled';
     case 'picture-viewer':
-      return viewerCommand(state, window, app, command);
+      return viewerCommand(state, window, app, command, env);
     case 'file-explorer':
       return explorerCommand(state, window, app, command);
     case 'music-box':
@@ -1143,6 +1306,7 @@ function runCommand(state: DesktopState, window: WindowState, command: CommandId
       return calculatorCommand(state, window, app, command, env);
     // Its menus hold only Close and the edit commands, both handled above.
     case 'settings':
+    case 'browser':
       return 'command-disabled';
     default:
       return app satisfies never;
@@ -1209,6 +1373,10 @@ function handle(state: DesktopState, action: DesktopAction, env: DesktopEnv): St
       return setVolume(state, action.volume);
     case 'set-muted':
       return setMuted(state, action.muted);
+    case 'plug-in-charger':
+      return state.system.batteryLow
+        ? done({ ...state, system: { ...state.system, batteryLow: false } }, { type: 'battery-charged' })
+        : done(state);
     default:
       return windowAction(state, action, env);
   }
@@ -1237,6 +1405,7 @@ function windowAction(state: DesktopState, action: WindowAction, env: DesktopEnv
     case 'activate-window':
       return activate(state, window);
     case 'command': {
+      if (window.frozen && action.command !== 'close') return 'app-frozen';
       const ran = runCommand(state, window, action.command, env);
       if (typeof ran === 'string') return ran;
       const run: DesktopEvent = {
@@ -1266,6 +1435,8 @@ function windowAction(state: DesktopState, action: WindowAction, env: DesktopEnv
       return calculatorKey(state, window, action.key);
     case 'settings':
       return settingsAction(state, window, action.action);
+    case 'browser':
+      return browserAction(state, window, action.action);
     default:
       return action satisfies never;
   }

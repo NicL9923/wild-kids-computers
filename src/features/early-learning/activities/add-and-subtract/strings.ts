@@ -6,5 +6,6 @@ export const strings = defineStrings('add-and-subtract', {
   add: { text: 'Put the two groups together. How many are there? Pick the number.' },
   subtract: { text: 'Some go away. How many are left? Pick the number.' },
   whatIs: { text: 'What is' },
+  startAt: { text: 'Start at' },
   gone: { text: 'Gone', silent: 'decorative' },
 });

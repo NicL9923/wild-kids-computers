@@ -5,6 +5,7 @@ import { strings } from './strings.ts';
 export default defineActivity<BuildABodyLevel>({
   id: 'build-a-body',
   area: 'early-learning',
+  group: 'shapes-and-body',
   order: 360,
   bands: ['band-3-5'],
   goal: strings.goal,
@@ -15,6 +16,7 @@ export default defineActivity<BuildABodyLevel>({
   difficulty: { 'band-3-5': { min: 1, max: MAX_DIFFICULTY } },
   roundsPerSession: 3,
   generateLevel,
+  questionKey: (level) => String(level.child),
   instruction: strings.instruction,
   load: () => import('./BuildABodyActivity.tsx'),
 });

@@ -70,6 +70,11 @@
   height: 100%;
 }
 
+/* Fluent Emoji bee and snail face left; flip them so they travel forward along the trail. */
+.trail-bug[data-facing='left'] .trail-picture {
+  scale: -1 1;
+}
+
 /* While the bug waits for the pointer, a soft ring around it shows where to come back to. */
 .trail-bug[data-waiting='true']::before {
   content: '';

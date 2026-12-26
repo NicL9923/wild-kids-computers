@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Slider } from '../../../components/ui/Slider.tsx';
 import type { Band } from '../../../core/bands.ts';
 import { rgba, type Color } from '../../../core/paint/color.ts';
@@ -7,6 +7,7 @@ import { t } from '../../../core/strings/defineStrings.ts';
 import { strings } from '../strings.ts';
 import { CheckMark, EmojiPicture, Glyph } from './controls.tsx';
 import { PickerPanel } from './panels.tsx';
+import { useHorizontalWheel } from './ScrollStrip.tsx';
 import { SKIN_TONES, cssColor, isYoungest, mixedColor, needsDarkMark, paletteFor } from './studioOptions.ts';
 
 export function sameColor(a: Color, b: Color): boolean {
@@ -85,6 +86,8 @@ export function Palette({
   onPickingChange: (picking: boolean) => void;
 }) {
   const palette = paletteFor(band);
+  const swatchesRef = useRef<HTMLDivElement | null>(null);
+  useHorizontalWheel(swatchesRef);
   const [hue, setHue] = useState(200);
   const [saturation, setSaturation] = useState(100);
   const [lightness, setLightness] = useState(50);
@@ -104,7 +107,7 @@ export function Palette({
   return (
     <fieldset className='wk-paint-colors' aria-label={t(strings.colors)}>
       {/* The swatches scroll on a short screen. The panels beside them must not be clipped by that. */}
-      <div className='wk-paint-swatches'>
+      <div ref={swatchesRef} className='wk-paint-swatches'>
         {palette.map((entry) => (
           <Swatch
             key={entry.id}

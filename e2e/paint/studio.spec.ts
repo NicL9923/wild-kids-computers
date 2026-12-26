@@ -172,9 +172,12 @@ test('a stamp lands where the child clicks', async () => {
   await panel.getByRole('button', { name: 'apple', exact: true }).click();
   await expect(panel).toBeHidden();
   const at = await screenPoint(page, 1200, 700);
-  await page.mouse.click(at.x, at.y);
-  await frames(page);
-  expect(await paintedPixels(page, { x: 1150, y: 650, width: 100, height: 100 })).toBeGreaterThan(3000);
+  // The stamp's picture loads after it is chosen, so on a busy machine the first click can be early.
+  await expect(async () => {
+    await page.mouse.click(at.x, at.y);
+    await frames(page);
+    expect(await paintedPixels(page, { x: 1150, y: 650, width: 100, height: 100 })).toBeGreaterThan(3000);
+  }).toPass({ timeout: 10_000 });
   expect(await paintedPixels(page, { x: 0, y: 0, width: 900, height: 500 })).toBe(0);
 });
 

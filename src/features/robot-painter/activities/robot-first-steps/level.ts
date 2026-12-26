@@ -9,6 +9,8 @@ import littleStep from '../../puzzles/tier-1/littleStep.ts';
 import cup from '../../puzzles/tier-1/cup.ts';
 import stairs from '../../puzzles/tier-1/stairs.ts';
 import box from '../../puzzles/tier-1/box.ts';
+import fixOneArrow from '../../puzzles/tier-1/fixOneArrow.ts';
+import fixSwappedArrows from '../../puzzles/tier-1/fixSwappedArrows.ts';
 import { puzzleAt } from '../../puzzleLevel.ts';
 
 /** The tier-1 puzzles, easiest first. Each one is a step of this activity. */
@@ -23,6 +25,8 @@ export const steps: readonly Puzzle[] = [
   cup,
   stairs,
   box,
+  fixOneArrow,
+  fixSwappedArrows,
 ];
 
 /** The puzzle of a step. The seed and band change nothing: every child meets the same puzzles. */

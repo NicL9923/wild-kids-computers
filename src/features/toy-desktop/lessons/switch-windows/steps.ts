@@ -14,13 +14,17 @@ export const FIND: Readonly<Record<AppKind, SpokenHandle>> = {
   'music-box': strings.findMusicBox,
   calculator: strings.findCalculator,
   settings: strings.instruction,
+  browser: strings.instruction,
 };
 
 /**
  * Find the window and bring it to the front, then make it fill the screen, and at higher
  * difficulty put it away in the task strip.
  */
-export function switchSteps({ target, targetWindow: windowId, finish, parts }: SwitchLevel): LessonStep[] {
+export function switchSteps(
+  { target, targetWindow: windowId, finish, parts }: SwitchLevel,
+  touch = false,
+): LessonStep[] {
   const find: LessonStep = {
     instruction: FIND[target],
     done: (state) => state.focusedWindowId === windowId && !isWindowMinimized(state, windowId),
@@ -33,7 +37,7 @@ export function switchSteps({ target, targetWindow: windowId, finish, parts }: S
   const later = finish.map((kind): LessonStep =>
     kind === 'maximize'
       ? {
-          instruction: strings.maximize,
+          instruction: touch ? strings.maximizeTouch : strings.maximize,
           done: (state) => isWindowMaximized(state, windowId),
           // Putting it away instead is a try. Other windows coming forward as a keyboard user
           // moves through them is not.
@@ -42,7 +46,7 @@ export function switchSteps({ target, targetWindow: windowId, finish, parts }: S
             windowBlock(state, parts, windowId) ?? { kind: 'window-control', windowId, control: 'maximize' },
         }
       : {
-          instruction: strings.minimize,
+          instruction: touch ? strings.minimizeTouch : strings.minimize,
           done: (state) => isWindowMinimized(state, windowId),
           wrong: ({ events }) => hasEvent(events, 'window-unmaximized'),
           hint: (state) =>

@@ -17,7 +17,8 @@ export type Glyph =
   | 'search'
   | 'chevron-up'
   | 'chevron-down'
-  | 'check';
+  | 'check'
+  | 'apps';
 
 const PATHS: Readonly<Record<Glyph, string>> = {
   close: 'M7 7 L17 17 M17 7 L7 17',
@@ -34,10 +35,11 @@ const PATHS: Readonly<Record<Glyph, string>> = {
   'chevron-up': 'M6 15 L12 9 L18 15',
   'chevron-down': 'M6 9 L12 15 L18 9',
   check: 'M6 12.5 L10 16.5 L18 7.5',
+  apps: 'M5 5 H10.5 V10.5 H5 Z M13.5 5 H19 V10.5 H13.5 Z M5 13.5 H10.5 V19 H5 Z M13.5 13.5 H19 V19 H13.5 Z',
 };
 
 export function ControlGlyph({ glyph, className }: { readonly glyph: Glyph; readonly className?: string }) {
-  const filled = glyph === 'play' || glyph === 'stop';
+  const filled = glyph === 'play' || glyph === 'stop' || glyph === 'apps';
   return (
     <svg
       className={['td-glyph', className].filter(Boolean).join(' ')}

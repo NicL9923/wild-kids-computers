@@ -4,6 +4,8 @@ import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
+import { useDeviceInstruction } from '../../../computer-skills/shared/instruction.ts';
+import { afterSpeech } from '../harness/afterSpeech.ts';
 import { useStallHint } from '../harness/useStallHint.ts';
 import { binOf, FACTS, strengthOf, type Bin, type FactId, type SecretsLevel, type Strength } from './level.ts';
 import { strings } from './strings.ts';
@@ -24,6 +26,14 @@ const FACT_NAMES: Readonly<Record<FactId, SpokenHandle>> = {
   'favorite-animal': strings.favoriteAnimal,
   'favorite-food': strings.favoriteFood,
   'favorite-song': strings.favoriteSong,
+  'school-name': strings.schoolName,
+  'family-photo': strings.familyPhoto,
+  'where-you-are': strings.whereYouAre,
+  'parent-phone-code': strings.parentPhoneCode,
+  joke: strings.joke,
+  game: strings.game,
+  'draw-cat': strings.drawCat,
+  weather: strings.weather,
 };
 
 const STRENGTH_WORDS: Readonly<Record<Exclude<Strength, 'empty'>, SpokenHandle>> = {
@@ -42,8 +52,14 @@ const STRENGTH_BARS: Readonly<Record<Strength, number>> = { empty: 0, weak: 1, o
  * into a locked box for private things and an open box for things that are fine to share.
  */
 export default function SecretsStaySecretActivity({ level, band, kit }: ActivityProps<SecretsLevel>) {
+  useDeviceInstruction(
+    kit,
+    level.pictureOnly
+      ? { mouse: [strings.sortYoung], touch: [strings.sortYoung] }
+      : { mouse: [strings.instruction], touch: [strings.instructionTouch] },
+  );
   const [used, setUsed] = useState<readonly string[]>([]);
-  const [phase, setPhase] = useState<'password' | 'sort'>('password');
+  const [phase, setPhase] = useState<'password' | 'sort'>(level.pictureOnly ? 'sort' : 'password');
   const [sorted, setSorted] = useState<ReadonlyMap<FactId, Bin>>(new Map());
   const [lit, setLit] = useState<Bin | null>(null);
   // What a quiet spell points at: a piece to add, or a card to sort with its box.
@@ -85,9 +101,10 @@ export default function SecretsStaySecretActivity({ level, band, kit }: Activity
       void kit.speak(STRENGTH_WORDS[after]);
       return;
     }
-    kit.feedback.correct({ say: strings.strong });
+    kit.feedback.correct({});
+    kit.setInstruction(strings.strong, { speak: false });
     setPhase('sort');
-    kit.scope.setTimeout(() => kit.setInstruction(strings.sort), DONE_PAUSE_MS);
+    afterSpeech(kit, strings.strong, DONE_PAUSE_MS, () => kit.setInstruction(strings.sort));
   }
 
   const carry = useCarry<FactId, Bin>(kit, {
@@ -106,8 +123,9 @@ export default function SecretsStaySecretActivity({ level, band, kit }: Activity
         setPointed(null);
         kit.feedback.correct({ at: element, silent: true });
         if (next.size === level.facts.length) {
-          kit.feedback.correct({ say: feedback.youDidIt });
-          kit.scope.setTimeout(() => kit.roundComplete(), DONE_PAUSE_MS);
+          kit.feedback.correct({});
+          kit.setInstruction(feedback.youDidIt, { speak: false });
+          afterSpeech(kit, feedback.youDidIt, DONE_PAUSE_MS, () => kit.roundComplete());
         }
         return;
       }
@@ -124,64 +142,71 @@ export default function SecretsStaySecretActivity({ level, band, kit }: Activity
   return (
     // Nothing here can be selected or copied, so the pretend password never reaches the toy
     // clipboard and from there a note that could be saved, even through Select all.
-    <div className='sss-stage' data-phase={phase} data-no-copy>
-      <section className='sss-builder' aria-label={t(strings.password)}>
-        <div className='sss-password-row'>
-          <Emoji id='lock' decorative className='sss-lock' />
-          <output className='sss-password' data-length={password.length}>
-            {password === '' ? ' ' : password}
-          </output>
-          {phase === 'password' && (
-            <button
-              type='button'
-              className='sss-take-off'
-              aria-label={t(strings.takeOff)}
-              disabled={used.length === 0}
-              {...sayName(strings.takeOff)}
-              onClick={() => change(used.slice(0, -1))}
+    <div className='sss-stage' data-phase={phase} data-picture-only={level.pictureOnly} data-no-copy>
+      {!level.pictureOnly && (
+        <section className='sss-builder' aria-label={t(strings.password)}>
+          <div className='sss-password-row'>
+            <Emoji id='lock' decorative className='sss-lock' />
+            <output
+              className='sss-password'
+              data-length={password.length}
+              data-masked={phase === 'sort'}
+              aria-label={phase === 'sort' ? t(strings.passwordHidden) : undefined}
             >
-              <svg className='sss-take-off-glyph' viewBox='0 0 24 24' aria-hidden='true'>
-                <path d='M9 5 H20 V19 H9 L3 12 Z M12 9 L17 15 M17 9 L12 15' />
-              </svg>
-            </button>
+              {password === '' ? ' ' : phase === 'sort' ? '•'.repeat(password.length) : password}
+            </output>
+            {phase === 'password' && (
+              <button
+                type='button'
+                className='sss-take-off'
+                aria-label={t(strings.takeOff)}
+                disabled={used.length === 0}
+                {...sayName(strings.takeOff)}
+                onClick={() => change(used.slice(0, -1))}
+              >
+                <svg className='sss-take-off-glyph' viewBox='0 0 24 24' aria-hidden='true'>
+                  <path d='M9 5 H20 V19 H9 L3 12 Z M12 9 L17 15 M17 9 L12 15' />
+                </svg>
+              </button>
+            )}
+          </div>
+          <div className='sss-meter' data-strength={strength}>
+            <meter
+              className='wk-visually-hidden'
+              min={0}
+              max={3}
+              value={STRENGTH_BARS[strength]}
+              aria-label={t(strings.strength)}
+            />
+            <span className='sss-bars' aria-hidden='true'>
+              {[1, 2, 3].map((bar) => (
+                <span key={bar} className='sss-bar' data-on={STRENGTH_BARS[strength] >= bar} />
+              ))}
+            </span>
+            <span className='sss-strength-word'>
+              {t(strength === 'empty' ? strings.empty : STRENGTH_WORDS[strength])}
+            </span>
+          </div>
+          {phase === 'password' && (
+            <ul className='sss-pieces' aria-label={t(strings.pieces)}>
+              {level.pieces.map((piece) => (
+                <li key={piece.id}>
+                  <button
+                    type='button'
+                    className='sss-piece'
+                    data-piece={piece.id}
+                    data-hint={pointed?.piece === piece.id}
+                    disabled={used.includes(piece.id)}
+                    onClick={() => change([...used, piece.id])}
+                  >
+                    {piece.text}
+                  </button>
+                </li>
+              ))}
+            </ul>
           )}
-        </div>
-        <div className='sss-meter' data-strength={strength}>
-          <meter
-            className='wk-visually-hidden'
-            min={0}
-            max={3}
-            value={STRENGTH_BARS[strength]}
-            aria-label={t(strings.strength)}
-          />
-          <span className='sss-bars' aria-hidden='true'>
-            {[1, 2, 3].map((bar) => (
-              <span key={bar} className='sss-bar' data-on={STRENGTH_BARS[strength] >= bar} />
-            ))}
-          </span>
-          <span className='sss-strength-word'>
-            {t(strength === 'empty' ? strings.empty : STRENGTH_WORDS[strength])}
-          </span>
-        </div>
-        {phase === 'password' && (
-          <ul className='sss-pieces' aria-label={t(strings.pieces)}>
-            {level.pieces.map((piece) => (
-              <li key={piece.id}>
-                <button
-                  type='button'
-                  className='sss-piece'
-                  data-piece={piece.id}
-                  data-hint={pointed?.piece === piece.id}
-                  disabled={used.includes(piece.id)}
-                  onClick={() => change([...used, piece.id])}
-                >
-                  {piece.text}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+        </section>
+      )}
 
       {phase === 'sort' && (
         <section className='sss-sorter' aria-label={t(strings.cards)}>
@@ -195,16 +220,18 @@ export default function SecretsStaySecretActivity({ level, band, kit }: Activity
                     <button
                       type='button'
                       {...carry.item(fact)}
-                      className='sss-card'
+                      className={level.pictureOnly ? 'sss-card sss-card-picture-only' : 'sss-card'}
                       data-fact={fact}
                       data-hint={pointed?.fact === fact}
                       aria-label={t(FACT_NAMES[fact])}
                       {...sayName(FACT_NAMES[fact])}
                     >
                       <Emoji id={emoji} decorative className='sss-card-picture' />
-                      <span className='sss-card-text' aria-hidden='true'>
-                        {t(FACT_NAMES[fact])}
-                      </span>
+                      {!level.pictureOnly && (
+                        <span className='sss-card-text' aria-hidden='true'>
+                          {t(FACT_NAMES[fact])}
+                        </span>
+                      )}
                     </button>
                   </li>
                 );
@@ -230,7 +257,11 @@ export default function SecretsStaySecretActivity({ level, band, kit }: Activity
                   {...(talkative ? { onPointerEnter: () => void kit.speakLabel(name) } : {})}
                 >
                   <Emoji id={bin === 'private' ? 'lock' : 'open-lock'} decorative className='sss-bin-picture' />
-                  <span className='sss-bin-name'>{t(name)}</span>
+                  {level.pictureOnly ? (
+                    <span className='wk-visually-hidden'>{t(name)}</span>
+                  ) : (
+                    <span className='sss-bin-name'>{t(name)}</span>
+                  )}
                   <ul className='sss-bin-load' aria-label={t(name)}>
                     {inside.map((fact) => (
                       <li key={fact}>

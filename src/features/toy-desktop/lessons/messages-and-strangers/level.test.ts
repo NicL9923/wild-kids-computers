@@ -32,16 +32,22 @@ function safeFor(id: MessageId): Choice[] {
 }
 
 describe('a safe choice', () => {
-  it('answers someone the child knows', () => {
-    expect(safeFor('grandma-park')).toEqual(['answer']);
+  it('allows answering, leaving, or showing an ordinary message', () => {
+    for (const message of MESSAGES.filter((each) => each.kind === 'answer')) {
+      expect(safeFor(message.id), message.id).toEqual(['answer', 'leave', 'show']);
+    }
   });
 
   it('leaves or shows an advertisement from a stranger', () => {
-    expect(safeFor('shoes-ad')).toEqual(['leave', 'show']);
+    for (const message of MESSAGES.filter((each) => each.kind === 'leave')) {
+      expect(safeFor(message.id), message.id).toEqual(['leave', 'show']);
+    }
   });
 
-  it.each(['ask-photo', 'ask-address', 'ask-meet', 'unkind'] as const)('always shows a grown-up %s', (id) => {
-    expect(safeFor(id)).toEqual(['show']);
+  it('requires showing a grown-up every risky or unkind message, including from known names', () => {
+    for (const message of MESSAGES.filter((each) => each.kind === 'show')) {
+      expect(safeFor(message.id), message.id).toEqual(['show']);
+    }
   });
 
   it('never answers anyone new', () => {

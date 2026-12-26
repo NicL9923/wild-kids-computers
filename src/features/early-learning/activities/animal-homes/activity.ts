@@ -5,6 +5,7 @@ import { strings } from './strings.ts';
 export default defineActivity<AnimalHomesLevel>({
   id: 'animal-homes',
   area: 'early-learning',
+  group: 'our-world',
   order: 520,
   bands: ['band-3-5', 'band-6-8'],
   goal: strings.goal,

@@ -97,7 +97,9 @@ describe('ColorPage pointer handling', () => {
     expect(save.mock.calls[0]?.[0].fills).toEqual([]);
   });
 
-  it('maps purple to the purple token with readable check mark ink and speaks toolbar controls', () => {
+  it('uses studio red with readable check mark ink, maps purple to the purple token, and speaks toolbar controls', () => {
+    expect(palette.red).toBe('var(--wk-paint-red)');
+    expect(paletteInk.red).toBe('var(--wk-color-on-primary)');
     expect(palette.purple).toBe('var(--wk-color-focus)');
     expect(palette.purple).not.toBe('var(--wk-profile-clover)');
     expect(paletteInk.purple).toBe('var(--wk-color-on-primary)');

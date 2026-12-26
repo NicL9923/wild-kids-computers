@@ -29,7 +29,7 @@
 }
 
 .bs-name {
-  font-size: var(--wk-text-small);
+  font-size: var(--wk-text-body);
   font-weight: var(--wk-font-weight-regular);
   color: var(--wk-color-text-muted);
 }
@@ -107,4 +107,16 @@
   border-width: calc(var(--wk-border-width) * 3);
   border-color: var(--wk-color-primary);
   background: var(--wk-color-selected);
+}
+
+/* Small phones, which lay out about 640 px tall, and the smallest window: less space, so nothing scrolls. */
+@media (max-height: 660px) {
+  .bs-stage {
+    gap: var(--wk-space-unit);
+    padding-bottom: var(--wk-space-unit);
+  }
+
+  .bs-sum {
+    row-gap: 0;
+  }
 }

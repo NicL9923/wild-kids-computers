@@ -1,5 +1,6 @@
 import { createRandom } from '../../../../core/activityKit/random.ts';
 import type { Band } from '../../../../core/bands.ts';
+import { getActiveLocale } from '../../../../core/strings/defineStrings.ts';
 import { createToyClipboard } from '../../../../app/inputGuards.ts';
 import type { DesktopParts } from '../../desktop/parts.ts';
 import type { MenuId } from '../../model/appMenus.ts';
@@ -104,20 +105,28 @@ export interface MenusLevel extends LessonLevel {
 }
 
 const NOTE_TEXT = 'Frogs can jump far.';
+const NOTE_TEXT_ES = 'Las ranas pueden saltar lejos.';
 const WINDOW = { at: { x: 40, y: 32 }, size: { width: 620, height: 440 } };
 
-function windowFor(app: AppKind): WindowSpec {
+function menuNames(es: boolean) {
+  return es
+    ? { fox: 'Zorro', rainbow: 'Arcoíris', song: 'Canción', frogs: 'Ranas', noteText: NOTE_TEXT_ES }
+    : { fox: 'Fox', rainbow: 'Rainbow', song: 'Song', frogs: 'Frogs', noteText: NOTE_TEXT };
+}
+
+function windowFor(app: AppKind, names: ReturnType<typeof menuNames>): WindowSpec {
   switch (app) {
     case 'notepad':
-      return { app, text: NOTE_TEXT, ...WINDOW };
+      return { app, text: names.noteText, ...WINDOW };
     case 'picture-viewer':
-      return { file: 'Pictures/Fox', ...WINDOW };
+      return { file: `Pictures/${names.fox}`, ...WINDOW };
     case 'music-box':
-      return { file: 'Music/Song', ...WINDOW };
+      return { file: `Music/${names.song}`, ...WINDOW };
     case 'file-explorer':
       return { app, folder: 'Pictures', ...WINDOW };
     case 'calculator':
     case 'settings':
+    case 'browser':
       return { app: 'calculator', ...WINDOW, size: { width: 400, height: 580 } };
     default:
       return app satisfies never;
@@ -125,7 +134,7 @@ function windowFor(app: AppKind): WindowSpec {
 }
 
 /** What the child sees has happened already: a number to clear, a note to undo, a file chosen. */
-function setUp(app: AppKind, desktop: DesktopState): DesktopState {
+function setUp(app: AppKind, desktop: DesktopState, names: ReturnType<typeof menuNames>): DesktopState {
   const env = { clipboard: createToyClipboard() };
   const actions: DesktopAction[] = [];
   if (app === 'calculator') {
@@ -139,7 +148,7 @@ function setUp(app: AppKind, desktop: DesktopState): DesktopState {
     actions.push({
       type: 'explorer',
       windowId: 'w1',
-      action: { type: 'select', nodeId: pathId(desktop, 'Pictures/Fox') },
+      action: { type: 'select', nodeId: pathId(desktop, `Pictures/${names.fox}`) },
     });
   }
   return reduceAll(desktop, actions, env).state;
@@ -163,20 +172,21 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Me
   const random = createRandom(seed);
   const row = DIFFICULTY[Math.min(Math.max(difficulty, 1), DIFFICULTY.length) - 1] ?? EASIEST;
   const chosen = random.pick(row.cases);
+  const names = menuNames(getActiveLocale() === 'es');
   const desktop = buildDesktop({
     size: LESSON_DESKTOP_SIZE,
     files: {
-      Pictures: { Fox: picture('fox'), Rainbow: picture('rainbow') },
+      Pictures: { [names.fox]: picture('fox'), [names.rainbow]: picture('rainbow') },
       Music: {
-        Song: tune([
+        [names.song]: tune([
           [0, 0],
           [2, 2],
           [4, 4],
         ]),
       },
-      Notes: { Frogs: note(NOTE_TEXT) },
+      Notes: { [names.frogs]: note(names.noteText) },
     },
-    windows: [windowFor(chosen.app)],
+    windows: [windowFor(chosen.app, names)],
   });
   return {
     app: chosen.app,
@@ -184,6 +194,6 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Me
     named: row.named,
     caseId: chosen.id,
     parts: PARTS,
-    desktop: setUp(chosen.app, desktop),
+    desktop: setUp(chosen.app, desktop, names),
   };
 }

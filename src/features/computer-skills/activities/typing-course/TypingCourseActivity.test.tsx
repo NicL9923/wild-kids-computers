@@ -78,12 +78,18 @@ const pressFor = (char: string): KeyPress => ({
 function typeLesson(shown: ReturnType<typeof show>, layout: EmulatedLayout = US): number {
   let lines = 0;
   while (shown.stage.dataset.done === 'false' && lines < 10) {
-    const presses = Array.from(shown.line(), (char) => {
+    const fix = shown.level.fixLines?.[lines];
+    const erasePresses: KeyPress[] = fix
+      ? Array.from({ length: fix.erase }, () => ({ key: 'Backspace', code: 'Backspace', shiftKey: false }))
+      : [];
+    const targetText = fix ? fix.rest : shown.line();
+    const presses = Array.from(targetText, (char) => {
+      if (char === '↵') return { key: 'Enter', code: 'Enter', shiftKey: false };
       const press = layout.pressFor(char);
       if (press === null) throw new Error(`${layout.name} cannot type ${char}`);
       return press;
     });
-    pressBeforeRender(presses);
+    pressBeforeRender([...erasePresses, ...presses]);
     shown.pause();
     lines += 1;
   }
@@ -135,7 +141,16 @@ describe('a lesson of several lines', () => {
     if (more === null) throw new Error('No practice button');
     fireEvent.click(more);
     expect(shown.stage.dataset.done).toBe('false');
-    expect(shown.line()).toBe(shown.level.lines[0]);
+    expect(shown.line()).toBe(shown.level.extraLines[0]);
+  });
+
+  it('speaks the home-row bumps instruction on lesson 1 and updates replay after the first right key without interrupting', () => {
+    const shown = show(0);
+    expect(shown.calls('instruction')[0]).toMatchObject({ ids: [strings.instruction.id] });
+    const first = shown.line()[0] ?? 'f';
+    pressBeforeRender([pressFor(first)]);
+    const last = shown.calls('instruction').at(-1);
+    expect(last).toMatchObject({ speak: false });
   });
 
   it('practices keys missed in an earlier lesson in the review line', () => {
@@ -234,7 +249,7 @@ describe('with a finger on a tablet', () => {
   it('says to tap, and never to hold, for the Shift lesson', () => {
     pointerIsCoarse();
     const { calls, level } = show();
-    expect(calls('instruction')[0]).toMatchObject({ ids: [strings.newKeyShiftTouch.id] });
+    expect(calls('instruction')[0]).toMatchObject({ ids: [strings.homeRowAgain.id, strings.newKeyShiftTouch.id] });
     const capital = level.lines[0]?.[0] ?? '';
     const view = document.querySelector('button[data-key="KeyA"]');
     if (view === null) throw new Error('No screen keys');
@@ -262,5 +277,22 @@ describe('a keyboard that prints a sign on a key of its own', () => {
     expect(shown.calls('hint')).toEqual([{ call: 'hint', say: FINGER_NAMES['right-little'].id }]);
     pressBeforeRender([own]);
     expect(shown.stage.dataset.typed).toBe(String(slash + 1));
+  });
+});
+
+describe('lessons that start with Backspace or Enter', () => {
+  const BACKSPACE_LESSON = LESSONS.findIndex((lesson) => lesson.id === 'backspace');
+
+  it('stays on the hardware keyboard picture and prompt before and after pressing Backspace', () => {
+    const shown = show(BACKSPACE_LESSON);
+    expect(shown.view.container.querySelector('.activity-keyboard')?.getAttribute('data-screen')).toBe('false');
+    expect(shown.view.container.querySelector('button[data-key="Backspace"]')).toBeNull();
+    const firstInstruction = shown.calls('instruction')[0];
+    expect(firstInstruction && 'ids' in firstInstruction ? firstInstruction.ids : []).not.toContain(
+      strings.newKeyBackspaceTouch.id,
+    );
+
+    pressBeforeRender([{ key: 'Backspace', code: 'Backspace', shiftKey: false }]);
+    expect(shown.view.container.querySelector('.activity-keyboard')?.getAttribute('data-screen')).toBe('false');
   });
 });

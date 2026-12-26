@@ -1,0 +1,171 @@
+@layer components {
+  .sl-window.iir-window {
+    width: min(100%, 72rem);
+  }
+
+  .sl-body.iir-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--wk-space-item);
+  }
+
+  .iir-picture-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wk-space-unit);
+    margin: 0;
+  }
+
+  .iir-picture {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 10;
+    border: var(--wk-border-width) solid var(--wk-color-border);
+    border-radius: var(--wk-radius-control);
+    object-fit: cover;
+  }
+
+  .iir-claim {
+    margin: 0;
+  }
+
+  .iir-claim-button {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: var(--wk-target-min);
+    padding: var(--wk-space-unit) var(--wk-space-item);
+    border: 0;
+    border-radius: var(--wk-radius-control);
+    background: var(--wk-color-surface-sunken);
+    color: inherit;
+    font: inherit;
+    font-size: var(--wk-text-body);
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .iir-side {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wk-space-item);
+    min-width: 0;
+  }
+
+  .iir-clues {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wk-space-unit);
+    border-radius: var(--wk-radius-control);
+  }
+
+  .iir-clue-row {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--wk-space-unit) * 0.5);
+  }
+
+  .iir-clue-button {
+    justify-content: flex-start;
+    width: 100%;
+    padding: var(--wk-space-unit) var(--wk-space-item);
+    text-align: start;
+  }
+
+  .iir-clue-text {
+    margin: 0;
+    padding: var(--wk-space-unit) var(--wk-space-item);
+    border-radius: var(--wk-radius-small);
+    background: var(--wk-color-surface-sunken);
+    font-size: var(--wk-text-body);
+    line-height: 1.35;
+  }
+
+  /* Full-width bottom row gives Real, Made up, and Not sure yet plenty of room to stay on one line. */
+  .iir-choices {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--wk-space-item);
+  }
+
+  .iir-choice {
+    width: 100%;
+    padding: var(--wk-space-unit) var(--wk-space-item);
+    white-space: nowrap;
+  }
+
+  @media (max-width: 44rem) {
+    .sl-body.iir-layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .iir-choices {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  /* Short landscape screens (such as iPhone sideways) keep image, full claim, clues, and answers visible. */
+  html[data-device='phone'] .sl-stage.iir-stage {
+    padding: var(--wk-space-unit);
+  }
+
+  html[data-device='phone'] .sl-window.iir-window .sl-title-bar {
+    display: none;
+  }
+
+  html[data-device='phone'] .sl-body.iir-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    align-items: center;
+    gap: var(--wk-space-unit) var(--wk-space-item);
+    padding: var(--wk-space-unit) var(--wk-space-item);
+  }
+
+  html[data-device='phone'] .iir-picture-wrap {
+    gap: calc(var(--wk-space-unit) * 0.5);
+  }
+
+  html[data-device='phone'] .iir-picture {
+    max-height: 13.5rem;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+  }
+
+  html[data-device='phone'] .iir-claim-button {
+    min-height: 0;
+    padding: calc(var(--wk-space-unit) * 0.75) var(--wk-space-item);
+  }
+
+  html[data-device='phone'] .iir-clues {
+    gap: calc(var(--wk-space-unit) * 0.75);
+  }
+
+  html[data-device='phone'] .iir-choices {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--wk-space-unit);
+  }
+
+  @media (max-height: 30rem) and (min-width: 34rem) {
+    .sl-stage.iir-stage {
+      padding: var(--wk-space-unit);
+    }
+
+    .sl-body.iir-layout {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+      gap: var(--wk-space-unit) var(--wk-space-item);
+      padding: var(--wk-space-unit) var(--wk-space-item);
+    }
+
+    .iir-picture {
+      max-height: 13.5rem;
+    }
+
+    .iir-choices {
+      grid-column: 1 / -1;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--wk-space-unit);
+    }
+  }
+}

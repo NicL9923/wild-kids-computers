@@ -9,7 +9,7 @@ export default defineActivity<MazeLevel>({
   bands: ['band-3-5', 'band-6-8'],
   goal: strings.goal,
   title: strings.title,
-  icon: { emoji: 'map' },
+  icon: { art: 'tiles/arrow-key-maze' },
   kind: 'rounds',
   inputs: ['keyboard'],
   difficulty: {

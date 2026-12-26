@@ -4,9 +4,9 @@ import { EMPTY_DRAFT, firstLaunchSteps, missingChoice, profileFromDraft, type Pr
 const COMPLETE: ProfileDraft = { avatarId: 'owl', colorId: 'fern', name: '', band: 'band-6-8' };
 
 describe('first launch steps', () => {
-  it('asks for a profile only when none exists yet', () => {
-    expect(firstLaunchSteps(false)).toEqual(['animal', 'color', 'band', 'sound', 'kiosk']);
-    expect(firstLaunchSteps(true)).toEqual(['sound', 'kiosk']);
+  it('asks for language first, and for a profile only when none exists yet', () => {
+    expect(firstLaunchSteps(false)).toEqual(['language', 'animal', 'color', 'band', 'sound', 'kiosk']);
+    expect(firstLaunchSteps(true)).toEqual(['language', 'sound', 'kiosk']);
   });
 
   it.each([

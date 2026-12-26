@@ -8,6 +8,7 @@ export const strings = defineStrings('home', {
   choosePlace: { text: 'Choose where to go.' },
   'place-paint-studio': { text: 'Paint studio' },
   'place-early-learning': { text: 'Letters and numbers' },
+  'place-early-learning-older': { text: 'Words and math' },
   'place-toy-desktop': { text: 'Toy computer' },
   'place-computer-skills': { text: 'Computer skills' },
   'place-robot-painter': { text: 'Robot painter' },

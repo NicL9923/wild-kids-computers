@@ -7,7 +7,15 @@ import { nodeAtPath } from '../../model/fileSystem.ts';
 import { isFaultFixed, type Fault } from '../../model/faults.ts';
 import { findWindow, type DesktopState } from '../../model/state.ts';
 import activity from './activity.ts';
-import { DIFFICULTY, generateLevel, SLOTS, type FixItLevel } from './level.ts';
+import {
+  defaultOffSideMetrics,
+  DIFFICULTY,
+  generateLevel,
+  offSideWindowX,
+  placeOffSideLevel,
+  SLOTS,
+  type FixItLevel,
+} from './level.ts';
 import { faultInstruction, fixSteps } from './steps.ts';
 import { strings } from './strings.ts';
 
@@ -32,23 +40,30 @@ function rangeOf(band: Band): { min: number; max: number } {
 }
 
 /** The fix a child would choose for each problem. */
-function fixFor(fault: Fault, state: DesktopState): DesktopAction {
+function fixFor(fault: Fault, state: DesktopState): DesktopAction[] {
   switch (fault.kind) {
     case 'sound-muted':
-      return { type: 'set-muted', muted: false };
+      return [{ type: 'set-muted', muted: false }];
+    case 'battery-low':
+      return [{ type: 'plug-in-charger' }];
+    case 'app-frozen':
+      return [
+        { type: 'close-window', windowId: fault.windowId },
+        { type: 'open-app', app: fault.app },
+      ];
     case 'window-off-side': {
       const slot = findWindow(state, fault.windowId)?.rect;
-      return { type: 'move-window', windowId: fault.windowId, x: 24, y: slot?.y ?? 24 };
+      return [{ type: 'move-window', windowId: fault.windowId, x: 24, y: slot?.y ?? 24 }];
     }
     case 'window-behind':
     case 'window-minimized':
     case 'wrong-app-in-front':
-      return { type: 'activate-window', windowId: fault.windowId };
+      return [{ type: 'activate-window', windowId: fault.windowId }];
   }
 }
 
 const windowIds = (fault: Fault) =>
-  fault.kind === 'sound-muted'
+  fault.kind === 'sound-muted' || fault.kind === 'battery-low'
     ? []
     : fault.kind === 'window-behind'
       ? [fault.windowId, fault.coveredBy]
@@ -65,8 +80,11 @@ function problems(level: FixItLevel): string[] {
     if (isFaultFixed(level.desktop, fault)) found.push(`${fault.kind} is fixed already`);
   }
   if (level.parts?.systemSound !== kinds.includes('sound-muted')) found.push('the sound button shows for nothing');
+  const hasFrozen = kinds.includes('app-frozen');
   for (const fault of level.faults) {
-    if (fault.kind === 'window-off-side' && fault.side !== 'left') found.push('a window off the right side');
+    if (fault.kind === 'window-off-side' && fault.side !== (hasFrozen ? 'right' : 'left')) {
+      found.push(`window-off-side on wrong side ${fault.side}`);
+    }
   }
   // Every window is one of the five apps, and the ones no problem moved stand in their own slot.
   const moved = new Set(level.faults.flatMap(movedWindow));
@@ -92,7 +110,7 @@ function problems(level: FixItLevel): string[] {
   // Fix them in order: each fix works and undoes no other.
   let state = level.desktop;
   level.faults.forEach((fault, index) => {
-    state = reduce(state, fixFor(fault, state), env()).state;
+    for (const action of fixFor(fault, state)) state = reduce(state, action, env()).state;
     if (!isFaultFixed(state, fault)) found.push(`fixing ${fault.kind} did not work`);
     // A window brought to the front counts by focus, which any later fix moves on. Its step is
     // done by then, and the window still sits above the one that covered it.
@@ -120,10 +138,10 @@ describe('fix it difficulty', () => {
       '1 of window-minimized window-behind in 2 windows',
       '1 of sound-muted window-minimized window-behind in 2 windows',
       '1 of window-behind window-off-side in 2 windows',
-      '1 of sound-muted window-minimized window-behind window-off-side in 3 windows',
-      '2 of sound-muted window-minimized window-behind window-off-side in 3 windows',
-      '2 of window-minimized window-behind window-off-side in 3 windows',
-      '3 of sound-muted window-minimized window-behind window-off-side in 3 windows',
+      '1 of sound-muted window-minimized window-behind window-off-side battery-low in 3 windows',
+      '2 of sound-muted window-minimized window-behind window-off-side app-frozen battery-low in 3 windows',
+      '2 of window-minimized window-behind window-off-side app-frozen battery-low in 3 windows',
+      '3 of sound-muted window-minimized window-behind window-off-side app-frozen battery-low in 3 windows',
     ]);
   });
 
@@ -147,9 +165,13 @@ describe('fix it difficulty', () => {
       menuBar: false,
       taskStrip: true,
       toyKeys: false,
+      viewerAllPictures: false,
+      openDefaultPicture: false,
+      doubleClickToOpen: false,
       launcher: [],
       windowControls: [],
       move: true,
+      power: false,
       resize: false,
       openMaximized: false,
     });
@@ -186,7 +208,9 @@ function levelWith(kind: Fault['kind']): FixItLevel {
 
 /** The window a window problem is about. */
 function faultWindow(fault: Fault | undefined): string {
-  if (fault === undefined || fault.kind === 'sound-muted') throw new Error('not a window problem');
+  if (fault === undefined || fault.kind === 'sound-muted' || fault.kind === 'battery-low') {
+    throw new Error('not a window problem');
+  }
   return fault.windowId;
 }
 
@@ -277,5 +301,112 @@ describe('fix it tries for a minimized window', () => {
     expect(step.wrong?.(reduce(level.desktop, away, env()), away)).toBe(true);
     const look: DesktopAction = { type: 'focus-window', windowId: other };
     expect(step.wrong?.(reduce(level.desktop, look, env()), look)).toBe(false);
+  });
+
+  it('matches the muted prompt to what is actually shown on screen (finding 19)', () => {
+    const level = generateLevel(7, 5, 'band-9-12');
+    const soundFault = level.faults.find((fault) => fault.kind === 'sound-muted');
+    expect(soundFault).toBeDefined();
+    const musicWindow = level.desktop.windows.find((window) => window.app.kind === 'music-box');
+    const isPlaying = musicWindow?.app.kind === 'music-box' && musicWindow.app.playing;
+    expect(isPlaying).toBe(false);
+    expect(strings.soundProblem.text.toLowerCase()).not.toContain('music is playing');
+    expect(strings.soundProblem.text.toLowerCase()).toContain('speaker');
+  });
+});
+
+describe('offSideWindowX reachability across sizes, controls, and seeds (F25 finding 1)', () => {
+  it('always leaves a full targetPx title span away from buttons while keeping the fault unsolved', () => {
+    const windowWidth = 460;
+    const desktopWidths = [1024, 1280, 1366, 1600, 1920, 2064];
+    const scales = [0.5, 0.55, 0.65, 0.75, 0.9, 1, 1.25, 1.6875];
+    const targets = [44, 56, 66, 72, 76];
+    const borders = [2, 3];
+    const controlSides = ['left', 'right'] as const;
+    const sides = ['left', 'right'] as const;
+    const controlCounts = [0, 1];
+    const failures: string[] = [];
+
+    for (const side of sides) {
+      for (const controlSide of controlSides) {
+        for (const controlCount of controlCounts) {
+          for (const targetPx of targets) {
+            for (const borderPx of borders) {
+              for (const scale of scales) {
+                for (const desktopWidth of desktopWidths) {
+                  const paddingPx = 4;
+                  const gapPx = 4;
+                  const x = offSideWindowX({
+                    side,
+                    desktopWidth,
+                    windowWidth,
+                    scale,
+                    targetPx,
+                    borderPx,
+                    paddingPx,
+                    gapPx,
+                    controlCount,
+                    controlSide,
+                  });
+                  const visibleUnits = side === 'left' ? x + windowWidth : desktopWidth - x;
+                  const visiblePx = visibleUnits * scale;
+                  const controlsBetween =
+                    controlCount > 0 &&
+                    ((side === 'right' && controlSide === 'left') || (side === 'left' && controlSide === 'right'));
+                  const chromePx = borderPx + paddingPx + (controlsBetween ? controlCount * (targetPx + gapPx) : 0);
+                  const reachableTitlePx = visiblePx - chromePx;
+                  const canFitUnsolved = (chromePx + targetPx + 1) / scale < 0.75 * windowWidth;
+                  if (visibleUnits / windowWidth >= 0.75) {
+                    failures.push(
+                      `fixed early: side=${side} cs=${controlSide} cc=${controlCount} t=${targetPx} s=${scale} dw=${desktopWidth}`,
+                    );
+                  }
+                  if (canFitUnsolved && reachableTitlePx < targetPx) {
+                    failures.push(
+                      `short title (${reachableTitlePx.toFixed(1)} < ${targetPx}): side=${side} cs=${controlSide} cc=${controlCount} t=${targetPx} b=${borderPx} s=${scale} dw=${desktopWidth}`,
+                    );
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  it('places seeds 95 and 174 with a full target title span on Mac and Linux controls', () => {
+    for (const seed of [95, 174]) {
+      const level = generateLevel(seed, 6, 'band-6-8');
+      const offSide = level.faults.find((fault) => fault.kind === 'window-off-side');
+      if (offSide?.kind !== 'window-off-side') throw new Error(`expected off-side fault on seed ${String(seed)}`);
+      for (const controlSide of ['left', 'right'] as const) {
+        for (const [width, height, scale] of [
+          [1024, 640, 0.55],
+          [1139, 640, 0.7],
+          [1366, 640, 1],
+          [1920, 1080, 1.5],
+        ] as const) {
+          const metrics = defaultOffSideMetrics('band-6-8', scale, controlSide);
+          const placed = placeOffSideLevel(level, { width, height }, metrics);
+          expect(isFaultFixed(placed.desktop, offSide)).toBe(false);
+          const win = findWindow(placed.desktop, offSide.windowId);
+          if (win === undefined) throw new Error('missing placed window');
+          const visibleUnits =
+            offSide.side === 'left' ? win.rect.x + win.rect.width : placed.desktop.size.width - win.rect.x;
+          const controlCount = level.parts?.windowControls?.length ?? 0;
+          const controlsBetween =
+            controlCount > 0 &&
+            ((offSide.side === 'right' && controlSide === 'left') ||
+              (offSide.side === 'left' && controlSide === 'right'));
+          const chromePx =
+            metrics.borderPx +
+            metrics.paddingPx +
+            (controlsBetween ? controlCount * (metrics.targetPx + metrics.gapPx) : 0);
+          expect(visibleUnits * scale - chromePx).toBeGreaterThanOrEqual(metrics.targetPx);
+        }
+      }
+    }
   });
 });

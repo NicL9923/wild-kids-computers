@@ -5,6 +5,7 @@ import { strings } from './strings.ts';
 export default defineActivity<OddOneOutLevel>({
   id: 'odd-one-out',
   area: 'early-learning',
+  group: 'puzzles',
   order: 420,
   bands: ['band-3-5', 'band-6-8'],
   goal: strings.goal,

@@ -1,0 +1,31 @@
+import { defineTranslations } from '../../core/strings/defineTranslations.ts';
+import { strings } from '../../app/profiles/strings.ts';
+
+export const translations = defineTranslations('es', strings, {
+  'avatar-fox': { text: 'Zorro' },
+  'avatar-rabbit': { text: 'Conejo' },
+  'avatar-owl': { text: 'Búho' },
+  'avatar-hedgehog': { text: 'Erizo' },
+  'avatar-frog': { text: 'Rana' },
+  'avatar-bear': { text: 'Oso' },
+  'avatar-turtle': { text: 'Tortuga' },
+  'avatar-snail': { text: 'Caracol' },
+  'avatar-duck': { text: 'Pato' },
+  'avatar-deer': { text: 'Venado' },
+  'avatar-squirrel': { text: 'Ardilla' },
+  'avatar-bee': { text: 'Abeja' },
+  'color-sun': { text: 'Amarillo sol' },
+  'color-marigold': { text: 'Naranja cempasúchil' },
+  'color-poppy': { text: 'Rojo amapola' },
+  'color-sky': { text: 'Azul cielo' },
+  'color-lake': { text: 'Azul lago' },
+  'color-fern': { text: 'Verde helecho' },
+  'color-clover': { text: 'Rosa trébol' },
+  'color-night': { text: 'Gris noche' },
+  'band-band-3-5': { text: 'De 3 a 5 años' },
+  'about-band-3-5': { text: 'Dibujos grandes y todo hablado. No hace falta leer.' },
+  'band-band-6-8': { text: 'De 6 a 8 años' },
+  'about-band-6-8': { text: 'Palabras cortas con voz y más herramientas.' },
+  'band-band-9-12': { text: 'De 9 a 12 años' },
+  'about-band-9-12': { text: 'Un estilo más sencillo, todas las herramientas e instrucciones escritas.' },
+});

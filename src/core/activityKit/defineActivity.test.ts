@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { defineStrings } from '../strings/defineStrings.ts';
-import { defineActivity, isArea, type RoundsActivityInput, type SequenceActivityInput } from './defineActivity.ts';
+import {
+  defineActivity,
+  isArea,
+  isEarlyLearningGroup,
+  type RoundsActivityInput,
+  type SequenceActivityInput,
+} from './defineActivity.ts';
 
 const strings = defineStrings('kit-fixture', {
   title: { text: 'Fixture' },
@@ -170,6 +176,22 @@ describe('defineActivity', () => {
     ])('rejects %s', (_label, steps, directory, reason) => {
       expect(() => defineActivity(sequence(steps, directory))).toThrow(reason);
     });
+  });
+
+  it('validates activity groups by area', () => {
+    expect(() => defineActivity(rounds({ area: 'early-learning' }))).toThrow(
+      /group for early-learning must be one of letters, numbers, shapes-and-body, puzzles, our-world/,
+    );
+    expect(() => defineActivity(rounds({ area: 'early-learning', group: 'snacks' }))).toThrow(
+      /group for early-learning must be one of letters, numbers, shapes-and-body, puzzles, our-world/,
+    );
+    expect(() => defineActivity(rounds({ area: 'early-learning', group: 'letters' }))).not.toThrow();
+    expect(() => defineActivity(rounds({ area: 'computer-skills', group: 'letters' }))).toThrow(
+      /area computer-skills does not use groups/,
+    );
+    expect(isEarlyLearningGroup('numbers')).toBe(true);
+    expect(isEarlyLearningGroup('snacks')).toBe(false);
+    expect(isEarlyLearningGroup(undefined)).toBe(false);
   });
 
   it('rejects state defaults the schema does not accept', () => {

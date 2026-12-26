@@ -145,6 +145,12 @@ function renderToolbox() {
   return { kit, log, apple: screen.getByText('apple'), pear: screen.getByText('pear') };
 }
 
+/** How far an element's own style moves it. */
+function shift(element: HTMLElement): { x: number; y: number } {
+  const [x = 0, y = 0] = element.style.translate.split(' ').map((part) => Number.parseFloat(part));
+  return { x, y };
+}
+
 describe('useCarry with a click that acts', () => {
   it('runs the click instead of picking the item up, by pointer and by keyboard', () => {
     const { log, pear } = renderToolbox();
@@ -1392,4 +1398,429 @@ describe('useCarry under random pointer and keyboard input', () => {
       }
     },
   );
+});
+
+describe('onMiss callback for targets mode', () => {
+  it('calls onMiss with held when a drag ends outside every target, and skips pick-up clicks or Escape', () => {
+    const misses: string[] = [];
+    const kit = fakeKit();
+    function MissPicnic() {
+      const carry = useCarry<Fruit, Place>(kit, {
+        kind: 'targets',
+        onDrop: () => undefined,
+        onMiss: (item, how) => misses.push(`${item}:${how}`),
+      });
+      return (
+        <div>
+          <button type='button' {...carry.item('apple')}>
+            apple
+          </button>
+          <div {...carry.target('basket')}>basket</div>
+        </div>
+      );
+    }
+    render(<MissPicnic />);
+    const apple = screen.getByRole('button', { name: 'apple' });
+    const basket = screen.getByText('basket');
+    placeAt(apple, 10, 10, 80, 80);
+    placeAt(basket, 300, 10, 100, 100);
+    // Drag past threshold and drop on empty ground.
+    down(apple, { x: 40, y: 40 });
+    move({ x: 150, y: 150 });
+    up({ x: 150, y: 150 });
+    expect(misses).toEqual(['apple:held']);
+    // Simple click picks up without calling onMiss.
+    down(apple, { x: 40, y: 40 });
+    up({ x: 40, y: 40 });
+    expect(misses).toEqual(['apple:held']);
+    // Escape puts back without calling onMiss.
+    key(apple, 'Escape');
+    expect(misses).toEqual(['apple:held']);
+  });
+});
+
+describe('pickUp, cancel, and rejectOutside', () => {
+  it('picks up programmatically in clicked or keyboard mode and puts back on cancel', () => {
+    const drops: string[] = [];
+    const kit = fakeKit();
+    function MovePicnic() {
+      const carry = useCarry<Fruit, Place>(kit, {
+        kind: 'targets',
+        onDrop: (item, target) => drops.push(`${item} -> ${target}`),
+      });
+      return (
+        <div>
+          <button type='button' {...carry.item('apple')}>
+            apple
+          </button>
+          <button type='button' onClick={() => carry.pickUp('apple', 'clicked')}>
+            move-click
+          </button>
+          <button type='button' onClick={() => carry.pickUp('apple', 'keyboard')}>
+            move-key
+          </button>
+          <button type='button' onClick={() => carry.cancel()}>
+            cancel
+          </button>
+          <div {...carry.target('basket')}>basket</div>
+          <div {...carry.target('plate')}>plate</div>
+        </div>
+      );
+    }
+    render(<MovePicnic />);
+    const apple = screen.getByRole('button', { name: 'apple' });
+    const basket = screen.getByText('basket');
+    const plate = screen.getByText('plate');
+    placeAt(apple, 10, 10, 80, 80);
+    placeAt(basket, 200, 10, 80, 80);
+    placeAt(plate, 320, 10, 80, 80);
+
+    // Clicked pick-up then cancel drops nothing.
+    fireEvent.click(screen.getByRole('button', { name: 'move-click' }));
+    expect(apple.dataset.carried).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'cancel' }));
+    expect(apple.dataset.carried).toBe('false');
+    expect(drops).toEqual([]);
+
+    // Clicked pick-up then click on basket drops onto basket.
+    fireEvent.click(screen.getByRole('button', { name: 'move-click' }));
+    up({ x: 240, y: 50 });
+    expect(drops).toEqual(['apple -> basket']);
+
+    // Keyboard pick-up focuses the item, highlights the first target, and arrows + Enter drop onto plate.
+    fireEvent.click(screen.getByRole('button', { name: 'move-key' }));
+    expect(document.activeElement).toBe(apple);
+    expect(apple.dataset.carried).toBe('true');
+    key(apple, 'ArrowRight');
+    key(apple, 'Enter');
+    expect(drops).toEqual(['apple -> basket', 'apple -> plate']);
+  });
+
+  it('rejects free pointer drops outside the area or behind an overlay when rejectOutside is true', () => {
+    const placed: Point[] = [];
+    const kit = fakeKit();
+    function GuardedArea() {
+      const area = useRef<HTMLDivElement | null>(null);
+      const carry = useCarry<'window'>(kit, {
+        kind: 'free',
+        area,
+        rejectOutside: true,
+        position: () => ({ x: 20, y: 20 }),
+        onPlace: (_item, point) => placed.push(point),
+      });
+      return (
+        <div>
+          <div ref={area} data-testid='area'>
+            <button type='button' {...carry.item('window')}>
+              window
+            </button>
+          </div>
+          <div data-testid='caption'>caption</div>
+        </div>
+      );
+    }
+    render(<GuardedArea />);
+    const area = screen.getByTestId('area');
+    const win = screen.getByRole('button', { name: 'window' });
+    const caption = screen.getByTestId('caption');
+    placeAt(area, 0, 0, 300, 200);
+    placeAt(win, 20, 20, 60, 60);
+    placeAt(caption, 0, 220, 300, 60);
+
+    const hadOwn = Object.hasOwn(document, 'elementFromPoint');
+    const originalDescriptor = Object.getOwnPropertyDescriptor(document, 'elementFromPoint');
+    Object.defineProperty(document, 'elementFromPoint', {
+      configurable: true,
+      writable: true,
+      value: (_x: number, y: number) => (y >= 180 ? caption : area),
+    });
+    try {
+      // Outside rect is rejected.
+      down(win, { x: 40, y: 40 });
+      up({ x: 40, y: 40 });
+      up({ x: 40, y: 240 });
+      expect(placed).toEqual([]);
+
+      // Inside rect but covered by caption element is rejected.
+      down(win, { x: 40, y: 40 });
+      up({ x: 40, y: 40 });
+      up({ x: 40, y: 190 });
+      expect(placed).toEqual([]);
+
+      // Inside rect and uncovered succeeds.
+      down(win, { x: 40, y: 40 });
+      up({ x: 40, y: 40 });
+      up({ x: 100, y: 100 });
+      expect(placed).toHaveLength(1);
+    } finally {
+      if (hadOwn && originalDescriptor !== undefined) {
+        Object.defineProperty(document, 'elementFromPoint', originalDescriptor);
+      } else {
+        Reflect.deleteProperty(document, 'elementFromPoint');
+      }
+    }
+  });
+
+  it('supports placeOnClick, place(), keepWhenFocusLeaves, and focusCarried without changing default callers', () => {
+    const drops: string[] = [];
+    const clicks: string[] = [];
+    const kit = fakeKit();
+    function ClickOrderStrip() {
+      const carry = useCarry<Fruit, Place>(kit, {
+        kind: 'targets',
+        topmost: true,
+        placeOnClick: true,
+        onClick: (item) => {
+          clicks.push(item);
+          return true;
+        },
+        keepWhenFocusLeaves: true,
+        onDrop: (item, target, how) => drops.push(`${item} -> ${target} (${how})`),
+      });
+      return (
+        <div>
+          <button type='button' {...carry.item('apple')}>
+            apple
+          </button>
+          <button type='button' onClick={() => carry.pickUp('apple', 'clicked')}>
+            move-apple
+          </button>
+          <button type='button' onClick={() => carry.pickUp('apple', 'keyboard')}>
+            move-apple-kb
+          </button>
+          <button type='button' onClick={() => carry.focusCarried()}>
+            replay
+          </button>
+          <div {...carry.target('basket')}>basket</div>
+          <button type='button' onClick={() => carry.place('basket')}>
+            place-basket
+          </button>
+        </div>
+      );
+    }
+    render(<ClickOrderStrip />);
+    const apple = screen.getByRole('button', { name: 'apple' });
+    const moveApple = screen.getByRole('button', { name: 'move-apple' });
+    const moveAppleKb = screen.getByRole('button', { name: 'move-apple-kb' });
+    const replay = screen.getByRole('button', { name: 'replay' });
+    const basket = screen.getByText('basket');
+    placeAt(apple, 10, 10, 80, 80);
+    placeAt(basket, 300, 10, 80, 80);
+
+    // placeOnClick: pointerup neither runs onClick nor promotes a press into click-carry.
+    down(apple, { x: 40, y: 40 });
+    up({ x: 40, y: 40 });
+    expect(apple.dataset.carried).toBe('false');
+    expect(clicks).toEqual([]);
+
+    // Once picked up, pointerup never finishes a click-carry; place() commits it with how='clicked'.
+    fireEvent.click(moveApple);
+    expect(apple.dataset.carried).toBe('true');
+    up({ x: 340, y: 50 });
+    expect(apple.dataset.carried).toBe('true');
+    expect(drops).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'place-basket' }));
+    expect(apple.dataset.carried).toBe('false');
+    expect(drops).toEqual(['apple -> basket (clicked)']);
+
+    // placeOnClick: Enter/Space with nothing carried leaves activation to native click.
+    apple.focus();
+    key(apple, 'Enter');
+    expect(apple.dataset.carried).toBe('false');
+    expect(clicks).toEqual([]);
+
+    // place() leaves an item alone while a pointer holds it, before and after it becomes a drag.
+    down(apple, { x: 40, y: 40 });
+    fireEvent.click(screen.getByRole('button', { name: 'place-basket' }));
+    expect(apple.dataset.carried).toBe('true');
+    move({ x: 340, y: 50 });
+    fireEvent.click(screen.getByRole('button', { name: 'place-basket' }));
+    expect(apple.dataset.carried).toBe('true');
+    expect(drops).toHaveLength(1);
+    up({ x: 340, y: 50 });
+    expect(drops).toEqual(['apple -> basket (clicked)', 'apple -> basket (held)']);
+
+    // keepWhenFocusLeaves: a press or the focus elsewhere keeps the item, and focusCarried comes back to it.
+    fireEvent.click(moveAppleKb);
+    expect(apple.dataset.carried).toBe('true');
+    expect(document.activeElement).toBe(apple);
+    fireEvent.pointerDown(replay, { button: 0 });
+    expect(apple.dataset.carried).toBe('true');
+    fireEvent.blur(apple, { relatedTarget: replay });
+    expect(apple.dataset.carried).toBe('true');
+    fireEvent.click(replay);
+    expect(document.activeElement).toBe(apple);
+    expect(apple.dataset.carried).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'place-basket' }));
+    expect(drops.at(-1)).toBe('apple -> basket (keyboard)');
+  });
+
+  it('scrolls while a dragged item stays at an edge, and drops it on what came under the pointer', () => {
+    const kit = fakeKit();
+    const drops: string[] = [];
+    const places: Place[] = ['basket', 'plate'];
+    function Row() {
+      const row = useRef<HTMLDivElement>(null);
+      const carry = useCarry<Fruit, Place>(kit, {
+        kind: 'targets',
+        scroller: row,
+        onDrop: (item, target) => drops.push(`${item} -> ${target}`),
+      });
+      return (
+        <div ref={row} data-testid='row'>
+          <button type='button' {...carry.item('apple')}>
+            apple
+          </button>
+          {places.map((place) => (
+            <div key={place} {...carry.target(place)}>
+              {place}
+            </div>
+          ))}
+        </div>
+      );
+    }
+    render(<Row />);
+    const row = screen.getByTestId('row');
+    const apple = screen.getByRole('button', { name: 'apple' });
+    // A row 300 wide over 700 of content, with the plate at the far end.
+    placeAt(row, 0, 0, 300, 100);
+    let scrolled = 0;
+    let appleAt = 0;
+    Object.defineProperties(row, {
+      // The apple hangs over the end of the row once it has followed the pointer there.
+      scrollWidth: { get: () => (apple.style.translate === 'none' ? 700 : Math.max(700, scrolled + 340)) },
+      clientWidth: { value: 300 },
+      scrollLeft: {
+        get: () => scrolled,
+        set: (to: number) => {
+          scrolled = Math.max(0, Math.min(row.scrollWidth - 300, to));
+          placeAt(apple, appleAt - scrolled, 0, 100, 100);
+          placeAt(screen.getByText('basket'), 200 - scrolled, 0, 100, 100);
+          placeAt(screen.getByText('plate'), 600 - scrolled, 0, 100, 100);
+        },
+      },
+    });
+    row.scrollLeft = 0;
+    const wait = (ms: number) =>
+      act(() => {
+        for (let at = 0; at < ms; at += 100) {
+          kit.scheduler.advance(100);
+          row.dispatchEvent(new Event('scroll'));
+        }
+      });
+
+    // Nothing scrolls until the drag comes to an edge.
+    down(apple, { x: 50, y: 50 });
+    move({ x: 150, y: 50 });
+    wait(1000);
+    expect(scrolled).toBe(0);
+
+    move({ x: 290, y: 50 });
+    wait(100);
+    expect(scrolled).toBeGreaterThan(0);
+    // The apple moves with the row, so it is shifted back to stay under the pointer.
+    expect(Number.parseFloat(apple.style.translate)).toBeCloseTo(240 + scrolled);
+    wait(3000);
+    expect(scrolled).toBe(400);
+    expect(screen.getByText('plate').dataset.carryOver).toBe('true');
+    // A wheel cannot push the row past its end either.
+    row.scrollLeft = 440;
+    act(() => {
+      row.dispatchEvent(new Event('scroll'));
+    });
+    expect(scrolled).toBe(400);
+    up({ x: 290, y: 50 });
+    expect(drops).toEqual(['apple -> plate']);
+
+    // And back the other way. Letting go stops it.
+    appleAt = 600;
+    row.scrollLeft = 400;
+    down(apple, { x: 250, y: 50 });
+    move({ x: 10, y: 50 });
+    wait(300);
+    const back = scrolled;
+    expect(back).toBeLessThan(400);
+    up({ x: 10, y: 50 });
+    wait(1000);
+    expect(scrolled).toBe(back);
+    expect(kit.scope.pending()).toBe(0);
+  });
+
+  it('keeps an item, its copy, and its target at the pointer when the page around them scrolls', () => {
+    const kit = fakeKit();
+    const drops: string[] = [];
+    function Page() {
+      const carry = useCarry<Fruit, Place>(kit, {
+        kind: 'targets',
+        onDrop: (item, target) => drops.push(`${item} -> ${target}`),
+      });
+      return (
+        <div data-testid='page'>
+          <button type='button' {...carry.item('apple')}>
+            apple
+          </button>
+          <div {...carry.target('basket')}>basket</div>
+          <div {...carry.target('plate')}>plate</div>
+          <i data-testid='copy' style={{ translate: carry.copyTranslate }} />
+        </div>
+      );
+    }
+    render(<Page />);
+    const page = screen.getByTestId('page');
+    const apple = screen.getByRole('button', { name: 'apple' });
+    // The page is 100 high over 200 of content. An apple that hangs over its end adds to it.
+    Object.defineProperties(page, {
+      clientHeight: { value: 100 },
+      scrollHeight: { get: () => (apple.style.translate === 'none' ? 200 : 900) },
+    });
+    const scrollTo = (top: number) => {
+      placeAt(apple, 0, -top, 100, 100);
+      placeAt(screen.getByText('basket'), 0, 200 - top, 100, 100);
+      placeAt(screen.getByText('plate'), 0, 300 - top, 100, 100);
+      act(() => {
+        page.scrollTop = top;
+        page.dispatchEvent(new Event('scroll'));
+      });
+    };
+    scrollTo(0);
+    for (const how of ['drag', 'click'] as const) {
+      down(apple, { x: 50, y: 50 });
+      if (how === 'click') up({ x: 50, y: 50 });
+      const to = { x: 50, y: 250 };
+      if (how === 'click') hover(to);
+      else move(to);
+      expect(screen.getByText('basket').dataset.carryOver).toBe('true');
+      // The page brings the plate under a pointer that stays still.
+      scrollTo(100);
+      expect(screen.getByText('plate').dataset.carryOver).toBe('true');
+      expect(shift(apple)).toEqual({ x: 0, y: 300 });
+      expect(shift(screen.getByTestId('copy'))).toEqual({ x: 0, y: 200 });
+      // The page stops at the end of its content, not of the apple.
+      scrollTo(400);
+      expect(page.scrollTop).toBe(100);
+      scrollTo(100);
+      up(to);
+      expect(drops.pop()).toBe('apple -> plate');
+      expect(screen.getByTestId('copy').style.translate).toBe('');
+      scrollTo(0);
+    }
+  });
+
+  it('keeps a clicked item at the pointer when the page scrolls or changes size before the pointer moves', () => {
+    const { apple } = renderToolbox();
+    down(apple, { x: 20, y: 30 });
+    up({ x: 20, y: 30 });
+    placeAt(apple, 0, -120, 100, 100);
+    act(() => {
+      document.dispatchEvent(new Event('scroll'));
+    });
+    expect(shift(apple)).toEqual({ x: 0, y: 120 });
+    placeAt(apple, 300, 40, 60, 60);
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+    // Held where it was, 30 left of and 20 above its center.
+    expect(shift(apple)).toEqual({ x: 20 + 30 - 330, y: 30 + 20 - 70 });
+  });
 });

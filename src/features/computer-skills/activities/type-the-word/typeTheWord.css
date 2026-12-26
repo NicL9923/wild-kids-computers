@@ -33,8 +33,9 @@
   place-items: center;
   flex: none;
   width: min(78cqh, 30cqw);
+  min-width: var(--wk-target-min);
   aspect-ratio: 1;
-  padding: var(--wk-space-container);
+  padding: clamp(var(--wk-space-unit), 4cqh, var(--wk-space-container));
   box-sizing: border-box;
   border: var(--wk-border-width) solid var(--wk-color-divider);
   border-radius: var(--wk-radius-card);

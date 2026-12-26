@@ -7,6 +7,7 @@ import { localDateKey } from '../../core/storage/progress.ts';
 import type { Profile } from '../../core/storage/schemas.ts';
 import { t } from '../../core/strings/defineStrings.ts';
 import { PictureThumbnail } from '../../features/paint-studio/gallery/PictureThumbnail.tsx';
+import { WorkThumbnail } from '../../features/paint-studio/gallery/WorkThumbnail.tsx';
 import { activityById, allActivityModules } from '../../registry/activities.ts';
 import { strings as home } from '../home/strings.ts';
 import { useSessionStore } from '../session/sessionHooks.ts';
@@ -15,7 +16,7 @@ import { formatDate, pictureName } from './dates.ts';
 import { howItGoes, suggestTogether, type HowItGoes, type Together } from './overview.ts';
 import { strings } from './strings.ts';
 import { TOGETHER_LINES } from './togetherLines.ts';
-import { useChildPictures, useListing } from './useChildPictures.ts';
+import { useChildPictures, useChildWorks, useListing, useWorkListing } from './useChildPictures.ts';
 
 const GAMES_SHOWN = 3;
 const PICTURES_SHOWN = 4;
@@ -41,7 +42,9 @@ function useFinishedLessons(view: ChildInView): readonly FinishedLesson[] | null
  */
 export function Overview({ profile, view }: { profile: Profile; view: ChildInView }) {
   const pictures = useChildPictures(profile.id);
+  const works = useChildWorks(profile.id);
   const gallery = useListing(pictures, 'gallery');
+  const savedWorks = useWorkListing(works, 'saved');
   const lessons = useFinishedLessons(view);
   const [allLessons, setAllLessons] = useState(false);
 
@@ -53,9 +56,17 @@ export function Overview({ profile, view }: { profile: Profile; view: ChildInVie
     return [{ id, day, going: howItGoes(activity), definition }];
   });
 
+  const recentMedia = [
+    ...(gallery.items ?? []).map((item) => ({ tag: 'picture' as const, updatedAt: item.updatedAt, item })),
+    ...(savedWorks.items ?? []).map((item) => ({ tag: 'work' as const, updatedAt: item.updatedAt, item })),
+  ].toSorted((a, b) => b.updatedAt - a.updatedAt);
+
   // The suggestion waits for everything it can rest on, so it does not change under the reader.
-  const settled = lessons !== undefined && (gallery.items !== null || gallery.failed);
-  const newest = gallery.items?.[0];
+  const settled =
+    lessons !== undefined &&
+    (gallery.items !== null || gallery.failed) &&
+    (savedWorks.items !== null || savedWorks.failed);
+  const newest = recentMedia[0];
   const lesson = lessons?.[0];
   const together = settled
     ? suggestTogether({
@@ -100,20 +111,30 @@ export function Overview({ profile, view }: { profile: Profile; view: ChildInVie
           </p>
         ) : gallery.items === null ? (
           <p className='wk-parent-empty'>{t(strings.picturesLoading)}</p>
-        ) : gallery.items.length === 0 ? (
+        ) : recentMedia.length === 0 ? (
           <p className='wk-parent-empty'>{t(strings.picturesEmpty)}</p>
         ) : (
           <ul className='wk-overview-pictures'>
-            {gallery.items.slice(0, PICTURES_SHOWN).map((item) => (
-              <li key={item.id}>
-                <PictureThumbnail
-                  pictures={pictures}
-                  summary={item}
-                  alt={pictureName(item.updatedAt)}
-                  className='wk-parent-picture-img'
-                />
-              </li>
-            ))}
+            {recentMedia.slice(0, PICTURES_SHOWN).map((entry) => {
+              const workAlt =
+                entry.tag === 'work'
+                  ? `${t(strings[`work-${entry.item.kind}`])}, ${formatDate(entry.item.updatedAt)}`
+                  : '';
+              return (
+                <li key={`${entry.tag}:${entry.item.id}`}>
+                  {entry.tag === 'picture' ? (
+                    <PictureThumbnail
+                      pictures={pictures}
+                      summary={entry.item}
+                      alt={pictureName(entry.item.updatedAt)}
+                      className='wk-parent-picture-img'
+                    />
+                  ) : (
+                    <WorkThumbnail works={works} summary={entry.item} alt={workAlt} className='wk-parent-picture-img' />
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </Card>

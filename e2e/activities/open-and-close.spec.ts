@@ -41,6 +41,7 @@ const OPEN: Readonly<Record<AppKind, SpokenHandle | undefined>> = {
   'music-box': strings.openMusicBox,
   calculator: strings.openCalculator,
   settings: undefined,
+  browser: undefined,
 };
 
 const TARGET_MIN = { 'band-3-5': 72, 'band-6-8': 56, 'band-9-12': 44 } as const;

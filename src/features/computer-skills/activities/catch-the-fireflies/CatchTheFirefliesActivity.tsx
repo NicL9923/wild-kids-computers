@@ -3,6 +3,7 @@ import fireflyArt from '../../../../../assets/art/activities/catch-the-fireflies
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { useDeviceInstruction } from '../../shared/instruction.ts';
+import { useStillHint } from '../../shared/stillHint.ts';
 import {
   angleAfter,
   LAST_CATCH_PAUSE_MS,
@@ -48,7 +49,7 @@ function Evening() {
  * misses in a row the fireflies slow down to half speed, as a hint. Under reduced motion they
  * always fly at half speed; moving is the lesson, so they never stop.
  */
-export default function CatchTheFirefliesActivity({ level, kit }: ActivityProps<FirefliesLevel>) {
+export default function CatchTheFirefliesActivity({ level, band, kit }: ActivityProps<FirefliesLevel>) {
   const [caught, setCaught] = useState<ReadonlySet<string>>(new Set());
   const [slow, setSlow] = useState(false);
   const elements = useRef(new Map<string, HTMLButtonElement>());
@@ -56,7 +57,9 @@ export default function CatchTheFirefliesActivity({ level, kit }: ActivityProps<
   const angles = useRef(new Map(level.fireflies.map((firefly) => [firefly.id, firefly.phase])));
   const live = useRef({ caught, slow });
   const misses = useRef(0);
-  useDeviceInstruction(kit, { mouse: [strings.instruction], touch: [strings.tapInstruction] });
+  const touch = useDeviceInstruction(kit, { mouse: [strings.instruction], touch: [strings.tapInstruction] });
+  const still = useStillHint(kit, band, [touch ? strings.tapInstruction : strings.instruction]);
+  const firstLeftId = level.fireflies.find((firefly) => !caught.has(firefly.id))?.id ?? null;
   useLayoutEffect(() => {
     live.current = { caught, slow };
   });
@@ -132,11 +135,12 @@ export default function CatchTheFirefliesActivity({ level, kit }: ActivityProps<
               className='fireflies-firefly'
               data-firefly={firefly.id}
               data-caught={isCaught}
+              data-still-hint={still && firefly.id === firstLeftId}
               disabled={isCaught}
               aria-label={t(strings.firefly)}
               style={{ width: `${String((level.size / SKY.width) * 100)}cqw` }}
               onPointerDown={(event) => {
-                if (event.button === 0) catchIt(firefly.id, event.currentTarget);
+                catchIt(firefly.id, event.currentTarget);
               }}
               onClick={(event) => catchIt(firefly.id, event.currentTarget)}
             >

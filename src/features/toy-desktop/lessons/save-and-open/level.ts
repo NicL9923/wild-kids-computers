@@ -1,5 +1,6 @@
 import { createRandom } from '../../../../core/activityKit/random.ts';
 import type { Band } from '../../../../core/bands.ts';
+import { getActiveLocale } from '../../../../core/strings/defineStrings.ts';
 import type { DesktopParts } from '../../desktop/parts.ts';
 import { buildDesktop, pathId, type TreeSpec } from '../../model/build.ts';
 import { LESSON_DESKTOP_SIZE, type LessonLevel } from '../harness/lesson.ts';
@@ -44,11 +45,21 @@ export const WORK = [
   'I can hop on one foot.',
 ] as const;
 
+const WORK_ES = [
+  'Hoy vi una rana grande.',
+  'Mi cometa es roja y azul.',
+  'Hicimos panqueques para el almuerzo.',
+  'El gato duerme en mi cama.',
+  'Puedo saltar en un pie.',
+] as const;
+
 export interface SaveOpenLevel extends LessonLevel {
   /** The text in the notepad when the round starts, not saved yet. */
   readonly text: string;
   /** The folder the note must be saved in, or null when anywhere will do. */
   readonly folderId: string | null;
+  /** On the top two levels, give only the goal at first and keep step lines as hints. */
+  readonly goalOnly: boolean;
 }
 
 const NOTEPAD = { at: { x: 24, y: 24 }, size: { width: 600, height: 420 } };
@@ -70,9 +81,10 @@ function clampDifficulty(difficulty: number): number {
 /** A notepad holding the child's sentence, not saved yet, on a desktop with other notes. */
 export function generateLevel(seed: number, difficulty: number, _band: Band): SaveOpenLevel {
   const random = createRandom(seed);
-  const shape = SHAPES[clampDifficulty(difficulty)];
+  const difficultyNumber = clampDifficulty(difficulty);
+  const shape = SHAPES[difficultyNumber];
   if (shape === undefined) throw new Error('save-and-open: every clamped difficulty has a shape');
-  const text = random.pick(WORK);
+  const text = random.pick(getActiveLocale() === 'es' ? WORK_ES : WORK);
   const notes = random.shuffle(filesOfKind('note'));
   const homeNotes = notes.slice(0, shape.homeNotes);
   const inFolder = notes.slice(shape.homeNotes, shape.homeNotes + shape.notesInFolder);
@@ -89,6 +101,7 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Sa
   return {
     text,
     folderId: shape.saveInNotes ? pathId(desktop, NOTES_FOLDER) : null,
+    goalOnly: difficultyNumber >= 7,
     parts: PARTS,
     desktop,
   };

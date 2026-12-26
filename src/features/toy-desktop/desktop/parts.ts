@@ -42,11 +42,28 @@ export interface DesktopParts {
   readonly openMaximized?: boolean;
   /** The toy computer's sound button and volume slider in the menu bar. */
   readonly systemSound?: boolean;
+  /** The toy computer's battery and charger button in the menu bar. */
+  readonly power?: boolean;
   /**
    * Keys on the screen for editing shortcuts, shown to a finger and when a hint points at a
    * shortcut. For lessons that teach shortcuts, which a tablet has no keys for.
    */
   readonly toyKeys?: boolean;
+  /**
+   * When true, the picture viewer's Previous and Next step through every non-trashed picture
+   * (paintings first, then sample pictures), for youngest children with no Files app.
+   */
+  readonly viewerAllPictures?: boolean;
+  /**
+   * When true, opening the picture viewer from its icon opens the newest gallery painting if
+   * there is one, otherwise Sunflower.
+   */
+  readonly openDefaultPicture?: boolean;
+  /**
+   * When true, clicking a file or folder once in Files selects it, and clicking twice fast opens
+   * it (mouse only; touch and keyboard Enter still open on one press). Used only by One click or two.
+   */
+  readonly doubleClickToOpen?: boolean;
   /**
    * Commands no menu, toolbar, or shortcut offers, such as Empty trash in a lesson where emptying
    * it would take away the file the child is looking for.
@@ -65,7 +82,11 @@ export const ALL_PARTS: Required<DesktopParts> = {
   resize: true,
   openMaximized: false,
   systemSound: true,
+  power: false,
   toyKeys: false,
+  viewerAllPictures: false,
+  openDefaultPicture: false,
+  doubleClickToOpen: false,
   hiddenCommands: [],
 };
 

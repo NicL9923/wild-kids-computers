@@ -10,8 +10,14 @@ import {
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit, type FakeKit, type FakeKitState } from '../../../activityShell/testing/fakeKit.ts';
+import { SessionContext } from '../../../app/session/sessionContext.ts';
+import { createSessionStore } from '../../../app/session/sessionStore.ts';
 import type { Band } from '../../../core/bands.ts';
+import { createFakeBridge } from '../../../app/session/testing/fakeBridge.ts';
+import { documentNames } from '../../../core/platform/names.ts';
+import { appDocument, settingsDocument, type Profile } from '../../../core/storage/schemas.ts';
 import { generateLevel } from '../activities/robot-free-draw/level.ts';
+import { strings as freeDrawStrings } from '../activities/robot-free-draw/strings.ts';
 import { runProgram } from '../engine/interpreter.ts';
 import { draft as d } from '../engine/program.ts';
 import type { Puzzle } from '../engine/puzzle.ts';
@@ -20,7 +26,16 @@ import pickTheArrow from '../puzzles/tier-1/pickTheArrow.ts';
 import firstStep from '../puzzles/tier-1/firstStep.ts';
 import keepGoing from '../puzzles/tier-1/keepGoing.ts';
 import planTwoSteps from '../puzzles/tier-1/planTwoSteps.ts';
+import bigStairs from '../puzzles/tier-2/bigStairs.ts';
+import dashedLine from '../puzzles/tier-2/dashedLine.ts';
 import fixTheSlide from '../puzzles/tier-2/fixTheSlide.ts';
+import longLine from '../puzzles/tier-2/longLine.ts';
+import repeatStairs from '../puzzles/tier-2/repeatStairs.ts';
+import twoColorBox from '../puzzles/tier-2/twoColorBox.ts';
+import rowOfSquares from '../puzzles/tier-3/rowOfSquares.ts';
+import triangle from '../puzzles/tier-3/triangle.ts';
+import turtleSquare from '../puzzles/tier-3/turtleSquare.ts';
+import twinBoxes from '../puzzles/tier-3/twinBoxes.ts';
 import { emptyRobotWork, type RobotWork } from '../savedWork.ts';
 import { strings } from '../strings.ts';
 import { RESULT_PAUSE_MS, stepPause } from '../timing.ts';
@@ -46,8 +61,54 @@ function memoryState(): FakeKitState<RobotWork> {
 async function renderScreen(
   mode: { readonly kind: 'free' } | { readonly kind: 'puzzle'; readonly puzzle: Puzzle },
   band: Band,
-): Promise<{ fake: FakeKit<RobotWork>; view: ReturnType<typeof render>; stepsSolved: () => number }> {
-  const fake = createFakeKit<RobotWork>({ state: memoryState() });
+  options: {
+    readonly nextPuzzle?: Puzzle | null;
+    readonly hiddenActivities?: readonly string[];
+    readonly work?: RobotWork;
+    readonly isRound?: boolean;
+    readonly workKey?: string;
+  } = {},
+): Promise<{
+  fake: FakeKit<RobotWork>;
+  view: ReturnType<typeof render>;
+  stepsSolved: () => number;
+  currentPath: () => string;
+}> {
+  let saved = options.work ?? emptyRobotWork();
+  const state: FakeKitState<RobotWork> =
+    options.work === undefined
+      ? memoryState()
+      : {
+          get value() {
+            return saved;
+          },
+          loaded: true,
+          update: (change) => {
+            saved = change(saved);
+          },
+        };
+  const fake = createFakeKit<RobotWork>({ state });
+  const profile: Profile = { id: 'child-1', name: 'Sam', avatarId: 'fox', colorId: 'sky', band };
+  const session =
+    options.hiddenActivities === undefined
+      ? null
+      : createSessionStore({
+          bridge: createFakeBridge({
+            documents: {
+              app: JSON.stringify({
+                ...appDocument.defaults(),
+                firstLaunchDone: true,
+                lastActiveProfileId: profile.id,
+              }),
+              profiles: JSON.stringify({ version: 1, profiles: [profile] }),
+              [documentNames.settings(profile.id)]: JSON.stringify({
+                ...settingsDocument.defaults(),
+                hiddenActivities: [...options.hiddenActivities],
+              }),
+            },
+          }).bridge,
+        });
+  if (session !== null) await session.start();
   let solvedCount = 0;
   if (mode.kind === 'puzzle') {
     Object.defineProperty(fake.kit, 'stepSolved', {
@@ -61,20 +122,36 @@ async function renderScreen(
     getParentRoute: () => rootRoute,
     path: '/',
     component: () => (
-      <RobotPainter
-        mode={mode.kind === 'free' ? { kind: 'free', free: generateLevel(0, band) } : mode}
-        band={band}
-        kit={fake.kit}
-      />
+      <SessionContext.Provider value={session}>
+        <RobotPainter
+          mode={mode.kind === 'free' ? { kind: 'free', free: generateLevel(0, band) } : mode}
+          nextPuzzle={options.nextPuzzle}
+          isRound={options.isRound}
+          workKey={options.workKey}
+          band={band}
+          kit={fake.kit}
+        />
+      </SessionContext.Provider>
     ),
   });
+  const freeDrawRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/activity/robot-free-draw',
+    component: () => <div data-free-draw-opened='true' />,
+  });
+  const areaRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/area/robot-painter',
+    component: () => <div data-area-opened='true' />,
+  });
+  const history = createMemoryHistory({ initialEntries: ['/'] });
   const router = createRouter({
-    routeTree: rootRoute.addChildren([play]),
-    history: createMemoryHistory({ initialEntries: ['/'] }),
+    routeTree: rootRoute.addChildren([play, freeDrawRoute, areaRoute]),
+    history,
   });
   const view = render(<RouterProvider router={router} />);
   await waitFor(() => expect(view.container.querySelector('.rp-screen')).not.toBeNull());
-  return { fake, view, stepsSolved: () => solvedCount };
+  return { fake, view, stepsSolved: () => solvedCount, currentPath: () => history.location.pathname };
 }
 
 async function renderFree(band: Band): Promise<{ fake: FakeKit<RobotWork>; view: ReturnType<typeof render> }> {
@@ -341,5 +418,139 @@ describe('robot free draw and the session length', () => {
     fireEvent.click(pick(container, '[data-arrow="right"]'));
     expect(pick(container, '.rp-paper').getAttribute('data-robot-x')).toBe('2.000');
     expect(pick(container, '.rp-screen').getAttribute('data-solved')).toBe('true');
+  });
+
+  it('starts twinBoxes with the empty box selected and hints about the empty block on Go', async () => {
+    const { fake, view } = await renderScreen({ kind: 'puzzle', puzzle: twinBoxes }, 'band-9-12');
+    const { container } = view;
+    expect(pick(container, '[data-definition="box"] [data-end-slot]').getAttribute('data-selected')).toBe('true');
+
+    fireEvent.click(pick(container, '[data-control="go"]'));
+    await act(async () => {
+      fake.scheduler.advance(stepPause(5, 'band-9-12') * 6);
+    });
+    const spoken = fake.calls.flatMap((call) =>
+      call.call === 'hint' && call.say !== null ? [call.say] : call.call === 'say' ? [...call.ids] : [],
+    );
+    expect(spoken).toContain(strings.hintEmptyDefinition.id);
+    expect(spoken).not.toContain(strings.hintPenUp.id);
+
+    // Adding a block from the toolbox without clicking the slot first puts it inside the empty box.
+    fireEvent.keyDown(pick(container, '[data-tool="forward"]'), { key: 'Enter' });
+    expect(container.querySelectorAll('[data-definition="box"] .rp-block')).toHaveLength(1);
+    expect(container.querySelectorAll('[data-list="main"] > li > .rp-block')).toHaveLength(
+      twinBoxes.startingProgram?.blocks.length ?? 0,
+    );
+  });
+
+  it('speaks the repeat board-full hint only when repeat is offered', async () => {
+    const withRepeat = await renderScreen({ kind: 'puzzle', puzzle: longLine }, 'band-6-8');
+    // longLine starts with repeat(2, [right]) = 2 blocks; limit is 4.
+    fireEvent.click(pick(withRepeat.view.container, '[data-end-slot="main"]'));
+    for (let i = 0; i < 3; i++) {
+      fireEvent.keyDown(pick(withRepeat.view.container, '[data-tool="move-right"]'), { key: 'Enter' });
+    }
+    const repeatSpoken = withRepeat.fake.calls.filter((call) => call.call === 'say').flatMap((call) => call.ids);
+    expect(repeatSpoken).toContain(strings.boardFullRepeat.id);
+    expect(repeatSpoken).not.toContain(strings.boardFull.id);
+    cleanup();
+
+    const withoutRepeat = await renderScreen({ kind: 'puzzle', puzzle: bigStairs }, 'band-6-8');
+    for (let i = 0; i < bigStairs.blockLimit + 1; i++) {
+      fireEvent.keyDown(pick(withoutRepeat.view.container, '[data-tool="move-right"]'), { key: 'Enter' });
+    }
+    const plainSpoken = withoutRepeat.fake.calls.filter((call) => call.call === 'say').flatMap((call) => call.ids);
+    expect(plainSpoken).toContain(strings.boardFull.id);
+    expect(plainSpoken).not.toContain(strings.boardFullRepeat.id);
+  });
+
+  it.each([
+    [longLine, 'band-6-8', strings.introRepeat],
+    [repeatStairs, 'band-6-8', strings.introRepeatPair],
+    [dashedLine, 'band-6-8', strings.introPen],
+    [twoColorBox, 'band-6-8', strings.introColor],
+    [turtleSquare, 'band-9-12', strings.introTurtle],
+    [triangle, 'band-9-12', strings.introOutsideCorner],
+    [rowOfSquares, 'band-9-12', strings.introNestedRepeat],
+  ] as const)('sets the first-time block introduction as the instruction on %s', async (puzzle, band, expected) => {
+    const { fake } = await renderScreen({ kind: 'puzzle', puzzle }, band);
+    const instructions = fake.calls.flatMap((call) => (call.call === 'instruction' ? call.ids : []));
+    expect(instructions).toContain(expected.id);
+  });
+
+  it('says both problems and shows dotted lines on the first try in band-3-5', async () => {
+    const { fake, view } = await renderScreen({ kind: 'puzzle', puzzle: planTwoSteps }, 'band-3-5');
+    const { container } = view;
+    fireEvent.click(pick(container, '[data-arrow="right"]'));
+    fireEvent.click(pick(container, '[data-arrow="down"]'));
+    fireEvent.click(pick(container, '[data-control="go"]'));
+    const pause = stepPause(2, 'band-3-5');
+    await act(async () => {
+      fake.scheduler.advance(pause * 3);
+    });
+    const spoken = fake.calls.flatMap((call) =>
+      call.call === 'hint' && call.say !== null ? [call.say] : call.call === 'say' ? [...call.ids] : [],
+    );
+    expect(spoken).toContain(strings.hintAnotherWay.id);
+    expect(spoken).not.toContain(strings.hintMissingLine.id);
+    expect(pick(container, '.rp-hints').getAttribute('data-hints')).toBe('missing-line extra-line');
+  });
+
+  it('shows the next puzzle drawing on the next button for non-last puzzles', async () => {
+    const { view } = await renderScreen({ kind: 'puzzle', puzzle: firstStep }, 'band-3-5', {
+      nextPuzzle: pickTheArrow,
+    });
+    fireEvent.click(pick(view.container, '[data-arrow="right"]'));
+    const nextButton = pick(view.container, '[data-choice="next"]');
+    expect(nextButton.querySelector('.rp-next-thumb line')).not.toBeNull();
+    expect(nextButton.getAttribute('aria-label')).toBe(strings.nextPicture.text);
+  });
+
+  it('offers Robot drawing instead of next picture after the last puzzle', async () => {
+    const { fake, view, currentPath } = await renderScreen({ kind: 'puzzle', puzzle: firstStep }, 'band-3-5', {
+      nextPuzzle: null,
+    });
+    fireEvent.click(pick(view.container, '[data-arrow="right"]'));
+    const spoken = fake.calls.filter((call) => call.call === 'say').flatMap((call) => call.ids);
+    expect(spoken).toContain(strings.chooseFreeDraw.id);
+    expect(spoken).not.toContain(strings.choose.id);
+
+    const nextButton = pick(view.container, '[data-choice="next"]');
+    expect(nextButton.getAttribute('aria-label')).toBe(freeDrawStrings.title.text);
+    expect(nextButton.querySelector('.rp-next-free-art')).not.toBeNull();
+    fireEvent.click(nextButton);
+    await waitFor(() => expect(currentPath()).toBe('/activity/robot-free-draw'));
+  });
+
+  it('offers the Robot painter area instead of hidden Free Draw after the last puzzle', async () => {
+    const { fake, view, currentPath } = await renderScreen({ kind: 'puzzle', puzzle: firstStep }, 'band-3-5', {
+      nextPuzzle: null,
+      hiddenActivities: ['robot-free-draw'],
+    });
+    fireEvent.click(pick(view.container, '[data-arrow="right"]'));
+    const spoken = fake.calls.filter((call) => call.call === 'say').flatMap((call) => call.ids);
+    expect(spoken).not.toContain(strings.chooseFreeDraw.id);
+    expect(spoken).toContain(strings.chooseArea.id);
+
+    const nextButton = pick(view.container, '[data-choice="next"]');
+    expect(nextButton.getAttribute('aria-label')).toBe(strings.robotPainterTitle.text);
+    expect(nextButton.querySelector('.rp-next-free-art')).toBeNull();
+    fireEvent.click(nextButton);
+    await waitFor(() => expect(currentPath()).toBe('/area/robot-painter'));
+  });
+
+  it('drops oversized saved programs for generated rounds', async () => {
+    const oversized = buildProgram(Array.from({ length: planTwoSteps.blockLimit + 1 }, () => d.right()));
+    const { view } = await renderScreen({ kind: 'puzzle', puzzle: planTwoSteps }, 'band-3-5', {
+      isRound: true,
+      workKey: 'round:test',
+      work: {
+        programs: {
+          'round:test': oversized,
+        },
+        walks: {},
+      },
+    });
+    expect(view.container.querySelectorAll('.rp-plan-block')).toHaveLength(0);
   });
 });

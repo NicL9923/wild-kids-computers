@@ -5,7 +5,7 @@
 
 .wn-stage {
   --wn-gap: var(--wk-space-item);
-  --wn-size: min(calc((100cqw - (var(--wn-slots) - 1) * var(--wn-gap)) / var(--wn-slots)), 24vh, 200px);
+  --wn-size: min(max(52px, calc((100cqw - (var(--wn-slots) - 1) * var(--wn-gap)) / var(--wn-slots))), 24vh, 200px);
   position: absolute;
   inset: 0;
   /* The row is as wide as the stage, which is narrower than the window. */
@@ -20,6 +20,8 @@
 
 .wn-row {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
   align-self: end;
   gap: var(--wn-gap);
@@ -110,4 +112,66 @@
 
 .wn-shape-fill[data-color='orange'] {
   fill: var(--wk-profile-marigold);
+}
+
+/* Growing patterns for ages 9 to 12: blocks above the count numeral. */
+.wn-grow-stage {
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  gap: var(--wk-space-container);
+}
+
+.wn-grow-row {
+  align-self: center;
+}
+
+.wn-grow-item {
+  --wn-size: min(max(84px, calc((100cqw - (var(--wn-slots) - 1) * var(--wn-gap)) / var(--wn-slots))), 34vh, 210px);
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  align-items: center;
+  padding: var(--wk-space-item);
+  gap: var(--wk-space-unit);
+}
+
+.wn-grow-svg {
+  width: 100%;
+  height: 100%;
+}
+
+.wn-block {
+  fill: var(--wk-color-primary);
+  stroke: var(--wk-color-text);
+  stroke-width: 1.5;
+}
+
+.wn-block-accent {
+  fill: var(--wk-color-accent);
+  stroke: var(--wk-color-text);
+  stroke-width: 1.5;
+}
+
+.wn-grow-count {
+  font-size: clamp(1.1rem, 2.4cqw, 1.8rem);
+  font-weight: var(--wk-font-weight-bold);
+  color: var(--wk-color-text);
+  line-height: 1;
+}
+
+.wn-grow-item.wn-next {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.wn-grow-item.wn-next .wn-question {
+  grid-row: 1 / -1;
+  width: 60%;
+  height: 60%;
+}
+
+.wn-rule-note {
+  margin: 0;
+  font-size: var(--wk-text-title);
+  font-weight: var(--wk-font-weight-bold);
+  color: var(--wk-color-text);
+  text-align: center;
 }

@@ -1,23 +1,17 @@
 import type { Band } from '../../../../core/bands.ts';
 import { createRandom } from '../../../../core/activityKit/random.ts';
+import { englishText } from '../../../../core/strings/defineStrings.ts';
 import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts';
-import {
-  ALPHABET,
-  lettersOf,
-  lookAlike,
-  sameSound,
-  similarSound,
-  VOWELS,
-  type Letter,
-} from '../../reading/alphabet.ts';
+import { ALPHABET, isLetter, lookAlike, similarSound, VOWELS, type Letter } from '../../reading/alphabet.ts';
 import { chooseWithAnswer } from '../../reading/choices.ts';
+import { DIGRAPHS, graphemesOf, isDigraph, sameGraphemeSound, type Grapheme } from '../../reading/phonics.ts';
 import { FOUR_LETTER_WORDS, LONG_WORDS, SHORT_WORDS, type MissingLetterWord } from './words.ts';
 
 /**
- * Missing letter: a picture, its word with one letter gone, and letters to fill the gap. The
+ * Missing letter: a picture, its word with one sound tile gone, and tiles to fill the gap. The
  * first rounds take the first letter of a three-letter word, then the last, then the vowel in
- * the middle, which is hardest to hear. Then words grow, and the wrong letters come to look or
- * sound like the right one.
+ * the middle, which is hardest to hear. Then words grow, digraphs (sh, ch, th, ck) appear as
+ * single tiles that can be blanked, and wrong choices come to look or sound like the right one.
  */
 
 type Gap = 'first' | 'last' | 'middle' | 'any';
@@ -26,7 +20,7 @@ interface Tier {
   readonly words: readonly MissingLetterWord[];
   readonly gap: Gap;
   readonly choices: number;
-  /** How many wrong letters look or sound like the answer. */
+  /** How many wrong tiles look or sound like the answer. */
   readonly similar: number;
 }
 
@@ -46,13 +40,13 @@ export const MAX_DIFFICULTY = TIERS.length;
 
 export interface MissingLetterLevel {
   readonly word: MissingLetterWord;
-  readonly letters: readonly Letter[];
-  /** The index of the letter left out. */
+  readonly letters: readonly Grapheme[];
+  /** The index of the sound tile left out. */
   readonly gap: number;
-  /** The letter left out. */
-  readonly answer: Letter;
-  /** The letters to pick from, in screen order. */
-  readonly choices: readonly Letter[];
+  /** The sound tile left out. */
+  readonly answer: Grapheme;
+  /** The tiles to pick from, in screen order. */
+  readonly choices: readonly Grapheme[];
 }
 
 function tierFor(difficulty: number): Tier {
@@ -63,24 +57,14 @@ function tierFor(difficulty: number): Tier {
   return tier;
 }
 
-const DIGRAPHS = new Set(['sh', 'ch', 'th', 'ck']);
+/** Reduced or unstressed vowel positions inside specific words that sound unclear in isolation. */
+const REDUCED_VOWEL_INDICES: Readonly<Record<string, readonly number[]>> = {
+  rabbit: [4],
+};
 
-/** Indexes that belong to a consonant digraph (sh, ch, th, ck), where isolated letter sounds mislead. */
-export function digraphIndices(letters: readonly Letter[]): ReadonlySet<number> {
-  const indices = new Set<number>();
-  for (let index = 0; index < letters.length - 1; index += 1) {
-    const pair = `${letters[index] ?? ''}${letters[index + 1] ?? ''}`;
-    if (DIGRAPHS.has(pair)) {
-      indices.add(index);
-      indices.add(index + 1);
-    }
-  }
-  return indices;
-}
-
-/** Letter positions safe to leave blank because an isolated letter sound represents them fairly. */
-export function selectableGaps(letters: readonly Letter[]): number[] {
-  const blocked = digraphIndices(letters);
+/** Tile positions safe to leave blank because their sound clip represents them fairly. */
+export function selectableGaps(letters: readonly Grapheme[]): number[] {
+  const blocked = new Set(REDUCED_VOWEL_INDICES[letters.join('')] ?? []);
   const gaps: number[] = [];
   for (let index = 0; index < letters.length; index += 1) {
     if (!blocked.has(index)) gaps.push(index);
@@ -88,7 +72,7 @@ export function selectableGaps(letters: readonly Letter[]): number[] {
   return gaps;
 }
 
-function gapIndex(gap: Gap, letters: readonly Letter[], pick: (allowed: readonly number[]) => number): number {
+function gapIndex(gap: Gap, letters: readonly Grapheme[], pick: (allowed: readonly number[]) => number): number {
   const allowed = selectableGaps(letters);
   const length = letters.length;
   const index =
@@ -105,11 +89,30 @@ const CONSONANTS: readonly Letter[] = ALPHABET.filter(
 );
 
 /**
- * A wrong letter a child could mix up with the answer: a close sound, or for a consonant a
- * look-alike shape. Vowel shapes are not counted, so a vowel gap still has enough letters.
+ * Wrong choices that sound like a fair answer for a specific spelling pattern: x sounds like "ks",
+ * and before r, d and t shift toward /j/ and /ch/ (Treiman 1985).
  */
-export function confusable(answer: Letter, other: Letter): boolean {
-  return similarSound(answer, other) || (!VOWELS.includes(answer) && lookAlike(answer, other));
+export function unfairChoice(letters: readonly Grapheme[], gap: number, other: Grapheme): boolean {
+  const answer = letters[gap];
+  if (answer === undefined || answer === other) return false;
+  if (answer === 'x') return other === 'c' || other === 'k' || other === 's' || other === 'ck';
+  const next = letters[gap + 1];
+  if (answer === 'd' && next === 'r') return other === 'j';
+  if (answer === 't' && next === 'r') return other === 'c' || other === 'j' || other === 'ch';
+  return false;
+}
+
+/**
+ * A wrong tile a child could mix up with the answer: another digraph for a digraph, a close sound,
+ * or for a consonant a look-alike shape. Vowel shapes are not counted, so a vowel gap still has
+ * enough letters.
+ */
+export function confusable(answer: Grapheme, other: Grapheme): boolean {
+  if (isDigraph(answer) && isDigraph(other)) return answer !== other;
+  if (isLetter(answer) && isLetter(other)) {
+    return similarSound(answer, other) || (!VOWELS.includes(answer) && lookAlike(answer, other));
+  }
+  return false;
 }
 
 /** Pure: the same seed and difficulty give the same round in every band. */
@@ -117,14 +120,23 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Mi
   const tier = tierFor(difficulty);
   const random = createRandom(seed);
   const word = random.pick(tier.words);
-  const letters = lettersOf(emojiNames[word].text);
+  const letters = graphemesOf(englishText(emojiNames[word]));
   const gap = gapIndex(tier.gap, letters, (allowed) => random.pick(allowed));
   const answer = letters[gap];
-  if (answer === undefined) throw new RangeError(`No letter ${String(gap)} in ${word}.`);
+  if (answer === undefined) throw new RangeError(`No tile ${String(gap)} in ${word}.`);
+  const pool: readonly Grapheme[] =
+    isLetter(answer) && VOWELS.includes(answer)
+      ? VOWELS
+      : isDigraph(answer)
+        ? [...DIGRAPHS, ...CONSONANTS]
+        : CONSONANTS;
   const choices = chooseWithAnswer(random, answer, {
-    pool: VOWELS.includes(answer) ? VOWELS : CONSONANTS,
+    pool,
     total: tier.choices,
-    clashes: sameSound,
+    clashes: (a, b) =>
+      sameGraphemeSound(a, b) ||
+      (a === answer && unfairChoice(letters, gap, b)) ||
+      (b === answer && unfairChoice(letters, gap, a)),
     confusable,
     similar: tier.similar,
   });

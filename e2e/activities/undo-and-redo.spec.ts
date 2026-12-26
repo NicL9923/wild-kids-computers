@@ -8,6 +8,7 @@ import { generateLevel, type UndoRedoLevel } from '../../src/features/toy-deskto
 import { undoRedoSteps } from '../../src/features/toy-desktop/lessons/undo-and-redo/steps.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import { expectInstructionSpoken, forEachBand, openActivity, REVIEW_SIZES, spokenIds } from '../support/activity.ts';
+import { expectNudges } from '../support/audioLog.ts';
 import type { LaunchedApp } from '../support/launchApp.ts';
 import { clickCenter, saveReviewScreenshot, titleBar, windowOf } from '../support/toyDesktop.ts';
 import { expectTargetsAtLeast, lessonRange, pressShortcut } from '../support/toyLessons.ts';
@@ -22,10 +23,10 @@ test.afterEach(async () => {
   launched = undefined;
 });
 
-function instructions(level: UndoRedoLevel): SpokenHandle[] {
+function instructions(level: UndoRedoLevel): (SpokenHandle | undefined)[] {
   return undoRedoSteps(level, OS).map((step) => {
     const handle = step.instruction;
-    if (handle === undefined || !('id' in handle)) throw new Error('Each step has one instruction');
+    if (handle !== undefined && !('id' in handle)) throw new Error('Each step has one instruction');
     return handle;
   });
 }
@@ -88,7 +89,12 @@ forEachBand(activity.bands, (band) => {
     const said = instructions(level);
     await expectInstructionSpoken(page, said[0] ?? feedback.youDidIt);
     await saveReviewScreenshot(page, band, `${activity.id}-keys`);
-    for (const app of level.apps) {
+    // The first shortcut works immediately with no click on the window first.
+    await pressShortcut(launched, 'Z');
+    await expectChange(page, level, level.apps[0] ?? 'notepad', false);
+    await pressShortcut(launched, 'Z', true);
+    await expectChange(page, level, level.apps[0] ?? 'notepad', true);
+    for (const app of level.apps.slice(1)) {
       await clickCenter(page, titleBar(windowOf(page, app)));
       await pressShortcut(launched, 'Z');
       await expectChange(page, level, app, false);
@@ -105,11 +111,11 @@ forEachBand(activity.bands, (band) => {
     expect(level.apps).toEqual(['notepad', 'music-box']);
     await clickCenter(page, titleBar(windowOf(page, 'music-box')));
     await runFromMenu(page, 'edit', 'undo');
-    await expect(page.locator('.wk-feedback-mark[data-kind="wrong"]')).toHaveCount(1);
+    await expectNudges(page, 1);
     await runFromMenu(page, 'edit', 'redo');
-    await expect(page.locator('.wk-feedback-mark[data-kind="wrong"]')).toHaveCount(2);
-    await expect.poll(() => spokenIds(page)).toContain(feedback.tryAnother.id);
+    await expectNudges(page, 2);
     await expect(titleBar(windowOf(page, 'notepad'))).toHaveAttribute('data-highlight', 'true');
+    await expect.poll(() => spokenIds(page)).toContain(feedback.tryAnother.id);
     await saveReviewScreenshot(page, band, `${activity.id}-hint`);
   });
 

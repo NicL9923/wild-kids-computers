@@ -14,6 +14,10 @@ export const strings = defineStrings('toy-desktop', {
   apps: { text: 'Apps' },
   sound: { text: 'Sound' },
   volume: { text: 'Volume' },
+  batteryLow: { text: 'Battery low' },
+  batteryFull: { text: 'Plugged in' },
+  plugIn: { text: 'Plug in' },
+  notAnswering: { text: 'Not answering' },
 
   // Apps.
   notepad: { text: 'Notepad' },
@@ -22,6 +26,7 @@ export const strings = defineStrings('toy-desktop', {
   musicBox: { text: 'Music box' },
   calculator: { text: 'Calculator' },
   settings: { text: 'Settings' },
+  browser: { text: 'Toy web' },
 
   // Places and kinds of things.
   home: { text: 'Home' },
@@ -69,6 +74,7 @@ export const strings = defineStrings('toy-desktop', {
   play: { text: 'Play' },
   stop: { text: 'Stop' },
   clear: { text: 'Clear' },
+  useAsBackground: { text: 'Use as background' },
 
   // Keys shown beside menu commands.
   keyControl: { text: 'Ctrl', speech: 'Control' },

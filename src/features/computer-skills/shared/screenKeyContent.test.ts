@@ -8,8 +8,14 @@ import { screenKeysType, type ScreenKeySet } from './ScreenKeyboard.tsx';
 /** Everything a game asks a child to type, against the set of screen keys it shows. */
 const ASKED: readonly (readonly [game: string, keys: ScreenKeySet, texts: readonly string[]])[] = [
   ['find the key', 'letters', ALL_LETTERS],
+  ['number row', 'numbers', ['0123456789']],
   ['type the word', 'letters', [...SHORT_WORDS, ...LONG_WORDS]],
-  ['typing course', 'typing', LESSONS.flatMap((lesson) => lesson.lines)],
+  [
+    'typing course',
+    'typing',
+    LESSONS.filter((lesson) => !/[0-9!]/.test(lesson.lines.join(''))).flatMap((lesson) => lesson.lines),
+  ],
+  ['typing course (digits and !)', 'full', LESSONS.flatMap((lesson) => lesson.lines)],
   ['fix the sentence', 'edit', SENTENCES.flatMap((sentence) => [sentence.text, ...sentence.swap])],
 ];
 

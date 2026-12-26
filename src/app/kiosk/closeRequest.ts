@@ -1,4 +1,4 @@
-import type { Cancel } from '../../core/activityKit/scheduler.ts';
+import { systemScheduler, type Cancel } from '../../core/activityKit/scheduler.ts';
 import type { CloseRequest, PlatformBridge } from '../../core/platform/bridge.ts';
 import type { RequestParentGate } from '../parent-gate/reasons.ts';
 import type { QuitWorkRegistry } from './quitWork.ts';
@@ -21,7 +21,11 @@ export interface QuitFlowOptions {
   /** Work screens hold, such as an unsaved picture. */
   readonly work: QuitWorkRegistry;
   /** The session's queued writes. */
-  readonly session: { readonly flush: () => Promise<void>; readonly hasPendingWork: () => boolean };
+  readonly session: {
+    readonly flush: () => Promise<void>;
+    readonly hasPendingWork: () => boolean;
+    readonly hasFailedWrites: () => boolean;
+  };
   /** Real time, never a test's pinned clock, so the deadline always passes. */
   readonly setTimeout: (callback: () => void, ms: number) => Cancel;
   readonly deadlineMs?: number;
@@ -58,17 +62,43 @@ export function createQuitFlow(options: QuitFlowOptions): QuitFlow {
 
   async function finishWork(): Promise<'done' | 'failed' | 'late'> {
     let cancel = NOTHING;
+    let lateFired = false;
     const late = new Promise<'late'>((resolve) => {
-      cancel = options.setTimeout(() => resolve('late'), deadlineMs);
+      cancel = options.setTimeout(() => {
+        lateFired = true;
+        resolve('late');
+      }, deadlineMs);
     });
+    let sessionRetries = 0;
     const work = (async () => {
-      const finished = await options.work.finish();
-      await options.session.flush();
-      return finished ? 'done' : 'failed';
+      for (;;) {
+        const finished = await options.work.finish();
+        if (lateFired) return 'late';
+        await options.session.flush();
+        if (lateFired) return 'late';
+        if (!finished) return 'failed';
+        // Only a failed write stops Quit. A child still tapping adds play time, which must not.
+        if (options.session.hasFailedWrites()) {
+          if (sessionRetries < 1) {
+            sessionRetries += 1;
+            // Yield so the deadline can fire even if a flush resolves synchronously while staying pending.
+            await new Promise<void>((resolve) => systemScheduler().setTimeout(resolve, 0));
+            if (lateFired) return 'late';
+            continue;
+          }
+          return 'failed';
+        }
+        // Recheck editor work so edits made while session.flush() waited are saved before quitting.
+        if (!options.work.pending()) return 'done';
+        // Work that says it finished but stays pending must not keep the deadline from firing.
+        await new Promise<void>((resolve) => systemScheduler().setTimeout(resolve, 0));
+        if (lateFired) return 'late';
+      }
     })();
     try {
       return await Promise.race([work, late]);
     } finally {
+      lateFired = true;
       cancel();
     }
   }

@@ -8,7 +8,17 @@ import { rgba } from '../../../core/paint/color.ts';
 import { createDocument } from '../../../core/paint/document.ts';
 import { createSurface } from '../../../core/paint/surface.ts';
 import { paintEffects } from '../../../registry/paint.ts';
-import { EFFECT_PREVIEW_BATCH_SIZE, EffectPanel, PickerPanel } from './panels.tsx';
+import {
+  EFFECT_PREVIEW_BATCH_SIZE,
+  EffectPanel,
+  PagePanel,
+  PickerPanel,
+  StampPanel,
+  YOUNGEST_CATEGORIES_PER_PAGE,
+  YOUNGEST_PAGES_PER_PAGE,
+  YOUNGEST_STAMPS_PER_PAGE,
+  computePageCapacity,
+} from './panels.tsx';
 import * as previews from './previews.ts';
 
 const RED = rgba(220, 38, 38);
@@ -315,5 +325,166 @@ describe('EffectPanel progressive and cached previews', () => {
     expect(Array.from((refreshed ?? new Uint8ClampedArray()).subarray(greenOffset, greenOffset + 4))).toEqual([
       20, 180, 90, 255,
     ]);
+  });
+});
+
+const stampButtonCount = () => document.querySelectorAll('.wk-paint-grid[data-kind="stamps"] button').length;
+const pageButtonCount = () => document.querySelectorAll('.wk-paint-grid[data-kind="pages"] button').length;
+
+describe('youngest band paging without scrolling (PR-I5)', () => {
+  it('pages categories and stamps by available height, reserving pager room when items overflow', () => {
+    // 1024x640 with larger text and captions leaves ~284px inside the panel body.
+    const cats = computePageCapacity({
+      availableWidth: 234,
+      availableHeight: 284,
+      cols: 3,
+      minCols: 3,
+      cellWidth: 72,
+      cellHeight: 76,
+      gap: 6,
+      pagerHeight: 76,
+      itemCount: 13,
+      fallbackPerPage: YOUNGEST_CATEGORIES_PER_PAGE,
+    });
+    expect(cats.cols).toBe(3);
+    expect(cats.rows).toBe(2);
+    expect(cats.perPage).toBe(6);
+
+    // Tighter height drops to 1 row so buttons + pager never clip.
+    const tight = computePageCapacity({
+      availableWidth: 234,
+      availableHeight: 200,
+      cols: 3,
+      minCols: 3,
+      cellWidth: 72,
+      cellHeight: 76,
+      gap: 6,
+      pagerHeight: 76,
+      itemCount: 13,
+      fallbackPerPage: YOUNGEST_CATEGORIES_PER_PAGE,
+    });
+    expect(tight.rows).toBe(1);
+    expect(tight.perPage).toBe(3);
+
+    // Tall container fits every item with no pager needed.
+    const tall = computePageCapacity({
+      availableWidth: 234,
+      availableHeight: 600,
+      cols: 3,
+      minCols: 3,
+      cellWidth: 72,
+      cellHeight: 76,
+      gap: 6,
+      pagerHeight: 76,
+      itemCount: 13,
+      fallbackPerPage: YOUNGEST_CATEGORIES_PER_PAGE,
+    });
+    expect(tall.perPage).toBe(13);
+  });
+
+  it('pages stamps and categories, and resets stamps to page 1 on category change', () => {
+    render(
+      <StampPanel
+        band='band-3-5'
+        chosen='dog'
+        onPick={() => undefined}
+        onCategory={() => undefined}
+        onClose={() => undefined}
+      />,
+    );
+    expect(stampButtonCount()).toBe(YOUNGEST_STAMPS_PER_PAGE);
+    expect(document.querySelectorAll('.wk-paint-categories button').length).toBe(YOUNGEST_CATEGORIES_PER_PAGE);
+
+    const stampPager = document.querySelector('[data-pager="stamps"]');
+    const catPager = document.querySelector('[data-pager="categories"]');
+    if (!(stampPager instanceof HTMLElement) || !(catPager instanceof HTMLElement)) {
+      throw new Error('Expected separate pagers for categories and stamps.');
+    }
+
+    const nextStampPage = stampPager.querySelector('button[aria-label="Next page"]');
+    if (!(nextStampPage instanceof HTMLButtonElement)) throw new Error('Expected stamp Next page button.');
+    fireEvent.click(nextStampPage);
+    expect(stampPager.querySelector('button[aria-label="Page before"]')?.getAttribute('aria-disabled')).toBe('false');
+
+    // Page categories until "Computers and tools" is visible.
+    while (screen.queryByRole('button', { name: 'Computers and tools' }) === null) {
+      const next = catPager.querySelector('button[aria-label="Next page"]');
+      if (!(next instanceof HTMLButtonElement) || next.getAttribute('aria-disabled') === 'true') {
+        throw new Error('Could not reach Computers and tools category.');
+      }
+      fireEvent.click(next);
+    }
+
+    fireEvent.click(screen.getByRole('button', { name: 'Computers and tools' }));
+    expect(stampButtonCount()).toBe(YOUNGEST_STAMPS_PER_PAGE);
+    expect(stampPager.querySelector('button[aria-label="Page before"]')?.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('pages coloring pages six at a time for band-3-5', () => {
+    render(<PagePanel band='band-3-5' onPick={() => undefined} onClose={() => undefined} />);
+    expect(pageButtonCount()).toBe(YOUNGEST_PAGES_PER_PAGE);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(pageButtonCount()).toBeGreaterThan(0);
+    expect(pageButtonCount()).toBeLessThanOrEqual(YOUNGEST_PAGES_PER_PAGE);
+  });
+
+  it('keeps the chosen stamp visible when opening or resizing into a smaller measured page capacity', () => {
+    const callbacks: Array<() => void> = [];
+    let currentWidth = 430;
+    let currentHeight = 280;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        private cb: () => void;
+        constructor(cb: () => void) {
+          this.cb = cb;
+          callbacks.push(cb);
+        }
+        observe() {
+          this.cb();
+        }
+        disconnect() {}
+      },
+    );
+    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.classList.contains('wk-paint-stamp-layout')) {
+        return new DOMRect(0, 0, currentWidth, currentHeight);
+      }
+      if (this.classList.contains('wk-paint-size-probe')) {
+        return new DOMRect(0, 0, 72, 12);
+      }
+      return new DOMRect(0, 0, 0, 0);
+    });
+
+    // Rabbit is on Animals page 2 when only 6 stamps fit (1024x640 with larger text and captions).
+    render(
+      <StampPanel
+        band='band-3-5'
+        chosen='rabbit'
+        onPick={() => undefined}
+        onCategory={() => undefined}
+        onClose={() => undefined}
+      />,
+    );
+    expect(document.querySelector('[data-stamp="rabbit"]')).not.toBeNull();
+
+    // Grow to desktop (12 stamps fit) then shrink back to 1024x640 (6 stamps fit): rabbit stays visible!
+    currentWidth = 800;
+    currentHeight = 520;
+    act(() => {
+      for (const cb of callbacks) cb();
+    });
+    expect(document.querySelector('[data-stamp="rabbit"]')).not.toBeNull();
+
+    currentWidth = 430;
+    currentHeight = 280;
+    act(() => {
+      for (const cb of callbacks) cb();
+    });
+    expect(document.querySelector('[data-stamp="rabbit"]')).not.toBeNull();
+    rectSpy.mockRestore();
   });
 });

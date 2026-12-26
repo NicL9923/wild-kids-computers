@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Person or computer: a chat bubble from a person and a chat bubble from a screen. -->
+  <rect x="18" y="28" width="98" height="62" rx="18" fill="#dce8f8" stroke="#2d3b45" stroke-width="6"/>
+  <path d="M44 90l-8 22 28-22" fill="#dce8f8" stroke="#2d3b45" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M40 88h24" stroke="#dce8f8" stroke-width="8"/>
+  <rect x="44" y="46" width="46" height="28" rx="6" fill="#fdfbf3" stroke="#2d3b45" stroke-width="4"/>
+  <path d="M56 58h22M56 66h14" stroke="#2c5fae" stroke-width="4" stroke-linecap="round"/>
+  <rect x="84" y="106" width="98" height="62" rx="18" fill="#eef5e6" stroke="#2d3b45" stroke-width="6"/>
+  <path d="M156 168l8 20-28-20" fill="#eef5e6" stroke="#2d3b45" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M136 166h24" stroke="#eef5e6" stroke-width="8"/>
+  <circle cx="116" cy="130" r="10" fill="#f6c9a0" stroke="#2d3b45" stroke-width="4"/>
+  <path d="M100 156c0-10 7-15 16-15s16 5 16 15" fill="#2f7a45" stroke="#2d3b45" stroke-width="4" stroke-linejoin="round"/>
+  <circle cx="152" cy="136" r="14" fill="#f5c542" stroke="#2d3b45" stroke-width="4"/>
+  <path d="M148 131c0-3 2-5 5-5s5 2 5 5c0 4-5 5-5 8" fill="none" stroke="#2d3b45" stroke-width="3.5" stroke-linecap="round"/>
+  <circle cx="153" cy="144" r="2" fill="#2d3b45"/>
+</svg>

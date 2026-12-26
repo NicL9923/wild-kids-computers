@@ -160,6 +160,29 @@ describe('generateLevel', () => {
     expect([...places].toSorted()).toEqual(['picture-0', 'picture-1', 'picture-2', 'picture-3']);
   });
 
+  it.each([
+    [5, 3],
+    [6, 4],
+    [8, 4],
+  ])('spreads the right fraction evenly across places at difficulty %i', (difficulty, count) => {
+    const manySeeds = Array.from({ length: 1_500 }, (_, index) => index * 104_729 + 3);
+    const hits = Array.from({ length: count }, () => 0);
+    for (const seed of manySeeds) {
+      const level = generateLevel(seed, difficulty, 'band-9-12');
+      const index = level.fractions.findIndex((fraction) => fractionKey(fraction) === level.answer);
+      if (index >= 0 && index < count) hits[index] = (hits[index] ?? 0) + 1;
+    }
+    const share = 1 / count;
+    for (const [index, hit] of hits.entries()) {
+      expect(hit / manySeeds.length, `difficulty ${String(difficulty)} place ${String(index)}`).toBeGreaterThan(
+        share - 0.08,
+      );
+      expect(hit / manySeeds.length, `difficulty ${String(difficulty)} place ${String(index)}`).toBeLessThan(
+        share + 0.08,
+      );
+    }
+  });
+
   it('names every fraction a round can use', () => {
     for (let difficulty = 1; difficulty <= MAX_FRACTION_DIFFICULTY; difficulty += 1) {
       for (const fraction of fractionsFor(tierFor(difficulty))) expect(fractionName(fraction).kind).toBe('spoken');

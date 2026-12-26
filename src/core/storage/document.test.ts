@@ -61,7 +61,7 @@ describe('parseDocument', () => {
     ['a fractional version', '{"version":1.5}', 'bad-version', 'version is number'],
     ['a negative version', '{"version":-1}', 'bad-version', 'version is number'],
     ['an unsafe integer version', '{"version":9007199254740993}', 'bad-version', 'version is number'],
-    ['an unknown future version', '{"version":2}', 'future-version', 'version 2 is newer than 1'],
+    ['an unknown future version', '{"version":3}', 'future-version', 'version 3 is newer than 2'],
     ['a version with no migration', '{"version":0}', 'no-migration', 'no migration from version 0'],
     [
       'a wrong field type',
@@ -297,7 +297,7 @@ describe('saveDocument', () => {
 describe('loadDocument with a hostile value', () => {
   it('sets aside a practice date that would make date parsing throw', async () => {
     const text = JSON.stringify({
-      version: 1,
+      version: 2,
       activities: { 'find-the-key': { recentRounds: [], daysPracticed: ['x2026-11-13'] } },
     });
     const { store, setAside } = memoryStore({ 'profile/p1/progress': text });

@@ -155,6 +155,41 @@
     color: var(--wk-color-on-primary);
   }
 
+  .wk-lang-badge {
+    display: inline-block;
+    margin-top: calc(var(--wk-space-unit) * 0.5);
+    padding: calc(var(--wk-space-unit) * 0.25) calc(var(--wk-space-unit) * 1.5);
+    border: var(--wk-border-width) solid var(--wk-color-border);
+    border-radius: var(--wk-radius-round);
+    background: var(--wk-color-surface-sunken);
+    color: var(--wk-color-text);
+    font-size: max(12px, calc(var(--wk-text-small) * 0.72));
+    font-weight: var(--wk-font-weight-bold);
+    line-height: var(--wk-line-height-tight);
+    white-space: nowrap;
+  }
+
+  .wk-button .wk-lang-badge {
+    margin-top: 0;
+  }
+
+  .wk-home-place .wk-lang-badge {
+    margin-top: calc(var(--wk-space-unit) * -2);
+    position: relative;
+    z-index: 1;
+  }
+
+  @media (max-height: 460px), (max-width: 720px) {
+    .wk-lang-badge {
+      padding: 0 calc(var(--wk-space-unit) * 1);
+      font-size: 12px;
+    }
+
+    .wk-home-place .wk-lang-badge {
+      margin-top: calc(var(--wk-space-unit) * -3);
+    }
+  }
+
   /* ---- Fields: TextField, Slider, Switch, SegmentedChoice ---- */
 
   .wk-field {
@@ -424,6 +459,13 @@
     border-radius: var(--wk-radius-card);
   }
 
+  .wk-calm-panel-words {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--wk-space-item);
+  }
+
   .wk-calm-panel-heading {
     margin: 0;
     font-size: var(--wk-text-title);
@@ -435,6 +477,24 @@
     flex-wrap: wrap;
     justify-content: center;
     gap: var(--wk-space-container);
+  }
+
+  @media (max-height: 520px) {
+    .wk-calm-panel {
+      padding-block: var(--wk-space-item);
+    }
+
+    .wk-calm-panel-body {
+      gap: var(--wk-space-item);
+    }
+
+    .wk-calm-panel-words {
+      gap: calc(var(--wk-space-unit) * 1);
+    }
+
+    .wk-calm-panel-actions {
+      gap: var(--wk-space-item);
+    }
   }
 
   /* ---- Dialog and AlertDialog ---- */
@@ -581,14 +641,19 @@
   }
 
   .wk-home-place-label {
-    max-width: 125%;
+    box-sizing: border-box;
+    width: fit-content;
+    min-width: 0;
+    max-width: 155%;
     margin-top: calc(var(--wk-space-unit) * -3);
-    padding: calc(var(--wk-space-unit) * 1) var(--wk-space-item);
+    padding: calc(var(--wk-space-unit) * 0.75) var(--wk-space-item);
     border: var(--wk-border-width) solid var(--wk-color-border);
-    border-radius: var(--wk-radius-round);
+    border-radius: var(--wk-radius-card);
     background: var(--wk-color-surface);
     line-height: var(--wk-line-height-tight);
     text-align: center;
     text-wrap: balance;
+    overflow-wrap: normal;
+    word-break: normal;
   }
 }

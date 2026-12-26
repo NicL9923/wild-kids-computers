@@ -1,0 +1,36 @@
+import { defineTranslations } from '../../core/strings/defineTranslations.ts';
+import { strings } from '../../app/first-launch/strings.ts';
+
+export const translations = defineTranslations('es', strings, {
+  animalHeading: { text: '¡Hola! Elige un animal para jugar.' },
+  animalLabel: { text: 'Animal' },
+  colorHeading: { text: 'Ahora elige un color.' },
+  colorLabel: { text: 'Color' },
+  nameLabel: { text: 'Nombre, si quieres' },
+  nameHint: { text: 'Un adulto puede escribirlo. Puede quedar vacío.' },
+  bandHeading: { text: '¿Cuántos años tiene quien juega?' },
+  bandIntro: {
+    text: 'Esto decide qué tan grandes son las cosas y cuánto texto aparece. Un adulto puede cambiarlo después.',
+  },
+  bandLabel: { text: 'Grupo de edad' },
+  soundHeading: { text: 'Probemos el sonido.' },
+  playSound: { text: 'Reproducir sonido' },
+  testSentence: { text: '¡Hola! ¿Me escuchas?' },
+  heardQuestion: { text: '¿Lo escuchaste?' },
+  heardYes: { text: 'Sí, lo escuché' },
+  heardNo: { text: 'No, ponlo otra vez' },
+  volumeHint: { text: 'Revisa que el volumen esté alto y que las bocinas o los audífonos estén encendidos.' },
+  kioskHeading: { text: '¿Dejar la app en pantalla completa?' },
+  kioskLabel: { text: 'Pedir ayuda a un adulto antes de cerrar' },
+  kioskAbout: { text: 'La app llena la pantalla. Para cerrarla se hace una pregunta para un adulto.' },
+  kioskLimit: { text: 'Los atajos propios de la computadora todavía pueden salir de la app.' },
+  padlockAbout: { text: 'Adultos: el candado en el prado abre los ajustes y permite agregar más niños.' },
+  pinAdvice: { text: 'Si los niños más grandes leen números escritos con palabras, pon un PIN allí.' },
+  pickAnimalFirst: { text: 'Primero elige un animal.' },
+  pickColorFirst: { text: 'Primero elige un color.' },
+  pickBandFirst: { text: 'Primero elige un grupo de edad.' },
+  saveProblem: { text: 'No se pudo guardar el perfil. Presiona Siguiente para intentar de nuevo.' },
+  back: { text: 'Atrás' },
+  next: { text: 'Siguiente' },
+  finish: { text: 'Ir al prado' },
+});

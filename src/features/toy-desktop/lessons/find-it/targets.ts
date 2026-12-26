@@ -85,3 +85,77 @@ export const TARGETS: readonly Target[] = [
     ],
   },
 ];
+
+/** Spanish file names matching `src/i18n/es/find-it.ts` in the same index order as `TARGETS`. */
+export const TARGETS_ES: readonly Target[] = [
+  {
+    name: 'Plan de cometa',
+    spec: note('una cola larga\nroja y azul'),
+    decoys: [
+      { name: 'Colores de cometa', spec: note('rojo, azul, verde') },
+      { name: 'Canción de cometa', spec: tune([[0, 2]]) },
+    ],
+  },
+  {
+    name: 'Datos de búho',
+    spec: note('Los búhos cazan de noche.'),
+    decoys: [
+      { name: 'Cuento de búho', spec: note('Un búho halló un sombrero.') },
+      { name: 'Canto de búho', spec: tune([[1, 1]]) },
+    ],
+  },
+  {
+    name: 'Receta de pastel',
+    spec: note('harina\nhuevos\nazúcar'),
+    decoys: [
+      { name: 'Lista de pastel', spec: note('velas\nplatos') },
+      { name: 'Canción de pastel', spec: tune([[2, 3]]) },
+    ],
+  },
+  {
+    name: 'Canto de rana',
+    spec: tune([
+      [0, 1],
+      [2, 3],
+    ]),
+    decoys: [
+      { name: 'Datos de rana', spec: note('Las ranas saltan lejos.') },
+      { name: 'Salto de rana', spec: tune([[3, 4]]) },
+    ],
+  },
+  {
+    name: 'Danza de luna',
+    spec: tune([
+      [1, 4],
+      [4, 2],
+    ]),
+    decoys: [
+      { name: 'Datos de luna', spec: note('La luna gira alrededor de la Tierra.') },
+      { name: 'Mapa de luna', spec: note('cráteres') },
+    ],
+  },
+  {
+    name: 'Paseo en barco',
+    spec: picture('sailboat'),
+    decoys: [
+      { name: 'Lista de barco', spec: note('chalecos\nmerienda') },
+      { name: 'Canción de barco', spec: tune([[0, 0]]) },
+    ],
+  },
+  {
+    name: 'Tractor rojo',
+    spec: picture('tractor'),
+    decoys: [
+      { name: 'Datos de tractor', spec: note('Los tractores jalan cosas pesadas.') },
+      { name: 'Cometa roja', spec: note('una cometa roja') },
+    ],
+  },
+  {
+    name: 'Guarida de zorro',
+    spec: picture('fox'),
+    decoys: [
+      { name: 'Datos de zorro', spec: note('Los zorros tienen cola esponjosa.') },
+      { name: 'Canción de zorro', spec: tune([[5, 2]]) },
+    ],
+  },
+];

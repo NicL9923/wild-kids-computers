@@ -12,6 +12,8 @@ export default defineActivity<UndoRedoLevel>({
   icon: { art: 'undo-and-redo/undo-redo' },
   kind: 'rounds',
   inputs: ['click', 'keyboard'],
+  // Higher levels remove the menu bar and require shortcut keys.
+  oneButtonPlay: false,
   difficulty: {
     'band-6-8': { min: 1, max: 4 },
     'band-9-12': { min: 3, max: 6 },

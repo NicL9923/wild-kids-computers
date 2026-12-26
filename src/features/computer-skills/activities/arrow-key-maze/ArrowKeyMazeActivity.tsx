@@ -5,6 +5,7 @@ import { t } from '../../../../core/strings/defineStrings.ts';
 import { usePlatformOs } from '../../../toy-desktop/desktop/usePlatformOs.ts';
 import { ActivityKeyboard, useKeyboardFace } from '../../shared/ActivityKeyboard.tsx';
 import { useInstruction } from '../../shared/instruction.ts';
+import { useStillHint } from '../../shared/stillHint.ts';
 import type { KeyMark } from '../../shared/KeyboardPicture.tsx';
 import { useTyping, type Stroke } from '../../shared/stroke.ts';
 import './arrowKeyMaze.css';
@@ -51,7 +52,7 @@ const same = (a: Cell, b: Cell) => a.x === b.x && a.y === b.y;
  * Keys can come faster than the screen draws, so the key handler reads and writes the place, the
  * bumps, the other keys, and the arrival in one live record, never the values of the last render.
  */
-export default function ArrowKeyMazeActivity({ level, kit }: ActivityProps<MazeLevel>) {
+export default function ArrowKeyMazeActivity({ level, band, kit }: ActivityProps<MazeLevel>) {
   const [at, setAt] = useState<Cell>(level.start);
   const [bumps, setBumps] = useState(0);
   const [otherKeys, setOtherKeys] = useState(0);
@@ -64,10 +65,12 @@ export default function ArrowKeyMazeActivity({ level, kit }: ActivityProps<MazeL
 
   const os = usePlatformOs();
   const face = useKeyboardFace(os === 'mac');
-  useInstruction(kit, 'maze', [face.screen ? strings.tapInstruction : strings.instruction]);
+  const instruction = face.screen ? strings.tapInstruction : strings.instruction;
+  useInstruction(kit, 'maze', [instruction]);
+  const still = useStillHint(kit, band, [instruction]);
 
   const nextStep = waysFrom(level.cells, at).get(`${String(level.goal.x)},${String(level.goal.y)}`)?.[0] ?? null;
-  const showNext = bumps >= BUMPS_BEFORE_HELP && nextStep !== null && !arrived;
+  const showNext = (bumps >= BUMPS_BEFORE_HELP || still) && nextStep !== null && !arrived;
   const showAll = otherKeys >= OTHER_KEYS_BEFORE_HELP && !showNext && !arrived;
 
   function press(direction: Direction): void {

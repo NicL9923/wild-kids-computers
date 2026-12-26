@@ -341,6 +341,26 @@ export function findViewportHeights(files: readonly SourceFile[]): Finding[] {
     );
 }
 
+/**
+ * Custom properties a stylesheet reads that nothing sets. The browser drops such a line without a
+ * word, so a wrong token name looks like a small spacing bug. A property may be set in any
+ * stylesheet, or by name in a component. A read with a fallback is allowed.
+ */
+export function findUnknownProperties(files: readonly SourceFile[]): Finding[] {
+  const known = new Set<string>();
+  for (const file of files) {
+    const set = file.path.endsWith('.css') ? /(--[\w-]+)\s*:/g : /['"`](--[\w-]+)['"`]/g;
+    for (const [, name] of withoutComments(file.text).matchAll(set)) if (name !== undefined) known.add(name);
+  }
+  return files
+    .filter((file) => file.path.endsWith('.css'))
+    .flatMap((file) =>
+      [...withoutComments(file.text).matchAll(/var\(\s*(--[\w-]+)\s*\)/g)]
+        .filter(([, name]) => name !== undefined && !known.has(name))
+        .map(([, name]) => ({ path: file.path, detail: `${String(name)} is not set anywhere` })),
+    );
+}
+
 function classNamesIn(file: SourceFile): Set<string> {
   const names = new Set<string>();
   const add = (text: string) => {
@@ -417,6 +437,63 @@ export function findUnimportedSheets(files: readonly SourceFile[]): Finding[] {
         findings.push({ path: component, detail: `.${name} is styled by ${sheets[0] ?? ''}, which is not imported` });
       }
     }
+  }
+  return findings;
+}
+
+const STRING_READ_ALLOW = new Set([
+  'src/core/strings/defineStrings.ts',
+  'src/core/strings/defineTranslations.ts',
+  'src/core/strings/checkCatalogs.ts',
+]);
+
+/**
+ * Direct reads of `.text` or `.speech` on a string handle bypass the active locale overlay.
+ * Code reads UI text with `t(handle)`, voice text with `spokenText(handle)`, and intrinsic
+ * English phonics spellings with `englishText(handle)`.
+ */
+export function findDirectStringReads(files: readonly SourceFile[]): Finding[] {
+  const findings: Finding[] = [];
+  for (const file of files) {
+    if (STRING_READ_ALLOW.has(file.path) || /\.test\.tsx?$/.test(file.path)) continue;
+    if (file.path.includes('/testing/')) continue;
+    const { program } = parseSync(file.path, file.text);
+    const catalogNames = new Set<string>();
+    new Visitor({
+      ImportDeclaration(node) {
+        const source = node.source.value;
+        const isCatalog = /(?:^|\/)strings\.ts$/.test(source) || /\/core\/strings\/shared\/[^/]+\.ts$/.test(source);
+        if (!isCatalog) return;
+        for (const specifier of node.specifiers) {
+          catalogNames.add(specifier.local.name);
+        }
+      },
+    }).visit(program);
+
+    const isCatalogExpr = (node: ESTree.Node): boolean => {
+      if (node.type === 'Identifier') return catalogNames.has(node.name);
+      if (node.type === 'MemberExpression') return isCatalogExpr(node.object);
+      if (node.type === 'ChainExpression') return isCatalogExpr(node.expression);
+      return false;
+    };
+
+    new Visitor({
+      MemberExpression(node) {
+        if (node.computed || node.property.type !== 'Identifier') return;
+        const prop = node.property.name;
+        if (prop !== 'text' && prop !== 'speech') return;
+        const obj = node.object;
+        const onCatalog = isCatalogExpr(obj);
+        const onHandle =
+          prop === 'speech' || (obj.type === 'Identifier' && (obj.name === 'handle' || obj.name === 'stringHandle'));
+        if (onCatalog || onHandle) {
+          findings.push({
+            path: file.path,
+            detail: `direct .${prop} read (${file.text.slice(node.start, node.end)}): use t(), tIn(), resolveSpoken(), or englishText()`,
+          });
+        }
+      },
+    }).visit(program);
   }
   return findings;
 }

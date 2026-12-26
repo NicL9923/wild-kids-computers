@@ -9,9 +9,16 @@ export const strings = defineStrings('secrets-stay-secret', {
   instruction: {
     text: 'Make a pretend password. Never put a real password here. Click the pieces to make it long and strong.',
   },
+  instructionTouch: {
+    text: 'Make a pretend password. Never put a real password here. Tap the pieces to make it long and strong.',
+  },
   sort: {
     text: 'Now sort the cards. Private things go in the locked box. Things that are fine to share go in the open box.',
   },
+  sortYoung: {
+    text: 'Private things go in the locked box. Things to share go in the open box.',
+  },
+  passwordHidden: { text: 'Hidden pretend password', silent: 'decorative' },
   password: { text: 'Pretend password' },
   pieces: { text: 'Pieces' },
   takeOff: { text: 'Take off the last piece' },
@@ -33,4 +40,12 @@ export const strings = defineStrings('secrets-stay-secret', {
   favoriteAnimal: { text: 'Your favorite animal' },
   favoriteFood: { text: 'Your favorite food' },
   favoriteSong: { text: 'Your favorite song' },
+  schoolName: { text: 'The name of your school' },
+  familyPhoto: { text: 'A photo of your family' },
+  whereYouAre: { text: 'Where you are right now' },
+  parentPhoneCode: { text: "The code sent to your parent's phone" },
+  joke: { text: 'A joke you know' },
+  game: { text: 'A game you like' },
+  drawCat: { text: 'How to draw a cat' },
+  weather: { text: 'The weather today' },
 });

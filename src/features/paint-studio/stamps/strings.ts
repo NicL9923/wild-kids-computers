@@ -13,4 +13,6 @@ export const strings = defineStrings('paint-stamp-categories', {
   places: { text: 'Places' },
   musicAndSports: { text: 'Music and sports' },
   people: { text: 'People and faces' },
+  computersAndTools: { text: 'Computers and tools' },
+  atHome: { text: 'At home' },
 });

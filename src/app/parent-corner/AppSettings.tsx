@@ -3,11 +3,15 @@ import { useId, useState, type FormEvent } from 'react';
 import { AlertDialog } from '../../components/ui/AlertDialog.tsx';
 import { Button } from '../../components/ui/Button.tsx';
 import { Dialog } from '../../components/ui/Dialog.tsx';
+import { SegmentedChoice } from '../../components/ui/SegmentedChoice.tsx';
 import { Switch } from '../../components/ui/Switch.tsx';
 import { TextField } from '../../components/ui/TextField.tsx';
 import { hashParentPin } from '../../core/storage/parentPin.ts';
 import { t } from '../../core/strings/defineStrings.ts';
+import { LOCALE_NAMES, LOCALES, type Locale } from '../../core/strings/locale.ts';
 import { strings as platformStrings } from '../../platform/strings.ts';
+import { useLocale } from '../i18n/LocaleProvider.tsx';
+import { strings as i18nStrings } from '../i18n/strings.ts';
 import { useAppDocument } from '../session/sessionHooks.ts';
 import { usePlatform } from '../shell/shellPlatform.tsx';
 import { pinProblem } from './pin.ts';
@@ -20,6 +24,7 @@ export function PrivacySection() {
     <section className='wk-parent-section' aria-labelledby={headingId}>
       <h2 id={headingId}>{t(platformStrings.privacyTitle)}</h2>
       <p>{t(platformStrings.privacyStatement)}</p>
+      <p className='wk-parent-about'>{t(strings.typingCourseKeyboardNote)}</p>
     </section>
   );
 }
@@ -27,6 +32,7 @@ export function PrivacySection() {
 /** Settings for the whole app: keeping the child in it, and the parent PIN. */
 export function AppSettings() {
   const { app, updateApp, setKioskLock } = useAppDocument();
+  const { appLocale, changeLanguage } = useLocale();
   const platform = usePlatform();
   const [kioskFailed, setKioskFailed] = useState(false);
   const [settingPin, setSettingPin] = useState(false);
@@ -43,6 +49,15 @@ export function AppSettings() {
   return (
     <section className='wk-parent-section' aria-labelledby={headingId}>
       <h2 id={headingId}>{t(strings.wholeApp)}</h2>
+      <div className='wk-parent-group'>
+        <SegmentedChoice<Locale>
+          label={t(i18nStrings.language)}
+          options={LOCALES.map((value) => ({ value, label: LOCALE_NAMES[value] }))}
+          value={appLocale}
+          onValueChange={(next) => void changeLanguage(next)}
+        />
+        <p className='wk-parent-about'>{t(i18nStrings.languageAbout)}</p>
+      </div>
       <div className='wk-parent-group'>
         {platform.kioskLock ? (
           <>

@@ -12,24 +12,32 @@ import {
   type PictureSummary,
   type PlatformBridge,
   type SavePictureInput,
+  type SaveWorkInput,
+  type WorkListResult,
+  type WorkStore,
+  type WorkSummary,
 } from '../../core/platform/bridge.ts';
 import {
   documentNames,
+  isSafeId,
   profileDocumentPrefix,
   type DocumentName,
   type PicturePlace,
+  type WorkKind,
+  type WorkPlace,
 } from '../../core/platform/names.ts';
 import type { TestInfo } from '../../core/platform/testInfo.ts';
 import { findOrphanedFolders, type OrphanedFolder } from '../../core/storage/adoption.ts';
 import { createBackup, restoreBackup, type Backup, type RestoreResult } from '../../core/storage/backup.ts';
 import { loadDocument, saveDocument, type DocumentSpec, type LoadResult } from '../../core/storage/document.ts';
 import { newProfileId } from '../../core/storage/ids.ts';
-import { localDateKey, recordRound, recordStep } from '../../core/storage/progress.ts';
+import { localDateKey, recordPracticeDay, recordRound, recordStep } from '../../core/storage/progress.ts';
 import {
   appDocument,
   profilesDocument,
   playDocument,
   progressDocument,
+  progressDocumentForBand,
   settingsDocument,
   type ActivityProgress,
   type ActivityStateDocument,
@@ -80,7 +88,7 @@ export type SessionStatus =
 export interface SaveProblem {
   /** The document name, or `pictures/<profile-id>` for a picture change. */
   readonly target: string;
-  readonly operation: 'write' | 'remove-profile' | 'kiosk-lock' | PictureWrite;
+  readonly operation: 'write' | 'remove-profile' | 'kiosk-lock' | PictureWrite | WorkWrite;
   readonly code: BridgeErrorCode;
   readonly message: string;
 }
@@ -171,6 +179,25 @@ export type BridgeResult<T> =
   | { readonly ok: false; readonly error: BridgeError };
 
 type PictureWrite = 'save-picture' | 'copy-picture' | 'trash-picture' | 'restore-picture' | 'purge-picture';
+type WorkWrite = 'save-work' | 'copy-work' | 'trash-work' | 'restore-work' | 'purge-work';
+
+/**
+ * A profile's multi-file saved works (movies today, extensible to books and sticker scenes).
+ * Calls never reject and run in order per profile.
+ */
+export interface ProfileWorks {
+  readonly profileId: string;
+  readonly list: (kind: WorkKind, place: WorkPlace) => Promise<BridgeResult<WorkListResult>>;
+  readonly readData: (kind: WorkKind, id: string) => Promise<BridgeResult<string>>;
+  readonly readThumbnail: (kind: WorkKind, id: string) => Promise<BridgeResult<Uint8Array>>;
+  readonly listAssets: (kind: WorkKind, id: string) => Promise<BridgeResult<string[]>>;
+  readonly readAsset: (kind: WorkKind, id: string, assetId: string) => Promise<BridgeResult<Uint8Array>>;
+  readonly save: (kind: WorkKind, input: SaveWorkInput) => Promise<BridgeResult<WorkSummary>>;
+  readonly copy: (kind: WorkKind, id: string, destinationId?: string) => Promise<BridgeResult<WorkSummary>>;
+  readonly trash: (kind: WorkKind, id: string, deletionId?: string) => Promise<BridgeResult<void>>;
+  readonly restore: (kind: WorkKind, id: string) => Promise<BridgeResult<WorkSummary>>;
+  readonly purge: (kind: WorkKind, id: string, deletionId?: string) => Promise<BridgeResult<void>>;
+}
 
 /**
  * The active profile's pictures. Calls never reject. Copy, trash and restore report the real
@@ -213,6 +240,8 @@ export interface ProfileWrites {
   ) => void;
   /** Records that the child reached a step of a sequence activity. */
   readonly recordStep: (activityId: string, reachedStep: number) => void;
+  /** Marks the day practiced without recording a round, level, or furthest step. */
+  readonly recordPracticeDay: (activityId: string) => void;
   readonly updateActivityState: <S>(
     activityId: string,
     spec: DocumentSpec<ActivityStateDocument<S>>,
@@ -234,6 +263,8 @@ export interface SessionStore {
   readonly flush: () => Promise<void>;
   /** Whether a read or write is queued or running, so quitting now could drop a write. */
   readonly hasPendingWork: () => boolean;
+  /** Whether a change is not on disk because its last write failed. Play time still being counted is not. */
+  readonly hasFailedWrites: () => boolean;
 
   readonly updateApp: (update: Update<AppDocument>) => void;
   /** Saves kiosk lock and turns it on or off for the window. */
@@ -274,6 +305,10 @@ export interface SessionStore {
 
   /** Throws when no profile is active, because there are no settings to save. */
   readonly updateSettings: (update: Update<Settings>) => void;
+  /** Reads one listed child's settings without changing who is playing or in view. */
+  readonly readSettingsFor: (profileId: string) => Promise<Settings | null>;
+  /** Updates one listed child's settings without changing who is playing or in view. */
+  readonly updateSettingsFor: (profileId: string, update: Update<Settings>) => void;
 
   readonly progressOf: (activityId: string) => ActivityProgress | undefined;
   /**
@@ -290,6 +325,8 @@ export interface SessionStore {
 
   /** The pictures of a profile id, or of the active profile. Throws with neither. */
   readonly pictures: (profileId?: string) => ProfilePictures;
+  /** The saved works of a profile id, or of the active profile. Throws with neither. */
+  readonly works: (profileId?: string) => ProfileWorks;
 
   // ---- the parent corner --------------------------------------------------
 
@@ -356,6 +393,7 @@ interface SessionBridge {
     write(name: DocumentName, text: string): HeldCall<void>;
   };
   readonly pictures: PictureStore;
+  readonly works: WorkStore;
   readonly window: Pick<PlatformBridge['window'], 'setKioskLock'>;
 }
 
@@ -387,7 +425,7 @@ function boundedBridge(bridge: PlatformBridge, timers: Pick<Scheduler, 'setTimeo
     const heldCall = held(what, call);
     return (...args) => heldCall(...args).answer;
   }
-  const { documents, pictures, window } = bridge;
+  const { documents, pictures, works, window } = bridge;
   return {
     info: bound('info', () => bridge.info()),
     documents: {
@@ -398,6 +436,7 @@ function boundedBridge(bridge: PlatformBridge, timers: Pick<Scheduler, 'setTimeo
       removeProfile: bound('documents.removeProfile', (profileId) => documents.removeProfile(profileId)),
     },
     pictures,
+    works,
     window: { setKioskLock: bound('window.setKioskLock', (on) => window.setKioskLock(on)) },
   };
 }
@@ -634,6 +673,8 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
         textSize: settings.textSize,
         letterSpacing: settings.letterSpacing,
         reducedMotion: settings.reducedMotion,
+        highContrast: settings.highContrast,
+        pointerSize: settings.pointerSize,
       },
       activityStates: activityEntries(active),
       inView:
@@ -867,6 +908,9 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   function wrote<T>(cell: Cell<T>, revision: number): void {
     cell.savedRevision = Math.max(cell.savedRevision, revision);
     cell.failures = 0;
+    // The wait belonged to a write before this one. Left running, it would hide the next failure.
+    cell.cancelRetry?.();
+    cell.cancelRetry = null;
     if (!cell.dirty) forgetUnsaved(cell);
     clearProblem(cell.name);
   }
@@ -966,10 +1010,11 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   // ---- profiles ---------------------------------------------------------------------------
 
   function openProfile(profileId: string): OpenProfile {
+    const band = profiles.value.profiles.find((p) => p.id === profileId)?.band;
     return {
       profileId,
       settings: openCell(documentNames.settings(profileId), settingsDocument),
-      progress: openCell(documentNames.progress(profileId), progressDocument),
+      progress: openCell(documentNames.progress(profileId), progressDocumentForBand(band)),
       activityStates: new Map(),
       play: openCell(documentNames.play(profileId), playDocument),
       meter: createPlayMeter(),
@@ -1267,6 +1312,55 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     };
   }
 
+  function worksFor(profileId: string): ProfileWorks {
+    const key = `pictures/${profileId}`;
+
+    async function read<T>(name: string, task: () => Promise<T>): Promise<BridgeResult<T>> {
+      await queues.settledKey(key);
+      try {
+        const value = await withDeadline(task(), SESSION_CALL_DEADLINE_MS, timers, `The bridge call works.${name}`);
+        return { ok: true, value };
+      } catch (error) {
+        return { ok: false, error: toBridgeError(error) };
+      }
+    }
+
+    function write<T>(operation: WorkWrite, task: () => Promise<T>): Promise<BridgeResult<T>> {
+      if (removed.has(profileId)) {
+        const error = new BridgeError('not-found', 'The profile was removed.');
+        return Promise.resolve({ ok: false, error: reportProblem(key, operation, error) });
+      }
+      const landed = queues.run(key, async (): Promise<BridgeResult<T>> => {
+        try {
+          const value = await task();
+          clearProblem(key);
+          return { ok: true, value };
+        } catch (error) {
+          return { ok: false, error: reportProblem(key, operation, error) };
+        }
+      });
+      if (operation !== 'save-work' && operation !== 'purge-work') return landed;
+      return withDeadline(landed, SESSION_CALL_DEADLINE_MS, timers, `The work call ${operation}`).catch(
+        (error: unknown): BridgeResult<T> => ({ ok: false, error: reportProblem(key, operation, error) }),
+      );
+    }
+
+    const store = bridge.works;
+    return {
+      profileId,
+      list: (kind, place) => read('list', () => store.list(profileId, kind, place)),
+      readData: (kind, id) => read('readData', () => store.readData(profileId, kind, id)),
+      readThumbnail: (kind, id) => read('readThumbnail', () => store.readThumbnail(profileId, kind, id)),
+      listAssets: (kind, id) => read('listAssets', () => store.listAssets(profileId, kind, id)),
+      readAsset: (kind, id, assetId) => read('readAsset', () => store.readAsset(profileId, kind, id, assetId)),
+      save: (kind, input) => write('save-work', () => store.save(profileId, kind, input)),
+      copy: (kind, id, destinationId) => write('copy-work', () => store.copy(profileId, kind, id, destinationId)),
+      trash: (kind, id, deletionId) => write('trash-work', () => store.trash(profileId, kind, id, deletionId)),
+      restore: (kind, id) => write('restore-work', () => store.restore(profileId, kind, id)),
+      purge: (kind, id, deletionId) => write('purge-work', () => store.purge(profileId, kind, id, deletionId)),
+    };
+  }
+
   /** The documents held for a profile, when it is the player or the child in view. */
   function heldProfile(profileId: string): OpenProfile | null {
     const active = activeProfile();
@@ -1283,7 +1377,8 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       // A removed child is off the list, and nothing may bring their files back.
       if (!isListed(profileId)) return;
       const held = heldProfile(profileId);
-      change(held?.progress ?? openCell(documentNames.progress(profileId), progressDocument), apply);
+      const band = profiles.value.profiles.find((p) => p.id === profileId)?.band;
+      change(held?.progress ?? openCell(documentNames.progress(profileId), progressDocumentForBand(band)), apply);
     }
     return {
       recordRound(activityId, outcome, difficulty, missed) {
@@ -1293,6 +1388,17 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       recordStep(activityId, reachedStep) {
         const finishedAt = new Date(clock.now());
         changeProgress((current) => recordStep(current, activityId, reachedStep, finishedAt));
+      },
+      recordPracticeDay(activityId) {
+        const practicedAt = new Date(clock.now());
+        if (!isSafeId(activityId)) throw new RangeError(`activityId must be a safe id: ${JSON.stringify(activityId)}`);
+        if (!isListed(profileId)) return;
+        const held = heldProfile(profileId);
+        if (held !== null && held.progress.loaded && held.progress.early.length === 0) {
+          const day = localDateKey(practicedAt);
+          if (held.progress.value.activities[activityId]?.daysPracticed.includes(day) === true) return;
+        }
+        changeProgress((current) => recordPracticeDay(current, activityId, practicedAt));
       },
       updateActivityState(activityId, spec, update) {
         if (!isListed(profileId)) return;
@@ -1335,6 +1441,23 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
         options.bridge.pictures.read(profileId, id, file),
       ),
     },
+    works: {
+      list: timed('works.list', (id: string, kind: WorkKind, place: WorkPlace) =>
+        options.bridge.works.list(id, kind, place),
+      ),
+      readData: timed('works.readData', (profileId: string, kind: WorkKind, id: string) =>
+        options.bridge.works.readData(profileId, kind, id),
+      ),
+      readThumbnail: timed('works.readThumbnail', (profileId: string, kind: WorkKind, id: string) =>
+        options.bridge.works.readThumbnail(profileId, kind, id),
+      ),
+      listAssets: timed('works.listAssets', (profileId: string, kind: WorkKind, id: string) =>
+        options.bridge.works.listAssets(profileId, kind, id),
+      ),
+      readAsset: timed('works.readAsset', (profileId: string, kind: WorkKind, id: string, assetId: string) =>
+        options.bridge.works.readAsset(profileId, kind, id, assetId),
+      ),
+    },
   };
 
   async function createFamilyBackup(appVersion: string): Promise<BridgeResult<FamilyBackup>> {
@@ -1359,6 +1482,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
             removeProfile: (profileId) => documents.removeProfile(profileId),
           },
           pictures: { save: (profileId, input) => pictures.save(profileId, input) },
+          works: { save: (profileId, kind, input) => options.bridge.works.save(profileId, kind, input) },
         },
         bytes,
         { profileCount: profiles.value.profiles.length, addProfile },
@@ -1447,6 +1571,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
 
     flush,
     hasPendingWork: () => queues.busy() || unsaved.size > 0 || (activeProfile()?.unsavedPlayMs ?? 0) > 0,
+    hasFailedWrites: () => [...unsaved.values()].some((cell) => cell.failures > 0),
 
     updateApp: (update) => change(app, update),
 
@@ -1471,6 +1596,26 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
 
     holdDefaultVolume,
     updateSettings,
+    async readSettingsFor(profileId) {
+      if (!isListed(profileId)) return null;
+      const held = heldProfile(profileId);
+      if (held !== null) {
+        await readInto(held.settings);
+        return held.settings.loaded ? held.settings.value : null;
+      }
+      const cell = openCell(documentNames.settings(profileId), settingsDocument);
+      await readInto(cell);
+      return cell.loaded ? cell.value : null;
+    },
+    updateSettingsFor(profileId, update) {
+      if (!isListed(profileId)) return;
+      const held = heldProfile(profileId);
+      if (held !== null) {
+        updateSettingsOf(held, update);
+        return;
+      }
+      change(openCell(documentNames.settings(profileId), settingsDocument), update);
+    },
 
     progressOf: (activityId) => snapshot.progress.activities[activityId],
 
@@ -1481,6 +1626,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     },
 
     pictures: (profileId) => picturesFor(profileId ?? requireActive('pictures').profileId),
+    works: (profileId) => worksFor(profileId ?? requireActive('works').profileId),
 
     viewProfile,
     updateViewedSettings: (update) => updateSettingsOf(requireInView('updateViewedSettings'), update),

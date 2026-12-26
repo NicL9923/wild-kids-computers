@@ -29,6 +29,10 @@ export default function MoreOrFewerActivity({ level, kit }: ActivityProps<MoreLe
     choices: level.groups.length,
     answer: level.answer,
     onRight: [numberHandle(answer?.count ?? 0), feedback.thatsIt],
+    onWrong: (groupId) => {
+      const group = level.groups.find((each) => each.id === groupId);
+      return group === undefined ? [] : [numberHandle(group.count)];
+    },
     // Each group's number in turn, so the child hears which is more.
     explain: level.groups.map((group) => [numberHandle(group.count)]),
   });

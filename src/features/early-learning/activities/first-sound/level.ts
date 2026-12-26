@@ -1,5 +1,6 @@
 import type { Band } from '../../../../core/bands.ts';
 import { createRandom } from '../../../../core/activityKit/random.ts';
+import { englishText } from '../../../../core/strings/defineStrings.ts';
 import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts';
 import { isLetter, sameSound, similarSound, VOWELS, type Letter } from '../../reading/alphabet.ts';
 import { chooseWithAnswer } from '../../reading/choices.ts';
@@ -14,7 +15,7 @@ import { WORDS, type FirstSoundWord } from './words.ts';
 
 /** The letter a picture's name starts with. Throws for a name that starts with anything else. */
 export function firstLetter(word: FirstSoundWord): Letter {
-  const first = emojiNames[word].text.charAt(0);
+  const first = englishText(emojiNames[word]).charAt(0);
   if (!isLetter(first)) throw new RangeError(`"${word}" does not start with a lowercase letter.`);
   return first;
 }

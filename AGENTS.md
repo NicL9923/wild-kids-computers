@@ -80,7 +80,7 @@ On NicolasDESKTOP and LaptopServer, the two `e2e` scripts take a slot in the job
 | `npm run test:tz`                                     | The unit tests again in `Asia/Tokyo`                                                                                                                                                                                                             |
 | `npm run check`                                       | Dependency deny list and license allow list, Node pins, then `check:licenses`, `check:voice`, `check:strings`, and `check:notices`                                                                                                               |
 | `npm run check:docs`                                  | Check the [reference documentation word budgets](tools/docBudgets.json).                                                                                                                                                                         |
-| `npm run check:voice`                                 | Fails when a spoken string has no clip in `assets/voice/en/`, a clip matches no string, or two texts share a hash                                                                                                                                |
+| `npm run check:voice`                                 | Fails when a spoken string has no clip in `assets/voice/en/` or `assets/voice/es/`, a clip matches no string, or two texts share a hash                                                                                                          |
 | `npm run check:strings`                               | Duplicate namespaces, reward, pressure, and scolding words, and the reference app names in strings and file names                                                                                                                                |
 | `npm run e2e`                                         | Build, then Playwright against Electron                                                                                                                                                                                                          |
 | `npm run e2e:browser`                                 | Build the desktop and touch renderers, then run Playwright in Chromium. `WKC_E2E_PORT` moves its server off port 4173                                                                                                                            |
@@ -101,7 +101,7 @@ Electron tests need a display. On a machine without one, run them under `xvfb-ru
 
 The pre-commit hook runs lint-staged, which formats staged files. Lint the workflows with actionlint: `docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.12`.
 
-Rules that Oxlint cannot express run as unit tests in `tools/sourceRules.test.ts`: `src/core/` imports that leave `src/core/` by path, string literals in user-facing JSX attributes such as `aria-label`, `alt`, and `title`, and route paths written outside their owner's `paths.ts`.
+Rules that Oxlint cannot express run as unit tests in `tools/sourceRules.test.ts`: custom properties that stylesheets read but nothing sets, `src/core/` imports that leave `src/core/` by path, string literals in user-facing JSX attributes such as `aria-label`, `alt`, and `title`, and route paths written outside their owner's `paths.ts`.
 
 ## Project workflow
 

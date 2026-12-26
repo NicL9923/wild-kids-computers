@@ -28,7 +28,7 @@ const folderOf = (target: FileTarget): string => target.slice(0, target.indexOf(
 export interface FileCarry {
   readonly carry: Carry<FileItem, FileTarget>;
   /** Where the carried item was picked up, in client pixels, and which node it is. */
-  readonly carried: { readonly nodeId: string; readonly item: FileItem; readonly from: DOMRect } | null;
+  readonly carried: { readonly nodeId: string; readonly from: DOMRect } | null;
   /** Remembers where an item sits, as a press or a key press that may pick it up begins. */
   readonly pickingUp: (element: Element) => void;
   /**
@@ -63,11 +63,15 @@ export function useFileCarry(kit: DesktopKit, desktop: DesktopHandle): FileCarry
       const { windowId, nodeId } = parse(item);
       desktop.dispatch({ type: 'explorer', windowId, action: { type: 'move', nodeId, toId: folderOf(target) } });
     },
+    // Put down where nothing takes it, over another file for example, which must not open.
+    onMiss: () => {
+      placing.current = true;
+    },
   });
   const carriedItem = carry.carried;
   return {
     carry,
-    carried: carriedItem === null ? null : { nodeId: parse(carriedItem).nodeId, item: carriedItem, from: picked },
+    carried: carriedItem === null ? null : { nodeId: parse(carriedItem).nodeId, from: picked },
     pickingUp: (element) => {
       // While something is carried, another press places it and picks nothing up.
       if (carriedItem === null) setPicked(element.getBoundingClientRect());

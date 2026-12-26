@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ActivityDefinition } from '../core/activityKit/defineActivity.ts';
 import { reviewAfter, REVIEW_GAP, startReview, wantedKeys, type ReviewQueue } from '../core/activityKit/review.ts';
-import { drawRound, questionOf, WANTED_ATTEMPTS } from '../core/activityKit/roundDraw.ts';
+import { drawRound, FRESH_ATTEMPTS, questionOf, WANTED_ATTEMPTS } from '../core/activityKit/roundDraw.ts';
 import type { Band } from '../core/bands.ts';
 import { allActivityModules } from './activities.ts';
 
@@ -16,7 +16,7 @@ type Reviewing = Extract<ActivityDefinition, { kind: 'rounds' }>;
 /** A key no level asks, as an older version may have saved. */
 const OLD_KEY = 'a question from an older version';
 /** The most levels a round draws when it has nothing to bring back. */
-const PLAIN_DRAWS = 32;
+const PLAIN_DRAWS = FRESH_ATTEMPTS;
 
 const levels = allActivityModules.flatMap(({ definition }) => {
   if (definition.kind !== 'rounds' || definition.review !== true) return [];
@@ -36,11 +36,12 @@ function play(definition: Reviewing, band: Band) {
   let queue: ReviewQueue;
   let missed: readonly string[];
   let round = 0;
-  let previous: string | null = null;
+  let asked: string[] = [];
   return {
     start(saved: readonly string[]) {
       queue = startReview(saved);
       missed = saved;
+      asked = [];
     },
     round(difficulty: number) {
       let draws = 0;
@@ -52,12 +53,12 @@ function play(definition: Reviewing, band: Band) {
           return definition.generateLevel(seed, difficulty, band);
         },
         keyOf: (level) => questionOf(definition, level),
-        previous,
+        asked,
         wanted: wantedKeys(queue, round, difficulty),
       });
       ({ queue, missed } = reviewAfter(queue, missed, { key, round, clean: true, difficulty, unreached }));
       round += 1;
-      previous = key;
+      asked = [...asked, key];
       return { key, draws };
     },
   };

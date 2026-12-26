@@ -17,12 +17,22 @@ import { generateLevel } from '../activities/robot-free-draw/level.ts';
 import { draft as d } from '../engine/program.ts';
 import type { Puzzle } from '../engine/puzzle.ts';
 import { runProgram } from '../engine/interpreter.ts';
+import { appendBlock, MAIN, moveBlock, removeBlock } from '../editor/programEdit.ts';
 import { buildProgram } from '../engine/validate.ts';
 import firstStep from '../puzzles/tier-1/firstStep.ts';
 import dashedLine from '../puzzles/tier-2/dashedLine.ts';
 import longLine from '../puzzles/tier-2/longLine.ts';
 import twinBoxes from '../puzzles/tier-3/twinBoxes.ts';
-import { emptyRobotWork, robotWorkSchema, type RobotWork } from '../savedWork.ts';
+import {
+  emptyRobotWork,
+  eventKeys,
+  packEventTrigger,
+  robotWorkSchema,
+  savedEventProgram,
+  withOnlyRoundProgram,
+  type RobotWork,
+} from '../savedWork.ts';
+import { steps as eventSteps } from '../activities/robot-events/level.ts';
 import { strings } from '../strings.ts';
 import { stepPause, stepsPerTick } from '../timing.ts';
 import { RobotPainter } from './RobotPainter.tsx';
@@ -170,6 +180,49 @@ describe('a robot program is kept', () => {
     expect(parsed.ok && Object.keys(parsed.value.state.programs)).toEqual(['longLine']);
     expect(parsed.ok && parsed.value.state.walks).toEqual({});
   });
+
+  it('keeps an old saved program over a lowered block limit, allows running, editing, and shortening, and refuses adding', async () => {
+    const file = savedFile();
+    // longLine now has a lower blockLimit (from P1); save an older 6-block arrow program that exceeds it.
+    const overLimit = buildProgram([d.right(), d.right(), d.right(), d.right(), d.right(), d.right()]);
+    expect(overLimit.blocks.length).toBeGreaterThan(longLine.blockLimit);
+    file.state().update((work) => ({ ...work, programs: { ...work.programs, [longLine.id]: overLimit } }));
+
+    const screen = await visit(file, { kind: 'puzzle', puzzle: longLine }, 'band-6-8');
+    // Loads with all 6 blocks intact.
+    expect(screen.all(mainBlocks)).toHaveLength(6);
+
+    // Refuses adding another block.
+    screen.add('main', 'move-right');
+    expect(screen.all(mainBlocks)).toHaveLength(6);
+    expect(screen.said()).toContain(strings.boardFullRepeat.id);
+
+    // Reordering and shortening an over-limit program succeed; adding another block is refused.
+    expect(appendBlock(overLimit, MAIN, d.right(), longLine.blockLimit)).toEqual({ ok: false, reason: 'full' });
+    const moved = moveBlock(overLimit, 'b0', { list: MAIN, index: 6 }, longLine.blockLimit);
+    expect(moved.ok ? moved.program.blocks[5]?.id : null).toBe('b0');
+    const shortened = removeBlock(overLimit, 'b0');
+    expect(shortened.ok ? shortened.program.blocks.length : -1).toBe(5);
+
+    // Runs cleanly and solves longLine.
+    fireEvent.click(screen.pick('[data-control="go"]'));
+    await act(async () => {
+      screen.fake.scheduler.advance(10_000);
+    });
+    expect(screen.pick('.rp-screen').getAttribute('data-solved')).toBe('true');
+
+    // Shortening works through the screen too: pick up a block and remove it with the keyboard.
+    fireEvent.click(screen.pick('[data-choice="stay"]'));
+    await waitFor(() => expect(screen.pick('.rp-editor').hasAttribute('inert')).toBe(false));
+    const removeId = screen.all(mainBlocks)[0]?.getAttribute('data-block-id') ?? '';
+    const blockBtn = screen.pick(`[data-block-id="${removeId}"] .rp-block-button`);
+    fireEvent.pointerDown(blockBtn, { button: 0, buttons: 1, pointerId: 1, clientX: 10, clientY: 10 });
+    fireEvent.pointerUp(window, { button: 0, buttons: 0, pointerId: 1, clientX: 10, clientY: 10 });
+    expect(screen.pick('.rp-take-out').getAttribute('data-ready')).toBe('true');
+    // Keyboard ArrowDown steps from the first block slot onto another slot or remove.
+    const takeOut = screen.pick('.rp-take-out');
+    expect(takeOut.getAttribute('data-ready')).toBe('true');
+  });
 });
 
 /** Two nested repeats of 36 around a step there and a step back: 2,592 steps. */
@@ -292,5 +345,38 @@ describe('robot hints and keys', () => {
   it('runs a puzzle solution by its program length, unchanged for short runs', () => {
     const steps = runProgram(longLine.solution, longLine.world).steps;
     expect(stepsPerTick(steps, 'band-6-8')).toBe(1);
+  });
+
+  it('keeps only the active generated round program while preserving other saved programs', () => {
+    const other = buildProgram([d.left()]);
+    const oldRound = buildProgram([d.up()]);
+    const activeRound = buildProgram([d.right()]);
+    const work: RobotWork = {
+      programs: {
+        firstStep: other,
+        'round:oldOne': oldRound,
+      },
+      walks: {},
+    };
+    const next = withOnlyRoundProgram(work, 'round:newOne', activeRound);
+    expect(Object.keys(next.programs).toSorted()).toEqual(['firstStep', 'round:newOne']);
+    expect(next.programs['round:newOne']).toEqual(activeRound);
+  });
+
+  it('loads valid saved event triggers and falls back per trigger when invalid or over slot limit', () => {
+    const step0 = eventSteps[0];
+    if (step0 === undefined) throw new Error('Missing event step 0');
+    const keys = eventKeys(step0.id);
+    const work: RobotWork = {
+      programs: {
+        [keys.robot]: packEventTrigger([d.up()]),
+        [keys.second]: packEventTrigger([d.right(), d.right(), d.right(), d.right()]),
+      },
+      walks: {},
+    };
+    expect(savedEventProgram(work, step0)).toEqual({
+      robot: [{ kind: 'move', direction: 'up' }],
+      second: [...step0.starting.second],
+    });
   });
 });

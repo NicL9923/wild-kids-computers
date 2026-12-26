@@ -56,7 +56,15 @@ export const STEPS: readonly Step[] = [
 
 export const MAX_JUMP_DIFFICULTY = STEPS.length;
 
-export const CRITTERS = ['rabbit', 'frog', 'kangaroo', 'chick', 'fox'] as const satisfies readonly EmojiId[];
+export const CRITTERS = ['rabbit', 'frog', 'kangaroo', 'chick', 'duck'] as const satisfies readonly EmojiId[];
+
+/** Critter art that faces left and must be flipped horizontally when walking right. */
+export const LEFT_FACING_CRITTERS: ReadonlySet<(typeof CRITTERS)[number]> = new Set([
+  'rabbit',
+  'kangaroo',
+  'chick',
+  'duck',
+]);
 
 export interface JumpLevel {
   readonly critter: (typeof CRITTERS)[number];

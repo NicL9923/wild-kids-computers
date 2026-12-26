@@ -1,4 +1,6 @@
-import type { ContentRuleId } from './contentRules.ts';
+import { DEFAULT_LOCALE, type Locale } from './locale.ts';
+import type { ContentRuleId, SpanishContentRuleId } from './contentRules.ts';
+import { voiceClipName, voiceProfileFor } from './voice.ts';
 
 /**
  * @public
@@ -32,11 +34,19 @@ interface HandleBase {
   readonly allow: readonly ContentRuleId[];
 }
 
+/** Optional non-English text carried on a standalone handle outside the lazy overlay. */
+interface InlineTranslation {
+  readonly text: string;
+  readonly speech?: string;
+}
+
 /** A string that is spoken. `speak` accepts only this kind. */
 export interface SpokenHandle extends HandleBase {
   readonly kind: 'spoken';
   /** The text the voice model reads: `speech` when given, otherwise `text`. */
   readonly speech: string;
+  /** Optional inline translations for standalone marks not stored in `src/i18n/<locale>/`. */
+  readonly inline?: Readonly<Partial<Record<Exclude<Locale, 'en'>, InlineTranslation>>>;
 }
 
 /** @public A string that is never spoken. `t` accepts it; `speak` does not compile with it. */
@@ -52,9 +62,62 @@ export type Strings<S extends Readonly<Record<string, StringSpec>>> = {
   readonly [K in keyof S]: S[K] extends { readonly silent: SilentReason } ? SilentHandle : SpokenHandle;
 };
 
+/** One translated string stored in a lazy locale overlay, keyed by `handle.id`. */
+export interface LocaleOverlayEntry {
+  readonly id: string;
+  readonly namespace: string;
+  readonly key: string;
+  readonly kind: 'spoken' | 'silent';
+  readonly text: string;
+  readonly speech?: string;
+  readonly allow: readonly SpanishContentRuleId[];
+}
+
 const NAMESPACE_PATTERN = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const KEY_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const SILENT_REASONS: readonly SilentReason[] = ['parent', 'decorative'];
+
+let activeLocale: Locale = DEFAULT_LOCALE;
+const activeLocaleListeners = new Set<() => void>();
+const overlays = new Map<Locale, ReadonlyMap<string, LocaleOverlayEntry>>();
+
+/** Sets the active display locale used by `t` when no locale is passed. */
+export function setActiveLocale(locale: Locale): void {
+  if (activeLocale === locale) return;
+  activeLocale = locale;
+  for (const listener of activeLocaleListeners) listener();
+}
+
+/** Subscribes to active locale changes. */
+export function subscribeActiveLocale(listener: () => void): () => void {
+  activeLocaleListeners.add(listener);
+  return () => {
+    activeLocaleListeners.delete(listener);
+  };
+}
+
+/** The currently active locale. */
+export function getActiveLocale(): Locale {
+  return activeLocale;
+}
+
+/** Registers the loaded translation overlay for a non-English locale. */
+export function setLocaleOverlay(
+  locale: Exclude<Locale, 'en'>,
+  entries: ReadonlyMap<string, LocaleOverlayEntry>,
+): void {
+  overlays.set(locale, entries);
+}
+
+/** Removes the loaded translation overlay for a locale (used by tests). */
+export function clearLocaleOverlay(locale: Exclude<Locale, 'en'>): void {
+  overlays.delete(locale);
+}
+
+/** Returns the loaded translation overlay for a locale, if any. */
+export function getLocaleOverlay(locale: Locale): ReadonlyMap<string, LocaleOverlayEntry> | undefined {
+  return overlays.get(locale);
+}
 
 /**
  * Declares the strings for one namespace and returns a typed handle per key.
@@ -112,7 +175,84 @@ function toHandle(namespace: string, key: string, spec: StringSpec): StringHandl
   return Object.freeze({ ...base, kind: 'spoken', speech: spec.speech ?? spec.text });
 }
 
-/** The text to show for a string. */
+/** The text to show for a string in the active locale. Keeps a 1-argument signature so `.map(t)` stays valid. */
 export function t(handle: StringHandle): string {
+  return tIn(handle, activeLocale);
+}
+
+/** The text to show for a string in an explicit locale. */
+export function tIn(handle: StringHandle, locale: Locale): string {
+  if (locale === 'en') return handle.text;
+  return overlays.get(locale)?.get(handle.id)?.text ?? handle.text;
+}
+
+/**
+ * The intrinsic English spelling of a handle. Use ONLY for English-only phonics logic (such as
+ * reading the letters of an English word), never for UI text or captions.
+ */
+export function englishText(handle: StringHandle): string {
   return handle.text;
+}
+
+/** A single resolved spoken line: text, speech, language, clip file name, and URL decided together. */
+export interface ResolvedSpoken {
+  readonly text: string;
+  readonly speech: string;
+  readonly locale: Locale;
+  readonly clip: string;
+  readonly url: string | undefined;
+}
+
+/** One piece of caption text paired with the language it is actually written in. */
+export interface CaptionSpan {
+  readonly text: string;
+  readonly locale: Locale;
+}
+
+/**
+ * Resolves a spoken handle's display text, spoken text, language, clip name, and URL in one place
+ * so speech, caption, visible instructions, and `lang` always agree.
+ *
+ * Every handle, including standalone marks with inline translations, goes through the same clip
+ * check: if the requested locale has no translation or its clip is missing, it falls back to
+ * English in all fields.
+ */
+export function resolveSpoken(
+  handle: SpokenHandle,
+  requestedLocale: Locale,
+  clipUrl: (clip: string, locale: Locale) => string | undefined,
+): ResolvedSpoken {
+  if (requestedLocale !== 'en') {
+    const entry = overlays.get(requestedLocale)?.get(handle.id) ?? handle.inline?.[requestedLocale];
+    if (entry !== undefined) {
+      const speech = entry.speech ?? entry.text;
+      const clip = voiceClipName(speech, voiceProfileFor(requestedLocale));
+      const url = clipUrl(clip, requestedLocale);
+      if (url !== undefined) {
+        return { text: entry.text, speech, locale: requestedLocale, clip, url };
+      }
+    }
+  }
+  const clip = voiceClipName(handle.speech, voiceProfileFor('en'));
+  return { text: handle.text, speech: handle.speech, locale: 'en', clip, url: clipUrl(clip, 'en') };
+}
+
+/**
+ * Resolves one handle for a caption or visible instruction using the exact same fallback rule as
+ * `resolveSpoken`.
+ */
+export function resolveCaptionHandle(
+  handle: StringHandle,
+  requestedLocale: Locale,
+  clipUrl: (clip: string, locale: Locale) => string | undefined,
+): CaptionSpan {
+  if (handle.kind === 'spoken') {
+    const resolved = resolveSpoken(handle, requestedLocale, clipUrl);
+    return { text: resolved.text, locale: resolved.locale };
+  }
+  if (requestedLocale !== 'en') {
+    const entry = overlays.get(requestedLocale)?.get(handle.id);
+    if (entry !== undefined) return { text: entry.text, locale: requestedLocale };
+  }
+  return { text: handle.text, locale: 'en' };
 }

@@ -2,12 +2,20 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, w
 import path from 'node:path';
 import { encodeOpus } from './encode.ts';
 import { heldSoundProblems } from './heldSound.ts';
-import { leadInsFor, loadKokoro, type Synthesizer } from './kokoro.ts';
+import { leadInsFor, loadKokoro } from './kokoro.ts';
 import { makeClips, vowelFile } from './makeClips.ts';
 import { startRecognizer } from './recognizer.ts';
 import { recipeFor, renderClip } from './render.ts';
-import { CLIP_DIR, SPOKEN_LIST_PATH, spokenListSchema, STAGING_DIR, type SpokenList } from './spokenList.ts';
-import { checkClips, readAccepted } from './verify.ts';
+import { loadSpanishVoice, spanishTakes } from './spanishVoice.ts';
+import {
+  clipDirFor,
+  parseVoiceLang,
+  spokenListPathFor,
+  spokenListSchema,
+  stagingDirFor,
+  type SpokenList,
+} from './spokenList.ts';
+import { checkClips, leadClip, readAccepted } from './verify.ts';
 
 /**
  * `npm run voice:generate`. Reads the spoken string list that the Vitest task just wrote and
@@ -15,12 +23,18 @@ import { checkClips, readAccepted } from './verify.ts';
  * small change generates only the new strings.
  *
  * A clip is written to assets/voice/en only after the recognizer hears all of its words. A clip
- * that fails is made again with the next lead-in, and one that still fails is left in the staging
+ * that fails is made again another way, and one that still fails is left in the staging
  * folder to listen to. The run then fails. Running it again makes only what is still missing.
  *
  * `--redo <names or ids>` makes those clips again, and replaces each only if the new one passes.
  * `--prune` also deletes clips no string uses.
+ * `--shard 1/3` makes only the first of three equal parts, so three runs can share the work.
  */
+
+const LANG = parseVoiceLang(process.argv);
+const SPOKEN_LIST_PATH = spokenListPathFor(LANG);
+const CLIP_DIR = clipDirFor(LANG);
+const STAGING_DIR = stagingDirFor(LANG);
 
 type Clip = SpokenList['clips'][number];
 
@@ -56,26 +70,57 @@ function redoRequests(argv: readonly string[]): string[] {
     .flatMap((value) => value.split(',').filter((part) => part !== ''));
 }
 
+/** The part of the list to make, from `--shard 1/3`. Everything without it. */
+function shardRequest(argv: readonly string[]): { index: number; count: number } {
+  const start = argv.indexOf('--shard');
+  if (start === -1) return { index: 0, count: 1 };
+  const match = /^([1-9]\d*)\/([1-9]\d*)$/.exec(argv[start + 1] ?? '');
+  const part = Number(match?.[1]);
+  const count = Number(match?.[2]);
+  if (match === null || part > count) throw new Error('Use --shard as in --shard 1/3.');
+  return { index: part - 1, count };
+}
+
 function requested(clip: Clip, redo: readonly string[]): boolean {
   return redo.includes(clip.clip) || clip.ids.some((id) => redo.includes(id));
 }
 
-/** Makes one clip in the staging folder, with the lead-in at `attempt` or a later one. */
-async function stage(clip: Clip, synthesizer: Synthesizer, attempt: number): Promise<{ attempt: number } | string> {
-  const kind = recipeFor(clip.ids)?.kind;
-  // A consonant drawn out comes from its recipe, so another lead-in would make the same clip.
-  const leadIns =
-    kind === undefined || kind === 'clipped' ? leadInsFor(clip.speech) : leadInsFor(clip.speech).slice(0, 1);
-  let reason = 'No lead-in is left to try.';
-  for (let next = attempt; next < leadIns.length; next += 1) {
-    try {
-      const { samples, sampleRate } = await renderClip(clip, synthesizer, leadIns[next]);
+type Take = () => Promise<{ samples: Float32Array; sampleRate: number }>;
+
+/** The ways to make a clip, best first. */
+type Takes = (clip: Clip) => readonly Take[];
+
+async function englishTakes(profile: SpokenList['profile']): Promise<Takes> {
+  const synthesizer = await loadKokoro(profile);
+  return (clip) => {
+    const kind = recipeFor(clip.ids)?.kind;
+    const leadIns = leadInsFor(clip.speech);
+    // A consonant drawn out comes from its recipe, so another lead-in would make the same clip.
+    return (kind === undefined || kind === 'clipped' ? leadIns : leadIns.slice(0, 1)).map((leadIn) => async () => {
+      const rendered = await renderClip(clip, synthesizer, leadIn);
       if (kind === 'held' || kind === 'buzz') {
-        const problems = heldSoundProblems(samples, sampleRate);
-        if (problems.length > 0) return problems.join(' ');
+        const problems = heldSoundProblems(rendered.samples, rendered.sampleRate);
+        if (problems.length > 0) throw new Error(problems.join(' '));
       }
+      return rendered;
+    });
+  };
+}
+
+async function spanishTakesFor(profile: SpokenList['profile']): Promise<Takes> {
+  const voice = await loadSpanishVoice(profile);
+  return (clip) => spanishTakes(clip.speech).map((take) => () => voice.say(clip.speech, take));
+}
+
+/** Makes one clip in the staging folder, with the take at `attempt` or a later one. */
+async function stage(clip: Clip, takes: readonly Take[], attempt: number): Promise<{ attempt: number } | string> {
+  let reason = 'No take is left to try.';
+  for (const [index, take] of takes.entries()) {
+    if (index < attempt) continue;
+    try {
+      const { samples, sampleRate } = await take();
       await encodeOpus(samples, sampleRate, path.join(STAGING_DIR, clip.clip));
-      return { attempt: next };
+      return { attempt: index };
     } catch (error) {
       reason = error instanceof Error ? error.message : String(error);
     }
@@ -90,7 +135,11 @@ async function main(): Promise<void> {
   writeLicenseEntry(list);
   const redo = redoRequests(process.argv);
   const present = new Set(readdirSync(CLIP_DIR));
-  const missing = list.clips.filter((clip) => !present.has(clip.clip) || requested(clip, redo));
+  const shard = shardRequest(process.argv);
+  const missing = list.clips.filter(
+    // The part is taken from the whole list, so runs that start at different times never overlap.
+    (clip, index) => index % shard.count === shard.index && (!present.has(clip.clip) || requested(clip, redo)),
+  );
 
   if (process.argv.includes('--prune')) {
     const wanted = new Set(list.clips.map((clip) => clip.clip));
@@ -106,21 +155,22 @@ async function main(): Promise<void> {
   if (missing.length === 0) return;
 
   // Before the model loads, so a missing recognizer fails at once.
-  const recognizer = startRecognizer();
+  const recognizer = startRecognizer(LANG);
   const accepted = readAccepted();
   const vowel = vowelFile(list, CLIP_DIR);
   let written = 0;
   let failed: readonly string[] = [];
   try {
-    const synthesizer = await loadKokoro(list.profile);
+    const takesOf = await (LANG === 'es' ? spanishTakesFor : englishTakes)(list.profile);
     ({ failed } = await makeClips(missing, {
       vowelFile: vowel,
       exists: existsSync,
       stage: async (clip, attempt) => {
-        const made = await stage(clip, synthesizer, attempt);
+        const made = await stage(clip, takesOf(clip), attempt);
         return typeof made === 'string' ? made : { ...made, file: path.join(STAGING_DIR, clip.clip) };
       },
-      check: (staged) => checkClips(staged, { recognizer, accepted, vowelFile: vowel }),
+      check: (staged) =>
+        checkClips(staged, { recognizer, accepted, vowelFile: vowel, lang: LANG, lead: leadClip(list, CLIP_DIR) }),
       promote: (file, clip) => {
         renameSync(file, path.join(CLIP_DIR, clip.clip));
         written += 1;

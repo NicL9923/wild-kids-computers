@@ -1,15 +1,23 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ActivityKit } from '../../../activityShell/kit.ts';
 import { createFakeKit } from '../../../activityShell/testing/fakeKit.ts';
 import AnyKeyPartyActivity from '../activities/any-key-party/AnyKeyPartyActivity.tsx';
 import { generateLevel as anyKeyLevel } from '../activities/any-key-party/level.ts';
 import SpaceAndEnterActivity from '../activities/space-and-enter/SpaceAndEnterActivity.tsx';
 import { generateLevel as jumpLevel } from '../activities/space-and-enter/level.ts';
+import { resetInputKind } from './inputKind.ts';
+import { pointerIsCoarse } from './testing/inputKind.ts';
 
-afterEach(cleanup);
+beforeEach(resetInputKind);
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  resetInputKind();
+});
 
 /**
  * Keyboard activities that need Space or Enter. A shell button with focus keeps those keys, so
@@ -56,5 +64,12 @@ describe.each(ACTIVITIES)('%s', (_name, activity) => {
     act(() => area.focus());
     fireEvent.keyDown(area, { key: ' ', code: 'Space' });
     expect(played()).toBe(1);
+  });
+
+  it('marks the play area when screen keys are active so touch hides the keyboard frame', () => {
+    expect(setup().area?.dataset.screenKeys).toBe('false');
+    cleanup();
+    pointerIsCoarse();
+    expect(setup().area?.dataset.screenKeys).toBe('true');
   });
 });

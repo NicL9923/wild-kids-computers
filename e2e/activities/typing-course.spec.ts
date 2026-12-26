@@ -51,7 +51,7 @@ forEachBand(activity.bands, (band) => {
     const { page } = launched;
     const lesson = generateLevel(1, 0, band);
     await expect(stage(page)).toHaveAttribute('data-lesson', lesson.id);
-    await expectInstructionSpoken(page, strings.newKeys);
+    await expectInstructionSpoken(page, strings.instruction);
     // The next key is lit, and its finger is marked on the hands.
     await expect(page.locator(`[data-key="${codeFor('f')}"]`)).toHaveAttribute('data-mark', 'target');
     await expect(page.locator('.tc-finger[data-finger="left-pointer"]')).toHaveAttribute('data-active', 'true');

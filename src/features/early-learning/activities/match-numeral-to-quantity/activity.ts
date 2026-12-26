@@ -5,6 +5,7 @@ import { strings } from './strings.ts';
 export default defineActivity<MatchLevel>({
   id: 'match-numeral-to-quantity',
   area: 'early-learning',
+  group: 'numbers',
   order: 210,
   bands: ['band-3-5', 'band-6-8'],
   goal: strings.goal,

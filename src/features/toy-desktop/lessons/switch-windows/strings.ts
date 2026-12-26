@@ -14,5 +14,7 @@ export const strings = defineStrings('switch-windows', {
   findCalculator: { text: 'Find the calculator window. Bring it to the front.' },
   maximize: { text: 'Now make it fill the screen. Click the square button.' },
   minimize: { text: 'Now put it away in the strip at the bottom. Click the line button.' },
+  maximizeTouch: { text: 'Now make it fill the screen. Tap the square button.' },
+  minimizeTouch: { text: 'Now put it away in the strip at the bottom. Tap the line button.' },
   lookAtStrip: { text: 'Look at the strip at the bottom. Each window has a button there.' },
 });

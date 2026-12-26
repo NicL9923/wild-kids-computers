@@ -1069,3 +1069,109 @@ describe('zoom is offered', { timeout: 20_000 }, () => {
     expect(maybeButton(strings.moveAround.text)?.getAttribute('aria-pressed')).toBe('false');
   });
 });
+
+describe('tool replay instructions, young tips, ideas, and shape guides', { timeout: 20_000 }, () => {
+  it('speaks the active tool instruction on replay and speaks textHint when Letters is chosen (PR-F5)', async () => {
+    vi.stubGlobal('Worker', CountingWorker);
+    const profile = { ...fox, band: 'band-6-8' as const };
+    const shell = await renderShell(PAINT_STUDIO_PATH, { documents: savedProfiles([profile], profile.id) });
+    await waitFor(() => expect(document.querySelector('[data-ready="true"]')).not.toBeNull());
+
+    press(strings['tool-stamp'].text);
+    fireEvent.click(screen.getByRole('button', { name: strings.close.text }));
+    fireEvent.click(screen.getByRole('button', { name: controls.replay.text }));
+    expect(shell.spoken().at(-1)).toBe(strings.instructionStamp.id);
+
+    press(strings['tool-fill'].text);
+    fireEvent.click(screen.getByRole('button', { name: controls.replay.text }));
+    expect(shell.spoken().at(-1)).toBe(strings.instructionFill.id);
+
+    press(strings['tool-eraser'].text);
+    fireEvent.click(screen.getByRole('button', { name: controls.replay.text }));
+    expect(shell.spoken().at(-1)).toBe(strings.instructionEraser.id);
+
+    press(strings['tool-text'].text);
+    await waitFor(() => expect(shell.spoken()).toContain(strings.textHint.id));
+    fireEvent.click(screen.getByRole('button', { name: controls.replay.text }));
+    expect(shell.spoken().at(-1)).toBe(strings.textHint.id);
+  });
+
+  it('shows four brush tips directly beside the sizes for band-3-5 (PR-I6)', async () => {
+    await openWithScreen('band-3-5', false);
+    const tipButtons = [...document.querySelectorAll<HTMLButtonElement>('.wk-paint-young-tips button')].map(
+      (button) => button.dataset.tip,
+    );
+    expect(tipButtons).toEqual(['round', 'crayon', 'dotted', 'rainbow']);
+  });
+
+  it('opens idea cards only on request, cycles cards, and displays an unsaved shape guide (PR-A6, PR-A7)', async () => {
+    await openWithScreen('band-6-8', false);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.querySelector('.wk-paint-shape-guide')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ideas' }));
+    const firstCard = document.querySelector('.wk-paint-idea-card')?.getAttribute('data-idea');
+    expect(firstCard).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Another idea' }));
+    expect(document.querySelector('.wk-paint-idea-card')?.getAttribute('data-idea')).not.toBe(firstCard);
+
+    const ideasToggle = screen.getByRole('button', { name: 'Idea cards' });
+    const shapesToggle = screen.getByRole('button', { name: 'Draw with shapes' });
+    expect(ideasToggle.getAttribute('aria-pressed')).toBe('true');
+    expect(shapesToggle.getAttribute('aria-pressed')).toBe('false');
+
+    fireEvent.click(shapesToggle);
+    expect(shapesToggle.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Cat' }));
+    expect(document.querySelector('.wk-paint-shape-guide')).not.toBeNull();
+    expect(onScreen()).toBe(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next step' }));
+    expect(document.querySelectorAll('.wk-paint-guide-past').length).toBe(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(document.querySelector('.wk-paint-shape-guide')).toBeNull();
+  });
+
+  it('clears Color picker and Move around modes when trying an idea so the first click applies it', async () => {
+    await openWithScreen('band-6-8', false);
+    const canvas = canvasElement();
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 800, 500));
+
+    // Turn on Color picker, then Ideas -> Another idea (stamp tree) -> Try it.
+    fireEvent.click(screen.getByRole('button', { name: strings.pickColor.text }));
+    expect(screen.getByRole('button', { name: strings.pickColor.text }).getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ideas' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Another idea' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try it' }));
+
+    expect(screen.getByRole('button', { name: strings.pickColor.text }).getAttribute('aria-pressed')).toBe('false');
+    expect(document.querySelector('.wk-paint-screen')?.getAttribute('data-tool')).toBe('stamp');
+
+    // Repeat with the first idea (brush with mirror): first click paints immediately instead of sampling white.
+    fireEvent.click(screen.getByRole('button', { name: strings.pickColor.text }));
+    expect(screen.getByRole('button', { name: strings.pickColor.text }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Ideas' }));
+    for (let i = 0; i < 9; i++) fireEvent.click(screen.getByRole('button', { name: 'Another idea' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try it' }));
+
+    expect(screen.getByRole('button', { name: strings.pickColor.text }).getAttribute('aria-pressed')).toBe('false');
+    fireEvent.pointerDown(canvas, { button: 0, clientX: 400, clientY: 250, pointerId: 1, pointerType: 'mouse' });
+    fireEvent.pointerUp(canvas, { button: 0, clientX: 400, clientY: 250, pointerId: 1, pointerType: 'mouse' });
+    await waitFor(() => expect(enabled(strings.undo.text)).toBe(true));
+  });
+
+  it('places the shape guide bar outside the paper stage so nothing sits over the canvas', async () => {
+    await openWithScreen('band-6-8', false);
+    fireEvent.click(screen.getByRole('button', { name: 'Ideas' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Draw with shapes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cat' }));
+
+    const stage = document.querySelector('.wk-paint-stage');
+    const guideBar = document.querySelector('.wk-paint-guide-bar');
+    expect(guideBar).not.toBeNull();
+    expect(stage?.contains(guideBar)).toBe(false);
+  });
+});

@@ -122,6 +122,11 @@
     outline: none;
   }
 
+  /* On touch with on-screen keys, the keyboard play area needs no hardware focus frame. */
+  [data-key-area][data-screen-keys='true']:focus-visible {
+    outline: none;
+  }
+
   img,
   svg {
     -webkit-user-drag: none;

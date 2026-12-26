@@ -3,7 +3,7 @@ import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { pressBeforeRender } from '../../../../activityShell/testing/keys.ts';
-import { feedback } from '../../../../core/strings/shared/index.ts';
+import { letterNames } from '../../../../core/strings/shared/index.ts';
 import FindTheKeyActivity from './FindTheKeyActivity.tsx';
 import { NEXT_LETTER_MS, type KeyLevel } from './level.ts';
 
@@ -22,11 +22,14 @@ function show() {
 }
 
 describe('find the key when keys come faster than the screen draws', () => {
-  it('counts both wrong letters and lights the key after the second', () => {
+  it('names each wrong letter and lights the target key after the second', () => {
     const { calls } = show();
     pressBeforeRender(['q', 'z']);
-    expect(calls('wrong')).toHaveLength(2);
-    expect(calls('hint')).toEqual([{ call: 'hint', say: feedback.hereItIs.id }]);
+    expect(calls('wrong')).toEqual([
+      { call: 'wrong', say: letterNames.q.id },
+      { call: 'wrong', say: letterNames.z.id },
+    ]);
+    expect(calls('hint')).toEqual([{ call: 'hint', say: null }]);
   });
 
   it('takes the right letter once and judges nothing more until the next letter shows', () => {

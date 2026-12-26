@@ -10,4 +10,10 @@ export const strings = defineStrings('open-and-close', {
   openMusicBox: { text: 'Click the music box to open it.' },
   openCalculator: { text: 'Click the calculator to open it.' },
   close: { text: 'Now close the window. Click the X.' },
+  openNotepadTouch: { text: 'Tap the notepad to open it.' },
+  openPictureViewerTouch: { text: 'Tap the picture to open it.' },
+  openFileExplorerTouch: { text: 'Tap the Files folder to open it.' },
+  openMusicBoxTouch: { text: 'Tap the music box to open it.' },
+  openCalculatorTouch: { text: 'Tap the calculator to open it.' },
+  closeTouch: { text: 'Now close the window. Tap the X.' },
 });

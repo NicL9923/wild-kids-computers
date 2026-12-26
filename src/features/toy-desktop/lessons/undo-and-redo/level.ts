@@ -1,12 +1,13 @@
 import { createToyClipboard } from '../../../../app/inputGuards.ts';
 import { createRandom } from '../../../../core/activityKit/random.ts';
 import type { Band } from '../../../../core/bands.ts';
+import { getActiveLocale } from '../../../../core/strings/defineStrings.ts';
 import type { DesktopParts } from '../../desktop/parts.ts';
 import { TUNE_NOTES } from '../../model/apps/tune.ts';
 import { buildDesktop, tune, type WindowSpec } from '../../model/build.ts';
 import { reduceAll, type DesktopAction } from '../../model/desktop.ts';
 import { LESSON_DESKTOP_SIZE, type LessonLevel } from '../harness/lesson.ts';
-import { LESSON_TUNES } from '../harness/lessonFiles.ts';
+import { lessonTunes } from '../harness/lessonFiles.ts';
 
 type UndoApp = 'notepad' | 'music-box';
 export type Route = 'menu' | 'keys';
@@ -30,6 +31,14 @@ const SENTENCES: readonly (readonly [string, string])[] = [
   ['Let us go to the ', 'park'],
 ];
 
+const SENTENCES_ES: readonly (readonly [string, string])[] = [
+  ['Me gustan las ', 'ranas'],
+  ['Vimos un ', 'arcoíris'],
+  ['Mi perro puede ', 'saltar'],
+  ['El sol está ', 'tibio'],
+  ['Vamos al ', 'parque'],
+];
+
 /**
  * Where the added dot can be: the first steps and the top rows, the highest notes, which show
  * without scrolling on every screen, so the child sees the dot go and come back.
@@ -47,6 +56,8 @@ export interface UndoRedoLevel extends LessonLevel {
   readonly sentence?: { readonly before: string; readonly after: string };
   /** The dot the child added last in the music box. */
   readonly dot?: { readonly step: number; readonly note: number };
+  /** On the top two levels, give only the goal at first and keep step lines as hints. */
+  readonly goalOnly: boolean;
 }
 
 function clampDifficulty(difficulty: number): number {
@@ -90,10 +101,11 @@ function placements(apps: readonly UndoApp[]): Record<UndoApp, Pick<WindowSpec, 
  */
 export function generateLevel(seed: number, difficulty: number, _band: Band): UndoRedoLevel {
   const random = createRandom(seed);
-  const shape = SHAPES[clampDifficulty(difficulty)];
+  const difficultyNumber = clampDifficulty(difficulty);
+  const shape = SHAPES[difficultyNumber];
   if (shape === undefined) throw new Error('undo-and-redo: every clamped difficulty has a shape');
-  const [before, word] = random.pick(SENTENCES);
-  const song = random.pick(LESSON_TUNES);
+  const [before, word] = random.pick(getActiveLocale() === 'es' ? SENTENCES_ES : SENTENCES);
+  const song = random.pick(lessonTunes());
   const taken = new Set(song.on.map(([step, note]) => `${String(step)}:${String(note)}`));
   const free = Array.from({ length: DOT_STEPS * DOT_ROWS }, (_, index) => ({
     step: Math.floor(index / DOT_ROWS),
@@ -134,6 +146,7 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Un
     windows,
     ...(shape.apps.includes('notepad') ? { sentence: { before, after: `${before}${word}` } } : {}),
     ...(shape.apps.includes('music-box') ? { dot } : {}),
+    goalOnly: difficultyNumber >= 5,
     parts: parts(shape.route),
     desktop,
   };

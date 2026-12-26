@@ -64,8 +64,16 @@ export function isInTrash(state: DesktopState, name: string): boolean {
   return listFolder(state.fs, TRASH_ID).some((node) => sameName(node.name, name));
 }
 
+function foldGoalText(value: string): string {
+  return value
+    .trim()
+    .normalize('NFD')
+    .replaceAll(/\p{Diacritic}/gu, '')
+    .toLowerCase();
+}
+
 function containsText(haystack: string, needle: string): boolean {
-  return haystack.toLocaleLowerCase('en').includes(needle.trim().toLocaleLowerCase('en'));
+  return foldGoalText(haystack).includes(foldGoalText(needle));
 }
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ProgressDocument } from '../../core/storage/schemas.ts';
-import { formatPracticeDay, practicedSkills } from './skills.ts';
+import { formatPracticeDay, notTriedSkills, practicedSkills } from './skills.ts';
 
 const goals = [
   { id: 'pop-the-seed-pods', area: 'computer-skills', order: 3, goal: 'Click a large target that stays still.' },
@@ -10,7 +10,7 @@ const goals = [
 
 function progressOf(activities: Record<string, readonly string[]>): ProgressDocument {
   return {
-    version: 1,
+    version: 2,
     activities: Object.fromEntries(
       Object.entries(activities).map(([id, days]) => [id, { recentRounds: [], daysPracticed: [...days] }]),
     ),
@@ -64,6 +64,23 @@ describe('skills practiced', () => {
           { activityId: 'mystery', goal: 'Float.', firstDay: '2026-01-06', lastDay: '2026-01-06' },
           { activityId: 'retired', goal: null, firstDay: '2026-01-05', lastDay: '2026-01-05' },
         ],
+      },
+    ]);
+  });
+});
+
+describe('not tried yet', () => {
+  it('lists unopened activities grouped by area and omits tried or unknown areas', () => {
+    const progress = progressOf({ 'wake-the-meadow': ['2026-10-30'], 'pop-the-seed-pods': [] });
+    const withUnknown = [...goals, { id: 'mystery', area: 'space-station', order: 1, goal: 'Float.' }];
+    expect(notTriedSkills(progress, withUnknown)).toEqual([
+      {
+        area: 'computer-skills',
+        skills: [{ activityId: 'pop-the-seed-pods', goal: 'Click a large target that stays still.' }],
+      },
+      {
+        area: 'early-learning',
+        skills: [{ activityId: 'count-the-flowers', goal: 'Count up to ten things.' }],
       },
     ]);
   });

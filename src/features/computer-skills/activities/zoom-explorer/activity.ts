@@ -18,6 +18,7 @@ export default defineActivity<ZoomLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
+  questionKey: (level) => level.target,
   instruction: strings.instruction,
   load: () => import('./ZoomExplorerActivity.tsx'),
 });

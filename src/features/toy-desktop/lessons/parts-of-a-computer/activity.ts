@@ -18,6 +18,7 @@ export default defineActivity<PartsLevel>({
   },
   roundsPerSession: 5,
   generateLevel,
+  questionKey: (level) => `${level.mode} ${level.target}`,
   instruction: strings.instruction,
   load: () => import('./PartsOfAComputerActivity.tsx'),
 });

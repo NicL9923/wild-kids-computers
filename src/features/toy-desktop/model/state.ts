@@ -7,6 +7,7 @@
 import type { CalculatorState } from './apps/calculator.ts';
 import type { MusicBoxGrid } from './apps/musicBox.ts';
 import type { SettingsPanelState, ToySettings } from './apps/settingsPanel.ts';
+import type { BrowserState } from './apps/toyWeb.ts';
 import { sameTune, type Tune } from './apps/tune.ts';
 import type { CommandId } from './commands.ts';
 import type { FileSystem } from './fileSystem.ts';
@@ -16,7 +17,15 @@ import type { TextEditorState } from './textEditor.ts';
 /** The most windows open at once. Enough for every app twice, few enough to keep track of. */
 export const MAX_WINDOWS = 8;
 
-export const APP_KINDS = ['notepad', 'picture-viewer', 'file-explorer', 'music-box', 'calculator', 'settings'] as const;
+export const APP_KINDS = [
+  'notepad',
+  'picture-viewer',
+  'file-explorer',
+  'music-box',
+  'calculator',
+  'settings',
+  'browser',
+] as const;
 export type AppKind = (typeof APP_KINDS)[number];
 
 /**
@@ -58,8 +67,8 @@ export interface FileExplorerState {
   selectedId: string | null;
   /** The search field. While it holds text, the explorer shows matches instead of the folder. */
   search: TextEditorState;
-  /** The item being renamed, with its name field, or null. */
-  rename: { nodeId: string; field: TextEditorState } | null;
+  /** The item being renamed, with its name field and the label it started from, or null. */
+  rename: { nodeId: string; field: TextEditorState; startText?: string } | null;
 }
 
 /** @public */
@@ -77,7 +86,8 @@ export type AppState =
   | FileExplorerState
   | MusicBoxState
   | CalculatorState
-  | SettingsPanelState;
+  | SettingsPanelState
+  | BrowserState;
 
 export interface WindowState {
   id: string;
@@ -85,6 +95,8 @@ export interface WindowState {
   rect: Rect;
   minimized: boolean;
   maximized: boolean;
+  /** True when the app is stuck and does not answer until closed and opened again. */
+  frozen?: boolean;
   app: AppState;
 }
 
@@ -92,6 +104,8 @@ export interface SystemState {
   /** Sound volume from 0 to 100. */
   volume: number;
   muted: boolean;
+  /** True when the battery is low and waiting to be plugged in. */
+  batteryLow?: boolean;
 }
 
 /** A note or tune closed without saving, kept for a child too young to be asked about it. */
@@ -116,6 +130,11 @@ export interface DesktopState {
   nextWindowId: number;
   /** Unsaved notes and tunes to bring back when their app or file opens again, newest last. */
   keptDrafts?: KeptDraft[];
+  /** Default options applied whenever this desktop opens a new browser window. */
+  browserDefaults?: {
+    searchSeed?: number;
+    preferSearch?: boolean;
+  };
 }
 
 export function findWindow(state: DesktopState, windowId: string): WindowState | undefined {

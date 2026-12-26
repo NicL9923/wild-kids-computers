@@ -103,3 +103,83 @@ describe('DesktopWindow keyboard move and resize at reduced scale', () => {
     }
   });
 });
+
+describe('DesktopWindow shortcuts without clicking and Mac controls', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe = () => undefined;
+        disconnect = () => undefined;
+      },
+    );
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it('runs Ctrl+Z from outside the toy when focus is on the heading or Replay button, and ignores an outside text input', async () => {
+    const { generateLevel: generateUndo } = await import('../lessons/undo-and-redo/level.ts');
+    const { default: UndoAndRedoActivity } = await import('../lessons/undo-and-redo/UndoAndRedoActivity.tsx');
+    const level = generateUndo(21, 4, 'band-9-12');
+    const fake = createFakeKit();
+    const { container } = render(
+      <div>
+        <h1 tabIndex={-1}>Heading</h1>
+        <button type='button'>Replay</button>
+        <input type='text' aria-label='Outside' />
+        <UndoAndRedoActivity level={level} band='band-9-12' kit={fake.kit} />
+      </div>,
+    );
+    const heading = container.querySelector('h1');
+    const replay = container.querySelector('button');
+    const outsideInput = container.querySelector('input');
+    const note = container.querySelector('textarea');
+    if (heading === null || replay === null || outsideInput === null || note === null)
+      throw new Error('missing elements');
+
+    // Focusing a text field outside the toy leaves Ctrl+Z to that text field.
+    outsideInput.focus();
+    fireEvent.keyDown(outsideInput, { key: 'z', ctrlKey: true });
+    expect(note.value).toBe(level.sentence?.after);
+
+    // Focusing the Replay button or heading lets the first Ctrl+Z reach the window with no click.
+    replay.focus();
+    fireEvent.keyDown(replay, { key: 'z', ctrlKey: true });
+    expect(note.value).toBe(level.sentence?.before);
+    fireEvent.keyDown(heading, { key: 'Z', ctrlKey: true, shiftKey: true });
+    expect(note.value).toBe(level.sentence?.after);
+  });
+
+  it('places close first on macOS windows', async () => {
+    const { ToyDesktop } = await import('./ToyDesktop.tsx');
+    const { useDesktop } = await import('./useDesktop.ts');
+    const { buildDesktop } = await import('../model/build.ts');
+    const { getBridge } = await import('../../../platform/getBridge.ts');
+    const { DESKTOP_APP_TRAITS } = await import('../../../core/platform/device.ts');
+    const spy = vi.spyOn(getBridge(), 'info').mockResolvedValue({
+      ...DESKTOP_APP_TRAITS,
+      os: 'mac',
+      appVersion: '0.4.0',
+      isElectron: false,
+    });
+    function Harness() {
+      const desktop = useDesktop(() => buildDesktop({ windows: [{ app: 'notepad' }] }), 'band-9-12');
+      return <ToyDesktop desktop={desktop} kit={createFakeKit().kit} band='band-9-12' />;
+    }
+    try {
+      const { container } = render(<Harness />);
+      await vi.waitFor(() => {
+        expect(container.querySelector('[data-window]')?.getAttribute('data-os')).toBe('mac');
+      });
+      const controls = [...container.querySelectorAll('[data-window-control]')].map((element) =>
+        element.getAttribute('data-window-control'),
+      );
+      expect(controls).toEqual(['close', 'minimize', 'maximize']);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});

@@ -3,9 +3,10 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts';
-import { letterName, letterSound } from '../../reading/alphabet.ts';
+import { graphemeSound } from '../../reading/phonics.ts';
 import { generateLevel, MAX_DIFFICULTY, type MissingLetterLevel } from './level.ts';
 import MissingLetterActivity from './MissingLetterActivity.tsx';
+import { strings } from './strings.ts';
 
 afterEach(cleanup);
 
@@ -38,16 +39,33 @@ function explained(level: MissingLetterLevel): string[] {
 }
 
 describe('sounding a word out', () => {
-  it('spells a word with sh, ch, th, or ck by letter names, and sounds out the rest', () => {
+  it('sounds out every word sound by sound including digraphs sh, ch, th, and ck', () => {
     const digraphWords: string[] = [];
     for (const level of everyWord()) {
       const digraph = /sh|ch|th|ck/.test(emojiNames[level.word].text);
       if (digraph) digraphWords.push(level.word);
-      const cue = digraph ? letterName : letterSound;
-      const spelled = level.letters.map((letter) => cue(letter).id);
+      const spelled = level.letters.map((part) => graphemeSound(part).id);
       expect(explained(level).join(' '), level.word).toContain([...spelled, emojiNames[level.word].id].join(' '));
     }
     expect(digraphWords).toContain('ship');
     expect(digraphWords).toContain('chick');
+  });
+
+  it('asks which tile is missing for a digraph blank and which letter is missing for a single letter', () => {
+    const digraphLevel = generateLevel(3, 8, 'band-6-8');
+    expect(digraphLevel.word).toBe('shrimp');
+    expect(digraphLevel.answer).toBe('sh');
+    const fakeDigraph = createFakeKit();
+    render(<MissingLetterActivity level={digraphLevel} band='band-6-8' kit={fakeDigraph.kit} />);
+    const digraphInst = fakeDigraph.calls.find((call) => call.call === 'instruction');
+    expect(digraphInst?.ids[0]).toBe(strings.tileInstruction.id);
+    cleanup();
+
+    const singleLevel = generateLevel(0, 1, 'band-6-8');
+    expect(singleLevel.answer.length).toBe(1);
+    const fakeSingle = createFakeKit();
+    render(<MissingLetterActivity level={singleLevel} band='band-6-8' kit={fakeSingle.kit} />);
+    const singleInst = fakeSingle.calls.find((call) => call.call === 'instruction');
+    expect(singleInst?.ids[0]).toBe(strings.instruction.id);
   });
 });
