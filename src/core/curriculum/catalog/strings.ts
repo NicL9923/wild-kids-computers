@@ -93,7 +93,7 @@ export const topics = catalogSchema.parse([
         choices: [
           ['dog-food-bowl', 'Dog food'],
           ['water-drop', 'Water'],
-          ['ribbon', 'A leash'],
+          ['dog-leash', 'A leash'],
         ],
         answer: 0,
         because: 'Food helps a hungry dog. Water helps a thirsty dog.',

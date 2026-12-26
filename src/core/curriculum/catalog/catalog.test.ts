@@ -408,7 +408,7 @@ describe('field guide catalog', () => {
     expect(t(hurt.practice).toLowerCase()).toContain('never');
   });
 
-  it('uses a bowl of dog food instead of a bone for a hungry dog', () => {
+  it('uses a bowl of dog food instead of a bone for a hungry dog, and a dog leash instead of a ribbon', () => {
     const careers = modules.find((topic) => topic.id === 'careers');
     const helper = careers?.lessons.find((lesson) => lesson.id === 'animal-helper-band-3-5');
     expect(helper).toBeDefined();
@@ -416,6 +416,8 @@ describe('field guide catalog', () => {
     const answerChoice = helper.choices[helper.answer];
     expect(answerChoice?.icon).not.toBe('bone');
     expect(answerChoice?.icon).toBe('dog-food-bowl');
+    const leashChoice = helper.choices.find((choice) => t(choice.label) === 'A leash');
+    expect(leashChoice?.icon).toBe('dog-leash');
   });
 
   it('gives Find the beat and A home for crayons one defensible answer each', () => {
