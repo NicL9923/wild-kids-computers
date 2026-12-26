@@ -192,6 +192,54 @@ test.describe('a program on a tablet', () => {
     await expect(page.locator('.rp-paper')).toHaveAttribute('data-lines', '2');
     expect(app).toEqual({ outside: [], errors: [] });
   });
+
+  test('keeps a block dragged from the toolbox visible over the program without a horizontal scrollbar', async ({
+    context,
+    page,
+  }) => {
+    const app = await open(page, context, 'robot-free-draw', 'band-6-8');
+    const toolbox = page.locator('.rp-toolbox');
+    const program = page.locator('.rp-program');
+    await expect(toolbox).toBeVisible();
+    const from = await middleOf(page, '[data-tool="move-up"]');
+    const programBox = await program.boundingBox();
+    const toolboxBox = await toolbox.boundingBox();
+    if (programBox === null || toolboxBox === null) throw new Error('Expected toolbox and program boxes');
+    const overProgram = { x: programBox.x + programBox.width / 2, y: programBox.y + programBox.height / 2 };
+
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(overProgram.x, overProgram.y, { steps: 6 });
+
+    const ghost = page.locator('[data-carry-ghost="tool:move-up"]');
+    await expect(ghost).toBeVisible();
+    const ghostBox = await ghost.boundingBox();
+    if (ghostBox === null) throw new Error('Expected carry ghost bounding box');
+    expect(ghostBox.x + ghostBox.width / 2).toBeGreaterThan(toolboxBox.x + toolboxBox.width);
+    expect(ghostBox.x).toBeGreaterThanOrEqual(0);
+    expect(ghostBox.y).toBeGreaterThanOrEqual(0);
+    const clipInfo = await ghost.evaluate((element) => {
+      const style = getComputedStyle(element);
+      let clipped = false;
+      for (let node = element.parentElement; node !== null; node = node.parentElement) {
+        const parentStyle = getComputedStyle(node);
+        if (parentStyle.overflowX !== 'visible' || parentStyle.overflowY !== 'visible') {
+          clipped = true;
+          break;
+        }
+      }
+      return { position: style.position, opacity: Number(style.opacity), zIndex: Number(style.zIndex), clipped };
+    });
+    expect(clipInfo.position).toBe('fixed');
+    expect(clipInfo.opacity).toBeGreaterThan(0);
+    expect(clipInfo.zIndex).toBeGreaterThan(0);
+    expect(clipInfo.clipped).toBe(false);
+    expect(await toolbox.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+
+    await page.mouse.up();
+    await expect(ghost).toHaveCount(0);
+    expect(app).toEqual({ outside: [], errors: [] });
+  });
 });
 
 for (const [device, size] of Object.entries(SIZES)) {
