@@ -43,6 +43,10 @@ export const strings = defineStrings('parent-corner', {
   nameHint: { text: 'Optional. Without a name, the child finds their animal and color.', silent: 'parent' },
   bandLabel: { text: 'Age band', silent: 'parent' },
   bandRequired: { text: 'Choose an age band first.', silent: 'parent' },
+  bandRestoresGames: {
+    text: 'Changing the age band will show these games again so every place has at least one:',
+    silent: 'parent',
+  },
   save: { text: 'Save', silent: 'parent' },
   cancel: { text: 'Cancel', silent: 'parent' },
   close: { text: 'Close', silent: 'parent' },

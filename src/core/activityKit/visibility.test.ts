@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { isActivityVisible, nearestServedBand, toggleActivityVisibility, visibleActivitiesFor } from './visibility.ts';
+import {
+  ensureVisibleForBand,
+  isActivityVisible,
+  nearestServedBand,
+  toggleActivityVisibility,
+  visibleActivitiesFor,
+} from './visibility.ts';
 
 const YOUNG = { id: 'young-one', area: 'computer-skills' as const, order: 1, bands: ['band-3-5'] as const };
 const BOTH = { id: 'both-one', area: 'computer-skills' as const, order: 2, bands: ['band-3-5', 'band-6-8'] as const };
@@ -81,5 +87,27 @@ describe('visibleActivitiesFor and toggleActivityVisibility', () => {
       hiddenActivities: [],
       shownActivities: [],
     });
+  });
+
+  it('restores an in-band activity when changing age would leave an area empty', () => {
+    const result = ensureVisibleForBand(ACTIVITIES, 'band-3-5', {
+      hiddenActivities: ['young-one', 'both-one', 'split-one'],
+      shownActivities: [],
+    });
+    expect(result.restored.map((item) => item.id)).toEqual(['young-one', 'split-one']);
+    expect(result.next.hiddenActivities).toEqual(['both-one']);
+    expect(visibleActivitiesFor(ACTIVITIES, 'computer-skills', 'band-3-5', result.next).map((a) => a.id)).toEqual([
+      'young-one',
+    ]);
+    expect(visibleActivitiesFor(ACTIVITIES, 'early-learning', 'band-3-5', result.next).map((a) => a.id)).toEqual([
+      'split-one',
+    ]);
+  });
+
+  it('falls back to opening an activity from another band when no activity serves the new band', () => {
+    const midOnly = [{ id: 'mid-only', area: 'robot-painter' as const, order: 1, bands: ['band-6-8'] as const }];
+    const result = ensureVisibleForBand(midOnly, 'band-3-5', empty);
+    expect(result.restored.map((item) => item.id)).toEqual(['mid-only']);
+    expect(result.next.shownActivities).toEqual(['mid-only']);
   });
 });

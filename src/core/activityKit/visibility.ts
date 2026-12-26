@@ -79,3 +79,43 @@ export function toggleActivityVisibility(
     shownActivities: shown,
   };
 }
+
+/**
+ * Ensures switching a child to `band` leaves every area with at least one visible activity.
+ * For each empty area, restores the first activity (in display order) that serves `band`, or the
+ * first activity in the area if none serve `band`.
+ */
+export function ensureVisibleForBand<T extends Pick<ActivityDefinition, 'id' | 'area' | 'order' | 'bands'>>(
+  all: readonly T[],
+  band: Band,
+  visibility: ActivityVisibility,
+): { readonly next: ActivityVisibility; readonly restored: T[] } {
+  const areas = [...new Set(all.map((definition) => definition.area))];
+  const hidden = new Set(visibility.hiddenActivities);
+  const shown = new Set(visibility.shownActivities);
+  const restored: T[] = [];
+
+  for (const area of areas) {
+    if (
+      visibleActivitiesFor(all, area, band, { hiddenActivities: [...hidden], shownActivities: [...shown] }).length > 0
+    ) {
+      continue;
+    }
+    const candidates = all
+      .filter((definition) => definition.area === area)
+      .toSorted((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+    const pick = candidates.find((definition) => definition.bands.includes(band)) ?? candidates[0];
+    if (pick === undefined) continue;
+    hidden.delete(pick.id);
+    if (!pick.bands.includes(band)) shown.add(pick.id);
+    restored.push(pick);
+  }
+
+  return {
+    next: {
+      hiddenActivities: [...hidden].toSorted(),
+      shownActivities: [...shown].toSorted(),
+    },
+    restored,
+  };
+}
