@@ -51,7 +51,7 @@ function tabTitle(pageId: string): SpokenHandle {
  */
 export function BrowserApp({ windowId, app }: { readonly windowId: string; readonly app: BrowserState }) {
   const { desktop, sayName } = useDesktopContext();
-  const [downloaded, setDownloaded] = useState<{ pageId: string; folderId: string } | null>(null);
+  const [downloaded, setDownloaded] = useState<{ pageId: string; nodeId: string; folderId: string } | null>(null);
   const send = (action: BrowserAction) => desktop.dispatch({ type: 'browser', windowId, action });
   const tab = activeTab(app);
   const pageId = currentPageId(app);
@@ -280,25 +280,27 @@ export function BrowserApp({ windowId, app }: { readonly windowId: string; reado
                     const result = send({ type: 'download' });
                     const dl = result.events.find((event) => event.type === 'browser-downloaded');
                     if (dl?.type === 'browser-downloaded') {
-                      setDownloaded({ pageId: page.id, folderId: dl.folderId });
+                      setDownloaded({ pageId: page.id, nodeId: dl.nodeId, folderId: dl.folderId });
                     }
                   }}
                 >
                   <Emoji id='save-disk' decorative className='td-tool-picture' />
                   <span>{t(strings.download)}</span>
                 </button>
-                {downloaded?.pageId === page.id && (
-                  <output className='td-browser-downloaded'>
-                    {(() => {
-                      const folder = getNode(desktop.state.fs, downloaded.folderId);
-                      const label = folder === undefined ? null : displayNodeName(folder, desktop.state.fs);
-                      const standard = getActiveLocale() === 'es' ? 'Descargas' : 'Downloads';
-                      return label === null || label === standard
-                        ? t(strings.downloaded)
-                        : `${t(strings.savedTo)} ${label}.`;
-                    })()}
-                  </output>
-                )}
+                {/* The message names a folder, so it goes once the note is no longer there. */}
+                {downloaded?.pageId === page.id &&
+                  getNode(desktop.state.fs, downloaded.nodeId)?.parentId === downloaded.folderId && (
+                    <output className='td-browser-downloaded'>
+                      {(() => {
+                        const folder = getNode(desktop.state.fs, downloaded.folderId);
+                        const label = folder === undefined ? null : displayNodeName(folder, desktop.state.fs);
+                        const standard = getActiveLocale() === 'es' ? 'Descargas' : 'Downloads';
+                        return label === null || label === standard
+                          ? t(strings.downloaded)
+                          : `${t(strings.savedTo)} ${label}.`;
+                      })()}
+                    </output>
+                  )}
               </div>
             )}
           </article>

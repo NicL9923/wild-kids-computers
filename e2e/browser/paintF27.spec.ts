@@ -277,8 +277,11 @@ test('F27 Finding 5: keyboard Move survives clicking Replay and Shift+Tab + Ente
       )
       .toBe(true);
 
-    // Focus moves directly to Replay -> Enter -> stays carried, speaks move hint, restores card focus.
-    await replayBtn.focus();
+    // Shift+Tab back past every control to Replay -> Enter -> stays carried, speaks move hint, restores card focus.
+    for (let presses = 0; presses < 40; presses += 1) {
+      await page.keyboard.press('Shift+Tab');
+      if (await replayBtn.evaluate((element) => element === document.activeElement)) break;
+    }
     await expect(replayBtn).toBeFocused();
     await expect(cards.nth(0)).toHaveAttribute('data-carried', 'true');
     const beforeKey = (await readAudioLog(page)).length;
@@ -319,4 +322,77 @@ test('F27 Finding 6: live announcement matches hovered pointer target and clears
   await page.mouse.move(c2.x + c2.width / 2, c2.y + c2.height / 2);
   await expect(cards.nth(1)).toHaveAttribute('data-carry-over', 'true');
   await expect(live).toContainText('2');
+});
+
+test('dragging a card to either end of a phone strip scrolls it, and the card lands where it is let go', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 667, height: 375 });
+  for (const kind of ['book', 'movie'] as const) {
+    const route = kind === 'book' ? PAINT_BOOK_PATH : PAINT_MOVING_PICTURES_PATH;
+    const addLabel = kind === 'book' ? bookStrings.addPage.text : movingStrings.addBlank.text;
+    const cardSel = kind === 'book' ? '.wk-book-page-card[data-page-index]' : '.wk-moving-frame-card[data-frame-index]';
+    const stripSel = kind === 'book' ? '.wk-book-strip' : '.wk-moving-strip';
+
+    await openAs(page, route, 'band-6-8', { textSize: 'larger', captions: true });
+    for (let i = 0; i < 7; i += 1) await page.getByRole('button', { name: addLabel }).click();
+    const cards = page.locator(cardSel);
+    await expect(cards).toHaveCount(8);
+    const ids = await cards.evaluateAll((els) => els.map((el) => el.getAttribute('data-carry-item') ?? ''));
+    const [first = '', ...rest] = ids;
+    const last = rest.at(-1) ?? '';
+    const strip = page.locator(stripSel);
+    await cards.nth(0).scrollIntoViewIfNeeded();
+
+    const dragToEnd = async (from: number, edge: 'left' | 'right', target: string) => {
+      const start = await cards.nth(from).boundingBox();
+      const box = await strip.boundingBox();
+      if (start === null || box === null) throw new Error('Missing the strip');
+      const y = start.y + start.height / 2;
+      const x = edge === 'right' ? box.x + box.width - 12 : box.x + 12;
+      await page.mouse.move(start.x + start.width / 2, y);
+      await page.mouse.down();
+      await page.mouse.move(x, y, { steps: 8 });
+      // The pointer stays still, and the strip brings the far card to it.
+      const far = page.locator(`[data-carry-target="${target}"]`);
+      await expect(far).toHaveAttribute('data-carry-over', 'true', { timeout: 10_000 });
+      // The carried card is still under the pointer.
+      const card = await cards.nth(from).boundingBox();
+      if (card === null) throw new Error('The card is gone');
+      expect(Math.abs(card.x + card.width / 2 - x)).toBeLessThan(24);
+      await page.mouse.up();
+    };
+    const order = () => cards.evaluateAll((els) => els.map((el) => el.getAttribute('data-carry-item') ?? ''));
+
+    await dragToEnd(0, 'right', last);
+    await expect.poll(order).toEqual([...rest, first]);
+    await dragToEnd(7, 'left', rest[0] ?? '');
+    await expect.poll(order).toEqual(ids);
+    await expectAccessible(page, { except: ['meta-viewport'] });
+  }
+});
+
+test('a tap by a second finger does not take a card from the drag that holds it', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openAs(page, PAINT_BOOK_PATH, 'band-6-8');
+  for (let i = 0; i < 2; i += 1) await page.getByRole('button', { name: bookStrings.addPage.text }).click();
+  const cards = page.locator('.wk-book-page-card[data-page-index]');
+  await expect(cards).toHaveCount(3);
+  const [one, two, three] = await cards.evaluateAll((els) => els.map((el) => el.getAttribute('data-carry-item') ?? ''));
+  const from = await cards.nth(0).boundingBox();
+  const to = await cards.nth(1).boundingBox();
+  const other = await cards.nth(2).boundingBox();
+  if (from === null || to === null || other === null) throw new Error('Missing a card');
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 6 });
+  const touch = await page.context().newCDPSession(page);
+  const points = [{ x: other.x + other.width / 2, y: other.y + other.height / 2 }];
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points });
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(cards.nth(0)).toHaveAttribute('data-carried', 'true');
+  await page.mouse.up();
+  await expect
+    .poll(() => cards.evaluateAll((els) => els.map((el) => el.getAttribute('data-carry-item') ?? '')))
+    .toEqual([two, one, three]);
 });

@@ -18,6 +18,7 @@ export interface OrderStripItem {
 
 export interface OrderStripController {
   readonly carry: Carry<string, string>;
+  readonly stripRef: React.RefObject<HTMLFieldSetElement | null>;
   readonly isCarryingRef: React.RefObject<boolean>;
   readonly clearSwallow: () => void;
   readonly consumeSwallow: () => boolean;
@@ -35,11 +36,6 @@ type OrderCarryKit = Pick<ActivityKit<unknown>, 'scope' | 'play'> &
   Partial<Pick<ActivityKit<unknown>, 'holdCheckpoint'>>;
 
 const KEEP_CARRY_SELECTOR = '[data-order-strip], [data-paint-move], [data-control="replay"], [data-paint-replay]';
-/**
- * Controls that act on a card the keyboard carries. Were it put back when they are pressed, Move
- * would find nothing carried and pick the card up again.
- */
-const KEEP_FOCUS_SELECTOR = '[data-paint-move], [data-control="replay"], [data-paint-replay]';
 
 /**
  * One simple rule for Make a book pages and Moving pictures frames:
@@ -48,6 +44,8 @@ const KEEP_FOCUS_SELECTOR = '[data-paint-move], [data-control="replay"], [data-p
  * - Any other press acts on `click`: nothing carried selects the card, a card carried places it
  *   there. Pointer-up never selects or places without a drag, so finger, mouse, keyboard, switch,
  *   screen reader, and DOM `click()` all behave the same.
+ * - A picked-up card stays picked up while the focus goes to Replay or another card. Using any
+ *   other control puts it back.
  * - Scrolling a moved card into view happens after the click finishes, so layout never moves under
  *   a finger.
  * - The highlight and live announcement both come from `carry.over`.
@@ -65,6 +63,7 @@ export function useOrderStrip({
 }): OrderStripController {
   const targetElementsRef = useRef(new Map<string, HTMLElement>());
   const swallowClickRef = useRef(false);
+  const stripRef = useRef<HTMLFieldSetElement | null>(null);
 
   const registerTarget = useCallback((id: string, element: HTMLElement | null) => {
     if (element === null) targetElementsRef.current.delete(id);
@@ -77,8 +76,8 @@ export function useOrderStrip({
     placeOnClick: true,
     accepts: (sourceId, targetId) => sourceId !== targetId,
     quietPress: () => true,
-    keepFocus: (relatedTarget) =>
-      relatedTarget instanceof Element && relatedTarget.closest(KEEP_FOCUS_SELECTOR) !== null,
+    keepWhenFocusLeaves: true,
+    scroller: stripRef,
     onOverChange: (targetId, how) => {
       if (targetId === null || how !== 'keyboard') return;
       targetElementsRef.current.get(targetId)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -101,10 +100,10 @@ export function useOrderStrip({
     isCarryingRef.current = carry.carried !== null;
   }, [carry.carried]);
 
-  // While a card is click-carried, clicking any control outside the strip, arrows, Move, or Replay
+  // While a picked-up card waits for its place, clicking any control outside the strip, arrows, Move, or Replay
   // cancels the carry before that control's own action runs.
   useEffect(() => {
-    if (carry.carried === null || carry.how !== 'clicked') return undefined;
+    if (carry.carried === null || carry.how === 'held') return undefined;
     const onWindowClick = (event: MouseEvent): void => {
       if (event.target instanceof Element && event.target.closest(KEEP_CARRY_SELECTOR) !== null) return;
       carry.cancel();
@@ -148,6 +147,7 @@ export function useOrderStrip({
 
   return {
     carry,
+    stripRef,
     isCarryingRef,
     clearSwallow,
     consumeSwallow,
@@ -176,7 +176,7 @@ export function OrderStrip({
   leading?: ReactNode;
   controller: OrderStripController;
 }) {
-  const stripRef = useRef<HTMLFieldSetElement | null>(null);
+  const { stripRef } = controller;
   const scroll = useHorizontalOverflow(stripRef);
 
   // One source of truth for both the visual highlight and the live-region announcement.

@@ -138,6 +138,34 @@ describe('OrderStrip', () => {
     expect(shown().selected).toBe('b');
   });
 
+  it('leaves a dragged card to the finger that holds it when another finger taps a card', () => {
+    render(<Editor ids={['a', 'b', 'c', 'd']} />);
+    const second = { ...at('c'), pointerId: 2 };
+    fireEvent.pointerDown(card('a'), at('a'));
+    fireEvent.pointerMove(window, at('b'));
+    tap(card('c'), second);
+    expect(shown()).toEqual({ ids: ['a', 'b', 'c', 'd'], selected: 'a' });
+    fireEvent.pointerUp(window, at('b'));
+    expect(shown()).toEqual({ ids: ['b', 'a', 'c', 'd'], selected: 'a' });
+    tap(card('d'), { ...at('d'), pointerId: 2 });
+    expect(shown()).toEqual({ ids: ['b', 'a', 'c', 'd'], selected: 'd' });
+  });
+
+  it('keeps a card picked up while the focus passes other controls, until one is used', () => {
+    render(<Editor ids={['a', 'b', 'c', 'd']} />);
+    press(button('[data-paint-move]'));
+    act(() => button('[data-remove]').focus());
+    act(() => card('c').focus());
+    expect(carried()).toBe(card('a'));
+    press(card('c'));
+    expect(shown()).toEqual({ ids: ['b', 'c', 'a', 'd'], selected: 'a' });
+
+    press(button('[data-paint-move]'));
+    press(button('[data-remove]'));
+    expect(carried()).toBeNull();
+    expect(shown().ids).toEqual(['b', 'c', 'd']);
+  });
+
   it('does one thing for each action, in any order of actions', () => {
     const random = createRandom(20_261_226);
     for (let round = 0; round < 60; round += 1) {
@@ -164,16 +192,14 @@ describe('OrderStrip', () => {
         const leftOver: (Element | null)[] = [];
         switch (action) {
           case 'tap':
-            // A pointer puts back what the keyboard carries, and then its click selects.
-            if (heldId === null || byKey) expected = { ...expected, selected: id };
+            if (heldId === null) expected = { ...expected, selected: id };
             else place(id);
             tap(card(id), at(id));
             break;
           case 'press': {
             const over = document.querySelector('.card[data-carry-over="true"]')?.textContent;
-            // Moving the focus away puts back what the keyboard carries.
-            if (heldId === null || (byKey && id !== heldId)) expected = { ...expected, selected: id };
-            else if (byKey && over !== undefined && over !== null) place(over);
+            if (heldId === null) expected = { ...expected, selected: id };
+            else if (byKey && id === heldId && over !== undefined && over !== null) place(over);
             else place(id);
             press(card(id));
             break;
@@ -189,6 +215,7 @@ describe('OrderStrip', () => {
             leftOver.push(heldId === null ? null : carried());
             break;
           case 'arrow': {
+            // The arrow keys go to the carried card, so the focus has to be there.
             if (held === null || !byKey) break;
             fireEvent.keyDown(held, { key: random.pick(['ArrowLeft', 'ArrowRight']) });
             const over = document.querySelector('.card[data-carry-over="true"]')?.textContent ?? '';

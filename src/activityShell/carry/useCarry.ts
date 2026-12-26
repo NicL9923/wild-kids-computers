@@ -6,7 +6,6 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type FocusEvent as ReactFocusEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type RefObject,
@@ -53,8 +52,13 @@ export type CarryMode<I extends string, T extends string> =
       readonly onDrop: (item: I, target: T, how: CarryHow) => void;
       /** Let click events place a click-carried item instead of pointerup, so drags and taps stay distinct. */
       readonly placeOnClick?: boolean;
-      /** Keep a keyboard carry alive when focus moves to matching UI (for example a Replay button). */
-      readonly keepFocus?: (relatedTarget: EventTarget | null) => boolean;
+      /**
+       * The keyboard keeps its item when the focus or a pointer goes to something else, so a child
+       * can reach Replay and come back. The caller cancels the carry when another control is used.
+       */
+      readonly keepWhenFocusLeaves?: boolean;
+      /** The row or column the targets are in. Dragging an item to its edge scrolls it. */
+      readonly scroller?: RefObject<HTMLElement | null>;
       /** Called when a placed or dragged item ends away from any valid target. */
       readonly onMiss?: (item: I, how: CarryHow) => void;
       /** Called when the target under a carried item changes, such as as arrow keys step through targets. */
@@ -118,7 +122,7 @@ export interface CarryItemProps {
   readonly 'aria-pressed': boolean;
   readonly onPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
   readonly onKeyDown: (event: ReactKeyboardEvent<HTMLElement>) => void;
-  readonly onBlur: (event?: ReactFocusEvent<HTMLElement>) => void;
+  readonly onBlur: () => void;
   readonly style: CSSProperties;
 }
 
@@ -142,7 +146,7 @@ export interface Carry<I extends string, T extends string> {
   target(id: T): CarryTargetProps;
   /** Programmatically pick up an item through the same carry state machine (for example from a Move button). */
   pickUp(id: I, how?: 'clicked' | 'keyboard'): void;
-  /** Place the currently carried item onto a specific valid target. */
+  /** Place the picked-up item onto a specific valid target. Does nothing while it is held. */
   place(targetId: T): void;
   /** Return focus to the currently carried item element. */
   focusCarried(): void;
@@ -158,6 +162,12 @@ const DRAG_THRESHOLD = 8;
 /** How long after a pick-up a click back on the item's own box is still part of a double click. */
 const SECOND_CLICK_MS = 500;
 const DEFAULT_KEY_STEP = 24;
+/** How near the edge of the scroller a dragged item starts to scroll it, in pixels. */
+const EDGE_ZONE = 40;
+/** Slow enough for a child to stop at the target they want. */
+const EDGE_PIXELS_PER_MS = 0.4;
+/** The longest time one frame counts for, so a late frame does not jump past a target. */
+const LONGEST_FRAME_MS = 50;
 const ZERO_OFFSET: Point = { x: 0, y: 0 };
 
 /**
@@ -229,6 +239,41 @@ function inside(rect: DOMRect, point: Point): boolean {
   return point.x >= rect.left && point.x <= rect.right && point.y >= rect.top && point.y <= rect.bottom;
 }
 
+/** How far everything around an element has scrolled it. */
+function scrolledBy(element: HTMLElement | undefined): Point {
+  let x = 0;
+  let y = 0;
+  for (let around = element?.parentElement ?? null; around !== null; around = around.parentElement) {
+    x += around.scrollLeft;
+    y += around.scrollTop;
+  }
+  return { x, y };
+}
+
+/** -1 or 1 when a point dragged from `start` is at that edge of a range, or past it. */
+function edgeOf(at: number, start: number, low: number, high: number): number {
+  // An item picked up at an edge can leave it without scrolling.
+  if (at >= high - EDGE_ZONE && at > start) return 1;
+  if (at <= low + EDGE_ZONE && at < start) return -1;
+  return 0;
+}
+
+/** Scrolls toward the edge the point is at. False when there is nothing left to scroll there. */
+function scrollAtEdge(scroller: HTMLElement, start: Point, at: Point, distance: number): boolean {
+  const box = scroller.getBoundingClientRect();
+  const sideways = scroller.scrollWidth - scroller.clientWidth >= scroller.scrollHeight - scroller.clientHeight;
+  if (sideways) {
+    if (at.y < box.top - EDGE_ZONE || at.y > box.bottom + EDGE_ZONE) return false;
+    const before = scroller.scrollLeft;
+    scroller.scrollLeft += edgeOf(at.x, start.x, box.left, box.right) * distance;
+    return scroller.scrollLeft !== before;
+  }
+  if (at.x < box.left - EDGE_ZONE || at.x > box.right + EDGE_ZONE) return false;
+  const before = scroller.scrollTop;
+  scroller.scrollTop += edgeOf(at.y, start.y, box.top, box.bottom) * distance;
+  return scroller.scrollTop !== before;
+}
+
 /** Whether a target takes an item. Every target takes every item unless the mode says otherwise. */
 function modeAccepts<I extends string, T extends string>(mode: CarryMode<I, T>, item: I, target: T): boolean {
   return mode.kind === 'targets' && (mode.accepts?.(item, target) ?? true);
@@ -290,6 +335,11 @@ export function useCarry<I extends string, T extends string = never>(
   // Set for a moment after a pick-up by pointer, while a click may be a double click's second half.
   const settling = useRef<{ readonly stop: () => void } | null>(null);
   const items = useRef(new Map<I, HTMLElement>());
+  /** How far the item was scrolled when it was picked up. */
+  const scrollStart = useRef<Point>(ZERO_OFFSET);
+  /** Where the pointer that carries the item was last. Null until it moves. */
+  const lastPoint = useRef<Point | null>(null);
+  const edgeScroll = useRef<(() => void) | null>(null);
   // The newest values for window listeners, which outlive a render, and for the next input when
   // inputs come faster than the screen draws. Only the two setters below change the carried item
   // and the chosen target, and they write here first, so a second Enter or a release that lands
@@ -354,6 +404,8 @@ export function useCarry<I extends string, T extends string = never>(
     if (stops.length === 0) return;
     listenerStops.current = [];
     pickUpPress.current = null;
+    edgeScroll.current?.();
+    edgeScroll.current = null;
     for (const stop of stops) stop();
   }, []);
 
@@ -418,11 +470,39 @@ export function useCarry<I extends string, T extends string = never>(
     [axisValue, play, setActive, setOver, stillTakes, stopListeners, targetAt],
   );
 
+  /** Scrolls while a dragged item stays at the edge of the scroller. */
+  const startEdgeScroll = useCallback(() => {
+    if (edgeScroll.current !== null) return;
+    let last: number | null = null;
+    const frame = (time: number) => {
+      edgeScroll.current = null;
+      const { active: now, mode: modeNow } = live.current;
+      const scroller = modeNow.kind === 'targets' ? modeNow.scroller?.current : undefined;
+      if (now?.kind !== 'dragging' || scroller === undefined || scroller === null || lastPoint.current === null) return;
+      const elapsed = last === null ? 0 : Math.min(LONGEST_FRAME_MS, time - last);
+      // A distance under one pixel can round to nothing, so it waits for the next frame.
+      const distance = elapsed * EDGE_PIXELS_PER_MS;
+      if (distance >= 1 || last === null) last = time;
+      if (distance >= 1 && !scrollAtEdge(scroller, now.start, lastPoint.current, distance)) return;
+      edgeScroll.current = scope.requestFrame(frame);
+    };
+    edgeScroll.current = scope.requestFrame(frame);
+  }, [scope]);
+
   /** Follows the pointer: the offset for targets and free moves, the value for an axis move. */
   const follow = useCallback(
     (now: PointerCarry<I>, point: Point) => {
-      const offset = { x: point.x - now.start.x, y: point.y - now.start.y };
       const modeNow = live.current.mode;
+      lastPoint.current = point;
+      let offset = { x: point.x - now.start.x, y: point.y - now.start.y };
+      if (modeNow.kind === 'targets') {
+        // The item sits in what scrolls, so it stays under the pointer only if the scroll is added.
+        const scrolled = scrolledBy(items.current.get(now.item));
+        offset = {
+          x: offset.x + scrolled.x - scrollStart.current.x,
+          y: offset.y + scrolled.y - scrollStart.current.y,
+        };
+      }
       let currentValue = now.currentValue;
       if (modeNow.kind === 'axis') {
         const value = axisValue(point);
@@ -449,8 +529,9 @@ export function useCarry<I extends string, T extends string = never>(
         currentValue,
         pointerId: now.pointerId,
       });
+      if (modeNow.kind === 'targets' && modeNow.scroller !== undefined) startEdgeScroll();
     },
-    [axisValue, play, setActive, setOver, targetAt],
+    [axisValue, play, setActive, setOver, startEdgeScroll, targetAt],
   );
 
   // Attaches window listeners synchronously on carry start so fast taps delivered before paint
@@ -458,6 +539,8 @@ export function useCarry<I extends string, T extends string = never>(
   const startCarry = useCallback(
     (next: CarryState<I>) => {
       stopListeners();
+      scrollStart.current = scrolledBy(items.current.get(next.item));
+      lastPoint.current = null;
       setActive(next);
       const stops: Array<() => void> = [
         // Losing the window, such as to another program, puts back whatever is carried, however.
@@ -469,11 +552,11 @@ export function useCarry<I extends string, T extends string = never>(
           finish(false);
         }),
         // Starting a pointer press while keyboard-carrying cancels the keyboard carry cleanly,
-        // except on controls the caller marks with keepFocus (such as Replay).
-        scope.listen(window, 'pointerdown', (event: PointerEvent) => {
+        // unless the caller decides.
+        scope.listen(window, 'pointerdown', () => {
           if (live.current.active?.kind !== 'keyboard') return;
           const modeNow = live.current.mode;
-          if (modeNow.kind === 'targets' && modeNow.keepFocus?.(event.target) === true) return;
+          if (modeNow.kind === 'targets' && modeNow.keepWhenFocusLeaves === true) return;
           finish(false);
         }),
       ];
@@ -515,6 +598,17 @@ export function useCarry<I extends string, T extends string = never>(
         const backHome = (now: PointerCarry<I>, at: Point): boolean =>
           live.current.mode.kind === 'targets' && inside(now.home, at) && targetAt(now.item, at) === null;
         stops.push(
+          // What scrolls under a pointer that stays still brings another target to it.
+          scope.listen(
+            window,
+            'scroll',
+            () => {
+              const now = live.current.active;
+              if (lastPoint.current === null || (now?.kind !== 'dragging' && now?.kind !== 'clicked')) return;
+              if (live.current.mode.kind === 'targets') follow(now, lastPoint.current);
+            },
+            { capture: true },
+          ),
           scope.listen(window, 'pointermove', (event: PointerEvent) => {
             const now = carriedFor(event);
             if (now === null) return;
@@ -729,12 +823,11 @@ export function useCarry<I extends string, T extends string = never>(
           event.preventDefault();
           moveByKey(now, direction);
         },
-        onBlur(event) {
+        onBlur() {
           const now = live.current.active;
-          if (now?.kind === 'keyboard' && now.item === id) {
-            if (mode.kind === 'targets' && mode.keepFocus?.(event?.relatedTarget ?? null) === true) return;
-            finish(false);
-          }
+          if (now?.kind !== 'keyboard' || now.item !== id) return;
+          if (mode.kind === 'targets' && mode.keepWhenFocusLeaves === true) return;
+          finish(false);
         },
       };
     },
@@ -797,7 +890,8 @@ export function useCarry<I extends string, T extends string = never>(
   const place = useCallback(
     (targetId: T): void => {
       const { active: now, mode: modeNow } = live.current;
-      if (now === null || modeNow.kind !== 'targets') return;
+      // An item held by a pointer lands where that pointer lets go, whatever another finger clicks.
+      if (now === null || carryHow(now) === 'held' || modeNow.kind !== 'targets') return;
       if (!stillTakes(now.item, targetId)) return;
       stopListeners();
       setActive(null);
