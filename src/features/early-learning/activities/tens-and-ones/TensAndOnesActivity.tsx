@@ -260,13 +260,16 @@ function ReadOrTradeRound({ level, kit }: { level: TensAndOnesLevel; kit: Activi
   const shownTens = traded ? level.tens : level.startTens;
   const shownOnes = traded ? level.ones : level.startOnes;
 
-  const prompt = isTrade
-    ? level.ask === 'tens'
-      ? strings.tradeThenTens
-      : strings.tradeThenTotal
-    : level.ask === 'tens'
-      ? strings.howManyTens
-      : strings.howManyOnes;
+  const prompt =
+    isTrade && !traded
+      ? level.ask === 'tens'
+        ? strings.tradeThenTens
+        : strings.tradeThenTotal
+      : level.ask === 'tens'
+        ? strings.howManyTens
+        : level.ask === 'total'
+          ? strings.whatNumber
+          : strings.howManyOnes;
 
   const explainLine: SpokenHandle[] = [
     ...speakTensOnes(level.tens, level.ones),
@@ -283,8 +286,9 @@ function ReadOrTradeRound({ level, kit }: { level: TensAndOnesLevel; kit: Activi
   });
 
   useEffect(() => {
-    kit.setInstruction(prompt);
-  }, [kit, prompt]);
+    // Once traded, update Replay silently so it no longer asks to press the removed Trade button.
+    kit.setInstruction(prompt, isTrade && traded ? { speak: false } : undefined);
+  }, [kit, prompt, isTrade, traded]);
 
   function handleTrade(): void {
     if (traded) return;
