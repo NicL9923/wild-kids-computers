@@ -169,8 +169,7 @@ export function BrowserApp({ windowId, app }: { readonly windowId: string; reado
         {topic !== undefined && (
           <div className='td-browser-search'>
             <h2 className='td-browser-heading td-browser-search-heading'>
-              <span>{t(strings.searchHeading)}</span>
-              <span>{t(topicLabel(topic.id))}</span>
+              <span>{t(strings.searchHeading)}</span> <span>{t(topicLabel(topic.id))}</span>
             </h2>
             <ul className='td-browser-results'>
               {orderedSearchResults(topic, app.searchSeed ?? 1).map((result) => {

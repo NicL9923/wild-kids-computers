@@ -176,12 +176,6 @@
     line-height: 1.25;
   }
 
-  .td-browser-search-heading {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--wk-space-unit);
-  }
-
   .td-browser-text {
     margin: 0;
     font-size: var(--wk-text-body);
