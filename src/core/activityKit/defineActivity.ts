@@ -86,6 +86,17 @@ interface DefinitionBase<L, S> {
   readonly title: SpokenHandle;
   readonly icon: ActivityIcon;
   readonly inputs: readonly ActivityInput[];
+  /**
+   * Optional override for "Ignore extra clicks". When omitted, activities with `double-click`,
+   * `text-entry`, or keyboard-only inputs stay exempt so rapid presses go through.
+   */
+  readonly allowQuickClicks?: boolean;
+  /**
+   * Optional override for one-button play scanning. When omitted, non-free activities whose inputs
+   * include `click` and exclude dragging, pointer-move, double-click, right-click, scroll, zoom,
+   * and text-entry are included.
+   */
+  readonly oneButtonPlay?: boolean;
   /** The main instruction, said when a round starts until the activity calls `kit.setInstruction`. */
   readonly instruction: SpokenHandle;
   /** State the activity saves per profile, read and written through `kit.state`. */

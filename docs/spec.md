@@ -123,6 +123,8 @@ A pretend computer inside the app. It never touches real files. It has a free-pl
 | In and out               | Tells parts that send things in from parts that bring things out              | 6-8            |
 | One click or two?        | Selects a file with one click and opens it with two fast clicks               | 6-8, 9-12      |
 | Jobs on the toy computer | Uses the toy apps together to finish a plain job by any route                 | 6-8, 9-12      |
+| The toy web              | Follows links, uses Back, tabs, the bar, search results, and Downloads        | 6-8, 9-12      |
+| Is it real?              | Checks clues about a picture before deciding real, made up, or not sure       | 6-8, 9-12      |
 | Teach the sorter         | Shows examples to a nearest-match sorter and sees how its guesses change      | 6-8, 9-12      |
 | Person or computer?      | Tells a pretend chat program from a person, checks facts, and asks a grown-up | 6-8, 9-12      |
 | Count it and chart it    | Counts into a table, watches the chart change, and sorts the rows             | 6-8, 9-12      |

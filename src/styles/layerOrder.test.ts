@@ -130,6 +130,11 @@ const ALLOWED_COMPONENT_OUTLINES = new Map<string, ReadonlySet<string>>([
       "[data-carry-target][data-carry-over='true']",
     ]),
   ],
+  // Transient one-button play scan highlight so the lit choice is unmistakable without color alone.
+  [
+    'app/one-button/oneButton.css',
+    new Set([":root [data-scan-current='true']", ":root[data-contrast='high'] [data-scan-current='true']"]),
+  ],
 ]);
 
 /** The text of `css` outside every `@layer name { ... }` block, without comments and `@keyframes`. */

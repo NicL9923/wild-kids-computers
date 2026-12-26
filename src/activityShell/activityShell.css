@@ -502,10 +502,55 @@
     position: relative;
   }
 
+  .wk-finish-start {
+    position: absolute;
+    top: var(--wk-space-screen-edge);
+    left: var(--wk-space-screen-edge);
+  }
+
   .wk-finish-end {
     position: absolute;
     top: var(--wk-space-screen-edge);
     right: var(--wk-space-screen-edge);
+  }
+
+  .wk-finish-detail {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--wk-space-item);
+    max-width: min(100%, 42ch);
+  }
+
+  .wk-finish-game-icon {
+    flex: none;
+    width: var(--wk-target-min);
+    height: var(--wk-target-min);
+    object-fit: contain;
+    padding: calc(var(--wk-space-unit) * 1);
+    box-sizing: border-box;
+    border: var(--wk-border-width) solid var(--wk-color-border);
+    border-radius: var(--wk-radius-control);
+    background: var(--wk-color-surface);
+  }
+
+  .wk-finish-line {
+    margin: 0;
+    font-size: var(--wk-text-body);
+    line-height: var(--wk-line-height-tight);
+    text-align: start;
+  }
+
+  @media (max-height: 520px) {
+    .wk-finish-start,
+    .wk-finish-end {
+      top: var(--wk-space-item);
+    }
+
+    .wk-finish-game-icon {
+      width: calc(var(--wk-target-min) * 0.85);
+      height: calc(var(--wk-target-min) * 0.85);
+    }
   }
 
   /* ---- TryAgainScreen: something did not open ---- */

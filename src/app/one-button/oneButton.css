@@ -1,0 +1,27 @@
+/*
+ * One-button play highlight. Uses a thick outline and a contrasting outer ring so the lit choice
+ * stands out without color alone, with no countdown look. Never overrides `position`, so
+ * absolute-positioned home-map places and page arrows stay put.
+ *
+ * Scoped with `:root` so specificity beats `.wk-button`, `.wk-tile`, and `:focus-visible`
+ * regardless of stylesheet import order.
+ */
+
+@layer components {
+  :root [data-scan-current='true'] {
+    z-index: 20;
+    outline: calc(var(--wk-focus-width) * 1.5) solid var(--wk-color-focus);
+    outline-offset: var(--wk-focus-offset);
+    box-shadow:
+      0 0 0 calc(var(--wk-focus-offset) + var(--wk-focus-width) * 2.5) var(--wk-color-accent),
+      var(--wk-shadow-overlay);
+    scale: calc(1 + 0.03 * var(--wk-motion-scale));
+    transition: scale var(--wk-duration-quick) var(--wk-ease-out);
+  }
+
+  :root[data-contrast='high'] [data-scan-current='true'] {
+    outline: calc(var(--wk-focus-width) * 2) solid var(--wk-color-text);
+    outline-offset: var(--wk-focus-offset);
+    box-shadow: 0 0 0 calc(var(--wk-focus-offset) + var(--wk-focus-width) * 3) var(--wk-color-accent);
+  }
+}

@@ -21,6 +21,7 @@ import type { Band } from '../core/bands.ts';
 import type { TestInfo } from '../core/platform/testInfo.ts';
 import { withDeadline } from '../core/activityKit/deadline.ts';
 import type { ActivityDefinition } from '../core/activityKit/defineActivity.ts';
+import { isExemptFromExtraClicks, supportsOneButtonPlay } from '../core/activityKit/inputAccess.ts';
 import { systemScheduler } from '../core/activityKit/scheduler.ts';
 import { clampDifficulty, nextDifficulty, startingDifficulty } from '../core/activityKit/difficulty.ts';
 import { roundSeed } from '../core/activityKit/random.ts';
@@ -368,7 +369,12 @@ function Frame({
 }) {
   const { attachStage } = player;
   return (
-    <div className='wk-activity-screen' data-activity={definition.id}>
+    <div
+      className='wk-activity-screen'
+      data-activity={definition.id}
+      data-extra-clicks-exempt={isExemptFromExtraClicks(definition) ? 'true' : undefined}
+      data-one-button={supportsOneButtonPlay(definition) ? 'true' : 'false'}
+    >
       <Screen
         exit={<ExitControl to={AREA_PATH(definition.area)} label={controls.goBack} />}
         instruction={<InstructionControl instruction={player.instruction.shown} onReplay={player.replay} />}
@@ -703,7 +709,7 @@ function RoundsRun({
 
   if (phase.kind === 'finished') {
     const playAgain = () => continueOrClose(() => setPhase({ ...phase, kind: 'playing' }));
-    return <FinishScreen area={definition.area} onPlayAgain={playAgain} />;
+    return <FinishScreen definition={definition} onPlayAgain={playAgain} />;
   }
   return (
     <Frame definition={definition} player={player} resting={phase.kind === 'resting'}>

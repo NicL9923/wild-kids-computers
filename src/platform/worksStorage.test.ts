@@ -7,6 +7,7 @@ import { createFileStore } from '../../electron/main/fileStore.ts';
 import type { PlatformBridge } from '../core/platform/bridge.ts';
 import { RECENTLY_DELETED_MS } from '../core/platform/retention.ts';
 import { documentNames } from '../core/platform/names.ts';
+import { createBackup, restoreBackup } from '../core/storage/backup.ts';
 import { createBrowserBridge } from './browserBridge.ts';
 import { createFakeIdb, stubFakeKeyRange } from './testing/fakeIndexedDb.ts';
 
@@ -194,6 +195,77 @@ describe.each([
         putAssets: { f1: Uint8Array.from([9, 9, 9]) },
       }),
     ).rejects.toMatchObject({ code: 'invalid-argument' });
+  });
+
+  it('round-trips book and sticker-scene through save, copy, trash, restore, and backup v2', async () => {
+    const { bridge } = await setup();
+    const { works } = bridge;
+
+    const bookData = JSON.stringify({
+      version: 1,
+      kind: 'book',
+      title: 'Pond day',
+      author: 'Sam',
+      pages: [{ id: 'p1', pictureAsset: 'page-pic', text: 'A frog hopped.' }],
+    });
+    const sceneData = JSON.stringify({
+      version: 1,
+      kind: 'sticker-scene',
+      background: { kind: 'picture', assetId: 'bg-pic' },
+      stickers: [{ id: 's1', emoji: 'fox', x: 0.4, y: 0.6, size: 1.25, rotation: 45 }],
+    });
+
+    await works.save('p1', 'book', {
+      id: 'b1',
+      data: bookData,
+      thumbnail: png(5),
+      putAssets: { 'page-pic': png(15) },
+    });
+    await works.save('p1', 'sticker-scene', {
+      id: 'sc1',
+      data: sceneData,
+      thumbnail: png(6),
+      putAssets: { 'bg-pic': png(16) },
+    });
+
+    // Copy, trash, restore both new kinds.
+    await works.copy('p1', 'book', 'b1', 'b1-copy');
+    await works.trash('p1', 'book', 'b1-copy', 'del-b');
+    expect((await works.list('p1', 'book', 'trash')).map((w) => w.id)).toEqual(['b1-copy']);
+    await works.restore('p1', 'book', 'b1-copy');
+    expect((await works.list('p1', 'book', 'saved')).map((w) => w.id).toSorted()).toEqual(['b1', 'b1-copy']);
+
+    await works.copy('p1', 'sticker-scene', 'sc1', 'sc1-copy');
+    await works.trash('p1', 'sticker-scene', 'sc1-copy', 'del-s');
+    await works.purge('p1', 'sticker-scene', 'sc1-copy', 'del-s');
+    expect((await works.list('p1', 'sticker-scene', 'deleted')).map((w) => w.id)).toEqual(['sc1-copy']);
+    await works.restore('p1', 'sticker-scene', 'sc1-copy');
+    expect((await works.list('p1', 'sticker-scene', 'saved')).map((w) => w.id).toSorted()).toEqual(['sc1', 'sc1-copy']);
+
+    // Backup v2 round trip into a fresh profile.
+    const profile = { id: 'p1', avatarId: 'fox', colorId: 'poppy', band: 'band-6-8' as const, name: 'Sam' };
+    const backup = await createBackup(bridge, {
+      profiles: [profile],
+      appVersion: '0.5.0-test',
+      now: 1_700_000_000_000,
+    });
+    expect(backup.leftOut).toBe(0);
+
+    const restoredIds: string[] = [];
+    const result = await restoreBackup(bridge, backup.bytes, {
+      profileCount: 1,
+      addProfile: async (profileId, data) => {
+        restoredIds.push(profileId);
+        return { ok: true, value: { id: profileId, ...data } };
+      },
+    });
+    expect(result.failed).toBeNull();
+    expect(result.added).toHaveLength(1);
+    const [newId = ''] = restoredIds;
+    expect(await works.readData(newId, 'book', 'b1')).toBe(bookData);
+    expect(await works.readAsset(newId, 'book', 'b1', 'page-pic')).toEqual(png(15));
+    expect(await works.readData(newId, 'sticker-scene', 'sc1')).toBe(sceneData);
+    expect(await works.readAsset(newId, 'sticker-scene', 'sc1', 'bg-pic')).toEqual(png(16));
   });
 });
 

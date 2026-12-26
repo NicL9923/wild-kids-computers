@@ -6,7 +6,7 @@ import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts'
 import { feedback } from '../../../../core/strings/shared/index.ts';
 import { ANSWER_PAUSE_MS, TRIES_BEFORE_HINT } from '../../choice/rules.ts';
 import { useRoundInstruction } from '../../reading/useRoundInstruction.ts';
-import { peersOf, type SudokuLevel } from './level.ts';
+import { boxShape, peersOf, type SudokuLevel } from './level.ts';
 import { strings } from './strings.ts';
 import { missLine } from '../../missLine.ts';
 import './pictureSudoku.css';
@@ -15,6 +15,7 @@ import './pictureSudoku.css';
 const CONFLICT_MS = 1600;
 
 const keyOf = (row: number, column: number) => `${String(row)},${String(column)}`;
+const boxStarts = (total: number, step: number) => Array.from({ length: total / step }, (_, index) => index * step);
 
 /**
  * A small grid of animals with empty squares, and the animals to choose from beside it. The child
@@ -32,7 +33,7 @@ export default function PictureSudokuActivity({ level, kit }: ActivityProps<Sudo
   const [conflicts, setConflicts] = useState<ReadonlySet<string>>(() => new Set());
   const blankKeys = new Set(level.blanks.map(([r, c]) => keyOf(r, c)));
   const done = filled.size === level.blanks.length;
-  useRoundInstruction(kit, [level.boxes ? strings.boxes : strings.instruction]);
+  useRoundInstruction(kit, [level.size === 6 ? strings.boxesSix : level.boxes ? strings.boxes : strings.instruction]);
 
   const activeCell = level.blanks.find(([r, c]) => keyOf(r, c) === active) ?? null;
   const answer = activeCell === null ? null : (level.solution[activeCell[0]]?.[activeCell[1]] ?? null);
@@ -115,16 +116,19 @@ export default function PictureSudokuActivity({ level, kit }: ActivityProps<Sudo
     );
   }
 
+  const [boxRows, boxCols] = boxShape(level.size);
   const layout = { '--ps-size': level.size } as CSSProperties;
   return (
     <div className='ps-stage' style={layout} data-size={level.size}>
       <div className='ps-board-area'>
-        <fieldset className='ps-grid' aria-label={t(strings.grid)} data-boxes={level.boxes}>
+        <fieldset className='ps-grid' aria-label={t(strings.grid)} data-boxes={level.boxes} data-size={level.size}>
           {level.boxes
-            ? [0, 2].flatMap((top) =>
-                [0, 2].map((left) => (
+            ? boxStarts(level.size, boxRows).flatMap((top) =>
+                boxStarts(level.size, boxCols).map((left) => (
                   <div key={keyOf(top, left)} className='ps-box'>
-                    {[0, 1].flatMap((dr) => [0, 1].map((dc) => cell(top + dr, left + dc)))}
+                    {Array.from({ length: boxRows }, (_, dr) => dr).flatMap((dr) =>
+                      Array.from({ length: boxCols }, (_, dc) => cell(top + dr, left + dc)),
+                    )}
                   </div>
                 )),
               )

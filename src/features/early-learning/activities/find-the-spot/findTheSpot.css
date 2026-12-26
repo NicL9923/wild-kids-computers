@@ -1,0 +1,186 @@
+/*
+ * Find the spot: coordinate grid with left axis (up) and bottom axis (across), 1-based.
+ * `.fs-board-area` measures the real remaining height/width after the prompt badge or choices so
+ * the grid and both axes never overlap them at any screen size.
+ */
+
+.fs-stage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  justify-items: center;
+  align-items: center;
+  gap: var(--wk-space-item);
+  padding: 0 var(--wk-space-container) var(--wk-space-container);
+}
+
+.fs-name-stage {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.fs-prompt-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wk-space-container);
+  min-height: var(--wk-target-min);
+  padding: var(--wk-space-unit) var(--wk-space-container);
+  border: calc(var(--wk-border-width) * 2) solid var(--wk-color-primary);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface);
+  color: var(--wk-color-text);
+  box-shadow: var(--wk-shadow-raised);
+  font: inherit;
+  cursor: pointer;
+}
+
+.fs-done-badge {
+  margin: 0;
+  border-color: var(--wk-color-success);
+  font-size: var(--wk-text-title);
+  font-weight: var(--wk-font-weight-bold);
+  cursor: default;
+}
+
+.fs-pair {
+  font-size: var(--wk-text-title);
+  font-weight: var(--wk-font-weight-bold);
+  line-height: 1;
+}
+
+.fs-prompt-words {
+  font-size: var(--wk-text-body);
+  font-weight: var(--wk-font-weight-bold);
+  color: var(--wk-color-text-muted);
+  line-height: 1;
+}
+
+.fs-board-area {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+}
+
+.fs-grid-wrap {
+  --fs-axis: clamp(24px, 8cqh, 44px);
+  --fs-axis-gap: var(--wk-space-unit);
+  --fs-cell-gap: 3px;
+  --fs-grid-padding: 4px;
+  /* The axis numbers use the same inset and gaps as the squares, so each number sits on its row or column. */
+  --fs-grid-inset: calc(var(--wk-border-width) * 2 + var(--fs-grid-padding));
+  --fs-board: min(
+    calc(100cqh - var(--fs-axis) - var(--fs-axis-gap)),
+    calc(100cqw - var(--fs-axis) - var(--fs-axis-gap)),
+    460px
+  );
+  display: grid;
+  grid-template-columns: var(--fs-axis) var(--fs-board);
+  grid-template-rows: var(--fs-board) var(--fs-axis);
+  gap: var(--fs-axis-gap);
+  align-items: stretch;
+  justify-items: stretch;
+}
+
+.fs-y-axis {
+  display: grid;
+  grid-template-rows: repeat(var(--fs-size), minmax(0, 1fr));
+  gap: var(--fs-cell-gap);
+  align-items: center;
+  justify-items: center;
+  padding-block: var(--fs-grid-inset);
+}
+
+.fs-x-axis {
+  display: grid;
+  grid-template-columns: repeat(var(--fs-size), minmax(0, 1fr));
+  gap: var(--fs-cell-gap);
+  align-items: center;
+  justify-items: center;
+  padding-inline: var(--fs-grid-inset);
+}
+
+.fs-axis-num {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  max-width: var(--fs-axis);
+  max-height: var(--fs-axis);
+  border-radius: var(--wk-radius-small);
+  font-size: clamp(0.95rem, 5cqh, 1.4rem);
+  font-weight: var(--wk-font-weight-bold);
+  color: var(--wk-color-text);
+  line-height: 1;
+}
+
+.fs-axis-num[data-axis-lit='true'] {
+  background: var(--wk-color-accent);
+  color: var(--wk-color-text);
+}
+
+.fs-grid {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: repeat(var(--fs-size), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--fs-size), minmax(0, 1fr));
+  gap: var(--fs-cell-gap);
+  margin: 0;
+  padding: var(--fs-grid-padding);
+  border: calc(var(--wk-border-width) * 2) solid var(--wk-color-primary-base);
+  border-radius: var(--wk-radius-control);
+  background: var(--wk-color-primary-base);
+  min-width: 0;
+  min-height: 0;
+}
+
+.fs-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: var(--wk-border-width) solid var(--wk-color-border);
+  border-radius: var(--wk-radius-small);
+  background: var(--wk-color-surface);
+  cursor: pointer;
+}
+
+.fs-cell:hover:not(:disabled) {
+  background: var(--wk-color-selected);
+}
+
+.fs-cell[data-filled='true'] {
+  background: var(--fs-paint);
+  border-color: var(--wk-color-text);
+  cursor: default;
+}
+
+.fs-cell[data-hint='true'] {
+  border-width: calc(var(--wk-border-width) * 3);
+  border-color: var(--wk-color-accent);
+  background: var(--wk-color-selected);
+}
+
+.fs-static-cell {
+  cursor: default;
+}
+
+.fs-cell[data-marked='true'] {
+  border: calc(var(--wk-border-width) * 3) dashed var(--wk-color-text);
+  box-shadow: inset 0 0 0 3px var(--wk-color-surface);
+}
+
+.fs-marker {
+  width: 48%;
+  height: 48%;
+  border-radius: var(--wk-radius-round);
+  background: var(--wk-color-accent);
+  border: calc(var(--wk-border-width) * 2) solid var(--wk-color-text);
+}

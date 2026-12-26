@@ -46,7 +46,7 @@
 
 /* The 4 by 4 grid is four boxes of four, with a wider line between boxes. */
 .ps-grid[data-boxes='true'] {
-  --ps-box-gap: calc(var(--ps-gap) * 3);
+  --ps-box-gap: calc(var(--ps-gap) * 2.5);
   --ps-cell: calc((var(--ps-board) - 2 * var(--ps-box-gap) - 3 * var(--ps-gap)) / 4);
   grid-template-columns: repeat(2, auto);
   grid-auto-rows: auto;
@@ -59,6 +59,24 @@
   grid-template-columns: repeat(2, var(--ps-cell));
   grid-auto-rows: var(--ps-cell);
   gap: var(--ps-gap);
+}
+
+/* The 6 by 6 grid is six boxes of 2 by 3 (three rows of two boxes). */
+.ps-grid[data-size='6'] {
+  --ps-box-gap: calc(var(--ps-gap) * 1.8);
+  --ps-cell: calc(
+    min(
+      (var(--ps-board) - 4 * var(--ps-box-gap) - 3 * var(--ps-gap)) / 6,
+      (var(--ps-board) - 3 * var(--ps-box-gap) - 4 * var(--ps-gap)) / 6
+    )
+  );
+  grid-template-columns: repeat(2, auto);
+  gap: var(--ps-box-gap);
+  padding: var(--ps-box-gap);
+}
+
+.ps-grid[data-size='6'] .ps-box {
+  grid-template-columns: repeat(3, var(--ps-cell));
 }
 
 .ps-cell {
@@ -162,5 +180,24 @@
 @keyframes ps-hint {
   to {
     scale: calc(1 + 0.08 * var(--wk-motion-scale));
+  }
+}
+
+/* On portrait screens, place the animal row below the board so both stay large. */
+@media (orientation: portrait) {
+  .ps-stage {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    justify-items: center;
+    gap: var(--wk-space-container);
+  }
+
+  .ps-board-area {
+    width: min(100cqw, calc(100cqh - 140px - var(--wk-space-container)));
+  }
+
+  .ps-palette {
+    --ps-animal: min(calc((100cqw - (var(--ps-size) - 1) * var(--wk-space-item)) / var(--ps-size)), 112px);
+    grid-auto-flow: column;
   }
 }

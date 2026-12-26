@@ -18,6 +18,8 @@ import {
   type SettingsPanelState,
   type ToySettings,
 } from './apps/settingsPanel.ts';
+import { MAX_BROWSER_TABS, MAX_HISTORY_LENGTH, type BrowserState, type BrowserTab } from './apps/toyWeb.ts';
+import { isValidBrowserLocation } from './apps/toyWebPages.ts';
 import { TUNE_NOTES, TUNE_STEPS, type Tune } from './apps/tune.ts';
 import { COMMAND_IDS } from './commands.ts';
 import { repairWindows } from './desktop.ts';
@@ -160,6 +162,36 @@ const settingsPanelSchema = z.object({
     .max(ALERT_SOUNDS.length - LIST_VISIBLE_ROWS),
 }) satisfies z.ZodType<SettingsPanelState>;
 
+const browserTabSchema = z
+  .object({
+    id,
+    history: z
+      .array(z.string().refine(isValidBrowserLocation, 'must be a bundled page'))
+      .min(1)
+      .max(MAX_HISTORY_LENGTH),
+    index: z.int().min(0),
+  })
+  .refine((tab) => tab.index < tab.history.length, {
+    message: 'history index must be in range',
+  }) satisfies z.ZodType<BrowserTab>;
+
+const browserSchema = z
+  .object({
+    kind: z.literal('browser'),
+    tabs: z
+      .array(browserTabSchema)
+      .min(1)
+      .max(MAX_BROWSER_TABS)
+      .refine((tabs) => new Set(tabs.map((tab) => tab.id)).size === tabs.length, 'tab ids must be unique'),
+    activeTabId: id,
+    address: editorSchema,
+    nextTabId: z.int().min(1),
+    searchSeed: z.int().optional(),
+  })
+  .refine((browser) => browser.tabs.some((tab) => tab.id === browser.activeTabId), {
+    message: 'active tab must exist',
+  }) satisfies z.ZodType<BrowserState>;
+
 const appSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('notepad'),
@@ -187,6 +219,7 @@ const appSchema = z.discriminatedUnion('kind', [
     .transform((app) => ({ ...app, playing: false, position: 0, undo: [], redo: [] })),
   calculatorSchema,
   settingsPanelSchema,
+  browserSchema,
 ]) satisfies z.ZodType<AppState>;
 
 const noteFields = { fileId: id.nullable(), editor: editorSchema, savedText: noteText };

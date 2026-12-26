@@ -12,6 +12,8 @@ export default defineActivity<HoldLevel>({
   icon: { art: 'tiles/press-and-hold' },
   kind: 'rounds',
   inputs: ['click'],
+  // Requires holding a target down for a duration rather than one tap or key press.
+  oneButtonPlay: false,
   difficulty: { 'band-3-5': { min: 1, max: 4 } },
   roundsPerSession: 4,
   generateLevel,

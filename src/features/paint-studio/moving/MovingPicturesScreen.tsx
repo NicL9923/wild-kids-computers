@@ -25,8 +25,10 @@ import { PAINT_STUDIO_PATH } from '../paths.ts';
 import { strings as paintStrings } from '../strings.ts';
 import { EmojiPicture, Glyph, StudioButton } from '../studio/controls.tsx';
 import { decodePicture, encodePicture } from '../studio/pictureFile.ts';
+import { PickerPanel } from '../studio/panels.tsx';
 import { StudioCanvas, type StudioCanvasHandle } from '../studio/StudioCanvas.tsx';
 import { isYoungest, paletteFor, sizesFor } from '../studio/studioOptions.ts';
+import { useCompactPhone } from '../studio/useCompactPhone.ts';
 import { useToolDriver } from '../studio/useToolDriver.ts';
 import { GalleryPickerDialog } from './GalleryPickerDialog.tsx';
 import { MovingLibraryDialog } from './MovingLibraryDialog.tsx';
@@ -51,7 +53,13 @@ import {
 import { strings } from './strings.ts';
 
 type MovieTool = 'brush' | 'eraser' | 'fill';
-type Overlay = 'library' | 'gallery' | null;
+type Overlay = 'library' | 'gallery' | 'tools' | 'colors' | null;
+
+const TOOL_EMOJI: Readonly<Record<MovieTool, EmojiId>> = {
+  brush: 'paintbrush',
+  eraser: 'sponge',
+  fill: 'bucket',
+};
 
 const SPEED_ICONS: Readonly<Record<MovieSpeed, EmojiId>> = {
   slow: 'snail',
@@ -68,6 +76,7 @@ const GHOST_H = 400;
 export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: string | null }) {
   const band = useBand();
   const youngest = isYoungest(band);
+  const compact = useCompactPhone();
   const reducedMotion = useReducedMotion();
   const audio = useAudio();
   const navigate = useNavigate();
@@ -586,8 +595,103 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
     );
   }
 
+  const renderToolButtons = (closeOnPick: boolean) => (
+    <>
+      <StudioButton
+        label={t(paintStrings['tool-brush'])}
+        picture={<EmojiPicture id='paintbrush' />}
+        pressed={tool === 'brush' && !playing}
+        onClick={() => {
+          setPlaying(false);
+          setTool('brush');
+          say(paintStrings['tool-brush']);
+          if (closeOnPick) setOverlay(null);
+        }}
+      />
+      <StudioButton
+        label={t(paintStrings['tool-eraser'])}
+        picture={<EmojiPicture id='sponge' />}
+        pressed={tool === 'eraser' && !playing}
+        onClick={() => {
+          setPlaying(false);
+          setTool('eraser');
+          say(paintStrings['tool-eraser']);
+          if (closeOnPick) setOverlay(null);
+        }}
+      />
+      <StudioButton
+        label={t(paintStrings['tool-fill'])}
+        picture={<EmojiPicture id='bucket' />}
+        pressed={tool === 'fill' && !playing}
+        onClick={() => {
+          setPlaying(false);
+          setTool('fill');
+          say(paintStrings['tool-fill']);
+          if (closeOnPick) setOverlay(null);
+        }}
+      />
+      <StudioButton
+        label={t(strings.showLast)}
+        picture={<MovieGlyph name='ghost' />}
+        pressed={showGhost}
+        onClick={() => {
+          setShowGhost((on) => !on);
+          say(strings.showLast);
+          if (closeOnPick) setOverlay(null);
+        }}
+      />
+      <IconButton
+        label={t(paintStrings.undo)}
+        icon={<InterfaceIcon name='undo' />}
+        disabled={playing || !activeFrame.doc.canUndo}
+        onClick={() => activeFrame.doc.undo()}
+      />
+      <IconButton
+        label={t(paintStrings.redo)}
+        icon={<InterfaceIcon name='redo' />}
+        disabled={playing || !activeFrame.doc.canRedo}
+        onClick={() => activeFrame.doc.redo()}
+      />
+    </>
+  );
+
+  const renderColorButtons = (closeOnPick: boolean) =>
+    palette.map((entry) => {
+      const selected = color.r === entry.color.r && color.g === entry.color.g && color.b === entry.color.b;
+      return (
+        <button
+          key={entry.id}
+          type='button'
+          className='wk-paint-swatch'
+          style={{ '--wk-swatch': `rgb(${entry.color.r} ${entry.color.g} ${entry.color.b})` }}
+          aria-label={t(entry.name)}
+          aria-pressed={selected}
+          onClick={() => {
+            setColor(entry.color);
+            say(entry.name);
+            if (closeOnPick) setOverlay(null);
+          }}
+        />
+      );
+    });
+
+  const cycleSpeed = (): void => {
+    const idx = allowedSpeeds.indexOf(speed);
+    const next = allowedSpeeds[(idx + 1) % allowedSpeeds.length] ?? 'medium';
+    setSpeed(next);
+    dirtyMetaRef.current = true;
+    say(strings[`speed-${next}`]);
+    scheduleSave();
+  };
+  const speedButtonLabel = `${t(strings.speed)}: ${t(strings[`speed-${speed}`])}`;
+
   return (
-    <div className='wk-paint-screen wk-moving-screen' data-ready='true' data-playing={playing ? 'true' : undefined}>
+    <div
+      className='wk-paint-screen wk-moving-screen'
+      data-ready='true'
+      data-compact={compact ? 'true' : undefined}
+      data-playing={playing ? 'true' : undefined}
+    >
       <Screen
         exit={
           <>
@@ -602,89 +706,90 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
               aria-expanded={overlay === 'library'}
               onClick={() => setOverlay(overlay === 'library' ? null : 'library')}
             />
-            <IconButton
-              label={t(strings.newMovie)}
-              icon={<Glyph name='paper' />}
-              onClick={() => void handleNewMovie()}
-            />
-            <IconButton
-              label={t(strings.fromGallery)}
-              icon={<EmojiPicture id='picture' />}
-              aria-expanded={overlay === 'gallery'}
-              onClick={() => setOverlay(overlay === 'gallery' ? null : 'gallery')}
-            />
+            {compact ? (
+              <>
+                <IconButton
+                  label={t(paintStrings.tools)}
+                  icon={<EmojiPicture id={TOOL_EMOJI[tool]} />}
+                  aria-expanded={overlay === 'tools'}
+                  onClick={() => setOverlay(overlay === 'tools' ? null : 'tools')}
+                />
+                <IconButton
+                  label={t(paintStrings.colors)}
+                  icon={
+                    <span
+                      className='wk-moving-color-dot'
+                      aria-hidden='true'
+                      style={{ '--wk-swatch': `rgb(${color.r} ${color.g} ${color.b})` }}
+                    />
+                  }
+                  aria-expanded={overlay === 'colors'}
+                  onClick={() => setOverlay(overlay === 'colors' ? null : 'colors')}
+                />
+              </>
+            ) : (
+              <>
+                <IconButton
+                  label={t(strings.newMovie)}
+                  icon={<Glyph name='paper' />}
+                  onClick={() => void handleNewMovie()}
+                />
+                <IconButton
+                  label={t(strings.fromGallery)}
+                  icon={<EmojiPicture id='picture' />}
+                  aria-expanded={overlay === 'gallery'}
+                  onClick={() => setOverlay(overlay === 'gallery' ? null : 'gallery')}
+                />
+              </>
+            )}
           </>
         }
         instruction={
-          <IconButton
-            label={t(controls.replay)}
-            icon={<InterfaceIcon name='replay' />}
-            onClick={() => say(reducedMotion ? strings.instructionReduced : strings.instruction)}
-          />
+          compact ? (
+            <>
+              <IconButton
+                className='wk-moving-play-compact'
+                variant='primary'
+                label={t(playing ? strings.stop : strings.play)}
+                icon={<MovieGlyph name={playing ? 'stop' : 'play'} />}
+                onClick={togglePlay}
+              />
+              {allowedSpeeds.length > 1 && (
+                <IconButton
+                  label={speedButtonLabel}
+                  icon={<EmojiPicture id={SPEED_ICONS[speed]} />}
+                  onClick={cycleSpeed}
+                />
+              )}
+              <IconButton
+                label={t(controls.replay)}
+                icon={<InterfaceIcon name='replay' />}
+                onClick={() => say(reducedMotion ? strings.instructionReduced : strings.instruction)}
+              />
+            </>
+          ) : (
+            <IconButton
+              label={t(controls.replay)}
+              icon={<InterfaceIcon name='replay' />}
+              onClick={() => say(reducedMotion ? strings.instructionReduced : strings.instruction)}
+            />
+          )
         }
         end={<MuteControl />}
       >
         <ScreenHeading className='wk-paint-sr-only'>{t(strings.title)}</ScreenHeading>
         <div className='wk-moving-layout'>
           <div className='wk-moving-workspace'>
-            <div
-              className='wk-moving-tools'
-              role='toolbar'
-              aria-orientation='vertical'
-              aria-label={t(paintStrings.tools)}
-            >
-              <StudioButton
-                label={t(paintStrings['tool-brush'])}
-                picture={<EmojiPicture id='paintbrush' />}
-                pressed={tool === 'brush' && !playing}
-                onClick={() => {
-                  setPlaying(false);
-                  setTool('brush');
-                  say(paintStrings['tool-brush']);
-                }}
-              />
-              <StudioButton
-                label={t(paintStrings['tool-eraser'])}
-                picture={<EmojiPicture id='sponge' />}
-                pressed={tool === 'eraser' && !playing}
-                onClick={() => {
-                  setPlaying(false);
-                  setTool('eraser');
-                  say(paintStrings['tool-eraser']);
-                }}
-              />
-              <StudioButton
-                label={t(paintStrings['tool-fill'])}
-                picture={<EmojiPicture id='bucket' />}
-                pressed={tool === 'fill' && !playing}
-                onClick={() => {
-                  setPlaying(false);
-                  setTool('fill');
-                  say(paintStrings['tool-fill']);
-                }}
-              />
-              <StudioButton
-                label={t(strings.showLast)}
-                picture={<MovieGlyph name='ghost' />}
-                pressed={showGhost}
-                onClick={() => {
-                  setShowGhost((on) => !on);
-                  say(strings.showLast);
-                }}
-              />
-              <IconButton
-                label={t(paintStrings.undo)}
-                icon={<InterfaceIcon name='undo' />}
-                disabled={playing || !activeFrame.doc.canUndo}
-                onClick={() => activeFrame.doc.undo()}
-              />
-              <IconButton
-                label={t(paintStrings.redo)}
-                icon={<InterfaceIcon name='redo' />}
-                disabled={playing || !activeFrame.doc.canRedo}
-                onClick={() => activeFrame.doc.redo()}
-              />
-            </div>
+            {!compact && (
+              <div
+                className='wk-moving-tools'
+                role='toolbar'
+                aria-orientation='vertical'
+                aria-label={t(paintStrings.tools)}
+              >
+                {renderToolButtons(false)}
+              </div>
+            )}
 
             <div className='wk-moving-stage'>
               {playing ? (
@@ -736,6 +841,8 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
                   works={works}
                   currentId={workId}
                   onOpen={(id) => void openMovie(id)}
+                  onNew={compact ? () => void handleNewMovie() : undefined}
+                  onFromGallery={compact ? () => setOverlay('gallery') : undefined}
                   onClose={() => setOverlay(null)}
                   say={say}
                 />
@@ -746,62 +853,73 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
                   maxFrames={maxFrames}
                   busy={importing}
                   onConfirm={(ids) => void handleImportGallery(ids)}
+                  onGoPaint={() => {
+                    void (async () => {
+                      if (await saveNow()) void navigate({ to: PAINT_STUDIO_PATH });
+                    })();
+                  }}
                   onClose={() => setOverlay(null)}
                   say={say}
                 />
               )}
+              {overlay === 'tools' && compact && (
+                <PickerPanel title={t(paintStrings.tools)} onClose={() => setOverlay(null)} wide>
+                  <div
+                    className='wk-moving-tools wk-moving-tools-compact'
+                    role='toolbar'
+                    aria-label={t(paintStrings.tools)}
+                  >
+                    {renderToolButtons(true)}
+                  </div>
+                </PickerPanel>
+              )}
+              {overlay === 'colors' && compact && (
+                <PickerPanel title={t(paintStrings.colors)} onClose={() => setOverlay(null)} wide>
+                  <fieldset className='wk-moving-colors wk-moving-colors-compact' aria-label={t(paintStrings.colors)}>
+                    {renderColorButtons(true)}
+                  </fieldset>
+                </PickerPanel>
+              )}
             </div>
 
-            <fieldset className='wk-moving-colors' aria-label={t(paintStrings.colors)}>
-              {palette.map((entry) => {
-                const selected = color.r === entry.color.r && color.g === entry.color.g && color.b === entry.color.b;
-                return (
-                  <button
-                    key={entry.id}
-                    type='button'
-                    className='wk-paint-swatch'
-                    style={{ '--wk-swatch': `rgb(${entry.color.r} ${entry.color.g} ${entry.color.b})` }}
-                    aria-label={t(entry.name)}
-                    aria-pressed={selected}
-                    onClick={() => {
-                      setColor(entry.color);
-                      say(entry.name);
-                    }}
-                  />
-                );
-              })}
-            </fieldset>
+            {!compact && (
+              <fieldset className='wk-moving-colors' aria-label={t(paintStrings.colors)}>
+                {renderColorButtons(false)}
+              </fieldset>
+            )}
           </div>
 
           <div className='wk-moving-bar'>
-            <div className='wk-moving-controls'>
-              <StudioButton
-                className='wk-moving-play-btn'
-                data-variant='primary'
-                label={t(playing ? strings.stop : strings.play)}
-                picture={<MovieGlyph name={playing ? 'stop' : 'play'} />}
-                onClick={togglePlay}
-              />
-              {allowedSpeeds.length > 1 && (
-                <fieldset className='wk-moving-speeds' aria-label={t(strings.speed)}>
-                  {allowedSpeeds.map((option) => (
-                    <StudioButton
-                      key={option}
-                      className='wk-moving-speed-btn'
-                      label={t(strings[`speed-${option}`])}
-                      picture={<EmojiPicture id={SPEED_ICONS[option]} />}
-                      pressed={speed === option}
-                      onClick={() => {
-                        setSpeed(option);
-                        dirtyMetaRef.current = true;
-                        say(strings[`speed-${option}`]);
-                        scheduleSave();
-                      }}
-                    />
-                  ))}
-                </fieldset>
-              )}
-            </div>
+            {!compact && (
+              <div className='wk-moving-controls'>
+                <StudioButton
+                  className='wk-moving-play-btn'
+                  data-variant='primary'
+                  label={t(playing ? strings.stop : strings.play)}
+                  picture={<MovieGlyph name={playing ? 'stop' : 'play'} />}
+                  onClick={togglePlay}
+                />
+                {allowedSpeeds.length > 1 && (
+                  <fieldset className='wk-moving-speeds' aria-label={t(strings.speed)}>
+                    {allowedSpeeds.map((option) => (
+                      <StudioButton
+                        key={option}
+                        className='wk-moving-speed-btn'
+                        label={t(strings[`speed-${option}`])}
+                        picture={<EmojiPicture id={SPEED_ICONS[option]} />}
+                        pressed={speed === option}
+                        onClick={() => {
+                          setSpeed(option);
+                          dirtyMetaRef.current = true;
+                          say(strings[`speed-${option}`]);
+                          scheduleSave();
+                        }}
+                      />
+                    ))}
+                  </fieldset>
+                )}
+              </div>
+            )}
 
             <fieldset className='wk-moving-strip' aria-label={t(strings.framesLabel)}>
               {frames.map((frame, index) => {

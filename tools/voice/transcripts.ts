@@ -261,6 +261,14 @@ const LETTER_ONSETS: Readonly<Record<string, readonly string[]>> = {
   x: ['k s'],
   y: ['j'],
   z: ['z'],
+  sh: ['ʃ'],
+  ch: ['tʃ', 'tɕ', 'ʧ'],
+  th: ['θ'],
+  ai: ['eɪ', 'e', 'a'],
+  ee: ['i', 'ɪ'],
+  oa: ['oʊ', 'o', 'ɔ'],
+  oo: ['u', 'ʊ'],
+  longI: ['aɪ', 'a'],
 };
 
 /** Whether the first sounds heard, ignoring glottal stops, are the letter's. */

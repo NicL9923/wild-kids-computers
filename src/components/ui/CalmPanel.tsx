@@ -10,6 +10,8 @@ export interface CalmPanelProps {
   picture: keyof typeof PICTURES;
   /** A short line under the picture. The caller also speaks it. */
   heading?: string;
+  /** Optional calm detail below the heading, such as the activity icon and what the child did. */
+  detail?: ReactNode;
   /** Up to two equal choices, such as play again and go back. Leave out for the closing screen. */
   actions?: ReactNode;
 }
@@ -18,12 +20,17 @@ export interface CalmPanelProps {
  * A quiet full-screen panel. It shows no score, count, or clock. With two actions, give them the
  * same variant so neither looks like the one the child should pick.
  */
-export function CalmPanel({ picture, heading, actions }: CalmPanelProps) {
+export function CalmPanel({ picture, heading, detail, actions }: CalmPanelProps) {
   return (
     <main className='wk-calm-panel'>
       <div className='wk-calm-panel-body'>
         <img className='wk-calm-panel-picture' src={PICTURES[picture]} alt='' draggable={false} />
-        {heading !== undefined && <ScreenHeading className='wk-calm-panel-heading'>{heading}</ScreenHeading>}
+        {(heading !== undefined || detail !== undefined) && (
+          <div className='wk-calm-panel-words'>
+            {heading !== undefined && <ScreenHeading className='wk-calm-panel-heading'>{heading}</ScreenHeading>}
+            {detail}
+          </div>
+        )}
         {actions !== undefined && <div className='wk-calm-panel-actions'>{actions}</div>}
       </div>
     </main>

@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts';
-import { letterName, letterSound } from '../../reading/alphabet.ts';
+import { graphemeSound } from '../../reading/phonics.ts';
 import { generateLevel, MAX_DIFFICULTY, type MissingLetterLevel } from './level.ts';
 import MissingLetterActivity from './MissingLetterActivity.tsx';
 
@@ -38,13 +38,12 @@ function explained(level: MissingLetterLevel): string[] {
 }
 
 describe('sounding a word out', () => {
-  it('spells a word with sh, ch, th, or ck by letter names, and sounds out the rest', () => {
+  it('sounds out every word sound by sound including digraphs sh, ch, th, and ck', () => {
     const digraphWords: string[] = [];
     for (const level of everyWord()) {
       const digraph = /sh|ch|th|ck/.test(emojiNames[level.word].text);
       if (digraph) digraphWords.push(level.word);
-      const cue = digraph ? letterName : letterSound;
-      const spelled = level.letters.map((letter) => cue(letter).id);
+      const spelled = level.letters.map((part) => graphemeSound(part).id);
       expect(explained(level).join(' '), level.word).toContain([...spelled, emojiNames[level.word].id].join(' '));
     }
     expect(digraphWords).toContain('ship');

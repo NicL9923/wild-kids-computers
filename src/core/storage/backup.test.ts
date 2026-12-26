@@ -287,7 +287,8 @@ describe('backup compatibility with v1 and saved works in v2', () => {
       documents: { read: async () => null, readBackup: async () => null, activities: async () => [] },
       pictures: { list: async () => [], read: async () => PNG },
       works: {
-        list: async () => [{ id: 'm1', kind: 'movie' as const, updatedAt: 42 }],
+        list: async (_pid: string, kind: WorkKind) =>
+          kind === 'movie' ? [{ id: 'm1', kind: 'movie' as const, updatedAt: 42 }] : [],
         readData: async () => movieData,
         readThumbnail: async () => PNG,
         listAssets: async () => ['f1', 'f2'],

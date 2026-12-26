@@ -6,6 +6,7 @@ import { promisify } from 'node:util';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { AREAS, defineActivity } from '../core/activityKit/defineActivity.ts';
 import { defineStrings } from '../core/strings/defineStrings.ts';
+import { findFinishLineProblems, FINISH_LINES } from '../activityShell/finishLines.ts';
 import { activitiesFor, activityById, allActivityModules, collectActivities } from './activities.ts';
 import { activityArtIds } from './activityArt.ts';
 import { allStrings, spokenStrings } from './strings.ts';
@@ -147,6 +148,14 @@ describe('every activity', () => {
       }
     }
     expect(missing).toEqual([]);
+  });
+
+  it('has a spoken finish line in src/features/<area>/finish/strings.ts', () => {
+    const problems = findFinishLineProblems(
+      allActivityModules.map((module) => module.definition),
+      FINISH_LINES,
+    );
+    expect(problems).toEqual([]);
   });
 
   it('points every activity load() at an existing module with a default export', () => {

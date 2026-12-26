@@ -21,6 +21,7 @@ export const APP_NAMES: Readonly<Record<AppKind, SpokenHandle>> = {
   'music-box': strings.musicBox,
   calculator: strings.calculator,
   settings: strings.settings,
+  browser: strings.browser,
 };
 
 /** The calculator has no emoji of its own, so it draws an original picture instead. */
@@ -31,6 +32,7 @@ export const APP_PICTURES: Readonly<Record<AppKind, EmojiId | 'calculator'>> = {
   'music-box': 'music-note',
   calculator: 'calculator',
   settings: 'gear',
+  browser: 'earth',
 };
 
 export const MENU_NAMES: Readonly<Record<MenuId, SpokenHandle>> = {

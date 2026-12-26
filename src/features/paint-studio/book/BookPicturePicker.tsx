@@ -1,0 +1,85 @@
+import { useEffect, useState } from 'react';
+import type { ProfilePictures } from '../../../app/session/sessionStore.ts';
+import type { PictureSummary } from '../../../core/platform/bridge.ts';
+import { t, type SpokenHandle } from '../../../core/strings/defineStrings.ts';
+import { PictureThumbnail } from '../gallery/PictureThumbnail.tsx';
+import { strings as paintStrings } from '../strings.ts';
+import { EmojiPicture, StudioButton } from '../studio/controls.tsx';
+import { PickerPanel } from '../studio/panels.tsx';
+import { strings } from './strings.ts';
+
+/** Picks one painting from the active child's gallery. */
+export function BookPicturePicker({
+  pictures,
+  title,
+  onPick,
+  onGoPaint,
+  onClose,
+  say,
+}: {
+  pictures: ProfilePictures;
+  title: string;
+  onPick: (pictureId: string) => void;
+  onGoPaint: () => void;
+  onClose: () => void;
+  say: (handle: SpokenHandle) => void;
+}) {
+  const [items, setItems] = useState<readonly PictureSummary[] | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      const result = await pictures.list('gallery');
+      if (!live) return;
+      if (!result.ok) {
+        setFailed(true);
+        setItems([]);
+        say(strings.actionFailed);
+        return;
+      }
+      setItems(result.value);
+      if (result.value.length === 0) say(strings.noGalleryPictures);
+    })();
+    return () => {
+      live = false;
+    };
+  }, [pictures, say]);
+
+  return (
+    <PickerPanel title={title} onClose={onClose} wide>
+      <div className='wk-book-dialog-body'>
+        {failed && <output className='wk-paint-problem'>{t(strings.actionFailed)}</output>}
+        {items !== null && items.length === 0 && (
+          <div className='wk-paint-empty'>
+            <EmojiPicture id='picture' />
+            <p className='wk-reading-text'>{t(strings.noGalleryPictures)}</p>
+            <StudioButton
+              className='wk-book-inline-btn'
+              data-variant='primary'
+              label={t(paintStrings.title)}
+              picture={<EmojiPicture id='paintbrush' />}
+              onClick={onGoPaint}
+            />
+          </div>
+        )}
+        {items !== null && items.length > 0 && (
+          <ul className='wk-book-gallery-grid' aria-label={title}>
+            {items.map((item, index) => (
+              <li key={item.id}>
+                <button
+                  type='button'
+                  className='wk-book-gallery-choice'
+                  aria-label={`${t(strings.pickPicture)} ${String(index + 1)}`}
+                  onClick={() => onPick(item.id)}
+                >
+                  <PictureThumbnail pictures={pictures} summary={item} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </PickerPanel>
+  );
+}

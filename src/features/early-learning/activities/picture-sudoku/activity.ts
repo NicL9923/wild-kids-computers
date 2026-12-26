@@ -15,8 +15,8 @@ export default defineActivity<SudokuLevel>({
   inputs: ['click', 'keyboard'],
   difficulty: {
     'band-3-5': { min: 1, max: 4 },
-    'band-6-8': { min: 3, max: 8 },
-    'band-9-12': { min: 6, max: MAX_DIFFICULTY },
+    'band-6-8': { min: 3, max: 7 },
+    'band-9-12': { min: 8, max: MAX_DIFFICULTY },
   },
   roundsPerSession: 3,
   generateLevel,

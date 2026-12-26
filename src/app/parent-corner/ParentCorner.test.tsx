@@ -448,7 +448,7 @@ describe('parent corner', () => {
     const wake = activityById('wake-the-meadow');
     const typing = activityById('typing-course');
     if (wake === undefined || typing === undefined) throw new Error('Expected activities missing.');
-    const areaDetails = screen.getByText(homeStrings['place-computer-skills'].text).closest('details');
+    const areaDetails = document.querySelector<HTMLDetailsElement>('details[data-games-area="computer-skills"]');
     if (areaDetails === null) throw new Error('Missing computer skills details.');
     areaDetails.open = true;
 
@@ -462,7 +462,7 @@ describe('parent corner', () => {
     );
 
     // Open robot-painter (only 4 activities) and hide 3; the 4th stays disabled so the area is never empty.
-    const robotDetails = screen.getByText(homeStrings['place-robot-painter'].text).closest('details');
+    const robotDetails = document.querySelector<HTMLDetailsElement>('details[data-games-area="robot-painter"]');
     if (robotDetails === null) throw new Error('Missing robot painter details.');
     robotDetails.open = true;
     const robotSwitches = within(robotDetails).getAllByRole('switch');

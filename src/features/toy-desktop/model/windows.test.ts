@@ -448,7 +448,7 @@ describe('sound', () => {
 });
 
 describe('window edges', () => {
-  it.each(['notepad', 'picture-viewer', 'file-explorer', 'music-box', 'calculator', 'settings'] as const)(
+  it.each(['notepad', 'picture-viewer', 'file-explorer', 'music-box', 'calculator', 'settings', 'browser'] as const)(
     'opens a %s, shown and not maximized',
     (app) => {
       const { state } = act(buildDesktop(), { type: 'open-app', app });

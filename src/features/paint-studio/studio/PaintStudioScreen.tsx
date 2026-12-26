@@ -23,9 +23,17 @@ import type { ColoringPage } from '../coloringPage.ts';
 import { ideaCardsFor, type IdeaCard } from '../ideas/ideaCards.ts';
 import type { ShapeGuide } from '../ideas/shapeGuides.ts';
 import { strings as ideaStrings } from '../ideas/strings.ts';
-import { PAINT_GALLERY_PATH, PAINT_MOVING_PICTURES_PATH, PAINT_STUDIO_PATH } from '../paths.ts';
+import {
+  PAINT_BOOK_PATH,
+  PAINT_GALLERY_PATH,
+  PAINT_MOVING_PICTURES_PATH,
+  PAINT_STICKERS_PATH,
+  PAINT_STUDIO_PATH,
+} from '../paths.ts';
+import { strings as bookStrings } from '../book/strings.ts';
 import { MovieGlyph } from '../moving/movieGlyphs.tsx';
 import { strings as movingStrings } from '../moving/strings.ts';
+import { strings as stickerStrings } from '../stickers/strings.ts';
 import { strings } from '../strings.ts';
 import { EmojiPicture, Glyph, StudioButton } from './controls.tsx';
 import { IdeaPanel } from './IdeaPanel.tsx';
@@ -599,6 +607,14 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
                   onOpenMoving={() => {
                     say(movingStrings.title);
                     leave(PAINT_MOVING_PICTURES_PATH);
+                  }}
+                  onOpenBook={() => {
+                    say(bookStrings.title);
+                    leave(PAINT_BOOK_PATH);
+                  }}
+                  onOpenStickers={() => {
+                    say(stickerStrings.title);
+                    leave(PAINT_STICKERS_PATH);
                   }}
                   say={say}
                 />

@@ -4,6 +4,7 @@
  * transitions the child uses. A bad description is an author's mistake, so it throws.
  */
 import { defaultSettings, type ToySettings } from './apps/settingsPanel.ts';
+import { createBrowser } from './apps/toyWeb.ts';
 import { tuneFrom } from './apps/tune.ts';
 import { reduce, type DesktopAction, type DesktopEnv } from './desktop.ts';
 import {
@@ -50,7 +51,8 @@ export type WindowSpec = WindowPlacement &
   (
     | { app: 'notepad'; /** Unsaved text in a new note. */ text?: string }
     | { app: 'file-explorer'; /** The folder it shows, as a path under home. */ folder?: string }
-    | { app: Exclude<AppKind, 'notepad' | 'file-explorer'> }
+    | { app: 'browser'; /** The starting bundled page id. */ page?: string; searchSeed?: number }
+    | { app: Exclude<AppKind, 'notepad' | 'file-explorer' | 'browser'> }
     /** A file to open in its app, as a path under home, such as "Pictures/Fox". */
     | { file: string }
   );
@@ -138,6 +140,12 @@ function openWindow(state: DesktopState, spec: WindowSpec): DesktopState {
   }
   if (app.kind === 'file-explorer' && 'folder' in spec && spec.folder !== undefined) {
     app = { ...app, folderId: folderId(state, spec.folder) };
+  }
+  if (
+    app.kind === 'browser' &&
+    (('page' in spec && spec.page !== undefined) || ('searchSeed' in spec && spec.searchSeed !== undefined))
+  ) {
+    app = createBrowser('page' in spec ? spec.page : undefined, 'searchSeed' in spec ? spec.searchSeed : 1);
   }
   const rect = clampWindowRect({ ...window.rect, ...spec.at, ...spec.size }, state.size);
   const placed: WindowState = {

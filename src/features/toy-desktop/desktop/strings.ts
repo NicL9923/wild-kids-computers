@@ -26,6 +26,7 @@ export const strings = defineStrings('toy-desktop', {
   musicBox: { text: 'Music box' },
   calculator: { text: 'Calculator' },
   settings: { text: 'Settings' },
+  browser: { text: 'Toy web' },
 
   // Places and kinds of things.
   home: { text: 'Home' },

@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { ACTIVITY_PATH } from '../../src/activityShell/paths.ts';
 import { BETWEEN_ROUNDS_MS } from '../../src/activityShell/timing.ts';
 import { BANDS, type Band } from '../../src/core/bands.ts';
+import { documentNames } from '../../src/core/platform/names.ts';
 import type { Puzzle } from '../../src/features/robot-painter/engine/puzzle.ts';
 import { TIER_BANDS } from '../../src/features/robot-painter/engine/puzzle.ts';
 import { FREE_MODES } from '../../src/features/robot-painter/engine/freeMode.ts';
@@ -37,10 +38,31 @@ const tap: Press = (target) => target.tap();
 /** Long enough for any reference solution to run to its end. */
 const RUN_MS = 20_000;
 
-async function open(page: Page, context: Parameters<typeof openTouchApp>[0], activity: string, band: Band) {
+/** Puzzles one test solves. Small enough that a busy machine finishes them well inside the time limit. */
+const PUZZLES_PER_TEST = 6;
+
+/** Opens the activity. With a `furthestStep` the child has already reached it, so the puzzle picker shows first. */
+async function open(
+  page: Page,
+  context: Parameters<typeof openTouchApp>[0],
+  activity: string,
+  band: Band,
+  furthestStep = 0,
+) {
   await page.clock.install();
   const child = { id: 'e2e-child', avatarId: 'fox', colorId: 'sky', band } as const;
-  const app = await openTouchApp(context, page, databaseWith(savedProfiles([child], child.id)));
+  const progress = {
+    version: 1,
+    activities: furthestStep === 0 ? {} : { [activity]: { recentRounds: [], daysPracticed: [], furthestStep } },
+  };
+  const app = await openTouchApp(
+    context,
+    page,
+    databaseWith({
+      ...savedProfiles([child], child.id),
+      [documentNames.progress(child.id)]: JSON.stringify(progress),
+    }),
+  );
   await page.evaluate(
     (hash) => {
       window.location.hash = hash;
@@ -247,17 +269,22 @@ for (const [device, size] of Object.entries(SIZES)) {
     test.use({ viewport: size, screen: size, hasTouch: true, isMobile: true });
 
     for (const { activity, puzzles, band } of TIERS) {
-      test(`a finger solves every puzzle of ${activity}`, async ({ context, page }) => {
-        test.slow();
-        const app = await open(page, context, activity, band);
-        for (const [index, puzzle] of puzzles.entries()) {
-          await solve(page, puzzle);
-          if (index === puzzles.length - 1) break;
-          await tap(page.locator('[data-choice="next"]'));
-          await page.clock.runFor(BETWEEN_ROUNDS_MS);
-        }
-        expect(app).toEqual({ outside: [], errors: [] });
-      });
+      for (let start = 0; start < puzzles.length; start += PUZZLES_PER_TEST) {
+        const group = puzzles.slice(start, start + PUZZLES_PER_TEST);
+        const range = `${String(start + 1)} to ${String(start + group.length)} of ${String(puzzles.length)}`;
+        test(`a finger solves puzzles ${range} of ${activity}`, async ({ context, page }) => {
+          test.slow();
+          const app = await open(page, context, activity, band, start);
+          if (start > 0) await tap(page.locator(`[data-step="${String(start)}"]`));
+          for (const [index, puzzle] of group.entries()) {
+            await solve(page, puzzle);
+            if (index === group.length - 1) break;
+            await tap(page.locator('[data-choice="next"]'));
+            await page.clock.runFor(BETWEEN_ROUNDS_MS);
+          }
+          expect(app).toEqual({ outside: [], errors: [] });
+        });
+      }
     }
   });
 }

@@ -64,6 +64,22 @@
   },
   {
     "files": [
+      "activities/is-it-real/double-tree.svg",
+      "activities/is-it-real/floating-iceberg.svg",
+      "activities/is-it-real/flying-turtle.svg",
+      "activities/is-it-real/giant-fox.svg",
+      "activities/is-it-real/meadow-glow.svg",
+      "activities/is-it-real/missing-park-duck.svg",
+      "activities/is-it-real/owl-head-turn.svg",
+      "activities/is-it-real/purple-penguin.svg",
+      "activities/is-it-real/rainbow-arc.svg"
+    ],
+    "source": "Original SVG drawn for this repository: nine picture-check scenes for Is it real?",
+    "author": "Wild Flowers Tech",
+    "license": "MIT"
+  },
+  {
+    "files": [
       "activities/robot-painter/choices.svg",
       "activities/robot-painter/events.svg",
       "activities/robot-painter/first-steps.svg",
@@ -88,6 +104,7 @@
       "activities/tiles/alphabet-order.svg",
       "activities/tiles/any-key-party.svg",
       "activities/tiles/arrow-key-maze.svg",
+      "activities/tiles/big-and-little-letters.svg",
       "activities/tiles/big-letters.svg",
       "activities/tiles/build-a-body.svg",
       "activities/tiles/build-the-word.svg",
@@ -96,8 +113,11 @@
       "activities/tiles/find-the-key.svg",
       "activities/tiles/find-the-letter.svg",
       "activities/tiles/find-the-part.svg",
+      "activities/tiles/find-the-spot.svg",
       "activities/tiles/first-sound.svg",
       "activities/tiles/fix-the-sentence.svg",
+      "activities/tiles/fractions-on-the-line.svg",
+      "activities/tiles/hear-it-blend-it.svg",
       "activities/tiles/mazes.svg",
       "activities/tiles/memory-pairs.svg",
       "activities/tiles/menus.svg",
@@ -109,14 +129,17 @@
       "activities/tiles/picture-sudoku.svg",
       "activities/tiles/press-and-hold.svg",
       "activities/tiles/put-the-cursor-there.svg",
+      "activities/tiles/read-and-find-the-picture.svg",
       "activities/tiles/sentence-builder.svg",
       "activities/tiles/shell-buttons.svg",
       "activities/tiles/space-and-enter.svg",
       "activities/tiles/switch-windows.svg",
       "activities/tiles/teach-the-sorter.svg",
+      "activities/tiles/tens-and-ones.svg",
       "activities/tiles/trackpad-moves.svg",
       "activities/tiles/type-the-word.svg",
-      "activities/tiles/type-your-name.svg"
+      "activities/tiles/type-your-name.svg",
+      "activities/tiles/word-parts.svg"
     ],
     "source": "Original SVG drawn for this repository: area screen tile pictures for single activities",
     "author": "Wild Flowers Tech",
@@ -136,6 +159,12 @@
       "places/groups/shapes-and-body.svg"
     ],
     "source": "Original SVG drawn for this repository: the scenery of the four area screens and the toy desk",
+    "author": "Wild Flowers Tech",
+    "license": "MIT"
+  },
+  {
+    "files": ["scenes/meadow.svg", "scenes/pond.svg"],
+    "source": "Original SVG drawn for this repository: meadow and pond backgrounds for sticker scenes",
     "author": "Wild Flowers Tech",
     "license": "MIT"
   }

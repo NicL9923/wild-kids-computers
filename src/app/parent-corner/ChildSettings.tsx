@@ -11,6 +11,7 @@ import type { Profile, Settings } from '../../core/storage/schemas.ts';
 import { useSessionStore } from '../session/sessionHooks.ts';
 import { usePlatform } from '../shell/shellPlatform.tsx';
 import { GamesVisibilitySection } from './GamesVisibilitySection.tsx';
+import { OneButtonSection } from './OneButtonSection.tsx';
 import { ProfileBadge } from './ProfilesSection.tsx';
 import { strings } from './strings.ts';
 
@@ -159,6 +160,8 @@ export function ChildSettings({ profile, settings }: { profile: Profile; setting
           onCheckedChange={(ignoreExtraClicks) => updateSettings({ ignoreExtraClicks })}
         />
       </Group>
+
+      <OneButtonSection settings={settings} onChange={updateSettings} />
 
       <Group title={t(strings.motion)}>
         <SegmentedChoice

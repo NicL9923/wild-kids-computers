@@ -5,6 +5,7 @@
  */
 import type { CalculatorProblem } from './apps/calculator.ts';
 import type { SettingsProblem, ToySettings } from './apps/settingsPanel.ts';
+import type { BrowserNavigateHow } from './apps/toyWeb.ts';
 import type { CommandId } from './commands.ts';
 import type { TextFieldId } from './fields.ts';
 import type { FileKind, FsProblem } from './fileSystem.ts';
@@ -100,6 +101,11 @@ export type DesktopEvent =
   | { type: 'volume-changed'; volume: number }
   | { type: 'mute-changed'; muted: boolean }
   | { type: 'battery-charged' }
+  | { type: 'browser-navigated'; windowId: string; tabId: string; pageId: string; how: BrowserNavigateHow }
+  | { type: 'browser-tab-opened'; windowId: string; tabId: string }
+  | { type: 'browser-tab-closed'; windowId: string; tabId: string }
+  | { type: 'browser-tab-switched'; windowId: string; tabId: string }
+  | { type: 'browser-downloaded'; windowId: string; pageId: string; nodeId: string; folderId: string; name: string }
   | { type: 'rejected'; action: string; reason: RejectReason };
 
 export type DesktopEventType = DesktopEvent['type'];

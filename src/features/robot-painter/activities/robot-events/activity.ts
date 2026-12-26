@@ -15,6 +15,8 @@ export default defineActivity<EventPuzzle, RobotWork, EventPuzzle>({
   icon: { art: 'robot-painter/events' },
   kind: 'sequence',
   inputs: ['click', 'keyboard'],
+  // At band-6-8 the activity listens for Space to trigger robot events.
+  oneButtonPlay: false,
   steps,
   stepsDirectory: './puzzles',
   loadStepPicture: () => import('./EventStepPicture.tsx'),

@@ -144,6 +144,17 @@ describe('soundMatches', () => {
     ['q', 'k a', false],
     ['q', 'w a', false],
     ['c', 'k a', true],
+    ['sh', 'ʃ a', true],
+    ['sh', 's a', false],
+    ['ch', 'tʃ ə', true],
+    ['ch', 'ʃ ə', false],
+    ['th', 'θ a', true],
+    ['th', 's a', false],
+    ['ee', 'iː', true],
+    ['ai', 'eɪ', true],
+    ['oa', 'oʊ', true],
+    ['oo', 'uː', true],
+    ['longI', 'aɪ', true],
   ])('judges letter %s heard as %j', (letter, heard, expected) => {
     expect(soundMatches(letter, heard)).toBe(expected);
   });

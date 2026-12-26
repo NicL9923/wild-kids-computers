@@ -56,6 +56,14 @@ export const strings = defineStrings('together-toy-desktop', {
     text: 'Count three kinds of fruit or socks together and jot them into a small table.',
     silent: 'parent',
   },
+  'the-toy-web': {
+    text: 'Look up one topic together, read past any ad, and press Back if a page does not help.',
+    silent: 'parent',
+  },
+  'is-it-real': {
+    text: 'When you see a surprising picture together, check who shared it and look for another trusted source.',
+    silent: 'parent',
+  },
   'toy-computer-jobs': {
     text: 'Give them one small real job, like finding a picture and putting it in a folder.',
     silent: 'parent',

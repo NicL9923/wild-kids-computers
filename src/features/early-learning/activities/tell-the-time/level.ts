@@ -10,13 +10,16 @@ import { createRandom, type Random } from '../../../../core/activityKit/random.t
 export interface ClockTime {
   /** 1 to 12. */
   readonly hour: number;
-  /** 0 to 55, a multiple of the round's step. */
+  /** 0 to 59, a multiple of the round's step. */
   readonly minute: number;
 }
 
-type Mode = 'read' | 'set';
+type Mode = 'read' | 'set' | 'elapsed';
 /** Minutes between the times a round uses. */
-export type Step = 60 | 30 | 15 | 5;
+export type Step = 60 | 30 | 15 | 5 | 1;
+
+/** Elapsed-time jumps for difficulty 10, in minutes. */
+export const ELAPSED_MINUTES = [10, 15, 20, 25, 30, 35, 40, 45, 50] as const;
 
 interface ReadTier {
   readonly mode: 'read';
@@ -32,7 +35,13 @@ interface SetTier {
   readonly step: Step;
 }
 
-type Tier = ReadTier | SetTier;
+interface ElapsedTier {
+  readonly mode: 'elapsed';
+  readonly step: Step;
+  readonly choices: number;
+}
+
+type Tier = ReadTier | SetTier | ElapsedTier;
 
 /** One entry per difficulty, 1 first. Each new step is read before it is set. */
 const TIERS: readonly Tier[] = [
@@ -44,6 +53,8 @@ const TIERS: readonly Tier[] = [
   { mode: 'read', step: 5, choices: 4, tricky: false },
   { mode: 'set', step: 5 },
   { mode: 'read', step: 5, choices: 4, tricky: true },
+  { mode: 'read', step: 1, choices: 4, tricky: true },
+  { mode: 'elapsed', step: 5, choices: 4 },
 ];
 
 export const MAX_DIFFICULTY = TIERS.length;
@@ -51,12 +62,14 @@ export const MAX_DIFFICULTY = TIERS.length;
 export interface TellTheTimeLevel {
   readonly mode: Mode;
   readonly step: Step;
-  /** The time to read, or the time to set. */
+  /** The time to read, the time to set, or the future answer time in an elapsed round. */
   readonly time: ClockTime;
-  /** Read rounds: the times to choose from, in screen order, the answer among them once. */
+  /** Read and elapsed rounds: the times to choose from, in screen order, the answer among them once. */
   readonly choices: readonly ClockTime[];
-  /** Set rounds: where the hands start. Never the answer. */
+  /** Set and elapsed rounds: where the hands start. Never the answer. */
   readonly start: ClockTime | null;
+  /** Elapsed rounds: minutes added to `start` to reach `time`. */
+  readonly elapsedMinutes: number | null;
 }
 
 function tierFor(difficulty: number): Tier {
@@ -86,14 +99,14 @@ function randomTime(random: Random, step: Step): ClockTime {
 
 /**
  * Times children read by mistake, most likely first: the hour next to the hour hand, which
- * sits between two numbers after the hour; the hands swapped; and the minutes misread.
+ * sits between two numbers after the hour; the hands swapped (when minutes sit on a 5-minute
+ * mark); and the minutes misread.
  */
 export function mixUps(time: ClockTime, step: Step): ClockTime[] {
-  const swapped: ClockTime = { hour: wrapHour(time.minute / 5), minute: (time.hour % 12) * 5 };
   const candidates: ClockTime[] = [
     { hour: wrapHour(time.hour + 1), minute: time.minute },
     { hour: wrapHour(time.hour - 1), minute: time.minute },
-    swapped,
+    ...(time.minute % 5 === 0 ? [{ hour: wrapHour(time.minute / 5), minute: (time.hour % 12) * 5 }] : []),
     { hour: time.hour, minute: (time.minute + 30) % 60 },
     addMinutes(time, step),
     addMinutes(time, -step),
@@ -112,18 +125,64 @@ function choicesFor(random: Random, time: ClockTime, tier: ReadTier): ClockTime[
   return random.shuffle(chosen);
 }
 
+/** Plausible wrong answers for an elapsed-time round: reading the clock as-is, subtracting, or off by 5 or 60 min. */
+function elapsedChoicesFor(
+  random: Random,
+  start: ClockTime,
+  answer: ClockTime,
+  elapsed: number,
+  tier: ElapsedTier,
+): ClockTime[] {
+  const chosen: ClockTime[] = [answer];
+  const add = (candidate: ClockTime) => {
+    if (chosen.length < tier.choices && !chosen.some((each) => sameTime(each, candidate))) chosen.push(candidate);
+  };
+  for (const candidate of random.shuffle([
+    start,
+    addMinutes(start, -elapsed),
+    addMinutes(answer, 5),
+    addMinutes(answer, -5),
+    addMinutes(answer, 60),
+    addMinutes(answer, -60),
+  ])) {
+    add(candidate);
+  }
+  while (chosen.length < tier.choices) add(randomTime(random, tier.step));
+  return random.shuffle(chosen);
+}
+
 /** Pure: the same seed and difficulty give the same round in every band. */
 export function generateLevel(seed: number, difficulty: number, _band: Band): TellTheTimeLevel {
   const tier = tierFor(difficulty);
   const random = createRandom(seed);
+  if (tier.mode === 'elapsed') {
+    const start = randomTime(random, tier.step);
+    const elapsedMinutes = random.pick(ELAPSED_MINUTES);
+    const time = addMinutes(start, elapsedMinutes);
+    return {
+      mode: tier.mode,
+      step: tier.step,
+      time,
+      choices: elapsedChoicesFor(random, start, time, elapsedMinutes, tier),
+      start,
+      elapsedMinutes,
+    };
+  }
   const time = randomTime(random, tier.step);
   if (tier.mode === 'read') {
-    return { mode: tier.mode, step: tier.step, time, choices: choicesFor(random, time, tier), start: null };
+    return {
+      mode: tier.mode,
+      step: tier.step,
+      time,
+      choices: choicesFor(random, time, tier),
+      start: null,
+      elapsedMinutes: null,
+    };
   }
   // The hour hand starts on another hour, so the child always turns both hands. An offset from
   // 1 to 10 hours plus under an hour of minutes never comes back round to the same hour.
   const start = addMinutes(time, random.int(1, 10) * 60 + random.int(0, 60 / tier.step - 1) * tier.step);
-  return { mode: tier.mode, step: tier.step, time, choices: [], start };
+  return { mode: tier.mode, step: tier.step, time, choices: [], start, elapsedMinutes: null };
 }
 
 /** The time as a digital clock shows it, such as 3:05. */

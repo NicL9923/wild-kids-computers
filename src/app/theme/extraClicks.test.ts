@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { EXEMPT_ACTIVITIES, EXTRA_CLICK_WINDOW_MS, installExtraClickGuard } from './extraClicks.ts';
+import { EXTRA_CLICK_WINDOW_MS, installExtraClickGuard } from './extraClicks.ts';
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -74,11 +74,12 @@ describe('installExtraClickGuard', () => {
     stop();
   });
 
-  it.each(EXEMPT_ACTIVITIES)('exempts %s from extra-click blocking', (activityId) => {
+  it('exempts any activity frame marked data-extra-clicks-exempt="true"', () => {
     const time = 100;
     const stop = installExtraClickGuard(document, () => time);
     const screen = document.createElement('div');
-    screen.dataset.activity = activityId;
+    screen.dataset.activity = 'any-typing-or-double-click-game';
+    screen.dataset.extraClicksExempt = 'true';
     const button = document.createElement('button');
     screen.append(button);
     document.body.append(screen);
