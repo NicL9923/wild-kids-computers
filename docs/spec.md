@@ -116,7 +116,7 @@ A pretend computer inside the app. It never touches real files. It has a free-pl
 | Parts of a computer      | Names computer parts on a desktop, laptop, or tablet                          | 3-5, 6-8       |
 | Fix it                   | Solves simple problems such as muted sound or a hidden window                 | 6-8, 9-12      |
 | Secrets stay secret      | Sorts private from shareable facts, and makes a strong toy password from 6    | 3-5, 6-8, 9-12 |
-| Pop-ups and tricks       | Tells a trick pop-up from a real prompt, closes tricks, and tells a grown-up  | 6-8, 9-12      |
+| Pop-ups and tricks       | Tells a trick pop-up from a real prompt, stops, and tells a grown-up          | 6-8, 9-12      |
 | Messages and strangers   | Answers, leaves, or shows a grown-up each message                             | 6-8, 9-12      |
 | Mine, yours, ask first   | Asks before sharing others' work or photos; shows sent copies stay            | 6-8, 9-12      |
 | Wake, charge, sleep      | Wakes a laptop or tablet, plugs in the charger, and puts it to sleep          | 3-5, 6-8       |

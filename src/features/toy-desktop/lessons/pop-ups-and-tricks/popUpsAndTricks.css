@@ -20,12 +20,23 @@
 .pt-menu-bar {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--wk-space-unit);
   padding: var(--wk-space-unit) var(--wk-space-item);
   border-bottom: var(--wk-border-width) solid var(--wk-color-border);
   background: var(--wk-color-surface);
   font-size: var(--wk-text-small);
   font-weight: 700;
+}
+
+.pt-browser-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wk-space-unit);
+  padding: var(--wk-space-unit) var(--wk-space-item);
+  border: var(--wk-border-width) solid var(--wk-color-border);
+  border-radius: var(--wk-radius-small);
+  background: var(--wk-color-surface-sunken);
 }
 
 .pt-menu-icon {

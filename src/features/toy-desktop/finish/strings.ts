@@ -24,7 +24,7 @@ export const strings = defineStrings('finish-toy-desktop', {
   'secrets-stay-secret': { text: 'You sorted what stays private and what you can share.' },
   'messages-and-strangers': { text: 'You decided what to do with each message.' },
   'person-or-computer': { text: 'You looked for clues about who wrote each message.' },
-  'pop-ups-and-tricks': { text: 'You spotted trick pop-ups and closed them.' },
+  'pop-ups-and-tricks': { text: 'You stopped and told a grown-up about trick pop-ups.' },
   'mine-yours-ask-first': { text: 'You practiced asking before you share.' },
   'teach-the-sorter': { text: 'You taught the sorter with examples and checked its guesses.' },
   'count-it-and-chart-it': { text: 'You put counts into a table and read the chart.' },

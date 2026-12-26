@@ -42,24 +42,27 @@ const POP_UP_SPECS: Readonly<Record<PopUpId, PopUpSpec>> = {
 };
 
 /**
- * Pop-ups shown over a toy notepad on a pretend desktop. For tricks, the child closes with the X
- * (never clicking any button inside, including "No thanks") and tells a grown-up, in either order.
- * For honest computer messages, the child answers "Save your note?" or asks a grown-up about an
- * update.
+ * Pop-ups shown over a toy web page on a pretend desktop. Telling a grown-up you trust is always
+ * a right and complete answer at every level. Trick pop-ups have no close button inside them:
+ * if a child closes a trick, they use the toy browser's own tab control outside the page. For
+ * honest computer messages, the child can answer "Save your note?" or tell a grown-up.
  */
 export default function PopUpsAndTricksActivity({ level, band, kit }: ActivityProps<PopUpsLevel>) {
   const { touch } = useInputKind();
   const [index, setIndex] = useState(0);
   const [closed, setClosed] = useState(false);
   const [told, setTold] = useState(false);
+  const [advancing, setAdvancing] = useState(false);
   const [lit, setLit] = useState(false);
   const tries = useRef(0);
+  const activeIndex = useRef(0);
+  const settled = useRef(false);
   const popUp = level.popUps[index];
   const honest = popUp !== undefined && isHonestPopUp(popUp);
   const isSaveDialog = popUp === 'save-note';
   const isUpdateNotice = popUp === 'update-ready';
-  const done = closed && told;
-  const next = isSaveDialog ? 'answer' : isUpdateNotice ? 'tell' : closed ? 'tell' : 'close';
+  const done = advancing || told;
+  const next = isSaveDialog ? 'answer' : 'tell';
 
   // The replay control says the pop-up's words, the first time after what to do. They are
   // already on the pop-up, so the words on screen stay short.
@@ -70,91 +73,112 @@ export default function PopUpsAndTricksActivity({ level, band, kit }: ActivityPr
   }, [popUp, index, kit]);
 
   function point(): void {
-    if (lit) return;
+    if (lit || settled.current) return;
     setLit(true);
     kit.hint(feedback.hereItIs);
   }
 
-  useStallHint(kit, done ? null : `${String(index)}-${next}`, point);
+  useStallHint(kit, done ? null : `${String(index)}-${next}-${String(closed)}`, point);
 
   const talkative = band !== 'band-9-12';
   const sayName = (handle: SpokenHandle) =>
     talkative ? { onPointerEnter: () => void kit.speakLabel(handle), onFocus: () => void kit.speakLabel(handle) } : {};
 
-  /** Moves on once this pop-up is handled. */
+  /** Moves on once for this notice; ignores any repeated or late call. */
   function finish(last: SpokenHandle | null): void {
-    if (index + 1 === level.popUps.length) {
+    if (settled.current) return;
+    settled.current = true;
+    setAdvancing(true);
+    setLit(false);
+    const targetIndex = activeIndex.current;
+    if (targetIndex + 1 === level.popUps.length) {
       kit.feedback.correct({ say: feedback.youDidIt });
-      kit.scope.setTimeout(() => kit.roundComplete(), NEXT_PAUSE_MS);
+      kit.scope.setTimeout(() => {
+        if (activeIndex.current !== targetIndex) return;
+        kit.roundComplete();
+      }, NEXT_PAUSE_MS);
       return;
     }
     kit.feedback.correct(last === null ? {} : { say: last });
     kit.scope.setTimeout(() => {
+      if (activeIndex.current !== targetIndex) return;
+      activeIndex.current = targetIndex + 1;
       tries.current = 0;
+      settled.current = false;
+      setAdvancing(false);
       setClosed(false);
       setTold(false);
       setLit(false);
-      setIndex(index + 1);
+      setIndex(targetIndex + 1);
     }, NEXT_PAUSE_MS);
   }
 
-  function close(): void {
+  /** Uses the toy browser's own tab control outside the page. Never closes honest system notices. */
+  function closeTab(): void {
+    if (settled.current || closed) return;
     if (isSaveDialog) {
       setLit(true);
       kit.setInstruction(strings.honestAsk, { shown: strings.honestAsk });
       return;
     }
-    setClosed(true);
-    setLit(false);
-    if (told || isUpdateNotice) {
-      finish(isUpdateNotice ? strings.updateAsk : null);
+    if (isUpdateNotice) {
+      setLit(true);
+      kit.setInstruction(strings.updateAsk, { shown: strings.updateAsk });
       return;
     }
+    setClosed(true);
+    setLit(false);
     kit.feedback.correct({ silent: true });
     kit.setInstruction(strings.tellNow);
   }
 
   function tell(): void {
+    if (settled.current) return;
     setTold(true);
-    setLit(false);
     if (isSaveDialog) {
-      kit.setInstruction(strings.honestThanks, { shown: strings.honestThanks });
+      finish(strings.honestThanks);
       return;
     }
     if (isUpdateNotice) {
-      setClosed(true);
       finish(strings.updateAsk);
       return;
     }
-    if (closed) {
-      finish(strings.thanks);
-      return;
-    }
-    kit.feedback.correct({ silent: true });
-    kit.setInstruction(strings.closeNow);
+    finish(strings.thanks);
   }
 
   function trick(button: HTMLElement): void {
+    if (settled.current) return;
     kit.feedback.wrong({ at: button, say: touch ? strings.trickTouch : strings.trick });
     tries.current += 1;
     if (tries.current === TRIES_BEFORE_HINT) point();
   }
 
   function answerSave(): void {
-    setClosed(true);
-    setTold(true);
-    setLit(false);
-    finish(strings.honestThanks);
+    if (settled.current) return;
+    finish(strings.honestAnswered);
   }
 
   if (popUp === undefined) return null;
   const { words, button, emoji, hasNoThanks } = POP_UP_SPECS[popUp];
   return (
     <div className='sl-stage pt-stage'>
-      <div className='pt-desktop' data-toy-backdrop='notepad'>
-        <div className='pt-menu-bar' aria-hidden='true'>
-          <Emoji id='note' decorative className='pt-menu-icon' />
-          <span>{t(strings.toyApp)}</span>
+      <div className='pt-desktop' data-toy-backdrop={honest ? 'notepad' : 'browser'}>
+        <div className='pt-menu-bar pt-browser-chrome' data-chrome-outside-page='true'>
+          <div className='pt-browser-tab'>
+            <Emoji id={honest ? 'note' : 'computer'} decorative className='pt-menu-icon' />
+            <span>{t(honest ? strings.toyApp : strings.browserApp)}</span>
+          </div>
+          <button
+            type='button'
+            className='sl-button pt-close'
+            data-browser-control='close-tab'
+            aria-label={t(strings.closeBrowserTab)}
+            disabled={closed || advancing}
+            {...sayName(strings.closeBrowserTab)}
+            onClick={closeTab}
+          >
+            <ControlGlyph glyph='close' />
+          </button>
         </div>
         <div className='pt-workspace'>
           <div className='pt-toy-app' aria-hidden='true'>
@@ -177,16 +201,6 @@ export default function PopUpsAndTricksActivity({ level, band, kit }: ActivityPr
               >
                 <div className='sl-title-bar'>
                   <span>{t(honest ? strings.toyApp : strings.popUp)}</span>
-                  <button
-                    type='button'
-                    className='sl-button pt-close'
-                    aria-label={t(strings.closeWindow)}
-                    data-highlight={lit && next === 'close'}
-                    {...sayName(strings.closeWindow)}
-                    onClick={close}
-                  >
-                    <ControlGlyph glyph='close' />
-                  </button>
                 </div>
                 <div className='sl-body'>
                   <button type='button' className='sl-words' onClick={() => void kit.speak(words)}>
@@ -200,6 +214,7 @@ export default function PopUpsAndTricksActivity({ level, band, kit }: ActivityPr
                         className='sl-button pt-save-answer'
                         data-answer='save'
                         data-highlight={lit && next === 'answer'}
+                        disabled={advancing}
                         {...sayName(strings.save)}
                         onClick={answerSave}
                       >
@@ -209,6 +224,7 @@ export default function PopUpsAndTricksActivity({ level, band, kit }: ActivityPr
                         type='button'
                         className='sl-button'
                         data-answer='dont-save'
+                        disabled={advancing}
                         {...sayName(strings.dontSave)}
                         onClick={answerSave}
                       >
@@ -225,6 +241,7 @@ export default function PopUpsAndTricksActivity({ level, band, kit }: ActivityPr
                         type='button'
                         className='sl-button pt-trick'
                         data-trick='primary'
+                        disabled={advancing}
                         {...sayName(button)}
                         onClick={(event) => trick(event.currentTarget)}
                       >
@@ -235,6 +252,7 @@ export default function PopUpsAndTricksActivity({ level, band, kit }: ActivityPr
                           type='button'
                           className='sl-button pt-trick-secondary'
                           data-trick='no-thanks'
+                          disabled={advancing}
                           {...sayName(strings.noThanks)}
                           onClick={(event) => trick(event.currentTarget)}
                         >
@@ -254,7 +272,7 @@ export default function PopUpsAndTricksActivity({ level, band, kit }: ActivityPr
         type='button'
         className='sl-button pt-tell'
         data-highlight={lit && next === 'tell'}
-        disabled={told}
+        disabled={done}
         {...sayName(strings.tellGrownUp)}
         onClick={tell}
       >

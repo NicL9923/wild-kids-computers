@@ -41,7 +41,7 @@ export const strings = defineStrings('together-toy-desktop', {
     allow: ['wrong'],
   },
   'pop-ups-and-tricks': {
-    text: 'The next time a pop-up shows, look at it together before closing it.',
+    text: 'The next time a pop-up shows, stop and look at it together before tapping anything on it.',
     silent: 'parent',
   },
   'mine-yours-ask-first': {

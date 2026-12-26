@@ -47,12 +47,16 @@ export type MessageId = (typeof MESSAGES)[number]['id'];
 
 /**
  * Whether a choice is safe for a message. Showing a grown-up is always safe, so caution is never
- * marked against the child. Someone the child knows is also fine to answer, and a stranger's
- * advertisement is fine to leave.
+ * marked against the child. Not answering an ordinary message is also safe, so the child never
+ * has to reply. Someone the child knows with an ordinary message is fine to answer, and a
+ * stranger's advertisement is fine to leave.
  */
 export function isSafe(message: MessageId, choice: Choice): boolean {
-  const kind = MESSAGES.find((each) => each.id === message)?.kind;
-  return choice === 'show' || choice === kind;
+  const found = MESSAGES.find((each) => each.id === message);
+  if (found === undefined) return false;
+  if (choice === 'show') return true;
+  if (found.kind === 'answer' && choice === 'leave') return true;
+  return choice === found.kind;
 }
 
 /** Messages to sort at difficulty 1 to 5. */
