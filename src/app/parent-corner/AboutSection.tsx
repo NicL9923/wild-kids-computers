@@ -60,3 +60,16 @@ export function AboutSection() {
     </section>
   );
 }
+
+/** Plain summary of what access help exists today and what is still missing. */
+export function AccessSection() {
+  const headingId = useId();
+  return (
+    <section className='wk-parent-section' aria-labelledby={headingId}>
+      <h2 id={headingId}>{t(strings.accessHelp)}</h2>
+      <p>{t(strings.accessHelpSummary)}</p>
+      <p className='wk-parent-about'>{t(strings.accessHelpMore)}</p>
+      <p className='wk-parent-about'>{t(strings.accessHelpMissing)}</p>
+    </section>
+  );
+}

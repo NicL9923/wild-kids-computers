@@ -98,9 +98,13 @@ Removing the app leaves each child's profiles, settings, and pictures. Delete th
 
 ## For grown-ups
 
-### The parent corner and the parent gate
+### Access help
 
-The parent corner holds profiles, sound, text, session length, kiosk lock, and what each child has practiced. It also brings back deleted pictures and backs up the family. Open it with the padlock button in the bottom right corner of the meadow. The parent gate asks you to type three numbers that it shows as words, such as "four seven two". You can set a PIN of 4 to 8 digits in the parent corner to use instead. The app stores only a salted hash of the PIN.
+Every drag also works as two clicks. Every instruction can be heard again. The words can show on screen. Text can be larger. Movement can be reduced. Child settings add strong contrast, spacing, larger pointers, and extra-click filtering. Missing: switch scanning, screen-reader testing, slower voice, non-English languages.
+
+### The parent corner and gate
+
+The parent corner holds profiles, sound, text, contrast, pointer, game visibility, session length, kiosk lock, progress, deleted pictures, and family backup. Open it from the padlock at the meadow's bottom right. By default the gate asks you to type three digits shown as words, such as "four seven two". You can replace it with a 4 to 8 digit PIN, stored only as a salted hash.
 
 ### Forgot the parent PIN?
 

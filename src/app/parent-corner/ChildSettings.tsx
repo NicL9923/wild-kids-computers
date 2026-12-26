@@ -9,12 +9,15 @@ import { Switch } from '../../components/ui/Switch.tsx';
 import { t } from '../../core/strings/defineStrings.ts';
 import type { Profile, Settings } from '../../core/storage/schemas.ts';
 import { useSessionStore } from '../session/sessionHooks.ts';
+import { usePlatform } from '../shell/shellPlatform.tsx';
+import { GamesVisibilitySection } from './GamesVisibilitySection.tsx';
 import { ProfileBadge } from './ProfilesSection.tsx';
 import { strings } from './strings.ts';
 
 const TEXT_SIZES = ['standard', 'large', 'larger'] as const satisfies readonly Settings['textSize'][];
 const LETTER_SPACINGS = ['standard', 'wide', 'wider'] as const satisfies readonly Settings['letterSpacing'][];
 const MOTION = ['system', 'on', 'off'] as const satisfies readonly Settings['reducedMotion'][];
+const POINTER_SIZES = ['normal', 'big', 'biggest'] as const satisfies readonly Settings['pointerSize'][];
 /** Session length choices in minutes. Off is the default. */
 const SESSION_MINUTES = [15, 30, 45, 60, 90] as const;
 /** `custom` is a saved length that is not one of the choices, so no choice shows as picked. */
@@ -33,6 +36,7 @@ export function ChildSettings({ profile, settings }: { profile: Profile; setting
   const store = useSessionStore();
   const updateSettings = store.updateViewedSettings;
   const audio = useAudio();
+  const { precisePointer } = usePlatform();
   const headingId = useId();
 
   return (
@@ -119,17 +123,41 @@ export function ChildSettings({ profile, settings }: { profile: Profile; setting
         />
         <figure className='wk-parent-preview'>
           <figcaption className='wk-field-label'>{t(strings.preview)}</figcaption>
-          {/* The child's own band, text size, and spacing, on this one element. */}
+          {/* The child's own band, text size, spacing, and contrast, on this one element. */}
           <p
             className='wk-parent-preview-text'
             data-band={profile.band}
             data-text-size={settings.textSize}
             data-letter-spacing={settings.letterSpacing}
+            data-contrast={settings.highContrast ? 'high' : undefined}
           >
             {t(strings.previewText)}
           </p>
         </figure>
+        <Switch
+          label={t(strings.highContrast)}
+          description={t(strings.highContrastAbout)}
+          checked={settings.highContrast}
+          onCheckedChange={(highContrast) => updateSettings({ highContrast })}
+        />
         <CaptionsControl checked={settings.captions} onCheckedChange={(captions) => updateSettings({ captions })} />
+      </Group>
+
+      <Group title={t(strings.steadyHands)}>
+        {precisePointer && (
+          <SegmentedChoice
+            label={t(strings.pointerSize)}
+            options={POINTER_SIZES.map((value) => ({ value, label: t(strings[`pointer-${value}`]) }))}
+            value={settings.pointerSize}
+            onValueChange={(pointerSize) => updateSettings({ pointerSize })}
+          />
+        )}
+        <Switch
+          label={t(strings.ignoreExtraClicks)}
+          description={t(strings.ignoreExtraClicksAbout)}
+          checked={settings.ignoreExtraClicks}
+          onCheckedChange={(ignoreExtraClicks) => updateSettings({ ignoreExtraClicks })}
+        />
       </Group>
 
       <Group title={t(strings.motion)}>
@@ -166,6 +194,8 @@ export function ChildSettings({ profile, settings }: { profile: Profile; setting
           onCheckedChange={(outputNeedsParentGate) => updateSettings({ outputNeedsParentGate })}
         />
       </Group>
+
+      <GamesVisibilitySection profile={profile} settings={settings} onChange={updateSettings} />
     </section>
   );
 }

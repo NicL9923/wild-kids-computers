@@ -20,7 +20,14 @@ export default function ParentCornerRoute() {
   const [passed, setPassed] = useState(false);
   const theme = useThemeSettings();
   const adult = useMemo(
-    () => ({ ...theme, band: 'band-9-12' as const, textSize: 'standard' as const, letterSpacing: 'standard' as const }),
+    () => ({
+      ...theme,
+      band: 'band-9-12' as const,
+      textSize: 'standard' as const,
+      letterSpacing: 'standard' as const,
+      highContrast: false,
+      pointerSize: 'normal' as const,
+    }),
     [theme],
   );
 

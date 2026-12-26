@@ -56,10 +56,13 @@ describe('about this app', () => {
     expect(screen.queryByRole('switch', { name: strings.kiosk.text })).toBeNull();
   });
 
-  it('states what stays on the device', async () => {
+  it('states what stays on the device and what access help exists', async () => {
     await openCorner();
     openTab('app');
     expect(region(platformStrings.privacyTitle).getByText(platformStrings.privacyStatement.text)).toBeTruthy();
+    const access = region(strings.accessHelp);
+    expect(access.getByText(strings.accessHelpSummary.text)).toBeTruthy();
+    expect(access.getByText(strings.accessHelpMissing.text)).toBeTruthy();
   });
 });
 

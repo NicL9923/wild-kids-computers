@@ -9,7 +9,7 @@ import { PROFILE_COLOR_IDS } from '../../components/ui/profileColors.ts';
 import { ProfileColorMark } from '../../components/ui/ProfileColorMark.tsx';
 import { TextField } from '../../components/ui/TextField.tsx';
 import { useReturnFocus } from '../../components/ui/useReturnFocus.ts';
-import { DEFAULT_BAND, type Band } from '../../core/bands.ts';
+import { type Band } from '../../core/bands.ts';
 import { t } from '../../core/strings/defineStrings.ts';
 import { MAX_PROFILE_NAME_LENGTH, MAX_PROFILES, type Profile } from '../../core/storage/schemas.ts';
 import { ChoiceGroup, type ChoiceOption } from '../profiles/ChoiceGroup.tsx';
@@ -120,7 +120,8 @@ export function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: (
   const original = editing.kind === 'edit' ? editing.profile : undefined;
   const [pair, setPair] = useState<Pick<Profile, 'avatarId' | 'colorId'>>(() => original ?? suggestedPair(profiles));
   const { avatarId, colorId } = pair;
-  const [band, setBand] = useState<Band>(original?.band ?? DEFAULT_BAND);
+  const [band, setBand] = useState<Band | null>(() => original?.band ?? null);
+  const [missingBand, setMissingBand] = useState(false);
   const [name, setName] = useState(original?.name ?? '');
   const duplicate = profiles.some((p) => p.id !== original?.id && samePair(p, pair));
   // An older pair can already match. Keep name and age edits available without forcing a change.
@@ -132,6 +133,10 @@ export function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: (
   /** A new child is added only once the list that names them is saved, so the dialog waits for it. */
   const save = async () => {
     if (busyRef.current) return;
+    if (band === null) {
+      setMissingBand(true);
+      return;
+    }
     const trimmed = name.trim();
     const profile: NewProfile =
       trimmed === '' ? { avatarId, colorId, band } : { avatarId, colorId, band, name: trimmed };
@@ -174,9 +179,11 @@ export function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: (
           <p role='alert' className='wk-parent-problem-text'>
             {duplicate
               ? t(strings.duplicatePair)
-              : failed
-                ? t(editing.kind === 'adopt' ? strings.adoptProblem : strings.addProblem)
-                : ''}
+              : missingBand
+                ? t(strings.bandRequired)
+                : failed
+                  ? t(editing.kind === 'adopt' ? strings.adoptProblem : strings.addProblem)
+                  : ''}
           </p>
           <Button disabled={busy} onClick={onDone}>
             {t(strings.cancel)}
@@ -188,6 +195,17 @@ export function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: (
       }
     >
       <div className='wk-parent-editor'>
+        <ChoiceGroup
+          legend={t(strings.bandLabel)}
+          layout='cards'
+          labels='always'
+          options={bandOptions()}
+          value={band}
+          onValueChange={(next) => {
+            setBand(next);
+            setMissingBand(false);
+          }}
+        />
         <ChoiceGroup
           legend={t(strings.avatarLabel)}
           layout='pictures'
@@ -213,14 +231,6 @@ export function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: (
           autoCorrect='off'
           spellCheck={false}
           onChange={(event) => setName(event.currentTarget.value)}
-        />
-        <ChoiceGroup
-          legend={t(strings.bandLabel)}
-          layout='cards'
-          labels='always'
-          options={bandOptions()}
-          value={band}
-          onValueChange={setBand}
         />
       </div>
     </Dialog>
