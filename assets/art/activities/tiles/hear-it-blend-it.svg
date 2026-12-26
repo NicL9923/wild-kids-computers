@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Hear it, blend it: three separate sound dots flowing together into one blended circle. -->
+  <circle cx="38" cy="64" r="18" fill="#f6a5a0" stroke="#2d3b45" stroke-width="6"/>
+  <circle cx="100" cy="64" r="18" fill="#f5c542" stroke="#2d3b45" stroke-width="6"/>
+  <circle cx="162" cy="64" r="18" fill="#8fd3a4" stroke="#2d3b45" stroke-width="6"/>
+  <path d="M38 92q16 32 50 38" fill="none" stroke="#2c5fae" stroke-width="7" stroke-linecap="round"/>
+  <path d="M100 92v32" fill="none" stroke="#2c5fae" stroke-width="7" stroke-linecap="round"/>
+  <path d="M162 92q-16 32 -50 38" fill="none" stroke="#2c5fae" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="100" cy="152" r="28" fill="#dce8f8" stroke="#2c5fae" stroke-width="7"/>
+  <path d="M140 138c8 9 8 20 0 29" fill="none" stroke="#2c5fae" stroke-width="7" stroke-linecap="round"/>
+  <path d="M60 138c-8 9 -8 20 0 29" fill="none" stroke="#2c5fae" stroke-width="7" stroke-linecap="round"/>
+</svg>

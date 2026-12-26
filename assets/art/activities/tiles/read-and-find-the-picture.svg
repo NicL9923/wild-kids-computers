@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Read and find the picture: short sentence bars above a framed sunny landscape card. -->
+  <rect x="26" y="20" width="148" height="40" rx="10" fill="#fffaf0" stroke="#2d3b45" stroke-width="6"/>
+  <path d="M44 35h74M44 48h108" stroke="#2d3b45" stroke-width="7" stroke-linecap="round"/>
+  <path d="M100 66v20M90 78l10 10 10-10" fill="none" stroke="#2c5fae" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="34" y="96" width="132" height="84" rx="12" fill="#dce8f8" stroke="#2d3b45" stroke-width="6"/>
+  <circle cx="70" cy="126" r="14" fill="#f5c542" stroke="#2d3b45" stroke-width="4"/>
+  <path d="M40 174l36-34 26 24 22-20 36 30z" fill="#7cb97c" stroke="#2d3b45" stroke-width="5" stroke-linejoin="round"/>
+  <circle cx="152" cy="108" r="20" fill="#3a8a52" stroke="#ffffff" stroke-width="4"/>
+  <path d="M143 108l6 6 12-13" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

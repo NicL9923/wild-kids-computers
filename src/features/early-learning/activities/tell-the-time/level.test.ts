@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addMinutes,
   digital,
+  ELAPSED_MINUTES,
   generateLevel,
   MAX_DIFFICULTY,
   mixUps,
@@ -32,6 +33,22 @@ function problems(level: TellTheTimeLevel): string[] {
     for (const choice of level.choices)
       if (!onStep(choice, level.step)) found.push(`${digital(choice)} is off the step`);
     if (level.start !== null) found.push('a read round has a start');
+    if (level.elapsedMinutes !== null) found.push('a read round has elapsed minutes');
+  } else if (level.mode === 'elapsed') {
+    if (level.start === null) found.push('an elapsed round has no start');
+    if (level.elapsedMinutes === null) found.push('an elapsed round has no elapsed minutes');
+    if (level.start !== null && level.elapsedMinutes !== null) {
+      if (!onStep(level.start, level.step)) found.push('the start is off the step');
+      if (!sameTime(addMinutes(level.start, level.elapsedMinutes), level.time)) {
+        found.push('elapsed answer does not match start + elapsedMinutes');
+      }
+      if (sameTime(level.start, level.time)) found.push('start equals answer');
+    }
+    if (level.choices.filter((choice) => sameTime(choice, level.time)).length !== 1)
+      found.push('the answer is not offered once');
+    if (new Set(level.choices.map(digital)).size !== level.choices.length) found.push('a choice repeats');
+    for (const choice of level.choices)
+      if (!onStep(choice, level.step)) found.push(`${digital(choice)} is off the step`);
   } else {
     if (level.start === null) found.push('a set round has no start');
     else {
@@ -39,12 +56,13 @@ function problems(level: TellTheTimeLevel): string[] {
       if (level.start.hour === level.time.hour) found.push('the hour hand starts where it ends');
     }
     if (level.choices.length > 0) found.push('a set round has choices');
+    if (level.elapsedMinutes !== null) found.push('a set round has elapsed minutes');
   }
   return found;
 }
 
 describe('generateLevel', () => {
-  // The design table: read or set, the step between times, and the choices offered.
+  // The design table: read, set, or elapsed, the step between times, and the choices offered.
   it.each([
     [1, 'read', 60, 3],
     [2, 'read', 30, 3],
@@ -54,6 +72,8 @@ describe('generateLevel', () => {
     [6, 'read', 5, 4],
     [7, 'set', 5, 0],
     [8, 'read', 5, 4],
+    [9, 'read', 1, 4],
+    [10, 'elapsed', 5, 4],
   ] as const)('at difficulty %i asks to %s times %i minutes apart', (difficulty, mode, step, choices) => {
     const minutes = new Set<number>();
     for (const seed of SEEDS) {
@@ -68,15 +88,29 @@ describe('generateLevel', () => {
     expect(minutes.size).toBe(60 / step);
   });
 
-  it('offers the times children misread in the hardest rounds', () => {
-    let mixed = 0;
-    for (const seed of SEEDS) {
-      const level = generateLevel(seed, MAX_DIFFICULTY, 'band-9-12');
-      const likely = mixUps(level.time, level.step);
-      const wrong = level.choices.filter((choice) => !sameTime(choice, level.time));
-      if (wrong.every((choice) => likely.some((each) => sameTime(each, choice)))) mixed += 1;
+  it('offers the times children misread in the hardest read rounds', () => {
+    for (const difficulty of [8, 9]) {
+      let mixed = 0;
+      for (const seed of SEEDS) {
+        const level = generateLevel(seed, difficulty, 'band-9-12');
+        const likely = mixUps(level.time, level.step);
+        const wrong = level.choices.filter((choice) => !sameTime(choice, level.time));
+        if (wrong.every((choice) => likely.some((each) => sameTime(each, choice)))) mixed += 1;
+      }
+      expect(mixed).toBe(SEEDS.length);
     }
-    expect(mixed).toBe(SEEDS.length);
+  });
+
+  it('asks elapsed-time jumps from ELAPSED_MINUTES and puts the answer in every place', () => {
+    const seenJumps = new Set<number>();
+    const places = new Set<number>();
+    for (const seed of SEEDS) {
+      const level = generateLevel(seed, 10, 'band-9-12');
+      if (level.elapsedMinutes !== null) seenJumps.add(level.elapsedMinutes);
+      places.add(level.choices.findIndex((choice) => sameTime(choice, level.time)));
+    }
+    expect([...seenJumps].toSorted((a, b) => a - b)).toEqual([...ELAPSED_MINUTES]);
+    expect([...places].toSorted((a, b) => a - b)).toEqual([0, 1, 2, 3]);
   });
 
   it.each([1, 2, 4, 6])('offers plain random wrong times, not only misreadings, at difficulty %i', (difficulty) => {
@@ -106,7 +140,7 @@ describe('generateLevel', () => {
 
   it.each([0, MAX_DIFFICULTY + 1, 1.5])('rejects difficulty %s', (difficulty) => {
     expect(() => generateLevel(1, difficulty, 'band-6-8')).toThrow(
-      `Tell the time has difficulty 1 to 8, not ${String(difficulty)}.`,
+      `Tell the time has difficulty 1 to 10, not ${String(difficulty)}.`,
     );
   });
 });

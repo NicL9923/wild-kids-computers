@@ -36,4 +36,14 @@ export const strings = defineStrings('letter-sounds', {
   x: { text: 'x', speech: '/ks/' },
   y: { text: 'y', speech: '/jə/' },
   z: { text: 'z', speech: '/zːː/' },
+  // Digraphs and vowel sounds for blending and building words beyond short vowels.
+  // ck reuses k, ea reuses ee, and final-e a and o reuse ai and oa.
+  sh: { text: 'sh', speech: '/ʃːː/' },
+  ch: { text: 'ch', speech: '/ʧə/' },
+  th: { text: 'th', speech: '/θːː/' },
+  ai: { text: 'ai', speech: '/ˈA/' },
+  ee: { text: 'ee', speech: '/ˈiː/' },
+  oa: { text: 'oa', speech: '/ˈO/' },
+  oo: { text: 'oo', speech: '/ˈuː/' },
+  longI: { text: 'i', speech: '/ˈI/' },
 });

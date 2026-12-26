@@ -97,4 +97,17 @@ export const LETTER_RECIPES: Readonly<Record<string, LetterRecipe>> = Object.fre
   'letter-sounds.t': { kind: 'clipped', keepMs: 90 },
   'letter-sounds.w': { kind: 'clipped', keepMs: 120 },
   'letter-sounds.y': { kind: 'clipped', keepMs: 120 },
+  // Digraphs: sh and th (as in thin) are held voiceless fricatives; ch is clipped like j.
+  // Initial spans mirror s, f, and j and must be checked against the generated audio.
+  'letter-sounds.sh': {
+    kind: 'held',
+    stretch: { source: '/ˈʌʃːːː/', speed: 0.55, fromMs: 200, toMs: 400, voiced: false },
+    levelDb: -23,
+  },
+  'letter-sounds.th': {
+    kind: 'held',
+    stretch: { source: '/ˈʌθːːː/', speed: 0.7, fromMs: 320, toMs: 700, voiced: false },
+    levelDb: -26,
+  },
+  'letter-sounds.ch': { kind: 'clipped', keepMs: 90 },
 });

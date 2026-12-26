@@ -1,0 +1,185 @@
+/*
+ * Large readable sentence across the top with an optional speaker button, and wide square scene
+ * cards below. Every position matches the prop SVG coordinates (0..100 viewBox).
+ */
+
+.rfp-stage {
+  --el-picture: clamp(128px, min(32vh, 21vw), 240px);
+  gap: var(--wk-space-container);
+  padding-inline: var(--wk-space-container);
+}
+
+.rfp-prompt {
+  gap: var(--wk-space-container);
+  align-items: center;
+  max-width: 100%;
+}
+
+.rfp-read-button {
+  flex: none;
+  width: max(var(--wk-target-min), 68px);
+  height: max(var(--wk-target-min), 68px);
+}
+
+.rfp-sentence {
+  margin: 0;
+  padding: var(--wk-space-item) var(--wk-space-container);
+  border: var(--wk-border-width) solid var(--wk-color-divider);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface);
+  color: var(--wk-color-text);
+  font-size: max(var(--wk-text-title), min(5vh, 3.2vw));
+  font-weight: var(--wk-font-weight-bold);
+  line-height: 1.25;
+  text-align: center;
+}
+
+.rfp-stage .el-choices[data-kind='picture'] .el-choice > .rfp-scene {
+  position: relative;
+  display: block;
+  width: 92%;
+  height: 92%;
+  border-radius: calc(var(--wk-radius-card) * 0.65);
+  overflow: hidden;
+  background: #edf5fc;
+}
+
+.rfp-ground,
+.rfp-prop,
+.rfp-prop svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.rfp-prop-back {
+  z-index: 1;
+}
+
+.rfp-animal {
+  position: absolute;
+  z-index: 2;
+  width: 34%;
+  height: 34%;
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+}
+
+.rfp-animal img {
+  width: 100%;
+  height: 100%;
+}
+
+.rfp-prop-front {
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* Size variations for difficulty 4. */
+.rfp-scene[data-size='big'] .rfp-animal {
+  width: 42%;
+  height: 42%;
+}
+
+.rfp-scene[data-size='little'] .rfp-animal {
+  width: 24%;
+  height: 24%;
+}
+
+/* Exact animal anchors for each (place, prep) so every scene reads cleanly at any card size. */
+.rfp-scene[data-place='bed'][data-prep='on'] .rfp-animal {
+  left: 52%;
+  top: 32%;
+}
+
+.rfp-scene[data-place='bed'][data-prep='in'] .rfp-animal {
+  left: 44%;
+  top: 40%;
+}
+
+.rfp-scene[data-place='bed'][data-prep='under'] .rfp-animal {
+  left: 50%;
+  top: 76%;
+}
+
+.rfp-scene[data-place='box'][data-prep='on'] .rfp-animal {
+  left: 50%;
+  top: 34%;
+}
+
+.rfp-scene[data-place='box'][data-prep='in'] .rfp-animal {
+  left: 50%;
+  top: 46%;
+}
+
+.rfp-scene[data-place='box'][data-prep='next-to'] .rfp-animal {
+  left: 77%;
+  top: 71%;
+}
+
+.rfp-scene[data-place='van'][data-prep='on'] .rfp-animal {
+  left: 46%;
+  top: 23%;
+}
+
+.rfp-scene[data-place='van'][data-prep='in'] .rfp-animal {
+  left: 37%;
+  top: 53%;
+  width: 24%;
+  height: 24%;
+}
+
+.rfp-scene[data-place='van'][data-prep='under'] .rfp-animal {
+  left: 50%;
+  top: 76%;
+}
+
+.rfp-scene[data-place='tent'][data-prep='on'] .rfp-animal {
+  left: 50%;
+  top: 21%;
+}
+
+.rfp-scene[data-place='tent'][data-prep='in'] .rfp-animal {
+  left: 50%;
+  top: 72%;
+  width: 28%;
+  height: 28%;
+}
+
+.rfp-scene[data-place='tent'][data-prep='next-to'] .rfp-animal {
+  left: 78%;
+  top: 72%;
+}
+
+.rfp-scene[data-place='chair'][data-prep='on'] .rfp-animal {
+  left: 52%;
+  top: 35%;
+}
+
+.rfp-scene[data-place='chair'][data-prep='under'] .rfp-animal {
+  left: 50%;
+  top: 74%;
+  width: 28%;
+  height: 28%;
+}
+
+.rfp-scene[data-place='chair'][data-prep='next-to'] .rfp-animal {
+  left: 78%;
+  top: 72%;
+}
+
+/* On short landscape phones keep the sentence tidy and let 4 scenes stay in one row. */
+@container (max-height: 440px) {
+  .rfp-stage {
+    --el-picture: clamp(104px, min(42vh, 21vw), 160px);
+    gap: var(--wk-space-item);
+    padding-bottom: var(--wk-space-item);
+  }
+
+  .rfp-sentence {
+    font-size: max(var(--wk-text-body), 16px);
+    padding: var(--wk-space-unit) var(--wk-space-item);
+  }
+}

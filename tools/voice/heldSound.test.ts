@@ -104,13 +104,22 @@ describe('letter recipes', () => {
   it('holds every sound a voice can hold', () => {
     const held = Object.entries(LETTER_RECIPES)
       .filter(([, recipe]) => recipe.kind === 'held' || recipe.kind === 'buzz')
-      .map(([id]) => id.slice(-1))
+      .map(([id]) => id.slice('letter-sounds.'.length))
       .toSorted();
-    expect(held).toEqual(['f', 'l', 'm', 'n', 'r', 's', 'v', 'z']);
+    expect(held).toEqual(['f', 'l', 'm', 'n', 'r', 's', 'sh', 'th', 'v', 'z']);
   });
 
   it('gives c and k, which share a clip, the same recipe', () => {
     expect(recipeFor(['letter-sounds.c', 'letter-sounds.k'])).toEqual(recipeFor(['letter-sounds.k']));
+  });
+
+  it('gives ch a clipped recipe and leaves vowel teams as they are spoken', () => {
+    expect(recipeFor(['letter-sounds.ch'])).toEqual({ kind: 'clipped', keepMs: 90 });
+    expect(recipeFor(['letter-sounds.ai'])).toBeUndefined();
+    expect(recipeFor(['letter-sounds.ee'])).toBeUndefined();
+    expect(recipeFor(['letter-sounds.oa'])).toBeUndefined();
+    expect(recipeFor(['letter-sounds.oo'])).toBeUndefined();
+    expect(recipeFor(['letter-sounds.longI'])).toBeUndefined();
   });
 
   it('leaves the vowels and ordinary strings as they are spoken', () => {

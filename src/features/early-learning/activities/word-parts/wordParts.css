@@ -1,0 +1,56 @@
+/*
+ * A meaning clue over a prefix/suffix slot joined to the base word, and affix tiles below.
+ * Tightens cleanly for short landscape phones without shrinking any target below --wk-target-min.
+ */
+
+.wp-stage {
+  --rd-size: max(var(--wk-target-large), min(16vh, 11vw));
+  gap: var(--wk-space-container);
+  padding-inline: var(--wk-space-container);
+}
+
+.wp-prompt {
+  gap: var(--wk-space-container);
+}
+
+.wp-clue {
+  margin: 0;
+  padding: var(--wk-space-item) var(--wk-space-container);
+  border: var(--wk-border-width) solid var(--wk-color-divider);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface);
+  color: var(--wk-color-text);
+  font-size: max(var(--wk-text-title), min(4.6vh, 3vw));
+  font-weight: var(--wk-font-weight-bold);
+  line-height: 1.25;
+  text-align: center;
+}
+
+.wp-build {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-unit);
+}
+
+.wp-slot,
+.wp-base,
+.wp-tile {
+  min-width: calc(var(--rd-size) * 1.15);
+  min-height: var(--rd-size);
+  padding-inline: var(--wk-space-container);
+  font-size: max(var(--wk-text-title), calc(var(--rd-size) * 0.36));
+}
+
+@container (max-height: 440px) {
+  .wp-stage {
+    --rd-size: max(var(--wk-target-min), min(18vh, 12vw));
+    gap: var(--wk-space-item);
+    padding-bottom: var(--wk-space-item);
+  }
+
+  .wp-clue {
+    font-size: max(var(--wk-text-body), 16px);
+    padding: var(--wk-space-unit) var(--wk-space-item);
+  }
+}

@@ -73,6 +73,18 @@
   color: var(--wk-color-text);
 }
 
+.tt-elapsed {
+  margin: 0;
+  padding: var(--wk-space-unit) var(--wk-space-container);
+  border: var(--wk-border-width) solid var(--wk-color-primary-base);
+  border-radius: var(--wk-radius-round);
+  background: var(--wk-color-selected);
+  color: var(--wk-color-text);
+  font-size: var(--wk-text-title);
+  font-weight: var(--wk-font-weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
 .tt-turns {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -144,4 +156,13 @@
   .tt-stage .el-choices[data-kind='time'] {
     grid-template-columns: repeat(2, auto);
   }
+}
+
+/* Elapsed rounds add the +N min badge above the choices, so arrange 4 times in a compact 2x2 grid. */
+.tt-stage[data-mode='elapsed'] .tt-controls {
+  gap: var(--wk-space-item);
+}
+
+.tt-stage[data-mode='elapsed'] .el-choices[data-kind='time'] {
+  grid-template-columns: repeat(2, auto);
 }

@@ -63,11 +63,13 @@ describe('groupActivities', () => {
 
   it('puts listening before letters in early-learning', () => {
     const ids = activitiesFor('early-learning', 'band-3-5').map((activity) => activity.id);
-    expect(ids.slice(0, 6)).toEqual([
+    expect(ids.slice(0, 8)).toEqual([
       'rhyming-pairs',
       'first-sound',
       'letter-sounds',
+      'hear-it-blend-it',
       'find-the-letter',
+      'big-and-little-letters',
       'build-the-word',
       'alphabet-order',
     ]);

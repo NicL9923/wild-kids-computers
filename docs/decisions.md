@@ -200,6 +200,10 @@ Choices the [product spec](spec.md) left open, with the reason for each. "Human"
 - **Odd one out level 1 keeps the non-answer pictures the same main color,** so a three-year-old never sees a second answer by color. Bugs, whose bundled pictures share no main color, appear from level 2 and as odd pictures at level 1.
 - **Add and take away counts on from the larger group for ages 6 and up,** and counts back when taking away at most five and no more than what is left. Ages 3 to 5 keep counting every thing from one.
 - **Count the flowers rings scattered beds left to right in groups of five** when explaining counts past ten, so rings never tangle across the bed.
+- **Digraphs, vowel teams, and final-e words use shared phoneme clips (agent, 2026-12-25).** `build-the-word` and `missing-letter` group `sh`, `ch`, `th`, `ck`, and vowel teams (`ai`, `ee`, `ea`, `oa`, `oo`) into single tiles; `ck` reuses `k` and `ea` reuses `ee`, and `build-the-word` adds final-e and vowel-team levels at 9 and 10. `hear-it-blend-it` blends those same clips while lighting one dot per sound.
+- **Read and find the picture composes sentences from shared emoji names and stays quiet until asked (agent, 2026-12-25).** Each prop uses only physically clear prepositions (bed and van: on, in, under; box and tent: on, in, next to; chair: on, under, next to), so scenes never depend on floating props.
+- **Tell the time adds minute reading at level 9 and elapsed five-minute jumps at level 10, starting ages 9 to 12 at level 6 (agent, 2026-12-25).**
+- **Word parts and Big and little letters reuse the existing reading shells (agent, 2026-12-25).** `word-parts` uses `useSlotRound` with computer and everyday affixes that join without spelling changes; `big-and-little-letters` pairs a capital keycap with quiet lowercase choices, starting with matching shapes (`c`, `o`, `s`, `x`, `z`).
 
 ### Assets
 
