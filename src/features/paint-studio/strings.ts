@@ -7,6 +7,12 @@ import { defineStrings } from '../../core/strings/defineStrings.ts';
 export const strings = defineStrings('paint-studio', {
   title: { text: 'Paint studio' },
   instruction: { text: 'Pick a color, then paint on the paper.' },
+  instructionStamp: { text: 'Pick a stamp, then press the paper.' },
+  instructionFill: { text: 'Pick a color, then press a shape to fill it.' },
+  instructionEraser: { text: 'Rub over the paint to take it away.' },
+  instructionEffect: { text: 'Pick an effect, then paint with it.' },
+  instructionWholeEffect: { text: 'Press the paper to do it again.' },
+  instructionDragShape: { text: 'Press, drag, and let go.' },
   canvas: { text: 'Your picture' },
   canvasKeys: {
     text: 'Move the paint cursor with the arrow keys. Press Enter to paint or to put something down.',

@@ -205,6 +205,8 @@ Choices the [product spec](spec.md) left open, with the reason for each. "Human"
 - **Coloring page bands:** a `band-3-5` page also appears for `band-6-8`, and a `band-6-8` page also appears for `band-9-12`. Simpler pages are no harm to an older child. Harder pages frustrate a younger one.
 - **Coloring page size rules by youngest band:** 4 to 8 regions at least 90 px across with lines at least 10 px for `band-3-5`, 10 to 20 regions at least 30 px across with lines at least 6.5 px for `band-6-8`, and 20 to 40 regions at least 16 px across with lines at least 4.5 px for `band-9-12`. "Across" is the widest disc that fits in the region. The drawings use 14, 9, and 6 px lines.
 - **Scenes for `band-9-12` sit inside a rounded frame.** Every page then has exactly one paper region at the page edge, which the fill test checks.
+- **Ages 3 to 5 get four brush tips beside the sizes (Round, Crayon, Dots, Rainbow), paged stamps (12 per page) and coloring pages (6 per page), and a 3 by 2 effect grid.** Scrolling is hard for young children, and the four tips need no reading. Their three sizes keep the same pixel widths and are named Small, Medium, and Big.
+- **Shape guides draw on an SVG overlay inside the zoomable canvas frame.** They never touch pixels, masks, history, or saved PNGs, and nothing compares the child's drawing to them.
 
 ### Strings, voice, and audio
 
