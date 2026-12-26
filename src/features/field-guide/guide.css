@@ -55,13 +55,15 @@
   row-gap: var(--wk-space-item);
 }
 
-/* Measures the smallest tile, and in its padding the height the page arrows need. */
+/* Measures the smallest tile (wide enough for topic words at Larger text), and in its padding the pager height. */
 .fg-probe {
   position: absolute;
   visibility: hidden;
   pointer-events: none;
   box-sizing: content-box;
-  width: calc(var(--wk-target-min) * 2.2);
+  font-size: var(--wk-text-body);
+  font-weight: var(--wk-font-weight-bold);
+  width: max(calc(var(--wk-target-min) * 2.2), calc(var(--wk-text-body) * 7.6));
   height: calc(var(--wk-target-min) * 1.4 + var(--wk-text-body) * 2);
   padding-bottom: calc(var(--wk-target-min) + var(--wk-press-depth));
 }
@@ -84,6 +86,8 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  overflow-wrap: normal;
+  word-break: normal;
   border-radius: var(--wk-radius-card);
 }
 
@@ -211,6 +215,10 @@
 
 .fg[data-view='paint'] .wk-screen-main {
   padding: var(--wk-space-item);
+}
+
+.fg[data-view='lab'] .fg-stage {
+  container: fg-lab-stage / size;
 }
 
 .fg[data-view='paint'] .fg-stage {

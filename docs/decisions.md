@@ -108,7 +108,9 @@ Choices the [product spec](spec.md) left open, with the reason for each. "Human"
 - **A long robot run takes about twelve seconds, and Go becomes Stop** (agent decision). A run over 200 steps shows several steps per pause without the glide. Stop keeps the drawing and Go continues from there.
 - **A coloring goes to the gallery as a new picture once per visit** (agent decision). A later visit never overwrites a picture the child may have painted on in the studio.
 - **The Field guide's demo sync is gone** (agent decision). It copied data between two objects in memory and told families about a sync that does not exist. The saved journal keeps its format.
-- **Each Field guide check has three choices and one because line** (agent decision). Two choices in a fixed order could be passed by position or a coin flip.
+- **Each Field guide check has three choices and one because line** (agent decision). Two choices in a fixed order could be passed by position or a coin flip. Every lesson declares its own `demoIcon`, and a catalog test rejects checks where the answer is the only choice named in the demonstration.
+- **The Field guide coloring red uses the paint studio's true red, `rgb(220 38 38)`,** with white check-mark ink so young children learning color names do not see orange.
+- **The Time lab draws seeded goal orders and valid starting times** so the hand an instruction asks to move never starts on its target, and each new cycle reshuffles without repeating the previous goal.
 - **Lesson text has a word budget per band** (agent decision), in `wordBudget.ts`, checked with the strings, one idea per sentence.
 - **Each toy desktop lesson is its own activity.**
 - **The app draws its own keyboard for computer skills, not the system one.** A system keyboard covers half a tablet, hides the key to find, and has no Ctrl, arrows, or Delete. Ours holds only the keys an activity uses, shows on touch devices until a hardware key is pressed, and also appears when a real keyboard cannot type what is asked or after five wrong keys. It is a plain US layout. Agent decision.
