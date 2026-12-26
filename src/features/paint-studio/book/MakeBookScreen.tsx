@@ -400,7 +400,8 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
   };
 
   const handlePickPicture = async (pictureId: string): Promise<void> => {
-    if (activePage === undefined) return;
+    const targetPage = activePage ?? book.pages[0];
+    if (targetPage === undefined) return;
     const read = await pictures.read(pictureId, 'picture');
     if (!read.ok) {
       say(strings.actionFailed);
@@ -411,12 +412,16 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
     dirtyAssetsRef.current.add(newAssetId);
     setBook((current) => ({
       ...current,
-      pages: current.pages.map((page) => (page.id === activePage.id ? { ...page, pictureAsset: newAssetId } : page)),
+      pages: current.pages.map((page) => (page.id === targetPage.id ? { ...page, pictureAsset: newAssetId } : page)),
     }));
     dirtyMetaRef.current = true;
     setOverlay(null);
     audio.play('snap');
     scheduleSave();
+  };
+
+  const handleGoPaint = async (): Promise<void> => {
+    if (await saveNow()) void navigate({ to: PAINT_STUDIO_PATH });
   };
 
   const handleClearPicture = (): void => {
@@ -678,9 +683,31 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
             >
               {pageIndex === COVER_INDEX && withText ? (
                 <div className='wk-book-cover'>
-                  <div className='wk-book-cover-art'>
+                  <div className='wk-book-cover-art' data-empty={coverUrl === '' && !reading ? 'true' : undefined}>
                     {coverUrl !== '' ? (
                       <img src={coverUrl} alt={book.title || t(strings.coverPage)} draggable={false} />
+                    ) : !reading ? (
+                      <button
+                        type='button'
+                        className='wk-book-pick-empty'
+                        aria-label={t(strings.pickPicture)}
+                        onClick={() => setOverlay('picker')}
+                      >
+                        <span className='wk-book-add-badge' aria-hidden='true'>
+                          <EmojiPicture id='picture' />
+                          <span className='wk-book-add-plus'>
+                            <svg className='wk-paint-glyph' viewBox='0 0 24 24' aria-hidden='true' focusable='false'>
+                              <path
+                                d='M12 5v14M5 12h14'
+                                stroke='currentColor'
+                                strokeWidth='3.2'
+                                strokeLinecap='round'
+                              />
+                            </svg>
+                          </span>
+                        </span>
+                        <span className='wk-reading-text'>{t(strings.pickPicture)}</span>
+                      </button>
                     ) : (
                       <div className='wk-book-cover-empty'>
                         <EmojiPicture id='books' />
@@ -731,7 +758,10 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
                 activePage !== undefined && (
                   <div className='wk-book-page-inner'>
                     {!isFullText && (
-                      <div className='wk-book-picture-slot'>
+                      <div
+                        className='wk-book-picture-slot'
+                        data-empty={activePictureUrl === '' && !reading ? 'true' : undefined}
+                      >
                         {activePictureUrl !== '' ? (
                           <img
                             src={activePictureUrl}
@@ -745,7 +775,24 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
                             aria-label={t(strings.pickPicture)}
                             onClick={() => setOverlay('picker')}
                           >
-                            <EmojiPicture id='picture' />
+                            <span className='wk-book-add-badge' aria-hidden='true'>
+                              <EmojiPicture id='picture' />
+                              <span className='wk-book-add-plus'>
+                                <svg
+                                  className='wk-paint-glyph'
+                                  viewBox='0 0 24 24'
+                                  aria-hidden='true'
+                                  focusable='false'
+                                >
+                                  <path
+                                    d='M12 5v14M5 12h14'
+                                    stroke='currentColor'
+                                    strokeWidth='3.2'
+                                    strokeLinecap='round'
+                                  />
+                                </svg>
+                              </span>
+                            </span>
                             {withText && <span className='wk-reading-text'>{t(strings.pickPicture)}</span>}
                           </button>
                         ) : (
@@ -857,6 +904,7 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
                 pictures={pictures}
                 title={t(strings.pickPicture)}
                 onPick={(pictureId) => void handlePickPicture(pictureId)}
+                onGoPaint={() => void handleGoPaint()}
                 onClose={() => setOverlay(null)}
                 say={say}
               />

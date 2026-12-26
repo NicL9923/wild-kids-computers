@@ -12,6 +12,9 @@
       <stop offset="0" stop-color="#98cf78"/>
       <stop offset="1" stop-color="#76b85f"/>
     </linearGradient>
+    <clipPath id="meadowClip">
+      <path d="M0 530C300 480 580 520 880 540s460-48 720-12v480H0z"/>
+    </clipPath>
   </defs>
   <rect width="1600" height="520" fill="url(#sky)"/>
   <!-- Warm sun -->
@@ -40,9 +43,17 @@
   </g>
   <!-- Foreground meadow -->
   <path d="M0 530C300 480 580 520 880 540s460-48 720-12v480H0z" fill="url(#grass)"/>
-  <!-- Winding dirt path -->
-  <path d="M620 1020C640 870 760 800 840 725s120-115 90-195" fill="none" stroke="#ecdcb4" stroke-width="110" stroke-linecap="round"/>
-  <path d="M620 1020C640 870 760 800 840 725s120-115 90-195" fill="none" stroke="#f5ebd0" stroke-width="76" stroke-linecap="round"/>
+  <!-- Winding dirt path that narrows with distance and ends cleanly at the hill line -->
+  <g clip-path="url(#meadowClip)">
+    <path
+      d="M475 1015C560 855 710 770 815 690C885 636 902 586 896 530L926 530C946 588 942 652 885 724C810 818 755 885 775 1015Z"
+      fill="#e3d1a4"
+    />
+    <path
+      d="M505 1015C588 855 730 772 827 690C892 636 906 586 901 530L920 530C936 588 928 650 868 722C792 814 732 884 744 1015Z"
+      fill="#f5ebd0"
+    />
+  </g>
   <!-- Soft wildflowers kept low and sparse so stickers stand out -->
   <g fill="#ffffff">
     <circle cx="140" cy="670" r="10"/><circle cx="265" cy="830" r="9"/><circle cx="420" cy="705" r="8"/>

@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Band } from '../../src/core/bands.ts';
-import { PAINT_MOVING_PICTURES_PATH } from '../../src/features/paint-studio/paths.ts';
+import { PAINT_MOVING_PICTURES_PATH, PAINT_STUDIO_PATH } from '../../src/features/paint-studio/paths.ts';
 import { strings } from '../../src/features/paint-studio/moving/strings.ts';
+import { strings as paintStrings } from '../../src/features/paint-studio/strings.ts';
 import { call, waitForBridge } from '../bridge/contract.ts';
 import { openRoute } from '../paint/studioSupport.ts';
 import { homeMap, savedProfiles } from '../shell/shellSupport.ts';
@@ -250,4 +251,14 @@ test('shows a faint copy of the previous frame, respects band speed/limits, and 
   await expect(page.getByRole('button', { name: strings.previousPicture.text, exact: true })).toBeVisible();
   await page.getByRole('button', { name: strings.nextPictureStep.text, exact: true }).click();
   await expect(page.locator('.wk-moving-player-img')).toHaveAttribute('alt', `${strings.frameNumber.text} 2`);
+});
+
+test('empty gallery picker offers a button to go paint in the paint studio', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openMovingAs(page, 'band-6-8');
+  await page.getByRole('button', { name: strings.fromGallery.text }).click();
+  const goPaint = page.locator('.wk-paint-panel').getByRole('button', { name: paintStrings.title.text });
+  await expect(goPaint).toBeVisible();
+  await goPaint.click();
+  await expect.poll(() => page.evaluate(() => location.hash)).toContain(`#${PAINT_STUDIO_PATH}`);
 });

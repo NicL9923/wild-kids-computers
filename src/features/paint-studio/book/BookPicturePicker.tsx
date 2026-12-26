@@ -3,7 +3,8 @@ import type { ProfilePictures } from '../../../app/session/sessionStore.ts';
 import type { PictureSummary } from '../../../core/platform/bridge.ts';
 import { t, type SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { PictureThumbnail } from '../gallery/PictureThumbnail.tsx';
-import { EmojiPicture } from '../studio/controls.tsx';
+import { strings as paintStrings } from '../strings.ts';
+import { EmojiPicture, StudioButton } from '../studio/controls.tsx';
 import { PickerPanel } from '../studio/panels.tsx';
 import { strings } from './strings.ts';
 
@@ -12,12 +13,14 @@ export function BookPicturePicker({
   pictures,
   title,
   onPick,
+  onGoPaint,
   onClose,
   say,
 }: {
   pictures: ProfilePictures;
   title: string;
   onPick: (pictureId: string) => void;
+  onGoPaint: () => void;
   onClose: () => void;
   say: (handle: SpokenHandle) => void;
 }) {
@@ -51,6 +54,13 @@ export function BookPicturePicker({
           <div className='wk-paint-empty'>
             <EmojiPicture id='picture' />
             <p className='wk-reading-text'>{t(strings.noGalleryPictures)}</p>
+            <StudioButton
+              className='wk-book-inline-btn'
+              data-variant='primary'
+              label={t(paintStrings.title)}
+              picture={<EmojiPicture id='paintbrush' />}
+              onClick={onGoPaint}
+            />
           </div>
         )}
         {items !== null && items.length > 0 && (

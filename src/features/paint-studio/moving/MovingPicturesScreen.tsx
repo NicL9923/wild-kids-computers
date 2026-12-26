@@ -853,6 +853,11 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
                   maxFrames={maxFrames}
                   busy={importing}
                   onConfirm={(ids) => void handleImportGallery(ids)}
+                  onGoPaint={() => {
+                    void (async () => {
+                      if (await saveNow()) void navigate({ to: PAINT_STUDIO_PATH });
+                    })();
+                  }}
                   onClose={() => setOverlay(null)}
                   say={say}
                 />

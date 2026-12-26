@@ -5,15 +5,10 @@ type StickerGlyphName = 'scene' | 'stickers' | 'background' | 'copy' | 'turn' | 
 const STICKER_GLYPHS: Readonly<Record<StickerGlyphName, ReactNode>> = {
   scene: (
     <>
-      <rect x='3' y='4.5' width='18' height='15' rx='2.5' fill='none' stroke='currentColor' strokeWidth='2.2' />
-      <circle cx='8.5' cy='9.5' r='2' fill='currentColor' />
-      <path
-        d='M3.5 16.5l5-4.5 4 3.5 3-2.5 5 3.5'
-        fill='none'
-        stroke='currentColor'
-        strokeWidth='2'
-        strokeLinejoin='round'
-      />
+      <rect x='3.5' y='3.5' width='7' height='7' rx='1.8' fill='none' stroke='currentColor' strokeWidth='2.2' />
+      <rect x='13.5' y='3.5' width='7' height='7' rx='1.8' fill='none' stroke='currentColor' strokeWidth='2.2' />
+      <rect x='3.5' y='13.5' width='7' height='7' rx='1.8' fill='none' stroke='currentColor' strokeWidth='2.2' />
+      <rect x='13.5' y='13.5' width='7' height='7' rx='1.8' fill='none' stroke='currentColor' strokeWidth='2.2' />
     </>
   ),
   stickers: (
@@ -34,8 +29,14 @@ const STICKER_GLYPHS: Readonly<Record<StickerGlyphName, ReactNode>> = {
   background: (
     <>
       <rect x='3' y='4' width='18' height='16' rx='2.5' fill='none' stroke='currentColor' strokeWidth='2.2' />
-      <path d='M3 15c4-3 8-2 11 0s5 1 7-1' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' />
       <circle cx='16' cy='8.5' r='2' fill='currentColor' />
+      <path
+        d='M3.5 17.5l5-5.5 4.2 4 3.3-3 4.5 4.5'
+        fill='none'
+        stroke='currentColor'
+        strokeWidth='2.2'
+        strokeLinejoin='round'
+      />
     </>
   ),
   copy: (

@@ -490,6 +490,10 @@ export function StickerScenesScreen({ initialSceneId }: { initialSceneId: string
     }
   };
 
+  const handleGoPaint = async (): Promise<void> => {
+    if (await saveNow()) void navigate({ to: PAINT_STUDIO_PATH });
+  };
+
   const backgroundUrl = scene.background.kind === 'preset' ? PRESET_BACKGROUND_URLS[scene.background.id] : bgUrl;
 
   if (opening) {
@@ -641,6 +645,24 @@ export function StickerScenesScreen({ initialSceneId }: { initialSceneId: string
               {backgroundUrl !== '' && (
                 <img className='wk-sticker-bg-img' src={backgroundUrl} alt='' aria-hidden='true' draggable={false} />
               )}
+              {!canArrange && scene.stickers.length === 0 && overlay === null && (
+                <button
+                  type='button'
+                  className='wk-button wk-sticker-start-btn'
+                  data-variant='primary'
+                  aria-label={t(strings.stickers)}
+                  onClick={() => setOverlay('stickers')}
+                >
+                  <span className='wk-sticker-start-badge' aria-hidden='true'>
+                    <StickerGlyph name='stickers' />
+                    <span className='wk-sticker-start-plus'>
+                      <svg className='wk-paint-glyph' viewBox='0 0 24 24' aria-hidden='true' focusable='false'>
+                        <path d='M12 5v14M5 12h14' stroke='currentColor' strokeWidth='3.2' strokeLinecap='round' />
+                      </svg>
+                    </span>
+                  </span>
+                </button>
+              )}
               {scene.stickers.map((sticker, index) => {
                 if (!isEmojiId(sticker.emoji)) return null;
                 const dim = stickerPixelSize(sticker.size, stageSize.width);
@@ -707,6 +729,7 @@ export function StickerScenesScreen({ initialSceneId }: { initialSceneId: string
                 current={scene.background}
                 onPickPreset={handlePickPreset}
                 onPickPicture={(pictureId) => void handlePickPictureBg(pictureId)}
+                onGoPaint={() => void handleGoPaint()}
                 onClose={() => setOverlay(null)}
                 say={say}
               />
