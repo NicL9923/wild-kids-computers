@@ -145,6 +145,28 @@ describe('startingDifficulty', () => {
     expect(startingDifficulty({ difficulty: 5, recentRounds: [], daysPracticed: [] }, RANGE)).toBe(5);
   });
 
+  it('starts a new activity for ages 9 to 12 in the middle of the range', () => {
+    expect(startingDifficulty(undefined, { min: 4, max: 8 }, 'band-9-12')).toBe(6);
+    expect(startingDifficulty({ recentRounds: [], daysPracticed: [] }, { min: 4, max: 9 }, 'band-9-12')).toBe(6);
+    expect(startingDifficulty(undefined, { min: 1, max: 10 }, 'band-9-12')).toBe(5);
+    expect(startingDifficulty({ difficulty: 4, recentRounds: [], daysPracticed: [] }, RANGE, 'band-9-12')).toBe(4);
+  });
+
+  it('drops ages 9 to 12 by two on a hard round until their first clean round', () => {
+    const nineToTwelve = { min: 4, max: 9 };
+    expect(nextDifficulty(6, [round(6, 3)], nineToTwelve, 'band-9-12')).toBe(4);
+    // Two-choice second slip before a clean round also drops by two, clamped to the range.
+    expect(nextDifficulty(7, [missed(7), missed(7)], nineToTwelve, 'band-9-12')).toBe(5);
+    expect(nextDifficulty(5, [round(5, 3)], nineToTwelve, 'band-9-12')).toBe(4);
+    // Once any clean round has been played, a hard round drops by one.
+    expect(nextDifficulty(6, [clean(6), round(6, 3)], nineToTwelve, 'band-9-12')).toBe(5);
+  });
+
+  it('keeps younger bands dropping by one before their first clean round', () => {
+    expect(nextDifficulty(6, [round(6, 3)], RANGE, 'band-6-8')).toBe(5);
+    expect(nextDifficulty(6, [round(6, 3)], RANGE, 'band-3-5')).toBe(5);
+  });
+
   it('clamps a saved level from another band into this range', () => {
     expect(startingDifficulty({ difficulty: 9, recentRounds: [], daysPracticed: [] }, RANGE)).toBe(6);
   });
