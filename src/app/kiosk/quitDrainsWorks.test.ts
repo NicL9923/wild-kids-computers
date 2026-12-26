@@ -7,7 +7,7 @@ import { createFileStore } from '../../../electron/main/fileStore.ts';
 import { createManualScheduler } from '../../core/activityKit/scheduler.ts';
 import { createScope } from '../../core/activityKit/scope.ts';
 import { BridgeError, type PlatformBridge, type SaveWorkInput } from '../../core/platform/bridge.ts';
-import type { WorkKind } from '../../core/platform/names.ts';
+import { documentNames, type WorkKind } from '../../core/platform/names.ts';
 import { appDocument, type Profile } from '../../core/storage/schemas.ts';
 import { parseWorkData, type BookWorkData, type MovieWorkData } from '../../core/storage/works.ts';
 import { WorkDraftController, type WorkDraftAdapter } from '../../features/paint-studio/works/workDraftController.ts';
@@ -549,5 +549,149 @@ describe.each(stores)('quit drains works on %s', (_storeName, factory) => {
       expect(done).toBe(harness.canQuit);
       expect(quitCalls).toEqual(harness.canQuit ? ['ack', 'quit'] : []);
     });
+  });
+});
+
+async function setupSessionStack(factoryFn: () => Promise<BridgeHarness>, gatePasses = true) {
+  const harness = await factoryFn();
+  await harness.bridge.documents.write(
+    documentNames.app,
+    JSON.stringify({ ...appDocument.defaults(), firstLaunchDone: true, lastActiveProfileId: KID.id }),
+  );
+  await harness.bridge.documents.write(
+    documentNames.profiles,
+    JSON.stringify({ version: 1, profiles: [{ ...KID, name: 'Ada' }] }),
+  );
+  const timers = createManualScheduler({ wall: 0 });
+  const session = createSessionStore({ bridge: harness.bridge, timers: createManualScheduler({ wall: 0 }) });
+  await session.start();
+  await vi.waitFor(() => expect(session.getSnapshot().status).toBe('ready'));
+
+  const quitCalls: string[] = [];
+  const flow = createQuitFlow({
+    window: {
+      acknowledgeCloseRequest: async () => {
+        quitCalls.push('ack');
+      },
+      quit: async () => {
+        quitCalls.push('quit');
+      },
+    },
+    canQuit: harness.canQuit,
+    askParent: async () => {
+      quitCalls.push('gate');
+      return gatePasses;
+    },
+    work: createQuitWorkRegistry(),
+    session,
+    setTimeout: (cb, ms) => timers.setTimeout(cb, ms),
+  });
+
+  return { harness, session, flow, quitCalls };
+}
+
+describe.each(stores)('quit drains failed session writes on %s', (_storeName, factory) => {
+  it.each([
+    { label: 'kiosk lock off', kioskLock: false },
+    { label: 'kiosk lock on', kioskLock: true },
+  ])('retries a once-failing profile write and persists June (3-5) with $label', async ({ kioskLock }) => {
+    const { harness, session, flow, quitCalls } = await setupSessionStack(factory);
+    const writeGate = deferred<void>();
+    const writeStarted = deferred<void>();
+    let profileWrites = 0;
+    const realWrite = harness.bridge.documents.write.bind(harness.bridge.documents);
+    vi.spyOn(harness.bridge.documents, 'write').mockImplementation(async (name, text) => {
+      if (name === documentNames.profiles) {
+        profileWrites += 1;
+        if (profileWrites === 1) {
+          writeStarted.resolve();
+          await writeGate.promise;
+          throw new BridgeError('io', 'temporary failure');
+        }
+      }
+      return realWrite(name, text);
+    });
+
+    session.updateProfile(KID.id, { name: 'June', band: 'band-3-5' });
+    await writeStarted.promise;
+
+    const closing = flow.closeRequested({ kioskLock });
+    await settle();
+    expect(quitCalls).not.toContain('quit');
+
+    writeGate.resolve();
+    expect(await closing).toBe(harness.canQuit);
+    expect(profileWrites).toBe(2);
+    expect(session.getSnapshot().saveProblem).toBeNull();
+    expect(quitCalls).toEqual(['ack', ...(kioskLock ? ['gate'] : []), ...(harness.canQuit ? ['quit'] : [])]);
+
+    const restarted = createSessionStore({ bridge: harness.bridge });
+    await restarted.start();
+    expect(restarted.getSnapshot().profiles.find((p) => p.id === KID.id)).toMatchObject({
+      name: 'June',
+      band: 'band-3-5',
+    });
+  });
+
+  it('retries a once-failing profile write on the unload path and persists June (3-5)', async () => {
+    const { harness, session, flow, quitCalls } = await setupSessionStack(factory);
+    const writeGate = deferred<void>();
+    const writeStarted = deferred<void>();
+    let profileWrites = 0;
+    const realWrite = harness.bridge.documents.write.bind(harness.bridge.documents);
+    vi.spyOn(harness.bridge.documents, 'write').mockImplementation(async (name, text) => {
+      if (name === documentNames.profiles) {
+        profileWrites += 1;
+        if (profileWrites === 1) {
+          writeStarted.resolve();
+          await writeGate.promise;
+          throw new BridgeError('io', 'temporary failure');
+        }
+      }
+      return realWrite(name, text);
+    });
+
+    session.updateProfile(KID.id, { name: 'June', band: 'band-3-5' });
+    await writeStarted.promise;
+
+    expect(flow.unloadRequested()).toBe(true);
+    await settle();
+    expect(quitCalls).not.toContain('quit');
+
+    writeGate.resolve();
+    await vi.waitFor(() => expect(profileWrites).toBe(2));
+    await vi.waitFor(() => expect(session.hasPendingWork()).toBe(false));
+    await vi.waitFor(() => expect(quitCalls).toEqual(harness.canQuit ? ['quit'] : []));
+    expect(flow.unloadRequested()).toBe(false);
+
+    const restarted = createSessionStore({ bridge: harness.bridge });
+    await restarted.start();
+    expect(restarted.getSnapshot().profiles.find((p) => p.id === KID.id)).toMatchObject({
+      name: 'June',
+      band: 'band-3-5',
+    });
+  });
+
+  it('stays open once with saveProblem when a profile write keeps failing, then quits on the next close', async () => {
+    const { harness, session, flow, quitCalls } = await setupSessionStack(factory);
+    let profileWrites = 0;
+    const realWrite = harness.bridge.documents.write.bind(harness.bridge.documents);
+    vi.spyOn(harness.bridge.documents, 'write').mockImplementation(async (name, text) => {
+      if (name === documentNames.profiles) {
+        profileWrites += 1;
+        throw new BridgeError('io', 'disk full');
+      }
+      return realWrite(name, text);
+    });
+
+    session.updateProfile(KID.id, { name: 'June', band: 'band-3-5' });
+    expect(await flow.closeRequested({ kioskLock: false })).toBe(false);
+    expect(profileWrites).toBeGreaterThanOrEqual(2);
+    expect(session.getSnapshot().saveProblem).toMatchObject({ target: documentNames.profiles, code: 'io' });
+    expect(quitCalls).toEqual(['ack']);
+
+    // Second close quits on desktop even though the write keeps failing.
+    expect(await flow.closeRequested({ kioskLock: false })).toBe(harness.canQuit);
+    expect(quitCalls).toEqual(harness.canQuit ? ['ack', 'ack', 'quit'] : ['ack', 'ack']);
   });
 });
