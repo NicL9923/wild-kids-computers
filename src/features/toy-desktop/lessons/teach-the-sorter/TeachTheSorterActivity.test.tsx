@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { nextDifficulty } from '../../../../core/activityKit/difficulty.ts';
 import { screenKit } from '../harness/screenKit.ts';
 import { generateLevel, SCENARIOS } from './level.ts';
 import { evaluate, ITEMS, type TrainingExample } from './model.ts';
@@ -108,7 +109,8 @@ describe('TeachTheSorterActivity review fixes', () => {
     const retestBtn = document.querySelector<HTMLButtonElement>('[data-action="let-it-try"]');
     expect(retestBtn?.disabled).toBe(true);
 
-    // Done must always be available and must not say a "correct" chime when stopping unfinished.
+    // Done must always be available, say the next useful thing to try without scolding,
+    // and never count as a clean round that raises difficulty.
     const doneBtn = document.querySelector<HTMLElement>('[data-action="finish"]');
     expect(doneBtn).not.toBeNull();
     if (doneBtn === null) return;
@@ -116,5 +118,72 @@ describe('TeachTheSorterActivity review fixes', () => {
     fireEvent.click(doneBtn);
     expect(heard.rounds).toBe(1);
     expect(heard.wrong).toBe(0);
+    expect(heard.hints).toBeGreaterThanOrEqual(1);
+    expect(
+      nextDifficulty(
+        1,
+        [
+          { mistakes: 0, hintsUsed: heard.hints, level: 1 },
+          { mistakes: 0, hintsUsed: heard.hints, level: 1 },
+        ],
+        { min: 1, max: 5 },
+        'band-6-8',
+      ),
+    ).toBe(1);
+    expect(heard.instruction[0]).toBe(strings.tryAddingLead.id);
+  });
+
+  it('Finding 6: Done with reversed labels never counts as a clean round, never raises level, and says what to check', () => {
+    const outcomes: { mistakes: number; hintsUsed: number; level: number }[] = [];
+    for (const seed of [0, 1]) {
+      cleanup();
+      const level = generateLevel(seed, 1, 'band-6-8');
+      const { kit, heard } = screenKit('teach-the-sorter');
+      render(<TeachTheSorterActivity level={level} band='band-6-8' kit={kit} />);
+
+      for (const id of level.starter) {
+        place(id, ITEMS[id].label === 'fruit' ? 'not-fruit' : 'fruit');
+      }
+      const tryBtn = document.querySelector<HTMLElement>('[data-action="let-it-try"]');
+      if (tryBtn === null) throw new Error('Missing Let it try button');
+      fireEvent.click(tryBtn);
+
+      const doneBtn = document.querySelector<HTMLElement>('[data-action="finish"]');
+      if (doneBtn === null) throw new Error('Missing Done button');
+      fireEvent.click(doneBtn);
+
+      expect(heard.rounds).toBe(1);
+      expect(heard.wrong).toBe(0);
+      expect(heard.hints).toBeGreaterThanOrEqual(1);
+      expect([strings.checkLabels.id, strings.checkLabelsLucky.id]).toContain(heard.instruction[0]);
+      outcomes.push({ mistakes: heard.wrong, hintsUsed: heard.hints, level: 1 });
+    }
+    expect(nextDifficulty(1, outcomes, { min: 1, max: 5 }, 'band-6-8')).toBe(1);
+  });
+
+  it('Finding 7: clears the check mark right away when a label is fixed and asks to test again when none remain', () => {
+    const level = generateLevel(0, 1, 'band-6-8');
+    const { kit, heard } = screenKit('teach-the-sorter');
+    render(<TeachTheSorterActivity level={level} band='band-6-8' kit={kit} />);
+
+    for (const id of level.starter) {
+      place(id, id === 'boot' ? 'fruit' : ITEMS[id].label);
+    }
+
+    const tryBtn = document.querySelector<HTMLElement>('[data-action="let-it-try"]');
+    if (tryBtn === null) throw new Error('Missing Let it try button');
+    fireEvent.click(tryBtn);
+
+    const fixBtn = document.querySelector<HTMLElement>('[data-action="fix-labels"]');
+    if (fixBtn === null) throw new Error('Missing Fix the labels button');
+    fireEvent.click(fixBtn);
+
+    expect(document.querySelector('[data-item="boot"]')?.getAttribute('data-mislabeled')).toBe('true');
+    expect(heard.instruction).toEqual([strings.fixLabels.id]);
+
+    // Move the boot to Not fruit: mark clears immediately and prompt + Replay ask to test again.
+    place('boot', 'not-fruit');
+    expect(document.querySelector('[data-item="boot"]')?.getAttribute('data-mislabeled')).toBeNull();
+    expect(heard.instruction).toEqual([strings.testInstruction.id]);
   });
 });
