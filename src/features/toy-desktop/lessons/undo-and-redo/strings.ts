@@ -7,6 +7,8 @@ export const strings = defineStrings('undo-and-redo', {
     silent: 'parent',
   },
   instruction: { text: 'Take back the last change, then bring it back.' },
+  goalDot: { text: 'Take back the last dot in the music box. Then bring it back.' },
+  goalBoth: { text: 'Take back the last change in each window. Then bring both back.' },
   // From the Edit menu.
   undoWord: { text: 'Take back the last word. Click Edit, then Undo.' },
   undoDot: { text: 'Take back the last dot in the music box. Click Edit, then Undo.' },

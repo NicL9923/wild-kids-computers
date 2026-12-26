@@ -32,23 +32,30 @@ function rangeOf(band: Band): { min: number; max: number } {
 }
 
 /** The fix a child would choose for each problem. */
-function fixFor(fault: Fault, state: DesktopState): DesktopAction {
+function fixFor(fault: Fault, state: DesktopState): DesktopAction[] {
   switch (fault.kind) {
     case 'sound-muted':
-      return { type: 'set-muted', muted: false };
+      return [{ type: 'set-muted', muted: false }];
+    case 'battery-low':
+      return [{ type: 'plug-in-charger' }];
+    case 'app-frozen':
+      return [
+        { type: 'close-window', windowId: fault.windowId },
+        { type: 'open-app', app: fault.app },
+      ];
     case 'window-off-side': {
       const slot = findWindow(state, fault.windowId)?.rect;
-      return { type: 'move-window', windowId: fault.windowId, x: 24, y: slot?.y ?? 24 };
+      return [{ type: 'move-window', windowId: fault.windowId, x: 24, y: slot?.y ?? 24 }];
     }
     case 'window-behind':
     case 'window-minimized':
     case 'wrong-app-in-front':
-      return { type: 'activate-window', windowId: fault.windowId };
+      return [{ type: 'activate-window', windowId: fault.windowId }];
   }
 }
 
 const windowIds = (fault: Fault) =>
-  fault.kind === 'sound-muted'
+  fault.kind === 'sound-muted' || fault.kind === 'battery-low'
     ? []
     : fault.kind === 'window-behind'
       ? [fault.windowId, fault.coveredBy]
@@ -65,8 +72,11 @@ function problems(level: FixItLevel): string[] {
     if (isFaultFixed(level.desktop, fault)) found.push(`${fault.kind} is fixed already`);
   }
   if (level.parts?.systemSound !== kinds.includes('sound-muted')) found.push('the sound button shows for nothing');
+  const hasFrozen = kinds.includes('app-frozen');
   for (const fault of level.faults) {
-    if (fault.kind === 'window-off-side' && fault.side !== 'left') found.push('a window off the right side');
+    if (fault.kind === 'window-off-side' && fault.side !== (hasFrozen ? 'right' : 'left')) {
+      found.push(`window-off-side on wrong side ${fault.side}`);
+    }
   }
   // Every window is one of the five apps, and the ones no problem moved stand in their own slot.
   const moved = new Set(level.faults.flatMap(movedWindow));
@@ -92,7 +102,7 @@ function problems(level: FixItLevel): string[] {
   // Fix them in order: each fix works and undoes no other.
   let state = level.desktop;
   level.faults.forEach((fault, index) => {
-    state = reduce(state, fixFor(fault, state), env()).state;
+    for (const action of fixFor(fault, state)) state = reduce(state, action, env()).state;
     if (!isFaultFixed(state, fault)) found.push(`fixing ${fault.kind} did not work`);
     // A window brought to the front counts by focus, which any later fix moves on. Its step is
     // done by then, and the window still sits above the one that covered it.
@@ -120,10 +130,10 @@ describe('fix it difficulty', () => {
       '1 of window-minimized window-behind in 2 windows',
       '1 of sound-muted window-minimized window-behind in 2 windows',
       '1 of window-behind window-off-side in 2 windows',
-      '1 of sound-muted window-minimized window-behind window-off-side in 3 windows',
-      '2 of sound-muted window-minimized window-behind window-off-side in 3 windows',
-      '2 of window-minimized window-behind window-off-side in 3 windows',
-      '3 of sound-muted window-minimized window-behind window-off-side in 3 windows',
+      '1 of sound-muted window-minimized window-behind window-off-side battery-low in 3 windows',
+      '2 of sound-muted window-minimized window-behind window-off-side app-frozen battery-low in 3 windows',
+      '2 of window-minimized window-behind window-off-side app-frozen battery-low in 3 windows',
+      '3 of sound-muted window-minimized window-behind window-off-side app-frozen battery-low in 3 windows',
     ]);
   });
 
@@ -152,6 +162,7 @@ describe('fix it difficulty', () => {
       launcher: [],
       windowControls: [],
       move: true,
+      power: false,
       resize: false,
       openMaximized: false,
     });
@@ -188,7 +199,9 @@ function levelWith(kind: Fault['kind']): FixItLevel {
 
 /** The window a window problem is about. */
 function faultWindow(fault: Fault | undefined): string {
-  if (fault === undefined || fault.kind === 'sound-muted') throw new Error('not a window problem');
+  if (fault === undefined || fault.kind === 'sound-muted' || fault.kind === 'battery-low') {
+    throw new Error('not a window problem');
+  }
   return fault.windowId;
 }
 

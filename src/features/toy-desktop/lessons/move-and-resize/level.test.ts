@@ -211,6 +211,7 @@ describe('move and resize desktop', () => {
       resize: true,
       openMaximized: false,
       systemSound: false,
+      power: false,
       toyKeys: false,
       viewerAllPictures: false,
       openDefaultPicture: false,

@@ -11,6 +11,7 @@ import { APP_NAMES, COMMAND_NAMES, keyName, MENU_NAMES, MODIFIER_NAMES } from '.
 import { isHighlighted } from './parts.ts';
 import { strings } from './strings.ts';
 import { SystemSound } from './SystemSound.tsx';
+import { Emoji } from '../../../components/ui/Emoji.tsx';
 
 /** The keys of a shortcut on this computer, such as "Ctrl" "S", drawn as key caps. */
 function ShortcutKeys({ shortcut }: { readonly shortcut: Shortcut }) {
@@ -207,7 +208,34 @@ export function MenuBar() {
             )}
           </div>
         ))}
+      {parts.power && <SystemPower />}
       {parts.systemSound && <SystemSound />}
     </fieldset>
+  );
+}
+
+function SystemPower() {
+  const { desktop, sayName } = useDesktopContext();
+  const low = desktop.state.system.batteryLow === true;
+  return (
+    <div className='td-power' data-battery-low={low}>
+      <span className='td-power-status'>
+        <Emoji id={low ? 'battery' : 'plug'} decorative className='td-tool-picture' />
+        <span>{t(low ? strings.batteryLow : strings.batteryFull)}</span>
+      </span>
+      {low && (
+        <button
+          type='button'
+          className='td-tool td-power-button'
+          data-plug-charger
+          data-highlight-key='plug-charger'
+          {...sayName(strings.plugIn)}
+          onClick={() => desktop.dispatch({ type: 'plug-in-charger' })}
+        >
+          <Emoji id='plug' decorative className='td-tool-picture' />
+          <span>{t(strings.plugIn)}</span>
+        </button>
+      )}
+    </div>
   );
 }

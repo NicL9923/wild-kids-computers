@@ -205,6 +205,7 @@ describe('menus cases', () => {
       resize: false,
       openMaximized: false,
       systemSound: false,
+      power: false,
       toyKeys: false,
       viewerAllPictures: false,
       openDefaultPicture: false,

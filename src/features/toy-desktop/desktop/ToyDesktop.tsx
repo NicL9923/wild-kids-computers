@@ -425,7 +425,7 @@ export function ToyDesktop({
 
   const doubleClickGuard = useDoubleClickGuard();
 
-  const showMenuBar = parts.menuBar || parts.systemSound;
+  const showMenuBar = parts.menuBar || parts.systemSound || parts.power;
   const layers = new Map(state.windows.map((window, index) => [window.id, index + 1]));
   return (
     <DesktopContext.Provider value={context}>

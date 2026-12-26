@@ -114,7 +114,7 @@ const pastedElse =
  * step's instruction names the menu items or, at higher difficulty, the shortcut keys.
  */
 export function copyPasteSteps(
-  { direction, route, number, parts }: CopyPasteLevel,
+  { direction, route, number, goalOnly, parts }: CopyPasteLevel,
   os: OsFamily,
   touch = false,
 ): LessonStep[] {
@@ -136,48 +136,62 @@ export function copyPasteSteps(
   // The number is only where the round put it. A child who clears the calculator or deletes the
   // number from the note cannot know it again, so the step starts over with the number back.
   const onClipboard = (clipboard: TextClipboard) => clipboard.read()?.text.trim() === number;
+  const applyGoal = (ordered: LessonStep[], goal: SpokenHandle): LessonStep[] =>
+    goalOnly
+      ? ordered.map((step, index) => ({
+          ...step,
+          instruction: index === 0 ? goal : undefined,
+          hintInstruction: step.instruction,
+        }))
+      : ordered;
   if (direction === 'calculator-to-note') {
     const inCalculator = (state: DesktopState) => calculatorShows(state, number);
-    return [
-      {
-        instruction: say('calculatorCopy'),
-        done: copied(CALCULATOR_WINDOW),
-        possible: inCalculator,
-        wrong: copiedElse(CALCULATOR_WINDOW),
-        hint: pointIn(CALCULATOR_WINDOW, 'copy'),
-      },
-      {
-        instruction: say('notePaste'),
-        done: (_state, events) =>
-          hasEvent(events, 'pasted', (event) => event.windowId === NOTEPAD_WINDOW && event.text.includes(number)),
-        wrong: pastedElse(NOTEPAD_WINDOW),
-        possible: (state, clipboard) => onClipboard(clipboard) || inCalculator(state),
-        hint: pointIn(NOTEPAD_WINDOW, 'paste'),
-      },
-    ];
+    return applyGoal(
+      [
+        {
+          instruction: say('calculatorCopy'),
+          done: copied(CALCULATOR_WINDOW),
+          possible: inCalculator,
+          wrong: copiedElse(CALCULATOR_WINDOW),
+          hint: pointIn(CALCULATOR_WINDOW, 'copy'),
+        },
+        {
+          instruction: say('notePaste'),
+          done: (_state, events) =>
+            hasEvent(events, 'pasted', (event) => event.windowId === NOTEPAD_WINDOW && event.text.includes(number)),
+          wrong: pastedElse(NOTEPAD_WINDOW),
+          possible: (state, clipboard) => onClipboard(clipboard) || inCalculator(state),
+          hint: pointIn(NOTEPAD_WINDOW, 'paste'),
+        },
+      ],
+      strings.goalToNote,
+    );
   }
   const inNote = (state: DesktopState) => noteText(state).includes(number);
-  return [
-    {
-      instruction: say('noteSelect'),
-      done: (state) => noteSelection(state).trim() === number,
-      possible: inNote,
-      hint: pointIn(NOTEPAD_WINDOW, 'select-all'),
-    },
-    {
-      instruction: say('noteCopy'),
-      done: copied(NOTEPAD_WINDOW),
-      wrong: copiedElse(NOTEPAD_WINDOW),
-      possible: inNote,
-      hint: pointIn(NOTEPAD_WINDOW, 'copy'),
-    },
-    {
-      instruction: say('calculatorPaste'),
-      done: (state, events) =>
-        hasEvent(events, 'pasted', (event) => event.windowId === CALCULATOR_WINDOW) && calculatorShows(state, number),
-      wrong: pastedElse(CALCULATOR_WINDOW),
-      possible: (state, clipboard) => onClipboard(clipboard) || inNote(state),
-      hint: pointIn(CALCULATOR_WINDOW, 'paste'),
-    },
-  ];
+  return applyGoal(
+    [
+      {
+        instruction: say('noteSelect'),
+        done: (state) => noteSelection(state).trim() === number,
+        possible: inNote,
+        hint: pointIn(NOTEPAD_WINDOW, 'select-all'),
+      },
+      {
+        instruction: say('noteCopy'),
+        done: copied(NOTEPAD_WINDOW),
+        wrong: copiedElse(NOTEPAD_WINDOW),
+        possible: inNote,
+        hint: pointIn(NOTEPAD_WINDOW, 'copy'),
+      },
+      {
+        instruction: say('calculatorPaste'),
+        done: (state, events) =>
+          hasEvent(events, 'pasted', (event) => event.windowId === CALCULATOR_WINDOW) && calculatorShows(state, number),
+        wrong: pastedElse(CALCULATOR_WINDOW),
+        possible: (state, clipboard) => onClipboard(clipboard) || inNote(state),
+        hint: pointIn(CALCULATOR_WINDOW, 'paste'),
+      },
+    ],
+    strings.goalToCalculator,
+  );
 }

@@ -74,11 +74,18 @@ export function LessonDesktop({ level, band, kit, steps, backdrop }: LessonDeskt
   // A step the child has not finished in a while gets its hint, whatever they tried or did not.
   useStallHint(kit, step < steps.length ? step : null, () => {
     if (progress.current.hinted) return;
-    const target = steps[step]?.hint?.(current()) ?? null;
-    if (target === null) return;
+    const currentStep = steps[step];
+    const target = currentStep?.hint?.(current()) ?? null;
+    const hintLine = currentStep?.hintInstruction;
+    if (target === null && hintLine === undefined) return;
     progress.current = { ...progress.current, hinted: true };
-    setHighlight(target);
-    kit.hint(feedback.hereItIs);
+    if (target !== null) setHighlight(target);
+    if (hintLine !== undefined) {
+      kit.hint();
+      kit.setInstruction(hintLine);
+    } else {
+      kit.hint(feedback.hereItIs);
+    }
   });
 
   useEffect(
@@ -109,14 +116,23 @@ export function LessonDesktop({ level, band, kit, steps, backdrop }: LessonDeskt
             if (result.progress.hinted) {
               setHighlight(stepsNow[result.progress.step]?.hint?.(result.progress.start) ?? null);
             }
-            if (before?.instruction !== undefined) kitNow.setInstruction(before.instruction);
+            if (before?.hintInstruction !== undefined && result.progress.hinted) {
+              kitNow.setInstruction(before.hintInstruction);
+            } else if (before?.instruction !== undefined) {
+              kitNow.setInstruction(before.instruction);
+            }
             return;
           case 'wrong': {
             const nudge = typeof before?.nudge === 'function' ? before.nudge(action) : before?.nudge;
             kitNow.feedback.wrong({ say: nudge ?? feedback.tryAnother });
-            if (result.hint !== null) {
-              setHighlight(result.hint);
-              kitNow.hint(feedback.hereItIs);
+            if (result.earnedHint) {
+              if (result.hint !== null) setHighlight(result.hint);
+              if (before?.hintInstruction !== undefined) {
+                kitNow.hint();
+                kitNow.setInstruction(before.hintInstruction);
+              } else {
+                kitNow.hint(feedback.hereItIs);
+              }
             } else if (result.progress.hinted) {
               setHighlight(stepsNow[result.progress.step]?.hint?.(transition.state) ?? null);
             }

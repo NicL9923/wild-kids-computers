@@ -10,6 +10,7 @@ export const strings = defineStrings('save-and-open', {
     text: 'Save your note, close it, then open it again.',
     speech: '/sˈAv jʊɹ nˈOt, klˈOz ɪt, ðˈɛn ˈOpən ɪɾ əɡˈɛn./',
   },
+  goalInNotes: { text: 'Save this note in the Notes folder. Close it. Then open it again.' },
   save: { text: 'Save your note. Click File, then Save.' },
   name: { text: 'Type a name for your note, then click Save.' },
   nameInNotes: { text: 'Click the Notes folder. Then type a name for your note, and click Save.' },

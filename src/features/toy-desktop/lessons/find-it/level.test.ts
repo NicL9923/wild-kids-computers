@@ -226,6 +226,7 @@ describe('find it layout and files', () => {
       resize: false,
       openMaximized: false,
       systemSound: false,
+      power: false,
       toyKeys: false,
       viewerAllPictures: false,
       openDefaultPicture: false,
