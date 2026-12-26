@@ -47,17 +47,20 @@ function readOffSideMetrics(root: HTMLElement | null, band: Band): { size: Size;
   const { width, height } = viewport.getBoundingClientRect();
   if (!(width > 0 && height > 0)) return null;
   const fit = fitDesktop({ width, height });
-  const win = root.querySelector<HTMLElement>('[data-window]');
-  const titleBar = win?.querySelector<HTMLElement>('.td-title-bar') ?? null;
-  const os = win?.getAttribute('data-os');
+  const monitor = root.querySelector<HTMLElement>('.td-monitor');
+  const os = monitor?.getAttribute('data-os');
   const controlSide: 'left' | 'right' = os === 'mac' ? 'left' : 'right';
   const fallback = defaultOffSideMetrics(band, fit.scale, controlSide);
+  const contrastBorder =
+    root.ownerDocument.documentElement.getAttribute('data-contrast') === 'high' ? 3 : fallback.borderPx;
+  const win = root.querySelector<HTMLElement>('[data-window]');
+  const titleBar = win?.querySelector<HTMLElement>('.td-title-bar') ?? null;
   const winStyle = win === null ? null : getComputedStyle(win);
   const barStyle = titleBar === null ? null : getComputedStyle(titleBar);
   const borderPx =
     winStyle === null
-      ? fallback.borderPx
-      : parsePx(controlSide === 'left' ? winStyle.borderLeftWidth : winStyle.borderRightWidth, fallback.borderPx);
+      ? contrastBorder
+      : parsePx(controlSide === 'left' ? winStyle.borderLeftWidth : winStyle.borderRightWidth, contrastBorder);
   const paddingPx =
     barStyle === null
       ? fallback.paddingPx
@@ -110,7 +113,8 @@ export default function FixItActivity({ level, band, kit }: ActivityProps<FixItL
     const observer = new MutationObserver(() => {
       setLayoutKey((count) => count + 1);
     });
-    observer.observe(host, { subtree: true, attributes: true, attributeFilter: ['data-os'] });
+    const monitor = host.querySelector<HTMLElement>('.td-monitor');
+    if (monitor !== null) observer.observe(monitor, { attributes: true, attributeFilter: ['data-os'] });
     observer.observe(host.ownerDocument.documentElement, {
       attributes: true,
       attributeFilter: ['data-text-size', 'data-contrast', 'data-captions', 'data-letter-spacing'],
@@ -149,6 +153,9 @@ export default function FixItActivity({ level, band, kit }: ActivityProps<FixItL
         ) {
           solvedOffSide.add(fault.windowId);
         }
+      }
+      if (hasEvent(transition.events, 'window-restored')) {
+        setLayoutKey((count) => count + 1);
       }
     },
     [placedLevel.faults, solvedOffSide],

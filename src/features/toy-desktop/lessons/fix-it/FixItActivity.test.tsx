@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { roundSeed } from '../../../../core/activityKit/random.ts';
 import { isFaultFixed } from '../../model/faults.ts';
 import { findWindow } from '../../model/state.ts';
 import { LESSON_DONE_PAUSE_MS } from '../harness/LessonDesktop.tsx';
@@ -560,5 +561,91 @@ describe('FixItActivity right-side off-screen window placement', () => {
     finishRemainingFaults(view.container, level.faults, 0);
     act(() => made.scheduler.advance(LESSON_DONE_PAUSE_MS));
     expect(made.heard.rounds).toBe(1);
+  });
+
+  it('keeps Mac control side when all windows are minimized before resize and restore (F26 finding 1)', async () => {
+    const { getBridge } = await import('../../../../platform/getBridge.ts');
+    const { DESKTOP_APP_TRAITS } = await import('../../../../core/platform/device.ts');
+    vi.spyOn(getBridge(), 'info').mockResolvedValue({
+      ...DESKTOP_APP_TRAITS,
+      os: 'mac',
+      appVersion: '0.5.0',
+      isElectron: false,
+    });
+    const level = generateLevel(95, 6, 'band-6-8');
+    const offSide = level.faults.find((fault) => fault.kind === 'window-off-side');
+    if (offSide?.kind !== 'window-off-side') throw new Error('expected off-side fault on d6 seed 95');
+
+    let viewport = { width: 1024, height: 680 };
+    mockDesktopRects(() => viewport);
+    const realGetComputedStyle = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+      const style = realGetComputedStyle(element, pseudo);
+      if (element.classList.contains('td-window')) {
+        return new Proxy(style, {
+          get(target, prop) {
+            if (prop === 'borderLeftWidth' || prop === 'borderRightWidth') return '2px';
+            return Reflect.get(target, prop);
+          },
+        });
+      }
+      if (element.classList.contains('td-title-bar')) {
+        return new Proxy(style, {
+          get(target, prop) {
+            if (prop === 'paddingLeft' || prop === 'paddingRight' || prop === 'columnGap' || prop === 'gap') {
+              return '4px';
+            }
+            return Reflect.get(target, prop);
+          },
+        });
+      }
+      return style;
+    });
+
+    const made = screenKit('fix-it');
+    const view = render(<FixItActivity level={level} band='band-6-8' kit={made.kit} />);
+    await vi.waitFor(() => {
+      expect(view.container.querySelector('.td-monitor')?.getAttribute('data-os')).toBe('mac');
+    });
+
+    // Minimize every window so zero [data-window] elements exist during resize.
+    const allIds = [...view.container.querySelectorAll<HTMLButtonElement>('[data-task-window]')].map(
+      (b) => b.dataset.taskWindow ?? '',
+    );
+    for (const id of [offSide.windowId, ...allIds.filter((other) => other !== offSide.windowId)]) {
+      const btn = () => view.container.querySelector<HTMLButtonElement>(`[data-task-window="${id}"]`);
+      const el = btn();
+      if (el === null || el.dataset.minimized === 'true') continue;
+      if (el.getAttribute('aria-current') !== 'true') fireEvent.click(el);
+      const again = btn();
+      if (again !== null) fireEvent.click(again);
+      expect(btn()?.dataset.minimized).toBe('true');
+    }
+    expect(view.container.querySelectorAll('[data-window]').length).toBe(0);
+
+    // Shrink while all windows are minimized, then restore the off-side window.
+    viewport = { width: 1024, height: 640 };
+    act(() => {
+      for (const trigger of fireResize) trigger();
+    });
+    const restoreBtn = view.container.querySelector<HTMLButtonElement>(`[data-task-window="${offSide.windowId}"]`);
+    if (restoreBtn === null) throw new Error('missing restore button');
+    fireEvent.click(restoreBtn);
+
+    const winEl = view.container.querySelector<HTMLElement>(`[data-window="${offSide.windowId}"]`);
+    if (winEl === null) throw new Error('missing restored window');
+    const visibleWidth = viewport.width - Number.parseFloat(winEl.style.left);
+    // Mac close button (56) + gap (4) + border (2) + padding (4) + title target (56) = 122px.
+    expect(visibleWidth).toBeGreaterThanOrEqual(122);
+    expect(view.container.querySelector('[data-lesson-step]')?.getAttribute('data-lesson-step')).toBe('0');
+  });
+
+  it('omits empty window controls container so no phantom flex gap shrinks the title (F26 finding 7)', () => {
+    const level = generateLevel(roundSeed(28, 0), 6, 'band-6-8');
+    expect(level.parts?.windowControls ?? []).toEqual([]);
+    mockDesktopRects(() => ({ width: 1024, height: 640 }));
+    const made = screenKit('fix-it');
+    const view = render(<FixItActivity level={level} band='band-6-8' kit={made.kit} />);
+    expect(view.container.querySelector('.td-window-controls')).toBeNull();
   });
 });
