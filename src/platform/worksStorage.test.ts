@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { cp, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { cp, mkdtemp, readdir, readFile, rm, unlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -13,6 +13,11 @@ import { createFakeIdb, stubFakeKeyRange } from './testing/fakeIndexedDb.ts';
 
 const PNG_HEAD = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const png = (...extra: number[]) => Uint8Array.from([...PNG_HEAD, ...extra]);
+/** Valid 1x1 PNG bytes for tests that pass through backup decode checks. */
+const VALID_PNG = Uint8Array.from(
+  atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4tYUBAARaAa+SVtFdAAAAAElFTkSuQmCC'),
+  (ch) => ch.charCodeAt(0),
+);
 const sizedPng = (bytes: number, fill: number) => {
   const out = new Uint8Array(bytes).fill(fill);
   out.set(PNG_HEAD);
@@ -218,14 +223,14 @@ describe.each([
     await works.save('p1', 'book', {
       id: 'b1',
       data: bookData,
-      thumbnail: png(5),
-      putAssets: { 'page-pic': png(15) },
+      thumbnail: VALID_PNG,
+      putAssets: { 'page-pic': VALID_PNG },
     });
     await works.save('p1', 'sticker-scene', {
       id: 'sc1',
       data: sceneData,
-      thumbnail: png(6),
-      putAssets: { 'bg-pic': png(16) },
+      thumbnail: VALID_PNG,
+      putAssets: { 'bg-pic': VALID_PNG },
     });
 
     // Copy, trash, restore both new kinds.
@@ -263,9 +268,458 @@ describe.each([
     expect(result.added).toHaveLength(1);
     const [newId = ''] = restoredIds;
     expect(await works.readData(newId, 'book', 'b1')).toBe(bookData);
-    expect(await works.readAsset(newId, 'book', 'b1', 'page-pic')).toEqual(png(15));
+    expect(await works.readAsset(newId, 'book', 'b1', 'page-pic')).toEqual(VALID_PNG);
     expect(await works.readData(newId, 'sticker-scene', 'sc1')).toBe(sceneData);
-    expect(await works.readAsset(newId, 'sticker-scene', 'sc1', 'bg-pic')).toEqual(png(16));
+    expect(await works.readAsset(newId, 'sticker-scene', 'sc1', 'bg-pic')).toEqual(VALID_PNG);
+  });
+
+  it('rejects malformed manifests, missing or extra assets, duplicate ids, and 65 total assets (findings 8, 18)', async () => {
+    const {
+      bridge: { works },
+    } = await setup();
+    await expect(works.save('p1', 'movie', { id: 'bad-json', data: '{', thumbnail: png(1) })).rejects.toMatchObject({
+      code: 'invalid-argument',
+    });
+    await expect(
+      works.save('p1', 'movie', {
+        id: 'dup-frame',
+        data: movieData(['f1', 'f1']),
+        thumbnail: png(1),
+        putAssets: { f1: png(2) },
+      }),
+    ).rejects.toMatchObject({ code: 'invalid-argument' });
+    await expect(
+      works.save('p1', 'book', {
+        id: 'dup-page',
+        data: JSON.stringify({
+          version: 1,
+          kind: 'book',
+          title: '',
+          author: '',
+          pages: [
+            { id: 'p1', pictureAsset: null, text: 'a' },
+            { id: 'p1', pictureAsset: null, text: 'b' },
+          ],
+        }),
+        thumbnail: png(1),
+      }),
+    ).rejects.toMatchObject({ code: 'invalid-argument' });
+    await expect(
+      works.save('p1', 'sticker-scene', {
+        id: 'dup-sticker',
+        data: JSON.stringify({
+          version: 1,
+          kind: 'sticker-scene',
+          background: { kind: 'preset', id: 'meadow' },
+          stickers: [
+            { id: 's1', emoji: 'fox', x: 0.2, y: 0.2, size: 1, rotation: 0 },
+            { id: 's1', emoji: 'owl', x: 0.7, y: 0.7, size: 1, rotation: 0 },
+          ],
+        }),
+        thumbnail: png(1),
+      }),
+    ).rejects.toMatchObject({ code: 'invalid-argument' });
+
+    await works.save('p1', 'movie', {
+      id: 'm1',
+      data: movieData(['f1']),
+      thumbnail: png(1),
+      putAssets: { f1: png(2) },
+    });
+    // Removing a still-referenced frame must fail and preserve the existing work.
+    await expect(
+      works.save('p1', 'movie', {
+        id: 'm1',
+        data: movieData(['f1']),
+        thumbnail: png(9),
+        removeAssets: ['f1'],
+      }),
+    ).rejects.toMatchObject({ code: 'invalid-argument' });
+    // 64 new assets on top of 1 existing asset (65 total) must fail cleanly.
+    const extra64: Record<string, Uint8Array> = {};
+    for (let i = 0; i < 64; i += 1) extra64[`x-${i}`] = png(i + 10);
+    await expect(
+      works.save('p1', 'movie', {
+        id: 'm1',
+        data: movieData(['f1']),
+        thumbnail: png(9),
+        putAssets: extra64,
+      }),
+    ).rejects.toMatchObject({ code: 'too-large' });
+    expect(await works.listAssets('p1', 'movie', 'm1')).toEqual(['f1']);
+    expect(await works.readThumbnail('p1', 'movie', 'm1')).toEqual(png(1));
+  });
+
+  it('supports work ids named trash, deleted, and saved without colliding with folders (finding 12)', async () => {
+    const {
+      bridge: { works },
+    } = await setup();
+    for (const id of ['trash', 'deleted', 'saved']) {
+      await works.save('p1', 'movie', {
+        id,
+        data: movieData(['f1']),
+        thumbnail: VALID_PNG,
+        putAssets: { f1: VALID_PNG },
+      });
+      await works.copy('p1', 'movie', id, `${id}-copy`);
+      await works.trash('p1', 'movie', id);
+      expect((await works.list('p1', 'movie', 'trash')).map((w) => w.id)).toEqual([id]);
+      await works.purge('p1', 'movie', id);
+      expect((await works.list('p1', 'movie', 'deleted')).map((w) => w.id)).toEqual([id]);
+      await works.restore('p1', 'movie', id);
+      expect((await works.list('p1', 'movie', 'saved')).map((w) => w.id)).toContain(id);
+    }
+  });
+
+  it('keeps the newer movie over the older picture when purged at the same millisecond (finding 14)', async () => {
+    const { bridge, setNow } = await setup(150);
+    setNow(1_700_000_000_000);
+    await bridge.pictures.save('p1', { id: 'pic-first', png: sizedPng(90, 1), thumbnail: png(1) });
+    await bridge.pictures.trash('p1', 'pic-first');
+    await bridge.pictures.purge('p1', 'pic-first');
+
+    // Purged AFTER the picture at the exact same millisecond.
+    await bridge.works.save('p1', 'movie', {
+      id: 'movie-second',
+      data: movieData(['f1']),
+      thumbnail: png(2),
+      putAssets: { f1: sizedPng(40, 2) },
+    });
+    await bridge.works.trash('p1', 'movie', 'movie-second');
+    await bridge.works.purge('p1', 'movie', 'movie-second');
+
+    expect(await bridge.pictures.list('p1', 'deleted')).toEqual([]);
+    expect((await bridge.works.list('p1', 'movie', 'deleted')).map((w) => w.id)).toEqual(['movie-second']);
+  });
+});
+
+describe('browser write safety and scoped reads (findings 9, 14, 16)', () => {
+  it('snapshots bytes before the first await and aborts on synchronous asset put failure (finding 9)', async () => {
+    stubFakeKeyRange();
+    const fakeDb = createFakeIdb();
+    const bridge = createBrowserBridge({
+      indexedDB: fakeDb.factory,
+      window: fakeWindow(),
+      appVersion: '0.5.0-test',
+    });
+
+    // Save initial valid movie.
+    await bridge.works.save('p1', 'movie', {
+      id: 'm1',
+      data: movieData(['f1']),
+      thumbnail: png(1),
+      putAssets: { f1: png(10) },
+    });
+
+    // Mutate and transfer/detach buffers immediately after calling save.
+    const nextThumb = png(2);
+    const nextFrame = png(20);
+    const saving = bridge.works.save('p1', 'movie', {
+      id: 'm1',
+      data: movieData(['f1', 'f2']),
+      thumbnail: nextThumb,
+      putAssets: { f2: nextFrame },
+    });
+    nextThumb[8] = 99;
+    nextFrame[8] = 99;
+    structuredClone(nextFrame.buffer, { transfer: [nextFrame.buffer] });
+    await saving;
+    expect(await bridge.works.readThumbnail('p1', 'movie', 'm1')).toEqual(png(2));
+    expect(await bridge.works.readAsset('p1', 'movie', 'm1', 'f2')).toEqual(png(20));
+
+    // Inject a synchronous throw on the asset put inside workBlobs.
+    const origOpen = fakeDb.factory.open.bind(fakeDb.factory);
+    let injected = false;
+    const failingFactory: IDBFactory = Reflect.apply(Object.assign, undefined, [
+      {},
+      fakeDb.factory,
+      {
+        open: (name: string, version?: number) => {
+          const req = origOpen(name, version);
+          req.addEventListener('success', () => {
+            const db = req.result;
+            const origTx = db.transaction.bind(db);
+            db.transaction = (stores: string | Iterable<string>, mode?: IDBTransactionMode) => {
+              const tx = origTx(stores, mode);
+              const origStore = tx.objectStore.bind(tx);
+              tx.objectStore = (storeName: string) => {
+                const store = origStore(storeName);
+                if (storeName === 'workBlobs') {
+                  const origPut = store.put.bind(store);
+                  store.put = (value: unknown, key?: IDBValidKey) => {
+                    if (
+                      !injected &&
+                      typeof value === 'object' &&
+                      value !== null &&
+                      Reflect.get(value, 'file') === 'asset:f3'
+                    ) {
+                      injected = true;
+                      throw new Error('simulated synchronous put failure');
+                    }
+                    return origPut(value, key);
+                  };
+                }
+                return store;
+              };
+              return tx;
+            };
+          });
+          return req;
+        },
+      },
+    ]);
+    const failingBridge = createBrowserBridge({
+      indexedDB: failingFactory,
+      window: fakeWindow(),
+      appVersion: '0.5.0-test',
+    });
+    await expect(
+      failingBridge.works.save('p1', 'movie', {
+        id: 'm1',
+        data: movieData(['f1', 'f2', 'f3']),
+        thumbnail: png(3),
+        putAssets: { f3: png(30) },
+      }),
+    ).rejects.toThrow('simulated synchronous put failure');
+    expect(JSON.parse(await bridge.works.readData('p1', 'movie', 'm1'))).toMatchObject({ frames: ['f1', 'f2'] });
+    expect(await bridge.works.listAssets('p1', 'movie', 'm1')).toEqual(['f1', 'f2']);
+  });
+
+  it('never fetches an unrelated 1 MiB book asset during movie save, copy, or purge (finding 16)', async () => {
+    stubFakeKeyRange();
+    const fakeDb = createFakeIdb();
+    let totalBytesRead = 0;
+    const origOpen = fakeDb.factory.open.bind(fakeDb.factory);
+    const spyFactory: IDBFactory = Reflect.apply(Object.assign, undefined, [
+      {},
+      fakeDb.factory,
+      {
+        open: (name: string, version?: number) => {
+          const req = origOpen(name, version);
+          req.addEventListener('success', () => {
+            const db = req.result;
+            const origTx = db.transaction.bind(db);
+            db.transaction = (stores: string | Iterable<string>, mode?: IDBTransactionMode) => {
+              const tx = origTx(stores, mode);
+              const origStore = tx.objectStore.bind(tx);
+              tx.objectStore = (storeName: string) => {
+                const store = origStore(storeName);
+                if (storeName === 'workBlobs') {
+                  const countBytes = (result: unknown) => {
+                    const list = Array.isArray(result) ? result : [result];
+                    for (const item of list) {
+                      if (typeof item === 'object' && item !== null) {
+                        const bytes: unknown = Reflect.get(item, 'bytes');
+                        if (bytes instanceof Uint8Array) totalBytesRead += bytes.length;
+                      }
+                    }
+                  };
+                  const origIndex = store.index.bind(store);
+                  store.index = (indexName: string) => {
+                    const idx = origIndex(indexName);
+                    const origGetAll = idx.getAll.bind(idx);
+                    idx.getAll = (query?: IDBValidKey | IDBKeyRange | null) => {
+                      const r = origGetAll(query);
+                      r.addEventListener('success', () => countBytes(r.result));
+                      return r;
+                    };
+                    return idx;
+                  };
+                  const origGetAll = store.getAll.bind(store);
+                  store.getAll = (query?: IDBValidKey | IDBKeyRange | null) => {
+                    const r = origGetAll(query);
+                    r.addEventListener('success', () => countBytes(r.result));
+                    return r;
+                  };
+                }
+                return store;
+              };
+              return tx;
+            };
+          });
+          return req;
+        },
+      },
+    ]);
+    const bridge = createBrowserBridge({
+      indexedDB: spyFactory,
+      window: fakeWindow(),
+      appVersion: '0.5.0-test',
+    });
+
+    // Store a 1 MiB book asset.
+    await bridge.works.save('p1', 'book', {
+      id: 'big-book',
+      data: JSON.stringify({
+        version: 1,
+        kind: 'book',
+        title: 'Big',
+        author: 'Sam',
+        pages: [{ id: 'p1', pictureAsset: 'huge', text: '' }],
+      }),
+      thumbnail: png(1),
+      putAssets: { huge: sizedPng(1024 * 1024, 7) },
+    });
+
+    totalBytesRead = 0;
+    await bridge.works.save('p1', 'movie', {
+      id: 'm1',
+      data: movieData(['f1']),
+      thumbnail: png(2),
+      putAssets: { f1: png(3) },
+    });
+    expect(totalBytesRead).toBe(0);
+
+    await bridge.works.copy('p1', 'movie', 'm1', 'm1-copy');
+    expect(totalBytesRead).toBeLessThan(1024);
+
+    totalBytesRead = 0;
+    await bridge.works.trash('p1', 'movie', 'm1-copy');
+    await bridge.works.purge('p1', 'movie', 'm1-copy');
+    expect(totalBytesRead).toBe(0);
+  });
+
+  it('treats legacy 0.4.0 deleted pictures without deletedSeq as older than newer work deletions (finding 14)', async () => {
+    stubFakeKeyRange();
+    const fakeDb = createFakeIdb();
+    const t0 = 1_700_000_000_000;
+    // Seed a v2 database with a deleted picture (no deletedSeq).
+    await new Promise<void>((resolve, reject) => {
+      const openReq = fakeDb.factory.open('wild-kids-computers', 2);
+      openReq.addEventListener('upgradeneeded', () => {
+        const db = openReq.result;
+        db.createObjectStore('documents');
+        db.createObjectStore('pictureMeta', { keyPath: ['profileId', 'id'] }).createIndex('byProfile', 'profileId');
+        db.createObjectStore('pictureBlobs', { keyPath: ['profileId', 'id', 'file'] }).createIndex(
+          'byProfile',
+          'profileId',
+        );
+      });
+      openReq.addEventListener('success', () => {
+        const db = openReq.result;
+        const tx = db.transaction(['pictureMeta', 'pictureBlobs'], 'readwrite');
+        tx.objectStore('pictureMeta').put({
+          profileId: 'p1',
+          id: 'legacy-del',
+          place: 'deleted',
+          updatedAt: t0,
+          deletedAt: t0,
+          size: 90,
+        });
+        tx.objectStore('pictureBlobs').put({
+          profileId: 'p1',
+          id: 'legacy-del',
+          file: 'picture',
+          bytes: sizedPng(80, 1),
+        });
+        tx.objectStore('pictureBlobs').put({
+          profileId: 'p1',
+          id: 'legacy-del',
+          file: 'thumbnail',
+          bytes: png(1),
+        });
+        tx.addEventListener('complete', () => {
+          db.close();
+          resolve();
+        });
+        tx.addEventListener('error', () => reject(tx.error));
+      });
+      openReq.addEventListener('error', () => reject(openReq.error));
+    });
+
+    const bridge = createBrowserBridge({
+      indexedDB: fakeDb.factory,
+      window: fakeWindow(),
+      appVersion: '0.5.0-test',
+      now: () => t0,
+      maxDeletedBytes: 150,
+    });
+    await bridge.works.save('p1', 'movie', {
+      id: 'new-movie',
+      data: movieData(['f1']),
+      thumbnail: png(2),
+      putAssets: { f1: sizedPng(40, 2) },
+    });
+    await bridge.works.trash('p1', 'movie', 'new-movie');
+    await bridge.works.purge('p1', 'movie', 'new-movie');
+
+    expect(await bridge.pictures.list('p1', 'deleted')).toEqual([]);
+    expect((await bridge.works.list('p1', 'movie', 'deleted')).map((w) => w.id)).toEqual(['new-movie']);
+  });
+});
+
+describe('desktop damage isolation (finding 15)', () => {
+  const dirs: string[] = [];
+  afterEach(async () => {
+    while (dirs.length > 0) await rm(dirs.pop() ?? '', { recursive: true, force: true });
+  });
+
+  it('keeps pictures and other works accessible when one work assets folder becomes a file, and skips cap pruning', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'wkc-damage-'));
+    dirs.push(root);
+    const t0 = 1_700_000_000_000;
+    const first = createFileStore(root, { now: () => t0 });
+    await first.pictures.save('p1', { id: 'sun', png: png(42), thumbnail: png(7) });
+    await first.works.save('p1', 'movie', {
+      id: 'broken-movie',
+      data: movieData(['f1']),
+      thumbnail: png(1),
+      putAssets: { f1: sizedPng(80, 1) },
+    });
+    await first.works.save('p1', 'movie', {
+      id: 'good-movie',
+      data: movieData(['f2']),
+      thumbnail: png(2),
+      putAssets: { f2: sizedPng(80, 2) },
+    });
+    await first.works.trash('p1', 'movie', 'broken-movie');
+    await first.works.purge('p1', 'movie', 'broken-movie');
+    await first.works.trash('p1', 'movie', 'good-movie');
+    await first.works.purge('p1', 'movie', 'good-movie');
+
+    // Replace broken-movie's active version assets folder with a regular file.
+    const brokenDir = path.join(root, 'profile', 'p1', 'works', 'movie', 'deleted', 'broken-movie');
+    const ver = (await readFile(path.join(brokenDir, 'current'), 'utf8')).trim();
+    const assetsPath = path.join(brokenDir, ver, 'assets');
+    await rm(assetsPath, { recursive: true, force: true });
+    await writeFile(assetsPath, 'not a directory');
+
+    // Reopen store: gallery picture must stay readable, and cap pruning must NOT delete good-movie or broken-movie.
+    const reopened = createFileStore(root, { now: () => t0 + 1_000, maxDeletedBytes: 100 });
+    expect((await reopened.pictures.list('p1', 'gallery')).map((p) => p.id)).toEqual(['sun']);
+    expect(await reopened.pictures.read('p1', 'sun', 'picture')).toEqual(png(42));
+    expect((await reopened.works.list('p1', 'movie', 'deleted')).map((w) => w.id)).toEqual(['good-movie']);
+    await expect(reopened.works.listAssets('p1', 'movie', 'broken-movie')).rejects.toMatchObject({ code: 'io' });
+    // broken-movie folder is still on disk (never destroyed by the cap when its size is unknown).
+    expect((await readdir(path.join(root, 'profile', 'p1', 'works', 'movie', 'deleted'))).toSorted()).toContain(
+      'broken-movie',
+    );
+  });
+
+  it('counts a legacy 0.4.0 picture deletion stamp without sequence as older than a new work deletion', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'wkc-seq-legacy-'));
+    dirs.push(root);
+    const t0 = 1_700_000_000_000;
+    const store = createFileStore(root, { now: () => t0, maxDeletedBytes: 150 });
+    await store.pictures.save('p1', { id: 'legacy-pic', png: sizedPng(80, 1), thumbnail: png(1) });
+    await store.pictures.trash('p1', 'legacy-pic');
+    await store.pictures.purge('p1', 'legacy-pic');
+    // Rewrite stamp to 0.4.0 format (timestamp only, no sequence).
+    const stampPath = path.join(root, 'profile', 'p1', 'pictures', 'deleted', 'legacy-pic.deleted');
+    await unlink(stampPath);
+    await writeFile(stampPath, String(t0));
+
+    await store.works.save('p1', 'movie', {
+      id: 'new-movie',
+      data: movieData(['f1']),
+      thumbnail: png(2),
+      putAssets: { f1: sizedPng(40, 2) },
+    });
+    await store.works.trash('p1', 'movie', 'new-movie');
+    await store.works.purge('p1', 'movie', 'new-movie');
+
+    expect(await store.pictures.list('p1', 'deleted')).toEqual([]);
+    expect((await store.works.list('p1', 'movie', 'deleted')).map((w) => w.id)).toEqual(['new-movie']);
   });
 });
 

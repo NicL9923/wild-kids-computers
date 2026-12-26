@@ -14,7 +14,8 @@ import { parseDocument, type DocumentSpec } from './document.ts';
 import { newProfileId } from './ids.ts';
 import { localDateKey } from './progress.ts';
 import { MAX_PROFILES, profileSchema, progressDocument, settingsDocument, type Profile } from './schemas.ts';
-import { parseWorkData } from './works.ts';
+import { checkPng, PICTURE_PNG_LIMITS, THUMBNAIL_PNG_LIMITS } from './pngCheck.ts';
+import { validateWork } from './works.ts';
 import { MAX_ZIP_ENTRIES, readZip, writeZip, ZIP_END_BYTES, zipEntryBytes, type ZipEntry } from './zip.ts';
 
 /**
@@ -199,6 +200,10 @@ export async function createBackup(
         leftOut += 1;
         continue;
       }
+      if (!checkPng(png, PICTURE_PNG_LIMITS).ok || !checkPng(thumbnail, THUMBNAIL_PNG_LIMITS).ok) {
+        leftOut += 1;
+        continue;
+      }
       add(picturePath(pid, id), png);
       add(thumbnailPath(pid, id), thumbnail);
       pictures.push({ id, updatedAt });
@@ -209,18 +214,35 @@ export async function createBackup(
         let data: string;
         let thumbnail: Uint8Array;
         let assetIds: string[];
+        let checkedAssets: readonly string[];
         let assetEntries: Array<[string, Uint8Array]>;
         try {
           data = await source.works.readData(pid, kind, id);
-          if (!parseWorkData(kind, data).ok) {
+          assetIds = await source.works.listAssets(pid, kind, id);
+          const validated = validateWork(kind, data, assetIds);
+          if (!validated.ok) {
             leftOut += 1;
             continue;
           }
+          checkedAssets = validated.assets;
           thumbnail = await source.works.readThumbnail(pid, kind, id);
-          assetIds = await source.works.listAssets(pid, kind, id);
+          if (!checkPng(thumbnail, THUMBNAIL_PNG_LIMITS).ok) {
+            leftOut += 1;
+            continue;
+          }
           assetEntries = [];
-          for (const assetId of assetIds) {
-            assetEntries.push([assetId, await source.works.readAsset(pid, kind, id, assetId)]);
+          let badAsset = false;
+          for (const assetId of checkedAssets) {
+            const assetBytes = await source.works.readAsset(pid, kind, id, assetId);
+            if (!checkPng(assetBytes, PICTURE_PNG_LIMITS).ok) {
+              badAsset = true;
+              break;
+            }
+            assetEntries.push([assetId, assetBytes]);
+          }
+          if (badAsset) {
+            leftOut += 1;
+            continue;
           }
         } catch (error) {
           if (!isDamaged(error)) throw error;
@@ -230,7 +252,7 @@ export async function createBackup(
         add(workDataPath(pid, kind, id), encoder.encode(data));
         add(workThumbPath(pid, kind, id), thumbnail);
         for (const [assetId, bytes] of assetEntries) add(workAssetPath(pid, kind, id, assetId), bytes);
-        works.push({ kind, id, updatedAt, assets: assetIds });
+        works.push({ kind, id, updatedAt, assets: [...checkedAssets] });
       }
     }
     profiles.push({ profile, settings, progress, activities, pictures, works });
@@ -344,7 +366,10 @@ function readBackupFile(bytes: Uint8Array): { createdAt: number; children: Check
   };
   const picture = (data: Uint8Array, file: 'picture' | 'thumbnail', id: string): Uint8Array => {
     try {
-      return assertStoredPng(data, file, id);
+      const checked = assertStoredPng(data, file, id);
+      const limits = file === 'picture' ? PICTURE_PNG_LIMITS : THUMBNAIL_PNG_LIMITS;
+      if (!checkPng(checked, limits).ok) throw new BackupError('damaged');
+      return checked;
     } catch {
       throw new BackupError('damaged');
     }
@@ -378,16 +403,15 @@ function readBackupFile(bytes: Uint8Array): { createdAt: number; children: Check
       if (workKeys.has(key)) throw new BackupError('damaged');
       workKeys.add(key);
       const data = text(take(workDataPath(pid, kind, id)));
-      const checkedData = parseWorkData(kind, data);
-      if (!checkedData.ok) throw new BackupError(checkedData.reason === 'future-version' ? 'newer' : 'damaged');
+      const validated = validateWork(kind, data, assets);
+      if (!validated.ok) throw new BackupError(validated.reason === 'future-version' ? 'newer' : 'damaged');
       const thumbnail = picture(take(workThumbPath(pid, kind, id)), 'thumbnail', id);
-      const seenAssets = new Set<string>();
       const putAssets: Record<string, Uint8Array> = {};
-      for (const assetId of assets) {
-        if (seenAssets.has(assetId)) throw new BackupError('damaged');
-        seenAssets.add(assetId);
+      for (const assetId of validated.assets) {
         try {
-          putAssets[assetId] = assertStoredWorkAsset(take(workAssetPath(pid, kind, id, assetId)), assetId);
+          const assetBytes = assertStoredWorkAsset(take(workAssetPath(pid, kind, id, assetId)), assetId);
+          if (!checkPng(assetBytes, PICTURE_PNG_LIMITS).ok) throw new BackupError('damaged');
+          putAssets[assetId] = assetBytes;
         } catch {
           throw new BackupError('damaged');
         }

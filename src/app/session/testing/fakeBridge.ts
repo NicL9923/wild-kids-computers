@@ -42,6 +42,7 @@ import {
   requireWorkKind,
   requireWorkPlace,
 } from '../../../core/platform/validation.ts';
+import { validateWork } from '../../../core/storage/works.ts';
 import type { TestInfo } from '../../../core/platform/testInfo.ts';
 
 /**
@@ -113,6 +114,7 @@ interface StoredPicture {
   updatedAt: number;
   /** Set while recently deleted. */
   deletedAt?: number;
+  deletedSeq?: number;
 }
 
 /** The device a fake bridge says it is on: a desktop, in the app or in a browser. */
@@ -155,10 +157,12 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
     assets: Map<string, Uint8Array>;
     updatedAt: number;
     deletedAt?: number;
+    deletedSeq?: number;
     deletionId?: string;
   }
   const works = new Map<string, Map<string, StoredWork>>();
   let nextWorkId = 1;
+  let nextDeletedSeq = 1;
   const now = options.now ?? (() => 1_000);
   let holding = false;
   const heldWaiters: Array<{ count: number; resolve: () => void }> = [];
@@ -229,12 +233,14 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
       ...[...deletedPics].map(([id, picture]) => ({
         id: `p:${id}`,
         deletedAt: picture.deletedAt ?? now(),
+        deletedSeq: picture.deletedSeq ?? 0,
         bytes: picture.png.length + picture.thumbnail.length,
       })),
       ...WORK_KINDS.flatMap((kind) =>
         [...workPlace(profileId, kind, 'deleted')].map(([id, work]) => ({
           id: `w:${kind}:${id}`,
           deletedAt: work.deletedAt ?? now(),
+          deletedSeq: work.deletedSeq ?? 0,
           bytes: workBytes(work),
         })),
       ),
@@ -391,7 +397,11 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
           replaced !== undefined &&
           keepsReplacedVersion({ opened: wasOpened, before: replaced.png, after: checked.png })
         ) {
-          place(pid, 'deleted').set(`kept-${nextKeptId++}`, { ...replaced, deletedAt: now() });
+          place(pid, 'deleted').set(`kept-${nextKeptId++}`, {
+            ...replaced,
+            deletedAt: now(),
+            deletedSeq: nextDeletedSeq++,
+          });
           pruneDeleted(pid);
         }
         const updatedAt = checked.updatedAt ?? now();
@@ -455,7 +465,7 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
         const pid = requireSafeId(profileId, 'profileId');
         const picId = requireSafeId(id, 'id');
         const from = place(pid, 'trash').has(picId) ? 'trash' : 'deleted';
-        const { deletedAt: _, ...picture } = take(pid, from, picId);
+        const { deletedAt: _, deletedSeq: __, ...picture } = take(pid, from, picId);
         place(pid, from).delete(picId);
         place(pid, 'gallery').set(picId, picture);
         return summary(picId, picture);
@@ -467,7 +477,7 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
         if (deletionId !== undefined) requireSafeId(deletionId, 'deletionId');
         const picture = take(pid, 'trash', picId);
         place(pid, 'trash').delete(picId);
-        place(pid, 'deleted').set(picId, { ...picture, deletedAt: now() });
+        place(pid, 'deleted').set(picId, { ...picture, deletedAt: now(), deletedSeq: nextDeletedSeq++ });
         pruneDeleted(pid);
       },
     },
@@ -487,6 +497,10 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
           assets.set(assetId, bytes.slice());
         }
         for (const assetId of checked.removeAssets ?? []) assets.delete(assetId);
+        const validated = validateWork(checkedKind, checked.data, assets.keys());
+        if (!validated.ok) {
+          throw new BridgeError(validated.reason === 'too-large' ? 'too-large' : 'invalid-argument', validated.detail);
+        }
         const work: StoredWork = {
           kind: checkedKind,
           data: checked.data,
@@ -600,7 +614,7 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
         const from: WorkPlace = workPlace(pid, checkedKind, 'trash').has(workId) ? 'trash' : 'deleted';
         const source = workPlace(pid, checkedKind, from).get(workId);
         if (source === undefined) throw new BridgeError('not-found', `No deleted ${checkedKind} ${workId}.`);
-        const { deletedAt: _, deletionId: __, ...restored } = source;
+        const { deletedAt: _, deletedSeq: __, deletionId: ___, ...restored } = source;
         workPlace(pid, checkedKind, from).delete(workId);
         workPlace(pid, checkedKind, 'saved').set(workId, restored);
         return workSummary(workId, restored);
@@ -614,7 +628,11 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
         if (source === undefined) throw new BridgeError('not-found', `No ${checkedKind} ${workId} in trash.`);
         if (source.deletionId !== deletionId) return;
         workPlace(pid, checkedKind, 'trash').delete(workId);
-        workPlace(pid, checkedKind, 'deleted').set(workId, { ...source, deletedAt: now() });
+        workPlace(pid, checkedKind, 'deleted').set(workId, {
+          ...source,
+          deletedAt: now(),
+          deletedSeq: nextDeletedSeq++,
+        });
         pruneDeleted(pid);
       },
     },

@@ -54,6 +54,7 @@ import {
   requireWorkKind,
   requireWorkPlace,
 } from '../../src/core/platform/validation.ts';
+import { validateWork } from '../../src/core/storage/works.ts';
 import { errorCode, KeyedQueue, renameWithRetry, writeFileAtomic, type PathCheck } from './atomicWrite.ts';
 
 export interface FileStoreOptions {
@@ -74,6 +75,37 @@ const TEMPORARY_SUFFIX = '.tmp';
 const WORK_DATA_FILE = 'data.json';
 const WORK_THUMB_FILE = 'thumb.png';
 const WORK_ASSETS_DIR = 'assets';
+const WORK_CURRENT_FILE = 'current';
+const WORK_VERSION_PREFIX = 'v-';
+const WORK_VERSION_NAME = /^v-[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const DELETION_STAMP_MAX_BYTES = 64;
+
+interface DeletionStamp {
+  readonly deletedAt: number;
+  readonly deletedSeq: number;
+}
+
+function isWorkVersionName(value: string): boolean {
+  return value.length <= 72 && WORK_VERSION_NAME.test(value);
+}
+
+function parseDeletionStamp(text: string): DeletionStamp | null {
+  const match = /^(\d+)(?::(\d+))?$/.exec(text);
+  if (match === null) return null;
+  const deletedAt = Number(match[1]);
+  const deletedSeq = match[2] === undefined ? 0 : Number(match[2]);
+  if (!Number.isSafeInteger(deletedAt) || deletedAt <= 0) return null;
+  if (!Number.isSafeInteger(deletedSeq) || deletedSeq < 0) return null;
+  return { deletedAt, deletedSeq };
+}
+
+function formatDeletionStamp(stamp: DeletionStamp): string {
+  return `${stamp.deletedAt}:${stamp.deletedSeq}`;
+}
+
+function validationErrorCode(reason: 'invalid' | 'future-version' | 'too-large' | 'asset-mismatch') {
+  return reason === 'too-large' ? ('too-large' as const) : ('invalid-argument' as const);
+}
 
 async function sizeOf(file: string): Promise<number> {
   const info = await fileInfo(file);
@@ -238,21 +270,52 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
     if (await isPlainFile(file)) await io.remove(file);
   }
 
-  async function writeDeletionStamp(profileId: string, id: string): Promise<number> {
-    const at = now();
-    await io.write(await deletionStamp(profileId, id), String(at));
-    return at;
+  /** The next deletion sequence number shared by pictures and works in this profile. */
+  async function nextDeletionSeq(profileId: string): Promise<number> {
+    let maxSeq = 0;
+    const dirs = [
+      pictureDirName(profileId, 'deleted'),
+      ...WORK_KINDS.map((kind) => workDirName(profileId, kind, 'deleted')),
+    ];
+    for (const dir of dirs) {
+      let names: string[];
+      try {
+        names = await listOrEmpty(await unlinked(dir));
+      } catch (error) {
+        console.error('Could not scan deletion stamps.', errorCode(error));
+        continue;
+      }
+      for (const name of names) {
+        if (!name.endsWith(DELETED_SUFFIX)) continue;
+        const stampFile = path.join(dir, name);
+        try {
+          if ((await fileInfo(stampFile))?.isFile() !== true) continue;
+          const bytes = await io.read(stampFile, DELETION_STAMP_MAX_BYTES, 'deletion date');
+          const parsed = parseDeletionStamp(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length).toString('utf8'));
+          if (parsed !== null && parsed.deletedSeq > maxSeq) maxSeq = parsed.deletedSeq;
+        } catch (error) {
+          console.error('Could not read deletion stamp.', errorCode(error));
+        }
+      }
+    }
+    return maxSeq + 1;
+  }
+
+  async function writeDeletionStamp(profileId: string, id: string): Promise<DeletionStamp> {
+    const stamp: DeletionStamp = { deletedAt: now(), deletedSeq: await nextDeletionSeq(profileId) };
+    await io.write(await deletionStamp(profileId, id), formatDeletionStamp(stamp));
+    return stamp;
   }
 
   /** A stamp that is missing or unreadable counts from now, so nothing is destroyed early. */
-  async function readDeletionStamp(profileId: string, id: string): Promise<number> {
-    const stamp = path.join(pictureDirName(profileId, 'deleted'), `${id}${DELETED_SUFFIX}`);
+  async function readDeletionStamp(profileId: string, id: string): Promise<DeletionStamp> {
+    const stampFile = path.join(pictureDirName(profileId, 'deleted'), `${id}${DELETED_SUFFIX}`);
     // Nothing is read or written through a link: it stays, and the picture counts from now.
-    if ((await fileInfo(stamp))?.isSymbolicLink() === true) return now();
+    if ((await fileInfo(stampFile))?.isSymbolicLink() === true) return { deletedAt: now(), deletedSeq: 0 };
     try {
-      const bytes = await io.read(await deletionStamp(profileId, id), 32, 'deletion date');
-      const at = Number(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length).toString('utf8'));
-      if (Number.isSafeInteger(at) && at > 0) return at;
+      const bytes = await io.read(await deletionStamp(profileId, id), DELETION_STAMP_MAX_BYTES, 'deletion date');
+      const parsed = parseDeletionStamp(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length).toString('utf8'));
+      if (parsed !== null) return parsed;
     } catch (error) {
       if (errorCode(error) !== 'ENOENT' && !(error instanceof BridgeError && error.code === 'too-large')) throw error;
     }
@@ -262,7 +325,8 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
   /**
    * Destroys recently deleted pictures and works that are past their age or over the shared
    * per-profile size cap, and returns the surviving pictures and works. This and removeProfile are
-   * the only places a picture or saved work is destroyed.
+   * the only places a picture or saved work is destroyed. When any deleted work's size is unknown
+   * or damaged, cap-based pruning is skipped and damaged works are never removed.
    */
   async function pruneDeletedAll(profileId: string): Promise<{
     pictures: PictureSummary[];
@@ -271,38 +335,91 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
     const picDir = await unlinked(pictureDirName(profileId, 'deleted'));
     const fileOf = (id: string, suffix: string) => path.join(picDir, `${id}${suffix}`);
     type Entry =
-      | { key: string; tag: 'picture'; summary: PictureSummary & { deletedAt: number }; bytes: number }
-      | { key: string; tag: 'work'; kind: WorkKind; summary: WorkSummary & { deletedAt: number }; bytes: number };
+      | {
+          key: string;
+          tag: 'picture';
+          summary: PictureSummary & { deletedAt: number };
+          deletedSeq: number;
+          bytes: number;
+        }
+      | {
+          key: string;
+          tag: 'work';
+          kind: WorkKind;
+          summary: WorkSummary & { deletedAt: number };
+          deletedSeq: number;
+          bytes: number;
+        };
     const entries: Entry[] = [];
+    let hasUnknownSize = false;
     for (const id of pictureIdsOf(await listOrEmpty(picDir))) {
       const picture = await listed(fileOf(id, PICTURE_SUFFIX), id);
       if (picture === null) continue;
+      const stamp = await readDeletionStamp(profileId, id);
       entries.push({
         key: `p:${id}`,
         tag: 'picture',
-        summary: { ...picture, deletedAt: await readDeletionStamp(profileId, id) },
+        summary: { ...picture, deletedAt: stamp.deletedAt },
+        deletedSeq: stamp.deletedSeq,
         bytes: (await sizeOf(fileOf(id, PICTURE_SUFFIX))) + (await sizeOf(fileOf(id, THUMBNAIL_SUFFIX))),
       });
     }
     for (const kind of WORK_KINDS) {
-      const dir = await unlinked(workDirName(profileId, kind, 'deleted'));
-      for (const id of await listWorkIds(dir)) {
-        const work = await listedWork(profileId, kind, 'deleted', id);
-        if (work === null) continue;
-        entries.push({
-          key: `w:${kind}:${id}`,
-          tag: 'work',
-          kind,
-          summary: { ...work, deletedAt: await readWorkDeletionStamp(profileId, kind, id) },
-          bytes: await sizeOfWork(workItemDir(profileId, kind, 'deleted', id)),
-        });
+      let dir: string;
+      let ids: string[];
+      try {
+        dir = await unlinked(workDirName(profileId, kind, 'deleted'));
+        ids = await listWorkIds(dir);
+      } catch (error) {
+        hasUnknownSize = true;
+        console.error('Could not list deleted works.', errorCode(error));
+        continue;
+      }
+      for (const id of ids) {
+        try {
+          const workDir = workItemDir(profileId, kind, 'deleted', id);
+          const version = await readActiveVersion(workDir);
+          if (version === null) {
+            hasUnknownSize = true;
+            continue;
+          }
+          const versionDir = path.join(workDir, version);
+          const work = await listedWorkFromVersion(versionDir, kind, id);
+          if (work === null) {
+            hasUnknownSize = true;
+            continue;
+          }
+          const bytes = await sizeOfWork(versionDir);
+          if (bytes === null) {
+            hasUnknownSize = true;
+            continue;
+          }
+          const stamp = await readWorkDeletionStamp(profileId, kind, id);
+          entries.push({
+            key: `w:${kind}:${id}`,
+            tag: 'work',
+            kind,
+            summary: { ...work, deletedAt: stamp.deletedAt },
+            deletedSeq: stamp.deletedSeq,
+            bytes,
+          });
+        } catch (error) {
+          hasUnknownSize = true;
+          console.error('Skipping damaged deleted work.', errorCode(error));
+        }
       }
     }
+    const maxBytes = hasUnknownSize ? Number.POSITIVE_INFINITY : options.maxDeletedBytes;
     const expired = new Set(
       expiredDeletions(
-        entries.map((entry) => ({ id: entry.key, deletedAt: entry.summary.deletedAt, bytes: entry.bytes })),
+        entries.map((entry) => ({
+          id: entry.key,
+          deletedAt: entry.summary.deletedAt,
+          deletedSeq: entry.deletedSeq,
+          bytes: entry.bytes,
+        })),
         now(),
-        options.maxDeletedBytes,
+        maxBytes,
       ),
     );
     const pictures: PictureSummary[] = [];
@@ -362,13 +479,43 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
     );
   }
 
-  async function workPaths(profileId: string, kind: WorkKind, place: WorkPlace, id: string) {
-    const dir = workItemDir(profileId, kind, place, id);
+  async function writeNewFile(file: string, data: string | Uint8Array): Promise<void> {
+    await confirmParent(file);
+    await mkdir(path.dirname(file), { recursive: true });
+    await confirmParent(file);
+    const handle = await open(file, 'wx');
+    try {
+      await handle.writeFile(data);
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+  }
+
+  async function readActiveVersion(workDir: string): Promise<string | null> {
+    const currentFile = path.join(workDir, WORK_CURRENT_FILE);
+    await unlinked(currentFile);
+    const info = await fileInfo(currentFile);
+    if (info === null) return null;
+    if (!info.isFile()) throw new BridgeError('io', 'The saved work pointer is not a file.');
+    const bytes = await io.read(currentFile, 128, 'saved work pointer');
+    const version = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length).toString('utf8');
+    if (!isWorkVersionName(version)) throw new BridgeError('io', 'The saved work pointer is damaged.');
+    const versionDir = path.join(workDir, version);
+    await unlinked(versionDir);
+    const versionInfo = await fileInfo(versionDir);
+    if (versionInfo === null || !versionInfo.isDirectory()) {
+      throw new BridgeError('io', 'The saved work version folder is missing.');
+    }
+    return version;
+  }
+
+  async function versionPaths(versionDir: string) {
     const paths = {
-      dir,
-      data: path.join(dir, WORK_DATA_FILE),
-      thumbnail: path.join(dir, WORK_THUMB_FILE),
-      assetsDir: path.join(dir, WORK_ASSETS_DIR),
+      dir: versionDir,
+      data: path.join(versionDir, WORK_DATA_FILE),
+      thumbnail: path.join(versionDir, WORK_THUMB_FILE),
+      assetsDir: path.join(versionDir, WORK_ASSETS_DIR),
     };
     await unlinked(paths.data);
     await unlinked(paths.thumbnail);
@@ -386,43 +533,90 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
     return ids;
   }
 
+  async function listedWorkFromVersion(versionDir: string, kind: WorkKind, id: string): Promise<WorkSummary | null> {
+    const dataFile = path.join(versionDir, WORK_DATA_FILE);
+    await unlinked(dataFile);
+    const info = await fileInfo(dataFile);
+    return info?.isFile() === true ? { id, kind, updatedAt: Math.floor(info.mtimeMs) } : null;
+  }
+
   async function listedWork(
     profileId: string,
     kind: WorkKind,
     place: WorkPlace,
     id: string,
   ): Promise<WorkSummary | null> {
-    const dataFile = path.join(workItemDir(profileId, kind, place, id), WORK_DATA_FILE);
-    const info = await fileInfo(dataFile);
-    return info?.isFile() === true ? { id, kind, updatedAt: Math.floor(info.mtimeMs) } : null;
+    const workDir = workItemDir(profileId, kind, place, id);
+    const version = await readActiveVersion(workDir);
+    if (version === null) return null;
+    return listedWorkFromVersion(path.join(workDir, version), kind, id);
   }
 
-  async function sizeOfWork(dir: string): Promise<number> {
-    let total = (await sizeOf(path.join(dir, WORK_DATA_FILE))) + (await sizeOf(path.join(dir, WORK_THUMB_FILE)));
-    const assetsDir = path.join(dir, WORK_ASSETS_DIR);
-    for (const name of await listOrEmpty(assetsDir)) {
-      if (name.endsWith(PICTURE_SUFFIX)) total += await sizeOf(path.join(assetsDir, name));
+  async function listWorkAssetsIn(assetsDir: string): Promise<string[]> {
+    await unlinked(assetsDir);
+    const info = await fileInfo(assetsDir);
+    if (info === null) return [];
+    if (!info.isDirectory()) throw new BridgeError('io', 'The saved work assets folder is not a directory.');
+    const names = await io.list(assetsDir);
+    return names
+      .filter((name) => name.endsWith(PICTURE_SUFFIX))
+      .map((name) => name.slice(0, -PICTURE_SUFFIX.length))
+      .filter((id) => isSafeId(id))
+      .toSorted();
+  }
+
+  async function sizeOfWork(versionDir: string): Promise<number | null> {
+    try {
+      const dataFile = path.join(versionDir, WORK_DATA_FILE);
+      const thumbFile = path.join(versionDir, WORK_THUMB_FILE);
+      const assetsDir = path.join(versionDir, WORK_ASSETS_DIR);
+      await unlinked(dataFile);
+      await unlinked(thumbFile);
+      await unlinked(assetsDir);
+      const dataInfo = await fileInfo(dataFile);
+      const thumbInfo = await fileInfo(thumbFile);
+      if (dataInfo?.isFile() !== true || thumbInfo?.isFile() !== true) return null;
+      let total = dataInfo.size + thumbInfo.size;
+      const assetsInfo = await fileInfo(assetsDir);
+      if (assetsInfo !== null) {
+        if (!assetsInfo.isDirectory()) return null;
+        for (const name of await io.list(assetsDir)) {
+          if (!name.endsWith(PICTURE_SUFFIX)) continue;
+          const assetFile = path.join(assetsDir, name);
+          await unlinked(assetFile);
+          const assetInfo = await fileInfo(assetFile);
+          if (assetInfo?.isFile() !== true) return null;
+          total += assetInfo.size;
+        }
+      }
+      return total;
+    } catch (error) {
+      console.error('Could not measure saved work size.', errorCode(error));
+      return null;
     }
-    return total;
   }
 
   async function workDeletionStamp(profileId: string, kind: WorkKind, id: string): Promise<string> {
     return unlinked(path.join(workDirName(profileId, kind, 'deleted'), `${requireSafeId(id, 'id')}${DELETED_SUFFIX}`));
   }
 
-  async function writeWorkDeletionStamp(profileId: string, kind: WorkKind, id: string): Promise<number> {
-    const at = now();
-    await io.write(await workDeletionStamp(profileId, kind, id), String(at));
-    return at;
+  async function writeWorkDeletionStamp(profileId: string, kind: WorkKind, id: string): Promise<DeletionStamp> {
+    const stamp: DeletionStamp = { deletedAt: now(), deletedSeq: await nextDeletionSeq(profileId) };
+    await io.write(await workDeletionStamp(profileId, kind, id), formatDeletionStamp(stamp));
+    return stamp;
   }
 
-  async function readWorkDeletionStamp(profileId: string, kind: WorkKind, id: string): Promise<number> {
-    const stamp = path.join(workDirName(profileId, kind, 'deleted'), `${id}${DELETED_SUFFIX}`);
-    if ((await fileInfo(stamp))?.isSymbolicLink() === true) return now();
+  async function readWorkDeletionStamp(profileId: string, kind: WorkKind, id: string): Promise<DeletionStamp> {
+    const stampFile = path.join(workDirName(profileId, kind, 'deleted'), `${id}${DELETED_SUFFIX}`);
+    if ((await fileInfo(stampFile))?.isSymbolicLink() === true) return { deletedAt: now(), deletedSeq: 0 };
     try {
-      const bytes = await io.read(await workDeletionStamp(profileId, kind, id), 32, 'deletion date');
-      const at = Number(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length).toString('utf8'));
-      if (Number.isSafeInteger(at) && at > 0) return at;
+      const bytes = await io.read(
+        await workDeletionStamp(profileId, kind, id),
+        DELETION_STAMP_MAX_BYTES,
+        'deletion date',
+      );
+      const parsed = parseDeletionStamp(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length).toString('utf8'));
+      if (parsed !== null) return parsed;
     } catch (error) {
       if (errorCode(error) !== 'ENOENT' && !(error instanceof BridgeError && error.code === 'too-large')) throw error;
     }
@@ -439,11 +633,84 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
   }
 
   async function requireWork(profileId: string, kind: WorkKind, place: WorkPlace, id: string) {
-    const paths = await workPaths(profileId, kind, place, id);
+    const workDir = workItemDir(profileId, kind, place, id);
+    const version = await readActiveVersion(workDir);
+    if (version === null) throw new BridgeError('not-found', `No ${kind} ${id} in ${place}.`);
+    const paths = await versionPaths(path.join(workDir, version));
     if ((await fileInfo(paths.data)) === null) {
       throw new BridgeError('not-found', `No ${kind} ${id} in ${place}.`);
     }
-    return paths;
+    return { workDir, version, ...paths };
+  }
+
+  /**
+   * Publishes a complete immutable version folder under `workDir` and switches `current` to it
+   * in one atomic rename. Removed assets are omitted from the new folder and vanish with the old.
+   */
+  async function commitWorkVersion(
+    workDir: string,
+    data: string,
+    thumbnail: Uint8Array,
+    assets: ReadonlyMap<string, Uint8Array>,
+    updatedAt?: number,
+  ): Promise<number> {
+    const version = `${WORK_VERSION_PREFIX}${newId()}`;
+    const versionDir = path.join(workDir, version);
+    const dataFile = path.join(versionDir, WORK_DATA_FILE);
+    const thumbFile = path.join(versionDir, WORK_THUMB_FILE);
+    const assetsDir = path.join(versionDir, WORK_ASSETS_DIR);
+    const currentFile = path.join(workDir, WORK_CURRENT_FILE);
+
+    await confirmDir(workDir);
+    await mkdir(workDir, { recursive: true });
+    await unlinked(versionDir);
+
+    let wrotePointer = false;
+    let mtimeMs = 0;
+    try {
+      await confirmDir(versionDir);
+      await mkdir(versionDir);
+      await writeNewFile(dataFile, data);
+      await writeNewFile(thumbFile, thumbnail);
+      if (assets.size > 0) {
+        await confirmDir(assetsDir);
+        await mkdir(assetsDir);
+        for (const [assetId, bytes] of assets) {
+          await writeNewFile(path.join(assetsDir, `${assetId}${PICTURE_SUFFIX}`), bytes);
+        }
+        await syncDirectory(assetsDir);
+      }
+      if (updatedAt !== undefined) await io.setTime(dataFile, updatedAt);
+      mtimeMs = Math.floor((await lstat(dataFile)).mtimeMs);
+      await syncDirectory(versionDir);
+      await writeFileAtomic(currentFile, version, confirmParent);
+      wrotePointer = true;
+      await syncDirectory(workDir);
+    } finally {
+      if (!wrotePointer) {
+        const verInfo = await fileInfo(versionDir).catch(() => null);
+        if (verInfo?.isDirectory() === true) {
+          await io.remove(versionDir, { recursive: true }).catch(() => undefined);
+        }
+        const currentExists = await fileInfo(currentFile).catch(() => null);
+        if (currentExists === null) {
+          const remaining = await listOrEmpty(workDir).catch(() => ['keep']);
+          if (remaining.length === 0) await io.remove(workDir, { recursive: true }).catch(() => undefined);
+        }
+      }
+    }
+
+    // Best-effort cleanup of replaced version folders. Startup recovery handles anything left.
+    for (const entry of await listOrEmpty(workDir).catch(() => [] as string[])) {
+      if (entry === version || !isWorkVersionName(entry)) continue;
+      const oldDir = path.join(workDir, entry);
+      if ((await fileInfo(oldDir).catch(() => null))?.isDirectory() === true) {
+        await io.remove(oldDir, { recursive: true }).catch((error: unknown) => {
+          console.error('Could not remove old work version folder.', errorCode(error));
+        });
+      }
+    }
+    return mtimeMs;
   }
 
   async function recoverWorkFolder(dir: string): Promise<void> {
@@ -451,46 +718,71 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
     for (const name of names) {
       if (name.endsWith(TEMPORARY_SUFFIX)) await removeFile(path.join(dir, name));
     }
-    const assetsDir = path.join(dir, WORK_ASSETS_DIR);
-    const assetNames = await listOrEmpty(assetsDir);
-    for (const name of assetNames) {
-      if (name.endsWith(TEMPORARY_SUFFIX)) await removeFile(path.join(assetsDir, name));
+    const remaining = await listOrEmpty(dir);
+    const activeVersion = await readActiveVersion(dir);
+    if (activeVersion === null) {
+      // No committed pointer: discard uncommitted version folders if nothing unexpected sits here.
+      if (remaining.every((name) => isWorkVersionName(name))) {
+        for (const name of remaining) {
+          const candidate = path.join(dir, name);
+          if ((await fileInfo(candidate))?.isDirectory() === true) {
+            await io.remove(candidate, { recursive: true });
+          }
+        }
+        if ((await listOrEmpty(dir)).length === 0) await io.remove(dir, { recursive: true });
+      } else {
+        console.error('Saved work folder has unexpected entries without a pointer.');
+      }
+      return;
     }
-    const dataStaged = path.join(dir, WORK_DATA_FILE + STAGED_SUFFIX);
-    const thumbStaged = path.join(dir, WORK_THUMB_FILE + STAGED_SUFFIX);
-    const hasDataStaged = (await fileInfo(dataStaged))?.isFile() === true;
-    const stagedAssets = (await listOrEmpty(assetsDir)).filter((name) => name.endsWith(PICTURE_SUFFIX + STAGED_SUFFIX));
-    if (hasDataStaged) {
-      // Uncommitted save: discard staged files, newest manifest never landed.
-      for (const name of stagedAssets) await removeFile(path.join(assetsDir, name));
-      await removeFile(thumbStaged);
-      await removeFile(dataStaged);
-    } else {
-      // Committed save: rename any remaining staged thumbnail or assets into place.
-      if ((await fileInfo(thumbStaged))?.isFile() === true) {
-        await io.rename(thumbStaged, path.join(dir, WORK_THUMB_FILE));
+    for (const name of remaining) {
+      if (name === activeVersion || !isWorkVersionName(name)) continue;
+      const candidate = path.join(dir, name);
+      if ((await fileInfo(candidate))?.isDirectory() === true) {
+        await io.remove(candidate, { recursive: true });
       }
-      for (const name of stagedAssets) {
-        const finalName = name.slice(0, -STAGED_SUFFIX.length);
-        await io.rename(path.join(assetsDir, name), path.join(assetsDir, finalName));
-      }
+    }
+    // Check active version assets folder so ENOTDIR is reported without blocking other works.
+    const activeAssetsDir = path.join(dir, activeVersion, WORK_ASSETS_DIR);
+    await unlinked(activeAssetsDir);
+    const assetsInfo = await fileInfo(activeAssetsDir);
+    if (assetsInfo !== null && !assetsInfo.isDirectory()) {
+      console.error('Saved work assets entry is not a directory.');
     }
   }
 
   async function recoverWorks(profileId: string): Promise<void> {
     for (const kind of WORK_KINDS) {
       for (const place of WORK_PLACES) {
-        const dir = await unlinked(workDirName(profileId, kind, place));
-        const ids = await listWorkIds(dir);
+        let dir: string;
+        let ids: string[];
+        try {
+          dir = await unlinked(workDirName(profileId, kind, place));
+          ids = await listWorkIds(dir);
+        } catch (error) {
+          console.error('Could not open works folder during recovery.', errorCode(error));
+          continue;
+        }
+        const survivingIds = new Set<string>();
         for (const id of ids) {
-          await recoverWorkFolder(path.join(dir, id));
+          const workDir = path.join(dir, id);
+          try {
+            await recoverWorkFolder(workDir);
+            if ((await fileInfo(workDir))?.isDirectory() === true) survivingIds.add(id);
+          } catch (error) {
+            survivingIds.add(id);
+            console.error('Could not recover saved work.', errorCode(error));
+          }
         }
         if (place === 'deleted') {
-          const live = new Set(ids);
-          for (const name of await listOrEmpty(dir)) {
-            if (name.endsWith(DELETED_SUFFIX) && !live.has(name.slice(0, -DELETED_SUFFIX.length))) {
-              await removeFile(path.join(dir, name));
+          try {
+            for (const name of await listOrEmpty(dir)) {
+              if (name.endsWith(DELETED_SUFFIX) && !survivingIds.has(name.slice(0, -DELETED_SUFFIX.length))) {
+                await removeFile(path.join(dir, name));
+              }
             }
+          } catch (error) {
+            console.error('Could not clean orphan work deletion stamps.', errorCode(error));
           }
         }
       }
@@ -499,26 +791,17 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
 
   async function moveWork(profileId: string, kind: WorkKind, id: string, from: WorkPlace, to: WorkPlace) {
     const source = await requireWork(profileId, kind, from, id);
-    const target = await workPaths(profileId, kind, to, id);
-    if ((await fileInfo(target.dir)) !== null) {
+    const targetDir = workItemDir(profileId, kind, to, id);
+    if ((await fileInfo(targetDir)) !== null) {
       throw new BridgeError('io', `Work ${id} already exists in ${to}.`);
     }
-    const targetParent = path.dirname(target.dir);
+    const targetParent = path.dirname(targetDir);
     await confirmDir(targetParent);
     await mkdir(targetParent, { recursive: true });
-    await io.rename(source.dir, target.dir);
+    await io.rename(source.workDir, targetDir);
     await syncDirectory(targetParent);
-    await syncDirectory(path.dirname(source.dir));
-    return target;
-  }
-
-  async function listWorkAssetsIn(assetsDir: string): Promise<string[]> {
-    const names = await listOrEmpty(assetsDir);
-    return names
-      .filter((name) => name.endsWith(PICTURE_SUFFIX))
-      .map((name) => name.slice(0, -PICTURE_SUFFIX.length))
-      .filter((id) => isSafeId(id))
-      .toSorted();
+    await syncDirectory(path.dirname(source.workDir));
+    return targetDir;
   }
 
   /**
@@ -898,45 +1181,40 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
       return inPictureQueue(pid, async () => {
         const id = checked.id ?? newId();
         if (checked.id !== undefined) await refuseDeletedWork(pid, checkedKind, id);
-        const paths = await workPaths(pid, checkedKind, 'saved', id);
-        const stagedData = paths.data + STAGED_SUFFIX;
-        const stagedThumb = paths.thumbnail + STAGED_SUFFIX;
-        const assetEntries = Object.entries(checked.putAssets ?? {});
-        const stagedAssets: Array<{ staged: string; target: string }> = [];
-        try {
-          await io.write(stagedData, checked.data);
-          await io.write(stagedThumb, checked.thumbnail);
-          for (const [assetId, bytes] of assetEntries) {
-            const target = await unlinked(path.join(paths.assetsDir, `${assetId}${PICTURE_SUFFIX}`));
-            const staged = target + STAGED_SUFFIX;
-            await io.write(staged, bytes);
-            stagedAssets.push({ staged, target });
+        const workDir = workItemDir(pid, checkedKind, 'saved', id);
+        const activeVersion = await readActiveVersion(workDir);
+        const activeAssetsDir = activeVersion === null ? null : path.join(workDir, activeVersion, WORK_ASSETS_DIR);
+        const existingAssetIds = activeAssetsDir === null ? [] : await listWorkAssetsIn(activeAssetsDir);
+        const putAssets = checked.putAssets ?? {};
+        const removeSet = new Set(checked.removeAssets ?? []);
+        const finalAssetIds = new Set(existingAssetIds);
+        for (const assetId of Object.keys(putAssets)) finalAssetIds.add(assetId);
+        for (const assetId of removeSet) finalAssetIds.delete(assetId);
+        const validated = validateWork(checkedKind, checked.data, finalAssetIds);
+        if (!validated.ok) throw new BridgeError(validationErrorCode(validated.reason), validated.detail);
+
+        const nextAssets = new Map<string, Uint8Array>();
+        for (const assetId of validated.assets) {
+          const put = putAssets[assetId];
+          if (put !== undefined) {
+            nextAssets.set(assetId, put);
+          } else if (activeAssetsDir !== null) {
+            const raw = await io.read(
+              await unlinked(path.join(activeAssetsDir, `${assetId}${PICTURE_SUFFIX}`)),
+              pictureByteLimit('picture'),
+              `saved asset ${assetId}`,
+            );
+            nextAssets.set(assetId, assertStoredWorkAsset(raw, assetId));
           }
-          await syncDirectory(paths.dir);
-          if (stagedAssets.length > 0) await syncDirectory(paths.assetsDir);
-        } catch (error) {
-          for (const { staged } of stagedAssets) await removeFile(staged).catch(() => undefined);
-          await removeFile(stagedThumb).catch(() => undefined);
-          await removeFile(stagedData).catch(() => undefined);
-          throw error;
         }
-        try {
-          await io.rename(stagedData, paths.data);
-        } catch (error) {
-          for (const { staged } of stagedAssets) await removeFile(staged).catch(() => undefined);
-          await removeFile(stagedThumb).catch(() => undefined);
-          await removeFile(stagedData).catch(() => undefined);
-          throw error;
-        }
-        await io.rename(stagedThumb, paths.thumbnail);
-        for (const { staged, target } of stagedAssets) await io.rename(staged, target);
-        for (const assetId of checked.removeAssets ?? []) {
-          const target = path.join(paths.assetsDir, `${assetId}${PICTURE_SUFFIX}`);
-          await removeFile(target);
-        }
-        if (checked.updatedAt !== undefined) await io.setTime(paths.data, checked.updatedAt);
-        const info = await lstat(paths.data);
-        return { id, kind: checkedKind, updatedAt: Math.floor(info.mtimeMs) };
+        const updatedAt = await commitWorkVersion(
+          workDir,
+          checked.data,
+          checked.thumbnail,
+          nextAssets,
+          checked.updatedAt,
+        );
+        return { id, kind: checkedKind, updatedAt };
       });
     },
 
@@ -950,8 +1228,16 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
         }
         const dir = await unlinked(workDirName(pid, checkedKind, where));
         const ids = await listWorkIds(dir);
-        const items = await Promise.all(ids.map((id) => listedWork(pid, checkedKind, where, id)));
-        return items.filter((item) => item !== null).toSorted(compareWorkSummaries);
+        const items: WorkSummary[] = [];
+        for (const id of ids) {
+          try {
+            const item = await listedWork(pid, checkedKind, where, id);
+            if (item !== null) items.push(item);
+          } catch (error) {
+            console.error('Skipping damaged saved work.', errorCode(error));
+          }
+        }
+        return items.toSorted(compareWorkSummaries);
       });
     },
 
@@ -972,7 +1258,10 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
       const workId = requireSafeId(id, 'id');
       return inPictureQueue(pid, async () => {
         for (const place of WORK_PLACES) {
-          const target = (await workPaths(pid, checkedKind, place, workId)).data;
+          const workDir = workItemDir(pid, checkedKind, place, workId);
+          const version = await readActiveVersion(workDir);
+          if (version === null) continue;
+          const target = (await versionPaths(path.join(workDir, version))).data;
           const text = await readText(target, `saved ${checkedKind} data`);
           if (text !== null) return assertStoredWorkData(checkedKind, text);
         }
@@ -986,7 +1275,10 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
       const workId = requireSafeId(id, 'id');
       return inPictureQueue(pid, async () => {
         for (const place of WORK_PLACES) {
-          const target = (await workPaths(pid, checkedKind, place, workId)).thumbnail;
+          const workDir = workItemDir(pid, checkedKind, place, workId);
+          const version = await readActiveVersion(workDir);
+          if (version === null) continue;
+          const target = (await versionPaths(path.join(workDir, version))).thumbnail;
           let bytes: Uint8Array;
           try {
             bytes = await io.read(target, pictureByteLimit('thumbnail'), 'saved work thumbnail');
@@ -1006,7 +1298,10 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
       const workId = requireSafeId(id, 'id');
       return inPictureQueue(pid, async () => {
         for (const place of WORK_PLACES) {
-          const paths = await workPaths(pid, checkedKind, place, workId);
+          const workDir = workItemDir(pid, checkedKind, place, workId);
+          const version = await readActiveVersion(workDir);
+          if (version === null) continue;
+          const paths = await versionPaths(path.join(workDir, version));
           if ((await fileInfo(paths.data)) === null) continue;
           return listWorkAssetsIn(paths.assetsDir);
         }
@@ -1021,7 +1316,14 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
       const checkedAsset = requireSafeId(assetId, 'assetId');
       return inPictureQueue(pid, async () => {
         for (const place of WORK_PLACES) {
-          const paths = await workPaths(pid, checkedKind, place, workId);
+          const workDir = workItemDir(pid, checkedKind, place, workId);
+          const version = await readActiveVersion(workDir);
+          if (version === null) continue;
+          const paths = await versionPaths(path.join(workDir, version));
+          const assetsInfo = await fileInfo(paths.assetsDir);
+          if (assetsInfo !== null && !assetsInfo.isDirectory()) {
+            throw new BridgeError('io', 'The saved work assets folder is not a directory.');
+          }
           const target = await unlinked(path.join(paths.assetsDir, `${checkedAsset}${PICTURE_SUFFIX}`));
           let bytes: Uint8Array;
           try {
@@ -1047,46 +1349,27 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
         await refuseDeletedWork(pid, checkedKind, copyId);
         const source = await requireWork(pid, checkedKind, 'saved', workId);
         const data = assertStoredWorkData(checkedKind, await readText(source.data, `saved ${checkedKind} data`));
+        const assetIds = await listWorkAssetsIn(source.assetsDir);
+        const validated = validateWork(checkedKind, data, assetIds);
+        if (!validated.ok)
+          throw new BridgeError(validated.reason === 'too-large' ? 'too-large' : 'io', validated.detail);
         const thumbnail = assertStoredPng(
           await io.read(source.thumbnail, pictureByteLimit('thumbnail'), 'saved work thumbnail'),
           'thumbnail',
           workId,
         );
-        const putAssets: Record<string, Uint8Array> = {};
-        for (const assetId of await listWorkAssetsIn(source.assetsDir)) {
+        const assets = new Map<string, Uint8Array>();
+        for (const assetId of validated.assets) {
           const raw = await io.read(
             await unlinked(path.join(source.assetsDir, `${assetId}${PICTURE_SUFFIX}`)),
             pictureByteLimit('picture'),
             `saved asset ${assetId}`,
           );
-          putAssets[assetId] = assertStoredWorkAsset(raw, assetId);
+          assets.set(assetId, assertStoredWorkAsset(raw, assetId));
         }
-        const target = await workPaths(pid, checkedKind, 'saved', copyId);
-        const stagedData = target.data + STAGED_SUFFIX;
-        const stagedThumb = target.thumbnail + STAGED_SUFFIX;
-        const stagedAssets: Array<{ staged: string; dest: string }> = [];
-        try {
-          await io.write(stagedData, data);
-          await io.write(stagedThumb, thumbnail);
-          for (const [assetId, bytes] of Object.entries(putAssets)) {
-            const dest = await unlinked(path.join(target.assetsDir, `${assetId}${PICTURE_SUFFIX}`));
-            const staged = dest + STAGED_SUFFIX;
-            await io.write(staged, bytes);
-            stagedAssets.push({ staged, dest });
-          }
-          await syncDirectory(target.dir);
-          if (stagedAssets.length > 0) await syncDirectory(target.assetsDir);
-          await io.rename(stagedData, target.data);
-          await io.rename(stagedThumb, target.thumbnail);
-          for (const { staged, dest } of stagedAssets) await io.rename(staged, dest);
-        } catch (error) {
-          for (const { staged } of stagedAssets) await removeFile(staged).catch(() => undefined);
-          await removeFile(stagedThumb).catch(() => undefined);
-          await removeFile(stagedData).catch(() => undefined);
-          throw error;
-        }
-        const info = await lstat(target.data);
-        return { id: copyId, kind: checkedKind, updatedAt: Math.floor(info.mtimeMs) };
+        const targetDir = workItemDir(pid, checkedKind, 'saved', copyId);
+        const updatedAt = await commitWorkVersion(targetDir, data, thumbnail, assets);
+        return { id: copyId, kind: checkedKind, updatedAt };
       });
     },
 
@@ -1102,11 +1385,13 @@ export function createFileStore(rootDir: string, options: FileStoreOptions = {})
       return inPictureQueue(pid, async () => {
         const from: WorkPlace =
           (await fileInfo(workItemDir(pid, checkedKind, 'trash', workId))) !== null ? 'trash' : 'deleted';
-        const target = await moveWork(pid, checkedKind, workId, from, 'saved');
+        const targetDir = await moveWork(pid, checkedKind, workId, from, 'saved');
         if (from === 'deleted') {
           await removeFile(path.join(workDirName(pid, checkedKind, 'deleted'), workId + DELETED_SUFFIX));
         }
-        const info = await lstat(target.data);
+        const version = await readActiveVersion(targetDir);
+        if (version === null) throw new BridgeError('io', `Restored ${checkedKind} ${workId} is missing its version.`);
+        const info = await lstat(path.join(targetDir, version, WORK_DATA_FILE));
         return { id: workId, kind: checkedKind, updatedAt: Math.floor(info.mtimeMs) };
       });
     },
