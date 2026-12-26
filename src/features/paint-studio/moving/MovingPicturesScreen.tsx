@@ -517,8 +517,7 @@ export function MovingPicturesScreen({ initialMovieId }: { initialMovieId: strin
         { dirtyAssetIds: imported.map((frame) => frame.id), expectedToken, requireClean: true },
       );
       if (!replaced) return;
-      importSeqRef.current += 1;
-      setOverlay(null);
+      changeOverlay(null);
       say(reducedMotion ? strings.stepHint : strings.play);
     } finally {
       if (importSeqRef.current === myImport) setImporting(false);
