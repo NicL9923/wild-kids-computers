@@ -117,7 +117,7 @@ export function LessonDesktop({
   useStallHint(kit, step < steps.length ? step : null, () => {
     if (progress.current.hinted) return;
     const stepNow = steps[step];
-    const target = stepNow?.hint?.(current()) ?? null;
+    const target = stepNow?.hint?.(current(), progress.current.memory) ?? null;
     const hintLine = stepNow?.hintInstruction;
     if (target === null && hintLine === undefined) return;
     progress.current = { ...progress.current, hinted: true };
@@ -200,7 +200,7 @@ export function LessonDesktop({
             // What the step needs is back, and the child hears the step again. Nothing counts.
             replace(restoredState);
             if (result.progress.hinted) {
-              setHighlight(stepsNow[result.progress.step]?.hint?.(restoredState) ?? null);
+              setHighlight(stepsNow[result.progress.step]?.hint?.(restoredState, result.progress.memory) ?? null);
             }
             if (before?.hintInstruction !== undefined && result.progress.hinted) {
               lastInstruction.current = before.hintInstruction;
@@ -223,13 +223,17 @@ export function LessonDesktop({
                 kitNow.hint(feedback.hereItIs);
               }
             } else if (result.progress.hinted) {
-              setHighlight(stepsNow[result.progress.step]?.hint?.(currentTransition.state) ?? null);
+              setHighlight(
+                stepsNow[result.progress.step]?.hint?.(currentTransition.state, result.progress.memory) ?? null,
+              );
             }
             return;
           }
           case 'none':
             if (result.progress.hinted) {
-              setHighlight(stepsNow[result.progress.step]?.hint?.(currentTransition.state) ?? null);
+              setHighlight(
+                stepsNow[result.progress.step]?.hint?.(currentTransition.state, result.progress.memory) ?? null,
+              );
             }
             return;
           default:

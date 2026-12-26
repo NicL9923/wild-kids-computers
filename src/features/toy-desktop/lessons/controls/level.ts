@@ -105,8 +105,12 @@ export function isMatched(state: DesktopState, target: ControlTarget): boolean {
       return target.value === 'lowest'
         ? settings.brightness === BRIGHTNESS.min
         : Math.abs(settings.brightness - BRIGHTNESS_MIDDLE) <= MIDDLE_ROOM;
-    case 'text':
-      return foldName(settings.computerName) === foldName(t(COMPUTER_NAME_HANDLES[target.value]));
+    case 'text': {
+      const targetName = t(COMPUTER_NAME_HANDLES[target.value]);
+      return getActiveLocale() === 'es'
+        ? foldName(settings.computerName) === foldName(targetName)
+        : settings.computerName.trim().toLocaleLowerCase('en') === targetName.trim().toLocaleLowerCase('en');
+    }
     case 'list':
       return settings.alertSound === target.value;
     default:

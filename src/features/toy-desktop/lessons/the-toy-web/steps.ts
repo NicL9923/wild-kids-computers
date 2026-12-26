@@ -1,10 +1,9 @@
 import type { SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import type { HighlightTarget } from '../../desktop/parts.ts';
 import { currentPageId } from '../../model/apps/toyWeb.ts';
-import { getSearchTopic, getToyWebPage, searchPageId } from '../../model/apps/toyWebPages.ts';
-import { findSystemFolder, isTrashed, listFolder } from '../../model/fileSystem.ts';
+import { getSearchTopic, searchPageId } from '../../model/apps/toyWebPages.ts';
+import { getNode, isTrashed } from '../../model/fileSystem.ts';
 import { hasEvent, windowsOf } from '../../model/goals.ts';
-import { sameName } from '../../model/names.ts';
 import { findWindow, type DesktopState } from '../../model/state.ts';
 import { appIconHint, windowBlock } from '../harness/hints.ts';
 import type { LessonStep } from '../harness/lesson.ts';
@@ -66,20 +65,8 @@ function inBrowser(state: DesktopState, level: ToyWebLevel, point: (pageId: stri
   return windowBlock(state, level.parts, window.id) ?? point(currentPageId(window.app));
 }
 
-function downloadedNodeId(state: DesktopState, pageId: string, name: string): string | null {
-  const folder = findSystemFolder(state.fs, 'downloads');
-  if (folder?.kind !== 'folder') return null;
-  const page = getToyWebPage(pageId);
-  const candidates = [page?.download, page?.downloadEs].filter((item) => item !== undefined);
-  const names = new Set([name, ...candidates.map((item) => item.name)]);
-  const texts = new Set(candidates.map((item) => item.text));
-  const notes = listFolder(state.fs, folder.id).filter((node) => node.kind === 'note');
-  const byText = notes.find((node) => texts.has(node.text));
-  if (byText !== undefined) return byText.id;
-  const byName = notes.find((node) =>
-    Array.from(names).some((candidate) => candidate !== '' && sameName(node.name, candidate)),
-  );
-  return byName?.id ?? null;
+function rememberedDownloadId(memory?: Readonly<Record<string, string>>): string | null {
+  return memory?.downloadedNodeId ?? null;
 }
 
 function typeLine(id: string): SpokenHandle {
@@ -184,14 +171,17 @@ export function toyWebSteps(level: ToyWebLevel, touch = false): LessonStep[] {
         pickStep,
       ];
     }
-    case 'download': {
-      const name = level.downloadName ?? '';
+    case 'download':
       return [
         {
           instruction: DOWNLOAD_LINES[level.targetPage] ?? strings.instruction,
-          done: (state, events) =>
-            hasEvent(events, 'browser-downloaded', (event) => event.pageId === level.targetPage) ||
-            downloadedNodeId(state, level.targetPage, name) !== null,
+          // Only a real download event for this round's page completes step 0; names and text never count.
+          done: (_state, events) =>
+            hasEvent(events, 'browser-downloaded', (event) => event.pageId === level.targetPage),
+          remember: (events) => {
+            const event = events.find((each) => each.type === 'browser-downloaded' && each.pageId === level.targetPage);
+            return event?.type === 'browser-downloaded' ? { downloadedNodeId: event.nodeId } : null;
+          },
           hint: (state) =>
             inBrowser(state, level, (pageId) =>
               pageId === level.targetPage
@@ -201,8 +191,8 @@ export function toyWebSteps(level: ToyWebLevel, touch = false): LessonStep[] {
         },
         {
           instruction: strings.openDownloads,
-          done: (state, events) => {
-            const nodeId = downloadedNodeId(state, level.targetPage, name);
+          done: (state, events, memory) => {
+            const nodeId = rememberedDownloadId(memory);
             if (nodeId === null) return false;
             const showsNote = (windowId: string) => {
               const app = findWindow(state, windowId)?.app;
@@ -214,27 +204,27 @@ export function toyWebSteps(level: ToyWebLevel, touch = false): LessonStep[] {
               hasEvent(events, 'window-focused', (event) => showsNote(event.windowId))
             );
           },
-          possible: (state) => {
-            const nodeId = downloadedNodeId(state, level.targetPage, name);
-            return nodeId !== null && !isTrashed(state.fs, nodeId);
+          possible: (state, _clipboard, memory) => {
+            const nodeId = rememberedDownloadId(memory);
+            return nodeId !== null && getNode(state.fs, nodeId)?.kind === 'note' && !isTrashed(state.fs, nodeId);
           },
-          hint: (state) => {
+          hint: (state, memory) => {
             const explorer = windowsOf(state, 'file-explorer').at(-1);
             if (explorer === undefined) return appIconHint(state, level.parts, 'file-explorer');
             const blocked = windowBlock(state, level.parts, explorer.id);
             if (blocked !== null) return blocked;
-            const folder = findSystemFolder(state.fs, 'downloads');
-            const nodeId = downloadedNodeId(state, level.targetPage, name);
+            const nodeId = rememberedDownloadId(memory);
+            const node = getNode(state.fs, nodeId);
+            const folderId = node?.parentId ?? null;
             if (explorer.app.kind !== 'file-explorer') return null;
-            if (folder !== undefined && explorer.app.folderId === folder.id && nodeId !== null) {
+            if (folderId !== null && explorer.app.folderId === folderId && nodeId !== null) {
               return { kind: 'key', key: `item:${nodeId}` };
             }
-            if (folder !== undefined) return { kind: 'key', key: `item:${folder.id}` };
+            if (folderId !== null) return { kind: 'key', key: `item:${folderId}` };
             return null;
           },
         },
       ];
-    }
     default:
       return level.mode satisfies never;
   }
