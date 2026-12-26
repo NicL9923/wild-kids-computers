@@ -12,7 +12,13 @@ import { IconButton } from '../../components/ui/IconButton.tsx';
 import { InterfaceIcon } from '../../components/ui/InterfaceIcon.tsx';
 import { Screen } from '../../components/ui/Screen.tsx';
 import { isActivityVisible } from '../../core/activityKit/visibility.ts';
-import { modules, type Lesson, type Topic } from '../../core/curriculum/catalog/index.ts';
+import {
+  lessonPreviewIcons,
+  lessonResultIcon,
+  modules,
+  type Lesson,
+  type Topic,
+} from '../../core/curriculum/catalog/index.ts';
 import type { PaintGuide } from '../../core/curriculum/catalog/schema.ts';
 import { choiceOrder } from '../../core/curriculum/checks.ts';
 import { completeLesson, journalDocument } from '../../core/curriculum/journal.ts';
@@ -23,6 +29,7 @@ import { strings as feedback } from '../../core/strings/shared/feedback.ts';
 import { activityById } from '../../registry/activities.ts';
 import { CatalogIcon } from './CatalogIcon.tsx';
 import { ColoringScreen } from './ColoringScreen.tsx';
+import { DoItStep } from './DoItStep.tsx';
 import { GuideArt, PAGE_HEIGHT, PAGE_WIDTH } from './GuideArt.tsx';
 import { hasLab, Lab } from './labs/Lab.tsx';
 import { PagedGrid } from './PagedGrid.tsx';
@@ -53,6 +60,9 @@ function instruction(view: View, seed: number): { shown: SpokenHandle[]; spoken:
     case 'demo':
       return { shown: [view.lesson.title], spoken: [view.lesson.title, view.lesson.demo] };
     case 'check': {
+      if (view.lesson.doIt !== undefined) {
+        return same(view.lesson.doIt.prompt);
+      }
       const { question, choices, id } = view.lesson;
       const labels = choiceOrder(id, seed, choices.length).flatMap((i) => choices[i]?.label ?? []);
       return { shown: [question], spoken: [question, ...labels] };
@@ -194,7 +204,7 @@ export function FieldGuide({ profile, exit, openPaint, openActivity, closeIfLimi
             key: lesson.id,
             node: tile(
               lesson.title,
-              lesson.choices.map((c) => <CatalogIcon key={c.label.id} id={c.icon} />),
+              lessonPreviewIcons(lesson).map((iconId, index) => <CatalogIcon key={`${iconId}-${index}`} id={iconId} />),
               () => go({ kind: 'demo', topic, lesson }),
             ),
           }));
@@ -268,17 +278,40 @@ export function FieldGuide({ profile, exit, openPaint, openActivity, closeIfLimi
         );
       case 'check': {
         const { lesson } = view;
-        const choose = (index: number) => {
-          if (lesson.answer !== index) {
-            const next = misses + 1;
-            setMisses(next);
-            if (next === 1) void audio.speakSequence([strings.retry, lesson.demo]);
-            else void audio.speakSequence([strings.retry, lesson.demo, lesson.because]);
-            return;
-          }
+        const onWrong = () => {
+          const next = misses + 1;
+          setMisses(next);
+          if (next === 1) void audio.speakSequence([strings.retry, lesson.demo]);
+          else void audio.speakSequence([strings.retry, lesson.demo, lesson.because]);
+        };
+        const onComplete = () => {
           audio.play('chime');
           update((prev) => completeLesson(prev, lesson.id, new Date()));
           go({ ...view, kind: 'practice' });
+        };
+        if (lesson.doIt !== undefined) {
+          return (
+            <DoItStep
+              lesson={lesson}
+              band={band}
+              seed={seed}
+              misses={misses}
+              speak={speak}
+              speakLabel={speakLabel}
+              play={(name) => audio.play(name)}
+              sayControl={sayControl}
+              onWrong={onWrong}
+              onComplete={onComplete}
+              checkpoint={closeIfLimitReached}
+            />
+          );
+        }
+        const choose = (index: number) => {
+          if (lesson.answer !== index) {
+            onWrong();
+            return;
+          }
+          onComplete();
         };
         return (
           <>
@@ -310,7 +343,7 @@ export function FieldGuide({ profile, exit, openPaint, openActivity, closeIfLimi
       }
       case 'practice': {
         const { lesson } = view;
-        const answerIcon = lesson.choices[lesson.answer]?.icon ?? lesson.demoIcon;
+        const answerIcon = lessonResultIcon(lesson);
         const linkedActivity = lesson.activityId ? activityById(lesson.activityId) : undefined;
         const canOpenLinkedActivity =
           linkedActivity !== undefined &&

@@ -1,0 +1,353 @@
+.fg-doit {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  justify-content: safe center;
+  gap: var(--wk-space-container);
+  min-height: 0;
+  padding: var(--wk-space-item);
+  background: var(--wk-color-surface);
+  border-radius: var(--wk-radius-card);
+  box-shadow: var(--wk-shadow-raised);
+}
+
+.fg-doit-targets,
+.fg-doit-slots,
+.fg-doit-jars {
+  display: grid;
+  gap: var(--wk-space-item);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+}
+
+.fg-doit-targets[data-count='2'],
+.fg-doit-jars[data-count='2'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.fg-doit-targets[data-count='3'],
+.fg-doit-jars[data-count='3'],
+.fg-doit-slots[data-count='3'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.fg-doit-slots[data-count='4'] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.fg-doit-target,
+.fg-doit-slot,
+.fg-doit-jar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--wk-space-unit);
+  min-width: 0;
+  min-inline-size: 0;
+  min-height: calc(var(--wk-target-min) * 2.1);
+  margin: 0;
+  padding: var(--wk-space-item);
+  border: var(--wk-focus-width) dashed var(--wk-color-border);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-page);
+  text-align: center;
+  transition:
+    border-color var(--wk-duration-fast),
+    background-color var(--wk-duration-fast);
+}
+
+.fg-doit-target[data-carry-valid='true'],
+.fg-doit-slot[data-carry-valid='true'],
+.fg-doit-jar[data-carry-valid='true'] {
+  border-color: var(--wk-color-primary);
+}
+
+.fg-doit-target[data-carry-over='true'],
+.fg-doit-slot[data-carry-over='true'],
+.fg-doit-jar[data-carry-over='true'] {
+  border-style: solid;
+  border-color: var(--wk-color-primary-base);
+  background: var(--wk-color-selected);
+}
+
+.fg-doit-target[data-full='true'] {
+  border-style: solid;
+  border-color: var(--wk-color-success);
+}
+
+.fg-doit-slot[data-wrong-slot='true'],
+.fg-doit-jar[data-wrong-count='true'] {
+  border-style: dashed;
+  border-color: var(--wk-color-danger);
+}
+
+.fg-doit-target-art,
+.fg-doit-item-art,
+.fg-doit-jar-art {
+  display: grid;
+  place-items: center;
+  width: calc(var(--wk-target-min) * 1.35);
+  height: calc(var(--wk-target-min) * 1.35);
+  color: var(--wk-color-primary-base);
+}
+
+.fg-doit-item-art {
+  width: calc(var(--wk-target-min) * 1.05);
+  height: calc(var(--wk-target-min) * 1.05);
+}
+
+.fg-doit-target-art .fg-icon,
+.fg-doit-item-art .fg-icon,
+.fg-doit-jar-art .fg-icon {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.fg-doit-target-label,
+.fg-doit-item-label,
+.fg-doit-jar-label {
+  font-size: var(--wk-text-body);
+  font-weight: var(--wk-font-weight-bold);
+  line-height: var(--wk-line-height-tight);
+}
+
+.fg-doit-seated,
+.fg-doit-jar-units {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-unit);
+  width: 100%;
+  min-height: var(--wk-target-min);
+}
+
+.fg-doit-placed-chip {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--wk-target-min);
+  height: var(--wk-target-min);
+  padding: var(--wk-space-unit);
+  border: var(--wk-border-width) solid var(--wk-color-success);
+  border-radius: var(--wk-radius-control);
+  background: var(--wk-color-surface);
+}
+
+.fg-doit-placed-chip .fg-icon {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.fg-doit-check {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--wk-radius-round);
+  background: var(--wk-color-success);
+  color: var(--wk-color-on-success);
+}
+
+.fg-doit-check svg {
+  width: 15px;
+  height: 15px;
+}
+
+.fg-doit-slot-num {
+  display: grid;
+  place-items: center;
+  width: calc(var(--wk-text-title) * 1.4);
+  height: calc(var(--wk-text-title) * 1.4);
+  border-radius: var(--wk-radius-round);
+  background: var(--wk-color-primary-base);
+  color: var(--wk-color-on-primary);
+  font-size: var(--wk-text-title);
+  font-weight: var(--wk-font-weight-bold);
+}
+
+.fg-doit-slot-body {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: var(--wk-target-min);
+}
+
+.fg-doit-jar-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--wk-space-item);
+}
+
+.fg-doit-jar-art {
+  width: calc(var(--wk-target-min) * 0.72);
+  height: calc(var(--wk-target-min) * 0.72);
+}
+
+.fg-doit-jar-count {
+  display: grid;
+  place-items: center;
+  min-width: calc(var(--wk-text-title) * 1.3);
+  height: calc(var(--wk-text-title) * 1.3);
+  padding-inline: var(--wk-space-unit);
+  border-radius: var(--wk-radius-round);
+  background: var(--wk-color-selected);
+  border: var(--wk-border-width) solid var(--wk-color-primary-base);
+  color: var(--wk-color-primary-base);
+  font-size: var(--wk-text-title);
+  font-weight: var(--wk-font-weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.fg-doit-tray {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-item);
+  min-height: calc(var(--wk-target-min) + var(--wk-space-item));
+  padding: var(--wk-space-item);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface-sunken);
+}
+
+.fg-doit-item {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-unit);
+  min-width: calc(var(--wk-target-min) * 1.35);
+  min-height: var(--wk-target-min);
+  padding: var(--wk-space-unit) var(--wk-space-item);
+  border: var(--wk-border-width) solid var(--wk-color-primary);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface);
+  box-shadow: 0 var(--wk-press-depth) var(--wk-color-primary);
+  color: var(--wk-color-text);
+  font: inherit;
+  cursor: grab;
+  touch-action: none;
+}
+
+.fg-doit-item:focus-visible,
+.fg-doit-unit:focus-visible {
+  outline: var(--wk-focus-width) solid var(--wk-color-focus);
+  outline-offset: var(--wk-focus-offset);
+}
+
+.fg-doit-item[data-carried='true'],
+.fg-doit-unit[data-carried='true'] {
+  z-index: 2;
+  opacity: 0.9;
+}
+
+.fg-doit-unit {
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--wk-target-min);
+  min-height: calc(var(--wk-target-min) * 0.72);
+  padding: 2px;
+  border: var(--wk-border-width) solid var(--wk-color-success);
+  border-radius: var(--wk-radius-control);
+  background: var(--wk-color-surface);
+  box-shadow: 0 var(--wk-press-depth) var(--wk-color-success);
+  cursor: grab;
+  touch-action: none;
+}
+
+.fg-doit-unit .fg-icon {
+  width: calc(var(--wk-target-min) * 0.92);
+  height: calc(var(--wk-target-min) * 0.62);
+  object-fit: contain;
+}
+
+.fg-doit .fg-doit-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wk-space-unit);
+}
+
+/* Compact phone landscape: keep targets, tray, and clue in view without overlap or clipping. */
+@media (max-height: 460px) {
+  .fg-doit {
+    gap: var(--wk-space-unit);
+    padding: var(--wk-space-unit);
+  }
+
+  .fg-doit-target,
+  .fg-doit-slot,
+  .fg-doit-jar {
+    min-height: 0;
+    padding: var(--wk-space-unit);
+    gap: 2px;
+  }
+
+  .fg-doit-target-art,
+  .fg-doit-item-art,
+  .fg-doit-placed-chip {
+    width: 44px;
+    height: 44px;
+  }
+
+  .fg-doit-jar-art {
+    width: 32px;
+    height: 32px;
+  }
+
+  .fg-doit-target-label,
+  .fg-doit-item-label,
+  .fg-doit-jar-label {
+    font-size: var(--wk-text-small);
+  }
+
+  .fg-doit-seated,
+  .fg-doit-jar-units,
+  .fg-doit-slot-body {
+    min-height: 44px;
+  }
+
+  .fg-doit-slot-num,
+  .fg-doit-jar-count {
+    min-width: 28px;
+    width: 28px;
+    height: 28px;
+    font-size: var(--wk-text-small);
+  }
+
+  .fg-doit-tray {
+    min-height: 52px;
+    padding: var(--wk-space-unit);
+    gap: var(--wk-space-unit);
+  }
+
+  .fg-doit-item {
+    min-width: var(--wk-target-min);
+    min-height: 48px;
+    padding: 4px 8px;
+    gap: 2px;
+  }
+
+  .fg-doit-unit {
+    min-width: 48px;
+    min-height: 44px;
+  }
+
+  .fg-doit-unit .fg-icon {
+    width: 44px;
+    height: 28px;
+  }
+
+  .fg-doit .fg-clue {
+    min-height: 1.4em;
+    font-size: var(--wk-text-small);
+  }
+}
