@@ -92,7 +92,7 @@
   }
 
   .wk-book-cover-empty .wk-paint-emoji {
-    width: min(45%, calc(var(--wk-target-min) * 2.2));
+    width: min(70%, calc(var(--wk-target-min) * 3.2));
     height: auto;
   }
 
@@ -177,7 +177,7 @@
   }
 
   .wk-book-pick-empty .wk-paint-emoji {
-    width: min(32%, calc(var(--wk-target-min) * 2.2));
+    width: min(60%, calc(var(--wk-target-min) * 3));
     height: auto;
   }
 
@@ -422,7 +422,7 @@
     }
 
     .wk-book-screen .wk-screen-main {
-      padding: 2px max(var(--wk-space-unit), env(safe-area-inset-right)) 2px
+      padding: 4px max(var(--wk-space-unit), env(safe-area-inset-right)) 2px
         max(var(--wk-space-unit), env(safe-area-inset-left));
     }
 
@@ -461,10 +461,16 @@
 
     .wk-book-actions {
       grid-area: actions;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
+      display: grid;
+      grid-template-columns: var(--wk-target-min);
+      align-content: center;
+      justify-items: center;
       gap: var(--wk-space-unit);
+    }
+
+    [data-band='band-6-8'] .wk-book-actions,
+    [data-band='band-9-12'] .wk-book-actions {
+      grid-template-columns: repeat(2, var(--wk-target-min));
     }
 
     .wk-book-actions .wk-button {

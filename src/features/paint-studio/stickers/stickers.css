@@ -270,7 +270,7 @@
     }
 
     .wk-sticker-screen .wk-screen-main {
-      padding: 2px max(var(--wk-space-unit), env(safe-area-inset-right)) 2px
+      padding: 4px max(var(--wk-space-unit), env(safe-area-inset-right)) 2px
         max(var(--wk-space-unit), env(safe-area-inset-left));
     }
 
