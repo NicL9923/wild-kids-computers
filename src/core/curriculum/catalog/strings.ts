@@ -41,6 +41,7 @@ export const topics = catalogSchema.parse([
         answer: 0,
         because: 'Your ribs form a strong cage around your heart and lungs.',
         practice: 'Draw a face. Sketch the skull under it with spaces for the eyes.',
+        paint: 'blank',
       },
       {
         id: 'muscles-band-6-8',
@@ -73,6 +74,7 @@ export const topics = catalogSchema.parse([
         answer: 0,
         because: 'Your heart is a pump that pushes blood through your body.',
         practice: 'Draw lungs, a heart and a leg. Add arrows to trace the trip oxygen takes.',
+        paint: 'blank',
       },
     ],
   },
@@ -128,6 +130,7 @@ export const topics = catalogSchema.parse([
         answer: 0,
         because: 'Large animal vets care for big farm animals, such as horses.',
         practice: 'Draw a path from helping animals to becoming a vet to caring for horses. Name a skill for each job.',
+        paint: 'blank',
       },
       {
         id: 'helping-hands-band-3-5',
@@ -176,6 +179,7 @@ export const topics = catalogSchema.parse([
         answer: 1,
         because: 'Assigning jobs gives each person a share of the work.',
         practice: 'Pick a job. Sketch a path from learning it to teaching others. Name a skill for each step.',
+        paint: 'blank',
       },
     ],
   },
@@ -199,6 +203,24 @@ export const topics = catalogSchema.parse([
         answer: 0,
         because: 'A circle curves all around with no corners.',
         practice: 'Draw a circle in the air. Give it ears on paper.',
+        paint: 'blank',
+      },
+      {
+        id: 'thick-and-thin-band-3-5',
+        band: 'band-3-5',
+        title: 'Thick and thin lines',
+        demoIcon: 'paintbrush',
+        demo: 'A big brush makes a thick line. A small tip makes a thin line. A wavy line bends.',
+        question: 'Which one is made by a big brush?',
+        choices: [
+          ['line-thick', 'Thick line'],
+          ['line-thin', 'Thin line'],
+          ['line-wavy', 'Wavy line'],
+        ],
+        answer: 0,
+        because: 'A big brush leaves a thick, wide line.',
+        practice: 'Paint a thick trunk and thin leaves. Try the studio or paper.',
+        paint: 'blank',
       },
       {
         id: 'overlap-band-6-8',
@@ -215,6 +237,24 @@ export const topics = catalogSchema.parse([
         answer: 0,
         because: 'The cat is in front, so it hides part of the box.',
         practice: 'Put one toy behind another. Draw only the parts you see.',
+        paint: 'blank',
+      },
+      {
+        id: 'near-and-far-band-6-8',
+        band: 'band-6-8',
+        title: 'Near and far',
+        demoIcon: 'mountain',
+        demo: 'Things close to you look big. Things far away look small. A cloud sits up high.',
+        question: 'Which tree looks closer to you?',
+        choices: [
+          ['tree-near', 'The big tree'],
+          ['tree-far', 'The small tree'],
+          ['cloud', 'The cloud'],
+        ],
+        answer: 0,
+        because: 'A tree close to you looks larger than one far away.',
+        practice: 'Paint a big tree close up and a tiny tree far away. Try paper too.',
+        paint: 'blank',
       },
       {
         id: 'shading-band-9-12',
@@ -231,6 +271,7 @@ export const topics = catalogSchema.parse([
         answer: 0,
         because: 'The bottom faces away from the light, so it is darkest.',
         practice: 'Set a ball near a window. Sketch it, leaving the brightest spot bare.',
+        paint: 'blank',
       },
     ],
   },
@@ -254,6 +295,7 @@ export const topics = catalogSchema.parse([
         answer: 1,
         because: 'The robot waves first. Then it claps.',
         practice: 'Give a grown-up two moves. Watch your robot follow them in order.',
+        activityId: 'robot-first-steps',
       },
       {
         id: 'repeat-band-6-8',
@@ -270,6 +312,7 @@ export const topics = catalogSchema.parse([
         answer: 1,
         because: 'Each loop has one wave, and the loop runs twice.',
         practice: 'Make up two moves. Ask a partner to loop the pair three times.',
+        activityId: 'robot-patterns',
       },
       {
         id: 'debug-turn-band-9-12',
@@ -286,6 +329,7 @@ export const topics = catalogSchema.parse([
         answer: 1,
         because: 'A robot facing north turns left to face west.',
         practice: 'Draw a route on squares. Write a move for each step. Test the moves with a paper robot.',
+        paint: 'grid',
       },
     ],
   },
@@ -309,6 +353,7 @@ export const topics = catalogSchema.parse([
         answer: 0,
         because: 'On this map, the tree means the park.',
         practice: 'Draw a place you know. Add a picture that helps someone find it.',
+        paint: 'blank',
       },
       {
         id: 'map-key-band-6-8',
@@ -325,6 +370,7 @@ export const topics = catalogSchema.parse([
         answer: 0,
         because: 'The key says the fish marks a pond. A pond holds water.',
         practice: 'Draw an island. Make a key for two places. Ask someone to find them.',
+        paint: 'blank',
       },
       {
         id: 'map-scale-band-9-12',
@@ -373,6 +419,7 @@ export const topics = catalogSchema.parse([
         answer: 0,
         because: 'The poles are very cold all year.',
         practice: 'With a grown-up, draw a snowy place and a sunny place.',
+        paint: 'blank',
       },
       {
         id: 'continents-and-oceans-band-6-8',
@@ -476,6 +523,7 @@ export const topics = catalogSchema.parse([
         answer: 1,
         because: 'The Moon circles Earth about once a month.',
         practice: 'With a grown-up, look at the Moon. Draw its shape.',
+        paint: 'blank',
       },
       {
         id: 'solar-system-band-6-8',
@@ -492,6 +540,7 @@ export const topics = catalogSchema.parse([
         answer: 0,
         because: 'The Sun is a star. Earth is a planet and the Moon circles Earth.',
         practice: 'Draw the Sun and all eight planets in order. Mark Earth.',
+        paint: 'blank',
         allow: { demo: ['star'], question: ['star'], because: ['star'] },
       },
       {
@@ -526,6 +575,7 @@ export const topics = catalogSchema.parse([
         answer: 1,
         because: 'A galaxy holds billions of suns. Our solar system has just one.',
         practice: 'Sketch a spiral galaxy. Mark our solar system about halfway out from the center.',
+        paint: 'blank',
         allow: { title: ['star'], demo: ['star'], question: ['star'] },
       },
       {
@@ -543,6 +593,7 @@ export const topics = catalogSchema.parse([
         answer: 0,
         because: 'A rover can touch and drill rocks. A telescope only looks from far away.',
         practice: 'Design a rover for an icy moon. Draw its power source and tools.',
+        paint: 'blank',
       },
     ],
   },
@@ -598,6 +649,7 @@ export const topics = catalogSchema.parse([
         answer: 0,
         because: 'A public library belongs to the whole community.',
         practice: 'Draw three shared places near you, like a park or library.',
+        paint: 'blank',
       },
       {
         id: 'choosing-leaders-band-6-8',
@@ -630,6 +682,7 @@ export const topics = catalogSchema.parse([
         answer: 0,
         because: 'Courts hear disputes and decide what the law means.',
         practice: 'Draw three columns for lawmakers, leaders and courts. Give each one job.',
+        paint: 'columns',
       },
       {
         id: 'debate-and-compromise-band-9-12',
@@ -669,6 +722,8 @@ export const topics = catalogSchema.parse([
         answer: 0,
         because: 'One dollar and another dollar make two.',
         practice: 'Draw two pretend dollars. Count each one as you put it in a box.',
+        paint: 'blank',
+        activityId: 'count-the-flowers',
       },
       {
         id: 'saving-band-6-8',
@@ -685,6 +740,7 @@ export const topics = catalogSchema.parse([
         answer: 1,
         because: 'Three saved and two more makes five.',
         practice: 'Draw a savings jar for something you want. Mark how much you have and what you still need.',
+        paint: 'blank',
       },
       {
         id: 'tradeoffs-band-9-12',
@@ -795,6 +851,7 @@ export const topics = catalogSchema.parse([
         answer: 0,
         because: 'At half past, the long hand has gone halfway, to six.',
         practice: 'Move paper hands to show half past four. Check where both hands sit.',
+        activityId: 'tell-the-time',
       },
       {
         id: 'quarter-hours-band-9-12',
@@ -811,6 +868,8 @@ export const topics = catalogSchema.parse([
         answer: 0,
         because: 'Quarter to means fifteen minutes before, with the minute hand on nine.',
         practice: 'Draw quarter past four and quarter to five. Move the hour hand closer to five on the second clock.',
+        paint: 'blank',
+        activityId: 'tell-the-time',
       },
     ],
   },
@@ -851,6 +910,7 @@ export const topics = catalogSchema.parse([
         answer: 0,
         because: 'A pear is a fruit. A carrot is a vegetable.',
         practice: 'Draw your lunch. With a grown-up, name the groups your foods belong to.',
+        paint: 'blank',
       },
       {
         id: 'sleep-routine-band-6-8',
@@ -1011,6 +1071,7 @@ export const topics = catalogSchema.parse([
         answer: 1,
         because: 'A ruler has marks that show how long a gap is.',
         practice: 'Draw two screw holes on paper. Measure between their centers. Make a paper handle that fits.',
+        paint: 'blank',
       },
     ],
   },
@@ -1034,6 +1095,7 @@ export const topics = catalogSchema.parse([
         answer: 0,
         because: 'Fern passed the crayon to Bear.',
         practice: 'Draw with a friend. Take turns adding one line each.',
+        paint: 'blank',
       },
       {
         id: 'directions-band-6-8',
@@ -1160,6 +1222,7 @@ export const topics = catalogSchema.parse([
         answer: 0,
         because: 'A pear tastes sweet. A lemon tastes sour.',
         practice: 'Remember a food you know. Draw it and tell a grown-up about the taste.',
+        paint: 'blank',
       },
       {
         id: 'bedtime-checklist-band-3-5',
@@ -1208,6 +1271,7 @@ export const topics = catalogSchema.parse([
         answer: 1,
         because: 'The tray sits under the pot and catches water.',
         practice: 'With a grown-up, plant a seed in a draining pot. Wash your hands. Draw each change you notice.',
+        paint: 'blank',
       },
       {
         id: 'sewn-pouch-band-6-8',
@@ -1258,6 +1322,7 @@ export const topics = catalogSchema.parse([
         answer: 0,
         because: 'A big tree stays in one place, so you can find it again.',
         practice: 'Draw a neighborhood from memory. Mark two landmarks and trace a route between them with a grown-up.',
+        paint: 'blank',
       },
       {
         id: 'allowance-budget-band-9-12',
@@ -1339,6 +1404,7 @@ export const topics = catalogSchema.parse([
         answer: 0,
         because: 'Cousins share a grandparent but have different parents.',
         practice: 'Draw a real or imagined family tree on paper. Explain what the connecting lines mean.',
+        paint: 'blank',
       },
       {
         id: 'career-day-band-9-12',
@@ -1378,6 +1444,7 @@ export const topics = catalogSchema.parse([
         answer: 1,
         because: 'My shop sells flowers, so a flower fits the sign.',
         practice: 'Draw a sign for your own shop. Take turns being the shopper and the seller.',
+        paint: 'blank',
       },
       {
         id: 'family-event-band-3-5',
@@ -1410,6 +1477,7 @@ export const topics = catalogSchema.parse([
         answer: 0,
         because: 'A carrot grows down in the soil.',
         practice: 'Draw a carrot growing. Wash a carrot with a grown-up.',
+        paint: 'blank',
       },
       {
         id: 'permanent-build-band-3-5',
@@ -1442,6 +1510,7 @@ export const topics = catalogSchema.parse([
         answer: 0,
         because: 'Bear added the clouds to the sky.',
         practice: 'Take turns drawing a big picture together. Tell a story about it.',
+        paint: 'blank',
       },
       {
         id: 'tiny-business-band-6-8',
@@ -1523,6 +1592,7 @@ export const topics = catalogSchema.parse([
         answer: 1,
         because: 'The middle comes after losing and before finding.',
         practice: 'Make paper puppets and draw three scenes. Perform the story for someone at home.',
+        paint: 'storyboard',
       },
       {
         id: 'tiny-business-band-9-12',
@@ -1539,6 +1609,7 @@ export const topics = catalogSchema.parse([
         answer: 0,
         because: 'Twelve dollars in and seven in costs leaves five.',
         practice: 'Design a product. List costs, set a price and run a mock sale. Work out the profit or loss.',
+        paint: 'blank',
       },
       {
         id: 'family-event-band-9-12',
@@ -1590,6 +1661,7 @@ export const topics = catalogSchema.parse([
         because: 'A wide base makes it much harder to tip over.',
         practice:
           'Sketch and measure a desk organizer. With a grown-up, build it from sturdy cartons. Test it and improve it.',
+        paint: 'blank',
       },
       {
         id: 'big-creative-project-band-9-12',
@@ -1606,6 +1678,7 @@ export const topics = catalogSchema.parse([
         answer: 0,
         because: 'A storyboard lets you move scenes around before drawing.',
         practice: 'Plan, write and illustrate a story. Read it to someone. Revise one scene using their feedback.',
+        paint: 'storyboard',
       },
     ],
   },
@@ -1629,6 +1702,7 @@ export const topics = catalogSchema.parse([
         answer: 0,
         because: 'Missing a friend can make you feel lonely.',
         practice: 'Draw a face for how you feel. Share it with someone you trust.',
+        paint: 'blank',
       },
       // https://www.cdc.gov/yellow-book/hcp/family-travel/traveling-safely-with-infants-and-children.html
       {
@@ -1696,6 +1770,7 @@ export const topics = catalogSchema.parse([
         answer: 1,
         because: 'Your trusted grown-up needs to know where you are.',
         practice: 'Name two trusted adults. With one of them, practice saying no and getting help.',
+        activityId: 'messages-and-strangers',
       },
       // https://www.cdc.gov/healthy-pets/about/dogs.html
       {
@@ -1713,6 +1788,7 @@ export const topics = catalogSchema.parse([
         answer: 1,
         because: 'Waking a dog can startle it, so give it space.',
         practice: 'Make a care plan for a pretend dog. Draw where it eats, drinks and rests.',
+        paint: 'blank',
       },
       // https://health.clevelandclinic.org/teach-child-to-call-911
       // https://kidshealth.org/RadyChildrens/en/parents/911.html
