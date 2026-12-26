@@ -227,10 +227,10 @@ export const topics = catalogSchema.parse([
         band: 'band-6-8',
         title: 'In front or behind',
         demoIcon: 'cat',
-        demo: 'I draw a cat in front of a box. The cat hides part of the box.',
+        demo: 'I draw a cat and ball in front of a box. They hide part of the box.',
         doIt: {
           kind: 'place',
-          prompt: 'Put cat and ball in front, box behind.',
+          prompt: 'Put each one in front or behind.',
           items: [
             { id: 'cat', icon: 'cat', label: 'Cat', fits: ['front'] },
             { id: 'ball', icon: 'soccer-ball', label: 'Ball', fits: ['front'] },
@@ -309,7 +309,7 @@ export const topics = catalogSchema.parse([
         band: 'band-3-5',
         title: 'Exactly what I say',
         demoIcon: 'bee-down-flower-right',
-        demo: 'Computers follow every word. Tell the bee down, and it goes down. It cannot guess.',
+        demo: 'Computers follow every word. Say down to the bee, and it goes down. It cannot guess.',
         question: 'You say up. Where does the bee go?',
         choices: [
           ['arrow-up', 'Up'],
@@ -764,7 +764,7 @@ export const topics = catalogSchema.parse([
         demo: 'A kite costs five dollars. I saved three. I need two more to buy it.',
         doIt: {
           kind: 'split',
-          prompt: 'Split six dollars. Put four saved and the rest needed.',
+          prompt: 'The kite costs six. Put four saved. Sort the rest.',
           total: 6,
           itemIcon: 'dollar-bill',
           itemLabel: 'One dollar',
@@ -986,7 +986,7 @@ export const topics = catalogSchema.parse([
             { id: 'grain', icon: 'rice', label: 'Grain', capacity: 1 },
           ],
         },
-        because: 'A pear or banana is fruit. Broccoli is a vegetable and bread is grain.',
+        because: 'A banana is a fruit. Broccoli is a vegetable, and bread is a grain.',
         practice: 'Draw your lunch. With a grown-up, name the groups your foods belong to.',
         paint: 'blank',
       },
@@ -1091,7 +1091,7 @@ export const topics = catalogSchema.parse([
         band: 'band-6-8',
         title: 'Take care of a laptop',
         demoIcon: 'laptop',
-        demo: 'A laptop needs clean hands, a flat desk and gentle lids. Liquids can spill inside and break it.',
+        demo: 'Use clean hands, a flat desk, and close the lid gently. Liquids can spill inside and break a laptop.',
         question: 'Your friend offers you juice at the laptop. What helps?',
         choices: [
           ['table-snack', 'Put drinks far away'],
@@ -1245,9 +1245,9 @@ export const topics = catalogSchema.parse([
         demo: 'Messages have no voice or face. Kind words tell a friend what you noticed and liked.',
         question: 'A friend sent a cat drawing. What reply helps?',
         choices: [
-          ['heart', 'Nice cat whiskers!'],
-          ['icon-eye-off', 'Whatever'],
-          ['icon-ban', 'Draw something else instead'],
+          ['note', 'Nice cat whiskers!'],
+          ['page', 'Whatever'],
+          ['clipboard', 'Draw something else instead'],
         ],
         answer: 0,
         because: 'Specific kind words let your friend know you looked closely.',
@@ -1277,9 +1277,9 @@ export const topics = catalogSchema.parse([
         demo: 'Online readers cannot see your smile. Clear, helpful replies name one good part and one kind tip.',
         question: 'A friend asks about their sketch. Which reply helps most?',
         choices: [
-          ['thumbs-up', 'Great sky. Brighter grass?'],
-          ['icon-sad-face', 'Looks unfinished to me honestly'],
-          ['icon-eye-off', 'Fine I guess'],
+          ['notebook', 'Great sky. Brighter grass?'],
+          ['pencil', 'Looks unfinished to me honestly'],
+          ['books', 'Fine I guess'],
         ],
         answer: 0,
         because: 'Helpful notes say what worked and give one gentle idea.',
@@ -1958,7 +1958,7 @@ export const topics = catalogSchema.parse([
         band: 'band-6-8',
         title: 'Calling for help',
         demoIcon: 'telephone',
-        demo: 'In a fire, get out first. Then call nine one one in America. Say your spot and stay on.',
+        demo: 'In a fire, get out first. Call nine one one in America. Say where you are, and stay on the line.',
         doIt: {
           kind: 'order',
           prompt: 'Put the emergency steps in order.',

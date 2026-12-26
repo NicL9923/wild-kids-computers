@@ -835,54 +835,41 @@ function renderGlyph(id: FieldGuideGlyphId, className?: string): ReactNode {
         <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
           <rect
             x='26'
-            y='16'
-            width='28'
-            height='32'
-            rx='4'
-            fill='var(--wk-color-page)'
-            stroke='var(--wk-color-border)'
+            y='10'
+            width='30'
+            height='30'
+            rx='5'
+            fill='var(--wk-color-surface)'
+            stroke='var(--wk-color-text-muted)'
             strokeWidth='2.5'
             strokeDasharray='4 3'
           />
-          <circle
-            cx='24'
-            cy='34'
-            r='14'
-            fill='var(--wk-profile-marigold)'
-            stroke='var(--wk-color-text)'
-            strokeWidth='3'
-          />
-          <path
-            d='M12 24L14 14L22 21M36 24L34 14L26 21'
-            fill='var(--wk-profile-marigold)'
-            stroke='var(--wk-color-text)'
-            strokeWidth='2.5'
-            strokeLinejoin='round'
-          />
+          <circle cx='26' cy='37' r='19' fill='var(--wk-color-primary)' stroke='var(--wk-color-text)' strokeWidth='3' />
         </svg>
       );
     case 'layer-behind':
       return (
         <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
           <rect
-            x='14'
-            y='18'
+            x='26'
+            y='10'
             width='30'
-            height='32'
-            rx='4'
-            fill='var(--wk-profile-sky)'
+            height='30'
+            rx='5'
+            fill='var(--wk-color-primary)'
             stroke='var(--wk-color-text)'
             strokeWidth='3'
           />
-          <path
-            d='M44 26H52V46H44'
-            fill='none'
-            stroke='var(--wk-color-border)'
+          <circle
+            cx='26'
+            cy='37'
+            r='19'
+            fill='var(--wk-color-surface)'
+            fillOpacity='0.78'
+            stroke='var(--wk-color-text-muted)'
             strokeWidth='2.5'
             strokeDasharray='4 3'
-            strokeLinecap='round'
           />
-          <path d='M14 28H44M29 18V50' stroke='var(--wk-color-text)' strokeWidth='2' opacity='0.5' />
         </svg>
       );
     case 'towel-hand':
