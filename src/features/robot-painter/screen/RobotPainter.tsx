@@ -74,11 +74,11 @@ function instructionOf(mode: RobotMode, layout: Layout): SpokenHandle {
 }
 
 /** What the screen starts from: the child's saved program or walk when there is one. */
-function restoredWork(mode: RobotMode, band: Band, layout: Layout, work: RobotWork, world: World) {
+function restoredWork(mode: RobotMode, band: Band, layout: Layout, work: RobotWork, world: World, workKey?: string) {
   const puzzle = mode.kind === 'puzzle' ? mode.puzzle : null;
   const toolbox = puzzle?.toolbox ?? (mode.kind === 'free' ? mode.free.toolbox : []);
   const limit = puzzle?.blockLimit ?? (mode.kind === 'free' ? mode.free.blockLimit : 0);
-  const key = puzzle?.id ?? freeKey(band);
+  const key = workKey ?? puzzle?.id ?? freeKey(band);
   const fallback = puzzle?.startingProgram ?? EMPTY_PROGRAM;
   let program = savedProgram(work, key, toolbox, limit) ?? fallback;
   let shown: ValidProgram | null = null;
@@ -122,6 +122,10 @@ export interface RobotPainterProps {
   readonly band: Band;
   /** The puzzle after this one in its tier, or null on the last puzzle (offers Robot drawing). */
   readonly nextPuzzle?: Puzzle | null;
+  /** True for generated rounds, where solving advances to the next round instead of a sequence step. */
+  readonly isRound?: boolean;
+  /** Optional saved-work key override (for generated rounds, so each round starts clean). */
+  readonly workKey?: string;
 }
 
 /** A held key is one press: the browser and the carry hook would each repeat it. */
@@ -137,7 +141,14 @@ export function RobotPainter(props: RobotPainterProps & { readonly kit: Activity
   return <RobotScreen {...props} />;
 }
 
-function RobotScreen({ mode, band, nextPuzzle, kit }: RobotPainterProps & { readonly kit: ActivityKit<RobotWork> }) {
+function RobotScreen({
+  mode,
+  band,
+  nextPuzzle,
+  isRound = false,
+  workKey,
+  kit,
+}: RobotPainterProps & { readonly kit: ActivityKit<RobotWork> }) {
   const puzzle = mode.kind === 'puzzle' ? mode.puzzle : null;
   const world = puzzle?.world ?? (mode.kind === 'free' ? mode.free.world : null);
   if (world === null) throw new Error('A robot painter screen needs a puzzle or a free mode.');
@@ -146,7 +157,7 @@ function RobotScreen({ mode, band, nextPuzzle, kit }: RobotPainterProps & { read
   const layout = layoutOf(mode, band);
 
   const navigate = useNavigate();
-  const [restored] = useState(() => restoredWork(mode, band, layout, kit.state.value, world));
+  const [restored] = useState(() => restoredWork(mode, band, layout, kit.state.value, world, workKey));
   const runner = useRobotRun(kit, world, band, restored.shown);
   const [editor, setEditor] = useState<EditorState>(() => startEditor(restored.program));
   const [direct, setDirect] = useState<DirectState>(() => restored.direct);
@@ -209,12 +220,12 @@ function RobotScreen({ mode, band, nextPuzzle, kit }: RobotPainterProps & { read
     } else kit.play('nudge');
   };
 
-  const isLastPuzzle = puzzle !== null && nextPuzzle === null;
+  const isLastPuzzle = !isRound && puzzle !== null && nextPuzzle === null;
 
   const markSolved = () => {
     setSolved(true);
     // The next picture opens now, whether the child goes on or stays here and leaves later.
-    if (puzzle !== null) kit.stepSolved();
+    if (puzzle !== null && !isRound) kit.stepSolved();
     kit.feedback.correct(paper.current === null ? {} : { at: paper.current });
     void kit.speakSequence([feedback.youDidIt, isLastPuzzle ? strings.chooseFreeDraw : strings.choose]);
   };
@@ -434,12 +445,20 @@ function RobotScreen({ mode, band, nextPuzzle, kit }: RobotPainterProps & { read
           scope={kit.scope}
           clock={kit.clock}
         />
+        {toolbox.some(
+          (item) => item.kind === 'forward-size' || item.kind === 'set-size' || item.kind === 'change-size',
+        ) && (
+          <div className='rp-size-badge' data-size={stageRobot.size ?? 1}>
+            <span>{t(strings.sizeLabel)}</span>
+            <strong>{stageRobot.size ?? 1}</strong>
+          </div>
+        )}
         {solved && (
           <div className='rp-choices' ref={choices} tabIndex={-1} data-choices=''>
             <ControlButton
               kit={kit}
               speech={[isLastPuzzle ? freeDrawStrings.title : strings.nextPicture]}
-              picture={<NextPicture puzzle={nextPuzzle} />}
+              picture={<NextPicture puzzle={nextPuzzle} freeDraw={isLastPuzzle} />}
               className='rp-choice'
               data-choice='next'
               onClick={() => {
