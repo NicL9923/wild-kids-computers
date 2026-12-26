@@ -711,10 +711,11 @@ export function StudioCanvas({
         onPointerEnter={onPointerEnter}
         onPointerCancel={onPointerCancel}
         onKeyDown={onKeyDown}
-        onFocus={(event) => {
-          const fromPointer = pointerFocusing.current;
+        onFocus={() => {
+          // A press shows where it paints by itself. The first key brings the keyboard cursor.
+          const fromPointer = pointerFocusing.current || activePointerId.current !== null;
           pointerFocusing.current = false;
-          if (!fromPointer || event.currentTarget.matches(':focus-visible')) setKeyboardActive(true);
+          if (!fromPointer) setKeyboardActive(true);
         }}
         onBlur={() => {
           const wasKeyboard = keyboardActiveRef.current;

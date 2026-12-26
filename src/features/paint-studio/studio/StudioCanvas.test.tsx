@@ -180,6 +180,23 @@ describe('StudioCanvas', () => {
     expect(cursor.getAttribute('data-keyboard')).toBe('true');
   });
 
+  it('shows no keyboard cursor when a press focuses the picture, even where the browser draws a focus ring', async () => {
+    const { frame, cursor } = setup();
+    // Safari can match it for a touch, after the page itself last moved the focus.
+    vi.spyOn(frame, 'matches').mockImplementation((selector) => selector === ':focus-visible');
+
+    // The browser can move the focus during the press, or in a later event of the same press.
+    for (const later of [false, true]) {
+      fireEvent.pointerDown(frame, { pointerId: 1, pointerType: 'touch', button: 0, clientX: 100, clientY: 100 });
+      if (later) await act(async () => Promise.resolve());
+      act(() => frame.focus());
+      fireEvent.pointerUp(frame, { pointerId: 1, pointerType: 'touch', button: 0, clientX: 100, clientY: 100 });
+      expect(document.activeElement).toBe(frame);
+      expect(cursor.hasAttribute('data-keyboard')).toBe(false);
+      act(() => frame.blur());
+    }
+  });
+
   it('uses synchronous cursor coordinates across rapid arrow and Space keydowns', () => {
     const { frame, driver } = setup();
 
