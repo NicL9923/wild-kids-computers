@@ -8,7 +8,15 @@ import { rgba } from '../../../core/paint/color.ts';
 import { createDocument } from '../../../core/paint/document.ts';
 import { createSurface } from '../../../core/paint/surface.ts';
 import { paintEffects } from '../../../registry/paint.ts';
-import { EFFECT_PREVIEW_BATCH_SIZE, EffectPanel, PickerPanel } from './panels.tsx';
+import {
+  EFFECT_PREVIEW_BATCH_SIZE,
+  EffectPanel,
+  PagePanel,
+  PickerPanel,
+  StampPanel,
+  YOUNGEST_PAGES_PER_PAGE,
+  YOUNGEST_STAMPS_PER_PAGE,
+} from './panels.tsx';
 import * as previews from './previews.ts';
 
 const RED = rgba(220, 38, 38);
@@ -315,5 +323,39 @@ describe('EffectPanel progressive and cached previews', () => {
     expect(Array.from((refreshed ?? new Uint8ClampedArray()).subarray(greenOffset, greenOffset + 4))).toEqual([
       20, 180, 90, 255,
     ]);
+  });
+});
+
+const stampButtonCount = () => document.querySelectorAll('.wk-paint-grid[data-kind="stamps"] button').length;
+const pageButtonCount = () => document.querySelectorAll('.wk-paint-grid[data-kind="pages"] button').length;
+
+describe('youngest band paging without scrolling (PR-I5)', () => {
+  it('pages stamps twelve at a time and resets to page 1 on category change', () => {
+    render(
+      <StampPanel
+        band='band-3-5'
+        chosen='dog'
+        onPick={() => undefined}
+        onCategory={() => undefined}
+        onClose={() => undefined}
+      />,
+    );
+    expect(stampButtonCount()).toBe(YOUNGEST_STAMPS_PER_PAGE);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByRole('button', { name: 'Page before' }).getAttribute('aria-disabled')).toBe('false');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Computers and tools' }));
+    expect(stampButtonCount()).toBe(YOUNGEST_STAMPS_PER_PAGE);
+    expect(screen.getByRole('button', { name: 'Page before' }).getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('pages coloring pages six at a time for band-3-5', () => {
+    render(<PagePanel band='band-3-5' onPick={() => undefined} onClose={() => undefined} />);
+    expect(pageButtonCount()).toBe(YOUNGEST_PAGES_PER_PAGE);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(pageButtonCount()).toBeGreaterThan(0);
+    expect(pageButtonCount()).toBeLessThanOrEqual(YOUNGEST_PAGES_PER_PAGE);
   });
 });

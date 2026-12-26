@@ -27,6 +27,7 @@ export interface OpenRobotOptions {
   readonly band: Band;
   /** Opens this step through the step picker, as a child who reached it would. */
   readonly step?: number;
+  readonly seed?: number;
   readonly size?: { readonly width: number; readonly height: number };
   /** The parent's session length in minutes. */
   readonly sessionMinutes?: number;
@@ -60,7 +61,10 @@ export async function openRobot(options: OpenRobotOptions): Promise<LaunchedApp>
       ? {}
       : { [documentNames.progress(FIXTURE_PROFILE.id)]: await progressText(options.activity, options.step) }),
   };
-  const launched = await launchApp({ band: options.band, seed: 7, activity: options.activity }, { documents });
+  const launched = await launchApp(
+    { band: options.band, seed: options.seed ?? 7, activity: options.activity },
+    { documents },
+  );
   try {
     await resizeWindow(launched, options.size ?? { width: 1280, height: 800 });
     await kitTime(launched.page).pin(PINNED_AT);
@@ -70,7 +74,11 @@ export async function openRobot(options: OpenRobotOptions): Promise<LaunchedApp>
       await turnTo(launched.page, step);
       await step.click();
     }
-    await expect(launched.page.locator(`[data-activity="${options.activity}"] .rp-screen`)).toBeVisible();
+    await expect(
+      launched.page.locator(
+        `[data-activity="${options.activity}"] .rp-screen, [data-activity="${options.activity}"] .re-screen, [data-activity="${options.activity}"] .rc-screen`,
+      ),
+    ).toBeVisible();
     await expect(launched.page.locator('html')).toHaveAttribute('data-band', options.band);
     return launched;
   } catch (error) {
@@ -116,7 +124,12 @@ function keyOf(block: BlockDraft): string {
       return `color-${block.color}`;
     case 'call':
       return `call-${block.name}`;
+    case 'if':
+      return `if-${block.condition}`;
     case 'forward':
+    case 'forward-size':
+    case 'set-size':
+    case 'change-size':
     case 'pen-down':
     case 'pen-up':
     case 'repeat':
@@ -164,7 +177,9 @@ export async function enterBlocks(
     const id = await added.getAttribute('data-block-id');
     if (id === null) throw new Error('A placed block has an id');
     await stepTo(page, toolbox, id, startingDraft(toolbox, program, wanted), wanted, press);
-    if (wanted.kind === 'repeat') await enterBlocks(page, toolbox, program, id, wanted.body, press);
+    if (wanted.kind === 'repeat' || wanted.kind === 'if') {
+      await enterBlocks(page, toolbox, program, id, wanted.body, press);
+    }
   }
 }
 

@@ -1,0 +1,40 @@
+.rc-screen {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: auto minmax(13rem, 0.75fr) minmax(0, 2fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'toolbox program stage'
+    'toolbox program controls';
+  gap: var(--wk-space-container);
+}
+
+.rc-boards {
+  grid-area: stage;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: var(--wk-space-item);
+  min-width: 0;
+  min-height: 0;
+}
+
+.rc-board {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  border: var(--wk-border-width) solid var(--wk-color-border);
+  border-radius: var(--wk-radius-card);
+  overflow: hidden;
+}
+
+.rc-board[data-reached='true'] {
+  outline: calc(var(--wk-border-width) * 2) solid var(--wk-color-primary);
+  outline-offset: 2px;
+}
+
+.rc-controls {
+  grid-area: controls;
+}

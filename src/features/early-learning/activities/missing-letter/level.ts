@@ -65,6 +65,11 @@ function tierFor(difficulty: number): Tier {
 
 const DIGRAPHS = new Set(['sh', 'ch', 'th', 'ck']);
 
+/** Reduced or unstressed vowel positions inside specific words that sound unclear in isolation. */
+const REDUCED_VOWEL_INDICES: Readonly<Record<string, readonly number[]>> = {
+  rabbit: [4],
+};
+
 /** Indexes that belong to a consonant digraph (sh, ch, th, ck), where isolated letter sounds mislead. */
 export function digraphIndices(letters: readonly Letter[]): ReadonlySet<number> {
   const indices = new Set<number>();
@@ -80,7 +85,8 @@ export function digraphIndices(letters: readonly Letter[]): ReadonlySet<number> 
 
 /** Letter positions safe to leave blank because an isolated letter sound represents them fairly. */
 export function selectableGaps(letters: readonly Letter[]): number[] {
-  const blocked = digraphIndices(letters);
+  const blocked = new Set(digraphIndices(letters));
+  for (const index of REDUCED_VOWEL_INDICES[letters.join('')] ?? []) blocked.add(index);
   const gaps: number[] = [];
   for (let index = 0; index < letters.length; index += 1) {
     if (!blocked.has(index)) gaps.push(index);
@@ -105,6 +111,20 @@ const CONSONANTS: readonly Letter[] = ALPHABET.filter(
 );
 
 /**
+ * Wrong letters that sound like a fair answer for a specific spelling pattern: x sounds like "ks",
+ * and before r, d and t shift toward /j/ and /ch/ (Treiman 1985).
+ */
+export function unfairChoice(letters: readonly Letter[], gap: number, other: Letter): boolean {
+  const answer = letters[gap];
+  if (answer === undefined || answer === other) return false;
+  if (answer === 'x') return other === 'c' || other === 'k' || other === 's';
+  const next = letters[gap + 1];
+  if (answer === 'd' && next === 'r') return other === 'j';
+  if (answer === 't' && next === 'r') return other === 'c' || other === 'j';
+  return false;
+}
+
+/**
  * A wrong letter a child could mix up with the answer: a close sound, or for a consonant a
  * look-alike shape. Vowel shapes are not counted, so a vowel gap still has enough letters.
  */
@@ -124,7 +144,10 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Mi
   const choices = chooseWithAnswer(random, answer, {
     pool: VOWELS.includes(answer) ? VOWELS : CONSONANTS,
     total: tier.choices,
-    clashes: sameSound,
+    clashes: (a, b) =>
+      sameSound(a, b) ||
+      (a === answer && unfairChoice(letters, gap, b)) ||
+      (b === answer && unfairChoice(letters, gap, a)),
     confusable,
     similar: tier.similar,
   });

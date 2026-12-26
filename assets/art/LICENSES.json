@@ -64,13 +64,16 @@
   },
   {
     "files": [
+      "activities/robot-painter/choices.svg",
+      "activities/robot-painter/events.svg",
       "activities/robot-painter/first-steps.svg",
       "activities/robot-painter/free-draw.svg",
       "activities/robot-painter/inventor.svg",
+      "activities/robot-painter/new-pictures.svg",
       "activities/robot-painter/patterns.svg",
       "activities/robot-painter/robot.svg"
     ],
-    "source": "Original SVG drawn for this repository: the robot painter's robot and the pictures of its four activities",
+    "source": "Original SVG drawn for this repository: the robot painter's robot and the pictures of its activities",
     "author": "Wild Flowers Tech",
     "license": "MIT"
   },

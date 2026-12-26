@@ -1,18 +1,25 @@
 import { Download, FolderDown, Printer, Undo2 } from 'lucide-react';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { Button } from '../../components/ui/Button.tsx';
-import { isBridgeError, type ExportedPicture, type PictureSummary } from '../../core/platform/bridge.ts';
+import {
+  isBridgeError,
+  type ExportedPicture,
+  type PictureSummary,
+  type WorkSummary,
+} from '../../core/platform/bridge.ts';
+import type { WorkKind } from '../../core/platform/names.ts';
 import { RECENTLY_DELETED_MS } from '../../core/platform/retention.ts';
 import { datedFileStem } from '../../core/storage/backup.ts';
 import type { Profile } from '../../core/storage/schemas.ts';
 import { t, type StringHandle } from '../../core/strings/defineStrings.ts';
 import { PictureThumbnail } from '../../features/paint-studio/gallery/PictureThumbnail.tsx';
-import type { ProfilePictures } from '../session/sessionStore.ts';
+import { WorkThumbnail } from '../../features/paint-studio/gallery/WorkThumbnail.tsx';
+import type { ProfilePictures, ProfileWorks } from '../session/sessionStore.ts';
 import { useShellPlatform } from '../shell/shellPlatform.tsx';
 import { formatDate } from './dates.ts';
 import { ProfileBadge } from './ProfilesSection.tsx';
 import { strings } from './strings.ts';
-import { useChildPictures, useListing } from './useChildPictures.ts';
+import { useChildPictures, useChildWorks, useListing, useWorkListing } from './useChildPictures.ts';
 
 /** The name of a button that acts on one picture, such as "Save: Picture 2, May 3, 2026". */
 const action = (verb: StringHandle, label: string) => `${t(verb)}: ${label}`;
@@ -65,11 +72,15 @@ function saveAllProblem(error: unknown): string {
  */
 export function PicturesSection({ profile }: { profile: Profile }) {
   const pictures = useChildPictures(profile.id);
+  const works = useChildWorks(profile.id);
   const gallery = useListing(pictures, 'gallery');
+  const savedWorks = useWorkListing(works, 'saved');
   const platform = useShellPlatform();
   const headingId = useId();
+  const worksHeadingId = useId();
   const { busy, report, run } = useOneAction();
   const items = gallery.items ?? [];
+  const workItems = savedWorks.items ?? [];
 
   const exportOne = (id: string) =>
     void run(
@@ -162,22 +173,64 @@ export function PicturesSection({ profile }: { profile: Profile }) {
           )}
         </PictureGrid>
       </section>
-      <RecentlyDeleted pictures={pictures} onRestored={gallery.reload} />
+      {workItems.length > 0 && (
+        <section className='wk-parent-section' aria-labelledby={worksHeadingId}>
+          <h2 id={worksHeadingId}>{t(strings.savedWorksTitle)}</h2>
+          <p className='wk-parent-about'>{t(strings.savedWorksAbout)}</p>
+          <ul className='wk-parent-pictures'>
+            {workItems.map((item) => {
+              const kindLabel = t(strings[`work-${item.kind}`]);
+              const date = formatDate(item.updatedAt);
+              const alt = date === '' ? kindLabel : `${kindLabel}, ${date}`;
+              return (
+                <li key={`${item.kind}:${item.id}`} className='wk-parent-picture'>
+                  <div className='wk-parent-picture-frame'>
+                    <WorkThumbnail works={works} summary={item} alt={alt} className='wk-parent-picture-img' />
+                  </div>
+                  <p className='wk-parent-picture-date'>{kindLabel}</p>
+                  <p className='wk-parent-picture-date'>{date}</p>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+      <RecentlyDeleted
+        pictures={pictures}
+        works={works}
+        onRestored={() => {
+          gallery.reload();
+          savedWorks.reload();
+        }}
+      />
     </>
   );
 }
 
 /**
- * Pictures the child deleted or painted over. "Deleted" ones stay 30 days; ones still in the
- * studio's trash, where it offers Undo, have no date yet. Nothing here deletes anything.
+ * Pictures and saved works the child deleted or painted over. "Deleted" ones stay 30 days; ones
+ * still in trash, where Undo is offered, have no date yet. Nothing here deletes anything.
  */
-function RecentlyDeleted({ pictures, onRestored }: { pictures: ProfilePictures; onRestored: () => void }) {
+function RecentlyDeleted({
+  pictures,
+  works,
+  onRestored,
+}: {
+  pictures: ProfilePictures;
+  works: ProfileWorks;
+  onRestored: () => void;
+}) {
   const trash = useListing(pictures, 'trash');
   const deleted = useListing(pictures, 'deleted');
+  const workTrash = useWorkListing(works, 'trash');
+  const workDeleted = useWorkListing(works, 'deleted');
   const headingId = useId();
   const { busy, report, run } = useOneAction();
   const items = [...(trash.items ?? []), ...(deleted.items ?? [])];
-  const failed = trash.failed || deleted.failed;
+  const deletedWorks: readonly WorkSummary[] = [...(workTrash.items ?? []), ...(workDeleted.items ?? [])];
+  const failed = trash.failed || deleted.failed || workTrash.failed || workDeleted.failed;
+  const loading =
+    trash.items === null || deleted.items === null || workTrash.items === null || workDeleted.items === null;
 
   const bringBack = (id: string) =>
     void run(
@@ -193,6 +246,20 @@ function RecentlyDeleted({ pictures, onRestored }: { pictures: ProfilePictures; 
       },
     );
 
+  const bringBackWork = (kind: WorkKind, id: string) =>
+    void run(
+      '',
+      () => t(strings.workBringBackProblem),
+      async () => {
+        const restored = await works.restore(kind, id);
+        workTrash.reload();
+        workDeleted.reload();
+        if (!restored.ok) throw restored.error;
+        onRestored();
+        return { status: t(strings.workBroughtBack) };
+      },
+    );
+
   return (
     <section className='wk-parent-section' aria-labelledby={headingId}>
       <h2 id={headingId}>{t(strings.deletedTitle)}</h2>
@@ -202,9 +269,9 @@ function RecentlyDeleted({ pictures, onRestored }: { pictures: ProfilePictures; 
           {t(strings.picturesLoadProblem)}
         </p>
       )}
-      {trash.items === null || deleted.items === null ? (
+      {loading ? (
         !failed && <p className='wk-parent-empty'>{t(strings.picturesLoading)}</p>
-      ) : items.length === 0 ? (
+      ) : items.length === 0 && deletedWorks.length === 0 ? (
         <p className='wk-parent-empty'>{t(strings.deletedEmpty)}</p>
       ) : null}
       <output className='wk-parent-about'>{report.status}</output>
@@ -236,6 +303,42 @@ function RecentlyDeleted({ pictures, onRestored }: { pictures: ProfilePictures; 
           </>
         )}
       </PictureGrid>
+      {deletedWorks.length > 0 && (
+        <ul className='wk-parent-pictures'>
+          {deletedWorks.map((item) => {
+            const kindLabel = t(strings[`work-${item.kind}`]);
+            const date = formatDate(item.updatedAt);
+            const label = date === '' ? kindLabel : `${kindLabel}, ${date}`;
+            return (
+              <li key={`${item.kind}:${item.id}`} className='wk-parent-picture'>
+                <div className='wk-parent-picture-frame'>
+                  <WorkThumbnail works={works} summary={item} alt={label} className='wk-parent-picture-img' />
+                </div>
+                <p className='wk-parent-picture-date'>{kindLabel}</p>
+                {item.deletedAt === undefined ? (
+                  <p className='wk-parent-picture-date'>{t(strings.justDeleted)}</p>
+                ) : (
+                  <p className='wk-parent-picture-date'>
+                    {t(strings.removedOn)} {formatDate(item.deletedAt)}
+                    <br />
+                    {t(strings.keptUntil)} {formatDate(item.deletedAt + RECENTLY_DELETED_MS)}
+                  </p>
+                )}
+                <div className='wk-parent-row'>
+                  <Button
+                    icon={<Undo2 className='wk-lucide' aria-hidden='true' />}
+                    disabled={busy}
+                    aria-label={action(strings.bringBack, label)}
+                    onClick={() => bringBackWork(item.kind, item.id)}
+                  >
+                    {t(strings.bringBack)}
+                  </Button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </section>
   );
 }

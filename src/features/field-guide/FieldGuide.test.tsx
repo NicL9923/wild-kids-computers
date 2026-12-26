@@ -13,7 +13,7 @@ import { createAudioEngine } from '../../audio/audioEngine.ts';
 import { AudioProvider } from '../../audio/AudioProvider.tsx';
 import { CONTINUOUS } from '../../audio/sfx/continuous.ts';
 import { ONE_SHOTS } from '../../audio/sfx/oneShots.ts';
-import { modules, type Lesson, type Topic } from '../../core/curriculum/catalog/index.ts';
+import { lessonPreviewIcons, modules, type ChoiceLesson, type Topic } from '../../core/curriculum/catalog/index.ts';
 import { choiceOrder } from '../../core/curriculum/checks.ts';
 import { appDocument, type Profile } from '../../core/storage/schemas.ts';
 import { CatalogIcon } from './CatalogIcon.tsx';
@@ -116,7 +116,9 @@ describe('FieldGuide', () => {
   it('renders bundled emoji images and local glyphs without raw Unicode emoji, and speaks demo/practice buttons', async () => {
     const { speakLabel, container } = await openGuide();
     const anatomy = modules.find((topic) => topic.id === 'anatomy');
-    const lesson = anatomy?.lessons.find((item) => item.band === PROFILE.band);
+    const lesson = anatomy?.lessons.find(
+      (item): item is ChoiceLesson => item.band === PROFILE.band && item.doIt === undefined,
+    );
     if (!anatomy || !lesson) throw new Error('Missing anatomy lesson fixture');
 
     const topicButton = await screen.findByRole('button', { name: anatomy.title.text });
@@ -162,7 +164,7 @@ describe('FieldGuide', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: money.title.text }));
     const lessonButton = await screen.findByRole('button', { name: lesson.title.text });
-    expect(lessonButton.querySelectorAll('svg.fg-icon')).toHaveLength(3);
+    expect(lessonButton.querySelectorAll('svg.fg-icon')).toHaveLength(lessonPreviewIcons(lesson).length);
     expect(lessonButton.querySelectorAll('circle[data-pip]')).toHaveLength(6);
     expect(container.textContent).not.toMatch(/\p{RGI_Emoji}/v);
   });
@@ -251,9 +253,9 @@ describe('FieldGuide', () => {
   });
 });
 
-function lessonOf(topicId: string, band: Profile['band']): { topic: Topic; lesson: Lesson } {
+function lessonOf(topicId: string, band: Profile['band']): { topic: Topic; lesson: ChoiceLesson } {
   const topic = modules.find((item) => item.id === topicId);
-  const lesson = topic?.lessons.find((item) => item.band === band);
+  const lesson = topic?.lessons.find((item): item is ChoiceLesson => item.band === band && item.doIt === undefined);
   if (!topic || !lesson) throw new Error(`No ${topicId} lesson`);
   return { topic, lesson };
 }
@@ -272,7 +274,7 @@ async function openCheck() {
   return { ...guide, lesson, answer, other };
 }
 
-const shownChoices = (lesson: Lesson) => {
+const shownChoices = (lesson: ChoiceLesson) => {
   const labels = lesson.choices.map((choice) => choice.label.text);
   return screen
     .getAllByRole('button')
@@ -350,13 +352,26 @@ describe('a Field Guide check', () => {
     const { speak } = await openGuide(storyProfile, { openPaint });
     const capstones = modules.find((item) => item.id === 'capstones');
     const story = capstones?.lessons.find((item) => item.id === 'big-creative-project-band-9-12');
-    if (!capstones || !story) throw new Error('Missing storyboard lesson');
+    if (!capstones || !story || story.doIt?.kind !== 'order') throw new Error('Missing storyboard lesson');
     await press(capstones.title.text);
     await press(story.title.text);
     await press(strings.check.text);
-    const answer = story.choices[story.answer];
-    if (!answer) throw new Error('Missing story answer');
-    await press(answer.label.text);
+    for (const [index, step] of story.doIt.items.entries()) {
+      const slot = screen.getByRole('group', { name: `${strings.step.text} ${index + 1}` });
+      Object.defineProperty(slot, 'getBoundingClientRect', {
+        configurable: true,
+        value: () => new DOMRect(index * 160, 0, 140, 140),
+      });
+      const item = await screen.findByRole('button', { name: step.label.text });
+      Object.defineProperty(item, 'getBoundingClientRect', {
+        configurable: true,
+        value: () => new DOMRect(0, 240, 80, 80),
+      });
+      fireEvent.pointerDown(item, { button: 0, clientX: 40, clientY: 280, pointerId: 1 });
+      fireEvent.pointerUp(window, { button: 0, clientX: 40, clientY: 280, pointerId: 1 });
+      fireEvent.pointerDown(slot, { button: 0, clientX: index * 160 + 70, clientY: 70, pointerId: 1 });
+      fireEvent.pointerUp(window, { button: 0, clientX: index * 160 + 70, clientY: 70, pointerId: 1 });
+    }
     const paintButton = await screen.findByRole('button', { name: strings.paintIt.text });
     const paperButton = screen.getByRole('button', { name: strings.onPaper.text });
     expect(paintButton.dataset.variant).toBe(paperButton.dataset.variant);
@@ -405,7 +420,9 @@ describe('a Field Guide check', () => {
     const openPaint = vi.fn<(guide: PaintGuide) => void>();
     await openGuide(PROFILE, { openPaint });
     const drawing = modules.find((item) => item.id === 'drawing');
-    const thick = drawing?.lessons.find((item) => item.id === 'thick-and-thin-band-3-5');
+    const thick = drawing?.lessons.find(
+      (item): item is ChoiceLesson => item.id === 'thick-and-thin-band-3-5' && item.doIt === undefined,
+    );
     if (!drawing || !thick) throw new Error('Missing thick-and-thin lesson');
     await press(drawing.title.text);
     await press(thick.title.text);
@@ -419,7 +436,9 @@ describe('a Field Guide check', () => {
     cleanup();
     const midOpenPaint = vi.fn<(guide: PaintGuide) => void>();
     await openGuide({ ...PROFILE, id: 'fox-mid', band: 'band-6-8' }, { openPaint: midOpenPaint });
-    const near = drawing.lessons.find((item) => item.id === 'near-and-far-band-6-8');
+    const near = drawing.lessons.find(
+      (item): item is ChoiceLesson => item.id === 'near-and-far-band-6-8' && item.doIt === undefined,
+    );
     if (!near) throw new Error('Missing near-and-far lesson');
     await press(drawing.title.text);
     await press(near.title.text);

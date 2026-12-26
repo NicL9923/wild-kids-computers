@@ -12,6 +12,9 @@ import {
   type PictureSummary,
   type PlatformBridge,
   type SavePictureInput,
+  type SaveWorkInput,
+  type WorkStore,
+  type WorkSummary,
 } from '../../core/platform/bridge.ts';
 import {
   documentNames,
@@ -19,6 +22,8 @@ import {
   profileDocumentPrefix,
   type DocumentName,
   type PicturePlace,
+  type WorkKind,
+  type WorkPlace,
 } from '../../core/platform/names.ts';
 import type { TestInfo } from '../../core/platform/testInfo.ts';
 import { findOrphanedFolders, type OrphanedFolder } from '../../core/storage/adoption.ts';
@@ -81,7 +86,7 @@ export type SessionStatus =
 export interface SaveProblem {
   /** The document name, or `pictures/<profile-id>` for a picture change. */
   readonly target: string;
-  readonly operation: 'write' | 'remove-profile' | 'kiosk-lock' | PictureWrite;
+  readonly operation: 'write' | 'remove-profile' | 'kiosk-lock' | PictureWrite | WorkWrite;
   readonly code: BridgeErrorCode;
   readonly message: string;
 }
@@ -172,6 +177,25 @@ export type BridgeResult<T> =
   | { readonly ok: false; readonly error: BridgeError };
 
 type PictureWrite = 'save-picture' | 'copy-picture' | 'trash-picture' | 'restore-picture' | 'purge-picture';
+type WorkWrite = 'save-work' | 'copy-work' | 'trash-work' | 'restore-work' | 'purge-work';
+
+/**
+ * A profile's multi-file saved works (movies today, extensible to books and sticker scenes).
+ * Calls never reject and run in order per profile.
+ */
+export interface ProfileWorks {
+  readonly profileId: string;
+  readonly list: (kind: WorkKind, place: WorkPlace) => Promise<BridgeResult<WorkSummary[]>>;
+  readonly readData: (kind: WorkKind, id: string) => Promise<BridgeResult<string>>;
+  readonly readThumbnail: (kind: WorkKind, id: string) => Promise<BridgeResult<Uint8Array>>;
+  readonly listAssets: (kind: WorkKind, id: string) => Promise<BridgeResult<string[]>>;
+  readonly readAsset: (kind: WorkKind, id: string, assetId: string) => Promise<BridgeResult<Uint8Array>>;
+  readonly save: (kind: WorkKind, input: SaveWorkInput) => Promise<BridgeResult<WorkSummary>>;
+  readonly copy: (kind: WorkKind, id: string, destinationId?: string) => Promise<BridgeResult<WorkSummary>>;
+  readonly trash: (kind: WorkKind, id: string, deletionId?: string) => Promise<BridgeResult<void>>;
+  readonly restore: (kind: WorkKind, id: string) => Promise<BridgeResult<WorkSummary>>;
+  readonly purge: (kind: WorkKind, id: string, deletionId?: string) => Promise<BridgeResult<void>>;
+}
 
 /**
  * The active profile's pictures. Calls never reject. Copy, trash and restore report the real
@@ -293,6 +317,8 @@ export interface SessionStore {
 
   /** The pictures of a profile id, or of the active profile. Throws with neither. */
   readonly pictures: (profileId?: string) => ProfilePictures;
+  /** The saved works of a profile id, or of the active profile. Throws with neither. */
+  readonly works: (profileId?: string) => ProfileWorks;
 
   // ---- the parent corner --------------------------------------------------
 
@@ -359,6 +385,7 @@ interface SessionBridge {
     write(name: DocumentName, text: string): HeldCall<void>;
   };
   readonly pictures: PictureStore;
+  readonly works: WorkStore;
   readonly window: Pick<PlatformBridge['window'], 'setKioskLock'>;
 }
 
@@ -390,7 +417,7 @@ function boundedBridge(bridge: PlatformBridge, timers: Pick<Scheduler, 'setTimeo
     const heldCall = held(what, call);
     return (...args) => heldCall(...args).answer;
   }
-  const { documents, pictures, window } = bridge;
+  const { documents, pictures, works, window } = bridge;
   return {
     info: bound('info', () => bridge.info()),
     documents: {
@@ -401,6 +428,7 @@ function boundedBridge(bridge: PlatformBridge, timers: Pick<Scheduler, 'setTimeo
       removeProfile: bound('documents.removeProfile', (profileId) => documents.removeProfile(profileId)),
     },
     pictures,
+    works,
     window: { setKioskLock: bound('window.setKioskLock', (on) => window.setKioskLock(on)) },
   };
 }
@@ -1272,6 +1300,55 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     };
   }
 
+  function worksFor(profileId: string): ProfileWorks {
+    const key = `pictures/${profileId}`;
+
+    async function read<T>(name: string, task: () => Promise<T>): Promise<BridgeResult<T>> {
+      await queues.settledKey(key);
+      try {
+        const value = await withDeadline(task(), SESSION_CALL_DEADLINE_MS, timers, `The bridge call works.${name}`);
+        return { ok: true, value };
+      } catch (error) {
+        return { ok: false, error: toBridgeError(error) };
+      }
+    }
+
+    function write<T>(operation: WorkWrite, task: () => Promise<T>): Promise<BridgeResult<T>> {
+      if (removed.has(profileId)) {
+        const error = new BridgeError('not-found', 'The profile was removed.');
+        return Promise.resolve({ ok: false, error: reportProblem(key, operation, error) });
+      }
+      const landed = queues.run(key, async (): Promise<BridgeResult<T>> => {
+        try {
+          const value = await task();
+          clearProblem(key);
+          return { ok: true, value };
+        } catch (error) {
+          return { ok: false, error: reportProblem(key, operation, error) };
+        }
+      });
+      if (operation !== 'save-work' && operation !== 'purge-work') return landed;
+      return withDeadline(landed, SESSION_CALL_DEADLINE_MS, timers, `The work call ${operation}`).catch(
+        (error: unknown): BridgeResult<T> => ({ ok: false, error: reportProblem(key, operation, error) }),
+      );
+    }
+
+    const store = bridge.works;
+    return {
+      profileId,
+      list: (kind, place) => read('list', () => store.list(profileId, kind, place)),
+      readData: (kind, id) => read('readData', () => store.readData(profileId, kind, id)),
+      readThumbnail: (kind, id) => read('readThumbnail', () => store.readThumbnail(profileId, kind, id)),
+      listAssets: (kind, id) => read('listAssets', () => store.listAssets(profileId, kind, id)),
+      readAsset: (kind, id, assetId) => read('readAsset', () => store.readAsset(profileId, kind, id, assetId)),
+      save: (kind, input) => write('save-work', () => store.save(profileId, kind, input)),
+      copy: (kind, id, destinationId) => write('copy-work', () => store.copy(profileId, kind, id, destinationId)),
+      trash: (kind, id, deletionId) => write('trash-work', () => store.trash(profileId, kind, id, deletionId)),
+      restore: (kind, id) => write('restore-work', () => store.restore(profileId, kind, id)),
+      purge: (kind, id, deletionId) => write('purge-work', () => store.purge(profileId, kind, id, deletionId)),
+    };
+  }
+
   /** The documents held for a profile, when it is the player or the child in view. */
   function heldProfile(profileId: string): OpenProfile | null {
     const active = activeProfile();
@@ -1351,6 +1428,23 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
         options.bridge.pictures.read(profileId, id, file),
       ),
     },
+    works: {
+      list: timed('works.list', (id: string, kind: WorkKind, place: WorkPlace) =>
+        options.bridge.works.list(id, kind, place),
+      ),
+      readData: timed('works.readData', (profileId: string, kind: WorkKind, id: string) =>
+        options.bridge.works.readData(profileId, kind, id),
+      ),
+      readThumbnail: timed('works.readThumbnail', (profileId: string, kind: WorkKind, id: string) =>
+        options.bridge.works.readThumbnail(profileId, kind, id),
+      ),
+      listAssets: timed('works.listAssets', (profileId: string, kind: WorkKind, id: string) =>
+        options.bridge.works.listAssets(profileId, kind, id),
+      ),
+      readAsset: timed('works.readAsset', (profileId: string, kind: WorkKind, id: string, assetId: string) =>
+        options.bridge.works.readAsset(profileId, kind, id, assetId),
+      ),
+    },
   };
 
   async function createFamilyBackup(appVersion: string): Promise<BridgeResult<FamilyBackup>> {
@@ -1375,6 +1469,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
             removeProfile: (profileId) => documents.removeProfile(profileId),
           },
           pictures: { save: (profileId, input) => pictures.save(profileId, input) },
+          works: { save: (profileId, kind, input) => options.bridge.works.save(profileId, kind, input) },
         },
         bytes,
         { profileCount: profiles.value.profiles.length, addProfile },
@@ -1497,6 +1592,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     },
 
     pictures: (profileId) => picturesFor(profileId ?? requireActive('pictures').profileId),
+    works: (profileId) => worksFor(profileId ?? requireActive('works').profileId),
 
     viewProfile,
     updateViewedSettings: (update) => updateSettingsOf(requireInView('updateViewedSettings'), update),

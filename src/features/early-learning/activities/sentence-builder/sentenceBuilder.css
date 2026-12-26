@@ -1,0 +1,50 @@
+/*
+ * Ages 9 to 12 build sentences of eight to eleven words with sound-alike spare tiles.
+ * Wrap the slots and tighten horizontal padding so every slot and tile fits on desktop,
+ * tablets, and phones without clipping or shrinking targets below --wk-target-min.
+ */
+
+.sb-stage[data-long='true'] {
+  --rd-size: max(var(--wk-target-min), min(12vh, 8vw));
+  gap: var(--wk-space-item);
+  padding-bottom: var(--wk-space-item);
+}
+
+.sb-stage[data-long='true'] .rd-prompt-stack {
+  gap: var(--wk-space-item);
+}
+
+.sb-stage[data-long='true'] .rd-picture-small {
+  width: min(calc(var(--rd-size) * 1.15), 16vh);
+  height: min(calc(var(--rd-size) * 1.15), 16vh);
+}
+
+.sb-stage[data-long='true'] .rd-slots {
+  flex-wrap: wrap;
+  gap: var(--wk-space-unit);
+  padding-inline: var(--wk-space-item);
+}
+
+.sb-stage[data-long='true'] .rd-slot[data-look='word'] {
+  min-width: calc(var(--rd-size) * 1.1);
+  min-height: var(--rd-size);
+  padding-inline: var(--wk-space-unit);
+  font-size: max(var(--wk-text-body), calc(var(--rd-size) * 0.34));
+}
+
+.sb-stage[data-long='true'] .rd-tiles {
+  gap: var(--wk-space-unit);
+  padding-inline: var(--wk-space-item);
+}
+
+.sb-stage[data-long='true'] .rd-tile[data-look='word'] {
+  min-width: calc(var(--rd-size) * 1.05);
+  min-height: var(--rd-size);
+  padding-inline: var(--wk-space-item);
+  font-size: max(var(--wk-text-body), calc(var(--rd-size) * 0.34));
+}
+
+.sb-stage[data-long='true'] .rd-tile-home[data-look='word'] {
+  min-width: calc(var(--rd-size) * 1.05);
+  min-height: var(--rd-size);
+}

@@ -1,0 +1,32 @@
+import { defineChoicePuzzle } from '../../../engine/choices.ts';
+import { draft as d } from '../../../engine/program.ts';
+import { turns } from '../../../engine/toolbox.ts';
+import { buildProgram } from '../../../engine/validate.ts';
+
+/** Choice puzzle 1: clear path vs a rock right ahead. */
+export default defineChoicePuzzle({
+  id: 'oneRockAhead',
+  order: 1,
+  intro: 'if-rock',
+  boards: [
+    {
+      id: 'clear',
+      canvas: { width: 4, height: 3 },
+      start: { x: 0, y: 1, heading: 90, penDown: true, color: 'blue' },
+      rocks: [],
+      redTiles: [],
+      finish: { x: 2, y: 1 },
+    },
+    {
+      id: 'rock',
+      canvas: { width: 4, height: 3 },
+      start: { x: 0, y: 1, heading: 90, penDown: true, color: 'blue' },
+      rocks: [{ x: 1, y: 1 }],
+      redTiles: [],
+      finish: { x: 2, y: 2 },
+    },
+  ],
+  toolbox: [{ kind: 'forward', distances: [1, 2] }, ...turns([90]), { kind: 'if', condition: 'rock-ahead' }],
+  blockLimit: 6,
+  solution: buildProgram([d.ifBlock('rock-ahead', [d.turnRight(90), d.forward(1), d.turnLeft(90)]), d.forward(2)]),
+});

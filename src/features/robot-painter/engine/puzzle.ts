@@ -40,6 +40,8 @@ export const PUZZLE_INTROS = [
   'turtle',
   'outside-corner',
   'nested-repeat',
+  'one-step',
+  'size',
 ] as const;
 export type PuzzleIntro = (typeof PUZZLE_INTROS)[number];
 

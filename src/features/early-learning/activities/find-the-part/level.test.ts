@@ -5,22 +5,21 @@ import { ASKS, generateLevel, MAX_DIFFICULTY, type FindThePartLevel } from './le
 import { answers, REGIONS, type PartId, type ViewId } from './views.ts';
 
 const SEEDS = Array.from({ length: 400 }, (_, seed) => seed);
-const DIFFICULTIES = [1, 2, 3, 4, 5];
+const DIFFICULTIES = [1, 2, 3, 4];
 const roundsAt = (difficulty: number): FindThePartLevel[] =>
   SEEDS.map((seed) => generateLevel(seed, difficulty, 'band-3-5'));
 
 /** What can be asked at each difficulty, the design: obvious parts first. */
 const ASKABLE: readonly (readonly PartId[])[] = [
-  ['head', 'belly', 'hands', 'feet'],
-  ['head', 'belly', 'hands', 'feet', 'arms', 'legs', 'eyes', 'nose', 'mouth'],
-  ['head', 'belly', 'hands', 'feet', 'arms', 'legs', 'knees', 'eyes', 'nose', 'mouth', 'ears', 'hair'],
+  ['head', 'belly', 'arms', 'legs', 'hands', 'feet', 'eyes', 'nose', 'mouth'],
+  ['head', 'belly', 'arms', 'legs', 'hands', 'feet', 'knees', 'eyes', 'nose', 'mouth', 'ears', 'hair'],
   [
     'head',
     'belly',
-    'hands',
-    'feet',
     'arms',
     'legs',
+    'hands',
+    'feet',
     'knees',
     'elbows',
     'eyes',
@@ -34,10 +33,10 @@ const ASKABLE: readonly (readonly PartId[])[] = [
   [
     'head',
     'belly',
-    'hands',
-    'feet',
     'arms',
     'legs',
+    'hands',
+    'feet',
     'knees',
     'elbows',
     'eyes',
@@ -55,7 +54,7 @@ const ASKABLE: readonly (readonly PartId[])[] = [
 const sorted = (parts: Iterable<PartId>) => [...new Set(parts)].toSorted();
 
 describe('find the part levels', () => {
-  it('has five difficulties', () => {
+  it('has four difficulties', () => {
     expect(MAX_DIFFICULTY).toBe(DIFFICULTIES.length);
   });
 
@@ -74,15 +73,15 @@ describe('find the part levels', () => {
   });
 
   it('brings in the new parts of a level in every round on their picture', () => {
-    for (const { view, targets } of roundsAt(3)) {
+    for (const { view, targets } of roundsAt(2)) {
       const joining: Partial<Record<ViewId, readonly PartId[]>> = { body: ['knees'], face: ['ears', 'hair'] };
       expect(targets.some((target) => joining[view]?.includes(target))).toBe(true);
     }
   });
 
-  it('starts with the whole child and reaches all three pictures', () => {
-    expect(new Set(roundsAt(1).map((level) => level.view))).toEqual(new Set(['body']));
-    expect(new Set(roundsAt(5).map((level) => level.view))).toEqual(new Set(['body', 'face', 'hands']));
+  it('opens with the whole child and face, and reaches all three pictures', () => {
+    expect(new Set(roundsAt(1).map((level) => level.view))).toEqual(new Set(['body', 'face']));
+    expect(new Set(roundsAt(4).map((level) => level.view))).toEqual(new Set(['body', 'face', 'hands']));
   });
 
   it('draws every child sometimes', () => {

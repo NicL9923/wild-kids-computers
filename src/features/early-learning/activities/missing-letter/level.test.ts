@@ -7,6 +7,7 @@ import {
   generateLevel,
   MAX_DIFFICULTY,
   selectableGaps,
+  unfairChoice,
   type MissingLetterLevel,
 } from './level.ts';
 import { FOUR_LETTER_WORDS, LONG_WORDS, SHORT_WORDS } from './words.ts';
@@ -23,6 +24,9 @@ function problems(level: MissingLetterLevel): string[] {
   if (new Set(level.choices).size !== level.choices.length) found.push('a letter repeats');
   for (const letter of level.choices) {
     if (sameSound(level.answer, letter)) found.push(`${letter} says the same sound as ${level.answer}`);
+    if (unfairChoice(level.letters, level.gap, letter)) {
+      found.push(`${letter} is an unfair choice for ${level.answer} in ${level.word}`);
+    }
     // A vowel gap offers vowels, a consonant gap consonants: a wrong pick is never a different kind of letter.
     if (VOWELS.includes(letter) !== VOWELS.includes(level.answer)) found.push(`${letter} is the wrong kind of letter`);
   }
@@ -40,6 +44,22 @@ describe('confusable', () => {
     ['m', 's', false],
   ] as const)('counts %s and %s as easy to mix up: %s', (a, b, expected) => {
     expect(confusable(a, b)).toBe(expected);
+  });
+});
+
+describe('unfairChoice', () => {
+  it('blocks c, k, and s for x, j for dr, and c or j for tr', () => {
+    expect(unfairChoice(lettersOf('box'), 2, 'c')).toBe(true);
+    expect(unfairChoice(lettersOf('box'), 2, 'k')).toBe(true);
+    expect(unfairChoice(lettersOf('box'), 2, 's')).toBe(true);
+    expect(unfairChoice(lettersOf('box'), 2, 't')).toBe(false);
+    expect(unfairChoice(lettersOf('drum'), 0, 'j')).toBe(true);
+    expect(unfairChoice(lettersOf('drum'), 0, 'b')).toBe(false);
+    expect(unfairChoice(lettersOf('truck'), 0, 'c')).toBe(true);
+    expect(unfairChoice(lettersOf('truck'), 0, 'j')).toBe(true);
+    expect(unfairChoice(lettersOf('truck'), 0, 'd')).toBe(false);
+    expect(unfairChoice(lettersOf('dog'), 0, 'j')).toBe(false);
+    expect(unfairChoice(lettersOf('tent'), 0, 'c')).toBe(false);
   });
 });
 
@@ -147,6 +167,7 @@ describe('generateLevel', () => {
     expect(selectableGaps(lettersOf('shrimp'))).toEqual([2, 3, 4, 5]);
     expect(selectableGaps(lettersOf('truck'))).toEqual([0, 1, 2]);
     expect(selectableGaps(lettersOf('sloth'))).toEqual([0, 1, 2]);
+    expect(selectableGaps(lettersOf('rabbit'))).toEqual([0, 1, 2, 3, 5]);
   });
 
   it.each([0, MAX_DIFFICULTY + 1, 1.5])('rejects difficulty %s', (difficulty) => {

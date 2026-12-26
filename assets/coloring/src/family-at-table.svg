@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">
+  <g fill="none" stroke="#000" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M214 358 C158 265 212 185 315 185 C418 185 472 265 416 358"/>
+    <circle cx="315" cy="365" r="102"/>
+    <circle cx="277" cy="355" r="24"/>
+    <circle cx="353" cy="355" r="24"/>
+    <path d="M301 355 L329 355"/>
+    <path d="M280 414 C303 438 327 438 350 414"/>
+    <path d="M170 600 C170 505 225 467 315 467 C405 467 460 505 460 600"/>
+
+    <path d="M534 345 C520 190 740 190 726 345"/>
+    <circle cx="630" cy="365" r="96"/>
+    <path d="M598 350 l0.1 0" stroke-width="22"/>
+    <path d="M662 350 l0.1 0" stroke-width="22"/>
+    <path d="M598 403 C620 427 640 427 662 403"/>
+    <path d="M495 600 C495 500 552 461 630 461 C708 461 765 500 765 600"/>
+
+    <circle cx="888" cy="240" r="46"/>
+    <circle cx="1052" cy="240" r="46"/>
+    <circle cx="970" cy="370" r="92"/>
+    <path d="M939 358 l0.1 0" stroke-width="22"/>
+    <path d="M1001 358 l0.1 0" stroke-width="22"/>
+    <path d="M940 408 C960 430 980 430 1000 408"/>
+    <path d="M838 600 C838 505 892 462 970 462 C1048 462 1102 505 1102 600"/>
+
+    <path d="M1196 365 C1180 210 1390 210 1374 365"/>
+    <circle cx="1285" cy="382" r="88"/>
+    <path d="M1255 375 l0.1 0" stroke-width="20"/>
+    <path d="M1315 375 l0.1 0" stroke-width="20"/>
+    <path d="M1255 422 C1275 442 1295 442 1315 422"/>
+    <path d="M1155 600 C1155 510 1208 470 1285 470 C1362 470 1415 510 1415 600"/>
+
+    <rect x="120" y="600" width="1360" height="75" rx="18" ry="18"/>
+    <rect x="200" y="675" width="75" height="225" rx="10" ry="10"/>
+    <rect x="1325" y="675" width="75" height="225" rx="10" ry="10"/>
+    <path d="M90 900 L1510 900"/>
+  </g>
+</svg>

@@ -123,7 +123,7 @@ export function ProgramEditor(props: ProgramEditorProps) {
     const result = insertBlock(current.program, { list, index }, entry.draft, limit);
     const added = result.ok ? listBlocks(result.program, list)?.[index] : undefined;
     kit.play('snap');
-    apply(result, added?.kind === 'repeat' ? added.id : list);
+    apply(result, added?.kind === 'repeat' || added?.kind === 'if' ? added.id : list);
   };
 
   const carry = useCarry<CarryItem, CarryTarget>(kit, {
@@ -406,9 +406,17 @@ function BlockValue({ block }: { block: BlockDraft }) {
       ? block.count
       : block.kind === 'forward'
         ? block.distance
-        : block.kind === 'turn'
-          ? block.angle
-          : null;
+        : block.kind === 'set-size'
+          ? block.value
+          : block.kind === 'change-size'
+            ? block.delta > 0
+              ? `+${String(block.delta)}`
+              : String(block.delta)
+            : block.kind === 'turn'
+              ? block.angle
+              : block.kind === 'forward-size'
+                ? 'S'
+                : null;
   if (value === null) return null;
   return (
     <span className='rp-block-value' aria-hidden='true'>
@@ -524,7 +532,9 @@ function ProgramBlock({ block, context }: { block: Block; context: ListContext }
           </span>
         )}
       </div>
-      {block.kind === 'repeat' && <BlockList list={block.id} blocks={block.body} context={context} />}
+      {(block.kind === 'repeat' || block.kind === 'if') && (
+        <BlockList list={block.id} blocks={block.body} context={context} />
+      )}
     </div>
   );
 }

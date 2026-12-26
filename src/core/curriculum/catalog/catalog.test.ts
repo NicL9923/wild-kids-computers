@@ -51,14 +51,25 @@ describe('field guide catalog', () => {
   it('registers every prompt and spoken choice in the single discovered catalog', () => {
     const handles = modules.flatMap((topic) => [
       topic.title,
-      ...topic.lessons.flatMap((lesson) => [
-        lesson.title,
-        lesson.demo,
-        lesson.question,
-        ...lesson.choices.map(({ label }) => label),
-        lesson.because,
-        lesson.practice,
-      ]),
+      ...topic.lessons.flatMap((lesson) => {
+        const base = [lesson.title, lesson.demo, lesson.because, lesson.practice];
+        if (lesson.doIt !== undefined) {
+          const step = lesson.doIt;
+          if (step.kind === 'split') {
+            return [...base, step.prompt, step.itemLabel, ...step.targets.map((target) => target.label)];
+          }
+          if (step.kind === 'place') {
+            return [
+              ...base,
+              step.prompt,
+              ...step.items.map((item) => item.label),
+              ...step.targets.map((target) => target.label),
+            ];
+          }
+          return [...base, step.prompt, ...step.items.map((item) => item.label)];
+        }
+        return [...base, lesson.question, ...lesson.choices.map(({ label }) => label)];
+      }),
     ]);
     expect(new Set(handles)).toEqual(new Set(Object.values(strings)));
     expect(handles.filter((handle) => handle.kind !== 'spoken' || !handle.speech.trim())).toEqual([]);
@@ -73,59 +84,202 @@ describe('field guide catalog', () => {
         const allow: Record<string, unknown> = {};
         if (lesson.title.allow.length) allow.title = [...lesson.title.allow];
         if (lesson.demo.allow.length) allow.demo = [...lesson.demo.allow];
-        if (lesson.question.allow.length) allow.question = [...lesson.question.allow];
         if (lesson.because.allow.length) allow.because = [...lesson.because.allow];
         if (lesson.practice.allow.length) allow.practice = [...lesson.practice.allow];
-        const choiceAllows = Object.fromEntries(
-          lesson.choices.flatMap(({ label }, index) => (label.allow.length ? [[String(index), [...label.allow]]] : [])),
-        );
-        if (Object.keys(choiceAllows).length) allow.choices = choiceAllows;
-        return {
+        const base = {
           id: lesson.id,
           band: lesson.band,
           title: t(lesson.title),
           demoIcon: lesson.demoIcon,
           demo: t(lesson.demo),
-          question: t(lesson.question),
-          choices: lesson.choices.map(({ icon: picture, label }) => [picture, t(label)]),
-          answer: lesson.answer,
           because: t(lesson.because),
           practice: t(lesson.practice),
           ...(lesson.paint !== undefined ? { paint: lesson.paint } : {}),
           ...(lesson.activityId !== undefined ? { activityId: lesson.activityId } : {}),
+        };
+        if (lesson.doIt !== undefined) {
+          const step = lesson.doIt;
+          const doIt =
+            step.kind === 'split'
+              ? {
+                  kind: 'split',
+                  prompt: t(step.prompt),
+                  total: step.total,
+                  itemIcon: step.itemIcon,
+                  itemLabel: t(step.itemLabel),
+                  targets: step.targets.map((target) => ({
+                    id: target.id,
+                    icon: target.icon,
+                    label: t(target.label),
+                    count: target.count,
+                  })),
+                }
+              : step.kind === 'place'
+                ? {
+                    kind: 'place',
+                    prompt: t(step.prompt),
+                    items: step.items.map((item) => ({
+                      id: item.id,
+                      icon: item.icon,
+                      label: t(item.label),
+                      fits: [...item.fits],
+                    })),
+                    targets: step.targets.map((target) => ({
+                      id: target.id,
+                      icon: target.icon,
+                      label: t(target.label),
+                      capacity: target.capacity,
+                    })),
+                  }
+                : {
+                    kind: 'order',
+                    prompt: t(step.prompt),
+                    items: step.items.map((item) => ({
+                      id: item.id,
+                      icon: item.icon,
+                      label: t(item.label),
+                    })),
+                  };
+          return {
+            ...base,
+            doIt,
+            ...(Object.keys(allow).length ? { allow } : {}),
+          };
+        }
+        if (lesson.question.allow.length) allow.question = [...lesson.question.allow];
+        const choiceAllows = Object.fromEntries(
+          lesson.choices.flatMap(({ label }, index) => (label.allow.length ? [[String(index), [...label.allow]]] : [])),
+        );
+        if (Object.keys(choiceAllows).length) allow.choices = choiceAllows;
+        return {
+          ...base,
+          question: t(lesson.question),
+          choices: lesson.choices.map(({ icon: picture, label }) => [picture, t(label)]),
+          answer: lesson.answer,
           ...(Object.keys(allow).length ? { allow } : {}),
         };
       }),
     }));
     expect(displayed).toEqual(topics);
   });
+
   it('keeps glyph IDs disjoint from bundled emoji IDs, uses only valid catalog icons, and avoids spoiler demo icons', () => {
     const overlapping = FIELD_GUIDE_GLYPHS.filter((glyph) => isEmojiId(glyph));
     expect(overlapping).toEqual([]);
+    const invalid: string[] = [];
+    const spoilers: string[] = [];
+    const checkIcon = (where: string, icon: string) => {
+      if (!isCatalogIconId(icon)) invalid.push(`${where}: ${icon}`);
+    };
     for (const topic of modules) {
-      expect(isCatalogIconId(topic.icon)).toBe(true);
+      checkIcon(topic.id, topic.icon);
       for (const lesson of topic.lessons) {
-        expect(isCatalogIconId(lesson.demoIcon)).toBe(true);
+        checkIcon(`${topic.id}/${lesson.id}`, lesson.demoIcon);
+        if (lesson.doIt !== undefined) {
+          if (lesson.doIt.kind === 'split') {
+            checkIcon(lesson.id, lesson.doIt.itemIcon);
+            for (const target of lesson.doIt.targets) {
+              checkIcon(`${lesson.id}/${target.id}`, target.icon);
+            }
+          } else {
+            for (const item of lesson.doIt.items) {
+              checkIcon(`${lesson.id}/${item.id}`, item.icon);
+            }
+            if (lesson.doIt.kind === 'place') {
+              for (const target of lesson.doIt.targets) {
+                checkIcon(`${lesson.id}/${target.id}`, target.icon);
+              }
+            }
+          }
+          continue;
+        }
         const answer = lesson.choices[lesson.answer];
-        expect(lesson.demoIcon, `${topic.id}/${lesson.id}`).not.toBe(answer?.icon);
+        if (lesson.demoIcon === answer?.icon) spoilers.push(`${topic.id}/${lesson.id}`);
         for (const choice of lesson.choices) {
-          expect(isCatalogIconId(choice.icon)).toBe(true);
+          checkIcon(lesson.id, choice.icon);
         }
       }
     }
+    expect(invalid).toEqual([]);
+    expect(spoilers).toEqual([]);
   });
 
-  it('uses every declared field guide glyph in at least one topic, demoIcon, or choice', () => {
+  it('uses every declared field guide glyph in at least one topic, demoIcon, choice, or doIt step', () => {
     const used = new Set<string>();
     for (const topic of modules) {
       used.add(topic.icon);
       for (const lesson of topic.lessons) {
         used.add(lesson.demoIcon);
-        for (const choice of lesson.choices) used.add(choice.icon);
+        if (lesson.doIt !== undefined) {
+          if (lesson.doIt.kind === 'split') {
+            used.add(lesson.doIt.itemIcon);
+            for (const target of lesson.doIt.targets) used.add(target.icon);
+          } else {
+            for (const item of lesson.doIt.items) used.add(item.icon);
+            if (lesson.doIt.kind === 'place') {
+              for (const target of lesson.doIt.targets) used.add(target.icon);
+            }
+          }
+        } else {
+          for (const choice of lesson.choices) used.add(choice.icon);
+        }
       }
     }
     const unused = FIELD_GUIDE_GLYPHS.filter((glyph) => !used.has(glyph));
     expect(unused).toEqual([]);
+  });
+
+  it('gives every doIt place lesson a valid assignment and keeps split sums exact', () => {
+    const doItLessons = modules.flatMap((topic) => topic.lessons.filter((lesson) => lesson.doIt !== undefined));
+    expect(doItLessons.length).toBeGreaterThanOrEqual(14);
+    const broken: string[] = [];
+    for (const lesson of doItLessons) {
+      const step = lesson.doIt;
+      if (step.kind === 'split') {
+        const sum = step.targets.reduce((total, target) => total + target.count, 0);
+        if (sum !== step.total) broken.push(`${lesson.id}: sum ${sum} !== ${step.total}`);
+      } else if (step.kind === 'place') {
+        const cap = new Map(step.targets.map((target) => [target.id, target.capacity]));
+        const assign = (index: number): boolean => {
+          const item = step.items[index];
+          if (!item) return true;
+          for (const targetId of item.fits) {
+            const left = cap.get(targetId) ?? 0;
+            if (left <= 0) continue;
+            cap.set(targetId, left - 1);
+            if (assign(index + 1)) return true;
+            cap.set(targetId, left);
+          }
+          return false;
+        };
+        if (!assign(0)) broken.push(`${lesson.id}: no valid placement`);
+      }
+    }
+    expect(broken).toEqual([]);
+  });
+
+  it('never makes the right answer the longest choice in the newly added choice lessons', () => {
+    const ids = [
+      'laptop-care-band-6-8',
+      'emergency-help-band-3-5',
+      'ask-before-buy-band-6-8',
+      'ask-before-buy-band-9-12',
+      'kind-message-band-6-8',
+      'kind-message-band-9-12',
+      'exact-steps-band-3-5',
+    ];
+    const longest: string[] = [];
+    for (const id of ids) {
+      const lesson = modules.flatMap((topic) => topic.lessons).find((item) => item.id === id);
+      if (!lesson || lesson.doIt !== undefined) {
+        longest.push(`${id}: missing choice lesson`);
+        continue;
+      }
+      const answerLen = t(lesson.choices[lesson.answer]?.label ?? lesson.title).length;
+      const maxLen = Math.max(...lesson.choices.map((choice) => t(choice.label).length));
+      if (answerLen >= maxLen) longest.push(`${id}: ${answerLen} >= ${maxLen}`);
+    }
+    expect(longest).toEqual([]);
   });
 
   it('never names only the answer choice in the lesson demonstration', () => {
@@ -199,6 +353,7 @@ describe('field guide catalog', () => {
     const giveaways: string[] = [];
     for (const topic of modules) {
       for (const lesson of topic.lessons) {
+        if (lesson.doIt !== undefined) continue;
         const key = `${topic.id}/${lesson.id}`;
         if (allowed.has(key)) continue;
         const demoWords = new Set(tokens(t(lesson.demo)));
@@ -356,11 +511,112 @@ describe('authoring errors', () => {
       ['allow', 'choices', 'first'],
       'invalid_key',
     ],
+    [
+      'doIt mixed with choices',
+      {
+        doIt: {
+          kind: 'order',
+          prompt: 'Put them in order.',
+          items: [
+            { id: 'one', icon: 'apple', label: 'One' },
+            { id: 'two', icon: 'pear', label: 'Two' },
+          ],
+        },
+      },
+      ['doIt'],
+      'custom',
+    ],
+    [
+      'missing both doIt and choices',
+      { question: undefined, choices: undefined, answer: undefined },
+      ['question'],
+      'invalid_type',
+    ],
   ] as const)('rejects %s', (_case, change, path, code) => {
     const lessons = [{ ...example.lessons[0], ...change }, ...example.lessons.slice(1)];
     const result = catalogSchema.safeParse([{ ...example, lessons }]);
     expect(result.error?.issues ?? []).toContainEqual(
       expect.objectContaining({ path: [0, 'lessons', 0, ...path], code }),
+    );
+  });
+
+  it.each([
+    [
+      'unknown place target',
+      {
+        kind: 'place',
+        prompt: 'Place items.',
+        items: [
+          { id: 'a', icon: 'apple', label: 'A', fits: ['missing'] },
+          { id: 'b', icon: 'pear', label: 'B', fits: ['bin'] },
+        ],
+        targets: [
+          { id: 'bin', icon: 'basket', label: 'Bin', capacity: 1 },
+          { id: 'box', icon: 'box', label: 'Box', capacity: 1 },
+        ],
+      },
+      ['doIt', 'items', 0, 'fits'],
+    ],
+    [
+      'place targets without enough capacity',
+      {
+        kind: 'place',
+        prompt: 'Place items.',
+        items: [
+          { id: 'a', icon: 'apple', label: 'A', fits: ['bin'] },
+          { id: 'b', icon: 'pear', label: 'B', fits: ['bin'] },
+          { id: 'c', icon: 'banana', label: 'C', fits: ['box'] },
+        ],
+        targets: [
+          { id: 'bin', icon: 'basket', label: 'Bin', capacity: 1 },
+          { id: 'box', icon: 'box', label: 'Box', capacity: 1 },
+        ],
+      },
+      ['doIt', 'targets'],
+    ],
+    [
+      'order duplicate labels',
+      {
+        kind: 'order',
+        prompt: 'Order steps.',
+        items: [
+          { id: 'a', icon: 'apple', label: 'Step' },
+          { id: 'b', icon: 'pear', label: 'step' },
+        ],
+      },
+      ['doIt', 'items'],
+    ],
+    [
+      'split counts that do not equal total',
+      {
+        kind: 'split',
+        prompt: 'Split dollars.',
+        total: 5,
+        itemIcon: 'dollar-bill',
+        itemLabel: 'One dollar',
+        targets: [
+          { id: 'save', icon: 'icon-wallet', label: 'Save', count: 2 },
+          { id: 'spend', icon: 'icon-shopping-bag', label: 'Spend', count: 2 },
+        ],
+      },
+      ['doIt', 'targets'],
+    ],
+  ] as const)('rejects invalid doIt: %s', (_case, doIt, path) => {
+    const first = example.lessons[0];
+    if (!first) throw new Error('Missing fixture');
+    const base = {
+      id: first.id,
+      band: first.band,
+      title: first.title,
+      demoIcon: first.demoIcon,
+      demo: first.demo,
+      because: first.because,
+      practice: first.practice,
+      doIt,
+    };
+    const result = catalogSchema.safeParse([{ ...example, lessons: [base, ...example.lessons.slice(1)] }]);
+    expect(result.error?.issues ?? []).toContainEqual(
+      expect.objectContaining({ path: [0, 'lessons', 0, ...path], code: 'custom' }),
     );
   });
 });

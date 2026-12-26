@@ -1,7 +1,7 @@
 import { strings as controls } from '../../src/core/strings/shared/controls.ts';
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import type { Band } from '../../src/core/bands.ts';
-import { modules } from '../../src/core/curriculum/catalog/index.ts';
+import { modules, type ChoiceLesson } from '../../src/core/curriculum/catalog/index.ts';
 import { strings } from '../../src/features/field-guide/strings.ts';
 import { GUIDE_PATH } from '../../src/features/field-guide/paths.ts';
 import { savedProfiles } from '../shell/shellSupport.ts';
@@ -17,6 +17,7 @@ const SIZES = {
   'a tablet held sideways': { width: 1180, height: 820 },
   'a tablet held upright': { width: 820, height: 1180 },
   'a phone held sideways': { width: 844, height: 390 },
+  'a small phone held sideways': { width: 667, height: 375 },
   'the smallest window': { width: 1024, height: 640 },
 };
 
@@ -123,7 +124,10 @@ for (const [device, viewport] of Object.entries(SIZES)) {
           window.location.hash = hash;
         }, `#${GUIDE_PATH}`);
         const topic = modules.find((item) => item.id === 'milestones');
-        const lessons = topic?.lessons.filter((lesson) => lesson.band === band) ?? [];
+        const lessons =
+          topic?.lessons.filter(
+            (lesson): lesson is ChoiceLesson => lesson.band === band && lesson.doIt === undefined,
+          ) ?? [];
         const lesson = lessons.at(-1);
         const answer = lesson?.choices[lesson.answer];
         const other = lesson?.choices.find((choice) => choice !== answer);
@@ -142,6 +146,10 @@ for (const [device, viewport] of Object.entries(SIZES)) {
         await topicTile(page, lesson.id).tap();
         await expectFits(page);
         await button(page, strings.check.text).tap();
+        await expectFits(page);
+        await button(page, other.label.text).tap();
+        await expect(page.getByRole('status')).toContainText(strings.retry.text);
+        await expect(page.getByRole('status')).not.toContainText(lesson.because.text);
         await expectFits(page);
         await button(page, other.label.text).tap();
         await expect(page.getByRole('status')).toContainText(lesson.because.text);
@@ -199,3 +207,43 @@ test.describe('a coloring', () => {
     expect(app).toEqual({ outside: [], errors: [] });
   });
 });
+
+const DO_IT_PHONE_CASES = [
+  { name: 'place', band: 'band-3-5' as const, topic: 'practical-life', lesson: 'laptop-care-band-3-5' },
+  { name: 'order', band: 'band-3-5' as const, topic: 'health', lesson: 'wash-hands-band-3-5' },
+  { name: 'split', band: 'band-9-12' as const, topic: 'milestones', lesson: 'allowance-budget-band-9-12' },
+] as const;
+
+for (const phoneSize of [
+  { label: '844x390', viewport: { width: 844, height: 390 } },
+  { label: '667x375', viewport: { width: 667, height: 375 } },
+] as const) {
+  test.describe(`Do it lessons on phone ${phoneSize.label}`, () => {
+    test.use({ viewport: phoneSize.viewport, screen: phoneSize.viewport, hasTouch: true, isMobile: true });
+
+    for (const item of DO_IT_PHONE_CASES) {
+      test(`${item.name} (${item.lesson}) keeps every target and piece on screen and uncovered`, async ({
+        context,
+        page,
+      }) => {
+        await open(page, context, item.band);
+        while ((await topicTile(page, item.topic).count()) === 0) await button(page, strings.nextPage.text).tap();
+        await topicTile(page, item.topic).tap();
+        while ((await topicTile(page, item.lesson).count()) === 0) await button(page, strings.nextPage.text).tap();
+        await topicTile(page, item.lesson).tap();
+        await page.locator('.fg-center [data-variant="primary"]').tap();
+        await expect(page.locator('.fg-doit')).toBeVisible();
+
+        const targets = page.locator('[data-carry-target]');
+        const items = page.locator('[data-carry-item]');
+        expect(await targets.count()).toBeGreaterThanOrEqual(2);
+        expect(await items.count()).toBeGreaterThanOrEqual(2);
+        expect(await outOfReach(targets)).toEqual([]);
+        expect(await outOfReach(items)).toEqual([]);
+        expect(await outOfReach(page.locator('.fg .wk-button:not(:disabled)'))).toEqual([]);
+        expect(await spill(page)).toBe(0);
+        await expectNoPageScroll(page);
+      });
+    }
+  });
+}
