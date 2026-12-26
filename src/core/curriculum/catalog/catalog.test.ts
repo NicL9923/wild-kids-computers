@@ -349,6 +349,8 @@ describe('field guide catalog', () => {
       'life-skills/stranger-awareness-band-6-8',
       'life-skills/emergency-numbers-band-9-12',
       'life-skills/water-safety-band-3-5',
+      'life-skills/emergency-help-band-3-5',
+      'life-skills/someone-hurt-band-3-5',
     ]);
     const giveaways: string[] = [];
     for (const topic of modules) {
@@ -364,6 +366,70 @@ describe('field guide catalog', () => {
       }
     }
     expect(giveaways).toEqual([]);
+  });
+
+  it('splits fire and injury help fast lessons with consistent order and no 911 for ages 3 to 5', () => {
+    const lifeSkills = modules.find((topic) => topic.id === 'life-skills');
+    const fire = lifeSkills?.lessons.find((lesson) => lesson.id === 'emergency-help-band-3-5');
+    const hurt = lifeSkills?.lessons.find((lesson) => lesson.id === 'someone-hurt-band-3-5');
+    expect(fire).toBeDefined();
+    expect(hurt).toBeDefined();
+    if (!fire || fire.doIt !== undefined || !hurt || hurt.doIt !== undefined) {
+      throw new Error('Expected both emergency-help-band-3-5 and someone-hurt-band-3-5 to be choice lessons');
+    }
+
+    const fireDemo = t(fire.demo).toLowerCase();
+    const fireBecause = t(fire.because).toLowerCase();
+    const fireQuestion = t(fire.question).toLowerCase();
+    // Fire must never say to tell a grown-up before getting out and staying out.
+    expect(fireDemo.indexOf('get out')).toBeGreaterThanOrEqual(0);
+    expect(fireDemo.indexOf('stay out')).toBeGreaterThan(fireDemo.indexOf('get out'));
+    expect(fireDemo.indexOf('grown-up')).toBeGreaterThan(fireDemo.indexOf('stay out'));
+    expect(fireBecause.indexOf('get out')).toBeGreaterThanOrEqual(0);
+    expect(fireBecause.indexOf('stay out')).toBeGreaterThan(fireBecause.indexOf('get out'));
+    expect(fireBecause.indexOf('grown-up')).toBeGreaterThan(fireBecause.indexOf('stay out'));
+    expect(fireDemo).not.toContain('hurt');
+    expect(fireQuestion).toContain('first');
+    expect(t(fire.choices[fire.answer]?.label ?? fire.title).toLowerCase()).toContain('get out');
+    expect(fireDemo).not.toMatch(/911|nine one one/);
+    expect(fireBecause).not.toMatch(/911|nine one one/);
+    expect(t(fire.practice)).not.toMatch(/911|nine one one/);
+
+    const hurtDemo = t(hurt.demo).toLowerCase();
+    const hurtBecause = t(hurt.because).toLowerCase();
+    expect(hurtDemo).toContain('grown-up');
+    expect(hurtDemo).toContain('emergency number');
+    expect(hurtBecause).toContain('grown-up');
+    expect(hurtBecause).toContain('emergency number');
+    expect(hurtDemo).not.toContain('fire');
+    expect(hurtDemo).not.toMatch(/911|nine one one/);
+    expect(hurtBecause).not.toMatch(/911|nine one one/);
+    expect(t(hurt.practice)).not.toMatch(/911|nine one one/);
+    expect(t(hurt.practice).toLowerCase()).toContain('never');
+  });
+
+  it('uses a bowl of dog food instead of a bone for a hungry dog', () => {
+    const careers = modules.find((topic) => topic.id === 'careers');
+    const helper = careers?.lessons.find((lesson) => lesson.id === 'animal-helper-band-3-5');
+    expect(helper).toBeDefined();
+    if (!helper || helper.doIt !== undefined) throw new Error('Missing animal-helper-band-3-5');
+    const answerChoice = helper.choices[helper.answer];
+    expect(answerChoice?.icon).not.toBe('bone');
+    expect(answerChoice?.icon).toBe('dog-food-bowl');
+  });
+
+  it('gives Find the beat and A home for crayons one defensible answer each', () => {
+    const music = modules.find((topic) => topic.id === 'music');
+    const beat = music?.lessons.find((lesson) => lesson.id === 'beat-band-3-5');
+    if (!beat || beat.doIt !== undefined) throw new Error('Missing beat-band-3-5');
+    expect(t(beat.question).toLowerCase()).toContain('drumsticks');
+    expect(beat.choices[beat.answer]?.icon).toBe('drum');
+
+    const capstoneTopic = modules.find((topic) => topic.id === 'capstones');
+    const crayons = capstoneTopic?.lessons.find((lesson) => lesson.id === 'permanent-build-band-3-5');
+    if (!crayons || crayons.doIt !== undefined) throw new Error('Missing permanent-build-band-3-5');
+    expect(crayons.choices.map((choice) => choice.icon)).not.toContain('basket');
+    expect(crayons.choices[crayons.answer]?.icon).toBe('box');
   });
 });
 

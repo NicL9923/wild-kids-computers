@@ -3,6 +3,7 @@ import { expect, test, type BrowserContext, type Locator, type Page } from '@pla
 import type { Band } from '../../src/core/bands.ts';
 import { modules, type ChoiceLesson } from '../../src/core/curriculum/catalog/index.ts';
 import { strings } from '../../src/features/field-guide/strings.ts';
+import { strings as lab } from '../../src/features/field-guide/labs/strings.ts';
 import { GUIDE_PATH } from '../../src/features/field-guide/paths.ts';
 import { savedProfiles } from '../shell/shellSupport.ts';
 import { databaseWith, expectNoPageScroll, openTouchApp, swipe } from '../support/touchApp.ts';
@@ -247,3 +248,75 @@ for (const phoneSize of [
     }
   });
 }
+
+test.describe('Time lab coinciding hands on small phone', () => {
+  const viewport = { width: 667, height: 375 };
+  test.use({ viewport, screen: viewport, hasTouch: true, isMobile: true });
+
+  for (const band of ['band-6-8', 'band-9-12'] as const) {
+    test(`${band} lets both hands be selected and hit-tested at 12:00`, async ({ context, page }) => {
+      await open(page, context, band);
+      while ((await topicTile(page, 'time').count()) === 0) await button(page, strings.nextPage.text).tap();
+      await topicTile(page, 'time').tap();
+      await button(page, strings.lab.text).tap();
+      await expect(page.locator('.wk-lab-clock-wrap')).toBeVisible();
+
+      const stepLabel = band === 'band-6-8' ? lab.half.text : lab.quarter.text;
+      const readout = page.getByRole('status');
+      for (let i = 0; i < 48; i += 1) {
+        if ((await readout.textContent())?.trim() === '12:00') break;
+        await button(page, stepLabel).click();
+      }
+      await expect(readout).toHaveText('12:00');
+      await expectFits(page);
+      expect(await outOfReach(page.locator('.wk-lab button:not(:disabled):not(.wk-lab-hand-btn)'))).toEqual([]);
+
+      const hitTestHand = (hand: 'hour' | 'minute') =>
+        page.locator(`button[data-hand="${hand}"]`).evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+          return {
+            ok: el.contains(hit),
+            hitTag: hit?.tagName,
+            hitHand: hit instanceof HTMLElement ? hit.dataset.hand : null,
+            hitClass: hit?.className,
+            z: getComputedStyle(el).zIndex,
+            active: el instanceof HTMLElement ? el.dataset.activeHand : null,
+            box: { x: box.x, y: box.y, w: box.width, h: box.height },
+          };
+        });
+
+      await page.locator('[data-hand-choice="hour"]').tap();
+      const hourHit = await hitTestHand('hour');
+      expect(hourHit.ok, JSON.stringify(hourHit)).toBe(true);
+
+      await page.locator('[data-hand-choice="minute"]').tap();
+      const minuteHit = await hitTestHand('minute');
+      expect(minuteHit.ok, JSON.stringify(minuteHit)).toBe(true);
+
+      // Keyboard moves both hands directly at 12:00.
+      await page.locator('button[data-hand="hour"]').focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(readout).not.toHaveText('12:00');
+      await page.locator('button[data-hand="minute"]').focus();
+      const afterHour = (await readout.textContent())?.trim();
+      await page.keyboard.press('ArrowRight');
+      await expect(readout).not.toHaveText(afterHour ?? '');
+
+      // Mouse drag moves the selected hour hand back from 12:00.
+      for (let i = 0; i < 48; i += 1) {
+        if ((await readout.textContent())?.trim() === '12:00') break;
+        await button(page, stepLabel).click();
+      }
+      await page.locator('[data-hand-choice="hour"]').click();
+      const dial = await page.locator('.wk-lab-clock-wrap').boundingBox();
+      const hourBox = await page.locator('button[data-hand="hour"]').boundingBox();
+      if (!dial || !hourBox) throw new Error('Missing clock geometry');
+      await page.mouse.move(hourBox.x + hourBox.width / 2, hourBox.y + hourBox.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(dial.x + dial.width * 0.9, dial.y + dial.height * 0.5);
+      await page.mouse.up();
+      await expect(readout).toHaveText('3:00');
+    });
+  }
+});

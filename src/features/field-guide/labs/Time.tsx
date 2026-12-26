@@ -142,6 +142,8 @@ function HandControl({
   dialRef,
   carryKit,
   muted,
+  active,
+  onActivate,
   onSetTime,
 }: {
   hand: ClockHand;
@@ -154,6 +156,8 @@ function HandControl({
   dialRef: RefObject<HTMLDivElement | null>;
   carryKit: GuideCarryKit;
   muted: boolean;
+  active: boolean;
+  onActivate: (hand: ClockHand) => void;
   onSetTime: (next: number) => void;
 }) {
   const sayControl = useSpeakControl(carryKit.speakLabel, muted);
@@ -200,10 +204,19 @@ function HandControl({
       type='button'
       className='wk-lab-hand-btn'
       data-hand={hand}
+      data-active-hand={String(active)}
       aria-label={[t(label), clockTime(quarters)].join(' ')}
       {...item}
       {...speech}
       style={{ ...item.style, left: pos.left, top: pos.top }}
+      onPointerDown={(event) => {
+        onActivate(hand);
+        item.onPointerDown(event);
+      }}
+      onFocus={(event) => {
+        onActivate(hand);
+        speech.onFocus(event);
+      }}
       onBlur={(event) => {
         item.onBlur();
         speech.onBlur(event);
@@ -213,6 +226,7 @@ function HandControl({
         const delta = STEP_KEYS[event.key];
         if (event.defaultPrevented || carried || delta === undefined) return;
         event.preventDefault();
+        onActivate(hand);
         const next = (((timeRef.current + delta * step) % 48) + 48) % 48;
         timeRef.current = next;
         onSetTime(next);
@@ -228,12 +242,16 @@ function Face({
   band,
   carryKit,
   muted,
+  activeHand,
+  onSelectHand,
   onSetTime,
 }: {
   quarters: number;
   band: Band;
   carryKit: GuideCarryKit;
   muted: boolean;
+  activeHand: ClockHand;
+  onSelectHand: (hand: ClockHand) => void;
   onSetTime: (next: number) => void;
 }) {
   const dialRef = useRef<HTMLDivElement | null>(null);
@@ -288,14 +306,14 @@ function Face({
         ))}
         <path
           transform={`rotate(${hourAngle})`}
-          d='M0 0V-52'
+          d='M0 0V-48'
           strokeWidth='10'
           stroke='var(--wk-color-primary-base)'
           strokeLinecap='round'
         />
         <path
           transform={`rotate(${minuteAngle})`}
-          d='M0 8V-68'
+          d='M0 8V-72'
           strokeWidth='5'
           stroke='var(--wk-color-danger)'
           strokeLinecap='round'
@@ -306,7 +324,7 @@ function Face({
       <HandControl
         hand='hour'
         angle={hourAngle}
-        radius={52}
+        radius={48}
         label={strings.shortHand}
         stepQuarters={stepQuarters}
         quarters={quarters}
@@ -314,13 +332,15 @@ function Face({
         dialRef={dialRef}
         carryKit={carryKit}
         muted={muted}
+        active={!canTurnMinute || activeHand === 'hour'}
+        onActivate={onSelectHand}
         onSetTime={onSetTime}
       />
       {canTurnMinute && (
         <HandControl
           hand='minute'
           angle={minuteAngle}
-          radius={58}
+          radius={70}
           label={strings.longHand}
           stepQuarters={stepQuarters}
           quarters={quarters}
@@ -328,6 +348,8 @@ function Face({
           dialRef={dialRef}
           carryKit={carryKit}
           muted={muted}
+          active={activeHand === 'minute'}
+          onActivate={onSelectHand}
           onSetTime={onSetTime}
         />
       )}
@@ -350,8 +372,10 @@ export function Time(props: LabProps) {
   if (!current) throw new Error(`Missing clock goals for ${props.band}.`);
   const { start, target, prompt } = current;
   const [time, setTime] = useState<number>(start);
+  const [activeHand, setActiveHand] = useState<ClockHand>('hour');
   const matched = time === target;
   const count = props.band === 'band-3-5' ? 1 : props.band === 'band-6-8' ? 2 : 4;
+  const canTurnMinute = props.band !== 'band-3-5';
 
   function next() {
     if (props.checkpoint?.()) return;
@@ -378,13 +402,44 @@ export function Time(props: LabProps) {
     <LabFrame {...props} finished={matched} running={carryKit.held} prompt={matched ? strings.clockMatch : prompt}>
       <div className='wk-lab-pair'>
         <div className='wk-lab-stack'>
-          <Face quarters={time} band={props.band} carryKit={carryKit} muted={props.muted} onSetTime={setTime} />
+          <Face
+            quarters={time}
+            band={props.band}
+            carryKit={carryKit}
+            muted={props.muted}
+            activeHand={activeHand}
+            onSelectHand={setActiveHand}
+            onSetTime={setTime}
+          />
           <output className='wk-lab-readout'>
             {clockTime(time)}
             {matched && <Check aria-hidden />}
           </output>
         </div>
         <div className='wk-lab-stack'>
+          {canTurnMinute && (
+            <div className='wk-lab-row wk-lab-hand-picker'>
+              {(
+                [
+                  { hand: 'hour', label: strings.shortHand },
+                  { hand: 'minute', label: strings.longHand },
+                ] as const
+              ).map(({ hand, label }) => (
+                <button
+                  key={hand}
+                  type='button'
+                  className='wk-lab-hand-choice'
+                  data-hand-choice={hand}
+                  aria-pressed={activeHand === hand}
+                  {...sayControl(label)}
+                  onClick={() => setActiveHand(hand)}
+                >
+                  <span className='wk-lab-hand-swatch' data-hand={hand} aria-hidden='true' />
+                  {t(label)}
+                </button>
+              ))}
+            </div>
+          )}
           <div className='wk-lab-row'>
             {adjustments.slice(0, count).map(({ amount, label }) => (
               <button
