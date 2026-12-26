@@ -91,7 +91,7 @@ export default function InAndOutActivity({ level, kit }: ActivityProps<InOutLeve
     }
   }, [phase, level.warmup.kind, level.includeBoth, kit]);
 
-  useStallHint(kit, phase === 'done' ? null : `${phase}-${String(sortedCount)}`, () => {
+  useStallHint(kit, phase === 'done' || warmupSolved ? null : `${phase}-${String(sortedCount)}`, () => {
     if (lit) return;
     setLit(true);
     kit.hint(feedback.hereItIs);
