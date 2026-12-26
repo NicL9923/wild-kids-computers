@@ -34,7 +34,7 @@ export const LESSONS: readonly Lesson[] = [
     id: 's-and-l',
     newKeys: ['s', 'l'],
     lines: ['sss lll sl ls sdf lkj fds jkl', 'sks lfl sk lf sj ld slf ksd', 'lsl sls dsl ksl fls jls'],
-    extraLines: ['ls sl ds ld ks kl fs fl', 'dsl lsd ksl lsk fsl lsf', 'jls slj dks kds lkj sdf'],
+    extraLines: ['ls sl ds ld ks kl fs fl', 'dsl lds ksl lsk fsl lsf', 'jls slj dks kds lkj sdf'],
   },
   {
     id: 'a-and-semicolon',
@@ -58,7 +58,7 @@ export const LESSONS: readonly Lesson[] = [
     lines: ['fgf jhj had glad half flag hall', 'gag has hash dash gash lash sash', 'a glass; a hall; had a gag; ha ha'],
     extraLines: [
       'a flash; a dash; a glass; glad',
-      'half; hall; flag; shag; ash; gag',
+      'half; hall; flag; flash; ash; gag',
       'dash; hash; lash; gash; glad dad',
     ],
   },
