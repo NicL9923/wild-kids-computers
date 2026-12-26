@@ -84,7 +84,7 @@ export default function QuickLookActivity({ level, kit }: ActivityProps<QuickLoo
           {!showDots && <LeafCover />}
         </div>
 
-        {!round.answered && (
+        {!round.answered && !round.hinted && round.explaining === null && (
           <div className='ql-controls'>
             {!covered ? (
               <button

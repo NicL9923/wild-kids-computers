@@ -20,7 +20,9 @@ export default defineActivity<TellTheTimeLevel>({
   roundsPerSession: 5,
   generateLevel,
   questionKey: (level) =>
-    `${level.mode} ${String(level.time.hour)}:${String(level.time.minute)} ${String(level.elapsedMinutes ?? 0)}`,
+    level.mode === 'elapsed'
+      ? `${level.mode} ${String(level.time.hour)}:${String(level.time.minute)} ${String(level.elapsedMinutes ?? 0)}`
+      : `${level.mode} ${String(level.time.hour)}:${String(level.time.minute)}`,
   review: true,
   instruction: strings.whatTime,
   load: () => import('./TellTheTimeActivity.tsx'),

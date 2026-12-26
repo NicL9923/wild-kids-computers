@@ -29,4 +29,26 @@ describe('QuickLookActivity', () => {
 
     expect(fake.calls.filter((call) => call.call === 'hint' || call.call === 'wrong')).toEqual([]);
   });
+
+  it('does not offer a cover toggle that leaves the dots visible after a hint', () => {
+    const level = generateLevel(12, 3, 'band-3-5');
+    const fake = createFakeKit();
+    const { container } = render(<QuickLookActivity level={level} band='band-3-5' kit={fake.kit} />);
+    const cover = container.querySelector<HTMLButtonElement>('[data-action="cover"]');
+    if (cover === null) throw new Error('Missing cover button');
+    fireEvent.click(cover);
+
+    const wrong = [...container.querySelectorAll<HTMLButtonElement>('[data-tried]')].filter(
+      (button) => button.textContent !== String(level.answer),
+    );
+    const [firstWrong, secondWrong] = wrong;
+    if (!firstWrong || !secondWrong) throw new Error('Expected at least two wrong choices on level 3');
+    fireEvent.click(firstWrong);
+    fireEvent.click(secondWrong);
+
+    // After the hint reveals the dots, no cover/peek button lets the child falsely cover them.
+    expect(container.querySelector('[data-action="cover"]')).toBeNull();
+    expect(container.querySelector('[data-action="peek"]')).toBeNull();
+    expect(container.querySelector('.ql-stage')?.getAttribute('data-covered')).toBe('false');
+  });
 });

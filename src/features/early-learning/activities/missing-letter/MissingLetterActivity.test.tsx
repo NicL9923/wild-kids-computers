@@ -6,6 +6,7 @@ import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts'
 import { graphemeSound } from '../../reading/phonics.ts';
 import { generateLevel, MAX_DIFFICULTY, type MissingLetterLevel } from './level.ts';
 import MissingLetterActivity from './MissingLetterActivity.tsx';
+import { strings } from './strings.ts';
 
 afterEach(cleanup);
 
@@ -48,5 +49,23 @@ describe('sounding a word out', () => {
     }
     expect(digraphWords).toContain('ship');
     expect(digraphWords).toContain('chick');
+  });
+
+  it('asks which tile is missing for a digraph blank and which letter is missing for a single letter', () => {
+    const digraphLevel = generateLevel(3, 8, 'band-6-8');
+    expect(digraphLevel.word).toBe('shrimp');
+    expect(digraphLevel.answer).toBe('sh');
+    const fakeDigraph = createFakeKit();
+    render(<MissingLetterActivity level={digraphLevel} band='band-6-8' kit={fakeDigraph.kit} />);
+    const digraphInst = fakeDigraph.calls.find((call) => call.call === 'instruction');
+    expect(digraphInst?.ids[0]).toBe(strings.tileInstruction.id);
+    cleanup();
+
+    const singleLevel = generateLevel(0, 1, 'band-6-8');
+    expect(singleLevel.answer.length).toBe(1);
+    const fakeSingle = createFakeKit();
+    render(<MissingLetterActivity level={singleLevel} band='band-6-8' kit={fakeSingle.kit} />);
+    const singleInst = fakeSingle.calls.find((call) => call.call === 'instruction');
+    expect(singleInst?.ids[0]).toBe(strings.instruction.id);
   });
 });

@@ -60,6 +60,12 @@ function playRound(Game: Game, level: unknown, setting: Setting): number | null 
     unmount();
     return null;
   }
+  const selectable = buttons(container).filter((button) => !button.disabled).length;
+  expect(selectable, `${JSON.stringify(setting)} starts with at least two choices`).toBeGreaterThanOrEqual(2);
+  expect(
+    container.querySelectorAll('[data-hint="true"]').length,
+    `${JSON.stringify(setting)} starts with no hint showing`,
+  ).toBe(0);
   // Some activities leave the child to move on, such as after reading why, or ask more than one
   // question in a round (such as longer Read and find out passages).
   for (let step = 0; step < 5; step += 1) {

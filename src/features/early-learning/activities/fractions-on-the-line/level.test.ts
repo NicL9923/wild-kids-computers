@@ -54,6 +54,21 @@ describe('generateLevel', () => {
     }
   });
 
+  it('offers at least two selectable marks on every placement round, including level 1 seed 0', () => {
+    const first = generateLevel(0, 1, 'band-6-8');
+    expect(first.mode).toBe('place');
+    expect(first.marks.filter((m) => !m.labeled).length).toBeGreaterThanOrEqual(2);
+    for (const difficulty of [1, 2, 4, 5]) {
+      for (let seed = 0; seed < 500; seed += 1) {
+        const level = generateLevel(seed, difficulty, 'band-6-8');
+        expect(level.mode).toBe('place');
+        expect(level.marks.filter((m) => !m.labeled).length, `level ${difficulty} seed ${seed}`).toBeGreaterThanOrEqual(
+          2,
+        );
+      }
+    }
+  });
+
   it('walks from the nearest whole number to the target', () => {
     for (const seed of SEEDS.slice(0, 50)) {
       const level = generateLevel(seed, 5, 'band-9-12');

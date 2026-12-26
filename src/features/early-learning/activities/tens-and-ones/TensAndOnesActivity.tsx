@@ -290,8 +290,9 @@ function ReadOrTradeRound({ level, kit }: { level: TensAndOnesLevel; kit: Activi
     if (traded) return;
     setTraded(true);
     kit.play('pop');
-    void kit.speakSequence(speakTensOnes(level.tens, level.ones));
   }
+
+  const showCounts = (isTrade && !traded) || round.answered || round.hinted || round.explaining !== null;
 
   return (
     <div className='to-stage to-choice-stage' data-mode={level.mode}>
@@ -299,7 +300,7 @@ function ReadOrTradeRound({ level, kit }: { level: TensAndOnesLevel; kit: Activi
         <div className='to-column' data-zone='tens'>
           <span className='to-col-title'>
             {t(strings.tensLabel)}
-            {traded && !isTrade ? '' : `: ${t(numberHandle(shownTens))}`}
+            {showCounts ? `: ${t(numberHandle(shownTens))}` : ''}
           </span>
           <div className='to-blocks to-sticks' data-tens={shownTens}>
             {Array.from({ length: shownTens }, (_, index) => (
@@ -312,7 +313,7 @@ function ReadOrTradeRound({ level, kit }: { level: TensAndOnesLevel; kit: Activi
         <div className='to-column' data-zone='ones'>
           <span className='to-col-title'>
             {t(strings.onesLabel)}
-            {traded && !isTrade ? '' : `: ${t(numberHandle(shownOnes))}`}
+            {showCounts ? `: ${t(numberHandle(shownOnes))}` : ''}
           </span>
           <div className='to-blocks to-dots' data-ones={shownOnes}>
             {Array.from({ length: shownOnes }, (_, index) => (

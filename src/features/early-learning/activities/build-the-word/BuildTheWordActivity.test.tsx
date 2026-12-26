@@ -6,7 +6,7 @@ import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts'
 import { strings as letterSounds } from '../../../../core/strings/shared/letterSounds.ts';
 import { letterName, letterSound } from '../../reading/alphabet.ts';
 import BuildTheWordActivity from './BuildTheWordActivity.tsx';
-import { lettersOfWord, type BuildTheWordLevel } from './level.ts';
+import { generateLevel, lettersOfWord, type BuildTheWordLevel } from './level.ts';
 import type { BuildWord } from './words.ts';
 
 afterEach(cleanup);
@@ -78,5 +78,26 @@ describe('BuildTheWordActivity phonics speech', () => {
     if (cTile === undefined) return;
     fireEvent.focus(cTile);
     expect(fake.calls).toContainEqual({ call: 'label', ids: [letterSound('c').id] });
+  });
+
+  it('never gives a spare tile the same spoken cue as a tile of the word, including nose at level 9 seed 10', () => {
+    const level = generateLevel(10, 9, 'band-6-8');
+    expect(level.word).toBe('nose');
+    const fake = createFakeKit();
+    render(<BuildTheWordActivity level={level} band='band-6-8' kit={fake.kit} />);
+    const tiles = screen.getAllByRole('button').filter((button) => button.hasAttribute('data-tile'));
+    const seen = new Map<string, string>();
+    for (const tile of tiles) {
+      const before = fake.calls.length;
+      fireEvent.focus(tile);
+      const label = fake.calls.slice(before).find((call) => call.call === 'label');
+      const key = (label?.ids ?? []).join(' ');
+      const letter = tile.textContent ?? '';
+      const other = seen.get(key);
+      if (other !== undefined && other !== letter) {
+        throw new Error(`Tiles "${other}" and "${letter}" in "${level.word}" both play "${key}".`);
+      }
+      seen.set(key, letter);
+    }
   });
 });
