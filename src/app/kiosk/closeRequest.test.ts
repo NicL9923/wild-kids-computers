@@ -142,13 +142,24 @@ describe('quitting with unsaved work', () => {
 
   it('quits at the deadline when held work says it finished but stays pending', async () => {
     const { flow, calls, timers, work } = harness();
-    work.hold({ pending: () => true, finish: () => Promise.resolve(true) });
+    let finishes = 0;
+    work.hold({
+      pending: () => true,
+      finish: () => {
+        finishes += 1;
+        return Promise.resolve(true);
+      },
+    });
     const quitting = flow.quit();
     // The event loop stays free between passes, so the deadline can arrive.
     await settle();
     timers.advance(QUIT_DEADLINE_MS);
     expect(await quitting).toBe(true);
     expect(calls.at(-1)).toBe('quit');
+    // No save starts once the app has quit.
+    const atQuit = finishes;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(finishes).toBe(atQuit);
   });
 
   it('quits at its own deadline while a profile removal waits for a list write that never ends', async () => {

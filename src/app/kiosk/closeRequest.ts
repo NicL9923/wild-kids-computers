@@ -76,6 +76,7 @@ export function createQuitFlow(options: QuitFlowOptions): QuitFlow {
         if (!options.work.pending()) return 'done';
         // Work that says it finished but stays pending must not keep the deadline from firing.
         await new Promise<void>((resolve) => systemScheduler().setTimeout(resolve, 0));
+        if (lateFired) return 'late';
       }
     })();
     try {
