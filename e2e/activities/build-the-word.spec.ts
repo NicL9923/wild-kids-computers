@@ -9,7 +9,7 @@ import {
   type Tile,
 } from '../../src/features/early-learning/activities/build-the-word/level.ts';
 import { strings } from '../../src/features/early-learning/activities/build-the-word/strings.ts';
-import { letterSound } from '../../src/features/early-learning/reading/alphabet.ts';
+import { graphemeSound } from '../../src/features/early-learning/reading/phonics.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import {
   centerOf,
@@ -90,7 +90,7 @@ forEachBand(activity.bands, (band) => {
       await drag(page, each.id, index);
       await expect(box(page, index)).toHaveText(each.letter);
     }
-    await expect.poll(() => spokenIds(page)).toContain(letterSound(first.letter).id);
+    await expect.poll(() => spokenIds(page)).toContain(graphemeSound(first.letter).id);
     await expect(page.locator('.wk-feedback-mark[data-kind="correct"]')).toBeVisible();
     await saveBandScreenshot(page, band, `${activity.id}-built`);
     await expectRoundShows(page, secondLevel(activity, SEED, min, band));
@@ -120,7 +120,7 @@ forEachBand(activity.bands, (band) => {
     for (const [index, each] of tilesInOrder(level).entries()) {
       await speechSettled(page);
       await tabTo(page, `[data-tile="${each.id}"]`);
-      await expect.poll(() => spokenIds(page)).toContain(letterSound(each.letter).id);
+      await expect.poll(() => spokenIds(page)).toContain(graphemeSound(each.letter).id);
       // Enter picks the tile up over the first empty box, which is its box when filling left to
       // right, and Enter puts it down.
       await page.keyboard.press('Enter');

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts';
-import { LONGER_WORDS, SHORT_WORDS } from './words.ts';
+import { FINAL_E_WORDS, LONGER_WORDS, SHORT_WORDS, VOWEL_TEAM_WORDS } from './words.ts';
 
 describe('the build the word lists', () => {
-  const all = [...SHORT_WORDS, ...LONGER_WORDS];
+  const all = [...SHORT_WORDS, ...LONGER_WORDS, ...FINAL_E_WORDS, ...VOWEL_TEAM_WORDS];
 
   it('have no word twice', () => {
     expect(new Set(all).size).toBe(all.length);
@@ -24,7 +24,18 @@ describe('the build the word lists', () => {
     }
   });
 
-  it('spell every word the way it sounds: no silent e and no vowel pairs', () => {
-    for (const word of all) expect(emojiNames[word].text, word).not.toMatch(/[aeiou]{2}|[^aeiou]e$/);
+  it('keep short and longer lists free of silent e and vowel pairs', () => {
+    for (const word of [...SHORT_WORDS, ...LONGER_WORDS]) {
+      expect(emojiNames[word].text, word).not.toMatch(/[aeiou]{2}|[^aeiou]e$/);
+    }
+  });
+
+  it('keep final-e and vowel-team lists true to their patterns', () => {
+    for (const word of FINAL_E_WORDS) {
+      expect(emojiNames[word].text, word).toMatch(/^[a-z]+[aio][bcdfghjklmnpqrstvwxyz]e$/);
+    }
+    for (const word of VOWEL_TEAM_WORDS) {
+      expect(emojiNames[word].text, word).toMatch(/ai|ee|ea|oa|oo/);
+    }
   });
 });
