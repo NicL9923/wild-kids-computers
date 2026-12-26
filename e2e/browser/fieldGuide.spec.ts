@@ -1,7 +1,7 @@
 import { strings as controls } from '../../src/core/strings/shared/controls.ts';
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import type { Band } from '../../src/core/bands.ts';
-import { modules } from '../../src/core/curriculum/catalog/index.ts';
+import { modules, type ChoiceLesson } from '../../src/core/curriculum/catalog/index.ts';
 import { strings } from '../../src/features/field-guide/strings.ts';
 import { GUIDE_PATH } from '../../src/features/field-guide/paths.ts';
 import { savedProfiles } from '../shell/shellSupport.ts';
@@ -123,7 +123,10 @@ for (const [device, viewport] of Object.entries(SIZES)) {
           window.location.hash = hash;
         }, `#${GUIDE_PATH}`);
         const topic = modules.find((item) => item.id === 'milestones');
-        const lessons = topic?.lessons.filter((lesson) => lesson.band === band) ?? [];
+        const lessons =
+          topic?.lessons.filter(
+            (lesson): lesson is ChoiceLesson => lesson.band === band && lesson.doIt === undefined,
+          ) ?? [];
         const lesson = lessons.at(-1);
         const answer = lesson?.choices[lesson.answer];
         const other = lesson?.choices.find((choice) => choice !== answer);
