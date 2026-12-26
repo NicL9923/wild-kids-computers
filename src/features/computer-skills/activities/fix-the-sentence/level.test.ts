@@ -305,7 +305,7 @@ describe('tips', () => {
     ['extra-letter', 'before', false, 'windows', strings.tipDelete],
     ['extra-letter', 'before', false, 'mac', strings.tipDeleteMac],
     ['extra-letter', 'end', false, 'linux', strings.tipExtraLetter],
-    ['missing-letter', 'end', false, 'linux', strings.tipMissing],
+    ['missing-letter', 'end', false, 'linux', strings.tipClickHere],
     ['changed-letter', 'end', false, 'linux', strings.tipChangedLetter],
     ['extra-word', 'end', false, 'linux', strings.tipExtraWord],
     ['changed-word', 'end', false, 'linux', strings.tipChangedWord],

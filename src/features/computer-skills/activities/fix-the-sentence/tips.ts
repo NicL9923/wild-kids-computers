@@ -44,7 +44,7 @@ export function tipFor(
       }
       return strings.tipExtraLetter;
     case 'missing-letter':
-      return strings.tipMissing;
+      return screen ? strings.tipTapHere : strings.tipClickHere;
     case 'changed-letter':
       return strings.tipChangedLetter;
     case 'extra-word':
