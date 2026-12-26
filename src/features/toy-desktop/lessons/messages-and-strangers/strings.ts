@@ -15,6 +15,8 @@ export const strings = defineStrings('messages-and-strangers', {
   dontKnowThem: { text: 'You do not know them. Leave it, or show a grown-up.' },
   showThis: { text: 'Show this one to a grown-up.' },
   thanks: { text: 'The grown-up says thank you for showing me.' },
+  thanksKnown: { text: 'The grown-up says thank you for showing me. You know them, so you can answer.' },
+  goodLeaveNowShow: { text: 'Good. You did not answer. Now show it to a grown-up.' },
   grandmaPark: { text: 'Grandma says: Did you have fun at the park?' },
   dadDinner: { text: 'Dad says: Dinner is ready. Can you come?' },
   auntDrawing: { text: 'Aunt Rosa says: I love your drawing!' },
@@ -23,6 +25,6 @@ export const strings = defineStrings('messages-and-strangers', {
   stickersAd: { text: 'Someone new says: Click here for free stickers!' },
   askPhoto: { text: 'Someone new says: Send me a photo of you.' },
   askAddress: { text: 'Someone new says: What is your address?' },
-  askMeet: { text: 'Someone new says: Let us meet. Do not tell anyone.' },
+  askMeet: { text: "Someone new says: Let's meet up. Don't tell anyone." },
   unkind: { text: 'Someone says: Nobody wants to play with you.' },
 });

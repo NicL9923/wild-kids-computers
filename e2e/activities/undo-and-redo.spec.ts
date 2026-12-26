@@ -88,7 +88,12 @@ forEachBand(activity.bands, (band) => {
     const said = instructions(level);
     await expectInstructionSpoken(page, said[0] ?? feedback.youDidIt);
     await saveReviewScreenshot(page, band, `${activity.id}-keys`);
-    for (const app of level.apps) {
+    // The first shortcut works immediately with no click on the window first.
+    await pressShortcut(launched, 'Z');
+    await expectChange(page, level, level.apps[0] ?? 'notepad', false);
+    await pressShortcut(launched, 'Z', true);
+    await expectChange(page, level, level.apps[0] ?? 'notepad', true);
+    for (const app of level.apps.slice(1)) {
       await clickCenter(page, titleBar(windowOf(page, app)));
       await pressShortcut(launched, 'Z');
       await expectChange(page, level, app, false);

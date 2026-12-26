@@ -29,16 +29,16 @@ export interface DesktopHandle {
  * reaches the system clipboard. A closing note is kept for the youngest, who cannot yet answer
  * "Save your note?", and asked about for everyone older.
  */
-export function desktopEnv(band: Band): DesktopEnv {
-  return { clipboard: toyClipboard, unsavedNotes: band === 'band-3-5' ? 'keep' : 'ask' };
+export function desktopEnv(band: Band, viewerAllPictures = false): DesktopEnv {
+  return { clipboard: toyClipboard, unsavedNotes: band === 'band-3-5' ? 'keep' : 'ask', viewerAllPictures };
 }
 
-export function useDesktop(initial: () => DesktopState, band: Band): DesktopHandle {
+export function useDesktop(initial: () => DesktopState, band: Band, viewerAllPictures = false): DesktopHandle {
   const [state, setState] = useState(initial);
   // The newest state, so two dispatches in one handler build on each other.
   const live = useRef(state);
   const listeners = useRef(new Set<DesktopListener>());
-  const envRef = useRef(desktopEnv(band));
+  const envRef = useRef(desktopEnv(band, viewerAllPictures));
 
   const dispatch = useCallback((action: DesktopAction): Transition => {
     const transition = reduce(live.current, action, envRef.current);

@@ -422,3 +422,14 @@ describe('unsaved work kept for the youngest', () => {
     expect(opened.keptDrafts).toEqual([]);
   });
 });
+
+describe('background picture setting', () => {
+  it('saves and loads wallpaperPictureId, and loads older desktops without it', () => {
+    const withPicture = buildDesktop({ settings: { wallpaperPictureId: 'sunflower' } });
+    expect(load(withPicture).settings.wallpaperPictureId).toBe('sunflower');
+    const older = parseEdited((state) => {
+      delete at(state, 'settings').wallpaperPictureId;
+    });
+    expect(older.ok).toBe(true);
+  });
+});

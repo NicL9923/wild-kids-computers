@@ -126,7 +126,7 @@ describe('trash steps', () => {
   if (other === undefined || old === undefined) throw new Error('difficulty 6 has five pictures and old things');
 
   it('names the picture first, then says to open the trash and restore', () => {
-    expect(steps[0]?.instruction).toEqual(expect.objectContaining({ id: expect.stringMatching(/^trash\.delete/) }));
+    expect(steps[0]?.instruction).toEqual(expect.objectContaining({ id: expect.stringMatching(/^trash\.drag/) }));
     expect(steps.slice(1).map((step) => step.instruction)).toEqual([strings.openTrash, strings.restore]);
   });
 
@@ -181,6 +181,9 @@ describe('trash steps', () => {
   });
 });
 
+const instructionText = (instruction: ReturnType<typeof trashSteps>[number]['instruction']) =>
+  instruction !== undefined && !Array.isArray(instruction) && 'text' in instruction ? instruction.text : '';
+
 // The layout is the design reviewed in the screenshots.
 describe('trash layout', () => {
   it('opens one big explorer beside the explorer and trash icons', () => {
@@ -198,7 +201,23 @@ describe('trash layout', () => {
       openMaximized: false,
       systemSound: false,
       toyKeys: false,
+      viewerAllPictures: false,
+      openDefaultPicture: false,
       hiddenCommands: ['empty-trash'],
     });
+  });
+
+  it('teaches dots before difficulty 4 and dragging onto Trash from difficulty 4', () => {
+    for (const difficulty of [1, 2, 3]) {
+      const level = generateLevel(11, difficulty, 'band-6-8');
+      expect(level.dragPrompt).toBe(false);
+      expect(instructionText(trashSteps(level)[0]?.instruction)).toContain('dots');
+      expect(instructionText(trashSteps(level, true)[0]?.instruction)).toContain('Tap');
+    }
+    for (const difficulty of [4, 5, 6, 7, 8]) {
+      const level = generateLevel(11, difficulty, 'band-9-12');
+      expect(level.dragPrompt).toBe(true);
+      expect(instructionText(trashSteps(level)[0]?.instruction)).toMatch(/^Drag the .+ picture onto Trash\.$/);
+    }
   });
 });

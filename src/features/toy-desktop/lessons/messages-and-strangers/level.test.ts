@@ -32,8 +32,8 @@ function safeFor(id: MessageId): Choice[] {
 }
 
 describe('a safe choice', () => {
-  it('answers someone the child knows', () => {
-    expect(safeFor('grandma-park')).toEqual(['answer']);
+  it('answers or shows someone the child knows', () => {
+    expect(safeFor('grandma-park')).toEqual(['answer', 'show']);
   });
 
   it('leaves or shows an advertisement from a stranger', () => {

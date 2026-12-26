@@ -35,7 +35,7 @@ export interface DesktopWindowProps {
  */
 export function DesktopWindow({ window, layer, focused, area }: DesktopWindowProps) {
   const context = useDesktopContext();
-  const { desktop, kit, parts, scale, highlight, sayName, openedHere } = context;
+  const { desktop, kit, os, parts, scale, highlight, sayName, openedHere } = context;
   const { state, dispatch } = desktop;
   const frame = windowFrame(state, window);
   const pixels = toPixels(frame, scale);
@@ -109,6 +109,7 @@ export function DesktopWindow({ window, layer, focused, area }: DesktopWindowPro
       aria-labelledby={titleId}
       data-window={windowId}
       data-app={window.app.kind}
+      data-os={os}
       data-focused={focused}
       data-maximized={window.maximized}
       data-moving={moving !== null}
@@ -163,7 +164,7 @@ export function DesktopWindow({ window, layer, focused, area }: DesktopWindowPro
           {t(strings.moveHint)}
         </span>
         <div className='td-window-controls'>
-          {windowControls(parts.windowControls, openedHere(windowId)).map((kind) => {
+          {windowControls(parts.windowControls, openedHere(windowId), os).map((kind) => {
             const { label, run, glyph } = control(kind);
             return (
               <button
@@ -219,8 +220,17 @@ export function DesktopWindow({ window, layer, focused, area }: DesktopWindowPro
 }
 
 /** The title bar buttons. A window the child opened always has a close button. */
-function windowControls(controls: readonly WindowControl[], openedHere: boolean): readonly WindowControl[] {
-  return openedHere && !controls.includes('close') ? [...controls, 'close'] : controls;
+function windowControls(
+  controls: readonly WindowControl[],
+  openedHere: boolean,
+  os: 'mac' | 'windows' | 'linux',
+): readonly WindowControl[] {
+  const withClose: readonly WindowControl[] =
+    openedHere && !controls.includes('close') ? [...controls, 'close'] : controls;
+  if (os !== 'mac') return withClose;
+  // On a Mac, close sits first on the left, then minimize, then maximize.
+  const order: readonly WindowControl[] = ['close', 'minimize', 'maximize'];
+  return order.filter((kind) => withClose.includes(kind));
 }
 
 function UnsavedMark() {

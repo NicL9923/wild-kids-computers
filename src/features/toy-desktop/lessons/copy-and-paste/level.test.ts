@@ -280,6 +280,8 @@ describe('copy and paste layout', () => {
       openMaximized: false,
       systemSound: false,
       toyKeys: difficulty === 3,
+      viewerAllPictures: false,
+      openDefaultPicture: false,
       // No close button, so Close leaves the menus and shortcuts too.
       hiddenCommands: ['close'],
     });

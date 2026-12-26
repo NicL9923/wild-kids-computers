@@ -113,7 +113,7 @@ A pretend computer inside the app. It never touches real files. It has a free-pl
 | Undo and redo          | Reverses and repeats a change                                              | 6-8, 9-12 |
 | Controls               | Uses a checkbox, radio button, dropdown, slider, text field, and scrollbar | 6-8, 9-12 |
 | Find it                | Searches for a file by name                                                | 9-12      |
-| Parts of a computer    | Names the screen, keyboard, mouse, trackpad, speaker, and camera           | 3-5, 6-8  |
+| Parts of a computer    | Names computer parts on a desktop, laptop, or tablet                       | 3-5, 6-8  |
 | Fix it                 | Solves simple problems such as muted sound or a hidden window              | 6-8, 9-12 |
 | Secrets stay secret    | Makes a strong toy password and sorts private from shareable facts         | 6-8, 9-12 |
 | Pop-ups and tricks     | Closes a trick pop-up without clicking inside, and tells a grown-up        | 6-8, 9-12 |

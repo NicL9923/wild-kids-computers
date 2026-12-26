@@ -120,16 +120,17 @@ describe('menus steps', () => {
   it('says the menu and the command when the menu is named, and only the command when not', () => {
     const task = { command: 'clear', menu: 'edit' } as const;
     expect(taskInstruction(task, true, true).map((handle) => handle.id)).toEqual([
-      strings.inMenu.id,
-      'toy-desktop.menuEdit',
-      strings.choose.id,
+      strings.inEditMenu.id,
       'toy-desktop.clear',
     ]);
-    expect(taskInstruction(task, true, false)[0]).toBe(strings.nowInMenu);
+    expect(taskInstruction(task, true, false)[0]).toBe(strings.nowInEditMenu);
+    expect(taskInstruction({ command: 'open', menu: 'file' }, true, true)[0]).toBe(strings.inFileMenu);
+    expect(taskInstruction({ command: 'open', menu: 'file' }, true, false)[0]).toBe(strings.nowInFileMenu);
     expect(taskInstruction(task, false, true).map((handle) => handle.id)).toEqual([
       strings.findCommand.id,
       'toy-desktop.clear',
     ]);
+    expect(taskInstruction(task, false, true, true)[0]).toBe(strings.findCommandTouch);
     expect(taskInstruction(task, false, false)[0]).toBe(strings.nowFind);
   });
 
@@ -205,16 +206,18 @@ describe('menus cases', () => {
       openMaximized: false,
       systemSound: false,
       toyKeys: false,
+      viewerAllPictures: false,
+      openDefaultPicture: false,
     });
   });
 
-  it('says "open the menu" first and "now open the menu" for the second command', () => {
+  it('says "Open the Edit menu" first and "Now open the File menu" for the second command', () => {
     const level = SEEDS.map((seed) => generateLevel(seed, 6, 'band-9-12'))[0];
     if (level === undefined) throw new Error('no level');
     const [first, second] = menuSteps(level);
     const ids = (step: typeof first) =>
       Array.isArray(step?.instruction) ? step.instruction.map((handle) => handle.id) : [];
-    expect(ids(first)[0]).toBe(strings.inMenu.id);
-    expect(ids(second)[0]).toBe(strings.nowInMenu.id);
+    expect(ids(first)[0]).toBe(strings.inEditMenu.id);
+    expect(ids(second)[0]).toBe(strings.nowInFileMenu.id);
   });
 });

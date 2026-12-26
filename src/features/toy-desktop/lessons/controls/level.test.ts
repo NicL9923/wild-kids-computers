@@ -301,6 +301,8 @@ describe('controls desktop', () => {
       openMaximized: false,
       systemSound: false,
       toyKeys: false,
+      viewerAllPictures: false,
+      openDefaultPicture: false,
     });
   });
 

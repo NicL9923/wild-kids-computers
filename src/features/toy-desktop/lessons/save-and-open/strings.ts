@@ -15,4 +15,9 @@ export const strings = defineStrings('save-and-open', {
   nameInNotes: { text: 'Click the Notes folder. Then type a name for your note, and click Save.' },
   close: { text: 'Now close the notepad. Click the X.' },
   reopen: { text: 'Open your note again. Click the notepad, then File, then Open.' },
+  saveTouch: { text: 'Save your note. Tap File, then Save.' },
+  nameTouch: { text: 'Type a name for your note, then tap Save.' },
+  nameInNotesTouch: { text: 'Tap the Notes folder. Then type a name for your note, and tap Save.' },
+  closeTouch: { text: 'Now close the notepad. Tap the X.' },
+  reopenTouch: { text: 'Open your note again. Tap the notepad, then File, then Open.' },
 });

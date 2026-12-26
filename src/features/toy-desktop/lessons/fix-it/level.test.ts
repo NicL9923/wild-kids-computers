@@ -147,6 +147,8 @@ describe('fix it difficulty', () => {
       menuBar: false,
       taskStrip: true,
       toyKeys: false,
+      viewerAllPictures: false,
+      openDefaultPicture: false,
       launcher: [],
       windowControls: [],
       move: true,

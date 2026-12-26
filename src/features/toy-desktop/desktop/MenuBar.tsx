@@ -48,10 +48,12 @@ export function MenuBar() {
   const front = focusedWindow(state);
   const clipboardContent = useSyncExternalStore(subscribeClipboard, readClipboard, readClipboard);
   const clipboard = { read: () => clipboardContent, write: () => undefined };
-  const menus = (front === undefined ? [] : menuBar(state, front.id, clipboard, os)).map((menu) => ({
-    ...menu,
-    items: menu.items.filter((item) => !parts.hiddenCommands.includes(item.command)),
-  }));
+  const menus = (front === undefined ? [] : menuBar(state, front.id, clipboard, os, parts.viewerAllPictures)).map(
+    (menu) => ({
+      ...menu,
+      items: menu.items.filter((item) => !parts.hiddenCommands.includes(item.command)),
+    }),
+  );
   // A menu belongs to one window. When another window comes forward, it is closed.
   const [opened, setOpened] = useState<{ menu: MenuId; windowId: string } | null>(null);
   const open = front !== undefined && opened?.windowId === front.id ? opened.menu : null;

@@ -161,7 +161,7 @@ describe('files and folders steps', () => {
 
   it('says each step: move, open, make, name', () => {
     expect(steps.map((step) => step.instruction)).toEqual([
-      expect.objectContaining({ id: expect.stringMatching(/files-and-folders\.move/) }),
+      expect.objectContaining({ id: expect.stringMatching(/files-and-folders\.drag/) }),
       expect.objectContaining({ id: expect.stringMatching(/files-and-folders\.open/) }),
       strings.newFolder,
       strings.nameFolder,
@@ -223,6 +223,9 @@ describe('files and folders steps', () => {
   });
 });
 
+const instructionText = (instruction: ReturnType<typeof filesFoldersSteps>[number]['instruction']) =>
+  instruction !== undefined && !Array.isArray(instruction) && 'text' in instruction ? instruction.text : '';
+
 // The layout is the design reviewed in the screenshots: one explorer, as big as the lesson
 // desktop allows beside the icon, and only the parts sorting files needs.
 describe('files and folders layout', () => {
@@ -241,7 +244,24 @@ describe('files and folders layout', () => {
       openMaximized: false,
       systemSound: false,
       toyKeys: false,
+      viewerAllPictures: false,
+      openDefaultPicture: false,
       hiddenCommands: ['empty-trash'],
     });
+  });
+
+  it('teaches dots before difficulty 4 and dragging from difficulty 4', () => {
+    for (const difficulty of [1, 2, 3]) {
+      const level = generateLevel(11, difficulty, 'band-6-8');
+      expect(level.dragPrompt).toBe(false);
+      expect(instructionText(filesFoldersSteps(level)[0]?.instruction)).toContain('dots');
+      expect(instructionText(filesFoldersSteps(level, true)[0]?.instruction)).toContain('Tap');
+    }
+    for (const difficulty of [4, 5, 6, 7, 8]) {
+      const level = generateLevel(11, difficulty, 'band-9-12');
+      expect(level.dragPrompt).toBe(true);
+      const moveStep = filesFoldersSteps(level).find((step) => instructionText(step.instruction).startsWith('Drag'));
+      expect(moveStep).toBeDefined();
+    }
   });
 });

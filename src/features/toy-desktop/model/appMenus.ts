@@ -16,7 +16,7 @@ export const APP_MENUS: Readonly<Record<AppKind, readonly { id: MenuId; commands
   ],
   'picture-viewer': [
     { id: 'file', commands: ['open', 'close'] },
-    { id: 'view', commands: ['previous', 'next'] },
+    { id: 'view', commands: ['previous', 'next', 'use-as-background'] },
   ],
   'file-explorer': [
     { id: 'file', commands: ['open', 'new-folder', 'rename', 'delete', 'restore', 'empty-trash', 'close'] },

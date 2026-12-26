@@ -165,13 +165,19 @@ describe('undo and redo steps', () => {
     expect(steps[0]?.hint?.(level.desktop)).toEqual({ kind: 'menu', menu: 'edit' });
   });
 
-  it('asks to click the music box when it comes second', () => {
+  it('asks to click the music box when it comes second, and teaches Ctrl+Y on Windows', () => {
     const level = generateLevel(21, 6, 'band-9-12');
     expect(undoRedoSteps(level, 'windows').map((step) => step.instruction)).toEqual([
       strings.undoWordCtrl,
-      strings.redoCtrl,
+      strings.redoWin,
       strings.undoDotNextCtrl,
-      strings.redoCtrl,
+      strings.redoWin,
+    ]);
+    expect(undoRedoSteps(level, 'windows', true).map((step) => step.instruction)).toEqual([
+      strings.undoWordCtrlTouch,
+      strings.redoWinTouch,
+      strings.undoDotNextCtrlTouch,
+      strings.redoWinTouch,
     ]);
     // With shortcuts there is no menu, so the hint draws the keys.
     expect(undoRedoSteps(level, 'windows')[0]?.hint?.(level.desktop)).toEqual({ kind: 'shortcut', command: 'undo' });
@@ -180,7 +186,7 @@ describe('undo and redo steps', () => {
   it.each([
     ['menu', 'mac', strings.redo],
     ['keys', 'linux', strings.redoCtrl],
-    ['keys', 'windows', strings.redoCtrl],
+    ['keys', 'windows', strings.redoWin],
     ['keys', 'mac', strings.redoCmd],
   ] as const)('says the %s way to redo on %s', (route, os: OsFamily, handle) => {
     expect(undoRedoSay('redo', route, os)).toBe(handle);
@@ -215,6 +221,8 @@ describe('undo and redo layout', () => {
       openMaximized: false,
       systemSound: false,
       toyKeys: false,
+      viewerAllPictures: false,
+      openDefaultPicture: false,
       hiddenCommands: ['clear', 'close'],
     });
   });

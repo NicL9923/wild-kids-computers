@@ -1,5 +1,5 @@
 import type { SpokenHandle } from '../../../../core/strings/defineStrings.ts';
-import { COMMAND_NAMES, MENU_NAMES } from '../../desktop/labels.ts';
+import { COMMAND_NAMES } from '../../desktop/labels.ts';
 import type { HighlightTarget } from '../../desktop/parts.ts';
 import { explorerItems } from '../../model/desktop.ts';
 import { HOME_ID } from '../../model/fileSystem.ts';
@@ -11,19 +11,24 @@ import type { MenusLevel, MenuTask } from './level.ts';
 import { strings } from './strings.ts';
 
 /** What the child hears for a command: the menu and the command, or only the command. */
-export function taskInstruction(task: MenuTask, named: boolean, first: boolean): SpokenHandle[] {
-  if (named)
-    return [
-      first ? strings.inMenu : strings.nowInMenu,
-      MENU_NAMES[task.menu],
-      strings.choose,
-      COMMAND_NAMES[task.command],
-    ];
-  return [first ? strings.findCommand : strings.nowFind, COMMAND_NAMES[task.command]];
+export function taskInstruction(task: MenuTask, named: boolean, first: boolean, touch = false): SpokenHandle[] {
+  if (named) {
+    const lead =
+      task.menu === 'edit'
+        ? first
+          ? strings.inEditMenu
+          : strings.nowInEditMenu
+        : first
+          ? strings.inFileMenu
+          : strings.nowInFileMenu;
+    return [lead, COMMAND_NAMES[task.command]];
+  }
+  const ask = touch ? strings.findCommandTouch : strings.findCommand;
+  return [first ? ask : strings.nowFind, COMMAND_NAMES[task.command]];
 }
 
 /** One step per command: done when it runs, a try when another command runs instead. */
-export function menuSteps({ tasks, named, desktop, parts }: MenusLevel): LessonStep[] {
+export function menuSteps({ tasks, named, desktop, parts }: MenusLevel, touch = false): LessonStep[] {
   // The window the round starts with, whose menus the task is in.
   const windowId = desktop.windows[0]?.id ?? '';
   /** The task's menu, after whatever the window needs before its command can run. */
@@ -39,7 +44,7 @@ export function menuSteps({ tasks, named, desktop, parts }: MenusLevel): LessonS
     return { kind: 'menu', menu: task.menu };
   };
   return tasks.map((task, index) => ({
-    instruction: taskInstruction(task, named, index === 0),
+    instruction: taskInstruction(task, named, index === 0, touch),
     done: (_state, events) => hasEvent(events, 'command-run', (event) => event.command === task.command),
     wrong: ({ events }, action) =>
       hasEvent(events, 'command-run', (event) => event.command !== task.command) ||

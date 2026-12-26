@@ -46,6 +46,8 @@ export interface ToySettings {
   /** Checkbox: show names under desktop icons. */
   showNames: boolean;
   wallpaper: Wallpaper;
+  /** A picture from the toy file system (sample or gallery) shown over the wallpaper color. */
+  wallpaperPictureId?: string | null;
   iconSize: IconSize;
   brightness: number;
   computerName: string;
@@ -124,7 +126,7 @@ export function snapBrightness(value: number): number {
   return Math.min(Math.max(stepped, BRIGHTNESS.min), BRIGHTNESS.max);
 }
 
-function change<K extends keyof ToySettings>(
+function change<K extends Exclude<keyof ToySettings, 'wallpaperPictureId'>>(
   settings: ToySettings,
   panel: SettingsPanelState,
   setting: K,
@@ -142,8 +144,14 @@ export function applySettingsAction(
   switch (action.type) {
     case 'set-show-names':
       return change(settings, panel, 'showNames', action.value);
-    case 'set-wallpaper':
-      return isOneOf(WALLPAPERS, action.value) ? change(settings, panel, 'wallpaper', action.value) : 'not-an-option';
+    case 'set-wallpaper': {
+      if (!isOneOf(WALLPAPERS, action.value)) return 'not-an-option';
+      if (settings.wallpaper === action.value && (settings.wallpaperPictureId ?? null) === null) {
+        return { settings, panel, changed: null };
+      }
+      const next: ToySettings = { ...settings, wallpaper: action.value, wallpaperPictureId: null };
+      return { settings: next, panel, changed: { setting: 'wallpaper', value: action.value } };
+    }
     case 'open-dropdown':
       return { settings, panel: { ...panel, dropdownOpen: true }, changed: null };
     case 'close-dropdown':

@@ -29,21 +29,20 @@ describe('free play level', () => {
     }
   });
 
-  it('opens the picture viewer of the youngest band on a sample picture', () => {
-    const viewer = generateLevel(1, 'band-3-5').parts.icons?.find(
-      (icon) => 'app' in icon && icon.app === 'picture-viewer',
-    );
-    const file = viewer !== undefined && 'file' in viewer ? viewer.file : undefined;
-    if (file === undefined) throw new Error('The picture icon opens no file');
-    expect(nodeAtPath(sampleDesktop().fs, file)?.kind).toBe('picture');
+  it('opens the newest painting or Sunflower in the picture viewer of the youngest band', () => {
+    const level = generateLevel(1, 'band-3-5');
+    expect(level.parts.openDefaultPicture).toBe(true);
+    expect(level.parts.viewerAllPictures).toBe(true);
+    expect(nodeAtPath(sampleDesktop().fs, 'Pictures/Sunflower')?.kind).toBe('picture');
   });
 
-  it.each(['band-6-8', 'band-9-12'] as const)('gives %s the whole computer with the five toy apps', (band) => {
+  it.each(['band-6-8', 'band-9-12'] as const)('gives %s the whole computer with all six toy apps', (band) => {
     const parts = withDefaults(generateLevel(1, band).parts);
-    const toyApps = ['calculator', 'file-explorer', 'music-box', 'notepad', 'picture-viewer'];
+    const toyApps = ['calculator', 'file-explorer', 'music-box', 'notepad', 'picture-viewer', 'settings'];
     expect(parts.launcher.toSorted(byName)).toEqual(toyApps);
     expect(parts.icons.flatMap((icon) => ('app' in icon ? [icon.app] : [])).toSorted(byName)).toEqual(toyApps);
     expect(parts.icons).toContainEqual({ trash: true });
+    expect(parts.openDefaultPicture).toBe(true);
     expect([parts.menuBar, parts.taskStrip, parts.move, parts.resize]).toEqual([true, true, true, true]);
     expect(parts.windowControls).toEqual(['minimize', 'maximize', 'close']);
   });
