@@ -12,7 +12,7 @@ import {
   sceneKey,
   type ReadAndFindThePictureLevel,
 } from './level.ts';
-import { sceneSentenceText } from './strings.ts';
+import { sceneSentenceText, sceneSpeech } from './strings.ts';
 
 const SEEDS = Array.from({ length: 300 }, (_, index) => index * 2_411 + 13);
 
@@ -43,15 +43,27 @@ function problems(level: ReadAndFindThePictureLevel): string[] {
 }
 
 describe('read-and-find-the-picture', () => {
-  it('uses plain emoji names for every animal and place', () => {
+  it('uses plain emoji names and two natural spoken phrases per sentence', () => {
     for (const animal of ALL_ANIMALS) expect(emojiNames[animal].kind).toBe('spoken');
     for (const place of ALL_PLACES) expect(emojiNames[place].kind).toBe('spoken');
-    expect(sceneSentenceText({ animal: 'fox', prep: 'on', place: 'bed', size: 'normal' })).toBe(
-      'The fox is on the bed.',
-    );
-    expect(sceneSentenceText({ animal: 'frog', prep: 'in', place: 'box', size: 'big' })).toBe(
-      'The big frog is in the box.',
-    );
+    const foxBed = { animal: 'fox', prep: 'on', place: 'bed', size: 'normal' } as const;
+    expect(sceneSentenceText(foxBed)).toBe('The fox is on the bed.');
+    expect(sceneSpeech(foxBed).map((handle) => handle.text)).toEqual(['The fox', 'is on the bed.']);
+
+    const bigFrogBox = { animal: 'frog', prep: 'in', place: 'box', size: 'big' } as const;
+    expect(sceneSentenceText(bigFrogBox)).toBe('The big frog is in the box.');
+    expect(sceneSpeech(bigFrogBox).map((handle) => handle.text)).toEqual(['The big frog', 'is in the box.']);
+
+    expect(PREPS_FOR_PLACE.van).not.toContain('under');
+    for (const animal of ALL_ANIMALS) {
+      for (const size of ['normal', 'big', 'little'] as const) {
+        for (const place of ALL_PLACES) {
+          for (const prep of PREPS_FOR_PLACE[place]) {
+            expect(sceneSpeech({ animal, prep, place, size })).toHaveLength(2);
+          }
+        }
+      }
+    }
   });
 
   it('produces 45 unique sentences at level 1', () => {
