@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Band } from '../../../../core/bands.ts';
 import { lookAlike, sameSound, similarSound, type Letter } from '../../reading/alphabet.ts';
 import { generateLevel, lettersOfWord, MAX_DIFFICULTY, spareLetters, type BuildTheWordLevel } from './level.ts';
-import { hasDigraph, LONGER_WORDS, SHORT_WORDS } from './words.ts';
+import { CLEAN_FOUR_LETTER_WORDS, hasDigraph, LONGER_WORDS, SHORT_WORDS } from './words.ts';
 
 const SEEDS = Array.from({ length: 300 }, (_, index) => index * 2_861 + 31);
 
@@ -38,7 +38,7 @@ describe('generateLevel', () => {
     [1, 3, 3, true, 0],
     [2, 3, 3, true, 1],
     [3, 3, 3, false, 0],
-    [4, 3, 3, false, 1],
+    [4, 3, 4, false, 1],
     [5, 4, 4, false, 1],
     [6, 4, 4, false, 2],
     [7, 4, 5, false, 2],
@@ -61,7 +61,7 @@ describe('generateLevel', () => {
 
   it.each<[Band, number, number]>([
     ['band-3-5', 1, 3],
-    ['band-3-5', 4, 4],
+    ['band-3-5', 4, 5],
     ['band-6-8', 3, 3],
     ['band-6-8', 8, 9],
   ])('in %s at difficulty %i shows at most %i tiles', (band, difficulty, most) => {
@@ -95,6 +95,16 @@ describe('generateLevel', () => {
         expect(level.letters.some((own) => lookAlike(own, tile.letter) || similarSound(own, tile.letter))).toBe(false);
       }
     }
+  });
+
+  it('gives ages 3 to 5 log and the eight clean four-letter words at difficulty 4', () => {
+    expect(SHORT_WORDS).toContain('log');
+    expect(SHORT_WORDS.length + CLEAN_FOUR_LETTER_WORDS.length).toBe(22);
+    const seen = new Set(SEEDS.map((seed) => generateLevel(seed, 4, 'band-3-5').word));
+    for (const word of ['log', ...CLEAN_FOUR_LETTER_WORDS]) {
+      expect(seen).toContain(word);
+    }
+    for (const word of seen) expect(hasDigraph(word)).toBe(false);
   });
 
   it('repeats a round for the same seed', () => {

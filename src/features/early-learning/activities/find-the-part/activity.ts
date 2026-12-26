@@ -16,6 +16,7 @@ export default defineActivity<FindThePartLevel>({
   roundsPerSession: 4,
   generateLevel,
   questionKey: (level) => `${level.view} ${[...level.targets].toSorted().join(' ')}`,
+  canFollow: (previous, next) => previous.targets.at(-1) !== next.targets[0],
   // Every round says its own question; this one is only a fallback.
   instruction: strings['ask-head'],
   load: () => import('./FindThePartActivity.tsx'),

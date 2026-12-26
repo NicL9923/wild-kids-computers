@@ -17,11 +17,13 @@ export const SHORT_WORDS = [
   'box',
   'map',
   'van',
+  'log',
   'ant',
   'egg',
 ] as const satisfies readonly EmojiId[];
 
-export const LONGER_WORDS = [
+/** Four-letter words with blends and clean short vowels, added at difficulty 4 for ages 3 to 5. */
+export const CLEAN_FOUR_LETTER_WORDS = [
   'frog',
   'crab',
   'drum',
@@ -30,6 +32,10 @@ export const LONGER_WORDS = [
   'tent',
   'hand',
   'sled',
+] as const satisfies readonly EmojiId[];
+
+export const LONGER_WORDS = [
+  ...CLEAN_FOUR_LETTER_WORDS,
   'fish',
   'duck',
   'ship',
