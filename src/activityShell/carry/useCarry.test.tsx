@@ -145,6 +145,12 @@ function renderToolbox() {
   return { kit, log, apple: screen.getByText('apple'), pear: screen.getByText('pear') };
 }
 
+/** How far an element's own style moves it. */
+function shift(element: HTMLElement): { x: number; y: number } {
+  const [x = 0, y = 0] = element.style.translate.split(' ').map((part) => Number.parseFloat(part));
+  return { x, y };
+}
+
 describe('useCarry with a click that acts', () => {
   it('runs the click instead of picking the item up, by pointer and by keyboard', () => {
     const { log, pear } = renderToolbox();
@@ -1762,10 +1768,6 @@ describe('pickUp, cancel, and rejectOutside', () => {
     render(<Page />);
     const page = screen.getByTestId('page');
     const apple = screen.getByRole('button', { name: 'apple' });
-    const shift = (element: HTMLElement) => {
-      const [x = 0, y = 0] = element.style.translate.split(' ').map((part) => Number.parseFloat(part));
-      return { x, y };
-    };
     const scrollTo = (top: number) => {
       placeAt(screen.getByText('basket'), 0, 200 - top, 100, 100);
       placeAt(screen.getByText('plate'), 0, 300 - top, 100, 100);
