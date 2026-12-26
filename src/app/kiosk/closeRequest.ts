@@ -65,6 +65,7 @@ export function createQuitFlow(options: QuitFlowOptions): QuitFlow {
         resolve('late');
       }, deadlineMs);
     });
+    let sessionRetries = 0;
     const work = (async () => {
       for (;;) {
         const finished = await options.work.finish();
@@ -72,6 +73,16 @@ export function createQuitFlow(options: QuitFlowOptions): QuitFlow {
         await options.session.flush();
         if (lateFired) return 'late';
         if (!finished) return 'failed';
+        if (options.session.hasPendingWork()) {
+          if (sessionRetries < 1) {
+            sessionRetries += 1;
+            // Yield so the deadline can fire even if a flush resolves synchronously while staying pending.
+            await new Promise<void>((resolve) => systemScheduler().setTimeout(resolve, 0));
+            if (lateFired) return 'late';
+            continue;
+          }
+          return 'failed';
+        }
         // Recheck editor work so edits made while session.flush() waited are saved before quitting.
         if (!options.work.pending()) return 'done';
         // Work that says it finished but stays pending must not keep the deadline from firing.

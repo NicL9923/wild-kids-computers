@@ -205,6 +205,74 @@ describe('quitting with unsaved work', () => {
     expect(removed).toBeNull();
   });
 
+  it('retries a failed session write within the deadline and quits once it lands', async () => {
+    const calls: string[] = [];
+    const timers = createManualScheduler({ wall: 0 });
+    let pending = true;
+    let flushes = 0;
+    const flow = createQuitFlow({
+      window: {
+        acknowledgeCloseRequest: async () => {
+          calls.push('acknowledge');
+        },
+        quit: async () => {
+          calls.push('quit');
+        },
+      },
+      canQuit: true,
+      askParent: async () => true,
+      work: createQuitWorkRegistry(),
+      session: {
+        flush: async () => {
+          flushes += 1;
+          calls.push(`flush ${flushes}`);
+          // First flush fails and leaves pending work; retry succeeds.
+          if (flushes >= 2) pending = false;
+        },
+        hasPendingWork: () => pending,
+      },
+      setTimeout: (callback, ms) => timers.setTimeout(callback, ms),
+    });
+
+    expect(await flow.closeRequested({ kioskLock: false })).toBe(true);
+    expect(calls).toEqual(['acknowledge', 'flush 1', 'flush 2', 'quit']);
+  });
+
+  it('stays open once when a session write keeps failing, and quits on the next close', async () => {
+    const calls: string[] = [];
+    const timers = createManualScheduler({ wall: 0 });
+    let flushes = 0;
+    const flow = createQuitFlow({
+      window: {
+        acknowledgeCloseRequest: async () => {
+          calls.push('acknowledge');
+        },
+        quit: async () => {
+          calls.push('quit');
+        },
+      },
+      canQuit: true,
+      askParent: async () => true,
+      work: createQuitWorkRegistry(),
+      session: {
+        flush: async () => {
+          flushes += 1;
+          calls.push(`flush ${flushes}`);
+        },
+        hasPendingWork: () => true,
+      },
+      setTimeout: (callback, ms) => timers.setTimeout(callback, ms),
+    });
+
+    expect(await flow.closeRequested({ kioskLock: false })).toBe(false);
+    expect(calls).not.toContain('quit');
+    expect(flushes).toBe(2);
+
+    // Second close quits even though the session document keeps failing.
+    expect(await flow.closeRequested({ kioskLock: false })).toBe(true);
+    expect(calls.at(-1)).toBe('quit');
+  });
+
   it('runs one quit at a time when the adult closes twice quickly', async () => {
     const { flow, calls, holdPicture } = harness();
     holdPicture([true]);

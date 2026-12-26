@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createRandom } from './random.ts';
 import {
   ensureVisibleForBand,
   isActivityVisible,
@@ -114,33 +115,138 @@ describe('resolveActivityVisibility, visibleActivitiesFor, and toggleActivityVis
     expect(toggleActivityVisibility(ACTIVITIES, YOUNG, allHidden, false)).toBeNull();
   });
 
-  it('keeps a reopened game on when turning on another game in the same area, without altering other areas', () => {
+  it('saves only the toggled game and never writes a read-time reopened game', () => {
     const allHidden = resolveActivityVisibility(ACTIVITIES, 'band-3-5', {
       hiddenActivities: ['young-one', 'both-one', 'split-one'],
       shownActivities: [],
     });
 
-    // Turning on both-one in computer-skills keeps young-one open and leaves early-learning saved hidden.
-    expect(toggleActivityVisibility(ACTIVITIES, BOTH, allHidden, true)).toEqual({
-      hiddenActivities: ['split-one'],
+    // Turning on both-one in computer-skills saves only both-one; young-one stays hidden on disk.
+    const openedBoth = toggleActivityVisibility(ACTIVITIES, BOTH, allHidden, true);
+    expect(openedBoth).toEqual({
+      hiddenActivities: ['split-one', 'young-one'],
       shownActivities: [],
     });
+    // On re-read, both-one is open so young-one shows closed again (matching saved state).
+    expect(openedBoth && isActivityVisible(YOUNG, resolveActivityVisibility(ACTIVITIES, 'band-3-5', openedBoth))).toBe(
+      false,
+    );
 
-    // Turning on old-one in computer-skills also keeps young-one open and leaves early-learning untouched.
+    // Turning on old-one in computer-skills saves only old-one; young-one and split-one stay hidden.
     expect(toggleActivityVisibility(ACTIVITIES, OLD, allHidden, true)).toEqual({
-      hiddenActivities: ['both-one', 'split-one'],
+      hiddenActivities: ['both-one', 'split-one', 'young-one'],
       shownActivities: ['old-one'],
     });
 
-    // Turning on a game in a cross-band-restored area keeps the restored cross-band game on.
+    // Switching on a game that is already open only because the area would be empty saves it as open.
+    expect(toggleActivityVisibility(ACTIVITIES, YOUNG, allHidden, true)).toEqual({
+      hiddenActivities: ['both-one', 'split-one'],
+      shownActivities: [],
+    });
+
+    // Turning on a game in a cross-band-restored area saves only the toggled game.
     const otherArea = { id: 'other-one', area: 'robot-painter' as const, order: 1, bands: ['band-6-8'] as const };
     const secondOther = { id: 'other-two', area: 'robot-painter' as const, order: 2, bands: ['band-6-8'] as const };
     const crossBand = resolveActivityVisibility([otherArea, secondOther], 'band-3-5', empty);
     expect(crossBand.restoredIds).toEqual(['other-one']);
     expect(toggleActivityVisibility([otherArea, secondOther], secondOther, crossBand, true)).toEqual({
       hiddenActivities: [],
-      shownActivities: ['other-one', 'other-two'],
+      shownActivities: ['other-two'],
     });
+  });
+
+  it('reproduces the review robot toggle scenario without unhiding robot-first-steps', () => {
+    const robotGames = [
+      { id: 'robot-first-steps', area: 'robot-painter' as const, order: 10, bands: ['band-3-5', 'band-6-8'] as const },
+      { id: 'robot-patterns', area: 'robot-painter' as const, order: 20, bands: ['band-6-8', 'band-9-12'] as const },
+      { id: 'robot-events', area: 'robot-painter' as const, order: 40, bands: ['band-3-5', 'band-6-8'] as const },
+      {
+        id: 'robot-new-pictures',
+        area: 'robot-painter' as const,
+        order: 60,
+        bands: ['band-3-5', 'band-6-8'] as const,
+      },
+      {
+        id: 'robot-free-draw',
+        area: 'robot-painter' as const,
+        order: 100,
+        bands: ['band-3-5', 'band-6-8', 'band-9-12'] as const,
+      },
+    ];
+    const saved = {
+      hiddenActivities: ['robot-events', 'robot-first-steps', 'robot-free-draw', 'robot-new-pictures'],
+      shownActivities: [],
+    };
+    const atYoung = resolveActivityVisibility(robotGames, 'band-3-5', saved);
+    expect(atYoung.restoredIds).toEqual(['robot-first-steps']);
+
+    const freeDraw = robotGames[4];
+    if (freeDraw === undefined) throw new Error('Missing robot-free-draw');
+    const afterOpen = toggleActivityVisibility(robotGames, freeDraw, atYoung, true);
+    expect(afterOpen).toEqual({
+      hiddenActivities: ['robot-events', 'robot-first-steps', 'robot-new-pictures'],
+      shownActivities: [],
+    });
+    if (afterOpen === null) throw new Error('Expected open result');
+
+    // Turning robot-free-draw back off is refused because it is now the only open game.
+    const youngAfterOpen = resolveActivityVisibility(robotGames, 'band-3-5', afterOpen);
+    expect(toggleActivityVisibility(robotGames, freeDraw, youngAfterOpen, false)).toBeNull();
+
+    // Returning to 6-8 keeps robot-first-steps hidden.
+    const backAtMid = resolveActivityVisibility(robotGames, 'band-6-8', afterOpen);
+    expect(isActivityVisible(robotGames[0] ?? freeDraw, backAtMid)).toBe(false);
+    expect(isActivityVisible(robotGames[1] ?? freeDraw, backAtMid)).toBe(true);
+  });
+
+  it('never changes the saved state of an untouched game across random switches and band changes', () => {
+    const areas = ['computer-skills', 'toy-desktop', 'early-learning', 'robot-painter'] as const;
+    const bandCombos = [
+      ['band-3-5'],
+      ['band-6-8'],
+      ['band-9-12'],
+      ['band-3-5', 'band-6-8'],
+      ['band-6-8', 'band-9-12'],
+      ['band-3-5', 'band-6-8', 'band-9-12'],
+    ] as const;
+    const allBands = ['band-3-5', 'band-6-8', 'band-9-12'] as const;
+    const catalog = areas.flatMap((area, areaIndex) =>
+      bandCombos.map((bands, comboIndex) => ({
+        id: `${area}-${String(comboIndex)}`,
+        area,
+        order: areaIndex * 10 + comboIndex,
+        bands,
+      })),
+    );
+    for (let seed = 0; seed < 20; seed++) {
+      const random = createRandom(seed);
+      // Half the seeds start with every game hidden so empty-area reopenings are hit immediately.
+      let saved: { hiddenActivities: string[]; shownActivities: string[] } = {
+        hiddenActivities: seed % 2 === 0 ? [] : catalog.map((item) => item.id).toSorted(),
+        shownActivities: [],
+      };
+      for (let step = 0; step < 50; step++) {
+        const band = random.pick(allBands);
+        const resolved = resolveActivityVisibility(catalog, band, saved);
+        for (const area of areas) {
+          expect(visibleActivitiesFor(catalog, area, resolved).length).toBeGreaterThanOrEqual(1);
+        }
+        const target = random.pick(catalog);
+        const show = random.next() < 0.5;
+        const next = toggleActivityVisibility(catalog, target, resolved, show);
+        if (next === null) continue;
+        for (const item of catalog) {
+          if (item.id === target.id) continue;
+          expect(next.hiddenActivities.includes(item.id), `seed ${seed} step ${step} hidden ${item.id}`).toBe(
+            saved.hiddenActivities.includes(item.id),
+          );
+          expect(next.shownActivities.includes(item.id), `seed ${seed} step ${step} shown ${item.id}`).toBe(
+            saved.shownActivities.includes(item.id),
+          );
+        }
+        saved = next;
+      }
+    }
   });
 
   it('clears an activity from hiddenActivities instead of adding a redundant shown entry when in band', () => {

@@ -256,12 +256,26 @@ describe('band updates and visibility invariants', () => {
         }),
       },
     });
+    let settingsWriteAttempts = 0;
     const originalWrite = fake.bridge.documents.write.bind(fake.bridge.documents);
     fake.bridge.documents.write = async (name, text) => {
-      if (name === settingsName) throw new BridgeError('io', 'settings write failed');
+      if (name === settingsName) {
+        settingsWriteAttempts += 1;
+        throw new BridgeError('io', 'settings write failed');
+      }
       return originalWrite(name, text);
     };
 
+    // Queue a visibility edit first and verify the settings write was tried and failed.
+    const unhiddenOneInEach = youngRobotAndToy.filter(
+      (id) => id !== 'robot-first-steps' && id !== 'toy-desktop-free-play',
+    );
+    store.updateSettings({ hiddenActivities: unhiddenOneInEach });
+    await settled();
+    expect(settingsWriteAttempts).toBeGreaterThan(0);
+    expect(store.getSnapshot().saveProblem).toMatchObject({ target: settingsName, code: 'io' });
+
+    // Switch band while the settings write is still failing.
     store.updateProfile(FOX.id, { band: 'band-3-5' });
     await settled();
 
