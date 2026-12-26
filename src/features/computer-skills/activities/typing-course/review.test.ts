@@ -34,6 +34,22 @@ describe('the review line', () => {
     for (const key of ['e', 'i', 'r']) expect(line).toContain(key);
   });
 
+  it('practices missed Shift with capitalized words, and forgives it', () => {
+    const shiftLesson = LESSONS.findIndex((lesson) => lesson.id === 'shift');
+    const history = updateMissed('', ['^', '^', '^'], []);
+    const line = reviewLine(history, shiftLesson) ?? '';
+    expect(line).toMatch(/[A-Z]/);
+    expect(updateMissed(history, [], ['^'])).toBe('^^');
+  });
+
+  it('splits slash pairs before stripping punctuation so non-words like updown never appear', () => {
+    const line = reviewLine('uuummm', LESSONS.length - 1) ?? '';
+    expect(line).not.toContain('updown');
+    expect(line).not.toContain('inandout');
+    expect(line).not.toContain('yesno');
+    expect(line).not.toContain('hotcold');
+  });
+
   it('ignores a missed key the lessons have not reached', () => {
     expect(reviewLine('zzz', 3)).toBeNull();
   });

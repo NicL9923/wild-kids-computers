@@ -6,7 +6,11 @@ export const strings = defineStrings('typing-course', {
     text: 'Types with all ten fingers from the home row, getting each key right before getting fast.',
     silent: 'parent',
   },
-  instruction: { text: 'Rest your fingers on the home row, then type the line.' },
+  instruction: {
+    text: 'Feel for the bumps on F and J. Rest your pointer fingers there. Rest your other fingers on the keys beside them.',
+  },
+  homeRowTouch: { text: 'Rest your pointer fingers on F and J. Rest your other fingers on the keys beside them.' },
+  homeRowAgain: { text: 'Fingers on the home row.' },
   newKeys: { text: 'Type the line. New keys:' },
   and: { text: 'and' },
   newKeyShift: {

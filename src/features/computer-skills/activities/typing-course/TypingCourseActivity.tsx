@@ -13,7 +13,7 @@ import { useTyping, type Stroke } from '../../shared/stroke.ts';
 import { Hands } from './Hands.tsx';
 import { fingerFor, LESSONS, LINE_DONE_PAUSE_MS, shiftFor, type Finger } from './lessons.ts';
 import type { TypingLevel } from './level.ts';
-import { readyForNext, reviewLine, updateMissed } from './review.ts';
+import { readyForNext, reviewLine, SHIFT_MARK, updateMissed } from './review.ts';
 import type { TypingState } from './state.ts';
 import { FINGER_NAMES, lessonIntro } from './speech.ts';
 import { strings } from './strings.ts';
@@ -53,21 +53,29 @@ export default function TypingCourseActivity({ level, kit }: ActivityProps<Typin
   const os = usePlatformOs();
   const [place, setPlace] = useState<Place>(() => lineOf(0, level.lines[0] ?? ''));
   const [choice, setChoice] = useState<{ readonly ready: boolean } | null>(null);
+  const [usingExtra, setUsingExtra] = useState(false);
   const [capsLock, setCapsLock] = useState(false);
   const [pressed, setPressed] = useState<string | null>(null);
   const area = useRef<HTMLFieldSetElement>(null);
-  const live = useRef({ ...place, chosen: false });
+  const live = useRef({ ...place, chosen: false, usingExtra: false });
   /** What the lesson's keys have shown so far, and the current line's part of it. */
   const tally = useRef({ right: 0, wrong: 0, missed: new Array<string>(), forgiven: new Array<string>() });
+  const activeLines = usingExtra ? level.extraLines : level.lines;
   const chars = Array.from(place.text);
   const want = choice === null ? chars[place.typed] : undefined;
   const face = useKeyboardFace(os === 'mac', want, place.wrong);
-  const lineCount = Math.max(level.lines.length, place.line + 1);
+  const lineCount = Math.max(activeLines.length, place.line + 1);
+  const firstLessonBeforeType = lesson === 0 && place.line === 0 && place.typed === 0;
+  const lessonSpeech = firstLessonBeforeType
+    ? [face.screen ? strings.homeRowTouch : strings.instruction]
+    : lesson > 0
+      ? [strings.homeRowAgain, ...lessonIntro(level, face.screen)]
+      : lessonIntro(level, face.screen);
 
   useInstruction(
     kit,
     choice === null ? 'lesson' : 'choice',
-    choice === null ? lessonIntro(level, face.screen) : [choice.ready ? strings.lessonDone : strings.lessonShaky],
+    choice === null ? lessonSpeech : [choice.ready ? strings.lessonDone : strings.lessonShaky],
   );
 
   // The line takes focus, so Space types a space instead of pressing a button.
@@ -76,7 +84,7 @@ export default function TypingCourseActivity({ level, kit }: ActivityProps<Typin
   }, [choice]);
 
   function move(next: Place): void {
-    live.current = { ...next, chosen: false };
+    live.current = { ...next, chosen: false, usingExtra: live.current.usingExtra };
     setPlace(next);
   }
 
@@ -94,9 +102,10 @@ export default function TypingCourseActivity({ level, kit }: ActivityProps<Typin
     move({ ...filled, between: true });
     kit.feedback.correct({ at: area.current ?? undefined, say: strings.lineDone });
 
+    const currentLines = live.current.usingExtra ? level.extraLines : level.lines;
     const next = filled.line + 1;
-    const review = next === level.lines.length ? reviewLine(history, lesson) : null;
-    const text = level.lines[next] ?? review;
+    const review = next === currentLines.length ? reviewLine(history, lesson) : null;
+    const text = currentLines[next] ?? review;
     if (text !== null && text !== undefined) {
       kit.scope.setTimeout(() => move(lineOf(next, text)), LINE_DONE_PAUSE_MS);
       return;
@@ -133,20 +142,26 @@ export default function TypingCourseActivity({ level, kit }: ActivityProps<Typin
     if (stroke.char !== char) {
       const wrong = now.wrong + 1;
       tally.current.wrong += 1;
-      if (wrong === 1) tally.current.missed.push(char);
-      move({ ...now, wrong });
       const keys = stroke.fromScreen ? US_LAYOUT : readBoardLayout(os === 'mac');
       const at = keys.placeOf(char);
       const withoutShift = at?.shift === true && stroke.code === at.code && !stroke.shiftKey;
       const needsShift = withoutShift || (capital && stroke.char === char.toLowerCase());
+      if (wrong === 1) tally.current.missed.push(needsShift ? SHIFT_MARK : char);
+      move({ ...now, wrong });
       if (needsShift && wrong === 1) kit.hint(face.screen ? strings.holdShiftTouch : strings.holdShift);
       else if (wrong === WRONG_BEFORE_HELP) kit.hint(FINGER_NAMES[fingerFor(char, at?.code)]);
       return;
     }
     tally.current.right += 1;
     // A key of the review line typed right the first time is forgiven.
-    if (now.line >= level.lines.length && now.wrong === 0) tally.current.forgiven.push(char);
+    const currentLines = now.usingExtra ? level.extraLines : level.lines;
+    if (now.line >= currentLines.length && now.wrong === 0) {
+      tally.current.forgiven.push(capital ? SHIFT_MARK : char);
+    }
     const filled = { ...now, typed: now.typed + 1, wrong: 0 };
+    if (lesson === 0 && now.line === 0 && now.typed === 0) {
+      kit.setInstruction(lessonIntro(level, stroke.fromScreen), { speak: false });
+    }
     if (filled.typed < Array.from(now.text).length) move(filled);
     else finishLine(filled);
   }
@@ -155,9 +170,13 @@ export default function TypingCourseActivity({ level, kit }: ActivityProps<Typin
 
   function practiceMore(): void {
     if (live.current.chosen) return;
+    const nextExtra = !live.current.usingExtra;
+    const nextLines = nextExtra ? level.extraLines : level.lines;
     tally.current = { right: 0, wrong: 0, missed: [], forgiven: [] };
+    live.current = { ...live.current, usingExtra: nextExtra };
+    setUsingExtra(nextExtra);
     setChoice(null);
-    move(lineOf(0, level.lines[0] ?? ''));
+    move(lineOf(0, nextLines[0] ?? ''));
   }
 
   function goOn(): void {

@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
-import { emojiNames, feedback, letterNames } from '../../../../core/strings/shared/index.ts';
+import { emojiNames, letterNames } from '../../../../core/strings/shared/index.ts';
 import { usePlatformOs } from '../../../toy-desktop/desktop/usePlatformOs.ts';
 import { ActivityKeyboard, useKeyboardFace } from '../../shared/ActivityKeyboard.tsx';
 import { useInstruction } from '../../shared/instruction.ts';
-import { rowOf } from '../../shared/keyboardLayout.ts';
+import { rowOf, isLetter } from '../../shared/keyboardLayout.ts';
 import type { KeyMark } from '../../shared/KeyboardPicture.tsx';
 import { useTyping, type Stroke } from '../../shared/stroke.ts';
 import './findTheKey.css';
@@ -57,8 +57,13 @@ export default function FindTheKeyActivity({ level, kit }: ActivityProps<KeyLeve
       const count = wrongSoFar + 1;
       live.current = { ...live.current, wrong: count };
       setWrong(count);
-      kit.feedback.wrong({ at: card.current ?? undefined });
-      if (count === WRONG_BEFORE_HELP && level.help !== 'key') kit.hint(feedback.hereItIs);
+      const typed = stroke.char.toLowerCase();
+      const typedName = isLetter(typed) ? letterNames[typed] : undefined;
+      kit.feedback.wrong({
+        at: card.current ?? undefined,
+        ...(typedName === undefined ? {} : { say: typedName }),
+      });
+      if (count === WRONG_BEFORE_HELP && level.help !== 'key') kit.hint();
       return;
     }
     live.current = { ...live.current, found: true };

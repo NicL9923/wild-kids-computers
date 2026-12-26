@@ -135,7 +135,16 @@ describe('a lesson of several lines', () => {
     if (more === null) throw new Error('No practice button');
     fireEvent.click(more);
     expect(shown.stage.dataset.done).toBe('false');
-    expect(shown.line()).toBe(shown.level.lines[0]);
+    expect(shown.line()).toBe(shown.level.extraLines[0]);
+  });
+
+  it('speaks the home-row bumps instruction on lesson 1 and updates replay after the first right key without interrupting', () => {
+    const shown = show(0);
+    expect(shown.calls('instruction')[0]).toMatchObject({ ids: [strings.instruction.id] });
+    const first = shown.line()[0] ?? 'f';
+    pressBeforeRender([pressFor(first)]);
+    const last = shown.calls('instruction').at(-1);
+    expect(last).toMatchObject({ speak: false });
   });
 
   it('practices keys missed in an earlier lesson in the review line', () => {
@@ -234,7 +243,7 @@ describe('with a finger on a tablet', () => {
   it('says to tap, and never to hold, for the Shift lesson', () => {
     pointerIsCoarse();
     const { calls, level } = show();
-    expect(calls('instruction')[0]).toMatchObject({ ids: [strings.newKeyShiftTouch.id] });
+    expect(calls('instruction')[0]).toMatchObject({ ids: [strings.homeRowAgain.id, strings.newKeyShiftTouch.id] });
     const capital = level.lines[0]?.[0] ?? '';
     const view = document.querySelector('button[data-key="KeyA"]');
     if (view === null) throw new Error('No screen keys');

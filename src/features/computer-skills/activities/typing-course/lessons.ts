@@ -11,6 +11,8 @@ export interface Lesson extends ActivityStep {
   readonly newKeys: readonly string[];
   /** The lines to type, in order. */
   readonly lines: readonly string[];
+  /** More lines used when the child chooses "Practice more". */
+  readonly extraLines: readonly string[];
 }
 
 export const SHIFT = 'Shift';
@@ -20,34 +22,44 @@ export const LESSONS: readonly Lesson[] = [
     id: 'f-and-j',
     newKeys: ['f', 'j'],
     lines: ['fff jjj ff jj fj jf fjf jfj', 'jjj fff jj ff jf fj jfj fjf', 'fj fj jf jf ffj jjf fjj jff'],
+    extraLines: ['jf ff jf jj fjf jfj fjj jff', 'fff jfj jjj fjf ff jj fj', 'jff ffj fjf jfj jj ff jf'],
   },
   {
     id: 'd-and-k',
     newKeys: ['d', 'k'],
     lines: ['ddd kkk dk kd fd jk dkf kjd', 'djd kfk dj kf df kj fdk jkd', 'kkk ddd fkd jdk dkj kdf'],
+    extraLines: ['kd df jk fd dkj fkd jdk', 'kk dd ff jj dk kd fk dj', 'jkd dkf fdk jdf kfd djk'],
   },
   {
     id: 's-and-l',
     newKeys: ['s', 'l'],
     lines: ['sss lll sl ls sdf lkj fds jkl', 'sks lfl sk lf sj ld slf ksd', 'lsl sls dsl ksl fls jls'],
+    extraLines: ['ls sl ds ld ks kl fs fl', 'dsl lsd ksl lsk fsl lsf', 'jls slj dks kds lkj sdf'],
   },
   {
     id: 'a-and-semicolon',
     newKeys: ['a', ';'],
     lines: ['aaa ;;; a; ;a asdf jkl; fdsa ;lkj', 'as ad ak al aj af la ka; sa;', 'fad; lad; sad; ask; all;'],
+    extraLines: ['sad; dad; lad; ask; all; fall;', 'a; ;a as; ad; ak; al; aj; af;', 'dad; sad; all; ask; fad; lad;'],
   },
   {
     id: 'home-row-words',
     newKeys: [],
     lines: ['add all; ask dad; a flask; salads', 'a lad; a lass; a fall; dads ask', 'alas; a sad dad; flasks fall'],
+    extraLines: [
+      'ask a lad; dad falls; all sad',
+      'a flask; a salad; dads ask all',
+      'alas; ask dad; a fall; all salads',
+    ],
   },
   {
     id: 'g-and-h',
     newKeys: ['g', 'h'],
-    lines: [
-      'fgf jhj had glad half flag hall',
-      'gag has hash dash gash lash sash',
-      'a glass; a shall; had a gag; ha ha',
+    lines: ['fgf jhj had glad half flag hall', 'gag has hash dash gash lash sash', 'a glass; a hall; had a gag; ha ha'],
+    extraLines: [
+      'a flash; a dash; a glass; glad',
+      'half; hall; flag; shag; ash; gag',
+      'dash; hash; lash; gash; glad dad',
     ],
   },
   {
@@ -58,6 +70,7 @@ export const LESSONS: readonly Lesson[] = [
       'led fig did dig hid like life edge',
       'she hid a fig; he likes his sled',
     ],
+    extraLines: ['hide; slide; glide; side; like', 'he did dig; she hid a fig; kids', 'a safe hill; feed a fish; life'],
   },
   {
     id: 'r-and-u',
@@ -66,6 +79,11 @@ export const LESSONS: readonly Lesson[] = [
       'frf juj red rug full sure ride fudge',
       'fur jar rush hard huge dark fire rules',
       'a large red jug; her dark fur',
+    ],
+    extraLines: [
+      'her red jug; full rug; rush; fur',
+      'surge; judge; ridge; guide; fire',
+      'a dark jar; her fur; large fires',
     ],
   },
   {
@@ -76,6 +94,11 @@ export const LESSONS: readonly Lesson[] = [
       'sit that try stay jet yell fifty year',
       'they say the little kitty is tired',
     ],
+    extraLines: [
+      'yet they stay; try the dry trail',
+      'the kitty likes a dry yard; yes',
+      'fifty jets fly high; they yell',
+    ],
   },
   {
     id: 'top-row-words',
@@ -84,6 +107,11 @@ export const LESSONS: readonly Lesson[] = [
       'the dark sky; she rides; tea is here',
       'a fresh fruit salad; just right; ready',
       'they tidy the yard; it is a great day',
+    ],
+    extraLines: [
+      'three furry kitties hide easily',
+      'she rides her great red sled; yay',
+      'they eat fresh figs; it is early',
     ],
   },
   {
@@ -94,6 +122,11 @@ export const LESSONS: readonly Lesson[] = [
       'how show two toy root good food wood',
       'we would look for the old wood door',
     ],
+    extraLines: [
+      'slow owls fly low; two wood doors',
+      'how would we row toward two logs',
+      'show our old world; look for wood',
+    ],
   },
   {
     id: 'q-and-p',
@@ -102,6 +135,11 @@ export const LESSONS: readonly Lesson[] = [
       'aqa ;p; quit pie paper equip quite',
       'pup top help quiet quail pepper squid',
       'a happy puppy; a purple quilt',
+    ],
+    extraLines: [
+      'quiet puppies equip purple quilts',
+      'quail hop quite happy; stop; pop',
+      'a quiet trip; pour pepper; equal',
     ],
   },
   {
@@ -112,6 +150,11 @@ export const LESSONS: readonly Lesson[] = [
       'very warm love give from them mud',
       'the merry mole moved a pile of mud',
     ],
+    extraLines: [
+      'my five wolves move very far',
+      'give them five warm violet gloves',
+      'every lively dove loves warm mud',
+    ],
   },
   {
     id: 'c-and-comma',
@@ -120,6 +163,11 @@ export const LESSONS: readonly Lesson[] = [
       'dcd k,k cat, cup, car, cook, rice',
       'mice, ducks, cows, cats, chicks, calf',
       'we chose ice cream, a cake, a peach',
+    ],
+    extraLines: [
+      'cats, cows, ducks, mice, calm sea',
+      'rich cake, crisp rice, sweet pear',
+      'cook a cup, slice peaches, cheer',
     ],
   },
   {
@@ -130,6 +178,11 @@ export const LESSONS: readonly Lesson[] = [
       'ten nine seven moon noon barn bird',
       'a brave bunny can bounce and bound',
     ],
+    extraLines: [
+      'brown bunnies bounce near barns',
+      'nine brave birds bend big branches',
+      'bananas, beans, bread, bone, nib',
+    ],
   },
   {
     id: 'x-and-period',
@@ -138,6 +191,11 @@ export const LESSONS: readonly Lesson[] = [
       'sxs l.l fox. box. six. next. exit.',
       'mix. wax. fix. tax. ox. flex. taxi.',
       'the fox hid in a box. it is six.',
+    ],
+    extraLines: [
+      'six foxes exit. mix wax. fix six.',
+      'extra taxi. next box. flex. relax.',
+      'the ox sat next to six red boxes.',
     ],
   },
   {
@@ -148,20 +206,35 @@ export const LESSONS: readonly Lesson[] = [
       'buzz fizz jazz maze size doze cozy',
       'yes/no in/out up/down hot/cold.',
     ],
+    extraLines: [
+      'lazy zebras doze in cozy mazes.',
+      'yes/no, up/down, in/out, hot/cold',
+      'buzz/fizz, zero/six, a/z, go/stop',
+    ],
   },
   {
     id: 'shift',
     newKeys: [SHIFT],
     lines: [
       'Ann and Bob. Kim and Zoe. Lee met Max.',
-      'Sam has a Hat. Jo has a Top. Uma ran.',
+      'Sam has a hat. Jo has a top. Uma ran.',
       'We can. You can. Dad can. Pat can.',
+    ],
+    extraLines: [
+      'Sam met Pat. Jo met Kit. Uma ran.',
+      'Ben, Zoe, and Max fix six boxes.',
+      'Quail fly past. Very cozy, Dan.',
     ],
   },
   {
     id: 'sentence-park',
     newKeys: [],
     lines: ['My dog likes to run in the park.', 'We fed the ducks at the pond.', 'Sam and I ride bikes up the hill.'],
+    extraLines: [
+      'Zoe and Quinn wave at five ducks.',
+      'We pack a quilt, juice, and figs.',
+      'Max fixes a wagon near the pond.',
+    ],
   },
   {
     id: 'sentence-picnic',
@@ -170,6 +243,11 @@ export const LESSONS: readonly Lesson[] = [
       'We packed six jugs of juice for a big picnic.',
       'The lazy fox jumps over a quick brown dog.',
       'Zoe saw a very big quilt on the grass.',
+    ],
+    extraLines: [
+      'Give Sam six ripe plums, please.',
+      'Lazy bees buzz over every tulip.',
+      'Yes/no, we all enjoy a calm walk.',
     ],
   },
 ];

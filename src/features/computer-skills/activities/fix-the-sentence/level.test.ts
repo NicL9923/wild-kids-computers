@@ -278,6 +278,7 @@ describe('differingRange', () => {
     ['The ct naps.', 'The cat naps.', { start: 5, end: 5 }],
     ['The dog naps.', 'The cat naps.', { start: 4, end: 7 }],
     ['the the cat', 'the cat', { start: 4, end: 8 }],
+    ['The zzcat naps naps in the sun.', 'The cat naps in the sun.', { start: 4, end: 6 }],
     ['same', 'same', null],
   ])('finds where %j differs from %j', (text, target, range) => {
     expect(differingRange(text, target)).toEqual(range);
