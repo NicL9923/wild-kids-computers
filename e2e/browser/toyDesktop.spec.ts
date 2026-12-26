@@ -40,7 +40,7 @@ async function openLesson(page: Page, { activity, band, seed, difficulty, largeT
     [documentNames.app, { ...appDocument.defaults(), firstLaunchDone: true, lastActiveProfileId: PROFILE }],
     [documentNames.profiles, { version: 1, profiles: [{ id: PROFILE, avatarId: 'fox', colorId: 'sky', band }] }],
     [documentNames.settings(PROFILE), { ...settingsDocument.defaults(), ...text }],
-    [documentNames.progress(PROFILE), { version: 1, activities: progress }],
+    [documentNames.progress(PROFILE), { version: 2, activities: progress }],
   ];
   for (const [name, document] of documents) {
     await page.evaluate(

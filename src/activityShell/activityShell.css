@@ -407,6 +407,10 @@
       --wk-pages-gap: var(--wk-space-item);
       padding-block: var(--wk-space-unit);
     }
+
+    .wk-pages[data-paged='true'] .wk-pages-marks {
+      height: calc(var(--wk-space-unit) * 3);
+    }
   }
 
   /* A phone on its side has little height: the area's scenery names it, and tiles sit closer. */

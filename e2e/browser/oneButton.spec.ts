@@ -25,7 +25,7 @@ async function startPhone(
   const profile = { id: 'e2e-child', avatarId: 'fox', colorId: 'sky', band: 'band-3-5' } as const;
   const saved = databaseWith({
     ...savedProfiles([profile], profile.id, settings),
-    [documentNames.progress(profile.id)]: JSON.stringify({ version: 1, activities: progress }),
+    [documentNames.progress(profile.id)]: JSON.stringify({ version: 2, activities: progress }),
   });
   await openTouchApp(context, page, saved, `?${testQuery({ seed: SEED })}`);
   await expect(page.locator('.wk-home')).toBeVisible();
@@ -174,7 +174,7 @@ for (const viewport of [
           reducedMotion: 'on',
         }),
         [documentNames.progress(profile.id)]: JSON.stringify({
-          version: 1,
+          version: 2,
           activities: { 'is-it-real': { difficulty: 3, recentRounds: [], daysPracticed: [] } },
         }),
       });

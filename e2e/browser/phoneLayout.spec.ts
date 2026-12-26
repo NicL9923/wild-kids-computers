@@ -166,7 +166,7 @@ async function openTouch(context: BrowserContext, page: Page, child: Child): Pro
   const profile = { id: 'e2e-child', avatarId: 'fox', colorId: 'sky', band } as const;
   const saved = databaseWith({
     ...savedProfiles([profile], profile.id, settings),
-    [documentNames.progress(profile.id)]: JSON.stringify({ version: 1, activities: progress }),
+    [documentNames.progress(profile.id)]: JSON.stringify({ version: 2, activities: progress }),
   });
   await openTouchApp(context, page, saved, `?${testQuery({ seed: SEED, ...(seeds && { seeds }) })}`);
   await expect(homeMap(page)).toBeVisible();
