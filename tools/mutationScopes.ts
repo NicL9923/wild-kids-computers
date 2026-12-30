@@ -122,8 +122,8 @@ export const MUTATION_SCOPES = {
       '!src/features/toy-desktop/model/textEditor.ts',
     ],
   },
-  // Measured 2026-12-22 over 542 mutants: fileStore.ts 71.8, atomicWrite.ts 60.4, together 69.8.
-  // The passing score sits a little under that. Raise it as the tests improve.
+  // Measured 2026-12-29 with ignoreStatic: true over 1,529 mutants (1,500 active + 29 ignored):
+  // fileStore.ts 73.65, atomicWrite.ts 76.09, together 73.80. Passing floor stays at 65.
   storage: {
     passingScore: 65,
     mutate: ['electron/main/fileStore.ts', 'electron/main/atomicWrite.ts'],

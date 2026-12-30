@@ -307,6 +307,7 @@ describe('findUnexplainedOxlintDisables', () => {
     ['a trailing double dash with no text', '// oxlint-disable-next-line some/rule --   '],
     ['a bare double dash with no reason', '/* oxlint-disable some/rule -- */'],
     ['a bare directive', '// oxlint-disable'],
+    ['an eslint-disable directive without a reason', '// eslint-disable-next-line no-debugger'],
     ['a double dash attached to the rule name', '// oxlint-disable-next-line some/rule--reason'],
   ])('reports %s', (_label, text) => {
     expect(findUnexplainedOxlintDisables([{ path: 'src/a.tsx', text }])).toHaveLength(1);

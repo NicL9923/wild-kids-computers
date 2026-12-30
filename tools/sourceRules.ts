@@ -498,12 +498,13 @@ export function findDirectStringReads(files: readonly SourceFile[]): Finding[] {
   return findings;
 }
 
-const OXLINT_DISABLE_DIRECTIVE = /^oxlint-disable(?:-next-line|-line)?(?:\s|$)/;
+const OXLINT_DISABLE_DIRECTIVE = /^(?:oxlint|eslint)-disable(?:-next-line|-line)?(?:\s|$)/;
 const OXLINT_DISABLE_REASON = /\s--\s+\S/;
 
 /**
- * Every `oxlint-disable` directive must explain why with an inline `-- <reason>` comment.
- * Uses the parser's real comments list so strings and regexes that mention directives never match.
+ * Every `oxlint-disable` (or `eslint-disable`, which Oxlint also honors) directive must explain
+ * why with an inline `-- <reason>` comment. Uses the parser's real comments list so strings and
+ * regexes that mention directives never match.
  */
 export function findUnexplainedOxlintDisables(files: readonly SourceFile[]): Finding[] {
   const findings: Finding[] = [];
