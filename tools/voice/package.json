@@ -8,7 +8,7 @@
     "node": "26.15.1"
   },
   "dependencies": {
-    "@huggingface/transformers": "3.8.1",
+    "@huggingface/transformers": "4.3.2",
     "kokoro-js": "1.2.1"
   }
 }
