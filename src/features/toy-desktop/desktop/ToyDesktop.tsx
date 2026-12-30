@@ -40,19 +40,19 @@ export interface ToyDesktopProps {
   readonly kit: DesktopKit;
   readonly band: Band;
   /** Which parts show. Everything, by default. */
-  readonly parts?: DesktopParts;
+  readonly parts?: DesktopParts | undefined;
   /** A control to point at, such as after a couple of tries. */
-  readonly highlight?: HighlightTarget | null;
+  readonly highlight?: HighlightTarget | null | undefined;
   /**
    * The newest gallery painting's toy picture id (`g-...`), used when opening the picture viewer
    * with `openDefaultPicture`.
    */
-  readonly preferredPictureId?: string | null;
+  readonly preferredPictureId?: string | null | undefined;
   /**
    * Lesson marks drawn on the desktop under every window, such as the outline a window should
    * fill. Called with the scale, CSS pixels per desktop unit, so marks can be placed in units.
    */
-  readonly backdrop?: (scale: number) => ReactNode;
+  readonly backdrop?: ((scale: number) => ReactNode) | undefined;
 }
 
 /** The music box's notes, lowest first. */
@@ -343,7 +343,12 @@ export function ToyDesktop({
       ) {
         const fileId = defaultPictureFileId(now.fs, preferredPictureId);
         if (fileId !== null) {
-          return dispatch({ type: 'open-file', fileId, size, maximized: parts.openMaximized });
+          return dispatch({
+            type: 'open-file',
+            fileId,
+            ...(size !== undefined ? { size } : {}),
+            maximized: parts.openMaximized,
+          });
         }
       }
       // When every window fills the screen, a second window of an app would hide the first
@@ -351,7 +356,12 @@ export function ToyDesktop({
       const full = parts.openMaximized && action.type === 'open-app' ? { reuse: true } : {};
       // One dispatch: a window that opens maximized is one action for a lesson, never an open
       // followed by a maximize the child did not ask for.
-      return dispatch({ ...action, ...full, size, maximized: parts.openMaximized });
+      return dispatch({
+        ...action,
+        ...full,
+        ...(size !== undefined ? { size } : {}),
+        maximized: parts.openMaximized,
+      });
     },
     [desktop, dispatch, parts.openDefaultPicture, parts.openMaximized, preferredPictureId],
   );

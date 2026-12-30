@@ -18,5 +18,6 @@ export function runMenuCommand(command: MenuCommand, doc: Document): void {
   const { key, shiftKey } = SHORTCUTS[command];
   const press = new KeyboardEvent('keydown', { key, metaKey: true, shiftKey, bubbles: true, cancelable: true });
   const handled = !target.dispatchEvent(press);
+  // oxlint-disable-next-line typescript/no-deprecated -- only way to invoke the browser's own undo/redo on an unhandled input
   if (!handled) doc.execCommand(command);
 }

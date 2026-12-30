@@ -496,7 +496,7 @@ function Round({
   /** Free play's resting gate so closing flips the kit resting synchronously. */
   rest?: RestGate;
   /** Zero-based round index for `rounds` activities. */
-  round?: number;
+  round?: number | undefined;
 }) {
   const scope = useScope();
   const [tally] = useState(createTally);
@@ -588,7 +588,7 @@ function RoundComponent({
   level: unknown;
   band: Band;
   kit: ActivityKit<unknown>;
-  round?: number;
+  round?: number | undefined;
 }) {
   return createElement(componentOf(definition), { level, band, kit, ...(round === undefined ? {} : { round }) });
 }

@@ -44,7 +44,7 @@ import {
 export const documentNameSchema = z.string().refine(isDocumentName, 'not a known document name');
 export const safeIdSchema = z.string().refine(isSafeId, 'not a safe id');
 export const documentVersionSchema = z.int().min(0).max(1_000_000);
-export const bytesSchema = z.instanceof(Uint8Array, { message: 'expected bytes' });
+export const bytesSchema = z.instanceof(Uint8Array, { error: 'expected bytes' });
 export const picturePlaceSchema = z.enum(PICTURE_PLACES);
 export const pictureFileSchema = z.enum(PICTURE_FILES);
 export const workKindSchema = z.enum(WORK_KINDS);
@@ -60,7 +60,13 @@ export const savePictureInputSchema = z
     thumbnail: bytesSchema,
     updatedAt: timestampSchema.optional(),
   })
-  .strict();
+  .strict()
+  .transform(({ id, updatedAt, png, thumbnail }): SavePictureInput => ({
+    png,
+    thumbnail,
+    ...(id !== undefined ? { id } : {}),
+    ...(updatedAt !== undefined ? { updatedAt } : {}),
+  }));
 export const saveWorkInputSchema = z
   .object({
     id: safeIdSchema.optional(),
@@ -69,7 +75,14 @@ export const saveWorkInputSchema = z
     putAssets: z.record(safeIdSchema, bytesSchema).optional(),
     updatedAt: timestampSchema.optional(),
   })
-  .strict();
+  .strict()
+  .transform(({ id, putAssets, updatedAt, data, thumbnail }): SaveWorkInput => ({
+    data,
+    thumbnail,
+    ...(id !== undefined ? { id } : {}),
+    ...(putAssets !== undefined ? { putAssets } : {}),
+    ...(updatedAt !== undefined ? { updatedAt } : {}),
+  }));
 export const exportedPicturesSchema = z
   .array(z.object({ png: bytesSchema, fileStem: exportFileStemSchema }).strict())
   .min(1)

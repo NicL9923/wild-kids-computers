@@ -333,7 +333,10 @@ describe('moving, deleting, and restoring', () => {
     expect(explorer(trashed.state, 'w1').folderId).toBe(HOME_ID);
     const { state: next, events } = act(trashed.state, run('empty-trash', 'w2'));
     expect(getNode(next.fs, pictures)).toBeUndefined();
-    expect(events.at(-1)).toMatchObject({ type: 'trash-emptied', nodeIds: expect.arrayContaining([pictures]) });
+    const lastEvent = events.at(-1);
+    expect(lastEvent?.type).toBe('trash-emptied');
+    if (lastEvent?.type !== 'trash-emptied') throw new Error('expected trash-emptied');
+    expect(lastEvent.nodeIds).toContain(pictures);
     expect(act(next, run('empty-trash', 'w2')).events.at(-1)).toMatchObject({ reason: 'command-disabled' });
   });
 

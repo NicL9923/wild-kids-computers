@@ -44,7 +44,7 @@ function definition(change: Partial<Record<string, unknown>> = {}): ActivityDefi
     roundsPerSession: 3,
     generateLevel: (seed: number, difficulty: number) => ({ seed, difficulty }),
   };
-  return defineActivity(Reflect.apply(Object.assign, undefined, [{}, input, change]));
+  return defineActivity({ ...input, ...change });
 }
 
 const HOOK_IMPORT = "import { useCarry } from '../../../../activityShell/carry/useCarry.ts';";

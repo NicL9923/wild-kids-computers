@@ -67,7 +67,7 @@ function shown(page: Page, selector: string, attribute: string) {
         .map((element) => {
           const box = element.getBoundingClientRect();
           return {
-            id: element.getAttribute(name) ?? element.className,
+            id: element.getAttribute(name) ?? element.getAttribute('class') ?? '',
             width: box.width,
             height: box.height,
             inside:

@@ -36,7 +36,7 @@ interface Chunk {
   readonly data: Uint8Array;
 }
 
-function* chunks(bytes: Uint8Array): Generator<Chunk> {
+function* chunks(bytes: Uint8Array): Generator<Chunk, void> {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let offset: number = SIGNATURE.length;
   while (offset + 12 <= bytes.length) {

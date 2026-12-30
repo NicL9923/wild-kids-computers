@@ -72,9 +72,9 @@ describe('first launch', () => {
     await screen.findByRole('navigation', { name: homeStrings.title.text });
     expect(harness.router.state.location.pathname).toBe('/home');
     const saved = profilesDocument.schema.parse(savedJson(harness, 'profiles'));
-    expect(saved.profiles).toEqual([
-      { id: expect.any(String), avatarId: 'owl', colorId: 'fern', band: 'band-6-8', name: 'Ada' },
-    ]);
+    expect(saved.profiles).toHaveLength(1);
+    expect(typeof saved.profiles[0]?.id).toBe('string');
+    expect(saved.profiles[0]).toMatchObject({ avatarId: 'owl', colorId: 'fern', band: 'band-6-8', name: 'Ada' });
     const app = appDocument.schema.parse(savedJson(harness, 'app'));
     expect(app).toMatchObject({ firstLaunchDone: true, kioskLock: true, lastActiveProfileId: saved.profiles[0]?.id });
     expect(harness.windowCalls).toContain('kiosk true');

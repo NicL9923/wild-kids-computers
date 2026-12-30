@@ -51,7 +51,7 @@ import type { TextEditorState } from './textEditor.ts';
 
 const id = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/, 'must be a short lowercase id');
 
-const dimension = z.number().finite().min(-100_000).max(100_000);
+const dimension = z.number().min(-100_000).max(100_000);
 
 /** A note can be up to `MAX_NOTE_LENGTH` characters, and one character is at most two UTF-16 units. */
 const noteText = z.string().max(MAX_NOTE_LENGTH * 2);
@@ -70,7 +70,7 @@ const editorSchema = z
     maxLength: z.int().min(1).max(MAX_NOTE_LENGTH),
   })
   .refine((editor) => editor.anchor <= editor.text.length && editor.caret <= editor.text.length, {
-    message: 'selection must be inside the text',
+    error: 'selection must be inside the text',
   })
   // A lone surrogate becomes U+FFFD, the same length, so the editor's caret rules hold.
   .transform((editor): TextEditorState => ({
@@ -92,12 +92,18 @@ const nodeFields = {
   trashedFrom: id.nullable(),
 };
 
-const nodeSchema = z.discriminatedUnion('kind', [
-  z.object({ ...nodeFields, kind: z.literal('folder'), systemFolder: z.enum(SYSTEM_FOLDER_KEYS).optional() }),
-  z.object({ ...nodeFields, kind: z.literal('note'), text: noteText }),
-  z.object({ ...nodeFields, kind: z.literal('picture'), pictureId: id }),
-  z.object({ ...nodeFields, kind: z.literal('tune'), tune: tuneSchema }),
-]) satisfies z.ZodType<FsNode>;
+const nodeSchema = z
+  .discriminatedUnion('kind', [
+    z.object({ ...nodeFields, kind: z.literal('folder'), systemFolder: z.enum(SYSTEM_FOLDER_KEYS).optional() }),
+    z.object({ ...nodeFields, kind: z.literal('note'), text: noteText }),
+    z.object({ ...nodeFields, kind: z.literal('picture'), pictureId: id }),
+    z.object({ ...nodeFields, kind: z.literal('tune'), tune: tuneSchema }),
+  ])
+  .transform((node): FsNode => {
+    if (node.kind !== 'folder') return node;
+    const { systemFolder, ...rest } = node;
+    return systemFolder === undefined ? rest : { ...rest, systemFolder };
+  }) satisfies z.ZodType<FsNode>;
 
 /** Every structural rule the file system operations keep. Returns the first one broken. */
 function fileSystemProblem(fs: FileSystem): string | null {
@@ -130,14 +136,18 @@ const fileSystemSchema = z.object({ nodes: z.record(id, nodeSchema) }).superRefi
   if (problem !== null) context.addIssue({ code: 'custom', message: problem });
 });
 
-const dialogSchema = z.object({
-  mode: z.enum(['save-as', 'open', 'save-changes']),
-  closing: z.boolean().optional(),
-  folderId: id,
-  selectedId: id.nullable(),
-  name: editorSchema,
-  replaceId: id.nullable(),
-}) satisfies z.ZodType<FileDialog>;
+const dialogSchema = z
+  .object({
+    mode: z.enum(['save-as', 'open', 'save-changes']),
+    closing: z.boolean().optional(),
+    folderId: id,
+    selectedId: id.nullable(),
+    name: editorSchema,
+    replaceId: id.nullable(),
+  })
+  .transform(({ closing, ...rest }): FileDialog =>
+    closing === undefined ? rest : { ...rest, closing },
+  ) satisfies z.ZodType<FileDialog>;
 
 const calculatorSchema = z.object({
   kind: z.literal('calculator'),
@@ -146,10 +156,10 @@ const calculatorSchema = z.object({
     .regex(/^-?\d+(\.\d*)?$/)
     .refine((display) => display.replace(/\D/g, '').length <= CALCULATOR_MAX_DIGITS, 'too many digits'),
   // Desktops saved before results kept their full number have none.
-  exact: z.number().finite().nullable().default(null),
-  pending: z.object({ operator: z.enum(OPERATORS), left: z.number().finite() }).nullable(),
+  exact: z.number().nullable().default(null),
+  pending: z.object({ operator: z.enum(OPERATORS), left: z.number() }).nullable(),
   fresh: z.boolean(),
-  repeat: z.object({ operator: z.enum(OPERATORS), operand: z.number().finite() }).nullable(),
+  repeat: z.object({ operator: z.enum(OPERATORS), operand: z.number() }).nullable(),
   problem: z.enum(['divide-by-zero', 'too-big']).nullable(),
 }) satisfies z.ZodType<CalculatorState>;
 
@@ -173,7 +183,7 @@ const browserTabSchema = z
     index: z.int().min(0),
   })
   .refine((tab) => tab.index < tab.history.length, {
-    message: 'history index must be in range',
+    error: 'history index must be in range',
   }) satisfies z.ZodType<BrowserTab>;
 
 const browserSchema = z
@@ -191,44 +201,59 @@ const browserSchema = z
     preferSearch: z.boolean().optional(),
   })
   .refine((browser) => browser.tabs.some((tab) => tab.id === browser.activeTabId), {
-    message: 'active tab must exist',
-  }) satisfies z.ZodType<BrowserState>;
+    error: 'active tab must exist',
+  })
+  .transform(({ searchSeed, preferSearch, ...rest }): BrowserState => ({
+    ...rest,
+    ...(searchSeed !== undefined ? { searchSeed } : {}),
+    ...(preferSearch !== undefined ? { preferSearch } : {}),
+  })) satisfies z.ZodType<BrowserState>;
 
-const appSchema = z.discriminatedUnion('kind', [
-  z.object({
-    kind: z.literal('notepad'),
-    fileId: id.nullable(),
-    editor: editorSchema,
-    savedText: noteText,
-    dialog: dialogSchema.nullable(),
-  }),
-  z.object({ kind: z.literal('picture-viewer'), fileId: id.nullable(), dialog: dialogSchema.nullable() }),
-  z.object({
-    kind: z.literal('file-explorer'),
-    folderId: id,
-    selectedId: id.nullable(),
-    search: editorSchema,
-    rename: z
-      .object({
-        nodeId: id,
-        field: editorSchema,
-        startText: z.string().max(MAX_NAME_LENGTH).optional(),
-      })
-      .nullable(),
-  }),
-  z
-    .object({
-      kind: z.literal('music-box'),
+const appSchema = z
+  .discriminatedUnion('kind', [
+    z.object({
+      kind: z.literal('notepad'),
       fileId: id.nullable(),
-      tune: tuneSchema,
-      savedTune: tuneSchema,
+      editor: editorSchema,
+      savedText: noteText,
       dialog: dialogSchema.nullable(),
-    })
-    .transform((app) => ({ ...app, playing: false, position: 0, undo: [], redo: [] })),
-  calculatorSchema,
-  settingsPanelSchema,
-  browserSchema,
-]) satisfies z.ZodType<AppState>;
+    }),
+    z.object({ kind: z.literal('picture-viewer'), fileId: id.nullable(), dialog: dialogSchema.nullable() }),
+    z.object({
+      kind: z.literal('file-explorer'),
+      folderId: id,
+      selectedId: id.nullable(),
+      search: editorSchema,
+      rename: z
+        .object({
+          nodeId: id,
+          field: editorSchema,
+          startText: z.string().max(MAX_NAME_LENGTH).optional(),
+        })
+        .nullable(),
+    }),
+    z
+      .object({
+        kind: z.literal('music-box'),
+        fileId: id.nullable(),
+        tune: tuneSchema,
+        savedTune: tuneSchema,
+        dialog: dialogSchema.nullable(),
+      })
+      .transform((app) => ({ ...app, playing: false, position: 0, undo: [], redo: [] })),
+    calculatorSchema,
+    settingsPanelSchema,
+    browserSchema,
+  ])
+  .transform((app): AppState => {
+    if (app.kind !== 'file-explorer') return app;
+    if (app.rename === null) return { ...app, rename: null };
+    const { startText, ...renameRest } = app.rename;
+    return {
+      ...app,
+      rename: startText === undefined ? renameRest : { ...renameRest, startText },
+    };
+  }) satisfies z.ZodType<AppState>;
 
 const noteFields = { fileId: id.nullable(), editor: editorSchema, savedText: noteText };
 
@@ -237,28 +262,36 @@ const keptDraftSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('music-box'), fileId: id.nullable(), tune: tuneSchema, savedTune: tuneSchema }),
 ]) satisfies z.ZodType<KeptDraft>;
 
-const windowSchema = z.object({
-  id,
-  rect: z.object({ x: dimension, y: dimension, width: dimension, height: dimension }),
-  minimized: z.boolean(),
-  maximized: z.boolean(),
-  frozen: z.boolean().optional(),
-  app: appSchema,
-}) satisfies z.ZodType<WindowState>;
+const windowSchema = z
+  .object({
+    id,
+    rect: z.object({ x: dimension, y: dimension, width: dimension, height: dimension }),
+    minimized: z.boolean(),
+    maximized: z.boolean(),
+    frozen: z.boolean().optional(),
+    app: appSchema,
+  })
+  .transform(({ frozen, ...rest }): WindowState =>
+    frozen === undefined ? rest : { ...rest, frozen },
+  ) satisfies z.ZodType<WindowState>;
 
-const settingsSchema = z.object({
-  showNames: z.boolean(),
-  wallpaper: z.enum(WALLPAPERS),
-  wallpaperPictureId: id.nullable().optional(),
-  iconSize: z.enum(ICON_SIZES),
-  brightness: z
-    .int()
-    .min(BRIGHTNESS.min)
-    .max(BRIGHTNESS.max)
-    .refine((value) => value % BRIGHTNESS.step === 0, 'must be on a slider step'),
-  computerName: z.string().max(COMPUTER_NAME_MAX_LENGTH * 2),
-  alertSound: z.enum(ALERT_SOUNDS),
-}) satisfies z.ZodType<ToySettings>;
+const settingsSchema = z
+  .object({
+    showNames: z.boolean(),
+    wallpaper: z.enum(WALLPAPERS),
+    wallpaperPictureId: id.nullable().optional(),
+    iconSize: z.enum(ICON_SIZES),
+    brightness: z
+      .int()
+      .min(BRIGHTNESS.min)
+      .max(BRIGHTNESS.max)
+      .refine((value) => value % BRIGHTNESS.step === 0, 'must be on a slider step'),
+    computerName: z.string().max(COMPUTER_NAME_MAX_LENGTH * 2),
+    alertSound: z.enum(ALERT_SOUNDS),
+  })
+  .transform(({ wallpaperPictureId, ...rest }): ToySettings =>
+    wallpaperPictureId === undefined ? rest : { ...rest, wallpaperPictureId },
+  ) satisfies z.ZodType<ToySettings>;
 
 /** The highest number in ids such as "w12" or "n40", so a loaded desktop never reuses one. */
 function highestIdNumber(ids: readonly string[]): number {
@@ -281,7 +314,7 @@ function repairLoaded(state: DesktopState): DesktopState {
 }
 
 /** @public */
-export const desktopStateSchema = z
+export const desktopStateSchema: z.ZodType<DesktopState> = z
   .object({
     size: z.object({ width: dimension, height: dimension }),
     windows: z
@@ -308,9 +341,24 @@ export const desktopStateSchema = z
       })
       .optional(),
   })
-  .transform(({ keptNote, ...state }) =>
-    repairLoaded(keptNote ? { ...state, keptDrafts: [{ kind: 'notepad', ...keptNote }] } : state),
-  ) satisfies z.ZodType<DesktopState>;
+  .transform(({ keptNote, keptDrafts, browserDefaults, system, ...rest }) => {
+    const { batteryLow, ...systemRest } = system;
+    const normalizedSystem = batteryLow === undefined ? systemRest : { ...systemRest, batteryLow };
+    const normalizedDrafts = keptNote ? [{ kind: 'notepad' as const, ...keptNote }] : keptDrafts;
+    const normalizedBrowserDefaults =
+      browserDefaults === undefined
+        ? undefined
+        : {
+            ...(browserDefaults.searchSeed !== undefined ? { searchSeed: browserDefaults.searchSeed } : {}),
+            ...(browserDefaults.preferSearch !== undefined ? { preferSearch: browserDefaults.preferSearch } : {}),
+          };
+    return repairLoaded({
+      ...rest,
+      system: normalizedSystem,
+      ...(normalizedDrafts !== undefined ? { keptDrafts: normalizedDrafts } : {}),
+      ...(normalizedBrowserDefaults !== undefined ? { browserDefaults: normalizedBrowserDefaults } : {}),
+    });
+  }) satisfies z.ZodType<DesktopState>;
 
 /** The saved document for the toy desktop's free play, one per profile. */
 export const desktopDocument = activityStateDocument<DesktopState>({

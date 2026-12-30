@@ -128,7 +128,7 @@ function useKnob(
     max,
     step: 1,
     value: current,
-    valueAt,
+    ...(valueAt !== undefined ? { valueAt } : {}),
     onChange: (_id, next) => {
       if (!locked) onChange(next);
     },

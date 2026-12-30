@@ -45,9 +45,9 @@ export function ColorPage({
   checkpoint,
   holdLine,
 }: {
-  checkpoint?: () => boolean;
+  checkpoint?: (() => boolean) | undefined;
   /** Hears of a line following the pointer, so leaving can put it down first. */
-  holdLine?: HoldLine;
+  holdLine?: HoldLine | undefined;
   topic: TopicId;
   page?: Page | undefined;
   save: (page: Page) => void;

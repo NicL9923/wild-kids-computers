@@ -115,7 +115,7 @@ describe('the gallery through the session and picture store', { timeout: 15_000 
     remove.focus();
     fireEvent.click(remove, { detail: 0 });
     await screen.findByRole('button', { name: strings.bringBack.text });
-    expect(document.activeElement).toBe(undo());
+    await waitFor(() => expect(document.activeElement).toBe(undo()));
     fireEvent.click(undo());
     await waitFor(() => expect(cards()).toEqual(['0', 'b', 'z']));
     fireEvent.click(within(secondCard()).getByRole('button', { name: strings.copyPicture.text }));

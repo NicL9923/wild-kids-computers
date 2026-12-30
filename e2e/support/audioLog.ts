@@ -15,8 +15,7 @@ export interface AudioLogEntry {
  */
 export async function readAudioLog(page: Page): Promise<AudioLogEntry[]> {
   return page.evaluate(() => {
-    // page.evaluate sends only this function to the page, so the helper must live inside it.
-    // oxlint-disable-next-line unicorn/consistent-function-scoping
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- page.evaluate serializes only this function, so the helper must live inside it
     const isEntry = (value: unknown): value is AudioLogEntry =>
       typeof value === 'object' && value !== null && 'kind' in value && 'name' in value && 'at' in value;
     const log: unknown = Reflect.get(window, 'wkcAudioLog');

@@ -25,8 +25,7 @@ export function KeyPlayArea({ label, className, children }: KeyPlayAreaProps) {
       className={className}
       role='application'
       aria-label={label}
-      // The area is where keys go, so it is in the tab order like the typing course's line.
-      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- key-input area takes focus so it sits in the tab order
       tabIndex={0}
       data-key-area
       data-screen-keys={screenKeys}

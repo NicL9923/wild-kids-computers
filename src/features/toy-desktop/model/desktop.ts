@@ -112,12 +112,12 @@ export interface DesktopEnv {
    * What closing a note or tune with unsaved changes does: `ask` whether to save it, or `keep`
    * it and bring it back when its app or file opens again. Without either, it is dropped.
    */
-  unsavedNotes?: 'ask' | 'keep';
+  unsavedNotes?: 'ask' | 'keep' | undefined;
   /**
    * When true, the picture viewer's Previous and Next step through every non-trashed picture
    * (paintings newest first, then sample pictures), for ages 3 to 5 who have no Files app.
    */
-  viewerAllPictures?: boolean;
+  viewerAllPictures?: boolean | undefined;
 }
 
 export interface Transition {
@@ -454,7 +454,8 @@ function takeDraft(
 ): { app: AppState; rest: DesktopState } {
   if (draft === undefined) return { app: fresh(), rest: state };
   const keptDrafts = state.keptDrafts?.filter((other) => other !== draft);
-  return { app: draftApp(state.fs, draft), rest: { ...state, keptDrafts } };
+  const rest = keptDrafts === undefined ? state : { ...state, keptDrafts };
+  return { app: draftApp(state.fs, draft), rest };
 }
 
 /** What a window opening this file shows: the unsaved changes kept for it, or the file. */

@@ -153,8 +153,11 @@ describe('handleBridgeCall', () => {
   ])('rejects %s before the implementation runs', async (_label, method, args, reason) => {
     const { bridge, calls } = fakeBridge();
     const result = await handleBridgeCall(bridge, method, args);
-    expect(result).toMatchObject({ ok: false, code: 'invalid-argument', message: expect.stringContaining(reason) });
-    expect(result).toMatchObject({ message: expect.stringMatching(new RegExp(`^${method.replace('.', '\\.')}: `)) });
+    expect(result.ok).toBe(false);
+    if (result.ok) throw new Error('expected failure');
+    expect(result.code).toBe('invalid-argument');
+    expect(result.message).toContain(reason);
+    expect(result.message).toMatch(new RegExp(`^${method.replace('.', '\\.')}: `));
     expect(calls).toEqual([]);
   });
 

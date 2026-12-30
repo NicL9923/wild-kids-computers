@@ -87,7 +87,7 @@ beforeEach(() => {
     const context = {
       putImageData: (image: ImageData) => canvasPixels.set(this, new Uint8ClampedArray(image.data)),
     };
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- jsdom has no 2D canvas; panel tests only call putImageData
     return context as unknown as CanvasRenderingContext2D;
   });
 });

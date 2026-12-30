@@ -82,7 +82,7 @@ function Board({
 }: {
   kit: ActivityKit;
   onRound: (round: SortRound<Piece, Hole>) => void;
-  targetName?: (hole: Hole) => SpokenHandle;
+  targetName?: ((hole: Hole) => SpokenHandle) | undefined;
 }) {
   const round = useSortRound<Piece, Hole>(kit, {
     required: ['one', 'two'],
@@ -92,7 +92,7 @@ function Board({
     onPlaced: (piece) => [named[piece]],
     onDone: () => [feedback.youDidIt],
     onMiss: (piece) => [named[piece]],
-    targetName,
+    ...(targetName !== undefined ? { targetName } : {}),
   });
   onRound(round);
   return (
@@ -154,7 +154,7 @@ function setup(options: { targetName?: (hole: Hole) => SpokenHandle } = {}) {
   render(
     <Board
       kit={kit}
-      targetName={options.targetName}
+      {...(options.targetName !== undefined ? { targetName: options.targetName } : {})}
       onRound={(round) => {
         seen.round = round;
       }}

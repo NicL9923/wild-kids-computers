@@ -14,9 +14,9 @@ describe('emoji registry', () => {
 
   it('fails loudly for an id with no file', () => {
     // Reflect.apply stands in for an id that slipped past the type, such as one read from saved data.
-    expect(() => Reflect.apply(emojiUrl, undefined, ['not-an-emoji'])).toThrow(
-      /No bundled file for emoji "not-an-emoji"/,
-    );
+    expect(() => {
+      Reflect.apply(emojiUrl, undefined, ['not-an-emoji']);
+    }).toThrow(/No bundled file for emoji "not-an-emoji"/);
   });
 
   it('reads the id from a file path', () => {

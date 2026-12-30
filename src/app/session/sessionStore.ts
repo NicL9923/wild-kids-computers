@@ -220,10 +220,10 @@ type SessionAudio = Pick<AudioEngine, 'volume' | 'setVolume' | 'onVolumeChange'>
 export interface SessionStoreOptions {
   bridge: PlatformBridge;
   /** Gets the active profile's volume and mute, and saves changes made through it. */
-  audio?: SessionAudio;
-  clock?: SessionClock;
+  audio?: SessionAudio | undefined;
+  clock?: SessionClock | undefined;
   /** The timers of the bridge call deadline. Real time by default; a test steps a manual scheduler. */
-  timers?: Pick<Scheduler, 'setTimeout'>;
+  timers?: Pick<Scheduler, 'setTimeout'> | undefined;
 }
 
 /** What one child's activities write. See `SessionStore.writesFor`. */

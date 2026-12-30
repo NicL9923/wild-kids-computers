@@ -619,7 +619,10 @@ export function createFakeBridge(options: FakeBridgeOptions = {}): FakeBridge {
         const source = workPlace(pid, checkedKind, 'saved').get(workId);
         if (source === undefined) throw new BridgeError('not-found', `No ${checkedKind} ${workId} saved.`);
         workPlace(pid, checkedKind, 'saved').delete(workId);
-        workPlace(pid, checkedKind, 'trash').set(workId, { ...source, deletionId });
+        workPlace(pid, checkedKind, 'trash').set(workId, {
+          ...source,
+          ...(deletionId !== undefined ? { deletionId } : {}),
+        });
       },
       restore: async (profileId, kind, id) => {
         const pid = requireSafeId(profileId, 'profileId');

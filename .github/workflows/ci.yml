@@ -83,6 +83,17 @@ jobs:
           docker run --rm --volume "$PWD:/repo:ro" --workdir /repo
           rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
           -color
+      - name: Lint shell scripts
+        # koalaman/shellcheck v0.10.0, pinned by its multi-architecture index digest.
+        run: >-
+          docker run --rm --volume "$PWD:/repo:ro" --workdir /repo
+          koalaman/shellcheck@sha256:2097951f02e735b613f4a34de20c40f937a6c8f18ecb170612c88c34517221fb
+          packaging/linux/pacman-after-upgrade.sh
+          tools/packaging/check-aur.sh
+          tools/packaging/check-linux.sh
+          tools/packaging/e2e-wayland.sh
+          tools/packaging/container/run-check.sh
+          tools/packaging/container/session.sh
 
   unit:
     name: Unit tests
@@ -304,6 +315,8 @@ jobs:
         with:
           name: app-dist
           path: dist
+      - name: Check Swift formatting
+        run: swift format lint --strict --recursive ios/WildKids ios/Tests
       - name: Check the Swift host
         run: |
           swiftc -swift-version 6 -warnings-as-errors ios/WildKids/TouchBundle.swift ios/WildKids/HostMessage.swift ios/Tests/main.swift -o "$RUNNER_TEMP/touch-bundle-test"
@@ -315,6 +328,13 @@ jobs:
           -derivedDataPath "$RUNNER_TEMP/WildKidsDerivedData" CODE_SIGNING_ALLOWED=NO
       - name: Check the app holds the whole touch build
         run: diff -qr dist/touch "$RUNNER_TEMP/WildKidsDerivedData/Build/Products/Debug-iphonesimulator/WildKids.app/touch"
+      - name: Build Release for the iOS simulator, unsigned
+        run: >-
+          xcodebuild build -project ios/WildKids.xcodeproj -scheme WildKids
+          -configuration Release -destination 'generic/platform=iOS Simulator'
+          -derivedDataPath "$RUNNER_TEMP/WildKidsDerivedData" CODE_SIGNING_ALLOWED=NO
+      - name: Check the Release app holds the whole touch build
+        run: diff -qr dist/touch "$RUNNER_TEMP/WildKidsDerivedData/Build/Products/Release-iphonesimulator/WildKids.app/touch"
 
   installers:
     name: Unsigned installer (${{ matrix.os }})
@@ -373,15 +393,20 @@ jobs:
         run: |
           sudo apt-get install --yes ./release/*.deb
           test -f /etc/apparmor.d/wild-kids-computers
+          node tools/packaging/checkFuses.ts "/opt/Wild Kids - Computers/wild-kids-computers"
           xvfb-run -a -s "-screen 0 1920x1200x24" \
             node tools/packaging/smokeLaunch.ts "/opt/Wild Kids - Computers/wild-kids-computers"
       - name: Start the packaged app (macOS)
         if: runner.os == 'macOS'
-        run: node tools/packaging/smokeLaunch.ts "release/mac-arm64/Wild Kids - Computers.app/Contents/MacOS/Wild Kids - Computers"
+        run: |
+          node tools/packaging/checkFuses.ts "release/mac-arm64/Wild Kids - Computers.app"
+          node tools/packaging/smokeLaunch.ts "release/mac-arm64/Wild Kids - Computers.app/Contents/MacOS/Wild Kids - Computers"
       - name: Start the packaged app (Windows)
         if: runner.os == 'Windows'
         shell: bash
-        run: node tools/packaging/smokeLaunch.ts "release/win-unpacked/Wild Kids - Computers.exe"
+        run: |
+          node tools/packaging/checkFuses.ts "release/win-unpacked/Wild Kids - Computers.exe"
+          node tools/packaging/smokeLaunch.ts "release/win-unpacked/Wild Kids - Computers.exe"
       - name: Upload the installer
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

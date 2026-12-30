@@ -139,8 +139,7 @@ export default function TrackpadMovesActivity({ level, kit }: ActivityProps<Trac
           <section
             ref={viewport}
             className='trackpad-window'
-            // A scrolling region takes focus so the arrow keys can scroll it, as axe requires.
-            // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+            // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrolling region takes focus so arrow keys can scroll it, as axe requires
             tabIndex={0}
             aria-label={t(strings.scene)}
             onScroll={check}

@@ -43,8 +43,8 @@ export function ShapeArt({
   turn?: Turn;
   paint?: ShapePaint;
   look: 'piece' | 'hole' | 'outline';
-  className?: string;
-  style?: CSSProperties;
+  className?: string | undefined;
+  style?: CSSProperties | undefined;
 }) {
   // One edge width for every shape, so big and small shapes read as one set.
   const edge = Math.min(EDGE, Math.min(width, height) / 6);

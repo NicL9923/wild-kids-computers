@@ -28,7 +28,7 @@ const CONSONANT_MS = [150, 250, 400];
 export interface ClipToCheck {
   readonly speech: string;
   /** What a phoneme override should be heard as. */
-  readonly text?: string;
+  readonly text?: string | undefined;
   readonly ids: readonly string[];
   /** The audio file. */
   readonly file: string;

@@ -120,9 +120,9 @@ describe('pictureDirSegments', () => {
   });
 
   it('throws on an unknown picture place instead of mapping it to trash', () => {
-    expect(() => Reflect.apply(pictureDirSegments, undefined, ['p1', 'recycle'])).toThrow(
-      new TypeError('Not a picture place: "recycle"'),
-    );
+    expect(() => {
+      Reflect.apply(pictureDirSegments, undefined, ['p1', 'recycle']);
+    }).toThrow(new TypeError('Not a picture place: "recycle"'));
   });
 });
 

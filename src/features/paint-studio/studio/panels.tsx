@@ -224,10 +224,10 @@ function StudioPager({
   page: number;
   pages: number;
   onPage: (next: number) => void;
-  say?: (handle: SpokenHandle) => void;
-  compact?: boolean;
-  label?: string;
-  dataPager?: string;
+  say?: ((handle: SpokenHandle) => void) | undefined;
+  compact?: boolean | undefined;
+  label?: string | undefined;
+  dataPager?: string | undefined;
 }) {
   if (pages <= 1) return null;
   const turn = (step: -1 | 1, handle: SpokenHandle, icon: 'page-back' | 'page-next') => {

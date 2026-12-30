@@ -17,9 +17,9 @@ export interface ProfileColorMarkProps {
   /** A saved color id. An id this build does not know shows the first color instead of nothing. */
   colorId: string;
   /** The accessible name. Leave it out when the mark sits inside a labelled control. */
-  label?: string;
+  label?: string | undefined;
   /** A size token. Defaults to --wk-target-min. */
-  size?: string;
+  size?: string | undefined;
 }
 
 /** A round swatch of a profile color with that color's shape on it. */

@@ -175,7 +175,7 @@ const lesson = z
   })
   .refine((item) => item.id.endsWith(`-${item.band}`), {
     path: ['id'],
-    message: 'Lesson ID must end with its age band',
+    error: 'Lesson ID must end with its age band',
   })
   .superRefine((item, context) => {
     const hasChoice = item.question !== undefined || item.choices !== undefined || item.answer !== undefined;
@@ -246,7 +246,7 @@ const topic = z
   })
   .refine(({ lessons }) => BANDS.every((band) => lessons.some((item) => item.band === band)), {
     path: ['lessons'],
-    message: 'Every age band needs a lesson',
+    error: 'Every age band needs a lesson',
   });
 
 export const catalogSchema = z

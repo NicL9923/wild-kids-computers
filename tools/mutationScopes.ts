@@ -6,6 +6,9 @@
  * src/core/activityKit), and storage validation, all in src/core, and the storage files of the
  * main process. From the paint engine, that means the math and the pixel arithmetic: the golden
  * image tests cover the tools, tips, and effects built on them.
+ *
+ * Core is split into 3 balanced shards and features into 7 balanced shards so no weekly job
+ * approaches the workflow timeout.
  */
 
 interface MutationScope {
@@ -15,19 +18,13 @@ interface MutationScope {
   readonly passingScore: number;
 }
 
-export const MUTATION_SCOPES: Readonly<Record<'core' | 'features' | 'storage', MutationScope>> = {
-  core: {
+export const MUTATION_SCOPES = {
+  'core-engine': {
     passingScore: 80,
     mutate: [
-      'src/core/**/*.ts',
-      '!src/**/*.test.ts',
-      '!src/core/**/testing/**',
-      // Static data, copy, and SVG outline catalogs. Keep shared/index.ts for numberHandle.
-      '!src/core/curriculum/catalog/strings.ts',
-      '!src/core/curriculum/outlines.ts',
-      '!src/core/strings/shared/*.ts',
-      'src/core/strings/shared/index.ts',
-      '!src/core/paint/**',
+      'src/core/activityKit/**/*.ts',
+      'src/core/bands.ts',
+      'src/core/qr/**/*.ts',
       'src/core/paint/math.ts',
       'src/core/paint/color.ts',
       'src/core/paint/rect.ts',
@@ -35,21 +32,58 @@ export const MUTATION_SCOPES: Readonly<Record<'core' | 'features' | 'storage', M
       'src/core/paint/recolor.ts',
       'src/core/paint/warp.ts',
       'src/core/paint/scatter.ts',
+      '!src/**/*.test.ts',
+      '!src/core/**/testing/**',
     ],
   },
-  features: {
+  // Catch-all for src/core modules outside core-engine and core-storage, so new core folders
+  // enter mutation testing automatically.
+  'core-platform': {
     passingScore: 80,
     mutate: [
-      // The toy desktop model, which every toy desktop lesson's level and goal check builds on.
-      'src/features/toy-desktop/model/**/*.ts',
+      'src/core/**/*.ts',
       '!src/**/*.test.ts',
-      'src/features/robot-painter/engine/!(*.test).ts',
-      // Every activity's level generator, toy desktop lessons included.
-      'src/features/*/activities/*/level.ts',
-      'src/features/toy-desktop/lessons/*/level.ts',
+      '!src/core/**/testing/**',
+      '!src/core/activityKit/**',
+      '!src/core/bands.ts',
+      '!src/core/paint/**',
+      '!src/core/qr/**',
+      '!src/core/storage/**',
+      // Static data, copy, and SVG outline catalogs. Keep shared/index.ts for numberHandle.
+      '!src/core/curriculum/catalog/strings.ts',
+      '!src/core/curriculum/outlines.ts',
+      '!src/core/strings/shared/*.ts',
+      'src/core/strings/shared/index.ts',
+    ],
+  },
+  'core-storage': {
+    passingScore: 80,
+    mutate: ['src/core/storage/**/*.ts', '!src/**/*.test.ts', '!src/core/**/testing/**'],
+  },
+  'features-computer-skills': {
+    passingScore: 80,
+    mutate: ['src/features/computer-skills/activities/*/level.ts'],
+  },
+  'features-early-learning-a-m': {
+    passingScore: 80,
+    mutate: [
+      'src/features/early-learning/activities/[a-m]*/level.ts',
+      // Pure helpers and state validation for the first half of early learning activities.
+      'src/features/early-learning/activities/color-match/state.ts',
+      'src/features/early-learning/activities/days-and-months/names.ts',
+      'src/features/early-learning/activities/fractions/names.ts',
       // The alphabet and choice rules every letters and reading level generator builds on.
       'src/features/early-learning/reading/alphabet.ts',
       'src/features/early-learning/reading/choices.ts',
+    ],
+  },
+  'features-early-learning-n-z': {
+    passingScore: 80,
+    mutate: [
+      'src/features/early-learning/activities/[n-z]*/level.ts',
+      // Pure clock helpers for tell-the-time.
+      'src/features/early-learning/activities/tell-the-time/clockHands.ts',
+      'src/features/early-learning/activities/tell-the-time/timeWords.ts',
       // The choice and scatter helpers the number and math level generators share.
       'src/features/early-learning/math/choices.ts',
       'src/features/early-learning/math/scatter.ts',
@@ -57,13 +91,35 @@ export const MUTATION_SCOPES: Readonly<Record<'core' | 'features' | 'storage', M
       'src/features/early-learning/logic/pictures.ts',
       'src/features/early-learning/logic/scene.ts',
       'src/features/early-learning/logic/pieceDetail.ts',
-      // Pure Early Learning logic, naming, state validation, and SVG shape math.
-      'src/features/early-learning/activities/tell-the-time/clockHands.ts',
-      'src/features/early-learning/activities/tell-the-time/timeWords.ts',
-      'src/features/early-learning/activities/fractions/names.ts',
-      'src/features/early-learning/activities/days-and-months/names.ts',
-      'src/features/early-learning/activities/color-match/state.ts',
+      // SVG shape math shared across early learning shape activities.
       'src/features/early-learning/shapes/shapes.ts',
+    ],
+  },
+  'features-robot-painter': {
+    passingScore: 80,
+    mutate: ['src/features/robot-painter/engine/!(*.test).ts', 'src/features/robot-painter/activities/*/level.ts'],
+  },
+  'features-toy-desktop-lessons': {
+    passingScore: 80,
+    mutate: ['src/features/toy-desktop/activities/*/level.ts', 'src/features/toy-desktop/lessons/*/level.ts'],
+  },
+  // The three largest toy desktop model modules, split out so both model shards stay balanced.
+  'features-toy-desktop-model-core': {
+    passingScore: 80,
+    mutate: [
+      'src/features/toy-desktop/model/desktop.ts',
+      'src/features/toy-desktop/model/fileSystem.ts',
+      'src/features/toy-desktop/model/textEditor.ts',
+    ],
+  },
+  'features-toy-desktop-model-apps': {
+    passingScore: 80,
+    mutate: [
+      'src/features/toy-desktop/model/**/*.ts',
+      '!src/**/*.test.ts',
+      '!src/features/toy-desktop/model/desktop.ts',
+      '!src/features/toy-desktop/model/fileSystem.ts',
+      '!src/features/toy-desktop/model/textEditor.ts',
     ],
   },
   // Measured 2026-12-22 over 542 mutants: fileStore.ts 71.8, atomicWrite.ts 60.4, together 69.8.
@@ -72,4 +128,4 @@ export const MUTATION_SCOPES: Readonly<Record<'core' | 'features' | 'storage', M
     passingScore: 65,
     mutate: ['electron/main/fileStore.ts', 'electron/main/atomicWrite.ts'],
   },
-};
+} as const satisfies Readonly<Record<string, MutationScope>>;

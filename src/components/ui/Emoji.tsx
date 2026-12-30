@@ -5,10 +5,10 @@ import { emojiUrl } from '../../registry/emoji.ts';
 export interface EmojiProps {
   readonly id: EmojiId;
   /** Hides the picture from assistive technology when nearby text already names it. */
-  readonly decorative?: boolean;
-  readonly className?: string;
+  readonly decorative?: boolean | undefined;
+  readonly className?: string | undefined;
   /** Points at this picture while an explanation counts it. */
-  readonly lit?: boolean;
+  readonly lit?: boolean | undefined;
 }
 
 /**

@@ -164,9 +164,9 @@ describe('session start', () => {
     expect(snapshot.status).toBe('needs-first-launch');
     expect(snapshot.profiles).toEqual([]);
     expect(fake.setAside).toEqual(['profiles']);
-    expect(snapshot.loadProblems).toEqual([
-      { document: 'profiles', status: 'reset', problem: expect.stringMatching(/^invalid-json/) },
-    ]);
+    expect(snapshot.loadProblems).toHaveLength(1);
+    expect(snapshot.loadProblems[0]).toMatchObject({ document: 'profiles', status: 'reset' });
+    expect(snapshot.loadProblems[0]?.problem).toMatch(/^invalid-json/);
   });
 
   it('brings a damaged profile list back from its last good copy and saves it again', async () => {
@@ -177,9 +177,9 @@ describe('session start', () => {
       backups: { profiles: good },
     });
     expect(store.getSnapshot()).toMatchObject({ status: 'ready', profiles: [FOX] });
-    expect(store.getSnapshot().loadProblems).toEqual([
-      { document: 'profiles', status: 'restored', problem: expect.stringMatching(/^invalid-json/) },
-    ]);
+    expect(store.getSnapshot().loadProblems).toHaveLength(1);
+    expect(store.getSnapshot().loadProblems[0]).toMatchObject({ document: 'profiles', status: 'restored' });
+    expect(store.getSnapshot().loadProblems[0]?.problem).toMatch(/^invalid-json/);
     await store.flush();
     expect(fake.documents.get('profiles')).toBe(good);
   });
@@ -315,7 +315,11 @@ describe('profiles', () => {
     ['a name that is too long', (store: SessionStore) => store.updateProfile(FOX.id, { name: 'x'.repeat(41) }), /name/],
     [
       'an unknown band',
-      (store: SessionStore) => store.updateProfile(FOX.id, JSON.parse('{"band":"band-1-2"}')),
+      (store: SessionStore) => {
+        const badBand: unknown = JSON.parse('{"band":"band-1-2"}');
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- tests runtime rejection of an invalid band value
+        store.updateProfile(FOX.id, badBand as Parameters<SessionStore['updateProfile']>[1]);
+      },
       /band/,
     ],
   ])('refuses %s and keeps the saved list', async (_case, act, reason) => {
@@ -974,10 +978,11 @@ describe('pictures', () => {
     timers.advance(SESSION_CALL_DEADLINE_MS - 1);
     expect(await hasSettled(saving)).toBe(false);
     timers.advance(1);
-    expect(await saving).toMatchObject({
-      ok: false,
-      error: { code: 'io', message: expect.stringMatching(/did not finish within/) },
-    });
+    const savedOutcome = await saving;
+    expect(savedOutcome.ok).toBe(false);
+    if (savedOutcome.ok) throw new Error('expected timeout');
+    expect(savedOutcome.error.code).toBe('io');
+    expect(savedOutcome.error.message).toMatch(/did not finish within/);
     expect(store.getSnapshot().saveProblem).toMatchObject({ operation: 'save-picture', target: 'pictures/kid-two' });
     const read = pictures.read(art.id, 'picture');
     expect(await hasSettled(read)).toBe(false);
@@ -1437,12 +1442,13 @@ describe('bridge calls that never answer', () => {
     await settle();
     timers.advance(SESSION_CALL_DEADLINE_MS);
     await settle();
-    expect(store.getSnapshot().saveProblem).toMatchObject({
+    const saveProblem = store.getSnapshot().saveProblem;
+    expect(saveProblem).toMatchObject({
       target: name,
       operation: 'write',
       code: 'io',
-      message: expect.stringMatching(/did not finish within/),
     });
+    expect(saveProblem?.message).toMatch(/did not finish within/);
 
     // The next write waits: sent now, it could land before the late one, which would then put
     // the older value back on disk.
@@ -1535,7 +1541,7 @@ describe('bridge calls that never answer', () => {
     await settle();
     timers.advance(SESSION_CALL_DEADLINE_MS);
     await settle();
-    expect(store.getSnapshot().saveProblem).toMatchObject({ message: expect.stringMatching(/did not finish within/) });
+    expect(store.getSnapshot().saveProblem?.message).toMatch(/did not finish within/);
     end(hung);
     await store.flush();
     const target = documentNames.settings(FOX.id);
@@ -1556,10 +1562,11 @@ describe('bridge calls that never answer', () => {
     timers.advance(SESSION_CALL_DEADLINE_MS - 1);
     expect(await hasSettled(result)).toBe(false);
     timers.advance(1);
-    expect(await result).toMatchObject({
-      ok: false,
-      error: { code: 'io', message: expect.stringMatching(/did not finish within/) },
-    });
+    const outcome = await result;
+    expect(outcome.ok).toBe(false);
+    if (outcome.ok) throw new Error('expected timeout');
+    expect(outcome.error.code).toBe('io');
+    expect(outcome.error.message).toMatch(/did not finish within/);
     // Nothing is left holding a queue, so quitting can flush.
     expect(await hasSettled(store.flush())).toBe(true);
   });
@@ -1910,10 +1917,9 @@ describe('documents that could not be read', () => {
         const progress = saved(fake, documentNames.progress(profile.id), progressDocument);
         expect(progress.activities.old?.furthestStep, `seed ${seed}, ${profile.id} progress`).toBe(7);
         const lesson = savedJson(fake, documentNames.activity(profile.id, 'typing-course'));
-        expect(lesson, `seed ${seed}, ${profile.id} activity`).toMatchObject({
-          state: { furthestLesson: expect.any(Number) },
-        });
-        expect(lessonState.schema.parse(lesson).state.furthestLesson).toBeGreaterThanOrEqual(3);
+        const parsedLesson = lessonState.schema.parse(lesson);
+        expect(typeof parsedLesson.state.furthestLesson, `seed ${seed}, ${profile.id} activity`).toBe('number');
+        expect(parsedLesson.state.furthestLesson).toBeGreaterThanOrEqual(3);
       }
     }
   });

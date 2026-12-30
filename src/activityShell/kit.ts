@@ -21,11 +21,11 @@ export type FeedbackSpot = { getBoundingClientRect(): DOMRectReadOnly } | { read
 
 export interface FeedbackOptions {
   /** Where to show the mark. Leave out to show it in the middle of the activity. */
-  readonly at?: FeedbackSpot;
+  readonly at?: FeedbackSpot | undefined;
   /** A short line to say, such as `feedback.tryAnother`. Leave out to say nothing. */
-  readonly say?: SpokenHandle;
+  readonly say?: SpokenHandle | undefined;
   /** Show the mark without the sound, such as for a click on empty ground. */
-  readonly silent?: boolean;
+  readonly silent?: boolean | undefined;
 }
 
 /** @public */
@@ -159,7 +159,7 @@ export interface ActivityProps<L, S = never> {
   readonly band: Band;
   readonly kit: ActivityKit<S>;
   /** The zero-based round index for a `rounds` activity. */
-  readonly round?: number;
+  readonly round?: number | undefined;
 }
 
 /** What the shell does with the kit's calls. The activity runner builds one per visit. */

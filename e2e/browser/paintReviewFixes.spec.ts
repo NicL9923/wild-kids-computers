@@ -190,7 +190,7 @@ for (const config of [
       viewport: config.viewport,
       textSize: 'larger',
       captions: true,
-      floor: config.floor,
+      ...(config.floor !== undefined ? { floor: config.floor } : {}),
     });
 
     await page.getByRole('button', { name: paintStrings['tool-stamp'].text }).click();
@@ -520,7 +520,7 @@ for (const band of ['band-3-5', 'band-6-8', 'band-9-12'] as const) {
     }) => {
       await openAs(page, PAINT_STUDIO_PATH, band, {
         viewport: config.viewport,
-        floor: config.floor,
+        ...(config.floor !== undefined ? { floor: config.floor } : {}),
       });
 
       const openIdeas = async () => {

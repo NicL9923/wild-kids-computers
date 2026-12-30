@@ -72,8 +72,7 @@ export function findIosHost(page: Window): IosHost | null {
 
   async function send(message: HostRequest): Promise<unknown> {
     try {
-      // A script message handler's postMessage, not the window's: it takes no target origin.
-      // oxlint-disable-next-line unicorn/require-post-message-target-origin
+      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- WebKit script message handler postMessage takes no target origin
       return await handler?.postMessage(message);
     } catch (error) {
       throw toBridgeError(error);

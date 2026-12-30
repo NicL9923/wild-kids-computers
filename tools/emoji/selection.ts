@@ -18,9 +18,9 @@ import type { ContentRuleId } from '../../src/core/strings/contentRules.ts';
 export type EmojiEntry = readonly [
   folder: string,
   name: string,
-  id?: string,
-  allow?: readonly ContentRuleId[],
-  speech?: string,
+  id?: string | undefined,
+  allow?: readonly ContentRuleId[] | undefined,
+  speech?: string | undefined,
 ];
 
 export const EMOJI_SELECTION = {

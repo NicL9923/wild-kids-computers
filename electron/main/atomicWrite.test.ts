@@ -4,11 +4,20 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BridgeError } from '../../src/core/platform/bridge.ts';
-import { KeyedQueue, NO_PATH_CHECK, writeFileAtomic, type PathCheck } from './atomicWrite.ts';
+import {
+  errorCode,
+  KeyedQueue,
+  NO_PATH_CHECK,
+  renameWithRetry,
+  writeFileAtomic,
+  type PathCheck,
+} from './atomicWrite.ts';
 
 const fsFault = vi.hoisted(() => ({
   failWrite: null as Error | null,
   failRm: null as Error | null,
+  failRenameCodes: [] as string[],
+  renameCalls: 0,
   rmCalls: 0,
 }));
 
@@ -30,6 +39,14 @@ vi.mock('node:fs/promises', async (importOriginal) => {
         close: () => handle.close(),
       };
     },
+    rename: async (...args: Parameters<typeof real.rename>) => {
+      fsFault.renameCalls += 1;
+      const code = fsFault.failRenameCodes.shift();
+      if (code !== undefined) {
+        throw Object.assign(new Error(`${code}: temporary lock`), { code });
+      }
+      return real.rename(...args);
+    },
     rm: async (...args: Parameters<typeof real.rm>) => {
       fsFault.rmCalls += 1;
       if (fsFault.failRm !== null) {
@@ -48,12 +65,16 @@ beforeEach(async () => {
   dir = await mkdtemp(path.join(os.tmpdir(), 'wkc-atomic-'));
   fsFault.failWrite = null;
   fsFault.failRm = null;
+  fsFault.failRenameCodes = [];
+  fsFault.renameCalls = 0;
   fsFault.rmCalls = 0;
 });
 
 afterEach(async () => {
   fsFault.failWrite = null;
   fsFault.failRm = null;
+  fsFault.failRenameCodes = [];
+  vi.useRealTimers();
   await rm(dir, { recursive: true, force: true });
 });
 
@@ -197,5 +218,127 @@ describe('KeyedQueue', () => {
     const next = queue.run(path.join(p1, 'settings.json'), async () => 'after-barrier');
     await expect(failing).rejects.toThrow('rm failed');
     expect(await next).toBe('after-barrier');
+  });
+
+  it('makes a child barrier wait for an active operation on its parent key', async () => {
+    const queue = new KeyedQueue();
+    const events: string[] = [];
+    const parentGate = Promise.withResolvers<void>();
+    const parent = path.join(dir, 'profile', 'p1');
+    const child = path.join(parent, 'pictures');
+
+    const active = queue.run(parent, async () => {
+      events.push('parent-start');
+      await parentGate.promise;
+      events.push('parent-end');
+    });
+    const barrier = queue.runBarrier(child, async () => {
+      events.push('child-barrier');
+    });
+    const sibling = queue.run(path.join(dir, 'profile', 'p10'), async () => {
+      events.push('sibling');
+    });
+
+    await sibling;
+    expect(events).toEqual(['parent-start', 'sibling']);
+    parentGate.resolve();
+    await Promise.all([active, barrier]);
+    expect(events).toEqual(['parent-start', 'sibling', 'parent-end', 'child-barrier']);
+  });
+});
+
+describe('renameWithRetry', () => {
+  it('retries transient lock codes, checks both paths each try, and waits with linear backoff', async () => {
+    vi.useFakeTimers();
+    const from = path.join(dir, 'from.tmp');
+    const to = path.join(dir, 'to.json');
+    await writeFileAtomic(from, 'payload', NO_PATH_CHECK);
+    fsFault.renameCalls = 0;
+    fsFault.failRenameCodes = ['EPERM', 'EACCES', 'EBUSY', 'EBUSY'];
+    const checked: string[] = [];
+    const check: PathCheck = async (file) => {
+      checked.push(path.basename(file));
+    };
+
+    const pending = renameWithRetry(from, to, check);
+    await vi.advanceTimersByTimeAsync(20);
+    await vi.advanceTimersByTimeAsync(40);
+    await vi.advanceTimersByTimeAsync(60);
+    await vi.advanceTimersByTimeAsync(80);
+    await pending;
+
+    expect(fsFault.renameCalls).toBe(5);
+    expect(checked).toEqual([
+      'from.tmp',
+      'to.json',
+      'from.tmp',
+      'to.json',
+      'from.tmp',
+      'to.json',
+      'from.tmp',
+      'to.json',
+      'from.tmp',
+      'to.json',
+    ]);
+    expect(await readFile(to, 'utf8')).toBe('payload');
+  });
+
+  it.each(['EPERM', 'EACCES', 'EBUSY'] as const)('rethrows %s after five failed rename attempts', async (code) => {
+    vi.useFakeTimers();
+    const from = path.join(dir, 'from.tmp');
+    const to = path.join(dir, 'to.json');
+    await writeFileAtomic(from, 'payload', NO_PATH_CHECK);
+    fsFault.renameCalls = 0;
+    fsFault.failRenameCodes = [code, code, code, code, code, code];
+
+    const pending = renameWithRetry(from, to, NO_PATH_CHECK).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    await vi.runAllTimersAsync();
+    expect(await pending).toMatchObject({ code });
+    expect(fsFault.renameCalls).toBe(5);
+  });
+
+  it('throws immediately on non-retryable rename errors without retrying', async () => {
+    const from = path.join(dir, 'from.tmp');
+    const to = path.join(dir, 'to.json');
+    fsFault.failRenameCodes = ['EXDEV'];
+    await expect(renameWithRetry(from, to, NO_PATH_CHECK)).rejects.toMatchObject({ code: 'EXDEV' });
+    expect(fsFault.renameCalls).toBe(1);
+  });
+
+  it('stops retrying when the path check refuses a retry attempt', async () => {
+    vi.useFakeTimers();
+    const from = path.join(dir, 'from.tmp');
+    const to = path.join(dir, 'to.json');
+    fsFault.failRenameCodes = ['EBUSY', 'EBUSY'];
+    let checks = 0;
+    const check: PathCheck = async () => {
+      checks += 1;
+      if (checks === 3) throw new BridgeError('forbidden', 'swapped');
+    };
+
+    const pending = renameWithRetry(from, to, check).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    await vi.advanceTimersByTimeAsync(20);
+    expect(await pending).toBeInstanceOf(BridgeError);
+    expect(await pending).toMatchObject({ message: 'swapped' });
+    expect(fsFault.renameCalls).toBe(1);
+  });
+});
+
+describe('errorCode', () => {
+  it.each([
+    ['an Error with a string code', Object.assign(new Error('nope'), { code: 'ENOENT' }), 'ENOENT'],
+    ['an Error without a code', new Error('plain'), ''],
+    ['an Error with a numeric code', Object.assign(new Error('num'), { code: 42 }), ''],
+    ['a plain object with a code', { code: 'ENOENT' }, ''],
+    ['null', null, ''],
+    ['a string', 'ENOENT', ''],
+  ])('returns %s -> %j', (_label, value, expected) => {
+    expect(errorCode(value)).toBe(expected);
   });
 });

@@ -442,7 +442,10 @@ describe('Autosaver', () => {
 
       failSaves(null);
       expect(await saver.switchTo(second)).toBe(true);
-      expect(await gallery()).toEqual([{ id: expect.any(String), red: 5 }]);
+      const saved = await gallery();
+      expect(saved).toHaveLength(1);
+      expect(typeof saved[0]?.id).toBe('string');
+      expect(saved[0]?.red).toBe(5);
     });
 
     it('treats a save call that throws as a failed save, so leaving never sticks', async () => {

@@ -13,7 +13,7 @@ import { voiceClipName, voiceProfileFor } from './voice.ts';
 const speakOnly = (handle: SpokenHandle) => handle.speech;
 
 // Reflect.apply stands in for plain JavaScript, which the union type cannot stop.
-const defineUnchecked = () =>
+const defineUnchecked = (): unknown =>
   Reflect.apply(defineStrings, undefined, ['silence', { a: { text: 'x', silent: 'secret' } }]);
 
 describe('defineStrings', () => {

@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { build, type Rollup } from 'vite';
+import { build, type Rolldown } from 'vite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { voiceClips } from './voiceClipsPlugin.ts';
 
@@ -22,13 +22,13 @@ describe('voiceClips', () => {
 
   afterEach(() => rmSync(root, { recursive: true, force: true }));
 
-  async function bundle(): Promise<Rollup.RollupOutput['output']> {
+  async function bundle(): Promise<Rolldown.RolldownOutput['output']> {
     const result = await build({
       root,
       configFile: false,
       logLevel: 'silent',
       plugins: [voiceClips()],
-      build: { write: false, minify: false, rollupOptions: { input: path.join(root, 'entry.js') } },
+      build: { write: false, minify: false, rolldownOptions: { input: path.join(root, 'entry.js') } },
     });
     const [output] = Array.isArray(result) ? result : [result];
     if (output === undefined || !('output' in output)) throw new Error('Vite built no bundle.');

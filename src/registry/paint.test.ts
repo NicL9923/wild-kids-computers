@@ -41,7 +41,7 @@ describe('paint registry', () => {
 
   describe.each(kinds)('$kind', ({ kind, modules, items }) => {
     it('has camelCase ids that match the file names', () => {
-      for (const [modulePath, module] of Object.entries(modules)) {
+      for (const [modulePath, module] of Object.entries<Readonly<{ default: { readonly id: string } }>>(modules)) {
         expect(module.default.id, modulePath).toBe(idFromPath(modulePath));
         expect(module.default.id).toMatch(/^[a-z][a-zA-Z0-9]*$/);
       }

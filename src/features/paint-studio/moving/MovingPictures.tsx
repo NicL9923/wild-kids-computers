@@ -9,8 +9,8 @@ import './movingPictures.css';
 export default function MovingPictures() {
   const status = useSessionStatus();
   const active = useActiveProfile();
-  const search = useSearch({ strict: false });
-  const { movie } = parseMovingSearch(search);
+  const search: unknown = useSearch({ strict: false });
+  const { movie } = parseMovingSearch(typeof search === 'object' && search !== null ? { ...search } : {});
   if (status === 'loading') return null;
   if (status !== 'ready') return <Navigate to='/' replace />;
   return <MovingPicturesScreen key={`${active?.id ?? 'none'}:${movie ?? 'new'}`} initialMovieId={movie ?? null} />;

@@ -64,10 +64,10 @@ if (import.meta.main) {
   const root = process.cwd();
   const problems = findNodePinProblems({
     nodeVersionFile: readFileSync(path.join(root, '.node-version'), 'utf8'),
-    packageJson: JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')),
+    packageJson: JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')) as unknown,
     subPackages: SUB_PACKAGE_PATHS.map((relPath) => ({
       path: relPath,
-      packageJson: JSON.parse(readFileSync(path.join(root, relPath), 'utf8')),
+      packageJson: JSON.parse(readFileSync(path.join(root, relPath), 'utf8')) as unknown,
     })),
   });
   if (problems.length > 0) {

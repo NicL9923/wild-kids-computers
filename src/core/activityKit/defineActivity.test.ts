@@ -20,25 +20,23 @@ const load = () => Promise.resolve({ default: () => null });
 
 function rounds(change: object = {}): RoundsActivityInput<number, never> {
   // A fixture that a test changes into something invalid on purpose, so it is built loosely.
-  return Reflect.apply(Object.assign, undefined, [
-    {
-      id: 'kit-fixture',
-      area: 'computer-skills',
-      order: 1,
-      bands: ['band-3-5', 'band-6-8'],
-      goal: strings.goal,
-      title: strings.title,
-      icon: { emoji: 'flower' },
-      inputs: ['click'],
-      instruction: strings.instruction,
-      load,
-      kind: 'rounds',
-      difficulty: { 'band-3-5': { min: 1, max: 4 }, 'band-6-8': { min: 3, max: 8 } },
-      roundsPerSession: 4,
-      generateLevel: (seed: number) => seed,
-    },
-    change,
-  ]);
+  const base: RoundsActivityInput<number, never> = {
+    id: 'kit-fixture',
+    area: 'computer-skills',
+    order: 1,
+    bands: ['band-3-5', 'band-6-8'],
+    goal: strings.goal,
+    title: strings.title,
+    icon: { emoji: 'flower' },
+    inputs: ['click'],
+    instruction: strings.instruction,
+    load,
+    kind: 'rounds',
+    difficulty: { 'band-3-5': { min: 1, max: 4 }, 'band-6-8': { min: 3, max: 8 } },
+    roundsPerSession: 4,
+    generateLevel: (seed: number) => seed,
+  };
+  return Object.assign({}, base, change) as RoundsActivityInput<number, never>;
 }
 
 /** The shared fields of the fixture, without the rounds-only ones. */
@@ -59,7 +57,8 @@ function sequence(
     stepsDirectory,
     generateLevel: (_s: number, step: number) => step,
   };
-  return Reflect.apply(Object.assign, undefined, [{}, input]);
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- tests pass intentionally invalid steps/stepsDirectory to exercise runtime validation
+  return input as SequenceActivityInput<number, never, { id: string }>;
 }
 
 describe('defineActivity', () => {

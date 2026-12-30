@@ -283,7 +283,13 @@ describe('filling a painted shape on blank paper again', () => {
   it('refills only the side of a line drawn across the pattern', () => {
     const picture = newPicture();
     boxed(picture);
-    drawStroke(picture.history, fill, testSettings({ color: PURPLE, fill: STYLES[4]?.[1] }), [inside]);
+    const pattern = STYLES[4]?.[1];
+    drawStroke(
+      picture.history,
+      fill,
+      testSettings({ color: PURPLE, ...(pattern !== undefined ? { fill: pattern } : {}) }),
+      [inside],
+    );
     drawStroke(picture.history, brush, testSettings({ size: 6, color: rgba(0, 0, 0) }), [
       { x: 70, y: 20 },
       { x: 70, y: 100 },

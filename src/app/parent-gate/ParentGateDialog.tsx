@@ -1,6 +1,6 @@
 import { X } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { Button } from '../../components/ui/Button.tsx';
 import { TextField } from '../../components/ui/TextField.tsx';
 import type { OsFamily } from '../../core/platform/bridge.ts';
@@ -55,7 +55,7 @@ export function ParentGateDialog({ reason, opener, attempts, onSettle }: ParentG
     onSettle(passed);
   };
 
-  const submit = async (event: FormEvent) => {
+  const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (checking || feedback === 'waiting') return;
     setChecking(true);

@@ -11,11 +11,11 @@ export interface TileProps extends Omit<ComponentProps<'button'>, 'type' | 'chil
   /** For a picture that already shows the name, such as a step's number. Screen readers still read it. */
   labelHidden?: boolean;
   /** Small visible mark shown when the tile stays in another language (e.g. "En inglés"). */
-  badge?: string;
+  badge?: string | undefined;
   /** BCP 47 language tag for `label` when it differs from the surrounding screen. */
-  labelLang?: string;
+  labelLang?: string | undefined;
   /** BCP 47 language tag for `badge` when it differs from the surrounding screen. */
-  badgeLang?: string;
+  badgeLang?: string | undefined;
 }
 
 /** A big picture choice for area pickers, activity pickers, and profile choices. */

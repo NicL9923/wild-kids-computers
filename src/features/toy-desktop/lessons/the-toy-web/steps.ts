@@ -78,7 +78,7 @@ function readDownloadedCopies(memory?: Readonly<Record<string, string>>): SavedD
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
     return parsed.filter(
-      (item): item is SavedDownloadCopy =>
+      (item: unknown): item is SavedDownloadCopy =>
         typeof item === 'object' &&
         item !== null &&
         'id' in item &&

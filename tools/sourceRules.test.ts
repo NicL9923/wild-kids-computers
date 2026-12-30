@@ -6,6 +6,7 @@ import {
   findJsxAttributeLiterals,
   findRawHeadings,
   findRouteLiterals,
+  findUnexplainedOxlintDisables,
   findUnimportedSheets,
   findUnknownProperties,
   findViewportHeights,
@@ -275,6 +276,43 @@ describe('findUnimportedSheets', () => {
   });
 });
 
+describe('findUnexplainedOxlintDisables', () => {
+  it.each([
+    ['a line comment with a reason', '// oxlint-disable-next-line unicorn/consistent-function-scoping -- runs in page'],
+    ['a block comment with a reason', '/* oxlint-disable no-restricted-properties -- reference math */'],
+    [
+      'a JSX block comment with a reason',
+      'const el = <div>{/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- custom widget */}<span /></div>;',
+    ],
+    [
+      'a disable-line comment with a reason',
+      'const x = 1; // oxlint-disable-line typescript/no-explicit-any -- fixture',
+    ],
+    ['a directive inside a string literal', 'const rule = "// oxlint-disable-next-line some/rule";'],
+    ['a directive inside a template literal', 'const rule = `/* oxlint-disable some/rule */`;'],
+    ['prose mentioning oxlint-disable', '// See oxlint-disable directives in this file.'],
+    ['a multiline block comment with a reason', '/* oxlint-disable rule/a\n   -- explains why */'],
+  ])('allows %s', (_label, text) => {
+    expect(findUnexplainedOxlintDisables([{ path: 'src/a.tsx', text }])).toEqual([]);
+  });
+
+  it.each([
+    ['a line comment without a reason', '// oxlint-disable-next-line unicorn/consistent-function-scoping'],
+    ['a block comment without a reason', '/* oxlint-disable no-restricted-properties */'],
+    [
+      'a JSX block comment without a reason',
+      'const el = <div>{/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}<span /></div>;',
+    ],
+    ['a disable-line comment without a reason', 'const x = 1; // oxlint-disable-line typescript/no-explicit-any'],
+    ['a trailing double dash with no text', '// oxlint-disable-next-line some/rule --   '],
+    ['a bare double dash with no reason', '/* oxlint-disable some/rule -- */'],
+    ['a bare directive', '// oxlint-disable'],
+    ['a double dash attached to the rule name', '// oxlint-disable-next-line some/rule--reason'],
+  ])('reports %s', (_label, text) => {
+    expect(findUnexplainedOxlintDisables([{ path: 'src/a.tsx', text }])).toHaveLength(1);
+  });
+});
+
 describe('the source tree', () => {
   const files = readSourceTree(process.cwd(), 'src');
 
@@ -312,6 +350,16 @@ describe('the source tree', () => {
 
   it('reads string handles only through t(), tIn(), resolveSpoken(), or englishText()', () => {
     expect(findDirectStringReads(files)).toEqual([]);
+  });
+
+  it('explains every oxlint-disable directive with an inline -- reason', () => {
+    const all = [
+      ...files,
+      ...readSourceTree(process.cwd(), 'electron'),
+      ...readSourceTree(process.cwd(), 'tools'),
+      ...readSourceTree(process.cwd(), 'e2e'),
+    ];
+    expect(findUnexplainedOxlintDisables(all)).toEqual([]);
   });
 
   it('keeps every route literal in its owner', () => {

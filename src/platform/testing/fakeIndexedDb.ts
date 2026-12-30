@@ -405,9 +405,8 @@ export function createFakeIdb(): FakeIdbHarness {
       });
       stores.set('pictures', { keyPath: null, indexes: new Map(), entries });
     },
-    factory: Reflect.apply(Object.assign, undefined, [
-      {},
-      {
+    factory: (() => {
+      const fake = {
         open: (_name: string, requestedVersion?: number) => {
           openCount += 1;
           const attempt = openCount;
@@ -417,7 +416,7 @@ export function createFakeIdb(): FakeIdbHarness {
             if (txErr !== undefined) throw txErr;
             const writeError = nextWriteError;
             nextWriteError = undefined;
-            return new FakeTransaction(stores, { failWith: writeError });
+            return new FakeTransaction(stores, writeError === undefined ? {} : { failWith: writeError });
           });
           databases.push(db);
           const handled = harness.openInterceptor?.(req, db, attempt) ?? false;
@@ -439,8 +438,10 @@ export function createFakeIdb(): FakeIdbHarness {
           }
           return req;
         },
-      },
-    ]),
+      };
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- fake implements only the IDBFactory.open method browserBridge uses
+      return fake as unknown as IDBFactory;
+    })(),
   };
 
   return harness;

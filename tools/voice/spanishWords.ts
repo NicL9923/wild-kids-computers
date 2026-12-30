@@ -105,23 +105,21 @@ function sound(word: string): string {
 }
 
 export function spanishWords(text: string): string[] {
-  return (
-    text
-      .toLowerCase()
-      .normalize('NFC')
-      .replaceAll(/\b(\d{1,3})[.,]000\b/g, '$1 mil')
-      .replaceAll(/\b1 mil\b/g, 'mil')
-      .replaceAll('%', ' por ciento ')
-      .replaceAll(/\byo[ -]yo\b/g, 'yoyó')
-      .replaceAll(/\barco iris\b/g, 'arcoíris')
-      .replaceAll(/\bdoble u\b/g, 'w')
-      // Only the name of the letter. Anywhere else "y" is the word for "and", with another sound.
-      .replaceAll(/\bla ye\b/g, 'la y')
-      .replace(/^[\p{P}\s]*ye[\p{P}\s]*$/u, 'y')
-      .replaceAll(/\b\d{1,3}\b/g, (digits) => numberWords(Number(digits)))
-      .replaceAll(/[^a-z0-9áéíóúüñ]+/g, ' ')
-      .split(' ')
-      .filter((word) => word !== '')
-      .map((word) => sound(LETTER_NAMES.get(word) ?? SPELLINGS.get(word) ?? word))
-  );
+  return text
+    .toLowerCase()
+    .normalize('NFC')
+    .replaceAll(/\b(\d{1,3})[.,]000\b/g, '$1 mil')
+    .replaceAll(/\b1 mil\b/g, 'mil')
+    .replaceAll('%', ' por ciento ')
+    .replaceAll(/\byo[ -]yo\b/g, 'yoyó')
+    .replaceAll(/\barco iris\b/g, 'arcoíris')
+    .replaceAll(/\bdoble u\b/g, 'w')
+    // Only the name of the letter. Anywhere else "y" is the word for "and", with another sound.
+    .replaceAll(/\bla ye\b/g, 'la y')
+    .replace(/^[\p{P}\s]*ye[\p{P}\s]*$/u, 'y')
+    .replaceAll(/\b\d{1,3}\b/g, (digits) => numberWords(Number(digits)))
+    .replaceAll(/[^a-z0-9áéíóúüñ]+/g, ' ')
+    .split(' ')
+    .filter((word) => word !== '')
+    .map((word) => sound(LETTER_NAMES.get(word) ?? SPELLINGS.get(word) ?? word));
 }

@@ -11,7 +11,7 @@ const makePng = (tag: number): Uint8Array => Uint8Array.from([...PNG_SIG, tag]);
 function createFakeWindow(
   overrides: {
     platform?: string;
-    crypto?: Partial<Crypto>;
+    crypto?: { [K in keyof Crypto]?: Crypto[K] | undefined };
     search?: string;
     decode?: () => Promise<void>;
     print?: () => void;
@@ -58,23 +58,22 @@ function createFakeWindow(
     ...overrides.crypto,
   };
 
-  const fakeWindow: Window = Reflect.apply(Object.assign, undefined, [
-    {},
-    {
-      document,
-      navigator: {
-        platform: overrides.platform ?? 'Linux x86_64',
-        storage: { persist: async () => true },
-      },
-      crypto: fakeCrypto,
-      location: { search: overrides.search ?? '' },
-      screen: { width: 1920, height: 1080 },
-      print,
-      close: vi.fn<() => void>(),
-      setTimeout: window.setTimeout.bind(window),
-      addEventListener: () => undefined,
+  const fake = {
+    document,
+    navigator: {
+      platform: overrides.platform ?? 'Linux x86_64',
+      storage: { persist: async () => true },
     },
-  ]);
+    crypto: fakeCrypto,
+    location: { search: overrides.search ?? '' },
+    screen: { width: 1920, height: 1080 },
+    print,
+    close: vi.fn<() => void>(),
+    setTimeout: window.setTimeout.bind(window),
+    addEventListener: () => undefined,
+  };
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test fake implements only the Window members browserBridge touches
+  const fakeWindow = fake as unknown as Window;
 
   return { window: fakeWindow, print, getRandomValues, createdUrls, revokedUrls };
 }

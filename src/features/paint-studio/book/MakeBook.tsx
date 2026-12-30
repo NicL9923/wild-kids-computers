@@ -9,8 +9,8 @@ import './book.css';
 export default function MakeBook() {
   const status = useSessionStatus();
   const active = useActiveProfile();
-  const search = useSearch({ strict: false });
-  const { book } = parseBookSearch(search);
+  const search: unknown = useSearch({ strict: false });
+  const { book } = parseBookSearch(typeof search === 'object' && search !== null ? { ...search } : {});
   if (status === 'loading') return null;
   if (status !== 'ready') return <Navigate to='/' replace />;
   return <MakeBookScreen key={`${active?.id ?? 'none'}:${book ?? 'new'}`} initialBookId={book ?? null} />;

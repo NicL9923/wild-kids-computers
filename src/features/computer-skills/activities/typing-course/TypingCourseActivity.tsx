@@ -284,9 +284,7 @@ export default function TypingCourseActivity({ level, kit }: ActivityProps<Typin
         <fieldset
           className='tc-line'
           ref={area}
-          // The line is where typing goes. It takes focus so Space types a space instead of pressing
-          // a shell button, and a keyboard user can come back to it with Tab.
-          // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+          // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- typing area takes focus so Space types instead of activating a shell button
           tabIndex={0}
           data-waiting={place.wrong > 0}
         >

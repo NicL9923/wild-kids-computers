@@ -1,22 +1,20 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+  "treatConfigHintsAsErrors": true,
   // Entry files knip cannot infer from a plugin. Tools run through npm scripts with node.
   "entry": [
     "electron/main/index.ts",
     "electron/preload/index.ts",
     "tools/*.ts",
     "tools/packaging/*.ts",
-    // Public APIs the shell and the activity kit import. Drop each line once a consumer exists.
-    "src/app/session/sessionHooks.ts",
+    // Public APIs with exports not yet imported through these entry files. Drop each line once consumed or pruned.
     "src/audio/AudioProvider.tsx",
-    "src/audio/createAppAudio.ts",
     "src/core/strings/shared/index.ts",
-    "e2e/support/audioLog.ts",
   ],
   "project": ["src/**/*.{ts,tsx,css}", "electron/**/*.ts", "tools/**/*.ts", "e2e/**/*.ts"],
   // tools/voice and tools/emoji have their own package.json, so their packages stay out of the
-  // app. ffmpeg and ffprobe come from PATH and only the voice tools run them. bsdtar, rpm, and
-  // sha256sum come from the system for the Linux package checks.
+  // app. ffmpeg and ffprobe come from PATH and only the voice tools run them. bsdtar and rpm come
+  // from the system for the Linux package checks.
   "ignoreDependencies": ["svgo", "@resvg/resvg-js"],
-  "ignoreBinaries": ["ffmpeg", "ffprobe", "bsdtar", "rpm", "sha256sum"],
+  "ignoreBinaries": ["ffmpeg", "ffprobe", "bsdtar", "rpm"],
 }

@@ -106,10 +106,10 @@ const sceneStickerSchema = z.strictObject({
   id: safeIdSchema,
   emoji: safeIdSchema,
   /** Normalized 0..1 center position across the 16:10 stage. */
-  x: z.number().finite().min(0).max(1),
-  y: z.number().finite().min(0).max(1),
-  size: z.number().finite().min(MIN_STICKER_SIZE).max(MAX_STICKER_SIZE),
-  rotation: z.number().finite().min(-360).max(360),
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  size: z.number().min(MIN_STICKER_SIZE).max(MAX_STICKER_SIZE),
+  rotation: z.number().min(-360).max(360),
 });
 
 export type SceneSticker = z.infer<typeof sceneStickerSchema>;

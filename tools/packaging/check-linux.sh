@@ -34,7 +34,7 @@ selected=("$@")
 failed=0
 for line in "${CHECKS[@]}"; do
   read -r name image kind glob <<< "$line"
-  if [ ${#selected[@]} -gt 0 ] && [[ ! " ${selected[*]} " =~ " $name " ]]; then continue; fi
+  if [ ${#selected[@]} -gt 0 ] && [[ " ${selected[*]} " != *" $name "* ]]; then continue; fi
   # shellcheck disable=SC2206 # the glob is meant to expand
   matches=("$release"/$glob)
   if [ ! -f "${matches[0]}" ]; then

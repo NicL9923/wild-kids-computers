@@ -50,9 +50,7 @@ SOFTWARE.`;
  */
 export type FallbackNotices = Readonly<Record<string, { license: 'MIT'; holder: string }>>;
 
-const FALLBACKS: FallbackNotices = {
-  'react-remove-scroll-bar': { license: 'MIT', holder: 'Anton Korzunov' },
-};
+const FALLBACKS: FallbackNotices = {};
 
 const lockSchema = z.object({
   packages: z.record(

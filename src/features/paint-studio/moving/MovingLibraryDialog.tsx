@@ -39,8 +39,8 @@ export function MovingLibraryDialog({
   onCopy: (id: string, destinationId: string) => Promise<WorkCopyResult>;
   onTrash: (id: string, deletionId: string) => Promise<WorkTrashResult>;
   onRestore: (id: string) => Promise<WorkRestoreResult>;
-  onNew?: () => void;
-  onFromGallery?: () => void;
+  onNew?: (() => void) | undefined;
+  onFromGallery?: (() => void) | undefined;
   onClose: () => void;
   say: (handle: SpokenHandle) => void;
 }) {

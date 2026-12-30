@@ -601,7 +601,8 @@ describe('FixItActivity right-side off-screen window placement', () => {
         return new Proxy(style, {
           get(target, prop) {
             if (prop === 'borderLeftWidth' || prop === 'borderRightWidth') return '2px';
-            return Reflect.get(target, prop);
+            const value: unknown = Reflect.get(target, prop);
+            return value;
           },
         });
       }
@@ -611,7 +612,8 @@ describe('FixItActivity right-side off-screen window placement', () => {
             if (prop === 'paddingLeft' || prop === 'paddingRight' || prop === 'columnGap' || prop === 'gap') {
               return '4px';
             }
-            return Reflect.get(target, prop);
+            const value: unknown = Reflect.get(target, prop);
+            return value;
           },
         });
       }

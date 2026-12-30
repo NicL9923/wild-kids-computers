@@ -37,7 +37,7 @@ describe('sandboxRefusal', () => {
 
   it('points at the install section of the homepage in package.json', () => {
     const pkg: unknown = JSON.parse(readFileSync('package.json', 'utf8'));
-    const homepage = typeof pkg === 'object' && pkg !== null ? Reflect.get(pkg, 'homepage') : undefined;
+    const homepage: unknown = typeof pkg === 'object' && pkg !== null ? Reflect.get(pkg, 'homepage') : undefined;
     expect(INSTALL_HELP_URL).toBe(`${String(homepage)}#install`);
   });
 });

@@ -22,12 +22,14 @@ export interface PageArrow {
   readonly onPointerEnter?: () => void;
   readonly onFocus?: () => void;
   /** Label and action used when turning past the first or last page of this grid. */
-  readonly edge?: {
-    readonly label: string;
-    readonly onPointerEnter?: () => void;
-    readonly onFocus?: () => void;
-    readonly onTurn: () => void;
-  };
+  readonly edge?:
+    | {
+        readonly label: string;
+        readonly onPointerEnter?: () => void;
+        readonly onFocus?: () => void;
+        readonly onTurn: () => void;
+      }
+    | undefined;
 }
 
 export interface PagedGridProps {

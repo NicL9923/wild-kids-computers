@@ -9,8 +9,8 @@ import './stickers.css';
 export default function StickerScenes() {
   const status = useSessionStatus();
   const active = useActiveProfile();
-  const search = useSearch({ strict: false });
-  const { scene } = parseStickerSceneSearch(search);
+  const search: unknown = useSearch({ strict: false });
+  const { scene } = parseStickerSceneSearch(typeof search === 'object' && search !== null ? { ...search } : {});
   if (status === 'loading') return null;
   if (status !== 'ready') return <Navigate to='/' replace />;
   return <StickerScenesScreen key={`${active?.id ?? 'none'}:${scene ?? 'new'}`} initialSceneId={scene ?? null} />;

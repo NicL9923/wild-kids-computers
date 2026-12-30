@@ -20,21 +20,20 @@ const THUMB = assetBytes(99);
 
 function fakeWindow(): Window {
   const storage = new Map<string, string>();
-  return Reflect.apply(Object.assign, undefined, [
-    {},
-    {
-      navigator: { platform: 'Linux', userAgent: 'test' },
-      location: { search: '' },
-      document: { fullscreenElement: null },
-      localStorage: {
-        getItem: (key: string) => storage.get(key) ?? null,
-        setItem: (key: string, value: string) => void storage.set(key, value),
-      },
-      addEventListener: () => undefined,
-      crypto: globalThis.crypto,
-      setTimeout: globalThis.setTimeout,
+  const fake = {
+    navigator: { platform: 'Linux', userAgent: 'test' },
+    location: { search: '' },
+    document: { fullscreenElement: null },
+    localStorage: {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => void storage.set(key, value),
     },
-  ]);
+    addEventListener: () => undefined,
+    crypto: globalThis.crypto,
+    setTimeout: globalThis.setTimeout,
+  };
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test fake implements only the Window members browserBridge touches
+  return fake as unknown as Window;
 }
 
 function fakeScheduler() {
@@ -220,7 +219,7 @@ function wrapWithFaults(real: WorkStore, pid: string): FaultyWorks {
         const mode = state.nextSaveMode;
         state.nextSaveMode = 'ok';
         const cloned: SaveWorkInput = {
-          id: input.id,
+          ...(input.id !== undefined ? { id: input.id } : {}),
           data: input.data,
           thumbnail: input.thumbnail.slice(),
           ...(input.putAssets === undefined

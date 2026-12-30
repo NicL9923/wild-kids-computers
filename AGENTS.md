@@ -99,7 +99,7 @@ After `npm ci`, run `node node_modules/electron/install.js` once. Electron other
 
 Electron tests need a display. On a machine without one, run them under `xvfb-run -a -s "-screen 0 1920x1200x24"`. The default virtual screen is smaller than 1920 by 1080 and clips the large review window. The first `npm run e2e:browser` on a machine needs `npx playwright install chromium`. CI also runs the touch specs in WebKit: after both builds, `npx playwright test --project=webkit`. Where Playwright's WebKit lacks a system library, run that in the `mcr.microsoft.com/playwright` image of the same version.
 
-The pre-commit hook runs lint-staged, which formats staged files. Lint the workflows with actionlint: `docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.12`.
+The pre-commit hook runs lint-staged, which formats staged files and lints scripts. Lint the workflows with actionlint: `docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.12`.
 
 Rules that Oxlint cannot express run as unit tests in `tools/sourceRules.test.ts`: custom properties that stylesheets read but nothing sets, `src/core/` imports that leave `src/core/` by path, string literals in user-facing JSX attributes such as `aria-label`, `alt`, and `title`, and route paths written outside their owner's `paths.ts`.
 

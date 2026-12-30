@@ -75,9 +75,15 @@ export async function call(page: Page, method: string, ...args: unknown[]): Prom
       const owner: unknown = member === undefined ? bridge : Reflect.get(bridge, group);
       const fn: unknown = typeof owner === 'object' && owner !== null ? Reflect.get(owner, member ?? group) : undefined;
       if (typeof fn !== 'function') throw new Error(`The bridge has no method ${name}.`);
-      const revived: unknown = JSON.parse(json, (_key, item: unknown) =>
-        typeof item === 'object' && item !== null && marker in item ? Uint8Array.from(Reflect.get(item, marker)) : item,
-      );
+      const revived: unknown = JSON.parse(json, (_key, item: unknown) => {
+        if (typeof item === 'object' && item !== null && marker in item) {
+          const raw: unknown = Reflect.get(item, marker);
+          if (Array.isArray(raw) && raw.every((entry): entry is number => typeof entry === 'number')) {
+            return Uint8Array.from(raw);
+          }
+        }
+        return item;
+      });
       try {
         const result: unknown = await Reflect.apply(fn, owner, Array.isArray(revived) ? revived : []);
         return JSON.stringify({ ok: true, value: result }, (_key, item: unknown) =>
