@@ -27,21 +27,20 @@ const movieData = (frames: string[]) => JSON.stringify({ version: 1, kind: 'movi
 
 function fakeWindow(): Window {
   const storage = new Map<string, string>();
-  return Reflect.apply(Object.assign, undefined, [
-    {},
-    {
-      navigator: { platform: 'Linux', userAgent: 'test' },
-      location: { search: '' },
-      document: { fullscreenElement: null },
-      localStorage: {
-        getItem: (key: string) => storage.get(key) ?? null,
-        setItem: (key: string, value: string) => void storage.set(key, value),
-      },
-      addEventListener: () => undefined,
-      crypto: globalThis.crypto,
-      setTimeout: globalThis.setTimeout,
+  const fake = {
+    navigator: { platform: 'Linux', userAgent: 'test' },
+    location: { search: '' },
+    document: { fullscreenElement: null },
+    localStorage: {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => void storage.set(key, value),
     },
-  ]);
+    addEventListener: () => undefined,
+    crypto: globalThis.crypto,
+    setTimeout: globalThis.setTimeout,
+  };
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test fake implements only the Window members browserBridge touches
+  return fake as unknown as Window;
 }
 
 interface Harness {
@@ -53,7 +52,10 @@ interface Harness {
 async function openElectron(maxDeletedBytes?: number): Promise<Harness> {
   const root = await mkdtemp(path.join(os.tmpdir(), 'wkc-works-'));
   let clock = 1_700_000_000_000;
-  const store = createFileStore(root, { now: () => clock, maxDeletedBytes });
+  const store = createFileStore(root, {
+    now: () => clock,
+    ...(maxDeletedBytes !== undefined ? { maxDeletedBytes } : {}),
+  });
   return {
     bridge: { documents: store.documents, pictures: store.pictures, works: store.works },
     setNow: (ms) => {
@@ -72,7 +74,7 @@ async function openBrowser(maxDeletedBytes?: number): Promise<Harness> {
     window: fakeWindow(),
     appVersion: '0.5.0-test',
     now: () => clock,
-    maxDeletedBytes,
+    ...(maxDeletedBytes !== undefined ? { maxDeletedBytes } : {}),
   });
   return {
     bridge,
@@ -440,44 +442,50 @@ describe('browser write safety and scoped reads (findings 9, 14, 16)', () => {
     // Inject a synchronous throw on the asset put inside workBlobs.
     const origOpen = fakeDb.factory.open.bind(fakeDb.factory);
     let injected = false;
-    const failingFactory: IDBFactory = Reflect.apply(Object.assign, undefined, [
-      {},
-      fakeDb.factory,
-      {
-        open: (name: string, version?: number) => {
-          const req = origOpen(name, version);
-          req.addEventListener('success', () => {
-            const db = req.result;
-            const origTx = db.transaction.bind(db);
-            db.transaction = (stores: string | Iterable<string>, mode?: IDBTransactionMode) => {
-              const tx = origTx(stores, mode);
-              const origStore = tx.objectStore.bind(tx);
-              tx.objectStore = (storeName: string) => {
-                const store = origStore(storeName);
-                if (storeName === 'workBlobs') {
-                  const origPut = store.put.bind(store);
-                  store.put = (value: unknown, key?: IDBValidKey) => {
-                    if (
-                      !injected &&
-                      typeof value === 'object' &&
-                      value !== null &&
-                      Reflect.get(value, 'file') === 'asset:f3'
-                    ) {
-                      injected = true;
-                      throw new Error('simulated synchronous put failure');
-                    }
-                    return origPut(value, key);
-                  };
-                }
-                return store;
+    const failingFactory = new Proxy(fakeDb.factory, {
+      get(target, prop) {
+        if (prop === 'open') {
+          return (name: string, version?: number) => {
+            const req = origOpen(name, version);
+            req.addEventListener('success', () => {
+              const db = req.result;
+              const origTx = db.transaction.bind(db);
+              db.transaction = (stores: string | Iterable<string>, mode?: IDBTransactionMode) => {
+                const tx = origTx(stores, mode);
+                const origStore = tx.objectStore.bind(tx);
+                tx.objectStore = (storeName: string) => {
+                  const store = origStore(storeName);
+                  if (storeName === 'workBlobs') {
+                    const origPut = store.put.bind(store);
+                    store.put = (value: unknown, key?: IDBValidKey) => {
+                      if (
+                        !injected &&
+                        typeof value === 'object' &&
+                        value !== null &&
+                        Reflect.get(value, 'file') === 'asset:f3'
+                      ) {
+                        injected = true;
+                        throw new Error('simulated synchronous put failure');
+                      }
+                      return origPut(value, key);
+                    };
+                  }
+                  return store;
+                };
+                return tx;
               };
-              return tx;
-            };
-          });
-          return req;
-        },
+            });
+            return req;
+          };
+        }
+        const value: unknown = Reflect.get(target, prop, target);
+        if (typeof value === 'function') {
+          const bound: unknown = value.bind(target);
+          return bound;
+        }
+        return value;
       },
-    ]);
+    });
     const failingBridge = createBrowserBridge({
       indexedDB: failingFactory,
       window: fakeWindow(),
@@ -500,57 +508,63 @@ describe('browser write safety and scoped reads (findings 9, 14, 16)', () => {
     const fakeDb = createFakeIdb();
     let totalBytesRead = 0;
     const origOpen = fakeDb.factory.open.bind(fakeDb.factory);
-    const spyFactory: IDBFactory = Reflect.apply(Object.assign, undefined, [
-      {},
-      fakeDb.factory,
-      {
-        open: (name: string, version?: number) => {
-          const req = origOpen(name, version);
-          req.addEventListener('success', () => {
-            const db = req.result;
-            const origTx = db.transaction.bind(db);
-            db.transaction = (stores: string | Iterable<string>, mode?: IDBTransactionMode) => {
-              const tx = origTx(stores, mode);
-              const origStore = tx.objectStore.bind(tx);
-              tx.objectStore = (storeName: string) => {
-                const store = origStore(storeName);
-                if (storeName === 'workBlobs') {
-                  const countBytes = (result: unknown) => {
-                    const list = Array.isArray(result) ? result : [result];
-                    for (const item of list) {
-                      if (typeof item === 'object' && item !== null) {
-                        const bytes: unknown = Reflect.get(item, 'bytes');
-                        if (bytes instanceof Uint8Array) totalBytesRead += bytes.length;
+    const spyFactory = new Proxy(fakeDb.factory, {
+      get(target, prop) {
+        if (prop === 'open') {
+          return (name: string, version?: number) => {
+            const req = origOpen(name, version);
+            req.addEventListener('success', () => {
+              const db = req.result;
+              const origTx = db.transaction.bind(db);
+              db.transaction = (stores: string | Iterable<string>, mode?: IDBTransactionMode) => {
+                const tx = origTx(stores, mode);
+                const origStore = tx.objectStore.bind(tx);
+                tx.objectStore = (storeName: string) => {
+                  const store = origStore(storeName);
+                  if (storeName === 'workBlobs') {
+                    const countBytes = (result: unknown) => {
+                      const list = Array.isArray(result) ? result : [result];
+                      for (const item of list) {
+                        if (typeof item === 'object' && item !== null) {
+                          const bytes: unknown = Reflect.get(item, 'bytes');
+                          if (bytes instanceof Uint8Array) totalBytesRead += bytes.length;
+                        }
                       }
-                    }
-                  };
-                  const origIndex = store.index.bind(store);
-                  store.index = (indexName: string) => {
-                    const idx = origIndex(indexName);
-                    const origGetAll = idx.getAll.bind(idx);
-                    idx.getAll = (query?: IDBValidKey | IDBKeyRange | null) => {
+                    };
+                    const origIndex = store.index.bind(store);
+                    store.index = (indexName: string) => {
+                      const idx = origIndex(indexName);
+                      const origGetAll = idx.getAll.bind(idx);
+                      idx.getAll = (query?: IDBValidKey | IDBKeyRange | null) => {
+                        const r = origGetAll(query);
+                        r.addEventListener('success', () => countBytes(r.result));
+                        return r;
+                      };
+                      return idx;
+                    };
+                    const origGetAll = store.getAll.bind(store);
+                    store.getAll = (query?: IDBValidKey | IDBKeyRange | null) => {
                       const r = origGetAll(query);
                       r.addEventListener('success', () => countBytes(r.result));
                       return r;
                     };
-                    return idx;
-                  };
-                  const origGetAll = store.getAll.bind(store);
-                  store.getAll = (query?: IDBValidKey | IDBKeyRange | null) => {
-                    const r = origGetAll(query);
-                    r.addEventListener('success', () => countBytes(r.result));
-                    return r;
-                  };
-                }
-                return store;
+                  }
+                  return store;
+                };
+                return tx;
               };
-              return tx;
-            };
-          });
-          return req;
-        },
+            });
+            return req;
+          };
+        }
+        const value: unknown = Reflect.get(target, prop, target);
+        if (typeof value === 'function') {
+          const bound: unknown = value.bind(target);
+          return bound;
+        }
+        return value;
       },
-    ]);
+    });
     const bridge = createBrowserBridge({
       indexedDB: spyFactory,
       window: fakeWindow(),

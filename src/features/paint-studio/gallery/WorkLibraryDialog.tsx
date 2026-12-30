@@ -58,8 +58,8 @@ export function WorkLibraryDialog({
   onCopy: (id: string, destinationId: string) => Promise<WorkCopyResult>;
   onTrash: (id: string, deletionId: string) => Promise<WorkTrashResult>;
   onRestore: (id: string) => Promise<WorkRestoreResult>;
-  onNew?: () => void;
-  onPrint?: () => void;
+  onNew?: (() => void) | undefined;
+  onPrint?: (() => void) | undefined;
   onClose: () => void;
   say: (handle: SpokenHandle) => void;
 }) {

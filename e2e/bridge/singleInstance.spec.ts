@@ -77,7 +77,7 @@ test('a second launch on the same data exits, leaves the data alone, and brings 
   expect(await launchSecond(userDataDir)).toBe(0);
 
   expect(await snapshot(dataDir)).toEqual(before);
-  await expect.poll(() => app.evaluate(() => Reflect.get(globalThis, 'focusCalls'))).toBe(1);
+  await expect.poll(() => app.evaluate((): unknown => Reflect.get(globalThis, 'focusCalls'))).toBe(1);
   // The first instance still saves and reads.
   const name = documentNames.settings('second-launch');
   expect(await call(page, 'documents.write', name, '{"after":"second launch"}')).toMatchObject({ ok: true });

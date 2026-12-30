@@ -178,12 +178,14 @@ export class FakeAudioContext {
           throw new Error(`FakeAudioContext does not implement ${String(property)}.`);
         }
         const value: unknown = Reflect.get(target, property, receiver);
-        return typeof value === 'function' ? value.bind(target) : value;
+        if (typeof value === 'function') {
+          const bound: unknown = value.bind(target);
+          return bound;
+        }
+        return value;
       },
     });
-    // The proxy implements the members this code uses and throws on the rest, which is the
-    // contract a test fake needs. TypeScript cannot check a proxy against the full interface.
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- proxy implements used AudioContext members and throws on missing ones
     return proxy as unknown as AudioContext;
   }
 }

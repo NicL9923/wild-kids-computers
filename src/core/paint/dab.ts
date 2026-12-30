@@ -348,7 +348,7 @@ export function trailStroke(
         size: settings.size,
         color: settings.color,
         seed: settings.seed,
-        mirrored: settings.mirrored,
+        ...(settings.mirrored !== undefined ? { mirrored: settings.mirrored } : {}),
       }),
     );
   };

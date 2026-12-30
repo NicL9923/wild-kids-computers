@@ -22,7 +22,7 @@ function Board({
 }: {
   kit: Parameters<typeof useSlotRound>[0];
   onRound: (round: SlotRound<TileId>) => void;
-  targetName?: (slotIndex: number) => SpokenHandle | readonly SpokenHandle[];
+  targetName?: ((slotIndex: number) => SpokenHandle | readonly SpokenHandle[]) | undefined;
 }) {
   const round = useSlotRound<TileId>(kit, {
     tiles: TILES,
@@ -30,7 +30,7 @@ function Board({
     onPlaced: () => [feedback.allDone],
     onDone: [feedback.youDidIt],
     onMiss: () => [],
-    targetName,
+    ...(targetName !== undefined ? { targetName } : {}),
   });
   onRound(round);
   const placed = new Set(round.filled);
@@ -65,7 +65,7 @@ function setup(targetName?: (slotIndex: number) => SpokenHandle | readonly Spoke
   render(
     <Board
       kit={fake.kit}
-      targetName={targetName}
+      {...(targetName !== undefined ? { targetName } : {})}
       onRound={(round) => {
         seen.round = round;
       }}

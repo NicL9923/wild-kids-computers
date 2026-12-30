@@ -90,10 +90,10 @@ async function openGuide(
           <FieldGuide
             profile={profile}
             exit={exit}
-            openPaint={openPaint}
-            openActivity={openActivity}
+            {...(openPaint !== undefined ? { openPaint } : {})}
+            {...(openActivity !== undefined ? { openActivity } : {})}
             keepRef={keepRef}
-            closeIfLimitReached={closeIfLimitReached}
+            {...(closeIfLimitReached !== undefined ? { closeIfLimitReached } : {})}
           />
         </ParentGateProvider>
       </AudioProvider>
@@ -105,7 +105,9 @@ async function openGuide(
 describe('FieldGuide', () => {
   it('goes back on a swipe from the edge, and keeps that swipe from also being a tap', async () => {
     const { exit } = await openGuide();
-    const tile = await screen.findByRole('button', { name: modules[0]?.title.text });
+    const firstModule = modules[0];
+    if (firstModule === undefined) throw new Error('Expected at least one module');
+    const tile = await screen.findByRole('button', { name: firstModule.title.text });
     const [down, up] = [{ clientX: 10 }, { clientX: 160 }];
     fireEvent.touchStart(tile, { touches: [down], changedTouches: [down] });
     // False when the end was cancelled, which stops the browser's click and the app's forgiving tap.
@@ -328,10 +330,12 @@ describe('a Field Guide check', () => {
     expect(example?.innerHTML).toContain(expectedIcon.container.innerHTML);
     expectedIcon.unmount();
     expect(example?.querySelector('.fg-practice-check')).not.toBeNull();
-    expect(store.getSnapshot().activityStates['field-guide']?.state).toMatchObject({
-      completed: [lesson.id],
-      days: { [lesson.id]: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) },
-    });
+    const savedState = store.getSnapshot().activityStates['field-guide']?.state;
+    expect(savedState).toMatchObject({ completed: [lesson.id] });
+    const days: unknown =
+      typeof savedState === 'object' && savedState !== null ? Reflect.get(savedState, 'days') : undefined;
+    const completedDay: unknown = typeof days === 'object' && days !== null ? Reflect.get(days, lesson.id) : undefined;
+    expect(completedDay).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
   it('shows the real coloring page outline and saved fills on the Color this picture tile', async () => {
@@ -538,7 +542,7 @@ const savedLines = () => vi.mocked(encodeColoring).mock.lastCall?.[1].lines.map(
 
 /** Clicks once with the brush and moves the mouse away, leaving a line that follows the pointer. */
 async function startLine(closeIfLimitReached?: () => boolean) {
-  const guide = await openGuide(PROFILE, { closeIfLimitReached });
+  const guide = await openGuide(PROFILE, closeIfLimitReached !== undefined ? { closeIfLimitReached } : undefined);
   await press(lessonOf('anatomy', PROFILE.band).topic.title.text);
   await press(strings.paint.text);
   await press(strings.brush.text);

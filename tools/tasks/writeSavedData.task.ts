@@ -36,7 +36,12 @@ function newestFirst(a: string, b: string): number {
   return b.localeCompare(a, 'en', { numeric: true });
 }
 
-const merge = (extra: object) => (value: unknown) => ({ ...Object(value), ...extra });
+const merge =
+  (extra: object) =>
+  (value: unknown): Record<string, unknown> => ({
+    ...(typeof value === 'object' && value !== null ? value : {}),
+    ...extra,
+  });
 
 it('writes the saved data of this version', async () => {
   const target = path.join(FIXTURES, packageJson.version);

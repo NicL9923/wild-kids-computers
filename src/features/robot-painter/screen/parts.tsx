@@ -294,7 +294,13 @@ export function PuzzleThumb({ puzzle, className }: { puzzle: Puzzle; className?:
  * small arrow so it never looks like a movement arrow, or the robot drawing picture after the
  * last puzzle.
  */
-export function NextPicture({ puzzle, freeDraw = false }: { puzzle?: Puzzle | null; freeDraw?: boolean }) {
+export function NextPicture({
+  puzzle,
+  freeDraw = false,
+}: {
+  puzzle?: Puzzle | null | undefined;
+  freeDraw?: boolean | undefined;
+}) {
   if (freeDraw || puzzle === null) {
     return (
       <span className='rp-next-preview' aria-hidden='true'>

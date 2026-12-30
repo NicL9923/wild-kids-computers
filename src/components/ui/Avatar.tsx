@@ -4,9 +4,9 @@ export interface AvatarProps {
   /** A saved avatar id. An id this build does not know shows the first avatar instead of nothing. */
   avatarId: string;
   /** The accessible name. Leave it out when the avatar sits inside a labelled control. */
-  label?: string;
+  label?: string | undefined;
   /** A size token, such as var(--wk-target-min). Defaults to twice the minimum target. */
-  size?: string;
+  size?: string | undefined;
 }
 
 /** An animal avatar on a round plate. */

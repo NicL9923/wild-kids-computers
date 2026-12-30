@@ -266,10 +266,9 @@ describe('pictures', () => {
     ['copy a picture that does not exist', 'copy'],
   ] as const)('refuses to %s', async (_label, action) => {
     const { pictures } = store();
-    expect(await rejection(pictures[action]('p1', 'ghost'))).toMatchObject({
-      code: 'not-found',
-      message: expect.stringContaining('ghost'),
-    });
+    const failed = await rejection(pictures[action]('p1', 'ghost'));
+    expect(failed.code).toBe('not-found');
+    expect(failed.message).toContain('ghost');
   });
 
   it('cannot restore twice', async () => {
@@ -329,7 +328,10 @@ describe('pictures', () => {
     const call = (method: string, args: unknown[]): Promise<unknown> => {
       const fn: unknown = Reflect.get(pictures, method);
       if (typeof fn !== 'function') throw new Error(`Missing method ${method}`);
-      return Promise.resolve().then(() => Reflect.apply(fn, pictures, args));
+      return Promise.resolve().then(() => {
+        const result: unknown = Reflect.apply(fn, pictures, args);
+        return result;
+      });
     };
     expect(await rejection(call('list', ['p1', 'recycle']))).toMatchObject({ code: 'invalid-argument' });
     expect(await rejection(call('read', ['p1', 'pic-a', 'original']))).toMatchObject({ code: 'invalid-argument' });
@@ -339,7 +341,10 @@ describe('pictures', () => {
     const { documents } = store();
     const fn: unknown = Reflect.get(documents, 'write');
     if (typeof fn !== 'function') throw new Error('Missing documents.write');
-    const badWrite = Promise.resolve().then(() => Reflect.apply(fn, documents, ['app', null]));
+    const badWrite = Promise.resolve().then(() => {
+      const result: unknown = Reflect.apply(fn, documents, ['app', null]);
+      return result;
+    });
     expect(await rejection(badWrite)).toMatchObject({ code: 'invalid-argument' });
   });
 
@@ -548,5 +553,459 @@ describe('links under the data directory', () => {
     await documents.write('profile/p1/settings', '{"version":1}');
     expect(await documents.read('profile/p1/settings')).toBe('{"version":1}');
     await rm(linkedRoot);
+  });
+});
+
+const movieData = (frames: string[], speed: 'slow' | 'medium' | 'fast' = 'medium') =>
+  JSON.stringify({ version: 1, kind: 'movie', speed, frames });
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+describe('documents backup, activities, and version recovery', () => {
+  it('reads null before any backup exists, reads back last-good after write, and rejects an oversized backup', async () => {
+    const { documents } = store();
+    expect(await documents.readBackup('app')).toBeNull();
+    await documents.write('app', '{"ok":true}');
+    expect(await documents.readBackup('app')).toBe('{"ok":true}');
+    await writeFile(path.join(root, 'app.json.last-good'), 'x'.repeat(MAX_DOCUMENT_BYTES + 1));
+    expect(await rejection(documents.readBackup('app'))).toMatchObject({ code: 'too-large' });
+  });
+
+  it('still saves the primary document when writing the last-good copy fails', async () => {
+    await mkdir(path.join(root, 'app.json.last-good'), { recursive: true });
+    const { documents } = store();
+    await expect(documents.write('app', '{"saved":true}')).resolves.toBeUndefined();
+    expect(await documents.read('app')).toBe('{"saved":true}');
+  });
+
+  it('lists saved activity ids sorted, ignores stray names, and rejects unsafe profile ids', async () => {
+    const { documents } = store();
+    expect(await documents.activities('p1')).toEqual([]);
+    const activityDir = path.join(root, 'profile', 'p1', 'activity');
+    await mkdir(activityDir, { recursive: true });
+    await writeFile(path.join(activityDir, 'zeta.json'), '{}');
+    await writeFile(path.join(activityDir, 'alpha.json.last-good'), '{}');
+    await writeFile(path.join(activityDir, 'notes.txt'), 'ignore');
+    await writeFile(path.join(activityDir, 'Bad Id.json'), '{}');
+    expect(await documents.activities('p1')).toEqual(['alpha', 'zeta']);
+    expect(await rejection(documents.activities('../bad'))).toMatchObject({ code: 'invalid-argument' });
+  });
+
+  it('sets aside newer documents and takes them back once upTo reaches their version', async () => {
+    const { documents } = store();
+    await documents.write('app', '{"version":2}');
+    expect(await documents.setAside('app', 2)).toBe(true);
+    await documents.write('app', '{"version":1}');
+
+    // A reader that only understands v1 leaves the v1 document in place.
+    expect(await documents.read('app', 1)).toBe('{"version":1}');
+    // A reader that understands v2 promotes the set-aside v2 file and keeps v1 as replaced.
+    expect(await documents.read('app', 2)).toBe('{"version":2}');
+    const entries = await readdir(root);
+    expect(entries.some((name) => name.startsWith('app.json.replaced-'))).toBe(true);
+  });
+
+  it('clears opened-picture tracking when a profile is removed', async () => {
+    const { documents, pictures } = store();
+    await pictures.save('p1', { id: 'pic-a', png: png(1), thumbnail: png(10) });
+    await pictures.read('p1', 'pic-a', 'picture');
+    await documents.removeProfile('p1');
+
+    // After removal, saving and overwriting pic-a without reading it must not treat it as opened.
+    await pictures.save('p1', { id: 'pic-a', png: png(1), thumbnail: png(10) });
+    await pictures.save('p1', { id: 'pic-a', png: png(2), thumbnail: png(20) });
+    expect(await pictures.list('p1', 'deleted')).toEqual([]);
+  });
+});
+
+describe('pictures edge cases and retention stamps', () => {
+  it('lists only safe profile directories containing a pictures folder', async () => {
+    const profilesRoot = path.join(root, 'profile');
+    await mkdir(path.join(profilesRoot, 'p-b', 'pictures'), { recursive: true });
+    await mkdir(path.join(profilesRoot, 'p-a', 'pictures'), { recursive: true });
+    await mkdir(path.join(profilesRoot, 'no-pics'), { recursive: true });
+    await mkdir(path.join(profilesRoot, 'Bad Name', 'pictures'), { recursive: true });
+    await writeFile(path.join(profilesRoot, 'stray-file'), 'x');
+    expect(await store().pictures.profiles()).toEqual(['p-a', 'p-b']);
+  });
+
+  it('returns an empty list of picture profiles when no profile directory exists yet', async () => {
+    expect(await store().pictures.profiles()).toEqual([]);
+  });
+
+  it('refuses to save or copy into an id held in trash or recently deleted', async () => {
+    const { pictures } = store();
+    await pictures.save('p1', { id: 'src', png: png(1), thumbnail: png(10) });
+    await pictures.save('p1', { id: 'pic-del', png: png(2), thumbnail: png(20) });
+    await pictures.save('p1', { id: 'pic-tr', png: png(3), thumbnail: png(30) });
+    await pictures.trash('p1', 'pic-tr');
+    await pictures.trash('p1', 'pic-del');
+    await pictures.purge('p1', 'pic-del');
+
+    expect(await rejection(pictures.save('p1', { id: 'pic-del', png: png(4), thumbnail: png(40) }))).toEqual({
+      code: 'not-found',
+      message: 'Picture pic-del was deleted.',
+    });
+    expect(await rejection(pictures.copy('p1', 'src', 'pic-tr'))).toEqual({
+      code: 'not-found',
+      message: 'Picture pic-tr is in the trash.',
+    });
+    expect(await rejection(pictures.copy('p1', 'src', 'pic-del'))).toEqual({
+      code: 'not-found',
+      message: 'Picture pic-del was deleted.',
+    });
+  });
+
+  it('returns the existing picture summary when copying to an existing gallery id', async () => {
+    const { pictures } = store();
+    await pictures.save('p1', { id: 'src', png: png(1), thumbnail: png(10) });
+    const existing = await pictures.save('p1', { id: 'dst', png: png(2), thumbnail: png(20) });
+    const copied = await pictures.copy('p1', 'src', 'dst');
+    expect(copied).toEqual(existing);
+    expect(await pictures.read('p1', 'dst', 'picture')).toEqual(png(2));
+  });
+
+  it('copies a picture even when its source thumbnail is missing', async () => {
+    const { pictures } = store();
+    await pictures.save('p1', { id: 'src', png: png(1), thumbnail: png(10) });
+    await rm(path.join(root, 'profile', 'p1', 'pictures', 'src.thumb.png'));
+    const copied = await pictures.copy('p1', 'src', 'dst');
+    expect(copied.id).toBe('dst');
+    expect(await pictures.read('p1', 'dst', 'picture')).toEqual(png(1));
+    expect(await rejection(pictures.read('p1', 'dst', 'thumbnail'))).toEqual({
+      code: 'not-found',
+      message: 'No thumbnail for picture dst.',
+    });
+  });
+
+  it('rejects reading a picture path that is a directory instead of a file', async () => {
+    const dir = path.join(root, 'profile', 'p1', 'pictures', 'pic-a.png');
+    await mkdir(dir, { recursive: true });
+    expect(await rejection(store().pictures.read('p1', 'pic-a', 'picture'))).toMatchObject({
+      code: 'io',
+      message: 'The saved picture is not a file.',
+    });
+  });
+
+  it('uses deletion sequence numbers to keep the most recently purged item when timestamps match', async () => {
+    const capped = createFileStore(root, { now: () => clock, maxDeletedBytes: 1 });
+    await capped.pictures.save('p1', { id: 'first', png: png(1), thumbnail: png(10) });
+    await capped.works.save('p1', 'movie', {
+      id: 'second',
+      data: movieData(['f1']),
+      thumbnail: png(2),
+      putAssets: { f1: png(20) },
+    });
+    await capped.pictures.trash('p1', 'first');
+    await capped.pictures.purge('p1', 'first');
+    await capped.works.trash('p1', 'movie', 'second');
+    await capped.works.purge('p1', 'movie', 'second');
+
+    expect(await capped.pictures.list('p1', 'deleted')).toEqual([]);
+    expect((await capped.works.list('p1', 'movie', 'deleted')).items.map((w) => w.id)).toEqual(['second']);
+  });
+
+  it('treats damaged, zero, negative, and oversized deletion stamps as newly deleted and rewrites them', async () => {
+    const deletedDir = path.join(root, 'profile', 'p1', 'pictures', 'deleted');
+    await mkdir(deletedDir, { recursive: true });
+    const cases: Array<[string, string]> = [
+      ['bad-text', 'not-a-date'],
+      ['zero-ts', '0:1'],
+      ['neg-seq', `${clock}:-2`],
+      ['too-big-int', '99999999999999999999:0'],
+      ['oversized', '1'.repeat(80)],
+    ];
+    for (const [id, stamp] of cases) {
+      await writeFile(path.join(deletedDir, `${id}.png`), png(1));
+      await writeFile(path.join(deletedDir, `${id}.deleted`), stamp);
+    }
+    await writeFile(path.join(deletedDir, 'legacy.png'), png(2));
+    await writeFile(path.join(deletedDir, 'legacy.deleted'), String(clock - 5 * DAY_MS));
+    // Non-file .deleted entry and orphan .deleted stamp must not break recovery or sequence scanning.
+    await mkdir(path.join(deletedDir, 'dir-stamp.deleted'));
+    await writeFile(path.join(deletedDir, 'orphan.deleted'), `${clock}:99`);
+    await writeFile(path.join(deletedDir, 'ignore.txt'), 'x');
+
+    const { pictures } = store();
+    const listed = await pictures.list('p1', 'deleted');
+    expect(listed.map((item) => item.id).toSorted()).toEqual([
+      'bad-text',
+      'legacy',
+      'neg-seq',
+      'oversized',
+      'too-big-int',
+      'zero-ts',
+    ]);
+    for (const [id] of cases) {
+      expect(await readFile(path.join(deletedDir, `${id}.deleted`), 'utf8')).toMatch(new RegExp(`^${clock}:\\d+$`));
+    }
+    expect(await readdir(deletedDir)).not.toContain('orphan.deleted');
+  });
+
+  it('removes expired pictures, thumbnails, and deletion stamps during pruning', async () => {
+    const { pictures } = store();
+    await pictures.save('p1', { id: 'old', png: png(1), thumbnail: png(10) });
+    await pictures.trash('p1', 'old');
+    await pictures.purge('p1', 'old');
+    clock += 31 * DAY_MS;
+    expect(await pictures.list('p1', 'deleted')).toEqual([]);
+    expect(await readdir(path.join(root, 'profile', 'p1', 'pictures', 'deleted'))).toEqual([]);
+  });
+
+  it('keeps an opened picture without a thumbnail and still saves when keeping the replaced copy fails', async () => {
+    const { pictures } = store();
+    await pictures.save('p1', { id: 'chosen', png: png(1), thumbnail: png(10) });
+    await rm(path.join(root, 'profile', 'p1', 'pictures', 'chosen.thumb.png'));
+    await pictures.read('p1', 'chosen', 'picture');
+    await pictures.save('p1', { id: 'chosen', png: png(2), thumbnail: png(20) });
+    expect((await pictures.list('p1', 'deleted')).map((item) => item.id)).toEqual(['pic-a']);
+
+    // Block the next backup id's deletion stamp with a directory so keepReplacedVersion fails without blocking save.
+    const nextBackupId = ids[0];
+    if (nextBackupId === undefined) throw new Error('Expected a backup id.');
+    await mkdir(path.join(root, 'profile', 'p1', 'pictures', 'deleted', `${nextBackupId}.deleted`), {
+      recursive: true,
+    });
+    await pictures.read('p1', 'chosen', 'picture');
+    await pictures.save('p1', { id: 'chosen', png: png(3), thumbnail: png(30) });
+    expect(await pictures.read('p1', 'chosen', 'picture')).toEqual(png(3));
+  });
+});
+
+describe('works storage, validation, retention, and recovery', () => {
+  it('lists only safe profile directories containing a works folder', async () => {
+    expect(await store().works.profiles()).toEqual([]);
+    const profilesRoot = path.join(root, 'profile');
+    await mkdir(path.join(profilesRoot, 'p-b', 'works'), { recursive: true });
+    await mkdir(path.join(profilesRoot, 'p-a', 'works'), { recursive: true });
+    await mkdir(path.join(profilesRoot, 'no-works'), { recursive: true });
+    await mkdir(path.join(profilesRoot, 'Bad Name', 'works'), { recursive: true });
+    await writeFile(path.join(profilesRoot, 'stray-file'), 'x');
+    expect(await store().works.profiles()).toEqual(['p-a', 'p-b']);
+  });
+
+  it('saves, reads, copies, trashes, restores from deleted, and expires works', async () => {
+    const { works } = store();
+    const saved = await works.save('p1', 'movie', {
+      id: 'm1',
+      data: movieData(['f1', 'f2'], 'slow'),
+      thumbnail: png(10),
+      putAssets: { f1: png(11), f2: png(12) },
+      updatedAt: 5_000,
+    });
+    expect(saved).toEqual({ id: 'm1', kind: 'movie', updatedAt: 5_000 });
+    expect(await works.readData('p1', 'movie', 'm1')).toBe(movieData(['f1', 'f2'], 'slow'));
+    expect(await works.readThumbnail('p1', 'movie', 'm1')).toEqual(png(10));
+    expect(await works.listAssets('p1', 'movie', 'm1')).toEqual(['f1', 'f2']);
+    expect(await works.readAsset('p1', 'movie', 'm1', 'f2')).toEqual(png(12));
+
+    // Copying to an existing different id returns that existing work idempotently.
+    const existing = await works.save('p1', 'movie', {
+      id: 'm2',
+      data: movieData(['f1'], 'fast'),
+      thumbnail: png(20),
+      putAssets: { f1: png(21) },
+      updatedAt: 6_000,
+    });
+    expect(await works.copy('p1', 'movie', 'm1', 'm2')).toEqual(existing);
+
+    // Rejects invalid asset plan.
+    expect(
+      await rejection(
+        works.save('p1', 'movie', {
+          id: 'bad',
+          data: movieData(['f1']),
+          thumbnail: png(1),
+          putAssets: { extra: png(2) },
+        }),
+      ),
+    ).toMatchObject({ code: 'invalid-argument' });
+
+    // Trash, refuse save/copy under trash id, purge, refuse save/copy under deleted id.
+    await works.trash('p1', 'movie', 'm1', 'del-1');
+    expect(await rejection(works.trash('p1', 'movie', 'm1', '../bad'))).toMatchObject({ code: 'invalid-argument' });
+    expect(await rejection(works.purge('p1', 'movie', 'm1', 'UPPER'))).toMatchObject({ code: 'invalid-argument' });
+    expect(
+      await rejection(
+        works.save('p1', 'movie', { id: 'm1', data: movieData(['f1']), thumbnail: png(1), putAssets: { f1: png(2) } }),
+      ),
+    ).toEqual({ code: 'not-found', message: 'Work m1 is in the trash.' });
+
+    await works.purge('p1', 'movie', 'm1', 'del-2');
+    expect(
+      await rejection(
+        works.save('p1', 'movie', { id: 'm1', data: movieData(['f1']), thumbnail: png(1), putAssets: { f1: png(2) } }),
+      ),
+    ).toEqual({ code: 'not-found', message: 'Work m1 was deleted.' });
+
+    // Restore from deleted removes the .deleted stamp.
+    const restored = await works.restore('p1', 'movie', 'm1');
+    expect(restored.id).toBe('m1');
+    expect(restored.kind).toBe('movie');
+    expect(await readdir(path.join(root, 'profile', 'p1', 'works', 'movie', 'deleted'))).toEqual([]);
+
+    // Purge again and expire past retention limit.
+    await works.trash('p1', 'movie', 'm1');
+    await works.purge('p1', 'movie', 'm1');
+    clock += 31 * DAY_MS;
+    expect(await works.list('p1', 'movie', 'deleted')).toEqual({ items: [], unreadable: 0 });
+    expect(await readdir(path.join(root, 'profile', 'p1', 'works', 'movie', 'deleted'))).toEqual([]);
+  });
+
+  it('rejects missing works, missing thumbnails, missing assets, and non-directory assets entries', async () => {
+    const { works } = store();
+    expect(await rejection(works.readData('p1', 'movie', 'ghost'))).toEqual({
+      code: 'not-found',
+      message: 'No movie ghost.',
+    });
+    expect(await rejection(works.readThumbnail('p1', 'movie', 'ghost'))).toEqual({
+      code: 'not-found',
+      message: 'No thumbnail for movie ghost.',
+    });
+    expect(await rejection(works.listAssets('p1', 'movie', 'ghost'))).toEqual({
+      code: 'not-found',
+      message: 'No movie ghost.',
+    });
+    expect(await rejection(works.readAsset('p1', 'movie', 'ghost', 'f1'))).toEqual({
+      code: 'not-found',
+      message: 'No asset f1 for movie ghost.',
+    });
+    expect(await rejection(works.copy('p1', 'movie', 'ghost', 'dst'))).toEqual({
+      code: 'not-found',
+      message: 'No movie ghost in saved.',
+    });
+
+    await works.save('p1', 'movie', {
+      id: 'm1',
+      data: movieData(['f1']),
+      thumbnail: png(1),
+      putAssets: { f1: png(2) },
+    });
+    const m1Dir = path.join(root, 'profile', 'p1', 'works', 'movie', 'saved', 'm1');
+    const ver = (await readFile(path.join(m1Dir, 'current'), 'utf8')).trim();
+    await rm(path.join(m1Dir, ver, 'thumb.png'));
+    expect(await rejection(works.readThumbnail('p1', 'movie', 'm1'))).toMatchObject({ code: 'not-found' });
+    expect(await rejection(works.readAsset('p1', 'movie', 'm1', 'missing'))).toMatchObject({ code: 'not-found' });
+
+    // Remove assets dir: copy fails validation, listAssets returns [].
+    await rm(path.join(m1Dir, ver, 'assets'), { recursive: true, force: true });
+    expect(await works.listAssets('p1', 'movie', 'm1')).toEqual([]);
+    expect(await rejection(works.copy('p1', 'movie', 'm1', 'dst'))).toMatchObject({ code: 'io' });
+
+    // Replace assets dir with a regular file.
+    await writeFile(path.join(m1Dir, ver, 'assets'), 'not-a-dir');
+    expect(await rejection(works.listAssets('p1', 'movie', 'm1'))).toEqual({
+      code: 'io',
+      message: 'The saved work assets folder is not a directory.',
+    });
+    expect(await rejection(works.readAsset('p1', 'movie', 'm1', 'f1'))).toEqual({
+      code: 'io',
+      message: 'The saved work assets folder is not a directory.',
+    });
+
+    // Missing data.json inside active version folder.
+    await rm(path.join(m1Dir, ver, 'data.json'));
+    expect(await rejection(works.copy('p1', 'movie', 'm1', 'dst'))).toEqual({
+      code: 'not-found',
+      message: 'No movie m1 in saved.',
+    });
+  });
+
+  it('refuses to move a work when the target place already holds that id', async () => {
+    const { works } = store();
+    await works.save('p1', 'movie', {
+      id: 'm1',
+      data: movieData(['f1']),
+      thumbnail: png(1),
+      putAssets: { f1: png(2) },
+    });
+    const trashM1 = path.join(root, 'profile', 'p1', 'works', 'movie', 'trash', 'm1');
+    await mkdir(trashM1, { recursive: true });
+    expect(await rejection(works.trash('p1', 'movie', 'm1'))).toEqual({
+      code: 'io',
+      message: 'Work m1 already exists in trash.',
+    });
+  });
+
+  it('reports unreadable saved and deleted works and skips cap-based pruning when sizes are unknown', async () => {
+    const savedDir = path.join(root, 'profile', 'p1', 'works', 'movie', 'saved');
+    await mkdir(savedDir, { recursive: true });
+    // Unsafe name and plain file.
+    await mkdir(path.join(savedDir, 'Bad Name'), { recursive: true });
+    await writeFile(path.join(savedDir, 'stray-file'), 'x');
+    // current is a directory.
+    await mkdir(path.join(savedDir, 'dir-ptr', 'current'), { recursive: true });
+    // current has invalid version names (uppercase, trailing hyphen, over length).
+    for (const [id, ptr] of [
+      ['bad-upper', 'v-ABC'],
+      ['bad-dash', 'v-abc-'],
+      ['bad-len', `v-${'a'.repeat(72)}`],
+      ['missing-ver', 'v-missing'],
+    ] as const) {
+      await mkdir(path.join(savedDir, id), { recursive: true });
+      await writeFile(path.join(savedDir, id, 'current'), ptr);
+    }
+    // Valid version dir without data.json.
+    await mkdir(path.join(savedDir, 'no-data', 'v-1'), { recursive: true });
+    await writeFile(path.join(savedDir, 'no-data', 'current'), 'v-1');
+
+    // Deleted works: one healthy, plus damaged ones that force cap pruning to pause.
+    const deletedDir = path.join(root, 'profile', 'p1', 'works', 'movie', 'deleted');
+    await mkdir(path.join(deletedDir, 'ok', 'v-1', 'assets'), { recursive: true });
+    await writeFile(path.join(deletedDir, 'ok', 'current'), 'v-1');
+    await writeFile(path.join(deletedDir, 'ok', 'v-1', 'data.json'), movieData(['f1']));
+    await writeFile(path.join(deletedDir, 'ok', 'v-1', 'thumb.png'), png(1));
+    await writeFile(path.join(deletedDir, 'ok', 'v-1', 'assets', 'f1.png'), png(2));
+    await writeFile(path.join(deletedDir, 'ok.deleted'), String(clock - DAY_MS));
+    // Symlink deletion stamp counts from now without reading target.
+    const outsideStamp = path.join(root, 'outside-stamp.txt');
+    await writeFile(outsideStamp, '1:0');
+    await mkdir(path.join(deletedDir, 'sym-stamp', 'v-1'), { recursive: true });
+    await writeFile(path.join(deletedDir, 'sym-stamp', 'current'), 'v-1');
+    await writeFile(path.join(deletedDir, 'sym-stamp', 'v-1', 'data.json'), movieData(['f1']));
+    await writeFile(path.join(deletedDir, 'sym-stamp', 'v-1', 'thumb.png'), png(1));
+    await symlink(outsideStamp, path.join(deletedDir, 'sym-stamp.deleted'), 'file');
+    // Damaged entries: unsafe name, no current, no data, no thumb, non-dir assets, non-file asset.
+    await mkdir(path.join(deletedDir, 'Bad Name'), { recursive: true });
+    await mkdir(path.join(deletedDir, 'no-data', 'v-1'), { recursive: true });
+    await writeFile(path.join(deletedDir, 'no-data', 'current'), 'v-1');
+    await mkdir(path.join(deletedDir, 'no-thumb', 'v-1'), { recursive: true });
+    await writeFile(path.join(deletedDir, 'no-thumb', 'current'), 'v-1');
+    await writeFile(path.join(deletedDir, 'no-thumb', 'v-1', 'data.json'), movieData(['f1']));
+    await mkdir(path.join(deletedDir, 'bad-assets', 'v-1'), { recursive: true });
+    await writeFile(path.join(deletedDir, 'bad-assets', 'current'), 'v-1');
+    await writeFile(path.join(deletedDir, 'bad-assets', 'v-1', 'data.json'), movieData(['f1']));
+    await writeFile(path.join(deletedDir, 'bad-assets', 'v-1', 'thumb.png'), png(1));
+    await writeFile(path.join(deletedDir, 'bad-assets', 'v-1', 'assets'), 'file');
+    await mkdir(path.join(deletedDir, 'dir-asset', 'v-1', 'assets', 'f1.png'), { recursive: true });
+    await writeFile(path.join(deletedDir, 'dir-asset', 'current'), 'v-1');
+    await writeFile(path.join(deletedDir, 'dir-asset', 'v-1', 'data.json'), movieData(['f1']));
+    await writeFile(path.join(deletedDir, 'dir-asset', 'v-1', 'thumb.png'), png(1));
+    // Recovery folder cases: uncommitted version removed, unexpected entry kept, stale version removed, orphan stamp removed.
+    await mkdir(path.join(savedDir, 'uncommitted', 'v-1'), { recursive: true });
+    await writeFile(path.join(savedDir, 'uncommitted', 'leftover.tmp'), 'tmp');
+    await mkdir(path.join(savedDir, 'unexpected', 'v-1'), { recursive: true });
+    await writeFile(path.join(savedDir, 'unexpected', 'note.txt'), 'keep');
+    await mkdir(path.join(savedDir, 'stale', 'v-old'), { recursive: true });
+    await mkdir(path.join(savedDir, 'stale', 'v-new'), { recursive: true });
+    await writeFile(path.join(savedDir, 'stale', 'current'), 'v-new');
+    await writeFile(path.join(savedDir, 'stale', 'v-new', 'data.json'), movieData(['f1']));
+    await writeFile(path.join(savedDir, 'stale', 'v-new', 'assets'), 'not-a-dir');
+    await writeFile(path.join(deletedDir, 'orphan.deleted'), `${clock}:9`);
+
+    // Even with a 1-byte cap, ok and sym-stamp survive because unreadable deleted works pause cap pruning.
+    const capped = createFileStore(root, { now: () => clock, maxDeletedBytes: 1 });
+    const savedList = await capped.works.list('p1', 'movie', 'saved');
+    expect(savedList.items.map((w) => w.id)).toEqual(['stale']);
+    expect(savedList.unreadable).toBeGreaterThanOrEqual(7);
+
+    const deletedList = await capped.works.list('p1', 'movie', 'deleted');
+    expect(deletedList.items.map((w) => w.id).toSorted()).toEqual(['ok', 'sym-stamp']);
+    expect(deletedList.unreadable).toBeGreaterThanOrEqual(5);
+
+    expect(await readdir(savedDir)).not.toContain('uncommitted');
+    expect(await readdir(savedDir)).toContain('unexpected');
+    expect(await readdir(path.join(savedDir, 'stale'))).toEqual(['current', 'v-new']);
+    expect(await readdir(deletedDir)).not.toContain('orphan.deleted');
   });
 });

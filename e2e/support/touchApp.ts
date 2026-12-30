@@ -167,7 +167,7 @@ async function restore(page: Page, saved: SavedDatabase): Promise<void> {
 export async function hostMessages(page: Page): Promise<unknown[]> {
   return page.evaluate(() => {
     const messages: unknown = Reflect.get(window, 'hostMessages');
-    return Array.isArray(messages) ? messages : [];
+    return Array.isArray(messages) ? Array.from(messages, (value: unknown) => value) : [];
   });
 }
 

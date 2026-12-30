@@ -211,7 +211,7 @@ function isIcon(icon: unknown): boolean {
 
 function checkList(id: string, field: string, values: readonly unknown[], valid: (value: unknown) => boolean) {
   if (!Array.isArray(values) || values.length === 0) fail(id, `${field} needs at least one entry.`);
-  const bad = values.find((value) => !valid(value));
+  const bad: unknown = values.find((value) => !valid(value));
   if (bad !== undefined) fail(id, `${field} has an unknown entry ${JSON.stringify(bad)}.`);
   if (new Set(values).size !== values.length) fail(id, `${field} lists an entry twice.`);
 }
@@ -236,7 +236,8 @@ function checkRounds(id: string, bands: readonly Band[], input: RoundsActivityIn
 }
 
 function checkSequence(id: string, input: SequenceActivityInput<unknown, unknown, ActivityStep>): void {
-  if (!Array.isArray(input.steps) || input.steps.length === 0) fail(id, 'a sequence needs at least one step.');
+  const rawSteps: unknown = input.steps;
+  if (!Array.isArray(rawSteps) || rawSteps.length === 0) fail(id, 'a sequence needs at least one step.');
   const ids = input.steps.map((step) => step.id);
   const blank = ids.find((stepId) => typeof stepId !== 'string' || stepId.trim() === '');
   if (blank !== undefined) fail(id, 'every step needs an id.');

@@ -70,7 +70,7 @@ describe('fix the sentence with a finger on a tablet', () => {
     const fake = createFakeKit();
     render(<FixTheSentenceActivity level={level} band='band-6-8' kit={fake.kit} />);
     const said = fake.calls.find((call) => call.call === 'instruction');
-    expect(said).toMatchObject({ ids: expect.arrayContaining([strings.tipBackspaceTouch.id]) });
+    expect(said?.ids).toContain(strings.tipBackspaceTouch.id);
   });
 
   it('types the letters of the sentence on a keyboard for another script', () => {

@@ -135,7 +135,10 @@ export function navigateTo(browser: BrowserState, rawPageId: string, how: Browse
 }
 
 export function goAddress(browser: BrowserState): BrowserResult {
-  const pageId = resolveToyAddress(browser.address.text, { preferSearch: browser.preferSearch });
+  const pageId = resolveToyAddress(
+    browser.address.text,
+    browser.preferSearch === undefined ? undefined : { preferSearch: browser.preferSearch },
+  );
   return navigateTo(browser, pageId, 'address');
 }
 

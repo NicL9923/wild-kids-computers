@@ -95,7 +95,7 @@ export interface AudioEngineOptions {
   readonly sfx: SfxLibrary;
   /** Record a log of everything spoken and played. Turn on only when the app runs under test. */
   readonly testLog: boolean;
-  readonly volume?: VolumeSettings;
+  readonly volume?: VolumeSettings | undefined;
 }
 
 interface SpeechOptions {

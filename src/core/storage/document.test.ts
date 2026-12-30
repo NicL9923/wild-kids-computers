@@ -52,7 +52,7 @@ describe('parseDocument', () => {
 
   // The detail is what a developer reads in the load result, so each case pins it.
   it.each([
-    ['invalid JSON', '{"version":1,', 'invalid-json', expect.stringMatching(/JSON/)],
+    ['invalid JSON', '{"version":1,', 'invalid-json', 'JSON'],
     ['null', 'null', 'not-an-object', 'expected an object, got null'],
     ['an array', '[1]', 'not-an-object', 'expected an object, got an array'],
     ['a number', '42', 'not-an-object', 'expected an object, got number'],
@@ -76,7 +76,11 @@ describe('parseDocument', () => {
       'firstLaunchDone: Invalid input: expected boolean, received number; kioskLock: Invalid input: expected boolean, received number',
     ],
   ])('rejects %s', (_label, text, reason, detail) => {
-    expect(parseDocument(text, appDocument)).toEqual({ ok: false, reason, detail });
+    const parsed = parseDocument(text, appDocument);
+    expect(parsed.ok).toBe(false);
+    if (parsed.ok) throw new Error('expected failure');
+    expect(parsed.reason).toBe(reason);
+    expect(parsed.detail).toContain(detail);
   });
 
   it('labels a failure of the whole document as the root', () => {
@@ -90,7 +94,10 @@ describe('parseDocument', () => {
 
   it('names the failing field', () => {
     const text = JSON.stringify({ ...appDocument.defaults(), kioskLock: 'yes' });
-    expect(parseDocument(text, appDocument)).toMatchObject({ detail: expect.stringContaining('kioskLock') });
+    const parsed = parseDocument(text, appDocument);
+    expect(parsed.ok).toBe(false);
+    if (parsed.ok) throw new Error('expected invalid');
+    expect(parsed.detail).toContain('kioskLock');
   });
 
   it('reports a migration that throws', () => {
@@ -230,11 +237,9 @@ describe('loadDocument', () => {
   ])('sets aside %s and returns defaults', async (_label, text, reason) => {
     const { store, files, setAside } = memoryStore({ app: text });
     const result = await loadDocument(store, NAME, appDocument);
-    expect(result).toMatchObject({
-      value: appDocument.defaults(),
-      status: 'reset',
-      problem: expect.stringMatching(`^${reason}:`),
-    });
+    expect(result.value).toEqual(appDocument.defaults());
+    expect(result.status).toBe('reset');
+    expect(result.problem).toMatch(new RegExp(`^${reason}:`));
     expect(setAside).toEqual([NAME]);
     expect(files.has(NAME)).toBe(false);
   });
@@ -269,11 +274,10 @@ describe('loadDocument', () => {
     store.setAside = async () => {
       throw new BridgeError('io', 'read-only disk');
     };
-    expect(await loadDocument(store, NAME, appDocument)).toMatchObject({
-      value: appDocument.defaults(),
-      status: 'unreadable',
-      problem: expect.stringMatching(/^invalid-json: .*; not set aside: read-only disk$/),
-    });
+    const loaded = await loadDocument(store, NAME, appDocument);
+    expect(loaded.value).toEqual(appDocument.defaults());
+    expect(loaded.status).toBe('unreadable');
+    expect(loaded.problem).toMatch(/^invalid-json: .*; not set aside: read-only disk$/);
     expect(files.get(NAME)).toBe('{');
   });
 });

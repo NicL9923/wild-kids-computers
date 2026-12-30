@@ -240,6 +240,7 @@ async function definitionsOf(area: string): Promise<ActivityDefinition[]> {
     .filter((file) => existsSync(file));
   return Promise.all(
     files.map(async (file) => {
+      // oxlint-disable-next-line typescript/no-unsafe-assignment -- dynamic import of activity.ts modules discovered from disk
       const found: { default: ActivityDefinition } = await import(file);
       return found.default;
     }),
@@ -276,6 +277,16 @@ function roundsOf(area: string, band: Band): Round[] {
 
 const found = new Map<string, Pick[]>();
 
+function toLevel(value: unknown): Level {
+  if (typeof value !== 'object' || value === null) return {};
+  const record: Record<string, unknown> = {};
+  for (const key of Object.keys(value)) {
+    const field: unknown = Reflect.get(value, key);
+    record[key] = field;
+  }
+  return record;
+}
+
 /** The fullest first round of each layout the activity can show at this band. */
 function fullestRounds({ id, band, difficulties, generate }: Round): Pick[] {
   const key = `${id} ${band}`;
@@ -285,7 +296,7 @@ function fullestRounds({ id, band, difficulties, generate }: Round): Pick[] {
   for (const difficulty of difficulties) {
     for (let seed = 0; seed < SEEDS_SEARCHED; seed++) {
       // The level the child's first round shows for this session seed (roundDraw.ts).
-      const level: Level = Object(generate(roundSeed(seed, 0), difficulty));
+      const level = toLevel(generate(roundSeed(seed, 0), difficulty));
       const layout = [...LAYOUT_FIELDS.map((field) => level[field]), LAYOUTS[id]?.(level)].map(String).join(' ');
       for (const [index, measure] of (MEASURES[id] ?? [everything]).entries()) {
         const slot = `${layout} ${String(index)}`;
@@ -556,8 +567,7 @@ test.describe('iPhone reading and counting', () => {
     const progress = progressFor([{ id, difficulty, seed }]);
     await phone.open(context, page, { band: 'band-9-12', progress, seeds: { [id]: seed } });
     await goTo(page, ACTIVITY_PATH(id), shownIn(id));
-    const level: Level = Object(round.generate(roundSeed(seed, 0), difficulty));
-    return level;
+    return toLevel(round.generate(roundSeed(seed, 0), difficulty));
   };
 
   test('a story for ages 9 to 12 and its answers are big enough to read', async ({ context, page }) => {

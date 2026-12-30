@@ -38,10 +38,10 @@ export function GuideArt({
   fillRegion,
 }: {
   topic: TopicId;
-  page?: Page;
-  preview?: boolean;
-  draft?: Stroke;
-  fillRegion?: (index: number) => void;
+  page?: Page | undefined;
+  preview?: boolean | undefined;
+  draft?: Stroke | undefined;
+  fillRegion?: ((index: number) => void) | undefined;
 }) {
   const shapes = outlines[topic];
   const colors = Object.values(palette);
@@ -60,8 +60,7 @@ export function GuideArt({
               data-region={i}
               fill={paint}
               tabIndex={0}
-              // An SVG path is the actual hit area. An HTML button cannot render this outline.
-              // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
+              // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- SVG path is the actual hit area; an HTML button cannot render this outline
               role='button'
               onClick={(event) => {
                 if (event.detail === 0) fillRegion(i);

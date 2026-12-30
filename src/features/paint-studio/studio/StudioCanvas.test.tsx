@@ -122,8 +122,7 @@ beforeEach(() => {
       putImageData: () => undefined,
       clearRect: () => undefined,
     };
-    // jsdom has no 2D canvas. StudioCanvas only calls putImageData and clearRect.
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- jsdom has no 2D canvas; StudioCanvas tests only call putImageData and clearRect
     return context as unknown as CanvasRenderingContext2D;
   });
 });

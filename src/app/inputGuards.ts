@@ -215,6 +215,7 @@ export function installInputGuards(doc: Document, clipboard: ToyClipboard = toyC
     if (text !== '') clipboard.write({ kind: 'text', text });
     if (event.type !== 'cut' || text === '') return;
     if (control !== null) replaceSelection(control, '', 'deleteByCut');
+    // oxlint-disable-next-line typescript/no-deprecated -- only way to delete inside arbitrary contenteditable while keeping the browser undo stack
     else if (isEditableContent(event.target)) doc.execCommand('delete');
   };
 
@@ -225,6 +226,7 @@ export function installInputGuards(doc: Document, clipboard: ToyClipboard = toyC
     if (content === null) return;
     const control = textControl(event.target);
     if (control !== null) replaceSelection(control, content.text, 'insertFromPaste');
+    // oxlint-disable-next-line typescript/no-deprecated -- only way to insert into arbitrary contenteditable while keeping the browser undo stack
     else if (isEditableContent(event.target)) doc.execCommand('insertText', false, content.text);
   };
 

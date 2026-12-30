@@ -67,7 +67,7 @@ if (import.meta.main) {
   const [command, argument] = process.argv.slice(2);
   if (command === 'tag' && argument !== undefined) {
     const pkg: unknown = JSON.parse(readFileSync('package.json', 'utf8'));
-    const version = typeof pkg === 'object' && pkg !== null ? Reflect.get(pkg, 'version') : undefined;
+    const version: unknown = typeof pkg === 'object' && pkg !== null ? Reflect.get(pkg, 'version') : undefined;
     const problem = tagProblem(argument, String(version)) ?? fixtureProblem(String(version), existsSync);
     if (problem !== null) {
       console.error(`release tag check failed: ${problem}`);

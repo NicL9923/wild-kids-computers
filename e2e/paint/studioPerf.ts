@@ -130,7 +130,7 @@ async function stopFrameRecorder(page: Page): Promise<number[]> {
       typeof recorder.stop !== 'function'
     )
       return [];
-    const result: unknown = recorder.stop();
+    const result: unknown = Reflect.apply(recorder.stop, recorder, []);
     return Array.isArray(result) ? result.filter((value): value is number => typeof value === 'number') : [];
   });
 }
@@ -175,10 +175,9 @@ async function measureFramePacing(
 async function measureFill(page: Page): Promise<Stats> {
   await page.getByRole('toolbar', { name: 'Tools' }).getByRole('button', { name: 'Fill', exact: true }).click();
   const samples: number[] = [];
-  const colors = ['blue', 'yellow'];
   const box = await canvasBox(page);
   for (let i = 0; i < 10; i++) {
-    await page.getByRole('button', { name: colors[i % 2], exact: true }).click();
+    await page.getByRole('button', { name: i % 2 === 0 ? 'blue' : 'yellow', exact: true }).click();
     await page.evaluate(() => {
       const canvas = document.querySelector<HTMLCanvasElement>('canvas[data-layer="paint"]');
       const ctx = canvas?.getContext('2d', { willReadFrequently: true });

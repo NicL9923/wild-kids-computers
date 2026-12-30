@@ -217,8 +217,11 @@ describe('menus cases', () => {
     const level = SEEDS.map((seed) => generateLevel(seed, 6, 'band-9-12'))[0];
     if (level === undefined) throw new Error('no level');
     const [first, second] = menuSteps(level);
-    const ids = (step: typeof first) =>
-      Array.isArray(step?.instruction) ? step.instruction.map((handle) => handle.id) : [];
+    const ids = (step: typeof first) => {
+      if (step?.instruction === undefined) return [];
+      const list = 'id' in step.instruction ? [step.instruction] : step.instruction;
+      return list.map((handle) => handle.id);
+    };
     expect(ids(first)[0]).toBe(strings.inEditMenu.id);
     expect(ids(second)[0]).toBe(strings.nowInFileMenu.id);
   });

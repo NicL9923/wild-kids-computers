@@ -52,7 +52,8 @@ describe('defineColoringPage', () => {
     regions: [{ x: 800, y: 500 }],
   };
 
-  const unknownBands: readonly Band[] = JSON.parse('["band-1-2"]');
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- tests runtime rejection of an unknown age band
+  const unknownBands = JSON.parse('["band-1-2"]') as readonly Band[];
 
   it('returns a good definition unchanged', () => {
     expect(defineColoringPage(good)).toBe(good);

@@ -187,7 +187,9 @@ describe('walkTo', () => {
     ];
     const slanted = { points, along: measure(points), width: 40 };
     // About 14 units off the line, under half the width, and about 106 along it.
-    expect(walkTo(slanted, 80, { x: 165, y: 185 })).toEqual({ progress: expect.closeTo(106.07, 1), with: true });
+    const walked = walkTo(slanted, 80, { x: 165, y: 185 });
+    expect(walked.with).toBe(true);
+    expect(walked.progress).toBeCloseTo(106.07, 1);
     // About 21 units off: just past half the width.
     expect(walkTo(slanted, 80, { x: 160, y: 190 }).with).toBe(false);
   });

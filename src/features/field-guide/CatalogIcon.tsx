@@ -69,7 +69,7 @@ const DIGIT_PIPS: Readonly<Record<string, readonly (readonly [number, number])[]
   ],
 };
 
-function DigitGlyph({ value, className }: { value: string; className?: string }) {
+function DigitGlyph({ value, className }: { value: string; className?: string | undefined }) {
   const pips = DIGIT_PIPS[value];
   return (
     <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
@@ -103,7 +103,7 @@ function DigitGlyph({ value, className }: { value: string; className?: string })
 const CLOCK_TICKS = [0, 90, 180, 270] as const;
 const CLOCK_NUMBERS = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const;
 
-function ClockGlyph({ hour, minute, className }: { hour: number; minute: number; className?: string }) {
+function ClockGlyph({ hour, minute, className }: { hour: number; minute: number; className?: string | undefined }) {
   const minuteAngle = minute * 6;
   const hourAngle = (hour % 12) * 30 + minute * 0.5;
   return (

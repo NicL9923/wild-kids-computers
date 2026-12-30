@@ -19,10 +19,10 @@ describe('expectNoPositionTell', () => {
     ['an answer that is never last', (seed: number) => [seed % 2], 'item 0 went to place 2 0 of 600 times'],
   ])('fails %s', (_name, positions, tell) => {
     expect(() =>
-      expectNoPositionTell(SEEDS, (seed) => ({
-        positions: positions(seed),
-        slots: positions(seed).length === 1 ? 3 : undefined,
-      })),
+      expectNoPositionTell(SEEDS, (seed) => {
+        const list = positions(seed);
+        return list.length === 1 ? { positions: list, slots: 3 } : { positions: list };
+      }),
     ).toThrow(tell);
   });
 

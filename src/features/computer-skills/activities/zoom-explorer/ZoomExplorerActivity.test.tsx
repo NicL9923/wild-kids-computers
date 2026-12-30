@@ -113,8 +113,7 @@ describe('zoom explorer with two fingers', () => {
 
   it('says to spread two fingers', () => {
     const { fake } = show();
-    expect(fake.calls).toContainEqual(
-      expect.objectContaining({ call: 'instruction', ids: expect.arrayContaining([strings.spreadFind.id]) }),
-    );
+    const instruction = fake.calls.find((call) => call.call === 'instruction');
+    expect(instruction?.ids).toContain(strings.spreadFind.id);
   });
 });

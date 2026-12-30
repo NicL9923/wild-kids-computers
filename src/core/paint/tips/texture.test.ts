@@ -90,8 +90,8 @@ describe('the ribbon pen', () => {
 });
 
 const across = (pressure: number | undefined) => [
-  { x: 30, y: 60, pressure },
-  { x: 170, y: 60, pressure },
+  { x: 30, y: 60, ...(pressure !== undefined ? { pressure } : {}) },
+  { x: 170, y: 60, ...(pressure !== undefined ? { pressure } : {}) },
 ];
 
 /** How much ink lands on the paper in all. */

@@ -58,7 +58,8 @@ describe('parent PIN hashing', () => {
 
   it('rejects an unsupported algorithm so the gate can fall back to the word gate', async () => {
     const record = await hashParentPin('1234', FAST);
-    const badAlgorithm = Reflect.apply(Object.assign, undefined, [{}, record, { algorithm: 'MD5' }]);
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- tests runtime rejection of an unsupported hash algorithm
+    const badAlgorithm = { ...record, algorithm: 'MD5' } as unknown as Parameters<typeof verifyParentPin>[1];
     await expect(verifyParentPin('1234', badAlgorithm)).rejects.toThrow(/algorithm/i);
   });
 

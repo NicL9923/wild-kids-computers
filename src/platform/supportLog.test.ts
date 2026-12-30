@@ -77,18 +77,17 @@ function inPage() {
   stubFakeKeyRange();
   const stored = new Map<string, string>();
   const listeners = new Map<string, () => void>();
-  const window: Window = Reflect.apply(Object.assign, undefined, [
-    {},
-    {
-      navigator: { platform: 'iPad', userAgent: 'Mozilla/5.0 (iPad; CPU OS 18_5 like Mac OS X)' },
-      crypto: globalThis.crypto,
-      localStorage: {
-        getItem: (key: string) => stored.get(key) ?? null,
-        setItem: (key: string, value: string) => stored.set(key, value),
-      },
-      addEventListener: (type: string, listener: () => void) => listeners.set(type, listener),
+  const fake = {
+    navigator: { platform: 'iPad', userAgent: 'Mozilla/5.0 (iPad; CPU OS 18_5 like Mac OS X)' },
+    crypto: globalThis.crypto,
+    localStorage: {
+      getItem: (key: string) => stored.get(key) ?? null,
+      setItem: (key: string, value: string) => stored.set(key, value),
     },
-  ]);
+    addEventListener: (type: string, listener: () => void) => listeners.set(type, listener),
+  };
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test fake implements only the Window members browserBridge touches
+  const window = fake as unknown as Window;
   const idb = createFakeIdb();
   const bridge = createBrowserBridge({ indexedDB: idb.factory, window, appVersion: '0.4.0', now: () => 0 });
   return { bridge, listeners };

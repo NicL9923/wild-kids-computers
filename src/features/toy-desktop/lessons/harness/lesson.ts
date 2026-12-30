@@ -30,7 +30,7 @@ export interface LessonStep {
    * What the child hears for this step. The replay control says it again. Leave it out on the
    * first step to keep the definition's main instruction.
    */
-  readonly instruction?: SpokenHandle | readonly SpokenHandle[];
+  readonly instruction?: SpokenHandle | readonly SpokenHandle[] | undefined;
   /**
    * True when the step is done. Called after every action with the new state and its events, and
    * with no events when the step starts, so a step the child already did on the way is not asked
@@ -60,7 +60,7 @@ export interface LessonStep {
    * True when an action is a wrong try for this step, such as opening another app. A wrong try
    * gets the kit's neutral nudge and counts toward a hint. Leave it out when nothing is wrong.
    */
-  readonly wrong?: (transition: Transition, action: DesktopAction) => boolean;
+  readonly wrong?: ((transition: Transition, action: DesktopAction) => boolean) | undefined;
   /**
    * False when the child took away something the step needs and nothing on screen brings it
    * back, such as the number to copy. The harness then puts the desktop back as it was when the
@@ -78,7 +78,7 @@ export interface LessonStep {
    * Spoken and shown when a hint fires, after two wrong tries or 20 still seconds. Lets top levels
    * give only the goal at first and bring the step line back as the hint.
    */
-  readonly hintInstruction?: SpokenHandle | readonly SpokenHandle[];
+  readonly hintInstruction?: SpokenHandle | readonly SpokenHandle[] | undefined;
   /** What a wrong try says. Defaults to "Try another one.", which suits a choice among things. */
   readonly nudge?: SpokenHandle | ((action: DesktopAction) => SpokenHandle);
 }

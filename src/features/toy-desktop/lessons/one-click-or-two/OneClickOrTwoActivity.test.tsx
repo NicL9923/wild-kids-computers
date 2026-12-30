@@ -57,7 +57,7 @@ describe('OneClickOrTwoActivity input switching', () => {
     const kit = {
       ...fake.kit,
       setInstruction: (instruction: SpokenHandle | readonly SpokenHandle[]) => {
-        const list = Array.isArray(instruction) ? instruction : [instruction];
+        const list: readonly SpokenHandle[] = 'id' in instruction ? [instruction] : instruction;
         instructions.push(list.map((handle) => handle.id).join(' '));
       },
       roundComplete,
@@ -97,7 +97,7 @@ describe('OneClickOrTwoActivity input switching', () => {
     const kit = {
       ...fake.kit,
       setInstruction: (instruction: SpokenHandle | readonly SpokenHandle[]) => {
-        const list = Array.isArray(instruction) ? instruction : [instruction];
+        const list: readonly SpokenHandle[] = 'id' in instruction ? [instruction] : instruction;
         instructions.push(list.map((handle) => handle.id).join(' '));
       },
     };

@@ -24,6 +24,14 @@
     "typescript/no-misused-promises": "error",
     "typescript/await-thenable": "error",
     "typescript/switch-exhaustiveness-check": "error",
+    "typescript/no-unsafe-argument": "error",
+    "typescript/no-unsafe-assignment": "error",
+    "typescript/no-unsafe-call": "error",
+    "typescript/no-unsafe-member-access": "error",
+    "typescript/no-unsafe-return": "error",
+    "typescript/only-throw-error": "error",
+    "typescript/use-unknown-in-catch-callback-variable": "error",
+    "typescript/no-deprecated": "error",
     "consistent-return": "off",
     "typescript/consistent-type-imports": "error",
     "react/rules-of-hooks": "error",
@@ -414,6 +422,14 @@
               {
                 "name": "node:dns",
                 "message": "Hard rule 1: no networking modules in Electron code."
+              },
+              {
+                "name": "child_process",
+                "message": "Hard rule 1: Electron main/preload code must not spawn external processes."
+              },
+              {
+                "name": "node:child_process",
+                "message": "Hard rule 1: Electron main/preload code must not spawn external processes."
               }
             ]
           }

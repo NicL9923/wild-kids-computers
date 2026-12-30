@@ -106,8 +106,7 @@ beforeEach(() => {
         canvasPixels.delete(this);
       },
     };
-    // jsdom has no 2D canvas. The studio only puts pixels and clears.
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- jsdom has no 2D canvas; studio tests only call putImageData and clearRect
     return context as unknown as CanvasRenderingContext2D;
   });
   vi.stubGlobal(
@@ -133,17 +132,25 @@ function onDevice(shell: ShellHarness) {
 afterEach(() => {
   platform?.stop();
   platform = undefined;
+  restoreDeadlines();
   cleanup();
-  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
 /**
- * Fakes only the timeouts deadlines run on. jsdom draws frames from an interval that also starts
- * when focus is lost; one started while intervals are fake never runs, and no later test gets a frame.
+ * Fakes only the timeouts deadlines run on. jsdom 31.1+ schedules animation frames and focus fixup
+ * through global `setTimeout` in `RenderingScheduler`; a frame scheduled while `setTimeout` is fake
+ * leaves `#timer` pointing at a dead fake ID after `vi.useRealTimers()`, stalling later frames.
  */
 const fakeDeadlines = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+function restoreDeadlines(): void {
+  if (vi.isFakeTimers()) {
+    // Let any pending jsdom RenderingScheduler frame (1000 / 60 ms) run and clear its `#timer`.
+    vi.advanceTimersByTime(20);
+    vi.useRealTimers();
+  }
+}
 
 async function openStudioAndPaint(): Promise<ShellHarness> {
   const shell = await renderShell('/paint', { documents: savedProfiles([fox], fox.id) });
@@ -167,7 +174,7 @@ describe('leaving the studio while its worker never answers', { timeout: 20_000 
     expect(left).toBe(false);
     await act(() => vi.advanceTimersByTimeAsync(200));
     // The gallery screen loads as its own module, which takes real time.
-    vi.useRealTimers();
+    restoreDeadlines();
     await waitFor(() => expect(left).toBe(true));
     expect(SilentWorker.encodes).toBe(1);
     expect(shell.router.state.location.pathname).toBe('/paint/gallery');

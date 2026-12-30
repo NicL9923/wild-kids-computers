@@ -78,8 +78,7 @@ async function addFileInputs(): Promise<void> {
       input.addEventListener('change', () => (entry.changes += 1));
       record[name] = entry;
     };
-    // page.evaluate sends only this function to the page, so the helper must live inside it.
-    // oxlint-disable-next-line unicorn/consistent-function-scoping
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- page.evaluate serializes only this function, so the helper must live inside it
     const fileInput = () => {
       const input = document.createElement('input');
       input.type = 'file';
@@ -296,8 +295,7 @@ test('no other system dialog or picker opens from a click', async () => {
   const windowsBefore = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
   await page.evaluate(() => {
     /** Calls `owner[name](...args)`, or gives undefined when the page has no such function. */
-    // page.evaluate sends only this function to the page, so the helper must live inside it.
-    // oxlint-disable-next-line unicorn/consistent-function-scoping
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- page.evaluate serializes only this function, so the helper must live inside it
     const invoke = (owner: unknown, name: string, ...args: unknown[]): unknown => {
       if (typeof owner !== 'object' || owner === null) return undefined;
       const fn: unknown = Reflect.get(owner, name);

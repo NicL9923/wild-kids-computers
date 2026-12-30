@@ -63,7 +63,7 @@ export function defineEventPuzzle(spec: EventPuzzleSpec): EventPuzzle {
     canvas: spec.canvas,
     start,
     slotLimit: spec.slotLimit,
-    allowColor: spec.allowColor,
+    ...(spec.allowColor !== undefined ? { allowColor: spec.allowColor } : {}),
     fireOrder: spec.fireOrder,
     solution: spec.solution,
     starting: spec.starting,

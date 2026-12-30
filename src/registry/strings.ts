@@ -30,7 +30,7 @@ export function catalogFromModule(path: string, module: Record<string, unknown>)
   if (typeof strings !== 'object' || strings === null) {
     throw new Error(`${path} must export the defineStrings result as "strings".`);
   }
-  const handles = Object.values(strings);
+  const handles: unknown[] = Object.values(strings);
   const notHandle = handles.find((value) => !isHandle(value));
   if (notHandle !== undefined) {
     throw new Error(`${path}: "strings" must be a defineStrings result, found ${JSON.stringify(notHandle)}.`);

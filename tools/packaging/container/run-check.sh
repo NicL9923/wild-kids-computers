@@ -29,6 +29,7 @@ fail() {
 
 app=wild-kids-computers
 install_dir="/opt/Wild Kids - Computers"
+# shellcheck source=/dev/null
 . /etc/os-release
 note image "$PRETTY_NAME"
 note kind "$kind"

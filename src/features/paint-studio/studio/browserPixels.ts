@@ -20,8 +20,7 @@ function toSurface(ctx: OffscreenCanvasRenderingContext2D, width: number, height
 
 function plainPixels(data: Uint8ClampedArray): Uint8ClampedArray<ArrayBuffer> {
   if (data.buffer instanceof ArrayBuffer) {
-    // Narrowed: non-shared ArrayBuffer can back ImageData directly without copying.
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- narrowed to non-shared ArrayBuffer so ImageData can use it without copying
     return data as Uint8ClampedArray<ArrayBuffer>;
   }
   return new Uint8ClampedArray(data);

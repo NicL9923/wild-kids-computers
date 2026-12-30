@@ -29,8 +29,7 @@ export function encodeColoring(topic: TopicId, page: Page): Promise<EncodedPictu
   outlines[topic].forEach((d, index) => {
     const shape = new Path2D(d);
     context.fillStyle = resolve(palette[page.fills[index] ?? 'white']);
-    // A canvas fill takes a path, not a value to repeat.
-    // oxlint-disable-next-line unicorn/no-array-fill-with-reference-type
+    // oxlint-disable-next-line unicorn/no-array-fill-with-reference-type -- canvas fill() takes a Path2D, not Array.prototype.fill
     context.fill(shape);
     context.stroke(shape);
   });

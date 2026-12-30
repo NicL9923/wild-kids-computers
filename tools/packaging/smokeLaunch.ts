@@ -85,18 +85,16 @@ function appProcesses(executable: string): { pid: number; command: string }[] {
       }))
       .filter((row) => row.command.includes(name) && row.pid !== process.pid);
   }
-  return (
-    execFileSync('ps', ['-A', '-o', 'pid=,command='], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
-      .split('\n')
-      .map((line) => line.trim())
-      .filter((line) => line.includes(name))
-      .map((line) => {
-        const at = line.indexOf(' ');
-        return { pid: Number(line.slice(0, at)), command: line.slice(at + 1) };
-      })
-      // This script's own command line names the executable too.
-      .filter((row) => row.pid !== process.pid)
-  );
+  return execFileSync('ps', ['-A', '-o', 'pid=,command='], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.includes(name))
+    .map((line) => {
+      const at = line.indexOf(' ');
+      return { pid: Number(line.slice(0, at)), command: line.slice(at + 1) };
+    })
+    // This script's own command line names the executable too.
+    .filter((row) => row.pid !== process.pid);
 }
 
 function seccompMode(pid: number): number {

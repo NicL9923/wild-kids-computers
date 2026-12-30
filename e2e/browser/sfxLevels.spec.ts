@@ -96,7 +96,8 @@ test('every effect is heard next to speech and stays well under it', async ({ pa
       const recipes: unknown = typeof bundle === 'object' && bundle !== null && Reflect.get(bundle, 'ONE_SHOTS');
       if (typeof recipes !== 'object' || recipes === null) throw new Error('The effect recipes did not load.');
       const out: [string, number[]][] = [];
-      for (const [name, play] of Object.entries(recipes)) {
+      for (const name of Object.keys(recipes)) {
+        const play: unknown = Reflect.get(recipes, name);
         const context = new OfflineAudioContext(1, rate, rate);
         const gain = context.createGain();
         gain.gain.value = volume;

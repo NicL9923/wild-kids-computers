@@ -58,7 +58,7 @@ describe('collectRoutes', () => {
 
 describe('feature routes', () => {
   it('include the home screen and the component gallery', () => {
-    const paths = featureRoutes.map((found) => ('path' in found.options ? found.options.path : undefined));
+    const paths = featureRoutes.map((found): unknown => ('path' in found.options ? found.options.path : undefined));
     expect(paths).toEqual(expect.arrayContaining(['/', '/dev/gallery']));
   });
 });

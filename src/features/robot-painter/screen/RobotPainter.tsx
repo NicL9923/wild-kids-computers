@@ -130,11 +130,11 @@ export interface RobotPainterProps {
   readonly mode: RobotMode;
   readonly band: Band;
   /** The puzzle after this one in its tier, or null on the last puzzle (offers Robot drawing). */
-  readonly nextPuzzle?: Puzzle | null;
+  readonly nextPuzzle?: Puzzle | null | undefined;
   /** True for generated rounds, where solving advances to the next round instead of a sequence step. */
-  readonly isRound?: boolean;
+  readonly isRound?: boolean | undefined;
   /** Optional saved-work key override (for generated rounds, so each round starts clean). */
-  readonly workKey?: string;
+  readonly workKey?: string | undefined;
 }
 
 /** A held key is one press: the browser and the carry hook would each repeat it. */

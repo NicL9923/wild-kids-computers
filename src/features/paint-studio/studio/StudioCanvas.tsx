@@ -691,7 +691,7 @@ export function StudioCanvas({
     // The picture is one custom widget: pointer painting plus a keyboard cursor, which is what the
     // application role is for. No native element paints.
     <div ref={windowRef} className='wk-paint-window' data-moving={moving ? 'true' : undefined}>
-      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- custom application painting widget; pointer and keyboard handlers are the canvas */}
       <div
         style={view.scale === 1 ? undefined : { transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
         ref={frameRef}

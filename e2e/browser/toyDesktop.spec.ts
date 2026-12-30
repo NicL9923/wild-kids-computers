@@ -1229,7 +1229,9 @@ test.describe('fix-it off-side title bar hit tests (F25)', () => {
         viewport: config.viewport,
         hasTouch: config.touch,
         isMobile: config.touch,
-        userAgent: config.os === 'mac' ? 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36' : undefined,
+        ...(config.os === 'mac'
+          ? { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36' }
+          : {}),
       });
       try {
         await context.addInitScript((plat) => {

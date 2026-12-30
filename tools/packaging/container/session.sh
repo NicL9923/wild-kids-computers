@@ -150,7 +150,11 @@ else
   note closed_by_compositor yes
   note app_exit_status "$status"
 fi
-pgrep -x Xwayland > /dev/null && note xwayland_running yes || note xwayland_running no
+if pgrep -x Xwayland > /dev/null; then
+  note xwayland_running yes
+else
+  note xwayland_running no
+fi
 
 kill "$compositor_pid" 2> /dev/null || true
 wait "$compositor_pid" 2> /dev/null || true

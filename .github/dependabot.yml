@@ -27,6 +27,15 @@ updates:
       voice-tools:
         patterns: ['*']
 
+  # Build-time SVG optimizer and renderer for tools/importEmoji.ts.
+  - package-ecosystem: npm
+    directory: /tools/emoji
+    schedule:
+      interval: weekly
+    groups:
+      emoji-tools:
+        patterns: ['*']
+
   # Keeps each action pinned by SHA and updates the version comment beside it.
   - package-ecosystem: github-actions
     directory: /

@@ -240,10 +240,9 @@ describe('requireSavePictureInput', () => {
       `over ${MAX_THUMBNAIL_BYTES}`,
     ],
   ])('rejects %s', (_label, input, code, detail) => {
-    expect(caughtBridgeError(() => requireSavePictureInput(input))).toEqual({
-      code,
-      message: expect.stringContaining(detail),
-    });
+    const err = caughtBridgeError(() => requireSavePictureInput(input));
+    expect(err.code).toBe(code);
+    expect(err.message).toContain(detail);
   });
 });
 

@@ -18,7 +18,8 @@ function loadParser(): (buffer: ArrayBuffer) => Font {
   if (typeof loaded !== 'object' || loaded === null || !('parse' in loaded) || typeof loaded.parse !== 'function') {
     throw new Error('opentype.js did not load as expected.');
   }
-  const parse: (buffer: ArrayBuffer) => Font = loaded.parse.bind(loaded);
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- opentype.js is CommonJS without ESM named exports; shape is checked above
+  const parse = loaded.parse.bind(loaded) as (buffer: ArrayBuffer) => Font;
   return parse;
 }
 

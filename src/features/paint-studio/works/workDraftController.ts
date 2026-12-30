@@ -70,13 +70,13 @@ export interface WorkDraftAdapter<K extends WorkKind, T> {
 
 export interface DraftEditOptions {
   /** New or replaced asset bytes keyed by asset id. */
-  readonly putAssets?: Readonly<Record<string, Uint8Array>>;
+  readonly putAssets?: Readonly<Record<string, Uint8Array>> | undefined;
   /** Asset ids whose bytes changed outside `putAssets` (for example a painted movie frame). */
-  readonly dirtyAssetIds?: readonly string[];
+  readonly dirtyAssetIds?: readonly string[] | undefined;
   /** Reject the edit when the active draft token no longer matches. */
-  readonly expectedToken?: number;
+  readonly expectedToken?: number | undefined;
   /** Whether to schedule autosave after applying the edit (default: true). */
-  readonly schedule?: boolean;
+  readonly schedule?: boolean | undefined;
 }
 
 export type WorkCopyResult =
@@ -98,10 +98,10 @@ export interface WorkDraftControllerOptions<K extends WorkKind, T> {
   readonly adapter: WorkDraftAdapter<K, T>;
   readonly scope: Scope;
   readonly initialId: string | null;
-  readonly autosaveDelayMs?: number;
-  readonly newId?: () => string;
-  readonly onSaveFailed?: () => void;
-  readonly onLoadFailed?: () => void;
+  readonly autosaveDelayMs?: number | undefined;
+  readonly newId?: (() => string) | undefined;
+  readonly onSaveFailed?: (() => void) | undefined;
+  readonly onLoadFailed?: (() => void) | undefined;
 }
 
 interface LoadingInternal {
@@ -160,8 +160,8 @@ export class WorkDraftController<K extends WorkKind, T> {
   private readonly scope: Scope;
   private readonly autosaveDelayMs: number;
   private readonly newId: () => string;
-  private readonly onSaveFailed?: () => void;
-  private readonly onLoadFailed?: () => void;
+  private readonly onSaveFailed?: (() => void) | undefined;
+  private readonly onLoadFailed?: (() => void) | undefined;
 
   private nextToken = 1;
   private loadSequence = 0;

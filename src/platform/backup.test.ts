@@ -36,10 +36,9 @@ async function fileStore() {
 
 function browserStore() {
   stubFakeKeyRange();
-  const window: Window = Reflect.apply(Object.assign, undefined, [
-    {},
-    { navigator: { platform: 'iPad' }, crypto: globalThis.crypto, addEventListener: () => undefined },
-  ]);
+  const fake = { navigator: { platform: 'iPad' }, crypto: globalThis.crypto, addEventListener: () => undefined };
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test fake implements only the Window members browserBridge touches
+  const window = fake as unknown as Window;
   return createBrowserBridge({ indexedDB: createFakeIdb().factory, window, appVersion: '0.4.0' });
 }
 

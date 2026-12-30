@@ -31,7 +31,7 @@ async function rejection(pending: Promise<unknown>): Promise<{ code: string; mes
 function callRaw(target: object, method: string, ...args: unknown[]): Promise<unknown> {
   const fn: unknown = Reflect.get(target, method);
   if (typeof fn !== 'function') throw new Error(`Missing method ${method}`);
-  return Promise.resolve().then(() => Reflect.apply(fn, target, args));
+  return Promise.resolve().then((): unknown => Reflect.apply(fn, target, args));
 }
 
 function buildIpc(
@@ -41,17 +41,13 @@ function buildIpc(
     onMenuCommand?: WkBridgeIpc['onMenuCommand'];
   } = {},
 ): WkBridgeIpc {
-  const entries = BRIDGE_METHODS.map((method) => [
-    method,
-    (...args: unknown[]) => handleBridgeCall(impl, method, args),
-  ]);
-  return Reflect.apply(Object.assign, undefined, [
-    Object.fromEntries(entries),
-    {
-      onCloseRequest: events.onCloseRequest ?? (() => () => undefined),
-      onMenuCommand: events.onMenuCommand ?? (() => () => undefined),
-    },
-  ]);
+  const ipc: Record<string, unknown> = {
+    onCloseRequest: events.onCloseRequest ?? (() => () => undefined),
+    onMenuCommand: events.onMenuCommand ?? (() => () => undefined),
+  };
+  for (const method of BRIDGE_METHODS) ipc[method] = (...args: unknown[]) => handleBridgeCall(impl, method, args);
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- built dynamically from BRIDGE_METHODS so every IPC channel is covered
+  return ipc as unknown as WkBridgeIpc;
 }
 
 /** Whether the call went through. A picture that is not where the call needs it is expected. */
@@ -139,10 +135,13 @@ async function openBrowserStack(options: { maxDeletedBytes?: number } = {}): Pro
   stubFakeKeyRange();
   const idb = createFakeIdb();
   let clock = START;
-  const window: Window = Reflect.apply(Object.assign, undefined, [
-    {},
-    { navigator: { platform: 'Linux x86_64' }, crypto: globalThis.crypto, addEventListener: () => undefined },
-  ]);
+  const fake = {
+    navigator: { platform: 'Linux x86_64' },
+    crypto: globalThis.crypto,
+    addEventListener: () => undefined,
+  };
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test fake implements only the Window members browserBridge touches
+  const window = fake as unknown as Window;
   return {
     bridge: createBrowserBridge({
       indexedDB: idb.factory,
@@ -576,7 +575,8 @@ describe('createElectronBridge event guards', () => {
   it('defaults malformed close requests to kioskLock true and drops unknown menu commands', () => {
     let fireClose: ((request: unknown) => void) | undefined;
     let fireMenu: ((command: unknown) => void) | undefined;
-    const emptyImpl: BridgeImplementation = Reflect.apply(Object.assign, undefined, [{}]);
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test only invokes IPC event subscription, never bridge methods
+    const emptyImpl = {} as BridgeImplementation;
     const ipc = buildIpc(emptyImpl, {
       onCloseRequest: (listener) => {
         fireClose = listener;

@@ -153,8 +153,23 @@ export default defineConfig(({ mode }) => {
       coverage: {
         provider: 'v8',
         include: ['src/**', 'electron/**', 'tools/**'],
-        exclude: ['**/*.test.{ts,tsx}', '**/testing/**', 'tools/test/**', 'src/main.tsx', '**/*.md', '**/*.py'],
+        exclude: [
+          '**/*.test.{ts,tsx}',
+          '**/testing/**',
+          'tools/test/**',
+          'src/main.tsx',
+          '**/*.md',
+          '**/*.py',
+          '**/*.sh',
+          '**/*.conf',
+        ],
         reporter: ['text-summary', 'html', 'json-summary'],
+        thresholds: {
+          statements: 85,
+          branches: 78,
+          functions: 84,
+          lines: 87,
+        },
       },
     },
   };

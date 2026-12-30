@@ -80,7 +80,7 @@ export default function SecretsStaySecretActivity({ level, band, kit }: Activity
     if (phase === 'password') {
       const spare = level.pieces.filter((piece) => !used.includes(piece.id));
       const longer = spare.find((piece) => strengthOf(password + piece.text) !== strength) ?? spare[0];
-      setPointed({ piece: longer?.id });
+      setPointed(longer === undefined ? null : { piece: longer.id });
     } else {
       const fact = level.facts.find((each) => !sorted.has(each));
       if (fact === undefined) return;

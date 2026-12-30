@@ -4,9 +4,9 @@ import { useId, type ComponentProps } from 'react';
 export interface TextFieldProps extends Omit<ComponentProps<'input'>, 'id' | 'aria-invalid' | 'aria-describedby'> {
   label: string;
   /** Help that stays visible under the field. */
-  hint?: string;
+  hint?: string | undefined;
   /** What is wrong and how to fix it. Marks the field invalid. */
-  error?: string;
+  error?: string | undefined;
 }
 
 /** A labelled text input with an optional hint and error message. */

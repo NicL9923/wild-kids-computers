@@ -592,11 +592,11 @@ describe('activity state documents', () => {
 
   it('rejects state that fails the activity schema', () => {
     const spec = activityStateDocument({ schema: lessonState, defaults: () => ({ furthestLesson: 0 }) });
-    expect(parseDocument('{"version":1,"state":{"furthestLesson":-2}}', spec)).toMatchObject({
-      ok: false,
-      reason: 'invalid',
-      detail: expect.stringContaining('state.furthestLesson'),
-    });
+    const parsed = parseDocument('{"version":1,"state":{"furthestLesson":-2}}', spec);
+    expect(parsed.ok).toBe(false);
+    if (parsed.ok) throw new Error('expected invalid');
+    expect(parsed.reason).toBe('invalid');
+    expect(parsed.detail).toContain('state.furthestLesson');
   });
 
   it('migrates the state of an older version through the activity migrations', () => {

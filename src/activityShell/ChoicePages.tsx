@@ -13,8 +13,8 @@ export interface ChoicePagesProps extends Pick<
   PagedGridProps,
   'items' | 'anchor' | 'onAnchorChange' | 'reserveArrows'
 > {
-  readonly backEdge?: EdgeLink;
-  readonly nextEdge?: EdgeLink;
+  readonly backEdge?: EdgeLink | undefined;
+  readonly nextEdge?: EdgeLink | undefined;
 }
 
 /** The paged tiles of an area or a step picker, with arrows that say their names like the tiles do. */

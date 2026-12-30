@@ -126,7 +126,8 @@ describe('trash steps', () => {
   if (other === undefined || old === undefined) throw new Error('difficulty 6 has five pictures and old things');
 
   it('names the picture first, then says to open the trash and restore', () => {
-    expect(steps[0]?.instruction).toEqual(expect.objectContaining({ id: expect.stringMatching(/^trash\.drag/) }));
+    const first = steps[0]?.instruction;
+    expect(first !== undefined && 'id' in first ? first.id : '').toMatch(/^trash\.drag/);
     expect(steps.slice(1).map((step) => step.instruction)).toEqual([strings.openTrash, strings.restore]);
   });
 
