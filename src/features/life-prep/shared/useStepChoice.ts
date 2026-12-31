@@ -10,6 +10,8 @@ export interface StepChoiceOptions<K> {
   readonly choiceCount: number;
   readonly onRight: readonly SpokenHandle[];
   readonly onHint?: readonly SpokenHandle[];
+  /** Returns a short spoken teaching explanation for a specific wrong pick. */
+  readonly whyWrong?: (choice: K) => SpokenHandle;
 }
 
 interface StepChoiceButtonProps {
@@ -24,19 +26,21 @@ export interface StepChoiceState<K> {
   readonly answered: boolean;
   readonly hinted: boolean;
   readonly tried: ReadonlySet<K>;
+  readonly lastWhy: SpokenHandle | null;
   readonly choose: (choice: K, element: HTMLElement) => void;
   readonly buttonProps: (choice: K) => StepChoiceButtonProps;
 }
 
 /**
  * Pick-one interaction for a Life prep step:
- * - Wrong picks step back with a neutral nudge.
+ * - Every wrong pick speaks a short teaching `why` and steps back with a neutral nudge.
  * - After two misses (or one miss with two options), the right answer lights up and counts a hint.
- * - The teen reads the explanation and official source, then taps Next to move on.
+ * - Once answered, the teen reads the takeaway and official source, then taps Continue or Next.
  */
 export function useStepChoice<K>(kit: ChoiceKit, options: StepChoiceOptions<K>): StepChoiceState<K> {
   const [tried, setTried] = useState<ReadonlySet<K>>(() => new Set());
   const [answered, setAnswered] = useState(false);
+  const [lastWhy, setLastWhy] = useState<SpokenHandle | null>(null);
 
   const triesBeforeHint = options.choiceCount <= 2 ? 1 : 2;
   const hinted = !answered && tried.size >= triesBeforeHint;
@@ -45,19 +49,23 @@ export function useStepChoice<K>(kit: ChoiceKit, options: StepChoiceOptions<K>):
     if (answered || tried.has(choice)) return;
     if (choice === options.answer) {
       setAnswered(true);
+      setLastWhy(null);
       kit.feedback.correct({ at: element });
       if (options.onRight.length > 0) void kit.speakSequence(options.onRight);
       return;
     }
     const next = new Set(tried).add(choice);
     setTried(next);
+    const why = options.whyWrong?.(choice) ?? shared.tryAnother;
+    setLastWhy(why);
     kit.feedback.wrong({ at: element });
     if (next.size >= triesBeforeHint) {
       kit.hint();
-      const hintLine = options.onHint && options.onHint.length > 0 ? options.onHint : [shared.hereItIs];
-      void kit.speakSequence(hintLine);
+      const hintTail = options.onHint && options.onHint.length > 0 ? options.onHint : [shared.hereItIs];
+      const sequence = hintTail.includes(why) ? hintTail : [why, ...hintTail];
+      void kit.speakSequence(sequence);
     } else {
-      void kit.speak(shared.tryAnother);
+      void kit.speak(why);
     }
   }
 
@@ -73,5 +81,5 @@ export function useStepChoice<K>(kit: ChoiceKit, options: StepChoiceOptions<K>):
     };
   }
 
-  return { answered, hinted, tried, choose, buttonProps };
+  return { answered, hinted, tried, lastWhy, choose, buttonProps };
 }

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Apply for a first job: clean one-page résumé with applicant portrait badge and check lines. -->
+  <rect x="34" y="22" width="132" height="156" rx="12" fill="#fffdf8" stroke="#2d3b45" stroke-width="6"/>
+  <rect x="34" y="22" width="16" height="156" rx="6" fill="#2e6e5e"/>
+  <circle cx="80" cy="58" r="14" fill="#f5c542" stroke="#2d3b45" stroke-width="4"/>
+  <path d="M104 52h46M104 66h34" stroke="#2d3b45" stroke-width="6" stroke-linecap="round"/>
+  <path d="M64 92h86" stroke="#c7cdd8" stroke-width="4"/>
+  <circle cx="70" cy="112" r="5" fill="#2e6e5e"/>
+  <path d="M84 112h62" stroke="#5d7280" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="70" cy="134" r="5" fill="#2e6e5e"/>
+  <path d="M84 134h54" stroke="#5d7280" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="70" cy="156" r="5" fill="#2e6e5e"/>
+  <path d="M84 156h48" stroke="#5d7280" stroke-width="6" stroke-linecap="round"/>
+</svg>

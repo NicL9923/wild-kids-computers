@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- What borrowing costs: a credit card beside a percent tag and rising interest bars. -->
+  <rect x="18" y="42" width="122" height="82" rx="14" fill="#2c5fae" stroke="#2d3b45" stroke-width="6"/>
+  <rect x="18" y="62" width="122" height="18" fill="#1b3a6b"/>
+  <rect x="34" y="92" width="26" height="18" rx="4" fill="#f5c542" stroke="#b57d24" stroke-width="3"/>
+  <path d="M72 98h48M72 110h32" stroke="#dce8f8" stroke-width="5" stroke-linecap="round"/>
+  <!-- Rising cost badge -->
+  <rect x="102" y="94" width="80" height="74" rx="12" fill="#fffaf0" stroke="#2d3b45" stroke-width="6"/>
+  <rect x="116" y="140" width="14" height="16" rx="3" fill="#2e6e5e"/>
+  <rect x="136" y="126" width="14" height="30" rx="3" fill="#f5c542"/>
+  <rect x="156" y="108" width="14" height="48" rx="3" fill="#d95f43"/>
+  <circle cx="158" cy="52" r="22" fill="#f5c542" stroke="#2d3b45" stroke-width="5"/>
+  <path d="M149 61l18-18" stroke="#2d3b45" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="151" cy="45" r="3.5" fill="#2d3b45"/>
+  <circle cx="165" cy="59" r="3.5" fill="#2d3b45"/>
+</svg>

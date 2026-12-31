@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Read a paycheck: perforated pay stub with earnings lines and net dollar badge. -->
+  <path d="M26 34h148v132H26z" fill="#fdfbf3" stroke="#2d3b45" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M26 52h148" stroke="#8aa395" stroke-width="4" stroke-dasharray="8 7"/>
+  <path d="M26 148h148" stroke="#8aa395" stroke-width="4" stroke-dasharray="8 7"/>
+  <rect x="38" y="64" width="66" height="12" rx="4" fill="#2e6e5e"/>
+  <path d="M38 92h58M38 110h50M38 128h64" stroke="#5d7280" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="138" cy="102" r="28" fill="#f5c542" stroke="#b57d24" stroke-width="5"/>
+  <path d="M138 84v36M147 93c0-5-4-7-9-7s-9 2-9 7 4 6 9 8 9 3 9 8-4 7-9 7-9-3-9-7" fill="none" stroke="#2d3b45" stroke-width="5" stroke-linecap="round"/>
+</svg>
