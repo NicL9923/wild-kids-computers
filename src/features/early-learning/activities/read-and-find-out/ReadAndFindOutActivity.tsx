@@ -1,42 +1,22 @@
 import { useEffect, useState } from 'react';
 import type { ActivityKit, ActivityProps } from '../../../../activityShell/kit.ts';
-import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
+import { Emoji } from '../../../../components/ui/Emoji.tsx';
+import { t, type SpokenHandle, type StringHandle } from '../../../../core/strings/defineStrings.ts';
 import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
 import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import { ANSWER, type AnswerKey, type ReadLevel } from './level.ts';
-import type { PassageId } from './passages.ts';
+import { PASSAGE_PICTURES, type PassageId } from './passages.ts';
 import './readAndFindOut.css';
 import { strings } from './strings.ts';
 
-type LongPassageId =
-  | 'file'
-  | 'password'
-  | 'mouse'
-  | 'pixels'
-  | 'touchscreen'
-  | 'keyboard'
-  | 'packets'
-  | 'binary'
-  | 'compression'
-  | 'gps'
-  | 'tides'
-  | 'honeycomb';
+const BY_KEY: Readonly<Record<string, StringHandle>> = strings;
 
-function isLongPassage(id: PassageId): id is LongPassageId {
-  return (
-    id === 'file' ||
-    id === 'password' ||
-    id === 'mouse' ||
-    id === 'pixels' ||
-    id === 'touchscreen' ||
-    id === 'keyboard' ||
-    id === 'packets' ||
-    id === 'binary' ||
-    id === 'compression' ||
-    id === 'gps' ||
-    id === 'tides' ||
-    id === 'honeycomb'
-  );
+function spoken(key: string): SpokenHandle {
+  const handle = BY_KEY[key];
+  if (handle === undefined || handle.kind !== 'spoken') {
+    throw new RangeError(`Missing spoken read-and-find-out string "${key}".`);
+  }
+  return handle;
 }
 
 interface QuestionContent {
@@ -46,35 +26,56 @@ interface QuestionContent {
   readonly order: readonly AnswerKey[];
 }
 
-function storyOf(id: PassageId): readonly SpokenHandle[] {
-  const first: readonly SpokenHandle[] = [strings[`${id}-1`], strings[`${id}-2`], strings[`${id}-3`]];
-  return isLongPassage(id) ? [...first, strings[`${id}-4`], strings[`${id}-5`], strings[`${id}-6`]] : first;
+function storyPartsOf(level: ReadLevel): {
+  readonly single: readonly SpokenHandle[];
+  readonly viewA?: readonly SpokenHandle[];
+  readonly viewB?: readonly SpokenHandle[];
+} {
+  const id = level.passage;
+  if (level.kind === 'debate') {
+    const viewA = [spoken(`${id}-va1`), spoken(`${id}-va2`)];
+    const viewB = [spoken(`${id}-vb1`), spoken(`${id}-vb2`)];
+    return {
+      single: [strings.viewA, ...viewA, strings.viewB, ...viewB],
+      viewA,
+      viewB,
+    };
+  }
+  if (level.kind === 'extended') {
+    return { single: [spoken(`${id}-1`), spoken(`${id}-2`), spoken(`${id}-3`)] };
+  }
+  const first = [spoken(`${id}-1`), spoken(`${id}-2`), spoken(`${id}-3`)];
+  if (level.kind === 'long') {
+    return { single: [...first, spoken(`${id}-4`), spoken(`${id}-5`), spoken(`${id}-6`)] };
+  }
+  return { single: first };
+}
+
+function questionFor(id: PassageId, suffix: '' | '2' | '3', order: readonly AnswerKey[]): QuestionContent {
+  return {
+    question: spoken(`${id}-q${suffix}`),
+    why: spoken(`${id}-why${suffix}`),
+    answers: {
+      a: spoken(`${id}-a${suffix}`),
+      x: spoken(`${id}-x${suffix}`),
+      y: spoken(`${id}-y${suffix}`),
+    },
+    order,
+  };
 }
 
 function questionsOf(level: ReadLevel): readonly QuestionContent[] {
-  const id = level.passage;
-  const first: QuestionContent = {
-    question: strings[`${id}-q`],
-    why: strings[`${id}-why`],
-    answers: { a: strings[`${id}-a`], x: strings[`${id}-x`], y: strings[`${id}-y`] },
-    order: level.order,
-  };
-  if (!isLongPassage(id) || level.order2 === undefined) return [first];
-  return [
-    first,
-    {
-      question: strings[`${id}-q2`],
-      why: strings[`${id}-why2`],
-      answers: { a: strings[`${id}-a2`], x: strings[`${id}-x2`], y: strings[`${id}-y2`] },
-      order: level.order2,
-    },
-  ];
+  const list: QuestionContent[] = [questionFor(level.passage, '', level.order)];
+  if (level.order2 !== undefined) list.push(questionFor(level.passage, '2', level.order2));
+  if (level.order3 !== undefined) list.push(questionFor(level.passage, '3', level.order3));
+  return list;
 }
 
 function QuestionSection({
   content,
   part,
   total,
+  readLabel,
   kit,
   onRead,
   onNext,
@@ -82,6 +83,7 @@ function QuestionSection({
   content: QuestionContent;
   part: number;
   total: number;
+  readLabel: SpokenHandle;
   kit: Pick<
     ActivityKit<unknown>,
     'lookBand' | 'setInstruction' | 'feedback' | 'hint' | 'speakSequence' | 'speakLabel' | 'scope' | 'roundComplete'
@@ -105,7 +107,7 @@ function QuestionSection({
     <>
       <div className='rf-mid'>
         <button type='button' className='rf-button' data-action='read' onClick={onRead}>
-          {t(strings.readAloud)}
+          {t(readLabel)}
         </button>
         <p className='rf-question' data-question={`${part + 1}/${total}`}>
           {t(content.question)}
@@ -135,14 +137,16 @@ function QuestionSection({
 }
 
 /**
- * A short true story and one or two questions about it, each with three answers. The child reads
- * by themselves, and a button reads the story aloud. The question sits between the story and the
- * answers. Once the answer is found, or the tries run out, the reason shows and is said. The
- * child moves on when ready, so there is time to read it.
+ * Read and find out:
+ * - Levels 1-3: illustrated short science & fact stories (ages 6 to 8 and 9 to 12).
+ * - Levels 4-6: inference and 6-sentence passages with 1 or 2 questions.
+ * - Level 7 (past): 150-210 word multi-genre texts with 3 varied questions.
+ * - Level 8 (past): two disagreeing views (View A vs View B) with 2 comparison questions.
  */
 export default function ReadAndFindOutActivity({ level, kit }: ActivityProps<ReadLevel>) {
-  const story = storyOf(level.passage);
+  const parts = storyPartsOf(level);
   const questions = questionsOf(level);
+  const picture = PASSAGE_PICTURES[level.passage];
   const [part, setPart] = useState(0);
   const [reading, setReading] = useState<number | null>(null);
   const current = questions[part];
@@ -157,23 +161,55 @@ export default function ReadAndFindOutActivity({ level, kit }: ActivityProps<Rea
   }
 
   return (
-    <div className='rf-stage' data-long={questions.length > 1}>
-      <div className='rf-story'>
-        <section aria-label={t(strings.story)}>
-          {story.map((sentence, index) => (
-            <p key={sentence.id} data-lit={reading === index}>
-              {t(sentence)}
-            </p>
-          ))}
-        </section>
-      </div>
+    <div
+      className='rf-stage'
+      data-kind={level.kind}
+      data-long={level.kind === 'long' || level.kind === 'extended'}
+      data-passage={level.passage}
+    >
+      {level.kind === 'debate' && parts.viewA !== undefined && parts.viewB !== undefined ? (
+        <div className='rf-debate'>
+          <section className='rf-story rf-debate-card' aria-label={t(strings.viewA)}>
+            <h2 className='rf-debate-heading'>{t(strings.viewA)}</h2>
+            {parts.viewA.map((sentence, index) => (
+              <p key={sentence.id} data-lit={reading === index + 1}>
+                {t(sentence)}
+              </p>
+            ))}
+          </section>
+          <section className='rf-story rf-debate-card' aria-label={t(strings.viewB)}>
+            <h2 className='rf-debate-heading'>{t(strings.viewB)}</h2>
+            {parts.viewB.map((sentence, index) => (
+              <p key={sentence.id} data-lit={reading === index + 4}>
+                {t(sentence)}
+              </p>
+            ))}
+          </section>
+        </div>
+      ) : (
+        <div className='rf-story' data-has-picture={picture !== undefined}>
+          {picture !== undefined && (
+            <span className='rf-picture' aria-hidden='true'>
+              <Emoji id={picture} decorative />
+            </span>
+          )}
+          <section aria-label={t(strings.story)}>
+            {parts.single.map((sentence, index) => (
+              <p key={sentence.id} data-lit={reading === index}>
+                {t(sentence)}
+              </p>
+            ))}
+          </section>
+        </div>
+      )}
       <QuestionSection
         key={part}
         content={current}
         part={part}
         total={questions.length}
+        readLabel={level.kind === 'debate' ? strings.readBothAloud : strings.readAloud}
         kit={kit}
-        onRead={() => void kit.speakSequence(story, setReading)}
+        onRead={() => void kit.speakSequence(parts.single, setReading)}
         onNext={handleNext}
       />
     </div>

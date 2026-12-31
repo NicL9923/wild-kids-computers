@@ -25,7 +25,13 @@ test.afterEach(async () => {
   launched = undefined;
 });
 
-const why = (level: ReadLevel) => strings[`${level.passage}-why`];
+const table = strings as Record<string, { readonly id: string; readonly text: string }>;
+const lookup = (key: string) => {
+  const entry = table[key];
+  if (entry === undefined) throw new Error(`Missing string ${key}`);
+  return entry;
+};
+const why = (level: ReadLevel) => lookup(`${level.passage}-why`);
 
 forEachBand(activity.bands, (band: Band) => {
   test('reads the story aloud, says why, and moves on when the child is ready', async () => {
@@ -38,7 +44,7 @@ forEachBand(activity.bands, (band: Band) => {
     await saveBandScreenshot(page, band, activity.id);
     await expectAccessible(page);
     await page.locator('[data-action="read"]').click();
-    await expect.poll(() => spokenIds(page), { timeout: 15_000 }).toContain(strings[`${level.passage}-3`].id);
+    await expect.poll(() => spokenIds(page), { timeout: 15_000 }).toContain(lookup(`${level.passage}-3`).id);
 
     await page.locator('[data-choice="x"]').click();
     await expect(page.locator('[data-choice="x"]')).toHaveAttribute('data-tried', 'true');
@@ -57,16 +63,19 @@ forEachBand(activity.bands, (band: Band) => {
     const { max } = rangeOf(activity, band);
     launched = await openActivity({ activity: activity.id, band, seed: SEED + 1, difficulty: max });
     const { page } = launched;
-    await expect(page.locator('.rf-question')).toHaveAttribute('data-question', '1/2');
-    await tabTo(page, '[data-choice="a"]');
-    await page.keyboard.press('Enter');
-    await tabTo(page, '[data-action="next"]');
-    await page.keyboard.press('Enter');
-    await expect(page.locator('.rf-question')).toHaveAttribute('data-question', '2/2');
-    await tabTo(page, '[data-choice="a"]');
-    await page.keyboard.press('Enter');
-    await tabTo(page, '[data-action="next"]');
-    await page.keyboard.press('Enter');
+    const level = generateLevel(roundSeed(SEED + 1, 0), max, band);
+    const total = level.order2 === undefined ? 1 : 2;
+    await expect(page.locator('.rf-question')).toHaveAttribute('data-question', `1/${String(total)}`);
+    for (let step = 0; step < total; step += 1) {
+      await expect(page.locator('.rf-question')).toHaveAttribute(
+        'data-question',
+        `${String(step + 1)}/${String(total)}`,
+      );
+      await tabTo(page, '[data-choice="a"]');
+      await page.keyboard.press('Enter');
+      await tabTo(page, '[data-action="next"]');
+      await page.keyboard.press('Enter');
+    }
     await expect(page.locator('.wk-activity-stage[data-resting="true"]')).toBeVisible();
   });
 
@@ -87,4 +96,23 @@ forEachBand(activity.bands, (band: Band) => {
       },
     );
   });
+});
+
+test('shows longer texts at level 7 and two disagreeing views at level 8', async () => {
+  launched = await openActivity({ activity: activity.id, band: 'band-9-12', seed: SEED, difficulty: 7 });
+  const { page } = launched;
+  await expect(page.locator('.rf-stage')).toHaveAttribute('data-kind', 'extended');
+  await expect(page.locator('.rf-question')).toHaveAttribute('data-question', '1/3');
+  await saveBandScreenshot(page, 'band-9-12', `${activity.id}-extended`);
+  await expectAccessible(page);
+  await launched.close();
+  launched = undefined;
+
+  launched = await openActivity({ activity: activity.id, band: 'band-9-12', seed: SEED, difficulty: 8 });
+  const debatePage = launched.page;
+  await expect(debatePage.locator('.rf-stage')).toHaveAttribute('data-kind', 'debate');
+  await expect(debatePage.locator('.rf-debate-card')).toHaveCount(2);
+  await expect(debatePage.locator('.rf-question')).toHaveAttribute('data-question', '1/2');
+  await saveBandScreenshot(debatePage, 'band-9-12', `${activity.id}-debate`);
+  await expectAccessible(debatePage);
 });

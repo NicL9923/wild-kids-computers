@@ -8,14 +8,17 @@ import {
   clampTitle,
   coverAssetId,
   createEmptyBook,
+  defaultPromptIndexForPage,
   duplicatePageAt,
   hasBookContent,
   liveBookAssets,
   maxPagesFor,
   movePage,
+  nextPromptIndex,
   removePageAt,
   reorderPageById,
   serializeBookData,
+  STORY_PROMPT_KEYS,
 } from './bookModel.ts';
 import { buildPrintPanels, chunkPanels, renderBookPrintSheets, wrapTextLines } from './bookPrint.ts';
 import { parseWorkData } from '../../../core/storage/works.ts';
@@ -32,6 +35,17 @@ describe('bookModel', () => {
     expect(allowsFullTextPage('band-3-5')).toBe(false);
     expect(allowsFullTextPage('band-6-8')).toBe(false);
     expect(allowsFullTextPage('band-9-12')).toBe(true);
+  });
+
+  it('picks a page-appropriate optional story prompt and cycles through all five prompts', () => {
+    expect(STORY_PROMPT_KEYS).toEqual(['who', 'where', 'problem', 'next', 'ending']);
+    expect(STORY_PROMPT_KEYS[defaultPromptIndexForPage(0, 4)]).toBe('who');
+    expect(STORY_PROMPT_KEYS[defaultPromptIndexForPage(1, 4)]).toBe('where');
+    expect(STORY_PROMPT_KEYS[defaultPromptIndexForPage(2, 4)]).toBe('problem');
+    expect(STORY_PROMPT_KEYS[defaultPromptIndexForPage(3, 4)]).toBe('ending');
+    expect(STORY_PROMPT_KEYS[defaultPromptIndexForPage(3, 6)]).toBe('next');
+    expect(nextPromptIndex(4)).toBe(0);
+    expect(nextPromptIndex(0)).toBe(1);
   });
 
   it('tracks content, adds, copies, removes, and reorders pages safely', () => {
