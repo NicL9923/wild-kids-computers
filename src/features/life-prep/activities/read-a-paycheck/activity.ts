@@ -11,7 +11,7 @@ export default defineActivity<PaycheckLevel>({
   title: strings.title,
   finishLine: strings.finishLine,
   togetherLine: strings.togetherLine,
-  icon: { emoji: 'note' },
+  icon: { art: 'life-prep/paycheck' },
   kind: 'rounds',
   inputs: ['click'],
   difficulty: { 'band-13-17': { min: 1, max: 4, past: 5 } },

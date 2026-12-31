@@ -7,6 +7,8 @@ export interface PathsLevel {
   readonly targetPath: PostSchoolPathId;
   readonly choices: readonly PostSchoolPathId[];
   readonly initialSelectedPath: PostSchoolPathId;
+  /** When true (L2 and L4), the teen browses the 7 cards and picks directly on the card. */
+  readonly directPick: boolean;
 }
 
 const EASY_TARGETS: readonly PostSchoolPathId[] = ['apprenticeship', 'college', 'work', 'trade-school'];
@@ -14,11 +16,12 @@ const ALL_TARGETS: readonly PostSchoolPathId[] = POST_SCHOOL_PATH_IDS;
 
 /**
  * Generates a pure post-school paths comparison level.
- * All seven paths are always shown with equal space in the explorer; the scenario prompt asks the
- * teen to match one stated goal to its path using the comparison cards.
- * - L1: 3 answer options from core contrasts.
- * - L2-L3: 4 answer options across all 7 paths (including community college, military, time to decide).
- * - L4-L5: 4 closely related distractors (e.g. trade school vs apprenticeship vs community college).
+ * All seven paths are always shown with equal space in the explorer.
+ * - L1: 3 scenario choices beside the illustrated 7-path explorer.
+ * - L2: Direct pick right on the explorer card across all 7 paths.
+ * - L3: 4 scenario choices across all 7 paths.
+ * - L4: Direct pick right on the explorer card with close trade-offs.
+ * - L5 (past): 4 closely related distractors.
  */
 export function generateLevel(
   seed: number,
@@ -46,11 +49,13 @@ export function generateLevel(
   const distractors = rng.sample(distractorPool, count - 1);
   const choices = rng.shuffle<PostSchoolPathId>([targetPath, ...distractors]);
   const initialSelectedPath = POST_SCHOOL_PATH_IDS[0];
+  const directPick = level === 2 || level === 4;
 
   return {
     difficulty: level,
     targetPath,
     choices,
     initialSelectedPath,
+    directPick,
   };
 }

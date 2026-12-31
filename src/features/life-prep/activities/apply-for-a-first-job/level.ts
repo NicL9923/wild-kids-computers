@@ -2,46 +2,64 @@ import { createRandom } from '../../../../core/activityKit/random.ts';
 import type { ContentBand, LookBand } from '../../../../core/bands.ts';
 import { PRETEND_EMPLOYERS, PRETEND_PEOPLE, type PretendEmployer, type PretendPerson } from '../../town/cedarCreek.ts';
 
-export type ResumeAddKey =
-  | 'add-good-action'
-  | 'add-good-tools'
-  | 'add-bad-ssn'
-  | 'add-bad-exaggerate'
-  | 'add-bad-hobby';
-export type ResumeRemoveKey =
-  | 'rem-keep-email'
-  | 'rem-keep-volunteer'
-  | 'rem-keep-avail'
-  | 'rem-drop-ssn'
-  | 'rem-drop-email'
-  | 'rem-drop-boss';
+type ResumeBuildGoodKey =
+  | 'build-good-library'
+  | 'build-good-cashbox'
+  | 'build-good-tutor'
+  | 'build-good-shop'
+  | 'build-good-avail';
+export type ResumeBuildBadKey = 'build-bad-vague' | 'build-bad-privacy' | 'build-bad-old-award' | 'build-bad-overstate';
+export type ResumeBuildKey = ResumeBuildGoodKey | ResumeBuildBadKey;
+
+type ResumeRemoveKeepKey = 'rem-keep-email' | 'rem-keep-volunteer' | 'rem-keep-avail';
+type ResumeRemoveDropKey = 'rem-drop-privacy' | 'rem-drop-email' | 'rem-drop-vague';
+export type ResumeRemoveKey = ResumeRemoveKeepKey | ResumeRemoveDropKey;
+
 export type InterviewScenarioId = 'shift' | 'learn' | 'team';
 export type InterviewChoiceKey =
-  | 'int-shift-good'
-  | 'int-shift-a'
-  | 'int-shift-b'
-  | 'int-shift-c'
-  | 'int-learn-good'
-  | 'int-learn-a'
-  | 'int-learn-b'
-  | 'int-learn-c'
-  | 'int-team-good'
-  | 'int-team-a'
-  | 'int-team-b'
-  | 'int-team-c';
+  | 'int-shift-best'
+  | 'int-shift-ok'
+  | 'int-shift-trap'
+  | 'int-learn-best'
+  | 'int-learn-ok'
+  | 'int-learn-trap'
+  | 'int-team-best'
+  | 'int-team-ok'
+  | 'int-team-trap';
 
 export interface FirstJobLevel {
   readonly difficulty: number;
   readonly person: PretendPerson;
   readonly employer: PretendEmployer;
-  readonly mode: 'add-resume' | 'remove-resume' | 'interview' | 'two-step';
-  readonly resumeStepKind: 'add' | 'remove';
-  readonly resumeAnswer: ResumeAddKey | ResumeRemoveKey;
-  readonly resumeChoices: readonly (ResumeAddKey | ResumeRemoveKey)[];
+  readonly mode: 'build-resume' | 'remove-resume' | 'interview' | 'two-step';
+  readonly resumeStepKind: 'build' | 'remove';
+  /** For build mode: 3 strong lines + 2 believable weak lines, shuffled. */
+  readonly buildGood: readonly ResumeBuildGoodKey[];
+  readonly buildBad: readonly ResumeBuildBadKey[];
+  readonly buildCandidates: readonly ResumeBuildKey[];
+  /** For remove mode: 4 lines printed on the draft résumé; tap the 1 weak line to remove it. */
+  readonly removeLines: readonly ResumeRemoveKey[];
+  readonly removeAnswer: ResumeRemoveDropKey;
+  /** For interview mode: 3 options (1 best, 1 reasonable-but-weaker, 1 believable trap). */
   readonly interviewScenario: InterviewScenarioId;
   readonly interviewAnswer: InterviewChoiceKey;
   readonly interviewChoices: readonly InterviewChoiceKey[];
 }
+
+const ALL_BUILD_GOOD: readonly ResumeBuildGoodKey[] = [
+  'build-good-library',
+  'build-good-cashbox',
+  'build-good-tutor',
+  'build-good-shop',
+  'build-good-avail',
+];
+
+const ALL_BUILD_BAD: readonly ResumeBuildBadKey[] = [
+  'build-bad-vague',
+  'build-bad-privacy',
+  'build-bad-old-award',
+  'build-bad-overstate',
+];
 
 const INTERVIEW_MAP: Readonly<
   Record<
@@ -49,17 +67,22 @@ const INTERVIEW_MAP: Readonly<
     { readonly answer: InterviewChoiceKey; readonly distractors: readonly InterviewChoiceKey[] }
   >
 > = {
-  shift: { answer: 'int-shift-good', distractors: ['int-shift-a', 'int-shift-b', 'int-shift-c'] },
-  learn: { answer: 'int-learn-good', distractors: ['int-learn-a', 'int-learn-b', 'int-learn-c'] },
-  team: { answer: 'int-team-good', distractors: ['int-team-a', 'int-team-b', 'int-team-c'] },
+  shift: { answer: 'int-shift-best', distractors: ['int-shift-ok', 'int-shift-trap'] },
+  learn: { answer: 'int-learn-best', distractors: ['int-learn-ok', 'int-learn-trap'] },
+  team: { answer: 'int-team-best', distractors: ['int-team-ok', 'int-team-trap'] },
 };
 
+export function isBuildBadKey(key: ResumeBuildKey): key is ResumeBuildBadKey {
+  return key.startsWith('build-bad-');
+}
+
 /**
- * Generates a pure Cedar Creek first-job application level (pretend applicant, structured choices only).
- * - L1: Choose what strengthens a one-page first résumé.
- * - L2: Spot what should be removed from a draft résumé (private SSN, unprofessional email, complaining).
- * - L3: Choose a strong, honest interview answer.
- * - L4 & L5 (past): Two-step round — audit the pretend résumé, then answer the interview question for that job.
+ * Generates a pure first-job application level (sample applicant, structured choices only).
+ * - L1: Build a one-page résumé from 3 strong lines and 2 believable mistakes, seeing the finished page live.
+ * - L2: Tap the 1 believable weak line directly on a draft résumé to take it off.
+ * - L3: Compare two reasonable interview answers plus one realistic trap, learning why the best answer is stronger.
+ * - L4: Two-step round — build the one-page résumé, then answer an interview question.
+ * - L5 (past): Two-step round — edit a draft résumé on the page, then answer an interview question.
  */
 export function generateLevel(
   seed: number,
@@ -73,23 +96,22 @@ export function generateLevel(
   const employer = rng.pick(PRETEND_EMPLOYERS);
 
   const mode: FirstJobLevel['mode'] =
-    level === 1 ? 'add-resume' : level === 2 ? 'remove-resume' : level === 3 ? 'interview' : 'two-step';
+    level === 1 ? 'build-resume' : level === 2 ? 'remove-resume' : level === 3 ? 'interview' : 'two-step';
 
-  const resumeStepKind: 'add' | 'remove' =
-    mode === 'add-resume' ? 'add' : mode === 'remove-resume' ? 'remove' : level === 4 ? 'add' : 'remove';
+  const resumeStepKind: 'build' | 'remove' =
+    mode === 'build-resume' ? 'build' : mode === 'remove-resume' ? 'remove' : level === 4 ? 'build' : 'remove';
 
-  let resumeAnswer: ResumeAddKey | ResumeRemoveKey;
-  let resumeChoices: (ResumeAddKey | ResumeRemoveKey)[];
+  const buildGood = rng.sample(ALL_BUILD_GOOD, 3);
+  const buildBad = rng.sample(ALL_BUILD_BAD, 2);
+  const buildCandidates = rng.shuffle<ResumeBuildKey>([...buildGood, ...buildBad]);
 
-  if (resumeStepKind === 'add') {
-    const good = rng.pick<ResumeAddKey>(['add-good-action', 'add-good-tools']);
-    resumeAnswer = good;
-    resumeChoices = rng.shuffle<ResumeAddKey>([good, 'add-bad-ssn', 'add-bad-exaggerate', 'add-bad-hobby']);
-  } else {
-    const drop = rng.pick<ResumeRemoveKey>(['rem-drop-ssn', 'rem-drop-email', 'rem-drop-boss']);
-    resumeAnswer = drop;
-    resumeChoices = rng.shuffle<ResumeRemoveKey>([drop, 'rem-keep-email', 'rem-keep-volunteer', 'rem-keep-avail']);
-  }
+  const removeAnswer = rng.pick<ResumeRemoveDropKey>(['rem-drop-privacy', 'rem-drop-email', 'rem-drop-vague']);
+  const removeLines = rng.shuffle<ResumeRemoveKey>([
+    removeAnswer,
+    'rem-keep-email',
+    'rem-keep-volunteer',
+    'rem-keep-avail',
+  ]);
 
   const interviewScenario = rng.pick<InterviewScenarioId>(['shift', 'learn', 'team']);
   const interviewPack = INTERVIEW_MAP[interviewScenario];
@@ -101,8 +123,11 @@ export function generateLevel(
     employer,
     mode,
     resumeStepKind,
-    resumeAnswer,
-    resumeChoices,
+    buildGood,
+    buildBad,
+    buildCandidates,
+    removeLines,
+    removeAnswer,
     interviewScenario,
     interviewAnswer: interviewPack.answer,
     interviewChoices,

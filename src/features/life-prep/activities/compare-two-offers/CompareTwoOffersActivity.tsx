@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import { pairColon, pairSpace, withSuffix } from '../../shared/format.ts';
-import { LifePrepFooter, LifePrepWorkspace } from '../../shared/LifePrepWorkspace.tsx';
+import { LifePrepFooter, LifePrepWhy, LifePrepWorkspace } from '../../shared/LifePrepWorkspace.tsx';
 import { strings as shared } from '../../shared/strings.ts';
 import { useStepChoice } from '../../shared/useStepChoice.ts';
 import { formatCents, formatDollars } from '../../town/money.ts';
@@ -39,21 +39,22 @@ function explainFor(ask: OfferAsk): SpokenHandle {
   }
 }
 
-function keyChoiceLabel(key: string): SpokenHandle {
-  switch (key) {
-    case 'offer-a-rate':
-      return strings.choiceOfferAHigher;
-    case 'offer-b-rate':
-      return strings.choiceOfferBHigher;
-    case 'equal-rate':
-      return strings.choiceEqualRate;
-    case 'offer-a-fixed':
-      return strings.choiceOfferAFixed;
-    case 'offer-b-fixed':
-      return strings.choiceOfferBFixed;
-    default:
-      return strings.choiceNeitherFits;
+function whyWrongFor(level: OffersLevel, pickedKey: string): SpokenHandle {
+  if (level.ask === 'net-a') {
+    const picked = Number(pickedKey);
+    if (picked === level.offerA.monthlyGrossCents) return strings.whyNetPickedGross;
+    if (picked > level.offerA.monthlyGrossCents) return strings.whyNetAddedCommute;
+    return strings.whyNetGeneral;
   }
+  if (level.ask === 'compare-net' || level.ask === 'compare-health') {
+    const expectedWinner = level.deltaAnswerId?.split('-')[0];
+    const pickedWinner = pickedKey.split('-')[0];
+    return pickedWinner === expectedWinner ? strings.whyDeltaWrongGap : strings.whyDeltaWrongWinner;
+  }
+  if (level.ask === 'effective-rate') {
+    return pickedKey === 'equal-rate' ? strings.whyRateNotEqual : strings.whyRateWrongOffer;
+  }
+  return pickedKey === 'neither-fits' ? strings.whyScheduleOneFits : strings.whyScheduleWrongOffer;
 }
 
 function formatDeltaChoice(item: OfferDeltaChoice): string {
@@ -61,18 +62,23 @@ function formatDeltaChoice(item: OfferDeltaChoice): string {
   return `${offer} ${t(strings.byWord)} ${formatDollars(item.diffCents)}`;
 }
 
-function OfferCard({
+function OfferLetterBody({
   offer,
   showHealth,
   showSchedule,
+  showBlankNet,
+  answered,
 }: {
-  offer: JobOffer;
-  showHealth: boolean;
-  showSchedule: boolean;
+  readonly offer: JobOffer;
+  readonly showHealth: boolean;
+  readonly showSchedule: boolean;
+  readonly showBlankNet: boolean;
+  readonly answered: boolean;
 }) {
   const title = offer.id === 'A' ? t(strings.offerALabel) : t(strings.offerBLabel);
+  const netAfterCommute = offer.monthlyGrossCents - offer.commuteCostCents;
   return (
-    <div className='lp-card' data-offer={offer.id}>
+    <>
       <div className='lp-doc-head'>
         <h3 className='lp-card-title'>{pairColon(title, offer.employer.name)}</h3>
         <span className='lp-doc-sub'>{offer.employer.role}</span>
@@ -111,13 +117,30 @@ function OfferCard({
           </span>
         </div>
       )}
-    </div>
+      {showBlankNet && (
+        <div className='lp-kv'>
+          <span className='lp-kv-label'>{t(strings.rowNetAfterCommute)}</span>
+          <span className='lp-kv-val'>
+            <span className='lp-blank-box' data-blank='net-a' data-filled={answered}>
+              {answered ? formatDollars(netAfterCommute) : t(shared.fillBlank)}
+            </span>
+          </span>
+        </div>
+      )}
+      <div className='lp-sig-line'>
+        <span className='lp-sig-field'>
+          <span>{t(strings.sigManager)}</span>
+          <span className='lp-sig-rule' />
+        </span>
+      </div>
+    </>
   );
 }
 
 export default function CompareTwoOffersActivity({ level, kit }: ActivityProps<OffersLevel>) {
   const question = questionFor(level.ask);
   const explanation = explainFor(level.ask);
+  const isLetterPick = level.ask === 'effective-rate' || level.ask === 'schedule-fit';
 
   const answerKey =
     level.ask === 'net-a'
@@ -138,6 +161,7 @@ export default function CompareTwoOffersActivity({ level, kit }: ActivityProps<O
     choiceCount,
     onRight: [explanation],
     onHint: [shared.hereItIs, explanation],
+    whyWrong: (picked) => whyWrongFor(level, picked),
   });
 
   useEffect(() => {
@@ -146,15 +170,72 @@ export default function CompareTwoOffersActivity({ level, kit }: ActivityProps<O
 
   const showHealth = level.difficulty === 3 || level.difficulty === 5;
   const showSchedule = level.difficulty === 5;
+  const keyA = level.ask === 'effective-rate' ? 'offer-a-rate' : 'offer-a-fixed';
+  const keyB = level.ask === 'effective-rate' ? 'offer-b-rate' : 'offer-b-fixed';
+  const thirdKey = level.ask === 'effective-rate' ? 'equal-rate' : 'neither-fits';
+  const thirdLabel = level.ask === 'effective-rate' ? strings.choiceEqualRate : strings.choiceNeitherFits;
 
   const docPane = (
-    <div className='lp-doc'>
+    <div className='lp-doc' data-paper='letter'>
       <div className='lp-doc-head'>
         <h2 className='lp-doc-title'>{t(strings.docTitle)}</h2>
       </div>
       <div className='lp-compare-grid'>
-        <OfferCard offer={level.offerA} showHealth={showHealth} showSchedule={showSchedule} />
-        <OfferCard offer={level.offerB} showHealth={showHealth} showSchedule={showSchedule} />
+        {isLetterPick ? (
+          <>
+            <button
+              type='button'
+              className='lp-card-btn lp-card-accent-a'
+              data-offer='A'
+              data-choice={keyA}
+              {...choice.buttonProps(keyA)}
+            >
+              <OfferLetterBody
+                offer={level.offerA}
+                showHealth={showHealth}
+                showSchedule={showSchedule}
+                showBlankNet={false}
+                answered={choice.answered}
+              />
+            </button>
+            <button
+              type='button'
+              className='lp-card-btn lp-card-accent-b'
+              data-offer='B'
+              data-choice={keyB}
+              {...choice.buttonProps(keyB)}
+            >
+              <OfferLetterBody
+                offer={level.offerB}
+                showHealth={showHealth}
+                showSchedule={showSchedule}
+                showBlankNet={false}
+                answered={choice.answered}
+              />
+            </button>
+          </>
+        ) : (
+          <>
+            <div className='lp-card lp-card-accent-a' data-offer='A'>
+              <OfferLetterBody
+                offer={level.offerA}
+                showHealth={showHealth}
+                showSchedule={showSchedule}
+                showBlankNet={level.ask === 'net-a'}
+                answered={choice.answered}
+              />
+            </div>
+            <div className='lp-card lp-card-accent-b' data-offer='B'>
+              <OfferLetterBody
+                offer={level.offerB}
+                showHealth={showHealth}
+                showSchedule={showSchedule}
+                showBlankNet={false}
+                answered={choice.answered}
+              />
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
@@ -162,39 +243,39 @@ export default function CompareTwoOffersActivity({ level, kit }: ActivityProps<O
   const taskPane = (
     <div className='lp-task-card'>
       <p className='lp-question'>{t(question)}</p>
-      <fieldset
-        className='lp-choices'
-        data-cols={choiceCount === 4 ? '2' : undefined}
-        aria-label={t(shared.answersLabel)}
-      >
-        {level.ask === 'net-a' &&
-          level.amountChoices.map((cents) => {
-            const key = String(cents);
-            return (
-              <button key={key} type='button' className='lp-choice' data-choice={key} {...choice.buttonProps(key)}>
-                <span>{formatDollars(cents)}</span>
+      {isLetterPick ? (
+        <div className='lp-pill-row'>
+          <span className='lp-note'>{t(strings.tapLetterHint)}</span>
+          <button type='button' className='lp-secondary-btn' data-choice={thirdKey} {...choice.buttonProps(thirdKey)}>
+            {t(thirdLabel)}
+          </button>
+        </div>
+      ) : (
+        <fieldset className='lp-choices' data-cols='2' aria-label={t(shared.answersLabel)}>
+          {level.ask === 'net-a' &&
+            level.amountChoices.map((cents) => {
+              const key = String(cents);
+              return (
+                <button key={key} type='button' className='lp-choice' data-choice={key} {...choice.buttonProps(key)}>
+                  <span>{formatDollars(cents)}</span>
+                </button>
+              );
+            })}
+          {(level.ask === 'compare-net' || level.ask === 'compare-health') &&
+            level.deltaChoices.map((item) => (
+              <button
+                key={item.id}
+                type='button'
+                className='lp-choice'
+                data-choice={item.id}
+                {...choice.buttonProps(item.id)}
+              >
+                <span>{formatDeltaChoice(item)}</span>
               </button>
-            );
-          })}
-        {(level.ask === 'compare-net' || level.ask === 'compare-health') &&
-          level.deltaChoices.map((item) => (
-            <button
-              key={item.id}
-              type='button'
-              className='lp-choice'
-              data-choice={item.id}
-              {...choice.buttonProps(item.id)}
-            >
-              <span>{formatDeltaChoice(item)}</span>
-            </button>
-          ))}
-        {(level.ask === 'effective-rate' || level.ask === 'schedule-fit') &&
-          level.keyChoices.map((key) => (
-            <button key={key} type='button' className='lp-choice' data-choice={key} {...choice.buttonProps(key)}>
-              <span>{t(keyChoiceLabel(key))}</span>
-            </button>
-          ))}
-      </fieldset>
+            ))}
+        </fieldset>
+      )}
+      {!choice.answered && <LifePrepWhy handle={choice.lastWhy} />}
       {(choice.answered || choice.hinted) && (
         <LifePrepFooter
           explanation={t(explanation)}

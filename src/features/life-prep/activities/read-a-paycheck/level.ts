@@ -12,7 +12,7 @@ import {
 } from '../../town/cedarCreek.ts';
 
 export type PaycheckAsk = 'gross' | 'net' | 'deductions' | 'overtime' | 'slip';
-export type SlipLineId = 'regular' | 'overtime' | 'deductions' | 'net';
+type SlipLineId = 'regular' | 'overtime' | 'deductions' | 'net';
 
 interface PrintedStub {
   readonly regularHours: number;

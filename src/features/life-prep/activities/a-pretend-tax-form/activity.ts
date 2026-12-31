@@ -12,7 +12,7 @@ export default defineActivity<TaxFormLevel>({
   title: strings.title,
   finishLine: strings.finishLine,
   togetherLine: strings.togetherLine,
-  icon: { emoji: 'pencil' },
+  icon: { art: 'life-prep/tax-form' },
   kind: 'rounds',
   inputs: ['click'],
   difficulty: { 'band-13-17': { min: 1, max: 4, past: 5 } },

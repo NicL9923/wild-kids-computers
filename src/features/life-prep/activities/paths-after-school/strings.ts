@@ -7,30 +7,38 @@ export const strings = defineStrings('paths-after-school', {
     silent: 'parent',
   },
   instruction: {
-    text: 'Compare the seven paths after school, answer the scenario, and build a shortlist if you like.',
+    text: 'Compare the seven paths after school, match the scenario, and build a shortlist if you like.',
   },
   finishLine: { text: 'You compared post-school paths by time, cost, pay, and daily work.' },
   togetherLine: {
     text: 'Ask someone you trust what path they took after high school and what surprised them about it.',
   },
-  explorerHeading: { text: 'Seven paths after school (equal space, no order)', silent: 'decorative' },
+  explorerHeading: { text: 'Seven paths (equal space, no order)', silent: 'decorative' },
   shortlistHeading: { text: 'Your shortlist', silent: 'decorative' },
-  shortlistEmpty: { text: 'None saved yet. Add any path you want to explore later.', silent: 'decorative' },
+  shortlistEmpty: { text: 'None saved yet.', silent: 'decorative' },
   addToShortlist: { text: 'Add to shortlist' },
-  removeFromShortlist: { text: 'In shortlist (remove)' },
+  removeFromShortlist: { text: 'Saved (remove)' },
+  chooseThisPath: { text: 'Choose this path' },
+  directPickHint: {
+    text: 'Open each path card on the left, then tap Choose this path on the one that fits.',
+    silent: 'decorative',
+  },
   fieldTime: { text: 'Time', silent: 'decorative' },
-  fieldCost: { text: 'Pretend yearly tuition', silent: 'decorative' },
-  fieldPay: { text: 'Pay while starting', silent: 'decorative' },
+  fieldCost: { text: 'Yearly tuition', silent: 'decorative' },
+  fieldPay: { text: 'Starting pay', silent: 'decorative' },
   fieldDaily: { text: 'Daily work', silent: 'decorative' },
-  fieldRisks: { text: 'Commitment and risks', silent: 'decorative' },
-  earnsYes: { text: 'Earns pay right away', silent: 'decorative' },
-  earnsNo: { text: 'Mostly unpaid study unless working part-time', silent: 'decorative' },
+  fieldRisks: { text: 'Commitment & risks', silent: 'decorative' },
+  earnsYes: { text: 'Paid while starting', silent: 'decorative' },
+  earnsNo: { text: 'Unpaid study (unless working part-time)', silent: 'decorative' },
 
   'path-college-name': { text: 'Four-year college' },
   'path-college-daily': { text: 'Lectures, labs, reading, and projects across a chosen major.', silent: 'decorative' },
   'path-college-risks': {
     text: 'Higher tuition and possible loans; full-time study delays full-time wages.',
     silent: 'decorative',
+  },
+  'why-college': {
+    text: 'Four-year college is full-time bachelor study with higher tuition rather than what this scenario asks.',
   },
 
   'path-community-college-name': { text: 'Community college' },
@@ -42,6 +50,9 @@ export const strings = defineStrings('paths-after-school', {
     text: 'Must check credit transfer rules if planning to finish a four-year degree later.',
     silent: 'decorative',
   },
+  'why-community-college': {
+    text: 'Community college is a two-year local degree or transfer step. Check the scenario goal again.',
+  },
 
   'path-trade-school-name': { text: 'Trade school' },
   'path-trade-school-daily': {
@@ -52,6 +63,7 @@ export const strings = defineStrings('paths-after-school', {
     text: 'Tuition and tools cost money upfront; check job placement and licensing rules.',
     silent: 'decorative',
   },
+  'why-trade-school': { text: 'Trade school charges upfront tuition for shop classes before starting a job.' },
 
   'path-apprenticeship-name': { text: 'Apprenticeship' },
   'path-apprenticeship-daily': {
@@ -61,6 +73,9 @@ export const strings = defineStrings('paths-after-school', {
   'path-apprenticeship-risks': {
     text: 'Openings can be competitive; physical demands or multi-year training schedule.',
     silent: 'decorative',
+  },
+  'why-apprenticeship': {
+    text: 'An apprenticeship combines paid mentor training with multi-year structured classes.',
   },
 
   'path-military-name': { text: 'Military service' },
@@ -72,6 +87,9 @@ export const strings = defineStrings('paths-after-school', {
     text: 'Binding multi-year contract, relocation, strict rules, and real physical danger.',
     silent: 'decorative',
   },
+  'why-military': {
+    text: 'Military service requires a binding multi-year contract with relocation and physical risk.',
+  },
 
   'path-work-name': { text: 'Full-time work' },
   'path-work-daily': {
@@ -82,6 +100,7 @@ export const strings = defineStrings('paths-after-school', {
     text: 'Some fields require a credential later for higher pay; shifts can be unpredictable.',
     silent: 'decorative',
   },
+  'why-work': { text: 'Full-time work starts paychecks right away without a formal training program or degree.' },
 
   'path-time-to-decide-name': { text: 'Time to decide' },
   'path-time-to-decide-daily': {
@@ -91,6 +110,9 @@ export const strings = defineStrings('paths-after-school', {
   'path-time-to-decide-risks': {
     text: 'Needs a clear plan and budget so months pass with purpose and savings.',
     silent: 'decorative',
+  },
+  'why-time-to-decide': {
+    text: 'Time to decide is a short exploratory stretch before committing to a longer path.',
   },
 
   qApprenticeship: {

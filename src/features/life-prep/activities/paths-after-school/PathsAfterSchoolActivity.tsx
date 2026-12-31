@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import type { ActivityProps, KitState } from '../../../../activityShell/kit.ts';
 import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
-import { LifePrepFooter, LifePrepWorkspace } from '../../shared/LifePrepWorkspace.tsx';
+import { LifePrepFooter, LifePrepWhy, LifePrepWorkspace } from '../../shared/LifePrepWorkspace.tsx';
 import { strings as shared } from '../../shared/strings.ts';
 import { useStepChoice } from '../../shared/useStepChoice.ts';
 import { POST_SCHOOL_PATHS, type PostSchoolPathId } from '../../town/cedarCreek.ts';
 import { formatDollars } from '../../town/money.ts';
 import type { PathsShortlistState } from './activity.ts';
 import type { PathsLevel } from './level.ts';
+import { PathIllustration } from './PathIllustration.tsx';
 import './pathsAfterSchool.css';
 import { strings } from './strings.ts';
 
@@ -43,11 +44,13 @@ export default function PathsAfterSchoolActivity({ level, kit }: ActivityProps<P
   const [fallbackList, setFallbackList] = useState<readonly PostSchoolPathId[]>([]);
   const question = pathQuestion(level.targetPath);
 
+  const choiceCount = level.directPick ? POST_SCHOOL_PATHS.length : level.choices.length;
   const choice = useStepChoice<PostSchoolPathId>(kit, {
     answer: level.targetPath,
-    choiceCount: level.choices.length,
+    choiceCount,
     onRight: [strings.explainNeutral],
     onHint: [shared.hereItIs, strings.explainNeutral],
+    whyWrong: (picked) => strings[`why-${picked}`],
   });
 
   useEffect(() => {
@@ -87,7 +90,7 @@ export default function PathsAfterSchoolActivity({ level, kit }: ActivityProps<P
       : '$0';
 
   const docPane = (
-    <div className='lp-doc'>
+    <div className='lp-doc' data-paper='notebook'>
       <div className='lp-doc-head'>
         <h2 className='lp-doc-title'>{t(strings.explorerHeading)}</h2>
       </div>
@@ -98,13 +101,15 @@ export default function PathsAfterSchoolActivity({ level, kit }: ActivityProps<P
             type='button'
             className='lp-path-tab'
             data-path-tab={item.id}
+            data-hint={level.directPick && choice.hinted && item.id === level.targetPath}
             aria-pressed={selectedId === item.id}
             onClick={() => {
               kit.play('pop');
               setSelectedId(item.id);
             }}
           >
-            {t(strings[`path-${item.id}-name`])}
+            <PathIllustration id={item.id} size='tab' />
+            <span>{t(strings[`path-${item.id}-name`])}</span>
           </button>
         ))}
       </fieldset>
@@ -112,36 +117,57 @@ export default function PathsAfterSchoolActivity({ level, kit }: ActivityProps<P
       {activePath !== undefined && (
         <div className='lp-card' data-active-path={activePath.id}>
           <div className='lp-doc-head'>
-            <h3 className='lp-card-title'>{t(strings[`path-${activePath.id}-name`])}</h3>
-            <button
-              type='button'
-              className='lp-secondary-btn'
-              data-shortlist-toggle={activePath.id}
-              aria-pressed={inShortlist}
-              onClick={() => toggleShortlist(activePath.id)}
-            >
-              {t(inShortlist ? strings.removeFromShortlist : strings.addToShortlist)}
-            </button>
+            <div className='lp-doc-title-row'>
+              <PathIllustration id={activePath.id} size='card' />
+              <h3 className='lp-card-title'>{t(strings[`path-${activePath.id}-name`])}</h3>
+            </div>
+            <div className='lp-path-card-actions'>
+              <button
+                type='button'
+                className='lp-secondary-btn'
+                data-shortlist-toggle={activePath.id}
+                aria-pressed={inShortlist}
+                onClick={() => toggleShortlist(activePath.id)}
+              >
+                {t(inShortlist ? strings.removeFromShortlist : strings.addToShortlist)}
+              </button>
+              {level.directPick && (
+                <button
+                  type='button'
+                  className='lp-primary-btn'
+                  data-choice={activePath.id}
+                  {...choice.buttonProps(activePath.id)}
+                >
+                  {t(strings.chooseThisPath)}
+                </button>
+              )}
+            </div>
           </div>
-          <div className='lp-kv'>
-            <span className='lp-kv-label'>{t(strings.fieldTime)}</span>
-            <span className='lp-kv-val'>{activePath.yearsRange}</span>
+
+          <div className='lp-path-facts'>
+            <div className='lp-path-fact'>
+              <span className='lp-meta-label'>{t(strings.fieldTime)}</span>
+              <span className='lp-meta-value'>{activePath.yearsRange}</span>
+            </div>
+            <div className='lp-path-fact'>
+              <span className='lp-meta-label'>{t(strings.fieldCost)}</span>
+              <span className='lp-meta-value'>{costText}</span>
+            </div>
+            <div className='lp-path-fact'>
+              <span className='lp-meta-label'>{t(strings.fieldPay)}</span>
+              <span className='lp-meta-value'>
+                {t(activePath.earnsWhileStarting ? strings.earnsYes : strings.earnsNo)}
+              </span>
+            </div>
           </div>
-          <div className='lp-kv'>
-            <span className='lp-kv-label'>{t(strings.fieldCost)}</span>
-            <span className='lp-kv-val'>{costText}</span>
+
+          <div className='lp-path-desc-row'>
+            <span className='lp-meta-label'>{t(strings.fieldDaily)}</span>
+            <span>{t(strings[`path-${activePath.id}-daily`])}</span>
           </div>
-          <div className='lp-kv'>
-            <span className='lp-kv-label'>{t(strings.fieldPay)}</span>
-            <span className='lp-kv-val'>{t(activePath.earnsWhileStarting ? strings.earnsYes : strings.earnsNo)}</span>
-          </div>
-          <div className='lp-kv'>
-            <span className='lp-kv-label'>{t(strings.fieldDaily)}</span>
-            <span className='lp-kv-val'>{t(strings[`path-${activePath.id}-daily`])}</span>
-          </div>
-          <div className='lp-kv'>
-            <span className='lp-kv-label'>{t(strings.fieldRisks)}</span>
-            <span className='lp-kv-val'>{t(strings[`path-${activePath.id}-risks`])}</span>
+          <div className='lp-path-desc-row'>
+            <span className='lp-meta-label'>{t(strings.fieldRisks)}</span>
+            <span>{t(strings[`path-${activePath.id}-risks`])}</span>
           </div>
         </div>
       )}
@@ -151,13 +177,18 @@ export default function PathsAfterSchoolActivity({ level, kit }: ActivityProps<P
   const taskPane = (
     <div className='lp-task-card'>
       <p className='lp-question'>{t(question)}</p>
-      <fieldset className='lp-choices' data-cols='2' aria-label={t(shared.answersLabel)}>
-        {level.choices.map((id) => (
-          <button key={id} type='button' className='lp-choice' data-choice={id} {...choice.buttonProps(id)}>
-            <span>{t(strings[`path-${id}-name`])}</span>
-          </button>
-        ))}
-      </fieldset>
+      {level.directPick ? (
+        !choice.answered && choice.lastWhy === null && <p className='lp-note'>{t(strings.directPickHint)}</p>
+      ) : (
+        <fieldset className='lp-choices' data-cols='2' aria-label={t(shared.answersLabel)}>
+          {level.choices.map((id) => (
+            <button key={id} type='button' className='lp-choice' data-choice={id} {...choice.buttonProps(id)}>
+              <span>{t(strings[`path-${id}-name`])}</span>
+            </button>
+          ))}
+        </fieldset>
+      )}
+      {!choice.answered && <LifePrepWhy handle={choice.lastWhy} />}
       <div className='lp-shortlist-bar' data-shortlist-bar='true'>
         <div className='lp-shortlist-info'>
           <strong>{t(strings.shortlistHeading)}</strong>
@@ -187,7 +218,7 @@ export default function PathsAfterSchoolActivity({ level, kit }: ActivityProps<P
           explanation={t(strings.explainNeutral)}
           officialSource={strings.officialSource}
           ready={choice.answered}
-          onNext={() => kit.roundComplete({ choices: level.choices.length })}
+          onNext={() => kit.roundComplete({ choices: choiceCount })}
         />
       )}
     </div>

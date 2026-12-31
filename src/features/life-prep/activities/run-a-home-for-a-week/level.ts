@@ -24,9 +24,9 @@ interface CategoryOption<ID extends string> {
 }
 
 export interface WeekPlanSelections {
-  readonly meal: MealOptionId;
-  readonly laundry: LaundryOptionId;
-  readonly cleaning: CleanOptionId;
+  readonly meal: MealOptionId | null;
+  readonly laundry: LaundryOptionId | null;
+  readonly cleaning: CleanOptionId | null;
 }
 
 export interface HomeWeekLevel {
@@ -42,21 +42,31 @@ export interface HomeWeekLevel {
   readonly mealOptions: readonly CategoryOption<MealOptionId>[];
   readonly laundryOptions: readonly CategoryOption<LaundryOptionId>[];
   readonly cleaningOptions: readonly CategoryOption<CleanOptionId>[];
+  /** Always starts empty so the teen builds the weekly plan from scratch. */
   readonly starting: WeekPlanSelections;
 }
 
+export function isPlanComplete(selections: WeekPlanSelections): boolean {
+  return selections.meal !== null && selections.laundry !== null && selections.cleaning !== null;
+}
+
 export function planTotalCents(level: HomeWeekLevel, selections: WeekPlanSelections): number {
-  const meal = level.mealOptions.find((o) => o.id === selections.meal)?.priceCents ?? 0;
-  const laundry = level.laundryOptions.find((o) => o.id === selections.laundry)?.priceCents ?? 0;
-  const cleaning = level.cleaningOptions.find((o) => o.id === selections.cleaning)?.priceCents ?? 0;
+  const meal =
+    selections.meal === null ? 0 : (level.mealOptions.find((o) => o.id === selections.meal)?.priceCents ?? 0);
+  const laundry =
+    selections.laundry === null ? 0 : (level.laundryOptions.find((o) => o.id === selections.laundry)?.priceCents ?? 0);
+  const cleaning =
+    selections.cleaning === null
+      ? 0
+      : (level.cleaningOptions.find((o) => o.id === selections.cleaning)?.priceCents ?? 0);
   const repair = level.repair?.priceCents ?? 0;
   return meal + laundry + cleaning + repair;
 }
 
 /**
- * Generates a pure Cedar Creek weekly home & unit-price level.
- * - L1: Compare 3 package sizes by unit price ($/oz or $/load).
- * - L2: Plan meals + laundry + cleaning within a weekly budget.
+ * Generates a pure weekly home & unit-price level.
+ * - L1: Compare 3 grocery shelf tags by unit price ($/oz or $/load) and tap the best value tag.
+ * - L2: Build a weekly plan (starting empty) for meals + laundry + cleaning within budget.
  * - L3 & L4: Add a required small home repair and tighter budget.
  * - L5 (past): Tight budget + repair + a spoilable bulk trap whose low unit price still breaks the weekly budget.
  */
@@ -69,10 +79,10 @@ export function generateLevel(
   const rng = createRandom(seed);
   const level = Math.max(1, Math.min(5, Math.round(difficulty)));
 
-  const defaultStart: WeekPlanSelections = {
-    meal: 'meal-takeout',
-    laundry: 'laundry-dropoff',
-    cleaning: 'clean-kit',
+  const emptyStart: WeekPlanSelections = {
+    meal: null,
+    laundry: null,
+    cleaning: null,
   };
 
   if (level === 1) {
@@ -128,7 +138,7 @@ export function generateLevel(
       mealOptions: [],
       laundryOptions: [],
       cleaningOptions: [],
-      starting: defaultStart,
+      starting: emptyStart,
     };
   }
 
@@ -171,15 +181,8 @@ export function generateLevel(
       : null;
 
   const minPossible = bulkMealCents + 900 + 700 + (repair?.priceCents ?? 0);
-  // Budget allows smart choices with a small cushion, while starting choices clearly exceed it.
   const cushion = level === 2 ? 1_400 : level === 3 ? 1_000 : level === 4 ? 600 : 400;
   const budgetCents = minPossible + cushion;
-
-  const starting: WeekPlanSelections = {
-    meal: level === 5 ? 'meal-spoil' : 'meal-takeout',
-    laundry: 'laundry-pods',
-    cleaning: 'clean-wipes',
-  };
 
   return {
     difficulty: level,
@@ -192,6 +195,6 @@ export function generateLevel(
     mealOptions,
     laundryOptions,
     cleaningOptions,
-    starting,
+    starting: emptyStart,
   };
 }
