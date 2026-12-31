@@ -71,6 +71,32 @@ describe('IsItRealActivity', () => {
     expect(heard.hints).toBe(1);
   });
 
+  it('requires at least two clues on conflicting-clue cards without counting a mistake on the first nudge', async () => {
+    const { kit, heard, scheduler } = screenKit('is-it-real', { lookBand: 'band-9-12', contentBand: 'band-9-12' });
+    const level: IsItRealLevel = { cards: ['park-closed-rumor'] };
+    render(<IsItRealActivity level={level} band={asLookBand('band-9-12')} kit={kit} />);
+
+    const sender = document.querySelector<HTMLElement>('[data-clue="sender"]');
+    const elsewhere = document.querySelector<HTMLElement>('[data-clue="elsewhere"]');
+    const notSure = document.querySelector<HTMLElement>('[data-verdict="not-sure"]');
+    if (sender === null || elsewhere === null || notSure === null) throw new Error('Missing clue or verdict controls.');
+
+    fireEvent.click(sender);
+    fireEvent.click(notSure);
+    expect(heard.wrong).toBe(0);
+    expect(heard.said).toContain(strings.checkTwoClues.id);
+    expect(heard.rounds).toBe(0);
+
+    fireEvent.click(elsewhere);
+    fireEvent.click(notSure);
+    await act(async () => {
+      scheduler.advance(NEXT_PAUSE_MS);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(heard.rounds).toBe(1);
+  });
+
   it('pauses one-button scanning during the transition after a right choice (ages 6-8, level 3, seed 3)', async () => {
     vi.useFakeTimers();
     try {

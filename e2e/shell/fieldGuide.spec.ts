@@ -3,7 +3,7 @@ import { strings as closing } from '../../src/app/closing/strings.ts';
 import { strings as lab } from '../../src/features/field-guide/labs/strings.ts';
 import { readAudioLog } from '../support/audioLog.ts';
 import { advanceClock } from '../support/clock.ts';
-import { modules } from '../../src/core/curriculum/catalog/index.ts';
+import { loadE2eCatalog } from '../support/fieldGuideCatalog.ts';
 import { strings } from '../../src/features/field-guide/strings.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import { FIXTURE_PROFILE, launchApp, restartApp } from '../support/launchApp.ts';
@@ -11,6 +11,7 @@ import { savedProfiles, answerGate, gateDialog, waitForHome, wordGateAnswer } fr
 import { strings as controls } from '../../src/core/strings/shared/controls.ts';
 
 test('a child can check a lesson and only an adult can sign off the real-world task', async () => {
+  const modules = await loadE2eCatalog();
   let app = await launchApp({});
   try {
     const { page } = app;
@@ -22,7 +23,9 @@ test('a child can check a lesson and only an adult can sign off the real-world t
     await expectAccessible(page);
     const anatomy = modules[0];
     const lesson = anatomy?.lessons[0];
-    if (!anatomy || !lesson || lesson.doIt !== undefined) throw new Error('Anatomy example missing');
+    if (!anatomy || !lesson || lesson.doIt !== undefined || lesson.steps !== undefined) {
+      throw new Error('Anatomy example missing');
+    }
     const answer = lesson.choices[lesson.answer];
     const other = lesson.choices.find((c) => c !== answer);
     if (!answer || !other) throw new Error('Anatomy choices missing');

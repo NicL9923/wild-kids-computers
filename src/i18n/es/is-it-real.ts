@@ -9,6 +9,7 @@ export const translations = defineTranslations('es', strings, {
   instruction: { text: 'Abre una pista y luego decide si esta imagen es real.' },
   windowTitle: { text: 'Revisar imagen' },
   checkClueFirst: { text: 'Abre una pista antes de responder.' },
+  checkTwoClues: { text: 'Las pistas pueden contradecirse. Abre al menos dos pistas antes de decidir.' },
 
   clueSender: { text: '¿Quién la envió?' },
   clueElsewhere: { text: '¿Está en otro lado?' },
@@ -75,4 +76,56 @@ export const translations = defineTranslations('es', strings, {
   'missing-park-duck-sender': { text: 'Llegó en un mensaje sin fecha.' },
   'missing-park-duck-elsewhere': { text: 'Ninguna nota de la escuela habla de este pato.' },
   'missing-park-duck-grownup': { text: 'Un adulto dice que revisemos antes de decidir.' },
+
+  'park-closed-rumor-claim': { text: 'El parque del pueblo está cerrado toda la semana.' },
+  'park-closed-rumor-alt': { text: 'Dibujo de la entrada soleada de un parque con árboles y un tablero de avisos.' },
+  'park-closed-rumor-sender': { text: 'Tu tía reenvió este mensaje de una vecina.' },
+  'park-closed-rumor-elsewhere': { text: 'La página oficial del parque no tiene ningún aviso de cierre.' },
+  'park-closed-rumor-grownup': {
+    text: 'Un adulto dice que hasta la familia puede reenviar una confusión. Revisa la página del pueblo.',
+  },
+  'park-closed-rumor-why': {
+    text: 'Incluso alguien de confianza puede reenviar una confusión si no hay otra fuente que lo confirme, así que "Aún no sé" es la mejor opción.',
+  },
+
+  'glowing-ocean-waves-claim': { text: 'Las olas del mar pueden brillar de azul brillante por la noche.' },
+  'glowing-ocean-waves-alt': {
+    text: 'Dibujo de olas oscuras del mar brillando de azul intenso junto a la orilla de noche.',
+  },
+  'glowing-ocean-waves-sender': { text: 'Una publicación llamativa de viajes la compartió con letras enormes.' },
+  'glowing-ocean-waves-elsewhere': {
+    text: 'Dos museos del océano explican que microorganismos marinos emiten luz azul cuando rompen las olas.',
+  },
+  'glowing-ocean-waves-grownup': {
+    text: 'Un adulto pensó que parecía falsa al principio, pero luego revisó un libro de ciencia.',
+  },
+  'glowing-ocean-waves-why': {
+    text: 'Aunque la publicación era llamativa, dos museos de ciencia y un libro confirman que estos organismos marinos sí producen luz azul.',
+  },
+
+  'pink-lake-edited-claim': { text: 'El estanque de nuestro parque se puso rosa neón de la noche a la mañana.' },
+  'pink-lake-edited-alt': {
+    text: 'Dibujo del estanque de un parque teñido de rosa neón junto al pasto verde y una banca.',
+  },
+  'pink-lake-edited-sender': { text: 'Una amistad envió esta foto y dijo que la vio publicada.' },
+  'pink-lake-edited-elsewhere': {
+    text: 'La cámara del parque de esta mañana muestra que el estanque sigue azul verdoso.',
+  },
+  'pink-lake-edited-grownup': {
+    text: 'Un adulto dice que existen lagos salados rosados, pero esta foto del parque tiene un filtro de color.',
+  },
+  'pink-lake-edited-why': {
+    text: 'Aunque una amistad crea en una foto, la cámara del parque y la pista del filtro muestran que fue cambiada.',
+  },
+
+  'rare-white-squirrel-claim': { text: 'Una ardilla blanca rara se mudó al roble de la biblioteca.' },
+  'rare-white-squirrel-alt': { text: 'Dibujo de una pequeña ardilla blanca a lo lejos en una rama alta de roble.' },
+  'rare-white-squirrel-sender': { text: 'Tu primo envió esta foto de lejos y cree que es el árbol de la biblioteca.' },
+  'rare-white-squirrel-elsewhere': { text: 'Ningún club de naturaleza ni la biblioteca la han visto allí todavía.' },
+  'rare-white-squirrel-grownup': {
+    text: 'Un adulto dice que las ardillas blancas existen, pero esta foto borrosa podría ser de otro parque.',
+  },
+  'rare-white-squirrel-why': {
+    text: 'Alguien de confianza y un animal real no bastan sin una segunda fuente sobre este lugar, así que elige "Aún no sé".',
+  },
 });

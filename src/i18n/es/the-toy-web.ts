@@ -58,4 +58,12 @@ export const translations = defineTranslations('es', strings, {
   downloadBees: { text: 'Guarda la nota de Abejas en Descargas.' },
   downloadPenguins: { text: 'Guarda la nota de Pingüinos en Descargas.' },
   downloadWhales: { text: 'Guarda la nota de Ballenas en Descargas.' },
+
+  feedTapAnimals: { text: 'Toca dos videos de Animales y mira cómo se reduce la lista de sugerencias.' },
+  feedTapSpace: { text: 'Toca dos videos de Espacio y mira cómo se reduce la lista de sugerencias.' },
+  feedTapCrafts: { text: 'Toca dos videos de Manualidades y mira cómo se reduce la lista de sugerencias.' },
+  feedTapMusic: { text: 'Toca dos videos de Música y mira cómo se reduce la lista de sugerencias.' },
+  feedWidenNow: {
+    text: 'Mira ¿Por qué estoy viendo esto? La lista se redujo a un solo tema. Toca otro tema o Mostrar todos los temas para volver a abrirla.',
+  },
 });

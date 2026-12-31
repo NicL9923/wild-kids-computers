@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { asLookBand } from '../../../../core/bands.ts';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BridgeResult } from '../../../../app/session/sessionStore.ts';
@@ -26,7 +27,9 @@ function showViewer() {
       read: () => new Promise<BridgeResult<Uint8Array>>((resolve) => answers.push(resolve)),
     },
   };
-  render(<LessonDesktop level={{ desktop }} band='band-6-8' kit={slowKit} steps={[{ done: () => false }]} />);
+  render(
+    <LessonDesktop level={{ desktop }} band={asLookBand('band-6-8')} kit={slowKit} steps={[{ done: () => false }]} />,
+  );
   return { answer: (result: BridgeResult<Uint8Array>) => answers.at(-1)?.(result), reads: () => answers.length };
 }
 

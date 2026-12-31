@@ -4,6 +4,7 @@
  * lesson at random, and at each desktop reached the current step's hint is drawn on the real
  * screen. A hint that lights nothing, or lights a control that cannot act, fails.
  */
+import { asLookBand } from '../../../../core/bands.ts';
 import { cleanup, render } from '@testing-library/react';
 import { useLayoutEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -37,10 +38,18 @@ function HintScreen({
   readonly parts: DesktopParts | undefined;
   readonly highlight: HighlightTarget;
 }) {
-  const desktop = useDesktop(() => start, 'band-6-8');
+  const desktop = useDesktop(() => start, asLookBand('band-6-8'));
   const { replace } = desktop;
   useLayoutEffect(() => replace(state), [replace, state]);
-  return <ToyDesktop desktop={desktop} kit={fakeLessonKit().kit} band='band-6-8' parts={parts} highlight={highlight} />;
+  return (
+    <ToyDesktop
+      desktop={desktop}
+      kit={fakeLessonKit().kit}
+      band={asLookBand('band-6-8')}
+      parts={parts}
+      highlight={highlight}
+    />
+  );
 }
 
 /** Why the lit hint cannot be used on this desktop, or null when it can. */
@@ -139,7 +148,10 @@ describe('toy desktop lesson hints', () => {
           }
           const actions = childActions(state, screen, clipboard, pick);
           const action = random.pick(actions);
-          const transition = reduce(state, action, { clipboard, unsavedNotes: desktopEnv(band).unsavedNotes });
+          const transition = reduce(state, action, {
+            clipboard,
+            unsavedNotes: desktopEnv(asLookBand(band)).unsavedNotes,
+          });
           const result = stepAfter(steps, progress, transition, action, clipboard);
           progress = result.progress;
           state = putsBack(result) ? result.progress.start : transition.state;

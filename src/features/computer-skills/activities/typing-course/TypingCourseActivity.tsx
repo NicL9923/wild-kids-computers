@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Button } from '../../../../components/ui/Button.tsx';
-import { t } from '../../../../core/strings/defineStrings.ts';
+import { Emoji } from '../../../../components/ui/Emoji.tsx';
+import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import { emojiNames } from '../../../../core/strings/shared/index.ts';
 import { usePlatformOs } from '../../../toy-desktop/desktop/usePlatformOs.ts';
 import { ActivityKeyboard, useKeyboardFace } from '../../shared/ActivityKeyboard.tsx';
@@ -13,6 +14,7 @@ import { useTyping, type Stroke } from '../../shared/stroke.ts';
 import { Hands } from './Hands.tsx';
 import {
   BACKSPACE,
+  countSentences,
   ENTER,
   fingerFor,
   LESSONS,
@@ -20,6 +22,7 @@ import {
   shiftFor,
   type Finger,
   type FixLine,
+  type WritingPrompt,
 } from './lessons.ts';
 import type { TypingLevel } from './level.ts';
 import { readyForNext, reviewLine, SHIFT_MARK, updateMissed } from './review.ts';
@@ -58,6 +61,128 @@ const lineOf = (line: number, text: string, fix?: FixLine): Place => ({
   between: false,
 });
 
+const WRITING_PROMPTS: Readonly<Record<WritingPrompt['id'], SpokenHandle>> = {
+  'pond-day': strings.writePondPrompt,
+  'meadow-picnic': strings.writePicnicPrompt,
+};
+
+function OwnWordsPad({
+  level,
+  prompt,
+  kit,
+}: {
+  readonly level: TypingLevel;
+  readonly prompt: WritingPrompt;
+  readonly kit: ActivityProps<TypingLevel, TypingState>['kit'];
+}) {
+  const savedInitial = kit.state.value.notes?.[level.id] ?? '';
+  const [text, setText] = useState(savedInitial);
+  const [savedNotice, setSavedNotice] = useState(false);
+  const [finishing, setFinishing] = useState(false);
+  const padRef = useRef<HTMLTextAreaElement>(null);
+  const textRef = useRef(text);
+  const promptLine = WRITING_PROMPTS[prompt.id];
+
+  useInstruction(kit, 'write', [strings.writeInstruction, promptLine]);
+
+  useLayoutEffect(() => {
+    padRef.current?.focus();
+  }, []);
+
+  function updateText(next: string): void {
+    setText(next);
+    textRef.current = next;
+    setSavedNotice(false);
+    kit.state.saveSoon(
+      () => ({
+        ...kit.state.value,
+        notes: { ...kit.state.value.notes, [level.id]: textRef.current },
+      }),
+      () => setSavedNotice(true),
+    );
+  }
+
+  function finishWriting(button: HTMLElement): void {
+    if (finishing) return;
+    if (countSentences(textRef.current) < 2) {
+      void kit.speak(strings.writeMoreHint);
+      padRef.current?.focus();
+      return;
+    }
+    setFinishing(true);
+    kit.state.update((current) => ({
+      ...current,
+      notes: { ...current.notes, [level.id]: textRef.current },
+    }));
+    kit.recordPractice();
+    kit.stepSolved();
+    kit.feedback.correct({ at: button, say: strings.writeComplete });
+    kit.scope.setTimeout(() => kit.roundComplete(), LINE_DONE_PAUSE_MS);
+  }
+
+  const ready = countSentences(text) >= 2;
+
+  return (
+    <div
+      className='tc-write-stage'
+      data-lesson={level.id}
+      data-writing='true'
+      data-ready={ready}
+      data-resting={finishing}
+    >
+      <section className='tc-scene-card' aria-label={t(promptLine)}>
+        <div className='tc-scene-art' aria-hidden='true'>
+          {prompt.emojis.map((id) => (
+            <Emoji key={id} id={id} decorative className='tc-scene-emoji' />
+          ))}
+        </div>
+        <button type='button' className='tc-scene-caption' onClick={() => void kit.speak(promptLine)}>
+          {t(promptLine)}
+        </button>
+      </section>
+
+      <section className='tc-notepad' aria-label={t(strings.notepadTitle)}>
+        <div className='tc-notepad-bar'>
+          <Emoji id='note' decorative className='tc-notepad-icon' />
+          <span>{t(strings.notepadTitle)}</span>
+          {savedNotice && <span className='tc-notepad-saved'>{t(strings.writeSaved)}</span>}
+        </div>
+        <textarea
+          ref={padRef}
+          className='tc-notepad-input'
+          data-testid='tc-own-words'
+          aria-label={t(strings.notepadLabel)}
+          placeholder={t(strings.notepadPlaceholder)}
+          spellCheck={false}
+          maxLength={2000}
+          value={text}
+          disabled={finishing}
+          onChange={(event) => updateText(event.currentTarget.value)}
+        />
+        <div className='tc-notepad-actions'>
+          <Button
+            variant='secondary'
+            data-action='clear-pad'
+            disabled={finishing || text.length === 0}
+            onClick={() => updateText('')}
+          >
+            {t(strings.clearPad)}
+          </Button>
+          <Button
+            variant='primary'
+            data-action='done-writing'
+            data-suggested={ready}
+            disabled={finishing}
+            onClick={(event) => finishWriting(event.currentTarget)}
+          >
+            {t(strings.doneWriting)}
+          </Button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 /**
  * One lesson of the typing course: a few lines to type, the hands with the finger for the next
  * key, and the keyboard with each finger's keys tinted and the next key lit. A key that is not the
@@ -68,7 +193,14 @@ const lineOf = (line: number, text: string, fix?: FixLine): Place => ({
  * Keys can come faster than the screen draws, so the key handler reads and writes the place in a
  * live record, never the values of the last render.
  */
-export default function TypingCourseActivity({ level, kit }: ActivityProps<TypingLevel, TypingState>) {
+export default function TypingCourseActivity(props: ActivityProps<TypingLevel, TypingState>) {
+  if (props.level.writingPrompt !== undefined) {
+    return <OwnWordsPad level={props.level} prompt={props.level.writingPrompt} kit={props.kit} />;
+  }
+  return <DrillLessonActivity {...props} />;
+}
+
+function DrillLessonActivity({ level, kit }: ActivityProps<TypingLevel, TypingState>) {
   const lesson = LESSONS.findIndex((entry) => entry.id === level.id);
   const os = usePlatformOs();
   const [place, setPlace] = useState<Place>(() => lineOf(0, level.lines[0] ?? '', level.fixLines?.[0]));

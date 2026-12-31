@@ -24,6 +24,7 @@ forEachBand(activity.bands, (band) => {
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: min });
     const { page } = launched;
     const level = generateLevel(roundSeed(SEED, 0), min, band);
+    if (level.mode !== 'teach') throw new Error('Expected teach mode at min difficulty.');
 
     await expectInstructionSpoken(page, strings.instruction);
     await saveReviewScreenshot(page, band, activity.id);
@@ -53,8 +54,26 @@ forEachBand(activity.bands, (band) => {
 
     // Shell moves into round 2 after the pause.
     const next = generateLevel(roundSeed(SEED, 1), min, band);
+    if (next.mode !== 'teach') throw new Error('Expected teach mode in round 2.');
     await expect(page.locator('[data-testid="tts-tray"]')).toBeVisible();
     await expect(page.locator('[data-result-item]')).toHaveCount(0);
     await expect(page.locator(`[data-item="${next.starter[0] ?? ''}"]`)).toBeVisible();
   });
+});
+
+test('compares two training sets at 9-12 level 6, predicts first, and identifies what was left out', async () => {
+  launched = await openActivity({ activity: activity.id, band: 'band-9-12', seed: SEED, difficulty: 6 });
+  const { page } = launched;
+  const level = generateLevel(roundSeed(SEED, 0), 6, 'band-9-12');
+  if (level.mode !== 'compare') throw new Error('Expected compare mode at 9-12 difficulty 6.');
+
+  await expectInstructionSpoken(page, strings.compareGuessInstruction);
+  await saveReviewScreenshot(page, 'band-9-12', `${activity.id}-compare`);
+  await expectAccessible(page);
+
+  await clickCenter(page, page.locator('[data-guess-sorter="A"]'));
+  await expect(page.locator('[data-sorter-results="A"]')).toBeVisible();
+  await expect(page.locator('[data-sorter-results="B"]')).toBeVisible();
+  await clickCenter(page, page.locator(`[data-missing-choice="${level.answer}"]`));
+  await expect(page.locator('[data-compare-phase="guess"]')).toBeVisible();
 });

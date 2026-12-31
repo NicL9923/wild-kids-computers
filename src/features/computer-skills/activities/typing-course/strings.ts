@@ -55,4 +55,18 @@ export const strings = defineStrings('typing-course', {
   rightRing: { text: 'right ring finger' },
   rightLittle: { text: 'right little finger' },
   thumb: { text: 'thumb' },
+  // Own-words notepad steps at the end of the course.
+  writeInstruction: {
+    text: 'Type two or three sentences about this picture in your own words. Nothing is timed or judged.',
+  },
+  writePondPrompt: { text: 'A frog and a duck by a sunny pond.' },
+  writePicnicPrompt: { text: 'A picnic under a tree in the meadow.' },
+  notepadTitle: { text: 'Notepad', silent: 'decorative' },
+  notepadLabel: { text: 'Write your own sentences about the picture', silent: 'decorative' },
+  notepadPlaceholder: { text: 'Write two or three sentences here...', silent: 'decorative' },
+  writeMoreHint: { text: 'Write at least two sentences about the picture, then press Done writing.' },
+  doneWriting: { text: 'Done writing' },
+  clearPad: { text: 'Clear' },
+  writeSaved: { text: 'Saved on this device.', silent: 'decorative' },
+  writeComplete: { text: 'You wrote in your own words.' },
 });

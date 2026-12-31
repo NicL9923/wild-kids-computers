@@ -91,6 +91,123 @@
   border-radius: var(--wk-radius-card);
 }
 
+/* A wrong choice already tried steps back with a dashed border (never color alone). */
+.fg .fg-tile[data-tried='true'] {
+  border-style: dashed;
+  box-shadow: none;
+  opacity: 0.72;
+}
+
+/* After the second miss, the right answer stands out with a thick edge, inner accent ring, and gentle swell. */
+.fg .fg-tile[data-hint='true'] {
+  border-style: solid;
+  border-width: calc(var(--wk-border-width) * 3);
+  border-color: var(--wk-color-primary);
+  background: var(--wk-color-selected);
+  box-shadow: inset 0 0 0 var(--wk-focus-width) var(--wk-color-accent);
+  animation: fg-choice-hint calc(var(--wk-duration-calm) * 2) var(--wk-ease-in-out) 4 alternate;
+}
+
+@keyframes fg-choice-hint {
+  to {
+    scale: calc(1 + 0.03 * var(--wk-motion-scale));
+  }
+}
+
+/* ---- Stepped visuals, warm-up, and projects ---- */
+
+.fg-visuals {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-container);
+  width: 100%;
+  min-height: 0;
+}
+
+.fg-visual-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-unit);
+  min-width: calc(var(--wk-target-min) * 1.6);
+  min-height: var(--wk-target-min);
+  padding: var(--wk-space-item);
+  border: var(--wk-border-width) solid var(--wk-color-border);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-page);
+  color: var(--wk-color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.fg-visual-card:focus-visible {
+  outline: var(--wk-focus-width) solid var(--wk-color-focus);
+  outline-offset: var(--wk-focus-offset);
+}
+
+.fg-visual-card .fg-icon {
+  width: clamp(72px, 24vh, 180px);
+  height: clamp(72px, 24vh, 180px);
+  object-fit: contain;
+}
+
+.fg-visual-label {
+  font-size: var(--wk-text-body);
+  font-weight: var(--wk-font-weight-bold);
+}
+
+.fg-warmup-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-item);
+  flex-wrap: wrap;
+}
+
+.fg-project-sittings {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--wk-space-item);
+  width: 100%;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.fg-project-sitting {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--wk-space-unit);
+  padding: var(--wk-space-item);
+  border: var(--wk-border-width) solid var(--wk-color-border);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-page);
+  max-width: 28ch;
+}
+
+.fg-project-sitting[data-done='true'] {
+  border-color: var(--wk-color-success);
+  background: var(--wk-color-selected);
+}
+
+.fg-project-sitting[data-current='true'] {
+  border-width: calc(var(--wk-border-width) * 2);
+  border-color: var(--wk-color-primary);
+}
+
+.fg-project-works {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--wk-space-unit);
+}
+
 .fg-picture {
   display: flex;
   flex: 1;

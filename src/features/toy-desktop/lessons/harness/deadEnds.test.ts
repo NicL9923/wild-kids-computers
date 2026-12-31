@@ -4,6 +4,7 @@
  * what the child could do next, using only what is on screen and what the instruction said, must
  * still find a way to finish the round, or the lesson must have put back what the step needs.
  */
+import { asLookBand } from '../../../../core/bands.ts';
 import { describe, expect, it } from 'vitest';
 import { createToyClipboard } from '../../../../app/inputGuards.ts';
 import { createRandom } from '../../../../core/activityKit/random.ts';
@@ -165,7 +166,7 @@ describe('toy desktop lessons have no dead ends', () => {
         const search: Screen = { ...base, mode: 'search' };
         const random = createRandom(seed * 7_919 + difficulty);
         const pick = (low: number, high: number) => random.int(low, high);
-        const { unsavedNotes } = desktopEnv(band);
+        const { unsavedNotes } = desktopEnv(asLookBand(band));
         let node: Node = { state: level.desktop, progress: startSteps(level.desktop), clip: null, unsavedNotes };
         const trail: string[] = [];
         for (let count = 1; count <= WALK && node.progress.step < steps.length; count += 1) {

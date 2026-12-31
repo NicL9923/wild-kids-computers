@@ -31,4 +31,28 @@ export const strings = defineStrings('teach-the-sorter', {
   },
   tryAddingLead: { text: 'It guessed from what you showed it. Try adding:' },
   needMoreExamples: { text: 'It guessed from what you showed it. Add another example and try again.' },
+
+  // Compare two training sets (ages 9 to 12).
+  compareGuessInstruction: {
+    text: 'Look at the two sets of examples. Which sorter do you think will get more right on the four new pictures?',
+  },
+  compareMissingA: { text: 'Look at how both sorters did. What was left out of Sorter A?' },
+  compareMissingB: { text: 'Look at how both sorters did. What was left out of Sorter B?' },
+  sorterA: { text: 'Sorter A' },
+  sorterB: { text: 'Sorter B' },
+  testPicturesLabel: { text: 'Four new pictures', silent: 'decorative' },
+  guessLead: { text: 'Make a guess first:', silent: 'decorative' },
+  compareTryAgain: {
+    text: 'Check the pictures that one sorter missed and see what kind was missing from its examples.',
+  },
+  compareExplained: { text: 'Yes. Leaving those examples out caused those misses.' },
+  missingYellowFruits: { text: 'Yellow fruits' },
+  missingGreenFruits: { text: 'Green fruits' },
+  missingOrangeFruits: { text: 'Orange fruits' },
+  missingRedFruits: { text: 'Red fruits' },
+  missingRedNonFruits: { text: 'Red things that are not fruit' },
+  missingGreenNonFruits: { text: 'Green things that are not fruit' },
+  missingOrangeNonFruits: { text: 'Orange things that are not fruit' },
+  missingBlueNonFruits: { text: 'Blue things that are not fruit' },
+  missingNonFruits: { text: 'Things that are not fruit' },
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { asLookBand } from '../../../core/bands.ts';
 import { MIN_DESKTOP_SIZE } from '../model/geometry.ts';
 import { comfortableSize, contentZoom, fitDesktop, toPixels } from './layout.ts';
 
@@ -58,6 +59,6 @@ describe('contentZoom', () => {
     ['band-6-8', { width: 1920, height: 1080 }, 1],
     ['band-3-5', { width: 1920, height: 1080 }, 1],
   ] as const)('at %s in a %o window is %d', (band, window, zoom) => {
-    expect(contentZoom(band, window)).toBeCloseTo(zoom, 5);
+    expect(contentZoom(asLookBand(band), window)).toBeCloseTo(zoom, 5);
   });
 });

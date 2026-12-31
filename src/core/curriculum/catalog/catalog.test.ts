@@ -1,31 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { CORE_BANDS, type VisualBand } from '../../bands.ts';
-import { t } from '../../strings/defineStrings.ts';
+import { t, type SpokenHandle } from '../../strings/defineStrings.ts';
+import { TOPIC_IDS } from '../topicIds.ts';
 import { FIELD_GUIDE_GLYPHS, isCatalogIconId, isEmojiId } from './icons.ts';
-import { modules } from './index.ts';
-import { catalogSchema } from './schema.ts';
-import { strings, topics } from './strings.ts';
+import {
+  getCachedCatalog,
+  loadCatalog,
+  loadTopic,
+  modules,
+  resetCatalogCache,
+  type Lesson,
+  type LessonStep,
+  type TopicSourceModule,
+} from './index.ts';
+import { catalogSchema, topicSchema } from './schema.ts';
 
-const topicIds = [
-  'anatomy',
-  'careers',
-  'drawing',
-  'coding',
-  'geography',
-  'space',
-  'government',
-  'money',
-  'music',
-  'time',
-  'health',
-  'practical-life',
-  'home-economics',
-  'soft-skills',
-  'motion',
-  'milestones',
-  'capstones',
-  'life-skills',
-];
+const discoveredFiles = import.meta.glob<TopicSourceModule>('./topics/*/strings.ts', { eager: true });
 
 const milestones: Record<VisualBand, string[]> = {
   'band-3-5': ['shape-hunt', 'taste-journal', 'bedtime-checklist'],
@@ -35,132 +25,163 @@ const milestones: Record<VisualBand, string[]> = {
 
 const capstones = ['tiny-business', 'family-event', 'garden-to-table', 'permanent-build', 'big-creative-project'];
 
+function stepHandles(step: LessonStep): readonly SpokenHandle[] {
+  switch (step.kind) {
+    case 'say':
+      return [step.text];
+    case 'show':
+      return [step.text, ...step.visuals.map((visual) => visual.label)];
+    case 'predict':
+      return [step.prompt, ...step.choices.map((choice) => choice.label), step.reveal];
+    case 'choose':
+      return [
+        step.prompt,
+        step.because,
+        ...step.choices.flatMap((choice) => (choice.whyWrong ? [choice.label, choice.whyWrong] : [choice.label])),
+      ];
+    case 'sort':
+      return [
+        step.prompt,
+        step.because,
+        ...step.groups.map((group) => group.label),
+        ...step.items.flatMap((item) => (item.whyWrong ? [item.label, item.whyWrong] : [item.label])),
+      ];
+    case 'order':
+      return [step.prompt, step.because, ...step.items.map((item) => item.label)];
+    case 'place':
+      return [
+        step.prompt,
+        step.because,
+        ...step.items.flatMap((item) => (item.whyWrong ? [item.label, item.whyWrong] : [item.label])),
+        ...step.targets.map((target) => target.label),
+      ];
+    case 'match':
+      return [
+        step.prompt,
+        step.because,
+        ...step.pairs.flatMap((pair) =>
+          pair.whyWrong ? [pair.leftLabel, pair.rightLabel, pair.whyWrong] : [pair.leftLabel, pair.rightLabel],
+        ),
+      ];
+    case 'try':
+      return step.because ? [step.text, step.because] : [step.text];
+  }
+}
+
+function stepIcons(step: LessonStep): readonly string[] {
+  switch (step.kind) {
+    case 'say':
+      return [step.icon];
+    case 'show':
+      return step.visuals.map((visual) => visual.icon);
+    case 'predict':
+      return [...step.choices.map((choice) => choice.icon), step.revealIcon];
+    case 'choose':
+      return step.choices.map((choice) => choice.icon);
+    case 'sort':
+      return [...step.groups.map((group) => group.icon), ...step.items.map((item) => item.icon)];
+    case 'order':
+      return step.items.map((item) => item.icon);
+    case 'place':
+      return [...step.items.map((item) => item.icon), ...step.targets.map((target) => target.icon)];
+    case 'match':
+      return step.pairs.flatMap((pair) => [pair.leftIcon, pair.rightIcon]);
+    case 'try':
+      return step.icon ? [step.icon] : [];
+  }
+}
+
+function lessonHandles(lesson: Lesson): readonly SpokenHandle[] {
+  const projectHandles =
+    lesson.project === undefined
+      ? []
+      : [lesson.project.improve, ...lesson.project.sittings.flatMap((sitting) => [sitting.title, sitting.prompt])];
+  if (lesson.steps !== undefined) {
+    return [lesson.title, lesson.because, ...lesson.steps.flatMap(stepHandles), ...projectHandles];
+  }
+  const base = [lesson.title, lesson.demo, lesson.because, lesson.practice, ...projectHandles];
+  if (lesson.doIt !== undefined) {
+    const step = lesson.doIt;
+    if (step.kind === 'split') {
+      return [...base, step.prompt, step.itemLabel, ...step.targets.map((target) => target.label)];
+    }
+    if (step.kind === 'place') {
+      return [
+        ...base,
+        step.prompt,
+        ...step.items.flatMap((item) => (item.whyWrong ? [item.label, item.whyWrong] : [item.label])),
+        ...step.targets.map((target) => target.label),
+      ];
+    }
+    return [...base, step.prompt, ...step.items.map((item) => item.label)];
+  }
+  return [
+    ...base,
+    lesson.question,
+    ...lesson.choices.flatMap((choice) => (choice.whyWrong ? [choice.label, choice.whyWrong] : [choice.label])),
+  ];
+}
+
 describe('field guide catalog', () => {
+  it('discovers one file per topic by convention and lazy-loads the same catalog', async () => {
+    const fileTopicIds = Object.values(discoveredFiles).map((mod) => mod.topic.id);
+    expect(new Set(fileTopicIds)).toEqual(new Set(TOPIC_IDS));
+    expect(modules.map((topic) => topic.id)).toEqual([...TOPIC_IDS]);
+
+    resetCatalogCache();
+    expect(getCachedCatalog()).toBeNull();
+    const loaded = await loadCatalog();
+    expect(getCachedCatalog()).toBe(loaded);
+    expect(loaded.map((topic) => topic.id)).toEqual([...TOPIC_IDS]);
+    expect(loaded.flatMap((topic) => topic.lessons.map((l) => l.id))).toEqual(
+      modules.flatMap((topic) => topic.lessons.map((l) => l.id)),
+    );
+
+    const anatomy = await loadTopic('anatomy');
+    expect(anatomy.id).toBe('anatomy');
+    expect(anatomy.lessons.length).toBeGreaterThanOrEqual(4);
+  });
+
   it.each(CORE_BANDS)('offers the full guide and the right projects for %s', (band) => {
     const available = modules.map(({ id, lessons }) => ({
       id,
       lessons: lessons.filter((lesson) => lesson.band === band).map((lesson) => lesson.id),
     }));
-    expect(available.filter(({ lessons }) => lessons.length > 0).map(({ id }) => id)).toEqual(topicIds);
+    expect(available.filter(({ lessons }) => lessons.length > 0).map(({ id }) => id)).toEqual([...TOPIC_IDS]);
     expect(available.find(({ id }) => id === 'milestones')?.lessons).toEqual(
       milestones[band].map((id) => `${id}-${band}`),
     );
     expect(available.find(({ id }) => id === 'capstones')?.lessons).toEqual(capstones.map((id) => `${id}-${band}`));
   });
 
-  it('registers every prompt and spoken choice in the single discovered catalog', () => {
-    const handles = modules.flatMap((topic) => [
-      topic.title,
-      ...topic.lessons.flatMap((lesson) => {
-        const base = [lesson.title, lesson.demo, lesson.because, lesson.practice];
-        if (lesson.doIt !== undefined) {
-          const step = lesson.doIt;
-          if (step.kind === 'split') {
-            return [...base, step.prompt, step.itemLabel, ...step.targets.map((target) => target.label)];
-          }
-          if (step.kind === 'place') {
-            return [
-              ...base,
-              step.prompt,
-              ...step.items.map((item) => item.label),
-              ...step.targets.map((target) => target.label),
-            ];
-          }
-          return [...base, step.prompt, ...step.items.map((item) => item.label)];
-        }
-        return [...base, lesson.question, ...lesson.choices.map(({ label }) => label)];
-      }),
-    ]);
-    expect(new Set(handles)).toEqual(new Set(Object.values(strings)));
-    expect(handles.filter((handle) => handle.kind !== 'spoken' || !handle.speech.trim())).toEqual([]);
+  it('registers every prompt and spoken choice in its topic catalog', () => {
+    for (const source of Object.values(discoveredFiles)) {
+      const built = modules.find((topic) => topic.id === source.topic.id);
+      if (built === undefined) throw new Error(`Missing built topic ${source.topic.id}`);
+      const handles = [built.title, ...built.lessons.flatMap(lessonHandles)];
+      expect(new Set(handles), source.topic.id).toEqual(new Set(Object.values(source.strings)));
+      expect(handles.filter((handle) => handle.kind !== 'spoken' || !handle.speech.trim())).toEqual([]);
+    }
   });
 
-  it('pairs every picture with its own words and preserves the authored answer through voice lookup', () => {
-    const displayed = modules.map(({ id, title, icon, lessons }) => ({
-      id,
-      icon,
-      title: t(title),
-      lessons: lessons.map((lesson) => {
-        const allow: Record<string, unknown> = {};
-        if (lesson.title.allow.length) allow.title = [...lesson.title.allow];
-        if (lesson.demo.allow.length) allow.demo = [...lesson.demo.allow];
-        if (lesson.because.allow.length) allow.because = [...lesson.because.allow];
-        if (lesson.practice.allow.length) allow.practice = [...lesson.practice.allow];
-        const base = {
-          id: lesson.id,
-          band: lesson.band,
-          title: t(lesson.title),
-          demoIcon: lesson.demoIcon,
-          demo: t(lesson.demo),
-          because: t(lesson.because),
-          practice: t(lesson.practice),
-          ...(lesson.paint !== undefined ? { paint: lesson.paint } : {}),
-          ...(lesson.activityId !== undefined ? { activityId: lesson.activityId } : {}),
-        };
-        if (lesson.doIt !== undefined) {
-          const step = lesson.doIt;
-          const doIt =
-            step.kind === 'split'
-              ? {
-                  kind: 'split',
-                  prompt: t(step.prompt),
-                  total: step.total,
-                  itemIcon: step.itemIcon,
-                  itemLabel: t(step.itemLabel),
-                  targets: step.targets.map((target) => ({
-                    id: target.id,
-                    icon: target.icon,
-                    label: t(target.label),
-                    count: target.count,
-                  })),
-                }
-              : step.kind === 'place'
-                ? {
-                    kind: 'place',
-                    prompt: t(step.prompt),
-                    items: step.items.map((item) => ({
-                      id: item.id,
-                      icon: item.icon,
-                      label: t(item.label),
-                      fits: [...item.fits],
-                    })),
-                    targets: step.targets.map((target) => ({
-                      id: target.id,
-                      icon: target.icon,
-                      label: t(target.label),
-                      capacity: target.capacity,
-                    })),
-                  }
-                : {
-                    kind: 'order',
-                    prompt: t(step.prompt),
-                    items: step.items.map((item) => ({
-                      id: item.id,
-                      icon: item.icon,
-                      label: t(item.label),
-                    })),
-                  };
-          return {
-            ...base,
-            doIt,
-            ...(Object.keys(allow).length ? { allow } : {}),
-          };
-        }
-        if (lesson.question.allow.length) allow.question = [...lesson.question.allow];
-        const choiceAllows = Object.fromEntries(
-          lesson.choices.flatMap(({ label }, index) => (label.allow.length ? [[String(index), [...label.allow]]] : [])),
-        );
-        if (Object.keys(choiceAllows).length) allow.choices = choiceAllows;
-        return {
-          ...base,
-          question: t(lesson.question),
-          choices: lesson.choices.map(({ icon: picture, label }) => [picture, t(label)]),
-          answer: lesson.answer,
-          ...(Object.keys(allow).length ? { allow } : {}),
-        };
-      }),
-    }));
-    expect(displayed).toEqual(topics);
+  it('includes six converted stepped lessons (two per core band) covering all 9 step kinds', () => {
+    const stepped = modules.flatMap((topic) => topic.lessons.filter((lesson) => lesson.steps !== undefined));
+    expect(stepped.length).toBeGreaterThanOrEqual(6);
+    for (const band of CORE_BANDS) {
+      expect(stepped.filter((lesson) => lesson.band === band).length).toBeGreaterThanOrEqual(2);
+    }
+    const kinds = new Set(stepped.flatMap((lesson) => lesson.steps.map((step) => step.kind)));
+    expect([...kinds].toSorted()).toEqual([
+      'choose',
+      'match',
+      'order',
+      'place',
+      'predict',
+      'say',
+      'show',
+      'sort',
+      'try',
+    ]);
   });
 
   it('keeps glyph IDs disjoint from bundled emoji IDs, uses only valid catalog icons, and avoids spoiler demo icons', () => {
@@ -175,6 +196,12 @@ describe('field guide catalog', () => {
       checkIcon(topic.id, topic.icon);
       for (const lesson of topic.lessons) {
         checkIcon(`${topic.id}/${lesson.id}`, lesson.demoIcon);
+        if (lesson.steps !== undefined) {
+          for (const step of lesson.steps) {
+            for (const icon of stepIcons(step)) checkIcon(`${lesson.id}/${step.kind}`, icon);
+          }
+          continue;
+        }
         if (lesson.doIt !== undefined) {
           if (lesson.doIt.kind === 'split') {
             checkIcon(lesson.id, lesson.doIt.itemIcon);
@@ -204,13 +231,17 @@ describe('field guide catalog', () => {
     expect(spoilers).toEqual([]);
   });
 
-  it('uses every declared field guide glyph in at least one topic, demoIcon, choice, or doIt step', () => {
+  it('uses every declared field guide glyph in at least one topic, demoIcon, choice, doIt, or step', () => {
     const used = new Set<string>();
     for (const topic of modules) {
       used.add(topic.icon);
       for (const lesson of topic.lessons) {
         used.add(lesson.demoIcon);
-        if (lesson.doIt !== undefined) {
+        if (lesson.steps !== undefined) {
+          for (const step of lesson.steps) {
+            for (const icon of stepIcons(step)) used.add(icon);
+          }
+        } else if (lesson.doIt !== undefined) {
           if (lesson.doIt.kind === 'split') {
             used.add(lesson.doIt.itemIcon);
             for (const target of lesson.doIt.targets) used.add(target.icon);
@@ -229,30 +260,45 @@ describe('field guide catalog', () => {
     expect(unused).toEqual([]);
   });
 
-  it('gives every doIt place lesson a valid assignment and keeps split sums exact', () => {
+  it('gives every doIt and stepped place lesson a valid assignment and keeps split sums exact', () => {
     const doItLessons = modules.flatMap((topic) => topic.lessons.filter((lesson) => lesson.doIt !== undefined));
     expect(doItLessons.length).toBeGreaterThanOrEqual(14);
     const broken: string[] = [];
+
+    const checkPlace = (
+      id: string,
+      items: readonly { readonly fits: readonly string[] }[],
+      targets: readonly { readonly id: string; readonly capacity: number }[],
+    ) => {
+      const cap = new Map(targets.map((target) => [target.id, target.capacity]));
+      const assign = (index: number): boolean => {
+        const item = items[index];
+        if (!item) return true;
+        for (const targetId of item.fits) {
+          const left = cap.get(targetId) ?? 0;
+          if (left <= 0) continue;
+          cap.set(targetId, left - 1);
+          if (assign(index + 1)) return true;
+          cap.set(targetId, left);
+        }
+        return false;
+      };
+      if (!assign(0)) broken.push(`${id}: no valid placement`);
+    };
+
     for (const lesson of doItLessons) {
       const step = lesson.doIt;
       if (step.kind === 'split') {
         const sum = step.targets.reduce((total, target) => total + target.count, 0);
         if (sum !== step.total) broken.push(`${lesson.id}: sum ${sum} !== ${step.total}`);
       } else if (step.kind === 'place') {
-        const cap = new Map(step.targets.map((target) => [target.id, target.capacity]));
-        const assign = (index: number): boolean => {
-          const item = step.items[index];
-          if (!item) return true;
-          for (const targetId of item.fits) {
-            const left = cap.get(targetId) ?? 0;
-            if (left <= 0) continue;
-            cap.set(targetId, left - 1);
-            if (assign(index + 1)) return true;
-            cap.set(targetId, left);
-          }
-          return false;
-        };
-        if (!assign(0)) broken.push(`${lesson.id}: no valid placement`);
+        checkPlace(lesson.id, step.items, step.targets);
+      }
+    }
+    for (const lesson of modules.flatMap((topic) => topic.lessons)) {
+      if (lesson.steps === undefined) continue;
+      for (const step of lesson.steps) {
+        if (step.kind === 'place') checkPlace(lesson.id, step.items, step.targets);
       }
     }
     expect(broken).toEqual([]);
@@ -271,7 +317,7 @@ describe('field guide catalog', () => {
     const longest: string[] = [];
     for (const id of ids) {
       const lesson = modules.flatMap((topic) => topic.lessons).find((item) => item.id === id);
-      if (!lesson || lesson.doIt !== undefined) {
+      if (!lesson || lesson.doIt !== undefined || lesson.steps !== undefined) {
         longest.push(`${id}: missing choice lesson`);
         continue;
       }
@@ -355,7 +401,7 @@ describe('field guide catalog', () => {
     const giveaways: string[] = [];
     for (const topic of modules) {
       for (const lesson of topic.lessons) {
-        if (lesson.doIt !== undefined) continue;
+        if (lesson.doIt !== undefined || lesson.steps !== undefined) continue;
         const key = `${topic.id}/${lesson.id}`;
         if (allowed.has(key)) continue;
         const demoWords = new Set(tokens(t(lesson.demo)));
@@ -374,14 +420,20 @@ describe('field guide catalog', () => {
     const hurt = lifeSkills?.lessons.find((lesson) => lesson.id === 'someone-hurt-band-3-5');
     expect(fire).toBeDefined();
     expect(hurt).toBeDefined();
-    if (!fire || fire.doIt !== undefined || !hurt || hurt.doIt !== undefined) {
+    if (
+      !fire ||
+      fire.doIt !== undefined ||
+      fire.steps !== undefined ||
+      !hurt ||
+      hurt.doIt !== undefined ||
+      hurt.steps !== undefined
+    ) {
       throw new Error('Expected both emergency-help-band-3-5 and someone-hurt-band-3-5 to be choice lessons');
     }
 
     const fireDemo = t(fire.demo).toLowerCase();
     const fireBecause = t(fire.because).toLowerCase();
     const fireQuestion = t(fire.question).toLowerCase();
-    // Fire must never say to tell a grown-up before getting out and staying out.
     expect(fireDemo.indexOf('get out')).toBeGreaterThanOrEqual(0);
     expect(fireDemo.indexOf('stay out')).toBeGreaterThan(fireDemo.indexOf('get out'));
     expect(fireDemo.indexOf('grown-up')).toBeGreaterThan(fireDemo.indexOf('stay out'));
@@ -412,7 +464,9 @@ describe('field guide catalog', () => {
     const careers = modules.find((topic) => topic.id === 'careers');
     const helper = careers?.lessons.find((lesson) => lesson.id === 'animal-helper-band-3-5');
     expect(helper).toBeDefined();
-    if (!helper || helper.doIt !== undefined) throw new Error('Missing animal-helper-band-3-5');
+    if (!helper || helper.doIt !== undefined || helper.steps !== undefined) {
+      throw new Error('Missing animal-helper-band-3-5');
+    }
     const answerChoice = helper.choices[helper.answer];
     expect(answerChoice?.icon).not.toBe('bone');
     expect(answerChoice?.icon).toBe('dog-food-bowl');
@@ -423,13 +477,15 @@ describe('field guide catalog', () => {
   it('gives Find the beat and A home for crayons one defensible answer each', () => {
     const music = modules.find((topic) => topic.id === 'music');
     const beat = music?.lessons.find((lesson) => lesson.id === 'beat-band-3-5');
-    if (!beat || beat.doIt !== undefined) throw new Error('Missing beat-band-3-5');
+    if (!beat || beat.doIt !== undefined || beat.steps !== undefined) throw new Error('Missing beat-band-3-5');
     expect(t(beat.question).toLowerCase()).toContain('drumsticks');
     expect(beat.choices[beat.answer]?.icon).toBe('drum');
 
     const capstoneTopic = modules.find((topic) => topic.id === 'capstones');
     const crayons = capstoneTopic?.lessons.find((lesson) => lesson.id === 'permanent-build-band-3-5');
-    if (!crayons || crayons.doIt !== undefined) throw new Error('Missing permanent-build-band-3-5');
+    if (!crayons || crayons.doIt !== undefined || crayons.steps !== undefined) {
+      throw new Error('Missing permanent-build-band-3-5');
+    }
     expect(crayons.choices.map((choice) => choice.icon)).not.toContain('basket');
     expect(crayons.choices[crayons.answer]?.icon).toBe('box');
   });
@@ -479,6 +535,7 @@ describe('authoring errors', () => {
     ['bad lesson ID', { id: 'Bad ID-band-3-5' }, ['id'], 'custom'],
     ['conflicting band in lesson ID', { id: 'different-band-9-12' }, ['id'], 'custom'],
     ['unknown age band', { band: 'band-0-2' }, ['band'], 'invalid_value'],
+    ['restrictedTo older than lesson band', { restrictedTo: 'band-9-12' }, ['restrictedTo'], 'custom'],
     ['blank demo', { demo: ' ' }, ['demo'], 'too_small'],
     ['missing demo icon', { demoIcon: undefined }, ['demoIcon'], 'invalid_type'],
     ['raw unicode demo icon', { demoIcon: '🗺️' }, ['demoIcon'], 'custom'],
@@ -487,6 +544,7 @@ describe('authoring errors', () => {
     ['missing practice', { practice: undefined }, ['practice'], 'invalid_type'],
     ['unknown paint guide', { paint: 'rainbow' }, ['paint'], 'invalid_value'],
     ['invalid activity link ID', { activityId: 'Bad ID' }, ['activityId'], 'custom'],
+    ['whyWrong on the right answer', { whyWrong: { '1': 'Ducks do quack.' } }, ['whyWrong', '1'], 'custom'],
     [
       'blank label',
       {
@@ -606,6 +664,108 @@ describe('authoring errors', () => {
     expect(result.error?.issues ?? []).toContainEqual(
       expect.objectContaining({ path: [0, 'lessons', 0, ...path], code }),
     );
+  });
+
+  it('validates stepped lessons per band and rejects missing why or apply questions at 9-12', () => {
+    const base912 = {
+      id: 'sample-band-9-12',
+      band: 'band-9-12' as const,
+      title: 'Sample',
+      demoIcon: 'book',
+      because: 'Because.',
+      steps: [
+        { kind: 'say', icon: 'book', text: 'Intro.' },
+        {
+          kind: 'choose',
+          prompt: 'Pick one.',
+          choices: [
+            { icon: 'dog', label: 'Dog' },
+            { icon: 'cat', label: 'Cat' },
+            { icon: 'duck', label: 'Duck' },
+          ],
+          answer: 0,
+          because: 'Dog.',
+        },
+        { kind: 'say', icon: 'dog', text: 'More info.' },
+        { kind: 'try', text: 'Try it.' },
+      ],
+    };
+    const bad = topicSchema.safeParse({
+      ...example,
+      lessons: [...example.lessons.slice(0, 2), base912],
+    });
+    expect(bad.success).toBe(false);
+    expect(bad.error?.issues.map((i) => i.message)).toEqual(
+      expect.arrayContaining([expect.stringContaining('role "why"'), expect.stringContaining('situation: "apply"')]),
+    );
+
+    // Rejects too many steps for band-3-5 (allows 2 to 3).
+    const tooMany35 = topicSchema.safeParse({
+      ...example,
+      lessons: [
+        {
+          id: 'many-band-3-5',
+          band: 'band-3-5',
+          title: 'Too many',
+          demoIcon: 'sun',
+          because: 'Sun.',
+          steps: [
+            { kind: 'say', icon: 'sun', text: 'One.' },
+            { kind: 'say', icon: 'moon', text: 'Two.' },
+            {
+              kind: 'choose',
+              prompt: 'Pick.',
+              choices: [
+                { icon: 'sun', label: 'Sun' },
+                { icon: 'moon', label: 'Moon' },
+                { icon: 'cloud', label: 'Cloud' },
+              ],
+              answer: 0,
+              because: 'Sun.',
+            },
+            { kind: 'try', text: 'Try.' },
+          ],
+        },
+        ...example.lessons.slice(1),
+      ],
+    });
+    expect(tooMany35.success).toBe(false);
+
+    // Validates project format (2 to 3 sittings, valid tool, unique sitting IDs).
+    const validProject = topicSchema.safeParse({
+      ...example,
+      lessons: [
+        {
+          ...example.lessons[0],
+          project: {
+            tool: 'book',
+            sittings: [
+              { id: 'plan', title: 'Plan it', prompt: 'Pick three pictures.' },
+              { id: 'make', title: 'Build it', prompt: 'Put them in a book.' },
+            ],
+            improve: 'Read your book aloud and change one page.',
+          },
+        },
+        ...example.lessons.slice(1),
+      ],
+    });
+    expect(validProject.success).toBe(true);
+
+    const badProject = topicSchema.safeParse({
+      ...example,
+      lessons: [
+        {
+          ...example.lessons[0],
+          project: {
+            tool: 'book',
+            sittings: [{ id: 'only-one', title: 'One', prompt: 'Only one sitting.' }],
+            improve: 'Improve it.',
+          },
+        },
+        ...example.lessons.slice(1),
+      ],
+    });
+    expect(badProject.success).toBe(false);
   });
 
   it.each([

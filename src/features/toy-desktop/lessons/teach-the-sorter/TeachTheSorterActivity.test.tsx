@@ -4,7 +4,7 @@ import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { nextDifficulty } from '../../../../core/activityKit/difficulty.ts';
 import { screenKit } from '../harness/screenKit.ts';
-import { generateLevel, SCENARIOS } from './level.ts';
+import { generateLevel, SCENARIOS, type TeachTheSorterLevel } from './level.ts';
 import {
   diagnose,
   evaluate,
@@ -30,13 +30,19 @@ function place(itemId: string, box: 'fruit' | 'not-fruit'): void {
   if (placed === null) throw new Error(`Failed to place ${itemId} into ${box}`);
 }
 
+function teachLevel(seed: number, difficulty: number, band: 'band-6-8' | 'band-9-12') {
+  const level = generateLevel(seed, difficulty, band);
+  if (level.mode !== 'teach') throw new Error('Expected teach mode level.');
+  return level;
+}
+
 describe('TeachTheSorterActivity review fixes', () => {
   afterEach(() => {
     cleanup();
   });
 
   it('Finding 5: only hints an item actually in the tray that improves the real guesses (orange-fruit seed 3)', () => {
-    const level = generateLevel(3, 3, 'band-6-8');
+    const level = teachLevel(3, 3, 'band-6-8');
     expect(level.scenarioId).toBe('orange-fruit');
     const { kit } = screenKit('teach-the-sorter');
     render(<TeachTheSorterActivity level={level} band={asLookBand('band-6-8')} kit={kit} />);
@@ -70,7 +76,7 @@ describe('TeachTheSorterActivity review fixes', () => {
   });
 
   it('Finding 6: never rewards reversed labels that get lucky 4/4 matches, and shows which labels are off', () => {
-    const level = generateLevel(0, 1, 'band-6-8');
+    const level = teachLevel(0, 1, 'band-6-8');
     const { kit, scheduler } = screenKit('teach-the-sorter');
     render(<TeachTheSorterActivity level={level} band={asLookBand('band-6-8')} kit={kit} />);
 
@@ -94,7 +100,8 @@ describe('TeachTheSorterActivity review fixes', () => {
   it('Finding 6: requires a change before retesting after Add more, and Done stops neutrally', () => {
     const scenario = SCENARIOS[0];
     if (scenario === undefined) throw new Error('Missing scenario');
-    const level = {
+    const level: TeachTheSorterLevel = {
+      mode: 'teach',
       scenarioId: scenario.id,
       starter: scenario.starter,
       tests: scenario.tests,
@@ -146,7 +153,7 @@ describe('TeachTheSorterActivity review fixes', () => {
     const outcomes: { mistakes: number; hintsUsed: number; level: number }[] = [];
     for (const seed of [0, 1]) {
       cleanup();
-      const level = generateLevel(seed, 1, 'band-6-8');
+      const level = teachLevel(seed, 1, 'band-6-8');
       const { kit, heard } = screenKit('teach-the-sorter');
       render(<TeachTheSorterActivity level={level} band={asLookBand('band-6-8')} kit={kit} />);
 
@@ -171,7 +178,7 @@ describe('TeachTheSorterActivity review fixes', () => {
   });
 
   it('Finding 7: clears the check mark right away when a label is fixed and asks to test again when none remain', () => {
-    const level = generateLevel(0, 1, 'band-6-8');
+    const level = teachLevel(0, 1, 'band-6-8');
     const { kit, heard } = screenKit('teach-the-sorter');
     render(<TeachTheSorterActivity level={level} band={asLookBand('band-6-8')} kit={kit} />);
 
@@ -197,7 +204,7 @@ describe('TeachTheSorterActivity review fixes', () => {
   });
 
   it('F19 defect 5: never tells the child to press Let it try when disabled after Add more and moving all items to Fruit', () => {
-    const level = generateLevel(0, 1, 'band-6-8');
+    const level = teachLevel(0, 1, 'band-6-8');
     const { kit, heard } = screenKit('teach-the-sorter');
     render(<TeachTheSorterActivity level={level} band={asLookBand('band-6-8')} kit={kit} />);
 
@@ -230,7 +237,7 @@ describe('TeachTheSorterActivity review fixes', () => {
   });
 
   it('F19 defect 5: every reachable placement of level 1 produces advice that can be followed', () => {
-    const level = generateLevel(0, 1, 'band-6-8');
+    const level = teachLevel(0, 1, 'band-6-8');
     const allIds = [...level.starter, ...level.extras];
     const starterBitsMax = 1 << level.starter.length;
     const extraStatesMax = 3 ** level.extras.length;
@@ -297,7 +304,7 @@ describe('TeachTheSorterActivity review fixes', () => {
   });
 
   it('F22: says both boxes need something when a box becomes empty before the first test', () => {
-    const level = generateLevel(0, 1, 'band-6-8');
+    const level = teachLevel(0, 1, 'band-6-8');
     const { kit, heard } = screenKit('teach-the-sorter');
     render(<TeachTheSorterActivity level={level} band={asLookBand('band-6-8')} kit={kit} />);
 
@@ -312,5 +319,37 @@ describe('TeachTheSorterActivity review fixes', () => {
     const tryBtn = document.querySelector<HTMLButtonElement>('[data-action="let-it-try"]');
     expect(tryBtn?.disabled).toBe(true);
     expect(heard.instruction).toEqual([strings.needBothBoxes.id]);
+  });
+
+  it('compares two training sets in 9-12 compare mode, hints after two misses, and finishes cleanly', () => {
+    const level = generateLevel(7, 6, 'band-9-12');
+    if (level.mode !== 'compare') throw new Error('Expected compare mode');
+    const { kit, heard, scheduler } = screenKit('teach-the-sorter', {
+      lookBand: 'band-9-12',
+      contentBand: 'band-9-12',
+    });
+    render(<TeachTheSorterActivity level={level} band={asLookBand('band-9-12')} kit={kit} />);
+
+    const guessBtn = document.querySelector<HTMLElement>('[data-guess-sorter="A"]');
+    if (guessBtn === null) throw new Error('Expected guess button');
+    fireEvent.click(guessBtn);
+    expect(heard.wrong).toBe(0);
+    expect(document.querySelector('[data-sorter-results="A"]')).not.toBeNull();
+    expect(document.querySelector('[data-sorter-results="B"]')).not.toBeNull();
+
+    const wrongChoice = level.choices.find((choice) => choice !== level.answer);
+    if (wrongChoice === undefined) throw new Error('Expected distractor');
+    const wrongBtn = document.querySelector<HTMLElement>(`[data-missing-choice="${wrongChoice}"]`);
+    const rightBtn = document.querySelector<HTMLElement>(`[data-missing-choice="${level.answer}"]`);
+    if (wrongBtn === null || rightBtn === null) throw new Error('Expected missing-choice buttons');
+
+    fireEvent.click(wrongBtn);
+    fireEvent.click(wrongBtn);
+    expect(heard.wrong).toBe(2);
+    expect(rightBtn.getAttribute('data-highlight')).toBe('true');
+
+    fireEvent.click(rightBtn);
+    scheduler.advance(2000);
+    expect(heard.rounds).toBe(1);
   });
 });

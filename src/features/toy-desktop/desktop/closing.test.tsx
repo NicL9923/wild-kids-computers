@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Band } from '../../../core/bands.ts';
+import { asLookBand, type Band } from '../../../core/bands.ts';
 import { buildDesktop, picture } from '../model/build.ts';
 import { fakeLessonKit } from '../lessons/harness/fakeLessonKit.ts';
 import { LessonDesktop } from '../lessons/harness/LessonDesktop.tsx';
@@ -12,7 +12,9 @@ const notepad = buildDesktop({ windows: [{ app: 'notepad', text: 'I like frogs.'
 
 function show(desktop: DesktopState, band: Band) {
   const fake = fakeLessonKit();
-  const view = render(<LessonDesktop level={{ desktop }} band={band} kit={fake.kit} steps={[{ done: () => false }]} />);
+  const view = render(
+    <LessonDesktop level={{ desktop }} band={asLookBand(band)} kit={fake.kit} steps={[{ done: () => false }]} />,
+  );
   const find = (selector: string) => view.container.querySelector<HTMLElement>(selector);
   const get = (selector: string) => {
     const found = find(selector);

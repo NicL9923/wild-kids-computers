@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Emoji } from '../../../components/ui/Emoji.tsx';
 import { toyClipboard } from '../../../app/inputGuards.ts';
 import type { SfxName } from '../../../audio/sfx/sfxNames.ts';
-import { isBandAtLeast, visualBand, type Band } from '../../../core/bands.ts';
+import { visualBand, type LookBand } from '../../../core/bands.ts';
 import { t, type SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { commandForKey } from '../model/menus.ts';
 import { findWindow, focusedWindow, type AppKind } from '../model/state.ts';
@@ -28,6 +28,7 @@ import { strings } from './strings.ts';
 import { TaskStrip } from './TaskStrip.tsx';
 import { useDoubleClickGuard } from './useDoubleClickGuard.ts';
 import { useGalleryPicture } from './useGalleryPicture.ts';
+import { isTalkative } from '../lessons/harness/talkative.ts';
 import { ToyKeys } from './ToyKeys.tsx';
 import './toyDesktop.css';
 import type { DesktopHandle } from './useDesktop.ts';
@@ -38,7 +39,8 @@ import { byWindowNumber, windowNumber } from './windowOrder.ts';
 export interface ToyDesktopProps {
   readonly desktop: DesktopHandle;
   readonly kit: DesktopKit;
-  readonly band: Band;
+  /** The child's own band: drives speech, targets, zoom, and look even in an opened harder game. */
+  readonly band: LookBand;
   /** Which parts show. Everything, by default. */
   readonly parts?: DesktopParts | undefined;
   /** A control to point at, such as after a couple of tries. */
@@ -366,7 +368,7 @@ export function ToyDesktop({
     [desktop, dispatch, parts.openDefaultPicture, parts.openMaximized, preferredPictureId],
   );
 
-  const talkative = !isBandAtLeast(band, 'band-9-12');
+  const talkative = isTalkative(band);
   const sayName = useCallback(
     (handle: SpokenHandle) => {
       if (!talkative) return {};

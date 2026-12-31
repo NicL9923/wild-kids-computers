@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 /** A child drags a file by its picture, to another window or to the trash on the desktop. */
+import { asLookBand } from '../../../core/bands.ts';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildDesktop, picture } from '../model/build.ts';
@@ -41,7 +42,7 @@ function show() {
   const view = render(
     <LessonDesktop
       level={{ desktop, parts: { icons: [{ trash: true }] } }}
-      band='band-9-12'
+      band={asLookBand('band-9-12')}
       kit={fake.kit}
       steps={[{ done: () => false }]}
     />,

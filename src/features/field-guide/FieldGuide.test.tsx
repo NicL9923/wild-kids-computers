@@ -13,9 +13,20 @@ import { createAudioEngine } from '../../audio/audioEngine.ts';
 import { AudioProvider } from '../../audio/AudioProvider.tsx';
 import { CONTINUOUS } from '../../audio/sfx/continuous.ts';
 import { ONE_SHOTS } from '../../audio/sfx/oneShots.ts';
-import { lessonPreviewIcons, modules, type ChoiceLesson, type Topic } from '../../core/curriculum/catalog/index.ts';
+import {
+  buildTopic,
+  lessonPreviewIcons,
+  modules,
+  topicStringSpecs,
+  type ChoiceLesson,
+  type Topic,
+} from '../../core/curriculum/catalog/index.ts';
+import { topicSchema, type PaintGuide, type ProjectTool } from '../../core/curriculum/catalog/schema.ts';
+import { journalDocument, type Journal } from '../../core/curriculum/journal.ts';
+import { defineStrings } from '../../core/strings/defineStrings.ts';
+import type { OpenProjectOptions } from './ProjectStep.tsx';
 import { choiceOrder } from '../../core/curriculum/checks.ts';
-import { appDocument, type Profile } from '../../core/storage/schemas.ts';
+import { appDocument, type Profile, type Settings } from '../../core/storage/schemas.ts';
 import { CatalogIcon } from './CatalogIcon.tsx';
 import { encodeColoring } from './coloringPicture.ts';
 import { FieldGuide } from './FieldGuide.tsx';
@@ -24,8 +35,7 @@ import type { KeepColoring } from './useColoringKeeper.ts';
 import { strings } from './strings.ts';
 import { strings as controls } from '../../core/strings/shared/controls.ts';
 import { strings as feedback } from '../../core/strings/shared/feedback.ts';
-import { activityById } from '../../registry/activities.ts';
-import type { PaintGuide } from '../../core/curriculum/catalog/schema.ts';
+import { activityById, allActivityModules } from '../../registry/activities.ts';
 import { settingsDocument } from '../../core/storage/schemas.ts';
 import { documentNames } from '../../core/platform/names.ts';
 
@@ -50,18 +60,40 @@ async function openGuide(
     closeIfLimitReached?: () => boolean;
     openPaint?: (guide: PaintGuide) => void;
     openActivity?: (activityId: string) => void;
+    openProjectTool?: (tool: ProjectTool, options?: OpenProjectOptions) => void;
     hiddenActivities?: string[];
+    journal?: Partial<Journal>;
+    catalog?: readonly Topic[];
+    settings?: Partial<Settings>;
+    now?: () => Date;
   } = {},
 ) {
-  const { closeIfLimitReached, openPaint, openActivity, hiddenActivities } = options;
+  const {
+    closeIfLimitReached,
+    openPaint,
+    openActivity,
+    openProjectTool,
+    hiddenActivities,
+    journal,
+    catalog,
+    settings,
+    now,
+  } = options;
   const documents: Record<string, string> = {
     app: JSON.stringify({ ...appDocument.defaults(), firstLaunchDone: true, lastActiveProfileId: profile.id }),
     profiles: JSON.stringify({ version: 1, profiles: [profile] }),
   };
-  if (hiddenActivities !== undefined) {
+  if (hiddenActivities !== undefined || settings !== undefined) {
     documents[documentNames.settings(profile.id)] = JSON.stringify({
       ...settingsDocument.defaults(),
-      hiddenActivities,
+      hiddenActivities: hiddenActivities ?? [],
+      ...settings,
+    });
+  }
+  if (journal !== undefined) {
+    documents[documentNames.activity(profile.id, 'field-guide')] = JSON.stringify({
+      version: 2,
+      state: { ...journalDocument.defaults().state, ...journal },
     });
   }
   const fake = createFakeBridge({ documents });
@@ -92,6 +124,9 @@ async function openGuide(
             exit={exit}
             {...(openPaint !== undefined ? { openPaint } : {})}
             {...(openActivity !== undefined ? { openActivity } : {})}
+            {...(openProjectTool !== undefined ? { openProjectTool } : {})}
+            {...(catalog !== undefined ? { catalog } : {})}
+            {...(now !== undefined ? { now } : {})}
             keepRef={keepRef}
             {...(closeIfLimitReached !== undefined ? { closeIfLimitReached } : {})}
           />
@@ -257,7 +292,9 @@ describe('FieldGuide', () => {
 
 function lessonOf(topicId: string, band: Profile['band']): { topic: Topic; lesson: ChoiceLesson } {
   const topic = modules.find((item) => item.id === topicId);
-  const lesson = topic?.lessons.find((item): item is ChoiceLesson => item.band === band && item.doIt === undefined);
+  const lesson = topic?.lessons.find(
+    (item): item is ChoiceLesson => item.band === band && item.doIt === undefined && item.steps === undefined,
+  );
   if (!topic || !lesson) throw new Error(`No ${topicId} lesson`);
   return { topic, lesson };
 }
@@ -302,7 +339,7 @@ describe('a Field Guide check', () => {
   });
 
   it('gives a clue before the explanation and keeps the order for another try', async () => {
-    const { lesson, other, speakSequence, store } = await openCheck();
+    const { lesson, answer, other, speakSequence, store } = await openCheck();
     const before = shownChoices(lesson);
     await press(other.label.text);
     expect(screen.getByRole('status').textContent).toContain(strings.retry.text);
@@ -313,6 +350,9 @@ describe('a Field Guide check', () => {
     await press(other.label.text);
     expect(screen.getByRole('status').textContent).toContain(lesson.because.text);
     expect(speakSequence).toHaveBeenLastCalledWith([strings.retry, lesson.demo, lesson.because]);
+    // After the second miss, the right answer lights up.
+    const answerBtn = screen.getByRole('button', { name: answer.label.text });
+    expect(answerBtn.dataset.hint).toBe('true');
     expect(store.getSnapshot().activityStates['field-guide']?.state).toMatchObject({ completed: [] });
   });
 
@@ -421,19 +461,18 @@ describe('a Field Guide check', () => {
     await press(answer.label.text);
     expect(screen.queryByRole('button', { name: new RegExp(strings.tryInApp.text) })).toBeNull();
 
-    // When every robot-painter game is saved hidden, the reopened first game stays linked.
+    // Hidden wins even when every game in the area is hidden: nothing reopens one behind a parent's back.
     cleanup();
-    const reopenedOpen = vi.fn<(activityId: string) => void>();
-    await openGuide(PROFILE, {
-      openActivity: reopenedOpen,
-      hiddenActivities: ['robot-first-steps', 'robot-events', 'robot-new-pictures', 'robot-free-draw'],
-    });
+    const robotGames = allActivityModules
+      .map((module) => module.definition)
+      .filter((definition) => definition.area === 'robot-painter')
+      .map((definition) => definition.id);
+    await openGuide(PROFILE, { openActivity: hiddenOpen, hiddenActivities: robotGames });
     await press(topic.title.text);
     await press(lesson.title.text);
     await press(strings.check.text);
     await press(answer.label.text);
-    fireEvent.click(await screen.findByRole('button', { name: new RegExp(strings.tryInApp.text) }));
-    expect(reopenedOpen).toHaveBeenCalledWith('robot-first-steps');
+    expect(screen.queryByRole('button', { name: new RegExp(strings.tryInApp.text) })).toBeNull();
   });
 
   it('offers the new Thick and thin lines and Near and far drawing lessons with Paint it', async () => {
@@ -441,7 +480,8 @@ describe('a Field Guide check', () => {
     await openGuide(PROFILE, { openPaint });
     const drawing = modules.find((item) => item.id === 'drawing');
     const thick = drawing?.lessons.find(
-      (item): item is ChoiceLesson => item.id === 'thick-and-thin-band-3-5' && item.doIt === undefined,
+      (item): item is ChoiceLesson =>
+        item.id === 'thick-and-thin-band-3-5' && item.doIt === undefined && item.steps === undefined,
     );
     if (!drawing || !thick) throw new Error('Missing thick-and-thin lesson');
     await press(drawing.title.text);
@@ -457,7 +497,8 @@ describe('a Field Guide check', () => {
     const midOpenPaint = vi.fn<(guide: PaintGuide) => void>();
     await openGuide({ ...PROFILE, id: 'fox-mid', band: 'band-6-8' }, { openPaint: midOpenPaint });
     const near = drawing.lessons.find(
-      (item): item is ChoiceLesson => item.id === 'near-and-far-band-6-8' && item.doIt === undefined,
+      (item): item is ChoiceLesson =>
+        item.id === 'near-and-far-band-6-8' && item.doIt === undefined && item.steps === undefined,
     );
     if (!near) throw new Error('Missing near-and-far lesson');
     await press(drawing.title.text);
@@ -617,5 +658,198 @@ describe('a line still following the pointer', () => {
     await press(controls.goBack.text);
     await waitFor(() => expect(savedAtCheck).toBeDefined());
     expect(savedAtCheck).toBe(1);
+  });
+});
+
+describe('growing lessons, topic growth, warm-up, and projects', () => {
+  it('runs a band-6-8 stepped lesson with predict, whyWrong on first miss, and lit answer on second miss', async () => {
+    const mid: Profile = { ...PROFILE, id: 'fox-mid', band: 'band-6-8' };
+    const { speakSequence, store } = await openGuide(mid);
+    await press('Anatomy');
+    await press('Muscles that pull');
+
+    // Step 0: say
+    expect(screen.getByText(/muscles attach/i)).toBeTruthy();
+    await press(strings.next.text);
+
+    // Step 1: predict (accepts any choice and reveals)
+    await press('It gets longer');
+    expect(screen.getByText(/shorter and firmer/i)).toBeTruthy();
+    await press(strings.next.text);
+
+    // Step 2: choose (first miss speaks whyWrong, second miss lights up the right answer)
+    await press('By pushing it');
+    expect(screen.getByRole('status').textContent).toContain('Muscles only pull.');
+    expect(speakSequence.mock.lastCall?.[0].map((h) => h.text)).toContain(
+      'Muscles only pull. Another muscle pulls the bone back.',
+    );
+
+    await press('Bones move alone');
+    const rightBtn = screen.getByRole('button', { name: 'By pulling it' });
+    expect(rightBtn.dataset.hint).toBe('true');
+
+    await press('By pulling it');
+    // Step 3: try (recorded as completed and marked hard because 2 misses occurred)
+    expect(screen.getByText(/rest a hand on your upper arm/i)).toBeTruthy();
+    expect(store.getSnapshot().activityStates['field-guide']?.state).toMatchObject({
+      completed: ['muscles-band-6-8'],
+      hard: ['muscles-band-6-8'],
+    });
+  });
+
+  it('grows a finished topic by offering one next-band lesson at a time', async () => {
+    await openGuide(PROFILE, {
+      journal: {
+        completed: ['five-senses-band-3-5'],
+        days: { 'five-senses-band-3-5': '2026-11-20' },
+      },
+    });
+    await press('Anatomy');
+    // Own-band lesson + FIRST band-6-8 lesson (Your skeleton), NOT Muscles that pull yet.
+    expect(await screen.findByRole('button', { name: 'Five senses' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Your skeleton' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Muscles that pull' })).toBeNull();
+  });
+
+  it('opens a skippable warm-up once per visit for age 6+ when a lesson is at least a week old', async () => {
+    const mid: Profile = { ...PROFILE, id: 'fox-warm', band: 'band-6-8' };
+    const { store, container } = await openGuide(mid, {
+      journal: {
+        completed: ['skeleton-band-6-8'],
+        days: { 'skeleton-band-6-8': '2026-11-01' },
+      },
+      now: () => new Date(2026, 10, 15),
+    });
+
+    // Opens on warm-up (no "due", no counts).
+    await waitFor(() => expect(container.querySelector('[data-warmup="active"]')).not.toBeNull());
+    expect(container.textContent?.toLowerCase()).not.toContain('due');
+    expect(screen.getByRole('button', { name: strings.skipWarmup.text })).toBeTruthy();
+
+    // Solve warm-up cleanly -> records reviewed date and moves to shelf.
+    await press('Ribs');
+    await waitFor(() => expect(container.querySelector('[data-warmup="solved"]')).not.toBeNull());
+    expect(store.getSnapshot().activityStates['field-guide']?.state).toMatchObject({
+      reviewed: { 'skeleton-band-6-8': '2026-11-15' },
+    });
+
+    await press(strings.toTopics.text);
+    await waitFor(() => expect(container.querySelector('[data-view="shelf"]')).not.toBeNull());
+
+    // Going into a topic and back to shelf does NOT show a second warm-up.
+    await press('Anatomy');
+    await press(controls.goBack.text);
+    await waitFor(() => expect(container.querySelector('[data-view="shelf"]')).not.toBeNull());
+  });
+
+  it('supports multi-sitting project lessons, linking saved work, and coming back to improve it', async () => {
+    const raw = topicSchema.parse({
+      id: 'capstones',
+      title: 'Capstone projects',
+      icon: 'star',
+      lessons: [
+        {
+          id: 'big-creative-project-band-3-5',
+          band: 'band-3-5',
+          title: 'My picture book',
+          demoIcon: 'book',
+          demo: 'Make a short picture book.',
+          question: 'What tells a story with pictures?',
+          choices: [
+            ['book', 'A book'],
+            ['rock', 'A rock'],
+            ['spoon', 'A spoon'],
+          ],
+          answer: 0,
+          because: 'A book holds your pictures in order.',
+          practice: 'Make a picture book.',
+          project: {
+            tool: 'book',
+            sittings: [
+              { id: 'start', title: 'Sitting one', prompt: 'Paint two pages for your book.' },
+              { id: 'polish', title: 'Sitting two', prompt: 'Read your book and add a title.' },
+            ],
+            improve: 'Look back at your pages and improve one picture.',
+          },
+        },
+        {
+          id: 'big-creative-project-band-6-8',
+          band: 'band-6-8',
+          title: 'Field book',
+          demoIcon: 'book',
+          demo: 'Make a field book.',
+          question: 'What holds pages?',
+          choices: [
+            ['book', 'A book'],
+            ['rock', 'A rock'],
+            ['spoon', 'A spoon'],
+          ],
+          answer: 0,
+          because: 'Books hold pages.',
+          practice: 'Make a book.',
+        },
+        {
+          id: 'big-creative-project-band-9-12',
+          band: 'band-9-12',
+          title: 'Story book',
+          demoIcon: 'book',
+          demo: 'Make a story book.',
+          question: 'What holds chapters?',
+          choices: [
+            ['book', 'A book'],
+            ['rock', 'A rock'],
+            ['spoon', 'A spoon'],
+          ],
+          answer: 0,
+          because: 'Books hold chapters.',
+          practice: 'Write a book.',
+        },
+      ],
+    });
+    const str = defineStrings('test-project-capstones', topicStringSpecs(raw));
+    const projectCatalog = [buildTopic(raw, str)];
+    const openProjectTool = vi.fn<(tool: ProjectTool, options?: OpenProjectOptions) => void>();
+
+    const { fake } = await openGuide(PROFILE, {
+      catalog: projectCatalog,
+      openProjectTool,
+      now: () => new Date(2026, 11, 5),
+    });
+
+    // Save a book in the profile so the child can link and return to it.
+    await fake.bridge.works.save(PROFILE.id, 'book', {
+      id: 'my-first-book',
+      data: JSON.stringify({
+        version: 1,
+        kind: 'book',
+        title: 'Fox Story',
+        author: 'Kid',
+        pages: [{ id: 'p1', pictureAsset: null, text: '' }],
+      }),
+      thumbnail: PNG,
+      putAssets: {},
+    });
+
+    await press('Capstone projects');
+    await press('My picture book');
+    await press(strings.check.text);
+    await press('A book');
+
+    // On the project screen: open tool, pick saved work, and mark sittings done.
+    await press(strings['tool-book'].text);
+    expect(openProjectTool).toHaveBeenCalledWith('book', {});
+
+    await press(strings.projectPickWork.text);
+    await press(`${strings.projectReturn.text} 1`);
+    expect(openProjectTool).toHaveBeenLastCalledWith('book', { workId: 'my-first-book' });
+
+    // Improve prompt appears once work is linked; coming back reopens straight into the project sittings!
+    expect(screen.getByText('Look back at your pages and improve one picture.')).toBeTruthy();
+    await press(controls.goBack.text);
+    await press('My picture book');
+    expect(await screen.findByRole('button', { name: strings.projectReturn.text })).toBeTruthy();
+    await press(strings.projectSittingDone.text);
+    await press(strings.projectSittingDone.text);
+    expect(screen.queryByRole('button', { name: strings.projectSittingDone.text })).toBeNull();
   });
 });

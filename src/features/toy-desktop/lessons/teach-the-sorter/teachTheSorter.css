@@ -321,3 +321,92 @@
     padding: var(--wk-space-unit);
   }
 }
+
+/* Compare two training sets mode (ages 9 to 12). */
+.tts-compare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--wk-space-item);
+}
+
+.tts-compare-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wk-space-unit);
+  padding: var(--wk-space-item);
+  border: var(--wk-border-width) solid var(--wk-color-border);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface);
+  box-shadow: var(--wk-shadow-raised);
+}
+
+.tts-compare-examples {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wk-space-unit);
+}
+
+.tts-compare-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--wk-space-unit);
+  border-radius: var(--wk-radius-small);
+  background: var(--wk-color-surface-sunken);
+}
+
+.tts-compare-group-label {
+  font-size: var(--wk-text-small);
+  font-weight: var(--wk-font-weight-bold);
+  color: var(--wk-color-text-muted);
+}
+
+.tts-compare-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tts-example-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px var(--wk-space-unit);
+  border: var(--wk-border-width) solid var(--wk-color-divider);
+  border-radius: var(--wk-radius-small);
+  background: var(--wk-color-surface);
+  font-size: var(--wk-text-small);
+  font-weight: var(--wk-font-weight-bold);
+}
+
+.tts-compare-results {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--wk-space-unit);
+  padding-top: var(--wk-space-unit);
+  border-top: var(--wk-border-width) solid var(--wk-color-divider);
+}
+
+.tts-compare-result-card {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  min-width: 0;
+  padding: var(--wk-space-unit);
+}
+
+.tts-compare-tests {
+  min-height: auto;
+  padding: var(--wk-space-unit) var(--wk-space-item);
+}
+
+.tts-compare-tests-label,
+.tts-guess-lead {
+  font-size: var(--wk-text-body);
+  font-weight: var(--wk-font-weight-bold);
+  color: var(--wk-color-text);
+}
+
+.tts-compare-choices {
+  gap: var(--wk-space-item);
+}
