@@ -13,6 +13,10 @@ export const strings = defineStrings('early-math', {
   times: { text: '×', speech: 'times' },
   dividedBy: { text: '÷', speech: 'divided by' },
   equals: { text: '=', speech: 'equals' },
+  negative: { text: 'negative' },
+  hundred: { text: 'hundred' },
+  thousand: { text: 'thousand' },
+  percent: { text: '%', speech: 'percent' },
   unknown: { text: '?', silent: 'decorative' },
   missing: { text: 'The missing number', silent: 'decorative' },
 });
