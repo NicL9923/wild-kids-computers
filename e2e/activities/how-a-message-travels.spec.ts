@@ -30,6 +30,10 @@ forEachBand(activity.bands, (band) => {
 
     await clickCenter(page, page.locator('[data-action="split-packets"]'));
     await expect(page.locator('.hmt-stage')).toHaveAttribute('data-phase', 'send');
+    await expect(page.locator('.wk-feedback-mark')).toHaveCount(0);
+    await expect(page.locator('[data-testid="hmt-network-svg"]')).toBeVisible();
+    await expect(page.locator('[data-testid="hmt-sender"]')).toBeVisible();
+    await expect(page.locator('[data-testid="hmt-receiver"]')).toBeVisible();
     await saveReviewScreenshot(page, band, `${activity.id}-send`);
 
     for (let idx = 0; idx < level.packets.length; idx += 1) {
@@ -44,6 +48,7 @@ forEachBand(activity.bands, (band) => {
     }
 
     await expect(page.locator('.hmt-stage')).toHaveAttribute('data-phase', 'rebuild');
+    await expect(page.locator('.wk-feedback-mark')).toHaveCount(0);
     await saveReviewScreenshot(page, band, `${activity.id}-rebuild`);
     await expectAccessible(page);
 
