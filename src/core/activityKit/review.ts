@@ -1,15 +1,28 @@
 /**
  * Bringing missed questions back. A missed question returns a few rounds later in the same
- * visit, and again in the next one, until the child answers it cleanly in a visit where it was
- * not missed. A question comes back only at a difficulty that can ask it: one the current level
+ * visit, and again in later visits, until the child answers it cleanly on CLEAN_DAYS_TO_RETIRE
+ * (two) different local calendar days, neither the day it was missed. A clock moving backward
+ * never retires a question. Old saved misses migrated from before schema v3 carry an unknown
+ * miss day (`missedOn: null`) and still require two clean answers on two strictly increasing
+ * local days. A question comes back only at a difficulty that can ask it: one the current level
  * cannot ask waits, without holding up the others. Pure: the shell keeps the queue and the
- * progress document keeps the saved keys.
+ * progress document keeps the saved entries.
  */
 
 /** Rounds between a miss and the question's return, and between two saved questions returning. */
 export const REVIEW_GAP = 3;
 /** The most missed questions an activity keeps. The oldest drop first. */
 export const MAX_MISSED = 8;
+/** Distinct local calendar days of clean answers needed to retire a missed question. */
+export const CLEAN_DAYS_TO_RETIRE = 2;
+
+export interface MissedQuestion {
+  readonly key: string;
+  /** Local YYYY-MM-DD when the question was last missed, or null when migrated from before v3. */
+  readonly missedOn: string | null;
+  /** Distinct local YYYY-MM-DD days answered cleanly after the miss, ascending. */
+  readonly cleanDays: readonly string[];
+}
 
 interface Due {
   readonly key: string;
@@ -27,9 +40,13 @@ export interface ReviewQueue {
 
 const reach = (difficulty: number, key: string) => `${String(difficulty)} ${key}`;
 
-/** The queue as a visit starts, from the keys saved by earlier visits, oldest first. */
-export function startReview(saved: readonly string[]): ReviewQueue {
-  const due = saved.map((key, index) => ({ key, round: 1 + index * REVIEW_GAP }));
+/**
+ * The queue as a visit starts, from the missed questions saved by earlier visits, oldest first.
+ * A question already answered cleanly on `today` waits until another local day.
+ */
+export function startReview(saved: readonly MissedQuestion[], today?: string): ReviewQueue {
+  const pending = today === undefined ? saved : saved.filter((entry) => !entry.cleanDays.includes(today));
+  const due = pending.map((entry, index) => ({ key: entry.key, round: 1 + index * REVIEW_GAP }));
   return { due, missedThisVisit: new Set(), outOfReach: new Set() };
 }
 
@@ -41,36 +58,69 @@ export function wantedKeys(queue: ReviewQueue, round: number, difficulty: number
 }
 
 /**
- * The queue and the saved keys after a round that asked `key`. `clean` is a round with no
- * mistakes and no hints. `unreached` are the wanted questions its difficulty could not ask.
+ * The queue and the saved entries after a round that asked `key` on local day `today`
+ * (`YYYY-MM-DD`). `clean` is a round with no mistakes and no hints. `unreached` are the wanted
+ * questions its difficulty could not ask.
  */
 export function reviewAfter(
   queue: ReviewQueue,
-  saved: readonly string[],
+  saved: readonly MissedQuestion[],
   asked: {
     readonly key: string;
     readonly round: number;
     readonly clean: boolean;
     readonly difficulty: number;
     readonly unreached: readonly string[];
+    readonly today: string;
   },
-): { readonly queue: ReviewQueue; readonly missed: readonly string[] } {
-  const { key, round, clean, difficulty, unreached } = asked;
+): { readonly queue: ReviewQueue; readonly missed: readonly MissedQuestion[] } {
+  const { key, round, clean, difficulty, unreached, today } = asked;
   const outOfReach = new Set([...queue.outOfReach, ...unreached.map((each) => reach(difficulty, each))]);
   const due = queue.due.filter((entry) => entry.key !== key);
-  const others = saved.filter((each) => each !== key);
+  const others = saved.filter((entry) => entry.key !== key);
   if (!clean) {
+    const entry: MissedQuestion = { key, missedOn: today, cleanDays: [] };
     return {
       queue: {
         due: [...due, { key, round: round + REVIEW_GAP }],
         missedThisVisit: new Set(queue.missedThisVisit).add(key),
         outOfReach,
       },
-      missed: [...others, key].slice(-MAX_MISSED),
+      missed: [...others, entry].slice(-MAX_MISSED),
     };
   }
+  const existing = saved.find((entry) => entry.key === key);
+  if (existing === undefined || queue.missedThisVisit.has(key)) {
+    return {
+      queue: { due, missedThisVisit: queue.missedThisVisit, outOfReach },
+      missed: saved,
+    };
+  }
+  // Same day as the miss, or clock moved backward to/before the miss day: never count.
+  if (existing.missedOn !== null && today <= existing.missedOn) {
+    return {
+      queue: { due, missedThisVisit: queue.missedThisVisit, outOfReach },
+      missed: saved,
+    };
+  }
+  // Same day as the last clean answer, or clock moved backward to/before it: never count.
+  const lastClean = existing.cleanDays.at(-1);
+  if (lastClean !== undefined && today <= lastClean) {
+    return {
+      queue: { due, missedThisVisit: queue.missedThisVisit, outOfReach },
+      missed: saved,
+    };
+  }
+  const nextCleanDays = [...existing.cleanDays, today];
+  if (nextCleanDays.length >= CLEAN_DAYS_TO_RETIRE) {
+    return {
+      queue: { due, missedThisVisit: queue.missedThisVisit, outOfReach },
+      missed: others,
+    };
+  }
+  const updated: MissedQuestion = { ...existing, cleanDays: nextCleanDays };
   return {
     queue: { due, missedThisVisit: queue.missedThisVisit, outOfReach },
-    missed: queue.missedThisVisit.has(key) ? saved : others,
+    missed: saved.map((entry) => (entry.key === key ? updated : entry)),
   };
 }

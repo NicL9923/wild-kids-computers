@@ -5,6 +5,9 @@ import { activityStateDocument, type ActivityStateDocument, type ActivityStateOp
 import type { SpokenHandle, StringHandle } from '../strings/defineStrings.ts';
 import type { EmojiId } from '../strings/shared/emoji.ts';
 import { assertDifficultyRange, type DifficultyRange } from './difficulty.ts';
+import { EARLY_LEARNING_GROUPS, type EarlyLearningGroup } from './moduleIds.ts';
+
+export { EARLY_LEARNING_GROUPS, type EarlyLearningGroup };
 
 /**
  * The activity definition. One `activity.ts` per activity default-exports `defineActivity(...)`.
@@ -40,13 +43,6 @@ export function isArea(value: unknown): value is AreaId {
   return (AREAS as readonly unknown[]).includes(value);
 }
 
-/**
- * The named sub-groups of Early learning, in display order. Every early-learning activity picks
- * one; the area screen folds any group of three or fewer into its neighbor for that band.
- * @public
- */
-export const EARLY_LEARNING_GROUPS = ['letters', 'numbers', 'shapes-and-body', 'puzzles', 'our-world'] as const;
-export type EarlyLearningGroup = (typeof EARLY_LEARNING_GROUPS)[number];
 export type ActivityGroup = EarlyLearningGroup;
 
 /** Which areas require a `group`, and the allowed values in tab order. */
@@ -57,6 +53,15 @@ export const AREA_GROUPS: Readonly<Partial<Record<AreaId, readonly ActivityGroup
 export function isEarlyLearningGroup(value: unknown): value is EarlyLearningGroup {
   return (EARLY_LEARNING_GROUPS as readonly unknown[]).includes(value);
 }
+
+/**
+ * Reading demand of an activity. Ages 3 to 5 are never offered `'words'` or `'sentences'` games
+ * through "something new" until the reading readiness rule is met. Default is `'none'`.
+ * @public
+ */
+export const ACTIVITY_READINGS = ['none', 'words', 'sentences'] as const;
+/** @public */
+export type ActivityReading = (typeof ACTIVITY_READINGS)[number];
 
 /** @public */
 export const ACTIVITY_INPUTS = [
@@ -122,6 +127,13 @@ interface DefinitionBase<L, S> {
   readonly togetherLine?: SpokenHandle;
   /** Optional activity ids this activity builds on, used to offer a new game one band up at most. */
   readonly follows?: readonly string[];
+  /**
+   * True for safety games that only a grown-up may open for a younger band (never offered through
+   * "something new" and cannot declare `follows`).
+   */
+  readonly safety?: boolean;
+  /** Reading level required to play without relying on replay alone. Defaults to `'none'`. */
+  readonly reading?: ActivityReading;
   readonly icon: ActivityIcon;
   readonly inputs: readonly ActivityInput[];
   /**
@@ -338,7 +350,11 @@ export function defineActivity<L, S = never, P extends ActivityStep = ActivitySt
   if (input.togetherLine !== undefined && !isSpoken(input.togetherLine)) {
     fail(id, 'togetherLine must be a spoken string handle.');
   }
+  if (input.reading !== undefined && !(ACTIVITY_READINGS as readonly unknown[]).includes(input.reading)) {
+    fail(id, `reading must be one of ${ACTIVITY_READINGS.join(', ')}, not ${JSON.stringify(input.reading)}.`);
+  }
   if (input.follows !== undefined) {
+    if (input.safety === true) fail(id, 'a safety game cannot declare follows; only a grown-up opens it.');
     if (!Array.isArray(input.follows)) fail(id, 'follows must be a list of activity ids.');
     const follows: readonly unknown[] = input.follows;
     const bad = follows.find((entry) => !isSafeId(entry));

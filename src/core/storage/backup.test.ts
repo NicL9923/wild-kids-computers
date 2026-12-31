@@ -316,7 +316,7 @@ describe('backup compatibility with v1 and saved works in v2', () => {
       }),
     );
     expect(JSON.parse(target.texts[0] ?? '')).toMatchObject({
-      version: 2,
+      version: 3,
       activities: { 'sentence-builder': { difficulty } },
     });
   });
@@ -348,7 +348,7 @@ describe('backup compatibility with v1 and saved works in v2', () => {
         }),
       );
       expect(JSON.parse(target.texts[0] ?? '')).toMatchObject({
-        version: 2,
+        version: 3,
         activities: {
           'sentence-builder': {
             difficulty,
@@ -472,5 +472,113 @@ describe('backup compatibility with v1 and saved works in v2', () => {
       expect(target.works).toEqual([]);
       expect(target.writes).toEqual([]);
     }
+  });
+
+  it('validates restored settings against the profile band, keeps siblings apart, and rejects newer document versions', async () => {
+    const young: Profile = { id: 'kid-young', avatarId: 'fox', colorId: 'sky', band: 'band-3-5', name: 'Pip' };
+    const teen: Profile = { id: 'kid-teen', avatarId: 'owl', colorId: 'moss', band: 'band-13-17', name: 'Sam' };
+    const youngSettings = {
+      ...settingsDocument.defaults(),
+      shownActivities: ['restricted-older', 'ok-game'],
+      foundActivities: ['restricted-older', 'sight-words'],
+      openedRestricted: ['anatomy-changes-band-9-12'],
+      firstShelf: true,
+      hiddenModules: { places: ['paint-studio'] as const, groups: [], topics: [] },
+    };
+    const teenSettings = {
+      ...settingsDocument.defaults(),
+      shownActivities: ['restricted-older'],
+      openedRestricted: ['anatomy-changes-band-9-12'],
+      reach: { ...settingsDocument.defaults().reach, numbers: 'ahead' as const },
+    };
+    const file = archive({
+      'manifest.json': manifest([
+        child(young, { settings: true, progress: true }),
+        child(teen, { settings: true, progress: true }),
+      ]),
+      'children/kid-young/settings.json': JSON.stringify(youngSettings),
+      'children/kid-young/progress.json': JSON.stringify({
+        version: 3,
+        activities: {
+          'add-and-subtract': {
+            difficulty: 5,
+            grownFrom: 'band-3-5',
+            recentRounds: [{ mistakes: 0, hintsUsed: 0, at: 10, level: 4, lookBand: 'band-3-5' }],
+            daysPracticed: ['2026-12-20'],
+            missed: [{ key: 'add 2 3', missedOn: '2026-12-19', cleanDays: ['2026-12-20'] }],
+          },
+        },
+      }),
+      'children/kid-teen/settings.json': JSON.stringify(teenSettings),
+      'children/kid-teen/progress.json': JSON.stringify({
+        version: 3,
+        activities: {
+          'robot-first-steps': {
+            recentRounds: [],
+            daysPracticed: ['2026-12-21'],
+            furthestStep: 9,
+            lastStepSolved: ['band-9-12'],
+          },
+        },
+      }),
+    });
+
+    const target = fakeTarget({
+      activities: [
+        {
+          id: 'restricted-older',
+          area: 'early-learning',
+          bands: ['band-9-12'],
+          restrictedTo: 'band-9-12',
+        },
+        { id: 'ok-game', area: 'early-learning', bands: ['band-6-8'] },
+      ],
+      restrictedLessons: { 'anatomy-changes-band-9-12': 'band-9-12' },
+    });
+    const result = await target.restore(file);
+    expect(result.added).toHaveLength(2);
+    expect(result.added[0]?.id).not.toBe(result.added[1]?.id);
+
+    const youngRestored = settingsDocument.schema.parse(JSON.parse(target.texts[0] ?? ''));
+    const youngProgressRestored = progressDocument.schema.parse(JSON.parse(target.texts[1] ?? ''));
+    const teenRestored = settingsDocument.schema.parse(JSON.parse(target.texts[2] ?? ''));
+    const teenProgressRestored = progressDocument.schema.parse(JSON.parse(target.texts[3] ?? ''));
+
+    // Young child's restricted entries were stripped; non-restricted settings and progress survived.
+    expect(youngRestored).toMatchObject({
+      shownActivities: ['ok-game'],
+      foundActivities: ['sight-words'],
+      openedRestricted: [],
+      firstShelf: true,
+      hiddenModules: { places: ['paint-studio'], groups: [], topics: [] },
+    });
+    expect(youngProgressRestored).toMatchObject({
+      version: 3,
+      activities: {
+        'add-and-subtract': {
+          grownFrom: 'band-3-5',
+          missed: [{ key: 'add 2 3', missedOn: '2026-12-19', cleanDays: ['2026-12-20'] }],
+        },
+      },
+    });
+
+    // Teen sibling kept their own restricted entries, reach, and progress completely separate.
+    expect(teenRestored).toMatchObject({
+      shownActivities: ['restricted-older'],
+      openedRestricted: ['anatomy-changes-band-9-12'],
+      firstShelf: false,
+      reach: { numbers: 'ahead' },
+    });
+    expect(teenProgressRestored).toMatchObject({
+      version: 3,
+      activities: { 'robot-first-steps': { lastStepSolved: ['band-9-12'] } },
+    });
+
+    // Newer document versions are refused with BackupError('newer') before writing anything.
+    const newerFile = archive({
+      'manifest.json': manifest([child(young, { settings: true })]),
+      'children/kid-young/settings.json': JSON.stringify({ ...settingsDocument.defaults(), version: 6 }),
+    });
+    await expect(inspectBackup(newerFile)).rejects.toEqual(new BackupError('newer'));
   });
 });
