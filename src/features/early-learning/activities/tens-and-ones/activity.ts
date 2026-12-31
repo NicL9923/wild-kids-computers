@@ -8,6 +8,7 @@ export default defineActivity<TensAndOnesLevel>({
   group: 'numbers',
   order: 242,
   bands: ['band-6-8'],
+  follows: ['make-ten', 'count-the-flowers'],
   goal: strings.goal,
   title: strings.title,
   icon: { art: 'tiles/tens-and-ones' },

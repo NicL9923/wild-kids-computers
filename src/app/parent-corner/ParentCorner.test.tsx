@@ -494,9 +494,9 @@ describe('parent corner', () => {
     const dialog = await screen.findByRole('dialog', { name: strings.editTitle.text });
     fireEvent.click(within(dialog).getByRole('radio', { name: new RegExp(profileStrings['band-band-3-5'].text) }));
 
-    const firstSteps = activityById('robot-first-steps');
-    if (firstSteps === undefined) throw new Error('Missing robot-first-steps');
-    await within(dialog).findByText(new RegExp(firstSteps.title.text));
+    const patterns = activityById('robot-patterns');
+    if (patterns === undefined) throw new Error('Missing robot-patterns');
+    await within(dialog).findByText(new RegExp(patterns.title.text));
 
     fireEvent.click(within(dialog).getByRole('button', { name: strings.save.text }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: strings.editTitle.text })).toBeNull());
@@ -506,24 +506,25 @@ describe('parent corner', () => {
     const updatedSettings = settingsDocument.schema.parse(saved(harness, documentNames.settings('p-mid')));
     expect(updatedSettings.hiddenActivities).toEqual(hidden.toSorted());
 
-    // In Games for this child, the reopened game appears as ON and cannot be turned off.
+    // In Games for this child, the non-hidden restored game appears as ON and cannot be turned off,
+    // while every game the parent hid stays OFF.
     openTab('settings');
     lookAt(OWL_CHOICE);
     await waitFor(() => expect(harness.store.getSnapshot().inView?.profileId).toBe('p-mid'));
     const robotDetails = document.querySelector<HTMLDetailsElement>('details[data-games-area="robot-painter"]');
     if (robotDetails === null) throw new Error('Missing robot painter details.');
     robotDetails.open = true;
-    const firstStepsSwitch = within(robotDetails).getByRole('switch', { name: firstSteps.title.text });
-    expect(firstStepsSwitch.getAttribute('aria-checked')).toBe('true');
-    expect(firstStepsSwitch).toHaveProperty('disabled', true);
+    const patternsSwitch = within(robotDetails).getByRole('switch', { name: patterns.title.text });
+    expect(patternsSwitch.getAttribute('aria-checked')).toBe('true');
+    expect(patternsSwitch).toHaveProperty('disabled', true);
 
-    // Skills practiced includes the reopened game under "not tried yet".
+    // Skills practiced includes the restored game under "not tried yet".
     openTab('skills');
     const notTried = await screen.findByText(strings.notTriedYet.text);
     const details = notTried.closest('details');
     if (details === null) throw new Error('Missing not tried yet details.');
     details.open = true;
-    expect(within(details).getByText(firstSteps.title.text)).toBeTruthy();
+    expect(within(details).getByText(patterns.title.text)).toBeTruthy();
   });
 
   it('switches band and survives restart with open games even when settings writes fail, and reports profile write failures', async () => {

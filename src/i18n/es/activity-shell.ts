@@ -11,6 +11,8 @@ export const translations = defineTranslations('es', strings, {
   nextPage: { text: 'Página siguiente' },
   pageBefore: { text: 'Página anterior' },
   playedLately: { text: 'Jugado hace poco' },
+  somethingNewOffer: { text: 'Aquí hay algo nuevo. Puedes volver cuando quieras.' },
+  seeAll: { text: 'Ver todos' },
   nothingHereYet: { text: 'Aquí todavía no hay nada. Vuelve al prado.' },
   loading: { text: 'Preparando.' },
   notOpened: { text: 'Este juego no se abrió. Intenta de nuevo o vuelve.' },

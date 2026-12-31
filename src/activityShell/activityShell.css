@@ -260,6 +260,24 @@
     object-fit: contain;
   }
 
+  .wk-see-all {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--wk-target-min);
+    min-height: var(--wk-target-min);
+    padding: calc(var(--wk-space-unit) * 1) calc(var(--wk-space-unit) * 3);
+    border: calc(var(--wk-border-width) * 2) solid var(--wk-color-border);
+    border-radius: var(--wk-radius-round);
+    background: var(--wk-color-surface);
+    color: var(--wk-color-text);
+    font: inherit;
+    font-weight: var(--wk-font-weight-bold);
+    line-height: var(--wk-line-height-tight);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
   /* A page of tiles. The arrows stand at its two sides and the page marks under it. */
   .wk-pages {
     --wk-pages-gap: calc(var(--wk-space-unit) * 4);

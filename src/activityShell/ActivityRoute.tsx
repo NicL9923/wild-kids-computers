@@ -1,21 +1,25 @@
 import { Navigate, useParams } from '@tanstack/react-router';
 import { namespacesForActivity, ScopedLocale, useLocale } from '../app/i18n/LocaleProvider.tsx';
 import { useActiveProfile, useBand, useSessionStatus, useSettings } from '../app/session/sessionHooks.ts';
-import { isActivityVisible, nearestServedBand } from '../core/activityKit/visibility.ts';
-import { asContentBand, asLookBand } from '../core/bands.ts';
+import { isActivityVisible, visibleActivitiesFor } from '../core/activityKit/visibility.ts';
+import { asLookBand } from '../core/bands.ts';
 import { resolveActivityLocale } from '../core/strings/localeSupport.ts';
-import { activityById } from '../registry/activities.ts';
+import { activityById, allActivityModules } from '../registry/activities.ts';
 import { resolvedVisibilityFor } from '../registry/activityVisibility.ts';
 import { ActivityRun } from './ActivityRun.tsx';
 import './activityShell.css';
-import { START_PATH } from '../app/paths.ts';
+import { HOME_PATH, START_PATH } from '../app/paths.ts';
 import { AREA_PATH } from './paths.ts';
+
+const allDefinitions = allActivityModules.map((module) => module.definition);
 
 /**
  * `/activity/$activityId`: one activity for the active profile. Without a ready profile it goes
- * to the start screen. An unknown activity, or one hidden from the child, goes to its area screen
- * or the start. An activity opened from another band runs level content at its nearest served
- * band while keeping the child's own band for look and target size.
+ * to the start screen. An unknown activity goes to start. One hidden or restricted for the child
+ * goes back to its area screen when that area still has open games, else to the home map.
+ *
+ * The React key deliberately omits the content band so growing past a ceiling continues the visit
+ * in place without restarting.
  */
 export default function ActivityRoute() {
   const params: Record<string, unknown> = useParams({ strict: false });
@@ -29,21 +33,21 @@ export default function ActivityRoute() {
 
   if (status === 'loading') return null;
   if (status !== 'ready' || profile === null || definition === undefined) return <Navigate to={START_PATH} replace />;
-  if (!isActivityVisible(definition, resolvedVisibilityFor(band, settings))) {
-    return <Navigate to={AREA_PATH(definition.area)} replace />;
+  const visibility = resolvedVisibilityFor(band, settings);
+  if (!isActivityVisible(definition, visibility)) {
+    const areaOpen = visibleActivitiesFor(allDefinitions, definition.area, visibility).length > 0;
+    return <Navigate to={areaOpen ? AREA_PATH(definition.area) : HOME_PATH} replace />;
   }
   const lookBand = asLookBand(band);
-  const contentBand = asContentBand(nearestServedBand(definition.bands, band));
   const activityLocale = resolveActivityLocale(appLocale, namespacesForActivity(definition), translatedNamespaces);
-  // Keyed so that another activity or another child starts a fresh visit with a fresh seed, and
-  // nothing one child has on screen carries over to the next.
+  // Keyed on child, activity, look band, and locale so another activity or child starts fresh,
+  // while growing into a higher content band continues the visit in place.
   return (
     <ScopedLocale locale={activityLocale}>
       <ActivityRun
-        key={`${profile.id}-${definition.id}-${lookBand}-${contentBand}-${activityLocale}`}
+        key={`${profile.id}-${definition.id}-${lookBand}-${activityLocale}`}
         definition={definition}
         lookBand={lookBand}
-        contentBand={contentBand}
       />
     </ScopedLocale>
   );

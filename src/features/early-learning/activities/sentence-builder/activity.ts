@@ -9,10 +9,13 @@ export default defineActivity<SentenceBuilderLevel>({
   group: 'letters',
   order: 180,
   bands: ['band-6-8', 'band-9-12'],
+  follows: ['read-and-find-the-picture'],
+  reading: 'sentences',
   goal: strings.goal,
   title: strings.title,
   icon: { art: 'tiles/sentence-builder' },
   kind: 'rounds',
+  scales: 'per-band',
   inputs: ['click', 'drag', 'keyboard'],
   difficulty: {
     'band-6-8': { min: 1, max: 6 },

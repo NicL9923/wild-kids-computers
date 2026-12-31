@@ -9,6 +9,8 @@ export default defineActivity<SightWordsLevel>({
   group: 'letters',
   order: 160,
   bands: ['band-6-8'],
+  follows: ['letter-sounds', 'build-the-word'],
+  reading: 'words',
   goal: strings.goal,
   title: strings.title,
   icon: { emoji: 'book' },

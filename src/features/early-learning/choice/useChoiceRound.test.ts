@@ -23,12 +23,12 @@ const unexpected = (name: string) => () => {
 const said = (options?: FeedbackOptions) => options?.say?.id ?? null;
 
 /** `turns` holds each sequence's `onStart`, so a test can say when a string's turn comes. */
-function fakeKit(scheduler: ManualScheduler) {
+function fakeKit(scheduler: ManualScheduler, band: 'band-3-5' | 'band-6-8' | 'band-9-12' = 'band-3-5') {
   const calls: KitCall[] = [];
   const turns: ((index: number) => void)[] = [];
   const kit: ActivityKit = {
-    lookBand: asLookBand('band-3-5'),
-    contentBand: asContentBand('band-3-5'),
+    lookBand: asLookBand(band),
+    contentBand: asContentBand(band),
     scope: createScope(scheduler),
     clock: scheduler,
     reducedMotion: false,
@@ -66,15 +66,31 @@ const onRight = [numberHandle(4), feedback.thatsIt];
 
 function setup({
   onWrong,
+  whyOnWrong,
+  band = 'band-3-5',
   choices = 3,
   explain = [],
-}: { onWrong?: (choice: number) => SpokenHandle[]; choices?: number; explain?: SpokenHandle[][] } = {}) {
+}: {
+  onWrong?: (choice: number) => SpokenHandle[];
+  whyOnWrong?: (choice: number) => SpokenHandle | readonly SpokenHandle[] | undefined;
+  band?: 'band-3-5' | 'band-6-8' | 'band-9-12';
+  choices?: number;
+  explain?: SpokenHandle[][];
+} = {}) {
   const scheduler = createManualScheduler({ wall: 0 });
-  const { kit, calls, turns } = fakeKit(scheduler);
+  const { kit, calls, turns } = fakeKit(scheduler, band);
   const hook = renderHook(() =>
-    useChoiceRound(kit, { answer: 4, choices, onRight, explain, ...(onWrong && { onWrong }) }),
+    useChoiceRound(kit, {
+      answer: 4,
+      choices,
+      onRight,
+      explain,
+      ...(onWrong && { onWrong }),
+      ...(whyOnWrong && { whyOnWrong }),
+    }),
   );
-  const choose = (choice: number) => act(() => hook.result.current.choose(choice, button()));
+  const choose = (choice: number, why?: SpokenHandle | readonly SpokenHandle[]) =>
+    act(() => hook.result.current.choose(choice, button(), [], why));
   /** What the buttons of the three choices carry, as data attributes and `disabled`. */
   const marks = (choice: number) => {
     const { onClick: _click, ...shown } = hook.result.current.button(choice);
@@ -201,5 +217,31 @@ describe('useChoiceRound', () => {
     choose(5);
     choose(4);
     expect(calls.at(-1)).toEqual({ call: 'round-complete', choices: 3 });
+  });
+
+  it('speaks a choice why on the first miss from age 6, and stays quiet about why for ages 3 to 5', () => {
+    const why = numberHandle(9);
+
+    const young = setup({ band: 'band-3-5', choices: 4 });
+    young.choose(3, why);
+    expect(young.calls).toEqual([
+      { call: 'wrong', say: null },
+      { call: 'say', ids: [feedback.tryAnother.id] },
+    ]);
+
+    const mid = setup({ band: 'band-6-8', choices: 4, onWrong: (choice) => [numberHandle(choice)] });
+    mid.choose(3, why);
+    expect(mid.calls).toEqual([
+      { call: 'wrong', say: null },
+      { call: 'say', ids: [numberHandle(3).id, why.id, feedback.tryAnother.id] },
+    ]);
+
+    // Also supports whyOnWrong option for age 9-12.
+    const older = setup({ band: 'band-9-12', choices: 4, whyOnWrong: () => [why] });
+    older.choose(3);
+    expect(older.calls).toEqual([
+      { call: 'wrong', say: null },
+      { call: 'say', ids: [why.id, feedback.tryAnother.id] },
+    ]);
   });
 });

@@ -8,6 +8,7 @@ export default defineActivity<SkipLevel>({
   group: 'numbers',
   order: 260,
   bands: ['band-6-8', 'band-9-12'],
+  follows: ['count-the-flowers'],
   goal: strings.goal,
   title: strings.title,
   icon: { emoji: 'frog' },
@@ -21,6 +22,7 @@ export default defineActivity<SkipLevel>({
   generateLevel,
   questionKey: (level) =>
     `by ${String(level.step)} from ${String(level.numbers[0])} blank ${String(level.blank)} of ${String(level.numbers.length)}`,
+  review: true,
   instruction: strings.whatNext,
   load: () => import('./SkipCountingActivity.tsx'),
 });

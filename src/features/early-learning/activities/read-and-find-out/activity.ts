@@ -8,6 +8,8 @@ export default defineActivity<ReadLevel>({
   group: 'letters',
   order: 190,
   bands: ['band-9-12'],
+  follows: ['read-and-find-the-picture', 'sentence-builder'],
+  reading: 'sentences',
   goal: strings.goal,
   title: strings.title,
   icon: { emoji: 'glasses' },

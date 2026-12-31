@@ -9,6 +9,8 @@ export default defineActivity<MissingLetterLevel>({
   group: 'letters',
   order: 170,
   bands: ['band-6-8'],
+  follows: ['sight-words', 'build-the-word'],
+  reading: 'words',
   goal: strings.goal,
   title: strings.title,
   icon: { emoji: 'page' },

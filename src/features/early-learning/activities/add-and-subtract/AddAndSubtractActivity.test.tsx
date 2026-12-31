@@ -33,7 +33,7 @@ const diff = (first: number, second: number): AddLevel => ({
 
 describe('explainPlan', () => {
   it('counts every item from 1 for ages 3 to 5', () => {
-    const plan = explainPlan(sum(3, 7), 'band-3-5');
+    const plan = explainPlan(sum(3, 7), asLookBand('band-3-5'));
     expect(plan.steps.map((step) => step.map((handle) => handle.id))).toEqual(
       Array.from({ length: 10 }, (_, index) => [numberHandle(index + 1).id]),
     );
@@ -42,7 +42,7 @@ describe('explainPlan', () => {
   });
 
   it('counts on from the larger group when adding for older bands, whatever order the groups sit', () => {
-    const smallFirst = explainPlan(sum(3, 7), 'band-6-8');
+    const smallFirst = explainPlan(sum(3, 7), asLookBand('band-6-8'));
     expect(smallFirst.steps.map((step) => step.map((handle) => handle.id))).toEqual([
       [strings.startAt.id, numberHandle(7).id],
       [numberHandle(8).id],
@@ -53,13 +53,13 @@ describe('explainPlan', () => {
     expect([...smallFirst.litIds(1)]).toContain('a-0');
     expect(smallFirst.litIds(3).size).toBe(10);
 
-    const bigFirst = explainPlan(sum(7, 3), 'band-6-8');
+    const bigFirst = explainPlan(sum(7, 3), asLookBand('band-6-8'));
     expect([...bigFirst.litIds(0)]).toEqual(['a-0', 'a-1', 'a-2', 'a-3', 'a-4', 'a-5', 'a-6']);
     expect([...bigFirst.litIds(1)]).toContain('b-0');
   });
 
   it('counts back when taking away a small number for older bands', () => {
-    const plan = explainPlan(diff(18, 4), 'band-6-8');
+    const plan = explainPlan(diff(18, 4), asLookBand('band-6-8'));
     expect(plan.steps.map((step) => step.map((handle) => handle.id))).toEqual([
       [strings.startAt.id, numberHandle(18).id],
       [numberHandle(17).id],
@@ -73,12 +73,12 @@ describe('explainPlan', () => {
   });
 
   it('counts what is left when taking away a large number or leaving zero', () => {
-    const large = explainPlan(diff(10, 8), 'band-6-8');
+    const large = explainPlan(diff(10, 8), asLookBand('band-6-8'));
     expect(large.steps.map((step) => step.map((handle) => handle.id))).toEqual([
       [numberHandle(1).id],
       [numberHandle(2).id],
     ]);
-    const zero = explainPlan(diff(5, 5), 'band-6-8');
+    const zero = explainPlan(diff(5, 5), asLookBand('band-6-8'));
     expect(zero.steps.map((step) => step.map((handle) => handle.id))).toEqual([[numberHandle(0).id]]);
   });
 });

@@ -1,4 +1,4 @@
-import type { Band } from '../../../../core/bands.ts';
+import type { LookBand } from '../../../../core/bands.ts';
 import { numberHandle } from '../../../../core/strings/shared/index.ts';
 import { countingUp, numberSteps } from '../../choice/explain.ts';
 import type { ExplainStep } from '../../choice/useChoiceRound.ts';
@@ -21,7 +21,7 @@ const cardIds = (prefix: string, count: number) => Array.from({ length: count },
  * Older bands count on from the larger group when adding, and count back when taking away a
  * small number that is no bigger than what is left.
  */
-export function explainPlan(level: AddLevel, band: Band): AddExplainPlan {
+export function explainPlan(level: AddLevel, band: LookBand): AddExplainPlan {
   const { operation, first, second, answer } = level;
 
   if (band !== 'band-3-5' && operation === 'add') {

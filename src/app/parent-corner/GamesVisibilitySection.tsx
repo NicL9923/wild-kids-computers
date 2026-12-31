@@ -3,6 +3,7 @@ import { Switch } from '../../components/ui/Switch.tsx';
 import { AREAS, isAreaForBand } from '../../core/activityKit/defineActivity.ts';
 import {
   isActivityVisible,
+  isAgeRestricted,
   nearestServedBand,
   toggleActivityVisibility,
   visibleActivitiesFor,
@@ -38,7 +39,7 @@ export function GamesVisibilitySection({
       <p className='wk-parent-about'>{t(strings.gamesVisibilityAbout)}</p>
       {AREAS.filter((area) => isAreaForBand(area, profile.band)).map((area) => {
         const inArea = allDefinitions
-          .filter((definition) => definition.area === area)
+          .filter((definition) => definition.area === area && !isAgeRestricted(definition, profile.band))
           .toSorted((a, b) => a.order - b.order || a.id.localeCompare(b.id));
         if (inArea.length === 0) return null;
         const visibleCount = visibleActivitiesFor(allDefinitions, area, visibility).length;

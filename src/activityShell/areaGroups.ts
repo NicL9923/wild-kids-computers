@@ -15,6 +15,8 @@ export const MIN_GROUP_SIZE = 4;
 
 export interface ActivityGroupBucket {
   readonly id: ActivityGroup;
+  /** The group's own id plus any smaller adjacent groups folded into this bucket. */
+  readonly includedGroups: readonly ActivityGroup[];
   readonly activities: readonly ActivityDefinition[];
 }
 
@@ -44,10 +46,10 @@ export function groupActivities(area: AreaId, activities: readonly ActivityDefin
   const order = AREA_GROUPS[area];
   if (order === undefined || activities.length === 0) return [];
 
-  const buckets: { id: ActivityGroup; activities: ActivityDefinition[] }[] = [];
+  const buckets: { id: ActivityGroup; includedGroups: ActivityGroup[]; activities: ActivityDefinition[] }[] = [];
   for (const id of order) {
     const items = activities.filter((activity) => activity.group === id).toSorted(byOrder);
-    if (items.length > 0) buckets.push({ id, activities: items });
+    if (items.length > 0) buckets.push({ id, includedGroups: [id], activities: items });
   }
 
   while (buckets.length > 1) {
@@ -77,6 +79,7 @@ export function groupActivities(area: AreaId, activities: readonly ActivityDefin
             : next;
     if (target === undefined) break;
     target.activities = [...target.activities, ...small.activities].toSorted(byOrder);
+    target.includedGroups = [...target.includedGroups, ...small.includedGroups];
     buckets.splice(smallIndex, 1);
   }
 

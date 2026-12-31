@@ -12,6 +12,8 @@ import {
   type ActivityGroup,
   type AreaId,
 } from '../core/activityKit/defineActivity.ts';
+import { filterFirstShelf } from '../core/activityKit/firstShelf.ts';
+import { somethingNewFor } from '../core/activityKit/somethingNew.ts';
 import { visibleActivitiesFor } from '../core/activityKit/visibility.ts';
 import { isBandAtLeast } from '../core/bands.ts';
 import { resolveActivityLocale } from '../core/strings/localeSupport.ts';
@@ -72,30 +74,51 @@ function Area({ area }: { area: AreaId }) {
   const navigate = useNavigate();
   const profileId = useActiveProfile()?.id ?? '';
   const { progress } = useProgress();
-  const { settings } = useSettings();
+  const { settings, updateSettings } = useSettings();
   const panelId = useId();
-  const activities = useMemo(
-    () =>
-      visibleActivitiesFor(
-        allActivityModules.map((module) => module.definition),
-        area,
-        resolvedVisibilityFor(band, settings),
-      ),
-    [area, band, settings],
+  const [showAll, setShowAll] = useState(false);
+  const allDefinitions = useMemo(() => allActivityModules.map((module) => module.definition), []);
+  const allVisible = useMemo(
+    () => visibleActivitiesFor(allDefinitions, area, resolvedVisibilityFor(band, settings)),
+    [allDefinitions, area, band, settings],
   );
+  const shelf = useMemo(
+    () =>
+      filterFirstShelf(allVisible, {
+        band,
+        firstShelf: settings.firstShelf && !showAll,
+        progress,
+        shownActivities: settings.shownActivities,
+        foundActivities: settings.foundActivities,
+      }),
+    [allVisible, band, progress, settings.firstShelf, settings.foundActivities, settings.shownActivities, showAll],
+  );
+  const activities = shelf.shown;
   const groups = useMemo(() => groupActivities(area, activities), [area, activities]);
   const showTabs = groups.length > 1;
   const [anchor, setAnchor] = useState(() => placeInArea(profileId, area));
   const activeIndex = showTabs ? groupIndexFor(groups, anchor) : 0;
   const activeGroup = showTabs ? groups[activeIndex] : undefined;
   const shownActivities = activeGroup === undefined ? activities : activeGroup.activities;
+  const somethingNew = useMemo(
+    () =>
+      somethingNewFor(allDefinitions, {
+        area,
+        groups: activeGroup?.includedGroups,
+        band,
+        settings,
+        progress,
+      }),
+    [activeGroup, allDefinitions, area, band, progress, settings],
+  );
+  const spokenSeeAll = useSpokenLabel(strings.seeAll);
   const areaLabel =
     area === 'early-learning' && isBandAtLeast(band, 'band-9-12') ? strings['early-learning-older'] : strings[area];
   const lately = useMemo(() => {
-    if (activities.length <= FEW_ACTIVITIES) return [];
-    const byId = new Map(activities.map((activity) => [activity.id, activity]));
+    if (allVisible.length <= FEW_ACTIVITIES) return [];
+    const byId = new Map(allVisible.map((activity) => [activity.id, activity]));
     return playedLately([...byId.keys()], progress.activities).flatMap((id) => byId.get(id) ?? []);
-  }, [activities, progress]);
+  }, [allVisible, progress]);
   const choosePrompt = useMemo(() => {
     const choose = isBandAtLeast(band, 'band-9-12') ? strings.chooseActivity : strings.pickAGame;
     return activities.length === 0 ? strings.nothingHereYet : choose;
@@ -115,7 +138,8 @@ function Area({ area }: { area: AreaId }) {
     return () => audio.cancelSpeech();
   }, [activities.length, areaLabel, audio, choosePrompt, locale, prompt]);
 
-  if (activities.length === 0) return <Navigate to={HOME_PATH} replace />;
+  if (settings.hiddenModules.places.includes(area) || allVisible.length === 0)
+    return <Navigate to={HOME_PATH} replace />;
 
   const remember = (activityId: string) => {
     rememberPlaceInArea(profileId, area, activityId);
@@ -125,6 +149,13 @@ function Area({ area }: { area: AreaId }) {
     remember(activityId);
     rememberTile(area, activityId);
     void navigate({ to: ACTIVITY_PATH(activityId) });
+  };
+  const openSomethingNew = (activityId: string) => {
+    updateSettings((current) => ({
+      ...current,
+      foundActivities: [...new Set([...current.foundActivities, activityId])].toSorted(),
+    }));
+    open(activityId);
   };
 
   const selectGroup = (group: ActivityGroupBucket, target: 'start' | 'end' = 'start') => {
@@ -183,19 +214,45 @@ function Area({ area }: { area: AreaId }) {
                   ))}
                 </ul>
               )}
+              {shelf.hasMore && (
+                <button
+                  type='button'
+                  className='wk-see-all'
+                  data-see-all='true'
+                  onClick={() => setShowAll(true)}
+                  {...spokenSeeAll}
+                >
+                  {tr(strings.seeAll)}
+                </button>
+              )}
             </div>
           ) : (
-            lately.length > 0 && (
-              <ul className='wk-lately' aria-label={tr(strings.playedLately)}>
-                {lately.map((activity) => (
-                  <li key={activity.id}>
-                    <ActivityTile area={area} activity={activity} onOpen={open} variant='recent' />
-                  </li>
-                ))}
-              </ul>
+            (lately.length > 0 || shelf.hasMore) && (
+              <div className='wk-area-controls'>
+                {lately.length > 0 && (
+                  <ul className='wk-lately' aria-label={tr(strings.playedLately)}>
+                    {lately.map((activity) => (
+                      <li key={activity.id}>
+                        <ActivityTile area={area} activity={activity} onOpen={open} variant='recent' />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {shelf.hasMore && (
+                  <button
+                    type='button'
+                    className='wk-see-all'
+                    data-see-all='true'
+                    onClick={() => setShowAll(true)}
+                    {...spokenSeeAll}
+                  >
+                    {tr(strings.seeAll)}
+                  </button>
+                )}
+              </div>
             )
           )}
-          {shownActivities.length > 0 && (
+          {(shownActivities.length > 0 || somethingNew !== null) && (
             <div
               className='wk-area-panel'
               id={showTabs ? panelId : undefined}
@@ -209,10 +266,20 @@ function Area({ area }: { area: AreaId }) {
                 reserveArrows={showTabs}
                 backEdge={backEdge}
                 nextEdge={nextEdge}
-                items={shownActivities.map((activity) => ({
-                  key: activity.id,
-                  content: <ActivityTile area={area} activity={activity} onOpen={open} />,
-                }))}
+                items={[
+                  ...shownActivities.map((activity) => ({
+                    key: activity.id,
+                    content: <ActivityTile area={area} activity={activity} onOpen={open} />,
+                  })),
+                  ...(somethingNew === null
+                    ? []
+                    : [
+                        {
+                          key: `something-new:${somethingNew.id}`,
+                          content: <SomethingNewTile activity={somethingNew} onOpen={openSomethingNew} />,
+                        },
+                      ]),
+                ]}
               />
             </div>
           )}
@@ -361,6 +428,32 @@ function ActivityTile({ area, activity, onOpen, variant = 'tile' }: TileProps) {
       badgeLang={badgeLang}
       data-activity-tile={activity.id}
       ref={lastTile(area) === activity.id ? focusTile : undefined}
+      onClick={() => onOpen(activity.id)}
+      {...spoken}
+    />
+  );
+}
+
+/**
+ * Quiet tile offering one game the child is ready for, one band up at most.
+ * Silent on arrival; speaks only when pointed at, focused, or chosen. No badge, glow, or count.
+ */
+function SomethingNewTile({
+  activity,
+  onOpen,
+}: {
+  activity: ActivityDefinition;
+  onOpen: (activityId: string) => void;
+}) {
+  const tr = useT();
+  const label = tr(activity.title);
+  const spokenLabel = useMemo(() => [strings.somethingNewOffer, activity.title] as const, [activity.title]);
+  const spoken = useSpokenLabel(spokenLabel);
+  return (
+    <Tile
+      picture={activityIconUrl(activity.icon)}
+      label={label}
+      data-something-new={activity.id}
       onClick={() => onOpen(activity.id)}
       {...spoken}
     />

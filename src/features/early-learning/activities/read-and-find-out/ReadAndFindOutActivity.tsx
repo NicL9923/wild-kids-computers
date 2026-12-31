@@ -84,7 +84,7 @@ function QuestionSection({
   total: number;
   kit: Pick<
     ActivityKit<unknown>,
-    'setInstruction' | 'feedback' | 'hint' | 'speakSequence' | 'speakLabel' | 'scope' | 'roundComplete'
+    'lookBand' | 'setInstruction' | 'feedback' | 'hint' | 'speakSequence' | 'speakLabel' | 'scope' | 'roundComplete'
   >;
   onRead: () => void;
   onNext: () => void;

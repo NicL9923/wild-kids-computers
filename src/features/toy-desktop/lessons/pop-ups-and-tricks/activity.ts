@@ -7,6 +7,7 @@ export default defineActivity<PopUpsLevel>({
   area: 'toy-desktop',
   order: 150,
   bands: ['band-6-8', 'band-9-12'],
+  safety: true,
   goal: strings.goal,
   title: strings.title,
   icon: { emoji: 'stop-sign' },

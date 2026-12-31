@@ -1,7 +1,14 @@
 import { Navigate, useNavigate } from '@tanstack/react-router';
 import { Download, Printer } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useActiveProfile, useBand, usePictures, useSessionStatus } from '../../../app/session/sessionHooks.ts';
+import { HOME_PATH, START_PATH } from '../../../app/paths.ts';
+import {
+  useActiveProfile,
+  useBand,
+  usePictures,
+  useSessionStatus,
+  useSettings,
+} from '../../../app/session/sessionHooks.ts';
 import type { ProfilePictures } from '../../../app/session/sessionStore.ts';
 import { PICTURE_CALL_DEADLINE_MS, useBoundedPictures } from '../boundedPictures.ts';
 import { visualBand } from '../../../core/bands.ts';
@@ -47,8 +54,10 @@ function includePicture(current: readonly PictureSummary[] | null, added: Pictur
 export default function PaintGallery() {
   const status = useSessionStatus();
   const active = useActiveProfile();
+  const { settings } = useSettings();
   if (status === 'loading') return null;
-  if (status !== 'ready') return <Navigate to='/' replace />;
+  if (status !== 'ready') return <Navigate to={START_PATH} replace />;
+  if (settings.hiddenModules.places.includes('paint-studio')) return <Navigate to={HOME_PATH} replace />;
   return <GalleryScreen key={active?.id} />;
 }
 

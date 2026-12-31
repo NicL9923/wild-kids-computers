@@ -8,6 +8,7 @@ export default defineActivity<FractionLineLevel>({
   group: 'numbers',
   order: 281,
   bands: ['band-6-8', 'band-9-12'],
+  follows: ['fractions', 'number-line'],
   goal: strings.goal,
   title: strings.title,
   icon: { art: 'tiles/fractions-on-the-line' },

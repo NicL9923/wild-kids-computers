@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import type { MissedQuestion } from '../activityKit/review.ts';
+import type { Band } from '../bands.ts';
 import { isSafeId } from '../platform/names.ts';
 import { activityProgressSchema, type ActivityProgress, type ProgressDocument, type RoundOutcome } from './schemas.ts';
 
@@ -26,7 +28,9 @@ function currentActivityProgress(progress: ProgressDocument, activityId: string)
  * document. The schema trims the lists, so the result always saves.
  *
  * `difficulty` is the level for the next round, which the activity kit's difficulty model
- * computes, and `missed` the questions to bring back. Leave either out to keep what is saved.
+ * computes, `missed` the questions to bring back with their miss and clean days, and `grownFrom`
+ * the child's look band once they have become secure at its ceiling. Leave any optional argument
+ * out to keep what is saved.
  */
 export function recordRound(
   progress: ProgressDocument,
@@ -34,7 +38,8 @@ export function recordRound(
   outcome: Omit<RoundOutcome, 'at'>,
   finishedAt: Date,
   difficulty?: number,
-  missed?: readonly string[],
+  missed?: readonly MissedQuestion[],
+  grownFrom?: Band,
 ): ProgressDocument {
   const current = currentActivityProgress(progress, activityId);
   const hadCleanRound = current.hadCleanRound === true || (outcome.mistakes === 0 && outcome.hintsUsed === 0);
@@ -42,6 +47,7 @@ export function recordRound(
     ...current,
     ...(difficulty === undefined ? {} : { difficulty }),
     ...(missed === undefined ? {} : { missed }),
+    ...(grownFrom === undefined ? {} : { grownFrom }),
     ...(hadCleanRound ? { hadCleanRound: true } : {}),
     recentRounds: [...current.recentRounds, { ...outcome, at: finishedAt.getTime() }],
     daysPracticed: [...current.daysPracticed, localDateKey(finishedAt)],
@@ -51,18 +57,24 @@ export function recordRound(
 /**
  * Records that the child reached a step of a sequence activity and marks the day practiced.
  * The furthest step never moves back, so replaying an early step keeps the later ones open.
+ * Pass `solvedLastStepBand` only when the child actually solved the final step, so readiness
+ * never guesses from `furthestStep`.
  */
 export function recordStep(
   progress: ProgressDocument,
   activityId: string,
   reachedStep: number,
   finishedAt: Date,
+  solvedLastStepBand?: Band,
 ): ProgressDocument {
   const step = reachedStepSchema.parse({ furthestStep: reachedStep }).furthestStep;
   const current = currentActivityProgress(progress, activityId);
+  const lastStepSolved =
+    solvedLastStepBand === undefined ? current.lastStepSolved : [...(current.lastStepSolved ?? []), solvedLastStepBand];
   return withActivity(progress, activityId, {
     ...current,
     furthestStep: Math.max(current.furthestStep ?? step, step),
+    ...(lastStepSolved === undefined ? {} : { lastStepSolved }),
     daysPracticed: [...current.daysPracticed, localDateKey(finishedAt)],
   });
 }

@@ -14,6 +14,7 @@ export default defineActivity<Puzzle, RobotWork>({
   title: strings.title,
   icon: { art: 'robot-painter/new-pictures' },
   kind: 'rounds',
+  scales: 'per-band',
   difficulty: { 'band-3-5': { min: 1, max: 10 }, 'band-6-8': { min: 1, max: 10 } },
   roundsPerSession: 5,
   inputs: ['click', 'drag', 'keyboard'],

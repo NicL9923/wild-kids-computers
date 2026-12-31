@@ -11,6 +11,7 @@ export default defineActivity<ToyComputerJobsLevel>({
   title: strings.title,
   icon: { emoji: 'toolbox' },
   kind: 'rounds',
+  scales: 'per-band',
   inputs: ['click', 'drag', 'keyboard', 'text-entry'],
   difficulty: {
     'band-6-8': { min: 1, max: 4 },
