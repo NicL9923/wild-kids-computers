@@ -85,6 +85,26 @@
   border-color: var(--wk-color-danger);
 }
 
+/* After the second miss, light up the next item and its right target (never color alone). */
+.fg-doit-target[data-hint='true'],
+.fg-doit-slot[data-hint='true'],
+.fg-doit-jar[data-hint='true'],
+.fg-doit-item[data-hint='true'],
+.fg-doit-unit[data-hint='true'] {
+  border-style: solid;
+  border-width: calc(var(--wk-border-width) * 3);
+  border-color: var(--wk-color-primary);
+  background: var(--wk-color-selected);
+  box-shadow: inset 0 0 0 var(--wk-focus-width) var(--wk-color-accent);
+  animation: fg-hint-swell calc(var(--wk-duration-calm) * 2) var(--wk-ease-in-out) 4 alternate;
+}
+
+@keyframes fg-hint-swell {
+  to {
+    scale: calc(1 + 0.03 * var(--wk-motion-scale));
+  }
+}
+
 .fg-doit-target-art {
   display: grid;
   flex: 1 1 0;

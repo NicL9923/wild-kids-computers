@@ -1,7 +1,8 @@
 import { strings as controls } from '../../src/core/strings/shared/controls.ts';
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import type { Band } from '../../src/core/bands.ts';
-import { modules, type ChoiceLesson } from '../../src/core/curriculum/catalog/index.ts';
+import type { ChoiceLesson } from '../../src/core/curriculum/catalog/buildTopic.ts';
+import { loadE2eCatalog } from '../support/fieldGuideCatalog.ts';
 import { strings } from '../../src/features/field-guide/strings.ts';
 import { strings as lab } from '../../src/features/field-guide/labs/strings.ts';
 import { GUIDE_PATH } from '../../src/features/field-guide/paths.ts';
@@ -101,6 +102,7 @@ for (const [device, viewport] of Object.entries(SIZES)) {
 
     for (const band of ['band-3-5', 'band-9-12'] as const) {
       test(`the menus and a lesson for ${band} fill the screen without scrolling`, async ({ context, page }) => {
+        const modules = await loadE2eCatalog();
         await open(page, context, band);
         const topics = new Set<string>();
         let shelfPages = 0;
@@ -127,7 +129,8 @@ for (const [device, viewport] of Object.entries(SIZES)) {
         const topic = modules.find((item) => item.id === 'milestones');
         const lessons =
           topic?.lessons.filter(
-            (lesson): lesson is ChoiceLesson => lesson.band === band && lesson.doIt === undefined,
+            (lesson): lesson is ChoiceLesson =>
+              lesson.band === band && lesson.doIt === undefined && lesson.steps === undefined,
           ) ?? [];
         const lesson = lessons.at(-1);
         const answer = lesson?.choices[lesson.answer];

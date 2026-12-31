@@ -18,16 +18,17 @@ interface DoItStepProps {
   readonly band: Band;
   readonly seed: number;
   readonly misses: number;
+  readonly lastWrongReason?: SpokenHandle | null;
   readonly speak: (handle: SpokenHandle) => void;
   readonly speakLabel: (handle: SpokenHandle) => void;
   readonly play: (name: SfxName) => void;
   readonly sayControl: (handle: SpokenHandle) => SpeakControlProps;
-  readonly onWrong: () => void;
+  readonly onWrong: (reason?: SpokenHandle) => void;
   readonly onComplete: () => void;
   readonly checkpoint?: (() => boolean) | undefined;
 }
 
-function unsolvedOrder(lessonId: string, seed: number, count: number): number[] {
+export function unsolvedOrder(lessonId: string, seed: number, count: number): number[] {
   const order = choiceOrder(lessonId, seed, count);
   if (count >= 2 && order.every((value, index) => value === index)) {
     return [order[1] ?? 1, order[0] ?? 0, ...order.slice(2)];
@@ -47,17 +48,27 @@ export function DoItStep(props: DoItStepProps) {
   }
 }
 
-function ClueOutput({ lesson, misses }: { readonly lesson: DoItLesson; readonly misses: number }) {
+function ClueOutput({
+  demo,
+  because,
+  misses,
+  lastWrongReason,
+}: {
+  readonly demo: SpokenHandle;
+  readonly because: SpokenHandle;
+  readonly misses: number;
+  readonly lastWrongReason?: SpokenHandle | null | undefined;
+}) {
   return (
     <output className='fg-clue'>
       {misses === 1 && (
         <>
-          <span>{t(strings.retry)}</span> <span>{t(lesson.demo)}</span>
+          <span>{t(strings.retry)}</span> <span>{t(lastWrongReason ?? demo)}</span>
         </>
       )}
       {misses >= 2 && (
         <>
-          <span>{t(strings.retry)}</span> <span>{t(lesson.because)}</span>
+          <span>{t(strings.retry)}</span> <span>{t(because)}</span>
         </>
       )}
     </output>
@@ -70,6 +81,7 @@ function PlaceStep({
   band,
   seed,
   misses,
+  lastWrongReason,
   speak,
   speakLabel,
   play,
@@ -105,7 +117,7 @@ function PlaceStep({
       if (!item || !hasRoom(targetId)) return;
       if (!item.fits.includes(targetId)) {
         play('nudge');
-        onWrong();
+        onWrong(item.whyWrong);
         return;
       }
       const next = { ...placed, [itemId]: targetId };
@@ -117,6 +129,12 @@ function PlaceStep({
       onWrong();
     },
   });
+
+  // After the second miss, light up the carried (or next unplaced) item and a fitting open target.
+  const hintActive = misses >= 2;
+  const carriedItem = carry.carried !== null ? doIt.items.find((entry) => entry.id === carry.carried) : undefined;
+  const hintItem = hintActive ? (carriedItem ?? trayItems[0]) : undefined;
+  const hintTargetId = hintItem?.fits.find((targetId) => hasRoom(targetId));
 
   const hideTextForYoungest = band === 'band-3-5';
 
@@ -131,6 +149,7 @@ function PlaceStep({
               className='fg-doit-target'
               data-target-id={target.id}
               data-full={seated.length >= target.capacity}
+              data-hint={hintActive && target.id === hintTargetId}
               {...carry.target(target.id)}
               {...sayControl(target.label)}
             >
@@ -164,6 +183,7 @@ function PlaceStep({
               type='button'
               className='fg-doit-item'
               data-item-id={item.id}
+              data-hint={hintActive && item.id === hintItem?.id}
               aria-label={t(item.label)}
               {...carryProps}
               onPointerMove={speakProps.onPointerMove}
@@ -184,7 +204,7 @@ function PlaceStep({
         })}
       </div>
 
-      <ClueOutput lesson={lesson} misses={misses} />
+      <ClueOutput demo={lesson.demo} because={lesson.because} misses={misses} lastWrongReason={lastWrongReason} />
     </div>
   );
 }
@@ -195,6 +215,7 @@ function OrderStep({
   band,
   seed,
   misses,
+  lastWrongReason,
   speak,
   speakLabel,
   play,
@@ -250,6 +271,11 @@ function OrderStep({
     },
   });
 
+  // After the second miss, light up the first unsolved slot and the item that belongs in it.
+  const hintActive = misses >= 2;
+  const hintSlotIndex = hintActive ? doIt.items.findIndex((item, index) => slots[index] !== item.id) : -1;
+  const hintItemId = hintSlotIndex >= 0 ? doIt.items[hintSlotIndex]?.id : undefined;
+
   const reset = () => {
     setSlots(doIt.items.map(() => null));
     setChecked(false);
@@ -266,6 +292,7 @@ function OrderStep({
         type='button'
         className='fg-doit-item'
         data-item-id={item.id}
+        data-hint={hintActive && item.id === hintItemId}
         aria-label={t(item.label)}
         {...carryProps}
         onPointerMove={speakProps.onPointerMove}
@@ -297,6 +324,7 @@ function OrderStep({
               className='fg-doit-slot'
               data-slot-index={index}
               data-wrong-slot={isWrong}
+              data-hint={hintActive && index === hintSlotIndex}
               {...carry.target(`slot-${index}`)}
             >
               <legend className='wk-visually-hidden'>{legend}</legend>
@@ -319,7 +347,7 @@ function OrderStep({
         )}
       </div>
 
-      <ClueOutput lesson={lesson} misses={misses} />
+      <ClueOutput demo={lesson.demo} because={lesson.because} misses={misses} lastWrongReason={lastWrongReason} />
     </div>
   );
 }
@@ -328,6 +356,7 @@ function SplitStep({
   lesson,
   doIt,
   misses,
+  lastWrongReason,
   speak,
   speakLabel,
   play,
@@ -371,6 +400,12 @@ function SplitStep({
     },
   });
 
+  // After the second miss, light up a jar that still needs units and a unit to move into it.
+  const hintActive = misses >= 2;
+  const underTarget = hintActive ? doIt.targets.find((target) => unitsIn(target.id).length < target.count) : undefined;
+  const overTarget = hintActive ? doIt.targets.find((target) => unitsIn(target.id).length > target.count) : undefined;
+  const hintUnitId = hintActive ? (trayUnits[0] ?? (overTarget ? unitsIn(overTarget.id)[0] : undefined)) : undefined;
+
   const reset = () => {
     setPlaced({});
     setChecked(false);
@@ -385,6 +420,7 @@ function SplitStep({
         type='button'
         className='fg-doit-unit'
         data-unit-id={unitId}
+        data-hint={hintActive && unitId === hintUnitId}
         aria-label={t(doIt.itemLabel)}
         {...carryProps}
         onPointerMove={speakProps.onPointerMove}
@@ -414,6 +450,7 @@ function SplitStep({
               className='fg-doit-jar'
               data-target-id={target.id}
               data-wrong-count={off}
+              data-hint={hintActive && target.id === underTarget?.id}
               {...carry.target(target.id)}
               {...sayControl(target.label)}
             >
@@ -443,7 +480,7 @@ function SplitStep({
         )}
       </div>
 
-      <ClueOutput lesson={lesson} misses={misses} />
+      <ClueOutput demo={lesson.demo} because={lesson.because} misses={misses} lastWrongReason={lastWrongReason} />
     </div>
   );
 }
