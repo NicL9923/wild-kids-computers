@@ -424,7 +424,7 @@
   margin-inline-start: auto;
   color: var(--wk-color-text-muted);
   font-size: var(--wk-text-small);
-  font-weight: var(--wk-font-weight-normal);
+  font-weight: var(--wk-font-weight-regular);
 }
 
 .tc-notepad-input {

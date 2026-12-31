@@ -100,6 +100,7 @@ export const NOT_A_DESKTOP = new Set([
   'is-it-real',
   'toy-computer-jobs',
   'pause-and-choose',
+  'how-a-message-travels',
 ]);
 
 /** Each band's easiest and hardest difficulty, with a few seeds each. */

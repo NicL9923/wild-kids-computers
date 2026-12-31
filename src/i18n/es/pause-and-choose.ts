@@ -44,13 +44,13 @@ export const translations = defineTranslations('es', strings, {
 
   pullAutoplayLabel: { text: 'El siguiente video empieza solo' },
   pullEndlessLabel: { text: 'Siguen cargando más videos sin fin' },
-  pullAlertLabel: { text: 'Punto rojo: videos nuevos esperando' },
+  pullAlertLabel: { text: 'Círculo rojo: videos nuevos esperando' },
   pullGiantNextLabel: { text: 'Ver el siguiente video ahora' },
   tinyCloseLabel: { text: 'Cerrar' },
 
   settingAutoplay: { text: 'Reproducir siguiente automáticamente' },
   settingEndless: { text: 'Lista de videos sin fin' },
-  settingAlert: { text: 'Puntos llamativos de aviso' },
+  settingAlert: { text: 'Círculos llamativos de aviso' },
   settingGiantNext: { text: 'Botón gigante de siguiente' },
 
   whyAutoplay: {
@@ -60,7 +60,7 @@ export const translations = defineTranslations('es', strings, {
     text: 'Una lista sin fin no tiene pausa. Es el diseño lo que jala tu atención, y puedes apagarlo.',
   },
   whyAlert: {
-    text: 'Los puntos llamativos están hechos para atraer tu mirada. Es el diseño lo que jala tu atención, y puedes apagarlo.',
+    text: 'Los círculos llamativos están hechos para atraer tu mirada. Es el diseño lo que jala tu atención, y puedes apagarlo.',
   },
   whyGiantNext: {
     text: 'Un botón gigante de siguiente hace más fácil ver otro video que cerrar. Puedes cambiar a botones claros.',
