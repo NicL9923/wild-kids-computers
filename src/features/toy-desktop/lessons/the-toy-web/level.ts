@@ -7,13 +7,15 @@ import {
   searchPageId,
   START_PAGE_ID,
   TOY_WEB_SEARCH_TOPICS,
+  VIDEO_TOPICS,
   type ToyWebPageId,
   type ToyWebSearchTopicId,
+  type VideoTopicId,
 } from '../../model/apps/toyWebPages.ts';
 import { buildDesktop, pathId } from '../../model/build.ts';
 import { LESSON_DESKTOP_SIZE, type LessonLevel } from '../harness/lesson.ts';
 
-type ToyWebMode = 'link' | 'link-back' | 'address' | 'new-tab' | 'search' | 'search-type' | 'download';
+type ToyWebMode = 'link' | 'link-back' | 'address' | 'new-tab' | 'search' | 'search-type' | 'download' | 'feed';
 
 interface LinkPair {
   readonly from: ToyWebPageId;
@@ -39,6 +41,7 @@ export interface ToyWebLevel extends LessonLevel {
   readonly startPage: string;
   readonly targetPage: string;
   readonly topicId: ToyWebSearchTopicId | null;
+  readonly feedTopic: VideoTopicId | null;
   readonly searchSeed: number;
   readonly downloadName: string | null;
   readonly downloadsFolderId: string | null;
@@ -51,10 +54,12 @@ const MODES_BY_DIFFICULTY: Readonly<Record<number, readonly ToyWebMode[]>> = {
   4: ['search', 'new-tab'],
   5: ['search-type', 'search'],
   6: ['download'],
+  7: ['feed'],
+  8: ['feed'],
 };
 
 function clampDifficulty(difficulty: number): number {
-  return Math.min(Math.max(Math.round(difficulty), 1), 6);
+  return Math.min(Math.max(Math.round(difficulty), 1), 8);
 }
 
 function partsFor(mode: ToyWebMode): DesktopParts {
@@ -88,6 +93,7 @@ export function generateLevel(seed: number, difficulty: number, band: Band): Toy
   let startPage: string = START_PAGE_ID;
   let targetPage: string = 'frogs';
   let topicId: ToyWebSearchTopicId | null = null;
+  let feedTopic: VideoTopicId | null = null;
   let downloadName: string | null = null;
 
   switch (mode) {
@@ -125,6 +131,12 @@ export function generateLevel(seed: number, difficulty: number, band: Band): Toy
       downloadName = downloadForPage(pageId)?.name ?? null;
       break;
     }
+    case 'feed': {
+      startPage = 'videos';
+      targetPage = 'videos';
+      feedTopic = random.pick(VIDEO_TOPICS);
+      break;
+    }
     default:
       mode satisfies never;
   }
@@ -152,6 +164,7 @@ export function generateLevel(seed: number, difficulty: number, band: Band): Toy
     startPage,
     targetPage,
     topicId,
+    feedTopic,
     searchSeed,
     downloadName,
     downloadsFolderId,

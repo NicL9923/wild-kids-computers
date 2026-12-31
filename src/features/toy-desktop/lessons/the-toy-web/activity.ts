@@ -14,10 +14,10 @@ export default defineActivity<ToyWebLevel>({
   inputs: ['click', 'keyboard', 'text-entry'],
   difficulty: {
     'band-6-8': { min: 1, max: 4 },
-    'band-9-12': { min: 2, max: 6 },
+    'band-9-12': { min: 2, max: 7, past: 8 },
   },
   roundsPerSession: 4,
-  questionKey: (level) => `${level.mode}:${level.topicId ?? level.targetPage}`,
+  questionKey: (level) => `${level.mode}:${level.feedTopic ?? level.topicId ?? level.targetPage}`,
   generateLevel,
   instruction: strings.instruction,
   load: () => import('./TheToyWebActivity.tsx'),

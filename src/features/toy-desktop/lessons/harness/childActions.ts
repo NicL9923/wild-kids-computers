@@ -7,7 +7,7 @@
  */
 import { TUNE_NOTES, TUNE_STEPS } from '../../model/apps/tune.ts';
 import { currentPageId, downloadForPage, MAX_BROWSER_TABS } from '../../model/apps/toyWeb.ts';
-import { getToyWebPage, searchTopicFromPageId } from '../../model/apps/toyWebPages.ts';
+import { getToyWebPage, searchTopicFromPageId, TOY_VIDEOS, VIDEO_TOPICS } from '../../model/apps/toyWebPages.ts';
 import { ALERT_SOUNDS, BRIGHTNESS, ICON_SIZES, LIST_VISIBLE_ROWS, WALLPAPERS } from '../../model/apps/settingsPanel.ts';
 import type { CalculatorKey } from '../../model/apps/calculator.ts';
 import { APP_MENUS } from '../../model/appMenus.ts';
@@ -351,6 +351,13 @@ function appActions(state: DesktopState, window: WindowState, screen: Screen, pi
           screen.mode === 'search' ? page.links.filter((linkId) => screen.told.includes(linkId)) : page.links;
         for (const linkId of links) actions.push(send({ type: 'navigate', pageId: linkId, how: 'link' }));
         if (downloadForPage(pageId) !== undefined) actions.push(send({ type: 'download' }));
+        if (pageId === 'videos') {
+          for (const topicId of VIDEO_TOPICS) {
+            const sample = TOY_VIDEOS.find((v) => v.topic === topicId);
+            if (sample !== undefined) actions.push(send({ type: 'watch-video', videoId: sample.id, topic: topicId }));
+          }
+          actions.push(send({ type: 'reset-feed' }));
+        }
       }
       if (topic !== undefined) {
         const targets = screen.mode === 'search' ? [topic.helpful] : [topic.helpful, topic.ad, ...topic.others];

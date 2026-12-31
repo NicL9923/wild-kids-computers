@@ -80,3 +80,27 @@ forEachBand(activity.bands, (band) => {
     }
   });
 });
+
+test('watches toy video suggestions narrow and then widens them at 9-12 level 7', async () => {
+  launched = await openActivity({ activity: activity.id, band: 'band-9-12', seed: SEED, difficulty: 7 });
+  const { page } = launched;
+  const level = generateLevel(roundSeed(SEED, 0), 7, 'band-9-12');
+  if (level.mode !== 'feed' || level.feedTopic === null) throw new Error('Expected feed mode at 9-12 L7.');
+  const topic = level.feedTopic;
+  const otherTopic = topic === 'animals' ? 'space' : 'animals';
+
+  await expect(page.locator('[data-testid="browser-video-feed"]')).toBeVisible();
+  await saveReviewScreenshot(page, 'band-9-12', `${activity.id}-feed`);
+  await expectAccessible(page);
+
+  // Tap two videos of the target topic and see Up next narrow to 3+ cards of that topic.
+  const targetBtn = page.locator(`[data-testid="browser-all-topics"] [data-browse-topic="${topic}"]`);
+  await clickCenter(page, targetBtn);
+  await clickCenter(page, targetBtn);
+  await expect(page.locator(`[data-testid="browser-up-next"] [data-video-topic="${topic}"]`)).toHaveCount(3);
+  await expect(page.locator('[data-testid="browser-why-feed"]')).toBeVisible();
+
+  // Tap another topic to widen suggestions again and complete the round.
+  await clickCenter(page, page.locator(`[data-testid="browser-all-topics"] [data-browse-topic="${otherTopic}"]`));
+  await expect.poll(() => spokenIds(page)).toContain(feedback.youDidIt.id);
+});

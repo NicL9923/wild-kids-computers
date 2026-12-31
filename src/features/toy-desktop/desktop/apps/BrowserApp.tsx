@@ -16,9 +16,13 @@ import {
   getToyWebPage,
   NOT_FOUND_PREFIX,
   orderedSearchResults,
+  recommendedVideos,
   searchTopicFromPageId,
   START_LINKS,
   START_PAGE_ID,
+  TOY_VIDEOS,
+  VIDEO_TOPICS,
+  type VideoTopicId,
 } from '../../model/apps/toyWebPages.ts';
 import { useDesktopContext } from '../desktopContext.ts';
 import { ControlGlyph } from '../glyphs.tsx';
@@ -37,6 +41,18 @@ function topicLabel(topicId: string): SpokenHandle {
   const table: Readonly<Record<string, SpokenHandle>> = strings;
   return table[key] ?? strings.searchLabel;
 }
+
+function videoTitle(videoId: string): SpokenHandle {
+  const table: Readonly<Record<string, SpokenHandle>> = strings;
+  return table[`video-${videoId}`] ?? strings.feedUpNext;
+}
+
+const VIDEO_TOPIC_LABELS: Readonly<Record<VideoTopicId, SpokenHandle>> = {
+  animals: strings.feedTopicAnimals,
+  space: strings.feedTopicSpace,
+  crafts: strings.feedTopicCrafts,
+  music: strings.feedTopicMusic,
+};
 
 function tabTitle(pageId: string): SpokenHandle {
   const topic = searchTopicFromPageId(pageId);
@@ -244,6 +260,76 @@ export function BrowserApp({ windowId, app }: { readonly windowId: string; reado
             <p className='td-browser-text'>{t(pageString(page.id, 'body') ?? strings.missingBody)}</p>
             {pageString(page.id, 'more') !== undefined && (
               <p className='td-browser-text'>{t(pageString(page.id, 'more') ?? strings.missingBody)}</p>
+            )}
+            {page.id === 'videos' && (
+              <div className='td-browser-feed' data-testid='browser-video-feed'>
+                <div className='td-feed-why' data-testid='browser-why-feed'>
+                  <span className='td-feed-why-title'>{t(strings.feedWhyHeading)}</span>
+                  <span className='td-feed-why-body'>
+                    {(app.videoHistory ?? []).length === 0
+                      ? t(strings.feedWhyEmpty)
+                      : `${t(strings.feedWhyBecause)} ${(app.videoHistory ?? [])
+                          .slice(-3)
+                          .map((topicId) => t(VIDEO_TOPIC_LABELS[topicId]))
+                          .join(', ')}`}
+                  </span>
+                  <button
+                    type='button'
+                    className='td-tool td-tool-text td-feed-reset'
+                    data-browser-reset-feed
+                    data-highlight-key='browser:feed:reset'
+                    onClick={() => send({ type: 'reset-feed' })}
+                  >
+                    {t(strings.feedShowAll)}
+                  </button>
+                </div>
+
+                <section className='td-feed-section' aria-label={t(strings.feedUpNext)}>
+                  <h3 className='td-feed-heading'>{t(strings.feedUpNext)}</h3>
+                  <div className='td-feed-grid' data-testid='browser-up-next'>
+                    {recommendedVideos(app.videoHistory ?? []).map((video) => (
+                      <button
+                        key={video.id}
+                        type='button'
+                        className='td-video-card'
+                        data-video-card={video.id}
+                        data-video-topic={video.topic}
+                        data-highlight-key={`browser:video:${video.topic}`}
+                        onClick={() => send({ type: 'watch-video', videoId: video.id, topic: video.topic })}
+                      >
+                        <Emoji id={video.emoji} decorative className='td-tool-picture' />
+                        <span className='td-video-title'>{t(videoTitle(video.id))}</span>
+                        <span className='td-video-topic'>{t(VIDEO_TOPIC_LABELS[video.topic])}</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+
+                <section className='td-feed-section' aria-label={t(strings.feedAllTopics)}>
+                  <h3 className='td-feed-heading'>{t(strings.feedAllTopics)}</h3>
+                  <div className='td-feed-grid' data-testid='browser-all-topics'>
+                    {VIDEO_TOPICS.map((topicId) => {
+                      const sample = TOY_VIDEOS.find((v) => v.topic === topicId);
+                      if (sample === undefined) return null;
+                      return (
+                        <button
+                          key={topicId}
+                          type='button'
+                          className='td-video-card td-video-card-browse'
+                          data-browse-topic={topicId}
+                          data-video-topic={topicId}
+                          data-highlight-key={`browser:browse:${topicId}`}
+                          onClick={() => send({ type: 'watch-video', videoId: sample.id, topic: topicId })}
+                        >
+                          <Emoji id={sample.emoji} decorative className='td-tool-picture' />
+                          <span className='td-video-title'>{t(videoTitle(sample.id))}</span>
+                          <span className='td-video-topic'>{t(VIDEO_TOPIC_LABELS[topicId])}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              </div>
             )}
             {page.links.length > 0 && (
               <nav className='td-browser-links-wrap' aria-label={t(strings.links)}>

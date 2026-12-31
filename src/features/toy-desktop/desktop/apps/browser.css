@@ -347,4 +347,81 @@
     width: calc(var(--wk-target-min) * 0.6);
     height: calc(var(--wk-target-min) * 0.6);
   }
+
+  /* Toy Videos recommendation feed ("Why am I seeing this?"). */
+  .td-browser-feed {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wk-space-item);
+  }
+
+  .td-feed-why {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--wk-space-unit) var(--wk-space-item);
+    padding: var(--wk-space-unit) var(--wk-space-item);
+    border: var(--wk-border-width) solid var(--wk-color-primary);
+    border-radius: var(--wk-radius-control);
+    background: var(--wk-color-selected);
+  }
+
+  .td-feed-why-title {
+    font-weight: 700;
+    color: var(--wk-color-text);
+  }
+
+  .td-feed-why-body {
+    flex: 1 1 12rem;
+    font-size: var(--wk-text-small);
+    color: var(--wk-color-text);
+  }
+
+  .td-feed-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wk-space-unit);
+  }
+
+  .td-feed-heading {
+    margin: 0;
+    font-size: var(--wk-text-body);
+    font-weight: 700;
+  }
+
+  .td-feed-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+    gap: var(--wk-space-unit);
+  }
+
+  .td-video-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    min-height: var(--wk-target-min);
+    padding: var(--wk-space-unit);
+    border: var(--wk-border-width) solid var(--wk-color-border);
+    border-radius: var(--wk-radius-control);
+    background: var(--wk-color-surface-sunken);
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .td-video-card-browse {
+    background: var(--wk-color-surface);
+  }
+
+  .td-video-title {
+    font-size: var(--wk-text-small);
+    font-weight: 700;
+  }
+
+  .td-video-topic {
+    font-size: var(--wk-text-small);
+    color: var(--wk-color-text-muted);
+  }
 }
