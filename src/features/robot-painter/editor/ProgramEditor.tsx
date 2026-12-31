@@ -11,7 +11,7 @@ import type { ActivityKit } from '../../../activityShell/kit.ts';
 import { useCarry, type Carry } from '../../../activityShell/carry/useCarry.ts';
 import { Emoji } from '../../../components/ui/Emoji.tsx';
 import { t, type SpokenHandle } from '../../../core/strings/defineStrings.ts';
-import { BlockPicture, NewBlockPicture } from '../blocks/BlockPicture.tsx';
+import { BlockPicture, EventTriggerPicture, NewBlockPicture } from '../blocks/BlockPicture.tsx';
 import { blockSpeech, NAME_PICTURES, nameSpeech } from '../blocks/speech.ts';
 import {
   DEFINITION_NAMES,
@@ -28,12 +28,16 @@ import { chooseTarget, commit, type EditorState } from './editorState.ts';
 import { blockValue, paletteFor, stepValue, valueChoices, type PaletteEntry } from './palette.ts';
 import {
   addDefinition,
+  addEventList,
+  elseListKey,
+  EVENT_LIST,
   insertBlock,
   listBlocks,
   MAIN,
   moveBlock,
   removeBlock,
   removeDefinition,
+  removeEventList,
   type EditRefusal,
   type EditResult,
   type ListKey,
@@ -72,6 +76,14 @@ export interface ProgramEditorProps {
   readonly limit: number;
   /** While the robot runs, nothing can change. */
   readonly locked: boolean;
+  /** Scrambled puzzle: blocks can only be reordered, with no toolbox or removal. */
+  readonly orderOnly?: boolean;
+  /** Predict puzzle: blocks can be focused and spoken, but not moved or edited. */
+  readonly readOnly?: boolean;
+  /** Free mode: offer an optional "When you press Space" event trigger list. */
+  readonly allowEvents?: boolean | undefined;
+  /** Fires the free-mode event trigger list. */
+  readonly onFireEvent?: (() => void) | undefined;
   readonly active: RunView['active'];
   /** Blocks to point out, such as the ones that bumped the edge. */
   readonly flagged: readonly string[];
@@ -83,6 +95,8 @@ interface ListContext {
   readonly carry: Carry<CarryItem, CarryTarget>;
   readonly editor: EditorState;
   readonly toolbox: readonly ToolboxItem[];
+  readonly orderOnly: boolean;
+  readonly readOnly: boolean;
   readonly active: RunView['active'];
   readonly flagged: readonly string[];
   readonly kit: ProgramEditorProps['kit'];
@@ -94,7 +108,19 @@ interface ListContext {
 }
 
 export function ProgramEditor(props: ProgramEditorProps) {
-  const { kit, editor, toolbox, limit, locked, onChange, onRefused } = props;
+  const {
+    kit,
+    editor,
+    toolbox,
+    limit,
+    locked,
+    orderOnly = false,
+    readOnly = false,
+    allowEvents = false,
+    onFireEvent,
+    onChange,
+    onRefused,
+  } = props;
   const [naming, setNaming] = useState(false);
   const [shelf, setShelf] = useState<HTMLElement | null>(null);
   const scrolls = useOverflows(shelf);
@@ -114,7 +140,7 @@ export function ProgramEditor(props: ProgramEditorProps) {
     else onChange(next.state);
   };
 
-  /** Adds a toolbox block at the end of the chosen list. A new repeat becomes the place to add next. */
+  /** Adds a toolbox block at the end of the chosen list. A new container becomes the place to add next. */
   const add = (entry: PaletteEntry & { kind: 'block' }, slot?: { list: ListKey; index: number }) => {
     const current = live.current.editor;
     const list = slot?.list ?? current.target;
@@ -123,16 +149,20 @@ export function ProgramEditor(props: ProgramEditorProps) {
     const result = insertBlock(current.program, { list, index }, entry.draft, limit);
     const added = result.ok ? listBlocks(result.program, list)?.[index] : undefined;
     kit.play('snap');
-    apply(result, added?.kind === 'repeat' || added?.kind === 'if' ? added.id : list);
+    const isContainer =
+      added?.kind === 'repeat' || added?.kind === 'repeat-until' || added?.kind === 'if' || added?.kind === 'if-else';
+    apply(result, isContainer ? added.id : list);
   };
 
   const carry = useCarry<CarryItem, CarryTarget>(kit, {
     kind: 'targets',
     accepts: (item, target) => {
-      if (target === 'remove') return item.startsWith('block:');
+      if (readOnly) return false;
+      if (target === 'remove') return !orderOnly && item.startsWith('block:');
       const slot = parseSlot(target);
       if (slot === null) return false;
       if (item.startsWith('tool:')) {
+        if (orderOnly) return false;
         const entry = live.current.palette.find((each) => `tool:${each.key}` === item);
         if (entry?.kind !== 'block') return false;
         if (entry.draft.kind !== 'call') return true;
@@ -142,8 +172,10 @@ export function ProgramEditor(props: ProgramEditorProps) {
       return moved.ok;
     },
     onDrop: (item, target) => {
+      if (readOnly) return;
       const program = live.current.editor.program;
       if (item.startsWith('tool:')) {
+        if (orderOnly) return;
         const entry = live.current.palette.find((each) => `tool:${each.key}` === item);
         const slot = parseSlot(target);
         if (entry?.kind === 'block' && slot !== null) add(entry, slot);
@@ -151,13 +183,14 @@ export function ProgramEditor(props: ProgramEditorProps) {
       }
       const id = item.slice('block:'.length);
       if (target === 'remove') {
-        apply(removeBlock(program, id));
+        if (!orderOnly) apply(removeBlock(program, id));
         return;
       }
       const slot = parseSlot(target);
       if (slot !== null) apply(moveBlock(program, id, slot, limit));
     },
     onClick: (item) => {
+      if (readOnly || orderOnly) return false;
       if (!item.startsWith('tool:')) return false;
       const entry = live.current.palette.find((each) => `tool:${each.key}` === item);
       if (entry?.kind === 'block') add(entry);
@@ -176,6 +209,8 @@ export function ProgramEditor(props: ProgramEditorProps) {
     carry,
     editor,
     toolbox,
+    orderOnly,
+    readOnly,
     active: props.active,
     flagged: props.flagged,
     kit,
@@ -185,6 +220,8 @@ export function ProgramEditor(props: ProgramEditorProps) {
     captureHome,
   };
   const carryingBlock = carry.carried?.startsWith('block:') === true;
+  const showToolbox = !orderOnly && !readOnly;
+  const hasEventList = editor.program.onEvent !== undefined;
 
   return (
     <div
@@ -198,46 +235,97 @@ export function ProgramEditor(props: ProgramEditorProps) {
         wasCarrying.current = false;
       }}
     >
-      <section ref={setShelf} className='rp-toolbox' aria-label={t(strings.blocks)}>
-        <ul className='rp-toolbox-list'>
-          {palette.map((entry) => (
-            <li key={entry.key}>
-              {entry.kind === 'block' ? (
-                <ToolButton entry={entry} carry={carry} kit={kit} scrolls={scrolls} captureHome={captureHome} />
-              ) : (
+      {showToolbox && (
+        <section ref={setShelf} className='rp-toolbox' aria-label={t(strings.blocks)}>
+          <ul className='rp-toolbox-list'>
+            {palette.map((entry) => (
+              <li key={entry.key}>
+                {entry.kind === 'block' ? (
+                  <ToolButton entry={entry} carry={carry} kit={kit} scrolls={scrolls} captureHome={captureHome} />
+                ) : (
+                  <SpokenButton
+                    kit={kit}
+                    speech={[strings.newBlock]}
+                    className='rp-tool'
+                    data-tool='define'
+                    aria-expanded={naming}
+                    onClick={() => {
+                      setNaming(!naming);
+                      if (!naming) void kit.speak(strings.pickName);
+                    }}
+                  >
+                    <NewBlockPicture />
+                  </SpokenButton>
+                )}
+              </li>
+            ))}
+            {allowEvents && (
+              <li>
                 <SpokenButton
                   kit={kit}
-                  speech={[strings.newBlock]}
+                  speech={[strings.addEventTrigger]}
                   className='rp-tool'
-                  data-tool='define'
-                  aria-expanded={naming}
+                  data-tool='event-trigger'
+                  aria-pressed={hasEventList}
                   onClick={() => {
-                    setNaming(!naming);
-                    if (!naming) void kit.speak(strings.pickName);
+                    kit.play('snap');
+                    if (hasEventList) choose(EVENT_LIST);
+                    else apply(addEventList(live.current.editor.program), EVENT_LIST);
                   }}
                 >
-                  <NewBlockPicture />
+                  <EventTriggerPicture />
                 </SpokenButton>
-              )}
-            </li>
-          ))}
-        </ul>
-        {naming && (
-          <NamePicker
-            kit={kit}
-            program={editor.program}
-            onPick={(name) => {
-              setNaming(false);
-              const result = addDefinition(live.current.editor.program, name, limit);
-              const made = result.ok ? result.program.definitions.find((each) => each.name === name) : undefined;
-              apply(result, made?.id);
-            }}
-          />
-        )}
-      </section>
+              </li>
+            )}
+          </ul>
+          {naming && (
+            <NamePicker
+              kit={kit}
+              program={editor.program}
+              onPick={(name) => {
+                setNaming(false);
+                const result = addDefinition(live.current.editor.program, name, limit);
+                const made = result.ok ? result.program.definitions.find((each) => each.name === name) : undefined;
+                apply(result, made?.id);
+              }}
+            />
+          )}
+        </section>
+      )}
       <section className='rp-program' aria-label={t(strings.program)}>
         <div className='rp-program-scroll'>
           <BlockList list={MAIN} blocks={editor.program.blocks} context={context} />
+          {editor.program.onEvent !== undefined && (
+            <section className='rp-definition rp-event-section' data-event-section=''>
+              <header className='rp-definition-head'>
+                <EventTriggerPicture />
+                <span className='wk-reading-text'>{t(strings.whenSpaceTrigger)}</span>
+                {onFireEvent !== undefined && (
+                  <SpokenButton
+                    kit={kit}
+                    speech={[strings.runEventTrigger]}
+                    className='rp-small-button rp-event-fire'
+                    data-control='fire-event'
+                    onClick={onFireEvent}
+                  >
+                    <PlaySmallPicture />
+                  </SpokenButton>
+                )}
+                {!readOnly && !orderOnly && (
+                  <SpokenButton
+                    kit={kit}
+                    speech={[strings.removeEventTrigger]}
+                    className='rp-small-button'
+                    data-remove-event=''
+                    onClick={() => apply(removeEventList(live.current.editor.program), MAIN)}
+                  >
+                    <TakeOutPicture />
+                  </SpokenButton>
+                )}
+              </header>
+              <BlockList list={EVENT_LIST} blocks={editor.program.onEvent} context={context} />
+            </section>
+          )}
           {editor.program.definitions.map((definition) => (
             <section key={definition.id} className='rp-definition' data-definition={definition.name}>
               <header
@@ -246,30 +334,34 @@ export function ProgramEditor(props: ProgramEditorProps) {
               >
                 <Emoji id={NAME_PICTURES[definition.name]} decorative className='rp-definition-picture' />
                 <span className='wk-reading-text'>{t(nameSpeech(definition.name))}</span>
-                <SpokenButton
-                  kit={kit}
-                  speech={[strings.removeDefinition]}
-                  className='rp-small-button'
-                  data-remove-definition={definition.name}
-                  onClick={() => apply(removeDefinition(live.current.editor.program, definition.id))}
-                >
-                  <TakeOutPicture />
-                </SpokenButton>
+                {!readOnly && !orderOnly && (
+                  <SpokenButton
+                    kit={kit}
+                    speech={[strings.removeDefinition]}
+                    className='rp-small-button'
+                    data-remove-definition={definition.name}
+                    onClick={() => apply(removeDefinition(live.current.editor.program, definition.id))}
+                  >
+                    <TakeOutPicture />
+                  </SpokenButton>
+                )}
               </header>
               <BlockList list={definition.id} blocks={definition.body} context={context} />
             </section>
           ))}
         </div>
         {/* Ordered visually to the top by CSS so keyboard carry lands on a program slot first instead of remove. */}
-        <SpokenButton
-          kit={kit}
-          speech={[strings.takeOut]}
-          className='rp-take-out'
-          data-ready={carryingBlock}
-          {...carry.target('remove')}
-        >
-          <TakeOutPicture />
-        </SpokenButton>
+        {showToolbox && (
+          <SpokenButton
+            kit={kit}
+            speech={[strings.takeOut]}
+            className='rp-take-out'
+            data-ready={carryingBlock}
+            {...carry.target('remove')}
+          >
+            <TakeOutPicture />
+          </SpokenButton>
+        )}
       </section>
       {/* Rendered outside the scrolling toolbox and program lists so a dragged block is never clipped. */}
       {ghost !== null && homeRect !== null && carried !== null && (
@@ -425,9 +517,9 @@ function BlockValue({ block }: { block: BlockDraft }) {
 }
 
 function BlockList({ list, blocks, context }: { list: ListKey; blocks: readonly Block[]; context: ListContext }) {
-  const { carry, editor } = context;
-  const carrying = carry.carried !== null;
-  const selected = editor.target === list;
+  const { carry, editor, readOnly, orderOnly } = context;
+  const carrying = !readOnly && carry.carried !== null;
+  const selected = !readOnly && !orderOnly && editor.target === list;
   return (
     <ol className='rp-list' data-list={list}>
       {blocks.map((block, index) => (
@@ -436,21 +528,23 @@ function BlockList({ list, blocks, context }: { list: ListKey; blocks: readonly 
           <ProgramBlock block={block} context={context} />
         </li>
       ))}
-      <li className='rp-list-item'>
-        <SpokenButton
-          kit={context.kit}
-          speech={[strings.putHere]}
-          className='rp-end-slot'
-          data-end-slot={list}
-          data-selected={selected}
-          {...carry.target(slotId(list, blocks.length))}
-          onClick={() => {
-            if (!context.wasCarrying.current) context.choose(list);
-          }}
-        >
-          <PutHerePicture selected={selected} />
-        </SpokenButton>
-      </li>
+      {!readOnly && (
+        <li className='rp-list-item'>
+          <SpokenButton
+            kit={context.kit}
+            speech={[strings.putHere]}
+            className='rp-end-slot'
+            data-end-slot={list}
+            data-selected={selected}
+            {...carry.target(slotId(list, blocks.length))}
+            onClick={() => {
+              if (!orderOnly && !context.wasCarrying.current) context.choose(list);
+            }}
+          >
+            <PutHerePicture selected={selected} />
+          </SpokenButton>
+        </li>
+      )}
     </ol>
   );
 }
@@ -460,11 +554,12 @@ function Gap({ list, index, carry }: { list: ListKey; index: number; carry: Carr
 }
 
 function ProgramBlock({ block, context }: { block: Block; context: ListContext }) {
-  const { carry, kit, active, flagged, toolbox } = context;
+  const { carry, kit, active, flagged, toolbox, orderOnly, readOnly } = context;
   const speech = blockSpeech(block);
   const say = () => void kit.speakLabel(speech);
   const choices = valueChoices(block, toolbox);
   const value = blockValue(block);
+  const canStep = !orderOnly && !readOnly && choices !== null && value !== null;
   const change = (delta: 1 | -1) => {
     const next = stepValue(block, toolbox, delta);
     if (next === null) return;
@@ -473,7 +568,7 @@ function ProgramBlock({ block, context }: { block: Block; context: ListContext }
   };
   const itemId: CarryItem = `block:${block.id}`;
   const { style: carryStyle, onPointerDown: carryPointerDown, ...carryItem } = carry.item(itemId);
-  const isFlying = carryStyle.translate !== undefined;
+  const isFlying = !readOnly && carryStyle.translate !== undefined;
   const buttonStyle = isFlying ? { ...carryStyle, translate: undefined } : carryStyle;
   return (
     <div
@@ -485,25 +580,38 @@ function ProgramBlock({ block, context }: { block: Block; context: ListContext }
       data-flagged={flagged.includes(block.id)}
     >
       <div className='rp-block-row'>
-        <button
-          type='button'
-          className='rp-block-button'
-          data-ghosted={isFlying ? 'true' : undefined}
-          aria-label={labelOf(speech)}
-          onPointerEnter={say}
-          onFocus={say}
-          onPointerDown={(event: ReactPointerEvent<HTMLButtonElement>) => {
-            if (event.button === 0 && carry.carried === null) {
-              context.captureHome(itemId, event.currentTarget.getBoundingClientRect());
-            }
-            carryPointerDown(event);
-          }}
-          style={buttonStyle}
-          {...carryItem}
-        >
-          <BlockPicture block={block} />
-        </button>
-        {choices !== null && value !== null && (
+        {readOnly ? (
+          <button
+            type='button'
+            className='rp-block-button rp-block-readonly'
+            aria-label={labelOf(speech)}
+            onPointerEnter={say}
+            onFocus={say}
+            onClick={say}
+          >
+            <BlockPicture block={block} />
+          </button>
+        ) : (
+          <button
+            type='button'
+            className='rp-block-button'
+            data-ghosted={isFlying ? 'true' : undefined}
+            aria-label={labelOf(speech)}
+            onPointerEnter={say}
+            onFocus={say}
+            onPointerDown={(event: ReactPointerEvent<HTMLButtonElement>) => {
+              if (event.button === 0 && carry.carried === null) {
+                context.captureHome(itemId, event.currentTarget.getBoundingClientRect());
+              }
+              carryPointerDown(event);
+            }}
+            style={buttonStyle}
+            {...carryItem}
+          >
+            <BlockPicture block={block} />
+          </button>
+        )}
+        {canStep ? (
           <span className='rp-stepper'>
             <SpokenButton
               kit={kit}
@@ -529,10 +637,25 @@ function ProgramBlock({ block, context }: { block: Block; context: ListContext }
               <PlusPicture />
             </SpokenButton>
           </span>
+        ) : (
+          value !== null && (
+            <span className='rp-stepper-value' data-value={value} aria-hidden='true'>
+              {value}
+            </span>
+          )
         )}
       </div>
-      {(block.kind === 'repeat' || block.kind === 'if') && (
+      {(block.kind === 'repeat' || block.kind === 'repeat-until' || block.kind === 'if') && (
         <BlockList list={block.id} blocks={block.body} context={context} />
+      )}
+      {block.kind === 'if-else' && (
+        <>
+          <BlockList list={block.id} blocks={block.body} context={context} />
+          <div className='rp-else-head' data-else-head={block.id}>
+            <span className='wk-reading-text'>{t(strings.otherwise)}</span>
+          </div>
+          <BlockList list={elseListKey(block.id)} blocks={block.elseBody} context={context} />
+        </>
       )}
     </div>
   );
@@ -587,6 +710,14 @@ function PlusPicture() {
   return (
     <SmallSvg>
       <path d='M12 24h24M24 12v24' stroke='currentColor' strokeWidth='6' strokeLinecap='round' />
+    </SmallSvg>
+  );
+}
+
+function PlaySmallPicture() {
+  return (
+    <SmallSvg>
+      <path d='M15 10v28l24-14z' fill='currentColor' stroke='currentColor' strokeWidth='3' strokeLinejoin='round' />
     </SmallSvg>
   );
 }

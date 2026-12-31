@@ -5,13 +5,13 @@ import { ACTIVITY_PATH, AREA_PATH } from '../../../activityShell/paths.ts';
 import { Emoji } from '../../../components/ui/Emoji.tsx';
 import type { Band } from '../../../core/bands.ts';
 import { t, type SpokenHandle } from '../../../core/strings/defineStrings.ts';
-import { feedback } from '../../../core/strings/shared/index.ts';
+import { feedback, numberHandle } from '../../../core/strings/shared/index.ts';
 import { openPaintStudioWith } from '../../paint-studio/startingPicture.ts';
 import { strings as freeDrawStrings } from '../activities/robot-free-draw/strings.ts';
 import { hintSpeech, introSpeech } from '../blocks/speech.ts';
 import { toPaintPicture } from '../engine/drawing.ts';
 import type { FreeMode } from '../engine/freeMode.ts';
-import { insideCanvas, type Segment } from '../engine/geometry.ts';
+import { insideCanvas, samePoint, type Segment } from '../engine/geometry.ts';
 import { runProgram, stepProgram, type RobotState, type RunResult, type World } from '../engine/interpreter.ts';
 import { MOVE_DIRECTIONS, PEN_COLORS, type BlockDraft, type Program } from '../engine/program.ts';
 import { canReachGoal, checkRun, DIRECT_PRESS_LIMIT, whyBlank, type Hint, type Puzzle } from '../engine/puzzle.ts';
@@ -20,7 +20,7 @@ import { validateProgram, type ValidProgram } from '../engine/validate.ts';
 import { clearProgram, commit, startEditor, undo, type EditorState } from '../editor/editorState.ts';
 import { ProgramEditor } from '../editor/ProgramEditor.tsx';
 import { appendBlock, EMPTY_PROGRAM, MAIN, removeBlock, type EditRefusal } from '../editor/programEdit.ts';
-import { RobotStage, type StageBump } from '../stage/RobotStage.tsx';
+import { RobotStage, stageSizes, type StageBump } from '../stage/RobotStage.tsx';
 import { useRobotRun } from '../stage/useRobotRun.ts';
 import { strings } from '../strings.ts';
 import { RESULT_PAUSE_MS, VISUAL_HINT_AFTER } from '../timing.ts';
@@ -30,8 +30,10 @@ import {
   ArrowPad,
   ColorChoices,
   ControlButton,
+  DrawingPreview,
   GoPicture,
   NextPicture,
+  OrderPlanStrip,
   PlanStrip,
   StartOverPicture,
   StayPicture,
@@ -60,7 +62,11 @@ type Layout = 'direct' | 'plan' | 'editor';
 function layoutOf(mode: RobotMode, band: Band): Layout {
   const direct = mode.kind === 'puzzle' ? mode.puzzle.kind === 'direct' : mode.free.style === 'direct';
   if (direct) return 'direct';
-  return band === 'band-3-5' ? 'plan' : 'editor';
+  if (band === 'band-3-5') {
+    const arrowsOnly = mode.kind === 'puzzle' && mode.puzzle.toolbox.every((item) => item.kind === 'move');
+    if (arrowsOnly) return 'plan';
+  }
+  return 'editor';
 }
 
 function instructionOf(mode: RobotMode, layout: Layout): SpokenHandle {
@@ -68,6 +74,10 @@ function instructionOf(mode: RobotMode, layout: Layout): SpokenHandle {
   const { puzzle } = mode;
   if (puzzle.intro !== undefined) return introSpeech(puzzle.intro);
   if (layout === 'direct') return strings.doDirect;
+  if (puzzle.kind === 'predict') {
+    return puzzle.predict?.kind === 'drawing' ? strings.doPredictDrawing : strings.doPredictSpot;
+  }
+  if (puzzle.kind === 'order') return layout === 'plan' ? strings.doOrderPlan : strings.doOrder;
   if (puzzle.kind === 'fix') return strings.doFix;
   if (layout === 'plan') return strings.doPlan;
   if (puzzle.solution.definitions.length > 0) return strings.doDefine;
@@ -186,10 +196,17 @@ function RobotScreen({
   }, [direct, key, update]);
   const [solved, setSolved] = useState(false);
   const [visualHints, setVisualHints] = useState<readonly Hint[] | null>(null);
+  const [selectedSpot, setSelectedSpot] = useState<number | null>(null);
+  const [selectedDrawing, setSelectedDrawing] = useState<'correct' | 'decoy' | null>(null);
+  const [predictMisses, setPredictMisses] = useState(0);
   const failures = useRef(0);
   const cancelResult = useRef<(() => void) | null>(null);
   const paper = useRef<HTMLElement | null>(null);
   const choices = useRef<HTMLDivElement | null>(null);
+  const isPredict = puzzle?.kind === 'predict';
+  const isOrder = puzzle?.kind === 'order';
+  const predict = puzzle?.predict;
+  const allowFreeEvents = mode.kind === 'free' && mode.free.allowEvents === true;
 
   // Each puzzle kind has its own instruction.
   const instruction = instructionOf(mode, layout);
@@ -242,8 +259,29 @@ function RobotScreen({
 
   const ended = (result: RunResult) => {
     if (puzzle === null) {
+      if (result.hitUntilLimit === true) void kit.speak(strings.hintUntilLimit);
+      else if (result.outcome === 'step-limit') void kit.speak(strings.hintStepLimit);
       // The run's hold lets go when the screen shows it ended; the check waits for that.
       kit.checkpoint();
+      return;
+    }
+    if (isPredict && predict !== undefined) {
+      const guessedRight =
+        predict.kind === 'spot'
+          ? selectedSpot !== null &&
+            predict.spots[selectedSpot] !== undefined &&
+            samePoint(predict.spots[selectedSpot], puzzle.finish)
+          : selectedDrawing === 'correct';
+      if (guessedRight) {
+        markSolved();
+        return;
+      }
+      setPredictMisses((count) => count + 1);
+      kit.hint(predict.kind === 'spot' ? strings.predictTryAgain : strings.predictDrawingTryAgain);
+      cancelResult.current = kit.scope.setTimeout(() => {
+        cancelResult.current = null;
+        runner.reset();
+      }, RESULT_PAUSE_MS);
       return;
     }
     const check = checkRun(puzzle, result);
@@ -255,7 +293,13 @@ function RobotScreen({
     const first = check.hints[0];
     const hasMissing = check.hints.some((hint) => hint.kind === 'missing-line');
     const hasExtra = check.hints.some((hint) => hint.kind === 'extra-line');
-    if (hasMissing && hasExtra && first?.kind !== 'step-limit' && first?.kind !== 'bumped') {
+    if (
+      hasMissing &&
+      hasExtra &&
+      first?.kind !== 'until-limit' &&
+      first?.kind !== 'step-limit' &&
+      first?.kind !== 'bumped'
+    ) {
       kit.hint(strings.hintAnotherWay);
     } else if (first !== undefined) {
       kit.hint(layout === 'plan' && first.kind === 'nothing-drawn' ? strings.hintNoArrows : hintSpeech(first));
@@ -272,6 +316,14 @@ function RobotScreen({
 
   const go = () => {
     if (solved || running) return;
+    if (isPredict && predict !== undefined) {
+      const hasGuess = predict.kind === 'spot' ? selectedSpot !== null : selectedDrawing !== null;
+      if (!hasGuess) {
+        kit.play('nudge');
+        void kit.speak(strings.predictPickFirst);
+        return;
+      }
+    }
     stopResultPause();
     const program = checked(editor.program);
     if (program === null) return;
@@ -279,6 +331,36 @@ function RobotScreen({
     setVisualHints(null);
     runner.run(program, ended);
   };
+
+  const fireFreeEvent = () => {
+    if (!allowFreeEvents || running) return;
+    const eventBlocks = editor.program.onEvent;
+    if (eventBlocks === undefined || eventBlocks.length === 0) {
+      kit.play('nudge');
+      void kit.speak(strings.eventEmpty);
+      return;
+    }
+    const eventProgram = checked({ blocks: eventBlocks, definitions: editor.program.definitions });
+    if (eventProgram === null) return;
+    stopResultPause();
+    runner.runFrom(eventProgram, stageRobot, stageDrawing, ended);
+  };
+
+  const fireFreeEventRef = useRef(fireFreeEvent);
+  useEffect(() => {
+    fireFreeEventRef.current = fireFreeEvent;
+  });
+
+  useEffect(() => {
+    if (!allowFreeEvents) return undefined;
+    return kit.scope.listen(window, 'keydown', (event: Event) => {
+      if (!(event instanceof KeyboardEvent) || event.repeat || event.key !== ' ') return;
+      if (event.target instanceof HTMLButtonElement || event.target instanceof HTMLInputElement) return;
+      if (editor.program.onEvent === undefined) return;
+      event.preventDefault();
+      fireFreeEventRef.current();
+    });
+  }, [allowFreeEvents, editor.program.onEvent, kit.scope]);
 
   const stepOnce = () => {
     if (solved || running) return;
@@ -411,6 +493,9 @@ function RobotScreen({
   const stay = () => {
     setSolved(false);
     setVisualHints(null);
+    setSelectedSpot(null);
+    setSelectedDrawing(null);
+    setPredictMisses(0);
     if (layout === 'direct') {
       const next = clearProgram(editor, puzzle?.startingProgram ?? EMPTY_PROGRAM);
       setEditor(next);
@@ -418,6 +503,35 @@ function RobotScreen({
     }
     runner.reset();
   };
+
+  const swapPlanBlocks = (fromIndex: number, toIndex: number) => {
+    if (solved || running) return;
+    const blocks = [...editor.program.blocks];
+    const a = blocks[fromIndex];
+    const b = blocks[toIndex];
+    if (a === undefined || b === undefined) return;
+    blocks[fromIndex] = b;
+    blocks[toIndex] = a;
+    edit(commit(editor, { ok: true, program: { ...editor.program, blocks } }).state);
+  };
+
+  const noToolbox = layout === 'editor' && (isOrder || isPredict);
+  const stageSize = stageSizes(world.canvas);
+  const vbWidth = world.canvas.width + stageSize.margin * 2;
+  const vbHeight = world.canvas.height + stageSize.margin * 2;
+  const revealPredict = predictMisses >= 2;
+  const drawingOptions =
+    predict?.kind === 'drawing' && puzzle !== null
+      ? predict.correctFirst
+        ? [
+            { kind: 'correct' as const, segments: puzzle.target, label: strings.firstPicture },
+            { kind: 'decoy' as const, segments: predict.decoyTarget, label: strings.secondPicture },
+          ]
+        : [
+            { kind: 'decoy' as const, segments: predict.decoyTarget, label: strings.firstPicture },
+            { kind: 'correct' as const, segments: puzzle.target, label: strings.secondPicture },
+          ]
+      : null;
 
   const flagged = visualHints?.flatMap((hint) => (hint.kind === 'bumped' ? hint.blockIds : [])) ?? [];
   const goOrStop = (event: MouseEvent) => {
@@ -443,23 +557,114 @@ function RobotScreen({
     <div
       className='rp-screen'
       data-layout={layout}
+      data-no-toolbox={noToolbox || undefined}
+      data-predict={predict?.kind}
       data-solved={solved}
       data-puzzle={puzzle?.id}
       onKeyDownCapture={ignoreRepeats}
     >
       <figure className='rp-stage-area' ref={paper} aria-label={t(strings.drawing)}>
-        <RobotStage
-          canvas={world.canvas}
-          robot={stageRobot}
-          drawing={stageDrawing}
-          target={puzzle?.target ?? null}
-          finish={puzzle !== null && (puzzle.goal.kind === 'reach' || puzzle.goal.end !== null) ? puzzle.finish : null}
-          hints={visualHints}
-          bump={stageBump}
-          tweenMs={kit.reducedMotion ? 0 : Math.round(runner.glide)}
-          scope={kit.scope}
-          clock={kit.clock}
-        />
+        {predict?.kind === 'spot' ? (
+          <div
+            className='rp-stage-frame'
+            style={{ '--rp-aspect': String(vbWidth / vbHeight) } as Record<string, string>}
+          >
+            <RobotStage
+              canvas={world.canvas}
+              robot={stageRobot}
+              drawing={stageDrawing}
+              target={null}
+              finish={solved ? (puzzle?.finish ?? null) : null}
+              hints={visualHints}
+              bump={stageBump}
+              tweenMs={kit.reducedMotion ? 0 : Math.round(runner.glide)}
+              scope={kit.scope}
+              clock={kit.clock}
+            />
+            <fieldset className='rp-spot-layer' aria-label={t(strings.spotChoices)}>
+              {predict.spots.map((spot, index) => {
+                const leftPct = ((spot.x + stageSize.margin) / vbWidth) * 100;
+                const topPct = ((spot.y + stageSize.margin) / vbHeight) * 100;
+                const isAnswer = puzzle !== null && samePoint(spot, puzzle.finish);
+                const speech = [strings.spotChoice, numberHandle(index + 1)];
+                return (
+                  <button
+                    key={`${String(spot.x)}-${String(spot.y)}`}
+                    type='button'
+                    className='rp-spot-btn'
+                    data-predict-spot={index}
+                    data-predict-correct={isAnswer}
+                    data-reveal={revealPredict && isAnswer ? 'true' : undefined}
+                    aria-pressed={selectedSpot === index}
+                    aria-label={speech.map((handle) => t(handle)).join(' ')}
+                    disabled={solved || running}
+                    style={{ left: `${String(leftPct)}%`, top: `${String(topPct)}%` }}
+                    onPointerEnter={() => void kit.speakLabel(speech)}
+                    onFocus={() => void kit.speakLabel(speech)}
+                    onClick={() => {
+                      kit.play('tap');
+                      setSelectedSpot(index);
+                      void kit.speakSequence(speech);
+                    }}
+                  >
+                    <span aria-hidden='true'>{index + 1}</span>
+                  </button>
+                );
+              })}
+            </fieldset>
+          </div>
+        ) : (
+          <RobotStage
+            canvas={world.canvas}
+            robot={stageRobot}
+            drawing={stageDrawing}
+            target={isPredict ? null : (puzzle?.target ?? null)}
+            finish={
+              !isPredict && puzzle !== null && (puzzle.goal.kind === 'reach' || puzzle.goal.end !== null)
+                ? puzzle.finish
+                : null
+            }
+            hints={visualHints}
+            bump={stageBump}
+            tweenMs={kit.reducedMotion ? 0 : Math.round(runner.glide)}
+            scope={kit.scope}
+            clock={kit.clock}
+          />
+        )}
+        {drawingOptions !== null && !solved && (
+          <fieldset className='rp-predict-drawings' aria-label={t(strings.predictChoices)}>
+            {drawingOptions.map((option, index) => (
+              <button
+                key={option.kind}
+                type='button'
+                className='wk-button rp-predict-card'
+                data-predict-choice={index}
+                data-predict-correct={option.kind === 'correct'}
+                data-reveal={revealPredict && option.kind === 'correct' ? 'true' : undefined}
+                aria-pressed={selectedDrawing === option.kind}
+                aria-label={t(option.label)}
+                disabled={running}
+                onPointerEnter={() => void kit.speakLabel([option.label])}
+                onFocus={() => void kit.speakLabel([option.label])}
+                onClick={() => {
+                  kit.play('tap');
+                  setSelectedDrawing(option.kind);
+                  void kit.speakLabel([option.label]);
+                }}
+              >
+                <DrawingPreview
+                  canvas={world.canvas}
+                  segments={option.segments}
+                  start={world.start}
+                  className='rp-predict-thumb'
+                />
+                <span className='wk-reading-text rp-predict-label' aria-hidden='true'>
+                  {t(option.label)}
+                </span>
+              </button>
+            ))}
+          </fieldset>
+        )}
         {toolbox.some(
           (item) => item.kind === 'forward-size' || item.kind === 'set-size' || item.kind === 'change-size',
         ) && (
@@ -514,6 +719,10 @@ function RobotScreen({
           toolbox={toolbox}
           limit={limit}
           locked={running || solved}
+          orderOnly={isOrder}
+          readOnly={isPredict}
+          allowEvents={allowFreeEvents}
+          onFireEvent={allowFreeEvents ? fireFreeEvent : undefined}
           active={runner.view.active}
           flagged={flagged}
           onChange={edit}
@@ -521,29 +730,41 @@ function RobotScreen({
         />
       )}
 
-      {layout === 'plan' && (
-        <PlanStrip
-          kit={kit}
-          blocks={editor.program.blocks}
-          places={limit}
-          activeId={runner.view.active?.blockId ?? null}
-          disabled={running || solved}
-          onRemove={(id) => edit(commit(editor, removeBlock(editor.program, id)).state)}
-        />
-      )}
+      {layout === 'plan' &&
+        (isOrder ? (
+          <OrderPlanStrip
+            kit={kit}
+            blocks={editor.program.blocks}
+            activeId={runner.view.active?.blockId ?? null}
+            disabled={running || solved}
+            onSwap={swapPlanBlocks}
+          />
+        ) : (
+          <PlanStrip
+            kit={kit}
+            blocks={editor.program.blocks}
+            places={limit}
+            activeId={runner.view.active?.blockId ?? null}
+            readOnly={isPredict}
+            disabled={running || solved}
+            onRemove={(id) => edit(commit(editor, removeBlock(editor.program, id)).state)}
+          />
+        ))}
 
       <fieldset className='rp-controls' aria-label={t(strings.controls)}>
         {layout === 'editor' ? (
           <>
             {goButton}
-            <ControlButton
-              kit={kit}
-              speech={[strings.stepOnce]}
-              picture={<StepPicture />}
-              data-control='step'
-              disabled={solved || running}
-              onClick={stepOnce}
-            />
+            {!isPredict && (
+              <ControlButton
+                kit={kit}
+                speech={[strings.stepOnce]}
+                picture={<StepPicture />}
+                data-control='step'
+                disabled={solved || running}
+                onClick={stepOnce}
+              />
+            )}
             <ControlButton
               kit={kit}
               speech={[strings.robotToStart]}
@@ -552,23 +773,42 @@ function RobotScreen({
               disabled={solved}
               onClick={robotToStart}
             />
-            <ControlButton
-              kit={kit}
-              speech={[strings.undo]}
-              picture={<UndoPicture />}
-              data-control='undo'
-              disabled={solved || running || editor.past.length === 0}
-              onClick={() => edit(undo(editor))}
-            />
-            <ControlButton
-              kit={kit}
-              speech={[strings.startOver]}
-              picture={<StartOverPicture />}
-              data-control='start-over'
-              disabled={solved || running}
-              onClick={startOver}
-            />
+            {!isPredict && (
+              <>
+                <ControlButton
+                  kit={kit}
+                  speech={[strings.undo]}
+                  picture={<UndoPicture />}
+                  data-control='undo'
+                  disabled={solved || running || editor.past.length === 0}
+                  onClick={() => edit(undo(editor))}
+                />
+                <ControlButton
+                  kit={kit}
+                  speech={[strings.startOver]}
+                  picture={<StartOverPicture />}
+                  data-control='start-over'
+                  disabled={solved || running}
+                  onClick={startOver}
+                />
+              </>
+            )}
             {mode.kind === 'free' && <PaintItButton kit={kit} disabled={running} onClick={paintIt} />}
+          </>
+        ) : isOrder || isPredict ? (
+          <>
+            {goButton}
+            {isOrder && (
+              <ControlButton
+                kit={kit}
+                speech={[strings.startOver]}
+                picture={<StartOverPicture />}
+                showLabel={false}
+                data-control='start-over'
+                disabled={solved || running}
+                onClick={startOver}
+              />
+            )}
           </>
         ) : (
           <>

@@ -13,9 +13,13 @@ export type MoveDirection = (typeof MOVE_DIRECTIONS)[number];
 export const TURN_DIRECTIONS = ['left', 'right'] as const;
 export type TurnDirection = (typeof TURN_DIRECTIONS)[number];
 
-/** Conditions an `if` block can check against the board. */
-export const IF_CONDITIONS = ['rock-ahead', 'tile-red'] as const;
+/** Conditions an `if` or `if-else` block can check against the board. */
+export const IF_CONDITIONS = ['rock-ahead', 'tile-red', 'edge-ahead'] as const;
 export type IfCondition = (typeof IF_CONDITIONS)[number];
+
+/** Conditions a `repeat-until` block stops on. */
+export const UNTIL_CONDITIONS = ['at-flower', 'edge-ahead', 'rock-ahead'] as const;
+export type UntilCondition = (typeof UNTIL_CONDITIONS)[number];
 
 /** Allowed step changes for the `size` variable. */
 export const SIZE_DELTAS = [1, 2, 3, -1] as const;
@@ -58,7 +62,14 @@ export type LeafDraft =
 export type BlockDraft =
   | LeafDraft
   | { readonly kind: 'repeat'; readonly count: number; readonly body: readonly BlockDraft[] }
-  | { readonly kind: 'if'; readonly condition: IfCondition; readonly body: readonly BlockDraft[] };
+  | { readonly kind: 'repeat-until'; readonly condition: UntilCondition; readonly body: readonly BlockDraft[] }
+  | { readonly kind: 'if'; readonly condition: IfCondition; readonly body: readonly BlockDraft[] }
+  | {
+      readonly kind: 'if-else';
+      readonly condition: IfCondition;
+      readonly body: readonly BlockDraft[];
+      readonly elseBody: readonly BlockDraft[];
+    };
 
 export type LeafBlock = LeafDraft & { readonly id: string };
 type RepeatBlock = {
@@ -67,13 +78,26 @@ type RepeatBlock = {
   readonly count: number;
   readonly body: readonly Block[];
 };
+type RepeatUntilBlock = {
+  readonly id: string;
+  readonly kind: 'repeat-until';
+  readonly condition: UntilCondition;
+  readonly body: readonly Block[];
+};
 type IfBlock = {
   readonly id: string;
   readonly kind: 'if';
   readonly condition: IfCondition;
   readonly body: readonly Block[];
 };
-export type Block = LeafBlock | RepeatBlock | IfBlock;
+type IfElseBlock = {
+  readonly id: string;
+  readonly kind: 'if-else';
+  readonly condition: IfCondition;
+  readonly body: readonly Block[];
+  readonly elseBody: readonly Block[];
+};
+export type Block = LeafBlock | RepeatBlock | RepeatUntilBlock | IfBlock | IfElseBlock;
 
 export interface DefinitionDraft {
   readonly name: DefinitionName;
@@ -91,6 +115,8 @@ export interface Definition {
 export interface Program {
   readonly blocks: readonly Block[];
   readonly definitions: readonly Definition[];
+  /** Optional secondary trigger list for free-mode events ("When you press Space"). */
+  readonly onEvent?: readonly Block[];
 }
 
 /** Draft builders for authored programs. Each returns a block without an id. */
@@ -109,7 +135,18 @@ export const draft = {
   penDown: (): BlockDraft => ({ kind: 'pen-down' }),
   color: (color: PenColor): BlockDraft => ({ kind: 'color', color }),
   repeat: (count: number, body: readonly BlockDraft[]): BlockDraft => ({ kind: 'repeat', count, body }),
+  repeatUntil: (condition: UntilCondition, body: readonly BlockDraft[]): BlockDraft => ({
+    kind: 'repeat-until',
+    condition,
+    body,
+  }),
   ifBlock: (condition: IfCondition, body: readonly BlockDraft[]): BlockDraft => ({ kind: 'if', condition, body }),
+  ifElse: (condition: IfCondition, body: readonly BlockDraft[], elseBody: readonly BlockDraft[]): BlockDraft => ({
+    kind: 'if-else',
+    condition,
+    body,
+    elseBody,
+  }),
   call: (name: DefinitionName): BlockDraft => ({ kind: 'call', name }),
   define: (name: DefinitionName, body: readonly BlockDraft[]): DefinitionDraft => ({ name, body }),
 };
@@ -119,13 +156,21 @@ export const draft = {
  * block in its body, and "d1" the second definition. The ids stay the same as long as the
  * program keeps its shape, which is what an authored starting program needs.
  */
-export function assignIds(blocks: readonly BlockDraft[], definitions: readonly DefinitionDraft[] = []): Program {
+export function assignIds(
+  blocks: readonly BlockDraft[],
+  definitions: readonly DefinitionDraft[] = [],
+  onEvent?: readonly BlockDraft[],
+): Program {
   const number = (list: readonly BlockDraft[], prefix: string): Block[] =>
     list.map((block, index) => {
       const id = `${prefix}${index}`;
-      return block.kind === 'repeat' || block.kind === 'if'
-        ? { ...block, id, body: number(block.body, `${id}.`) }
-        : { ...block, id };
+      if (block.kind === 'repeat' || block.kind === 'if' || block.kind === 'repeat-until') {
+        return { ...block, id, body: number(block.body, `${id}.`) };
+      }
+      if (block.kind === 'if-else') {
+        return { ...block, id, body: number(block.body, `${id}.`), elseBody: number(block.elseBody, `${id}e.`) };
+      }
+      return { ...block, id };
     });
   return {
     blocks: number(blocks, 'b'),
@@ -135,21 +180,38 @@ export function assignIds(blocks: readonly BlockDraft[], definitions: readonly D
       name: definition.name,
       body: number(definition.body, `d${index}.`),
     })),
+    ...(onEvent !== undefined ? { onEvent: number(onEvent, 'ev') } : {}),
   };
 }
 
 /** Removes the ids, so two programs can be compared by what they say. */
-export function toDraft(program: Program): { blocks: BlockDraft[]; definitions: DefinitionDraft[] } {
+export function toDraft(program: Program): {
+  blocks: BlockDraft[];
+  definitions: DefinitionDraft[];
+  onEvent?: BlockDraft[];
+} {
   const strip = (list: readonly Block[]): BlockDraft[] =>
     list.map((block): BlockDraft => {
       if (block.kind === 'repeat') return { kind: 'repeat', count: block.count, body: strip(block.body) };
+      if (block.kind === 'repeat-until') {
+        return { kind: 'repeat-until', condition: block.condition, body: strip(block.body) };
+      }
       if (block.kind === 'if') return { kind: 'if', condition: block.condition, body: strip(block.body) };
+      if (block.kind === 'if-else') {
+        return {
+          kind: 'if-else',
+          condition: block.condition,
+          body: strip(block.body),
+          elseBody: strip(block.elseBody),
+        };
+      }
       const { id: _id, ...rest } = block;
       return rest;
     });
   return {
     blocks: strip(program.blocks),
     definitions: program.definitions.map((definition) => ({ name: definition.name, body: strip(definition.body) })),
+    ...(program.onEvent !== undefined ? { onEvent: strip(program.onEvent) } : {}),
   };
 }
 
@@ -158,7 +220,11 @@ export function* allBlocks(program: Program): Generator<Block | Definition> {
   function* walk(list: readonly Block[]): Generator<Block> {
     for (const block of list) {
       yield block;
-      if (block.kind === 'repeat' || block.kind === 'if') yield* walk(block.body);
+      if (block.kind === 'repeat' || block.kind === 'if' || block.kind === 'repeat-until') yield* walk(block.body);
+      else if (block.kind === 'if-else') {
+        yield* walk(block.body);
+        yield* walk(block.elseBody);
+      }
     }
   }
   yield* walk(program.blocks);
@@ -166,6 +232,7 @@ export function* allBlocks(program: Program): Generator<Block | Definition> {
     yield definition;
     yield* walk(definition.body);
   }
+  if (program.onEvent !== undefined) yield* walk(program.onEvent);
 }
 
 /** The number of blocks the child placed: every nested block and every "define" block. */

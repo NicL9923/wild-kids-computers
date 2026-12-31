@@ -51,6 +51,10 @@ function keyOf(block: BlockDraft): string {
       return `call-${block.name}`;
     case 'if':
       return `if-${block.condition}`;
+    case 'if-else':
+      return `if-else-${block.condition}`;
+    case 'repeat-until':
+      return `repeat-until-${block.condition}`;
     case 'forward':
     case 'forward-size':
     case 'set-size':
@@ -125,8 +129,8 @@ function clearByHand(program: Program): Program {
 }
 
 describe('every reference solution entered through the editor', () => {
-  it('covers all forty puzzles', () => {
-    expect(robotPuzzles).toHaveLength(40);
+  it('covers all fifty-two tier puzzles', () => {
+    expect(robotPuzzles).toHaveLength(52);
   });
 
   it.each(robotPuzzles.map((puzzle) => [puzzle.id, puzzle] as const))('%s', (_id, puzzle) => {
@@ -142,7 +146,7 @@ describe('every reference solution entered through the editor', () => {
 });
 
 describe('the starting programs', () => {
-  const withStart = robotPuzzles.filter((puzzle) => puzzle.startingProgram !== undefined);
+  const withStart = robotPuzzles.filter((puzzle) => puzzle.startingProgram !== undefined && puzzle.kind !== 'predict');
 
   it.each(withStart.map((puzzle) => [puzzle.id, puzzle] as const))('%s does not solve itself', (_id, puzzle) => {
     if (puzzle.startingProgram === undefined) throw new Error('filtered');

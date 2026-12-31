@@ -12,6 +12,8 @@ export interface FreeMode {
   readonly world: World;
   readonly toolbox: readonly ToolboxItem[];
   readonly blockLimit: number;
+  /** Whether the child can add a "When you press Space" event trigger in free drawing. */
+  readonly allowEvents?: boolean;
 }
 
 export const FREE_MODES: Readonly<Record<VisualBand, FreeMode>> = {
@@ -24,8 +26,9 @@ export const FREE_MODES: Readonly<Record<VisualBand, FreeMode>> = {
   'band-6-8': {
     style: 'build',
     world: { canvas: { width: 8, height: 5 }, start: { x: 0, y: 5, heading: 0, penDown: true, color: 'blue' } },
-    toolbox: [...arrows(), { kind: 'repeat' }, ...pen(), ...colors()],
+    toolbox: [...arrows(), { kind: 'repeat' }, { kind: 'if', condition: 'edge-ahead' }, ...pen(), ...colors()],
     blockLimit: 60,
+    allowEvents: true,
   },
   'band-9-12': {
     style: 'build',
@@ -37,10 +40,14 @@ export const FREE_MODES: Readonly<Record<VisualBand, FreeMode>> = {
       { kind: 'change-size', deltas: [1, 2, 3, -1] },
       ...turns(TURN_ANGLES),
       { kind: 'repeat' },
+      { kind: 'repeat-until', condition: 'edge-ahead' },
+      { kind: 'if', condition: 'edge-ahead' },
+      { kind: 'if-else', condition: 'edge-ahead' },
       ...pen(),
       ...colors(),
       { kind: 'define' },
     ],
     blockLimit: MAX_PROGRAM_BLOCKS,
+    allowEvents: true,
   },
 };

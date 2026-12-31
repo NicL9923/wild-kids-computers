@@ -31,19 +31,133 @@
   /* ---- older bands: toolbox, program, then the paper with its controls under it ---- */
 
   .rp-screen[data-layout='editor'] {
-    grid-template-columns: auto minmax(13rem, 0.75fr) minmax(0, 2fr);
+    grid-template-columns: auto minmax(14.5rem, 0.82fr) minmax(0, 2fr);
     grid-template-rows: minmax(0, 1fr) auto;
     grid-template-areas:
       'toolbox program stage'
       'toolbox program controls';
   }
 
+  .rp-screen[data-layout='editor'][data-no-toolbox='true'] {
+    grid-template-columns: minmax(13rem, 0.85fr) minmax(0, 2fr);
+    grid-template-areas:
+      'program stage'
+      'program controls';
+  }
+
   .rp-stage-area {
     grid-area: stage;
     position: relative;
     display: grid;
+    place-items: center;
     min-width: 0;
     min-height: 0;
+    container-type: size;
+  }
+
+  .rp-stage-frame {
+    position: relative;
+    width: min(100cqw, calc(100cqh * var(--rp-aspect)));
+    height: min(100cqh, calc(100cqw / var(--rp-aspect)));
+  }
+
+  .rp-spot-layer {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    border: 0;
+    padding: 0;
+    pointer-events: none;
+  }
+
+  .rp-spot-btn {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    pointer-events: auto;
+    display: inline-grid;
+    place-items: center;
+    box-sizing: border-box;
+    min-width: var(--wk-target-min);
+    min-height: var(--wk-target-min);
+    border: calc(var(--wk-border-width) * 1.5) dashed var(--wk-color-primary);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--wk-color-surface) 88%, transparent);
+    color: var(--wk-color-text);
+    font: inherit;
+    font-size: var(--wk-text-body);
+    font-weight: var(--wk-font-weight-bold);
+    cursor: pointer;
+  }
+
+  .rp-spot-btn[aria-pressed='true'] {
+    border-style: solid;
+    background: var(--wk-color-selected);
+    outline: calc(var(--wk-border-width) * 2) solid var(--wk-color-primary);
+    outline-offset: 2px;
+  }
+
+  .rp-spot-btn[data-reveal='true'] {
+    border-style: solid;
+    border-color: var(--wk-color-text);
+    background: var(--wk-color-accent);
+  }
+
+  .rp-screen[data-predict='drawing'] .rp-stage-area {
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: var(--wk-space-item);
+    container-type: normal;
+  }
+
+  .rp-screen[data-predict='drawing'] .rp-paper {
+    position: relative;
+    inset: auto;
+  }
+
+  .rp-predict-drawings {
+    display: flex;
+    justify-content: center;
+    gap: var(--wk-space-item);
+    margin: 0;
+    border: 0;
+    padding: 0;
+  }
+
+  .rp-predict-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: calc(var(--wk-space-unit) * 1);
+    min-width: calc(var(--wk-target-min) * 2.4);
+    min-height: var(--wk-target-min);
+    padding: calc(var(--wk-space-unit) * 1.5);
+    background: var(--wk-color-surface);
+  }
+
+  .rp-predict-card[aria-pressed='true'] {
+    border-color: var(--wk-color-primary);
+    background: var(--wk-color-selected);
+    outline: calc(var(--wk-border-width) * 2) solid var(--wk-color-primary);
+    outline-offset: 2px;
+  }
+
+  .rp-predict-card[data-reveal='true'] {
+    border-color: var(--wk-color-text);
+    background: var(--wk-color-accent);
+  }
+
+  .rp-predict-thumb {
+    display: block;
+    width: clamp(4.5rem, 11vw, 7.5rem);
+    height: clamp(3rem, 7.5vw, 5rem);
+  }
+
+  .rp-predict-label {
+    font-size: var(--wk-text-small);
+    line-height: 1.1;
+  }
+
+  .rp-preview-start {
+    fill: var(--wk-color-text);
   }
 
   .rp-paper {
@@ -469,8 +583,8 @@
   }
 
   .rp-list .rp-list {
-    margin: calc(var(--wk-space-unit) * 1) 0 0 calc(var(--wk-target-min) * 0.4);
-    padding-left: var(--wk-space-item);
+    margin: calc(var(--wk-space-unit) * 1) 0 0 calc(var(--wk-target-min) * 0.25);
+    padding-left: calc(var(--wk-space-unit) * 1.5);
     border-left: calc(var(--wk-border-width) * 2) solid var(--wk-color-border);
   }
 
@@ -684,7 +798,41 @@
     font-weight: var(--wk-font-weight-bold);
   }
 
-  .rp-block[data-kind='if'] > .rp-list {
+  .rp-block[data-kind='if'] > .rp-list,
+  .rp-block[data-kind='if-else'] > .rp-list {
     border-left-style: dashed;
+  }
+
+  .rp-block[data-kind='repeat-until'] > .rp-list {
+    border-left-style: dotted;
+  }
+
+  .rp-else-head {
+    display: flex;
+    align-items: center;
+    margin: calc(var(--wk-space-unit) * 1) 0 0 calc(var(--wk-target-min) * 0.25);
+    padding-left: calc(var(--wk-space-unit) * 1.5);
+    font-size: var(--wk-text-small);
+    font-weight: var(--wk-font-weight-bold);
+    color: var(--wk-color-text-muted);
+  }
+
+  .rp-block-readonly {
+    cursor: default;
+  }
+
+  .rp-event-section .rp-definition-head .rp-event-fire {
+    margin-left: auto;
+    border-color: var(--wk-color-primary);
+    background: var(--wk-color-selected);
+  }
+
+  .rp-event-section .rp-definition-head .rp-event-fire + .rp-small-button {
+    margin-left: 0;
+  }
+
+  .rp-plan-place[data-carry-over='true'] .rp-plan-block {
+    outline: calc(var(--wk-border-width) * 2) solid var(--wk-color-text);
+    background: var(--wk-color-accent);
   }
 }
