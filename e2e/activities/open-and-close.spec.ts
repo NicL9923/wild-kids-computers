@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { roundSeed } from '../../src/core/activityKit/random.ts';
+import { visualBand } from '../../src/core/bands.ts';
 import { strings as feedback } from '../../src/core/strings/shared/feedback.ts';
 import activity from '../../src/features/toy-desktop/lessons/open-and-close/activity.ts';
 import { generateLevel } from '../../src/features/toy-desktop/lessons/open-and-close/level.ts';
@@ -148,7 +149,7 @@ forEachBand(activity.bands, (band) => {
       await expect(page.locator('[data-desktop-icon]')).toHaveCount(level.icons.length);
       await expect(page.locator('[data-window]')).toHaveCount(level.openApps.length);
       for (const smallest of await smallestTargets(page, '[data-desktop-icon], [data-window-control]')) {
-        expect(smallest).toBeGreaterThanOrEqual(TARGET_MIN[band] - 0.5);
+        expect(smallest).toBeGreaterThanOrEqual(TARGET_MIN[visualBand(band)] - 0.5);
       }
       // Every icon is fully on the toy screen, never under a window.
       const desktop = await page.locator('.td-desktop').boundingBox();

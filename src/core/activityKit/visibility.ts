@@ -1,6 +1,6 @@
-import { BANDS, type Band } from '../bands.ts';
+import { BANDS, servesBand, type Band } from '../bands.ts';
 import type { Settings } from '../storage/schemas.ts';
-import type { ActivityDefinition, AreaId } from './defineActivity.ts';
+import { isAreaForBand, type ActivityDefinition, type AreaId } from './defineActivity.ts';
 
 /** Per-child overrides for showing or hiding single activities. */
 export type ActivityVisibility = Pick<Settings, 'hiddenActivities' | 'shownActivities'>;
@@ -20,12 +20,13 @@ export interface ResolvedVisibility extends ActivityVisibility {
 }
 
 function isVisibleRaw(
-  definition: Pick<ActivityDefinition, 'id' | 'bands'>,
+  definition: Pick<ActivityDefinition, 'id' | 'area' | 'bands'>,
   band: Band,
   visibility: ActivityVisibility,
 ): boolean {
+  if (!isAreaForBand(definition.area, band)) return false;
   if (visibility.hiddenActivities.includes(definition.id)) return false;
-  if (definition.bands.includes(band)) return true;
+  if (servesBand(definition.bands, band)) return true;
   return visibility.shownActivities.includes(definition.id);
 }
 
@@ -68,7 +69,7 @@ export function resolveActivityVisibility(
  * `hiddenActivities` always wins if an id somehow appears in both lists.
  */
 export function isActivityVisible(
-  definition: Pick<ActivityDefinition, 'id' | 'bands'>,
+  definition: Pick<ActivityDefinition, 'id' | 'area' | 'bands'>,
   visibility: ResolvedVisibility,
 ): boolean {
   return isVisibleRaw(definition, visibility.band, visibility);
@@ -117,11 +118,12 @@ export function toggleActivityVisibility(
   show: boolean,
 ): ActivityVisibility | null {
   const { band } = visibility;
+  if (!isAreaForBand(definition.area, band)) return null;
   const saved = visibility[RESOLVED_SAVED];
   const hidden = new Set(saved.hiddenActivities.filter((id) => id !== definition.id));
   const shown = new Set(saved.shownActivities.filter((id) => id !== definition.id));
   if (show) {
-    if (!definition.bands.includes(band)) shown.add(definition.id);
+    if (!servesBand(definition.bands, band)) shown.add(definition.id);
     return {
       hiddenActivities: [...hidden].toSorted(),
       shownActivities: [...shown].toSorted(),
@@ -131,7 +133,7 @@ export function toggleActivityVisibility(
   if (currentlyVisible.length <= 1 && currentlyVisible.some((item) => item.id === definition.id)) {
     return null;
   }
-  if (definition.bands.includes(band)) hidden.add(definition.id);
+  if (servesBand(definition.bands, band)) hidden.add(definition.id);
   return {
     hiddenActivities: [...hidden].toSorted(),
     shownActivities: [...shown].toSorted(),
@@ -148,7 +150,7 @@ export function ensureVisibleForBand<T extends Pick<ActivityDefinition, 'id' | '
   band: Band,
   visibility: ActivityVisibility,
 ): { readonly next: ActivityVisibility; readonly restored: T[] } {
-  const areas = [...new Set(all.map((definition) => definition.area))];
+  const areas = [...new Set(all.map((definition) => definition.area))].filter((area) => isAreaForBand(area, band));
   const hidden = new Set(visibility.hiddenActivities);
   const shown = new Set(visibility.shownActivities);
   const restored: T[] = [];
@@ -160,10 +162,10 @@ export function ensureVisibleForBand<T extends Pick<ActivityDefinition, 'id' | '
     const candidates = all
       .filter((definition) => definition.area === area)
       .toSorted((a, b) => a.order - b.order || a.id.localeCompare(b.id));
-    const pick = candidates.find((definition) => definition.bands.includes(band)) ?? candidates[0];
+    const pick = candidates.find((definition) => servesBand(definition.bands, band)) ?? candidates[0];
     if (pick === undefined) continue;
     hidden.delete(pick.id);
-    if (!pick.bands.includes(band)) shown.add(pick.id);
+    if (!servesBand(pick.bands, band)) shown.add(pick.id);
     restored.push(pick);
   }
 

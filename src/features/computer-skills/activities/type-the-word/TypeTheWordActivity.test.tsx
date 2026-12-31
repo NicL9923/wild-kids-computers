@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, render } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { pressBeforeRender } from '../../../../activityShell/testing/keys.ts';
@@ -19,7 +20,7 @@ function twoWords(): TypeWordLevel {
 
 function show(level: TypeWordLevel) {
   const fake = createFakeKit();
-  const view = render(<TypeTheWordActivity level={level} band='band-6-8' kit={fake.kit} />);
+  const view = render(<TypeTheWordActivity level={level} band={asLookBand('band-6-8')} kit={fake.kit} />);
   const stage = view.container.querySelector<HTMLElement>('.ttw-stage');
   if (stage === null) throw new Error('No type-the-word stage');
   const calls = (kind: 'correct' | 'wrong' | 'hint' | 'round-complete') =>

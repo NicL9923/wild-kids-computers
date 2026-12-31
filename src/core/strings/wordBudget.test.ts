@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { visualBand } from '../bands.ts';
 import { modules } from '../curriculum/catalog/index.ts';
 import { WORD_BUDGETS } from '../curriculum/wordBudget.ts';
 
@@ -10,7 +11,7 @@ describe('field guide word budgets', () => {
   it('keeps every lesson within the words its age band can follow', () => {
     const over: string[] = [];
     for (const lesson of modules.flatMap((topic) => topic.lessons)) {
-      const budget = WORD_BUDGETS[lesson.band];
+      const budget = WORD_BUDGETS[visualBand(lesson.band)];
       const parts = [
         ['demo', lesson.demo],
         ['because', lesson.because],

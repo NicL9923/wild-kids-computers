@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import type { Band } from '../../src/core/bands.ts';
+import { visualBand, type Band, type VisualBand } from '../../src/core/bands.ts';
 import type { LaunchedApp } from './launchApp.ts';
 import { smallestTargets } from './toyDesktop.ts';
 
@@ -9,7 +9,7 @@ import { smallestTargets } from './toyDesktop.ts';
  */
 
 /** The smallest target of each band in CSS pixels, from `--wk-target-min`. */
-const TARGET_MIN: Readonly<Record<Band, number>> = { 'band-3-5': 72, 'band-6-8': 56, 'band-9-12': 44 };
+const TARGET_MIN: Readonly<Record<VisualBand, number>> = { 'band-3-5': 72, 'band-6-8': 56, 'band-9-12': 44 };
 
 /** The modifier of a shortcut on the computer running the tests, as Playwright names it. */
 export const PRIMARY = process.platform === 'darwin' ? 'Meta' : 'Control';
@@ -32,7 +32,7 @@ export function lessonRange(
 export async function expectTargetsAtLeast(page: Page, band: Band, selector: string): Promise<void> {
   const sizes = await smallestTargets(page, selector);
   expect(sizes.length).toBeGreaterThan(0);
-  for (const size of sizes) expect(size).toBeGreaterThanOrEqual(TARGET_MIN[band] - 0.5);
+  for (const size of sizes) expect(size).toBeGreaterThanOrEqual(TARGET_MIN[visualBand(band)] - 0.5);
 }
 
 /**
@@ -43,7 +43,7 @@ export async function expectHitArea(page: Page, band: Band, control: Locator): P
   const box = await control.boundingBox();
   if (box === null) throw new Error('The control is not on screen.');
   const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-  const reach = TARGET_MIN[band] / 2 - 1;
+  const reach = TARGET_MIN[visualBand(band)] / 2 - 1;
   const points = [
     { x: center.x - reach, y: center.y },
     { x: center.x + reach, y: center.y },

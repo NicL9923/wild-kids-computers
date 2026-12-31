@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { SessionContext } from '../../../../app/session/sessionContext.ts';
 import { createSessionStore } from '../../../../app/session/sessionStore.ts';
 import { createFakeKit, type FakeKit, type FakeKitState } from '../../../../activityShell/testing/fakeKit.ts';
-import type { Band } from '../../../../core/bands.ts';
+import { asLookBand, type Band } from '../../../../core/bands.ts';
 import { createFakeBridge } from '../../../../app/session/testing/fakeBridge.ts';
 import { documentNames } from '../../../../core/platform/names.ts';
 import { appDocument, settingsDocument, type Profile } from '../../../../core/storage/schemas.ts';
@@ -91,7 +91,7 @@ async function mountEvents(
     path: '/',
     component: () => (
       <SessionContext.Provider value={session}>
-        <RobotEventsActivity level={puzzle} band={band} kit={fake.kit} />
+        <RobotEventsActivity level={puzzle} band={asLookBand(band)} kit={fake.kit} />
       </SessionContext.Provider>
     ),
   });
@@ -173,7 +173,7 @@ describe('RobotEventsActivity', () => {
     store.setLoaded(true);
     const router = createRouter({
       routeTree: createRootRoute({
-        component: () => <RobotEventsActivity level={step0} band='band-3-5' kit={fake.kit} />,
+        component: () => <RobotEventsActivity level={step0} band={asLookBand('band-3-5')} kit={fake.kit} />,
       }),
       history: createMemoryHistory({ initialEntries: ['/'] }),
     });

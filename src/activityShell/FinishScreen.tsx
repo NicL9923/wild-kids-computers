@@ -28,7 +28,7 @@ export function FinishScreen({ definition, onPlayAgain }: { definition: Activity
   const navigate = useNavigate();
   const playAgainLabel = useSpokenLabel(strings.playAgain);
   const goBackLabel = useSpokenLabel(strings.goBack);
-  const finishLine = finishLineFor(definition.id);
+  const finishLine = finishLineFor(definition);
   const headingLine = audio.resolveLine([feedback.allDone], { locale });
   const detailLine = finishLine === undefined ? undefined : audio.resolveLine([finishLine], { locale });
 

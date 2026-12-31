@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { nextDifficulty } from '../../../../core/activityKit/difficulty.ts';
 import { screenKit } from '../harness/screenKit.ts';
@@ -38,7 +39,7 @@ describe('TeachTheSorterActivity review fixes', () => {
     const level = generateLevel(3, 3, 'band-6-8');
     expect(level.scenarioId).toBe('orange-fruit');
     const { kit } = screenKit('teach-the-sorter');
-    render(<TeachTheSorterActivity level={level} band='band-6-8' kit={kit} />);
+    render(<TeachTheSorterActivity level={level} band={asLookBand('band-6-8')} kit={kit} />);
 
     for (const id of level.starter) {
       place(id, ITEMS[id].label);
@@ -71,7 +72,7 @@ describe('TeachTheSorterActivity review fixes', () => {
   it('Finding 6: never rewards reversed labels that get lucky 4/4 matches, and shows which labels are off', () => {
     const level = generateLevel(0, 1, 'band-6-8');
     const { kit, scheduler } = screenKit('teach-the-sorter');
-    render(<TeachTheSorterActivity level={level} band='band-6-8' kit={kit} />);
+    render(<TeachTheSorterActivity level={level} band={asLookBand('band-6-8')} kit={kit} />);
 
     for (const id of level.starter) {
       place(id, id === 'boot' ? 'fruit' : 'not-fruit');
@@ -100,7 +101,7 @@ describe('TeachTheSorterActivity review fixes', () => {
       extras: scenario.extras,
     };
     const { kit, heard } = screenKit('teach-the-sorter');
-    render(<TeachTheSorterActivity level={level} band='band-6-8' kit={kit} />);
+    render(<TeachTheSorterActivity level={level} band={asLookBand('band-6-8')} kit={kit} />);
 
     for (const id of level.starter) {
       place(id, ITEMS[id].label);
@@ -147,7 +148,7 @@ describe('TeachTheSorterActivity review fixes', () => {
       cleanup();
       const level = generateLevel(seed, 1, 'band-6-8');
       const { kit, heard } = screenKit('teach-the-sorter');
-      render(<TeachTheSorterActivity level={level} band='band-6-8' kit={kit} />);
+      render(<TeachTheSorterActivity level={level} band={asLookBand('band-6-8')} kit={kit} />);
 
       for (const id of level.starter) {
         place(id, ITEMS[id].label === 'fruit' ? 'not-fruit' : 'fruit');
@@ -172,7 +173,7 @@ describe('TeachTheSorterActivity review fixes', () => {
   it('Finding 7: clears the check mark right away when a label is fixed and asks to test again when none remain', () => {
     const level = generateLevel(0, 1, 'band-6-8');
     const { kit, heard } = screenKit('teach-the-sorter');
-    render(<TeachTheSorterActivity level={level} band='band-6-8' kit={kit} />);
+    render(<TeachTheSorterActivity level={level} band={asLookBand('band-6-8')} kit={kit} />);
 
     for (const id of level.starter) {
       place(id, id === 'boot' ? 'fruit' : ITEMS[id].label);
@@ -198,7 +199,7 @@ describe('TeachTheSorterActivity review fixes', () => {
   it('F19 defect 5: never tells the child to press Let it try when disabled after Add more and moving all items to Fruit', () => {
     const level = generateLevel(0, 1, 'band-6-8');
     const { kit, heard } = screenKit('teach-the-sorter');
-    render(<TeachTheSorterActivity level={level} band='band-6-8' kit={kit} />);
+    render(<TeachTheSorterActivity level={level} band={asLookBand('band-6-8')} kit={kit} />);
 
     for (const id of level.starter) {
       place(id, ITEMS[id].label);
@@ -298,7 +299,7 @@ describe('TeachTheSorterActivity review fixes', () => {
   it('F22: says both boxes need something when a box becomes empty before the first test', () => {
     const level = generateLevel(0, 1, 'band-6-8');
     const { kit, heard } = screenKit('teach-the-sorter');
-    render(<TeachTheSorterActivity level={level} band='band-6-8' kit={kit} />);
+    render(<TeachTheSorterActivity level={level} band={asLookBand('band-6-8')} kit={kit} />);
 
     for (const id of level.starter) {
       place(id, ITEMS[id].label);

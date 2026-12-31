@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { feedback, numberHandle } from '../../../../core/strings/shared/index.ts';
@@ -86,7 +87,7 @@ describe('AddAndSubtractActivity', () => {
   it('speaks the counting-on explanation after two wrong tries in band-6-8', () => {
     const level = sum(3, 7);
     const fake = createFakeKit();
-    const { container } = render(<AddAndSubtractActivity level={level} band='band-6-8' kit={fake.kit} />);
+    const { container } = render(<AddAndSubtractActivity level={level} band={asLookBand('band-6-8')} kit={fake.kit} />);
     const wrongs = level.choices.filter((choice) => choice !== level.answer).slice(0, 2);
     for (const wrong of wrongs) {
       const btn = container.querySelector<HTMLButtonElement>(`[data-choice="${String(wrong)}"]`);

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
+import { isBandAtLeast } from '../../../../core/bands.ts';
 import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import type { EmojiId } from '../../../../core/strings/shared/emoji.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
@@ -98,7 +99,7 @@ export default function MessagesAndStrangersActivity({ level, band, kit }: Activ
 
   useStallHint(kit, done ? null : index, point);
 
-  const talkative = band !== 'band-9-12';
+  const talkative = !isBandAtLeast(band, 'band-9-12');
   const sayName = (handle: SpokenHandle) =>
     talkative ? { onPointerEnter: () => void kit.speakLabel(handle), onFocus: () => void kit.speakLabel(handle) } : {};
 

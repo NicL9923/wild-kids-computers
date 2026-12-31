@@ -1,5 +1,5 @@
 import { createRandom } from '../activityKit/random.ts';
-import type { Band } from '../bands.ts';
+import { visualBand, type Band, type VisualBand } from '../bands.ts';
 
 export type Move = 'right' | 'up' | 'left' | 'down';
 
@@ -26,7 +26,7 @@ interface Recipe {
 }
 
 const ALL: readonly Move[] = ['left', 'up', 'down', 'right'];
-const RECIPES: Record<Band, Recipe> = {
+const RECIPES: Record<VisualBand, Recipe> = {
   'band-3-5': { width: 3, height: 3, rocks: 0, limit: 4, moves: ['right', 'up'], shortest: 2 },
   'band-6-8': { width: 4, height: 3, rocks: 2, limit: 8, moves: ALL, shortest: 4 },
   'band-9-12': { width: 5, height: 4, rocks: 5, limit: 12, moves: ALL, shortest: 6 },
@@ -70,7 +70,7 @@ export function solveGarden(garden: Garden): Move[] | null {
 
 /** A solvable garden for a band. The same seed gives the same garden. */
 export function makeGarden(band: Band, seed: number): Garden {
-  const { width, height, rocks, limit, moves, shortest } = RECIPES[band];
+  const { width, height, rocks, limit, moves, shortest } = RECIPES[visualBand(band)];
   const random = createRandom(seed);
   const start = width * (height - 1);
   const others = Array.from({ length: width * height }, (_, cell) => cell).filter((cell) => cell !== start);

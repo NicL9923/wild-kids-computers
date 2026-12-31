@@ -11,7 +11,7 @@ import { howItGoes } from './overview.ts';
 import { ProfileBadge } from './ProfilesSection.tsx';
 import { formatPracticeDay, notTriedSkills, practicedSkills, type PracticedArea } from './skills.ts';
 import { strings } from './strings.ts';
-import { TOGETHER_LINES } from './togetherLines.ts';
+import { togetherLineFor } from './togetherLines.ts';
 
 /**
  * What a child has practiced and when, in the plain words of each activity's goal, grouped by
@@ -77,10 +77,11 @@ export function SkillsPracticed({
             <h3>{areaName(area)}</h3>
             <ul className='wk-parent-skills'>
               {skills.map((skill) => {
-                const title = activityById(skill.activityId)?.title;
+                const definition = activityById(skill.activityId);
+                const title = definition?.title;
                 const activity = progress.activities[skill.activityId];
                 const going = activity === undefined ? null : howItGoes(activity);
-                const together = TOGETHER_LINES.get(skill.activityId);
+                const together = togetherLineFor(definition ?? skill.activityId);
                 const togetherLine = together === undefined ? null : `${t(strings.tryTogether)}: ${t(together)}`;
                 return (
                   <li key={skill.activityId} className='wk-parent-skill'>

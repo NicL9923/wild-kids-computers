@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import type { ActivityDefinition } from '../../src/core/activityKit/defineActivity.ts';
-import type { Band } from '../../src/core/bands.ts';
+import { visualBand, type Band, type VisualBand } from '../../src/core/bands.ts';
 import { openActivity, REVIEW_SIZES, saveBandScreenshot } from './activity.ts';
 import { tabTo as tabToLocator } from './keyboard.ts';
 import type { LaunchedApp } from './launchApp.ts';
@@ -24,7 +24,7 @@ export async function tabTo(page: Page, selector: string): Promise<void> {
 }
 
 /** The smallest target per band, from the spec's age band table. */
-const SMALLEST_TARGET: Readonly<Record<Band, number>> = { 'band-3-5': 72, 'band-6-8': 56, 'band-9-12': 44 };
+const SMALLEST_TARGET: Readonly<Record<VisualBand, number>> = { 'band-3-5': 72, 'band-6-8': 56, 'band-9-12': 44 };
 
 /** The shell's top controls: exit, replay, and mute. */
 const SHELL_CONTROLS = '[data-control="exit"], [data-control="replay"], [data-control="mute"]';
@@ -91,7 +91,7 @@ export async function expectTargetsFit(options: FitOptions, track: (launched: La
         expect(box.top, selector).toBeGreaterThan(lowestControl);
         expect(box.bottom, selector).toBeLessThanOrEqual(size.height);
         expect(Math.min(box.right - box.left, box.bottom - box.top), selector).toBeGreaterThanOrEqual(
-          SMALLEST_TARGET[options.band],
+          SMALLEST_TARGET[visualBand(options.band)],
         );
       }
     }

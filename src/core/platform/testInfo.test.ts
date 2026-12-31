@@ -15,8 +15,8 @@ describe('testInfoSchema', () => {
   });
 
   it('accepts every option at its limits', () => {
-    expect(failingPaths({ band: 'band-9-12', seed: 0, difficulty: 1, activity: 'find-the-key' })).toEqual([]);
-    expect(failingPaths({ seed: 2 ** 32 - 1, difficulty: 10 })).toEqual([]);
+    expect(failingPaths({ band: 'band-13-17', seed: 0, difficulty: 1, activity: 'find-the-key' })).toEqual([]);
+    expect(failingPaths({ seed: 2 ** 32 - 1, difficulty: 20 })).toEqual([]);
     expect(failingPaths({ seeds: { 'find-the-key': 0, 'share-it-out': 2 ** 32 - 1 } })).toEqual([]);
     expect(failingPaths({})).toEqual([]);
   });
@@ -27,7 +27,7 @@ describe('testInfoSchema', () => {
     ['a seed past 32 bits', { seed: 2 ** 32 }, 'seed'],
     ['a fractional seed', { seed: 1.5 }, 'seed'],
     ['difficulty 0', { difficulty: 0 }, 'difficulty'],
-    ['difficulty 11', { difficulty: 11 }, 'difficulty'],
+    ['difficulty 21', { difficulty: 21 }, 'difficulty'],
     ['an unknown band', { band: 'band-1-2' }, 'band'],
     ['an activity route with a slash', { activity: 'a/b' }, 'activity'],
     ['a seed past 32 bits for one activity', { seeds: { 'make-ten': 2 ** 32 } }, 'seeds.make-ten'],

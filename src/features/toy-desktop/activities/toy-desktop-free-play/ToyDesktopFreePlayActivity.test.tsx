@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeKit, type FakeKitState } from '../../../../activityShell/testing/fakeKit.ts';
 import { SAVE_PAUSE_MS } from '../../../../activityShell/timing.ts';
@@ -44,7 +45,9 @@ function show(paintings: Promise<readonly string[]> = Promise.resolve([])) {
       list: () => listed(paintings),
     },
   };
-  const view = render(<ToyDesktopFreePlayActivity level={generateLevel(1, 'band-6-8')} band='band-6-8' kit={kit} />);
+  const view = render(
+    <ToyDesktopFreePlayActivity level={generateLevel(1, 'band-6-8')} band={asLookBand('band-6-8')} kit={kit} />,
+  );
   const get = (selector: string) => {
     const found = view.container.querySelector<HTMLElement>(selector);
     if (found === null) throw new Error(`nothing matches ${selector}`);
@@ -181,7 +184,7 @@ describe('free play pictures and background', () => {
     let container!: HTMLElement;
     await act(async () => {
       container = render(
-        <ToyDesktopFreePlayActivity level={generateLevel(1, 'band-3-5')} band='band-3-5' kit={kit} />,
+        <ToyDesktopFreePlayActivity level={generateLevel(1, 'band-3-5')} band={asLookBand('band-3-5')} kit={kit} />,
       ).container;
     });
     const viewerIcon = container.querySelector<HTMLElement>('[data-desktop-icon="app:picture-viewer"]');
@@ -219,7 +222,7 @@ describe('free play pictures and background', () => {
     let container!: HTMLElement;
     await act(async () => {
       container = render(
-        <ToyDesktopFreePlayActivity level={generateLevel(1, 'band-6-8')} band='band-6-8' kit={kit} />,
+        <ToyDesktopFreePlayActivity level={generateLevel(1, 'band-6-8')} band={asLookBand('band-6-8')} kit={kit} />,
       ).container;
     });
     const viewer = container.querySelector<HTMLElement>('[data-app="picture-viewer"]');

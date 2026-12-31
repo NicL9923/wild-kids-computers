@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { installInputGuards, toyClipboard } from '../../../../app/inputGuards.ts';
@@ -35,7 +36,7 @@ describe('CopyAndPasteActivity clipboard and menu bar integration', () => {
     toyClipboard.write({ kind: 'text', text: 'stale-secret' });
     const fake = createFakeKit();
     const first = generateLevel(10, 1, 'band-6-8');
-    const view = render(<CopyAndPasteActivity level={first} band='band-6-8' kit={fake.kit} />);
+    const view = render(<CopyAndPasteActivity level={first} band={asLookBand('band-6-8')} kit={fake.kit} />);
     expect(toyClipboard.read()).toBeNull();
 
     // Open Edit menu and confirm Paste starts disabled.
@@ -49,7 +50,7 @@ describe('CopyAndPasteActivity clipboard and menu bar integration', () => {
     // A new round clears text left on the clipboard from the previous round.
     toyClipboard.write({ kind: 'text', text: 'leftover' });
     const second = generateLevel(11, 2, 'band-6-8');
-    view.rerender(<CopyAndPasteActivity level={second} band='band-6-8' kit={fake.kit} />);
+    view.rerender(<CopyAndPasteActivity level={second} band={asLookBand('band-6-8')} kit={fake.kit} />);
     expect(toyClipboard.read()).toBeNull();
   });
 
@@ -58,7 +59,7 @@ describe('CopyAndPasteActivity clipboard and menu bar integration', () => {
     expect(level.direction).toBe('note-to-calculator');
     expect(level.route).toBe('menu');
     const fake = createFakeKit();
-    const { container } = render(<CopyAndPasteActivity level={level} band='band-6-8' kit={fake.kit} />);
+    const { container } = render(<CopyAndPasteActivity level={level} band={asLookBand('band-6-8')} kit={fake.kit} />);
     const get = (selector: string) => {
       const found = container.querySelector<HTMLElement>(selector);
       if (found === null) throw new Error(`nothing matches ${selector}`);
@@ -89,7 +90,7 @@ describe('CopyAndPasteActivity clipboard and menu bar integration', () => {
     expect(level.direction).toBe('calculator-to-note');
     expect(level.route).toBe('menu');
     const fake = createFakeKit();
-    const { container } = render(<CopyAndPasteActivity level={level} band='band-6-8' kit={fake.kit} />);
+    const { container } = render(<CopyAndPasteActivity level={level} band={asLookBand('band-6-8')} kit={fake.kit} />);
     const get = (selector: string) => {
       const found = container.querySelector<HTMLElement>(selector);
       if (found === null) throw new Error(`nothing matches ${selector}`);

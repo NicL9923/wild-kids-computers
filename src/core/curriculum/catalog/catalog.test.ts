@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BANDS, type Band } from '../../bands.ts';
+import { CORE_BANDS, type VisualBand } from '../../bands.ts';
 import { t } from '../../strings/defineStrings.ts';
 import { FIELD_GUIDE_GLYPHS, isCatalogIconId, isEmojiId } from './icons.ts';
 import { modules } from './index.ts';
@@ -27,7 +27,7 @@ const topicIds = [
   'life-skills',
 ];
 
-const milestones: Record<Band, string[]> = {
+const milestones: Record<VisualBand, string[]> = {
   'band-3-5': ['shape-hunt', 'taste-journal', 'bedtime-checklist'],
   'band-6-8': ['birdhouse', 'garden', 'sewn-pouch', 'cooking', 'neighborhood-map'],
   'band-9-12': ['allowance-budget', 'repair', 'coded-game', 'sewn-plush', 'family-tree', 'career-day'],
@@ -36,7 +36,7 @@ const milestones: Record<Band, string[]> = {
 const capstones = ['tiny-business', 'family-event', 'garden-to-table', 'permanent-build', 'big-creative-project'];
 
 describe('field guide catalog', () => {
-  it.each(BANDS)('offers the full guide and the right projects for %s', (band) => {
+  it.each(CORE_BANDS)('offers the full guide and the right projects for %s', (band) => {
     const available = modules.map(({ id, lessons }) => ({
       id,
       lessons: lessons.filter((lesson) => lesson.band === band).map((lesson) => lesson.id),
@@ -440,7 +440,7 @@ describe('authoring errors', () => {
     id: 'anatomy',
     title: 'Example',
     icon: 'map',
-    lessons: BANDS.map((band) => ({
+    lessons: CORE_BANDS.map((band) => ({
       id: `lesson-${band}`,
       band,
       title: 'Animals',

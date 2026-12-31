@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BANDS } from '../../../core/bands.ts';
+import { BANDS, visualBand } from '../../../core/bands.ts';
 import { puzzlesForTier } from '../../../registry/robotPuzzles.ts';
 import { FREE_MODES } from './freeMode.ts';
 import { insideCanvas } from './geometry.ts';
@@ -42,24 +42,24 @@ function blocksOf(item: ToolboxItem): (Block | Definition)[] {
 
 describe('free mode', () => {
   it.each(BANDS)('starts the robot on the canvas for %s', (band) => {
-    const { world } = FREE_MODES[band];
+    const { world } = FREE_MODES[visualBand(band)];
     expect(insideCanvas(world.start, world.canvas)).toBe(true);
   });
 
   it.each(TIERS)('offers in free mode every block the %s puzzles taught', (tier) => {
-    const free = FREE_MODES[TIER_BANDS[tier]].toolbox;
+    const free = FREE_MODES[visualBand(TIER_BANDS[tier])].toolbox;
     const taught = puzzlesForTier(tier).flatMap((puzzle) => puzzle.toolbox.flatMap(blocksOf));
     expect(taught.filter((block) => !offers(free, block))).toEqual([]);
   });
 
   it.each(BANDS)('draws a line with the first move in %s, so the pen starts down', (band) => {
-    const { world } = FREE_MODES[band];
+    const { world } = FREE_MODES[visualBand(band)];
     const first = world.start.y > 0 ? draft.up() : draft.down();
     expect(runProgram(buildProgram([first]), world).segments).toHaveLength(1);
   });
 
   it('has only the youngest band press arrows that run at once', () => {
-    expect(BANDS.map((band) => FREE_MODES[band].style)).toEqual(['direct', 'build', 'build']);
+    expect(BANDS.map((band) => FREE_MODES[visualBand(band)].style)).toEqual(['direct', 'build', 'build', 'build']);
   });
 
   it('lets the youngest band press arrows that run at once', () => {

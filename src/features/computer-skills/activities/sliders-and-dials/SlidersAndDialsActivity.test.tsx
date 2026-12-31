@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { pressBeforeRender } from '../../../../activityShell/testing/keys.ts';
@@ -53,7 +54,9 @@ function tickClientPoint(container: HTMLElement, rect: DOMRect, stop: number): {
 function renderDial(stops: number, start: number, target: number, box: { w: number; h: number } = { w: 400, h: 236 }) {
   const control: Control = { id: 'dial-0', kind: 'dial', color: 'blue', stops, start, target };
   const fake = createFakeKit();
-  const view = render(<SlidersAndDialsActivity level={{ controls: [control] }} band='band-6-8' kit={fake.kit} />);
+  const view = render(
+    <SlidersAndDialsActivity level={{ controls: [control] }} band={asLookBand('band-6-8')} kit={fake.kit} />,
+  );
   const face = view.container.querySelector('.dials-face');
   const rect = placeAt(face, 100, 50, box.w, box.h);
   const root = view.container.querySelector<HTMLElement>('[data-control="dial-0"]');
@@ -67,7 +70,7 @@ describe('sliders and dials when keys come faster than the screen draws', () => 
     const control = LEVEL.controls[0];
     if (control === undefined) throw new Error('The level has a control');
     const fake = createFakeKit();
-    const view = render(<SlidersAndDialsActivity level={LEVEL} band='band-6-8' kit={fake.kit} />);
+    const view = render(<SlidersAndDialsActivity level={LEVEL} band={asLookBand('band-6-8')} kit={fake.kit} />);
     const knob = view.container.querySelector<HTMLElement>(`[data-control="${control.id}"] button`);
     knob?.focus();
     const toward = control.target > control.start ? 'ArrowRight' : 'ArrowLeft';

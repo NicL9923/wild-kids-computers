@@ -7,6 +7,7 @@ import {
 import { defineStrings } from '../../core/strings/defineStrings.ts';
 import {
   checkActivity,
+  checkActivityFollows,
   checkActivityLoad,
   checkNotHollow,
   findTaughtPointerHandlers,
@@ -338,6 +339,28 @@ describe('checkActivity', () => {
     ]);
   });
 
+  it('checks generateLevel at every level through past', () => {
+    const seen = new Set<number>();
+    const withPast = definition({
+      difficulty: { 'band-3-5': { min: 1, max: 3, past: 6 } },
+      generateLevel: (seed: number, level: number) => {
+        seen.add(level);
+        return { seed, level };
+      },
+    });
+    expect(checkActivity(facts({ definition: withPast }))).toEqual([]);
+    expect([...seen].toSorted((a, b) => a - b)).toEqual([1, 3, 4, 5, 6]);
+
+    const brokenPast = definition({
+      difficulty: { 'band-3-5': { min: 1, max: 3, past: 5 } },
+      generateLevel: (seed: number, level: number) => {
+        if (level === 5) throw new RangeError('not ready');
+        return { seed, level };
+      },
+    });
+    expect(() => checkActivity(facts({ definition: brokenPast }))).toThrow(/not ready/);
+  });
+
   describe('a sequence with step files', () => {
     it('passes when the list and the files match', () => {
       expect(checkActivity(facts({ definition: sequence(['one', 'two']), stepFiles: ['two', 'one'] }))).toEqual([]);
@@ -419,6 +442,35 @@ describe('findTaughtPointerHandlers', () => {
         { path: 'src/features/toy-desktop/Window.tsx', text: '<div onClick={open} />' },
       ]),
     ).toEqual([]);
+  });
+});
+
+describe('checkActivityFollows', () => {
+  it('accepts valid chains within one band of each other', () => {
+    expect(
+      checkActivityFollows([
+        { id: 'letters', bands: ['band-3-5', 'band-6-8'] },
+        { id: 'words', bands: ['band-6-8'], follows: ['letters'] },
+        { id: 'stories', bands: ['band-9-12'], follows: ['words'] },
+        { id: 'budget', bands: ['band-13-17'], follows: ['stories'] },
+      ]),
+    ).toEqual([]);
+  });
+
+  it('rejects unknown ids, cycles, and links more than one band apart', () => {
+    expect(
+      checkActivityFollows([
+        { id: 'a', bands: ['band-6-8'], follows: ['missing'] },
+        { id: 'b', bands: ['band-6-8'], follows: ['c'] },
+        { id: 'c', bands: ['band-6-8'], follows: ['b'] },
+        { id: 'young', bands: ['band-3-5'] },
+        { id: 'far', bands: ['band-9-12'], follows: ['young'] },
+      ]),
+    ).toEqual([
+      'a: follows unknown activity "missing".',
+      'far: follows "young", which is more than one band away (band-9-12 vs band-3-5).',
+      'follows cycle: b -> c -> b.',
+    ]);
   });
 });
 

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { emojiNames } from '../../../../core/strings/shared/index.ts';
@@ -19,7 +20,7 @@ afterEach(() => {
 function show() {
   const level = generateLevel(1, 3, 'band-6-8');
   const fake = createFakeKit();
-  const view = render(<ClimbTheTallTreeActivity level={level} band='band-6-8' kit={fake.kit} />);
+  const view = render(<ClimbTheTallTreeActivity level={level} band={asLookBand('band-6-8')} kit={fake.kit} />);
   const animal = (id: string) => {
     const found = view.container.querySelector<HTMLButtonElement>(`[data-perch="${id}"]`);
     if (found === null) throw new Error(`No perch ${id}`);

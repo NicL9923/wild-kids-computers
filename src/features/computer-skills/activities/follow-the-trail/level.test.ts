@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Band } from '../../../../core/bands.ts';
+import { asContentBand, asLookBand, type Band } from '../../../../core/bands.ts';
 import {
   arrived,
   EDGE_MARGIN,
@@ -64,20 +64,34 @@ function trace(level: TrailLevel, offset: number): number {
   return progress;
 }
 
+const levelFor = (seed: number, difficulty: number, contentBand: Band, lookBand: Band = contentBand) =>
+  generateLevel(seed, difficulty, asContentBand(contentBand), asLookBand(lookBand));
+
 describe('generateLevel', () => {
   it.each(DIFFICULTIES)('at difficulty %i gives a path that stays on the field, for every seed', (difficulty) => {
     const step = stepFor(difficulty);
     for (const seed of SEEDS) {
-      const level = generateLevel(seed, difficulty, 'band-6-8');
+      const level = levelFor(seed, difficulty, 'band-6-8');
       expect(problems(level), `seed ${String(seed)}`).toEqual([]);
       expect(level.width).toBe(step.width);
     }
   });
 
+  it.each(DIFFICULTIES)(
+    'at difficulty %i keeps band-3-5 look width safe and on the field when growing',
+    (difficulty) => {
+      for (const seed of SEEDS) {
+        const level = levelFor(seed, difficulty, 'band-6-8', 'band-3-5');
+        expect(problems(level), `seed ${String(seed)}`).toEqual([]);
+        expect(level.width).toBeGreaterThanOrEqual(95);
+      }
+    },
+  );
+
   // Walking a path is slow, so these walk fewer seeds; the paths above cover the shapes.
   it.each(DIFFICULTIES)('at difficulty %i can be followed to the end, wobbles and all', (difficulty) => {
     for (const seed of SEEDS.slice(0, 40)) {
-      const level = generateLevel(seed, difficulty, 'band-6-8');
+      const level = levelFor(seed, difficulty, 'band-6-8');
       // Following the middle reaches the flower, and so does a wobble a third of the width off.
       expect(arrived(level, trace(level, 0)), `seed ${String(seed)}`).toBe(true);
       expect(arrived(level, trace(level, level.width / 3)), `seed ${String(seed)}`).toBe(true);
@@ -87,8 +101,8 @@ describe('generateLevel', () => {
   });
 
   it.each(BAND_RANGES)('in %s is wide enough to stay on at the hardest and turns at the easiest', (band, min, max) => {
-    const easiest = generateLevel(7, min, band);
-    const hardest = generateLevel(7, max, band);
+    const easiest = levelFor(7, min, band);
+    const hardest = levelFor(7, max, band);
     // At a 1280 by 800 window a unit is at least one pixel, so the path is wider than the band's target.
     expect(hardest.width).toBeGreaterThanOrEqual(band === 'band-3-5' ? 72 : 56);
     expect(easiest.bends).toBeGreaterThanOrEqual(1);
@@ -100,7 +114,7 @@ describe('generateLevel', () => {
     // Count where the path changes from going up to going down, after smoothing.
     for (const difficulty of [1, 4, MAX_TRAIL_DIFFICULTY]) {
       for (const seed of SEEDS.slice(0, 40)) {
-        const level = generateLevel(seed, difficulty, 'band-6-8');
+        const level = levelFor(seed, difficulty, 'band-6-8');
         const rises = level.points.slice(1).map((point, index) => Math.sign(point.y - (level.points[index]?.y ?? 0)));
         const moving = rises.filter((rise) => rise !== 0);
         const turns = moving.filter((rise, index) => index > 0 && rise !== moving[index - 1]).length;
@@ -128,21 +142,21 @@ describe('generateLevel', () => {
     for (const traveler of TRAVELERS) {
       expect(flowers.has(traveler.home), `${traveler.bug} -> ${traveler.home}`).toBe(true);
     }
-    const travelers = new Set(SEEDS.map((seed) => generateLevel(seed, 2, 'band-3-5').traveler.bug));
+    const travelers = new Set(SEEDS.map((seed) => levelFor(seed, 2, 'band-3-5').traveler.bug));
     expect([...travelers].toSorted()).toEqual(TRAVELERS.map((each) => each.bug).toSorted());
     const firstBend = new Set(
-      SEEDS.map((seed) => Math.sign((generateLevel(seed, 1, 'band-3-5').points[16]?.y ?? 300) - 300)),
+      SEEDS.map((seed) => Math.sign((levelFor(seed, 1, 'band-3-5').points[16]?.y ?? 300) - 300)),
     );
     expect([...firstBend].toSorted((a, b) => a - b)).toEqual([-1, 1]);
     // The ends start at many heights, not always the same one.
-    expect(new Set(SEEDS.map((seed) => generateLevel(seed, 3, 'band-6-8').points[0]?.y)).size).toBeGreaterThan(20);
+    expect(new Set(SEEDS.map((seed) => levelFor(seed, 3, 'band-6-8').points[0]?.y)).size).toBeGreaterThan(20);
   });
 
   it('starts and ends near the middle height, so only the bends reach high and low', () => {
     for (const difficulty of DIFFICULTIES) {
       const { swing } = stepFor(difficulty);
       for (const seed of SEEDS.slice(0, 60)) {
-        const { points } = generateLevel(seed, difficulty, 'band-6-8');
+        const { points } = levelFor(seed, difficulty, 'band-6-8');
         for (const end of [points[0], points.at(-1)]) {
           expect(Math.abs((end?.y ?? Infinity) - FIELD.height / 2)).toBeLessThanOrEqual(Math.round(swing / 2));
         }
@@ -151,7 +165,7 @@ describe('generateLevel', () => {
   });
 
   it.each([0, MAX_TRAIL_DIFFICULTY + 1, 1.5])('rejects difficulty %s', (difficulty) => {
-    expect(() => generateLevel(1, difficulty, 'band-3-5')).toThrow(/difficulty 1 to 8, not/);
+    expect(() => levelFor(1, difficulty, 'band-3-5')).toThrow(/difficulty 1 to 8, not/);
   });
 });
 

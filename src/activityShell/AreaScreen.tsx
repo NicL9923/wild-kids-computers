@@ -7,11 +7,13 @@ import { useActiveProfile, useBand, useProgress, useSessionStatus, useSettings }
 import { useAudio } from '../audio/AudioProvider.tsx';
 import {
   isArea,
+  isAreaForBand,
   type ActivityDefinition,
   type ActivityGroup,
   type AreaId,
 } from '../core/activityKit/defineActivity.ts';
 import { visibleActivitiesFor } from '../core/activityKit/visibility.ts';
+import { isBandAtLeast } from '../core/bands.ts';
 import { resolveActivityLocale } from '../core/strings/localeSupport.ts';
 import { LOCALE_TAGS } from '../core/strings/locale.ts';
 import { Screen } from '../components/ui/Screen.tsx';
@@ -46,7 +48,7 @@ export default function AreaScreen() {
   const areaId = params.areaId;
   if (status === 'loading') return null;
   if (status !== 'ready') return <Navigate to={START_PATH} replace />;
-  if (!isArea(areaId)) return <Navigate to={HOME_PATH} replace />;
+  if (!isArea(areaId) || !isAreaForBand(areaId, band)) return <Navigate to={HOME_PATH} replace />;
   return <AreaScoped area={areaId} band={band} />;
 }
 
@@ -87,14 +89,15 @@ function Area({ area }: { area: AreaId }) {
   const activeIndex = showTabs ? groupIndexFor(groups, anchor) : 0;
   const activeGroup = showTabs ? groups[activeIndex] : undefined;
   const shownActivities = activeGroup === undefined ? activities : activeGroup.activities;
-  const areaLabel = area === 'early-learning' && band === 'band-9-12' ? strings['early-learning-older'] : strings[area];
+  const areaLabel =
+    area === 'early-learning' && isBandAtLeast(band, 'band-9-12') ? strings['early-learning-older'] : strings[area];
   const lately = useMemo(() => {
     if (activities.length <= FEW_ACTIVITIES) return [];
     const byId = new Map(activities.map((activity) => [activity.id, activity]));
     return playedLately([...byId.keys()], progress.activities).flatMap((id) => byId.get(id) ?? []);
   }, [activities, progress]);
   const choosePrompt = useMemo(() => {
-    const choose = band === 'band-9-12' ? strings.chooseActivity : strings.pickAGame;
+    const choose = isBandAtLeast(band, 'band-9-12') ? strings.chooseActivity : strings.pickAGame;
     return activities.length === 0 ? strings.nothingHereYet : choose;
   }, [activities, band]);
   const prompt = useMemo(() => [areaLabel, choosePrompt] as const, [areaLabel, choosePrompt]);
@@ -103,13 +106,16 @@ function Area({ area }: { area: AreaId }) {
 
   // Spoken on arrival; the replay control repeats it. The heading shows the area's name already.
   useEffect(() => {
+    if (activities.length === 0) return;
     const spoken =
       initialGroupRef.current === undefined
         ? prompt
         : [areaLabel, strings[`group-${initialGroupRef.current}`], choosePrompt];
     void audio.speakSequence(spoken, { caption: [choosePrompt], locale });
     return () => audio.cancelSpeech();
-  }, [areaLabel, audio, choosePrompt, locale, prompt]);
+  }, [activities.length, areaLabel, audio, choosePrompt, locale, prompt]);
+
+  if (activities.length === 0) return <Navigate to={HOME_PATH} replace />;
 
   const remember = (activityId: string) => {
     rememberPlaceInArea(profileId, area, activityId);

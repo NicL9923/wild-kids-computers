@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import type { SentenceBuilderLevel } from './level.ts';
@@ -39,7 +40,7 @@ describe('SentenceBuilderActivity miss reasons', () => {
         { id: 'word-5', word: 'bed' },
       ],
     };
-    render(<SentenceBuilderActivity level={level} band='band-6-8' kit={fake.kit} />);
+    render(<SentenceBuilderActivity level={level} band={asLookBand('band-6-8')} kit={fake.kit} />);
     dropTile('the', 0);
     expect(fake.calls.filter((c) => c.call === 'say').at(-1)?.ids).toContain(strings.capitalStart.id);
     // Clear miss streak by placing cat, then drop The into place 4.
@@ -67,7 +68,7 @@ describe('SentenceBuilderActivity miss reasons', () => {
         { id: 'word-9', word: 'door' },
       ],
     };
-    render(<SentenceBuilderActivity level={level} band='band-9-12' kit={fake.kit} />);
+    render(<SentenceBuilderActivity level={level} band={asLookBand('band-9-12')} kit={fake.kit} />);
     dropTile('there', 2);
     expect(fake.calls.filter((c) => c.call === 'say').at(-1)?.ids).toContain(strings.homophone.id);
   });

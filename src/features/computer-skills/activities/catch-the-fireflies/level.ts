@@ -1,4 +1,4 @@
-import type { Band } from '../../../../core/bands.ts';
+import { visualBand, type ContentBand, type LookBand, type VisualBand } from '../../../../core/bands.ts';
 import { createRandom } from '../../../../core/activityKit/random.ts';
 
 /**
@@ -72,6 +72,13 @@ export const STEPS: readonly Step[] = [
 
 export const MAX_FIREFLY_DIFFICULTY = STEPS.length;
 
+/** Minimum firefly size per look band so growing past an age ceiling never shrinks below the child's target. */
+const MIN_SIZE_FOR_BAND: Readonly<Record<VisualBand, number>> = {
+  'band-3-5': 120,
+  'band-6-8': 90,
+  'band-9-12': 90,
+};
+
 /** The least space between two neighboring cells' loops, in sky units. */
 export const LOOP_GAP = 20;
 
@@ -89,17 +96,23 @@ export function stepFor(difficulty: number): Step {
   return step;
 }
 
-/** Pure: the same seed and difficulty give the same fireflies. The band does not change them. */
-export function generateLevel(seed: number, difficulty: number, _band: Band): FirefliesLevel {
+/** Pure: the same seed, difficulty, content band, and look band give the same fireflies. */
+export function generateLevel(
+  seed: number,
+  difficulty: number,
+  _contentBand: ContentBand,
+  lookBand: LookBand,
+): FirefliesLevel {
   const step = stepFor(difficulty);
+  const size = Math.max(step.size, MIN_SIZE_FOR_BAND[visualBand(lookBand)]);
   const random = createRandom(seed);
   const cellWidth = (SKY.width - 2 * EDGE_MARGIN) / CELLS.columns;
   const cellHeight = (SKY.height - 2 * EDGE_MARGIN) / CELLS.rows;
-  const rx = step.loop;
-  const ry = Math.round(step.loop * LOOP_SHAPE);
+  const rx = Math.min(step.loop, Math.floor((cellWidth - size - LOOP_GAP) / 2));
+  const ry = Math.round(rx * LOOP_SHAPE);
   // How far a loop's center can move up or down inside its cell and keep the whole loop in the
   // cell. Every step's loop already fills its cell's width, so loops stay centered across.
-  const slackY = Math.max(0, Math.floor(cellHeight / 2 - ry - step.size / 2 - LOOP_GAP / 2));
+  const slackY = Math.max(0, Math.floor(cellHeight / 2 - ry - size / 2 - LOOP_GAP / 2));
   const cells = random.sample(
     Array.from({ length: CELLS.columns * CELLS.rows }, (_, index) => index),
     step.count,
@@ -117,7 +130,7 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Fi
       turn: (random.next() < 0.5 ? -1 : 1) * (step.speed / rx),
     };
   });
-  return { fireflies, size: step.size, speed: step.speed };
+  return { fireflies, size, speed: step.speed };
 }
 
 /** The firefly's angle after `ms` of flying at `pace` times its own rate. */

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { roundSeed } from '../../src/core/activityKit/random.ts';
-import type { Band } from '../../src/core/bands.ts';
+import { asContentBand, asLookBand, type Band } from '../../src/core/bands.ts';
 import activity from '../../src/features/computer-skills/activities/follow-the-trail/activity.ts';
 import {
   FIELD,
@@ -60,7 +60,7 @@ forEachBand(activity.bands, (band) => {
     const { min } = range(band);
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: min });
     const { page } = launched;
-    const level = generateLevel(roundSeed(SEED, 0), min, band);
+    const level = generateLevel(roundSeed(SEED, 0), min, asContentBand(band), asLookBand(band));
     const next = secondLevel(activity, SEED, min, band);
 
     await expectInstructionSpoken(page, strings.instruction);
@@ -88,7 +88,7 @@ forEachBand(activity.bands, (band) => {
     const { min } = range(band);
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: min });
     const { page } = launched;
-    const level = generateLevel(roundSeed(SEED, 0), min, band);
+    const level = generateLevel(roundSeed(SEED, 0), min, asContentBand(band), asLookBand(band));
     const halfway = lengthOf(level) / 2;
 
     await walkAlong(page, level, 0, halfway);
@@ -117,7 +117,7 @@ forEachBand(activity.bands, (band) => {
 
   test('keeps the hardest path wide enough at every review size', async () => {
     const { max } = range(band);
-    const level = generateLevel(roundSeed(SEED, 0), max, band);
+    const level = generateLevel(roundSeed(SEED, 0), max, asContentBand(band), asLookBand(band));
     for (const size of REVIEW_SIZES) {
       launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: max, size });
       const { page } = launched;

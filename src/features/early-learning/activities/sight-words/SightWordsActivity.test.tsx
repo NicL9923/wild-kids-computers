@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { letterName, letterSound } from '../../reading/alphabet.ts';
@@ -45,7 +46,13 @@ describe('SightWordsActivity explanations', () => {
 
   it('sounds out regular words with letter sounds instead of letter names', () => {
     const fake = createFakeKit();
-    render(<SightWordsActivity level={makeLevel('can', ['up', 'big', 'run'])} band='band-6-8' kit={fake.kit} />);
+    render(
+      <SightWordsActivity
+        level={makeLevel('can', ['up', 'big', 'run'])}
+        band={asLookBand('band-6-8')}
+        kit={fake.kit}
+      />,
+    );
     triggerHint(['big', 'run']);
     const sayCalls = fake.calls.filter((call) => call.call === 'say');
     expect(sayCalls.at(-1)?.ids).toEqual([
@@ -60,7 +67,11 @@ describe('SightWordsActivity explanations', () => {
   it('underlines tricky letters and says the tricky-part line for irregular words', () => {
     const fake = createFakeKit();
     const { container } = render(
-      <SightWordsActivity level={makeLevel('said', ['big', 'run', 'up'])} band='band-6-8' kit={fake.kit} />,
+      <SightWordsActivity
+        level={makeLevel('said', ['big', 'run', 'up'])}
+        band={asLookBand('band-6-8')}
+        kit={fake.kit}
+      />,
     );
     triggerHint(['big', 'run']);
     const tricky = [...container.querySelectorAll('[data-tricky="true"]')].map((node) => node.textContent);
@@ -72,7 +83,13 @@ describe('SightWordsActivity explanations', () => {
 
   it('still spells other words by letter name', () => {
     const fake = createFakeKit();
-    render(<SightWordsActivity level={makeLevel('blue', ['big', 'run', 'up'])} band='band-6-8' kit={fake.kit} />);
+    render(
+      <SightWordsActivity
+        level={makeLevel('blue', ['big', 'run', 'up'])}
+        band={asLookBand('band-6-8')}
+        kit={fake.kit}
+      />,
+    );
     triggerHint(['big', 'run']);
     const sayCalls = fake.calls.filter((call) => call.call === 'say');
     expect(sayCalls.at(-1)?.ids).toContain(letterName('b').id);

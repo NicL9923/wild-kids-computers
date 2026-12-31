@@ -1,4 +1,4 @@
-import type { Band } from '../bands.ts';
+import { isBandAtLeast, type Band, type ContentBand } from '../bands.ts';
 import { MAX_DIFFICULTY, MIN_DIFFICULTY, type ActivityProgress, type RoundOutcome } from '../storage/schemas.ts';
 
 /**
@@ -16,10 +16,12 @@ import { MAX_DIFFICULTY, MIN_DIFFICULTY, type ActivityProgress, type RoundOutcom
  * - It never leaves the range the activity gives for the band.
  */
 
-/** The lowest and highest level an activity offers in one band, on the 1 to 10 scale. */
+/** The lowest and highest level an activity offers in one band, on the 1 to 20 scale. */
 export interface DifficultyRange {
   readonly min: number;
   readonly max: number;
+  /** Optional limit above `max` that a child reaches only by growing. Valid only on the oldest band served. */
+  readonly past?: number;
 }
 
 /** Clean rounds in a row at one level before the level goes up. */
@@ -31,9 +33,17 @@ export const TWO_CHOICE_CLEAN_ROUNDS_TO_RAISE = 4;
 /** How far back a two-answer round looks for a second slip before the level goes down. */
 export const TWO_CHOICE_WINDOW = 3;
 
-/** Throws when a range is not whole numbers with 1 <= min <= max <= 10. */
+/** Looks up an activity's difficulty range for a content band. */
+export function difficultyFor(
+  difficulty: Readonly<Partial<Record<Band, DifficultyRange>>>,
+  band: ContentBand,
+): DifficultyRange | undefined {
+  return difficulty[band as Band];
+}
+
+/** Throws when a range is not whole numbers with 1 <= min <= max <= 20 (and max < past <= 20 when set). */
 export function assertDifficultyRange(range: DifficultyRange, where = 'A difficulty range'): void {
-  const { min, max } = range;
+  const { min, max, past } = range;
   if (!Number.isInteger(min) || !Number.isInteger(max)) {
     throw new RangeError(`${where} needs whole numbers, not ${String(min)} to ${String(max)}.`);
   }
@@ -43,6 +53,16 @@ export function assertDifficultyRange(range: DifficultyRange, where = 'A difficu
     );
   }
   if (min > max) throw new RangeError(`${where} has min above max: ${String(min)} to ${String(max)}.`);
+  if (past !== undefined) {
+    if (!Number.isInteger(past)) {
+      throw new RangeError(`${where} past limit must be a whole number, not ${String(past)}.`);
+    }
+    if (past <= max || past > MAX_DIFFICULTY) {
+      throw new RangeError(
+        `${where} past limit must be above max (${String(max)}) and at most ${String(MAX_DIFFICULTY)}, not ${String(past)}.`,
+      );
+    }
+  }
 }
 
 /** Brings a level into the range. A level saved for another band, or a test's level, lands on the nearest end. */
@@ -61,7 +81,8 @@ export function startingDifficulty(
   range: DifficultyRange,
   band?: Band,
 ): number {
-  const initial = band === 'band-9-12' ? Math.floor((range.min + range.max) / 2) : range.min;
+  const initial =
+    band !== undefined && isBandAtLeast(band, 'band-9-12') ? Math.floor((range.min + range.max) / 2) : range.min;
   return clampDifficulty(progress?.difficulty ?? initial, range);
 }
 
@@ -98,7 +119,8 @@ export function nextDifficulty(
     !isClean(last) &&
     rounds.slice(-TWO_CHOICE_WINDOW).filter((r) => r.level === level && !isClean(r)).length >= 2;
   if (struggled(last) || slipsAgain) {
-    const drop = band === 'band-9-12' && hadCleanRound !== true && !rounds.some(isClean) ? 2 : 1;
+    const drop =
+      band !== undefined && isBandAtLeast(band, 'band-9-12') && hadCleanRound !== true && !rounds.some(isClean) ? 2 : 1;
     return Math.max(range.min, level - drop);
   }
 

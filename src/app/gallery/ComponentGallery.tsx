@@ -21,6 +21,7 @@ import { Switch } from '../../components/ui/Switch.tsx';
 import { TextField } from '../../components/ui/TextField.tsx';
 import { Tile } from '../../components/ui/Tile.tsx';
 import { VisuallyHidden } from '../../components/ui/VisuallyHidden.tsx';
+import { isArea, isAreaForBand } from '../../core/activityKit/defineActivity.ts';
 import { BANDS, type Band } from '../../core/bands.ts';
 import { MAX_PROFILE_NAME_LENGTH } from '../../core/storage/schemas.ts';
 import { t } from '../../core/strings/defineStrings.ts';
@@ -30,15 +31,11 @@ import { GALLERY_VIEWS, parseGallerySearch, type GalleryView } from './galleryVi
 import { ScreenHeading } from '../../components/ui/ScreenHeading.tsx';
 import { strings as controls } from '../../core/strings/shared/controls.ts';
 
-const place = (id: HomePlaceId): HomeMapPlace => ({ label: t(strings[`place-${id}`]), onSelect: () => {} });
+const place = (id: HomePlaceId): HomeMapPlace => ({ id, label: t(strings[`place-${id}`]), onSelect: () => {} });
 
-const PLACES: Record<HomePlaceId, HomeMapPlace> = {
-  'paint-studio': place('paint-studio'),
-  'early-learning': place('early-learning'),
-  'toy-desktop': place('toy-desktop'),
-  'computer-skills': place('computer-skills'),
-  'robot-painter': place('robot-painter'),
-};
+function placesFor(band: Band): HomeMapPlace[] {
+  return HOME_PLACE_IDS.filter((id) => !isArea(id) || isAreaForBand(id, band)).map(place);
+}
 
 /** Every primitive, the art, and the colors, at the band in the URL. A developer screen. */
 export default function ComponentGallery() {
@@ -54,13 +51,15 @@ export default function ComponentGallery() {
 function GalleryPage({ band, view }: { band: Band; view: GalleryView }) {
   const navigate = useNavigate();
 
+  const places = useMemo(() => placesFor(band), [band]);
+
   if (view === 'map') {
     return (
       <main className='h-dvh'>
         <ScreenHeading>
           <VisuallyHidden>{t(strings.homeMap)}</VisuallyHidden>
         </ScreenHeading>
-        <HomeMap label={t(strings.meadow)} places={PLACES} />
+        <HomeMap label={t(strings.meadow)} places={places} />
       </main>
     );
   }
@@ -130,7 +129,7 @@ function GalleryPage({ band, view }: { band: Band; view: GalleryView }) {
 
         <Section title={t(strings.homeMap)}>
           <div className='h-[min(70dvh,calc(min(100vw,1400px)*0.625))] overflow-hidden rounded-card'>
-            <HomeMap label={t(strings.meadow)} places={PLACES} />
+            <HomeMap label={t(strings.meadow)} places={places} />
           </div>
         </Section>
 

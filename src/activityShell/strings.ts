@@ -21,6 +21,7 @@ export const strings = defineStrings('activity-shell', {
   'early-learning': { text: 'Letters and numbers' },
   'early-learning-older': { text: 'Words and math' },
   'robot-painter': { text: 'Robot painter' },
+  'life-prep': { text: 'Life prep' },
   // Early-learning group names, shown on picture tabs and spoken when a group opens.
   'group-letters': { text: 'Letters' },
   'group-numbers': { text: 'Numbers' },

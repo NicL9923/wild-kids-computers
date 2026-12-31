@@ -32,4 +32,6 @@ export const strings = defineStrings('profiles', {
   'about-band-6-8': { text: 'Short words with speech, and more tools.' },
   'band-band-9-12': { text: 'Ages 9 to 12' },
   'about-band-9-12': { text: 'A plainer look, every tool, and written instructions.' },
+  'band-band-13-17': { text: 'Ages 13 to 17' },
+  'about-band-13-17': { text: 'A plainer look, every tool, and real-world life prep.' },
 });

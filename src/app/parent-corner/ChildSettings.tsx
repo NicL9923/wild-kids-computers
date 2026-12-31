@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/Button.tsx';
 import { SegmentedChoice } from '../../components/ui/SegmentedChoice.tsx';
 import { Slider } from '../../components/ui/Slider.tsx';
 import { Switch } from '../../components/ui/Switch.tsx';
+import { visualBand } from '../../core/bands.ts';
 import { getActiveLocale, t } from '../../core/strings/defineStrings.ts';
 import { LOCALE_TAGS } from '../../core/strings/locale.ts';
 import type { Profile, Settings } from '../../core/storage/schemas.ts';
@@ -130,7 +131,8 @@ export function ChildSettings({ profile, settings }: { profile: Profile; setting
           {/* The child's own band, text size, spacing, and contrast, on this one element. */}
           <p
             className='wk-parent-preview-text'
-            data-band={profile.band}
+            data-band={visualBand(profile.band)}
+            data-age-band={profile.band}
             data-text-size={settings.textSize}
             data-letter-spacing={settings.letterSpacing}
             data-contrast={settings.highContrast ? 'high' : undefined}

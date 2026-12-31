@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { resetInputKind } from '../../shared/inputKind.ts';
@@ -30,7 +31,7 @@ function tap(door: HTMLElement) {
 function show() {
   const level = generateLevel(1, 1, 'band-3-5');
   const fake = createFakeKit();
-  const view = render(<KnockKnockActivity level={level} band='band-3-5' kit={fake.kit} />);
+  const view = render(<KnockKnockActivity level={level} band={asLookBand('band-3-5')} kit={fake.kit} />);
   const doors = () => [...view.container.querySelectorAll<HTMLButtonElement>('.knock-door')];
   const open = () => doors().filter((door) => door.dataset.open === 'true').length;
   return { level, fake, doors, open };

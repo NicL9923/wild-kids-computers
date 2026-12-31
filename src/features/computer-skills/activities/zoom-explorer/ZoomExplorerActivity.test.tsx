@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { resetInputKind } from '../../shared/inputKind.ts';
@@ -13,7 +14,7 @@ afterEach(cleanup);
 function show() {
   const level = generateLevel(42, 1, 'band-6-8');
   const fake = createFakeKit();
-  const view = render(<ZoomExplorerActivity level={level} band='band-6-8' kit={fake.kit} />);
+  const view = render(<ZoomExplorerActivity level={level} band={asLookBand('band-6-8')} kit={fake.kit} />);
   const stage = view.container.querySelector<HTMLElement>('.zoom-stage');
   if (stage === null) throw new Error('No zoom explorer stage');
   return { fake, stage };

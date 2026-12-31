@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Band } from '../core/bands.ts';
+import { asContentBand, asLookBand, type Band } from '../core/bands.ts';
 import { allActivityModules } from './activities.ts';
 
 /**
@@ -81,7 +81,8 @@ const cases = allActivityModules.flatMap(({ definition }) => {
       id: definition.id,
       band,
       difficulty: range.min + index,
-      generate: (seed: number) => definition.generateLevel(seed, range.min + index, band),
+      generate: (seed: number) =>
+        definition.generateLevel(seed, range.min + index, asContentBand(band), asLookBand(band)),
     }));
   });
 });

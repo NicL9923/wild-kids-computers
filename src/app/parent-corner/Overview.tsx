@@ -15,7 +15,7 @@ import { isEntryOf, type ChildInView } from '../session/sessionStore.ts';
 import { formatDate, pictureName } from './dates.ts';
 import { howItGoes, suggestTogether, type HowItGoes, type Together } from './overview.ts';
 import { strings } from './strings.ts';
-import { TOGETHER_LINES } from './togetherLines.ts';
+import { togetherLineFor } from './togetherLines.ts';
 import { useChildPictures, useChildWorks, useListing, useWorkListing } from './useChildPictures.ts';
 
 const GAMES_SHOWN = 3;
@@ -218,10 +218,11 @@ function wording(together: Together): readonly [string, string | null] {
     return [t(strings.togetherLesson), `${t(strings.fromLesson)} ${together.title}.`];
   }
   if (together.kind === 'first') return [t(strings.togetherFirst), null];
-  const title = activityById(together.id)?.title;
+  const definition = activityById(together.id);
+  const title = definition?.title;
   const reason = t(together.needsHelp ? strings.fromStillHelped : strings.fromPlayed);
   return [
-    t(TOGETHER_LINES.get(together.id) ?? strings.togetherGame),
+    t(togetherLineFor(definition ?? together.id) ?? strings.togetherGame),
     title === undefined ? null : `${reason} ${t(title)}.`,
   ];
 }

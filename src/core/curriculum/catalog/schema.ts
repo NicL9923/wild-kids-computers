@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BANDS } from '../../bands.ts';
+import { BANDS, CORE_BANDS } from '../../bands.ts';
 import { isSafeId } from '../../platform/names.ts';
 import { CONTENT_RULES, type ContentRuleId } from '../../strings/contentRules.ts';
 import { TOPIC_IDS } from '../topicIds.ts';
@@ -244,9 +244,9 @@ const topic = z
     icon,
     lessons: z.array(lesson),
   })
-  .refine(({ lessons }) => BANDS.every((band) => lessons.some((item) => item.band === band)), {
+  .refine(({ lessons }) => CORE_BANDS.every((band) => lessons.some((item) => item.band === band)), {
     path: ['lessons'],
-    error: 'Every age band needs a lesson',
+    error: 'Every core age band needs a lesson',
   });
 
 export const catalogSchema = z

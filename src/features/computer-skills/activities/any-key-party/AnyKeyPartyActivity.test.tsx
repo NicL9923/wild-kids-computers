@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { pressBeforeRender } from '../../../../activityShell/testing/keys.ts';
@@ -11,7 +12,7 @@ afterEach(cleanup);
 function show() {
   const level = generateLevel(7, 1, 'band-3-5');
   const fake = createFakeKit();
-  const view = render(<AnyKeyPartyActivity level={level} band='band-3-5' kit={fake.kit} />);
+  const view = render(<AnyKeyPartyActivity level={level} band={asLookBand('band-3-5')} kit={fake.kit} />);
   const stage = view.container.querySelector<HTMLElement>('.party-stage');
   if (stage === null) throw new Error('No party stage');
   return { level, fake, stage };

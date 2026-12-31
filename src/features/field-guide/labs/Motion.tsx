@@ -1,6 +1,7 @@
 import { Check, Hand, Pointer, Shuffle } from 'lucide-react';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { useScope } from '../../../activityShell/useScope.ts';
+import { isBandAtLeast, visualBand, type VisualBand } from '../../../core/bands.ts';
 import { t } from '../../../core/strings/defineStrings.ts';
 import { useSpeakControl } from '../useSpeakControl.ts';
 import type { LabProps } from './Lab.tsx';
@@ -20,7 +21,7 @@ export interface MotionInput {
   subscribe: (match: (move: Move) => void) => () => void;
 }
 
-const choices: Record<LabProps['band'], readonly Move[]> = {
+const choices: Record<VisualBand, readonly Move[]> = {
   'band-3-5': ['clap', 'pointUp'],
   'band-6-8': ['pointLeft', 'clap', 'pointRight'],
   'band-9-12': ['pointLeft', 'clap', 'pointUp', 'pointRight'],
@@ -93,11 +94,11 @@ function Guide({ move }: { move: Move }) {
 export function Motion({ motionInput: input, ...props }: LabProps) {
   const scope = useScope();
   const sayControl = useSpeakControl(props.speakLabel, props.muted);
-  const available = choices[props.band];
+  const available = choices[visualBand(props.band)];
   const [round, setRound] = useState(0);
   const [step, setStep] = useState(0);
   const [miss, setMiss] = useState<Move | null>(null);
-  const order = props.band === 'band-9-12' ? available.toReversed() : available;
+  const order = isBandAtLeast(props.band, 'band-9-12') ? available.toReversed() : available;
   const sequence = [...order.slice(round), ...order.slice(0, round)];
   const current = sequence[step];
   const finished = current === undefined;

@@ -1,4 +1,4 @@
-import type { Band } from '../../../../core/bands.ts';
+import { isBandAtLeast, type Band } from '../../../../core/bands.ts';
 import { createRandom } from '../../../../core/activityKit/random.ts';
 import { OLDER_SENTENCES, SENTENCES, wordsOf, type Sentence, type SentenceId } from './sentences.ts';
 
@@ -57,7 +57,7 @@ export interface SentenceBuilderLevel {
 }
 
 function tierFor(difficulty: number, band: Band): Tier {
-  const list = band === 'band-9-12' ? OLDER_TIERS : TIERS;
+  const list = isBandAtLeast(band, 'band-9-12') ? OLDER_TIERS : TIERS;
   const max = list.length;
   const tier = list[difficulty - 1];
   if (!Number.isInteger(difficulty) || tier === undefined) {

@@ -3,6 +3,7 @@ import { ACTIVITY_PATH } from '../../src/activityShell/paths.ts';
 import { strings as cornerStrings } from '../../src/app/parent-corner/strings.ts';
 import { nextDifficulty } from '../../src/core/activityKit/difficulty.ts';
 import { drawRound, questionOf } from '../../src/core/activityKit/roundDraw.ts';
+import { asContentBand, asLookBand } from '../../src/core/bands.ts';
 import type { RoundOutcome } from '../../src/core/storage/schemas.ts';
 import { strings as controls } from '../../src/core/strings/shared/controls.ts';
 import { strings as feedback } from '../../src/core/strings/shared/feedback.ts';
@@ -107,7 +108,8 @@ test('the finish screen shows the game picture and speaks what the child just di
       sessionSeed: seed,
       round,
       asked,
-      generate: (levelSeed) => flowers.generateLevel(levelSeed, difficulty, 'band-3-5'),
+      generate: (levelSeed) =>
+        flowers.generateLevel(levelSeed, difficulty, asContentBand('band-3-5'), asLookBand('band-3-5')),
       keyOf: (level) => questionOf(flowers, level),
     });
     asked.push(drawn.key);

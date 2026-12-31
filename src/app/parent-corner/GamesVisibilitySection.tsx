@@ -1,12 +1,13 @@
 import { useMemo } from 'react';
 import { Switch } from '../../components/ui/Switch.tsx';
-import type { AreaId } from '../../core/activityKit/defineActivity.ts';
+import { AREAS, isAreaForBand } from '../../core/activityKit/defineActivity.ts';
 import {
   isActivityVisible,
   nearestServedBand,
   toggleActivityVisibility,
   visibleActivitiesFor,
 } from '../../core/activityKit/visibility.ts';
+import { servesBand } from '../../core/bands.ts';
 import type { Profile, Settings } from '../../core/storage/schemas.ts';
 import { t } from '../../core/strings/defineStrings.ts';
 import { allActivityModules } from '../../registry/activities.ts';
@@ -15,11 +16,9 @@ import { strings as home } from '../home/strings.ts';
 import { bandName } from '../profiles/profileChoices.tsx';
 import { strings } from './strings.ts';
 
-const AREAS: readonly AreaId[] = ['computer-skills', 'toy-desktop', 'early-learning', 'robot-painter'];
-
 /**
  * Lets a parent hide games in this child's age band or open games from another band.
- * Keeps at least one game visible in every area so no screen is ever emptied out.
+ * Keeps at least one game visible in every area open to this child so no screen is ever emptied out.
  */
 export function GamesVisibilitySection({
   profile,
@@ -37,10 +36,11 @@ export function GamesVisibilitySection({
     <div className='wk-parent-group'>
       <h3>{t(strings.gamesVisibility)}</h3>
       <p className='wk-parent-about'>{t(strings.gamesVisibilityAbout)}</p>
-      {AREAS.map((area) => {
+      {AREAS.filter((area) => isAreaForBand(area, profile.band)).map((area) => {
         const inArea = allDefinitions
           .filter((definition) => definition.area === area)
           .toSorted((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+        if (inArea.length === 0) return null;
         const visibleCount = visibleActivitiesFor(allDefinitions, area, visibility).length;
         return (
           <details key={area} className='wk-parent-details' data-games-area={area}>
@@ -49,7 +49,7 @@ export function GamesVisibilitySection({
               {inArea.map((activity) => {
                 const visible = isActivityVisible(activity, visibility);
                 const isLast = visible && visibleCount <= 1;
-                const ownBand = activity.bands.includes(profile.band);
+                const ownBand = servesBand(activity.bands, profile.band);
                 const nearest = nearestServedBand(activity.bands, profile.band);
                 const bandLabel = t(bandName(nearest));
                 const fromPrefix = t(strings.gameFromBand);

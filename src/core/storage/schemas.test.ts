@@ -291,7 +291,7 @@ describe('progress schema', () => {
 
   it.each([
     ['difficulty 0', { difficulty: 0 }, 'activities.pop-the-seed-pods.difficulty'],
-    ['difficulty 11', { difficulty: 11 }, 'activities.pop-the-seed-pods.difficulty'],
+    ['difficulty 21', { difficulty: 21 }, 'activities.pop-the-seed-pods.difficulty'],
     ['a negative step', { furthestStep: -1 }, 'activities.pop-the-seed-pods.furthestStep'],
     [
       'negative mistakes',
@@ -316,7 +316,7 @@ describe('progress schema', () => {
 
   it.each([
     ['level 0', 0],
-    ['level 11', 11],
+    ['level 21', 21],
     ['a fractional level', 2.5],
     ['a text level', 'three'],
   ])('drops %s from a saved round instead of resetting progress', (_label, level) => {
@@ -327,9 +327,9 @@ describe('progress schema', () => {
   });
 
   it('keeps a saved round level at both ends of the scale', () => {
-    const rounds = [1, 10].map((level) => ({ mistakes: 0, hintsUsed: 0, at: 5, level }));
+    const rounds = [1, 20].map((level) => ({ mistakes: 0, hintsUsed: 0, at: 5, level }));
     const parsed = progressDocument.schema.parse(progress({ recentRounds: rounds }));
-    expect(parsed.activities['pop-the-seed-pods']?.recentRounds.map((r) => r.level)).toEqual([1, 10]);
+    expect(parsed.activities['pop-the-seed-pods']?.recentRounds.map((r) => r.level)).toEqual([1, 20]);
   });
 
   it('accepts a leap day', () => {
@@ -378,6 +378,32 @@ describe('progress schema', () => {
           'sentence-builder': {
             difficulty: 1,
             recentRounds: [{ mistakes: 1, hintsUsed: 0, at: 1, level: 1 }],
+            daysPracticed: ['2026-11-01'],
+          },
+        },
+      },
+    });
+
+    // The v1-to-v2 migration keeps the historical v1 cap of 10, so levels above 10 are untouched.
+    const aboveV1Cap = JSON.stringify({
+      version: 1,
+      activities: {
+        'sentence-builder': {
+          difficulty: 11,
+          recentRounds: [{ mistakes: 1, hintsUsed: 0, at: 2, level: 11 }],
+          daysPracticed: ['2026-11-01'],
+        },
+      },
+    });
+    expect(parseDocument(aboveV1Cap, progressDocument)).toEqual({
+      ok: true,
+      migrated: true,
+      value: {
+        version: 2,
+        activities: {
+          'sentence-builder': {
+            difficulty: 11,
+            recentRounds: [{ mistakes: 1, hintsUsed: 0, at: 2, level: 11 }],
             daysPracticed: ['2026-11-01'],
           },
         },

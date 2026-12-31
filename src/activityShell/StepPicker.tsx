@@ -3,7 +3,7 @@ import { useLocale, useT } from '../app/i18n/LocaleProvider.tsx';
 import { useBand } from '../app/session/sessionHooks.ts';
 import { useAudio } from '../audio/AudioProvider.tsx';
 import type { ActivityDefinition, ActivityStep } from '../core/activityKit/defineActivity.ts';
-import type { Band } from '../core/bands.ts';
+import { asLookBand, isBandAtLeast, type LookBand } from '../core/bands.ts';
 import { t } from '../core/strings/defineStrings.ts';
 import { numberHandle } from '../core/strings/shared/index.ts';
 import { Screen } from '../components/ui/Screen.tsx';
@@ -17,7 +17,11 @@ import { useSpokenLabel } from './useSpokenLabel.ts';
 import { ScreenHeading } from '../components/ui/ScreenHeading.tsx';
 import { strings as controls } from '../core/strings/shared/controls.ts';
 
-type LoadedStepPicture = ComponentType<{ readonly step: ActivityStep; readonly index: number; readonly band: Band }>;
+type LoadedStepPicture = ComponentType<{
+  readonly step: ActivityStep;
+  readonly index: number;
+  readonly band: LookBand;
+}>;
 
 const loadedPictures = new WeakMap<ActivityDefinition, LoadedStepPicture>();
 
@@ -75,7 +79,7 @@ export function StepPicker({
   const { locale } = useLocale();
   const tr = useT();
   const band = useBand();
-  const prompt = band === 'band-9-12' ? strings.chooseLesson : strings.pickAStep;
+  const prompt = isBandAtLeast(band, 'band-9-12') ? strings.chooseLesson : strings.pickAStep;
   const steps = definition.steps.slice(0, Math.max(1, reachable));
   const [anchor, setAnchor] = useState(() => steps.at(-1)?.id ?? null);
   const Picture = useStepPicture(definition);
@@ -108,7 +112,7 @@ export function StepPicker({
                 <StepTile
                   step={step}
                   index={index}
-                  band={band}
+                  band={asLookBand(band)}
                   stepLabel={definition.stepLabel?.(step, index)}
                   Picture={Picture}
                   onPick={onPick}
@@ -132,7 +136,7 @@ function StepTile({
 }: {
   step: ActivityStep;
   index: number;
-  band: Band;
+  band: LookBand;
   stepLabel: string | undefined;
   Picture: LoadedStepPicture | null;
   onPick: (step: number) => void;

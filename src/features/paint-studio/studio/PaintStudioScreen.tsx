@@ -12,6 +12,7 @@ import { MuteControl } from '../../../activityShell/ShellControls.tsx';
 import { IconButton } from '../../../components/ui/IconButton.tsx';
 import { InterfaceIcon } from '../../../components/ui/InterfaceIcon.tsx';
 import { Screen } from '../../../components/ui/Screen.tsx';
+import { isBandAtLeast } from '../../../core/bands.ts';
 import type { Color } from '../../../core/paint/color.ts';
 import { DOCUMENT_HEIGHT, DOCUMENT_WIDTH, PAPER } from '../../../core/paint/document.ts';
 import { createSurface, type Surface } from '../../../core/paint/surface.ts';
@@ -102,7 +103,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
   const [zoomScale, setZoomScale] = useState(1);
   const [wantsToMove, setWantsToMove] = useState(false);
   const smallScreen = useSmallScreen();
-  const zoomable = band === 'band-9-12' || smallScreen;
+  const zoomable = isBandAtLeast(band, 'band-9-12') || smallScreen;
   // Moving around means nothing with all of the paper showing.
   const moving = wantsToMove && zoomable && zoomScale > 1;
   /** The next press on the picture takes its color. */

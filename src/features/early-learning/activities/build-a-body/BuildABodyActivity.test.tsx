@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { pressBeforeRender } from '../../../../activityShell/testing/keys.ts';
@@ -16,7 +17,7 @@ const LEVEL = generateLevel(7, 1, 'band-3-5');
 
 function play(level = LEVEL) {
   const fake = createFakeKit();
-  const view = render(<BuildABodyActivity level={level} band='band-3-5' kit={fake.kit} />);
+  const view = render(<BuildABodyActivity level={level} band={asLookBand('band-3-5')} kit={fake.kit} />);
   const find = (selector: string) => {
     const element = view.container.querySelector<HTMLElement>(selector);
     if (element === null) throw new Error(`Nothing matches ${selector}.`);

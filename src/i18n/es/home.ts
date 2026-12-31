@@ -11,5 +11,6 @@ export const translations = defineTranslations('es', strings, {
   'place-toy-desktop': { text: 'Computadora de juguete' },
   'place-computer-skills': { text: 'Habilidades de computadora' },
   'place-robot-painter': { text: 'Robot pintor' },
+  'place-life-prep': { text: 'Preparación para la vida' },
   changePlayer: { text: 'Cambiar jugador' },
 });

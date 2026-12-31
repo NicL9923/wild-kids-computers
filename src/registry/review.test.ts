@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ActivityDefinition } from '../core/activityKit/defineActivity.ts';
 import { reviewAfter, REVIEW_GAP, startReview, wantedKeys, type ReviewQueue } from '../core/activityKit/review.ts';
 import { drawRound, FRESH_ATTEMPTS, questionOf, WANTED_ATTEMPTS } from '../core/activityKit/roundDraw.ts';
-import type { Band } from '../core/bands.ts';
+import { asContentBand, asLookBand, type Band } from '../core/bands.ts';
 import { allActivityModules } from './activities.ts';
 
 /**
@@ -29,7 +29,7 @@ const levels = allActivityModules.flatMap(({ definition }) => {
 });
 
 const keyAt = (definition: Reviewing, band: Band, difficulty: number, seed: number) =>
-  questionOf(definition, definition.generateLevel(seed, difficulty, band));
+  questionOf(definition, definition.generateLevel(seed, difficulty, asContentBand(band), asLookBand(band)));
 
 /** The first level that asks a question the level below it cannot, if the activity has one. */
 function firstStepUp({ definition, band, difficulties }: (typeof levels)[number]) {
@@ -61,7 +61,7 @@ function play(definition: Reviewing, band: Band) {
         round,
         generate: (seed): unknown => {
           draws += 1;
-          return definition.generateLevel(seed, difficulty, band);
+          return definition.generateLevel(seed, difficulty, asContentBand(band), asLookBand(band));
         },
         keyOf: (level) => questionOf(definition, level),
         asked,

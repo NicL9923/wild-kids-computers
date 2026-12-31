@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { isBandAtLeast } from '../../../../core/bands.ts';
 import giantFoxArt from '../../../../../assets/art/activities/is-it-real/giant-fox.svg';
 import flyingTurtleArt from '../../../../../assets/art/activities/is-it-real/flying-turtle.svg';
 import purplePenguinArt from '../../../../../assets/art/activities/is-it-real/purple-penguin.svg';
@@ -89,7 +90,7 @@ export default function IsItRealActivity({ level, band, kit }: ActivityProps<IsI
 
   useStallHint(kit, !busy ? index : null, point);
 
-  const talkative = band !== 'band-9-12';
+  const talkative = !isBandAtLeast(band, 'band-9-12');
   const sayName = (handle: SpokenHandle) =>
     talkative ? { onPointerEnter: () => void kit.speakLabel(handle), onFocus: () => void kit.speakLabel(handle) } : {};
 

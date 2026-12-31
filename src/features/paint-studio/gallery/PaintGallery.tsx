@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useActiveProfile, useBand, usePictures, useSessionStatus } from '../../../app/session/sessionHooks.ts';
 import type { ProfilePictures } from '../../../app/session/sessionStore.ts';
 import { PICTURE_CALL_DEADLINE_MS, useBoundedPictures } from '../boundedPictures.ts';
+import { visualBand } from '../../../core/bands.ts';
 import { comparePictureSummaries, type PictureSummary } from '../../../core/platform/bridge.ts';
 import { newPictureId } from '../../../core/storage/ids.ts';
 import { useAudio } from '../../../audio/AudioProvider.tsx';
@@ -283,7 +284,7 @@ function GalleryScreen() {
           </>
         }
       >
-        <div className='wk-paint-gallery' data-band={band}>
+        <div className='wk-paint-gallery' data-band={visualBand(band)} data-age-band={band}>
           {/* Notices lie over the top of the screen, so none of them moves a picture. */}
           <div className='wk-paint-notices'>
             {offer !== null && (

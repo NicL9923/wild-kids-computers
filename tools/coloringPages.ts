@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
-import type { Band } from '../src/core/bands.ts';
+import type { VisualBand } from '../src/core/bands.ts';
 
 /**
  * Rules and file formats for coloring pages, shared by the render tool and the tests.
@@ -21,14 +21,14 @@ export const SOURCE_HASH_KEYWORD = 'wkc-source-sha256';
  * The thinnest line each band's pages may use, in page pixels. Young children need thick lines
  * that a slightly wide click cannot land on by accident, and that read clearly at thumbnail size.
  */
-export const MIN_STROKE_WIDTH: Record<Band, number> = { 'band-3-5': 10, 'band-6-8': 6.5, 'band-9-12': 4.5 };
+export const MIN_STROKE_WIDTH: Record<VisualBand, number> = { 'band-3-5': 10, 'band-6-8': 6.5, 'band-9-12': 4.5 };
 
 /**
  * How many regions a page for each band has, not counting the paper around the drawing, and how
  * small a region may be: the diameter of the largest disc that fits inside it, in page pixels.
  * A 3-year-old needs few, big regions that a slightly wide click still hits.
  */
-export const REGION_RULES: Record<Band, { fewest: number; most: number; minAcross: number }> = {
+export const REGION_RULES: Record<VisualBand, { fewest: number; most: number; minAcross: number }> = {
   'band-3-5': { fewest: 4, most: 8, minAcross: 90 },
   'band-6-8': { fewest: 10, most: 20, minAcross: 30 },
   'band-9-12': { fewest: 20, most: 40, minAcross: 16 },

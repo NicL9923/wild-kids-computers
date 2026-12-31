@@ -525,7 +525,7 @@ export function findUnexplainedOxlintDisables(files: readonly SourceFile[]): Fin
 
 export function readSourceTree(root: string, dir: string, extension = /\.(ts|tsx)$/): SourceFile[] {
   return readdirSync(path.join(root, dir), { recursive: true, encoding: 'utf8' })
-    .filter((file) => extension.test(file))
+    .filter((file) => extension.test(file) && !file.split(path.sep).includes('node_modules'))
     .map((file) => {
       const relative = path.posix.join(dir, file.split(path.sep).join('/'));
       return { path: relative, text: readFileSync(path.join(root, relative), 'utf8') };

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { BANDS, CORE_BANDS } from '../bands.ts';
+import { AREAS, isAreaForBand } from './defineActivity.ts';
 import { createRandom } from './random.ts';
 import {
   ensureVisibleForBand,
@@ -200,7 +202,7 @@ describe('resolveActivityVisibility, visibleActivitiesFor, and toggleActivityVis
   });
 
   it('never changes the saved state of an untouched game across random switches and band changes', () => {
-    const areas = ['computer-skills', 'toy-desktop', 'early-learning', 'robot-painter'] as const;
+    const areas = AREAS.filter((area) => isAreaForBand(area, 'band-3-5'));
     const bandCombos = [
       ['band-3-5'],
       ['band-6-8'],
@@ -209,7 +211,7 @@ describe('resolveActivityVisibility, visibleActivitiesFor, and toggleActivityVis
       ['band-6-8', 'band-9-12'],
       ['band-3-5', 'band-6-8', 'band-9-12'],
     ] as const;
-    const allBands = ['band-3-5', 'band-6-8', 'band-9-12'] as const;
+    const allBands = CORE_BANDS;
     const catalog = areas.flatMap((area, areaIndex) =>
       bandCombos.map((bands, comboIndex) => ({
         id: `${area}-${String(comboIndex)}`,
@@ -288,5 +290,23 @@ describe('resolveActivityVisibility, visibleActivitiesFor, and toggleActivityVis
     const result = ensureVisibleForBand(midOnly, 'band-3-5', empty);
     expect(result.restored.map((item) => item.id)).toEqual(['mid-only']);
     expect(result.next.shownActivities).toEqual(['mid-only']);
+  });
+
+  it('lets teens inherit ages 9 to 12 games and never opens life-prep for younger bands', () => {
+    const teenGame = { id: 'paycheck', area: 'life-prep' as const, order: 1, bands: ['band-13-17'] as const };
+    const all = [...ACTIVITIES, teenGame];
+
+    const teen = resolveActivityVisibility(all, 'band-13-17', empty);
+    expect(isActivityVisible(OLD, teen)).toBe(true);
+    expect(isActivityVisible(teenGame, teen)).toBe(true);
+    expect(isActivityVisible(YOUNG, teen)).toBe(false);
+
+    for (const band of CORE_BANDS) {
+      const younger = resolveActivityVisibility(all, band, { hiddenActivities: [], shownActivities: ['paycheck'] });
+      expect(isActivityVisible(teenGame, younger)).toBe(false);
+      expect(younger.restoredIds).not.toContain('paycheck');
+      expect(toggleActivityVisibility(all, teenGame, younger, true)).toBeNull();
+    }
+    expect(BANDS).toContain('band-13-17');
   });
 });

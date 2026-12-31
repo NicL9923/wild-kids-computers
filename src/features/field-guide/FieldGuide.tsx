@@ -12,6 +12,7 @@ import { IconButton } from '../../components/ui/IconButton.tsx';
 import { InterfaceIcon } from '../../components/ui/InterfaceIcon.tsx';
 import { Screen } from '../../components/ui/Screen.tsx';
 import { isActivityVisible } from '../../core/activityKit/visibility.ts';
+import { servesBand } from '../../core/bands.ts';
 import {
   lessonPreviewIcons,
   lessonResultIcon,
@@ -200,7 +201,7 @@ export function FieldGuide({ profile, exit, openPaint, openActivity, closeIfLimi
       case 'topic': {
         const { topic } = view;
         const lessons = topic.lessons
-          .filter((lesson) => lesson.band === band)
+          .filter((lesson) => servesBand([lesson.band], band))
           .map((lesson) => ({
             key: lesson.id,
             node: tile(

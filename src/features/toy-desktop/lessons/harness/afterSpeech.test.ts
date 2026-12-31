@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createKit, createTally } from '../../../../activityShell/kit.ts';
 import { createManualScheduler } from '../../../../core/activityKit/scheduler.ts';
 import { createScope } from '../../../../core/activityKit/scope.ts';
+import { asContentBand, asLookBand } from '../../../../core/bands.ts';
 import { defineStrings } from '../../../../core/strings/defineStrings.ts';
 import { afterSpeech } from './afterSpeech.ts';
 
@@ -21,6 +22,8 @@ function makeKit(options: { speak: () => Promise<void>; speechSettled?: () => Pr
   const scheduler = createManualScheduler({ wall: Date.UTC(2026, 10, 14) });
   const scope = createScope(scheduler);
   const kit = createKit<never>({
+    lookBand: asLookBand('band-6-8'),
+    contentBand: asContentBand('band-6-8'),
     scope,
     tally: createTally(),
     state: null,

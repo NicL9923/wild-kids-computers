@@ -230,7 +230,7 @@ export const MAX_DAYS_PRACTICED = 400;
  */
 export const MIN_DIFFICULTY = 1;
 /** @public */
-export const MAX_DIFFICULTY = 10;
+export const MAX_DIFFICULTY = 20;
 
 /** A local calendar date, YYYY-MM-DD, that exists. A day past the end of a month rolls over and fails. */
 export const localDateSchema = z
@@ -293,6 +293,9 @@ export const activityProgressSchema = z.object({
 
 export type ActivityProgress = z.infer<typeof activityProgressSchema>;
 
+/** Historical difficulty cap from schema v1, kept inside the v1-to-v2 migration. */
+const V1_MAX_DIFFICULTY = 10;
+
 const OLD_SENTENCE_BUILDER_9_12_MIN = 5;
 const OLD_SENTENCE_BUILDER_9_12_MAX = 9;
 const NEW_SENTENCE_BUILDER_9_12_MAX = 4;
@@ -349,7 +352,7 @@ function migrateProgressV1ToV2(document: JsonObject, band?: Band): JsonObject {
       const shouldMap = (value: unknown): value is number =>
         typeof value === 'number' &&
         Number.isInteger(value) &&
-        ((value >= 7 && value <= MAX_DIFFICULTY) || (band === 'band-9-12' && value >= 5 && value <= 6));
+        ((value >= 7 && value <= V1_MAX_DIFFICULTY) || (band === 'band-9-12' && value >= 5 && value <= 6));
       if (shouldMap(next.difficulty)) {
         next = { ...next, difficulty: mapOldSentenceBuilderLevel(next.difficulty) };
       }

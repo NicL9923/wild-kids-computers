@@ -6,6 +6,7 @@ import type { ActivityProps } from '../activityShell/kit.ts';
 import { createFakeKit } from '../activityShell/testing/fakeKit.ts';
 import { installOneButtonScanner } from '../app/one-button/scanner.ts';
 import { supportsOneButtonPlay } from '../core/activityKit/inputAccess.ts';
+import { asContentBand, asLookBand } from '../core/bands.ts';
 import { allActivityModules } from './activities.ts';
 
 function isActivityComponent(value: unknown): value is ComponentType<ActivityProps<unknown>> {
@@ -94,7 +95,7 @@ describe('One-button play walk across every activity in the registry', () => {
       if (band === undefined) throw new Error(`Missing band for ${def.id}`);
       const range = def.difficulty[band];
       const difficulty = range?.min ?? 1;
-      const level = def.generateLevel(1, difficulty, band);
+      const level = def.generateLevel(1, difficulty, asContentBand(band), asLookBand(band));
       const loaded = await def.load();
       if (!isActivityComponent(loaded.default)) throw new Error(`Expected component for ${def.id}`);
       const fake = createFakeKit();
@@ -111,7 +112,7 @@ describe('One-button play walk across every activity in the registry', () => {
             Sound off
           </button>
           <div className='wk-activity-stage'>
-            {createElement(loaded.default, { level, band, kit: fake.kit, round: 0 })}
+            {createElement(loaded.default, { level, band: asLookBand(band), kit: fake.kit, round: 0 })}
           </div>
         </div>,
       );

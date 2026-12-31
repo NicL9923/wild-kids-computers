@@ -1,5 +1,5 @@
 import { createRandom } from '../../../../core/activityKit/random.ts';
-import type { Band } from '../../../../core/bands.ts';
+import { isBandAtLeast, type Band } from '../../../../core/bands.ts';
 import type { EmojiId } from '../../../../core/strings/shared/emoji.ts';
 
 type ChartMode = 'meadow' | 'table';
@@ -74,7 +74,7 @@ export function sortRowsHighToLow<T extends { readonly count: number; readonly i
 export function generateLevel(seed: number, difficulty: number, band: Band): CountChartLevel {
   const random = createRandom(seed);
   const clamped = Math.min(Math.max(Math.round(difficulty), 1), 4);
-  const mode: ChartMode = band === 'band-9-12' ? 'table' : 'meadow';
+  const mode: ChartMode = isBandAtLeast(band, 'band-9-12') ? 'table' : 'meadow';
   const themeEntry = mode === 'meadow' ? THEMES[0] : random.pick(THEMES);
   if (themeEntry === undefined) throw new Error('No chart themes defined.');
   const groupCount = mode === 'table' || clamped >= 3 ? 4 : 3;

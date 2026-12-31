@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useCarry } from '../../../../activityShell/carry/useCarry.ts';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
+import { isBandAtLeast } from '../../../../core/bands.ts';
 import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
 import { useDeviceInstruction } from '../../../computer-skills/shared/instruction.ts';
@@ -69,7 +70,7 @@ export default function SecretsStaySecretActivity({ level, band, kit }: Activity
 
   const password = used.map((id) => level.pieces.find((piece) => piece.id === id)?.text ?? '').join('');
   const strength = strengthOf(password);
-  const talkative = band !== 'band-9-12';
+  const talkative = !isBandAtLeast(band, 'band-9-12');
   const sayName = (handle: SpokenHandle) =>
     talkative ? { onPointerEnter: () => void kit.speakLabel(handle), onFocus: () => void kit.speakLabel(handle) } : {};
 

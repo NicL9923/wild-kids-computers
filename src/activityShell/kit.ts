@@ -1,7 +1,7 @@
 import type { ProfilePictures } from '../app/session/sessionStore.ts';
 import type { AudioEngine, ContinuousSound } from '../audio/audioEngine.ts';
 import type { ContinuousSfxName, SfxName } from '../audio/sfx/sfxNames.ts';
-import type { Band } from '../core/bands.ts';
+import type { ContentBand, LookBand } from '../core/bands.ts';
 import type { KitClock } from '../core/activityKit/scheduler.ts';
 import type { Scope } from '../core/activityKit/scope.ts';
 import type { SpokenHandle, StringHandle } from '../core/strings/defineStrings.ts';
@@ -75,6 +75,10 @@ export interface KitState<S> {
 }
 
 export interface ActivityKit<S = never> {
+  /** The child's own band: targets, text, speech, hints, and scale. */
+  readonly lookBand: LookBand;
+  /** The band that picked this round's level content. */
+  readonly contentBand: ContentBand;
   /** Owns timers, frames, listeners, and sounds. Leaving the round or the activity cancels them. */
   readonly scope: Scope;
   readonly clock: KitClock;
@@ -156,7 +160,10 @@ export interface ActivityKit<S = never> {
 /** The props of every activity component: `export default function XActivity(props: ActivityProps<Level>)`. */
 export interface ActivityProps<L, S = never> {
   readonly level: L;
-  readonly band: Band;
+  /** The child's own band: targets, text, speech, hints, and scale. */
+  readonly band: LookBand;
+  /** The band that picked this round's level content. */
+  readonly contentBand?: ContentBand;
   readonly kit: ActivityKit<S>;
   /** The zero-based round index for a `rounds` activity. */
   readonly round?: number | undefined;
@@ -279,6 +286,8 @@ export function speechSettled(kit: object): Promise<void> {
 }
 
 export interface KitParts<S> {
+  readonly lookBand: LookBand;
+  readonly contentBand: ContentBand;
   /** The round's scope: when it is disposed, every kit call becomes a no-op. */
   readonly scope: Scope;
   readonly host: KitHost;
@@ -325,6 +334,8 @@ export function createKit<S>(parts: KitParts<S>): ActivityKit<S> {
     isInactive() ? Promise.resolve() : host.audio.speakSequence(handles, { onStart });
 
   const kit: ActivityKit<S> = {
+    lookBand: parts.lookBand,
+    contentBand: parts.contentBand,
     scope,
     clock: host.clock,
     get reducedMotion(): boolean {

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { emojiNames } from '../../../../core/strings/shared/index.ts';
 import { screenKit } from '../harness/screenKit.ts';
@@ -14,7 +15,7 @@ describe('CountItAndChartItActivity review fixes', () => {
   it('Finding 7: exposes each thing to count as a named item without its total in the name', () => {
     const level = generateLevel(1, 3, 'band-9-12');
     const { kit } = screenKit('count-it-and-chart-it');
-    render(<CountItAndChartItActivity level={level} band='band-9-12' kit={kit} />);
+    render(<CountItAndChartItActivity level={level} band={asLookBand('band-9-12')} kit={kit} />);
 
     const strip = document.querySelector('[aria-label="Things to count"]');
     expect(strip).not.toBeNull();
@@ -38,7 +39,7 @@ describe('CountItAndChartItActivity review fixes', () => {
     const first = level.categories[0];
     if (first === undefined) throw new Error('Missing category');
     const { kit } = screenKit('count-it-and-chart-it');
-    render(<CountItAndChartItActivity level={level} band='band-9-12' kit={kit} />);
+    render(<CountItAndChartItActivity level={level} band={asLookBand('band-9-12')} kit={kit} />);
 
     for (const cat of level.categories) {
       const input = document.querySelector<HTMLInputElement>(`[data-count-input="${cat.id}"]`);
@@ -68,7 +69,7 @@ describe('CountItAndChartItActivity review fixes', () => {
     const meadowWrong = meadow.categories.find((c) => c.id !== meadow.answer)?.id;
     if (meadowWrong === undefined) throw new Error('Missing wrong choice');
     const meadowKit = screenKit('count-it-and-chart-it');
-    render(<CountItAndChartItActivity level={meadow} band='band-6-8' kit={meadowKit.kit} />);
+    render(<CountItAndChartItActivity level={meadow} band={asLookBand('band-6-8')} kit={meadowKit.kit} />);
     for (const item of document.querySelectorAll<HTMLElement>('[data-meadow-item]')) {
       fireEvent.click(item);
     }
@@ -84,7 +85,7 @@ describe('CountItAndChartItActivity review fixes', () => {
     const tableWrong = table.categories.find((c) => c.id !== table.answer)?.id;
     if (tableWrong === undefined) throw new Error('Missing table wrong choice');
     const tableKit = screenKit('count-it-and-chart-it');
-    render(<CountItAndChartItActivity level={table} band='band-9-12' kit={tableKit.kit} />);
+    render(<CountItAndChartItActivity level={table} band={asLookBand('band-9-12')} kit={tableKit.kit} />);
     for (const cat of table.categories) {
       const input = document.querySelector<HTMLInputElement>(`[data-count-input="${cat.id}"]`);
       if (input === null) throw new Error(`Missing input for ${cat.id}`);

@@ -6,6 +6,7 @@ import type { ActivityProps } from '../../activityShell/kit.ts';
 import { createFakeKit } from '../../activityShell/testing/fakeKit.ts';
 import type { ActivityDefinition } from '../../core/activityKit/defineActivity.ts';
 import { supportsOneButtonPlay } from '../../core/activityKit/inputAccess.ts';
+import { asContentBand, asLookBand } from '../../core/bands.ts';
 import toyDesktopFreePlay from '../../features/toy-desktop/activities/toy-desktop-free-play/activity.ts';
 import isItReal from '../../features/toy-desktop/lessons/is-it-real/activity.ts';
 import menus from '../../features/toy-desktop/lessons/menus/activity.ts';
@@ -114,7 +115,7 @@ describe('One-button scanning on Toy computer lessons', () => {
     const fake = createFakeKit();
     render(
       <ShellWrap id='open-and-close'>
-        <OpenAndCloseActivity level={level} band='band-3-5' kit={fake.kit} />
+        <OpenAndCloseActivity level={level} band={asLookBand('band-3-5')} kit={fake.kit} />
       </ShellWrap>,
     );
     const stop = installOneButtonScanner(document, { intervalMs: 1200 });
@@ -139,7 +140,7 @@ describe('One-button scanning on Toy computer lessons', () => {
     const fake = createFakeKit();
     render(
       <ShellWrap id='menus'>
-        <MenusActivity level={level} band='band-9-12' kit={fake.kit} />
+        <MenusActivity level={level} band={asLookBand('band-9-12')} kit={fake.kit} />
       </ShellWrap>,
     );
     const stop = installOneButtonScanner(document, { intervalMs: 1200 });
@@ -165,7 +166,7 @@ describe('One-button scanning on Toy computer lessons', () => {
     const fake = createFakeKit();
     const { container } = render(
       <ShellWrap id='switch-windows'>
-        <SwitchWindowsActivity level={level} band='band-6-8' kit={fake.kit} />
+        <SwitchWindowsActivity level={level} band={asLookBand('band-6-8')} kit={fake.kit} />
       </ShellWrap>,
     );
     const stop = installOneButtonScanner(document, { intervalMs: 1200 });
@@ -209,12 +210,14 @@ describe('One-button scanning on Toy computer lessons', () => {
       if (def.kind !== 'rounds') throw new Error(`Expected ${def.id} to be rounds`);
       const band = def.bands[0];
       if (band === undefined) throw new Error(`Missing band for ${def.id}`);
-      const level = def.generateLevel(2, def.difficulty[band]?.min ?? 1, band);
+      const level = def.generateLevel(2, def.difficulty[band]?.min ?? 1, asContentBand(band), asLookBand(band));
       const loaded = await def.load();
       if (!isActivityComponent(loaded.default)) throw new Error(`Expected component for ${def.id}`);
       const fake = createFakeKit();
       const { container } = render(
-        <ShellWrap id={def.id}>{createElement(loaded.default, { level, band, kit: fake.kit, round: 0 })}</ShellWrap>,
+        <ShellWrap id={def.id}>
+          {createElement(loaded.default, { level, band: asLookBand(band), kit: fake.kit, round: 0 })}
+        </ShellWrap>,
       );
       await act(async () => {
         vi.advanceTimersByTime(0);

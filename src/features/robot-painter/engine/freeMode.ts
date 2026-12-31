@@ -1,4 +1,4 @@
-import type { Band } from '../../../core/bands.ts';
+import type { VisualBand } from '../../../core/bands.ts';
 import type { World } from './interpreter.ts';
 import { MAX_PROGRAM_BLOCKS, TURN_ANGLES } from './program.ts';
 import { arrows, colors, pen, turns, type ToolboxItem } from './toolbox.ts';
@@ -14,7 +14,7 @@ export interface FreeMode {
   readonly blockLimit: number;
 }
 
-export const FREE_MODES: Readonly<Record<Band, FreeMode>> = {
+export const FREE_MODES: Readonly<Record<VisualBand, FreeMode>> = {
   'band-3-5': {
     style: 'direct',
     world: { canvas: { width: 8, height: 5 }, start: { x: 4, y: 2, heading: 0, penDown: true, color: 'blue' } },

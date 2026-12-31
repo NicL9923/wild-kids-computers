@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { screenKit } from '../harness/screenKit.ts';
 import { CHAT_LINES, findChatLine, generateLevel } from './level.ts';
@@ -18,7 +19,7 @@ describe('PersonOrComputerActivity review fixes', () => {
     if (closingId === undefined) return;
 
     const { kit, heard } = screenKit('person-or-computer');
-    render(<PersonOrComputerActivity level={{ lines: [closingId] }} band='band-6-8' kit={kit} />);
+    render(<PersonOrComputerActivity level={{ lines: [closingId] }} band={asLookBand('band-6-8')} kit={kit} />);
 
     // Author question first: Show a grown-up is safe and never a mistake, but does not answer the author.
     const showDuringAuthor = document.querySelector<HTMLElement>('[data-choice="show"]');
@@ -64,7 +65,7 @@ describe('PersonOrComputerActivity review fixes', () => {
   it('Finding 1: never finishes a round solely by clicking Show a grown-up on author questions', () => {
     const level = generateLevel(0, 1, 'band-6-8');
     const { kit, heard } = screenKit('person-or-computer');
-    render(<PersonOrComputerActivity level={level} band='band-6-8' kit={kit} />);
+    render(<PersonOrComputerActivity level={level} band={asLookBand('band-6-8')} kit={kit} />);
 
     const showBtn = document.querySelector<HTMLElement>('[data-choice="show"]');
     expect(showBtn).not.toBeNull();
@@ -80,7 +81,7 @@ describe('PersonOrComputerActivity review fixes', () => {
     const selfDescriptions = ['bot-not-person', 'bot-no-feelings', 'bot-makes-mistakes'] as const;
     for (const id of selfDescriptions) {
       const { kit, heard } = screenKit('person-or-computer');
-      render(<PersonOrComputerActivity level={{ lines: [id] }} band='band-6-8' kit={kit} />);
+      render(<PersonOrComputerActivity level={{ lines: [id] }} band={asLookBand('band-6-8')} kit={kit} />);
 
       const windowEl = document.querySelector('[data-window-kind]');
       const clueEl = document.querySelector('[data-clue="chat-program"]');
@@ -96,7 +97,7 @@ describe('PersonOrComputerActivity review fixes', () => {
     // Check every line by its rendered clue instead of internal tags.
     for (const line of CHAT_LINES) {
       const { kit, heard } = screenKit('person-or-computer');
-      render(<PersonOrComputerActivity level={{ lines: [line.id] }} band='band-6-8' kit={kit} />);
+      render(<PersonOrComputerActivity level={{ lines: [line.id] }} band={asLookBand('band-6-8')} kit={kit} />);
       const hasPersonClue = document.querySelector('[data-clue="person-seen"]') !== null;
       const hasProgramWindow =
         document.querySelector('[data-window-kind="chat-program"]') !== null &&
@@ -124,7 +125,7 @@ describe('PersonOrComputerActivity review fixes', () => {
     if (spiderId === undefined) return;
 
     const { kit, heard } = screenKit('person-or-computer');
-    render(<PersonOrComputerActivity level={{ lines: [spiderId] }} band='band-6-8' kit={kit} />);
+    render(<PersonOrComputerActivity level={{ lines: [spiderId] }} band={asLookBand('band-6-8')} kit={kit} />);
 
     const computerBtn = document.querySelector<HTMLElement>('[data-choice="computer"]');
     expect(computerBtn).not.toBeNull();

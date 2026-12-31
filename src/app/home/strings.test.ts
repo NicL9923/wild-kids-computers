@@ -9,5 +9,6 @@ describe('home map area names', () => {
     expect(homeStrings['place-toy-desktop'].text).toBe(activityShellStrings['toy-desktop'].text);
     expect(homeStrings['place-computer-skills'].text).toBe(activityShellStrings['computer-skills'].text);
     expect(homeStrings['place-robot-painter'].text).toBe(activityShellStrings['robot-painter'].text);
+    expect(homeStrings['place-life-prep'].text).toBe(activityShellStrings['life-prep'].text);
   });
 });

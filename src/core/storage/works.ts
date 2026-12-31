@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Band } from '../bands.ts';
+import type { VisualBand } from '../bands.ts';
 import { MAX_DOCUMENT_BYTES, MAX_WORK_ASSETS, utf8ByteLength } from '../platform/limits.ts';
 import { isSafeId, type WorkKind } from '../platform/names.ts';
 import { safeIdSchema } from '../platform/validation.ts';
@@ -25,7 +25,7 @@ export function movieFrameDelayMs(speed: MovieSpeed): number {
   return Math.ceil(1000 / MOVIE_SPEED_FPS[speed]);
 }
 
-export const MOVIE_FRAME_LIMITS: Readonly<Record<Band, number>> = {
+export const MOVIE_FRAME_LIMITS: Readonly<Record<VisualBand, number>> = {
   'band-3-5': 4,
   'band-6-8': 12,
   'band-9-12': 24,
@@ -47,7 +47,7 @@ const movieWorkSchema = z.strictObject({
 
 export type MovieWorkData = z.infer<typeof movieWorkSchema>;
 
-export const BOOK_PAGE_LIMITS: Readonly<Record<Band, number>> = {
+export const BOOK_PAGE_LIMITS: Readonly<Record<VisualBand, number>> = {
   'band-3-5': 6,
   'band-6-8': 8,
   'band-9-12': 12,
@@ -85,7 +85,7 @@ export type BookWorkData = z.infer<typeof bookWorkSchema>;
 export const SCENE_BACKGROUNDS = ['meadow', 'pond'] as const;
 export type SceneBackgroundPreset = (typeof SCENE_BACKGROUNDS)[number];
 
-export const SCENE_STICKER_LIMITS: Readonly<Record<Band, number>> = {
+export const SCENE_STICKER_LIMITS: Readonly<Record<VisualBand, number>> = {
   'band-3-5': 16,
   'band-6-8': 30,
   'band-9-12': 40,

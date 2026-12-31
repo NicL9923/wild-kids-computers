@@ -15,6 +15,7 @@ describe('themeAttributes', () => {
   it('leaves the standard settings off the root, so tokens.css defaults and the system preference apply', () => {
     expect(themeAttributes(standard)).toEqual({
       'data-band': 'band-3-5',
+      'data-age-band': 'band-3-5',
       'data-text-size': null,
       'data-letter-spacing': null,
       'data-motion': null,
@@ -35,11 +36,21 @@ describe('themeAttributes', () => {
       }),
     ).toEqual({
       'data-band': 'band-9-12',
+      'data-age-band': 'band-9-12',
       'data-text-size': 'larger',
       'data-letter-spacing': 'wide',
       'data-motion': 'reduce',
       'data-contrast': 'high',
       'data-pointer-size': 'biggest',
+    });
+    expect(themeAttributes({ ...standard, band: 'band-13-17' })).toEqual({
+      'data-band': 'band-9-12',
+      'data-age-band': 'band-13-17',
+      'data-text-size': null,
+      'data-letter-spacing': null,
+      'data-motion': null,
+      'data-contrast': null,
+      'data-pointer-size': null,
     });
     expect(themeAttributes({ ...standard, reducedMotion: 'off' })['data-motion']).toBe('full');
   });

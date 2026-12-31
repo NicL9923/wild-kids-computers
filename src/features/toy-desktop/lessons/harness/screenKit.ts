@@ -6,6 +6,7 @@
 import { createKit, createTally } from '../../../../activityShell/kit.ts';
 import { createManualScheduler } from '../../../../core/activityKit/scheduler.ts';
 import { createScope } from '../../../../core/activityKit/scope.ts';
+import { asContentBand, asLookBand } from '../../../../core/bands.ts';
 
 export function screenKit(activityId: string) {
   const scheduler = createManualScheduler({ wall: Date.UTC(2026, 10, 14) });
@@ -17,6 +18,8 @@ export function screenKit(activityId: string) {
     rounds: 0,
   };
   const kit = createKit<never>({
+    lookBand: asLookBand('band-6-8'),
+    contentBand: asContentBand('band-6-8'),
     scope: createScope(scheduler),
     tally: createTally(),
     state: null,

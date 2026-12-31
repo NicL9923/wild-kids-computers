@@ -20,7 +20,7 @@ export const testInfoSchema = z
     seed: seedSchema.optional(),
     /** A seed for one activity, ahead of `seed`, so one run can give each activity its own question. */
     seeds: z.record(activityIdSchema, seedSchema).optional(),
-    difficulty: z.number().int().min(1).max(10).optional(),
+    difficulty: z.number().int().min(1).max(20).optional(),
     activity: activityIdSchema.optional(),
   })
   .strict();

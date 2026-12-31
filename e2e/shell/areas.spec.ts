@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { AREA_PATH } from '../../src/activityShell/paths.ts';
 import { strings } from '../../src/activityShell/strings.ts';
-import { AREAS } from '../../src/core/activityKit/defineActivity.ts';
-import { BANDS } from '../../src/core/bands.ts';
+import { openAreasFor } from '../support/areas.ts';
+import { BANDS, isBandAtLeast, visualBand } from '../../src/core/bands.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import { launchApp, type LaunchedApp } from '../support/launchApp.ts';
 import { firstPage, ON_PAGE } from '../support/pages.ts';
@@ -25,7 +25,7 @@ for (const band of BANDS) {
     const { page } = launched;
     for (const size of WINDOW_SIZES) {
       await resizeWindow(launched, size);
-      for (const area of AREAS) {
+      for (const area of openAreasFor(band)) {
         await page.evaluate(
           (hash) => {
             window.location.hash = hash;
@@ -36,11 +36,13 @@ for (const band of BANDS) {
         await firstPage(page);
         await settle(page);
         await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-          area === 'early-learning' && band === 'band-9-12' ? strings['early-learning-older'].text : strings[area].text,
+          area === 'early-learning' && isBandAtLeast(band, 'band-9-12')
+            ? strings['early-learning-older'].text
+            : strings[area].text,
         );
         if (band !== 'band-3-5') {
           // The heading names the area; the instruction line says only what to do.
-          const choose = band === 'band-9-12' ? strings.chooseActivity : strings.pickAGame;
+          const choose = isBandAtLeast(band, 'band-9-12') ? strings.chooseActivity : strings.pickAGame;
           await expect(page.locator('.wk-instruction')).toHaveText(choose.text);
         }
 
@@ -85,7 +87,7 @@ for (const band of BANDS) {
           );
           for (const box of boxes) {
             const where = `${area} ${box.id}`;
-            expect(Math.min(box.width, box.height), where).toBeGreaterThanOrEqual(LARGE_TARGET[band]);
+            expect(Math.min(box.width, box.height), where).toBeGreaterThanOrEqual(LARGE_TARGET[visualBand(band)]);
             // Whole inside the window, so nothing needs scrolling.
             expect(Math.min(box.left, box.top), where).toBeGreaterThanOrEqual(0);
             expect(box.right, where).toBeLessThanOrEqual(size.width);

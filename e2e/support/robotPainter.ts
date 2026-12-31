@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { BETWEEN_ROUNDS_MS } from '../../src/activityShell/timing.ts';
-import type { Band } from '../../src/core/bands.ts';
+import { visualBand, type Band, type VisualBand } from '../../src/core/bands.ts';
 import { documentNames } from '../../src/core/platform/names.ts';
 import { saveDocument } from '../../src/core/storage/document.ts';
 import { progressDocument } from '../../src/core/storage/schemas.ts';
@@ -79,7 +79,8 @@ export async function openRobot(options: OpenRobotOptions): Promise<LaunchedApp>
         `[data-activity="${options.activity}"] .rp-screen, [data-activity="${options.activity}"] .re-screen, [data-activity="${options.activity}"] .rc-screen`,
       ),
     ).toBeVisible();
-    await expect(launched.page.locator('html')).toHaveAttribute('data-band', options.band);
+    await expect(launched.page.locator('html')).toHaveAttribute('data-band', visualBand(options.band));
+    await expect(launched.page.locator('html')).toHaveAttribute('data-age-band', options.band);
     return launched;
   } catch (error) {
     await launched.close();
@@ -233,7 +234,9 @@ export function wrongBlock(
  * in the toolbox and the program scroll with their panel, so the panel itself must fit instead.
  */
 export async function expectTargetsFit(page: Page, band: Band, size: { width: number; height: number }): Promise<void> {
-  const smallest = { 'band-3-5': 72, 'band-6-8': 56, 'band-9-12': 44 }[band];
+  const smallest = ({ 'band-3-5': 72, 'band-6-8': 56, 'band-9-12': 44 } satisfies Record<VisualBand, number>)[
+    visualBand(band)
+  ];
   const boxes = await page.locator('.rp-screen button').evaluateAll((elements) =>
     elements.map((element) => {
       const scroller = element.closest('.rp-program-scroll, .rp-toolbox');

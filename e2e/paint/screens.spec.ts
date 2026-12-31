@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { BANDS, type Band } from '../../src/core/bands.ts';
+import { BANDS, visualBand, type Band, type VisualBand } from '../../src/core/bands.ts';
 import { strings } from '../../src/features/paint-studio/strings.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import { launchApp, type LaunchedApp } from '../support/launchApp.ts';
@@ -15,7 +15,7 @@ import {
 import { PAINT_GALLERY_PATH } from '../../src/features/paint-studio/paths.ts';
 
 /** The smallest target per band, from src/styles/tokens.css. */
-const TARGET_MIN: Record<Band, number> = { 'band-3-5': 72, 'band-6-8': 56, 'band-9-12': 44 };
+const TARGET_MIN: Record<VisualBand, number> = { 'band-3-5': 72, 'band-6-8': 56, 'band-9-12': 44 };
 
 let launched: LaunchedApp;
 
@@ -39,7 +39,7 @@ async function smallestTarget(page: Page): Promise<{ size: number; which: string
 
 async function check(page: Page, band: Band, name: string): Promise<void> {
   const smallest = await smallestTarget(page);
-  expect(smallest.size, smallest.which).toBeGreaterThanOrEqual(TARGET_MIN[band]);
+  expect(smallest.size, smallest.which).toBeGreaterThanOrEqual(TARGET_MIN[visualBand(band)]);
   await expectAccessible(page);
   await saveScreen(page, band, name);
 }

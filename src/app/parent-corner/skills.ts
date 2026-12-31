@@ -1,10 +1,11 @@
+import { AREAS } from '../../core/activityKit/defineActivity.ts';
 import { getActiveLocale } from '../../core/strings/defineStrings.ts';
 import { LOCALE_TAGS } from '../../core/strings/locale.ts';
 import type { ProgressDocument } from '../../core/storage/schemas.ts';
 import type { ActivityGoal } from '../../registry/activityGoals.ts';
 
 /** The areas in the order the parent corner lists them, then everything it cannot place. */
-const SKILL_AREAS = ['computer-skills', 'toy-desktop', 'early-learning', 'robot-painter', 'other'] as const;
+const SKILL_AREAS = [...AREAS, 'other'] as const;
 
 type SkillArea = (typeof SKILL_AREAS)[number];
 

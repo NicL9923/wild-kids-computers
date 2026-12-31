@@ -1,7 +1,7 @@
 import { globSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BANDS, DEFAULT_BAND } from '../core/bands.ts';
+import { CORE_BANDS, DEFAULT_BAND } from '../core/bands.ts';
 
 // Read from disk. Vitest turns a CSS ?raw import into an empty string unless CSS processing is on.
 const tokensCss = readFileSync(new URL('./tokens.css', import.meta.url), 'utf8');
@@ -20,25 +20,27 @@ function targetMinFor(selector: string): number | undefined {
 }
 
 describe('band target sizes', () => {
-  it('gives every band a smallest target size', () => {
-    for (const band of BANDS) {
+  it('gives every visual band a smallest target size', () => {
+    for (const band of CORE_BANDS) {
       expect(targetMinFor(`[data-band='${band}']`), band).toBeGreaterThan(0);
     }
   });
 
   it('never gives an older band a larger target than a younger band', () => {
-    const sizes = BANDS.map((band) => targetMinFor(`[data-band='${band}']`) ?? 0);
+    const sizes = CORE_BANDS.map((band) => targetMinFor(`[data-band='${band}']`) ?? 0);
     const sortedLargestFirst = sizes.toSorted((a, b) => b - a);
     expect(sizes).toEqual(sortedLargestFirst);
   });
 
-  it('lets a shrunk phone or tablet page raise every band to the touch floor', () => {
-    expect(tokensCss.match(/--wk-target-min: max\([^;]*var\(--wk-target-floor, 0px\)\);/g)).toHaveLength(BANDS.length);
+  it('lets a shrunk phone or tablet page raise every visual band to the touch floor', () => {
+    expect(tokensCss.match(/--wk-target-min: max\([^;]*var\(--wk-target-floor, 0px\)\);/g)).toHaveLength(
+      CORE_BANDS.length,
+    );
   });
 
   it('makes a large target twice the band size, which a phone floor does not double', () => {
     const large = [...tokensCss.matchAll(/--wk-band-target-large: calc\((\d+)px/g)].map((match) => Number(match[1]));
-    expect(large).toEqual(BANDS.map((band) => (targetMinFor(`[data-band='${band}']`) ?? 0) * 2));
+    expect(large).toEqual(CORE_BANDS.map((band) => (targetMinFor(`[data-band='${band}']`) ?? 0) * 2));
     expect(tokensCss).toContain('--wk-target-large: max(var(--wk-band-target-large), var(--wk-target-min));');
   });
 
@@ -77,7 +79,7 @@ describe('band rules', () => {
   // A band nested inside another band's page, such as the parent corner's text preview, gets
   // only the values its own rule sets. A value one band forgets would leak in from the page.
   it('each set the same properties', () => {
-    const [first, ...rest] = BANDS.map((band) => bandProperties(`[data-band='${band}']`));
+    const [first, ...rest] = CORE_BANDS.map((band) => bandProperties(`[data-band='${band}']`));
     expect(first?.length).toBeGreaterThan(1);
     for (const properties of rest) expect(properties).toEqual(first);
   });

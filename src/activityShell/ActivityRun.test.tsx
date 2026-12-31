@@ -19,7 +19,7 @@ import { AudioProvider } from '../audio/AudioProvider.tsx';
 import { CONTINUOUS } from '../audio/sfx/continuous.ts';
 import { ONE_SHOTS } from '../audio/sfx/oneShots.ts';
 import { FakeAudioContext } from '../audio/testing/fakeAudioContext.ts';
-import type { Band } from '../core/bands.ts';
+import { asContentBand, asLookBand, type Band } from '../core/bands.ts';
 import { defineActivity, type ActivityDefinition } from '../core/activityKit/defineActivity.ts';
 import { nextDifficulty } from '../core/activityKit/difficulty.ts';
 import { roundSeed } from '../core/activityKit/random.ts';
@@ -220,6 +220,9 @@ async function run(
     missed?: string[];
     sessionMinutes?: number;
     band?: Band;
+    contentBand?: Band;
+    /** Omit the test difficulty pin so the activity picks its own starting difficulty. */
+    omitTestDifficulty?: boolean;
     voice?: FakeAudioContext;
     /** A seed for one activity, ahead of the run's. */
     seeds?: Record<string, number>;
@@ -245,7 +248,11 @@ async function run(
       }),
       [documentNames.progress(PROFILE.id)]: JSON.stringify(progress),
     },
-    test: { seed: SEED, difficulty: 3, ...(options.seeds === undefined ? {} : { seeds: options.seeds }) },
+    test: {
+      seed: SEED,
+      ...(options.omitTestDifficulty ? {} : { difficulty: 3 }),
+      ...(options.seeds === undefined ? {} : { seeds: options.seeds }),
+    },
   });
   options.prepare?.(fake);
   const audio = createAudioEngine({
@@ -274,7 +281,9 @@ async function run(
   await store.start();
 
   function Run() {
-    return <ActivityRun definition={definition} band={options.band ?? 'band-3-5'} />;
+    const band = options.band ?? 'band-3-5';
+    const contentBand = options.contentBand ?? band;
+    return <ActivityRun definition={definition} lookBand={asLookBand(band)} contentBand={asContentBand(contentBand)} />;
   }
   const rootRoute = createRootRoute({ component: Outlet });
   const routes = ['/play', '/closing', '/area/$areaId'].map((path) =>
@@ -1288,5 +1297,45 @@ describe('the caption', () => {
     await level();
     h.unmount();
     expect(h.audio.caption).toBe('');
+  });
+});
+
+describe('LookBand and ContentBand separation', () => {
+  it('passes lookBand to the component and kit while passing contentBand and lookBand to generateLevel', async () => {
+    const seen: { gen?: [string, string]; props?: [string, string | undefined]; kit?: [string, string] } = {};
+    const olderOnly = defineActivity<{ seed: number; difficulty: number }>({
+      id: 'run-split-bands',
+      area: 'computer-skills',
+      order: 1,
+      bands: ['band-9-12'],
+      goal: strings.goal,
+      title: strings.title,
+      icon: { emoji: 'flower' },
+      inputs: ['click'],
+      instruction: strings.say,
+      kind: 'rounds',
+      difficulty: { 'band-9-12': { min: 4, max: 8 } },
+      roundsPerSession: 2,
+      generateLevel: (seed, difficulty, contentBand, lookBand) => {
+        seen.gen = [contentBand, lookBand];
+        return { seed, difficulty };
+      },
+      load: () =>
+        Promise.resolve({
+          default: ({ level: lv, band, contentBand, kit }: ActivityProps<{ seed: number; difficulty: number }>) => {
+            seen.props = [band, contentBand];
+            seen.kit = [kit.lookBand, kit.contentBand];
+            return <p data-testid='level'>{`seed ${String(lv.seed)} at ${String(lv.difficulty)}`}</p>;
+          },
+        }),
+    });
+
+    const h = await run(olderOnly, { band: 'band-6-8', contentBand: 'band-9-12', omitTestDifficulty: true });
+    // A 6-8 child opening a 9-12 activity starts at the bottom of the 9-12 range (4), not the middle (6).
+    expect((await level()).textContent).toBe(`seed ${String(roundSeed(SEED, 0))} at 4`);
+    expect(seen.gen).toEqual(['band-9-12', 'band-6-8']);
+    expect(seen.props).toEqual(['band-6-8', 'band-9-12']);
+    expect(seen.kit).toEqual(['band-6-8', 'band-9-12']);
+    h.unmount();
   });
 });

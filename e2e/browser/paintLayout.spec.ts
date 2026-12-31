@@ -3,7 +3,7 @@ import { PAINT_STUDIO_PATH } from '../../src/features/paint-studio/paths.ts';
 import { strings } from '../../src/features/paint-studio/strings.ts';
 import { call, waitForBridge } from '../bridge/contract.ts';
 import { openRoute } from '../paint/studioSupport.ts';
-import type { Band } from '../../src/core/bands.ts';
+import type { Band, VisualBand } from '../../src/core/bands.ts';
 import { homeMap, savedProfiles } from '../shell/shellSupport.ts';
 import { FIXTURE_PROFILE } from '../support/launchApp.ts';
 
@@ -76,7 +76,7 @@ const TOP_BAR_CASES = [
   { name: 'iPad 1024x768', viewport: { width: 1024, height: 768 }, safeSide: 0, expectInBar: true },
 ] as const;
 
-const BAND_MIN_TARGET: Readonly<Record<Band, number>> = {
+const BAND_MIN_TARGET: Readonly<Record<VisualBand, number>> = {
   'band-3-5': 72,
   'band-6-8': 56,
   'band-9-12': 44,

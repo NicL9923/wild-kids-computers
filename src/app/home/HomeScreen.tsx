@@ -4,12 +4,15 @@ import { Button } from '../../components/ui/Button.tsx';
 import { GUIDE_PATH } from '../../features/field-guide/paths.ts';
 import { strings as guide } from '../../features/field-guide/strings.ts';
 import { Navigate, useNavigate, useRouter } from '@tanstack/react-router';
-import { useEffect, useRef, type FocusEvent, type PointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FocusEvent, type PointerEvent } from 'react';
 import { useAudio, useMute } from '../../audio/AudioProvider.tsx';
 import { Avatar } from '../../components/ui/Avatar.tsx';
 import { HomeMap, type HomeMapPlace } from '../../components/ui/HomeMap.tsx';
 import { areaPicture, HOME_PLACE_IDS, type HomePlaceId } from '../../components/ui/homePlaces.ts';
+import { AREAS, isArea, isAreaForBand, type AreaId } from '../../core/activityKit/defineActivity.ts';
 import { systemScheduler } from '../../core/activityKit/scheduler.ts';
+import { isBandAtLeast, type Band } from '../../core/bands.ts';
+import { areaHasDefinedActivities } from '../../registry/areaPresence.ts';
 import { IconButton } from '../../components/ui/IconButton.tsx';
 import { InterfaceIcon } from '../../components/ui/InterfaceIcon.tsx';
 import { useSessionLimit } from '../closing/useSessionLimit.ts';
@@ -17,7 +20,7 @@ import { resolvePlaceLocale, useLocale, useT } from '../i18n/LocaleProvider.tsx'
 import { FIELD_GUIDE_SPOKEN_ES, IN_ENGLISH_SPOKEN_ES } from '../i18n/spanishMarks.ts';
 import { strings as i18nStrings } from '../i18n/strings.ts';
 import { PARENT_CORNER_PATH, placePath, START_PATH } from '../paths.ts';
-import { useActiveProfile, useBand, useProfiles, useSessionStatus } from '../session/sessionHooks.ts';
+import { useActiveProfile, useBand, useProfiles, useSessionStatus, useSettings } from '../session/sessionHooks.ts';
 import { ReplayButton, useSpeakOnShow } from '../shell/Instruction.tsx';
 import { strings as shellStrings } from '../shell/strings.ts';
 import { strings } from './strings.ts';
@@ -37,14 +40,53 @@ function isPlaceId(value: string | undefined): value is HomePlaceId {
  * Loads the area screen's code once the meadow has painted and the app is idle, so the first
  * place opens at once. WebKit has no idle callback, so it waits a moment there instead.
  */
-function useAreaScreenPreload(): void {
+function useAreaScreenPreload(band: Band): void {
   const router = useRouter();
   useEffect(() => {
-    const preload = () => void router.preloadRoute({ to: placePath('early-learning') });
+    const firstArea = AREAS.find((area) => isAreaForBand(area, band) && areaHasDefinedActivities(area)) ?? AREAS[0];
+    const preload = () => void router.preloadRoute({ to: placePath(firstArea) });
     if (!('requestIdleCallback' in globalThis)) return systemScheduler().setTimeout(preload, PRELOAD_DELAY_MS);
     const id = globalThis.requestIdleCallback(preload, { timeout: PRELOAD_DELAY_MS * 10 });
     return () => globalThis.cancelIdleCallback(id);
-  }, [router]);
+  }, [band, router]);
+}
+
+/**
+ * Checks whether an optional area (such as `life-prep`) has at least one open game for this child.
+ * Skips loading the activity registry altogether while no activities exist in the area or the
+ * child's band is too young, keeping startup within its script budget.
+ */
+const NO_OPEN_AREAS: ReadonlySet<AreaId> = new Set();
+
+function useOpenOptionalAreas(band: Band): ReadonlySet<AreaId> {
+  const { settings } = useSettings();
+  const candidates = useMemo(
+    () => AREAS.filter((area) => area === 'life-prep' && isAreaForBand(area, band) && areaHasDefinedActivities(area)),
+    [band],
+  );
+  const [open, setOpen] = useState<ReadonlySet<AreaId>>(NO_OPEN_AREAS);
+  useEffect(() => {
+    if (candidates.length === 0) return;
+    let live = true;
+    async function load() {
+      const [visibility, activities, resolved] = await Promise.all([
+        import('../../core/activityKit/visibility.ts'),
+        import('../../registry/activities.ts'),
+        import('../../registry/activityVisibility.ts'),
+      ]);
+      if (!live) return;
+      const definitions = activities.allActivityModules.map((module) => module.definition);
+      const active = resolved.resolvedVisibilityFor(band, settings);
+      setOpen(
+        new Set(candidates.filter((area) => visibility.visibleActivitiesFor(definitions, area, active).length > 0)),
+      );
+    }
+    void load();
+    return () => {
+      live = false;
+    };
+  }, [band, candidates, settings]);
+  return candidates.length === 0 ? NO_OPEN_AREAS : open;
 }
 
 /** The home map for the active child. Without one ready, the start screen decides what comes first. */
@@ -65,12 +107,13 @@ function Meadow() {
   const band = useBand();
   const { appLocale, translatedNamespaces } = useLocale();
   const tr = useT();
-  const instruction = band === 'band-9-12' ? OLDER_INSTRUCTION : INSTRUCTION;
+  const instruction = isBandAtLeast(band, 'band-9-12') ? OLDER_INSTRUCTION : INSTRUCTION;
   const { closeIfLimitReached } = useSessionLimit();
   const spokenPlace = useRef<HomePlaceId | null>(null);
   const spokenGuide = useRef(false);
   useSpeakOnShow(instruction);
-  useAreaScreenPreload();
+  useAreaScreenPreload(band);
+  const openOptionalAreas = useOpenOptionalAreas(band);
 
   const go = (to: string) => {
     if (closeIfLimitReached()) return;
@@ -80,20 +123,22 @@ function Meadow() {
   const placeIsEnglish = (id: HomePlaceId | 'field-guide') =>
     appLocale === 'es' && resolvePlaceLocale(id, band, appLocale, translatedNamespaces) === 'en';
   const placeLabel = (id: HomePlaceId) =>
-    id === 'early-learning' && band === 'band-9-12' ? strings['place-early-learning-older'] : strings[`place-${id}`];
+    id === 'early-learning' && isBandAtLeast(band, 'band-9-12')
+      ? strings['place-early-learning-older']
+      : strings[`place-${id}`];
   const place = (id: HomePlaceId): HomeMapPlace => ({
+    id,
     label: tr(placeLabel(id)),
     picture: areaPicture(id, band),
     ...(placeIsEnglish(id) ? { badge: tr(i18nStrings.inEnglish) } : {}),
     onSelect: () => go(placePath(id)),
   });
-  const places: Record<HomePlaceId, HomeMapPlace> = {
-    'paint-studio': place('paint-studio'),
-    'early-learning': place('early-learning'),
-    'toy-desktop': place('toy-desktop'),
-    'computer-skills': place('computer-skills'),
-    'robot-painter': place('robot-painter'),
-  };
+  const places: HomeMapPlace[] = HOME_PLACE_IDS.filter((id) => {
+    if (!isArea(id)) return true;
+    if (!isAreaForBand(id, band)) return false;
+    if (id === 'life-prep') return openOptionalAreas.has(id);
+    return true;
+  }).map(place);
 
   // Each place says its name once when the pointer or the keyboard reaches it. HomeMap renders
   // the buttons, so the names come from events that bubble up to this wrapper.

@@ -1,3 +1,4 @@
+import { isBandAtLeast } from '../../../../core/bands.ts';
 import type { SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import type { DesktopEvent } from '../../model/events.ts';
 import { emptyTune, isEmptyTune, type Tune } from '../../model/apps/tune.ts';
@@ -175,7 +176,7 @@ export function jobSteps(level: ToyComputerJobsLevel): LessonStep[] {
         }
         return openedTarget;
       };
-      if (band === 'band-9-12') {
+      if (isBandAtLeast(band, 'band-9-12')) {
         return [
           {
             instruction: strings.myPictureGo912,

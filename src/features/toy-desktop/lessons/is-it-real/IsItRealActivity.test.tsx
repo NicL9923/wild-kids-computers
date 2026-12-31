@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { screenKit } from '../harness/screenKit.ts';
 import IsItRealActivity, { NEXT_PAUSE_MS } from './IsItRealActivity.tsx';
@@ -14,7 +15,7 @@ describe('IsItRealActivity', () => {
   it('asks for a clue before guessing without counting a mistake', () => {
     const { kit, heard } = screenKit('is-it-real');
     const level: IsItRealLevel = { cards: ['giant-fox'] };
-    render(<IsItRealActivity level={level} band='band-6-8' kit={kit} />);
+    render(<IsItRealActivity level={level} band={asLookBand('band-6-8')} kit={kit} />);
 
     const real = document.querySelector<HTMLElement>('[data-verdict="real"]');
     expect(real).not.toBeNull();
@@ -28,7 +29,7 @@ describe('IsItRealActivity', () => {
   it('reveals clues, gives neutral feedback on misses, hints after two tries, and completes the round', async () => {
     const { kit, heard, scheduler } = screenKit('is-it-real');
     const level: IsItRealLevel = { cards: ['meadow-glow', 'rainbow-arc'] };
-    render(<IsItRealActivity level={level} band='band-9-12' kit={kit} />);
+    render(<IsItRealActivity level={level} band={asLookBand('band-9-12')} kit={kit} />);
 
     const sender = document.querySelector<HTMLElement>('[data-clue="sender"]');
     expect(sender).not.toBeNull();
@@ -79,7 +80,7 @@ describe('IsItRealActivity', () => {
       const { kit, scheduler } = screenKit('is-it-real');
       render(
         <div className='wk-activity-screen' data-activity='is-it-real' data-one-button='true'>
-          <IsItRealActivity level={level} band='band-6-8' kit={kit} />
+          <IsItRealActivity level={level} band={asLookBand('band-6-8')} kit={kit} />
         </div>,
       );
 

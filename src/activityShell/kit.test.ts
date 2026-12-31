@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ContinuousSound } from '../audio/audioEngine.ts';
 import { createManualScheduler } from '../core/activityKit/scheduler.ts';
 import { createScope } from '../core/activityKit/scope.ts';
+import { asContentBand, asLookBand } from '../core/bands.ts';
 import { defineStrings, type SpokenHandle } from '../core/strings/defineStrings.ts';
 import {
   createKit,
@@ -36,6 +37,8 @@ function setup(state: KitParts<{ n: number }>['state'] = null) {
   const tally = createTally();
   const rest = createRestGate();
   const parts: KitParts<{ n: number }> = {
+    lookBand: asLookBand('band-3-5'),
+    contentBand: asContentBand('band-3-5'),
     scope,
     tally,
     rest,

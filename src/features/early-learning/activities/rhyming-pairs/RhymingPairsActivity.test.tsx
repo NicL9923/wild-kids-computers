@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts';
@@ -28,7 +29,7 @@ function tap(element: HTMLElement): void {
 describe('RhymingPairsActivity', () => {
   it('reads every card in screen order after the instruction and lights each one up', () => {
     const fake = createFakeKit();
-    render(<RhymingPairsActivity level={LEVEL} band='band-3-5' kit={fake.kit} />);
+    render(<RhymingPairsActivity level={LEVEL} band={asLookBand('band-3-5')} kit={fake.kit} />);
     fake.scheduler.advance(0);
     expect(fake.calls).toContainEqual({
       call: 'say',
@@ -38,7 +39,7 @@ describe('RhymingPairsActivity', () => {
 
   it('on touch, first tap only names a card with no mistake; second tap picks and matches it', () => {
     const fake = createFakeKit();
-    render(<RhymingPairsActivity level={LEVEL} band='band-3-5' kit={fake.kit} />);
+    render(<RhymingPairsActivity level={LEVEL} band={asLookBand('band-3-5')} kit={fake.kit} />);
     const whale = screen.getByRole('button', { name: 'whale' });
     const bed = screen.getByRole('button', { name: 'bed' });
     const snail = screen.getByRole('button', { name: 'snail' });
@@ -68,7 +69,7 @@ describe('RhymingPairsActivity', () => {
 
   it('keeps mouse clicks picking immediately on the first click', () => {
     const fake = createFakeKit();
-    render(<RhymingPairsActivity level={LEVEL} band='band-3-5' kit={fake.kit} />);
+    render(<RhymingPairsActivity level={LEVEL} band={asLookBand('band-3-5')} kit={fake.kit} />);
     const whale = screen.getByRole('button', { name: 'whale' });
     fireEvent.pointerDown(whale, { pointerType: 'mouse' });
     fireEvent.click(whale);

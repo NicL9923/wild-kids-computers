@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { generateLevel, keyOf, neighbor, type Cell, type MazeLevel } from './level.ts';
@@ -31,7 +32,7 @@ function cellsOf(level: MazeLevel): Cell[] {
 
 function show(level: MazeLevel) {
   const fake = createFakeKit();
-  const view = render(<MazesActivity level={level} band='band-3-5' kit={fake.kit} />);
+  const view = render(<MazesActivity level={level} band={asLookBand('band-3-5')} kit={fake.kit} />);
   const board = view.container.querySelector<HTMLElement>('.mz-board');
   if (board === null) throw new Error('No maze board');
   Object.defineProperty(board, 'getBoundingClientRect', {

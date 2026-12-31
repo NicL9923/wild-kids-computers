@@ -12,6 +12,7 @@ import { activityArtIds } from './activityArt.ts';
 import { allStrings, spokenStrings } from './strings.ts';
 import {
   checkActivity,
+  checkActivityFollows,
   checkActivityLoad,
   checkNotHollow,
   findTaughtPointerHandlers,
@@ -139,22 +140,32 @@ describe('every activity', () => {
           missing.push(`${definition.id}: ${label} (${handle.id}) is not in allStrings`);
         }
       }
-      const { instruction } = definition;
-      if (allById.get(instruction.id)?.text !== instruction.text) {
-        missing.push(`${definition.id}: instruction (${instruction.id}) is not in allStrings`);
-      }
-      if (!spokenById.has(instruction.id)) {
-        missing.push(`${definition.id}: instruction (${instruction.id}) is not in spokenStrings`);
+      for (const [label, handle] of [
+        ['instruction', definition.instruction],
+        ...(definition.finishLine === undefined ? [] : ([['finishLine', definition.finishLine]] as const)),
+        ...(definition.togetherLine === undefined ? [] : ([['togetherLine', definition.togetherLine]] as const)),
+      ] as const) {
+        if (allById.get(handle.id)?.text !== handle.text) {
+          missing.push(`${definition.id}: ${label} (${handle.id}) is not in allStrings`);
+        }
+        if (!spokenById.has(handle.id)) {
+          missing.push(`${definition.id}: ${label} (${handle.id}) is not in spokenStrings`);
+        }
       }
     }
     expect(missing).toEqual([]);
   });
 
-  it('has a spoken finish line in src/features/<area>/finish/strings.ts', () => {
+  it('has a spoken finish line on its definition or in src/features/<area>/finish/strings.ts', () => {
     const problems = findFinishLineProblems(
       allActivityModules.map((module) => module.definition),
       FINISH_LINES,
     );
+    expect(problems).toEqual([]);
+  });
+
+  it('has valid follows links with no cycles or multi-band jumps', () => {
+    const problems = checkActivityFollows(allActivityModules.map((module) => module.definition));
     expect(problems).toEqual([]);
   });
 

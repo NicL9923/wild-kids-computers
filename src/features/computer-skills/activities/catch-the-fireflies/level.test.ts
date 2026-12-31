@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Band } from '../../../../core/bands.ts';
+import { asContentBand, asLookBand, type Band } from '../../../../core/bands.ts';
 import {
   angleAfter,
   EDGE_MARGIN,
@@ -60,11 +60,14 @@ function speeds(level: FirefliesLevel): { fastest: number; slowest: number } {
   return { fastest: Math.max(...all), slowest: Math.min(...all) };
 }
 
+const levelFor = (seed: number, difficulty: number, contentBand: Band, lookBand: Band = contentBand) =>
+  generateLevel(seed, difficulty, asContentBand(contentBand), asLookBand(lookBand));
+
 describe('generateLevel', () => {
   it.each(DIFFICULTIES)('at difficulty %i keeps every loop in the sky and apart, for every seed', (difficulty) => {
     const step = stepFor(difficulty);
     for (const seed of SEEDS) {
-      const level = generateLevel(seed, difficulty, 'band-6-8');
+      const level = levelFor(seed, difficulty, 'band-6-8');
       expect(level.fireflies).toHaveLength(step.count);
       expect(problems(level), `seed ${String(seed)}`).toEqual([]);
       // Never faster than the step's speed, and never slower than three fifths of it.
@@ -74,23 +77,31 @@ describe('generateLevel', () => {
     }
   });
 
+  it.each(DIFFICULTIES)('at difficulty %i keeps band-3-5 fireflies large and apart when growing', (difficulty) => {
+    for (const seed of SEEDS) {
+      const level = levelFor(seed, difficulty, 'band-6-8', 'band-3-5');
+      expect(problems(level), `seed ${String(seed)}`).toEqual([]);
+      expect(level.size).toBeGreaterThanOrEqual(120);
+    }
+  });
+
   it.each<[Band, number, number]>([
     ['band-3-5', 1, 5],
     ['band-6-8', 3, MAX_FIREFLY_DIFFICULTY],
   ])('in %s starts slow and stays large enough to catch at the hardest', (band, min, max) => {
-    const easiest = generateLevel(9, min, band);
-    const hardest = generateLevel(9, max, band);
+    const easiest = levelFor(9, min, band);
+    const hardest = levelFor(9, max, band);
     // At a 1280 by 800 window a unit is at least one pixel.
     expect(hardest.size).toBeGreaterThanOrEqual(band === 'band-3-5' ? 72 : 56);
     expect(easiest.speed).toBeLessThan(hardest.speed);
   });
 
   it("keeps a young child's fastest firefly slow: under 100 units a second, a tenth of the sky", () => {
-    expect(generateLevel(9, 5, 'band-3-5').speed).toBeLessThanOrEqual(100);
+    expect(levelFor(9, 5, 'band-3-5').speed).toBeLessThanOrEqual(100);
   });
 
   it('starts with one big, slow firefly', () => {
-    const level = generateLevel(3, 1, 'band-3-5');
+    const level = levelFor(3, 1, 'band-3-5');
     expect(level.fireflies).toHaveLength(1);
     expect(level.speed).toBe(30);
     expect(level.size).toBe(160);
@@ -111,7 +122,7 @@ describe('generateLevel', () => {
   });
 
   it('flies both ways round, from many starting places, in every part of the sky', () => {
-    const levels = SEEDS.slice(0, 80).map((seed) => generateLevel(seed, 4, 'band-3-5'));
+    const levels = SEEDS.slice(0, 80).map((seed) => levelFor(seed, 4, 'band-3-5'));
     const ways = new Set(levels.flatMap((level) => level.fireflies.map((firefly) => Math.sign(firefly.turn))));
     expect([...ways].toSorted((a, b) => a - b)).toEqual([-1, 1]);
     const phases = new Set(levels.map((level) => level.fireflies[0]?.phase));
@@ -130,7 +141,7 @@ describe('generateLevel', () => {
   });
 
   it.each([0, MAX_FIREFLY_DIFFICULTY + 1, 1.5])('rejects difficulty %s', (difficulty) => {
-    expect(() => generateLevel(1, difficulty, 'band-3-5')).toThrow(/difficulty 1 to 8, not/);
+    expect(() => levelFor(1, difficulty, 'band-3-5')).toThrow(/difficulty 1 to 8, not/);
   });
 });
 

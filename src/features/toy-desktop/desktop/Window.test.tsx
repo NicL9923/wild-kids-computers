@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeKit } from '../../../activityShell/testing/fakeKit.ts';
+import { asLookBand } from '../../../core/bands.ts';
 import { generateLevel } from '../lessons/move-and-resize/level.ts';
 import MoveAndResizeActivity from '../lessons/move-and-resize/MoveAndResizeActivity.tsx';
 
@@ -43,7 +44,9 @@ describe('DesktopWindow keyboard move and resize at reduced scale', () => {
       const level = generateLevel(7, 10, 'band-9-12');
       expect(level.tolerance).toBe(16);
       const fake = createFakeKit();
-      const { container } = render(<MoveAndResizeActivity level={level} band='band-9-12' kit={fake.kit} />);
+      const { container } = render(
+        <MoveAndResizeActivity level={level} band={asLookBand('band-9-12')} kit={fake.kit} />,
+      );
       const get = (selector: string) => {
         const found = container.querySelector<HTMLElement>(selector);
         if (found === null) throw new Error(`nothing matches ${selector}`);
@@ -130,7 +133,7 @@ describe('DesktopWindow shortcuts without clicking and Mac controls', () => {
         <h1 tabIndex={-1}>Heading</h1>
         <button type='button'>Replay</button>
         <input type='text' aria-label='Outside' />
-        <UndoAndRedoActivity level={level} band='band-9-12' kit={fake.kit} />
+        <UndoAndRedoActivity level={level} band={asLookBand('band-9-12')} kit={fake.kit} />
       </div>,
     );
     const heading = container.querySelector('h1');

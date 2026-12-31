@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts';
@@ -24,7 +25,7 @@ function makeLevel(word: BuildWord): BuildTheWordLevel {
 describe('BuildTheWordActivity phonics speech', () => {
   it('groups sh into one tile, speaks sh sound, and finishes with sh-i-p-ship', () => {
     const fake = createFakeKit();
-    render(<BuildTheWordActivity level={makeLevel('ship')} band='band-6-8' kit={fake.kit} />);
+    render(<BuildTheWordActivity level={makeLevel('ship')} band={asLookBand('band-6-8')} kit={fake.kit} />);
     const tiles = screen.getAllByRole('button').filter((button) => button.hasAttribute('data-tile'));
     expect(tiles.map((button) => button.textContent)).toEqual(['sh', 'i', 'p']);
     const shTile = tiles[0];
@@ -47,7 +48,7 @@ describe('BuildTheWordActivity phonics speech', () => {
 
   it('uses long vowel sound, voiced s, and silent e letter name for final-e words', () => {
     const fake = createFakeKit();
-    render(<BuildTheWordActivity level={makeLevel('rose')} band='band-6-8' kit={fake.kit} />);
+    render(<BuildTheWordActivity level={makeLevel('rose')} band={asLookBand('band-6-8')} kit={fake.kit} />);
     const tiles = screen.getAllByRole('button').filter((button) => button.hasAttribute('data-tile'));
     const oTile = tiles.find((button) => button.textContent === 'o');
     const eTile = tiles.find((button) => button.textContent === 'e');
@@ -72,7 +73,7 @@ describe('BuildTheWordActivity phonics speech', () => {
 
   it('speaks isolated letter sounds for regular CVC words', () => {
     const fake = createFakeKit();
-    render(<BuildTheWordActivity level={makeLevel('cat')} band='band-6-8' kit={fake.kit} />);
+    render(<BuildTheWordActivity level={makeLevel('cat')} band={asLookBand('band-6-8')} kit={fake.kit} />);
     const cTile = screen.getAllByRole('button', { name: 'c' })[0];
     expect(cTile).toBeDefined();
     if (cTile === undefined) return;
@@ -84,7 +85,7 @@ describe('BuildTheWordActivity phonics speech', () => {
     const level = generateLevel(10, 9, 'band-6-8');
     expect(level.word).toBe('nose');
     const fake = createFakeKit();
-    render(<BuildTheWordActivity level={level} band='band-6-8' kit={fake.kit} />);
+    render(<BuildTheWordActivity level={level} band={asLookBand('band-6-8')} kit={fake.kit} />);
     const tiles = screen.getAllByRole('button').filter((button) => button.hasAttribute('data-tile'));
     const seen = new Map<string, string>();
     for (const tile of tiles) {

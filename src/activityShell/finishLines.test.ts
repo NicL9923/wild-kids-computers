@@ -1,21 +1,38 @@
 import { describe, expect, it } from 'vitest';
 import { defineStrings, type StringHandle } from '../core/strings/defineStrings.ts';
-import { findFinishLineProblems, finishLinesPath } from './finishLines.ts';
+import { findFinishLineProblems, finishLineFor, finishLinesPath } from './finishLines.ts';
+
+describe('finishLineFor', () => {
+  it('prefers the activity definition finishLine over the area table', () => {
+    const own = defineStrings('test-own-finish', { done: { text: 'You finished your own activity.' } });
+    expect(finishLineFor({ id: 'count-the-flowers', finishLine: own.done })).toBe(own.done);
+    expect(finishLineFor('count-the-flowers')?.id).toBe('finish-early-learning.count-the-flowers');
+  });
+});
 
 describe('findFinishLineProblems', () => {
-  it('passes when every activity has a spoken finish line', () => {
+  it('passes when every activity has a spoken finish line in the area file or on its definition', () => {
     const lines = defineStrings('test-finish', {
       'count-the-flowers': { text: 'You counted flowers.' },
     });
+    const own = defineStrings('test-finish-own', {
+      done: { text: 'You checked a pay stub.' },
+    });
     expect(
-      findFinishLineProblems([{ id: 'count-the-flowers', area: 'early-learning' }], new Map(Object.entries(lines))),
+      findFinishLineProblems(
+        [
+          { id: 'count-the-flowers', area: 'early-learning' },
+          { id: 'read-a-paycheck', area: 'early-learning', finishLine: own.done },
+        ],
+        new Map(Object.entries(lines)),
+      ),
     ).toEqual([]);
   });
 
   it('names the activity and the exact area file when a finish line is missing', () => {
     const problems = findFinishLineProblems([{ id: 'new-math-game', area: 'early-learning' }], new Map());
     expect(problems).toEqual([
-      `new-math-game: missing finish line. Add 'new-math-game': { text: 'You ...' } to ${finishLinesPath('early-learning')}.`,
+      `new-math-game: missing finish line. Set finishLine in activity.ts or add 'new-math-game': { text: 'You ...' } to ${finishLinesPath('early-learning')}.`,
     ]);
   });
 

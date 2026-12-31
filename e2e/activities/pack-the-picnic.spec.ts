@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { roundSeed } from '../../src/core/activityKit/random.ts';
-import type { Band } from '../../src/core/bands.ts';
+import { asContentBand, asLookBand, type Band } from '../../src/core/bands.ts';
 import { strings as feedback } from '../../src/core/strings/shared/feedback.ts';
 import activity from '../../src/features/computer-skills/activities/pack-the-picnic/activity.ts';
 import {
@@ -65,7 +65,7 @@ forEachBand(activity.bands, (band) => {
     const { min } = range(band);
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: min });
     const { page } = launched;
-    const level = generateLevel(roundSeed(SEED, 0), min, band);
+    const level = generateLevel(roundSeed(SEED, 0), min, asContentBand(band), asLookBand(band));
     const next = secondLevel(activity, SEED, min, band);
     expect(level.mode).toBe('basket');
 
@@ -96,7 +96,7 @@ forEachBand(activity.bands, (band) => {
   test('drags each food to its shadow, and a wrong place sends it back with a calm word', async () => {
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: BLANKET_DIFFICULTY });
     const { page } = launched;
-    const level = generateLevel(roundSeed(SEED, 0), BLANKET_DIFFICULTY, band);
+    const level = generateLevel(roundSeed(SEED, 0), BLANKET_DIFFICULTY, asContentBand(band), asLookBand(band));
     expect(level.mode).toBe('spots');
     // The blanket has its own instruction, and the replay control says it.
     await expect(page.locator('.wk-instruction-text')).toContainText(strings.spots.text);
@@ -130,7 +130,7 @@ forEachBand(activity.bands, (band) => {
   test('packs with the keyboard alone: Enter picks up, arrows choose the place, Enter puts down', async () => {
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: BLANKET_DIFFICULTY });
     const { page } = launched;
-    const level = generateLevel(roundSeed(SEED, 0), BLANKET_DIFFICULTY, band);
+    const level = generateLevel(roundSeed(SEED, 0), BLANKET_DIFFICULTY, asContentBand(band), asLookBand(band));
     for (const [index, piece] of level.pieces.entries()) {
       const button = page.locator(`[data-piece="${piece.id}"]`);
       await tabTo(page, button);
@@ -150,7 +150,7 @@ forEachBand(activity.bands, (band) => {
 
   test('keeps the hardest picnic large and on screen at every review size', async () => {
     const { max } = range(band);
-    const level = generateLevel(roundSeed(SEED, 0), max, band);
+    const level = generateLevel(roundSeed(SEED, 0), max, asContentBand(band), asLookBand(band));
     for (const size of REVIEW_SIZES) {
       launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: max, size });
       const { page } = launched;

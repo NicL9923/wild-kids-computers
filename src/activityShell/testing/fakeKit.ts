@@ -1,6 +1,7 @@
 import { createQuitWorkRegistry, type QuitWorkRegistry } from '../../app/kiosk/quitWork.ts';
 import { createManualScheduler, type ManualScheduler } from '../../core/activityKit/scheduler.ts';
 import { createScope, type OwnedScope } from '../../core/activityKit/scope.ts';
+import { asContentBand, asLookBand, type Band } from '../../core/bands.ts';
 import type { SpokenHandle } from '../../core/strings/defineStrings.ts';
 import { createHeldSave } from '../heldSave.ts';
 import type { ActivityKit, KitState, RoundOutcomeInput } from '../kit.ts';
@@ -44,16 +45,22 @@ const ids = (handles: SpokenHandle | readonly SpokenHandle[]) =>
  * A kit for component tests: it records every call, runs on a manual clock, and throws on what
  * the test did not set up, such as saved state or the gallery, so a surprise fails loudly.
  */
-export function createFakeKit<S = never>(options: { state?: FakeKitState<S> } = {}): FakeKit<S> {
+export function createFakeKit<S = never>(
+  options: { state?: FakeKitState<S>; lookBand?: Band; contentBand?: Band } = {},
+): FakeKit<S> {
   const calls: KitCall[] = [];
   const scheduler = createManualScheduler({ wall: 0 });
   const scope = createScope(scheduler);
   const { state } = options;
+  const lookBand = asLookBand(options.lookBand ?? 'band-3-5');
+  const contentBand = asContentBand(options.contentBand ?? options.lookBand ?? 'band-3-5');
   let holds = 0;
   const work = createQuitWorkRegistry();
   const saver = state === undefined ? null : createHeldSave<S>(state.update, scheduler, work);
   if (saver !== null) scope.own(saver.hold());
   const kit: ActivityKit<S> = {
+    lookBand,
+    contentBand,
     scope,
     clock: scheduler,
     reducedMotion: false,

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Emoji } from '../../../components/ui/Emoji.tsx';
 import { toyClipboard } from '../../../app/inputGuards.ts';
 import type { SfxName } from '../../../audio/sfx/sfxNames.ts';
-import type { Band } from '../../../core/bands.ts';
+import { isBandAtLeast, visualBand, type Band } from '../../../core/bands.ts';
 import { t, type SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { commandForKey } from '../model/menus.ts';
 import { findWindow, focusedWindow, type AppKind } from '../model/state.ts';
@@ -366,7 +366,7 @@ export function ToyDesktop({
     [desktop, dispatch, parts.openDefaultPicture, parts.openMaximized, preferredPictureId],
   );
 
-  const talkative = band !== 'band-9-12';
+  const talkative = !isBandAtLeast(band, 'band-9-12');
   const sayName = useCallback(
     (handle: SpokenHandle) => {
       if (!talkative) return {};
@@ -445,7 +445,13 @@ export function ToyDesktop({
   const layers = new Map(state.windows.map((window, index) => [window.id, index + 1]));
   return (
     <DesktopContext.Provider value={context}>
-      <div className='td-monitor' data-band={band} data-os={os} style={{ '--wk-zoom': zoom }}>
+      <div
+        className='td-monitor'
+        data-band={visualBand(band)}
+        data-age-band={band}
+        data-os={os}
+        style={{ '--wk-zoom': zoom }}
+      >
         <section
           className='td-screen'
           aria-label={t(strings.screen)}

@@ -4,6 +4,7 @@ import { HOME_PATH } from '../../src/app/paths.ts';
 import { nextDifficulty } from '../../src/core/activityKit/difficulty.ts';
 import { roundSeed } from '../../src/core/activityKit/random.ts';
 import { drawRound, questionOf } from '../../src/core/activityKit/roundDraw.ts';
+import { asContentBand, asLookBand } from '../../src/core/bands.ts';
 import { documentNames } from '../../src/core/platform/names.ts';
 import type { ActivityProgress, RoundOutcome, Settings } from '../../src/core/storage/schemas.ts';
 import { strings as feedback } from '../../src/core/strings/shared/feedback.ts';
@@ -113,7 +114,8 @@ for (const viewport of [
           sessionSeed: SEED,
           round,
           asked,
-          generate: (levelSeed) => flowers.generateLevel(levelSeed, difficulty, 'band-3-5'),
+          generate: (levelSeed) =>
+            flowers.generateLevel(levelSeed, difficulty, asContentBand('band-3-5'), asLookBand('band-3-5')),
           keyOf: (level) => questionOf(flowers, level),
         });
         asked.push(drawn.key);

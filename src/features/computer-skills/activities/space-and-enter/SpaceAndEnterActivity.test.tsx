@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { pressBeforeRender } from '../../../../activityShell/testing/keys.ts';
@@ -31,7 +32,7 @@ const FRAMES_TO_FIRST_STOP = Math.ceil(((standX(FIRST) - START_X) / LEVEL.speed)
 
 function show() {
   const fake = createFakeKit();
-  const view = render(<SpaceAndEnterActivity level={LEVEL} band='band-3-5' kit={fake.kit} />);
+  const view = render(<SpaceAndEnterActivity level={LEVEL} band={asLookBand('band-3-5')} kit={fake.kit} />);
   const stage = view.container.querySelector<HTMLElement>('.jump-stage');
   if (stage === null) throw new Error('No space and enter stage');
   const sounds = () => fake.calls.flatMap((call) => (call.call === 'play' ? [call.name] : []));
@@ -77,7 +78,7 @@ describe('space and enter when keys come faster than the screen draws', () => {
       ],
     };
     const fake = createFakeKit();
-    const view = render(<SpaceAndEnterActivity level={gateLevel} band='band-6-8' kit={fake.kit} />);
+    const view = render(<SpaceAndEnterActivity level={gateLevel} band={asLookBand('band-6-8')} kit={fake.kit} />);
     const stage = view.container.querySelector<HTMLElement>('.jump-stage');
     if (stage === null) throw new Error('No space and enter stage');
     await waitFor(() => expect(fake.calls).toContainEqual({ call: 'instruction', ids: [strings.instructionMac.id] }));
@@ -121,7 +122,7 @@ describe('space and enter when keys come faster than the screen draws', () => {
       ],
     };
     const fake = createFakeKit();
-    render(<SpaceAndEnterActivity level={immediateGateLevel} band='band-6-8' kit={fake.kit} />);
+    render(<SpaceAndEnterActivity level={immediateGateLevel} band={asLookBand('band-6-8')} kit={fake.kit} />);
     await waitFor(() => expect(fake.calls).toContainEqual({ call: 'instruction', ids: [strings.instructionMac.id] }));
     await waitFor(() =>
       expect(fake.calls).toContainEqual({

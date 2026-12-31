@@ -56,6 +56,7 @@ for (const size of WINDOW_SIZES) {
     await page.getByRole('button', { name: strings.next.text }).click();
 
     await expect(heading(strings.bandHeading.text)).toBeVisible();
+    await expect(page.getByRole('radio')).toHaveCount(4);
     await page.getByRole('radio', { name: new RegExp(profileStrings['band-band-3-5'].text) }).click({ force: true });
     await check('band');
     await page.getByRole('button', { name: strings.next.text }).click();

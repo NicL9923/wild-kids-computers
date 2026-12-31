@@ -109,7 +109,18 @@ describe('recordRound', () => {
     expect(activity?.hadCleanRound).toBe(true);
   });
 
-  it.each([0, 11, 2.5])('rejects difficulty %s outside the 1 to 10 scale', (difficulty) => {
+  it('accepts difficulty 20 on the 1 to 20 scale', () => {
+    const next = recordRound(
+      progressDocument.defaults(),
+      'find-the-key',
+      { mistakes: 0, hintsUsed: 0 },
+      finishedAt,
+      20,
+    );
+    expect(next.activities['find-the-key']?.difficulty).toBe(20);
+  });
+
+  it.each([0, 21, 2.5])('rejects difficulty %s outside the 1 to 20 scale', (difficulty) => {
     expect(() =>
       recordRound(progressDocument.defaults(), 'find-the-key', { mistakes: 0, hintsUsed: 0 }, finishedAt, difficulty),
     ).toThrow(/difficulty/);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BANDS } from '../bands.ts';
+import { BANDS, visualBand } from '../bands.ts';
 import {
   BOOK_PAGE_LIMITS,
   MAX_BOOK_PAGES,
@@ -29,7 +29,7 @@ describe('movie work schema and limits', () => {
     expect(MOVIE_FRAME_LIMITS['band-3-5']).toBe(4);
     expect(MOVIE_FRAME_LIMITS['band-6-8']).toBe(12);
     expect(MOVIE_FRAME_LIMITS['band-9-12']).toBe(24);
-    for (const band of BANDS) expect(MOVIE_FRAME_LIMITS[band]).toBeLessThanOrEqual(MAX_MOVIE_FRAMES);
+    for (const band of BANDS) expect(MOVIE_FRAME_LIMITS[visualBand(band)]).toBeLessThanOrEqual(MAX_MOVIE_FRAMES);
   });
 
   it('parses valid movie manifests and reports referenced assets', () => {
@@ -81,7 +81,7 @@ describe('book work schema and limits', () => {
     expect(BOOK_PAGE_LIMITS['band-3-5']).toBe(6);
     expect(BOOK_PAGE_LIMITS['band-6-8']).toBe(8);
     expect(BOOK_PAGE_LIMITS['band-9-12']).toBe(12);
-    for (const band of BANDS) expect(BOOK_PAGE_LIMITS[band]).toBeLessThanOrEqual(MAX_BOOK_PAGES);
+    for (const band of BANDS) expect(BOOK_PAGE_LIMITS[visualBand(band)]).toBeLessThanOrEqual(MAX_BOOK_PAGES);
   });
 
   it('parses valid book manifests and reports referenced picture assets', () => {
@@ -163,7 +163,7 @@ describe('sticker-scene work schema and limits', () => {
     expect(SCENE_STICKER_LIMITS['band-3-5']).toBe(16);
     expect(SCENE_STICKER_LIMITS['band-6-8']).toBe(30);
     expect(SCENE_STICKER_LIMITS['band-9-12']).toBe(40);
-    for (const band of BANDS) expect(SCENE_STICKER_LIMITS[band]).toBeLessThanOrEqual(MAX_SCENE_STICKERS);
+    for (const band of BANDS) expect(SCENE_STICKER_LIMITS[visualBand(band)]).toBeLessThanOrEqual(MAX_SCENE_STICKERS);
   });
 
   it('parses preset and painting sticker-scene manifests and reports referenced assets', () => {

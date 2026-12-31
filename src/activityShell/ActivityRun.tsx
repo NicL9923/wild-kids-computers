@@ -17,13 +17,13 @@ import {
 import { usePictures, useProgress, useSessionLength, useTestInfo } from '../app/session/sessionHooks.ts';
 import { useReducedMotion } from '../app/theme/ThemeRoot.tsx';
 import { useAudio } from '../audio/AudioProvider.tsx';
-import type { Band } from '../core/bands.ts';
+import type { ContentBand, LookBand } from '../core/bands.ts';
 import type { TestInfo } from '../core/platform/testInfo.ts';
 import { withDeadline } from '../core/activityKit/deadline.ts';
 import type { ActivityDefinition } from '../core/activityKit/defineActivity.ts';
 import { isExemptFromExtraClicks, supportsOneButtonPlay } from '../core/activityKit/inputAccess.ts';
 import { systemScheduler } from '../core/activityKit/scheduler.ts';
-import { clampDifficulty, nextDifficulty, startingDifficulty } from '../core/activityKit/difficulty.ts';
+import { clampDifficulty, difficultyFor, nextDifficulty, startingDifficulty } from '../core/activityKit/difficulty.ts';
 import { roundSeed } from '../core/activityKit/random.ts';
 import type { Scope } from '../core/activityKit/scope.ts';
 import { t, type SpokenHandle, type StringHandle } from '../core/strings/defineStrings.ts';
@@ -58,7 +58,12 @@ import { ActivityNotOpened } from './ActivityNotOpened.tsx';
 import { ScreenHeading } from '../components/ui/ScreenHeading.tsx';
 import { strings as controls } from '../core/strings/shared/controls.ts';
 
-type LoadedComponent = ComponentType<{ level: unknown; band: Band; kit: ActivityKit<unknown> }>;
+type LoadedComponent = ComponentType<{
+  level: unknown;
+  band: LookBand;
+  contentBand: ContentBand;
+  kit: ActivityKit<unknown>;
+}>;
 
 function isComponent(value: unknown): value is LoadedComponent {
   return typeof value === 'function';
@@ -162,10 +167,20 @@ function sessionSeedFor(testInfo: TestInfo | null, activityId: string): number {
 }
 
 /** Runs one activity for the active profile: the frame, the instruction, feedback, rounds or steps. */
-export function ActivityRun({ definition, band }: { definition: ActivityDefinition; band: Band }) {
+export function ActivityRun({
+  definition,
+  lookBand,
+  contentBand,
+}: {
+  definition: ActivityDefinition;
+  lookBand: LookBand;
+  contentBand: ContentBand;
+}) {
   return (
     <WithActivityState definition={definition}>
-      {(state) => <ActivityRunWithState definition={definition} band={band} state={state} />}
+      {(state) => (
+        <ActivityRunWithState definition={definition} lookBand={lookBand} contentBand={contentBand} state={state} />
+      )}
     </WithActivityState>
   );
 }
@@ -203,11 +218,13 @@ interface Player {
 
 function ActivityRunWithState({
   definition,
-  band,
+  lookBand,
+  contentBand,
   state,
 }: {
   definition: ActivityDefinition;
-  band: Band;
+  lookBand: LookBand;
+  contentBand: ContentBand;
   state: KitState<unknown> | null;
 }) {
   const audio = useAudio();
@@ -336,9 +353,13 @@ function ActivityRunWithState({
   useEffect(() => () => audio.cancelSpeech(), [audio]);
 
   let runner: ReactNode;
-  if (definition.kind === 'rounds') runner = <RoundsRun definition={definition} band={band} player={player} />;
-  else if (definition.kind === 'sequence') runner = <SequenceRun definition={definition} band={band} player={player} />;
-  else runner = <FreeRun definition={definition} band={band} player={player} />;
+  if (definition.kind === 'rounds') {
+    runner = <RoundsRun definition={definition} lookBand={lookBand} contentBand={contentBand} player={player} />;
+  } else if (definition.kind === 'sequence') {
+    runner = <SequenceRun definition={definition} lookBand={lookBand} contentBand={contentBand} player={player} />;
+  } else {
+    runner = <FreeRun definition={definition} lookBand={lookBand} contentBand={contentBand} player={player} />;
+  }
   return (
     <LoadBoundary key={definition.id} definition={definition}>
       {runner}
@@ -473,7 +494,8 @@ function buildRoundKit(
  */
 function Round({
   definition,
-  band,
+  lookBand,
+  contentBand,
   level,
   player,
   onRoundComplete,
@@ -484,7 +506,8 @@ function Round({
   round,
 }: {
   definition: ActivityDefinition;
-  band: Band;
+  lookBand: LookBand;
+  contentBand: ContentBand;
   level: unknown;
   player: Player;
   onRoundComplete: RoundCompleteHandler;
@@ -526,6 +549,8 @@ function Round({
     () =>
       buildRoundKit(
         {
+          lookBand,
+          contentBand,
           scope,
           host: roundHost,
           tally,
@@ -538,7 +563,20 @@ function Round({
         },
         liveValues.read,
       ),
-    [scope, roundHost, tally, rest, onRoundComplete, stepSolved, checkpoint, hold, onRecordPractice, liveValues.read],
+    [
+      lookBand,
+      contentBand,
+      scope,
+      roundHost,
+      tally,
+      rest,
+      onRoundComplete,
+      stepSolved,
+      checkpoint,
+      hold,
+      onRecordPractice,
+      liveValues.read,
+    ],
   );
 
   useEffect(() => {
@@ -550,7 +588,16 @@ function Round({
     };
   }, [scope, host, instructionState, startInstruction, speakMainInstruction]);
 
-  return <RoundComponent definition={definition} level={level} band={band} kit={kit} round={round} />;
+  return (
+    <RoundComponent
+      definition={definition}
+      level={level}
+      lookBand={lookBand}
+      contentBand={contentBand}
+      kit={kit}
+      round={round}
+    />
+  );
 }
 
 /** The stepSolved handler of an activity that is not a sequence. */
@@ -580,17 +627,25 @@ function betweenRoundsOnly(activityId: string): FreeSession {
 function RoundComponent({
   definition,
   level,
-  band,
+  lookBand,
+  contentBand,
   kit,
   round,
 }: {
   definition: ActivityDefinition;
   level: unknown;
-  band: Band;
+  lookBand: LookBand;
+  contentBand: ContentBand;
   kit: ActivityKit<unknown>;
   round?: number | undefined;
 }) {
-  return createElement(componentOf(definition), { level, band, kit, ...(round === undefined ? {} : { round }) });
+  return createElement(componentOf(definition), {
+    level,
+    band: lookBand,
+    contentBand,
+    kit,
+    ...(round === undefined ? {} : { round }),
+  });
 }
 
 /** Runs `next` unless the session limit is reached, in which case it goes to the closing screen. */
@@ -627,25 +682,27 @@ type RoundsPhase = RoundsAt &
 
 function RoundsRun({
   definition,
-  band,
+  lookBand,
+  contentBand,
   player,
 }: {
   definition: Extract<ActivityDefinition, { kind: 'rounds' }>;
-  band: Band;
+  lookBand: LookBand;
+  contentBand: ContentBand;
   player: Player;
 }) {
   const testInfo = useTestInfo();
   const progress = useProgress();
   const continueOrClose = useLimitOrContinue();
-  const range = definition.difficulty[band];
-  if (range === undefined) throw new Error(`Activity ${definition.id} has no difficulty for ${band}.`);
+  const range = difficultyFor(definition.difficulty, contentBand);
+  if (range === undefined) throw new Error(`Activity ${definition.id} has no difficulty for ${contentBand}.`);
   const [sessionSeed] = useState(() => sessionSeedFor(testInfo, definition.id));
   const [phase, setPhase] = useState<RoundsPhase>(() => ({
     kind: 'playing',
     round: 0,
     difficulty:
       testInfo?.difficulty === undefined
-        ? startingDifficulty(progress.progressOf(definition.id), range, band)
+        ? startingDifficulty(progress.progressOf(definition.id), range, lookBand)
         : clampDifficulty(testInfo.difficulty, range),
     asked: [],
     review: startReview(definition.review === true ? (progress.progressOf(definition.id)?.missed ?? []) : []),
@@ -656,7 +713,7 @@ function RoundsRun({
       drawRound({
         sessionSeed,
         round: phase.round,
-        generate: (seed) => definition.generateLevel(seed, phase.difficulty, band),
+        generate: (seed) => definition.generateLevel(seed, phase.difficulty, contentBand, lookBand),
         keyOf: (each) => questionOf(definition, each),
         asked: phase.asked,
         wanted: wantedKeys(phase.review, phase.round, phase.difficulty),
@@ -665,7 +722,17 @@ function RoundsRun({
             canFollow: (each) => definition.canFollow?.(phase.previousLevel, each) ?? true,
           }),
       }),
-    [definition, sessionSeed, phase.round, phase.difficulty, phase.asked, phase.previousLevel, phase.review, band],
+    [
+      definition,
+      sessionSeed,
+      phase.round,
+      phase.difficulty,
+      phase.asked,
+      phase.previousLevel,
+      phase.review,
+      contentBand,
+      lookBand,
+    ],
   );
 
   // Stable, so the round's kit is made once. The effect below does the work.
@@ -678,7 +745,13 @@ function RoundsRun({
     const played = phase.difficulty;
     const saved = progress.progressOf(definition.id);
     const history = saved?.recentRounds ?? [];
-    const next = nextDifficulty(played, [...history, { ...outcome, level: played }], range, band, saved?.hadCleanRound);
+    const next = nextDifficulty(
+      played,
+      [...history, { ...outcome, level: played }],
+      range,
+      lookBand,
+      saved?.hadCleanRound,
+    );
     const reviewed =
       definition.review === true
         ? reviewAfter(phase.review, saved?.missed ?? [], {
@@ -719,7 +792,8 @@ function RoundsRun({
       <Round
         key={phase.round}
         definition={definition}
-        band={band}
+        lookBand={lookBand}
+        contentBand={contentBand}
         level={level}
         player={player}
         round={phase.round}
@@ -736,11 +810,13 @@ type SequencePhase =
 
 function SequenceRun({
   definition,
-  band,
+  lookBand,
+  contentBand,
   player,
 }: {
   definition: Extract<ActivityDefinition, { kind: 'sequence' }>;
-  band: Band;
+  lookBand: LookBand;
+  contentBand: ContentBand;
   player: Player;
 }) {
   const testInfo = useTestInfo();
@@ -756,8 +832,8 @@ function SequenceRun({
 
   const step = phase.kind === 'picking' ? null : phase.step;
   const level = useMemo(
-    () => (step === null ? null : definition.generateLevel(roundSeed(sessionSeed, step), step, band)),
-    [definition, sessionSeed, step, band],
+    () => (step === null ? null : definition.generateLevel(roundSeed(sessionSeed, step), step, contentBand, lookBand)),
+    [definition, sessionSeed, step, contentBand, lookBand],
   );
 
   const onRoundComplete = useCallback(() => {
@@ -806,7 +882,8 @@ function SequenceRun({
       <Round
         key={`${String(phase.step)}-${String(phase.visit)}`}
         definition={definition}
-        band={band}
+        lookBand={lookBand}
+        contentBand={contentBand}
         level={level}
         player={player}
         onRoundComplete={onRoundComplete}
@@ -819,17 +896,22 @@ function SequenceRun({
 
 function FreeRun({
   definition,
-  band,
+  lookBand,
+  contentBand,
   player,
 }: {
   definition: Extract<ActivityDefinition, { kind: 'free' }>;
-  band: Band;
+  lookBand: LookBand;
+  contentBand: ContentBand;
   player: Player;
 }) {
   const testInfo = useTestInfo();
   const { recordPracticeDay } = useProgress();
   const [sessionSeed] = useState(() => sessionSeedFor(testInfo, definition.id));
-  const level = useMemo(() => definition.generateLevel(sessionSeed, band), [definition, sessionSeed, band]);
+  const level = useMemo(
+    () => definition.generateLevel(sessionSeed, contentBand, lookBand),
+    [definition, sessionSeed, contentBand, lookBand],
+  );
   const onRoundComplete = useCallback(() => {
     throw new Error(`Activity ${definition.id} is free play, which has no rounds to complete.`);
   }, [definition.id]);
@@ -851,7 +933,8 @@ function FreeRun({
     <Frame definition={definition} player={player} resting={closing}>
       <Round
         definition={definition}
-        band={band}
+        lookBand={lookBand}
+        contentBand={contentBand}
         level={level}
         player={player}
         onRoundComplete={onRoundComplete}

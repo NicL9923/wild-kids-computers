@@ -1,4 +1,4 @@
-import type { Band } from '../../../../core/bands.ts';
+import { visualBand, type ContentBand, type LookBand, type VisualBand } from '../../../../core/bands.ts';
 import { createRandom } from '../../../../core/activityKit/random.ts';
 import type { EmojiId } from '../../../../core/strings/shared/emoji.ts';
 
@@ -69,6 +69,13 @@ export const STEPS: readonly Step[] = [
 
 export const MAX_TRAIL_DIFFICULTY = STEPS.length;
 
+/** Minimum path width per look band so growing past an age ceiling never shrinks below the child's target. */
+const MIN_WIDTH_FOR_BAND: Readonly<Record<VisualBand, number>> = {
+  'band-3-5': 95,
+  'band-6-8': 65,
+  'band-9-12': 65,
+};
+
 /** Points drawn between two control points. Enough for a smooth curve at any window size. */
 const SAMPLES_PER_SPAN = 16;
 
@@ -127,9 +134,17 @@ export function measure(points: readonly Point[]): number[] {
   return along;
 }
 
-/** Pure: the same seed, difficulty, and band give the same path. */
-export function generateLevel(seed: number, difficulty: number, _band: Band): TrailLevel {
+/** Pure: the same seed, difficulty, content band, and look band give the same path. */
+export function generateLevel(
+  seed: number,
+  difficulty: number,
+  _contentBand: ContentBand,
+  lookBand: LookBand,
+): TrailLevel {
   const step = stepFor(difficulty);
+  const width = Math.max(step.width, MIN_WIDTH_FOR_BAND[visualBand(lookBand)]);
+  const maxSwing = Math.floor(FIELD.height / 2 - EDGE_MARGIN - width / 2 - 15);
+  const swing = Math.min(step.swing, maxSwing);
   const random = createRandom(seed);
   const middle = FIELD.height / 2;
   const count = step.bends + 2;
@@ -139,15 +154,15 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Tr
   const controls: Point[] = Array.from({ length: count }, (_, index) => {
     const x = Math.round(START_X + index * spacing);
     if (index === 0 || index === count - 1)
-      return { x, y: middle + random.int(-Math.round(step.swing / 2), Math.round(step.swing / 2)) };
+      return { x, y: middle + random.int(-Math.round(swing / 2), Math.round(swing / 2)) };
     const side = (index % 2 === 1) === firstUp ? -1 : 1;
-    return { x, y: middle + side * random.int(Math.round(step.swing * 0.6), step.swing) };
+    return { x, y: middle + side * random.int(Math.round(swing * 0.6), swing) };
   });
   const points = smoothPath(controls);
   return {
     points,
     along: measure(points),
-    width: step.width,
+    width,
     bends: step.bends,
     traveler: random.pick(TRAVELERS),
   };

@@ -1,4 +1,4 @@
-import type { Band } from '../../core/bands.ts';
+import { visualBand, type Band } from '../../core/bands.ts';
 import type { Settings } from '../../core/storage/schemas.ts';
 
 /** The parts of a profile that change how every screen looks. */
@@ -13,6 +13,7 @@ export interface ThemeSettings {
 
 const THEME_ATTRIBUTES = [
   'data-band',
+  'data-age-band',
   'data-text-size',
   'data-letter-spacing',
   'data-motion',
@@ -29,7 +30,8 @@ type ThemeAttribute = (typeof THEME_ATTRIBUTES)[number];
  */
 export function themeAttributes(settings: ThemeSettings): Record<ThemeAttribute, string | null> {
   return {
-    'data-band': settings.band,
+    'data-band': visualBand(settings.band),
+    'data-age-band': settings.band,
     'data-text-size': settings.textSize === 'standard' ? null : settings.textSize,
     'data-letter-spacing': settings.letterSpacing === 'standard' ? null : settings.letterSpacing,
     'data-motion': { system: null, on: 'reduce', off: 'full' }[settings.reducedMotion],

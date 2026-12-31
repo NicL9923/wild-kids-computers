@@ -1,5 +1,5 @@
 import { createRandom } from '../../../../core/activityKit/random.ts';
-import type { Band } from '../../../../core/bands.ts';
+import { isBandAtLeast, type Band } from '../../../../core/bands.ts';
 
 /** Tricks a pop-up can try: something free, a scare, a rush, or a request for private info. */
 const TRICK_POP_UPS = [
@@ -44,7 +44,7 @@ export function generateLevel(seed: number, difficulty: number, band: Band): Pop
   const count = POP_UP_COUNTS[clamped - 1] ?? POP_UP_COUNTS[0];
   const honest: PopUpId[] = [];
   if (clamped >= 4) honest.push('save-note');
-  if (clamped >= 5 && band === 'band-9-12') honest.push('update-ready');
+  if (clamped >= 5 && isBandAtLeast(band, 'band-9-12')) honest.push('update-ready');
   const tricks = random.sample(TRICK_POP_UPS, Math.max(0, count - honest.length));
   return { popUps: random.shuffle([...tricks, ...honest]) };
 }

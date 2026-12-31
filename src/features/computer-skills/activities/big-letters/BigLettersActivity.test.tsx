@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { pressBeforeRender, type KeyPress } from '../../../../activityShell/testing/keys.ts';
@@ -27,7 +28,7 @@ const WORDS_DIFFICULTY = 7;
 
 function show(level: ShiftLevel) {
   const fake = createFakeKit();
-  const view = render(<BigLettersActivity level={level} band='band-6-8' kit={fake.kit} />);
+  const view = render(<BigLettersActivity level={level} band={asLookBand('band-6-8')} kit={fake.kit} />);
   const stage = view.container.querySelector<HTMLElement>('.big-stage');
   if (stage === null) throw new Error('No big letters stage');
   const calls = (kind: 'correct' | 'wrong' | 'hint' | 'round-complete') =>

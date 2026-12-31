@@ -19,6 +19,7 @@ export const translations = defineTranslations('es', strings, {
   'early-learning': { text: 'Letras y números' },
   'early-learning-older': { text: 'Palabras y matemáticas' },
   'robot-painter': { text: 'Robot pintor' },
+  'life-prep': { text: 'Preparación para la vida' },
   'group-letters': { text: 'Letras' },
   'group-numbers': { text: 'Números' },
   'group-shapes-and-body': { text: 'Formas y cuerpo' },

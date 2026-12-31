@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
@@ -23,7 +24,7 @@ describe('MakeTenActivity frame label', () => {
           choices: [2, 3, 4],
           sentence: false,
         }}
-        band='band-3-5'
+        band={asLookBand('band-3-5')}
         kit={createFakeKit().kit}
       />,
     );
@@ -39,7 +40,7 @@ describe('MakeTenActivity frame label', () => {
           choices: [5, 6, 7],
           sentence: false,
         }}
-        band='band-6-8'
+        band={asLookBand('band-6-8')}
         kit={createFakeKit().kit}
       />,
     );
@@ -53,7 +54,7 @@ describe('TimesTablesActivity singular row label', () => {
     render(
       <TimesTablesActivity
         level={{ rows: 1, columns: 4, answer: 4, choices: [3, 4, 5], kind: 'apple', show: 'array' }}
-        band='band-6-8'
+        band={asLookBand('band-6-8')}
         kit={fake.kit}
       />,
     );

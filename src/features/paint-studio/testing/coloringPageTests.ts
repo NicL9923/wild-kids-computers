@@ -12,7 +12,7 @@ import {
   SPECK_AREA,
   type RegionMap,
 } from '../../../../tools/coloringPages.ts';
-import type { Band } from '../../../core/bands.ts';
+import { visualBand, type Band } from '../../../core/bands.ts';
 import { rgba } from '../../../core/paint/color.ts';
 import { createDocument, DOCUMENT_HEIGHT, DOCUMENT_WIDTH, MASK_WALL_ALPHA } from '../../../core/paint/document.ts';
 import { History } from '../../../core/paint/history.ts';
@@ -95,7 +95,7 @@ export function describeColoringPages(band: Band): void {
   describe.each(chosen)('coloring page $id', (page) => {
     it('has a source that follows the line art rules for its youngest band', () => {
       const svg = readFileSync(path.join(ASSETS, 'src', `${page.id}.svg`), 'utf8');
-      expect(checkColoringSource(svg, MIN_STROKE_WIDTH[band])).toEqual([]);
+      expect(checkColoringSource(svg, MIN_STROKE_WIDTH[visualBand(band)])).toEqual([]);
     });
 
     it('has a mask rendered from the current source', () => {
@@ -127,7 +127,7 @@ export function describeColoringPages(band: Band): void {
       expect(unsampled, 'regions with no sample point').toEqual([]);
 
       // The band's size rules: how many regions, and how small one may be.
-      const rules = REGION_RULES[band];
+      const rules = REGION_RULES[visualBand(band)];
       expect(page.regions.length).toBeGreaterThanOrEqual(rules.fewest);
       expect(page.regions.length).toBeLessThanOrEqual(rules.most);
       const tooSmall = labels.flatMap((label, i) =>

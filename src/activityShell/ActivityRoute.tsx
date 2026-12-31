@@ -2,6 +2,7 @@ import { Navigate, useParams } from '@tanstack/react-router';
 import { namespacesForActivity, ScopedLocale, useLocale } from '../app/i18n/LocaleProvider.tsx';
 import { useActiveProfile, useBand, useSessionStatus, useSettings } from '../app/session/sessionHooks.ts';
 import { isActivityVisible, nearestServedBand } from '../core/activityKit/visibility.ts';
+import { asContentBand, asLookBand } from '../core/bands.ts';
 import { resolveActivityLocale } from '../core/strings/localeSupport.ts';
 import { activityById } from '../registry/activities.ts';
 import { resolvedVisibilityFor } from '../registry/activityVisibility.ts';
@@ -31,16 +32,18 @@ export default function ActivityRoute() {
   if (!isActivityVisible(definition, resolvedVisibilityFor(band, settings))) {
     return <Navigate to={AREA_PATH(definition.area)} replace />;
   }
-  const contentBand = nearestServedBand(definition.bands, band);
+  const lookBand = asLookBand(band);
+  const contentBand = asContentBand(nearestServedBand(definition.bands, band));
   const activityLocale = resolveActivityLocale(appLocale, namespacesForActivity(definition), translatedNamespaces);
   // Keyed so that another activity or another child starts a fresh visit with a fresh seed, and
   // nothing one child has on screen carries over to the next.
   return (
     <ScopedLocale locale={activityLocale}>
       <ActivityRun
-        key={`${profile.id}-${definition.id}-${band}-${contentBand}-${activityLocale}`}
+        key={`${profile.id}-${definition.id}-${lookBand}-${contentBand}-${activityLocale}`}
         definition={definition}
-        band={contentBand}
+        lookBand={lookBand}
+        contentBand={contentBand}
       />
     </ScopedLocale>
   );

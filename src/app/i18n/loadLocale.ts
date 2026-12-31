@@ -1,6 +1,6 @@
 import { registerClipUrlResolver } from '../../audio/clipRegistry.ts';
 import type { ActivityDefinition, AreaId } from '../../core/activityKit/defineActivity.ts';
-import type { Band } from '../../core/bands.ts';
+import { servesBand, type Band } from '../../core/bands.ts';
 import { getLocaleOverlay, setLocaleOverlay } from '../../core/strings/defineStrings.ts';
 import type { Locale } from '../../core/strings/locale.ts';
 import { activityRequiredNamespaces, areaHasLocale } from '../../core/strings/localeSupport.ts';
@@ -23,7 +23,7 @@ export function namespacesForActivity(definition: ActivityDefinition): readonly 
     titleNamespace: definition.title.namespace,
     goalNamespace: definition.goal.namespace,
     instructionNamespace: definition.instruction.namespace,
-    finishNamespace: `finish-${definition.area}`,
+    finishNamespace: definition.finishLine?.namespace ?? `finish-${definition.area}`,
   });
 }
 
@@ -48,7 +48,7 @@ export function resolvePlaceLocaleFromCache(
     return areaHasLocale(appLocale, standalone, [], translatedNamespaces) ? appLocale : 'en';
   }
   const activities = esActivities
-    .filter((def) => def.area === place && def.bands.includes(band))
+    .filter((def) => def.area === place && servesBand(def.bands, band))
     .map((def) => namespacesForActivity(def));
   return areaHasLocale(appLocale, null, activities, translatedNamespaces) ? appLocale : 'en';
 }

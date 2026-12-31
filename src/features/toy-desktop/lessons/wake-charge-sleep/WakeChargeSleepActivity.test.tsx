@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { offerScreenKeys, resetInputKind } from '../../../computer-skills/shared/inputKind.ts';
 import { screenKit } from '../harness/screenKit.ts';
@@ -24,7 +25,7 @@ describe('Wake, charge, and sleep on tablet', () => {
     expect(level.offerShutDown).toBe(true);
     expect(level.finalAction).toBe('sleep');
     const made = screenKit('wake-charge-sleep');
-    const view = render(<WakeChargeSleepActivity level={level} band='band-6-8' kit={made.kit} />);
+    const view = render(<WakeChargeSleepActivity level={level} band={asLookBand('band-6-8')} kit={made.kit} />);
     const find = (selector: string) => view.container.querySelector<HTMLButtonElement>(selector);
 
     // Wake the tablet using its top edge button.
@@ -70,7 +71,7 @@ describe('Wake, charge, and sleep on tablet', () => {
     const level = generateLevel(1, 1, 'band-3-5');
     expect(level.offerShutDown).toBe(false);
     const made = screenKit('wake-charge-sleep');
-    const view = render(<WakeChargeSleepActivity level={level} band='band-3-5' kit={made.kit} />);
+    const view = render(<WakeChargeSleepActivity level={level} band={asLookBand('band-3-5')} kit={made.kit} />);
     const find = (selector: string) => view.container.querySelector<HTMLButtonElement>(selector);
 
     const wakeBtn = find('[data-wake-button]');

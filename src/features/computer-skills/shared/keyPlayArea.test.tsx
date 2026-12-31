@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ActivityKit } from '../../../activityShell/kit.ts';
 import { createFakeKit } from '../../../activityShell/testing/fakeKit.ts';
+import { asLookBand } from '../../../core/bands.ts';
 import AnyKeyPartyActivity from '../activities/any-key-party/AnyKeyPartyActivity.tsx';
 import { generateLevel as anyKeyLevel } from '../activities/any-key-party/level.ts';
 import SpaceAndEnterActivity from '../activities/space-and-enter/SpaceAndEnterActivity.tsx';
@@ -24,8 +25,14 @@ afterEach(() => {
  * each activity needs a place in the tab order that gives them back.
  */
 const ACTIVITIES: readonly [string, (kit: ActivityKit) => ReactElement][] = [
-  ['space and enter', (kit) => <SpaceAndEnterActivity level={jumpLevel(1, 1, 'band-3-5')} band='band-3-5' kit={kit} />],
-  ['any key party', (kit) => <AnyKeyPartyActivity level={anyKeyLevel(1, 1, 'band-3-5')} band='band-3-5' kit={kit} />],
+  [
+    'space and enter',
+    (kit) => <SpaceAndEnterActivity level={jumpLevel(1, 1, 'band-3-5')} band={asLookBand('band-3-5')} kit={kit} />,
+  ],
+  [
+    'any key party',
+    (kit) => <AnyKeyPartyActivity level={anyKeyLevel(1, 1, 'band-3-5')} band={asLookBand('band-3-5')} kit={kit} />,
+  ],
 ];
 
 describe.each(ACTIVITIES)('%s', (_name, activity) => {

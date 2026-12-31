@@ -1,11 +1,11 @@
 import { expect, type Page } from '@playwright/test';
 import type { ActivityDefinition } from '../../src/core/activityKit/defineActivity.ts';
-import type { Band } from '../../src/core/bands.ts';
+import { visualBand, type Band, type VisualBand } from '../../src/core/bands.ts';
 
 /** Helpers the number and math activity specs share. */
 
 /** The smallest target per band, as in the spec's "Age bands" table. */
-const SMALLEST_TARGET: Readonly<Record<Band, number>> = { 'band-3-5': 72, 'band-6-8': 56, 'band-9-12': 44 };
+const SMALLEST_TARGET: Readonly<Record<VisualBand, number>> = { 'band-3-5': 72, 'band-6-8': 56, 'band-9-12': 44 };
 
 /** The difficulty range a rounds activity serves in a band. */
 export function rangeOf(activity: ActivityDefinition, band: Band): { min: number; max: number } {
@@ -53,7 +53,7 @@ export async function expectTargetsFit(
       expect(box.right, selector).toBeLessThanOrEqual(size.width);
       expect(box.bottom, selector).toBeLessThanOrEqual(size.height);
       expect(Math.min(box.right - box.left, box.bottom - box.top), selector).toBeGreaterThanOrEqual(
-        SMALLEST_TARGET[band],
+        SMALLEST_TARGET[visualBand(band)],
       );
       for (const control of controls) expect(overlaps(box, control), `${selector} under a control`).toBe(false);
     }

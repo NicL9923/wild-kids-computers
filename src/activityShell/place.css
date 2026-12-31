@@ -58,6 +58,11 @@
     --wk-place-landmark: url('../../assets/art/home/robot-painter.svg');
   }
 
+  .wk-place[data-area='life-prep'] > .wk-screen {
+    --wk-place-scenery: url('../../assets/art/places/life-prep.svg');
+    --wk-place-landmark: url('../../assets/art/home/life-prep.svg');
+  }
+
   .wk-place .wk-instruction-text {
     padding: calc(var(--wk-space-unit) * 1) var(--wk-space-item);
     border-radius: var(--wk-radius-control);

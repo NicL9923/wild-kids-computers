@@ -3,9 +3,12 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { ACTIVITY_PATH, AREA_PATH } from '../../src/activityShell/paths.ts';
-import { AREAS } from '../../src/core/activityKit/defineActivity.ts';
-import { BANDS, type Band } from '../../src/core/bands.ts';
-import { HOME_PATH, PARENT_CORNER_PATH } from '../../src/app/paths.ts';
+import { openAreasFor } from '../support/areas.ts';
+import { BANDS, isBandAtLeast, visualBand, type Band } from '../../src/core/bands.ts';
+import { DEV_GALLERY_PATH, HOME_PATH, PARENT_CORNER_PATH } from '../../src/app/paths.ts';
+import { strings as firstLaunchStrings } from '../../src/app/first-launch/strings.ts';
+import { strings as galleryStrings } from '../../src/app/gallery/strings.ts';
+import { strings as profileStrings } from '../../src/app/profiles/strings.ts';
 import { documentNames } from '../../src/core/platform/names.ts';
 import { goTo, openBrowserApp } from '../support/browserProfile.ts';
 import { expectAccessible } from '../support/accessibility.ts';
@@ -109,7 +112,7 @@ test.describe('area screens', () => {
       await openBrowserApp(page, { band, progress: { 'count-the-flowers': playedAt(1) } });
       for (const size of SIZES) {
         await page.setViewportSize(size);
-        for (const area of AREAS) {
+        for (const area of openAreasFor(band)) {
           await goTo(page, AREA_PATH(area), `.wk-area-screen[data-area="${area}"] ${ON_PAGE}`);
           await firstPage(page);
           const where = `${band} ${area} ${sizeName(size)}`;
@@ -138,7 +141,7 @@ test.describe('area screens', () => {
                 )),
             );
           }
-          const pages = await walkPages(page, where, LARGE_TARGET[band]);
+          const pages = await walkPages(page, where, LARGE_TARGET[visualBand(band)]);
           expect(pages.flat(), where).toEqual(all);
           await firstPage(page);
         }
@@ -351,16 +354,16 @@ test.describe('largest text and spacing', () => {
         await goTo(page, HOME_PATH, '[data-place]');
         expect(await headerProblems(page), `home ${sizeName(size)}`).toEqual([]);
         await expectNoScroll(page, `home ${sizeName(size)}`);
-        for (const area of AREAS) {
+        for (const area of openAreasFor(band)) {
           await goTo(page, AREA_PATH(area), `.wk-area-screen[data-area="${area}"] ${ON_PAGE}`);
           await firstPage(page);
           expect(await headerProblems(page), `${area} ${sizeName(size)}`).toEqual([]);
-          await walkPages(page, `${band} ${area} ${sizeName(size)}`, LARGE_TARGET[band]);
+          await walkPages(page, `${band} ${area} ${sizeName(size)}`, LARGE_TARGET[visualBand(band)]);
         }
-        if (band === 'band-9-12') {
+        if (isBandAtLeast(band, 'band-9-12')) {
           await goTo(page, ACTIVITY_PATH('typing-course'), `[data-screen="steps"] ${ON_PAGE}`);
           await firstPage(page);
-          await walkPages(page, `typing steps ${sizeName(size)}`, LARGE_TARGET[band]);
+          await walkPages(page, `typing steps ${sizeName(size)}`, LARGE_TARGET[visualBand(band)]);
         }
       }
     });
@@ -620,6 +623,86 @@ test.describe('Spanish shell, home, area, step picker, and parent corner', () =>
           await walkPages(page, `es phone ${area} ${mode.name}`, LARGE_TARGET['band-9-12']);
         }
       });
+    }
+  });
+});
+
+test.describe('six-place home map and four age bands', () => {
+  test('six-place home map fits at phone, 1024 by 640, and 1920 by 1080', async ({ page }) => {
+    const outDir = path.join(process.cwd(), 'reports', 'screens', 'band-13-17');
+    mkdirSync(outDir, { recursive: true });
+    await page.goto('/?wkc-test');
+    await page.evaluate((hash) => {
+      window.location.hash = hash;
+    }, `#${DEV_GALLERY_PATH}`);
+    await page.getByRole('radio', { name: galleryStrings['band-13-17'].text }).click({ force: true });
+    await page.getByRole('radio', { name: galleryStrings['view-map'].text }).click({ force: true });
+    await expect(page.locator('html')).toHaveAttribute('data-age-band', 'band-13-17');
+    await expect(page.getByRole('heading', { level: 1, name: galleryStrings.title.text })).toHaveCount(0);
+    for (const size of [
+      { width: 844, height: 390 },
+      { width: 1024, height: 640 },
+      { width: 1920, height: 1080 },
+    ] as const) {
+      await page.setViewportSize(size);
+      const places = page.getByRole('navigation', { name: galleryStrings.meadow.text }).getByRole('button');
+      await expect(places).toHaveCount(6);
+      const boxes = await places.evaluateAll((elements) =>
+        elements.map((element) => {
+          const box = element.getBoundingClientRect();
+          return {
+            left: box.left,
+            top: box.top,
+            right: box.right,
+            bottom: box.bottom,
+            width: box.width,
+            height: box.height,
+          };
+        }),
+      );
+      for (const [index, box] of boxes.entries()) {
+        expect(box.left).toBeGreaterThanOrEqual(-0.5);
+        expect(box.top).toBeGreaterThanOrEqual(-0.5);
+        expect(box.right).toBeLessThanOrEqual(size.width + 0.5);
+        expect(box.bottom).toBeLessThanOrEqual(size.height + 0.5);
+        expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+        for (const other of boxes.slice(index + 1)) {
+          const overlaps =
+            box.left < other.right - 0.5 &&
+            other.left < box.right - 0.5 &&
+            box.top < other.bottom - 0.5 &&
+            other.top < box.bottom - 0.5;
+          expect(overlaps, `places overlap at ${sizeName(size)}`).toBe(false);
+        }
+      }
+      await expectAccessible(page);
+      await page.screenshot({ path: path.join(outDir, `home-map-6places-browser-${sizeName(size)}.png`) });
+    }
+  });
+
+  test('first launch age-band step shows four choices cleanly at phone, tablet, and desktop', async ({ page }) => {
+    const outDir = path.join(process.cwd(), 'reports', 'screens', 'band-3-5');
+    mkdirSync(outDir, { recursive: true });
+    for (const size of [
+      { width: 844, height: 390 },
+      { width: 820, height: 1180 },
+      { width: 1280, height: 800 },
+    ] as const) {
+      await page.setViewportSize(size);
+      await page.goto('/?wkc-test');
+      await page.locator('[data-language-choice="en"]').click();
+      await page.getByRole('radio', { name: profileStrings['avatar-fox'].text }).click({ force: true });
+      await page.getByRole('button', { name: firstLaunchStrings.next.text }).click();
+      await page.getByRole('radio', { name: profileStrings['color-sky'].text }).click({ force: true });
+      await page.getByRole('button', { name: firstLaunchStrings.next.text }).click();
+      await expect(page.getByRole('heading', { level: 1, name: firstLaunchStrings.bandHeading.text })).toBeVisible();
+      await expect(page.getByRole('radio')).toHaveCount(4);
+      const overflowX = await page.evaluate(() =>
+        Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
+      );
+      expect(overflowX, `first-launch band x overflow at ${sizeName(size)}`).toBeLessThanOrEqual(1);
+      await expectAccessible(page);
+      await page.screenshot({ path: path.join(outDir, `first-launch-band-browser-${sizeName(size)}.png`) });
     }
   });
 });

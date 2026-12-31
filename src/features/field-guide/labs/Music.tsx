@@ -4,14 +4,14 @@ import { useScope } from '../../../activityShell/useScope.ts';
 import { tone } from '../../../audio/sfx/synth.ts';
 import { createRandom } from '../../../core/activityKit/random.ts';
 import type { Cancel } from '../../../core/activityKit/scheduler.ts';
-import type { Band } from '../../../core/bands.ts';
+import { visualBand, type Band, type VisualBand } from '../../../core/bands.ts';
 import { t } from '../../../core/strings/defineStrings.ts';
 import { useSpeakControl } from '../useSpeakControl.ts';
 import type { LabProps } from './Lab.tsx';
 import { LabFrame } from './LabFrame.tsx';
 import { strings } from './strings.ts';
 
-const settings = {
+const settings: Readonly<Record<VisualBand, { beats: number; notes: number; interval: number; tuneLength: number }>> = {
   'band-3-5': { beats: 4, notes: 3, interval: 680, tuneLength: 3 },
   'band-6-8': { beats: 6, notes: 4, interval: 560, tuneLength: 4 },
   'band-9-12': { beats: 8, notes: 5, interval: 480, tuneLength: 4 },
@@ -21,7 +21,7 @@ const pitches = [261.63, 293.66, 329.63, 392, 440];
 
 /** Generate a short target phrase for the optional "Copy my tune" challenge. */
 export function buildTuneChallenge(band: Band, instrument: Instrument, seed: number): number[] {
-  const { notes, tuneLength } = settings[band];
+  const { notes, tuneLength } = settings[visualBand(band)];
   const random = createRandom(seed);
   if (instrument === 'rhythm') {
     const phrase = Array.from({ length: tuneLength }, () => random.int(0, 2));
@@ -72,7 +72,7 @@ function sound(context: AudioContext, instrument: Instrument, pattern: number[],
 }
 
 export function Music(props: LabProps) {
-  const { beats, notes, interval, tuneLength } = settings[props.band];
+  const { beats, notes, interval, tuneLength } = settings[visualBand(props.band)];
   const scope = useScope();
   const sayControl = useSpeakControl(props.speakLabel, props.muted);
   const audio = useRef<AudioContext | null>(null);

@@ -9,6 +9,7 @@ import {
 } from '@tanstack/react-router';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { asLookBand } from '../../../../core/bands.ts';
 import { SessionContext } from '../../../../app/session/sessionContext.ts';
 import { createSessionStore } from '../../../../app/session/sessionStore.ts';
 import { createFakeKit, type FakeKit, type FakeKitState } from '../../../../activityShell/testing/fakeKit.ts';
@@ -90,7 +91,7 @@ async function mountChoices(
     path: '/',
     component: () => (
       <SessionContext.Provider value={session}>
-        <RobotChoicesActivity level={puzzle} band='band-9-12' kit={fake.kit} />
+        <RobotChoicesActivity level={puzzle} band={asLookBand('band-9-12')} kit={fake.kit} />
       </SessionContext.Provider>
     ),
   });
@@ -154,7 +155,7 @@ describe('RobotChoicesActivity', () => {
     store.setLoaded(true);
     const router = createRouter({
       routeTree: createRootRoute({
-        component: () => <RobotChoicesActivity level={oneRockAhead} band='band-9-12' kit={fake.kit} />,
+        component: () => <RobotChoicesActivity level={oneRockAhead} band={asLookBand('band-9-12')} kit={fake.kit} />,
       }),
       history: createMemoryHistory({ initialEntries: ['/'] }),
     });

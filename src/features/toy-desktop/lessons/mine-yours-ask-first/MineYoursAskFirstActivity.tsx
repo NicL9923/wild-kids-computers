@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
+import { isBandAtLeast } from '../../../../core/bands.ts';
 import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
 import { afterSpeech } from '../harness/afterSpeech.ts';
@@ -76,7 +77,7 @@ export default function MineYoursAskFirstActivity({ level, band, kit }: Activity
 
   useStallHint(kit, phase === 'sort' && !busy ? index : null, point);
 
-  const talkative = band !== 'band-9-12';
+  const talkative = !isBandAtLeast(band, 'band-9-12');
   const sayName = (handle: SpokenHandle) =>
     talkative ? { onPointerEnter: () => void kit.speakLabel(handle), onFocus: () => void kit.speakLabel(handle) } : {};
 

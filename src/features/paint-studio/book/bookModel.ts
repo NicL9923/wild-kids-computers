@@ -1,4 +1,4 @@
-import type { Band } from '../../../core/bands.ts';
+import { isBandAtLeast, visualBand, type Band } from '../../../core/bands.ts';
 import {
   BOOK_PAGE_LIMITS,
   MAX_BOOK_AUTHOR_CHARS,
@@ -21,7 +21,7 @@ export interface BookDraft {
 }
 
 export function maxPagesFor(band: Band): number {
-  return BOOK_PAGE_LIMITS[band];
+  return BOOK_PAGE_LIMITS[visualBand(band)];
 }
 
 /** Youngest children make picture-only books with no reading or typing needed. */
@@ -29,9 +29,9 @@ export function allowsText(band: Band): boolean {
   return band !== 'band-3-5';
 }
 
-/** Ages 9 to 12 can switch any page to hold a full page of story text. */
+/** Ages 9 to 12 and teens can switch any page to hold a full page of story text. */
 export function allowsFullTextPage(band: Band): boolean {
-  return band === 'band-9-12';
+  return isBandAtLeast(band, 'band-9-12');
 }
 
 function createBlankPage(id: string): BookPage {

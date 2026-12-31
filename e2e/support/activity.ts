@@ -3,7 +3,7 @@ import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import type { ActivityDefinition } from '../../src/core/activityKit/defineActivity.ts';
 import { drawRound, questionOf } from '../../src/core/activityKit/roundDraw.ts';
-import type { Band } from '../../src/core/bands.ts';
+import { asContentBand, asLookBand, visualBand, type Band } from '../../src/core/bands.ts';
 import { strings as feedback } from '../../src/core/strings/shared/feedback.ts';
 import { triesBeforeHint } from '../../src/features/early-learning/choice/rules.ts';
 import type { SpokenHandle } from '../../src/core/strings/defineStrings.ts';
@@ -41,7 +41,7 @@ export function secondLevel<L>(activity: ActivityDefinition<L>, seed: number, di
       sessionSeed: seed,
       round,
       asked,
-      generate: (levelSeed) => activity.generateLevel(levelSeed, difficulty, band),
+      generate: (levelSeed) => activity.generateLevel(levelSeed, difficulty, asContentBand(band), asLookBand(band)),
       keyOf: (level) => questionOf(activity, level),
     });
   return draw(1, [draw(0, []).key]).level;
@@ -114,7 +114,8 @@ export async function openActivity(options: OpenActivityOptions): Promise<Launch
     if (options.pinClockAt !== undefined) await kitTime(launched.page).pin(options.pinClockAt);
     await goToActivity(launched.page, options.activity);
     await expect(launched.page.locator(`[data-activity="${options.activity}"] .wk-activity-stage`)).toBeVisible();
-    await expect(launched.page.locator('html')).toHaveAttribute('data-band', options.band);
+    await expect(launched.page.locator('html')).toHaveAttribute('data-band', visualBand(options.band));
+    await expect(launched.page.locator('html')).toHaveAttribute('data-age-band', options.band);
     return launched;
   } catch (error) {
     await launched.close();

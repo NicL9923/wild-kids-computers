@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ActivityKit } from '../../../../activityShell/kit.ts';
@@ -52,7 +53,7 @@ function show(step = SHIFT_LESSON, missed = typingDefaults().missed) {
         },
       },
     };
-    return <TypingCourseActivity level={level} band='band-9-12' kit={kit} />;
+    return <TypingCourseActivity level={level} band={asLookBand('band-9-12')} kit={kit} />;
   }
   const view = render(<Activity />);
   const stage = view.container.querySelector<HTMLElement>('.tc-stage');

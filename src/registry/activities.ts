@@ -1,4 +1,4 @@
-import type { Band } from '../core/bands.ts';
+import { servesBand, type Band } from '../core/bands.ts';
 import type { ActivityDefinition, AreaId } from '../core/activityKit/defineActivity.ts';
 
 /**
@@ -53,6 +53,6 @@ export function activityById(id: string): ActivityDefinition | undefined {
 export function activitiesFor(area: AreaId, band: Band): ActivityDefinition[] {
   return allActivityModules
     .map((module) => module.definition)
-    .filter((definition) => definition.area === area && definition.bands.includes(band))
+    .filter((definition) => definition.area === area && servesBand(definition.bands, band))
     .toSorted((a, b) => a.order - b.order || a.id.localeCompare(b.id));
 }

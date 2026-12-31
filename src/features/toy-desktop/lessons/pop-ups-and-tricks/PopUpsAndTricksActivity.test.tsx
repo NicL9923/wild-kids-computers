@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Band } from '../../../../core/bands.ts';
+import { asLookBand, type Band } from '../../../../core/bands.ts';
 import { screenKit } from '../harness/screenKit.ts';
 import { STALL_HINT_MS } from '../harness/useStallHint.ts';
 import { generateLevel } from './level.ts';
@@ -11,7 +11,7 @@ import { strings } from './strings.ts';
 function start(seed = 5, difficulty = 2, band: Band = 'band-6-8') {
   const level = generateLevel(seed, difficulty, band);
   const made = screenKit('pop-ups-and-tricks');
-  const view = render(<PopUpsAndTricksActivity level={level} band={band} kit={made.kit} />);
+  const view = render(<PopUpsAndTricksActivity level={level} band={asLookBand(band)} kit={made.kit} />);
   const find = (selector: string) => view.container.querySelector<HTMLButtonElement>(selector);
   const press = (selector: string) => {
     const button = find(selector);

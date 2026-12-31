@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { numberHandle } from '../../../../core/strings/shared/index.ts';
@@ -14,7 +15,7 @@ const SUM: SumLevel = { operation: 'add', top: 47, bottom: 38, answer: 85 };
 
 function play(level: SumLevel = SUM) {
   const fake = createFakeKit();
-  const view = render(<BigSumsActivity level={level} band='band-9-12' kit={fake.kit} />);
+  const view = render(<BigSumsActivity level={level} band={asLookBand('band-9-12')} kit={fake.kit} />);
   const key = (digit: number) => {
     const button = view.container.querySelector<HTMLButtonElement>(`[data-digit="${String(digit)}"]`);
     if (button === null) throw new Error(`No key for ${String(digit)}.`);

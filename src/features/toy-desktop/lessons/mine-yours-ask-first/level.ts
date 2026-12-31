@@ -1,5 +1,5 @@
 import { createRandom } from '../../../../core/activityKit/random.ts';
-import type { Band } from '../../../../core/bands.ts';
+import { isBandAtLeast, type Band } from '../../../../core/bands.ts';
 import type { EmojiId } from '../../../../core/strings/shared/emoji.ts';
 
 export const CHOICES = ['share', 'ask', 'keep'] as const;
@@ -60,6 +60,6 @@ export function generateLevel(seed: number, difficulty: number, band: Band): Min
   );
   return {
     cards: random.shuffle([...guaranteed, ...rest].map((card) => card.id)),
-    showCopyStep: band === 'band-9-12',
+    showCopyStep: isBandAtLeast(band, 'band-9-12'),
   };
 }
