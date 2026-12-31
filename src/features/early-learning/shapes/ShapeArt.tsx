@@ -1,5 +1,12 @@
 import type { CSSProperties } from 'react';
-import { shapePath, type ShapeKind, type ShapePaint, type Turn } from './shapes.ts';
+import {
+  nearMissPath,
+  shapePath,
+  type NearMissKind,
+  type ShapeKind,
+  type ShapePaint,
+  type TriangleForm,
+} from './shapes.ts';
 
 const PAINT: Readonly<Record<ShapePaint, string>> = {
   red: '#d9483b',
@@ -31,6 +38,7 @@ export function ShapeArt({
   width,
   height,
   turn = 0,
+  triangleForm = 'equilateral',
   paint = 'gray',
   look,
   className,
@@ -40,7 +48,8 @@ export function ShapeArt({
   /** The box, in the same units as every other shape on screen. */
   width: number;
   height: number;
-  turn?: Turn;
+  turn?: number;
+  triangleForm?: TriangleForm;
   paint?: ShapePaint;
   look: 'piece' | 'hole' | 'outline';
   className?: string | undefined;
@@ -48,7 +57,7 @@ export function ShapeArt({
 }) {
   // One edge width for every shape, so big and small shapes read as one set.
   const edge = Math.min(EDGE, Math.min(width, height) / 6);
-  const d = shapePath(kind, width, height, turn, edge);
+  const d = shapePath(kind, width, height, turn, edge, triangleForm);
   return (
     <svg
       className={className}
@@ -72,6 +81,57 @@ export function ShapeArt({
           stroke={OUTLINE}
           strokeWidth={edge * 1.4}
           strokeDasharray={`${String(edge * 3)} ${String(edge * 2)}`}
+          strokeLinejoin='round'
+        />
+      )}
+    </svg>
+  );
+}
+
+/** Draws a near-miss shape (open outline or curved side) in the same visual language as ShapeArt. */
+export function NearMissArt({
+  kind,
+  width,
+  height,
+  turn = 0,
+  paint = 'gray',
+  className,
+  style,
+}: {
+  kind: NearMissKind;
+  width: number;
+  height: number;
+  turn?: number;
+  paint?: ShapePaint;
+  className?: string | undefined;
+  style?: CSSProperties | undefined;
+}) {
+  const edge = Math.min(EDGE, Math.min(width, height) / 6);
+  const { d, closed } = nearMissPath(kind, width, height, turn, edge);
+  return (
+    <svg
+      className={className}
+      style={style}
+      viewBox={`0 0 ${String(width)} ${String(height)}`}
+      data-look='near-miss'
+      aria-hidden='true'
+      focusable='false'
+    >
+      <path
+        d={d}
+        fill={closed ? PAINT[paint] : 'none'}
+        stroke={closed ? OUTLINE : PAINT[paint]}
+        strokeWidth={closed ? edge * 1.6 : edge * 2.2}
+        strokeLinecap='round'
+        strokeLinejoin='round'
+      />
+      {!closed && (
+        <path
+          d={d}
+          fill='none'
+          stroke={OUTLINE}
+          strokeWidth={edge * 0.8}
+          strokeLinecap='round'
           strokeLinejoin='round'
         />
       )}

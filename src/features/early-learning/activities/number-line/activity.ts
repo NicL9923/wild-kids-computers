@@ -16,12 +16,12 @@ export default defineActivity<LineLevel>({
   inputs: ['click', 'keyboard'],
   difficulty: {
     'band-6-8': { min: 1, max: 6 },
-    'band-9-12': { min: 4, max: MAX_LINE_DIFFICULTY },
+    'band-9-12': { min: 4, max: 9, past: MAX_LINE_DIFFICULTY },
   },
   roundsPerSession: 4,
   generateLevel,
   questionKey: (level) =>
-    `${level.mode} ${String(level.step)} from ${String(level.marks[0]?.value)} find ${String(level.answer)}`,
+    `${level.mode} ${level.thermometer ? 'therm' : 'line'} ${String(level.step)} from ${String(level.marks[0]?.value)} find ${String(level.answer)}`,
   review: true,
   instruction: strings.missing,
   load: () => import('./NumberLineActivity.tsx'),

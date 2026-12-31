@@ -1,10 +1,11 @@
-import type { CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import { emojiNames, feedback, shapes as shapeNames } from '../../../../core/strings/shared/index.ts';
 import { ShapeArt } from '../../shapes/ShapeArt.tsx';
+import type { Turn } from '../../shapes/shapes.ts';
 import { useSortRound } from '../../sorting/useSortRound.ts';
-import { fitsPiece, TRAY, type ShapeBuilderLevel, type Tile, type TileId } from './level.ts';
+import { fitsPiece, nextTurn, TRAY, type ShapeBuilderLevel, type Tile, type TileId } from './level.ts';
 import { BOARD, type Part, type Picture } from './pictures.ts';
 import './shapeBuilder.css';
 import { strings } from './strings.ts';
@@ -55,19 +56,25 @@ const art = (part: Omit<Part, 'x' | 'y'>, look: 'piece' | 'outline', className?:
 );
 
 /**
- * A picture with some pieces missing, and the missing pieces in a tray beside it, each the same
- * size as its outline. A piece says its shape's name when the pointer rests on it or it gets
- * focus. On its own outline it stays; anywhere else it goes back with a neutral nudge. When the
- * last piece lands, the picture says its name.
+ * A picture with some pieces missing, and the missing pieces in a tray beside it. At higher levels,
+ * a piece can start turned; clicking the Turn button rotates the selected (or carried) piece by 90
+ * degrees clockwise so the child can line it up with its outline.
  */
 export default function ShapeBuilderActivity({ level, kit }: ActivityProps<ShapeBuilderLevel>) {
-  const { picture, missing, tiles } = level;
+  const { picture, missing, tiles, canTurn } = level;
+  const [turns, setTurns] = useState<Readonly<Record<TileId, Turn>>>(
+    () => Object.fromEntries(tiles.map((tile) => [tile.id, tile.turn ?? 0])) as Record<TileId, Turn>,
+  );
+  const [selected, setSelected] = useState<TileId | null>(null);
+
+  const currentTile = (tile: Tile): Tile => ({ ...tile, turn: turns[tile.id] ?? tile.turn ?? 0 });
   const tileOf = (id: TileId): Tile => {
     const tile = tiles.find((each) => each.id === id);
     if (tile === undefined) throw new Error(`Shape builder has no ${id}.`);
-    return tile;
+    return currentTile(tile);
   };
   const outlineOf = (outline: OutlineId) => picture.pieces[Number(outline.slice('outline-'.length))];
+
   const round = useSortRound<TileId, OutlineId>(kit, {
     required: tiles.filter((tile) => tile.piece !== null).map((tile) => tile.id),
     targets: missing.map(outlineId),
@@ -78,18 +85,45 @@ export default function ShapeBuilderActivity({ level, kit }: ActivityProps<Shape
     holds: 'one',
     onPlaced: (id) => [shapeNames[tileOf(id).shape]],
     onDone: () => [feedback.youDidIt, nameOf(picture)],
-    onMiss: (id) => [shapeNames[tileOf(id).shape]],
+    onMiss: (id) => {
+      const tile = tileOf(id);
+      const needsTurn =
+        canTurn &&
+        tile.piece !== null &&
+        picture.pieces[tile.piece] !== undefined &&
+        (picture.pieces[tile.piece]?.turn ?? 0) !== (tile.turn ?? 0);
+      return needsTurn ? [strings.turnHint] : [shapeNames[tile.shape]];
+    },
     targetName: (outline) => {
       const piece = outlineOf(outline);
       return piece === undefined ? shapeNames.circle : shapeNames[piece.shape];
     },
   });
   const { carry, placed, hint, attachTray } = round;
+
+  useEffect(() => {
+    if (canTurn) kit.setInstruction(strings.turnInstruction);
+  }, [kit, canTurn]);
+
+  const activeTileId =
+    selected !== null && !placed.has(selected)
+      ? selected
+      : (tiles.find((tile) => !placed.has(tile.id) && tile.piece !== null)?.id ??
+        tiles.find((tile) => !placed.has(tile.id))?.id ??
+        null);
+
+  function rotateActive(): void {
+    if (activeTileId === null || placed.has(activeTileId)) return;
+    const prev = turns[activeTileId] ?? 0;
+    setTurns({ ...turns, [activeTileId]: nextTurn(prev) });
+    kit.play('tap');
+  }
+
   const filled = new Map([...placed.entries()].map(([tile, outline]) => [outline, tileOf(tile)]));
   const shown = (index: number) => !missing.includes(index) || filled.has(outlineId(index));
 
   return (
-    <div className='sb-stage'>
+    <div className='sb-stage' data-can-turn={canTurn}>
       <div className='sb-board' data-picture={picture.name}>
         <div className='sb-picture' style={place(0, 0, BOARD.width, BOARD.height)} />
         {picture.pieces.map((piece, index) => {
@@ -123,27 +157,47 @@ export default function ShapeBuilderActivity({ level, kit }: ActivityProps<Shape
           aria-label={t(strings.tray)}
           style={place(BOARD.width + GAP, 0, TRAY.width, BOARD.height)}
         >
-          {tiles.map((tile) => (
-            <li key={tile.id} className='sb-spot' style={inTray(tile)}>
-              {!placed.has(tile.id) && (
-                <button
-                  type='button'
-                  className='sb-target sb-tile'
-                  data-tile={tile.id}
-                  data-shape={tile.shape}
-                  data-hint={hint?.item === tile.id}
-                  aria-label={t(shapeNames[tile.shape])}
-                  onPointerEnter={() => void kit.speakLabel(shapeNames[tile.shape])}
-                  onFocus={() => void kit.speakLabel(shapeNames[tile.shape])}
-                  {...carry.item(tile.id)}
-                >
-                  {art(tile, 'piece')}
-                </button>
-              )}
-            </li>
-          ))}
+          {tiles.map((rawTile) => {
+            const tile = currentTile(rawTile);
+            const itemProps = carry.item(tile.id);
+            return (
+              <li key={tile.id} className='sb-spot' style={inTray(tile)}>
+                {!placed.has(tile.id) && (
+                  <button
+                    type='button'
+                    className='sb-target sb-tile'
+                    data-tile={tile.id}
+                    data-shape={tile.shape}
+                    data-turn={tile.turn ?? 0}
+                    data-selected={canTurn && activeTileId === tile.id}
+                    data-hint={hint?.item === tile.id}
+                    aria-label={t(shapeNames[tile.shape])}
+                    onPointerEnter={() => void kit.speakLabel(shapeNames[tile.shape])}
+                    onFocus={() => {
+                      setSelected(tile.id);
+                      void kit.speakLabel(shapeNames[tile.shape]);
+                    }}
+                    {...itemProps}
+                    onPointerDown={(event) => {
+                      setSelected(tile.id);
+                      itemProps.onPointerDown(event);
+                    }}
+                  >
+                    {art(tile, 'piece')}
+                  </button>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </div>
+      {canTurn && activeTileId !== null && (
+        <div className='sb-controls'>
+          <button type='button' className='sb-turn-btn' data-action='turn' onClick={rotateActive}>
+            {t(strings.turnButton)}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

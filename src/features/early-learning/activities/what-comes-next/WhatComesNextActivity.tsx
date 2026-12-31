@@ -28,16 +28,19 @@ function Item({ item }: { item: PatternItem }) {
 }
 
 const RULE_STRINGS: Readonly<Record<GrowRuleId, SpokenHandle>> = {
-  'add-1': strings.ruleAddOne,
-  'add-2': strings.ruleAddTwo,
   'add-3': strings.ruleAddThree,
   'add-4': strings.ruleAddFour,
   'add-5': strings.ruleAddFive,
+  'add-6': strings.ruleAddSix,
+  'add-7': strings.ruleAddSeven,
+  'add-9': strings.ruleAddNine,
   double: strings.ruleDouble,
   'times-3': strings.ruleTimesThree,
   staircase: strings.ruleStaircase,
   squares: strings.ruleSquares,
   'growing-step': strings.ruleGrowingStep,
+  'double-plus-one': strings.ruleDoublePlusOne,
+  'sum-last-two': strings.ruleSumLastTwo,
 };
 
 /** Triangular number k -> number of columns (1 -> 1, 3 -> 2, 6 -> 3, ...). */

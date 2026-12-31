@@ -2,9 +2,10 @@ import type { Band } from '../../../../core/bands.ts';
 import { createRandom } from '../../../../core/activityKit/random.ts';
 
 /**
- * Big sums: adding and taking away in columns. The child writes the answer one digit at a time,
- * from the ones. Difficulty starts with two digits that never carry, then carries, then takes
- * away without and with borrowing, then three digits, then two carries or borrows at once.
+ * Big sums: adding and taking away in columns with base-ten blocks beside the digits. The child
+ * writes the answer one digit at a time from the ones. Lower levels show blocks beside the active
+ * column and mix sums that need a trade with sums that do not; higher levels fade the blocks
+ * until a miss brings them back.
  */
 
 export type Operation = 'add' | 'subtract';
@@ -12,19 +13,22 @@ export type Operation = 'add' | 'subtract';
 interface Tier {
   readonly operations: readonly Operation[];
   readonly digits: 2 | 3;
-  /** How many columns carry or borrow: at least `least`, at most `most`. */
+  /** How many columns trade: at least `least`, at most `most`. */
   readonly least: number;
   readonly most: number;
+  /** Whether base-ten blocks show from the start of the round. */
+  readonly showBlocks: boolean;
 }
 
 /** One entry per difficulty, 1 first. */
 const TIERS: readonly Tier[] = [
-  { operations: ['add'], digits: 2, least: 0, most: 0 },
-  { operations: ['add'], digits: 2, least: 1, most: 1 },
-  { operations: ['subtract'], digits: 2, least: 0, most: 0 },
-  { operations: ['subtract'], digits: 2, least: 1, most: 1 },
-  { operations: ['add', 'subtract'], digits: 3, least: 1, most: 2 },
-  { operations: ['add', 'subtract'], digits: 3, least: 2, most: 2 },
+  { operations: ['add'], digits: 2, least: 0, most: 0, showBlocks: true },
+  { operations: ['add'], digits: 2, least: 0, most: 1, showBlocks: true },
+  { operations: ['subtract'], digits: 2, least: 0, most: 0, showBlocks: true },
+  { operations: ['subtract'], digits: 2, least: 0, most: 1, showBlocks: true },
+  { operations: ['add', 'subtract'], digits: 3, least: 1, most: 2, showBlocks: true },
+  { operations: ['add', 'subtract'], digits: 3, least: 1, most: 2, showBlocks: false },
+  { operations: ['add', 'subtract'], digits: 3, least: 2, most: 2, showBlocks: false },
 ];
 
 export const MAX_SUM_DIFFICULTY = TIERS.length;
@@ -34,17 +38,19 @@ export interface SumLevel {
   readonly top: number;
   readonly bottom: number;
   readonly answer: number;
+  /** Whether base-ten blocks start visible (false at higher levels, returning on a miss). */
+  readonly showBlocks: boolean;
 }
 
 /** One column of the sum, the ones first. */
 export interface Column {
   readonly top: number;
   readonly bottom: number;
-  /** Adding: a one carried in. Taking away: a one lent to the column on the right. */
+  /** Adding: one traded in from the right. Taking away: one traded away to the right. */
   readonly incoming: 0 | 1;
-  /** Adding: this column carries. Taking away: this column borrows. */
+  /** Adding: this column trades ten to the left. Taking away: this column trades one from the left. */
   readonly outgoing: 0 | 1;
-  /** Adding: the column's whole sum. Taking away: what is taken from, after lending and borrowing. */
+  /** Adding: the column's whole sum. Taking away: what is taken from, after trading. */
   readonly working: number;
   /** The digit of the answer. */
   readonly digit: number;
@@ -53,7 +59,12 @@ export interface Column {
 const digitAt = (value: number, place: number) => Math.floor(value / 10 ** place) % 10;
 
 /** The columns the child works through: one for each digit of the answer. */
-export function columnsOf({ operation, top, bottom, answer }: SumLevel): Column[] {
+export function columnsOf({
+  operation,
+  top,
+  bottom,
+  answer,
+}: Pick<SumLevel, 'operation' | 'top' | 'bottom' | 'answer'>): Column[] {
   const columns: Column[] = [];
   let incoming: 0 | 1 = 0;
   for (let place = 0; place < String(answer).length; place += 1) {
@@ -75,7 +86,7 @@ function tierFor(difficulty: number): Tier {
   return tier;
 }
 
-/** How many tries a seed gets to draw a sum with the tier's carries or borrows. */
+/** How many tries a seed gets to draw a sum with the tier's trade count. */
 const ATTEMPTS = 500;
 
 /** Pure: the same seed, difficulty, and band give the same round. */
@@ -83,17 +94,19 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Su
   const tier = tierFor(difficulty);
   const random = createRandom(seed);
   const operation = random.pick(tier.operations);
+  // When a tier mixes no-trade and trade sums, choose the target trade count fairly so both appear often.
+  const wantedTrades = random.int(tier.least, tier.most);
   const [low, high] = [10 ** (tier.digits - 1), 10 ** tier.digits - 1];
   for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
     const [first, second] = [random.int(low, high), random.int(low, high)];
     const level: SumLevel =
       operation === 'add'
-        ? { operation, top: first, bottom: second, answer: first + second }
-        : { operation, top: first, bottom: second, answer: first - second };
+        ? { operation, top: first, bottom: second, answer: first + second, showBlocks: tier.showBlocks }
+        : { operation, top: first, bottom: second, answer: first - second, showBlocks: tier.showBlocks };
     // The answer never outgrows the columns, and taking away always leaves something.
     if (level.answer < 1 || level.answer > high) continue;
     const moved = columnsOf(level).filter((column) => column.outgoing === 1).length;
-    if (moved >= tier.least && moved <= tier.most) return level;
+    if (moved === wantedTrades) return level;
   }
   throw new Error(`Big sums found no sum at difficulty ${String(difficulty)}.`);
 }

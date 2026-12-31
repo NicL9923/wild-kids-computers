@@ -1,0 +1,43 @@
+/* Thermometer styling for number-line rounds that cross zero. */
+
+.nl-thermometer-bar {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  top: 29%;
+  height: 12%;
+  display: flex;
+  border-radius: var(--wk-radius-round);
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0.32;
+}
+
+.nl-cold {
+  background: var(--wk-color-primary);
+}
+
+.nl-warm {
+  flex: 1;
+  background: var(--wk-color-danger);
+}
+
+.line-label[data-zero='true'] {
+  color: var(--wk-color-primary);
+}
+
+.nl-thermometer-legend {
+  display: flex;
+  justify-content: space-between;
+  width: min(100cqw, 100cqh * 5 * 0.6);
+  font-size: var(--wk-text-small);
+  font-weight: var(--wk-font-weight-bold);
+}
+
+.nl-legend-cold {
+  color: var(--wk-color-primary);
+}
+
+.nl-legend-warm {
+  color: var(--wk-color-danger);
+}

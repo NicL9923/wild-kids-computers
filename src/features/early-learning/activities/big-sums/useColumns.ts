@@ -3,7 +3,7 @@ import type { ActivityKit } from '../../../../activityShell/kit.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
 import { ANSWER_PAUSE_MS, TRIES_BEFORE_HINT } from '../../choice/rules.ts';
 import { columnsOf, type SumLevel } from './level.ts';
-import { sentence, whyColumn } from './speech.ts';
+import { sentence, whyColumn, whyColumnMiss } from './speech.ts';
 
 type ColumnKit = Pick<
   ActivityKit<unknown>,
@@ -12,14 +12,15 @@ type ColumnKit = Pick<
 
 /**
  * Writing an answer one column at a time, the ones first. A wrong digit is set aside for that
- * column; after two, the right one stands out and the column is explained. The number keys work
- * as well as the buttons.
+ * column; on a first miss with a common trade slip, a short spoken reason explains what happened.
+ * After two misses, the right digit stands out and the column is explained.
  */
 export function useColumns(kit: ColumnKit, level: SumLevel) {
   const columns = columnsOf(level);
   const [place, setPlace] = useState(0);
   const [tried, setTried] = useState<ReadonlySet<number>>(() => new Set());
   const [explaining, setExplaining] = useState(false);
+  const [hadMiss, setHadMiss] = useState(false);
   const done = place >= columns.length;
   const column = columns[place];
   const hinted = tried.size >= TRIES_BEFORE_HINT;
@@ -39,8 +40,15 @@ export function useColumns(kit: ColumnKit, level: SumLevel) {
     }
     const next = new Set(tried).add(digit);
     setTried(next);
+    setHadMiss(true);
     if (next.size !== TRIES_BEFORE_HINT) {
-      kit.feedback.wrong({ ...at, say: feedback.tryAnother });
+      const why = next.size === 1 ? whyColumnMiss(level.operation, place, column, digit) : null;
+      if (why !== null) {
+        kit.feedback.wrong(at);
+        void kit.speakSequence([why, feedback.tryAnother]);
+      } else {
+        kit.feedback.wrong({ ...at, say: feedback.tryAnother });
+      }
       return;
     }
     kit.feedback.wrong(at);
@@ -56,5 +64,5 @@ export function useColumns(kit: ColumnKit, level: SumLevel) {
     }),
   );
 
-  return { columns, place, tried, hinted, explaining, done, write };
+  return { columns, place, tried, hinted, explaining, hadMiss, done, write };
 }

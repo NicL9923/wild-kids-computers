@@ -1,10 +1,9 @@
 /*
- * Shapes in a row on top and a wooden lid with the holes below. One unit, the size of a square,
- * sets every shape and hole, so a shape and its hole are always the same size.
+ * Shape sorter: wooden lid holes, "find every shape" cards with near misses, and side-count bins.
  */
 
 .ss-stage {
-  --ss-unit: max(calc(var(--wk-target-min) * 1.4), min(18vh, 9vw));
+  --ss-unit: max(calc(var(--wk-target-min) * 1.25), min(16vh, 9vw));
   position: absolute;
   inset: 0;
   display: grid;
@@ -15,14 +14,15 @@
 }
 
 .ss-pieces,
-.ss-lid {
+.ss-lid,
+.ss-bins {
   margin: 0;
   list-style: none;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: calc(var(--ss-unit) * 0.3);
+  gap: calc(var(--ss-unit) * 0.28);
   max-width: 100%;
   box-sizing: border-box;
 }
@@ -58,7 +58,7 @@
 
 /* The lid: a wooden board with a dark edge, so the holes read as cut into it. */
 .ss-lid {
-  padding: calc(var(--ss-unit) * 0.3) calc(var(--ss-unit) * 0.35);
+  padding: calc(var(--ss-unit) * 0.26) calc(var(--ss-unit) * 0.32);
   border: calc(var(--wk-border-width) * 2) solid #6b4a2b;
   border-radius: var(--wk-radius-card);
   background: #d9b47e;
@@ -75,9 +75,115 @@
   inset: 0;
 }
 
-/* After two misses, the shape and its hole stand out with a thick edge and a slow, small grow. */
+/* Find-all grid of varied, turned, and near-miss shapes. */
+.ss-find-stage {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.ss-find-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--wk-space-container);
+  max-width: min(100%, 760px);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ss-find-card {
+  display: grid;
+  place-items: center;
+  min-width: var(--wk-target-large);
+  min-height: var(--wk-target-large);
+  aspect-ratio: 4 / 3;
+  padding: var(--wk-space-item);
+  border: var(--wk-border-width) solid var(--wk-color-primary-base);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface);
+  box-shadow: 0 var(--wk-press-depth) 0 var(--wk-color-primary-base);
+  cursor: pointer;
+}
+
+.ss-find-card svg {
+  width: 74%;
+  height: 74%;
+}
+
+.ss-find-card:hover:not(:disabled) {
+  background: var(--wk-color-selected);
+}
+
+.ss-find-card[data-found='true'] {
+  border-width: calc(var(--wk-border-width) * 2);
+  border-color: var(--wk-color-success);
+  background: color-mix(in srgb, var(--wk-color-success) 14%, var(--wk-color-surface));
+  box-shadow: none;
+  cursor: default;
+}
+
+.ss-find-card[data-missed='true'] {
+  border-style: dashed;
+  border-color: var(--wk-color-border);
+  box-shadow: none;
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Sort-by-sides bins. */
+.ss-bins {
+  width: 100%;
+  padding: 0;
+  gap: var(--wk-space-container);
+}
+
+.ss-bin {
+  flex: 1 1 200px;
+  min-height: calc(var(--wk-target-large) * 1.45);
+  max-width: 310px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--wk-space-item);
+  padding: var(--wk-space-item) var(--wk-space-container);
+  border: calc(var(--wk-border-width) * 2) dashed var(--wk-color-border);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface);
+  box-sizing: border-box;
+}
+
+.ss-bin-label {
+  font-size: var(--wk-text-body);
+  font-weight: var(--wk-font-weight-bold);
+  color: var(--wk-color-text);
+  text-align: center;
+}
+
+.ss-bin-items {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--wk-space-unit);
+}
+
+.ss-bin-mini {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+}
+
+.ss-bin-mini svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* After two misses, the shape and its target stand out with a thick edge and a slow, small grow. */
 .ss-piece[data-hint='true'],
-.ss-hole[data-hint='true'] {
+.ss-hole[data-hint='true'],
+.ss-find-card[data-hint='true'],
+.ss-bin[data-hint='true'] {
   outline: calc(var(--wk-border-width) * 3) solid var(--wk-color-primary);
   outline-offset: var(--wk-focus-offset);
   animation: ss-hint calc(var(--wk-duration-calm) * 3) var(--wk-ease-in-out) infinite alternate;

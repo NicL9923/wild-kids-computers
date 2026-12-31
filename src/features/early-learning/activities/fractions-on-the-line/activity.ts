@@ -16,11 +16,14 @@ export default defineActivity<FractionLineLevel>({
   inputs: ['click', 'keyboard'],
   difficulty: {
     'band-6-8': { min: 1, max: 3 },
-    'band-9-12': { min: 3, max: MAX_DIFFICULTY },
+    'band-9-12': { min: 3, max: 9, past: MAX_DIFFICULTY },
   },
   roundsPerSession: 4,
   generateLevel,
-  questionKey: (level) => `${level.mode} ${String(level.maxWhole)} ${lineFractionKey(level.answer)}`,
+  questionKey: (level) =>
+    level.jump !== undefined
+      ? `${level.mode} ${level.jump.operation} ${lineFractionKey(level.jump.start)} ${lineFractionKey(level.jump.delta)}`
+      : `${level.mode} ${String(level.maxWhole)} ${lineFractionKey(level.answer)}`,
   review: true,
   instruction: strings.findMark,
   load: () => import('./FractionsOnTheLineActivity.tsx'),

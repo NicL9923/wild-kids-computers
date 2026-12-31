@@ -16,11 +16,11 @@ export default defineActivity<TimesLevel>({
   inputs: ['click', 'keyboard'],
   difficulty: {
     'band-6-8': { min: 1, max: 5 },
-    'band-9-12': { min: 3, max: MAX_TIMES_DIFFICULTY },
+    'band-9-12': { min: 3, max: 9, past: MAX_TIMES_DIFFICULTY },
   },
   roundsPerSession: 4,
   generateLevel,
-  questionKey: (level) => `${String(level.rows)}x${String(level.columns)}`,
+  questionKey: (level) => `${level.ask} ${String(level.rows)}x${String(level.columns)}`,
   review: true,
   instruction: strings.instruction,
   load: () => import('./TimesTablesActivity.tsx'),

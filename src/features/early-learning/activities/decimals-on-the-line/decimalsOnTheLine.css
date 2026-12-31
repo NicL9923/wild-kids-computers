@@ -1,0 +1,46 @@
+/* Reveal pins for decimal comparison rounds. */
+
+.dol-hidden-note {
+  margin: 0;
+  color: var(--wk-color-text-muted);
+  font-size: var(--wk-text-body);
+  text-align: center;
+}
+
+.dol-pin {
+  position: absolute;
+  top: 0;
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--wk-space-unit);
+  pointer-events: none;
+}
+
+.dol-pin-tag {
+  padding: 2px 8px;
+  border-radius: var(--wk-radius-small);
+  background: var(--wk-color-surface);
+  border: var(--wk-border-width) solid var(--wk-color-border);
+  color: var(--wk-color-text);
+  font-size: var(--wk-text-small);
+  font-weight: var(--wk-font-weight-bold);
+}
+
+.dol-pin[data-winner='true'] .dol-pin-tag {
+  border-color: var(--wk-color-primary);
+  background: var(--wk-color-selected);
+  color: var(--wk-color-primary);
+}
+
+.dol-pin-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--wk-radius-round);
+  background: var(--wk-color-border);
+}
+
+.dol-pin[data-winner='true'] .dol-pin-dot {
+  background: var(--wk-color-primary);
+}

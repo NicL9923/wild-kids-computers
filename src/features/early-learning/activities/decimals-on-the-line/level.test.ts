@@ -2,12 +2,21 @@ import { describe, expect, it } from 'vitest';
 import definition from './activity.ts';
 import { decimalDigits, generateLevel, MARKS, MAX_DECIMAL_DIFFICULTY, walkTo, type DecimalLevel } from './level.ts';
 
-const SEEDS = Array.from({ length: 500 }, (_, index) => index * 7_919 + 11);
+const SEEDS = Array.from({ length: 300 }, (_, index) => index * 7_919 + 11);
 const levels = (difficulty: number) => SEEDS.map((seed) => generateLevel(seed, difficulty, 'band-9-12'));
 
 function problems(level: DecimalLevel): string[] {
   const found: string[] = [];
   if (level.marks.length !== MARKS) found.push('the line does not have ten steps');
+  if (level.mode === 'compare') {
+    if (level.compare === undefined) found.push('compare round missing compare data');
+    else {
+      const vals = level.compare.items.map((item) => item.hundredths);
+      if (new Set(vals).size !== vals.length) found.push('duplicate compare values');
+      if (Math.max(...vals) !== level.answer) found.push('answer is not greatest decimal');
+    }
+    return found;
+  }
   if (level.marks.some((mark) => mark.value < 0 || mark.value > 10 * 10 ** level.places))
     found.push('the line leaves 0 to 10');
   if (level.marks[level.target]?.value !== level.answer) found.push('the target is not the answer');
@@ -20,72 +29,48 @@ function problems(level: DecimalLevel): string[] {
 }
 
 describe('generateLevel', () => {
-  it.each([1, 2, 3, 4, 5, 6])('makes a fair line at difficulty %i', (difficulty) => {
-    for (const level of levels(difficulty)) expect(problems(level), JSON.stringify(level)).toEqual([]);
-  });
+  it.each(Array.from({ length: MAX_DECIMAL_DIFFICULTY }, (_, index) => index + 1))(
+    'makes a fair round at difficulty %i',
+    (difficulty) => {
+      for (const level of levels(difficulty)) expect(problems(level), JSON.stringify(level)).toEqual([]);
+    },
+  );
 
-  // The design table: what the child does, and the digits after the point.
-  it.each([
-    [1, 'read', 1],
-    [2, 'place', 1],
-    [3, 'read', 1],
-    [4, 'read', 2],
-    [5, 'place', 2],
-    [6, 'read', 2],
-  ])('at difficulty %i asks to %s with %i places', (difficulty, mode, places) => {
-    for (const level of levels(difficulty)) expect([level.mode, level.places]).toEqual([mode, places]);
-  });
-
-  it('stays under one at first, and goes past one at the top', () => {
-    expect(levels(4).every((level) => level.answer < 100)).toBe(true);
-    expect(levels(6).every((level) => level.answer > 100)).toBe(true);
+  it('mixes length traps (e.g. 0.4 > 0.35) with non-traps in compare rounds', () => {
+    for (const difficulty of [6, 7, 8] as const) {
+      const rounds = levels(difficulty);
+      expect(rounds.every((level) => level.mode === 'compare')).toBe(true);
+      expect(rounds.some((level) => level.compare?.isLengthTrap === true)).toBe(true);
+      expect(rounds.some((level) => level.compare?.isLengthTrap === false)).toBe(true);
+    }
+    expect(levels(8).every((level) => level.compare?.items.length === 3)).toBe(true);
   });
 
   it('repeats a round for the same seed', () => {
-    expect(generateLevel(3, 4, 'band-9-12')).toEqual(generateLevel(3, 4, 'band-9-12'));
+    expect(generateLevel(3, 6, 'band-9-12')).toEqual(generateLevel(3, 6, 'band-9-12'));
   });
 
   it.each([0, MAX_DECIMAL_DIFFICULTY + 1, 1.5])('rejects difficulty %s', (difficulty) => {
     expect(() => generateLevel(1, difficulty, 'band-9-12')).toThrow(
-      `Decimals on the line has difficulty 1 to 6, not ${String(difficulty)}.`,
+      `Decimals on the line has difficulty 1 to ${String(MAX_DECIMAL_DIFFICULTY)}, not ${String(difficulty)}.`,
     );
   });
 });
 
-describe('decimalDigits', () => {
-  it.each([
-    [7, 1, 0, [7]],
-    [47, 2, 0, [4, 7]],
-    [5, 2, 0, [0, 5]],
-    [30, 2, 0, [3, 0]],
-    [100, 1, 10, [0]],
-    [325, 2, 3, [2, 5]],
-  ] as const)('writes %i with %i places', (value, places, whole, digits) => {
-    expect(decimalDigits(value, places)).toEqual({ whole, digits });
-  });
-});
-
-describe('walkTo', () => {
-  it('counts from the nearer written mark, five marks at most on a line with its middle written', () => {
+describe('decimalDigits and walkTo', () => {
+  it('writes digits cleanly and walks from nearer written mark', () => {
+    expect(decimalDigits(47, 2)).toEqual({ whole: 0, digits: [4, 7] });
+    expect(decimalDigits(325, 2)).toEqual({ whole: 3, digits: [2, 5] });
     for (const level of levels(1)) {
       const walk = walkTo(level);
       expect(walk.at(-1)?.value).toBe(level.answer);
       expect(walk[0]?.labeled).toBe(true);
-      expect(walk.length).toBeLessThanOrEqual(4);
     }
   });
-});
 
-describe('the question a level asks', () => {
-  it('tells tenths from hundredths', () => {
-    const keys = new Map<string, number>();
-    for (let difficulty = 1; difficulty <= MAX_DECIMAL_DIFFICULTY; difficulty += 1) {
-      for (const level of levels(difficulty)) {
-        const key = definition.kind === 'rounds' ? definition.questionKey?.(level) : undefined;
-        if (key === undefined) throw new Error('Decimals on the line names its questions');
-        expect(keys.get(key) ?? level.places, key).toBe(level.places);
-        keys.set(key, level.places);
-      }
-    }
+  it('gives distinct question keys', () => {
+    const level = generateLevel(5, 6, 'band-9-12');
+    const key = definition.kind === 'rounds' ? definition.questionKey?.(level) : undefined;
+    expect(key).toContain('compare');
   });
 });

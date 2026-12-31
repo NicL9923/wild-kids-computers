@@ -53,7 +53,16 @@ describe('TimesTablesActivity singular row label', () => {
     const fake = createFakeKit();
     render(
       <TimesTablesActivity
-        level={{ rows: 1, columns: 4, answer: 4, choices: [3, 4, 5], kind: 'apple', show: 'array' }}
+        level={{
+          rows: 1,
+          columns: 4,
+          product: 4,
+          ask: 'product',
+          answer: 4,
+          choices: [3, 4, 5],
+          kind: 'apple',
+          show: 'array',
+        }}
         band={asLookBand('band-6-8')}
         kit={fake.kit}
       />,

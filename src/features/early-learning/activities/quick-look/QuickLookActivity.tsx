@@ -81,7 +81,7 @@ export default function QuickLookActivity({ level, kit }: ActivityProps<QuickLoo
   return (
     <div className='math-stage ql-stage' data-covered={covered && !showDots}>
       <div className='ql-board'>
-        <div className='ql-card' data-wide={level.pattern !== 'dice'}>
+        <div className='ql-card' data-wide={dotLayout(level.answer, level.pattern).width > 100}>
           <span className='wk-visually-hidden'>{t(showDots ? strings.dotsCard : strings.coveredCard)}</span>
           <DotsSvg count={level.answer} pattern={level.pattern} lit={litCount} />
           {!showDots && <LeafCover />}
