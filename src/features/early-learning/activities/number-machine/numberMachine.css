@@ -1,0 +1,93 @@
+/*
+ * Number machine: visual input -> rule box -> output diagram beside an input/output table.
+ */
+
+.nm-board {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-item);
+}
+
+.nm-diagram {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-item);
+  flex-wrap: nowrap;
+}
+
+.nm-hopper,
+.nm-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 96px;
+  padding: var(--wk-space-item) var(--wk-space-container);
+  border: var(--wk-border-width) solid var(--wk-color-divider);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface);
+  box-shadow: var(--wk-shadow-raised);
+}
+
+.nm-box {
+  min-width: 150px;
+  border-color: var(--wk-color-primary);
+  background: var(--wk-color-selected);
+}
+
+.nm-box[data-hidden='true'] {
+  border-style: dashed;
+}
+
+.nm-tag {
+  font-size: var(--wk-text-small);
+  font-weight: var(--wk-font-weight-bold);
+  color: var(--wk-color-text-muted);
+}
+
+.nm-val,
+.nm-rule-text {
+  font-size: var(--wk-text-title);
+  font-weight: var(--wk-font-weight-bold);
+  color: var(--wk-color-text);
+  line-height: 1.1;
+}
+
+.nm-arrow {
+  font-size: var(--wk-text-title);
+  font-weight: var(--wk-font-weight-bold);
+  color: var(--wk-color-primary);
+}
+
+.nm-table {
+  border-collapse: collapse;
+  min-width: 240px;
+  background: var(--wk-color-surface);
+  border: var(--wk-border-width) solid var(--wk-color-divider);
+  border-radius: var(--wk-radius-small);
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+
+.nm-table th,
+.nm-table td {
+  padding: var(--wk-space-unit) var(--wk-space-container);
+  border: 1px solid var(--wk-color-divider);
+  text-align: center;
+  font-size: var(--wk-text-body);
+}
+
+.nm-table th {
+  background: var(--wk-color-surface-sunken);
+  color: var(--wk-color-text-muted);
+  font-weight: var(--wk-font-weight-bold);
+}
+
+.nm-ask-row td {
+  background: var(--wk-color-selected);
+  font-weight: var(--wk-font-weight-bold);
+}

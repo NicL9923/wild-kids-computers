@@ -1,0 +1,115 @@
+/*
+ * Split the rectangle: area-model partial products and fraction-by-fraction grid.
+ */
+
+.sr-board {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-item);
+}
+
+.sr-rect-grid {
+  display: grid;
+  grid-template-columns: auto repeat(var(--sr-cols), minmax(110px, 190px));
+  gap: var(--wk-space-unit);
+  align-items: center;
+  justify-items: center;
+}
+
+.sr-row-group {
+  display: contents;
+}
+
+.sr-header {
+  font-size: var(--wk-text-title);
+  font-weight: var(--wk-font-weight-bold);
+  color: var(--wk-color-text);
+  padding: 0 var(--wk-space-unit);
+}
+
+.sr-box {
+  width: 100%;
+  min-height: 76px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: var(--wk-space-unit) var(--wk-space-item);
+  box-sizing: border-box;
+  border: var(--wk-border-width) solid var(--wk-color-text);
+  border-radius: var(--wk-radius-small);
+  background: var(--wk-color-surface);
+}
+
+.sr-box[data-tone='0'] {
+  background: color-mix(in srgb, var(--wk-color-primary) 14%, var(--wk-color-surface));
+}
+
+.sr-box[data-tone='1'] {
+  background: color-mix(in srgb, var(--wk-color-success) 16%, var(--wk-color-surface));
+}
+
+.sr-box[data-tone='2'] {
+  background: color-mix(in srgb, var(--wk-color-accent) 24%, var(--wk-color-surface));
+}
+
+.sr-box[data-tone='3'] {
+  background: color-mix(in srgb, var(--wk-color-focus) 14%, var(--wk-color-surface));
+}
+
+.sr-box[data-missing='true'] {
+  border-style: dashed;
+  border-width: calc(var(--wk-border-width) * 1.5);
+  border-color: var(--wk-color-primary);
+  background: var(--wk-color-selected);
+}
+
+.sr-box-expr {
+  font-size: var(--wk-text-small);
+  color: var(--wk-color-text-muted);
+}
+
+.sr-box-val {
+  font-size: var(--wk-text-title);
+  font-weight: var(--wk-font-weight-bold);
+  color: var(--wk-color-text);
+}
+
+/* Fraction area rectangle */
+.sr-frac-grid {
+  --sr-fcell: min(calc(48cqh / var(--sr-frows)), calc(64cqw / var(--sr-fcols)), 68px);
+  display: grid;
+  grid-template-columns: repeat(var(--sr-fcols), var(--sr-fcell));
+  grid-template-rows: repeat(var(--sr-frows), var(--sr-fcell));
+  border: calc(var(--wk-border-width) * 1.5) solid var(--wk-color-text);
+  border-radius: var(--wk-radius-small);
+  overflow: hidden;
+}
+
+.sr-frac-cell {
+  border: 1px solid var(--wk-color-border);
+  background: var(--wk-color-surface);
+}
+
+.sr-frac-cell[data-shade='row'] {
+  background: color-mix(in srgb, var(--wk-color-primary) 20%, var(--wk-color-surface));
+}
+
+.sr-frac-cell[data-shade='col'] {
+  background: color-mix(in srgb, var(--wk-color-accent) 32%, var(--wk-color-surface));
+}
+
+.sr-frac-cell[data-shade='both'] {
+  background: color-mix(in srgb, var(--wk-color-success) 55%, var(--wk-color-primary));
+}
+
+.sr-part-choice[data-part-tried='true'] {
+  border-style: dashed;
+  box-shadow: none;
+  color: var(--wk-color-text-muted);
+  opacity: 0.6;
+  cursor: default;
+}

@@ -1,0 +1,132 @@
+/*
+ * Points on axes: 0-based grid line intersections with clickable buttons sized >= 44px.
+ */
+
+.pa-board {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-item);
+}
+
+.pa-badge {
+  min-height: var(--wk-target-min);
+  padding: 0 var(--wk-space-container);
+  border: var(--wk-border-width) solid var(--wk-color-primary-base);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface);
+  color: var(--wk-color-text);
+  box-shadow: var(--wk-shadow-raised);
+  font: inherit;
+  font-size: var(--wk-text-title);
+  font-weight: var(--wk-font-weight-bold);
+  cursor: pointer;
+}
+
+.pa-plane {
+  position: relative;
+  width: min(86cqw, 78cqh, 400px);
+  aspect-ratio: 1;
+  margin: 0;
+  padding: 0;
+  background: var(--wk-color-surface);
+  border: var(--wk-border-width) solid var(--wk-color-divider);
+  border-radius: var(--wk-radius-card);
+  box-shadow: var(--wk-shadow-raised);
+}
+
+.pa-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.pa-gridline {
+  stroke: var(--wk-color-divider);
+  stroke-width: 1.8;
+}
+
+.pa-axis {
+  stroke: var(--wk-color-text);
+  stroke-width: 3.5;
+}
+
+.pa-axis[data-mirror='true'] {
+  stroke: var(--wk-color-primary);
+  stroke-width: 5;
+  stroke-dasharray: 8 5;
+}
+
+.pa-axis-label {
+  fill: var(--wk-color-text);
+  font-family: var(--wk-font-family);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.pa-origin-dot {
+  fill: var(--wk-color-text);
+}
+
+.pa-target-dot {
+  fill: var(--wk-color-danger);
+  stroke: var(--wk-color-surface);
+  stroke-width: 3;
+}
+
+.pa-source-dot {
+  fill: var(--wk-color-primary);
+  stroke: var(--wk-color-surface);
+  stroke-width: 3;
+}
+
+.pa-point-btn {
+  position: absolute;
+  width: var(--wk-target-min);
+  height: var(--wk-target-min);
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--wk-radius-round);
+  background: transparent;
+  cursor: pointer;
+}
+
+.pa-point-btn:hover:not(:disabled),
+.pa-point-btn:focus-visible {
+  border-color: var(--wk-color-primary);
+  background: color-mix(in srgb, var(--wk-color-selected) 65%, transparent);
+}
+
+.pa-point-btn[data-tried='true'] {
+  border: 2px dashed var(--wk-color-border);
+  opacity: 0.45;
+  cursor: default;
+}
+
+.pa-point-btn[data-hint='true'] {
+  border: 3px solid var(--wk-color-accent);
+  background: color-mix(in srgb, var(--wk-color-accent) 35%, transparent);
+}
+
+.pa-point-btn[data-answer='true'] {
+  border: 3px solid var(--wk-color-success);
+  background: color-mix(in srgb, var(--wk-color-success) 20%, transparent);
+}
+
+.pa-point-pip {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--wk-radius-round);
+  background: transparent;
+}
+
+.pa-point-btn:hover:not(:disabled) .pa-point-pip,
+.pa-point-pip[data-shown='true'] {
+  width: 16px;
+  height: 16px;
+  background: var(--wk-color-success);
+}
