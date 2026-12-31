@@ -30,15 +30,15 @@ export const topic = topicSchema.parse({
       title: 'Taste journal',
       demoIcon: 'notebook',
       demo: 'I tasted a fruit. I draw it in my book. A grown-up writes how it tasted.',
-      question: 'Which fruit usually tastes sweet?',
+      question: 'Which fruit tastes sour?',
       choices: [
-        ['pear', 'A pear'],
         ['lemon', 'A lemon'],
-        ['onion', 'An onion'],
+        ['pear', 'A pear'],
+        ['banana', 'A banana'],
       ],
       answer: 0,
-      because: 'A pear tastes sweet. A lemon tastes sour.',
-      practice: 'Remember a food you know. Draw it and tell a grown-up about the taste.',
+      because: 'A lemon tastes sour. Pears and bananas taste sweet.',
+      practice: 'Remember a fruit you know. Draw it and tell a grown-up about its taste.',
       paint: 'blank',
     },
     {
@@ -92,16 +92,48 @@ export const topic = topicSchema.parse({
       band: 'band-6-8',
       title: 'Start a garden',
       demoIcon: 'potted-plant',
-      demo: 'I plant a seed in a pot with a drainage hole. Extra water can drip into the tray below.',
-      question: 'What catches the drips?',
-      choices: [
-        ['leaf', 'A leaf'],
-        ['pot-on-tray', 'The tray'],
-        ['seedling', 'The seed'],
+      steps: [
+        {
+          kind: 'say',
+          icon: 'potted-plant',
+          text: 'Seeds need soil, sunlight, air, and water. A pot with a drainage hole lets extra water drip into a tray.',
+        },
+        {
+          kind: 'predict',
+          prompt: 'If water cannot drain out, what happens to roots?',
+          choices: [
+            ['water-drop', 'Roots sit soaked'],
+            ['sun', 'Soil dries instantly'],
+          ],
+          revealIcon: 'pot-on-tray',
+          reveal: 'Trapped water soaks the roots and keeps out air. A drainage hole and tray protect the plant.',
+        },
+        {
+          kind: 'choose',
+          prompt: 'What sits under the pot to catch extra drips?',
+          choices: [
+            { icon: 'pot-on-tray', label: 'The tray' },
+            {
+              icon: 'leaf',
+              label: 'A leaf',
+              whyWrong: 'Leaves grow above the soil to catch sunlight, not underneath to catch drips.',
+            },
+            {
+              icon: 'seedling',
+              label: 'The seed',
+              whyWrong: 'The seed stays tucked inside the soil where it sprouts.',
+            },
+          ],
+          answer: 0,
+          because: 'The tray sits under the pot and catches extra water.',
+        },
+        {
+          kind: 'try',
+          icon: 'potted-plant',
+          text: 'Plant a seed in a draining pot with a grown-up. Wash hands and draw changes.',
+        },
       ],
-      answer: 1,
       because: 'The tray sits under the pot and catches water.',
-      practice: 'With a grown-up, plant a seed in a draining pot. Wash your hands. Draw each change you notice.',
       paint: 'blank',
     },
     {
@@ -125,16 +157,48 @@ export const topic = topicSchema.parse({
       band: 'band-6-8',
       title: 'Make a fruit bowl',
       demoIcon: 'strawberry',
-      demo: 'We wash hands. A grown-up and I rinse fresh fruit under running water. The grown-up cuts it and I mix.',
-      question: 'What do we do before cutting the fruit?',
-      choices: [
-        ['water-drop', 'Rinse it'],
-        ['bowl', 'Mix it'],
-        ['fork-and-knife', 'Eat it'],
+      steps: [
+        {
+          kind: 'say',
+          icon: 'strawberry',
+          text: 'Wash hands and rinse fruit under water first. Then let a grown-up cut while you mix.',
+        },
+        {
+          kind: 'order',
+          prompt: 'Put making a fruit bowl in safe order.',
+          items: [
+            { id: 'hands', icon: 'soap', label: 'Wash hands' },
+            { id: 'rinse', icon: 'water-drop', label: 'Rinse fruit' },
+            { id: 'mix', icon: 'bowl', label: 'Mix cut pieces' },
+          ],
+          because: 'Clean hands and rinsed fruit keep dirt and germs off the food before mixing.',
+        },
+        {
+          kind: 'choose',
+          prompt: 'What do we do to fresh berries before cutting them?',
+          choices: [
+            { icon: 'water-drop', label: 'Rinse under water' },
+            {
+              icon: 'bowl',
+              label: 'Mix them unwashed',
+              whyWrong: 'Rinsing first washes off field dirt and germs.',
+            },
+            {
+              icon: 'soap',
+              label: 'Scrub with dish soap',
+              whyWrong: 'Use plain cool running water for produce, never soap.',
+            },
+          ],
+          answer: 0,
+          because: 'Rinsing under running water helps wash dirt and germs off before cutting.',
+        },
+        {
+          kind: 'try',
+          icon: 'strawberry',
+          text: 'Prepare a fruit bowl with a grown-up. Choose safe fruit and let the grown-up do the cutting.',
+        },
       ],
-      answer: 0,
       because: 'Rinsing helps wash dirt and germs off before we cut.',
-      practice: 'Prepare a fruit bowl with a grown-up. Choose fruit safe for you. Let the grown-up do the cutting.',
     },
     {
       id: 'neighborhood-map-band-6-8',
@@ -194,32 +258,119 @@ export const topic = topicSchema.parse({
       band: 'band-9-12',
       title: 'Repair a book',
       demoIcon: 'notebook',
-      demo: 'A page in my notebook ripped. I line up the torn edges before I tape them together.',
-      question: 'What comes first?',
-      choices: [
-        ['icon-bandage', 'Add tape'],
-        ['page', 'Match the edges'],
-        ['trash-can', 'Throw it away'],
+      steps: [
+        {
+          kind: 'say',
+          icon: 'notebook',
+          text: 'Mending a ripped notebook page saves the whole book. Lining up the torn edges neatly before taping keeps words readable.',
+        },
+        {
+          kind: 'order',
+          prompt: 'Put mending a ripped page in order.',
+          items: [
+            { id: 'align', icon: 'page', label: 'Match torn edges' },
+            { id: 'tape', icon: 'icon-bandage', label: 'Press clear tape flat' },
+            { id: 'test', icon: 'book', label: 'Open and check fold' },
+          ],
+          because: 'Aligning edges first prevents wrinkled lines and sticky overhang.',
+        },
+        {
+          kind: 'say',
+          role: 'why',
+          icon: 'book',
+          text: 'Testing the repair by opening and closing the book catches sticky edges that might glue two pages together.',
+        },
+        {
+          kind: 'choose',
+          situation: 'apply',
+          prompt: 'Your tape sticks slightly past the page edge. What should you do?',
+          choices: [
+            { icon: 'scissors', label: 'Trim extra tape cleanly' },
+            {
+              icon: 'book',
+              label: 'Shut the book tight now',
+              whyWrong: 'Exposed sticky tape can glue the page to the cover or next sheet.',
+            },
+            {
+              icon: 'trash-can',
+              label: 'Rip the page out completely',
+              whyWrong: 'A quick trim fixes the overhang and saves the whole page.',
+            },
+          ],
+          answer: 0,
+          because: 'Trimming overhang keeps the page turning smoothly without sticking.',
+        },
+        {
+          kind: 'try',
+          icon: 'notebook',
+          text: 'With permission, mend a torn notebook page. Open and shut the book to test your repair.',
+        },
       ],
-      answer: 1,
       because: 'Lining up the edges first keeps the page straight.',
-      practice: 'With permission, mend a torn notebook page. Open and shut the book to check the repair.',
     },
     {
       id: 'coded-game-band-9-12',
       band: 'band-9-12',
       title: 'Code a game',
       demoIcon: 'rabbit',
-      demo: 'My game has a rule. If the rabbit touches the carrot, show a flower. Otherwise show nothing.',
-      question: 'The rabbit misses the carrot. What happens?',
-      choices: [
-        ['icon-ban', 'Nothing shows'],
-        ['flower', 'A flower shows'],
-        ['carrot', 'A second carrot shows'],
+      steps: [
+        {
+          kind: 'say',
+          icon: 'rabbit',
+          text: 'Games use if-otherwise rules: if the rabbit touches the carrot, show a flower; otherwise show nothing.',
+        },
+        {
+          kind: 'choose',
+          prompt: 'The rabbit misses the carrot. What happens?',
+          choices: [
+            { icon: 'icon-ban', label: 'Nothing shows' },
+            {
+              icon: 'flower',
+              label: 'A flower shows',
+              whyWrong: 'The flower appears only when the rabbit actually touches the carrot.',
+            },
+            {
+              icon: 'carrot',
+              label: 'A second carrot appears',
+              whyWrong: 'The rule never creates a second carrot.',
+            },
+          ],
+          answer: 0,
+          because: 'Because the condition is false, the otherwise branch runs and nothing shows.',
+        },
+        {
+          kind: 'say',
+          role: 'why',
+          icon: 'icon-bot',
+          text: 'Test both the true case and the otherwise case. That proves your rule works in every situation.',
+        },
+        {
+          kind: 'choose',
+          situation: 'apply',
+          prompt: 'Rule: at bridge chime, otherwise walk. Player stops early. Result?',
+          choices: [
+            { icon: 'walking', label: 'Keep walking, no chime' },
+            {
+              icon: 'bell',
+              label: 'Chime plays early',
+              whyWrong: 'The chime only triggers when the player actually reaches the bridge.',
+            },
+            {
+              icon: 'icon-bridge',
+              label: 'Bridge disappears',
+              whyWrong: 'Neither branch removes the bridge.',
+            },
+          ],
+          answer: 0,
+          because: 'Stopping short of the bridge triggers the otherwise branch: keep walking quietly.',
+        },
+        {
+          kind: 'try',
+          icon: 'rabbit',
+          text: 'Write a game rule with two outcomes. Move paper pieces to test both cases.',
+        },
       ],
-      answer: 0,
       because: 'The rule only shows the flower when the rabbit touches the carrot.',
-      practice: 'Write a game rule with two possible outcomes. Move paper pieces to run your code and test both.',
     },
     {
       id: 'sewn-plush-band-9-12',

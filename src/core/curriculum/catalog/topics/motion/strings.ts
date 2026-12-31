@@ -29,32 +29,116 @@ export const topic = topicSchema.parse({
       band: 'band-6-8',
       title: 'Mirror moves',
       demoIcon: 'person',
-      demo: 'Two friends face each other like a mirror. Copy the same body part directly across from your partner.',
-      question: 'Your partner lifts a hand. What do you lift?',
-      choices: [
-        ['hand', 'A hand'],
-        ['foot', 'A foot'],
-        ['nose', 'Your nose'],
+      steps: [
+        {
+          kind: 'say',
+          icon: 'mirror',
+          text: 'Two partners face each other like a mirror. Match each slow move directly across.',
+        },
+        {
+          kind: 'match',
+          prompt: 'Match each leader move to its mirror reflection.',
+          pairs: [
+            {
+              id: 'hand-hand',
+              leftIcon: 'hand',
+              leftLabel: 'Lift hand',
+              rightIcon: 'waving-hand',
+              rightLabel: 'Lift across hand',
+              whyWrong: 'A mirror matches the same body part directly across from your partner.',
+            },
+            {
+              id: 'foot-foot',
+              leftIcon: 'foot',
+              leftLabel: 'Tap foot',
+              rightIcon: 'footprints',
+              rightLabel: 'Tap across foot',
+              whyWrong: 'Match the foot directly opposite the one your partner taps.',
+            },
+          ],
+          because: 'A mirror copies the matching body part directly across at the same speed.',
+        },
+        {
+          kind: 'choose',
+          prompt: 'Your partner lifts a hand slowly. What do you lift?',
+          choices: [
+            { icon: 'hand', label: 'The hand across' },
+            {
+              icon: 'foot',
+              label: 'A foot',
+              whyWrong: 'A mirror reflects the same body part, so lift a hand to match.',
+            },
+            {
+              icon: 'nose',
+              label: 'Wiggle your nose',
+              whyWrong: 'Watch your partner closely and match the hand they lifted.',
+            },
+          ],
+          answer: 0,
+          because: 'A mirror shows the same body part moving directly across.',
+        },
+        {
+          kind: 'try',
+          icon: 'mirror',
+          text: 'Sit facing a partner. Make one slow, comfortable motion, then switch who leads.',
+        },
       ],
-      answer: 0,
       because: 'A mirror shows the same body part moving.',
-      practice: 'Sit facing a partner. Make a slow motion that feels comfortable. Switch who leads.',
     },
     {
       id: 'reverse-motion-band-9-12',
       band: 'band-9-12',
       title: 'Reverse a sequence',
       demoIcon: 'person',
-      demo: 'I touch my shoulder, wave, then clap. To play the moves backward, I start with the last move.',
-      question: 'Which move starts the reversed sequence?',
-      choices: [
-        ['clapping-hands', 'Clap'],
-        ['waving-hand', 'Wave'],
-        ['arm', 'Touch my shoulder'],
+      steps: [
+        {
+          kind: 'say',
+          icon: 'person',
+          text: 'A movement sequence plays forward from first to last. Reversing it starts with the final move and steps backward.',
+        },
+        {
+          kind: 'order',
+          prompt: 'Reverse: shoulder, wave, clap. Put the backward order.',
+          items: [
+            { id: 'clap', icon: 'clapping-hands', label: 'Clap' },
+            { id: 'wave', icon: 'waving-hand', label: 'Wave' },
+            { id: 'shoulder', icon: 'arm', label: 'Touch shoulder' },
+          ],
+          because: 'Reversing puts the last move first and the first move last.',
+        },
+        {
+          kind: 'say',
+          role: 'why',
+          icon: 'clipboard',
+          text: 'Reversing steps trains working memory. It helps in coding, dance, and retracing routes to undo actions.',
+        },
+        {
+          kind: 'choose',
+          situation: 'apply',
+          prompt: 'Forward is left, jump, turn. What ends the reverse?',
+          choices: [
+            { icon: 'arrow-left-right', label: 'Step left' },
+            {
+              icon: 'turn-right',
+              label: 'Turn',
+              whyWrong: 'Turn was last forward, so it comes first when reversed, not last.',
+            },
+            {
+              icon: 'running',
+              label: 'Jump',
+              whyWrong: 'Jump sits in the middle both forward and backward.',
+            },
+          ],
+          answer: 0,
+          because: 'The first move of the forward sequence becomes the final move in reverse.',
+        },
+        {
+          kind: 'try',
+          icon: 'person',
+          text: 'Create three comfortable motions. Ask a partner to copy them forward and then in reverse.',
+        },
       ],
-      answer: 0,
       because: 'Backward starts with the last move, which was clap.',
-      practice: 'Make three comfortable motions. Ask a partner to copy them forward and then backward.',
     },
   ],
 } satisfies RawTopicInput);

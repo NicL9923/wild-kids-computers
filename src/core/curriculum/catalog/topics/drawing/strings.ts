@@ -108,20 +108,149 @@ export const topic = topicSchema.parse({
       paint: 'blank',
     },
     {
+      id: 'warm-and-cool-colors-band-6-8',
+      band: 'band-6-8',
+      title: 'Warm and cool colors',
+      demoIcon: 'paint-palette',
+      steps: [
+        {
+          kind: 'show',
+          text: 'Reds, oranges, and yellows feel warm like sunlight. Blues and greens feel cool like shade and water.',
+          visuals: [
+            { icon: 'sun', label: 'Warm colors' },
+            { icon: 'wave', label: 'Cool colors' },
+          ],
+        },
+        {
+          kind: 'sort',
+          prompt: 'Sort each picture into warm mood or cool mood.',
+          groups: [
+            { id: 'warm', icon: 'sun', label: 'Warm colors' },
+            { id: 'cool', icon: 'snowflake', label: 'Cool colors' },
+          ],
+          items: [
+            {
+              id: 'sunflower',
+              icon: 'sunflower',
+              label: 'Yellow sunflower',
+              group: 'warm',
+              whyWrong: 'Bright yellow and orange are warm colors like sunlight.',
+            },
+            {
+              id: 'fire-glow',
+              icon: 'fire',
+              label: 'Orange campfire',
+              group: 'warm',
+              whyWrong: 'Red and orange remind us of heat and fire.',
+            },
+            {
+              id: 'ocean-wave',
+              icon: 'wave',
+              label: 'Blue ocean wave',
+              group: 'cool',
+              whyWrong: 'Blue is a cool color linked to water and sky.',
+            },
+            {
+              id: 'green-leaf',
+              icon: 'leaf',
+              label: 'Shady green leaf',
+              group: 'cool',
+              whyWrong: 'Cool greens and blues feel calm and shady.',
+            },
+          ],
+          because: 'Artists choose warm or cool color groups to set the mood of a picture.',
+        },
+        {
+          kind: 'choose',
+          prompt: 'Which colors set a calm, snowy winter mood?',
+          choices: [
+            { icon: 'snowflake', label: 'Cool blues and purples' },
+            {
+              icon: 'fire',
+              label: 'Hot reds and oranges',
+              whyWrong: 'Reds and oranges feel fiery and warm rather than chilly.',
+            },
+            {
+              icon: 'sunflower',
+              label: 'Bright sunny yellows',
+              whyWrong: 'Sunny yellows feel warm like summer heat.',
+            },
+          ],
+          answer: 0,
+          because: 'Cool blues and purples make a picture feel crisp and chilly.',
+        },
+        {
+          kind: 'try',
+          icon: 'paint-palette',
+          text: 'Paint one warm sunny scene and one cool ocean scene.',
+        },
+      ],
+      because: 'Warm colors feel bright and cozy, while cool colors feel calm and chilly.',
+      paint: 'blank',
+    },
+    {
       id: 'shading-band-9-12',
       band: 'band-9-12',
       title: 'Light and shade',
       demoIcon: 'sun',
-      demo: 'Light falls on a ball from the left. The left side looks bright and the right side looks darker.',
-      question: 'If light comes from above, which part do you shade most?',
-      choices: [
-        ['arrow-down', 'The bottom'],
-        ['arrow-up', 'The top'],
-        ['shape-circle', 'The middle'],
+      steps: [
+        {
+          kind: 'say',
+          icon: 'sun',
+          text: 'Shading turns a flat circle into a solid ball. The side facing the light stays bright while the opposite side turns darker.',
+        },
+        {
+          kind: 'choose',
+          prompt: 'If light comes from above, which part do you shade most?',
+          choices: [
+            { icon: 'arrow-down', label: 'The bottom' },
+            {
+              icon: 'arrow-up',
+              label: 'The top',
+              whyWrong: 'The top faces the light source, so it stays the brightest spot.',
+            },
+            {
+              icon: 'shape-circle',
+              label: 'The middle',
+              whyWrong: 'The middle carries mid-tones, while the underside facing away is darkest.',
+            },
+          ],
+          answer: 0,
+          because: 'The bottom faces away from the light, so it sits in deepest shadow.',
+        },
+        {
+          kind: 'say',
+          role: 'why',
+          icon: 'pencil',
+          text: 'Use one steady light direction across every object. That makes the whole scene feel solid and real.',
+        },
+        {
+          kind: 'choose',
+          situation: 'apply',
+          prompt: 'A lamp sits left of an apple. Where falls its shadow?',
+          choices: [
+            { icon: 'arrow-right', label: 'To the right' },
+            {
+              icon: 'arrow-up',
+              label: 'Straight into the air',
+              whyWrong: 'Shadows fall along the surface opposite the light source.',
+            },
+            {
+              icon: 'sun',
+              label: 'Toward the left lamp',
+              whyWrong: 'The apple blocks light traveling rightward, so its shadow stretches to the right.',
+            },
+          ],
+          answer: 0,
+          because: 'An object casts its shadow on the side opposite the light source.',
+        },
+        {
+          kind: 'try',
+          icon: 'sun',
+          text: 'Set a ball or apple near a window. Sketch it, leaving the brightest highlight bare paper.',
+        },
       ],
-      answer: 0,
       because: 'The bottom faces away from the light, so it is darkest.',
-      practice: 'Set a ball near a window. Sketch it, leaving the brightest spot bare.',
       paint: 'blank',
     },
   ],

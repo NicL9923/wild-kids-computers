@@ -26,6 +26,165 @@ export const topic = topicSchema.parse({
       paint: 'blank',
     },
     {
+      id: 'calm-down-band-3-5',
+      band: 'band-3-5',
+      title: 'Calm a big feeling',
+      demoIcon: 'wind',
+      steps: [
+        {
+          kind: 'say',
+          icon: 'box',
+          text: 'My tall block tower fell down. I feel mad inside. Slow breaths help me calm down.',
+        },
+        {
+          kind: 'choose',
+          prompt: 'You feel mad. What helps calm down?',
+          choices: [
+            { icon: 'wind', label: 'Take slow breaths' },
+            {
+              icon: 'icon-fist',
+              label: 'Throw a block',
+              whyWrong: 'Throwing blocks can hurt someone. Slow breaths keep everyone safe.',
+            },
+            {
+              icon: 'speaker',
+              label: 'Yell at a friend',
+              whyWrong: 'Yelling hurts feelings. Slow breaths or asking a grown-up helps.',
+            },
+          ],
+          answer: 0,
+          because: 'Slow breaths help your body feel calm and safe.',
+        },
+        {
+          kind: 'try',
+          icon: 'wind',
+          text: 'With a grown-up, smell a pretend flower. Blow out a candle slowly.',
+        },
+      ],
+      because: 'Slow breaths help calm big feelings safely.',
+    },
+    {
+      id: 'body-safety-band-3-5',
+      band: 'band-3-5',
+      title: 'My body belongs to me',
+      demoIcon: 'person',
+      steps: [
+        {
+          kind: 'say',
+          icon: 'person',
+          text: 'My body belongs to me. If a touch feels uncomfortable, I say no and tell.',
+        },
+        {
+          kind: 'choose',
+          prompt: 'A touch feels uncomfortable. What do you do?',
+          choices: [
+            { icon: 'person', label: 'Say no and tell' },
+            {
+              icon: 'icon-eye-off',
+              label: 'Keep it a secret',
+              whyWrong: 'Never keep a secret about touches. Tell a trusted grown-up.',
+            },
+            {
+              icon: 'bed',
+              label: 'Stay and say nothing',
+              whyWrong: 'You can always say no, walk away, and tell a grown-up.',
+            },
+          ],
+          answer: 0,
+          because: 'Your body is yours. Say no, leave, and tell a grown-up.',
+        },
+        {
+          kind: 'try',
+          icon: 'waving-hand',
+          text: 'Practice saying no with a grown-up. Try waving when you want space.',
+        },
+      ],
+      because: 'Your body is yours. Say no, leave, and tell a grown-up.',
+    },
+    {
+      id: 'helmet-and-seatbelt-band-3-5',
+      band: 'band-3-5',
+      title: 'Helmet and seat belt',
+      demoIcon: 'bike',
+      steps: [
+        {
+          kind: 'show',
+          text: 'A helmet guards your head on wheels. A car seat or seat belt holds you safe in a car.',
+          visuals: [
+            { icon: 'bike', label: 'Helmet on wheels' },
+            { icon: 'car', label: 'Buckled in car' },
+          ],
+        },
+        {
+          kind: 'match',
+          prompt: 'Match each ride to its safety gear.',
+          pairs: [
+            {
+              id: 'bike-helmet',
+              leftIcon: 'bike',
+              leftLabel: 'Bike ride',
+              rightIcon: 'cap',
+              rightLabel: 'Snug helmet',
+              whyWrong: 'Wear a buckled helmet whenever you ride a bike or scooter.',
+            },
+            {
+              id: 'car-belt',
+              leftIcon: 'car',
+              leftLabel: 'Car ride',
+              rightIcon: 'lock',
+              rightLabel: 'Buckled seat belt',
+              whyWrong: 'Stay buckled in your car seat or belt every ride.',
+            },
+          ],
+          because: 'Helmets guard heads on wheels. Seat belts keep you safe.',
+        },
+        {
+          kind: 'try',
+          icon: 'bike',
+          text: 'Check your helmet with a grown-up. Listen for your buckle click.',
+        },
+      ],
+      because: 'Wear a helmet on wheels and buckle up for every car ride.',
+    },
+    {
+      id: 'medicine-safety-band-3-5',
+      band: 'band-3-5',
+      title: 'Medicine from grown-ups',
+      demoIcon: 'person',
+      steps: [
+        {
+          kind: 'say',
+          icon: 'doctor',
+          text: 'Medicine can look like candy. Only take medicine that a trusted grown-up hands to you.',
+        },
+        {
+          kind: 'choose',
+          prompt: 'You find a pill. What next?',
+          choices: [
+            { icon: 'person', label: 'Tell a grown-up' },
+            {
+              icon: 'candy',
+              label: 'Taste it',
+              whyWrong: 'Never taste pills or bottles you find. Ask a grown-up right away.',
+            },
+            {
+              icon: 'dog',
+              label: 'Give it to a pet',
+              whyWrong: 'Medicine can hurt pets too. Leave it alone and tell a grown-up.',
+            },
+          ],
+          answer: 0,
+          because: 'Only a trusted grown-up knows what is safe to take.',
+        },
+        {
+          kind: 'try',
+          icon: 'lock',
+          text: 'Ask a grown-up where medicines stay locked up and away.',
+        },
+      ],
+      because: 'Take medicine only from a trusted grown-up.',
+    },
+    {
       id: 'water-safety-band-3-5',
       band: 'band-3-5',
       title: 'Safe near water',
@@ -62,16 +221,16 @@ export const topic = topicSchema.parse({
       band: 'band-3-5',
       title: 'Fire and smoke',
       demoIcon: 'fire-truck',
-      demo: 'For smoke or fire, get out. Stay out. Tell a grown-up outside.',
-      question: 'You see smoke. What comes first?',
+      demo: 'A smoke alarm goes beep, beep, beep. Stay low under smoke. Get out, stay out, and tell a grown-up.',
+      question: 'The smoke alarm beeps. What comes first?',
       choices: [
         ['door', 'Get out'],
-        ['teddy-bear', 'Grab a toy'],
-        ['bed', 'Hide in bed'],
+        ['teddy-bear', 'Grab a favorite toy'],
+        ['bed', 'Hide under the bed'],
       ],
       answer: 0,
-      because: 'Get out and stay out. Then tell a grown-up outside.',
-      practice: 'With a grown-up, find your meeting place outside your home.',
+      because: 'Get out low and stay out. Tell a grown-up outside.',
+      practice: 'Hear your smoke alarm test sound with a grown-up. Walk to your meeting place.',
     },
     {
       id: 'someone-hurt-band-3-5',
@@ -94,23 +253,64 @@ export const topic = topicSchema.parse({
       band: 'band-6-8',
       title: 'Our fire meeting place',
       demoIcon: 'fire',
-      demo: 'In a home fire, get out right away. Go to your family meeting place outside. Stay outside.',
-      question: 'Where do you wait for your family?',
-      choices: [
-        ['tree', 'At the meeting place outside'],
-        ['bed', 'In bed'],
-        ['icon-cooking-pot', 'In the kitchen'],
+      steps: [
+        {
+          kind: 'say',
+          icon: 'bell',
+          text: 'A smoke alarm makes a loud beep, beep, beep. Smoke rises, so crawl low under it and get out fast.',
+        },
+        {
+          kind: 'choose',
+          prompt: 'Smoke fills the hall. How do you get out?',
+          choices: [
+            { icon: 'door', label: 'Crawl low and get out' },
+            {
+              icon: 'bed',
+              label: 'Hide under the bed',
+              whyWrong: 'Never hide in a fire. Firefighters need to find you fast.',
+            },
+            {
+              icon: 'teddy-bear',
+              label: 'Stop to pack toys',
+              whyWrong: 'Fire spreads quickly. Leave toys behind, get out, and stay out.',
+            },
+          ],
+          answer: 0,
+          because: 'Cleaner air stays near the floor. Crawl low, get out, and stay outside.',
+        },
+        {
+          kind: 'choose',
+          prompt: 'Smoke blocks your door. You cannot leave. What now?',
+          choices: [
+            { icon: 'telephone', label: 'Shut door, call, signal' },
+            {
+              icon: 'fire',
+              label: 'Run through thick smoke',
+              whyWrong: 'Thick smoke hurts your lungs. Shut the door to hold smoke back.',
+            },
+            {
+              icon: 'bed',
+              label: 'Hide in a closet',
+              whyWrong: 'Hiding hides you from helpers. Stay near a window where firefighters can see you.',
+            },
+          ],
+          answer: 0,
+          because: 'Shut the door to block smoke. Call your emergency number and signal at a window.',
+        },
+        {
+          kind: 'try',
+          icon: 'tree',
+          text: 'Test your smoke alarm with a grown-up. Practice crawling low to your meeting place outside.',
+        },
       ],
-      answer: 0,
-      because: 'Outside at the meeting place, your family can find you.',
-      practice: 'Ask a grown-up to show you two ways out of each room. Practice meeting outside together.',
+      because: 'Get low under smoke, get out, and stay out at your family meeting place.',
     },
     {
       id: 'emergency-call-band-6-8',
       band: 'band-6-8',
       title: 'Calling for help',
       demoIcon: 'telephone',
-      demo: 'In a fire, get out first. Call nine one one in America. Say where you are, and stay on the line.',
+      demo: 'In a fire, get out first, or shut the door if trapped. Call your family emergency number and stay on the line.',
       doIt: {
         kind: 'order',
         prompt: 'Put the emergency steps in order.',
@@ -139,7 +339,266 @@ export const topic = topicSchema.parse({
       },
       because: 'Get out and stay out first. Then call and stay on the line.',
       practice:
-        'Ask a grown-up for your local emergency number. Practice your address on a paper phone. Only call for real in an emergency.',
+        'Ask a grown-up for your family emergency number. Practice your address on a paper phone. Only call for real in an emergency.',
+    },
+    {
+      id: 'say-no-leave-tell-band-6-8',
+      band: 'band-6-8',
+      title: 'Say no, leave, tell',
+      demoIcon: 'person',
+      steps: [
+        {
+          kind: 'say',
+          icon: 'person',
+          text: 'Your body belongs to you. No one may ask for uncomfortable touch or secret touches, even someone you know.',
+        },
+        {
+          kind: 'order',
+          prompt: 'Put the three body safety steps in order.',
+          items: [
+            { id: 'say-no', icon: 'stop-sign', label: 'Say no firmly' },
+            { id: 'leave', icon: 'walking', label: 'Leave to safety' },
+            { id: 'tell', icon: 'person', label: 'Tell a trusted adult' },
+          ],
+          because: 'Say no, get to a safe place, and tell a trusted grown-up right away.',
+        },
+        {
+          kind: 'choose',
+          prompt: 'Someone asks you to keep a touch secret. What next?',
+          choices: [
+            { icon: 'person', label: 'Tell a trusted grown-up' },
+            {
+              icon: 'lock',
+              label: 'Keep the secret',
+              whyWrong: 'Safe adults never ask kids to keep secrets about touches or bodies.',
+            },
+            {
+              icon: 'icon-eye-off',
+              label: 'Wait until next year',
+              whyWrong: 'Tell right away. You are never in trouble for speaking up.',
+            },
+          ],
+          answer: 0,
+          because: 'Always break unsafe secrets and keep telling trusted adults until someone helps.',
+        },
+        {
+          kind: 'try',
+          icon: 'person',
+          text: 'Name three trusted adults you can tell anytime. Practice saying no in a clear, strong voice.',
+        },
+      ],
+      because: 'Your body belongs to you. Say no, leave, and tell a trusted adult.',
+    },
+    {
+      id: 'feelings-and-calm-band-6-8',
+      band: 'band-6-8',
+      title: 'Name it and calm down',
+      demoIcon: 'heart',
+      steps: [
+        {
+          kind: 'say',
+          icon: 'thinking-face',
+          text: 'Maya tried three times to tie a knot and it slipped again. Her face got hot and she felt frustrated.',
+        },
+        {
+          kind: 'choose',
+          prompt: 'Which feeling fits Maya right then?',
+          choices: [
+            { icon: 'thinking-face', label: 'Frustrated' },
+            {
+              icon: 'sleeping-face',
+              label: 'Sleepy',
+              whyWrong: 'Maya is wide awake and upset because the knot kept slipping.',
+            },
+            {
+              icon: 'happy-face',
+              label: 'Excited',
+              whyWrong: 'Repeated slips feel frustrating, not excited.',
+            },
+          ],
+          answer: 0,
+          because: 'Naming a feeling like frustrated helps you choose what to do next.',
+        },
+        {
+          kind: 'choose',
+          prompt: 'What helps Maya calm down before trying again?',
+          choices: [
+            { icon: 'wind', label: 'Breathe slowly, take a break' },
+            {
+              icon: 'scissors',
+              label: 'Cut the string in anger',
+              whyWrong: 'Damaging the project makes things harder once you calm down.',
+            },
+            {
+              icon: 'speaker',
+              label: 'Shout at her partner',
+              whyWrong: 'Shouting hurts others and does not solve the knot.',
+            },
+          ],
+          answer: 0,
+          because: 'Slow breaths, water, or a short pause help your brain reset.',
+        },
+        {
+          kind: 'try',
+          icon: 'wind',
+          text: 'List three calming tools with a grown-up. Try slow breaths, walking, or drawing.',
+        },
+      ],
+      because: 'Naming a feeling and using a calm tool helps you handle tough moments.',
+    },
+    {
+      id: 'road-and-helmet-safety-band-6-8',
+      band: 'band-6-8',
+      title: 'Safe helmets and seat belts',
+      demoIcon: 'bike',
+      steps: [
+        {
+          kind: 'say',
+          icon: 'bike',
+          text: 'A bike helmet protects your brain. Keep it flat over your forehead with a snug strap.',
+        },
+        {
+          kind: 'sort',
+          prompt: 'Sort each habit into safe or unsafe.',
+          groups: [
+            { id: 'safe', icon: 'thumbs-up', label: 'Safe habit' },
+            { id: 'unsafe', icon: 'stop-sign', label: 'Unsafe habit' },
+          ],
+          items: [
+            {
+              id: 'flat-helmet',
+              icon: 'bike',
+              label: 'Helmet flat and buckled',
+              group: 'safe',
+              whyWrong: 'A level, buckled helmet protects your forehead and head during a fall.',
+            },
+            {
+              id: 'booster-belt',
+              icon: 'car',
+              label: 'Buckled in seat or booster',
+              group: 'safe',
+              whyWrong: 'Boosters and seat belts keep straps across strong bones on every car ride.',
+            },
+            {
+              id: 'tipped-back',
+              icon: 'cap',
+              label: 'Helmet tipped far back',
+              group: 'unsafe',
+              whyWrong: 'A tipped-back helmet leaves your forehead unprotected.',
+            },
+            {
+              id: 'belt-behind',
+              icon: 'bus',
+              label: 'Shoulder belt tucked behind',
+              group: 'unsafe',
+              whyWrong: 'The shoulder strap must cross your chest to protect you in a sudden stop.',
+            },
+          ],
+          because: 'Proper helmet fit and buckled seat belts prevent serious injuries.',
+        },
+        {
+          kind: 'choose',
+          prompt: 'You scooter down the driveway. Wear a helmet?',
+          choices: [
+            { icon: 'bike', label: 'Yes, every wheeled ride' },
+            {
+              icon: 'house',
+              label: 'No, home is too close',
+              whyWrong: 'Falls happen on driveways and sidewalks too. Wear a helmet every ride.',
+            },
+            {
+              icon: 'sun',
+              label: 'Only on rainy days',
+              whyWrong: 'Hard pavement hurts on sunny days too. Helmets are for every ride.',
+            },
+          ],
+          answer: 0,
+          because: 'Wear a snug helmet for every ride on a bike, scooter, or skateboard.',
+        },
+        {
+          kind: 'try',
+          icon: 'bike',
+          text: 'Check your helmet strap with a grown-up. Check your car seat belt before your next trip.',
+        },
+      ],
+      because: 'A level, buckled helmet and proper seat belt protect you on every ride.',
+    },
+    {
+      id: 'medicine-safety-band-6-8',
+      band: 'band-6-8',
+      title: 'Medicine and look-alikes',
+      demoIcon: 'doctor',
+      steps: [
+        {
+          kind: 'say',
+          icon: 'doctor',
+          text: 'Medicines and vitamins can look just like candy or juice. Take them only when a trusted grown-up measures them.',
+        },
+        {
+          kind: 'sort',
+          prompt: 'Sort each item into okay alone or grown-up only.',
+          groups: [
+            { id: 'alone', icon: 'apple', label: 'Safe snack' },
+            { id: 'adult', icon: 'lock', label: 'Grown-up only' },
+          ],
+          items: [
+            {
+              id: 'apple-snack',
+              icon: 'apple',
+              label: 'Washed apple',
+              group: 'alone',
+              whyWrong: 'A washed apple from the fruit bowl is an everyday food.',
+            },
+            {
+              id: 'water-drink',
+              icon: 'water-drop',
+              label: 'Tap water in cup',
+              group: 'alone',
+              whyWrong: 'Clean drinking water in your cup is safe to drink.',
+            },
+            {
+              id: 'gummy-vit',
+              icon: 'candy',
+              label: 'Vitamin bottle',
+              group: 'adult',
+              whyWrong: 'Too many vitamins can make a child very sick. Only a grown-up hands them out.',
+            },
+            {
+              id: 'unlabeled',
+              icon: 'soap',
+              label: 'Unlabeled spray bottle',
+              group: 'adult',
+              whyWrong: 'Cleaners and unknown bottles can poison you. Never touch or taste them.',
+            },
+          ],
+          because: 'Medicines, vitamins, and household cleaners belong with grown-ups only.',
+        },
+        {
+          kind: 'choose',
+          prompt: 'A friend offers a colorful pill. What next?',
+          choices: [
+            { icon: 'person', label: 'Say no, tell a grown-up' },
+            {
+              icon: 'candy',
+              label: 'Taste if it smells sweet',
+              whyWrong: 'Many medicines taste or smell sweet but can be dangerous for someone else.',
+            },
+            {
+              icon: 'backpack',
+              label: 'Save it for later',
+              whyWrong: 'Never keep unknown pills. Say no and tell a trusted grown-up.',
+            },
+          ],
+          answer: 0,
+          because: 'Never take medicine from friends or pockets. Only a trusted grown-up or doctor gives medicine.',
+        },
+        {
+          kind: 'try',
+          icon: 'lock',
+          text: 'Check with a grown-up that medicines stay in original bottles out of reach.',
+        },
+      ],
+      because: 'Take medicine or vitamins only from a trusted grown-up, never from friends or loose bottles.',
     },
     {
       id: 'stranger-awareness-band-6-8',
@@ -181,17 +640,244 @@ export const topic = topicSchema.parse({
       restrictedTo: 'band-9-12',
       title: 'Emergency numbers',
       demoIcon: 'telephone',
-      demo: 'In a fire, get out before you call. Call nine one one in America. Say where you are and what happened.',
-      question: 'Which situation needs an emergency call?',
-      choices: [
-        ['fire', 'A house on fire'],
-        ['teddy-bear', 'A lost toy'],
-        ['bike', 'A flat bike tire'],
+      steps: [
+        {
+          kind: 'say',
+          icon: 'telephone',
+          text: 'Every region has its own emergency number, such as 911 in the United States and Canada. Ask a grown-up for yours.',
+        },
+        {
+          kind: 'sort',
+          prompt: 'Sort each situation by the help it needs.',
+          groups: [
+            { id: 'emergency', icon: 'ambulance', label: 'Call emergency number' },
+            { id: 'adult', icon: 'person', label: 'Ask a trusted adult' },
+          ],
+          items: [
+            {
+              id: 'trapped-smoke',
+              icon: 'fire',
+              label: 'Trapped by smoke',
+              group: 'emergency',
+              whyWrong: 'Fire or being trapped by smoke needs emergency responders right away.',
+            },
+            {
+              id: 'not-breathing',
+              icon: 'organ-lungs',
+              label: 'Someone cannot breathe',
+              group: 'emergency',
+              whyWrong: 'Trouble breathing is a life-threatening emergency. Call right away.',
+            },
+            {
+              id: 'twisted-ankle',
+              icon: 'foot',
+              label: 'Sore twisted ankle',
+              group: 'adult',
+              whyWrong: 'A sore ankle needs a grown-up or clinic, not emergency dispatch.',
+            },
+            {
+              id: 'locked-out',
+              icon: 'key',
+              label: 'Locked out of home',
+              group: 'adult',
+              whyWrong: 'Being locked out calls for a parent or trusted neighbor, not emergency lines.',
+            },
+          ],
+          because: 'Emergency lines handle immediate danger to life, safety, or property.',
+        },
+        {
+          kind: 'say',
+          role: 'why',
+          icon: 'fire-truck',
+          text: 'Keeping emergency lines clear for real danger helps responders arrive faster. In a fire, get outside first unless trapped.',
+        },
+        {
+          kind: 'choose',
+          situation: 'apply',
+          prompt: 'Smoke blocks your bedroom door during a fire. What next?',
+          choices: [
+            { icon: 'door', label: 'Close door, call, signal' },
+            {
+              icon: 'fire',
+              label: 'Run through thick smoke',
+              whyWrong: 'Smoke harms your lungs quickly. Keep the door closed to hold it back.',
+            },
+            {
+              icon: 'bed',
+              label: 'Hide quietly under bed',
+              whyWrong: 'Firefighters need to spot you fast. Signal at a window instead of hiding.',
+            },
+          ],
+          answer: 0,
+          because: 'If trapped, shut the door, call your family emergency number, and signal at a window.',
+        },
+        {
+          kind: 'try',
+          icon: 'icon-map-pin',
+          text: 'Learn your family emergency number and street address with a grown-up. Never make a real practice call.',
+        },
       ],
-      answer: 0,
-      because: 'A fire is an emergency. Get outside first, then call and stay on the line.',
-      practice:
-        'Ask a grown-up for your local emergency number. Practice saying your address on a paper phone. Never make a real practice call.',
+      because: 'Call your local emergency number for immediate danger. Get out of a fire first unless trapped.',
+    },
+    {
+      id: 'boundaries-and-help-band-9-12',
+      band: 'band-9-12',
+      title: 'Boundaries and speaking up',
+      demoIcon: 'stop-sign',
+      steps: [
+        {
+          kind: 'say',
+          icon: 'person',
+          text: 'Your body and personal boundaries belong to you. You can always say no, leave, and tell a trusted adult.',
+        },
+        {
+          kind: 'sort',
+          prompt: 'Sort each example into safe surprise or unsafe secret.',
+          groups: [
+            { id: 'surprise', icon: 'present', label: 'Safe surprise' },
+            { id: 'secret', icon: 'stop-sign', label: 'Unsafe secret' },
+          ],
+          items: [
+            {
+              id: 'gift-party',
+              icon: 'birthday-cake',
+              label: 'A birthday gift plan',
+              group: 'surprise',
+              whyWrong: 'A birthday surprise is joyful, temporary, and shared soon.',
+            },
+            {
+              id: 'thank-card',
+              icon: 'envelope',
+              label: 'A thank-you card',
+              group: 'surprise',
+              whyWrong: 'Hiding a thank-you card for an hour is kind and temporary.',
+            },
+            {
+              id: 'touch-secret',
+              icon: 'lock',
+              label: 'Hiding uncomfortable touch',
+              group: 'secret',
+              whyWrong: 'No one may ask you to keep secrets about touches or bodies. Tell a trusted adult.',
+            },
+            {
+              id: 'private-chat',
+              icon: 'phone',
+              label: 'Adult hiding messages from parents',
+              group: 'secret',
+              whyWrong: 'Safe adults never ask kids to hide private chats or gifts from parents.',
+            },
+          ],
+          because: 'Safe surprises are brief and happy; unsafe secrets make you uneasy and must be told.',
+        },
+        {
+          kind: 'say',
+          role: 'why',
+          icon: 'icon-handshake',
+          text: 'People who respect you accept a firm no without guilt or pressure. You are never to blame if someone crosses a line.',
+        },
+        {
+          kind: 'choose',
+          situation: 'apply',
+          prompt: 'Someone pressures you to stay alone after you said no. What next?',
+          choices: [
+            { icon: 'walking', label: 'Leave now, tell trusted adult' },
+            {
+              icon: 'icon-pause',
+              label: 'Stay to stay polite',
+              whyWrong: 'Your safety matters more than politeness. Leave right away and tell a trusted adult.',
+            },
+            {
+              icon: 'lock',
+              label: 'Promise to tell nobody',
+              whyWrong: 'Never keep unsafe pressure secret. If one adult does not listen, tell another.',
+            },
+          ],
+          answer: 0,
+          because: 'Leave to a safe place and tell a trusted adult right away. Keep telling until someone helps.',
+        },
+        {
+          kind: 'try',
+          icon: 'person',
+          text: 'List three trusted adults across home, school, or family you can go to anytime you need support.',
+        },
+      ],
+      because: 'Your body belongs to you. Say no, leave, and tell a trusted adult until someone helps.',
+    },
+    {
+      id: 'managing-strong-feelings-band-9-12',
+      band: 'band-9-12',
+      title: 'Steady steps for big feelings',
+      demoIcon: 'heart',
+      steps: [
+        {
+          kind: 'say',
+          icon: 'thinking-face',
+          text: 'Before a group presentation, Sam feels a tight stomach and snapped at a teammate. Naming stress helps pick a better move.',
+        },
+        {
+          kind: 'match',
+          prompt: 'Match each strong feeling to a helpful reset.',
+          pairs: [
+            {
+              id: 'overwhelmed-list',
+              leftIcon: 'storm',
+              leftLabel: 'Overwhelmed by tasks',
+              rightIcon: 'clipboard',
+              rightLabel: 'Pick one small step',
+              whyWrong: 'Breaking a big task into one first step lowers overwhelm.',
+            },
+            {
+              id: 'angry-pause',
+              leftIcon: 'lightning',
+              leftLabel: 'Angry during conflict',
+              rightIcon: 'wind',
+              rightLabel: 'Pause and slow breath',
+              whyWrong: 'Stepping back and breathing slowly prevents words you will regret.',
+            },
+            {
+              id: 'worried-talk',
+              leftIcon: 'cloud',
+              leftLabel: 'Stuck worrying alone',
+              rightIcon: 'person',
+              rightLabel: 'Talk with trusted adult',
+              whyWrong: 'Sharing worries with a trusted person brings fresh perspective and support.',
+            },
+          ],
+          because: 'Different feelings respond well to pausing, breaking tasks down, or talking with someone.',
+        },
+        {
+          kind: 'say',
+          role: 'why',
+          icon: 'organ-brain',
+          text: 'Strong emotions fire quickly. A brief pause gives the planning part of your brain time to choose a steady response.',
+        },
+        {
+          kind: 'choose',
+          situation: 'apply',
+          prompt: 'A teammate criticizes your slide and you feel furious. What helps most?',
+          choices: [
+            { icon: 'icon-pause', label: 'Take a breath, then reply' },
+            {
+              icon: 'speaker',
+              label: 'Insult their work right back',
+              whyWrong: 'Snapping back escalates the argument and slows the whole team down.',
+            },
+            {
+              icon: 'trash-can',
+              label: 'Delete the whole project',
+              whyWrong: 'Deleting work in anger destroys progress you will still need.',
+            },
+          ],
+          answer: 0,
+          because: 'Pausing to breathe lets you hear useful feedback or ask for respectful wording calmly.',
+        },
+        {
+          kind: 'try',
+          icon: 'notebook',
+          text: 'Write down one signal your body gives when stressed and two calm resets you can use anywhere.',
+        },
+      ],
+      because: 'Naming what you feel and taking a short pause helps you choose a steady response.',
     },
     {
       id: 'gratitude-band-9-12',

@@ -45,16 +45,77 @@ export const topic = topicSchema.parse({
       band: 'band-6-8',
       title: 'Places we all share',
       demoIcon: 'park',
-      demo: 'A town cares for shared places, like parks and libraries. Grown-ups pay taxes to help.',
-      question: 'Which place is there for everyone to share?',
-      choices: [
-        ['books', 'A public library'],
-        ['teddy-bear', 'One private toy box'],
-        ['house', 'A family home'],
+      steps: [
+        {
+          kind: 'say',
+          icon: 'park',
+          text: 'A town cares for shared services like parks, libraries, roads, and fire stations. Grown-ups pay taxes to fund them.',
+        },
+        {
+          kind: 'sort',
+          prompt: 'Sort each place into shared by all or private.',
+          groups: [
+            { id: 'shared', icon: 'park', label: 'Shared by town' },
+            { id: 'private', icon: 'house', label: 'Private family item' },
+          ],
+          items: [
+            {
+              id: 'library',
+              icon: 'books',
+              label: 'Public library',
+              group: 'shared',
+              whyWrong: 'A public library is funded for the whole community to use.',
+            },
+            {
+              id: 'fire-station',
+              icon: 'fire-truck',
+              label: 'Fire station',
+              group: 'shared',
+              whyWrong: 'Firefighters serve everyone across the town.',
+            },
+            {
+              id: 'family-home',
+              icon: 'house',
+              label: 'A family home',
+              group: 'private',
+              whyWrong: 'A family home belongs to the people who live there, not the whole town.',
+            },
+            {
+              id: 'toy-box',
+              icon: 'teddy-bear',
+              label: 'One private toy box',
+              group: 'private',
+              whyWrong: 'A personal toy box belongs to one child or family.',
+            },
+          ],
+          because: 'Public services belong to everyone in the community and are funded together.',
+        },
+        {
+          kind: 'choose',
+          prompt: 'How does a town pay for parks and libraries?',
+          choices: [
+            { icon: 'icon-wallet', label: 'Taxes from community members' },
+            {
+              icon: 'tree',
+              label: 'Money grows on park trees',
+              whyWrong: 'Towns collect taxes from adults and businesses to pay for shared services.',
+            },
+            {
+              icon: 'dice',
+              label: 'Rolling dice once a year',
+              whyWrong: 'Community budgets come from taxes, not chance games.',
+            },
+          ],
+          answer: 0,
+          because: 'Taxes pool money from grown-ups to keep shared places open and safe.',
+        },
+        {
+          kind: 'try',
+          icon: 'park',
+          text: 'Draw three shared places near you, like a park, school, or library.',
+        },
       ],
-      answer: 0,
       because: 'A public library belongs to the whole community.',
-      practice: 'Draw three shared places near you, like a park or library.',
       paint: 'blank',
     },
     {
@@ -62,16 +123,69 @@ export const topic = topicSchema.parse({
       band: 'band-6-8',
       title: 'Elections and leaders',
       demoIcon: 'icon-landmark',
-      demo: 'In a democracy, people vote to choose leaders. Leaders listen and help make laws.',
-      question: 'How do people choose leaders in a democracy?',
-      choices: [
-        ['dice', 'By rolling dice'],
-        ['icon-vote', 'By voting in an election'],
-        ['running', 'By winning a race'],
+      steps: [
+        {
+          kind: 'say',
+          icon: 'icon-vote',
+          text: 'In a democracy, voters choose lawmakers and leaders. Lawmakers write laws, and leaders carry them out.',
+        },
+        {
+          kind: 'match',
+          prompt: 'Match each role to its main job.',
+          pairs: [
+            {
+              id: 'voters-choose',
+              leftIcon: 'icon-vote',
+              leftLabel: 'Voters',
+              rightIcon: 'hand',
+              rightLabel: 'Choose officials',
+              whyWrong: 'Voters cast ballots in elections to pick who represents them.',
+            },
+            {
+              id: 'lawmakers-write',
+              leftIcon: 'icon-scroll',
+              leftLabel: 'Lawmakers',
+              rightIcon: 'pencil',
+              rightLabel: 'Write the laws',
+              whyWrong: 'Lawmakers debate ideas and write the laws.',
+            },
+            {
+              id: 'leaders-run',
+              leftIcon: 'icon-landmark',
+              leftLabel: 'Leaders',
+              rightIcon: 'gear',
+              rightLabel: 'Carry out laws',
+              whyWrong: 'Leaders run town or national services and carry out the laws.',
+            },
+          ],
+          because: 'Voters choose representatives; lawmakers write laws and leaders carry them out.',
+        },
+        {
+          kind: 'choose',
+          prompt: 'How do voters choose officials in a democracy?',
+          choices: [
+            { icon: 'icon-vote', label: 'By voting in an election' },
+            {
+              icon: 'dice',
+              label: 'By rolling dice',
+              whyWrong: 'Elections count real votes instead of leaving choices to chance.',
+            },
+            {
+              icon: 'running',
+              label: 'By racing on foot',
+              whyWrong: 'Speed in a race does not choose lawmakers or leaders; elections do.',
+            },
+          ],
+          answer: 0,
+          because: 'Voting lets each voter help choose lawmakers and leaders.',
+        },
+        {
+          kind: 'try',
+          icon: 'icon-vote',
+          text: 'Think of one idea to improve your school or park. Share it with a grown-up.',
+        },
       ],
-      answer: 1,
-      because: 'Voting lets each person help decide who leads.',
-      practice: 'Think of one idea to help your school. Tell a grown-up.',
+      because: 'Voting lets each voter help choose lawmakers and leaders.',
     },
     {
       id: 'branches-of-government-band-9-12',
@@ -155,16 +269,64 @@ export const topic = topicSchema.parse({
       band: 'band-9-12',
       title: 'Politics and compromise',
       demoIcon: 'park',
-      demo: 'People often disagree about what to do. They talk, listen and look for a compromise.',
-      question: 'Some want a garden, others a playground. What is a compromise?',
-      choices: [
-        ['icon-ban', 'Shut the whole park'],
-        ['icon-handshake', 'Build both in separate areas'],
-        ['slide', 'Build only the playground'],
+      steps: [
+        {
+          kind: 'say',
+          icon: 'icon-handshake',
+          text: 'Communities often hold different needs for one shared space. People debate, listen, and look for a fair compromise.',
+        },
+        {
+          kind: 'choose',
+          prompt: 'Some want a garden, others a playground. What is a compromise?',
+          choices: [
+            { icon: 'icon-handshake', label: 'Build both in separate areas' },
+            {
+              icon: 'icon-ban',
+              label: 'Shut the whole park',
+              whyWrong: 'Closing the park leaves both groups with nothing.',
+            },
+            {
+              icon: 'slide',
+              label: 'Build only the playground',
+              whyWrong: 'Giving one group everything ignores the garden group completely.',
+            },
+          ],
+          answer: 0,
+          because: 'A compromise gives each group part of what it needs.',
+        },
+        {
+          kind: 'say',
+          role: 'why',
+          icon: 'ear',
+          text: 'Hearing the reason behind another view often reveals space to share, even when first ideas look opposite.',
+        },
+        {
+          kind: 'choose',
+          situation: 'apply',
+          prompt: 'Cyclists want bike lanes while walkers want wide paths. What helps?',
+          choices: [
+            { icon: 'icon-handshake', label: 'Marked lanes for both groups' },
+            {
+              icon: 'icon-ban',
+              label: 'Ban both bikes and walking',
+              whyWrong: 'Banning both solves nothing for people trying to travel safely.',
+            },
+            {
+              icon: 'bike',
+              label: 'Let bikes ride on sidewalks',
+              whyWrong: 'Fast bikes on crowded sidewalks create safety risks for walkers.',
+            },
+          ],
+          answer: 0,
+          because: 'Separated space lets walkers and cyclists both travel safely.',
+        },
+        {
+          kind: 'try',
+          icon: 'park',
+          text: 'Pick a shared space in your town. List two views and design a fair compromise.',
+        },
       ],
-      answer: 1,
       because: 'A compromise gives each group part of what it needs.',
-      practice: 'Pick a shared space. List two views. Design a fair compromise.',
     },
   ],
 } satisfies RawTopicInput);
