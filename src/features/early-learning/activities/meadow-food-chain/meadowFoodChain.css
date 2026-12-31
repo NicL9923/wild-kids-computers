@@ -1,0 +1,194 @@
+/*
+ * Meadow food chain: step 1 places living things into slots connected by right-pointing energy
+ * arrows; step 2 marks one link removed and asks the child to predict what happens next.
+ */
+
+.fc-stage {
+  --fc-card: clamp(104px, min(24vh, 15vw), 172px);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) minmax(0, 1.1fr);
+  align-items: center;
+  justify-items: center;
+  gap: var(--wk-space-item);
+  padding: 0 var(--wk-space-container) var(--wk-space-item);
+}
+
+.fc-stage[data-count='5'] {
+  --fc-card: clamp(90px, min(21vh, 13vw), 150px);
+}
+
+.fc-arrow-note {
+  margin: 0;
+  padding: var(--wk-space-unit) var(--wk-space-container);
+  border-radius: var(--wk-radius-round);
+  background: var(--wk-color-surface);
+  color: var(--wk-color-text);
+  font-size: var(--wk-text-body);
+  font-weight: var(--wk-font-weight-bold);
+}
+
+.fc-tray,
+.fc-slots,
+.fc-summary-strip {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--wk-space-item);
+  max-width: 100%;
+}
+
+.fc-tray-spot {
+  width: var(--fc-card);
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  border: var(--wk-border-width) dashed var(--wk-color-divider);
+  border-radius: var(--wk-radius-card);
+}
+
+.fc-card {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  place-items: center;
+  gap: var(--wk-space-unit);
+  width: 100%;
+  height: 100%;
+  padding: 8%;
+  box-sizing: border-box;
+  border: var(--wk-border-width) solid var(--wk-color-primary-base);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface);
+  box-shadow: 0 var(--wk-press-depth) 0 var(--wk-color-primary-base);
+  color: var(--wk-color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.fc-emoji {
+  display: block;
+  width: 72%;
+  height: 72%;
+  object-fit: contain;
+}
+
+.fc-card-name {
+  color: var(--wk-color-text);
+  font-size: var(--wk-text-small);
+  font-weight: var(--wk-font-weight-bold);
+  line-height: 1.15;
+  text-align: center;
+  text-transform: capitalize;
+}
+
+.fc-slot-step {
+  display: flex;
+  align-items: center;
+  gap: var(--wk-space-unit);
+}
+
+.fc-slot {
+  width: var(--fc-card);
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  padding: 8%;
+  border: calc(var(--wk-border-width) * 1.5) dashed var(--wk-color-border);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface-sunken);
+}
+
+.fc-slot[data-filled='true'] {
+  border-style: solid;
+  border-color: var(--wk-color-success);
+  border-width: calc(var(--wk-border-width) * 2);
+  background: var(--wk-color-surface);
+}
+
+.fc-placed {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  place-items: center;
+  gap: var(--wk-space-unit);
+  width: 100%;
+  height: 100%;
+}
+
+.fc-arrow {
+  flex: none;
+  width: clamp(20px, 2.5vw, 34px);
+  height: clamp(16px, 2vw, 24px);
+  color: var(--wk-color-primary);
+}
+
+.fc-card[data-hint='true'],
+.fc-slot[data-hint='true'] {
+  outline: calc(var(--wk-border-width) * 3) solid var(--wk-color-primary);
+  outline-offset: var(--wk-focus-offset);
+}
+
+.fc-predict-stage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto auto auto;
+  align-content: center;
+  justify-items: center;
+  gap: var(--wk-space-container);
+  padding: 0 var(--wk-space-container) var(--wk-space-item);
+}
+
+.fc-summary-card {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  place-items: center;
+  gap: var(--wk-space-unit);
+  width: clamp(82px, min(17vh, 11vw), 132px);
+  aspect-ratio: 1;
+  padding: 8%;
+  box-sizing: border-box;
+  border: var(--wk-border-width) solid var(--wk-color-border);
+  border-radius: var(--wk-radius-control);
+  background: var(--wk-color-surface);
+}
+
+.fc-summary-card[data-removed='true'] {
+  border-style: dashed;
+  border-color: var(--wk-color-danger);
+  border-width: calc(var(--wk-border-width) * 1.5);
+  background: var(--wk-color-surface-sunken);
+  opacity: 0.78;
+}
+
+.fc-summary-emoji {
+  width: 64%;
+  height: 64%;
+  object-fit: contain;
+}
+
+.fc-removed-tag {
+  position: absolute;
+  bottom: -10px;
+  padding: 2px var(--wk-space-unit);
+  border-radius: var(--wk-radius-round);
+  background: var(--wk-color-danger);
+  color: var(--wk-color-on-danger);
+  font-size: 12px;
+  font-weight: var(--wk-font-weight-bold);
+  line-height: 1.2;
+}
+
+.fc-question {
+  margin: 0;
+  max-width: 820px;
+  color: var(--wk-color-text);
+  font-size: var(--wk-text-title);
+  font-weight: var(--wk-font-weight-bold);
+  text-align: center;
+}
