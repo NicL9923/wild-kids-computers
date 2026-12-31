@@ -42,8 +42,8 @@ describe('groupActivities', () => {
 
   it('gives every real early-learning band balanced groups of at least four', () => {
     const expected = {
-      'band-3-5': ['letters', 'numbers', 'shapes-and-body', 'puzzles'],
-      'band-6-8': ['letters', 'numbers', 'shapes-and-body', 'puzzles'],
+      'band-3-5': ['letters', 'numbers', 'shapes-and-body', 'puzzles', 'our-world'],
+      'band-6-8': ['letters', 'numbers', 'shapes-and-body', 'puzzles', 'our-world'],
       'band-9-12': ['numbers', 'puzzles'],
     } as const;
 
