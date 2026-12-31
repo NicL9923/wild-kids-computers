@@ -13,7 +13,7 @@ export default defineActivity<MachineLevel>({
   title: strings.title,
   finishLine: strings.finishLine,
   togetherLine: strings.togetherLine,
-  icon: { emoji: 'abacus' },
+  icon: { emoji: 'wheel' },
   kind: 'rounds',
   inputs: ['click', 'keyboard'],
   difficulty: {

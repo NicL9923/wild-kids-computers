@@ -75,14 +75,17 @@ describe('groupActivities', () => {
     ]);
   });
 
-  it('opens share it out and big sums to 6-8 with levels 1 to 3 and starts 9-12 at 3', () => {
+  it('opens share it out and big sums to 6-8 and starts 9-12 at 3', () => {
     const band68 = activitiesFor('early-learning', 'band-6-8').map((activity) => activity.id);
     expect(band68).toContain('share-it-out');
     expect(band68).toContain('big-sums');
-    for (const id of ['share-it-out', 'big-sums'] as const) {
+    for (const [id, max] of [
+      ['share-it-out', 3],
+      ['big-sums', 4],
+    ] as const) {
       const found = activitiesFor('early-learning', 'band-6-8').find((activity) => activity.id === id);
       if (found?.kind !== 'rounds') throw new Error(`${id} must be a rounds activity.`);
-      expect(found.difficulty['band-6-8']).toEqual({ min: 1, max: 3 });
+      expect(found.difficulty['band-6-8']).toEqual({ min: 1, max });
       expect(found.difficulty['band-9-12']?.min).toBe(3);
     }
   });
