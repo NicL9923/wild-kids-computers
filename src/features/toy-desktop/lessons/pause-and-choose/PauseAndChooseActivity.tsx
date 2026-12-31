@@ -6,12 +6,14 @@ import { feedback } from '../../../../core/strings/shared/index.ts';
 import { isTalkative } from '../harness/talkative.ts';
 import {
   DESIGN_PULLS,
+  TOY_CLIPS,
   type DesignPullId,
   type PauseAndChooseLevel,
   type ReflectChoiceId,
   type ToyClip,
 } from './level.ts';
 import { strings } from './strings.ts';
+import { ToyClipScene } from './ToyClipScene.tsx';
 import '../harness/screenLesson.css';
 import './pauseAndChoose.css';
 
@@ -58,11 +60,29 @@ const REFLECT_LABELS: Readonly<Record<ReflectChoiceId, SpokenHandle>> = {
 
 type Phase = 'spot' | 'switch' | 'reflect';
 
+function PauseIcon() {
+  return (
+    <svg className='pac-control-svg' viewBox='0 0 24 24' aria-hidden='true'>
+      <rect x='5' y='4' width='5' height='16' rx='1.5' fill='currentColor' />
+      <rect x='14' y='4' width='5' height='16' rx='1.5' fill='currentColor' />
+    </svg>
+  );
+}
+
+function PlayNextIcon() {
+  return (
+    <svg className='pac-control-svg' viewBox='0 0 24 24' aria-hidden='true'>
+      <polygon points='4,4 15,12 4,20' fill='currentColor' />
+      <rect x='17' y='4' width='3.5' height='16' rx='1' fill='currentColor' />
+    </svg>
+  );
+}
+
 /**
- * Healthy use and design tricks: runs an offline toy video app inside a toy window. The child
- * spots what makes stopping hard (autoplay, endless list, bright alert dots, or a giant next
- * button), opens Settings to switch those design pulls off, and sees the calm app that remains.
- * No blame on the child, no fear, no real network, no timers.
+ * Healthy use and design tricks: runs an offline toy video app inside a full-stage app window
+ * with drawn nature clip scenes. The child spots what makes stopping hard (autoplay, endless list,
+ * bright alert dots, or a giant next button), opens Settings to switch those design pulls off, and
+ * sees the calm video app that remains. No blame on the child, no fear, no real network, no timers.
  */
 export default function PauseAndChooseActivity({ level, band, kit }: ActivityProps<PauseAndChooseLevel>) {
   const [phase, setPhase] = useState<Phase>('spot');
@@ -97,7 +117,7 @@ export default function PauseAndChooseActivity({ level, band, kit }: ActivityPro
     setLit(null);
   }
 
-  function finishNow(button: HTMLElement): void {
+  function finishNow(button?: HTMLElement): void {
     setDone(true);
     setLit(null);
     kit.feedback.correct({ at: button, say: strings.calmBanner });
@@ -153,7 +173,8 @@ export default function PauseAndChooseActivity({ level, band, kit }: ActivityPro
         kit.feedback.correct({ at: button, say: strings.calmBanner });
         setPhase('reflect');
       } else {
-        finishNow(button);
+        // Closing settings returns to the calm video view, so center the completion check cleanly.
+        finishNow();
       }
     } else {
       kit.feedback.correct({ at: button });
@@ -175,14 +196,21 @@ export default function PauseAndChooseActivity({ level, band, kit }: ActivityPro
   }
 
   const allCalm = level.activePulls.every((p) => !enabled[p]);
+  const otherClips = TOY_CLIPS.filter((clip) => clip.id !== level.clip.id);
+  const upNextClip = otherClips[0] ?? level.clip;
+  const sidePreviewClips = otherClips.slice(0, 3);
 
   return (
     <div className='sl-stage pac-stage' data-phase={phase} data-resting={done}>
       <section className='sl-window pac-window' aria-label={t(strings.windowTitle)}>
         <div className='sl-title-bar pac-title-bar'>
           <span className='pac-title-group'>
-            <Emoji id='tv' decorative className='pac-title-icon' />
-            <span>{t(strings.windowTitle)}</span>
+            <span className='pac-app-badge' aria-hidden='true'>
+              <svg viewBox='0 0 24 24' className='pac-badge-play'>
+                <polygon points='8,5 19,12 8,19' fill='currentColor' />
+              </svg>
+            </span>
+            <span className='pac-app-name'>{t(strings.windowTitle)}</span>
           </span>
           <div className='pac-bar-actions'>
             {enabled.alert && (
@@ -247,8 +275,13 @@ export default function PauseAndChooseActivity({ level, band, kit }: ActivityPro
                       onClick={(event) => toggleSetting(pull, event.currentTarget)}
                     >
                       <span className='pac-switch-label'>{t(PULL_META[pull].setting)}</span>
-                      <span className='pac-switch-pill' data-on={isOn}>
-                        {t(isOn ? strings.switchOn : strings.switchOff)}
+                      <span className='pac-switch-control'>
+                        <span className='pac-toggle-track' data-on={isOn} aria-hidden='true'>
+                          <span className='pac-toggle-thumb' />
+                        </span>
+                        <span className='pac-switch-pill' data-on={isOn}>
+                          {t(isOn ? strings.switchOn : strings.switchOff)}
+                        </span>
                       </span>
                     </button>
                   );
@@ -256,107 +289,164 @@ export default function PauseAndChooseActivity({ level, band, kit }: ActivityPro
               </div>
             </div>
           ) : (
-            <>
-              <div className='pac-player'>
-                <div className='pac-screen-art'>
-                  <Emoji id={level.clip.emoji} decorative className='pac-clip-emoji' />
-                  <span className='pac-clip-title'>{t(CLIP_TITLES[level.clip.id])}</span>
-                </div>
-
-                <div className='pac-controls'>
-                  <button
-                    type='button'
-                    className='pac-control-btn'
-                    data-helpful='pause'
-                    {...sayName(strings.pauseButton)}
-                    onClick={(event) => tapHelpfulControl(event.currentTarget)}
-                  >
-                    {t(strings.pauseButton)}
-                  </button>
-                  <button
-                    type='button'
-                    className='pac-control-btn'
-                    data-helpful='volume'
-                    {...sayName(strings.volumeLabel)}
-                    onClick={(event) => tapHelpfulControl(event.currentTarget)}
-                  >
-                    <Emoji id='speaker' decorative className='pac-mini-icon' />
-                    <span>{t(strings.volumeLabel)}</span>
-                  </button>
-
-                  {enabled['giant-next'] && (
-                    <div className='pac-giant-wrap'>
-                      <button
-                        type='button'
-                        className='pac-pull-chip pac-giant-next'
-                        data-pull='giant-next'
-                        data-spotted={spotted.includes('giant-next')}
-                        data-highlight={lit === 'giant-next'}
-                        {...sayName(PULL_META['giant-next'].label)}
-                        onClick={(event) => tapPull('giant-next', event.currentTarget)}
-                      >
-                        {t(PULL_META['giant-next'].label)}
-                      </button>
-                      <span className='pac-tiny-close' aria-hidden='true'>
-                        {t(strings.tinyCloseLabel)}
+            <div className='pac-app-layout' data-calm={allCalm} data-reflect={phase === 'reflect'}>
+              <div className='pac-main-col'>
+                <div className='pac-video-frame'>
+                  <div className='pac-screen-art'>
+                    <ToyClipScene clipId={level.clip.id} className='pac-scene-svg' />
+                    <div className='pac-scrubber' aria-hidden='true'>
+                      <span className='pac-scrubber-track'>
+                        <span className='pac-scrubber-fill' />
+                        <span className='pac-scrubber-knob' />
                       </span>
                     </div>
-                  )}
+                  </div>
+                  <div className='pac-video-meta'>
+                    <span className='pac-clip-heading'>
+                      <Emoji id={level.clip.emoji} decorative className='pac-clip-icon' />
+                      <span className='pac-clip-title'>{t(CLIP_TITLES[level.clip.id])}</span>
+                    </span>
+                    <div className='pac-controls'>
+                      <button
+                        type='button'
+                        className='pac-control-btn'
+                        data-helpful='pause'
+                        {...sayName(strings.pauseButton)}
+                        onClick={(event) => tapHelpfulControl(event.currentTarget)}
+                      >
+                        <PauseIcon />
+                        <span>{t(strings.pauseButton)}</span>
+                      </button>
+                      <button
+                        type='button'
+                        className='pac-control-btn'
+                        data-helpful='volume'
+                        {...sayName(strings.volumeLabel)}
+                        onClick={(event) => tapHelpfulControl(event.currentTarget)}
+                      >
+                        <Emoji id='speaker' decorative className='pac-mini-icon' />
+                        <span>{t(strings.volumeLabel)}</span>
+                      </button>
+
+                      {enabled['giant-next'] && (
+                        <div className='pac-giant-wrap'>
+                          <button
+                            type='button'
+                            className='pac-pull-chip pac-giant-next'
+                            data-pull='giant-next'
+                            data-spotted={spotted.includes('giant-next')}
+                            data-highlight={lit === 'giant-next'}
+                            {...sayName(PULL_META['giant-next'].label)}
+                            onClick={(event) => tapPull('giant-next', event.currentTarget)}
+                          >
+                            <PlayNextIcon />
+                            <span>{t(PULL_META['giant-next'].label)}</span>
+                          </button>
+                          <span className='pac-tiny-close' aria-hidden='true'>
+                            {t(strings.tinyCloseLabel)}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
-
-                {enabled.autoplay && (
-                  <button
-                    type='button'
-                    className='pac-pull-chip pac-autoplay-bar'
-                    data-pull='autoplay'
-                    data-spotted={spotted.includes('autoplay')}
-                    data-highlight={lit === 'autoplay'}
-                    {...sayName(PULL_META.autoplay.label)}
-                    onClick={(event) => tapPull('autoplay', event.currentTarget)}
-                  >
-                    {t(PULL_META.autoplay.label)}
-                  </button>
-                )}
-
-                {enabled.endless && (
-                  <button
-                    type='button'
-                    className='pac-pull-chip pac-endless-bar'
-                    data-pull='endless'
-                    data-spotted={spotted.includes('endless')}
-                    data-highlight={lit === 'endless'}
-                    {...sayName(PULL_META.endless.label)}
-                    onClick={(event) => tapPull('endless', event.currentTarget)}
-                  >
-                    {t(PULL_META.endless.label)}
-                  </button>
-                )}
 
                 {allCalm && (
                   <output className='pac-calm-banner' data-testid='pac-calm-banner'>
                     {t(strings.calmBanner)}
                   </output>
                 )}
+
+                {phase === 'reflect' && (
+                  <div className='pac-reflect-list' data-testid='pac-reflect'>
+                    {level.reflectChoices.map((choice) => (
+                      <button
+                        key={choice}
+                        type='button'
+                        className='sl-button pac-reflect-choice'
+                        data-reflect-choice={choice}
+                        data-highlight={lit === `reflect:${choice}`}
+                        {...sayName(REFLECT_LABELS[choice])}
+                        onClick={(event) => pickReflect(choice, event.currentTarget)}
+                      >
+                        {t(REFLECT_LABELS[choice])}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
-              {phase === 'reflect' && (
-                <div className='pac-reflect-list' data-testid='pac-reflect'>
-                  {level.reflectChoices.map((choice) => (
+              {phase !== 'reflect' && (
+                <aside className='pac-side-rail' aria-label={t(strings.upNextHeading)}>
+                  <div className='pac-side-heading'>{t(strings.upNextHeading)}</div>
+
+                  {enabled.autoplay && (
                     <button
-                      key={choice}
                       type='button'
-                      className='sl-button pac-reflect-choice'
-                      data-reflect-choice={choice}
-                      data-highlight={lit === `reflect:${choice}`}
-                      {...sayName(REFLECT_LABELS[choice])}
-                      onClick={(event) => pickReflect(choice, event.currentTarget)}
+                      className='pac-pull-chip pac-autoplay-card'
+                      data-pull='autoplay'
+                      data-spotted={spotted.includes('autoplay')}
+                      data-highlight={lit === 'autoplay'}
+                      {...sayName(PULL_META.autoplay.label)}
+                      onClick={(event) => tapPull('autoplay', event.currentTarget)}
                     >
-                      {t(REFLECT_LABELS[choice])}
+                      <span className='pac-thumb-box' aria-hidden='true'>
+                        <ToyClipScene clipId={upNextClip.id} className='pac-thumb-svg' />
+                      </span>
+                      <span className='pac-pull-copy'>
+                        <span className='pac-autoplay-pill' aria-hidden='true'>
+                          <PlayNextIcon />
+                          <span>{t(strings.switchOn)}</span>
+                        </span>
+                        <span className='pac-pull-title'>{t(PULL_META.autoplay.label)}</span>
+                        <span className='pac-pull-sub'>{t(CLIP_TITLES[upNextClip.id])}</span>
+                      </span>
                     </button>
-                  ))}
-                </div>
+                  )}
+
+                  {enabled.endless && (
+                    <button
+                      type='button'
+                      className='pac-pull-chip pac-endless-card'
+                      data-pull='endless'
+                      data-spotted={spotted.includes('endless')}
+                      data-highlight={lit === 'endless'}
+                      {...sayName(PULL_META.endless.label)}
+                      onClick={(event) => tapPull('endless', event.currentTarget)}
+                    >
+                      <span className='pac-pull-title'>{t(PULL_META.endless.label)}</span>
+                      <span className='pac-endless-stack' aria-hidden='true'>
+                        {sidePreviewClips.map((clip) => (
+                          <span key={clip.id} className='pac-mini-feed-row'>
+                            <span className='pac-mini-thumb'>
+                              <ToyClipScene clipId={clip.id} className='pac-thumb-svg' />
+                            </span>
+                            <span className='pac-mini-feed-title'>{t(CLIP_TITLES[clip.id])}</span>
+                          </span>
+                        ))}
+                      </span>
+                    </button>
+                  )}
+
+                  {allCalm ? (
+                    <p className='pac-calm-side-note'>{t(strings.calmSideNote)}</p>
+                  ) : (
+                    !enabled.endless && (
+                      <div className='pac-static-queue' aria-hidden='true'>
+                        {sidePreviewClips.slice(enabled.autoplay ? 1 : 0, 3).map((clip) => (
+                          <div key={clip.id} className='pac-static-clip-row'>
+                            <span className='pac-mini-thumb'>
+                              <ToyClipScene clipId={clip.id} className='pac-thumb-svg' />
+                            </span>
+                            <span className='pac-static-clip-title'>{t(CLIP_TITLES[clip.id])}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )
+                  )}
+                </aside>
               )}
-            </>
+            </div>
           )}
         </div>
       </section>

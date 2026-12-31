@@ -26,6 +26,7 @@ forEachBand(activity.bands, (band) => {
 
     await expectInstructionSpoken(page, level.activePulls.length > 1 ? strings.instructionTwo : strings.instruction);
     await expect(page.locator('.pac-window')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator(`[data-clip-scene="${level.clip.id}"]`)).toBeVisible();
     await saveReviewScreenshot(page, band, activity.id);
     await expectAccessible(page);
 
@@ -33,9 +34,11 @@ forEachBand(activity.bands, (band) => {
       await clickCenter(page, page.locator(`[data-pull="${pull}"]`));
     }
     await expect(page.locator('.pac-stage')).toHaveAttribute('data-phase', 'switch');
+    await expect(page.locator('.wk-feedback-mark')).toHaveCount(0);
 
     await clickCenter(page, page.locator('[data-action="open-settings"]'));
     await expect(page.locator('[data-testid="pac-settings"]')).toBeVisible();
+    await expect(page.locator('.wk-feedback-mark')).toHaveCount(0);
     await saveReviewScreenshot(page, band, `${activity.id}-settings`);
     await expectAccessible(page);
 

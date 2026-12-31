@@ -8,8 +8,30 @@ export type BarScale = 1 | 2 | 5 | 10;
 export type MonthId = 'march' | 'april' | 'may' | 'june' | 'july' | 'august';
 export type DayId = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
 export type WeatherId = 'sun' | 'cloud' | 'rain' | 'wind';
+export type ChartItemId =
+  | 'frog'
+  | 'butterfly'
+  | 'rabbit'
+  | 'snail'
+  | 'ladybug'
+  | 'duck'
+  | 'fish'
+  | 'turtle'
+  | 'crab'
+  | 'bee'
+  | 'tulip'
+  | 'sunflower'
+  | 'caterpillar'
+  | 'ant'
+  | 'apple'
+  | 'banana'
+  | 'pear'
+  | 'orange'
+  | 'strawberry'
+  | 'cherries'
+  | WeatherId;
 
-export interface ChartCategory<Id extends EmojiId = EmojiId> {
+export interface ChartCategory<Id extends ChartItemId = ChartItemId> {
   readonly id: Id;
   readonly count: number;
   readonly colorIndex: number;
@@ -17,7 +39,7 @@ export interface ChartCategory<Id extends EmojiId = EmojiId> {
 
 export interface MeadowItem {
   readonly key: string;
-  readonly id: EmojiId;
+  readonly id: ChartItemId;
   /** Position in 0..100 percent of the meadow container. */
   readonly x: number;
   readonly y: number;
@@ -66,8 +88,8 @@ export type CountChartLevel =
       readonly categories: readonly ChartCategory[];
       readonly meadowItems: readonly MeadowItem[];
       readonly question: ChartQuestion;
-      readonly comparePair: readonly [EmojiId, EmojiId] | null;
-      readonly answer: EmojiId | number;
+      readonly comparePair: readonly [ChartItemId, ChartItemId] | null;
+      readonly answer: ChartItemId | number;
       readonly numberChoices: readonly number[];
     }
   | {
@@ -76,8 +98,8 @@ export type CountChartLevel =
       readonly theme: 'meadow' | 'pond' | 'garden' | 'fruit';
       readonly categories: readonly ChartCategory[];
       readonly question: ChartQuestion;
-      readonly comparePair: readonly [EmojiId, EmojiId] | null;
-      readonly answer: EmojiId | number;
+      readonly comparePair: readonly [ChartItemId, ChartItemId] | null;
+      readonly answer: ChartItemId | number;
       readonly numberChoices: readonly number[];
     }
   | {
@@ -97,7 +119,7 @@ export type CountChartLevel =
       readonly scale: Exclude<BarScale, 1>;
       readonly maxTick: number;
       readonly categories: readonly ChartCategory[];
-      readonly comparePair: readonly [EmojiId, EmojiId];
+      readonly comparePair: readonly [ChartItemId, ChartItemId];
       readonly answer: number;
       readonly numberChoices: readonly number[];
     }
@@ -125,7 +147,7 @@ export type CountChartLevel =
 
 const THEMES: readonly {
   readonly id: 'meadow' | 'pond' | 'garden' | 'fruit';
-  readonly pool: readonly EmojiId[];
+  readonly pool: readonly ChartItemId[];
 }[] = [
   { id: 'meadow', pool: ['frog', 'butterfly', 'rabbit', 'snail', 'ladybug', 'duck'] },
   { id: 'pond', pool: ['fish', 'turtle', 'duck', 'frog', 'snail', 'crab'] },

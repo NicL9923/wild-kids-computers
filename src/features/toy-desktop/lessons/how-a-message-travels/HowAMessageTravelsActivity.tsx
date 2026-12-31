@@ -6,6 +6,7 @@ import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts'
 import { emojiNames, feedback } from '../../../../core/strings/shared/index.ts';
 import { isTalkative } from '../harness/talkative.ts';
 import { arrivalOrder, type MessageTravelLevel, type PacketPiece, type RouteId, type RouteSpec } from './level.ts';
+import { DROP_PROGRESS, pointAlongPath, routeWaypoints, svgPoints, travelDurationMs } from './networkMap.ts';
 import { strings } from './strings.ts';
 import '../harness/screenLesson.css';
 import './howAMessageTravels.css';
@@ -25,27 +26,89 @@ type Phase = 'split' | 'send' | 'resend' | 'rebuild';
 interface SentRecord {
   readonly num: number;
   readonly routeId: RouteId;
-  readonly hops: number;
+  readonly hops: 1 | 2 | 3;
   readonly order: number;
+}
+
+interface FlightPacket {
+  readonly id: number;
+  readonly piece: PacketPiece;
+  readonly routeId: RouteId;
+  readonly routeIndex: number;
+  readonly hops: 1 | 2 | 3;
+  readonly startMs: number;
+  readonly durationMs: number;
+  readonly dropped: boolean;
+  readonly progress: number;
+}
+
+interface DroppedMarker {
+  readonly piece: PacketPiece;
+  readonly routeId: RouteId;
+  readonly routeIndex: number;
 }
 
 function packetTag(num: number, total: number): string {
   return `#${String(num)}/${String(total)}`;
 }
 
+function RouterGlyph({ blocked, full }: { readonly blocked: boolean; readonly full: boolean }) {
+  return (
+    <svg className='hmt-router-svg' viewBox='0 0 64 46' aria-hidden='true'>
+      <line x1='18' y1='16' x2='14' y2='4' className='hmt-router-antenna' />
+      <line x1='46' y1='16' x2='50' y2='4' className='hmt-router-antenna' />
+      <circle cx='14' cy='4' r='2.5' className='hmt-router-tip' />
+      <circle cx='50' cy='4' r='2.5' className='hmt-router-tip' />
+      <rect x='6' y='15' width='52' height='24' rx='6' className='hmt-router-body' />
+      <circle cx='16' cy='27' r='3.5' className={blocked || full ? 'hmt-router-led-off' : 'hmt-router-led-on'} />
+      <circle cx='27' cy='27' r='3.5' className={blocked ? 'hmt-router-led-off' : 'hmt-router-led-on'} />
+      <rect x='36' y='24' width='16' height='6' rx='2' className='hmt-router-ports' />
+      {blocked && (
+        <g className='hmt-router-block-x'>
+          <circle cx='32' cy='27' r='11' className='hmt-block-badge' />
+          <line x1='27' y1='22' x2='37' y2='32' className='hmt-block-stroke' />
+          <line x1='37' y1='22' x2='27' y2='32' className='hmt-block-stroke' />
+        </g>
+      )}
+    </svg>
+  );
+}
+
+function ComputerGlyph() {
+  return (
+    <svg className='hmt-station-svg' viewBox='0 0 56 44' aria-hidden='true'>
+      <rect x='6' y='4' width='44' height='28' rx='4' className='hmt-monitor-frame' />
+      <rect x='10' y='8' width='36' height='20' rx='2' className='hmt-monitor-screen' />
+      <rect x='22' y='32' width='12' height='5' className='hmt-monitor-stand' />
+      <rect x='14' y='37' width='28' height='4' rx='2' className='hmt-monitor-stand' />
+    </svg>
+  );
+}
+
 /**
- * How a message travels: splits a picture into numbered packets, sends them over open network
- * routes (routing around blocked or full links), asks the sender to resend a dropped packet, and
- * rebuilds the scrambled arriving packets into the picture frame using useCarry.
+ * How a message travels: splits a picture into numbered packets, sends them across a full-stage
+ * network map of sender, routers, cables, and receiver (animating packets along the chosen route
+ * or jumping under reduced motion), resends a dropped packet, and rebuilds the scrambled arriving
+ * packets into the picture frame using useCarry.
  */
 export default function HowAMessageTravelsActivity({ level, band, kit }: ActivityProps<MessageTravelLevel>) {
   const [phase, setPhase] = useState<Phase>('split');
   const [sent, setSent] = useState<readonly SentRecord[]>([]);
+  const [flights, setFlights] = useState<readonly FlightPacket[]>([]);
+  const [arrivedLive, setArrivedLive] = useState<readonly PacketPiece[]>([]);
+  const [droppedOnWire, setDroppedOnWire] = useState<DroppedMarker | null>(null);
   const [inboxOrder, setInboxOrder] = useState<readonly number[]>([]);
   const [placed, setPlaced] = useState<Readonly<Record<number, number>>>({});
   const [lit, setLit] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+
   const tries = useRef(0);
+  const nextFlightId = useRef(1);
+  const flightsRef = useRef<readonly FlightPacket[]>([]);
+  const frameCancelRef = useRef<(() => void) | null>(null);
+  const pendingSendEndRef = useRef<readonly SentRecord[] | null>(null);
+  const routeButtonsRef = useRef<Partial<Record<RouteId, HTMLButtonElement | null>>>({});
+  const skipNextRouteClickRef = useRef<RouteId | null>(null);
 
   const talkative = isTalkative(band);
   const sayName = (handle: SpokenHandle) =>
@@ -68,10 +131,69 @@ export default function HowAMessageTravelsActivity({ level, band, kit }: Activit
     }
   }, [phase, kit]);
 
+  useEffect(
+    () => () => {
+      frameCancelRef.current?.();
+      frameCancelRef.current = null;
+    },
+    [],
+  );
+
   const totalPackets = level.packets.length;
   const nextPacket: PacketPiece | undefined = level.packets[sent.length];
   const openRoutes = level.routes.filter((r) => !r.blocked);
   const routeUsage = (id: RouteId) => sent.filter((s) => s.routeId === id).length;
+
+  function finishSendPhase(allSent: readonly SentRecord[]): void {
+    const dropped = level.dropPacketNum;
+    const delivered = dropped === null ? allSent : allSent.filter((s) => s.num !== dropped);
+    const order = arrivalOrder(delivered);
+    setInboxOrder(order);
+    setPhase(dropped !== null ? 'resend' : 'rebuild');
+  }
+
+  function startFlightLoop(): void {
+    if (frameCancelRef.current !== null) return;
+    const tick = (): void => {
+      frameCancelRef.current = null;
+      const now = kit.clock.monotonic();
+      const stillFlying: FlightPacket[] = [];
+      const newlyArrived: PacketPiece[] = [];
+      let newlyDropped: DroppedMarker | null = null;
+
+      for (const flight of flightsRef.current) {
+        const elapsed = Math.max(0, now - flight.startMs);
+        const progress = Math.min(1, elapsed / flight.durationMs);
+        if (flight.dropped && progress >= DROP_PROGRESS) {
+          newlyDropped = { piece: flight.piece, routeId: flight.routeId, routeIndex: flight.routeIndex };
+          continue;
+        }
+        if (!flight.dropped && progress >= 1) {
+          newlyArrived.push(flight.piece);
+          continue;
+        }
+        stillFlying.push({ ...flight, progress });
+      }
+
+      flightsRef.current = stillFlying;
+      setFlights(stillFlying);
+      if (newlyArrived.length > 0) {
+        setArrivedLive((prev) => [...prev, ...newlyArrived]);
+      }
+      if (newlyDropped !== null) {
+        setDroppedOnWire(newlyDropped);
+      }
+
+      if (stillFlying.length > 0) {
+        frameCancelRef.current = kit.scope.requestFrame(tick);
+      } else if (pendingSendEndRef.current !== null) {
+        const completed = pendingSendEndRef.current;
+        pendingSendEndRef.current = null;
+        finishSendPhase(completed);
+      }
+    };
+    frameCancelRef.current = kit.scope.requestFrame(tick);
+  }
 
   function splitPicture(button: HTMLElement): void {
     if (phase !== 'split') return;
@@ -79,7 +201,7 @@ export default function HowAMessageTravelsActivity({ level, band, kit }: Activit
     setPhase('send');
   }
 
-  function sendOnRoute(route: RouteSpec, button: HTMLElement): void {
+  function sendOnRoute(route: RouteSpec, button: HTMLElement | undefined): void {
     if (phase !== 'send' || nextPacket === undefined) return;
     if (route.blocked) {
       tries.current += 1;
@@ -123,17 +245,40 @@ export default function HowAMessageTravelsActivity({ level, band, kit }: Activit
     ];
     setSent(nextSent);
 
-    if (nextSent.length === totalPackets) {
-      const dropped = level.dropPacketNum;
-      const delivered = dropped === null ? nextSent : nextSent.filter((s) => s.num !== dropped);
-      const order = arrivalOrder(delivered);
-      setInboxOrder(order);
-      if (dropped !== null) {
-        setPhase('resend');
+    const routeIndex = level.routes.findIndex((r) => r.id === route.id);
+    const isDropped = nextPacket.num === level.dropPacketNum;
+
+    if (kit.reducedMotion) {
+      // Under reduced motion packets jump straight to their destination without sliding along cables.
+      if (isDropped) {
+        setDroppedOnWire({ piece: nextPacket, routeId: route.id, routeIndex });
       } else {
-        setPhase('rebuild');
+        setArrivedLive((prev) => [...prev, nextPacket]);
       }
+      if (nextSent.length === totalPackets) {
+        finishSendPhase(nextSent);
+      }
+      return;
     }
+
+    const flight: FlightPacket = {
+      id: nextFlightId.current,
+      piece: nextPacket,
+      routeId: route.id,
+      routeIndex,
+      hops: route.hops,
+      startMs: kit.clock.monotonic(),
+      durationMs: travelDurationMs(route.hops),
+      dropped: isDropped,
+      progress: 0,
+    };
+    nextFlightId.current += 1;
+    flightsRef.current = [...flightsRef.current, flight];
+    setFlights(flightsRef.current);
+    if (nextSent.length === totalPackets) {
+      pendingSendEndRef.current = nextSent;
+    }
+    startFlightLoop();
   }
 
   function resendMissing(button: HTMLElement): void {
@@ -142,6 +287,20 @@ export default function HowAMessageTravelsActivity({ level, band, kit }: Activit
     setInboxOrder((current) => [...current, level.dropPacketNum ?? 1]);
     setPhase('rebuild');
   }
+
+  const sendCarry = useCarry<string, RouteId>(kit, {
+    kind: 'targets',
+    accepts: () => phase === 'send' && nextPacket !== undefined,
+    onDrop: (_packetId, routeId) => {
+      const route = level.routes.find((r) => r.id === routeId);
+      if (route === undefined) return;
+      skipNextRouteClickRef.current = routeId;
+      kit.scope.setTimeout(() => {
+        if (skipNextRouteClickRef.current === routeId) skipNextRouteClickRef.current = null;
+      }, 0);
+      sendOnRoute(route, routeButtonsRef.current[routeId] ?? undefined);
+    },
+  });
 
   const carry = useCarry<string, string>(kit, {
     kind: 'targets',
@@ -179,24 +338,48 @@ export default function HowAMessageTravelsActivity({ level, band, kit }: Activit
     .map((num) => level.packets.find((p) => p.num === num))
     .filter((p): p is PacketPiece => p !== undefined);
 
+  const droppedRoute = droppedOnWire === null ? undefined : level.routes[droppedOnWire.routeIndex];
+  const droppedPoint =
+    droppedOnWire !== null && droppedRoute !== undefined
+      ? pointAlongPath(routeWaypoints(droppedRoute, droppedOnWire.routeIndex, level.routes.length), DROP_PROGRESS)
+      : null;
+
   return (
     <div className='sl-stage hmt-stage' data-phase={phase} data-resting={done}>
       <section className='sl-window hmt-window' aria-label={t(strings.windowTitle)}>
         <div className='sl-title-bar hmt-title-bar'>
-          <Emoji id='map' decorative className='hmt-mini-icon' />
-          <span>{t(strings.windowTitle)}</span>
+          <span className='hmt-title-group'>
+            <Emoji id='map' decorative className='hmt-mini-icon' />
+            <span>{t(strings.windowTitle)}</span>
+          </span>
+          <div className='hmt-step-pills' aria-hidden='true'>
+            <span className='hmt-step-pill' data-active={phase === 'split'}>
+              {t(strings.senderLabel)}
+            </span>
+            <span className='hmt-step-pill' data-active={phase === 'send' || phase === 'resend'}>
+              {t(strings.routesLabel)}
+            </span>
+            <span className='hmt-step-pill' data-active={phase === 'rebuild'}>
+              {t(strings.receiverLabel)}
+            </span>
+          </div>
         </div>
 
         <div className='sl-body hmt-body'>
           {phase === 'split' && (
             <div className='hmt-split-view'>
-              <div className='hmt-pane-label'>{t(strings.senderLabel)}</div>
-              <div className='hmt-picture-grid' data-cols={level.columns} data-testid='hmt-whole-picture'>
-                {level.packets.map((piece) => (
-                  <div key={piece.num} className='hmt-tile' data-tint={piece.tintIndex}>
-                    <Emoji id={piece.emoji} decorative className='hmt-tile-emoji' />
-                  </div>
-                ))}
+              <div className='hmt-split-card'>
+                <div className='hmt-station-head'>
+                  <ComputerGlyph />
+                  <span className='hmt-pane-label'>{t(strings.senderLabel)}</span>
+                </div>
+                <div className='hmt-picture-grid' data-cols={level.columns} data-testid='hmt-whole-picture'>
+                  {level.packets.map((piece) => (
+                    <div key={piece.num} className='hmt-tile' data-tint={piece.tintIndex}>
+                      <Emoji id={piece.emoji} decorative className='hmt-tile-emoji' />
+                    </div>
+                  ))}
+                </div>
               </div>
               <button
                 type='button'
@@ -212,52 +395,192 @@ export default function HowAMessageTravelsActivity({ level, band, kit }: Activit
           )}
 
           {phase === 'send' && (
-            <div className='hmt-network-view'>
-              <div className='hmt-node-col'>
-                <div className='hmt-pane-label'>{t(strings.nextPacketLabel)}</div>
-                {nextPacket !== undefined && (
-                  <div
-                    className='hmt-packet-card hmt-packet-active'
-                    data-tint={nextPacket.tintIndex}
-                    data-sending={nextPacket.num}
-                  >
-                    <span className='hmt-packet-num'>{packetTag(nextPacket.num, totalPackets)}</span>
-                    <Emoji id={nextPacket.emoji} decorative className='hmt-tile-emoji' />
+            <section className='hmt-network-map' aria-label={t(strings.networkMapLabel)}>
+              <svg
+                className='hmt-map-svg'
+                viewBox='0 0 1000 500'
+                preserveAspectRatio='none'
+                aria-hidden='true'
+                data-testid='hmt-network-svg'
+              >
+                {level.routes.map((route, routeIndex) => {
+                  const used = routeUsage(route.id);
+                  const isFull = route.capacity !== null && used >= route.capacity;
+                  const state = route.blocked ? 'blocked' : isFull ? 'full' : 'open';
+                  const pts = svgPoints(routeWaypoints(route, routeIndex, level.routes.length));
+                  const active = lit === `route:${route.id}` || sendCarry.over === route.id;
+                  return (
+                    <g key={route.id} data-cable={route.id} data-state={state}>
+                      {active && (
+                        <polyline
+                          points={pts}
+                          className='hmt-cable-glow'
+                          fill='none'
+                          vectorEffect='non-scaling-stroke'
+                        />
+                      )}
+                      <polyline
+                        points={pts}
+                        className='hmt-cable-line'
+                        data-state={state}
+                        fill='none'
+                        vectorEffect='non-scaling-stroke'
+                      />
+                    </g>
+                  );
+                })}
+              </svg>
+
+              <div className='hmt-map-columns'>
+                <div className='hmt-station hmt-sender-station' data-testid='hmt-sender'>
+                  <div className='hmt-station-head'>
+                    <ComputerGlyph />
+                    <span className='hmt-pane-label'>{t(strings.senderLabel)}</span>
                   </div>
-                )}
-                <div className='hmt-queue-dots' aria-hidden='true'>
-                  {level.packets.map((p) => (
-                    <span key={p.num} className='hmt-queue-dot' data-sent={sent.some((s) => s.num === p.num)} />
-                  ))}
+                  <div className='hmt-station-sub'>{t(strings.nextPacketLabel)}</div>
+                  {nextPacket !== undefined ? (
+                    <button
+                      type='button'
+                      className='hmt-packet-card hmt-packet-active hmt-packet-draggable'
+                      data-tint={nextPacket.tintIndex}
+                      data-sending={nextPacket.num}
+                      aria-label={`${packetTag(nextPacket.num, totalPackets)} ${t(emojiNames[nextPacket.emoji])}`}
+                      {...sendCarry.item(String(nextPacket.num))}
+                    >
+                      <span className='hmt-packet-num'>{packetTag(nextPacket.num, totalPackets)}</span>
+                      <Emoji id={nextPacket.emoji} decorative className='hmt-tile-emoji' />
+                    </button>
+                  ) : (
+                    <div className='hmt-station-empty'>{t(strings.waitingLabel)}</div>
+                  )}
+                  <div className='hmt-queue-dots' aria-hidden='true'>
+                    {level.packets.map((p) => (
+                      <span key={p.num} className='hmt-queue-dot' data-sent={sent.some((s) => s.num === p.num)} />
+                    ))}
+                  </div>
+                </div>
+
+                <fieldset
+                  className='hmt-routes-lanes'
+                  data-count={level.routes.length}
+                  aria-label={t(strings.routesLabel)}
+                >
+                  {level.routes.map((route) => {
+                    const used = routeUsage(route.id);
+                    const isFull = route.capacity !== null && used >= route.capacity;
+                    const targetProps = sendCarry.target(route.id);
+                    return (
+                      <div key={route.id} className='hmt-route-lane'>
+                        <button
+                          type='button'
+                          ref={(el) => {
+                            routeButtonsRef.current[route.id] = el;
+                            targetProps.ref(el);
+                          }}
+                          data-carry-target={targetProps['data-carry-target']}
+                          data-carry-valid={targetProps['data-carry-valid']}
+                          data-carry-over={targetProps['data-carry-over']}
+                          className='hmt-route-btn'
+                          data-route={route.id}
+                          data-hops={route.hops}
+                          data-blocked={route.blocked}
+                          data-full={isFull}
+                          data-highlight={lit === `route:${route.id}`}
+                          {...sayName(ROUTE_LABELS[route.id])}
+                          onClick={(event) => {
+                            if (skipNextRouteClickRef.current === route.id) {
+                              skipNextRouteClickRef.current = null;
+                              return;
+                            }
+                            sendOnRoute(route, event.currentTarget);
+                          }}
+                        >
+                          <span className='hmt-route-top'>
+                            <span className='hmt-route-name'>{t(ROUTE_LABELS[route.id])}</span>
+                            <span className='hmt-route-status' data-blocked={route.blocked || isFull}>
+                              {route.blocked ? t(strings.blockedTag) : isFull ? t(strings.fullTag) : t(strings.openTag)}
+                            </span>
+                          </span>
+                          <span className='hmt-router-chain' aria-hidden='true'>
+                            {Array.from({ length: route.hops }, (_, hopIdx) => (
+                              <span key={hopIdx} className='hmt-router-node'>
+                                <RouterGlyph blocked={route.blocked} full={isFull} />
+                                <span className='hmt-router-caption'>{t(strings.routerLabel)}</span>
+                              </span>
+                            ))}
+                          </span>
+                          {route.capacity !== null && !route.blocked && (
+                            <span className='hmt-capacity-pips' aria-hidden='true'>
+                              {Array.from({ length: route.capacity }, (_, slotIdx) => (
+                                <span key={slotIdx} className='hmt-capacity-pip' data-used={slotIdx < used} />
+                              ))}
+                            </span>
+                          )}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </fieldset>
+
+                <div className='hmt-station hmt-receiver-station' data-testid='hmt-receiver'>
+                  <div className='hmt-station-head'>
+                    <ComputerGlyph />
+                    <span className='hmt-pane-label'>{t(strings.receiverLabel)}</span>
+                  </div>
+                  <div className='hmt-arrived-grid'>
+                    {arrivedLive.length === 0 ? (
+                      <span className='hmt-station-empty'>{t(strings.waitingLabel)}</span>
+                    ) : (
+                      arrivedLive.map((piece) => (
+                        <span
+                          key={piece.num}
+                          className='hmt-arrived-chip'
+                          data-tint={piece.tintIndex}
+                          data-arrived-packet={piece.num}
+                        >
+                          <span className='hmt-arrived-num'>{packetTag(piece.num, totalPackets)}</span>
+                          <Emoji id={piece.emoji} decorative className='hmt-arrived-emoji' />
+                        </span>
+                      ))
+                    )}
+                  </div>
                 </div>
               </div>
 
-              <div className='hmt-routes-col' aria-label={t(strings.routesLabel)}>
-                <div className='hmt-pane-label'>{t(strings.routesLabel)}</div>
-                {level.routes.map((route) => {
-                  const used = routeUsage(route.id);
-                  const isFull = route.capacity !== null && used >= route.capacity;
+              <div className='hmt-flight-layer' aria-hidden='true'>
+                {flights.map((flight) => {
+                  const route = level.routes[flight.routeIndex];
+                  if (route === undefined) return null;
+                  const pt = pointAlongPath(
+                    routeWaypoints(route, flight.routeIndex, level.routes.length),
+                    flight.progress,
+                  );
                   return (
-                    <button
-                      key={route.id}
-                      type='button'
-                      className='hmt-route-btn'
-                      data-route={route.id}
-                      data-blocked={route.blocked}
-                      data-full={isFull}
-                      data-highlight={lit === `route:${route.id}`}
-                      {...sayName(ROUTE_LABELS[route.id])}
-                      onClick={(event) => sendOnRoute(route, event.currentTarget)}
+                    <div
+                      key={flight.id}
+                      className='hmt-flying-packet'
+                      data-packet-in-flight={flight.piece.num}
+                      data-route-id={flight.routeId}
+                      data-tint={flight.piece.tintIndex}
+                      style={{ left: `${String(pt.x)}%`, top: `${String(pt.y)}%` }}
                     >
-                      <span className='hmt-route-name'>{t(ROUTE_LABELS[route.id])}</span>
-                      <span className='hmt-route-status' data-blocked={route.blocked || isFull}>
-                        {route.blocked ? t(strings.blockedTag) : isFull ? t(strings.fullTag) : t(strings.openTag)}
-                      </span>
-                    </button>
+                      <span className='hmt-arrived-num'>{packetTag(flight.piece.num, totalPackets)}</span>
+                      <Emoji id={flight.piece.emoji} decorative className='hmt-arrived-emoji' />
+                    </div>
                   );
                 })}
+                {droppedOnWire !== null && droppedPoint !== null && (
+                  <div
+                    className='hmt-dropped-chip'
+                    data-dropped-packet={droppedOnWire.piece.num}
+                    style={{ left: `${String(droppedPoint.x)}%`, top: `${String(droppedPoint.y)}%` }}
+                  >
+                    <span className='hmt-arrived-num'>{packetTag(droppedOnWire.piece.num, totalPackets)}</span>
+                    <span>{t(strings.lostOnWireTag)}</span>
+                  </div>
+                )}
               </div>
-            </div>
+            </section>
           )}
 
           {phase === 'resend' && (

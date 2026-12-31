@@ -203,6 +203,8 @@ interface Instruction {
 interface Player {
   readonly instruction: Instruction;
   readonly marks: readonly FeedbackMark[];
+  /** Clears every active feedback mark on the stage, such as when moving to a new step. */
+  readonly clearMarks: () => void;
   /** A callback ref for the stage, which feedback marks are placed in. */
   readonly attachStage: (element: HTMLDivElement | null) => void;
   /** Stable for the whole visit. */
@@ -245,6 +247,9 @@ function ActivityRunWithState({
     shown: [mainInstruction],
   }));
   const [marks, setMarks] = useState<readonly FeedbackMark[]>([]);
+  const clearMarks = useCallback(() => {
+    setMarks((current) => (current.length === 0 ? current : []));
+  }, []);
   const stage = useRef<HTMLDivElement | null>(null);
   const attachStage = useCallback((element: HTMLDivElement | null) => {
     stage.current = element;
@@ -294,7 +299,11 @@ function ActivityRunWithState({
       clock: kitScheduler,
       activityId: definition.id,
       onInstruction(handles, speak, shown) {
+        const changed =
+          handles.length !== live.current.spoken.length ||
+          handles.some((handle, index) => handle.id !== live.current.spoken[index]?.id);
         updateInstruction({ spoken: handles, shown });
+        if (speak && changed) clearMarks();
         if (speak) void audio.speakSequence(handles, { caption: shown });
       },
       onFeedback(kind, options) {
@@ -304,7 +313,7 @@ function ActivityRunWithState({
         showMark(kind, options);
       },
     };
-  }, [audio, definition.id, updateInstruction, visit]);
+  }, [audio, clearMarks, definition.id, updateInstruction, visit]);
 
   // All stay the same for the whole visit, so a round's effect never restarts the round.
   const replay = useCallback(
@@ -313,9 +322,10 @@ function ActivityRunWithState({
   );
   const speakMainInstruction = useCallback(() => void audio.speakSequence([mainInstruction]), [audio, mainInstruction]);
   const startInstruction = useCallback(() => {
+    clearMarks();
     updateInstruction({ spoken: [mainInstruction], shown: [mainInstruction] });
     void audio.speakSequence([mainInstruction]);
-  }, [audio, mainInstruction, updateInstruction]);
+  }, [audio, clearMarks, mainInstruction, updateInstruction]);
   const afterRest = useCallback(
     (next: () => void) => {
       const goOn = async (): Promise<void> => {
@@ -330,6 +340,7 @@ function ActivityRunWithState({
     () => ({
       instruction,
       marks,
+      clearMarks,
       attachStage,
       host,
       state,
@@ -344,6 +355,7 @@ function ActivityRunWithState({
     [
       afterRest,
       attachStage,
+      clearMarks,
       host,
       instruction,
       marks,
@@ -413,7 +425,16 @@ function Frame({
       >
         <ScreenHeading className='wk-visually-hidden'>{t(definition.title)}</ScreenHeading>
         {/* While resting between rounds the stage takes no input, so a stray click counts for nothing. */}
-        <div ref={attachStage} className='wk-activity-stage' inert={resting} data-resting={resting}>
+        <div
+          ref={attachStage}
+          className='wk-activity-stage'
+          inert={resting}
+          data-resting={resting}
+          onPointerDownCapture={player.clearMarks}
+          onKeyDownCapture={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') player.clearMarks();
+          }}
+        >
           <Suspense fallback={<p className='wk-visually-hidden'>{t(strings.loading)}</p>}>{children}</Suspense>
           <FeedbackLayer marks={player.marks} />
         </div>
@@ -533,7 +554,7 @@ function Round({
   const [tally] = useState(createTally);
   const [defaultRest] = useState(createRestGate);
   const rest = providedRest ?? defaultRest;
-  const { host, startInstruction, speakMainInstruction, state, reducedMotion, pictures } = player;
+  const { host, clearMarks, startInstruction, speakMainInstruction, state, reducedMotion, pictures } = player;
   const [liveValues] = useState(() => createLiveKitValues({ state, reducedMotion, pictures }));
   liveValues.sync({ state, reducedMotion, pictures });
   // Tracks whether the round component already set or spoke its own instruction during mount,
@@ -592,9 +613,10 @@ function Round({
     if (!instructionState.isChanged()) startInstruction();
     else if (!instructionState.isSpoken()) speakMainInstruction();
     return () => {
+      clearMarks();
       instructionState.reset();
     };
-  }, [scope, host, instructionState, startInstruction, speakMainInstruction]);
+  }, [scope, host, clearMarks, instructionState, startInstruction, speakMainInstruction]);
 
   return (
     <RoundComponent

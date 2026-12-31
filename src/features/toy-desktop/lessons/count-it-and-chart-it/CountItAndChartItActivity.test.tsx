@@ -2,10 +2,13 @@
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
+import { clearLocaleOverlay, setActiveLocale, setLocaleOverlay, t } from '../../../../core/strings/defineStrings.ts';
 import { emojiNames } from '../../../../core/strings/shared/index.ts';
+import { spanishOverlay } from '../../../../registry/spanishBundle.ts';
 import { screenKit } from '../harness/screenKit.ts';
 import CountItAndChartItActivity from './CountItAndChartItActivity.tsx';
 import { generateLevel } from './level.ts';
+import { strings } from './strings.ts';
 
 function clickEl(selector: string): void {
   const el = document.querySelector<HTMLElement>(selector);
@@ -148,5 +151,44 @@ describe('CountItAndChartItActivity', () => {
     clickEl(`[data-claim-choice="${level.rightClaim}"]`);
     scheduler.advance(1500);
     expect(heard.rounds).toBe(1);
+  });
+
+  it('uses plural names in English and Spanish for how-many-more questions', () => {
+    // Find a scaled-bars round with rabbits and ladybugs (or any pair) and verify plural wording.
+    const level = generateLevel(5, 4, 'band-9-12');
+    if (level.mode !== 'scaled-bars') throw new Error('Expected scaled-bars level');
+    const [firstId, secondId] = level.comparePair;
+    const firstPlural = strings[`plural-${firstId}`];
+    const secondPlural = strings[`plural-${secondId}`];
+
+    const enKit = screenKit('count-it-and-chart-it', {
+      lookBand: 'band-9-12',
+      contentBand: 'band-9-12',
+    });
+    render(<CountItAndChartItActivity level={level} band={asLookBand('band-9-12')} kit={enKit.kit} />);
+    const enTitle = document.querySelector('.cic-panel-title')?.textContent ?? '';
+    expect(enTitle).toContain(`How many more ${firstPlural.text} than ${secondPlural.text}?`);
+    expect(enKit.heard.instruction).toContain(firstPlural.id);
+    expect(enKit.heard.instruction).toContain(secondPlural.id);
+    cleanup();
+
+    setLocaleOverlay('es', spanishOverlay);
+    setActiveLocale('es');
+    try {
+      const esKit = screenKit('count-it-and-chart-it', {
+        lookBand: 'band-9-12',
+        contentBand: 'band-9-12',
+      });
+      render(<CountItAndChartItActivity level={level} band={asLookBand('band-9-12')} kit={esKit.kit} />);
+      const esTitle = document.querySelector('.cic-panel-title')?.textContent ?? '';
+      expect(esTitle).toContain(`¿Cuántos más hay de ${t(firstPlural)} que de ${t(secondPlural)}?`);
+      expect(t(strings['plural-rabbit'])).toBe('conejos');
+      expect(t(strings['plural-ladybug'])).toBe('mariquitas');
+      expect(t(strings['plural-fish'])).toBe('peces');
+      expect(t(strings['plural-sun'])).toBe('días soleados');
+    } finally {
+      setActiveLocale('en');
+      clearLocaleOverlay('es');
+    }
   });
 });

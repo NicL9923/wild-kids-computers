@@ -7,6 +7,7 @@ import { emojiNames, feedback } from '../../../../core/strings/shared/index.ts';
 import {
   sortRowsHighToLow,
   type ChartChoice,
+  type ChartItemId,
   type CountChartLevel,
   type DayId,
   type InvestigationId,
@@ -82,12 +83,39 @@ function spokenByKey(key: string): SpokenHandle {
   return found !== undefined && found.kind === 'spoken' ? found : strings.instruction;
 }
 
-function howManyMoreHandles(pair: readonly [EmojiId, EmojiId]): readonly SpokenHandle[] {
-  return [strings.askHowManyMoreLead, emojiNames[pair[0]], strings.askThan, emojiNames[pair[1]]];
+const PLURAL_NAMES: Readonly<Record<ChartItemId, SpokenHandle>> = {
+  frog: strings['plural-frog'],
+  butterfly: strings['plural-butterfly'],
+  rabbit: strings['plural-rabbit'],
+  snail: strings['plural-snail'],
+  ladybug: strings['plural-ladybug'],
+  duck: strings['plural-duck'],
+  fish: strings['plural-fish'],
+  turtle: strings['plural-turtle'],
+  crab: strings['plural-crab'],
+  bee: strings['plural-bee'],
+  tulip: strings['plural-tulip'],
+  sunflower: strings['plural-sunflower'],
+  caterpillar: strings['plural-caterpillar'],
+  ant: strings['plural-ant'],
+  apple: strings['plural-apple'],
+  banana: strings['plural-banana'],
+  pear: strings['plural-pear'],
+  orange: strings['plural-orange'],
+  strawberry: strings['plural-strawberry'],
+  cherries: strings['plural-cherries'],
+  sun: strings['plural-sun'],
+  cloud: strings['plural-cloud'],
+  rain: strings['plural-rain'],
+  wind: strings['plural-wind'],
+};
+
+function howManyMoreHandles(pair: readonly [ChartItemId, ChartItemId]): readonly SpokenHandle[] {
+  return [strings.askHowManyMoreLead, PLURAL_NAMES[pair[0]], strings.askThan, PLURAL_NAMES[pair[1]]];
 }
 
-function howManyMoreText(pair: readonly [EmojiId, EmojiId]): string {
-  return `${t(strings.askHowManyMoreLead)} ${t(emojiNames[pair[0]])} ${t(strings.askThan)} ${t(emojiNames[pair[1]])}?`;
+function howManyMoreText(pair: readonly [ChartItemId, ChartItemId]): string {
+  return `${t(strings.askHowManyMoreLead)} ${t(PLURAL_NAMES[pair[0]])} ${t(strings.askThan)} ${t(PLURAL_NAMES[pair[1]])}?`;
 }
 
 function tickMarks(scale: 2 | 5 | 10, maxTick: number): number[] {

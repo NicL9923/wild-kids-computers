@@ -22,6 +22,8 @@ export const strings = defineStrings('pause-and-choose', {
     text: 'Why can stopping feel tricky in apps like this? Pick the best answer.',
   },
   windowTitle: { text: 'Toy Video', silent: 'decorative' },
+  upNextHeading: { text: 'Up next', silent: 'decorative' },
+  calmSideNote: { text: 'No automatic next clip.', silent: 'decorative' },
   settingsButton: { text: 'Settings' },
   settingsHeading: { text: 'Toy Video settings', silent: 'decorative' },
   backToVideo: { text: 'Back to video' },

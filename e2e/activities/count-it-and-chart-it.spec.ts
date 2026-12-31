@@ -68,6 +68,10 @@ test('reads scaled bars at 6-8 level 5 and completes a 9-12 data investigation a
   const scaled = generateLevel(roundSeed(SEED, 0), 5, 'band-6-8');
   if (scaled.mode !== 'scaled-bars') throw new Error('Expected scaled-bars at 6-8 L5');
   await expect(launched.page.locator('[data-testid="cic-scale-legend"]')).toBeVisible();
+  const [firstId, secondId] = scaled.comparePair;
+  await expect(launched.page.locator('.cic-panel-title')).toContainText(
+    `How many more ${strings[`plural-${firstId}`].text} than ${strings[`plural-${secondId}`].text}?`,
+  );
   await saveReviewScreenshot(launched.page, 'band-6-8', `${activity.id}-scaled`);
   await expectAccessible(launched.page);
   await clickCenter(launched.page, launched.page.locator(`[data-number-choice="${String(scaled.answer)}"]`));
@@ -86,6 +90,7 @@ test('reads scaled bars at 6-8 level 5 and completes a 9-12 data investigation a
   await clickCenter(page, page.locator('[data-action="add-total"]'));
   await expect(page.locator('[data-testid="cic-total-value"]')).toHaveText(String(inv.total));
   await clickCenter(page, page.locator(`[data-chart-kind="${inv.rightChart}"]`));
+  await expect(page.locator('.wk-feedback-mark')).toHaveCount(0);
   await saveReviewScreenshot(page, 'band-9-12', `${activity.id}-investigate`);
   await expectAccessible(page);
   await clickCenter(page, page.locator(`[data-claim-choice="${inv.rightClaim}"]`));
