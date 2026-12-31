@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { roundSeed } from '../../src/core/activityKit/random.ts';
 import type { Band } from '../../src/core/bands.ts';
+import { documentNames } from '../../src/core/platform/names.ts';
+import { progressDocument } from '../../src/core/storage/schemas.ts';
 import { feedback } from '../../src/core/strings/shared/index.ts';
 import activity from '../../src/features/early-learning/activities/read-and-find-out/activity.ts';
 import { generateLevel, type ReadLevel } from '../../src/features/early-learning/activities/read-and-find-out/level.ts';
@@ -9,11 +11,13 @@ import { expectAccessible } from '../support/accessibility.ts';
 import {
   expectInstructionSpoken,
   forEachBand,
+  goToActivity,
   openActivity,
+  resizeWindow,
   saveBandScreenshot,
   spokenIds,
 } from '../support/activity.ts';
-import type { LaunchedApp } from '../support/launchApp.ts';
+import { FIXTURE_PROFILE, launchApp, type LaunchedApp } from '../support/launchApp.ts';
 import { expectTargetsFit, rangeOf, tabTo } from '../support/reading.ts';
 
 const SEED = 4_242;
@@ -41,6 +45,7 @@ forEachBand(activity.bands, (band: Band) => {
     const level = generateLevel(roundSeed(SEED, 0), min, band);
 
     await expectInstructionSpoken(page, strings.instruction);
+    await expect(page.locator('.rf-stage')).toBeVisible();
     await saveBandScreenshot(page, band, activity.id);
     await expectAccessible(page);
     await page.locator('[data-action="read"]').click();
@@ -98,8 +103,31 @@ forEachBand(activity.bands, (band: Band) => {
   });
 });
 
+async function openGrownPastLevel(difficulty: 7 | 8): Promise<LaunchedApp> {
+  const progress = {
+    ...progressDocument.defaults(),
+    activities: {
+      [activity.id]: {
+        difficulty,
+        hadCleanRound: true,
+        daysPracticed: ['2026-11-10', '2026-11-11'],
+        recentRounds: [],
+        grownFrom: 'band-9-12' as const,
+      },
+    },
+  };
+  const opened = await launchApp(
+    { band: 'band-9-12', seed: SEED, difficulty, activity: activity.id },
+    { documents: { [documentNames.progress(FIXTURE_PROFILE.id)]: JSON.stringify(progress) } },
+  );
+  await resizeWindow(opened, { width: 1280, height: 800 });
+  await goToActivity(opened.page, activity.id);
+  await expect(opened.page.locator(`[data-activity="${activity.id}"] .wk-activity-stage`)).toBeVisible();
+  return opened;
+}
+
 test('shows longer texts at level 7 and two disagreeing views at level 8', async () => {
-  launched = await openActivity({ activity: activity.id, band: 'band-9-12', seed: SEED, difficulty: 7 });
+  launched = await openGrownPastLevel(7);
   const { page } = launched;
   await expect(page.locator('.rf-stage')).toHaveAttribute('data-kind', 'extended');
   await expect(page.locator('.rf-question')).toHaveAttribute('data-question', '1/3');
@@ -108,7 +136,7 @@ test('shows longer texts at level 7 and two disagreeing views at level 8', async
   await launched.close();
   launched = undefined;
 
-  launched = await openActivity({ activity: activity.id, band: 'band-9-12', seed: SEED, difficulty: 8 });
+  launched = await openGrownPastLevel(8);
   const debatePage = launched.page;
   await expect(debatePage.locator('.rf-stage')).toHaveAttribute('data-kind', 'debate');
   await expect(debatePage.locator('.rf-debate-card')).toHaveCount(2);

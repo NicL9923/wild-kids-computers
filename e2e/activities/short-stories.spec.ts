@@ -45,6 +45,7 @@ forEachBand(activity.bands, (band) => {
     const level = generateLevel(roundSeed(SEED, 0), min, band);
 
     await expectInstructionSpoken(page, strings.instruction);
+    await expect(page.locator('[data-page-sentence]')).toBeVisible();
     await saveBandScreenshot(page, band, activity.id);
     await expectAccessible(page);
 

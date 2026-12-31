@@ -46,9 +46,6 @@ export const PASSAGES = [
 ] as const;
 
 export type PassageId = (typeof PASSAGES)[number][number];
-export type SixSentenceId = (typeof PASSAGES)[4][number] | (typeof PASSAGES)[5][number];
-export type ExtendedTextId = (typeof PASSAGES)[6][number];
-export type DebatePassageId = (typeof PASSAGES)[7][number];
 
 /** Stories in levels 5 and 6 have six short sentences and two comprehension questions each. */
 export const TWO_QUESTION_PASSAGES: ReadonlySet<PassageId> = new Set([...PASSAGES[4], ...PASSAGES[5]]);

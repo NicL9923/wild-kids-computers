@@ -82,10 +82,21 @@
   cursor: pointer;
 }
 
-.hb-beat-button img,
-.hb-beat-button svg {
+.hb-beat-button img {
   width: 68%;
   height: 68%;
+}
+
+.hb-beat-button .hb-check-icon {
+  display: grid;
+  place-items: center;
+  width: 68%;
+  height: 68%;
+}
+
+.hb-beat-button .hb-check-icon svg {
+  width: 100%;
+  height: 100%;
 }
 
 .hb-beat-button[data-hint='true'] {

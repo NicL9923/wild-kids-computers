@@ -36,19 +36,14 @@ function OrderPhase({
     kit.setInstruction([strings.orderInstruction], { shown: [strings.orderInstruction] });
   }, [kit]);
 
-  // Wrap roundComplete so finishing the order step advances to the why-question phase cleanly.
-  const orderKit = {
-    ...kit,
-    roundComplete: () => onDone(),
-  };
-
-  const { carry, filled, hint, attachTileRow } = useSlotRound(orderKit, {
+  const { carry, filled, hint, attachTileRow } = useSlotRound(kit, {
     tiles: cardOrder.map((id) => ({ id, value: id })),
     answers: EXPECTED_ORDER,
     onPlaced: (id) => [storyHandle(`${story.id}-ord-${id}`)],
     onDone: [strings.orderDone],
     onMiss: () => [strings.orderWrong],
     targetName: (index) => SLOT_LABELS[index] ?? strings.firstSlot,
+    onComplete: onDone,
   });
 
   const placed = new Set(filled);

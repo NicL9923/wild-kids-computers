@@ -26,12 +26,7 @@ export const FIRST_TEAMS_AND_E = ['away', 'down', 'find', 'for', 'here', 'look',
 
 export const FIRST_HEART_WORDS = ['come', 'one', 'said', 'the', 'to', 'two', 'where', 'you'] as const;
 
-export const FIRST_WORDS = [
-  ...FIRST_SHORT_VOWEL,
-  ...FIRST_OPEN_AND_LONG,
-  ...FIRST_TEAMS_AND_E,
-  ...FIRST_HEART_WORDS,
-] as const;
+const FIRST_WORDS = [...FIRST_SHORT_VOWEL, ...FIRST_OPEN_AND_LONG, ...FIRST_TEAMS_AND_E, ...FIRST_HEART_WORDS] as const;
 
 export const NEXT_SHORT_VOWEL = ['am', 'at', 'but', 'did', 'get', 'must', 'on', 'ran', 'went', 'yes'] as const;
 
@@ -83,7 +78,7 @@ export const NEXT_TEAMS_AND_HEART = [
   'what',
 ] as const;
 
-export const NEXT_WORDS = [...NEXT_SHORT_VOWEL, ...NEXT_DIGRAPH_AND_E, ...NEXT_TEAMS_AND_HEART] as const;
+const NEXT_WORDS = [...NEXT_SHORT_VOWEL, ...NEXT_DIGRAPH_AND_E, ...NEXT_TEAMS_AND_HEART] as const;
 
 export const LATER_REGULAR_AND_OPEN = [
   'an',
@@ -110,7 +105,7 @@ export const LATER_REGULAR_AND_OPEN = [
   'take',
 ] as const;
 
-export const LATER_TEAMS_AND_HEART = [
+const LATER_TEAMS_AND_HEART = [
   'after',
   'again',
   'any',

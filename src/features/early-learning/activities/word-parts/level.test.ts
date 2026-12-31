@@ -46,6 +46,9 @@ describe('word-parts word list', () => {
     expect(ROOT_ITEMS.map((item) => item.affix)).toEqual(
       expect.arrayContaining(['tele', 'graph', 'port', 'bio', 'geo']),
     );
+    for (const item of ROOT_ITEMS) {
+      expect(clueHandle(item.word).text.toLowerCase(), item.word).not.toContain(item.affix.toLowerCase());
+    }
   });
 
   it('starts with computer and app words and covers 6-8 un-, re-, -s, -ing, -ed, -ful, -less', () => {

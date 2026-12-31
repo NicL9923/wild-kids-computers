@@ -64,15 +64,15 @@
   background: var(--wk-color-selected);
 }
 
-.rh-speaker-card[data-tried='true'] {
+.rh-speaker-card[data-card-tried='true'] {
   opacity: 0.55;
 }
 
-.rh-speaker-card[data-answer='true'] {
+.rh-speaker-card[data-card-answer='true'] {
   border-color: var(--wk-color-success);
 }
 
-.rh-speaker-card[data-hint='true'] {
+.rh-speaker-card[data-card-hint='true'] {
   border-color: var(--wk-color-accent);
   box-shadow: 0 0 0 4px var(--wk-color-selected);
 }

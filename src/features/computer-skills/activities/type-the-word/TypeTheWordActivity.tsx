@@ -61,7 +61,8 @@ export default function TypeTheWordActivity({ level, kit }: ActivityProps<TypeWo
   const face = useKeyboardFace(os === 'mac', next, wrong);
 
   const lead = word.isSentence ? strings.typeSentence : strings.type;
-  useInstruction(kit, `${String(index)}-${word.id}`, [lead, spoken]);
+  const shown = level.blind ? [strings.dictationInstruction] : [lead, spoken];
+  useInstruction(kit, `${String(index)}-${word.id}`, [lead, spoken], shown);
 
   function light(code: string): void {
     setPressed(code);

@@ -29,7 +29,7 @@ export const MAX_DIFFICULTY = 6;
 
 type TileId = `tile-${number}`;
 
-export interface PartTile {
+interface PartTile {
   readonly id: TileId;
   readonly value: string;
 }

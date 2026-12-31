@@ -10,7 +10,7 @@ import type { EmojiId } from '../../../../core/strings/shared/emoji.ts';
  * last), then answer a "why" question.
  */
 
-export interface StoryPage {
+interface StoryPage {
   readonly picture: EmojiId;
   readonly text: string;
 }
@@ -21,7 +21,7 @@ export interface StoryOrderCard {
   readonly label: string;
 }
 
-export interface StoryQuestion {
+interface StoryQuestion {
   readonly prompt: string;
   readonly answer: string;
   readonly wrong1: string;
@@ -441,8 +441,6 @@ export const STORIES: readonly DecodableStory[] = [
     },
   },
 ];
-
-export type StoryId = (typeof STORIES)[number]['id'];
 
 export function storyById(id: string): DecodableStory {
   const found = STORIES.find((story) => story.id === id);

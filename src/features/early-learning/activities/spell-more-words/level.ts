@@ -44,7 +44,7 @@ export interface SpellTile {
   readonly value: string;
 }
 
-export interface GraphemeSpellLevel {
+interface GraphemeSpellLevel {
   readonly mode: 'graphemes';
   readonly word: string;
   readonly picture?: EmojiId;
@@ -52,7 +52,7 @@ export interface GraphemeSpellLevel {
   readonly tiles: readonly SpellTile[];
 }
 
-export interface SyllableSpellLevel {
+interface SyllableSpellLevel {
   readonly mode: 'syllables';
   readonly word: string;
   readonly picture?: EmojiId;
@@ -76,7 +76,7 @@ interface SyllableTier {
 
 type Tier = GraphemeTier | SyllableTier;
 
-export const TIERS: readonly Tier[] = [
+const TIERS: readonly Tier[] = [
   { mode: 'graphemes', words: NG_WH_WORDS, spare: 1 },
   { mode: 'graphemes', words: AY_IGH_WORDS, spare: 1 },
   { mode: 'graphemes', words: OW_OU_OI_WORDS, spare: 2 },

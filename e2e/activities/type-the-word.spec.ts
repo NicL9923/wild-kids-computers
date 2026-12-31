@@ -75,6 +75,7 @@ forEachBand(activity.bands, (band) => {
     expect(level.help).toBe('none');
     expect(level.blind).toBe(true);
     await expect(page.locator('.ttw-slot').first()).toHaveText('');
+    await expect(page.locator('header')).not.toContainText(level.words[0]?.letters.join('') ?? '');
     await expect(page.locator(`[data-key="${letterCode(want)}"]`)).toHaveAttribute('data-mark', 'none');
 
     await page.keyboard.press(other);

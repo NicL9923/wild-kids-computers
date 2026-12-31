@@ -70,9 +70,9 @@ export default function ReadAndHearActivity({ level, kit }: ActivityProps<ReadAn
               className='rh-speaker-card'
               data-heard={heard.has(word)}
               data-playing={playing === word}
-              data-tried={isTried}
-              data-answer={isAnswer}
-              data-hint={isHint}
+              data-card-tried={isTried}
+              data-card-answer={isAnswer}
+              data-card-hint={isHint}
             >
               <button
                 type='button'

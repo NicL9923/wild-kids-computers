@@ -9,26 +9,24 @@ import { strings as phonicsSounds } from './strings.ts';
  */
 
 export const DIGRAPHS = ['sh', 'ch', 'th', 'ck'] as const;
-export const LATER_DIGRAPHS = ['ng', 'wh'] as const;
+const LATER_DIGRAPHS = ['ng', 'wh'] as const;
 export const ALL_DIGRAPHS = [...DIGRAPHS, ...LATER_DIGRAPHS] as const;
 
 export const VOWEL_TEAMS = ['ai', 'ee', 'ea', 'oa', 'oo'] as const;
-export const LATER_VOWEL_TEAMS = ['ay', 'igh', 'ow', 'ou', 'oi'] as const;
+const LATER_VOWEL_TEAMS = ['ay', 'igh', 'ow', 'ou', 'oi'] as const;
 export const ALL_VOWEL_TEAMS = [...VOWEL_TEAMS, ...LATER_VOWEL_TEAMS] as const;
 
 export const R_CONTROLLED = ['ar', 'or', 'er'] as const;
-export const FINAL_E_PATTERNS = ['a_e', 'i_e', 'o_e', 'u_e'] as const;
+const FINAL_E_PATTERNS = ['a_e', 'i_e', 'o_e', 'u_e'] as const;
 
 export type Digraph = (typeof DIGRAPHS)[number];
-export type LaterDigraph = (typeof LATER_DIGRAPHS)[number];
 export type AnyDigraph = (typeof ALL_DIGRAPHS)[number];
 export type VowelTeam = (typeof VOWEL_TEAMS)[number];
-export type LaterVowelTeam = (typeof LATER_VOWEL_TEAMS)[number];
 export type AnyVowelTeam = (typeof ALL_VOWEL_TEAMS)[number];
 export type RControlled = (typeof R_CONTROLLED)[number];
-export type FinalEPattern = (typeof FINAL_E_PATTERNS)[number];
+type FinalEPattern = (typeof FINAL_E_PATTERNS)[number];
 export type Grapheme = Letter | AnyDigraph | AnyVowelTeam | RControlled;
-export type PhonicsSpelling = Grapheme | FinalEPattern;
+type PhonicsSpelling = Grapheme | FinalEPattern;
 
 export interface PhonicsStep {
   readonly step: number;
@@ -171,7 +169,7 @@ export function isGrapheme(value: string): value is Grapheme {
 }
 
 /** All spellings introduced up to and including `step` (1 to MAX_PHONICS_STEP). */
-export function spellingsThroughStep(step: number): readonly PhonicsSpelling[] {
+function spellingsThroughStep(step: number): readonly PhonicsSpelling[] {
   if (!Number.isInteger(step) || step < 1 || step > MAX_PHONICS_STEP) {
     throw new RangeError(`Phonics step must be 1 to ${String(MAX_PHONICS_STEP)}, not ${String(step)}.`);
   }
@@ -181,14 +179,6 @@ export function spellingsThroughStep(step: number): readonly PhonicsSpelling[] {
 /** All single letters introduced up to and including `step`. */
 export function lettersThroughStep(step: number): readonly Letter[] {
   return spellingsThroughStep(step).filter(isLetter);
-}
-
-/** The step number that introduces `spelling`, or null if `spelling` is not in PHONICS_STEPS. */
-export function stepOfSpelling(spelling: string): number | null {
-  for (const entry of PHONICS_STEPS) {
-    if ((entry.spellings as readonly string[]).includes(spelling)) return entry.step;
-  }
-  return null;
 }
 
 /**
@@ -298,7 +288,7 @@ function finalEPatternOfParts(parts: readonly Grapheme[]): FinalEPattern | null 
  * Extracts every spelling token needed to decode a lowercase word (including any untaught multi-letter
  * patterns so callers can reject words that rely on untaught spellings).
  */
-export function wordSpellings(rawWord: string): readonly string[] {
+function wordSpellings(rawWord: string): readonly string[] {
   const word = rawWord.toLowerCase();
   if (!/^[a-z]+$/.test(word)) {
     throw new RangeError(`"${rawWord}" must contain plain ASCII letters only.`);

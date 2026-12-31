@@ -4,7 +4,7 @@
  * and the three words differ by one or two close sounds so the child must read the print carefully.
  */
 
-export interface Triad {
+interface Triad {
   readonly id: string;
   readonly words: readonly [string, string, string];
 }

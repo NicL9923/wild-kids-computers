@@ -82,9 +82,7 @@ export const DICTATION_SENTENCES = [
   { id: 'sent-blue-bike', text: 'she rode her blue bike.' },
 ] as const;
 
-export type PictureWordId = (typeof SHORT_WORDS)[number] | (typeof LONG_WORDS)[number];
-export type DictationWordId = (typeof DICTATION_WORDS)[number];
-export type DictationSentenceId = (typeof DICTATION_SENTENCES)[number]['id'];
+type PictureWordId = (typeof SHORT_WORDS)[number] | (typeof LONG_WORDS)[number];
 
 type WordPool = 'short' | 'mixed' | 'long' | 'dictation' | 'sentences';
 

@@ -11,8 +11,8 @@ import type { EmojiId } from '../../../../core/strings/shared/emoji.ts';
  */
 
 export const LEVEL1_ANIMALS = ['cat', 'dog', 'pig', 'fox', 'bat'] as const satisfies readonly EmojiId[];
-export const LEVEL2_ANIMALS = [...LEVEL1_ANIMALS, 'frog', 'duck', 'crab'] as const satisfies readonly EmojiId[];
-export const LEVEL3_ANIMALS = [...LEVEL2_ANIMALS, 'goat'] as const satisfies readonly EmojiId[];
+const LEVEL2_ANIMALS = [...LEVEL1_ANIMALS, 'frog', 'duck', 'crab'] as const satisfies readonly EmojiId[];
+const LEVEL3_ANIMALS = [...LEVEL2_ANIMALS, 'goat'] as const satisfies readonly EmojiId[];
 export const ALL_ANIMALS = [...LEVEL3_ANIMALS, 'owl'] as const satisfies readonly EmojiId[];
 
 type SceneAnimal = (typeof ALL_ANIMALS)[number];
