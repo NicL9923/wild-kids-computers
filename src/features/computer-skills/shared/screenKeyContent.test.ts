@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SENTENCES } from '../activities/fix-the-sentence/level.ts';
 import { ALL_LETTERS } from '../activities/find-the-key/level.ts';
-import { LONG_WORDS, SHORT_WORDS } from '../activities/type-the-word/level.ts';
+import { DICTATION_SENTENCES, DICTATION_WORDS, LONG_WORDS, SHORT_WORDS } from '../activities/type-the-word/level.ts';
 import { LESSONS } from '../activities/typing-course/lessons.ts';
 import { screenKeysType, type ScreenKeySet } from './ScreenKeyboard.tsx';
 
@@ -9,7 +9,8 @@ import { screenKeysType, type ScreenKeySet } from './ScreenKeyboard.tsx';
 const ASKED: readonly (readonly [game: string, keys: ScreenKeySet, texts: readonly string[]])[] = [
   ['find the key', 'letters', ALL_LETTERS],
   ['number row', 'numbers', ['0123456789']],
-  ['type the word', 'letters', [...SHORT_WORDS, ...LONG_WORDS]],
+  ['type the word', 'letters', [...SHORT_WORDS, ...LONG_WORDS, ...DICTATION_WORDS]],
+  ['type the word (sentences)', 'typing', DICTATION_SENTENCES.map((s) => s.text)],
   [
     'typing course',
     'typing',

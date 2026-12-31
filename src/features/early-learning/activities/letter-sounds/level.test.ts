@@ -56,11 +56,11 @@ describe('generateLevel', () => {
     }
   });
 
-  // The edges of each band's range in activity.ts: which letters can be asked.
+  // The edges of each band's range in activity.ts: which letters can be asked (following shared PHONICS_STEPS).
   it.each<[Band, number, string]>([
-    ['band-3-5', 1, 'aimnpst'],
-    ['band-3-5', 5, 'abcdefghiklmnoprstu'],
-    ['band-6-8', 3, 'abcdefghiklmnoprstu'],
+    ['band-3-5', 1, 'adimnpst'],
+    ['band-3-5', 5, 'abcdefghiklmnoprstuv'],
+    ['band-6-8', 3, 'abcdefghiklmnoprstuv'],
     ['band-6-8', 8, 'abcdefghijklmnopqrstuvwxyz'],
   ])('in %s at difficulty %i asks for the letters %s', (band, difficulty, letters) => {
     const asked = new Set(SEEDS.map((seed) => generateLevel(seed, difficulty, band).answer));
@@ -77,9 +77,9 @@ describe('generateLevel', () => {
   });
 
   it.each([
-    [5, 'abcdefghiklmnoprstu', 1],
-    [6, 'abcdefghijklmnoprstuvwyz', 1],
-    [7, 'abcdefghijklmnoprstuvwyz', 1],
+    [5, 'abcdefghiklmnoprstuv', 1],
+    [6, 'abcdefghijklmnoprstuvwz', 1],
+    [7, 'abcdefghijklmnoprstuvwz', 1],
     [8, 'abcdefghijklmnopqrstuvwxyz', 2],
   ])('at difficulty %i offers letters with a close sound when it can', (difficulty, pool, wanted) => {
     for (const seed of SEEDS) {

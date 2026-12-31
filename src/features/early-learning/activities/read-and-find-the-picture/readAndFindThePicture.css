@@ -110,6 +110,11 @@
   bottom: 43%;
 }
 
+.rfp-scene[data-place='bed'][data-prep='next-to'] .rfp-animal {
+  left: 78%;
+  bottom: 12%;
+}
+
 .rfp-scene[data-place='bed'][data-prep='under'] .rfp-animal {
   left: 50%;
   bottom: 12%;

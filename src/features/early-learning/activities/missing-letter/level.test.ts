@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts';
 import { isLetter, lettersOf, VOWELS } from '../../reading/alphabet.ts';
-import { graphemesOf, isDigraph, sameGraphemeSound } from '../../reading/phonics.ts';
+import { graphemesOf, isDigraph, isWordDecodableAtStep, sameGraphemeSound } from '../../reading/phonics.ts';
 import {
   confusable,
   generateLevel,
   MAX_DIFFICULTY,
   selectableGaps,
+  TIERS,
   unfairChoice,
   type MissingLetterLevel,
 } from './level.ts';
@@ -174,6 +175,14 @@ describe('generateLevel', () => {
     expect(selectableGaps(graphemesOf('truck'))).toEqual([0, 1, 2, 3]);
     expect(selectableGaps(graphemesOf('sloth'))).toEqual([0, 1, 2, 3]);
     expect(selectableGaps(graphemesOf('rabbit'))).toEqual([0, 1, 2, 3, 5]);
+  });
+
+  it('uses only words decodable at each tier phonics step', () => {
+    for (const [index, tier] of TIERS.entries()) {
+      for (const word of tier.words) {
+        expect(isWordDecodableAtStep(word, tier.phonicsStep), `tier ${String(index + 1)} word ${word}`).toBe(true);
+      }
+    }
   });
 
   it.each([0, MAX_DIFFICULTY + 1, 1.5])('rejects difficulty %s', (difficulty) => {

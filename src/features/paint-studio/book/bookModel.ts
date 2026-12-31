@@ -152,6 +152,23 @@ export function coverAssetId(book: BookDraft): string | null {
   return null;
 }
 
+/** Optional per-page story planning prompts for ages 6 to 12+ (who, where, what went wrong, next, ending). */
+export const STORY_PROMPT_KEYS = ['who', 'where', 'problem', 'next', 'ending'] as const;
+
+/** Picks a gentle starting story prompt for a page based on its position in the book. */
+export function defaultPromptIndexForPage(pageIndex: number, totalPages: number): number {
+  if (pageIndex <= 0) return 0; // who
+  if (pageIndex === 1) return 1; // where
+  if (totalPages >= 4 && pageIndex === totalPages - 1) return 4; // ending
+  if (pageIndex === 2) return 2; // what went wrong
+  return 3; // what happened next
+}
+
+/** Cycles to the next optional story prompt. */
+export function nextPromptIndex(current: number): number {
+  return (current + 1) % STORY_PROMPT_KEYS.length;
+}
+
 /** Asset ids referenced by a book draft. */
 export function liveBookAssets(book: BookDraft): Set<string> {
   const ids = new Set<string>();

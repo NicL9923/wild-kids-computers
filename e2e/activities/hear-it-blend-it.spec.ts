@@ -31,9 +31,18 @@ test.afterEach(async () => {
 });
 
 async function expectRoundShows(page: Page, level: HearItBlendItLevel): Promise<void> {
-  await expect(page.locator('.hb-stage')).toHaveAttribute('data-answer', level.answer);
-  await expect(page.locator('[data-dot]')).toHaveCount(level.soundCount);
-  await expect(page.locator('[data-choice]')).toHaveCount(level.choices.length);
+  await expect(page.locator('.hb-stage')).toHaveAttribute('data-mode', level.mode);
+  if (level.mode === 'blend') {
+    await expect(page.locator('.hb-stage')).toHaveAttribute('data-answer', level.answer);
+    await expect(page.locator('[data-dot]')).toHaveCount(level.soundCount);
+    await expect(page.locator('[data-choice]')).toHaveCount(level.choices.length);
+  } else if (level.mode === 'syllables') {
+    await expect(page.locator('.hb-stage')).toHaveAttribute('data-word', level.word);
+    await expect(page.locator('[data-action="tap"]')).toBeVisible();
+  } else {
+    await expect(page.locator('.hb-stage')).toHaveAttribute('data-answer', level.answer);
+    await expect(page.locator('[data-choice]')).toHaveCount(level.choices.length);
+  }
 }
 
 forEachBand(activity.bands, (band) => {
@@ -42,6 +51,7 @@ forEachBand(activity.bands, (band) => {
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: min });
     const { page } = launched;
     const level = generateLevel(roundSeed(SEED, 0), min, band);
+    if (level.mode !== 'blend') throw new Error('Expected blend mode at band min');
     const firstSound = soundsOfWord(emojiNames[level.answer].text)[0];
 
     await expectRoundShows(page, level);
@@ -84,4 +94,33 @@ forEachBand(activity.bands, (band) => {
       },
     );
   });
+});
+
+test('taps once per syllable beat at difficulty 3 and swaps one sound at difficulty 4', async () => {
+  launched = await openActivity({ activity: activity.id, band: 'band-3-5', seed: SEED, difficulty: 3 });
+  const { page } = launched;
+  const sylLevel = generateLevel(roundSeed(SEED, 0), 3, 'band-3-5');
+  if (sylLevel.mode !== 'syllables') throw new Error('Expected syllables at level 3');
+  await expectRoundShows(page, sylLevel);
+  await expectInstructionSpoken(page, strings.syllableInstruction);
+  await saveBandScreenshot(page, 'band-3-5', `${activity.id}-syllables`);
+  await expectAccessible(page);
+  for (let i = 0; i < sylLevel.syllables; i += 1) {
+    await page.locator('[data-action="tap"]').click();
+  }
+  await page.locator('[data-action="check"]').click();
+  await expect(page.locator('.hb-stage')).toHaveAttribute('data-done', 'true');
+  await launched.close();
+  launched = undefined;
+
+  launched = await openActivity({ activity: activity.id, band: 'band-3-5', seed: SEED, difficulty: 4 });
+  const swapPage = launched.page;
+  const swapLevel = generateLevel(roundSeed(SEED, 0), 4, 'band-3-5');
+  if (swapLevel.mode !== 'swap') throw new Error('Expected swap at level 4');
+  await expectRoundShows(swapPage, swapLevel);
+  await expectInstructionSpoken(swapPage, strings.swapInstruction);
+  await saveBandScreenshot(swapPage, 'band-3-5', `${activity.id}-swap`);
+  await expectAccessible(swapPage);
+  await swapPage.locator(`[data-choice="${swapLevel.answer}"]`).click();
+  await expect(swapPage.locator(`[data-choice="${swapLevel.answer}"]`)).toHaveAttribute('data-answer', 'true');
 });

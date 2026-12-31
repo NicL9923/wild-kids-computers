@@ -5,17 +5,18 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { pressBeforeRender } from '../../../../activityShell/testing/keys.ts';
 import { letterNames } from '../../../../core/strings/shared/index.ts';
-import { generateLevel, MAX_WORD_DIFFICULTY, NEXT_WORD_MS, type TypeWordLevel } from './level.ts';
+import { isLetter } from '../../shared/keyboardLayout.ts';
+import { generateLevel, NEXT_WORD_MS, type TypeWordLevel } from './level.ts';
 import TypeTheWordActivity from './TypeTheWordActivity.tsx';
 
 afterEach(cleanup);
 
 /** Two words, with row help so a key lights only after two other letters. */
 function twoWords(): TypeWordLevel {
-  const level = generateLevel(11, MAX_WORD_DIFFICULTY, 'band-6-8');
+  const level = generateLevel(11, 5, 'band-6-8');
   const words = level.words.slice(0, 2);
   if (words.length < 2) throw new Error('The level has two words');
-  return { words, help: 'row' };
+  return { ...level, words, help: 'row' };
 }
 
 function show(level: TypeWordLevel) {
@@ -50,7 +51,7 @@ describe('type the word when keys come faster than the screen draws', () => {
     const level = twoWords();
     const { calls } = show(level);
     const first = level.words[0]?.letters[0];
-    if (first === undefined) throw new Error('A word has a letter');
+    if (first === undefined || !isLetter(first)) throw new Error('A word has a letter');
     pressBeforeRender([other(first), other(first)]);
     expect(calls('wrong')).toHaveLength(2);
     expect(calls('hint')).toEqual([{ call: 'hint', say: letterNames[first].id }]);

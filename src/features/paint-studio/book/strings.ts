@@ -24,6 +24,16 @@ export const strings = defineStrings('make-a-book', {
   fullTextToggle: { text: 'Full page of words' },
   pictureAndTextToggle: { text: 'Picture and words' },
 
+  // Optional story planning prompts (ages 6-12+)
+  storyPromptToggle: { text: 'Story idea' },
+  storyPromptNext: { text: 'Another idea' },
+  storyPromptHide: { text: 'Hide idea' },
+  storyPromptWho: { text: 'Who is in your story on this page?' },
+  storyPromptWhere: { text: 'Where does this part happen?' },
+  storyPromptProblem: { text: 'What happened or changed here?' },
+  storyPromptNextStep: { text: 'What did they try next?' },
+  storyPromptEnding: { text: 'How did the story end?' },
+
   // Pictures
   pickPicture: { text: 'Pick a painting' },
   changePicture: { text: 'Change painting' },

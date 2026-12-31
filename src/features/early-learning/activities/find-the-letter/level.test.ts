@@ -38,9 +38,9 @@ describe('generateLevel', () => {
   });
 
   it.each<[Band, number, string]>([
-    ['band-3-5', 1, 'abekmostxz'],
+    ['band-3-5', 1, 'adimnpst'],
     ['band-3-5', 5, 'abcdefghijklmnopqrstuvwxyz'],
-    ['band-6-8', 3, 'abcdefghijklmnopqrstuvwxyz'],
+    ['band-6-8', 3, 'abcdefghiklmnoprstuv'],
     ['band-6-8', 9, 'abcdefghijklmnopqrstuvwxyz'],
   ])('in %s at difficulty %i asks for the letters %s', (band, difficulty, letters) => {
     const asked = new Set(SEEDS.map((seed) => generateLevel(seed, difficulty, band).answer));

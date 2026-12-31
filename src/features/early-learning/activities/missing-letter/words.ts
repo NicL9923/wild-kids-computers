@@ -6,20 +6,21 @@ import type { EmojiId } from '../../../../core/strings/shared/emoji.ts';
  * positions (sh, ch, th, ck) are excluded from gaps in level.ts. Every word is its emoji's spoken
  * name.
  */
-export const SHORT_WORDS = [
+/** Early phonics step 1-5 CVC words (no x). */
+export const EARLY_SHORT_WORDS = [
   'cat',
   'dog',
   'pig',
   'bed',
   'bus',
   'sun',
-  'fox',
   'bat',
-  'box',
   'map',
   'van',
   'log',
 ] as const satisfies readonly EmojiId[];
+
+export const SHORT_WORDS = [...EARLY_SHORT_WORDS, 'fox', 'box'] as const satisfies readonly EmojiId[];
 
 export const FOUR_LETTER_WORDS = [
   'frog',

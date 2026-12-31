@@ -5,19 +5,21 @@ import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts'
 import { ALPHABET, isLetter, lookAlike, similarSound, VOWELS, type Letter } from '../../reading/alphabet.ts';
 import { chooseWithAnswer } from '../../reading/choices.ts';
 import { DIGRAPHS, graphemesOf, isDigraph, sameGraphemeSound, type Grapheme } from '../../reading/phonics.ts';
-import { FOUR_LETTER_WORDS, LONG_WORDS, SHORT_WORDS, type MissingLetterWord } from './words.ts';
+import { EARLY_SHORT_WORDS, FOUR_LETTER_WORDS, LONG_WORDS, SHORT_WORDS, type MissingLetterWord } from './words.ts';
 
 /**
  * Missing letter: a picture, its word with one sound tile gone, and tiles to fill the gap. The
- * first rounds take the first letter of a three-letter word, then the last, then the vowel in
- * the middle, which is hardest to hear. Then words grow, digraphs (sh, ch, th, ck) appear as
- * single tiles that can be blanked, and wrong choices come to look or sound like the right one.
+ * first rounds use early phonics steps (1 to 5) and take the first letter of a three-letter word,
+ * then the last, then the vowel in the middle, which is hardest to hear. Then words grow,
+ * digraphs (sh, ch, th, ck) appear as single tiles that can be blanked, and wrong choices come to
+ * look or sound like the right one.
  */
 
 type Gap = 'first' | 'last' | 'middle' | 'any';
 
 interface Tier {
   readonly words: readonly MissingLetterWord[];
+  readonly phonicsStep: number;
   readonly gap: Gap;
   readonly choices: number;
   /** How many wrong tiles look or sound like the answer. */
@@ -25,15 +27,15 @@ interface Tier {
 }
 
 /** One entry per difficulty, 1 first. */
-const TIERS: readonly Tier[] = [
-  { words: SHORT_WORDS, gap: 'first', choices: 3, similar: 0 },
-  { words: SHORT_WORDS, gap: 'last', choices: 3, similar: 0 },
-  { words: SHORT_WORDS, gap: 'middle', choices: 3, similar: 0 },
-  { words: SHORT_WORDS, gap: 'any', choices: 4, similar: 0 },
-  { words: FOUR_LETTER_WORDS, gap: 'any', choices: 4, similar: 0 },
-  { words: FOUR_LETTER_WORDS, gap: 'any', choices: 4, similar: 1 },
-  { words: LONG_WORDS, gap: 'any', choices: 5, similar: 1 },
-  { words: LONG_WORDS, gap: 'any', choices: 5, similar: 2 },
+export const TIERS: readonly Tier[] = [
+  { words: EARLY_SHORT_WORDS, phonicsStep: 5, gap: 'first', choices: 3, similar: 0 },
+  { words: EARLY_SHORT_WORDS, phonicsStep: 5, gap: 'last', choices: 3, similar: 0 },
+  { words: SHORT_WORDS, phonicsStep: 7, gap: 'middle', choices: 3, similar: 0 },
+  { words: SHORT_WORDS, phonicsStep: 7, gap: 'any', choices: 4, similar: 0 },
+  { words: FOUR_LETTER_WORDS, phonicsStep: 8, gap: 'any', choices: 4, similar: 0 },
+  { words: FOUR_LETTER_WORDS, phonicsStep: 8, gap: 'any', choices: 4, similar: 1 },
+  { words: LONG_WORDS, phonicsStep: 8, gap: 'any', choices: 5, similar: 1 },
+  { words: LONG_WORDS, phonicsStep: 8, gap: 'any', choices: 5, similar: 2 },
 ];
 
 export const MAX_DIFFICULTY = TIERS.length;

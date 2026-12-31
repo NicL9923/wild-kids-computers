@@ -16,6 +16,7 @@ import {
 } from '../../reading/phonics.ts';
 import {
   CLEAN_FOUR_LETTER_WORDS,
+  EARLY_SHORT_WORDS,
   FINAL_E_WORDS,
   LONGER_WORDS,
   SHORT_WORDS,
@@ -25,14 +26,16 @@ import {
 
 /**
  * Build the word: a picture, empty boxes, one per sound tile, and tiles to put in them. The
- * easiest rounds show each letter faintly in its box, so a child matches shapes while hearing
- * the sounds. Then the guide goes, spare tiles join, digraphs share one tile (sh, ch, th, ck),
- * and band-6-8 finishes with final-e and vowel-team words.
+ * easiest rounds show each letter faintly in its box using only early phonics steps (1 to 5).
+ * Then the guide goes, spare tiles join, digraphs share one tile (sh, ch, th, ck), and band-6-8
+ * finishes with final-e and vowel-team words.
  */
 
 interface Tier {
   /** The words this level may ask. */
   readonly words: readonly BuildWord[];
+  /** Highest shared phonics step allowed for this tier's words. */
+  readonly phonicsStep: number;
   /** Each box shows its tile faintly. */
   readonly guide: boolean;
   /** Tiles that belong in no box. */
@@ -51,17 +54,17 @@ const FOUR_OR_FIVE_WORDS: readonly BuildWord[] = LONGER_WORDS.filter((word) => {
 const YOUNG_FOUR_WORDS: readonly BuildWord[] = [...SHORT_WORDS, ...CLEAN_FOUR_LETTER_WORDS];
 
 /** One entry per difficulty, 1 first. */
-const TIERS: readonly Tier[] = [
-  { words: SHORT_WORDS, guide: true, spare: 0, similar: false },
-  { words: SHORT_WORDS, guide: true, spare: 1, similar: false },
-  { words: SHORT_WORDS, guide: false, spare: 0, similar: false },
-  { words: YOUNG_FOUR_WORDS, guide: false, spare: 1, similar: false },
-  { words: FOUR_LETTER_WORDS, guide: false, spare: 1, similar: false },
-  { words: FOUR_LETTER_WORDS, guide: false, spare: 2, similar: true },
-  { words: FOUR_OR_FIVE_WORDS, guide: false, spare: 2, similar: true },
-  { words: LONGER_WORDS, guide: false, spare: 3, similar: true },
-  { words: FINAL_E_WORDS, guide: false, spare: 2, similar: true },
-  { words: VOWEL_TEAM_WORDS, guide: false, spare: 2, similar: true },
+export const TIERS: readonly Tier[] = [
+  { words: EARLY_SHORT_WORDS, phonicsStep: 5, guide: true, spare: 0, similar: false },
+  { words: EARLY_SHORT_WORDS, phonicsStep: 5, guide: true, spare: 1, similar: false },
+  { words: SHORT_WORDS, phonicsStep: 7, guide: false, spare: 0, similar: false },
+  { words: YOUNG_FOUR_WORDS, phonicsStep: 7, guide: false, spare: 1, similar: false },
+  { words: FOUR_LETTER_WORDS, phonicsStep: 8, guide: false, spare: 1, similar: false },
+  { words: FOUR_LETTER_WORDS, phonicsStep: 8, guide: false, spare: 2, similar: true },
+  { words: FOUR_OR_FIVE_WORDS, phonicsStep: 8, guide: false, spare: 2, similar: true },
+  { words: LONGER_WORDS, phonicsStep: 8, guide: false, spare: 3, similar: true },
+  { words: FINAL_E_WORDS, phonicsStep: 9, guide: false, spare: 2, similar: true },
+  { words: VOWEL_TEAM_WORDS, phonicsStep: 10, guide: false, spare: 2, similar: true },
 ];
 
 export const MAX_DIFFICULTY = TIERS.length;

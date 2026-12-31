@@ -28,6 +28,7 @@ describe('SentenceBuilderActivity miss reasons', () => {
   it('explains capital letter placement when The and the swap places', () => {
     const fake = createFakeKit();
     const level: SentenceBuilderLevel = {
+      mode: 'order',
       sentence: 'the-cat-naps-on-the-bed',
       picture: 'cat',
       words: ['The', 'cat', 'naps', 'on', 'the', 'bed'],
@@ -52,6 +53,7 @@ describe('SentenceBuilderActivity miss reasons', () => {
   it('explains homophone mismatches by pointing to the spelling', () => {
     const fake = createFakeKit();
     const level: SentenceBuilderLevel = {
+      mode: 'order',
       sentence: 'older-their-muddy-boots',
       picture: 'boot',
       words: ['They', 'left', 'their', 'muddy', 'boots', 'by', 'the', 'back', 'door'],

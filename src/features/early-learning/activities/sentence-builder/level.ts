@@ -1,40 +1,58 @@
 import { isBandAtLeast, type Band } from '../../../../core/bands.ts';
 import { createRandom } from '../../../../core/activityKit/random.ts';
-import { OLDER_SENTENCES, SENTENCES, wordsOf, type Sentence, type SentenceId } from './sentences.ts';
+import {
+  JOIN_SENTENCES,
+  OLDER_SENTENCES,
+  SENTENCES,
+  wordsOf,
+  type Conjunction,
+  type JoinTileWord,
+  type Sentence,
+  type SentenceId,
+} from './sentences.ts';
 
 /**
- * Sentence builder: the child hears a sentence and puts its word tiles in order. For ages 6 to
- * 8, difficulty lengthens the sentence from three words to six, then adds spare words from other
- * sentences. Ages 9 to 12 get their own bank of eight- to eleven-word sentences with sound-alike
- * spare tiles.
+ * Sentence builder:
+ * - Ages 6 to 8 (levels 1 to 6, up to 9): puts 3- to 6-word spoken sentences in order.
+ * - Ages 9 to 12 (levels 1 to 4):
+ *   - Levels 1-2: 8- to 11-word sentences with sound-alike spare tiles.
+ *   - Levels 3-4: joins two short sentences with `because`, `but`, or `so` (3 then 4 tiles).
  */
 
-interface Tier {
+interface OrderTier {
+  readonly mode: 'order';
   /** The fewest and most words. */
   readonly words: readonly [number, number];
   readonly spare: number;
   readonly older?: boolean;
 }
 
-/** One entry per difficulty, 1 first. */
-const TIERS: readonly Tier[] = [
-  { words: [3, 3], spare: 0 },
-  { words: [3, 4], spare: 0 },
-  { words: [4, 4], spare: 0 },
-  { words: [4, 5], spare: 0 },
-  { words: [5, 5], spare: 0 },
-  { words: [5, 6], spare: 0 },
-  { words: [6, 6], spare: 0 },
-  { words: [5, 6], spare: 1 },
-  { words: [6, 6], spare: 2 },
+interface JoinTier {
+  readonly mode: 'join';
+  readonly extraTile: boolean;
+}
+
+type Tier = OrderTier | JoinTier;
+
+/** One entry per difficulty, 1 first (ages 6 to 8). */
+const TIERS: readonly OrderTier[] = [
+  { mode: 'order', words: [3, 3], spare: 0 },
+  { mode: 'order', words: [3, 4], spare: 0 },
+  { mode: 'order', words: [4, 4], spare: 0 },
+  { mode: 'order', words: [4, 5], spare: 0 },
+  { mode: 'order', words: [5, 5], spare: 0 },
+  { mode: 'order', words: [5, 6], spare: 0 },
+  { mode: 'order', words: [6, 6], spare: 0 },
+  { mode: 'order', words: [5, 6], spare: 1 },
+  { mode: 'order', words: [6, 6], spare: 2 },
 ];
 
-/** Separate bank for ages 9 to 12 (difficulties 1 to 4): 8 to 11 words with sound-alike spares. */
+/** Separate bank for ages 9 to 12 (difficulties 1 to 4). */
 const OLDER_TIERS: readonly Tier[] = [
-  { words: [8, 9], spare: 1, older: true },
-  { words: [9, 10], spare: 1, older: true },
-  { words: [9, 10], spare: 2, older: true },
-  { words: [8, 11], spare: 2, older: true },
+  { mode: 'order', words: [8, 10], spare: 1, older: true },
+  { mode: 'order', words: [8, 11], spare: 2, older: true },
+  { mode: 'join', extraTile: false },
+  { mode: 'join', extraTile: true },
 ];
 
 export const MAX_DIFFICULTY = TIERS.length;
@@ -47,7 +65,8 @@ export interface WordTile {
   readonly word: string;
 }
 
-export interface SentenceBuilderLevel {
+export interface OrderSentenceLevel {
+  readonly mode: 'order';
   readonly sentence: SentenceId;
   readonly picture: Sentence['picture'];
   /** The words in order: place n takes words[n]. */
@@ -55,6 +74,19 @@ export interface SentenceBuilderLevel {
   /** The tiles in screen order: one per word, and the spares. */
   readonly tiles: readonly WordTile[];
 }
+
+export interface JoinSentenceLevel {
+  readonly mode: 'join';
+  readonly sentence: SentenceId;
+  readonly picture: Sentence['picture'];
+  readonly first: string;
+  readonly joiner: Conjunction;
+  readonly second: string;
+  readonly words: readonly [Conjunction];
+  readonly tiles: readonly WordTile[];
+}
+
+export type SentenceBuilderLevel = OrderSentenceLevel | JoinSentenceLevel;
 
 function tierFor(difficulty: number, band: Band): Tier {
   const list = isBandAtLeast(band, 'band-9-12') ? OLDER_TIERS : TIERS;
@@ -97,6 +129,25 @@ function shuffleOutOfOrder(
 export function generateLevel(seed: number, difficulty: number, band: Band): SentenceBuilderLevel {
   const tier = tierFor(difficulty, band);
   const random = createRandom(seed);
+
+  if (tier.mode === 'join') {
+    const item = random.pick(JOIN_SENTENCES);
+    const tileWords: JoinTileWord[] = tier.extraTile
+      ? ['because', 'but', 'so', item.extraDistractor]
+      : ['because', 'but', 'so'];
+    const order = random.shuffle(tileWords);
+    return {
+      mode: 'join',
+      sentence: item.id,
+      picture: item.picture,
+      first: item.first,
+      joiner: item.joiner,
+      second: item.second,
+      words: [item.joiner],
+      tiles: order.map((word, index): WordTile => ({ id: `word-${index}`, word })),
+    };
+  }
+
   const [fewest, most] = tier.words;
   if (tier.older === true) {
     const pool = OLDER_SENTENCES.filter((each) => {
@@ -109,6 +160,7 @@ export function generateLevel(seed: number, difficulty: number, band: Band): Sen
       sentence.spares.length <= tier.spare ? [...sentence.spares] : random.sample(sentence.spares, tier.spare);
     const order = shuffleOutOfOrder(random, words, spares);
     return {
+      mode: 'order',
       sentence: sentence.id,
       picture: sentence.picture,
       words,
@@ -124,6 +176,7 @@ export function generateLevel(seed: number, difficulty: number, band: Band): Sen
   const words = wordsOf(sentence);
   const order = shuffleOutOfOrder(random, words, random.sample(spareWords(words), tier.spare));
   return {
+    mode: 'order',
     sentence: sentence.id,
     picture: sentence.picture,
     words,

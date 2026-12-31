@@ -28,6 +28,8 @@ export interface SlotRoundOptions<T extends string> {
   readonly onMiss: (value: string, slotIndex: number) => readonly SpokenHandle[];
   /** Optional spoken name of a slot, spoken when arrow keys move a carried tile onto it. */
   readonly targetName?: (slotIndex: number) => SpokenHandle | readonly SpokenHandle[];
+  /** Optional handler when the last tile lands; defaults to ending the round via `kit.roundComplete`. */
+  readonly onComplete?: () => void;
 }
 
 export interface SlotRound<T extends string> {
@@ -106,7 +108,10 @@ export function useSlotRound<T extends string>(kit: RoundKit, options: SlotRound
       if (next.every((each) => each !== null)) {
         kit.feedback.correct({ at });
         void kit.speakSequence(options.onDone);
-        kit.scope.setTimeout(() => kit.roundComplete(), ANSWER_PAUSE_MS * 2);
+        kit.scope.setTimeout(() => {
+          if (options.onComplete !== undefined) options.onComplete();
+          else kit.roundComplete();
+        }, ANSWER_PAUSE_MS * 2);
       } else {
         void kit.speakSequence(options.onPlaced(tile.value));
       }

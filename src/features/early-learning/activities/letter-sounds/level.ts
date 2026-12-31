@@ -1,23 +1,19 @@
 import type { Band } from '../../../../core/bands.ts';
 import { createRandom } from '../../../../core/activityKit/random.ts';
-import { ALPHABET, lookAlike, sameSound, similarSound, VOWELS, type Letter } from '../../reading/alphabet.ts';
+import { lookAlike, sameSound, similarSound, VOWELS, type Letter } from '../../reading/alphabet.ts';
 import { chooseWithAnswer } from '../../reading/choices.ts';
+import { lettersThroughStep } from '../../reading/phonics.ts';
 
 /**
- * Letter sounds: the child hears a letter's sound and picks the letter. Difficulty adds choices,
- * widens the letters from the first ones taught to the whole alphabet, and then offers letters
- * whose sounds are close, such as b and p.
+ * Letter sounds: the child hears a letter's sound and picks the letter. Difficulty follows the
+ * shared phonics order in reading/phonics.ts: steps 1-2 first (m s a t p i n d), then steps 1-5,
+ * steps 1-6, and all 26 letters at step 7, gradually adding choices and close sounds.
  */
 
-/** The letters most early phonics programs teach first: clear sounds, distinct shapes. */
-const FIRST_LETTERS: readonly Letter[] = ['m', 's', 'a', 't', 'p', 'i', 'n'];
-/** The common consonants and the other short vowels. */
-const COMMON_LETTERS: readonly Letter[] = [
-  ...FIRST_LETTERS,
-  ...(['o', 'd', 'g', 'c', 'k', 'e', 'h', 'r', 'f', 'l', 'b', 'u'] as const),
-];
-/** Everything but q and x, whose sounds are two sounds. */
-const MOST_LETTERS: readonly Letter[] = [...COMMON_LETTERS, ...(['j', 'v', 'w', 'y', 'z'] as const)];
+const FIRST_LETTERS: readonly Letter[] = lettersThroughStep(2);
+const COMMON_LETTERS: readonly Letter[] = lettersThroughStep(5);
+const MOST_LETTERS: readonly Letter[] = lettersThroughStep(6);
+const ALL_LETTERS: readonly Letter[] = lettersThroughStep(7);
 
 interface Tier {
   readonly choices: number;
@@ -42,7 +38,7 @@ const TIERS: readonly Tier[] = [
   { choices: 4, letters: COMMON_LETTERS, similar: 1, shapesApart: true, vowelsApart: false },
   { choices: 4, letters: MOST_LETTERS, similar: 1, shapesApart: false, vowelsApart: false },
   { choices: 5, letters: MOST_LETTERS, similar: 1, shapesApart: false, vowelsApart: false },
-  { choices: 5, letters: ALPHABET, similar: 2, shapesApart: false, vowelsApart: false },
+  { choices: 5, letters: ALL_LETTERS, similar: 2, shapesApart: false, vowelsApart: false },
 ];
 
 export const MAX_DIFFICULTY = TIERS.length;
