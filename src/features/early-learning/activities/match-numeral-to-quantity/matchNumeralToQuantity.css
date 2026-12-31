@@ -26,3 +26,12 @@
 .match-stage .math-group {
   padding: var(--wk-space-item);
 }
+
+/* Zero shows a calm empty mat inside the card so the child sees nothing is there on purpose. */
+.match-stage .math-group[data-empty='true'] .math-objects {
+  width: 72%;
+  height: 72%;
+  border: var(--wk-border-width) dashed var(--wk-color-divider);
+  border-radius: var(--wk-radius-control);
+  background: var(--wk-color-surface-sunken);
+}

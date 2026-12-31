@@ -23,8 +23,9 @@ function problems(level: MatchLevel, difficulty: number, band: Band = 'band-6-8'
   if (matching[0]?.id !== level.answer) found.push('the answer is not the matching group');
   if (new Set(level.groups.map((group) => group.id)).size !== level.groups.length) found.push('group ids repeat');
   if (level.groups.length !== groupsFor(tier, band)) found.push(`${String(level.groups.length)} groups`);
+  const lowest = tier.min === 0 ? 0 : 1;
   for (const group of level.groups) {
-    if (group.count < 1) found.push(`${group.id} is empty`);
+    if (group.count < lowest) found.push(`${group.id} is below ${String(lowest)}`);
     if (group.count === level.target) continue;
     const distance = Math.abs(group.count - level.target);
     if (distance < tier.gap) found.push(`${group.id} is too close`);
@@ -48,7 +49,7 @@ describe('generateLevel', () => {
   it.each<[Band, number, number, number, number]>([
     ['band-3-5', 1, 1, 3, 2],
     ['band-3-5', 5, 3, 8, 2],
-    ['band-6-8', 3, 1, 5, 3],
+    ['band-6-8', 3, 0, 5, 3],
     ['band-6-8', 8, 6, 15, 3],
   ])('in %s at difficulty %i asks for %i to %i with %i groups', (band, difficulty, min, max, groups) => {
     if (activity.kind !== 'rounds') throw new Error('rounds');

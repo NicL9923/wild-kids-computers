@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Random } from '../../../../core/activityKit/random.ts';
 import { expectNoPositionTell } from '../../../../core/activityKit/testing/positionTell.ts';
 import { ANIMALS, HOMES, livesIn } from './homes.ts';
-import { animalsFor, generateLevel, MAX_DIFFICULTY, type AnimalHomesLevel } from './level.ts';
+import { animalsFor, generateLevel, MAX_DIFFICULTY, MAX_PAST_DIFFICULTY, type AnimalHomesLevel } from './level.ts';
 
 const SEEDS = Array.from({ length: 300 }, (_, index) => index * 8_191 + 4);
 
@@ -17,28 +17,46 @@ function problems(level: AnimalHomesLevel): string[] {
     if (fits.length !== 1 || fits[0] !== animal.home)
       found.push(`${animal.id} fits ${fits.join(' and ') || 'nothing'}`);
   }
+  if (level.need !== null) {
+    const { animal, choices, answer } = level.need;
+    if (!level.animals.some((each) => each.id === animal.id)) found.push('need animal is not in round');
+    if (answer !== animal.home) found.push('need answer does not match animal home');
+    if (choices.filter((choice) => choice === answer).length !== 1) found.push('need answer is not offered once');
+    if (new Set(choices).size !== choices.length) found.push('a need choice repeats');
+    for (const choice of choices) {
+      if (choice !== answer && livesIn(animal, choice)) {
+        found.push(`need distractor ${choice} also fits ${animal.id}`);
+      }
+    }
+  }
   return found;
 }
 
 describe('generateLevel', () => {
-  // The design table: pairs, and whether only familiar animals are used.
+  // The design table: pairs, familiar-only flag, and number of need choices.
   it.each([
-    [1, 2, true],
-    [2, 3, true],
-    [3, 3, false],
-    [4, 4, true],
-    [5, 4, false],
-    [6, 5, false],
-  ])('at difficulty %i gives %i fair pairs, familiar only: %s', (difficulty, pairs, familiarOnly) => {
-    let unfamiliar = 0;
-    for (const seed of SEEDS) {
-      const level = generateLevel(seed, difficulty, 'band-3-5');
-      expect(problems(level), `seed ${String(seed)}`).toEqual([]);
-      expect(level.animals).toHaveLength(pairs);
-      unfamiliar += level.animals.filter((animal) => !animal.familiar).length;
-    }
-    expect(unfamiliar === 0).toBe(familiarOnly);
-  });
+    [1, 2, true, 0],
+    [2, 3, true, 0],
+    [3, 3, false, 0],
+    [4, 4, true, 0],
+    [5, 4, false, 3],
+    [6, 5, false, 3],
+    [7, 5, false, 4],
+    [8, 5, false, 4],
+  ])(
+    'at difficulty %i gives %i fair pairs, familiar only: %s, need choices: %i',
+    (difficulty, pairs, familiarOnly, needChoices) => {
+      let unfamiliar = 0;
+      for (const seed of SEEDS) {
+        const level = generateLevel(seed, difficulty, 'band-3-5');
+        expect(problems(level), `seed ${String(seed)}`).toEqual([]);
+        expect(level.animals).toHaveLength(pairs);
+        expect(level.need?.choices.length ?? 0).toBe(needChoices);
+        unfamiliar += level.animals.filter((animal) => !animal.familiar).length;
+      }
+      expect(unfamiliar === 0).toBe(familiarOnly);
+    },
+  );
 
   it.each([1, MAX_DIFFICULTY])('gives no home away by position at difficulty %i', (difficulty) => {
     const seeds = Array.from({ length: 600 }, (_, index) => index * 8_191 + 4);
@@ -59,9 +77,9 @@ describe('generateLevel', () => {
     expect(generateLevel(3, 4, 'band-3-5')).not.toEqual(generateLevel(4, 4, 'band-3-5'));
   });
 
-  it.each([0, MAX_DIFFICULTY + 1, 1.5])('rejects difficulty %s', (difficulty) => {
+  it.each([0, MAX_PAST_DIFFICULTY + 1, 1.5])('rejects difficulty %s', (difficulty) => {
     expect(() => generateLevel(1, difficulty, 'band-3-5')).toThrow(
-      `Animal homes has difficulty 1 to 6, not ${String(difficulty)}.`,
+      `Animal homes has difficulty 1 to 8, not ${String(difficulty)}.`,
     );
   });
 });
@@ -91,7 +109,8 @@ describe('animalsFor', () => {
 
   it('keeps to familiar animals when asked', () => {
     expect(animalsFor(inOrder, ['ocean'], true)?.map((animal) => animal.id)).toEqual(['whale']);
+    // Bear lives in cave/tree/burrow, so only bat fits cave when burrow is present.
     expect(animalsFor(inOrder, ['cave', 'burrow'], true)).toBeNull();
-    expect(animalsFor(inOrder, ['cave', 'burrow'], false)?.map((animal) => animal.id)).toEqual(['bat', 'rabbit']);
+    expect(animalsFor(inOrder, ['cave', 'burrow'], false)?.map((animal) => animal.id)).toEqual(['bat', 'worm']);
   });
 });

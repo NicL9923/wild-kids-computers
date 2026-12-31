@@ -28,7 +28,7 @@ export default function MatchNumeralToQuantityActivity({ level, kit }: ActivityP
       const group = level.groups.find((each) => each.id === groupId);
       return group === undefined ? [] : [numberHandle(group.count)];
     },
-    explain: numberSteps(counts),
+    explain: level.target === 0 ? [[strings.zeroMeansNone]] : numberSteps(counts),
   });
   // Every card has room for the largest group, so the things are one size in every card.
   const rows = Math.max(2, Math.ceil(Math.max(...level.groups.map((group) => group.count)) / PER_ROW));
@@ -54,6 +54,8 @@ export default function MatchNumeralToQuantityActivity({ level, kit }: ActivityP
               type='button'
               className='math-group'
               data-group={group.id}
+              data-empty={group.count === 0 ? 'true' : undefined}
+              aria-label={group.count === 0 ? t(strings.emptyGroup) : undefined}
               {...round.button(group.id)}
             >
               <ObjectGroup kind={level.kind} count={group.count} lit={group.id === level.answer ? lit : 0} />

@@ -38,16 +38,16 @@ interface Tier {
   readonly directions: readonly Direction[];
 }
 
-/** One entry per difficulty, 1 first. */
+/** One entry per difficulty, 1 first. Ages 3 to 5 reach ordering four and five sizes at levels 4 and 5. */
 const TIERS: readonly Tier[] = [
   { mode: 'pick', count: 2, ratio: 2, directions: ['big'] },
   { mode: 'pick', count: 2, ratio: 1.7, directions: ['big', 'small'] },
   { mode: 'pick', count: 3, ratio: 1.45, directions: ['big', 'small'] },
-  { mode: 'pick', count: 3, ratio: 1.3, directions: ['big', 'small'] },
-  { mode: 'order', count: 3, ratio: 1.4, directions: ['small'] },
-  { mode: 'order', count: 4, ratio: 1.3, directions: ['small', 'big'] },
-  { mode: 'order', count: 4, ratio: 1.22, directions: ['small', 'big'] },
+  { mode: 'order', count: 4, ratio: 1.3, directions: ['small'] },
+  { mode: 'order', count: 5, ratio: 1.2, directions: ['small', 'big'] },
   { mode: 'order', count: 5, ratio: 1.18, directions: ['small', 'big'] },
+  { mode: 'order', count: 5, ratio: 1.17, directions: ['small', 'big'] },
+  { mode: 'order', count: 5, ratio: 1.16, directions: ['small', 'big'] },
 ];
 
 export const MAX_DIFFICULTY = TIERS.length;

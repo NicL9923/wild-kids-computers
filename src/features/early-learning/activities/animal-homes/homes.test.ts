@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts';
-import { ANIMALS, HOMES, livesIn } from './homes.ts';
+import { ANIMALS, HOME_NEEDS, HOMES, livesIn } from './homes.ts';
 
 describe('the animal homes table', () => {
   it('names every animal with a bundled picture and its spoken name, once each', () => {
@@ -8,13 +8,20 @@ describe('the animal homes table', () => {
     expect(new Set(ANIMALS.map((animal) => animal.id)).size).toBe(ANIMALS.length);
   });
 
-  it('gives every home a familiar animal, so the easiest rounds can use it', () => {
+  it('gives every home a familiar animal and a need picture', () => {
     for (const home of HOMES) {
       expect(
         ANIMALS.some((animal) => animal.home === home && animal.familiar),
         home,
       ).toBe(true);
+      expect(emojiNames[HOME_NEEDS[home].emoji], home).toBeDefined();
     }
+  });
+
+  it('does not put a rabbit in a burrow because cottontails do not dig burrows', () => {
+    const ids: readonly string[] = ANIMALS.map((animal) => animal.id);
+    expect(ids).not.toContain('rabbit');
+    expect(ANIMALS.filter((animal) => animal.home === 'burrow').map((animal) => animal.id)).toEqual(['worm', 'fox']);
   });
 
   it("never lists an animal's own home again among its other homes", () => {

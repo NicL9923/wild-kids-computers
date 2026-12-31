@@ -5,6 +5,9 @@ import type { EmojiId } from '../../../../core/strings/shared/emoji.ts';
  * first, and also every other home on this list where it really lives or often stays. A round
  * never shows an animal together with a second home it could fit, so every match is the only
  * right one. `homes.test.ts` checks the table.
+ *
+ * Eastern cottontail rabbits do not dig burrows, so burrows use foxes and earthworms instead.
+ * Birds build nests to keep eggs and babies safe rather than living in them all year.
  */
 
 export const HOMES = [
@@ -22,6 +25,25 @@ export const HOMES = [
 ] as const;
 export type Home = (typeof HOMES)[number];
 
+export interface HomeNeed {
+  readonly emoji: EmojiId;
+}
+
+/** Picture icon for what an animal needs in each home, paired with its spoken label in strings.ts. */
+export const HOME_NEEDS: Readonly<Record<Home, HomeNeed>> = {
+  nest: { emoji: 'feather' },
+  hive: { emoji: 'flower' },
+  web: { emoji: 'ant' },
+  pond: { emoji: 'water-drop' },
+  ocean: { emoji: 'wave' },
+  cave: { emoji: 'rock' },
+  burrow: { emoji: 'seedling' },
+  barn: { emoji: 'corn' },
+  ice: { emoji: 'snowflake' },
+  desert: { emoji: 'sun' },
+  tree: { emoji: 'leaf' },
+};
+
 export interface Animal {
   readonly id: EmojiId;
   /** The home a child learns for this animal. */
@@ -32,7 +54,7 @@ export interface Animal {
   readonly familiar: boolean;
 }
 
-export const ANIMALS: readonly Animal[] = [
+export const ANIMALS = [
   { id: 'bird', home: 'nest', alsoLives: ['tree'], familiar: true },
   { id: 'eagle', home: 'nest', alsoLives: ['tree'], familiar: false },
   // Wild honey bees also build in hollow trees.
@@ -49,9 +71,9 @@ export const ANIMALS: readonly Animal[] = [
   // Bears also sleep through winter in hollow trees and dens dug in the ground.
   { id: 'bear', home: 'cave', alsoLives: ['tree', 'burrow'], familiar: true },
   { id: 'bat', home: 'cave', alsoLives: ['tree', 'barn'], familiar: false },
-  { id: 'rabbit', home: 'burrow', alsoLives: [], familiar: true },
-  // A fox den is a burrow, sometimes in rocks.
-  { id: 'fox', home: 'burrow', alsoLives: ['cave'], familiar: false },
+  // Earthworms dig burrows through damp soil; foxes dig underground dens (and sometimes use caves).
+  { id: 'worm', home: 'burrow', alsoLives: [], familiar: true },
+  { id: 'fox', home: 'burrow', alsoLives: ['cave'], familiar: true },
   { id: 'cow', home: 'barn', alsoLives: [], familiar: true },
   { id: 'pig', home: 'barn', alsoLives: [], familiar: true },
   { id: 'horse', home: 'barn', alsoLives: [], familiar: true },
@@ -64,7 +86,9 @@ export const ANIMALS: readonly Animal[] = [
   { id: 'monkey', home: 'tree', alsoLives: [], familiar: true },
   { id: 'sloth', home: 'tree', alsoLives: [], familiar: false },
   { id: 'koala', home: 'tree', alsoLives: [], familiar: false },
-];
+] as const satisfies readonly Animal[];
+
+export type AnimalId = (typeof ANIMALS)[number]['id'];
 
 /** Whether the animal could live in the home: its own or one of its others. */
 export function livesIn(animal: Animal, home: Home): boolean {

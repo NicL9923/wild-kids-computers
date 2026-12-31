@@ -46,11 +46,11 @@ describe('generateLevel', () => {
     [1, 'pick', 2, 2, ['big']],
     [2, 'pick', 2, 1.7, ['big', 'small']],
     [3, 'pick', 3, 1.45, ['big', 'small']],
-    [4, 'pick', 3, 1.3, ['big', 'small']],
-    [5, 'order', 3, 1.4, ['small']],
-    [6, 'order', 4, 1.3, ['big', 'small']],
-    [7, 'order', 4, 1.22, ['big', 'small']],
-    [8, 'order', 5, 1.18, ['big', 'small']],
+    [4, 'order', 4, 1.3, ['small']],
+    [5, 'order', 5, 1.2, ['big', 'small']],
+    [6, 'order', 5, 1.18, ['big', 'small']],
+    [7, 'order', 5, 1.17, ['big', 'small']],
+    [8, 'order', 5, 1.16, ['big', 'small']],
   ] as const)(
     'at difficulty %i asks to %s among %i pictures, %f apart',
     (difficulty, mode, count, ratio, directions) => {

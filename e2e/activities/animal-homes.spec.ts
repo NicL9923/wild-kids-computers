@@ -105,6 +105,15 @@ forEachBand(activity.bands, (band) => {
       await expect(page.locator(`${home(each.home)} [data-resident="${each.id}"]`)).toBeVisible();
       free.splice(free.indexOf(each.home), 1);
     }
+    if (level.need !== null) {
+      await expect(page.locator('[data-phase="need"]')).toBeVisible();
+      await expectInstructionSpoken(page, strings.needInstruction);
+      await saveBandScreenshot(page, band, `${activity.id}-need`);
+      await expectAccessible(page);
+      await tabTo(page, `[data-choice="${level.need.answer}"]`);
+      await page.keyboard.press('Enter');
+      await expect(page.locator(`[data-choice="${level.need.answer}"]`)).toHaveAttribute('data-answer', 'true');
+    }
     await expect(page.locator('.wk-feedback-mark[data-kind="correct"]')).toBeVisible();
   });
 
