@@ -42,16 +42,18 @@ export const strings = defineStrings('plant-fair-test', {
   predictionHeard: { text: 'Let us run the test and see what happens after two weeks.' },
 
   // Predictions
-  'pred-a-taller': { text: 'Plant A will grow taller and greener.' },
-  'pred-b-taller': { text: 'Plant B will grow taller and greener.' },
+  'pred-a-taller': { text: 'Plant A will be healthier.' },
+  'pred-b-taller': { text: 'Plant B will be healthier.' },
   'pred-same': { text: 'Both plants will grow about the same.' },
 
   // Run scenarios
-  'sunlight-beans-q': { text: 'Do bean plants need sunlight to grow green and tall?' },
+  'sunlight-beans-q': { text: 'Do bean plants need sunlight to grow green and strong?' },
   'sunlight-beans-a': { text: 'Plants need sunlight to grow green and sturdy.' },
   'sunlight-beans-x': { text: 'Plants only get food from soil, not from light.' },
   'sunlight-beans-y': { text: 'Darkness helps bean leaves grow greener.' },
-  'sunlight-beans-why': { text: 'Both pots had water and warmth, and only the sunny plant grew tall and green.' },
+  'sunlight-beans-why': {
+    text: 'The plant in the dark stretched up tall to look for light, but it is thin, pale, and floppy.',
+  },
 
   'water-radish-q': { text: 'Do radish plants need water to grow?' },
   'water-radish-a': { text: 'Radish plants need water to stay upright and grow.' },
@@ -69,7 +71,9 @@ export const strings = defineStrings('plant-fair-test', {
   'sunlight-sunflower-a': { text: 'Sunflowers need sunlight to grow green and sturdy.' },
   'sunlight-sunflower-x': { text: 'Sunflowers turn greener inside a dark box.' },
   'sunlight-sunflower-y': { text: 'Sunflowers eat soil and do not use sunlight.' },
-  'sunlight-sunflower-why': { text: 'Only sunlight changed, and the sunflower in the dark grew pale and weak.' },
+  'sunlight-sunflower-why': {
+    text: 'Only sunlight changed. In the dark, the sunflower grew a long, thin stem and pale leaves.',
+  },
 
   'water-clover-q': { text: 'Does meadow clover need water to grow new leaves?' },
   'water-clover-a': { text: 'Clover needs water along with sunlight to grow.' },
@@ -119,11 +123,11 @@ export const strings = defineStrings('plant-fair-test', {
   'repeat-trials-light-q': {
     text: 'Three pairs of bean plants were tested in sunlight and darkness. What do the results show?',
   },
-  'repeat-trials-light-a': { text: 'All three pairs match, giving strong evidence that beans need sunlight.' },
-  'repeat-trials-light-x': { text: 'Repeating the test three times made the data less reliable.' },
-  'repeat-trials-light-y': { text: 'The dark plants grew taller in every pair.' },
+  'repeat-trials-light-a': { text: 'In all three pairs, the plant in the dark grew a longer stem.' },
+  'repeat-trials-light-x': { text: 'Sunlight made no difference to how the plants grew.' },
+  'repeat-trials-light-y': { text: 'The plant in the sun grew a longer stem in every pair.' },
   'repeat-trials-light-why': {
-    text: 'Repeating a fair test with three pairs checks that one lucky seed did not fool the result.',
+    text: 'Stems stretch in the dark to reach for light. Three pairs that match show it was not just one odd seed.',
   },
 
   'repeat-trials-water-q': {

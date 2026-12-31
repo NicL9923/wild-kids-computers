@@ -51,9 +51,11 @@ export function PlantPotArt({ settings, state }: { settings: PlantSettings; stat
       )}
       {state === 'pale' && (
         <g>
-          <path d='M90 98c2-16 10-26 14-36' fill='none' stroke={stemColor} strokeWidth='5' strokeLinecap='round' />
-          <path d='M100 74c-14-2-18-10-10-14 6 2 10 6 10 14z' fill={leafColor} stroke={INK} strokeWidth='2' />
-          <path d='M104 62c14-2 16-10 8-14-6 2-10 6-8 14z' fill={leafColor} stroke={INK} strokeWidth='2' />
+          {/* Taller than the healthy plant, thin, and leaning: a stem stretching for light. */}
+          <path d='M90 98c-4-30 0-58 24-82' fill='none' stroke={stemColor} strokeWidth='4' strokeLinecap='round' />
+          <path d='M92 60c-13-1-17-9-10-13 6 2 10 6 10 13z' fill={leafColor} stroke={INK} strokeWidth='2' />
+          <path d='M112 20c-13 2-19-5-14-11 7-1 12 3 14 11z' fill={leafColor} stroke={INK} strokeWidth='2' />
+          <path d='M113 18c13 2 18 10 11 15-7-1-11-7-11-15z' fill={leafColor} stroke={INK} strokeWidth='2' />
         </g>
       )}
       {state === 'wilted' && (

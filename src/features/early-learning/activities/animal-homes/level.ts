@@ -1,6 +1,6 @@
 import type { Band } from '../../../../core/bands.ts';
 import { createRandom, type Random } from '../../../../core/activityKit/random.ts';
-import { ANIMALS, HOMES, livesIn, type Animal, type Home } from './homes.ts';
+import { ANIMALS, HOMES, isWrongNeed, livesIn, type Animal, type Home } from './homes.ts';
 
 /**
  * Animal homes: a few animals and a few homes. The child takes each animal to where it lives and
@@ -81,7 +81,7 @@ export function animalsFor(random: Random, homes: readonly Home[], familiarOnly:
 function needQuestionFor(random: Random, animals: readonly Animal[], choiceCount: number): NeedQuestion | null {
   if (choiceCount <= 0) return null;
   const animal = random.pick(animals);
-  const wrongHomes = HOMES.filter((home) => !livesIn(animal, home));
+  const wrongHomes = HOMES.filter((home) => isWrongNeed(animal, home));
   const distractors = random.sample(wrongHomes, choiceCount - 1);
   return {
     animal,

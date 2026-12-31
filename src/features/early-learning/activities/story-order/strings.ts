@@ -64,7 +64,7 @@ export const strings = defineStrings('story-order', {
   'sleepy-snail-why': { text: 'Snail packed a strawberry basket to share a picnic on top of the hill.' },
 
   // 5. Duck's rainy walk
-  'duck-umbrella-0': { text: 'Duck stepped outside under bright sunny clouds.' },
+  'duck-umbrella-0': { text: 'Duck stepped outside into the bright sunshine.' },
   'duck-umbrella-1': { text: 'Dark clouds rolled in and big raindrops began to fall.' },
   'duck-umbrella-2': { text: 'Duck popped open an umbrella and splashed in tall boots.' },
   'duck-umbrella-3': { text: 'When the rain stopped, a bright rainbow arched in the sky.' },

@@ -15,7 +15,8 @@ function problems(level: PlantFairTestLevel): string[] {
     if (evaluateSetup(level.plantA, level.initialB, level.variables, scenario.testVar) === 'fair') {
       found.push('initial setup is already fair');
     }
-    if (scenario.heightA <= scenario.heightB) found.push('healthy plant should grow taller');
+    // A plant kept in the dark stretches for light, so it alone outgrows the healthy one.
+    if (scenario.heightB > scenario.heightA !== (scenario.testVar === 'light')) found.push('wrong plant is taller');
   }
   return found;
 }

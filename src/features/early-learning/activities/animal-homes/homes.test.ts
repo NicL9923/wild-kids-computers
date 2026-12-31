@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts';
-import { ANIMALS, HOME_NEEDS, HOMES, livesIn } from './homes.ts';
+import { ANIMALS, HOME_NEEDS, HOMES, isWrongNeed, livesIn } from './homes.ts';
 
 describe('the animal homes table', () => {
   it('names every animal with a bundled picture and its spoken name, once each', () => {
@@ -37,5 +37,26 @@ describe('the animal homes table', () => {
     expect(livesIn(bear, 'cave')).toBe(true);
     expect(livesIn(bear, 'tree')).toBe(true);
     expect(livesIn(bear, 'ocean')).toBe(false);
+  });
+});
+
+function animalNamed(id: string) {
+  const found = ANIMALS.find((each) => each.id === id);
+  if (found === undefined) throw new Error(`No animal ${id}.`);
+  return found;
+}
+
+describe('isWrongNeed', () => {
+  it('never calls a true need wrong', () => {
+    expect(isWrongNeed(animalNamed('frog'), 'web')).toBe(false);
+    expect(isWrongNeed(animalNamed('fox'), 'cave')).toBe(false);
+    expect(isWrongNeed(animalNamed('cow'), 'nest')).toBe(false);
+    expect(isWrongNeed(animalNamed('frog'), 'desert')).toBe(true);
+  });
+
+  it('leaves every animal enough wrong answers for the hardest level', () => {
+    for (const each of ANIMALS) {
+      expect(HOMES.filter((home) => isWrongNeed(each, home)).length, each.id).toBeGreaterThanOrEqual(3);
+    }
   });
 });

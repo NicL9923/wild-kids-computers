@@ -94,3 +94,23 @@ export type AnimalId = (typeof ANIMALS)[number]['id'];
 export function livesIn(animal: Animal, home: Home): boolean {
   return animal.home === home || animal.alsoLives.includes(home);
 }
+
+/**
+ * Needs that are also true of an animal that lives elsewhere. A frog eats small bugs too, so "small
+ * bugs to catch" is never a wrong answer about a frog.
+ */
+const ALSO_NEEDS: Readonly<Partial<Record<Home, readonly AnimalId[]>>> = {
+  web: ['bird', 'frog', 'duck', 'turtle', 'bat', 'bear', 'fox', 'pig', 'monkey'],
+  pond: ['eagle', 'bear', 'worm'],
+  cave: ['spider', 'octopus', 'worm', 'fox'],
+  hive: ['bird'],
+  tree: ['bat'],
+};
+
+/** Whether a home's need is false for the animal, so it can stand as a wrong answer. */
+export function isWrongNeed(animal: Animal, home: Home): boolean {
+  if (livesIn(animal, home)) return false;
+  // Nearly every animal needs a safe spot for its young.
+  if (home === 'nest') return false;
+  return !(ALSO_NEEDS[home] ?? []).some((id) => id === animal.id);
+}

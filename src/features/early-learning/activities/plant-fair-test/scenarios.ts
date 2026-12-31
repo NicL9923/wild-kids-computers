@@ -21,7 +21,10 @@ export interface RunScenario {
   readonly id: RunScenarioId;
   /** The single variable being tested. */
   readonly testVar: VariableId;
-  /** Height in cm after two weeks for Plant A (healthy control) and Plant B (changed variable). */
+  /**
+   * Height in cm after two weeks for Plant A (healthy control) and Plant B (changed variable). A seedling
+   * in the dark grows taller than one in the sun: its stem stretches for light, pale and thin.
+   */
   readonly heightA: number;
   readonly heightB: number;
   /** Visual look of Plant B after two weeks. */
@@ -29,10 +32,10 @@ export interface RunScenario {
 }
 
 export const RUN_SCENARIOS: readonly RunScenario[] = [
-  { id: 'sunlight-beans', testVar: 'light', heightA: 16, heightB: 6, outcomeB: 'pale' },
+  { id: 'sunlight-beans', testVar: 'light', heightA: 16, heightB: 21, outcomeB: 'pale' },
   { id: 'water-radish', testVar: 'water', heightA: 14, heightB: 4, outcomeB: 'wilted' },
   { id: 'warmth-sprouts', testVar: 'warmth', heightA: 15, heightB: 5, outcomeB: 'tiny' },
-  { id: 'sunlight-sunflower', testVar: 'light', heightA: 18, heightB: 7, outcomeB: 'pale' },
+  { id: 'sunlight-sunflower', testVar: 'light', heightA: 14, heightB: 19, outcomeB: 'pale' },
   { id: 'water-clover', testVar: 'water', heightA: 12, heightB: 3, outcomeB: 'wilted' },
   { id: 'warmth-peas', testVar: 'warmth', heightA: 17, heightB: 5, outcomeB: 'tiny' },
 ];
@@ -95,9 +98,9 @@ export const EVAL_SCENARIOS: readonly EvalScenario[] = [
     plantB: { light: false, water: true, warmth: true },
     samePlantKind: true,
     trials: [
-      { a: 15, b: 5 },
-      { a: 16, b: 6 },
-      { a: 14, b: 5 },
+      { a: 15, b: 20 },
+      { a: 16, b: 22 },
+      { a: 14, b: 19 },
     ],
   },
   {
