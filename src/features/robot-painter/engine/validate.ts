@@ -10,6 +10,7 @@ import {
   SIZE_DELTAS,
   TURN_ANGLES,
   TURN_DIRECTIONS,
+  UNTIL_CONDITIONS,
   type Block,
   type BlockDraft,
   type Definition,
@@ -57,17 +58,19 @@ export class ValidProgram implements Program {
   declare private readonly [validProgramBrand]: true;
   readonly blocks: readonly Block[];
   readonly definitions: readonly Definition[];
+  readonly onEvent?: readonly Block[];
 
-  private constructor(blocks: readonly Block[], definitions: readonly Definition[]) {
+  private constructor(blocks: readonly Block[], definitions: readonly Definition[], onEvent?: readonly Block[]) {
     this.blocks = blocks;
     this.definitions = definitions;
+    if (onEvent !== undefined) this.onEvent = onEvent;
     Object.freeze(this);
   }
 
   /** Use validateProgram. This is the one place a ValidProgram is made. */
   static check(input: unknown, maxBlocks: number): ValidationResult {
     const read = readProgram(input, maxBlocks);
-    return read.ok ? { ok: true, program: new ValidProgram(read.blocks, read.definitions) } : read;
+    return read.ok ? { ok: true, program: new ValidProgram(read.blocks, read.definitions, read.onEvent) } : read;
   }
 }
 
@@ -100,7 +103,12 @@ export function validateProgram(input: unknown, maxBlocks = MAX_PROGRAM_BLOCKS):
 }
 
 type ReadProgram =
-  | { readonly ok: true; readonly blocks: readonly Block[]; readonly definitions: readonly Definition[] }
+  | {
+      readonly ok: true;
+      readonly blocks: readonly Block[];
+      readonly definitions: readonly Definition[];
+      readonly onEvent?: readonly Block[];
+    }
   | { readonly ok: false; readonly issues: readonly ProgramIssue[] };
 
 /** Whether a value is a whole number from low to high, both included. */
@@ -209,10 +217,27 @@ function readProgram(input: unknown, maxBlocks: number): ReadProgram {
         }
         return Object.freeze({ id, kind, count: repeatCount, body: Object.freeze(body) });
       }
+      case 'repeat-until': {
+        if (!isOneOf(UNTIL_CONDITIONS, value.condition)) return bad('condition');
+        const body = readList(value.body, `${path}.body`);
+        return Object.freeze({ id, kind, condition: value.condition, body: Object.freeze(body) });
+      }
       case 'if': {
         if (!isOneOf(IF_CONDITIONS, value.condition)) return bad('condition');
         const body = readList(value.body, `${path}.body`);
         return Object.freeze({ id, kind, condition: value.condition, body: Object.freeze(body) });
+      }
+      case 'if-else': {
+        if (!isOneOf(IF_CONDITIONS, value.condition)) return bad('condition');
+        const body = readList(value.body, `${path}.body`);
+        const elseBody = readList(value.elseBody, `${path}.elseBody`);
+        return Object.freeze({
+          id,
+          kind,
+          condition: value.condition,
+          body: Object.freeze(body),
+          elseBody: Object.freeze(elseBody),
+        });
       }
       default:
         issue({ reason: 'unknown-block', path, kind });
@@ -251,11 +276,17 @@ function readProgram(input: unknown, maxBlocks: number): ReadProgram {
   if (!isRecord(input)) return { ok: false, issues: [{ reason: 'malformed', path: '', detail: 'program' }] };
   const blocks = readList(input.blocks, 'blocks');
   const definitions = readDefinitions(input.definitions);
+  const onEvent = input.onEvent === undefined ? undefined : readList(input.onEvent, 'onEvent');
   if (count > maxBlocks) return { ok: false, issues: [{ reason: 'too-many-blocks', limit: maxBlocks }] };
 
-  checkCalls(blocks, definitions, issue);
+  checkCalls(blocks, definitions, onEvent, issue);
   if (issues.length > 0) return { ok: false, issues };
-  return { ok: true, blocks: Object.freeze(blocks), definitions: Object.freeze(definitions) };
+  return {
+    ok: true,
+    blocks: Object.freeze(blocks),
+    definitions: Object.freeze(definitions),
+    ...(onEvent !== undefined ? { onEvent: Object.freeze(onEvent) } : {}),
+  };
 }
 
 interface CallNode {
@@ -268,6 +299,7 @@ interface CallNode {
 function checkCalls(
   blocks: readonly Block[],
   definitions: readonly Definition[],
+  onEvent: readonly Block[] | undefined,
   issue: (found: ProgramIssue) => void,
 ) {
   const nodes = definitions.map((definition): CallNode => ({
@@ -279,7 +311,12 @@ function checkCalls(
   const callsIn = (list: readonly Block[], path: string): CallNode[] =>
     list.flatMap((block, index): CallNode[] => {
       const here = `${path}[${index}]`;
-      if (block.kind === 'repeat' || block.kind === 'if') return callsIn(block.body, `${here}.body`);
+      if (block.kind === 'repeat' || block.kind === 'if' || block.kind === 'repeat-until') {
+        return callsIn(block.body, `${here}.body`);
+      }
+      if (block.kind === 'if-else') {
+        return [...callsIn(block.body, `${here}.body`), ...callsIn(block.elseBody, `${here}.elseBody`)];
+      }
       if (block.kind !== 'call') return [];
       const callee = nodes.find((node) => node.name === block.name);
       if (callee !== undefined) return [callee];
@@ -288,6 +325,7 @@ function checkCalls(
     });
 
   callsIn(blocks, 'blocks');
+  if (onEvent !== undefined) callsIn(onEvent, 'onEvent');
   nodes.forEach((node, index) => node.callees.push(...callsIn(node.body, `definitions[${index}].body`)));
 
   // Depth-first search. Each definition is visited once, so each loop is reported once: when a
@@ -311,8 +349,9 @@ function checkCalls(
 export function buildProgram(
   blocks: readonly BlockDraft[],
   definitions: readonly DefinitionDraft[] = [],
+  onEvent?: readonly BlockDraft[],
 ): ValidProgram {
-  const result = validateProgram(assignIds(blocks, definitions));
+  const result = validateProgram(assignIds(blocks, definitions, onEvent));
   if (!result.ok) throw new Error(`Invalid authored program: ${JSON.stringify(result.issues)}`);
   return result.program;
 }

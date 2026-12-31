@@ -141,4 +141,20 @@ forEachBand(activity.bands, (band) => {
       launched = undefined;
     }
   });
+
+  test('predicts the drawing a repeat loop makes before running it', async () => {
+    const { index, puzzle } = stepOf('predictRepeatDrawing');
+    launched = await openRobot({ activity: activity.id, band, step: index });
+    const { page } = launched;
+    await expect(screen(page)).toHaveAttribute('data-puzzle', puzzle.id);
+    await expectInstructionSpoken(page, strings.doPredictDrawing);
+    await saveBandScreenshot(page, band, activity.id, 'predict-drawing');
+    await expectAccessible(page);
+
+    await page.locator('.rp-predict-card[data-predict-correct="true"]').click();
+    await page.locator('[data-control="go"]').click();
+    await playRun(page, puzzle.solution, puzzle.world, band);
+    await expect(page.locator('[data-choice="next"]')).toBeVisible();
+    await saveBandScreenshot(page, band, activity.id, 'predict-drawing-solved');
+  });
 });

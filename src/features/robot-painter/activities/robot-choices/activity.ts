@@ -10,7 +10,7 @@ export default defineActivity<ChoicePuzzle, RobotWork, ChoicePuzzle>({
   area: 'robot-painter',
   order: 50,
   bands: ['band-9-12'],
-  follows: ['robot-patterns'],
+  follows: ['robot-first-if', 'robot-inventor'],
   goal: strings.goal,
   title: strings.title,
   icon: { art: 'robot-painter/choices' },

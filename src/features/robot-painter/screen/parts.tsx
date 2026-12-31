@@ -1,11 +1,13 @@
 import type { ComponentProps, ReactNode } from 'react';
 import freeDrawArt from '../../../../assets/art/activities/robot-painter/free-draw.svg';
+import { useCarry } from '../../../activityShell/carry/useCarry.ts';
 import type { ActivityKit } from '../../../activityShell/kit.ts';
 import { InterfaceIcon } from '../../../components/ui/InterfaceIcon.tsx';
 import { t, type SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { emojiUrl } from '../../../registry/emoji.ts';
 import { ArrowPicture, BlockPicture, ColorPicture, penColorCss } from '../blocks/BlockPicture.tsx';
 import { blockSpeech } from '../blocks/speech.ts';
+import type { Canvas, Point, Segment } from '../engine/geometry.ts';
 import type { Block, BlockDraft, MoveDirection, PenColor } from '../engine/program.ts';
 import type { Puzzle } from '../engine/puzzle.ts';
 import { strings } from '../strings.ts';
@@ -140,6 +142,7 @@ export function PlanStrip({
   places,
   activeId,
   onRemove,
+  readOnly = false,
   disabled,
 }: {
   kit: SpeechKit;
@@ -147,6 +150,7 @@ export function PlanStrip({
   places: number;
   activeId: string | null;
   onRemove: (id: string) => void;
+  readOnly?: boolean;
   disabled?: boolean;
 }) {
   return (
@@ -160,20 +164,124 @@ export function PlanStrip({
             ) : (
               <ControlButton
                 kit={kit}
-                speech={[...blockSpeech(block), strings.takeOut]}
+                speech={readOnly ? blockSpeech(block) : [...blockSpeech(block), strings.takeOut]}
                 showLabel={false}
                 picture={<BlockPicture block={block} />}
                 className='rp-plan-block'
                 data-block-id={block.id}
                 data-running={activeId === block.id}
                 disabled={disabled}
-                onClick={() => onRemove(block.id)}
+                onClick={() => {
+                  if (readOnly) void kit.speakLabel(blockSpeech(block));
+                  else onRemove(block.id);
+                }}
               />
             )}
           </li>
         );
       })}
     </ol>
+  );
+}
+
+/**
+ * Scrambled arrow strip for the youngest band: every given arrow is placed and can be swapped
+ * into another slot by click-to-place, drag, or keyboard via `useCarry`.
+ */
+export function OrderPlanStrip({
+  kit,
+  blocks,
+  activeId,
+  disabled,
+  onSwap,
+}: {
+  kit: Pick<ActivityKit<unknown>, 'scope' | 'play' | 'speak' | 'speakLabel'>;
+  blocks: readonly Block[];
+  activeId: string | null;
+  disabled?: boolean;
+  onSwap: (fromIndex: number, toIndex: number) => void;
+}) {
+  const carry = useCarry<string, string>(kit, {
+    kind: 'targets',
+    accepts: (item, target) => !disabled && item !== target,
+    onDrop: (item, target) => {
+      const fromIndex = Number(item);
+      const toIndex = Number(target);
+      if (Number.isInteger(fromIndex) && Number.isInteger(toIndex) && fromIndex !== toIndex) {
+        kit.play('snap');
+        onSwap(fromIndex, toIndex);
+      }
+    },
+  });
+  return (
+    <ol className='rp-plan' aria-label={t(strings.program)} data-list='main'>
+      {blocks.map((block, index) => {
+        const key = String(index);
+        const speech = blockSpeech(block);
+        const label = speech.map((handle) => t(handle)).join(' ');
+        const say = () => void kit.speakLabel(speech);
+        const itemProps = carry.item(key);
+        const targetProps = carry.target(key);
+        return (
+          <li key={block.id} className='rp-plan-place' {...targetProps} data-order-slot={key}>
+            <button
+              type='button'
+              className='wk-button rp-control rp-plan-block'
+              aria-label={label}
+              data-block-id={block.id}
+              data-running={activeId === block.id}
+              disabled={disabled}
+              onPointerEnter={say}
+              onFocus={say}
+              {...itemProps}
+            >
+              <BlockPicture block={block} />
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** Compact SVG drawing preview used for two-drawing prediction choices. */
+export function DrawingPreview({
+  canvas,
+  segments,
+  start,
+  className,
+}: {
+  canvas: Canvas;
+  segments: readonly Segment[];
+  start: Point;
+  className?: string;
+}) {
+  const pad = Math.max(0.8, canvas.width / 8);
+  const stroke = Math.max(0.24, canvas.width / 28);
+  const viewBox = `${String(-pad)} ${String(-pad)} ${String(canvas.width + pad * 2)} ${String(canvas.height + pad * 2)}`;
+  return (
+    <svg
+      className={className}
+      viewBox={viewBox}
+      preserveAspectRatio='xMidYMid meet'
+      aria-hidden='true'
+      focusable='false'
+    >
+      <rect className='rp-next-thumb-sheet' x={0} y={0} width={canvas.width} height={canvas.height} rx={pad * 0.4} />
+      <circle cx={start.x} cy={start.y} r={stroke * 1.1} className='rp-preview-start' />
+      {segments.map((segment, index) => (
+        <line
+          key={index}
+          x1={segment.from.x}
+          y1={segment.from.y}
+          x2={segment.to.x}
+          y2={segment.to.y}
+          stroke={penColorCss(segment.color)}
+          strokeWidth={stroke}
+          strokeLinecap='round'
+        />
+      ))}
+    </svg>
   );
 }
 

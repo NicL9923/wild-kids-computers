@@ -2,6 +2,7 @@ import {
   DIRECTION_HEADINGS,
   insideCanvas,
   normalizeHeading,
+  samePoint,
   unitStep,
   type Canvas,
   type Point,
@@ -14,6 +15,7 @@ import {
   type IfCondition,
   type LeafBlock,
   type PenColor,
+  type UntilCondition,
 } from './program.ts';
 import type { ValidProgram } from './validate.ts';
 
@@ -38,6 +40,8 @@ export interface World {
   readonly rocks?: readonly Point[];
   /** Cells marked with a red tile for `if the tile is red`. */
   readonly redTiles?: readonly Point[];
+  /** Optional flower location for `repeat until the flower`. */
+  readonly finish?: Point;
 }
 
 /**
@@ -45,6 +49,12 @@ export interface World {
  * ends, but nested repeats can still be long. Reaching the cap is an ordinary outcome.
  */
 export const MAX_STEPS = 5000;
+
+/**
+ * The most iterations one `repeat-until` block may take before stopping gently. Prevents an
+ * unreachable condition from spinning indefinitely.
+ */
+export const MAX_UNTIL_ITERATIONS = 100;
 
 /** What one primitive step did. */
 type StepEvent =
@@ -57,7 +67,8 @@ type StepEvent =
   | { readonly kind: 'pen-down' }
   | { readonly kind: 'color' }
   | { readonly kind: 'size' }
-  | { readonly kind: 'checked'; readonly condition: IfCondition; readonly passed: boolean };
+  | { readonly kind: 'checked'; readonly condition: IfCondition; readonly passed: boolean }
+  | { readonly kind: 'checked-until'; readonly condition: UntilCondition; readonly done: boolean };
 
 export interface RunStep {
   /** 0 for the first primitive step. */
@@ -84,8 +95,10 @@ interface Bump {
 }
 
 export interface RunResult {
-  /** `step-limit` means the run stopped after MAX_STEPS steps with blocks still to run. */
+  /** `step-limit` means the run stopped after MAX_STEPS steps or a repeat-until cap with blocks still to run. */
   readonly outcome: 'finished' | 'step-limit';
+  /** True when a `repeat-until` loop stopped because it reached MAX_UNTIL_ITERATIONS without meeting its stop condition. */
+  readonly hitUntilLimit?: boolean;
   readonly robot: RobotState;
   /** Every line drawn, in drawing order. canonicalDrawing turns this into the picture. */
   readonly segments: readonly Segment[];
@@ -120,20 +133,25 @@ class Machine {
   penUpMoves = 0;
   emptyCalls = 0;
   halted = false;
+  hitUntilLimit = false;
   private readonly definitions: readonly Definition[];
   private readonly known = new Map<Block, boolean>();
   private readonly emptyKnown = new Map<Block, boolean>();
   private readonly canvas: Canvas;
   private readonly rocks: readonly Point[] | undefined;
   private readonly redTiles: readonly Point[] | undefined;
+  private readonly finish: Point | undefined;
   private readonly limit: number;
+  private readonly untilLimit: number;
 
-  constructor(program: ValidProgram, world: World, limit: number) {
+  constructor(program: ValidProgram, world: World, limit: number, untilLimit = MAX_UNTIL_ITERATIONS) {
     this.robot = world.start;
     this.canvas = world.canvas;
     this.rocks = world.rocks;
     this.redTiles = world.redTiles;
+    this.finish = world.finish;
     this.limit = limit;
+    this.untilLimit = untilLimit;
     this.definitions = program.definitions;
   }
 
@@ -160,13 +178,24 @@ class Machine {
 
   /** Whether running a block reaches a call to a defined block whose body is empty. */
   private callsEmpty(block: Block): boolean {
-    if (block.kind !== 'call' && block.kind !== 'repeat' && block.kind !== 'if') return false;
+    if (
+      block.kind !== 'call' &&
+      block.kind !== 'repeat' &&
+      block.kind !== 'repeat-until' &&
+      block.kind !== 'if' &&
+      block.kind !== 'if-else'
+    ) {
+      return false;
+    }
     let known = this.emptyKnown.get(block);
     if (known === undefined) {
       if (block.kind === 'repeat') {
         known = block.count > 0 && block.body.some((inner) => this.callsEmpty(inner));
-      } else if (block.kind === 'if') {
+      } else if (block.kind === 'if' || block.kind === 'repeat-until') {
         known = block.body.some((inner) => this.callsEmpty(inner));
+      } else if (block.kind === 'if-else') {
+        known =
+          block.body.some((inner) => this.callsEmpty(inner)) || block.elseBody.some((inner) => this.callsEmpty(inner));
       } else {
         const definition = this.definitions.find((each) => each.name === block.name);
         known =
@@ -187,11 +216,32 @@ class Machine {
       }
       case 'tile-red':
         return hasCell(this.redTiles, { x: Math.round(this.robot.x), y: Math.round(this.robot.y) });
+      case 'edge-ahead': {
+        const step = unitStep(this.robot.heading);
+        return !insideCanvas({ x: this.robot.x + step.x, y: this.robot.y + step.y }, this.canvas);
+      }
+    }
+  }
+
+  private checkUntil(condition: UntilCondition): boolean {
+    switch (condition) {
+      case 'at-flower':
+        return this.finish !== undefined && samePoint(this.robot, this.finish);
+      case 'edge-ahead': {
+        const step = unitStep(this.robot.heading);
+        return !insideCanvas({ x: this.robot.x + step.x, y: this.robot.y + step.y }, this.canvas);
+      }
+      case 'rock-ahead': {
+        const step = unitStep(this.robot.heading);
+        const ahead = { x: Math.round(this.robot.x + step.x), y: Math.round(this.robot.y + step.y) };
+        return hasCell(this.rocks, ahead);
+      }
     }
   }
 
   *run(blocks: readonly Block[], within: readonly string[]): Generator<StepRecord, void> {
     for (const block of blocks) {
+      if (this.halted) return;
       if (!this.takesSteps(block)) {
         if (this.callsEmpty(block)) this.emptyCalls++;
         continue;
@@ -199,6 +249,26 @@ class Machine {
       if (block.kind === 'repeat') {
         const inner = [...within, block.id];
         for (let pass = 0; pass < block.count && !this.halted; pass++) yield* this.run(block.body, inner);
+      } else if (block.kind === 'repeat-until') {
+        const inner = [...within, block.id];
+        let passes = 0;
+        while (!this.halted) {
+          if (this.steps >= this.limit) {
+            this.halted = true;
+            return;
+          }
+          if (passes >= this.untilLimit) {
+            this.halted = true;
+            this.hitUntilLimit = true;
+            return;
+          }
+          this.steps++;
+          const done = this.checkUntil(block.condition);
+          yield { blockId: block.id, within, event: { kind: 'checked-until', condition: block.condition, done } };
+          if (done || this.halted) break;
+          passes++;
+          yield* this.run(block.body, inner);
+        }
       } else if (block.kind === 'if') {
         if (this.steps >= this.limit) {
           this.halted = true;
@@ -208,6 +278,17 @@ class Machine {
         const passed = this.checkCondition(block.condition);
         yield { blockId: block.id, within, event: { kind: 'checked', condition: block.condition, passed } };
         if (passed && !this.halted) yield* this.run(block.body, [...within, block.id]);
+      } else if (block.kind === 'if-else') {
+        if (this.steps >= this.limit) {
+          this.halted = true;
+          return;
+        }
+        this.steps++;
+        const passed = this.checkCondition(block.condition);
+        yield { blockId: block.id, within, event: { kind: 'checked', condition: block.condition, passed } };
+        if (!this.halted) {
+          yield* this.run(passed ? block.body : block.elseBody, [...within, block.id]);
+        }
       } else if (block.kind === 'call') {
         // Names are unique in a ValidProgram, and every call has a definition, so one body runs.
         for (const definition of this.definitions) {
@@ -290,6 +371,7 @@ class Machine {
   result(): RunResult {
     return {
       outcome: this.halted ? 'step-limit' : 'finished',
+      ...(this.hitUntilLimit ? { hitUntilLimit: true } : {}),
       robot: this.robot,
       segments: [...this.segments],
       bumps: [...this.bumps],

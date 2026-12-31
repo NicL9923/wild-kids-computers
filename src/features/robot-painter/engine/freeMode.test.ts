@@ -25,8 +25,12 @@ function blocksOf(item: ToolboxItem): (Block | Definition)[] {
       return item.angles.map((angle) => ({ id, kind: 'turn', direction: item.direction, angle }));
     case 'repeat':
       return [{ id, kind: 'repeat', count: 2, body: [] }];
+    case 'repeat-until':
+      return [{ id, kind: 'repeat-until', condition: item.condition, body: [] }];
     case 'if':
       return [{ id, kind: 'if', condition: item.condition, body: [] }];
+    case 'if-else':
+      return [{ id, kind: 'if-else', condition: item.condition, body: [], elseBody: [] }];
     case 'define':
       return [
         { id, kind: 'define', name: 'box', body: [] },
@@ -65,5 +69,13 @@ describe('free mode', () => {
   it('lets the youngest band press arrows that run at once', () => {
     expect(FREE_MODES['band-3-5'].style).toBe('direct');
     expect(FREE_MODES['band-3-5'].toolbox.every((item) => item.kind === 'move' || item.kind === 'color')).toBe(true);
+  });
+
+  it('offers if and events in band-6-8 and if-else, repeat-until, and events in band-9-12', () => {
+    expect(FREE_MODES['band-6-8'].allowEvents).toBe(true);
+    expect(FREE_MODES['band-6-8'].toolbox.some((item) => item.kind === 'if')).toBe(true);
+    expect(FREE_MODES['band-9-12'].allowEvents).toBe(true);
+    expect(FREE_MODES['band-9-12'].toolbox.some((item) => item.kind === 'if-else')).toBe(true);
+    expect(FREE_MODES['band-9-12'].toolbox.some((item) => item.kind === 'repeat-until')).toBe(true);
   });
 });

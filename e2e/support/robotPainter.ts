@@ -5,6 +5,7 @@ import { documentNames } from '../../src/core/platform/names.ts';
 import { saveDocument } from '../../src/core/storage/document.ts';
 import { progressDocument } from '../../src/core/storage/schemas.ts';
 import { blockValue, paletteFor, valueChoices } from '../../src/features/robot-painter/editor/palette.ts';
+import { elseListKey } from '../../src/features/robot-painter/editor/programEdit.ts';
 import { runProgram, type World } from '../../src/features/robot-painter/engine/interpreter.ts';
 import { toDraft, type Block, type BlockDraft, type Program } from '../../src/features/robot-painter/engine/program.ts';
 import type { ToolboxItem } from '../../src/features/robot-painter/engine/toolbox.ts';
@@ -76,7 +77,7 @@ export async function openRobot(options: OpenRobotOptions): Promise<LaunchedApp>
     }
     await expect(
       launched.page.locator(
-        `[data-activity="${options.activity}"] .rp-screen, [data-activity="${options.activity}"] .re-screen, [data-activity="${options.activity}"] .rc-screen`,
+        `[data-activity="${options.activity}"] .rp-screen, [data-activity="${options.activity}"] .re-screen, [data-activity="${options.activity}"] .rel-screen, [data-activity="${options.activity}"] .rc-screen`,
       ),
     ).toBeVisible();
     await expect(launched.page.locator('html')).toHaveAttribute('data-band', visualBand(options.band));
@@ -127,6 +128,10 @@ function keyOf(block: BlockDraft): string {
       return `call-${block.name}`;
     case 'if':
       return `if-${block.condition}`;
+    case 'if-else':
+      return `if-else-${block.condition}`;
+    case 'repeat-until':
+      return `repeat-until-${block.condition}`;
     case 'forward':
     case 'forward-size':
     case 'set-size':
@@ -178,8 +183,11 @@ export async function enterBlocks(
     const id = await added.getAttribute('data-block-id');
     if (id === null) throw new Error('A placed block has an id');
     await stepTo(page, toolbox, id, startingDraft(toolbox, program, wanted), wanted, press);
-    if (wanted.kind === 'repeat' || wanted.kind === 'if') {
+    if (wanted.kind === 'repeat' || wanted.kind === 'if' || wanted.kind === 'repeat-until') {
       await enterBlocks(page, toolbox, program, id, wanted.body, press);
+    } else if (wanted.kind === 'if-else') {
+      await enterBlocks(page, toolbox, program, id, wanted.body, press);
+      await enterBlocks(page, toolbox, program, elseListKey(id), wanted.elseBody, press);
     }
   }
 }

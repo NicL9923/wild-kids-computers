@@ -60,8 +60,10 @@ export function clearProgram(state: EditorState, resetTo: Program = EMPTY_PROGRA
   if (
     state.program.blocks.length === 0 &&
     state.program.definitions.length === 0 &&
+    state.program.onEvent === undefined &&
     resetTo.blocks.length === 0 &&
-    resetTo.definitions.length === 0
+    resetTo.definitions.length === 0 &&
+    resetTo.onEvent === undefined
   ) {
     return state;
   }

@@ -12,6 +12,7 @@ import {
   type SizeDelta,
   type TurnAngle,
   type TurnDirection,
+  type UntilCondition,
 } from './program.ts';
 
 /**
@@ -27,7 +28,9 @@ export type ToolboxItem =
   | { readonly kind: 'change-size'; readonly deltas: readonly SizeDelta[] }
   | { readonly kind: 'turn'; readonly direction: TurnDirection; readonly angles: readonly TurnAngle[] }
   | { readonly kind: 'repeat' }
+  | { readonly kind: 'repeat-until'; readonly condition: UntilCondition }
   | { readonly kind: 'if'; readonly condition: IfCondition }
+  | { readonly kind: 'if-else'; readonly condition: IfCondition }
   | { readonly kind: 'pen-up' }
   | { readonly kind: 'pen-down' }
   | { readonly kind: 'color'; readonly color: PenColor }
@@ -70,6 +73,10 @@ function blockKey(block: Block | Definition): string {
       return `turn ${block.direction} ${block.angle}`;
     case 'if':
       return `if ${block.condition}`;
+    case 'if-else':
+      return `if-else ${block.condition}`;
+    case 'repeat-until':
+      return `repeat-until ${block.condition}`;
     case 'color':
       return `color ${block.color}`;
     case 'call':
@@ -98,6 +105,10 @@ function itemKeys(item: ToolboxItem): string[] {
       return item.angles.map((angle) => `turn ${item.direction} ${angle}`);
     case 'if':
       return [`if ${item.condition}`];
+    case 'if-else':
+      return [`if-else ${item.condition}`];
+    case 'repeat-until':
+      return [`repeat-until ${item.condition}`];
     case 'color':
       return [`color ${item.color}`];
     case 'define':

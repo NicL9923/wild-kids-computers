@@ -9,6 +9,7 @@ export default definePuzzle({
   tier: 'tier-1',
   order: 12,
   kind: 'fix',
+  intro: 'fix-swapped',
   canvas: { width: 5, height: 4 },
   start: { x: 1, y: 3 },
   toolbox: arrows(),

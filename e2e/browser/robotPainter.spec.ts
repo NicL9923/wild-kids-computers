@@ -18,6 +18,10 @@ import { steps as tier2 } from '../../src/features/robot-painter/activities/robo
 import { steps as tier3 } from '../../src/features/robot-painter/activities/robot-inventor/level.ts';
 import eventActivity from '../../src/features/robot-painter/activities/robot-events/activity.ts';
 import { steps as eventSteps } from '../../src/features/robot-painter/activities/robot-events/level.ts';
+import eventLoopsActivity from '../../src/features/robot-painter/activities/robot-event-loops/activity.ts';
+import { steps as eventLoopSteps } from '../../src/features/robot-painter/activities/robot-event-loops/level.ts';
+import firstIfActivity from '../../src/features/robot-painter/activities/robot-first-if/activity.ts';
+import { steps as firstIfSteps } from '../../src/features/robot-painter/activities/robot-first-if/level.ts';
 import choiceActivity from '../../src/features/robot-painter/activities/robot-choices/activity.ts';
 import { steps as choiceSteps } from '../../src/features/robot-painter/activities/robot-choices/level.ts';
 import { settingsDocument } from '../../src/core/storage/schemas.ts';
@@ -121,11 +125,53 @@ async function enterProgram(page: Page, puzzle: Puzzle): Promise<void> {
   await enterBlocks(page, puzzle.toolbox, puzzle.solution, 'main', answer.blocks, tap);
 }
 
+async function reorderOrderPuzzle(page: Page, puzzle: Puzzle): Promise<void> {
+  const layout = await page.locator('.rp-screen').getAttribute('data-layout');
+  const wanted = toDraft(puzzle.solution).blocks.map((block) => JSON.stringify(block));
+  const current = toDraft(puzzle.startingProgram ?? buildProgram([])).blocks.map((block) => JSON.stringify(block));
+  if (layout === 'plan') {
+    for (let i = 0; i < wanted.length; i++) {
+      if (current[i] === wanted[i]) continue;
+      const j = current.indexOf(wanted[i] ?? '', i + 1);
+      if (j < 0) throw new Error(`Cannot find wanted block ${String(wanted[i])} in ${puzzle.id}`);
+      await tap(page.locator(`[data-order-slot="${String(j)}"] .rp-plan-block`));
+      await tap(page.locator(`[data-order-slot="${String(i)}"]`));
+      const tmp = current[i];
+      current[i] = current[j] ?? '';
+      current[j] = tmp ?? '';
+    }
+    return;
+  }
+  const blockIds = await page
+    .locator('[data-list="main"] > li > .rp-block')
+    .evaluateAll((els) => els.map((el) => el.getAttribute('data-block-id') ?? ''));
+  const entries = blockIds.map((id, idx) => ({ id, sig: current[idx] ?? '' }));
+  for (let i = 0; i < wanted.length; i++) {
+    if (entries[i]?.sig === wanted[i]) continue;
+    const j = entries.findIndex((entry, idx) => idx > i && entry.sig === wanted[i]);
+    if (j < 0) throw new Error(`Cannot find block ${String(wanted[i])} in ${puzzle.id}`);
+    const moving = entries.splice(j, 1)[0];
+    if (moving === undefined) continue;
+    await tap(page.locator(`[data-block-id="${moving.id}"] > .rp-block-row > .rp-block-button`));
+    await tap(page.locator(`[data-gap="main:${String(i)}"]`));
+    entries.splice(i, 0, moving);
+  }
+}
+
 async function solve(page: Page, puzzle: Puzzle): Promise<void> {
   const screen = page.locator(`.rp-screen[data-puzzle="${puzzle.id}"]`);
   await expect(screen).toBeVisible();
-  if ((await screen.getAttribute('data-layout')) === 'direct') await tapArrows(page, toDraft(puzzle.solution).blocks);
-  else {
+  if ((await screen.getAttribute('data-layout')) === 'direct') {
+    await tapArrows(page, toDraft(puzzle.solution).blocks);
+  } else if (puzzle.kind === 'predict') {
+    await tap(page.locator('[data-predict-correct="true"]'));
+    await tap(page.locator('[data-control="go"]'));
+    await page.clock.runFor(RUN_MS);
+  } else if (puzzle.kind === 'order') {
+    await reorderOrderPuzzle(page, puzzle);
+    await tap(page.locator('[data-control="go"]'));
+    await page.clock.runFor(RUN_MS);
+  } else {
     await enterProgram(page, puzzle);
     await tap(page.locator('[data-control="go"]'));
     await page.clock.runFor(RUN_MS);
@@ -151,6 +197,8 @@ test.describe('a phone held sideways', () => {
     { activity: 'robot-first-steps', band: 'band-6-8' },
     { activity: 'robot-patterns', band: 'band-6-8' },
     { activity: 'robot-inventor', band: 'band-9-12' },
+    { activity: 'robot-first-if', band: 'band-6-8' },
+    { activity: 'robot-event-loops', band: 'band-9-12' },
   ] as const;
   for (const { activity, band } of SCREENS) {
     test(`the paper has room and every control shows in ${activity} at ${band}`, async ({ context, page }) => {
@@ -444,6 +492,69 @@ for (const size of LARGE_TEXT_SIZES) {
           }
           await page.locator('[data-control="exit"], .wk-exit, button[aria-label="Go back"]').first().click();
           await expect(page.locator(`.rc-screen[data-puzzle="${puzzle.id}"]`)).toHaveCount(0);
+        }
+        expect(app).toEqual({ outside: [], errors: [] });
+      });
+    }
+
+    for (const band of firstIfActivity.bands) {
+      test(`every step of robot-first-if fits in ${band}`, async ({ context, page }) => {
+        const app = await open(page, context, firstIfActivity.id, band, firstIfSteps.length - 1, LARGE_TEXT_SETTINGS);
+        for (const [index, puzzle] of firstIfSteps.entries()) {
+          if (index > 0) {
+            await expect(page).toHaveURL(/\/area\//);
+            await page.evaluate(
+              (hash) => {
+                window.location.hash = hash;
+              },
+              `#${ACTIVITY_PATH(firstIfActivity.id)}`,
+            );
+          }
+          const tile = page.locator(`[data-step="${String(index)}"]`);
+          await expect(tile).toBeVisible();
+          await tile.click();
+          await expect(page.locator(`.rc-screen[data-puzzle="${puzzle.id}"]`)).toBeVisible();
+          await expectAllControlsAndPapersOnScreen(
+            page,
+            `robot-first-if ${band} step ${String(index + 1)} (${puzzle.id})`,
+          );
+          await page.locator('[data-control="exit"], .wk-exit, button[aria-label="Go back"]').first().click();
+          await expect(page.locator(`.rc-screen[data-puzzle="${puzzle.id}"]`)).toHaveCount(0);
+        }
+        expect(app).toEqual({ outside: [], errors: [] });
+      });
+    }
+
+    for (const band of eventLoopsActivity.bands) {
+      test(`every step of robot-event-loops fits in ${band}`, async ({ context, page }) => {
+        const app = await open(
+          page,
+          context,
+          eventLoopsActivity.id,
+          band,
+          eventLoopSteps.length - 1,
+          LARGE_TEXT_SETTINGS,
+        );
+        for (const [index, puzzle] of eventLoopSteps.entries()) {
+          if (index > 0) {
+            await expect(page).toHaveURL(/\/area\//);
+            await page.evaluate(
+              (hash) => {
+                window.location.hash = hash;
+              },
+              `#${ACTIVITY_PATH(eventLoopsActivity.id)}`,
+            );
+          }
+          const tile = page.locator(`[data-step="${String(index)}"]`);
+          await expect(tile).toBeVisible();
+          await tile.click();
+          await expect(page.locator(`.rel-screen[data-puzzle="${puzzle.id}"]`)).toBeVisible();
+          await expectAllControlsAndPapersOnScreen(
+            page,
+            `robot-event-loops ${band} step ${String(index + 1)} (${puzzle.id})`,
+          );
+          await page.locator('[data-control="exit"], .wk-exit, button[aria-label="Go back"]').first().click();
+          await expect(page.locator(`.rel-screen[data-puzzle="${puzzle.id}"]`)).toHaveCount(0);
         }
         expect(app).toEqual({ outside: [], errors: [] });
       });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_STEPS, runProgram, type World } from './interpreter.ts';
+import { MAX_STEPS, MAX_UNTIL_ITERATIONS, runProgram, type World } from './interpreter.ts';
 import { draft as d } from './program.ts';
 import { buildProgram, validateProgram } from './validate.ts';
 
@@ -109,5 +109,71 @@ describe('size variable blocks', () => {
 
     const grow = runProgram(buildProgram([d.setSize(19), d.changeSize(3)]), baseWorld);
     expect(grow.robot.size).toBe(20);
+  });
+});
+
+describe('if-else, edge-ahead, repeat-until, and free-mode onEvent', () => {
+  it('runs the if branch when true and the else branch when false', () => {
+    const prog = buildProgram([d.ifElse('rock-ahead', [d.turnRight(90), d.forward(1)], [d.forward(2)])]);
+    const clear = runProgram(prog, baseWorld);
+    expect(clear.robot).toMatchObject({ x: 4, y: 5, heading: 90 });
+
+    const blocked = runProgram(prog, { ...baseWorld, rocks: [{ x: 3, y: 5 }] });
+    expect(blocked.robot).toMatchObject({ x: 2, y: 6, heading: 180 });
+    expect(blocked.bumps).toHaveLength(0);
+  });
+
+  it('checks edge-ahead accurately against canvas boundaries', () => {
+    const atEdge: World = {
+      canvas: { width: 4, height: 4 },
+      start: { x: 4, y: 2, heading: 90, penDown: true, color: 'blue' },
+    };
+    const prog = buildProgram([d.ifElse('edge-ahead', [d.turnRight(90), d.forward(1)], [d.forward(1)])]);
+    expect(runProgram(prog, atEdge).robot).toMatchObject({ x: 4, y: 3, heading: 180 });
+    expect(runProgram(prog, baseWorld).robot).toMatchObject({ x: 3, y: 5, heading: 90 });
+  });
+
+  it('stops repeat-until at the flower on worlds of different lengths', () => {
+    const prog = buildProgram([d.repeatUntil('at-flower', [d.forward(1)])]);
+    const shortRun = runProgram(prog, { ...baseWorld, finish: { x: 4, y: 5 } });
+    expect(shortRun.outcome).toBe('finished');
+    expect(shortRun.robot).toMatchObject({ x: 4, y: 5 });
+
+    const longRun = runProgram(prog, { ...baseWorld, finish: { x: 8, y: 5 } });
+    expect(longRun.outcome).toBe('finished');
+    expect(longRun.robot).toMatchObject({ x: 8, y: 5 });
+  });
+
+  it('caps repeat-until with hitUntilLimit when the stop condition is never met', () => {
+    const spin = buildProgram([d.repeatUntil('at-flower', [d.turnRight(90)])]);
+    const result = runProgram(spin, { ...baseWorld, finish: { x: 9, y: 9 } });
+    expect(result.outcome).toBe('step-limit');
+    expect(result.hitUntilLimit).toBe(true);
+    expect(result.steps).toBeLessThanOrEqual(MAX_UNTIL_ITERATIONS * 2 + 1);
+
+    const emptySpin = buildProgram([d.repeatUntil('edge-ahead', [])]);
+    const emptyResult = runProgram(emptySpin, baseWorld);
+    expect(emptyResult.outcome).toBe('step-limit');
+    expect(emptyResult.hitUntilLimit).toBe(true);
+  });
+
+  it('validates legacy saved programs without onEvent and new programs with onEvent', () => {
+    const legacy = validateProgram({ blocks: [{ id: 'b0', kind: 'move', direction: 'right' }], definitions: [] });
+    expect(legacy.ok).toBe(true);
+
+    const withEvent = validateProgram({
+      blocks: [{ id: 'b0', kind: 'forward', distance: 2 }],
+      definitions: [],
+      onEvent: [{ id: 'e0', kind: 'turn', direction: 'right', angle: 90 }],
+    });
+    expect(withEvent.ok).toBe(true);
+    expect(withEvent.ok ? withEvent.program.onEvent : undefined).toHaveLength(1);
+
+    const badEventCall = validateProgram({
+      blocks: [],
+      definitions: [],
+      onEvent: [{ id: 'e0', kind: 'call', name: 'box' }],
+    });
+    expect(badEventCall.ok).toBe(false);
   });
 });

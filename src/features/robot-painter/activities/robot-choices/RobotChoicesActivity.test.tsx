@@ -265,4 +265,23 @@ describe('RobotChoicesActivity', () => {
     fireEvent.click(next);
     await waitFor(() => expect(currentPath()).toBe('/area/robot-painter'));
   });
+
+  it('speaks the gentle repeat-until limit hint when repeat-until spins without reaching the flower', async () => {
+    const untilIndex = steps.findIndex((step) => step.id === 'untilFlowerAroundRocks');
+    const puzzle = steps[untilIndex];
+    if (puzzle === undefined) throw new Error('Missing untilFlowerAroundRocks');
+    const spin = buildProgram([d.repeatUntil('at-flower', [d.turnRight(90)])]);
+    const store = memoryState({
+      programs: { [`choice:${puzzle.id}`]: spin },
+      walks: {},
+    });
+    const { pick, fake, view, spoken } = await mountChoices(untilIndex, { store });
+    await waitFor(() => expect(view.container.querySelector('.rc-screen')).not.toBeNull());
+
+    fireEvent.click(pick('[data-control="go"]'));
+    await act(async () => {
+      fake.scheduler.advance(15_000);
+    });
+    await waitFor(() => expect(spoken()).toContain(sharedStrings.hintUntilLimit.id));
+  });
 });

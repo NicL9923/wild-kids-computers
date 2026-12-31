@@ -1,6 +1,6 @@
 # Robot painter
 
-The robot painter area: the block program model, the interpreter, the drawing comparison, 30 puzzles, the free mode toolboxes, and the screens built on them. `engine/` and `puzzles/` are plain TypeScript with no React, no DOM, no timers, and no text a child sees.
+The robot painter area: the block program model, the interpreter, the drawing comparison, 52 tier puzzles, 27 event and choice puzzles, generated rounds across all three bands, the free mode toolboxes, and the screens built on them. `engine/` and `puzzles/` are plain TypeScript with no React, no DOM, no timers, and no text a child sees.
 
 ## Files
 
@@ -70,7 +70,7 @@ const picture = toPaintPicture(next.value.segments, puzzle.world.canvas);
 ## The model
 
 - **Units.** One arrow step is one canvas unit. x grows right and y grows down. The robot stands on points from 0 to `width` and 0 to `height`, edges included. A heading is whole degrees clockwise from up.
-- **Blocks.** `move` (four arrows, which also turn the robot to face that way), `forward` (1 to 20 units), `turn` left or right by an angle from `TURN_ANGLES`, `repeat` (0 to 36 times), `pen-up`, `pen-down`, `color` (six named colors), and `call`. A program also holds `definitions`, each a `define` block with a name and a body.
+- **Blocks.** `move` (four arrows, which also turn the robot to face that way), `forward` (1 to 20 units), `forward-size`, `set-size`, `change-size`, `turn` left or right by an angle from `TURN_ANGLES`, `repeat` (0 to 36 times), `repeat-until` (`at-flower`, `edge-ahead`, `rock-ahead`), `if` and `if-else` ("otherwise") (`rock-ahead`, `tile-red`, `edge-ahead`), `pen-up`, `pen-down`, `color` (six named colors), and `call`. A program also holds `definitions`, each a `define` block with a name and a body, and an optional `onEvent` list for free-mode events.
 - **Names of defined blocks** come from `DEFINITION_NAMES`: box, house, petal, flower, tree, leaf, sun, moon. The child picks one, so naming needs no typing. The screen needs a picture and a spoken string for each name.
 - **Ids.** Every block, including each `define`, has an id unique in its program. Starting programs from `buildProgram` use positional ids such as `b0`, `b0.1`, `d0`, `d0.2`. A screen that adds blocks must make ids that do not collide with those.
 - **Validation.** Call `validateProgram` after every edit. It rejects unknown blocks, values outside the sets, repeat counts out of range, duplicate ids, duplicate definition names, calls to undefined blocks, recursion, and programs over `MAX_PROGRAM_BLOCKS` (200). Each issue has a `reason` and a `path`. The returned program is a frozen copy.
@@ -87,26 +87,29 @@ const picture = toPaintPicture(next.value.segments, puzzle.world.canvas);
 
 - **direct** (tier 1, first four): there is no program board. Each arrow press appends one `move` block to the program and the screen runs it again, animating only the last step. `checkRun` is solved when the robot stands on `puzzle.finish`, whatever the trail. Mark `puzzle.finish` with something to reach. `DIRECT_PRESS_LIMIT` is 60 presses; start over past that.
 - **build**: the child builds a program, then presses go. Solved when the canonical picture equals `puzzle.target`, and, when `puzzle.goal.end` is set, the robot finishes there. Show `puzzle.target` as the faint guide.
-- **fix**: like build, starting from `puzzle.startingProgram`, which has exactly one wrong block.
+- **fix**: like build, starting from `puzzle.startingProgram`, which has one wrong block (or a pair of swapped adjacent arrows in `fixSwappedArrows`, which speaks its own instruction).
+- **order**: scrambled programs where every needed block is already in `puzzle.startingProgram` in the wrong order, with no extra blocks.
+- **predict**: read-only program where the child predicts where the robot will stop (`spot`) or which of two drawings it will make (`drawing`) before pressing go. A wrong guess still runs and shows the path.
 - Some build puzzles also have a `startingProgram`: `longLine` starts with a repeat of two, and the define puzzles in tier 3 start with an empty definition.
 
 ## Hints
 
 `checkRun` returns `{ solved: false, hints }` in the order to say them. Each is neutral and carries the geometry so the screen can point at the place. Suggested wording for the string catalog:
 
-| Hint               | Suggested words                                  | Data                        |
-| ------------------ | ------------------------------------------------ | --------------------------- |
-| `step-limit`       | "The robot stopped to rest."                     |                             |
-| `bumped`           | "The robot bumped the edge."                     | `blockIds`                  |
-| `not-there-yet`    | "Keep going to the flower."                      | `at`, `goal`                |
-| `nothing-drawn`    | "Add some blocks, then press go."                |                             |
-| `empty-definition` | "Your new block is empty. Put blocks inside it." |                             |
-| `pen-up`           | "The pen is up."                                 |                             |
-| `did-not-move`     | "The robot did not move."                        |                             |
-| `wrong-color`      | "Part of the picture wants another color."       | `stretches` with `expected` |
-| `missing-line`     | "Part of the picture is missing."                | `segments`                  |
-| `extra-line`       | "The drawing has an extra line here."            | `segments`                  |
-| `wrong-end`        | "The picture is ready. Now end here."            | `at`, `goal`                |
+| Hint               | Suggested words                                                            | Data                        |
+| ------------------ | -------------------------------------------------------------------------- | --------------------------- |
+| `until-limit`      | "The robot stopped to rest. Repeat until ran many times without stopping." |                             |
+| `step-limit`       | "The robot stopped to rest."                                               |                             |
+| `bumped`           | "The robot bumped the edge."                                               | `blockIds`                  |
+| `not-there-yet`    | "Keep going to the flower."                                                | `at`, `goal`                |
+| `nothing-drawn`    | "Add some blocks, then press go."                                          |                             |
+| `empty-definition` | "Your new block is empty. Put blocks inside it."                           |                             |
+| `pen-up`           | "The pen is up."                                                           |                             |
+| `did-not-move`     | "The robot did not move."                                                  |                             |
+| `wrong-color`      | "Part of the picture wants another color."                                 | `stretches` with `expected` |
+| `missing-line`     | "Part of the picture is missing."                                          | `segments`                  |
+| `extra-line`       | "The drawing has an extra line here."                                      | `segments`                  |
+| `wrong-end`        | "The picture is ready. Now end here."                                      | `at`, `goal`                |
 
 `blocks/speech.ts` holds the words the screen says for each hint.
 
@@ -116,7 +119,7 @@ const picture = toPaintPicture(next.value.segments, puzzle.world.canvas);
 
 ## Screens
 
-Four activities under `activities/`: `robot-first-steps` (tier 1, `band-3-5` and `band-6-8`), `robot-patterns` (tier 2, `band-6-8` and `band-9-12`), `robot-inventor` (tier 3, `band-9-12`), and `robot-free-draw` (free mode, every band). Each tier's `level.ts` imports its puzzle modules in order and the activity declares `stepsDirectory`, so the registry test catches a puzzle file that is not listed.
+Nine activities under `activities/`: `robot-first-steps` (tier 1, `band-3-5` and `band-6-8`), `robot-patterns` (tier 2, `band-6-8` and `band-9-12`), `robot-inventor` (tier 3, `band-9-12`), `robot-events` (`band-3-5` and `band-6-8`), `robot-event-loops` (`band-9-12`), `robot-first-if` (`band-6-8`), `robot-choices` (`band-9-12`), `robot-new-pictures` (generated rounds for all three bands), and `robot-free-draw` (free mode with events, `if`, `if-else`, and `repeat-until` for the older bands). Each sequence activity imports its puzzle modules in order and declares `stepsDirectory`, so the registry test catches a puzzle file that is not listed.
 
 | Path                       | What it holds                                                                                                    |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------- |
