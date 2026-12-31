@@ -47,16 +47,48 @@ export const topic = topicSchema.parse({
       band: 'band-6-8',
       title: 'A loop',
       demoIcon: 'icon-bot',
-      demo: 'A loop repeats a set of steps. Loop a clap and a wave twice. Clap, wave, clap, wave.',
-      question: 'How many waves did the robot make?',
-      choices: [
-        ['digit-4', 'Four'],
-        ['digit-2', 'Two'],
-        ['digit-1', 'One'],
+      steps: [
+        {
+          kind: 'say',
+          icon: 'icon-bot',
+          text: 'A loop repeats a group of steps without rewriting them. Loop clap then wave twice: clap, wave, clap, wave.',
+        },
+        {
+          kind: 'predict',
+          prompt: 'Loop clap and wave three times. How many claps?',
+          choices: [
+            ['digit-3', 'Three claps'],
+            ['digit-1', 'One clap'],
+          ],
+          revealIcon: 'digit-3',
+          reveal: 'Three claps happen because the entire pair runs once for each trip through the loop.',
+        },
+        {
+          kind: 'choose',
+          prompt: 'Loop clap then wave twice. How many waves happen?',
+          choices: [
+            { icon: 'digit-2', label: 'Two' },
+            {
+              icon: 'digit-4',
+              label: 'Four',
+              whyWrong: 'Four is the total moves, while only two of those moves are waves.',
+            },
+            {
+              icon: 'digit-1',
+              label: 'One',
+              whyWrong: 'The loop runs twice, so each move inside runs twice.',
+            },
+          ],
+          answer: 0,
+          because: 'Each loop has one wave, and the loop runs twice.',
+        },
+        {
+          kind: 'try',
+          icon: 'icon-bot',
+          text: 'Make up two moves. Ask a partner to loop the pair three times in order.',
+        },
       ],
-      answer: 1,
       because: 'Each loop has one wave, and the loop runs twice.',
-      practice: 'Make up two moves. Ask a partner to loop the pair three times.',
       activityId: 'robot-patterns',
     },
     {
@@ -64,16 +96,64 @@ export const topic = topicSchema.parse({
       band: 'band-9-12',
       title: 'Find the bug',
       demoIcon: 'icon-bot',
-      demo: 'A robot faces north. It turns right and goes east. Our plan says it should go west.',
-      question: 'Which turn would fix the program?',
-      choices: [
-        ['turn-right', 'Turn right'],
-        ['turn-left', 'Turn left'],
-        ['arrow-up', 'Go straight'],
+      steps: [
+        {
+          kind: 'say',
+          icon: 'icon-bot',
+          text: 'Debugging means tracing code one step at a time. Find where the actual path splits from the goal.',
+        },
+        {
+          kind: 'choose',
+          prompt: 'Robot faces north, turns right to east. We want west. Fix?',
+          choices: [
+            { icon: 'turn-left', label: 'Turn left' },
+            {
+              icon: 'turn-right',
+              label: 'Turn right',
+              whyWrong: 'Turning right from north faces east, which is the opposite direction.',
+            },
+            {
+              icon: 'arrow-up',
+              label: 'Go straight',
+              whyWrong: 'Going straight from north keeps heading north instead of turning west.',
+            },
+          ],
+          answer: 0,
+          because: 'A robot facing north turns left to face west.',
+        },
+        {
+          kind: 'say',
+          role: 'why',
+          icon: 'magnifying-glass',
+          text: 'Stepping through code line by line isolates the exact block causing a detour. No need to rewrite everything.',
+        },
+        {
+          kind: 'choose',
+          situation: 'apply',
+          prompt: 'Robot draws three sides instead of a square. Cleanest fix?',
+          choices: [
+            { icon: 'icon-bot', label: 'Change loop count 3 to 4' },
+            {
+              icon: 'digit-2',
+              label: 'Change loop count 3 to 2',
+              whyWrong: 'A square needs four sides, so lowering the count to two makes fewer sides.',
+            },
+            {
+              icon: 'turn-right',
+              label: 'Remove the turn block',
+              whyWrong: 'Without turns, the robot only draws one straight line.',
+            },
+          ],
+          answer: 0,
+          because: 'Updating the loop count from three to four adds the fourth side cleanly.',
+        },
+        {
+          kind: 'try',
+          icon: 'icon-bot',
+          text: 'Draw a short route on grid squares. Write moves for each step and test them with a paper robot.',
+        },
       ],
-      answer: 1,
       because: 'A robot facing north turns left to face west.',
-      practice: 'Draw a route on squares. Write a move for each step. Test the moves with a paper robot.',
       paint: 'grid',
     },
   ],

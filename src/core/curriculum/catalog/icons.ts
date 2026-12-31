@@ -86,6 +86,10 @@ export const FIELD_GUIDE_GLYPHS = [
   'line-wavy',
   'tree-near',
   'tree-far',
+  'world-map',
+  'world-map-equator',
+  'world-map-poles',
+  'world-map-oceans',
 ] as const;
 
 export type FieldGuideGlyphId = (typeof FIELD_GUIDE_GLYPHS)[number];
