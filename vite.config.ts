@@ -123,6 +123,13 @@ export default defineConfig(({ mode }) => {
                 // its own extra startup script request.
                 test: /src\/(?:activityShell|features\/[^/]+\/(?:activities|lessons)\/[^/]+)\/strings\.ts$/,
               },
+              {
+                name: 'life-prep-activities',
+                includeDependenciesRecursively: false,
+                // areaPresence.ts uses a non-eager glob over life-prep/**/activity.ts, which would
+                // otherwise split each definition and shared town helper into its own startup chunk.
+                test: /src\/features\/life-prep\/(?:activities\/[^/]+\/(?:activity|level)\.ts|town\/(?:cedarCreek|money)\.ts|shared\/distractors\.ts)$/,
+              },
             ],
           },
         },
