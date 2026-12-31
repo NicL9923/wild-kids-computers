@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 /** A Mac puts a file in the Trash with Command and Delete, the key that sends Backspace. */
+import { asLookBand } from '../../../core/bands.ts';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildDesktop, picture } from '../model/build.ts';
@@ -17,7 +18,7 @@ function show() {
   const view = render(
     <LessonDesktop
       level={{ desktop, parts: {} }}
-      band='band-9-12'
+      band={asLookBand('band-9-12')}
       kit={fakeLessonKit().kit}
       steps={[{ done: () => false }]}
     />,

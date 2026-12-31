@@ -113,7 +113,7 @@ forEachBand(activity.bands, (band) => {
   });
 
   test('shows the line, the hands, and the keyboard large enough at every review size', async () => {
-    const step = LESSONS.length - 1;
+    const step = LESSONS.findLastIndex((lesson) => lesson.writingPrompt === undefined);
     for (const size of REVIEW_SIZES) {
       launched = await openSequenceStep({ activity: activity.id, band, step, size });
       const { page } = launched;
@@ -131,5 +131,22 @@ forEachBand(activity.bands, (band) => {
       await launched.close();
       launched = undefined;
     }
+  });
+
+  test('writes two own-words sentences in the notepad step at the end of the course', async () => {
+    const step = LESSONS.findIndex((lesson) => lesson.id === 'write-pond');
+    launched = await openSequenceStep({ activity: activity.id, band, step });
+    const { page } = launched;
+    await expectInstructionSpoken(page, strings.writeInstruction);
+    await expect(page.locator('[data-writing="true"]')).toBeVisible();
+    await saveBandScreenshot(page, band, `${activity.id}-write`);
+    await expectAccessible(page);
+
+    const pad = page.locator('[data-testid="tc-own-words"]');
+    await pad.fill('A green frog sits beside the sunny pond. A duck swims near the flowers.');
+    await expect(page.locator('[data-writing="true"]')).toHaveAttribute('data-ready', 'true');
+    await page.locator('[data-action="done-writing"]').click();
+    await expect.poll(() => spokenIds(page)).toContain(strings.writeComplete.id);
+    await expect.poll(async () => (launched ? savedFurthestStep(launched, activity.id) : undefined)).toBe(step + 1);
   });
 });

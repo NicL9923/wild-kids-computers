@@ -11,9 +11,11 @@ function keyLabel(key: string): string {
   return key.toUpperCase();
 }
 
-/** Short label for each lesson tile: its new keys, or the first word of its line for practice. */
+/** Short label for each lesson tile: its new keys, writing prompt, or the first word of its line. */
 export function lessonLabel(lesson: Lesson): string {
   if (lesson.id === 'digits') return '0-9';
+  if (lesson.id === 'write-pond') return 'Write 1';
+  if (lesson.id === 'write-picnic') return 'Write 2';
   if (lesson.newKeys.length > 0) return lesson.newKeys.map(keyLabel).join(' ');
   const firstWord = (lesson.lines[0] ?? '').split(/\s+/)[0] ?? '';
   return firstWord.replaceAll(/[^A-Za-z0-9]/g, '');
@@ -24,6 +26,7 @@ export default defineActivity<TypingLevel, TypingState, Lesson>({
   area: 'computer-skills',
   order: 190,
   bands: ['band-9-12'],
+  follows: ['home-row-bridge'],
   goal: strings.goal,
   title: strings.title,
   icon: { emoji: 'keyboard' },

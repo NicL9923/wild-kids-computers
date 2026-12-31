@@ -199,8 +199,9 @@ describe('help', () => {
 });
 
 describe('other layouts', () => {
-  it.each([US, FRENCH, GERMAN])('finishes every lesson on a $name keyboard', (layout) => {
+  it.each([US, FRENCH, GERMAN])('finishes every drill lesson on a $name keyboard', (layout) => {
     for (let step = 0; step < LESSONS.length; step += 1) {
+      if (LESSONS[step]?.writingPrompt !== undefined) continue;
       const shown = show(step);
       expect(typeLesson(shown, layout), LESSONS[step]?.id).toBeGreaterThanOrEqual(3);
       expect(shown.stage.dataset.done, LESSONS[step]?.id).toBe('true');
@@ -295,5 +296,42 @@ describe('lessons that start with Backspace or Enter', () => {
 
     pressBeforeRender([{ key: 'Backspace', code: 'Backspace', shiftKey: false }]);
     expect(shown.view.container.querySelector('.activity-keyboard')?.getAttribute('data-screen')).toBe('false');
+  });
+});
+
+describe('own-words writing pad', () => {
+  it('lets the child type two sentences freely with no scoring, then finishes the step', () => {
+    const step = LESSONS.findIndex((lesson) => lesson.id === 'write-pond');
+    const level = generateLevel(1, step, 'band-9-12');
+    let saved: TypingState = typingDefaults();
+    const solved = vi.fn<() => void>();
+    const fake = createFakeKit<TypingState>({
+      state: {
+        value: saved,
+        loaded: true,
+        update: (change) => {
+          saved = change(saved);
+        },
+      },
+    });
+    const kit: ActivityKit<TypingState> = { ...fake.kit, stepSolved: solved };
+    const view = render(<TypingCourseActivity level={level} band={asLookBand('band-9-12')} kit={kit} />);
+    const pad = view.container.querySelector<HTMLTextAreaElement>('[data-testid="tc-own-words"]');
+    const doneBtn = view.container.querySelector<HTMLButtonElement>('[data-action="done-writing"]');
+    if (pad === null || doneBtn === null) throw new Error('Expected own-words notepad and Done writing button.');
+
+    // One sentence gets a gentle reminder without counting a mistake.
+    fireEvent.change(pad, { target: { value: 'A frog sits on a pad.' } });
+    fireEvent.click(doneBtn);
+    expect(fake.calls.filter((call) => call.call === 'wrong')).toEqual([]);
+    expect(fake.calls.filter((call) => call.call === 'round-complete')).toEqual([]);
+
+    // Two sentences finishes the step cleanly.
+    fireEvent.change(pad, { target: { value: 'A frog sits on a pad. A duck splashes in the pond.' } });
+    fireEvent.click(doneBtn);
+    act(() => fake.scheduler.advance(LINE_DONE_PAUSE_MS));
+    expect(solved).toHaveBeenCalledTimes(1);
+    expect(fake.calls.filter((call) => call.call === 'round-complete')).toHaveLength(1);
+    expect(saved.notes?.['write-pond']).toContain('duck splashes');
   });
 });

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { asLookBand } from '../../../../core/bands.ts';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateLevel as controlsLevel } from '../controls/level.ts';
@@ -38,7 +39,7 @@ describe('a lesson whose windows have no close button', () => {
 
   it.each(LESSONS)('keeps every window of %s open through the File menu and the shortcut', (_id, level, steps) => {
     const { container } = render(
-      <LessonDesktop level={level} band='band-6-8' kit={fakeLessonKit().kit} steps={steps} />,
+      <LessonDesktop level={level} band={asLookBand('band-6-8')} kit={fakeLessonKit().kit} steps={steps} />,
     );
     const count = () => container.querySelectorAll('[data-window]').length;
     const before = count();
@@ -56,7 +57,12 @@ describe('a lesson whose windows have no close button', () => {
   it('gives a window the child opens a close button, so it never stays for good', () => {
     const level = controlsLevel(31, 1, 'band-6-8');
     const { container } = render(
-      <LessonDesktop level={level} band='band-6-8' kit={fakeLessonKit().kit} steps={controlSteps(level)} />,
+      <LessonDesktop
+        level={level}
+        band={asLookBand('band-6-8')}
+        kit={fakeLessonKit().kit}
+        steps={controlSteps(level)}
+      />,
     );
     const icon = container.querySelector<HTMLElement>('[data-desktop-icon="app:notepad"]');
     if (icon === null) throw new Error('no notepad icon');

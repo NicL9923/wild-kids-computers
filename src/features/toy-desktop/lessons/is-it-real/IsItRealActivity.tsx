@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { isBandAtLeast } from '../../../../core/bands.ts';
 import giantFoxArt from '../../../../../assets/art/activities/is-it-real/giant-fox.svg';
 import flyingTurtleArt from '../../../../../assets/art/activities/is-it-real/flying-turtle.svg';
 import purplePenguinArt from '../../../../../assets/art/activities/is-it-real/purple-penguin.svg';
@@ -13,6 +12,7 @@ import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { t, type SpokenHandle, type StringHandle } from '../../../../core/strings/defineStrings.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
 import { afterSpeech } from '../harness/afterSpeech.ts';
+import { isTalkative } from '../harness/talkative.ts';
 import { useStallHint } from '../harness/useStallHint.ts';
 import { CLUE_IDS, VERDICTS, verdictOf, type CardId, type ClueId, type IsItRealLevel, type Verdict } from './level.ts';
 import { strings } from './strings.ts';
@@ -90,7 +90,7 @@ export default function IsItRealActivity({ level, band, kit }: ActivityProps<IsI
 
   useStallHint(kit, !busy ? index : null, point);
 
-  const talkative = !isBandAtLeast(band, 'band-9-12');
+  const talkative = isTalkative(band);
   const sayName = (handle: SpokenHandle) =>
     talkative ? { onPointerEnter: () => void kit.speakLabel(handle), onFocus: () => void kit.speakLabel(handle) } : {};
 

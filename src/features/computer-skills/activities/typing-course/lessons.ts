@@ -1,9 +1,11 @@
 import type { ActivityStep } from '../../../../core/activityKit/defineActivity.ts';
+import type { EmojiId } from '../../../../core/strings/shared/emoji.ts';
 
 /**
- * The typing course: twenty short lessons, written by hand. The home row comes first, then one or
- * two new keys a lesson, with a lesson of real words after every few new keys, then capitals and
- * whole sentences. Each line uses only keys taught so far; a unit test checks that.
+ * The typing course: twenty-seven short lessons, written by hand. The home row comes first, then
+ * one or two new keys a lesson, with a lesson of real words after every few new keys, capitals
+ * and whole sentences, and two own-words writing pads at the end. Each drill line uses only keys
+ * taught so far; a unit test checks that.
  */
 
 export interface FixLine {
@@ -15,10 +17,15 @@ export interface FixLine {
   readonly rest: string;
 }
 
+export interface WritingPrompt {
+  readonly id: 'pond-day' | 'meadow-picnic';
+  readonly emojis: readonly EmojiId[];
+}
+
 export interface Lesson extends ActivityStep {
   /** The keys this lesson brings in, characters or Shift/Enter/Backspace, in order. Empty for practice. */
   readonly newKeys: readonly string[];
-  /** The lines to type, in order. */
+  /** The lines to type, in order. Empty for own-words writing steps. */
   readonly lines: readonly string[];
   /** More lines used when the child chooses "Practice more". */
   readonly extraLines: readonly string[];
@@ -26,6 +33,8 @@ export interface Lesson extends ActivityStep {
   readonly fixLines?: readonly FixLine[];
   /** Starting slips for the Backspace lesson's extra lines, matching `extraLines` by index. */
   readonly extraFixLines?: readonly FixLine[];
+  /** When set, the child writes two or three sentences about this picture in a toy notepad. */
+  readonly writingPrompt?: WritingPrompt;
 }
 
 export const SHIFT = 'Shift';
@@ -309,7 +318,32 @@ export const LESSONS: readonly Lesson[] = [
       'Yes/no, we all enjoy a calm walk.',
     ],
   },
+  {
+    id: 'write-pond',
+    newKeys: [],
+    lines: [],
+    extraLines: [],
+    writingPrompt: { id: 'pond-day', emojis: ['frog', 'duck', 'sunflower', 'water-drop'] },
+  },
+  {
+    id: 'write-picnic',
+    newKeys: [],
+    lines: [],
+    extraLines: [],
+    writingPrompt: { id: 'meadow-picnic', emojis: ['basket', 'apple', 'butterfly', 'tree'] },
+  },
 ];
+
+/**
+ * Counts how many short sentences or separate lines with words the child wrote in an own-words
+ * notepad step. Nothing is graded or scored; this only checks that at least two sentences are there.
+ */
+export function countSentences(text: string): number {
+  return text
+    .split(/[.!?\n]+/)
+    .map((part) => part.trim())
+    .filter((part) => /\p{L}{2,}/u.test(part)).length;
+}
 
 /**
  * Which finger presses a key in touch typing, by character. Shift is pressed with the little

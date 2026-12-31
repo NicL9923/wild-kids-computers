@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { asLookBand } from '../../../../core/bands.ts';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createManualScheduler } from '../../../../core/activityKit/scheduler.ts';
@@ -17,11 +18,11 @@ function SettingsHarness() {
         settings: { wallpaper: 'meadow', wallpaperPictureId: 'sunflower' },
         windows: [{ app: 'settings' }],
       }),
-    'band-9-12',
+    asLookBand('band-9-12'),
   );
   return (
     <>
-      <ToyDesktop desktop={desktop} kit={fake.kit} band='band-9-12' />
+      <ToyDesktop desktop={desktop} kit={fake.kit} band={asLookBand('band-9-12')} />
       <output data-testid='wallpaper'>{desktop.state.settings.wallpaper}</output>
       <output data-testid='picture'>{desktop.state.settings.wallpaperPictureId ?? 'none'}</output>
     </>

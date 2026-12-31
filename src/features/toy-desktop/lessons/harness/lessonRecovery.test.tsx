@@ -51,7 +51,7 @@ function start(level: LessonLevel, steps: readonly LessonStep[]) {
   const hints: (string | null)[] = [];
   const fake = fakeLessonKit(scheduler);
   const kit: LessonKit = { ...fake.kit, hint: (say) => hints.push(say?.id ?? null) };
-  const view = render(<LessonDesktop level={level} band='band-6-8' kit={kit} steps={steps} />);
+  const view = render(<LessonDesktop level={level} band={asLookBand('band-6-8')} kit={kit} steps={steps} />);
   const find = (selector: string) => view.container.querySelector<HTMLElement>(selector);
   const get = (selector: string) => {
     const found = find(selector);

@@ -342,3 +342,128 @@
 }
 
 /* Phone-only extra spacing lives in the container query above. */
+
+/* Own-words writing pad steps at the end of the typing course. */
+.tc-write-stage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(220px, 0.85fr) minmax(300px, 1.4fr);
+  gap: var(--wk-space-section);
+  align-items: stretch;
+  padding: var(--wk-space-container);
+  box-sizing: border-box;
+  container-type: size;
+}
+
+.tc-scene-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: var(--wk-space-item);
+  padding: var(--wk-space-container);
+  border: var(--wk-border-width) solid var(--wk-color-border);
+  border-radius: var(--wk-radius-card);
+  background: color-mix(in srgb, var(--wk-profile-fern) 16%, var(--wk-color-surface));
+}
+
+.tc-scene-art {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: var(--wk-space-item);
+  justify-items: center;
+  align-items: center;
+}
+
+.tc-scene-emoji {
+  width: clamp(48px, 12cqh, 84px);
+  height: clamp(48px, 12cqh, 84px);
+}
+
+.tc-scene-caption {
+  padding: var(--wk-space-unit) var(--wk-space-item);
+  min-height: var(--wk-target-min);
+  border: var(--wk-border-width) solid var(--wk-color-border);
+  border-radius: var(--wk-radius-control);
+  background: var(--wk-color-surface);
+  color: var(--wk-color-text);
+  font: inherit;
+  font-size: var(--wk-text-body);
+  font-weight: var(--wk-font-weight-bold);
+  cursor: pointer;
+}
+
+.tc-notepad {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: var(--wk-border-width) solid var(--wk-color-border);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface);
+  overflow: hidden;
+}
+
+.tc-notepad-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--wk-space-unit);
+  padding: var(--wk-space-unit) var(--wk-space-item);
+  border-bottom: var(--wk-border-width) solid var(--wk-color-divider);
+  background: var(--wk-color-surface-sunken);
+  font-weight: var(--wk-font-weight-bold);
+  color: var(--wk-color-text);
+}
+
+.tc-notepad-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.tc-notepad-saved {
+  margin-inline-start: auto;
+  color: var(--wk-color-text-muted);
+  font-size: var(--wk-text-small);
+  font-weight: var(--wk-font-weight-normal);
+}
+
+.tc-notepad-input {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--wk-space-item);
+  border: 0;
+  background: var(--wk-color-surface);
+  color: var(--wk-color-text);
+  font: inherit;
+  font-size: var(--wk-text-body);
+  line-height: 1.6;
+  resize: none;
+}
+
+.tc-notepad-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--wk-space-item);
+  padding: var(--wk-space-unit) var(--wk-space-item);
+  border-top: var(--wk-border-width) solid var(--wk-color-divider);
+  background: var(--wk-color-surface-sunken);
+}
+
+@container (max-height: 500px) {
+  .tc-write-stage {
+    gap: var(--wk-space-item);
+    padding: var(--wk-space-unit) var(--wk-space-item);
+  }
+
+  .tc-scene-card {
+    padding: var(--wk-space-item);
+    gap: var(--wk-space-unit);
+  }
+
+  .tc-scene-emoji {
+    width: 44px;
+    height: 44px;
+  }
+}

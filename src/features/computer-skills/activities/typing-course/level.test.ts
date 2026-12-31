@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PICTURE_KEYS } from '../../shared/keyboardLayout.ts';
 import activity, { lessonLabel } from './activity.ts';
-import { BACKSPACE, codeFor, ENTER, fingerFor, LESSONS, SHIFT, shiftFingerFor } from './lessons.ts';
+import { BACKSPACE, codeFor, countSentences, ENTER, fingerFor, LESSONS, SHIFT, shiftFingerFor } from './lessons.ts';
 import { generateLevel } from './level.ts';
 import { FINGER_NAMES, keyName, lessonIntro } from './speech.ts';
 import { strings } from './strings.ts';
@@ -16,13 +16,13 @@ const labelOf = (id: string) => {
 };
 
 describe('the lessons', () => {
-  it('include the full course and five missing-key lessons, each with its own id', () => {
-    expect(LESSONS.length).toBe(25);
+  it('include the full course, five missing-key lessons, and two own-words writing pads, each with its own id', () => {
+    expect(LESSONS.length).toBe(27);
     expect(new Set(LESSONS.map((lesson) => lesson.id)).size).toBe(LESSONS.length);
     expect(activity.kind === 'sequence' ? activity.steps : []).toBe(LESSONS);
   });
 
-  it('gives each lesson tile a short label showing its new keys or first word', () => {
+  it('gives each lesson tile a short label showing its new keys, writing pad, or first word', () => {
     expect(labelOf('f-and-j')).toBe('F J');
     expect(labelOf('home-row-words')).toBe('add');
     expect(labelOf('shift')).toBe('Shift');
@@ -31,6 +31,8 @@ describe('the lessons', () => {
     expect(labelOf('enter')).toBe('Enter');
     expect(labelOf('backspace')).toBe('Backspace');
     expect(labelOf('digits')).toBe('0-9');
+    expect(labelOf('write-pond')).toBe('Write 1');
+    expect(labelOf('write-picnic')).toBe('Write 2');
   });
 
   it('start with the home row and bring in at most two keys at a time except the digits row', () => {
@@ -89,8 +91,14 @@ describe('the lessons', () => {
     expect(lesson?.newKeys).toEqual(['b', 'n']);
   });
 
-  it('have several lines and extra lines each, short and tidy, with every key on the keyboard picture', () => {
-    for (const lesson of LESSONS) {
+  it('have several lines and extra lines each for drill lessons, and picture prompts for own-words steps', () => {
+    const writingSteps = LESSONS.filter((lesson) => lesson.writingPrompt !== undefined);
+    const drillSteps = LESSONS.filter((lesson) => lesson.writingPrompt === undefined);
+    expect(writingSteps.map((lesson) => lesson.id)).toEqual(['write-pond', 'write-picnic']);
+    for (const lesson of writingSteps) {
+      expect(lesson.writingPrompt?.emojis.length, lesson.id).toBeGreaterThanOrEqual(4);
+    }
+    for (const lesson of drillSteps) {
       expect(lesson.lines.length, lesson.id).toBeGreaterThanOrEqual(3);
       expect(lesson.extraLines.length, lesson.id).toBeGreaterThanOrEqual(3);
       for (const line of [...lesson.lines, ...lesson.extraLines]) {
@@ -212,5 +220,14 @@ describe('speech', () => {
   it('can name every key a lesson brings in', () => {
     for (const lesson of LESSONS) for (const key of lesson.newKeys) expect(keyName(key).kind).toBe('spoken');
     expect(() => keyName('@')).toThrow(/no name for/);
+  });
+
+  it('speaks the own-words instruction for writing steps and counts sentences cleanly', () => {
+    const writeStep = LESSONS.find((lesson) => lesson.id === 'write-pond');
+    expect(writeStep && lessonIntro(writeStep)).toEqual([strings.writeInstruction]);
+    expect(countSentences('')).toBe(0);
+    expect(countSentences('One frog sat on a lily pad.')).toBe(1);
+    expect(countSentences('One frog sat on a lily pad. A duck swam by!')).toBe(2);
+    expect(countSentences('The frog hops\nThe duck splashes\nThe sun shines')).toBe(3);
   });
 });

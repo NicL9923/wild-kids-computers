@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { asLookBand } from '../../../../core/bands.ts';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createManualScheduler } from '../../../../core/activityKit/scheduler.ts';
@@ -17,7 +18,7 @@ function setup(level: ToyWebLevel, band: 'band-6-8' | 'band-9-12' = 'band-6-8') 
   const wrong = vi.fn<() => void>();
   const roundComplete = vi.fn<() => void>();
   const kit = { ...fake.kit, feedback: { ...fake.kit.feedback, wrong }, roundComplete };
-  render(<LessonDesktop level={level} band={band} kit={kit} steps={toyWebSteps(level)} />);
+  render(<LessonDesktop level={level} band={asLookBand(band)} kit={kit} steps={toyWebSteps(level)} />);
   return { ...fake, scheduler, wrong, roundComplete };
 }
 

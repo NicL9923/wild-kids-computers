@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { asLookBand } from '../../../../core/bands.ts';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMemo } from 'react';
@@ -26,7 +27,7 @@ function Harness({
   touch: boolean;
 }) {
   const steps = useMemo(() => oneClickSteps(level, touch), [level, touch]);
-  return <LessonDesktop level={level} band='band-6-8' kit={kit} steps={steps} />;
+  return <LessonDesktop level={level} band={asLookBand('band-6-8')} kit={kit} steps={steps} />;
 }
 
 describe('OneClickOrTwoActivity input switching', () => {
