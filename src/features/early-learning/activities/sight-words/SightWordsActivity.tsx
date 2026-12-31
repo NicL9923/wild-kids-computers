@@ -1,9 +1,9 @@
-import { isLetter, letterName, letterSound } from '../../reading/alphabet.ts';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
-import { t } from '../../../../core/strings/defineStrings.ts';
+import { englishText, t } from '../../../../core/strings/defineStrings.ts';
 import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
 import { useChoiceRound } from '../../choice/useChoiceRound.ts';
+import { graphemesOf, soundStepsOfWord } from '../../reading/phonics.ts';
 import { useRoundInstruction } from '../../reading/useRoundInstruction.ts';
 import type { SightWordsLevel } from './level.ts';
 import { strings, wordHandle } from './strings.ts';
@@ -13,21 +13,22 @@ import '../../reading/reading.css';
 /**
  * A speaker that says the word, and the written words to pick from. Reading the word is the
  * goal, so the words stay quiet under the pointer. A wrong word says itself, so every try reads
- * a word out loud, and the round goes on. When the tries run out, regular words sound out each
- * letter, irregular words underline their tricky letters, and other words spell by name.
+ * a word out loud, and the round goes on. When the tries run out, decodable words sound out by
+ * grapheme chunk (digraphs, vowel teams, final-e, and r-controlled) and irregular words highlight
+ * their tricky letters. No word falls back to spelling by letter names.
  */
 export default function SightWordsActivity({ level, kit }: ActivityProps<SightWordsLevel>) {
   const word = wordHandle(level.answer);
   useRoundInstruction(kit, [strings.instruction, word], [strings.instruction]);
-  const spelled = t(word).toLowerCase().split('').filter(isLetter);
   const tricky = TRICKY_PARTS[level.answer];
-  const soundable = SOUNDABLE_WORDS.has(level.answer);
+  const soundable = SOUNDABLE_WORDS.has(level.answer) && tricky === undefined;
+  const wordText = englishText(word).toLowerCase();
+  const graphemes = soundable ? graphemesOf(wordText) : [];
+  const soundSteps = soundable ? soundStepsOfWord(wordText) : [];
+
   const explain =
-    tricky !== undefined
-      ? [[strings.trickyPart], [word]]
-      : soundable
-        ? [...spelled.map((letter) => [letterSound(letter)]), [word]]
-        : [...spelled.map((letter) => [letterName(letter)]), [word]];
+    tricky !== undefined ? [[strings.trickyPart], [word]] : [...soundSteps.map((step) => [step.sound]), [word]];
+
   const round = useChoiceRound(kit, {
     choices: level.choices.length,
     answer: level.answer,
@@ -35,6 +36,9 @@ export default function SightWordsActivity({ level, kit }: ActivityProps<SightWo
     onWrong: (choice) => [wordHandle(choice)],
     explain,
   });
+
+  const litGraphemeIndices =
+    soundable && round.explaining !== null ? (soundSteps[round.explaining]?.indices ?? []) : [];
 
   return (
     <div className='rd-stage' data-answer={level.answer}>
@@ -51,18 +55,25 @@ export default function SightWordsActivity({ level, kit }: ActivityProps<SightWo
         {round.explaining !== null && (
           <span className='rd-shown rd-explain' data-explain>
             <span>
-              {t(word)
-                .split('')
-                .map((letter, index) => {
-                  const isTricky = tricky?.includes(index) ?? false;
-                  const isLit = tricky !== undefined ? round.explaining === 0 && isTricky : round.explaining === index;
-                  return (
-                    // A word's letters repeat, so the position is each letter's identity.
-                    <span key={index} data-lit={isLit} data-tricky={isTricky}>
-                      {letter}
+              {soundable
+                ? graphemes.map((chunk, index) => (
+                    // A word's graphemes can repeat, so the position is each chunk's identity.
+                    <span key={index} data-lit={litGraphemeIndices.includes(index)} data-tricky={false}>
+                      {chunk}
                     </span>
-                  );
-                })}
+                  ))
+                : t(word)
+                    .split('')
+                    .map((letter, index) => {
+                      const isTricky = tricky?.includes(index) ?? false;
+                      const isLit = round.explaining === 0 && isTricky;
+                      return (
+                        // A word's letters repeat, so the position is each letter's identity.
+                        <span key={index} data-lit={isLit} data-tricky={isTricky}>
+                          {letter}
+                        </span>
+                      );
+                    })}
             </span>
           </span>
         )}

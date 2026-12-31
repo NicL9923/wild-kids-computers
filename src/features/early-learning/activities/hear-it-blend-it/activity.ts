@@ -1,5 +1,5 @@
 import { defineActivity } from '../../../../core/activityKit/defineActivity.ts';
-import { generateLevel, MAX_DIFFICULTY, type HearItBlendItLevel } from './level.ts';
+import { generateLevel, levelQuestionKey, MAX_DIFFICULTY, type HearItBlendItLevel } from './level.ts';
 import { strings } from './strings.ts';
 
 export default defineActivity<HearItBlendItLevel>({
@@ -19,7 +19,7 @@ export default defineActivity<HearItBlendItLevel>({
   },
   roundsPerSession: 5,
   generateLevel,
-  questionKey: (level) => level.answer,
+  questionKey: levelQuestionKey,
   review: true,
   instruction: strings.instruction,
   load: () => import('./HearItBlendItActivity.tsx'),

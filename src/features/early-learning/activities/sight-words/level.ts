@@ -1,13 +1,25 @@
 import type { Band } from '../../../../core/bands.ts';
 import { createRandom } from '../../../../core/activityKit/random.ts';
 import { chooseWithAnswer } from '../../reading/choices.ts';
-import { FIRST_WORDS, HOMOPHONES, LATER_WORDS, NEXT_WORDS, type SightWord } from './words.ts';
+import {
+  ALL_WORDS,
+  FIRST_HEART_WORDS,
+  FIRST_OPEN_AND_LONG,
+  FIRST_SHORT_VOWEL,
+  FIRST_TEAMS_AND_E,
+  HOMOPHONES,
+  LATER_REGULAR_AND_OPEN,
+  NEXT_DIGRAPH_AND_E,
+  NEXT_SHORT_VOWEL,
+  NEXT_TEAMS_AND_HEART,
+  type SightWord,
+} from './words.ts';
 
 /**
- * Sight words: the child hears a word and finds it written among a few. Difficulty adds words
- * to choose from and moves from the first words a child meets to later ones, then offers wrong
- * words that look like the answer: the same first letter, or the same letters in another order,
- * such as was and saw.
+ * Sight words: the child hears a word and finds it written among a few. Difficulty steps through
+ * phonics patterns in order: regular short-vowel words first (level 1), then open syllables and
+ * long vowels, then digraphs, final-e, and vowel teams, then tricky heart words and later lists,
+ * while adding choices and look-alike distractors.
  */
 
 interface Tier {
@@ -17,19 +29,22 @@ interface Tier {
   readonly similar: number;
 }
 
-const EARLY: readonly SightWord[] = [...FIRST_WORDS, ...NEXT_WORDS];
-const ALL: readonly SightWord[] = [...EARLY, ...LATER_WORDS];
+const STEP1: readonly SightWord[] = [...FIRST_SHORT_VOWEL];
+const STEP2: readonly SightWord[] = [...STEP1, ...FIRST_OPEN_AND_LONG, ...NEXT_SHORT_VOWEL];
+const STEP3: readonly SightWord[] = [...STEP2, ...FIRST_TEAMS_AND_E, ...NEXT_DIGRAPH_AND_E];
+const STEP4: readonly SightWord[] = [...STEP3, ...FIRST_HEART_WORDS, ...NEXT_TEAMS_AND_HEART];
+const STEP5: readonly SightWord[] = [...STEP4, ...LATER_REGULAR_AND_OPEN];
 
 /** One entry per difficulty, 1 first. */
 const TIERS: readonly Tier[] = [
-  { choices: 3, words: FIRST_WORDS, similar: 0 },
-  { choices: 3, words: EARLY, similar: 0 },
-  { choices: 4, words: EARLY, similar: 0 },
-  { choices: 4, words: EARLY, similar: 1 },
-  { choices: 4, words: ALL, similar: 1 },
-  { choices: 5, words: ALL, similar: 1 },
-  { choices: 5, words: ALL, similar: 2 },
-  { choices: 6, words: ALL, similar: 2 },
+  { choices: 3, words: STEP1, similar: 0 },
+  { choices: 3, words: STEP2, similar: 0 },
+  { choices: 4, words: STEP3, similar: 0 },
+  { choices: 4, words: STEP4, similar: 1 },
+  { choices: 4, words: STEP5, similar: 1 },
+  { choices: 5, words: ALL_WORDS, similar: 1 },
+  { choices: 5, words: ALL_WORDS, similar: 2 },
+  { choices: 6, words: ALL_WORDS, similar: 2 },
 ];
 
 export const MAX_DIFFICULTY = TIERS.length;
@@ -47,7 +62,7 @@ export function soundAlike(a: SightWord, b: SightWord): boolean {
 
 const sortLetters = (word: string) => word.toLowerCase().split('').toSorted().join('');
 /** Each word's letters in order, sorted once: a missed word is searched for over thousands of levels. */
-const SORTED: ReadonlyMap<SightWord, string> = new Map(ALL.map((word) => [word, sortLetters(word)]));
+const SORTED: ReadonlyMap<SightWord, string> = new Map(ALL_WORDS.map((word) => [word, sortLetters(word)]));
 
 /** Two different words a beginning reader mixes up: the same first letter, or the same letters. */
 export function lookAlike(a: SightWord, b: SightWord): boolean {

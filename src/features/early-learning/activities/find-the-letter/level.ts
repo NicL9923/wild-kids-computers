@@ -1,16 +1,18 @@
 import type { Band } from '../../../../core/bands.ts';
 import { createRandom } from '../../../../core/activityKit/random.ts';
-import { ALPHABET, lookAlike, type Letter, type LetterCase } from '../../reading/alphabet.ts';
+import { lookAlike, type Letter, type LetterCase } from '../../reading/alphabet.ts';
 import { chooseWithAnswer } from '../../reading/choices.ts';
+import { lettersThroughStep } from '../../reading/phonics.ts';
 
 /**
- * Find the letter: the child hears a letter's name and finds it among others. Difficulty adds
- * letters to search, then brings in letters that look alike, such as b, d, p, and q. Lowercase
- * comes first, because it is most of what a child reads. Capitals come at the top of band-6-8.
+ * Find the letter: the child hears a letter's name and finds it among others. Starts with the same
+ * shared phonics letter order as Letter sounds, widens to the whole alphabet, then brings in
+ * letters that look alike, such as b, d, p, and q. Capitals come at the top of band-6-8.
  */
 
-/** Lowercase letters with shapes unlike each other, for the first rounds. */
-const FIRST_LETTERS: readonly Letter[] = ['a', 'b', 'e', 'k', 'm', 'o', 's', 't', 'x', 'z'];
+const FIRST_LETTERS: readonly Letter[] = lettersThroughStep(2);
+const COMMON_LETTERS: readonly Letter[] = lettersThroughStep(5);
+const ALL_LETTERS: readonly Letter[] = lettersThroughStep(7);
 
 interface Tier {
   readonly choices: number;
@@ -24,13 +26,13 @@ interface Tier {
 const TIERS: readonly Tier[] = [
   { choices: 2, letters: FIRST_LETTERS, letterCase: 'lower', similar: 0 },
   { choices: 3, letters: FIRST_LETTERS, letterCase: 'lower', similar: 0 },
-  { choices: 3, letters: ALPHABET, letterCase: 'lower', similar: 0 },
-  { choices: 4, letters: ALPHABET, letterCase: 'lower', similar: 0 },
-  { choices: 4, letters: ALPHABET, letterCase: 'lower', similar: 1 },
-  { choices: 5, letters: ALPHABET, letterCase: 'lower', similar: 2 },
-  { choices: 6, letters: ALPHABET, letterCase: 'lower', similar: 3 },
-  { choices: 4, letters: ALPHABET, letterCase: 'upper', similar: 1 },
-  { choices: 6, letters: ALPHABET, letterCase: 'upper', similar: 2 },
+  { choices: 3, letters: COMMON_LETTERS, letterCase: 'lower', similar: 0 },
+  { choices: 4, letters: COMMON_LETTERS, letterCase: 'lower', similar: 0 },
+  { choices: 4, letters: ALL_LETTERS, letterCase: 'lower', similar: 1 },
+  { choices: 5, letters: ALL_LETTERS, letterCase: 'lower', similar: 2 },
+  { choices: 6, letters: ALL_LETTERS, letterCase: 'lower', similar: 3 },
+  { choices: 4, letters: ALL_LETTERS, letterCase: 'upper', similar: 1 },
+  { choices: 6, letters: ALL_LETTERS, letterCase: 'upper', similar: 2 },
 ];
 
 export const MAX_DIFFICULTY = TIERS.length;
