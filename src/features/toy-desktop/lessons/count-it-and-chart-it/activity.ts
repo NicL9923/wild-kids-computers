@@ -30,7 +30,6 @@ export default defineActivity<CountChartLevel>({
   title: strings.title,
   icon: { art: 'tiles/count-it-and-chart-it' },
   kind: 'rounds',
-  scales: 'per-band',
   inputs: ['click', 'keyboard', 'text-entry'],
   difficulty: {
     'band-6-8': { min: 1, max: 6 },
