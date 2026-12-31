@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { asContentBand, asLookBand } from '../../../../core/bands.ts';
-import { generateLevel, planTotalCents } from './level.ts';
+import { generateLevel, isPlanComplete, planTotalCents } from './level.ts';
 
 const CONTENT = asContentBand('band-13-17');
 const LOOK = asLookBand('band-13-17');
@@ -19,18 +19,30 @@ describe('run-a-home-for-a-week level generator', () => {
     }
   });
 
-  it('generates solvable weekly home plans at levels 2 to 5 across 30 seeds', () => {
+  it('starts empty and generates solvable weekly home plans at levels 2 to 5 across 30 seeds', () => {
     for (const difficulty of [2, 3, 4, 5]) {
       for (let seed = 1; seed <= 30; seed += 1) {
         const level = generateLevel(seed, difficulty, CONTENT, LOOK);
         expect(level.mode).toBe('week-plan');
-        expect(planTotalCents(level, level.starting)).toBeGreaterThan(level.budgetCents);
-        const bestTotal = planTotalCents(level, {
-          meal: 'meal-bulk',
-          laundry: 'laundry-conc',
-          cleaning: 'clean-basic',
-        });
-        expect(bestTotal).toBeLessThanOrEqual(level.budgetCents);
+        expect(level.starting).toEqual({ meal: null, laundry: null, cleaning: null });
+        expect(isPlanComplete(level.starting)).toBe(false);
+        expect(planTotalCents(level, level.starting)).toBe(level.repair?.priceCents ?? 0);
+        expect(planTotalCents(level, level.starting)).toBeLessThanOrEqual(level.budgetCents);
+
+        const bestSelection = {
+          meal: 'meal-bulk' as const,
+          laundry: 'laundry-conc' as const,
+          cleaning: 'clean-basic' as const,
+        };
+        expect(isPlanComplete(bestSelection)).toBe(true);
+        expect(planTotalCents(level, bestSelection)).toBeLessThanOrEqual(level.budgetCents);
+
+        const priceySelection = {
+          meal: difficulty === 5 ? ('meal-spoil' as const) : ('meal-takeout' as const),
+          laundry: 'laundry-dropoff' as const,
+          cleaning: 'clean-kit' as const,
+        };
+        expect(planTotalCents(level, priceySelection)).toBeGreaterThan(level.budgetCents);
       }
     }
   });

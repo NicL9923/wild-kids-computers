@@ -21,7 +21,7 @@ const LIFE_PREP_IDS = [
   'apply-for-a-first-job',
 ] as const;
 
-test.describe('Life prep map and phone layout', () => {
+test.describe('Life prep map, desktop, and phone layout', () => {
   test('shows all six places cleanly without overlap on the desktop home map for band-13-17, and five for band-9-12', async ({
     page,
   }) => {
@@ -33,7 +33,6 @@ test.describe('Life prep map and phone layout', () => {
     await expect(places).toHaveCount(6);
     await expect(homeMap(page).locator('[data-place="life-prep"]')).toBeVisible();
 
-    // Check that no two place buttons overlap on the home map.
     const boxes = await places.evaluateAll((els) =>
       els.map((el) => {
         const rect = el.getBoundingClientRect();
@@ -64,7 +63,7 @@ test.describe('Life prep map and phone layout', () => {
 
     expect(overlaps).toEqual([]);
 
-    // Opening Life prep from the map shows all ten activities.
+    // Opening Life prep from the map shows all ten activities with the new icons.
     await homeMap(page).locator('[data-place="life-prep"]').click();
     await expect(page.locator(`[data-area="life-prep"]`)).toBeVisible();
     await page.screenshot({ path: path.join(outDir, 'life-prep-area.png') });
@@ -73,6 +72,27 @@ test.describe('Life prep map and phone layout', () => {
     await openBrowserApp(page, { band: 'band-9-12', seed: 7 });
     await expect(homeMap(page).locator('[data-place]')).toHaveCount(5);
     await expect(homeMap(page).locator('[data-place="life-prep"]')).toHaveCount(0);
+  });
+
+  test('renders all ten Life prep activities cleanly at 1920x1080 and 1280x800', async ({ page }) => {
+    test.setTimeout(120_000);
+    for (const [label, size] of [
+      ['1920x1080', { width: 1920, height: 1080 }],
+      ['1280x800', { width: 1280, height: 800 }],
+    ] as const) {
+      await page.setViewportSize(size);
+      await openBrowserApp(page, { band: 'band-13-17', seed: 7 });
+      const outDir = path.join(SCREENS_DIR, 'band-13-17', label);
+      await mkdir(outDir, { recursive: true });
+      const problems: Record<string, string[]> = {};
+      for (const id of LIFE_PREP_IDS) {
+        await goTo(page, ACTIVITY_PATH(id), `[data-activity="${id}"] .lp-stage`);
+        await page.screenshot({ path: path.join(outDir, `${id}.png`) });
+        const wrong = await layoutProblems(page);
+        if (wrong.length > 0) problems[id] = wrong;
+      }
+      expect(problems, label).toEqual({});
+    }
   });
 
   test.describe('fitted iPhone landscape', () => {

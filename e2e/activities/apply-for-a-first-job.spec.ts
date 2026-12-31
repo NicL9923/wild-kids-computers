@@ -17,7 +17,7 @@ test.afterEach(async () => {
 });
 
 forEachBand(activity.bands, (band) => {
-  test('chooses résumé items and honest interview answers for a pretend applicant with no free-text typing', async () => {
+  test('builds a one-page résumé live and compares reasonable interview answers with no free-text typing', async () => {
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: 4 });
     const { page } = launched;
     const level = generateLevel(roundSeed(SEED, 0), 4, asContentBand(band), asLookBand(band));
@@ -28,11 +28,21 @@ forEachBand(activity.bands, (band) => {
     await saveBandScreenshot(page, band, activity.id);
     await expectAccessible(page);
 
-    await page.locator(`[data-choice="${level.resumeAnswer}"]`).click();
-    await expect(page.locator(`[data-choice="${level.resumeAnswer}"]`)).toHaveAttribute('data-answer', 'true');
+    for (const key of level.buildGood) {
+      await page.locator(`[data-build-line="${key}"]`).click();
+    }
+    await expect(page.locator('[data-resume-line]')).toHaveCount(3);
+    await page.locator('[data-action="check-resume"]').click();
+    await expect(page.locator('[data-resume-ready="true"]')).toBeVisible();
     await page.locator('[data-action="next"]').click();
 
     await saveBandScreenshot(page, band, activity.id, 'interview');
+    // Try the reasonable-but-weaker answer first to verify the teaching why banner appears.
+    const reasonableKey = level.interviewChoices.find((k) => k.endsWith('-ok'));
+    if (reasonableKey !== undefined) {
+      await page.locator(`[data-choice="${reasonableKey}"]`).click();
+      await expect(page.locator('[data-why-note="true"]')).toBeVisible();
+    }
     await page.locator(`[data-choice="${level.interviewAnswer}"]`).click();
     await expect(page.locator(`[data-choice="${level.interviewAnswer}"]`)).toHaveAttribute('data-answer', 'true');
     await expect(page.locator('[data-official-source="true"]')).toBeVisible();

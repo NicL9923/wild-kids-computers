@@ -12,7 +12,7 @@ export default defineActivity<BorrowingLevel>({
   title: strings.title,
   finishLine: strings.finishLine,
   togetherLine: strings.togetherLine,
-  icon: { emoji: 'watch' },
+  icon: { art: 'life-prep/borrowing' },
   kind: 'rounds',
   inputs: ['click'],
   difficulty: { 'band-13-17': { min: 1, max: 4, past: 5 } },

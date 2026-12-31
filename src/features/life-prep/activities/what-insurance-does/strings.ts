@@ -6,21 +6,25 @@ export const strings = defineStrings('what-insurance-does', {
     text: 'Matches risks to coverage types, works out a deductible on a covered claim, and spots policy exclusions.',
     silent: 'parent',
   },
-  instruction: { text: 'Read the pretend Cedar Creek insurance policy and answer the question.' },
-  finishLine: { text: 'You checked premiums, deductibles, and exclusions on pretend insurance policies.' },
+  instruction: { text: 'Review the policy declarations card and complete the claim check.' },
+  finishLine: { text: 'You checked premiums, deductibles, and exclusions on sample insurance policies.' },
   togetherLine: {
     text: 'Look at a sample declarations page together and find the premium, deductible, and exclusions.',
   },
-  docTitle: { text: 'Cedar Creek Policy Declarations', silent: 'decorative' },
-  rowPolicyType: { text: 'Policy type', silent: 'decorative' },
+  docTitle: { text: 'Policy Declarations Card', silent: 'decorative' },
+  policyGuideTitle: { text: 'Coverage Guide', silent: 'decorative' },
+  policyCode: { text: 'POL-4082', silent: 'decorative' },
   rowPremium: { text: 'Monthly premium', silent: 'decorative' },
   rowDeductible: { text: 'Deductible (you pay first)', silent: 'decorative' },
   rowLimit: { text: 'Coverage limit', silent: 'decorative' },
   rowCovered: { text: 'Covered events', silent: 'decorative' },
   rowExcluded: { text: 'Exclusions (left out)', silent: 'decorative' },
-  eventHeading: { text: 'What happened', silent: 'decorative' },
+  rowInsurerPays: { text: 'Insurer pays on this claim', silent: 'decorative' },
+  eventHeading: { text: 'Incident report', silent: 'decorative' },
   planALabel: { text: 'Plan A (Lower Deductible)', silent: 'decorative' },
   planBLabel: { text: 'Plan B (Higher Deductible)', silent: 'decorative' },
+  tapPolicyHint: { text: 'Tap the matching policy card on the left.', silent: 'decorative' },
+  tapPlanHint: { text: 'Tap Plan A or Plan B above, or choose Both cost the same.', silent: 'decorative' },
 
   'type-renters': { text: 'Renters insurance' },
   'type-auto': { text: 'Auto insurance' },
@@ -35,14 +39,37 @@ export const strings = defineStrings('what-insurance-does', {
   'covered-health': { text: 'In-network clinic visits, urgent care, and hospital treatment.', silent: 'decorative' },
   'excluded-health': { text: 'Cosmetic procedures and non-emergency out-of-network care.', silent: 'decorative' },
 
+  'why-type-renters': { text: 'Renters insurance covers personal belongings inside an apartment, not this risk.' },
+  'why-type-auto': { text: 'Auto insurance covers vehicle crashes and road liability, not this risk.' },
+  'why-type-health': { text: 'Health insurance helps pay medical care, not this kind of property risk.' },
+  whyClaimExcluded: { text: 'Check the Exclusions box on the policy. That event is left out, so the insurer pays $0.' },
+  whyClaimBelowDed: {
+    text: 'This loss is smaller than the deductible, so you pay the full repair and the insurer pays $0.',
+  },
+  whyClaimForgotDed: {
+    text: 'That is the full repair cost. Subtract the deductible you pay first to find what the insurer pays.',
+  },
+  whyClaimPickedDed: {
+    text: 'That is the deductible you pay first. Subtract it from the loss to find the insurer share.',
+  },
+  whyClaimGeneral: {
+    text: 'Check exclusions first. For a covered loss above the deductible, subtract the deductible from the loss.',
+  },
+  whyAnnualWrongPlan: {
+    text: 'Multiply each monthly premium by 12 and add its deductible. The other plan totals less for the year.',
+  },
+  whyAnnualNotSame: {
+    text: 'Add 12 monthly premiums plus the deductible for each plan. One plan costs less overall.',
+  },
+
   'risk-renters': {
-    text: 'A laptop and bike are stolen from a rented apartment. Which type of insurance covers personal belongings?',
+    text: 'A laptop and bike are stolen from a rented apartment. Tap the policy card that covers personal belongings.',
   },
   'risk-auto': {
-    text: 'A driver hits another parked car and damages its bumper. Which type of insurance covers liability and crash repair?',
+    text: 'A driver hits another parked car and damages its bumper. Tap the policy card that covers liability and crash repair.',
   },
   'risk-health': {
-    text: 'Someone sprains an ankle and needs an urgent care X-ray. Which type of insurance helps pay medical bills?',
+    text: 'Someone sprains an ankle and needs an urgent care X-ray. Tap the policy card that helps pay medical bills.',
   },
 
   'claim-renters-theft': {
@@ -58,12 +85,10 @@ export const strings = defineStrings('what-insurance-does', {
   'claim-health-er': { text: 'An in-network urgent care visit and X-ray after a fall.', silent: 'decorative' },
   'claim-health-cosmetic': { text: 'An elective cosmetic procedure listed under exclusions.', silent: 'decorative' },
 
-  qInsurerPays: { text: 'How much does the insurance company pay on this claim?' },
+  qInsurerPays: { text: 'Fill in the claim box: how much does the insurance company pay on this claim?' },
   qAnnualCompare: {
-    text: 'Over 12 months with one covered claim, which plan costs less in total (12 monthly premiums plus your deductible)?',
+    text: 'Over 12 months with one covered claim, tap the plan card that costs less in total (12 premiums plus deductible).',
   },
-  choicePlanA: { text: 'Plan A costs less for the year' },
-  choicePlanB: { text: 'Plan B costs less for the year' },
   choiceSameYear: { text: 'Both plans cost the exact same' },
 
   explainMatch: {

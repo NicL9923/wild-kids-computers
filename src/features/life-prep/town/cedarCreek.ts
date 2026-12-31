@@ -20,37 +20,37 @@ export const PRETEND_PEOPLE: readonly PretendPerson[] = [
     id: 'jordan',
     name: 'Jordan Patel',
     address: '142 Elm Lane, Cedar Creek, WB',
-    email: 'jordan.patel@cedarcreek.example',
+    email: 'jordan.patel@westbrook.example',
   },
   {
     id: 'maya',
     name: 'Maya Morales',
     address: '218 Oak Terrace, Cedar Creek, WB',
-    email: 'maya.morales@cedarcreek.example',
+    email: 'maya.morales@westbrook.example',
   },
   {
     id: 'sam',
     name: 'Sam Brooks',
     address: '85 Maple Court, Cedar Creek, WB',
-    email: 'sam.brooks@cedarcreek.example',
+    email: 'sam.brooks@westbrook.example',
   },
   {
     id: 'devon',
     name: 'Devon Carter',
     address: '309 Pine Street, Cedar Creek, WB',
-    email: 'devon.carter@cedarcreek.example',
+    email: 'devon.carter@westbrook.example',
   },
   {
     id: 'riley',
     name: 'Riley Chen',
     address: '47 Birch Road, Cedar Creek, WB',
-    email: 'riley.chen@cedarcreek.example',
+    email: 'riley.chen@westbrook.example',
   },
   {
     id: 'alex',
     name: 'Alex Rivera',
     address: '514 Willow Way, Cedar Creek, WB',
-    email: 'alex.rivera@cedarcreek.example',
+    email: 'alex.rivera@westbrook.example',
   },
 ] as const;
 
@@ -61,7 +61,7 @@ export interface PretendEmployer {
 }
 
 export const PRETEND_EMPLOYERS = [
-  { id: 'library', name: 'Cedar Creek Library', role: 'Library Assistant' },
+  { id: 'library', name: 'Elmwood Public Library', role: 'Library Assistant' },
   { id: 'bakery', name: 'Riverbend Bakery', role: 'Counter Associate' },
   { id: 'hardware', name: 'Oak Street Hardware', role: 'Stock & Sales Clerk' },
   { id: 'parks', name: 'Meadowview Parks Dept.', role: 'Trail & Park Aide' },
@@ -76,12 +76,11 @@ export const HOURLY_WAGES_CENTS = [1500, 1600, 1750, 1800, 2000, 2200, 2400] as 
 
 /**
  * Pretend payroll deduction rates in basis points (100 bps = 1%).
- * Social Security (6.2%) and Medicare (1.45%) mirror standard FICA proportions;
- * federal and Westbrook state withholding are simplified pretend rates.
+ * Every rate is a round pretend town figure so no real current tax rate appears in the app.
  */
-const PAYROLL_RATES_BPS = {
-  socialSecurity: 620,
-  medicare: 145,
+export const PAYROLL_RATES_BPS = {
+  socialSecurity: 600,
+  medicare: 200,
   federalWithholding: 1000,
   stateWithholding: 400,
 } as const;

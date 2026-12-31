@@ -17,7 +17,7 @@ test.afterEach(async () => {
 });
 
 forEachBand(activity.bands, (band) => {
-  test('compares unit prices at level 1 and plans a budgeted week with a repair at level 3', async () => {
+  test('taps the lowest unit-price shelf tag directly at level 1', async () => {
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: 1 });
     const { page } = launched;
     const level = generateLevel(roundSeed(SEED, 0), 1, asContentBand(band), asLookBand(band));
@@ -27,23 +27,28 @@ forEachBand(activity.bands, (band) => {
     await expectAccessible(page);
 
     const answer = String(level.shelfAnswer);
-    await page.locator(`[data-choice="${answer}"]`).click();
-    await expect(page.locator(`[data-choice="${answer}"]`)).toHaveAttribute('data-answer', 'true');
+    const shelfTag = page.locator(`.lp-doc [data-choice="${answer}"]`);
+    await shelfTag.click();
+    await expect(shelfTag).toHaveAttribute('data-answer', 'true');
     await page.locator('[data-action="next"]').click();
     await expect(page.locator('.wk-activity-stage[data-resting="true"]')).toBeVisible();
   });
 
-  test('fits meals, laundry, cleaning, and a home repair within the weekly budget', async () => {
+  test('starts empty and builds a weekly plan with meals, chores, and a home repair inside budget', async () => {
     launched = await openActivity({ activity: activity.id, band, seed: SEED + 1, difficulty: 3 });
     const { page } = launched;
 
     await expectInstructionSpoken(page, strings.instructionPlan);
+    await expect(page.locator('[data-slot="meal"]')).toHaveAttribute('data-filled', 'false');
+    await expect(page.locator('[data-slot="laundry"]')).toHaveAttribute('data-filled', 'false');
+    await expect(page.locator('[data-slot="cleaning"]')).toHaveAttribute('data-filled', 'false');
     await saveBandScreenshot(page, band, activity.id);
     await expectAccessible(page);
 
     await page.locator('[data-pick="meal-bulk"]').click();
     await page.locator('[data-pick="laundry-conc"]').click();
     await page.locator('[data-pick="clean-basic"]').click();
+    await expect(page.locator('[data-slot="meal"]')).toHaveAttribute('data-filled', 'true');
     await page.locator('[data-action="check-plan"]').click();
 
     await expect(page.locator('[data-official-source="true"]')).toBeVisible();

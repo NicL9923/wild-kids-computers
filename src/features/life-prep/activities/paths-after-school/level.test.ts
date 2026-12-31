@@ -17,6 +17,7 @@ describe('paths-after-school level generator', () => {
         expect(level.choices).toHaveLength(expectedCount);
         expect(new Set(level.choices).size).toBe(expectedCount);
         expect(level.choices.filter((c) => c === level.targetPath)).toHaveLength(1);
+        expect(level.directPick).toBe(difficulty === 2 || difficulty === 4);
       }
     }
     expect([...seenTargets].toSorted()).toEqual([...POST_SCHOOL_PATH_IDS].toSorted());

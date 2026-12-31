@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- A pretend tax form: numbered form sheet with filled boxes and a green check. -->
+  <rect x="34" y="22" width="124" height="156" rx="12" fill="#f7fafd" stroke="#2d3b45" stroke-width="6"/>
+  <rect x="34" y="22" width="124" height="32" rx="10" fill="#24477a"/>
+  <path d="M50 38h52" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/>
+  <rect x="48" y="68" width="22" height="20" rx="4" fill="#dce8f8" stroke="#24477a" stroke-width="3"/>
+  <path d="M80 78h62" stroke="#5d7280" stroke-width="6" stroke-linecap="round"/>
+  <rect x="48" y="100" width="22" height="20" rx="4" fill="#dce8f8" stroke="#24477a" stroke-width="3"/>
+  <path d="M80 110h54" stroke="#5d7280" stroke-width="6" stroke-linecap="round"/>
+  <rect x="48" y="132" width="22" height="20" rx="4" fill="#fdf4df" stroke="#b57d24" stroke-width="3"/>
+  <rect x="80" y="132" width="62" height="20" rx="4" fill="#ffffff" stroke="#2c5fae" stroke-width="4"/>
+  <!-- Check seal -->
+  <circle cx="154" cy="144" r="24" fill="#2f7a45" stroke="#2d3b45" stroke-width="5"/>
+  <path d="M144 144l7 7 14-15" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

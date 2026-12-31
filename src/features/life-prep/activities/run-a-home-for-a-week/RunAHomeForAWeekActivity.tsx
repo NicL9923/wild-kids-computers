@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
-import { t, type StringHandle } from '../../../../core/strings/defineStrings.ts';
+import { t, type SpokenHandle, type StringHandle } from '../../../../core/strings/defineStrings.ts';
 import { pairColon, unitCount, withParen } from '../../shared/format.ts';
-import { LifePrepFooter, LifePrepWorkspace } from '../../shared/LifePrepWorkspace.tsx';
+import { LifePrepFooter, LifePrepWhy, LifePrepWorkspace } from '../../shared/LifePrepWorkspace.tsx';
 import { strings as shared } from '../../shared/strings.ts';
 import { useStepChoice } from '../../shared/useStepChoice.ts';
 import { formatCents, formatUnitPrice } from '../../town/money.ts';
 import {
+  isPlanComplete,
   planTotalCents,
   type HomeWeekLevel,
   type PackSizeId,
@@ -44,12 +45,19 @@ function repairLabel(id: RepairId): StringHandle {
   }
 }
 
-function UnitPriceView({ level, kit }: { level: HomeWeekLevel; kit: ActivityProps<HomeWeekLevel>['kit'] }) {
+function UnitPriceView({
+  level,
+  kit,
+}: {
+  readonly level: HomeWeekLevel;
+  readonly kit: ActivityProps<HomeWeekLevel>['kit'];
+}) {
   const choice = useStepChoice<PackSizeId>(kit, {
     answer: level.shelfAnswer ?? 'family',
     choiceCount: level.shelfOptions.length,
     onRight: [strings.explainUnitPrice],
     onHint: [shared.hereItIs, strings.explainUnitPrice],
+    whyWrong: () => strings.whyUnitPriceHigher,
   });
 
   useEffect(() => {
@@ -57,29 +65,29 @@ function UnitPriceView({ level, kit }: { level: HomeWeekLevel; kit: ActivityProp
   }, [kit]);
 
   const docPane = (
-    <div className='lp-doc'>
+    <div className='lp-doc' data-paper='planner'>
       <div className='lp-doc-head'>
         <h2 className='lp-doc-title'>{t(strings.shelfTitle)}</h2>
         <p className='lp-doc-sub'>{level.shelfItem !== null ? t(shelfItemLabel(level.shelfItem)) : ''}</p>
       </div>
       <div className='lp-compare-grid'>
         {level.shelfOptions.map((opt) => (
-          <div
+          <button
             key={opt.id}
-            className='lp-card'
-            data-selected={(choice.answered || choice.hinted) && opt.id === level.shelfAnswer}
+            type='button'
+            className='lp-card-btn lp-shelf-tag'
+            data-choice={opt.id}
+            {...choice.buttonProps(opt.id)}
           >
             <h3 className='lp-card-title'>{t(packLabel(opt.id))}</h3>
+            <span className='lp-shelf-price'>{formatCents(opt.priceCents)}</span>
             <div className='lp-kv'>
               <span className='lp-kv-label'>{unitCount(opt.units, opt.unitLabel)}</span>
-              <span className='lp-kv-val'>{formatCents(opt.priceCents)}</span>
+              {(choice.answered || choice.hinted || choice.tried.has(opt.id)) && (
+                <span className='lp-kv-val'>{formatUnitPrice(opt.priceCents, opt.units, opt.unitLabel)}</span>
+              )}
             </div>
-            {(choice.answered || choice.hinted) && (
-              <div className='lp-kv'>
-                <span className='lp-kv-label'>{formatUnitPrice(opt.priceCents, opt.units, opt.unitLabel)}</span>
-              </div>
-            )}
-          </div>
+          </button>
         ))}
       </div>
     </div>
@@ -88,18 +96,8 @@ function UnitPriceView({ level, kit }: { level: HomeWeekLevel; kit: ActivityProp
   const taskPane = (
     <div className='lp-task-card'>
       <p className='lp-question'>{t(strings.qUnitPrice)}</p>
-      <fieldset className='lp-choices' aria-label={t(shared.answersLabel)}>
-        {level.shelfOptions.map((opt) => (
-          <button key={opt.id} type='button' className='lp-choice' data-choice={opt.id} {...choice.buttonProps(opt.id)}>
-            <span>
-              {withParen(
-                pairColon(t(packLabel(opt.id)), formatCents(opt.priceCents)),
-                unitCount(opt.units, opt.unitLabel),
-              )}
-            </span>
-          </button>
-        ))}
-      </fieldset>
+      {!choice.answered && choice.lastWhy === null && <p className='lp-note'>{t(strings.tapTagHint)}</p>}
+      {!choice.answered && <LifePrepWhy handle={choice.lastWhy} />}
       {(choice.answered || choice.hinted) && (
         <LifePrepFooter
           explanation={t(strings.explainUnitPrice)}
@@ -117,6 +115,7 @@ function UnitPriceView({ level, kit }: { level: HomeWeekLevel; kit: ActivityProp
 export default function RunAHomeForAWeekActivity({ level, kit }: ActivityProps<HomeWeekLevel>) {
   const [selections, setSelections] = useState<WeekPlanSelections>(() => ({ ...level.starting }));
   const [misses, setMisses] = useState(0);
+  const [lastWhy, setLastWhy] = useState<SpokenHandle | null>(null);
   const [solved, setSolved] = useState(false);
 
   useEffect(() => {
@@ -129,28 +128,45 @@ export default function RunAHomeForAWeekActivity({ level, kit }: ActivityProps<H
     return <UnitPriceView level={level} kit={kit} />;
   }
 
+  const complete = isPlanComplete(selections);
   const total = planTotalCents(level, selections);
   const remaining = level.budgetCents - total;
   const hinted = !solved && misses >= 2;
   const explanation = level.difficulty === 5 ? strings.explainWeekSpoil : strings.explainWeekBalanced;
 
+  const pickedMeal = level.mealOptions.find((o) => o.id === selections.meal);
+  const pickedLaundry = level.laundryOptions.find((o) => o.id === selections.laundry);
+  const pickedCleaning = level.cleaningOptions.find((o) => o.id === selections.cleaning);
+
   function handleCheck(button: HTMLElement): void {
     if (solved) return;
+    if (!complete) {
+      setLastWhy(strings.nudgeIncomplete);
+      void kit.speak(strings.nudgeIncomplete);
+      return;
+    }
     if (remaining >= 0) {
       setSolved(true);
+      setLastWhy(null);
       kit.feedback.correct({ at: button });
       void kit.speak(explanation);
       return;
     }
     const next = misses + 1;
     setMisses(next);
+    const why = selections.meal === 'meal-spoil' ? strings.nudgeSpoilTrap : strings.nudgeOverBudget;
+    setLastWhy(why);
     kit.feedback.wrong({ at: button });
-    if (next >= 2) kit.hint(strings.nudgeHint);
-    else void kit.speak(strings.nudgeOverBudget);
+    if (next >= 2) {
+      kit.hint();
+      void kit.speakSequence([why, strings.nudgeHint]);
+    } else {
+      void kit.speak(why);
+    }
   }
 
   const docPane = (
-    <div className='lp-doc'>
+    <div className='lp-doc' data-paper='planner'>
       <div className='lp-doc-head'>
         <h2 className='lp-doc-title'>{t(strings.docTitle)}</h2>
         {level.repair !== null && (
@@ -181,29 +197,37 @@ export default function RunAHomeForAWeekActivity({ level, kit }: ActivityProps<H
       </div>
 
       <div className='lp-clause-list'>
-        <span className='lp-meta-label'>{t(strings.catMeals)}</span>
-        {level.mealOptions.map((opt) => (
-          <button
-            key={opt.id}
-            type='button'
-            className='lp-choice'
-            data-pick={opt.id}
-            data-answer={solved && selections.meal === opt.id}
-            data-hint={hinted && opt.id === 'meal-bulk'}
-            aria-pressed={selections.meal === opt.id}
-            disabled={solved}
-            onClick={() => {
-              kit.play('pop');
-              setSelections((prev) => ({ ...prev, meal: opt.id }));
-            }}
-          >
-            <span>
-              {t(strings[opt.id])}
-              <span className='lp-choice-detail'>{opt.detail}</span>
-            </span>
-            <span className='lp-choice-badge'>{formatCents(opt.priceCents)}</span>
-          </button>
-        ))}
+        <div className='lp-plan-slot' data-slot='meal' data-filled={pickedMeal !== undefined}>
+          <span>
+            {pairColon(
+              t(strings.catMeals),
+              pickedMeal !== undefined ? t(strings[pickedMeal.id]) : t(strings.slotEmpty),
+            )}
+          </span>
+          {pickedMeal !== undefined && <span className='lp-choice-badge'>{formatCents(pickedMeal.priceCents)}</span>}
+        </div>
+        <div className='lp-plan-slot' data-slot='laundry' data-filled={pickedLaundry !== undefined}>
+          <span>
+            {pairColon(
+              t(strings.catLaundry),
+              pickedLaundry !== undefined ? t(strings[pickedLaundry.id]) : t(strings.slotEmpty),
+            )}
+          </span>
+          {pickedLaundry !== undefined && (
+            <span className='lp-choice-badge'>{formatCents(pickedLaundry.priceCents)}</span>
+          )}
+        </div>
+        <div className='lp-plan-slot' data-slot='cleaning' data-filled={pickedCleaning !== undefined}>
+          <span>
+            {pairColon(
+              t(strings.catCleaning),
+              pickedCleaning !== undefined ? t(strings[pickedCleaning.id]) : t(strings.slotEmpty),
+            )}
+          </span>
+          {pickedCleaning !== undefined && (
+            <span className='lp-choice-badge'>{formatCents(pickedCleaning.priceCents)}</span>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -211,6 +235,29 @@ export default function RunAHomeForAWeekActivity({ level, kit }: ActivityProps<H
   const taskPane = (
     <div className='lp-task-card'>
       <div className='lp-clause-list'>
+        <span className='lp-meta-label'>{t(strings.catMeals)}</span>
+        <div className='lp-option-grid'>
+          {level.mealOptions.map((opt) => (
+            <button
+              key={opt.id}
+              type='button'
+              className='lp-option-card'
+              data-pick={opt.id}
+              data-answer={solved && selections.meal === opt.id}
+              data-hint={hinted && opt.id === 'meal-bulk'}
+              aria-pressed={selections.meal === opt.id}
+              disabled={solved}
+              onClick={() => {
+                kit.play('pop');
+                setSelections((prev) => ({ ...prev, meal: opt.id }));
+              }}
+            >
+              <span>{t(strings[opt.id])}</span>
+              <span className='lp-choice-detail'>{withParen(formatCents(opt.priceCents), opt.detail)}</span>
+            </button>
+          ))}
+        </div>
+
         <span className='lp-meta-label'>{t(strings.catLaundry)}</span>
         <div className='lp-option-grid'>
           {level.laundryOptions.map((opt) => (
@@ -257,6 +304,8 @@ export default function RunAHomeForAWeekActivity({ level, kit }: ActivityProps<H
           ))}
         </div>
       </div>
+
+      {!solved && <LifePrepWhy handle={lastWhy} />}
 
       {!solved ? (
         <div className='lp-footer'>

@@ -6,17 +6,30 @@ const CONTENT = asContentBand('band-13-17');
 const LOOK = asLookBand('band-13-17');
 
 describe('a-month-of-money level generator', () => {
-  it('generates solvable base monthly plans for levels 1 and 2 across 30 seeds', () => {
+  it('generates solvable 4-week base plans where timing and totals both matter (levels 1-2)', () => {
     for (const difficulty of [1, 2]) {
       for (let seed = 1; seed <= 30; seed += 1) {
         const level = generateLevel(seed, difficulty, CONTENT, LOOK);
         expect(level.surprise).toBeNull();
+        expect(level.paycheck1Cents + level.paycheck2Cents).toBe(level.incomeCents);
         expect(level.incomeCents % level.stepCents).toBe(0);
-        expect(evaluateBudget(level, level.starting, false).ok).toBe(false);
+        expect(evaluateBudget(level, level.starting, false, level.startingSavingsWeek).ok).toBe(false);
+
         const leftover = level.incomeCents - level.totalNeedsCents - level.savingsGoalCents;
         expect(leftover).toBeGreaterThanOrEqual(level.stepCents * 4);
-        const solved: BudgetAllocations = { savings: level.savingsGoalCents, dining: leftover, fun: 0, gear: 0 };
-        expect(evaluateBudget(level, solved, false).ok).toBe(true);
+
+        // Moving savings to Week 3 (after Day 15 payday) and placing wants in Week 4 solves both timing and total.
+        const solved: BudgetAllocations = { savings: level.savingsGoalCents, dining: 0, fun: leftover, gear: 0 };
+        const result = evaluateBudget(level, solved, false, 3);
+        expect(result.ok).toBe(true);
+        expect(result.firstShortWeek).toBeNull();
+        expect(result.weekBalances.every((b) => b >= 0)).toBe(true);
+
+        // Scheduling the full savings goal in Week 2 before Payday 2 makes Week 2 dip negative.
+        const badTiming = evaluateBudget(level, solved, false, 2);
+        expect(badTiming.ok).toBe(false);
+        expect(badTiming.reason).toBe('timing-short');
+        expect(badTiming.firstShortWeek).toBe(2);
       }
     }
   });
@@ -26,13 +39,15 @@ describe('a-month-of-money level generator', () => {
       for (let seed = 1; seed <= 30; seed += 1) {
         const level = generateLevel(seed, difficulty, CONTENT, LOOK);
         expect(level.surprise).not.toBeNull();
-        expect(evaluateBudget(level, level.starting, false).ok).toBe(false);
+        expect(evaluateBudget(level, level.starting, false, level.startingSavingsWeek).ok).toBe(false);
         const surpriseAmount = level.surprise?.amountCents ?? 0;
         const minSavings = level.surprise?.minSavingsAfterCents ?? 0;
         const leftover2 = level.incomeCents - level.totalNeedsCents - surpriseAmount - minSavings;
         expect(leftover2).toBeGreaterThanOrEqual(level.stepCents * 2);
-        const solved2: BudgetAllocations = { savings: minSavings, dining: leftover2, fun: 0, gear: 0 };
-        expect(evaluateBudget(level, solved2, true).ok).toBe(true);
+        const solved2: BudgetAllocations = { savings: minSavings, dining: 0, fun: leftover2, gear: 0 };
+        const result = evaluateBudget(level, solved2, true, 3);
+        expect(result.ok).toBe(true);
+        expect(result.weekBalances.every((b) => b >= 0)).toBe(true);
       }
     }
   });
@@ -46,5 +61,6 @@ describe('a-month-of-money level generator', () => {
     expect(l3.surprise?.minSavingsAfterCents).toBe(5_000);
     expect(l5.surprise?.minSavingsAfterCents).toBe(10_000);
     expect(l5.surprise?.amountCents).toBe(15_000);
+    expect(l5.surprise?.week).toBe(2);
   });
 });

@@ -35,4 +35,17 @@ forEachBand(activity.bands, (band) => {
     await page.locator('[data-action="next"]').click();
     await expect(page.locator('.wk-activity-stage[data-resting="true"]')).toBeVisible();
   });
+
+  test('taps the winning borrowing card directly on the comparison statement at level 4', async () => {
+    launched = await openActivity({ activity: activity.id, band, seed: SEED + 1, difficulty: 4 });
+    const { page } = launched;
+    const level = generateLevel(roundSeed(SEED + 1, 0), 4, asContentBand(band), asLookBand(band));
+
+    await expectAccessible(page);
+    const cardBtn = page.locator(`.lp-doc [data-choice="${String(level.planAnswer)}"]`);
+    await cardBtn.click();
+    await expect(cardBtn).toHaveAttribute('data-answer', 'true');
+    await page.locator('[data-action="next"]').click();
+    await expect(page.locator('.wk-activity-stage[data-resting="true"]')).toBeVisible();
+  });
 });

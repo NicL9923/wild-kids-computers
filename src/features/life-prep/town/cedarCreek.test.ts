@@ -3,6 +3,7 @@ import {
   computeInsuranceClaim,
   computePaycheck,
   computePretendTax,
+  PAYROLL_RATES_BPS,
   POST_SCHOOL_PATH_IDS,
   POST_SCHOOL_PATHS,
   simulateCreditCardFixedPayment,
@@ -23,36 +24,43 @@ describe('money formatting and basis points', () => {
     expect(formatSignedCents(-2_500)).toBe('−$25.00');
     expect(formatUnitPrice(360, 12, 'oz')).toBe('$0.30/oz');
     expect(formatBps(1800)).toBe('18%');
-    expect(formatBps(620)).toBe('6.2%');
-    expect(formatBps(145)).toBe('1.45%');
+    expect(formatBps(600)).toBe('6%');
+    expect(formatBps(250)).toBe('2.5%');
   });
 
   it('rounds basis points half away from zero in whole cents', () => {
-    expect(bpsOfCents(100_000, 620)).toBe(6_200);
-    expect(bpsOfCents(100_000, 145)).toBe(1_450);
+    expect(bpsOfCents(100_000, 600)).toBe(6_000);
+    expect(bpsOfCents(100_000, 200)).toBe(2_000);
     expect(bpsOfCents(100, 50)).toBe(1); // 0.5 cents -> 1 cent
   });
 });
 
 describe('computePaycheck worked examples', () => {
+  it('uses round pretend payroll rates instead of real statutory FICA rates', () => {
+    expect(PAYROLL_RATES_BPS.socialSecurity).toBe(600);
+    expect(PAYROLL_RATES_BPS.medicare).toBe(200);
+    expect(PAYROLL_RATES_BPS.federalWithholding).toBe(1000);
+    expect(PAYROLL_RATES_BPS.stateWithholding).toBe(400);
+  });
+
   it('computes a regular 2-week paycheck with no overtime', () => {
     // 40 regular hours at $20.00/hr = $800.00 gross (80,000 cents)
-    // Federal 10% = $80.00, State 4% = $32.00, SS 6.2% = $49.60, Medicare 1.45% = $11.60
-    // Total deductions = $173.20, Net pay = $626.80
+    // Federal 10% = $80.00, State 4% = $32.00, SS 6% = $48.00, Medicare 2% = $16.00
+    // Total deductions = $176.00, Net pay = $624.00
     const stub = computePaycheck({ regularHours: 40, hourlyRateCents: 2_000 });
     expect(stub.grossPayCents).toBe(80_000);
     expect(stub.federalTaxCents).toBe(8_000);
     expect(stub.stateTaxCents).toBe(3_200);
-    expect(stub.socialSecurityCents).toBe(4_960);
-    expect(stub.medicareCents).toBe(1_160);
-    expect(stub.totalDeductionsCents).toBe(17_320);
-    expect(stub.netPayCents).toBe(62_680);
+    expect(stub.socialSecurityCents).toBe(4_800);
+    expect(stub.medicareCents).toBe(1_600);
+    expect(stub.totalDeductionsCents).toBe(17_600);
+    expect(stub.netPayCents).toBe(62_400);
   });
 
   it('computes overtime at 1.5x and health deduction', () => {
     // 40 hrs @ $18.00 = $720.00; 6 OT hrs @ $27.00 = $162.00; Gross = $882.00 (88,200 cents)
-    // Federal 10% = 8,820; State 4% = 3,528; SS 6.2% = 5,468 (5468.4 -> 5468); Medicare 1.45% = 1,279 (1278.9 -> 1279)
-    // Health = $35.00 (3,500) -> Total deductions = 22,595 -> Net = 65,605
+    // Federal 10% = 8,820; State 4% = 3,528; SS 6% = 5,292; Medicare 2% = 1,764
+    // Health = $35.00 (3,500) -> Total deductions = 22,904 -> Net = 65,296
     const stub = computePaycheck({
       regularHours: 40,
       overtimeHours: 6,
@@ -65,10 +73,10 @@ describe('computePaycheck worked examples', () => {
     expect(stub.grossPayCents).toBe(88_200);
     expect(stub.federalTaxCents).toBe(8_820);
     expect(stub.stateTaxCents).toBe(3_528);
-    expect(stub.socialSecurityCents).toBe(5_468);
-    expect(stub.medicareCents).toBe(1_279);
-    expect(stub.totalDeductionsCents).toBe(22_595);
-    expect(stub.netPayCents).toBe(65_605);
+    expect(stub.socialSecurityCents).toBe(5_292);
+    expect(stub.medicareCents).toBe(1_764);
+    expect(stub.totalDeductionsCents).toBe(22_904);
+    expect(stub.netPayCents).toBe(65_296);
   });
 });
 
