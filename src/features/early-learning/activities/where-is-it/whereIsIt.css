@@ -1,0 +1,159 @@
+/*
+ * Where is it?: critter tray beside a large 16:9-ish meadow scene with clearly separated drop
+ * spots around a central prop. Behind sits z-index 1 behind the prop (z-index 2) once placed;
+ * in front sits z-index 3 above the prop.
+ */
+
+.wi-stage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--wk-space-container);
+  padding: 0 var(--wk-space-container) var(--wk-space-item);
+}
+
+.wi-tray {
+  display: grid;
+  place-items: center;
+  width: max(var(--wk-target-large), 112px);
+  height: max(var(--wk-target-large), 112px);
+  border: var(--wk-border-width) dashed var(--wk-color-divider);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface-sunken);
+}
+
+.wi-critter {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 12%;
+  border: var(--wk-border-width) solid var(--wk-color-primary-base);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface);
+  box-shadow: 0 var(--wk-press-depth) 0 var(--wk-color-primary-base);
+  cursor: pointer;
+}
+
+.wi-critter img,
+.wi-placed img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.wi-board-area {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  container-type: size;
+}
+
+.wi-scene {
+  position: relative;
+  width: min(100cqw, calc(100cqh * 1000 / 520));
+  aspect-ratio: 1000 / 520;
+  overflow: hidden;
+  border: var(--wk-border-width) solid var(--wk-color-border);
+  border-radius: var(--wk-radius-card);
+  background: #e6f2fa;
+}
+
+.wi-ground {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.wi-prop {
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  z-index: 2;
+  width: 44%;
+  height: 62%;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+
+.wi-prop-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.wi-spot {
+  position: absolute;
+  z-index: 4;
+  width: max(var(--wk-target-min), 14%);
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  padding: 6px;
+  border: calc(var(--wk-border-width) * 1.5) dashed var(--wk-color-primary);
+  border-radius: var(--wk-radius-round);
+  background: rgb(255 255 255 / 0.85);
+  translate: -50% -50%;
+}
+
+.wi-spot[data-filled='true'] {
+  border-style: solid;
+  border-color: var(--wk-color-success);
+  background: rgb(255 255 255 / 0.92);
+}
+
+/* Once placed behind the prop, tuck partly behind the prop layer so "behind" reads unmistakably. */
+.wi-spot[data-position='behind'][data-filled='true'] {
+  z-index: 1;
+  left: 34%;
+  top: 44%;
+}
+
+.wi-spot[data-position='on'] {
+  left: 50%;
+  top: 20%;
+}
+
+.wi-spot[data-position='in'] {
+  left: 50%;
+  top: 58%;
+}
+
+.wi-spot[data-position='behind'] {
+  left: 24%;
+  top: 34%;
+}
+
+.wi-spot[data-position='under'] {
+  left: 50%;
+  top: 78%;
+}
+
+.wi-spot[data-position='next-to'] {
+  left: 82%;
+  top: 66%;
+}
+
+.wi-spot[data-position='in-front-of'] {
+  left: 24%;
+  top: 78%;
+}
+
+.wi-placed {
+  display: block;
+  width: 88%;
+  height: 88%;
+}
+
+.wi-critter[data-hint='true'],
+.wi-spot[data-hint='true'] {
+  outline: calc(var(--wk-border-width) * 3) solid var(--wk-color-primary);
+  outline-offset: var(--wk-focus-offset);
+}

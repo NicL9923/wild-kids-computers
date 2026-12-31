@@ -1,0 +1,201 @@
+/*
+ * Story order: a hear-the-story button, a tray of picture cards, and numbered order slots below.
+ * Everything scales smoothly to stay inside the stage on phones, tablets, and desktops.
+ */
+
+.so-stage {
+  --so-card-w: clamp(132px, min(28vh, 21vw), 220px);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) minmax(0, 1.1fr);
+  align-items: center;
+  justify-items: center;
+  gap: var(--wk-space-item);
+  padding: 0 var(--wk-space-container) var(--wk-space-item);
+}
+
+.so-stage[data-count='4'] {
+  --so-card-w: clamp(118px, min(25vh, 19vw), 196px);
+}
+
+.so-controls {
+  display: flex;
+  justify-content: center;
+}
+
+.so-hear-btn {
+  min-height: var(--wk-target-min);
+  padding: 0 var(--wk-space-container);
+  border: var(--wk-border-width) solid var(--wk-color-primary-base);
+  border-radius: var(--wk-radius-control);
+  background: var(--wk-color-surface);
+  color: var(--wk-color-text);
+  box-shadow: 0 var(--wk-press-depth) 0 var(--wk-color-primary-base);
+  font: inherit;
+  font-size: var(--wk-text-body);
+  font-weight: var(--wk-font-weight-bold);
+  cursor: pointer;
+}
+
+.so-hear-btn:hover {
+  background: var(--wk-color-selected);
+}
+
+.so-tray,
+.so-slots {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: var(--wk-space-container);
+  max-width: 100%;
+}
+
+.so-tray-spot {
+  width: var(--so-card-w);
+  aspect-ratio: 4 / 3;
+  box-sizing: border-box;
+  border: var(--wk-border-width) dashed var(--wk-color-divider);
+  border-radius: var(--wk-radius-card);
+}
+
+.so-card {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: var(--wk-border-width) solid var(--wk-color-primary-base);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface);
+  box-shadow: 0 var(--wk-press-depth) 0 var(--wk-color-primary-base);
+  cursor: pointer;
+}
+
+.so-slot {
+  position: relative;
+  width: var(--so-card-w);
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border: calc(var(--wk-border-width) * 1.5) dashed var(--wk-color-border);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface-sunken);
+}
+
+.so-slot[data-filled='true'] {
+  border-style: solid;
+  border-color: var(--wk-color-success);
+  border-width: calc(var(--wk-border-width) * 2);
+}
+
+.so-slot-num {
+  position: absolute;
+  top: var(--wk-space-unit);
+  left: var(--wk-space-unit);
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 var(--wk-space-unit);
+  border-radius: var(--wk-radius-round);
+  background: var(--wk-color-primary);
+  color: var(--wk-color-on-primary);
+  font-size: var(--wk-text-small);
+  font-weight: var(--wk-font-weight-bold);
+  line-height: 1;
+}
+
+.so-placed {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.so-scene {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.so-scene-bg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.so-scene-hero {
+  position: absolute;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+
+.so-scene-hero img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.so-card[data-hint='true'],
+.so-slot[data-hint='true'] {
+  outline: calc(var(--wk-border-width) * 3) solid var(--wk-color-primary);
+  outline-offset: var(--wk-focus-offset);
+}
+
+.so-why-stage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-items: center;
+  justify-items: center;
+  gap: var(--wk-space-container);
+  padding: 0 var(--wk-space-container) var(--wk-space-container);
+}
+
+.so-why-top {
+  display: grid;
+  justify-items: center;
+  gap: var(--wk-space-item);
+  max-width: 100%;
+}
+
+.so-mini-strip {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  gap: var(--wk-space-item);
+}
+
+.so-mini-card {
+  width: clamp(92px, min(18vh, 14vw), 144px);
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: var(--wk-border-width) solid var(--wk-color-border);
+  border-radius: var(--wk-radius-control);
+}
+
+.so-why-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-container);
+}
+
+.so-why-question {
+  margin: 0;
+  color: var(--wk-color-text);
+  font-size: var(--wk-text-title);
+  font-weight: var(--wk-font-weight-bold);
+  text-align: center;
+}
