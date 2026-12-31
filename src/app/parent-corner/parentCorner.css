@@ -238,7 +238,7 @@
 
   .wk-overview-sentence {
     margin: 0;
-    line-height: var(--wk-line-height-body);
+    line-height: var(--wk-line-height);
   }
 
   .wk-overview-sentence-lead {
@@ -808,6 +808,22 @@
 
   .wk-restricted-body p {
     margin: 0;
-    line-height: var(--wk-line-height-body);
+    line-height: var(--wk-line-height);
+  }
+
+  .wk-restricted-confirm {
+    display: flex;
+    align-items: center;
+    gap: var(--wk-space-item);
+    min-height: var(--wk-target-min);
+    font-weight: var(--wk-font-weight-bold);
+    cursor: pointer;
+  }
+
+  .wk-restricted-confirm input {
+    width: calc(var(--wk-space-unit) * 5);
+    height: calc(var(--wk-space-unit) * 5);
+    flex: none;
+    accent-color: var(--wk-color-primary);
   }
 }

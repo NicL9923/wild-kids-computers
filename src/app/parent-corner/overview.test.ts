@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ActivityProgress, RoundOutcome } from '../../core/storage/schemas.ts';
-import { howItGoes, suggestTogether, type LatelyInput } from './overview.ts';
+import { formatTitleList, howItGoes, suggestTogether, summarizeOverview, type LatelyInput } from './overview.ts';
 
 const round = (mistakes = 0, hintsUsed = 0): RoundOutcome => ({ mistakes, hintsUsed, at: 0 });
 const played = (...recentRounds: RoundOutcome[]): ActivityProgress => ({
@@ -27,6 +27,37 @@ describe('how a game is going', () => {
   it('judges the latest five rounds, not old ones', () => {
     const old = [round(5), round(5), round(5), round(5)];
     expect(howItGoes(played(...old, round(), round(), round(), round(), round()))).toBe('often-alone');
+  });
+});
+
+describe('plain-sentence overview summary', () => {
+  it('groups worked on, came easily, still hard, and grew past band in order', () => {
+    const summary = summarizeOverview([
+      { id: 'a', title: 'Count the flowers', day: '2026-11-14', going: 'often-alone', grewPastBand: true },
+      { id: 'b', title: 'Find the key', day: '2026-11-13', going: 'still-helped', grewPastBand: false },
+      { id: 'c', title: 'Color match', day: '2026-11-12', going: null, grewPastBand: false },
+      { id: 'd', title: 'Shape sorter', day: '2026-11-11', going: 'often-alone', grewPastBand: false },
+    ]);
+    expect(summary).toEqual({
+      workedOn: ['Count the flowers', 'Find the key', 'Color match'],
+      cameEasily: ['Count the flowers', 'Shape sorter'],
+      stillHard: ['Find the key'],
+      grewPast: ['Count the flowers'],
+    });
+  });
+
+  it('falls back to recent Field guide lessons when no games have been played yet', () => {
+    const summary = summarizeOverview([], ['Five senses', 'Day and night']);
+    expect(summary.workedOn).toEqual(['Five senses', 'Day and night']);
+    expect(summary.cameEasily).toEqual([]);
+    expect(summary.stillHard).toEqual([]);
+  });
+
+  it('formats lists naturally in English and Spanish', () => {
+    expect(formatTitleList(['Count the flowers', 'Find the key'], 'en')).toBe('Count the flowers and Find the key');
+    expect(formatTitleList(['Contar las flores', 'Encuentra la tecla'], 'es-419')).toBe(
+      'Contar las flores y Encuentra la tecla',
+    );
   });
 });
 

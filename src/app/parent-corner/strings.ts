@@ -194,6 +194,25 @@ export const strings = defineStrings('parent-corner', {
     text: 'Turn on to show every open game right away instead of starting with a smaller first shelf of ten games.',
     silent: 'parent',
   },
+
+  growingUpTitle: { text: 'Growing up lessons', silent: 'parent' },
+  growingUpAbout: {
+    text: 'Plain, factual lessons on how bodies change while growing up. Off until a grown-up reads the full text and turns each lesson on for one child. Turning one off works at once.',
+    silent: 'parent',
+  },
+  growingUpOpensFrom: { text: 'These lessons open from', silent: 'parent' },
+  growingUpStateOff: { text: 'Off for this child. Read the full lesson before turning it on.', silent: 'parent' },
+  growingUpStateOn: { text: 'Shown for this child. Turn off at any time.', silent: 'parent' },
+  growingUpReadLesson: { text: 'Read full lesson', silent: 'parent' },
+  growingUpDialogAbout: {
+    text: 'Read the full text below before turning this lesson on for this child.',
+    silent: 'parent',
+  },
+  growingUpFullText: { text: 'Full text of this lesson', silent: 'parent' },
+  growingUpReadConfirm: { text: 'I read the full text of this lesson.', silent: 'parent' },
+  growingUpTurnOn: { text: 'Turn on for this child', silent: 'parent' },
+  growingUpKeepOff: { text: 'Keep off', silent: 'parent' },
+  growingUpTurnOff: { text: 'Turn off now', silent: 'parent' },
   playTime: { text: 'Play time', silent: 'parent' },
   sessionLength: { text: 'Session length', silent: 'parent' },
   sessionLengthAbout: {

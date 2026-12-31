@@ -281,7 +281,7 @@ export default function FirstLaunch() {
         )}
 
         {step === 'band' && (
-          <div className='wk-setup-stack'>
+          <div className='wk-setup-stack wk-setup-band'>
             <p className='wk-setup-intro'>{t(strings.bandIntro)}</p>
             <ChoiceGroup
               legend={t(strings.bandLabel)}

@@ -22,7 +22,7 @@ export const strings = defineStrings('first-launch', {
   },
   sessionLabel: { text: 'Session length', silent: 'parent' },
   sessionNote: {
-    text: 'When time is up, the child finishes the round they are on and sees a calm closing screen. Skipping leaves no limit.',
+    text: 'Once they have played this long, the child finishes the round they are on and sees a calm closing screen. Skipping leaves no limit.',
     silent: 'parent',
   },
   'session-off': { text: 'Off', silent: 'parent' },

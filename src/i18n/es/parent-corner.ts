@@ -172,6 +172,23 @@ export const translations = defineTranslations('es', strings, {
   firstShelfShowEverythingAbout: {
     text: 'Activa esto para mostrar todos los juegos abiertos desde el inicio en lugar de empezar con un estante inicial de diez juegos.',
   },
+
+  growingUpTitle: { text: 'Lecciones sobre crecer' },
+  growingUpAbout: {
+    text: 'Lecciones claras y reales sobre cómo cambia el cuerpo al crecer. Quedan apagadas hasta que un adulto lea el texto completo y active cada lección para un perfil. Apagarlas funciona de inmediato.',
+  },
+  growingUpOpensFrom: { text: 'Estas lecciones se abren a partir de' },
+  growingUpStateOff: { text: 'Apagada para este perfil. Lee la lección completa antes de activarla.' },
+  growingUpStateOn: { text: 'Visible para este perfil. Puedes apagarla en cualquier momento.' },
+  growingUpReadLesson: { text: 'Leer lección completa' },
+  growingUpDialogAbout: {
+    text: 'Lee el texto completo de abajo antes de activar esta lección para este perfil.',
+  },
+  growingUpFullText: { text: 'Texto completo de esta lección' },
+  growingUpReadConfirm: { text: 'Leí el texto completo de esta lección.' },
+  growingUpTurnOn: { text: 'Activar para este perfil' },
+  growingUpKeepOff: { text: 'Dejar apagada' },
+  growingUpTurnOff: { text: 'Apagar ahora' },
   playTime: { text: 'Tiempo de juego' },
   sessionLength: { text: 'Duración de la sesión' },
   sessionLengthAbout: {

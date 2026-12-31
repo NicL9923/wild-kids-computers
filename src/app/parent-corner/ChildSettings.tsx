@@ -13,6 +13,7 @@ import type { Profile, Settings } from '../../core/storage/schemas.ts';
 import { useSessionStore } from '../session/sessionHooks.ts';
 import { usePlatform } from '../shell/shellPlatform.tsx';
 import { GamesVisibilitySection } from './GamesVisibilitySection.tsx';
+import { GrowingUpLessonsSection } from './GrowingUpLessonsSection.tsx';
 import { OneButtonSection } from './OneButtonSection.tsx';
 import { ProfileBadge } from './ProfilesSection.tsx';
 import { ReachSection } from './ReachSection.tsx';
@@ -217,6 +218,8 @@ export function ChildSettings({ profile, settings }: { profile: Profile; setting
       )}
 
       <ReachSection settings={settings} onChange={updateSettings} />
+
+      <GrowingUpLessonsSection profile={profile} settings={settings} onChange={updateSettings} />
 
       <GamesVisibilitySection profile={profile} settings={settings} onChange={updateSettings} />
     </section>

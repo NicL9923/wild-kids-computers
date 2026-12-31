@@ -2,7 +2,13 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { describeDevice } from '../../core/platform/device.ts';
-import { appDocument, MAX_PROFILE_NAME_LENGTH, profilesDocument } from '../../core/storage/schemas.ts';
+import { documentNames } from '../../core/platform/names.ts';
+import {
+  appDocument,
+  MAX_PROFILE_NAME_LENGTH,
+  profilesDocument,
+  settingsDocument,
+} from '../../core/storage/schemas.ts';
 import { voiceClipName, voiceProfileFor } from '../../core/strings/voice.ts';
 import { strings as platformStrings } from '../../platform/strings.ts';
 import { strings as homeStrings } from '../home/strings.ts';
@@ -17,7 +23,10 @@ const pickEnglish = async () => fireEvent.click(await screen.findByRole('button'
 const pickSpanish = async () => fireEvent.click(await screen.findByRole('button', { name: 'Español' }));
 const heading = (text: string) => screen.findByRole('heading', { level: 1, name: text });
 
-function savedJson(harness: Awaited<ReturnType<typeof renderShell>>, name: 'app' | 'profiles'): unknown {
+function savedJson(
+  harness: Awaited<ReturnType<typeof renderShell>>,
+  name: Parameters<typeof harness.fake.documents.get>[0],
+): unknown {
   return JSON.parse(harness.fake.documents.get(name) ?? 'null');
 }
 
@@ -47,6 +56,11 @@ describe('first launch', () => {
 
     await heading(strings.bandHeading.text);
     fireEvent.click(screen.getByRole('radio', { name: new RegExp(profileStrings['band-band-6-8'].text) }));
+    expect(screen.queryByRole('switch', { name: strings.firstShelfShowEverything.text })).toBeNull();
+    next();
+
+    await heading(strings.sessionHeading.text);
+    fireEvent.click(screen.getByRole('radio', { name: strings['session-30'].text }));
     next();
 
     await heading(strings.soundHeading.text);
@@ -73,10 +87,14 @@ describe('first launch', () => {
     expect(harness.router.state.location.pathname).toBe('/home');
     const saved = profilesDocument.schema.parse(savedJson(harness, 'profiles'));
     expect(saved.profiles).toHaveLength(1);
-    expect(typeof saved.profiles[0]?.id).toBe('string');
+    const createdId = saved.profiles[0]?.id ?? '';
+    expect(typeof createdId).toBe('string');
     expect(saved.profiles[0]).toMatchObject({ avatarId: 'owl', colorId: 'fern', band: 'band-6-8', name: 'Ada' });
+    await harness.store.flush();
+    const childSettings = settingsDocument.schema.parse(savedJson(harness, documentNames.settings(createdId)));
+    expect(childSettings).toMatchObject({ sessionLengthMinutes: 30, firstShelf: false });
     const app = appDocument.schema.parse(savedJson(harness, 'app'));
-    expect(app).toMatchObject({ firstLaunchDone: true, kioskLock: true, lastActiveProfileId: saved.profiles[0]?.id });
+    expect(app).toMatchObject({ firstLaunchDone: true, kioskLock: true, lastActiveProfileId: createdId });
     expect(harness.windowCalls).toContain('kiosk true');
 
     const spoken = harness.spoken();
@@ -84,6 +102,7 @@ describe('first launch', () => {
       strings.animalHeading,
       strings.colorHeading,
       strings.bandHeading,
+      strings.sessionHeading,
       strings.soundHeading,
       strings.kioskHeading,
     ]) {
@@ -186,15 +205,66 @@ describe('first launch', () => {
     next();
     fireEvent.click(await screen.findByRole('radio', { name: new RegExp(profileStrings['band-band-3-5'].text) }));
     next();
-    await heading(strings.soundHeading.text);
+    await heading(strings.sessionHeading.text);
     fireEvent.click(screen.getByRole('button', { name: strings.back.text }));
     fireEvent.click(await screen.findByRole('radio', { name: new RegExp(profileStrings['band-band-9-12'].text) }));
     next();
-    await heading(strings.soundHeading.text);
+    await heading(strings.sessionHeading.text);
     await waitFor(() => {
       const saved = profilesDocument.schema.parse(savedJson(harness, 'profiles'));
       expect(saved.profiles.map((profile) => profile.band)).toEqual(['band-9-12']);
     });
+    await harness.store.flush();
+    const id = profilesDocument.schema.parse(savedJson(harness, 'profiles')).profiles[0]?.id ?? '';
+    expect(settingsDocument.schema.parse(savedJson(harness, documentNames.settings(id))).firstShelf).toBe(false);
+  });
+
+  it('defaults firstShelf on for new ages 3 to 5 children and allows skipping session length', async () => {
+    const harness = await renderShell('/');
+    await pickEnglish();
+    await heading(strings.animalHeading.text);
+    fireEvent.click(screen.getByRole('radio', { name: profileStrings['avatar-fox'].text }));
+    next();
+    fireEvent.click(await screen.findByRole('radio', { name: profileStrings['color-sky'].text }));
+    next();
+    fireEvent.click(await screen.findByRole('radio', { name: new RegExp(profileStrings['band-band-3-5'].text) }));
+    const showAllSwitch = screen.getByRole('switch', { name: strings.firstShelfShowEverything.text });
+    expect(showAllSwitch.getAttribute('aria-checked')).toBe('false');
+    next();
+
+    // Skipping session length leaves it off (null).
+    await heading(strings.sessionHeading.text);
+    expect(screen.getByRole('radio', { name: strings['session-off'].text })).toHaveProperty('checked', true);
+    next();
+    await heading(strings.soundHeading.text);
+    next();
+    await heading(strings.kioskHeading.text);
+    fireEvent.click(screen.getByRole('button', { name: strings.finish.text }));
+    await screen.findByRole('navigation', { name: homeStrings.title.text });
+
+    await harness.store.flush();
+    const id = profilesDocument.schema.parse(savedJson(harness, 'profiles')).profiles[0]?.id ?? '';
+    expect(settingsDocument.schema.parse(savedJson(harness, documentNames.settings(id)))).toMatchObject({
+      firstShelf: true,
+      sessionLengthMinutes: null,
+    });
+  });
+
+  it('lets a parent turn on Show everything during setup for ages 3 to 5', async () => {
+    const harness = await renderShell('/');
+    await pickEnglish();
+    await heading(strings.animalHeading.text);
+    fireEvent.click(screen.getByRole('radio', { name: profileStrings['avatar-fox'].text }));
+    next();
+    fireEvent.click(await screen.findByRole('radio', { name: profileStrings['color-sky'].text }));
+    next();
+    fireEvent.click(await screen.findByRole('radio', { name: new RegExp(profileStrings['band-band-3-5'].text) }));
+    fireEvent.click(screen.getByRole('switch', { name: strings.firstShelfShowEverything.text }));
+    next();
+    await heading(strings.sessionHeading.text);
+    await harness.store.flush();
+    const id = profilesDocument.schema.parse(savedJson(harness, 'profiles')).profiles[0]?.id ?? '';
+    expect(settingsDocument.schema.parse(savedJson(harness, documentNames.settings(id))).firstShelf).toBe(false);
   });
 
   it('stays on the band step and says so when the player could not be saved, and goes on once it is', async () => {
@@ -213,7 +283,7 @@ describe('first launch', () => {
     expect(harness.store.getSnapshot()).toMatchObject({ profiles: [], activeProfile: null });
 
     next();
-    await heading(strings.soundHeading.text);
+    await heading(strings.sessionHeading.text);
     expect(harness.store.getSnapshot().profiles).toHaveLength(1);
     expect(harness.store.getSnapshot().activeProfile?.id).toBe(harness.store.getSnapshot().profiles[0]?.id);
   });
@@ -264,7 +334,7 @@ describe('first launch', () => {
     expect(screen.getByRole<HTMLButtonElement>('button', { name: strings.back.text }).disabled).toBe(true);
 
     harness.fake.resumeWrites();
-    await heading(strings.soundHeading.text);
+    await heading(strings.sessionHeading.text);
     await harness.store.flush();
     expect(profilesDocument.schema.parse(savedJson(harness, 'profiles')).profiles).toHaveLength(1);
   });
