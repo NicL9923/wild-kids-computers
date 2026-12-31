@@ -1465,3 +1465,65 @@ describe('LookBand and ContentBand separation', () => {
     h.unmount();
   });
 });
+
+function MultiStepFixture({ kit }: ActivityProps<string>) {
+  return (
+    <div>
+      <button type='button' onClick={() => kit.feedback.correct()}>
+        mark right
+      </button>
+      <button type='button' onClick={() => kit.setInstruction(strings.other)}>
+        next step
+      </button>
+      <button type='button' onClick={() => kit.setInstruction(strings.other, { speak: false })}>
+        silent update
+      </button>
+      <button type='button' onClick={() => kit.setInstruction(strings.say)}>
+        same step
+      </button>
+    </div>
+  );
+}
+
+describe('clearing feedback marks between steps', () => {
+  it('clears old marks immediately when a round moves to a new spoken instruction, but keeps them on silent or unchanged updates', async () => {
+    const multiStep = defineActivity<string>({
+      ...roundsFields('run-multistep-marks'),
+      load: () => Promise.resolve({ default: MultiStepFixture }),
+    });
+
+    const h = await run(multiStep);
+    await screen.findByRole('button', { name: 'mark right' });
+    click('mark right');
+    expect(document.querySelectorAll('.wk-feedback-mark[data-kind="correct"]')).toHaveLength(1);
+
+    // Repeating the same instruction does not wipe the current step's mark.
+    click('same step');
+    expect(document.querySelectorAll('.wk-feedback-mark[data-kind="correct"]')).toHaveLength(1);
+
+    // A silent replay update does not wipe the mark either.
+    click('silent update');
+    expect(document.querySelectorAll('.wk-feedback-mark[data-kind="correct"]')).toHaveLength(1);
+
+    // Moving to a new spoken step clears old marks right away before the 900ms timer expires.
+    click('same step');
+    expect(document.querySelectorAll('.wk-feedback-mark')).toHaveLength(0);
+
+    click('mark right');
+    expect(document.querySelectorAll('.wk-feedback-mark[data-kind="correct"]')).toHaveLength(1);
+    click('next step');
+    expect(document.querySelectorAll('.wk-feedback-mark')).toHaveLength(0);
+
+    // Starting the next pointer or keyboard action clears an old mark before the next step paints.
+    click('mark right');
+    expect(document.querySelectorAll('.wk-feedback-mark[data-kind="correct"]')).toHaveLength(1);
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'same step' }));
+    expect(document.querySelectorAll('.wk-feedback-mark')).toHaveLength(0);
+
+    click('mark right');
+    expect(document.querySelectorAll('.wk-feedback-mark[data-kind="correct"]')).toHaveLength(1);
+    fireEvent.keyDown(screen.getByRole('button', { name: 'same step' }), { key: 'Enter' });
+    expect(document.querySelectorAll('.wk-feedback-mark')).toHaveLength(0);
+    h.unmount();
+  });
+});
