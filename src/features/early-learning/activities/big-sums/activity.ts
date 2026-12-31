@@ -8,6 +8,7 @@ export default defineActivity<SumLevel>({
   group: 'numbers',
   order: 245,
   bands: ['band-6-8', 'band-9-12'],
+  follows: ['add-and-subtract', 'tens-and-ones'],
   goal: strings.goal,
   title: strings.title,
   icon: { emoji: 'mountain' },

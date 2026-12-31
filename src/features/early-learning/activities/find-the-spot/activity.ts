@@ -8,6 +8,7 @@ export default defineActivity<FindTheSpotLevel>({
   group: 'shapes-and-body',
   order: 345,
   bands: ['band-9-12'],
+  follows: ['mirror-symmetry'],
   goal: strings.goal,
   title: strings.title,
   icon: { art: 'tiles/find-the-spot' },

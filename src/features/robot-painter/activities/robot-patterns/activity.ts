@@ -10,6 +10,7 @@ export default defineActivity<Puzzle, RobotWork, Puzzle>({
   area: 'robot-painter',
   order: 20,
   bands: ['band-6-8', 'band-9-12'],
+  follows: ['robot-first-steps'],
   goal: strings.goal,
   title: strings.title,
   icon: { art: 'robot-painter/patterns' },

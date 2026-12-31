@@ -8,6 +8,7 @@ export default defineActivity<DecimalLevel>({
   group: 'numbers',
   order: 284,
   bands: ['band-9-12'],
+  follows: ['fractions-on-the-line', 'tens-and-ones'],
   goal: strings.goal,
   title: strings.title,
   icon: { emoji: 'snail' },

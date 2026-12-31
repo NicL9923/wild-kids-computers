@@ -7,10 +7,12 @@ export default defineActivity<PersonOrComputerLevel>({
   area: 'toy-desktop',
   order: 210,
   bands: ['band-6-8', 'band-9-12'],
+  safety: true,
   goal: strings.goal,
   title: strings.title,
   icon: { art: 'tiles/person-or-computer' },
   kind: 'rounds',
+  scales: 'per-band',
   inputs: ['click', 'keyboard'],
   difficulty: {
     'band-6-8': { min: 1, max: 3 },

@@ -8,6 +8,7 @@ export default defineActivity<SameLevel>({
   group: 'numbers',
   order: 282,
   bands: ['band-9-12'],
+  follows: ['fractions', 'fractions-on-the-line'],
   goal: strings.goal,
   title: strings.title,
   icon: { emoji: 'watermelon' },

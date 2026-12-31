@@ -11,6 +11,7 @@ export default defineActivity<SecretsLevel>({
   title: strings.title,
   icon: { emoji: 'lock' },
   kind: 'rounds',
+  scales: 'per-band',
   inputs: ['click', 'drag', 'keyboard'],
   difficulty: {
     'band-3-5': { min: 1, max: 2 },

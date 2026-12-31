@@ -9,6 +9,8 @@ export default defineActivity<WordPartsLevel>({
   group: 'letters',
   order: 185,
   bands: ['band-9-12'],
+  follows: ['missing-letter', 'sight-words'],
+  reading: 'words',
   goal: strings.goal,
   title: strings.title,
   icon: { art: 'tiles/word-parts' },

@@ -7,6 +7,7 @@ export default defineActivity<IsItRealLevel>({
   area: 'toy-desktop',
   order: 190,
   bands: ['band-6-8', 'band-9-12'],
+  safety: true,
   goal: strings.goal,
   title: strings.title,
   icon: { emoji: 'thinking-face' },

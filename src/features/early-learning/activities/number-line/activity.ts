@@ -8,6 +8,7 @@ export default defineActivity<LineLevel>({
   group: 'numbers',
   order: 230,
   bands: ['band-6-8', 'band-9-12'],
+  follows: ['count-the-flowers'],
   goal: strings.goal,
   title: strings.title,
   icon: { art: 'tiles/number-line' },
@@ -21,6 +22,7 @@ export default defineActivity<LineLevel>({
   generateLevel,
   questionKey: (level) =>
     `${level.mode} ${String(level.step)} from ${String(level.marks[0]?.value)} find ${String(level.answer)}`,
+  review: true,
   instruction: strings.missing,
   load: () => import('./NumberLineActivity.tsx'),
 });

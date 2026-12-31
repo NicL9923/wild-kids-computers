@@ -11,6 +11,7 @@ export default defineActivity<NameLevel>({
   title: strings.title,
   icon: { art: 'tiles/type-your-name' },
   kind: 'rounds',
+  scales: 'per-band',
   inputs: ['keyboard'],
   difficulty: { 'band-3-5': { min: 1, max: 3 }, 'band-6-8': { min: 1, max: 5 } },
   roundsPerSession: 3,
