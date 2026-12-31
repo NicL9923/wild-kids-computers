@@ -267,26 +267,31 @@ e2e/activities/<activity-id>.spec.ts
 
 `defineActivity` takes:
 
-| Field              | Meaning                                                                                                                                                   |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`               | Kebab-case, unique                                                                                                                                        |
-| `area`             | `computer-skills`, `toy-desktop`, `early-learning`, or `robot-painter`                                                                                    |
-| `order`            | Position within the area                                                                                                                                  |
-| `bands`            | The bands it serves                                                                                                                                       |
-| `goal`             | A string handle for the one learning goal, in plain words a parent can read                                                                               |
-| `title`, `icon`    | A spoken string handle, and `{ emoji }` or `{ art }`: an emoji id, or a path under `assets/art/activities/` without `.svg`                                |
-| `kind`             | `rounds`, `sequence`, or `free`. See below.                                                                                                               |
-| `inputs`           | Input needs: `pointer-move`, `click`, `drag`, `double-click`, `right-click`, `scroll`, `zoom`, `keyboard`, `text-entry`                                   |
-| `difficulty`       | For `rounds`: per band, the lowest and highest level on a 1 to 10 scale                                                                                   |
-| `roundsPerSession` | For `rounds`: how many rounds before the finish screen                                                                                                    |
-| `generateLevel`    | `(seed, difficulty, band) => Level`. Pure. No clock, no `Math.random`. For `sequence`, the second argument is the step index. For `free`, `(seed, band)`. |
-| `steps`            | For `sequence`: the ordered, authored steps, each with an id                                                                                              |
-| `stepsDirectory`   | For `sequence`: where the step modules live, relative to the activity's directory, or `null` for inline steps                                             |
-| `state`            | Optional `{ schema, defaults }` for state the activity saves per profile                                                                                  |
-| `instruction`      | The main instruction, a spoken string handle. Said when a round starts.                                                                                   |
-| `load`             | `() => import('./<Name>Activity')`                                                                                                                        |
+| Field              | Meaning                                                                                                                            |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `id`               | Kebab-case, unique                                                                                                                 |
+| `area`             | `computer-skills`, `toy-desktop`, `early-learning`, `robot-painter`, or `life-prep` (`AREA_MIN_BAND`: `band-13-17`)                |
+| `order`            | Position within the area                                                                                                           |
+| `bands`            | Bands served, youngest first (teens inherit 9-12 via `servesBand`)                                                                 |
+| `restrictedTo`     | Optional youngest band allowed; all `bands` must be at least this band                                                             |
+| `goal`             | Learning goal string handle for parents                                                                                            |
+| `title`, `icon`    | Spoken title handle, and `{ emoji }` or `{ art }` (under `assets/art/activities/`, no `.svg`)                                      |
+| `finishLine`       | Optional spoken finish line (overrides area `finish/strings.ts`)                                                                   |
+| `togetherLine`     | Optional spoken "try together" line (overrides area `together/strings.ts`)                                                         |
+| `follows`          | Optional prerequisite ids (existence, acyclic, within one band)                                                                    |
+| `kind`             | `rounds`, `sequence`, or `free`                                                                                                    |
+| `inputs`           | `pointer-move`, `click`, `drag`, `double-click`, `right-click`, `scroll`, `zoom`, `keyboard`, `text-entry`                         |
+| `difficulty`       | `rounds`: per-band `min`/`max` on 1 to 20, plus optional `past` on oldest band                                                     |
+| `scales`           | `rounds`: `'continuous'` (default) or `'per-band'`                                                                                 |
+| `roundsPerSession` | `rounds`: rounds before finish screen                                                                                              |
+| `generateLevel`    | Pure `(seed, difficulty, contentBand, lookBand) => Level` (`stepIndex` for `sequence`; `(seed, contentBand, lookBand)` for `free`) |
+| `steps`            | For `sequence`: the ordered, authored steps, each with an id                                                                       |
+| `stepsDirectory`   | For `sequence`: where the step modules live, relative to the activity's directory, or `null` for inline steps                      |
+| `state`            | Optional `{ schema, defaults }` for state the activity saves per profile                                                           |
+| `instruction`      | The main instruction, a spoken string handle. Said when a round starts.                                                            |
+| `load`             | `() => import('./<Name>Activity')`                                                                                                 |
 
-`activity.ts` and `level.ts` import nothing from React. `defineActivity` in `src/core/activityKit/defineActivity.ts` checks the definition and throws on a mistake. `src/registry/activities.ts` finds every definition, and `src/registry/activityArt.ts` finds the art. The component receives the level, the band, and a kit handle, typed `ActivityProps<Level>` in `src/activityShell/kit.ts`. It reports `kit.roundComplete()`, which uses the mistakes and hints the kit counted, or `kit.roundComplete({ mistakes, hintsUsed })` to override them. A component uses no randomness of its own. Anything random comes from the level. A lint rule bans `Math.random` under `src/features/` and `src/core/`.
+`activity.ts` and `level.ts` import no React. `defineActivity` (`src/core/activityKit/defineActivity.ts`) validates at import; `src/registry/activities.ts` and `activityArt.ts` discover definitions and art. `LookBand` (the child's targets, text, speech, hints, scale) and `ContentBand` (level selection) are distinct branded types in `src/core/bands.ts`. Components receive `ActivityProps<Level>` (`level`, `band: LookBand`, optional `contentBand`, `kit`) and report `kit.roundComplete()` (optionally `{ mistakes, hintsUsed }`). Randomness lives only in `level.ts`; lint bans `Math.random` in `src/features/` and `src/core/`.
 
 ### Activity kinds
 
@@ -388,7 +393,7 @@ Each page has an entry, `src/features/paint-studio/coloringPages/<pageId>.ts`, f
 
 - `src/styles/tokens.css` holds every size, color, radius, and duration as a CSS custom property.
 - The smallest target size per band is one token, `--wk-target-min`. The band theme sets it to 72, 56, or 44 CSS px. Components use the token and never a literal size.
-- A band theme is a `data-band` attribute on the app root. Reduced motion is a `data-motion` attribute. Text size and letter spacing are tokens that the parent corner changes.
+- Band themes set `data-band` to `visualBand(band)` (`band-3-5`, `band-6-8`, or `band-9-12`) and `data-age-band` to the real band. Reduced motion uses `data-motion`; text size and letter spacing are parent-controlled tokens.
 - Color is never the only signal. Pair it with shape, icon, or text.
 
 ## Quality gates

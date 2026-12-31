@@ -29,11 +29,12 @@ Add an automated check for each rule where a check is possible.
 
 The first launch asks for an age band. A parent can change it in the parent corner. Each kid profile has its own band.
 
-| Band        | Ages    | Smallest target | Look                                                               |
-| ----------- | ------- | --------------- | ------------------------------------------------------------------ |
-| `band-3-5`  | 3 to 5  | 72 CSS px       | Fewest choices on screen, largest art, no text needed              |
-| `band-6-8`  | 6 to 8  | 56 CSS px       | Short text with speech, more tools                                 |
-| `band-9-12` | 9 to 12 | 44 CSS px       | Plainer look, full tools, text instructions with speech on request |
+| Band         | Ages     | Smallest target | Look                                                                       |
+| ------------ | -------- | --------------- | -------------------------------------------------------------------------- |
+| `band-3-5`   | 3 to 5   | 72 CSS px       | Fewest choices on screen, largest art, no text needed                      |
+| `band-6-8`   | 6 to 8   | 56 CSS px       | Short text with speech, more tools                                         |
+| `band-9-12`  | 9 to 12  | 44 CSS px       | Plainer look, full tools, text instructions with speech on request         |
+| `band-13-17` | 13 to 17 | 44 CSS px       | Shares the 9-to-12 look, inherits 9-to-12 content, and adds teen life prep |
 
 The target sizes are starting estimates. No study gives a validated minimum for each age. Keep each size in one token so that testing with children can change it in one place.
 
@@ -149,6 +150,10 @@ Coding puzzles where blocks drive a small robot that draws on a canvas. About 30
 - **Tier 3 for `band-9-12`.** Nested repeats, turns by angle, and blocks the child defines.
 
 A drawing from the robot can go to the paint studio as a starting picture.
+
+### Life prep
+
+Real-world money, household, and post-school path activities for `band-13-17` only. The area stays off the map for younger bands and whenever it has no open activity.
 
 ## Assets
 

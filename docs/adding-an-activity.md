@@ -65,11 +65,11 @@ The registry test fails when a file in `stepsDirectory` is missing from `steps`.
 
 Kind `free`, for open play: `kind: 'free'` and `generateLevel: (seed, band) => startingState`. It has no rounds, no finish screen, and `kit.roundComplete` throws. Call `kit.checkpoint()` at calm moments (which also saves the day) and `const release = kit.holdCheckpoint()` while an action runs. A carry holds it automatically. The shell also checks after a pause with no input. Save state before a checkpoint; leaving unmounts the activity.
 
-Two more `rounds` fields: `questionKey(level)` names what a level asks, so the shell avoids session repeats (least recent when exhausted), and `review: true` brings missed questions back. Ages 9 to 12 start new activities mid-range and drop two levels on a hard round until their first clean round. Early learning levels need at least three questions.
+Two more `rounds` fields: `questionKey(level)` names what a level asks, so the shell avoids session repeats (least recent when exhausted), and `review: true` brings missed questions back. Ages 9 to 12 and 13 to 17 start new activities mid-range and drop two levels on a hard round until their first clean round. Early learning levels need at least three questions.
 
-Add a spoken finish line in `src/features/<area>/finish/strings.ts`, keyed by id (e.g. `'count-the-flowers': { text: 'You counted flowers.' }`). Extra-click exemptions and one-button play derive from `inputs` and `kind`; override with `allowQuickClicks` or `oneButtonPlay` when needed.
+Set `finishLine` and `togetherLine` (spoken handles) in `activity.ts`; they override the area string files. Optional fields: `restrictedTo` (youngest band allowed), `follows` (prerequisite ids, within one band, no cycles), `scales` (`'continuous'` or `'per-band'`), and `past` on the oldest band's range (up to 20). `generateLevel` receives `(seed, difficulty, contentBand, lookBand)` with distinct `ContentBand` and `LookBand` types; size targets from `lookBand`. Extra-click exemptions and one-button play derive from `inputs` and `kind` (`allowQuickClicks` / `oneButtonPlay` override).
 
-`defineActivity` throws at import on a missing goal, a silent title, a silent instruction, a band without a difficulty range, a range outside 1 to 10, or state defaults its schema rejects. `npm test` imports every definition, so these fail before a child sees them.
+`defineActivity` throws at import on missing goals, silent `title`/`instruction`/`finishLine`/`togetherLine`, bands below `restrictedTo`, ranges or `past` outside 1 to 20, or invalid state defaults. `npm test` imports every definition.
 
 ## The level generator
 
@@ -154,13 +154,13 @@ forEachBand(activity.bands, (band) => {
 
 ## What the registry test checks
 
-`src/registry/activities.test.ts` fails when an activity's id is not its directory, it sits under another area, its spec, component, or `level.test.ts` is missing, a drag activity lacks `useCarry` or a runnable `@click-to-place` test, `activity.ts`, `level.ts`, or `strings.ts` imports something Playwright cannot load, its spec lacks an accessibility check, a screenshot, a check of what was spoken, or a finished round, nothing calls `kit.roundComplete`, its icon art is missing, another activity has the same picture, a step file is not listed, or `generateLevel` gives two levels for one seed. Double-click and right-click handlers fail anywhere outside `knock-knock` and `two-buttons`. `npm run check:strings` scans every string for reward, pressure, and scolding words, and `npm run check:voice` fails until the coordinator generates the clips.
+`src/registry/activities.test.ts` checks directory/area match, spec/component/`level.test.ts` presence, `useCarry` and runnable `@click-to-place` tests for drag activities, Playwright-safe plain files, accessibility/screenshot/speech/round completion in specs, `kit.roundComplete` calls, icon art and uniqueness, `stepsDirectory` parity, `follows` validity, and `generateLevel` purity through `past`. Double-click and right-click handlers fail outside `knock-knock` and `two-buttons`. `npm run check:strings` scans for banned words, and `npm run check:voice` fails until the coordinator generates clips.
 
 ## Definition of done
 
 - [ ] The definition states one learning goal and the bands it serves.
 - [ ] Every instruction is a spoken string; replay works. Missing clips are listed by `check:voice` for the coordinator.
-- [ ] The area's `together/strings.ts` has a parent line and `finish/strings.ts` has a spoken finish line.
+- [ ] `finishLine` and `togetherLine` are set in `activity.ts` (or in the area's `finish/strings.ts` and `together/strings.ts`).
 - [ ] Nothing from hard rule 4: no stars, points, badges, streaks, leaderboards, countdowns, or prompts to keep playing.
 - [ ] Timers, listeners, and sounds go through `kit.scope`; leaving cancels them.
 - [ ] Every drag uses `useCarry` and has a runnable `@click-to-place` test. Everything except pointer teaching works with the keyboard alone.
