@@ -4,6 +4,8 @@ These notes explain the design rules in the [product spec](spec.md). The researc
 
 Each finding has a status. "Checked" means the source was opened or found by search during the research. "From memory" means the finding was cited from recall and its source was not reopened. Verify a "from memory" finding before you cite it anywhere else.
 
+The [curriculum comparison](curriculum-comparison.md) of 2026-12-31 compares the content with school standards. It also rechecks several findings on this page and lists corrections that are not made here yet.
+
 ## Why the app exists
 
 GCompris and Tux Paint are the reference points, and both show their age.

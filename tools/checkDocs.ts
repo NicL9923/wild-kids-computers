@@ -4,6 +4,16 @@ import { z } from 'zod';
 
 // Historical records and generated transcripts grow independently of the reference guides.
 const records = new Set([
+  'docs/curriculum-comparison.md',
+  'docs/curriculum-comparison/00-inventory.md',
+  'docs/curriculum-comparison/01-math.md',
+  'docs/curriculum-comparison/02-literacy.md',
+  'docs/curriculum-comparison/03-computing.md',
+  'docs/curriculum-comparison/04-science-health.md',
+  'docs/curriculum-comparison/05-social-arts.md',
+  'docs/curriculum-comparison/06-advanced.md',
+  'docs/curriculum-comparison/07-early-and-method.md',
+  'docs/curriculum-comparison/08-build-plan.md',
   'docs/decisions.md',
   'docs/research.md',
   'docs/voice-round-trip.md',
