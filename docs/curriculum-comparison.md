@@ -65,7 +65,7 @@ The parent session read the code behind every row marked "Yes". An independent r
 | 14  | 90 of 131 sight words are explained by letter names after a miss, even words that sound out.                                                                                 | `sight-words/SightWordsActivity.tsx:30`                                        | Sound them out and mark the odd part.                                                                                                             | Yes       |
 | 15  | US wording: "in America" for 911, seven continents as the only count, miles, and the dollar sign as the sign for real money.                                                 | [Appendix 5, section 4](curriculum-comparison/05-social-arts.md)               | Reword before any Field Guide translation.                                                                                                        | No        |
 
-`docs/research.md` also needs corrections. Line 27 cites the wrong mouse study, and lines 19, 28, 37, 39, and 46 need a caveat or a clearer date. [Appendix 7](curriculum-comparison/07-early-and-method.md) has the details.
+`docs/research.md` cited the wrong mouse study and stated five findings too strongly or without a clear date. Those lines are corrected. [Appendix 7](curriculum-comparison/07-early-and-method.md) has the details.
 
 ## How to teach it better
 

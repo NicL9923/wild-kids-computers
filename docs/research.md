@@ -18,7 +18,7 @@ GCompris and Tux Paint are the reference points, and both show their age.
 ## What makes an app teach
 
 - Children learn from apps when the activity is active, engaging without distraction, meaningful, and social. Most top "educational" apps score low on these four. From memory: Hirsh-Pasek, Zosh, et al. 2015, _Psychological Science in the Public Interest_, and Meyer et al. 2021.
-- Decoration that does not serve the learning goal hurts learning. From memory: Mayer's coherence principle, and Takacs, Swart, and Bus 2015 on children's e-books.
+- Extras that do not serve the learning goal hurt learning. Animation, music, and sound that match a story helped children a little. Interactive extras did not help, even when they fit the story. Checked: [Takacs, Swart, and Bus 2015](https://pmc.ncbi.nlm.nih.gov/articles/PMC4647204/). From memory: Mayer's coherence principle.
 - A 2018 meta-analysis of 36 studies of touchscreen learning in ages 0 to 5 found a moderate positive effect that depended on active interaction and adult feedback. Checked by search: [Xie et al. 2018](https://frontiersin.org/article/10.3389/fpsyg.2018.02580/full).
 
 These findings support hard rules 5 and 6.
@@ -26,8 +26,8 @@ These findings support hard rules 5 and 6.
 ## Pointer and keyboard skill by age
 
 - Nielsen Norman Group tested children aged 3 to 12. For children under 9 on a desktop, dragging, scrolling, and clicking small objects with a mouse or trackpad are hard. Many younger children are more comfortable with a trackpad than a mouse. Checked: [NN/g, physical development](https://www.nngroup.com/articles/children-ux-physical-development/).
-- Most 5 and 6-year-olds can click. Drag-and-drop causes more errors, partly because children release the button early. From memory: Donker and Reitsma 2007, _Computers & Education_.
-- Larger targets help preschoolers a lot. From memory: Hourcade et al. 2004, _ACM TOCHI_.
+- Most 5 and 6-year-olds can click. Children make drag-and-drop errors, partly because they release the button early. Found by search, full text not read: [Donker and Reitsma 2007, _Interacting with Computers_](https://academic.oup.com/iwc/article-abstract/19/2/257/698383). A second 2007 paper by the same authors may favor dragging over click-move-click, so this evidence does not show that clicking is easier. Hard rule 7 stands because offering both ways helps a child who cannot hold a button down.
+- Target size clearly affected how accurately children aged 4 and 5 pointed. Checked, abstract only: [Hourcade et al.](https://drum.lib.umd.edu/items/f3e5dc45-7acc-40c6-8dfd-a258b9c0bc9b).
 - Touch-typing instruction usually starts at about ages 8 to 9. This is practitioner guidance with modest trial evidence.
 - No source was found for trackpad, hover, right-click, or scroll skill by age.
 - No study gives a validated minimum target size for each age. The sizes in the spec are estimates.
@@ -36,16 +36,16 @@ These findings support hard rule 7 and the activity order in the computer skills
 
 ## Rewards and manipulative design
 
-- Expected tangible rewards undermine intrinsic motivation. Verbal praise does not. From memory: Deci, Koestner, and Ryan 1999, _Psychological Bulletin_.
+- Expected tangible rewards undermine intrinsic motivation. Verbal praise does not, but it did not reliably help children either. That supports the app's plain finish lines. Checked: [Deci, Koestner, and Ryan 1999](https://depts.washington.edu/techdocs/papers/deciExtrinsicRewardsAndIntrinsicMotivation99.pdf).
 - In a study of apps used by 160 children aged 3 to 5, about 80% of the apps had manipulative features, such as pressure from characters, fake time pressure, and lures to keep playing. Checked by search: Radesky et al. 2022, _JAMA Network Open_, doi 10.1001/jamanetworkopen.2022.17641.
-- The American Academy of Pediatrics issued a policy statement in January 2026 that moves away from hourly limits and toward child-centered design over engagement-driven design. Checked through secondary coverage only: [Contemporary Pediatrics](https://www.contemporarypediatrics.com/view/aap-calls-for-system-level-changes-to-improve-children-s-digital-media-environments).
+- The American Academy of Pediatrics published a policy statement in the February 2026 issue of _Pediatrics_. It moves away from hourly limits and toward child-centered design over engagement-driven design. Checked through the announcement, not the full statement: [AAP](https://www.healthychildren.org/English/news/Pages/creating-a-child-friendly-digital-world-AAP-releases-new-media-recommendations.aspx).
 
 These findings support hard rule 4 and the session length design.
 
 ## Accessibility
 
 - OpenDyslexic gave no reading benefit in a study of 12 students, and no participant preferred it. Checked by search: [Wery and Diliberto 2017](https://link.springer.com/article/10.1007/s11881-016-0127-1).
-- Adjustable letter spacing and size have better support than a special font. From memory: Marinus et al. 2016.
+- Letter spacing has better support than a special font. The study kept letter size constant, so it says nothing about size. Checked, abstract only: [Marinus et al. 2016](https://eld.bl.uk/catalog/100034747231_0x000001).
 
 ## Privacy
 
