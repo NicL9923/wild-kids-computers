@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { asLookBand } from '../../../core/bands.ts';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildDesktop } from '../model/build.ts';
@@ -9,7 +10,12 @@ const desktop = buildDesktop({ windows: [{ app: 'calculator' }] });
 
 function show() {
   const view = render(
-    <LessonDesktop level={{ desktop }} band='band-9-12' kit={fakeLessonKit().kit} steps={[{ done: () => false }]} />,
+    <LessonDesktop
+      level={{ desktop }}
+      band={asLookBand('band-9-12')}
+      kit={fakeLessonKit().kit}
+      steps={[{ done: () => false }]}
+    />,
   );
   const get = (selector: string) => {
     const found = view.container.querySelector<HTMLElement>(selector);

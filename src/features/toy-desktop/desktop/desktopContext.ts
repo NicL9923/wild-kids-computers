@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { ActivityKit } from '../../../activityShell/kit.ts';
-import type { Band } from '../../../core/bands.ts';
+import type { LookBand } from '../../../core/bands.ts';
 import type { OsFamily } from '../../../core/platform/bridge.ts';
 import type { SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import type { DesktopAction, Transition } from '../model/desktop.ts';
@@ -14,7 +14,7 @@ export type DesktopKit = Pick<ActivityKit<unknown>, 'scope' | 'play' | 'speak' |
 export interface DesktopContextValue {
   readonly desktop: DesktopHandle;
   readonly kit: DesktopKit;
-  readonly band: Band;
+  readonly band: LookBand;
   readonly os: OsFamily;
   readonly parts: Required<DesktopParts>;
   /** CSS pixels per desktop unit. */

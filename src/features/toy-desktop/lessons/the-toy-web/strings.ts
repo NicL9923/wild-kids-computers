@@ -63,4 +63,13 @@ export const strings = defineStrings('the-toy-web', {
   downloadBees: { text: 'Save the Bee facts note to Downloads.' },
   downloadPenguins: { text: 'Save the Penguin facts note to Downloads.' },
   downloadWhales: { text: 'Save the Whale facts note to Downloads.' },
+
+  // Recommendation feed ("Why am I seeing this?").
+  feedTapAnimals: { text: 'Tap two Animals videos and watch how the Up next list narrows.' },
+  feedTapSpace: { text: 'Tap two Space videos and watch how the Up next list narrows.' },
+  feedTapCrafts: { text: 'Tap two Crafts videos and watch how the Up next list narrows.' },
+  feedTapMusic: { text: 'Tap two Music videos and watch how the Up next list narrows.' },
+  feedWidenNow: {
+    text: 'Look at Why am I seeing this. Your Up next list narrowed to one topic. Tap another topic or Show all topics to widen it again.',
+  },
 });

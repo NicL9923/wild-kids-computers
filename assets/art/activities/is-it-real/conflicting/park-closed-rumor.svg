@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <!-- sunny town park entrance with open wooden gate and walking path -->
+  <rect width="320" height="200" fill="#cfe9fa"/>
+  <circle cx="268" cy="40" r="20" fill="#ffe17a"/>
+  <path d="M0 132c80-16 170-10 320 0v68H0z" fill="#77b863" stroke="#2b2740" stroke-width="3"/>
+  <path d="M126 200l24-72h20l24 72z" fill="#e6d3b3" stroke="#2b2740" stroke-width="3"/>
+  <!-- trees -->
+  <rect x="44" y="94" width="14" height="44" fill="#8c5a3c" stroke="#2b2740" stroke-width="3"/>
+  <circle cx="51" cy="76" r="28" fill="#5aa14b" stroke="#2b2740" stroke-width="3"/>
+  <rect x="256" y="92" width="14" height="46" fill="#8c5a3c" stroke="#2b2740" stroke-width="3"/>
+  <circle cx="263" cy="74" r="30" fill="#5aa14b" stroke="#2b2740" stroke-width="3"/>
+  <!-- park gate archway -->
+  <rect x="108" y="88" width="10" height="58" fill="#9b6a48" stroke="#2b2740" stroke-width="3"/>
+  <rect x="202" y="88" width="10" height="58" fill="#9b6a48" stroke="#2b2740" stroke-width="3"/>
+  <rect x="100" y="76" width="120" height="16" rx="4" fill="#b8845d" stroke="#2b2740" stroke-width="3"/>
+  <!-- notice board beside gate -->
+  <rect x="220" y="108" width="28" height="22" rx="3" fill="#fff7e2" stroke="#2b2740" stroke-width="3"/>
+  <rect x="232" y="130" width="4" height="20" fill="#8c5a3c" stroke="#2b2740" stroke-width="2"/>
+  <line x1="226" y1="115" x2="242" y2="115" stroke="#2b2740" stroke-width="2.5"/>
+  <line x1="226" y1="122" x2="238" y2="122" stroke="#2b2740" stroke-width="2.5"/>
+</svg>

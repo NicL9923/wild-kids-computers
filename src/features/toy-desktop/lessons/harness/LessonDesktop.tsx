@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ActivityKit } from '../../../../activityShell/kit.ts';
 import { toyClipboard } from '../../../../app/inputGuards.ts';
-import type { Band } from '../../../../core/bands.ts';
+import type { LookBand } from '../../../../core/bands.ts';
 import type { SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
 import type { HighlightTarget } from '../../desktop/parts.ts';
@@ -25,7 +25,7 @@ export type LessonKit = Pick<
 
 export interface LessonDesktopProps {
   readonly level: LessonLevel;
-  readonly band: Band;
+  readonly band: LookBand;
   readonly kit: LessonKit;
   /** The steps of one round, in order. The round completes when the last one is done. */
   readonly steps: readonly LessonStep[];

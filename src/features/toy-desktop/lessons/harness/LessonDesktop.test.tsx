@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Band } from '../../../../core/bands.ts';
+import { asLookBand, type Band } from '../../../../core/bands.ts';
 import { createManualScheduler, type ManualScheduler } from '../../../../core/activityKit/scheduler.ts';
 import { createScope } from '../../../../core/activityKit/scope.ts';
 import type { SpokenHandle } from '../../../../core/strings/defineStrings.ts';
@@ -88,7 +88,9 @@ describe('the lesson harness, running open and close', () => {
 
   async function start(round = level, band: Band = 'band-6-8') {
     const fake = fakeKit(scheduler);
-    const view = render(<LessonDesktop level={round} band={band} kit={fake.kit} steps={openCloseSteps(round)} />);
+    const view = render(
+      <LessonDesktop level={round} band={asLookBand(band)} kit={fake.kit} steps={openCloseSteps(round)} />,
+    );
     // The first step's instruction waits for the shell's own instruction to be set.
     await act(() => Promise.resolve());
     return { ...fake, container: view.container };
@@ -178,7 +180,12 @@ describe('the lesson harness, when the child takes away what a step needs', () =
     const round = copyPasteLevel(31, 1, 'band-6-8');
     const fake = fakeKit(createManualScheduler({ wall: Date.UTC(2026, 10, 14) }));
     const { container } = render(
-      <LessonDesktop level={round} band='band-6-8' kit={fake.kit} steps={copyPasteSteps(round, 'linux')} />,
+      <LessonDesktop
+        level={round}
+        band={asLookBand('band-6-8')}
+        kit={fake.kit}
+        steps={copyPasteSteps(round, 'linux')}
+      />,
     );
     await act(() => Promise.resolve());
     const display = () => container.querySelector('[data-calculator-display]')?.textContent;

@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useCarry } from '../../../../activityShell/carry/useCarry.ts';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
-import { emojiNames } from '../../../../core/strings/shared/index.ts';
-import type { TeachTheSorterLevel } from './level.ts';
+import { emojiNames, feedback } from '../../../../core/strings/shared/index.ts';
+import type { MissingChoiceId, TeachTheSorterLevel } from './level.ts';
 import {
   diagnose,
   evaluate,
@@ -80,12 +80,183 @@ export function sorterImproveAdvice(input: ImproveAdviceInput): readonly SpokenH
   return [strings.improveInstruction];
 }
 
+const TRIES_BEFORE_HINT = 2;
+
+const MISSING_CHOICE_LABELS: Readonly<Record<MissingChoiceId, SpokenHandle>> = {
+  'yellow-fruits': strings.missingYellowFruits,
+  'green-fruits': strings.missingGreenFruits,
+  'orange-fruits': strings.missingOrangeFruits,
+  'red-fruits': strings.missingRedFruits,
+  'red-non-fruits': strings.missingRedNonFruits,
+  'green-non-fruits': strings.missingGreenNonFruits,
+  'orange-non-fruits': strings.missingOrangeNonFruits,
+  'blue-non-fruits': strings.missingBlueNonFruits,
+  'non-fruits': strings.missingNonFruits,
+};
+
+type CompareLevel = Extract<TeachTheSorterLevel, { readonly mode: 'compare' }>;
+type TeachLevel = Extract<TeachTheSorterLevel, { readonly mode: 'teach' }>;
+
+function CompareSortersActivity({ level, kit }: ActivityProps<CompareLevel>) {
+  const [guessed, setGuessed] = useState<'A' | 'B' | null>(null);
+  const [lit, setLit] = useState<MissingChoiceId | null>(null);
+  const [done, setDone] = useState(false);
+  const tries = useRef(0);
+
+  const examplesA: TrainingExample[] = level.sorterA.map((id) => ({ id, label: ITEMS[id].label }));
+  const examplesB: TrainingExample[] = level.sorterB.map((id) => ({ id, label: ITEMS[id].label }));
+  const predsA = evaluate(examplesA, level.tests);
+  const predsB = evaluate(examplesB, level.tests);
+
+  useEffect(() => {
+    if (guessed === null) {
+      kit.setInstruction(strings.compareGuessInstruction);
+      return;
+    }
+    kit.setInstruction(level.incompleteSorter === 'A' ? strings.compareMissingA : strings.compareMissingB);
+  }, [guessed, level.incompleteSorter, kit]);
+
+  function pickGuess(which: 'A' | 'B'): void {
+    if (guessed !== null) return;
+    kit.play('pop');
+    setGuessed(which);
+  }
+
+  function pickMissing(choice: MissingChoiceId, button: HTMLElement): void {
+    if (done || guessed === null) return;
+    if (choice !== level.answer) {
+      tries.current += 1;
+      kit.feedback.wrong({ at: button, say: strings.compareTryAgain });
+      if (tries.current >= TRIES_BEFORE_HINT) {
+        setLit(level.answer);
+        kit.hint(feedback.hereItIs);
+      }
+      return;
+    }
+    setDone(true);
+    setLit(null);
+    kit.feedback.correct({ at: button, say: strings.compareExplained });
+    kit.scope.setTimeout(() => kit.roundComplete(), FINISH_PAUSE_MS);
+  }
+
+  return (
+    <div
+      className='tts-stage'
+      data-mode='compare'
+      data-compare-phase={guessed === null ? 'guess' : 'ask'}
+      data-resting={done}
+    >
+      <div className='tts-board'>
+        <div className='tts-compare-grid'>
+          {(
+            [
+              ['A', strings.sorterA, level.sorterA, predsA],
+              ['B', strings.sorterB, level.sorterB, predsB],
+            ] as const
+          ).map(([id, title, items, preds]) => (
+            <section key={id} className='tts-compare-col' data-sorter={id} aria-label={t(title)}>
+              <div className='tts-box-header'>
+                <span>{t(title)}</span>
+              </div>
+              <div className='tts-compare-examples'>
+                {(['fruit', 'not-fruit'] as const).map((box) => (
+                  <div key={box} className='tts-compare-group' data-group={box}>
+                    <span className='tts-compare-group-label'>
+                      {t(box === 'fruit' ? strings.fruitBox : strings.notFruitBox)}
+                    </span>
+                    <div className='tts-compare-chips'>
+                      {items
+                        .filter((item) => ITEMS[item].label === box)
+                        .map((item) => (
+                          <span key={item} className='tts-example-chip'>
+                            <Emoji id={item} decorative className='tts-match-art' />
+                            <span>{t(emojiNames[item])}</span>
+                          </span>
+                        ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {guessed !== null && (
+                <div className='tts-compare-results' data-sorter-results={id}>
+                  {preds.map((prediction) => (
+                    <div
+                      key={prediction.id}
+                      className='tts-result-card tts-compare-result-card'
+                      data-compare-result={`${id}:${prediction.id}`}
+                      data-correct={prediction.correct}
+                    >
+                      <Emoji id={prediction.id} decorative className='tts-match-art' />
+                      <span>{t(emojiNames[prediction.id])}</span>
+                      <span className='tts-status-mark'>
+                        <span aria-hidden='true'>{prediction.correct ? CHECK_MARK : MISS_MARK}</span>
+                        {t(prediction.correct ? strings.rightMark : strings.missMark)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          ))}
+        </div>
+
+        {guessed === null ? (
+          <>
+            <div className='tts-tray tts-compare-tests' aria-label={t(strings.testPicturesLabel)}>
+              <span className='tts-compare-tests-label'>{t(strings.testPicturesLabel)}</span>
+              {level.tests.map((id) => (
+                <span key={id} className='tts-example-chip' data-test-preview={id}>
+                  <Emoji id={id} decorative className='tts-match-art' />
+                  <span>{t(emojiNames[id])}</span>
+                </span>
+              ))}
+            </div>
+            <div className='tts-actions'>
+              <span className='tts-guess-lead'>{t(strings.guessLead)}</span>
+              <button type='button' className='tts-button' data-guess-sorter='A' onClick={() => pickGuess('A')}>
+                {t(strings.sorterA)}
+              </button>
+              <button type='button' className='tts-button' data-guess-sorter='B' onClick={() => pickGuess('B')}>
+                {t(strings.sorterB)}
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className='tts-actions tts-compare-choices'>
+            {level.choices.map((choice) => (
+              <button
+                key={choice}
+                type='button'
+                className='tts-button'
+                data-secondary='true'
+                data-missing-choice={choice}
+                data-highlight={lit === choice}
+                onClick={(event) => pickMissing(choice, event.currentTarget)}
+              >
+                {t(MISSING_CHOICE_LABELS[choice])}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /**
  * Real nearest-match teaching game. The child places example pictures into Fruit and Not fruit,
  * lets the machine classify four unseen pictures by visual distance, reads an honest diagnosis
  * that separates label quality from lucky matches, and fixes labels or adds helpful examples.
+ * At ages 9 to 12 higher levels, compares two training sets side by side to spot what was left out.
  */
-export default function TeachTheSorterActivity({ level, kit }: ActivityProps<TeachTheSorterLevel>) {
+export default function TeachTheSorterActivity(props: ActivityProps<TeachTheSorterLevel>) {
+  if (props.level.mode === 'compare') {
+    return <CompareSortersActivity level={props.level} band={props.band} kit={props.kit} />;
+  }
+  return <TeachSorterSession level={props.level} band={props.band} kit={props.kit} />;
+}
+
+function TeachSorterSession({ level, kit }: ActivityProps<TeachLevel>) {
   const [placed, setPlaced] = useState<Partial<Record<SorterItemId, SortLabel>>>({});
   const [phase, setPhase] = useState<'teach' | 'results' | 'improve'>('teach');
   const [predictions, setPredictions] = useState<readonly Prediction[]>([]);

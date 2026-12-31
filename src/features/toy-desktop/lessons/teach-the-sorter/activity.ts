@@ -14,7 +14,7 @@ export default defineActivity<TeachTheSorterLevel>({
   inputs: ['click', 'drag', 'keyboard'],
   difficulty: {
     'band-6-8': { min: 1, max: 4 },
-    'band-9-12': { min: 2, max: 5 },
+    'band-9-12': { min: 2, max: 7, past: 8 },
   },
   roundsPerSession: 3,
   generateLevel,

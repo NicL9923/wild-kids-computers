@@ -9,9 +9,12 @@ import {
   formatToyAddress,
   getToyWebPage,
   isValidBrowserLocation,
+  MAX_VIDEO_HISTORY,
   resolveToyAddress,
   START_PAGE_ID,
+  TOY_VIDEOS,
   type ToyWebDownload,
+  type VideoTopicId,
 } from './toyWebPages.ts';
 
 export const MAX_BROWSER_TABS = 5;
@@ -36,6 +39,8 @@ export interface BrowserState {
   readonly searchSeed?: number;
   /** When true, typed search keywords show the search results list before matching a page id. */
   readonly preferSearch?: boolean;
+  /** Recent toy video topics tapped on the `videos` page, driving the transparent Up next shelf. */
+  readonly videoHistory?: readonly VideoTopicId[];
 }
 
 export type BrowserNavigateHow = 'link' | 'address' | 'back' | 'forward' | 'search' | 'home';
@@ -48,7 +53,9 @@ export type BrowserAction =
   | { readonly type: 'new-tab'; readonly pageId?: string }
   | { readonly type: 'close-tab'; readonly tabId: string }
   | { readonly type: 'switch-tab'; readonly tabId: string }
-  | { readonly type: 'download' };
+  | { readonly type: 'download' }
+  | { readonly type: 'watch-video'; readonly videoId: string; readonly topic: VideoTopicId }
+  | { readonly type: 'reset-feed' };
 
 function addressEditor(pageId: string): TextEditorState {
   return createEditor({ text: formatToyAddress(pageId, getActiveLocale()), maxLength: ADDRESS_MAX_LENGTH });
@@ -120,6 +127,8 @@ export type BrowserResult =
       readonly tabOpened?: string;
       readonly tabClosed?: string;
       readonly tabSwitched?: string;
+      readonly videoWatched?: { readonly videoId: string; readonly topic: VideoTopicId };
+      readonly feedReset?: true;
     }
   | { readonly ok: false };
 
@@ -210,6 +219,25 @@ export function switchTab(browser: BrowserState, tabId: string): BrowserResult {
     address: addressEditor(pageId),
   };
   return { ok: true, browser: next, tabSwitched: target.id };
+}
+
+export function watchVideo(browser: BrowserState, videoId: string, topic: VideoTopicId): BrowserResult {
+  const found = TOY_VIDEOS.find((video) => video.id === videoId && video.topic === topic);
+  if (found === undefined) return { ok: false };
+  const nextHistory = [...(browser.videoHistory ?? []), topic].slice(-MAX_VIDEO_HISTORY);
+  return {
+    ok: true,
+    browser: { ...browser, videoHistory: nextHistory },
+    videoWatched: { videoId, topic },
+  };
+}
+
+export function resetFeed(browser: BrowserState): BrowserResult {
+  return {
+    ok: true,
+    browser: { ...browser, videoHistory: [] },
+    feedReset: true,
+  };
 }
 
 export function downloadForPage(pageId: string): ToyWebDownload | undefined {

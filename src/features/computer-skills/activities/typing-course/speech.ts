@@ -42,6 +42,7 @@ export function keyName(key: string): SpokenHandle {
 
 /** What a lesson says first: its new keys and what to do, or that it is practice. */
 export function lessonIntro(lesson: Lesson, touch = false): SpokenHandle[] {
+  if (lesson.writingPrompt !== undefined) return [strings.writeInstruction];
   if (lesson.id === 'digits') return [strings.newKeyDigits];
   if (lesson.newKeys.includes(SHIFT)) return [touch ? strings.newKeyShiftTouch : strings.newKeyShift];
   if (lesson.newKeys.includes(ENTER)) return [touch ? strings.newKeyEnterTouch : strings.newKeyEnter];

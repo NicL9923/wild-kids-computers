@@ -9,6 +9,7 @@ export const strings = defineStrings('is-it-real', {
   instruction: { text: 'Open a clue, then decide if this picture is real.' },
   windowTitle: { text: 'Picture check' },
   checkClueFirst: { text: 'Open a clue first before you guess.' },
+  checkTwoClues: { text: 'Clues can disagree. Open at least two clues before you decide.' },
 
   // Clue buttons.
   clueSender: { text: 'Who sent it?' },
@@ -96,4 +97,63 @@ export const strings = defineStrings('is-it-real', {
   'missing-park-duck-sender': { text: 'A message sent it with no date.' },
   'missing-park-duck-elsewhere': { text: 'No school note talks about this duck.' },
   'missing-park-duck-grownup': { text: 'A grown-up says check before deciding.' },
+
+  // Conflicting-clue cards (ages 9 to 12): clues do not all point one way.
+  // Card 10: park-closed-rumor (not-sure) - trusted sender vs missing second source.
+  'park-closed-rumor-claim': { text: 'The town park is closed all week.' },
+  'park-closed-rumor-alt': {
+    text: 'A drawing of a sunny town park gate with trees and a small notice board.',
+    silent: 'decorative',
+  },
+  'park-closed-rumor-sender': { text: 'Your aunt forwarded this message from a neighbor.' },
+  'park-closed-rumor-elsewhere': { text: 'The town park page has no closing notice at all.' },
+  'park-closed-rumor-grownup': { text: 'A grown-up says family can pass on a mix-up. Check the town page.' },
+  'park-closed-rumor-why': {
+    text: 'Even a trusted sender can pass on a mix-up when no second source backs it up, so not sure is the best pick.',
+  },
+
+  // Card 11: glowing-ocean-waves (real) - flashy sender vs ocean science guides.
+  'glowing-ocean-waves-claim': { text: 'Ocean waves can glow bright blue at night.' },
+  'glowing-ocean-waves-alt': {
+    text: 'A drawing of dark ocean waves glowing bright blue along the shore at night.',
+    silent: 'decorative',
+  },
+  'glowing-ocean-waves-sender': { text: 'A flashy travel post shared this with big wild letters.' },
+  'glowing-ocean-waves-elsewhere': {
+    text: 'Two ocean science museums explain that tiny sea plankton make blue light when waves break.',
+  },
+  'glowing-ocean-waves-grownup': { text: 'A grown-up thought it looked fake at first, then checked a science book.' },
+  'glowing-ocean-waves-why': {
+    text: 'The post looked flashy, yet two science museums and a book confirm that real sea plankton make blue light.',
+  },
+
+  // Card 12: pink-lake-edited (made-up) - trusted friend vs park camera.
+  'pink-lake-edited-claim': { text: 'Our park pond turned neon pink overnight.' },
+  'pink-lake-edited-alt': {
+    text: 'A drawing of a park pond colored bright neon pink beside green grass and a bench.',
+    silent: 'decorative',
+  },
+  'pink-lake-edited-sender': { text: 'Your friend sent this photo and said they saw it online.' },
+  'pink-lake-edited-elsewhere': { text: 'The park camera from this morning shows the pond is still blue-green.' },
+  'pink-lake-edited-grownup': {
+    text: 'A grown-up says some salt lakes are pink, yet this park photo has a color filter.',
+  },
+  'pink-lake-edited-why': {
+    text: 'Even when a friend believes a picture, the live park camera and filter clue show it was changed.',
+  },
+
+  // Card 13: rare-white-squirrel (not-sure) - trusted cousin vs missing confirmation.
+  'rare-white-squirrel-claim': { text: 'A rare white squirrel moved into the library oak tree.' },
+  'rare-white-squirrel-alt': {
+    text: 'A drawing of a distant small white squirrel high on an oak tree branch.',
+    silent: 'decorative',
+  },
+  'rare-white-squirrel-sender': { text: 'Your cousin sent this far-away photo and thinks it is the library tree.' },
+  'rare-white-squirrel-elsewhere': { text: 'No wildlife club or library page has spotted it there yet.' },
+  'rare-white-squirrel-grownup': {
+    text: 'A grown-up says white squirrels are real, yet this blurry shot could be from another park.',
+  },
+  'rare-white-squirrel-why': {
+    text: 'A trusted sender and a real animal are not enough without a second source for this spot, so pick not sure.',
+  },
 });

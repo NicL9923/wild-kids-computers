@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
-import { isBandAtLeast } from '../../../../core/bands.ts';
 import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import type { EmojiId } from '../../../../core/strings/shared/emoji.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
@@ -9,6 +8,7 @@ import { useInputKind } from '../../../computer-skills/shared/inputKind.ts';
 import { ControlGlyph } from '../../desktop/glyphs.tsx';
 import { afterSpeech } from '../harness/afterSpeech.ts';
 import { GrownUpIcon } from '../harness/SafetyIcons.tsx';
+import { isTalkative } from '../harness/talkative.ts';
 import { useStallHint } from '../harness/useStallHint.ts';
 import { isHonestPopUp, type PopUpId, type PopUpsLevel } from './level.ts';
 import { strings as desktopStrings } from '../../desktop/strings.ts';
@@ -83,7 +83,7 @@ export default function PopUpsAndTricksActivity({ level, band, kit }: ActivityPr
 
   useStallHint(kit, done ? null : `${String(index)}-${next}-${String(closed)}`, point);
 
-  const talkative = !isBandAtLeast(band, 'band-9-12');
+  const talkative = isTalkative(band);
   const sayName = (handle: SpokenHandle) =>
     talkative ? { onPointerEnter: () => void kit.speakLabel(handle), onFocus: () => void kit.speakLabel(handle) } : {};
 

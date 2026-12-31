@@ -19,7 +19,7 @@ import {
   type ToySettings,
 } from './apps/settingsPanel.ts';
 import { MAX_BROWSER_TABS, MAX_HISTORY_LENGTH, type BrowserState, type BrowserTab } from './apps/toyWeb.ts';
-import { isValidBrowserLocation } from './apps/toyWebPages.ts';
+import { isValidBrowserLocation, MAX_VIDEO_HISTORY, VIDEO_TOPICS } from './apps/toyWebPages.ts';
 import { TUNE_NOTES, TUNE_STEPS, type Tune } from './apps/tune.ts';
 import { COMMAND_IDS } from './commands.ts';
 import { repairWindows } from './desktop.ts';
@@ -199,14 +199,16 @@ const browserSchema = z
     nextTabId: z.int().min(1),
     searchSeed: z.int().optional(),
     preferSearch: z.boolean().optional(),
+    videoHistory: z.array(z.enum(VIDEO_TOPICS)).max(MAX_VIDEO_HISTORY).optional(),
   })
   .refine((browser) => browser.tabs.some((tab) => tab.id === browser.activeTabId), {
     error: 'active tab must exist',
   })
-  .transform(({ searchSeed, preferSearch, ...rest }): BrowserState => ({
+  .transform(({ searchSeed, preferSearch, videoHistory, ...rest }): BrowserState => ({
     ...rest,
     ...(searchSeed !== undefined ? { searchSeed } : {}),
     ...(preferSearch !== undefined ? { preferSearch } : {}),
+    ...(videoHistory !== undefined ? { videoHistory } : {}),
   })) satisfies z.ZodType<BrowserState>;
 
 const appSchema = z

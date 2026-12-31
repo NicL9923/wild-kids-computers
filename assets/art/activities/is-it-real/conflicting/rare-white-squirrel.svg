@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <!-- distant small white squirrel sitting on a high oak branch -->
+  <rect width="320" height="200" fill="#d6ebfa"/>
+  <!-- oak foliage -->
+  <circle cx="90" cy="54" r="46" fill="#64a353"/>
+  <circle cx="170" cy="40" r="52" fill="#539144"/>
+  <circle cx="246" cy="60" r="44" fill="#64a353"/>
+  <!-- trunk and branch -->
+  <rect x="236" y="76" width="32" height="124" fill="#7c5236" stroke="#2b2740" stroke-width="3"/>
+  <path d="M242 118c-52-4-108-2-172 16" fill="none" stroke="#7c5236" stroke-width="18" stroke-linecap="round"/>
+  <path d="M242 118c-52-4-108-2-172 16" fill="none" stroke="#2b2740" stroke-width="3" stroke-linecap="round"/>
+  <!-- small distant white squirrel -->
+  <g opacity="0.9">
+    <ellipse cx="144" cy="108" rx="12" ry="9" fill="#f7f7f5" stroke="#5b6475" stroke-width="2.5"/>
+    <circle cx="155" cy="100" r="6" fill="#f7f7f5" stroke="#5b6475" stroke-width="2.5"/>
+    <path d="M133 107c-10-2-14-14-6-20 6-4 12 2 10 10" fill="#f7f7f5" stroke="#5b6475" stroke-width="2.5"/>
+    <circle cx="157" cy="99" r="1.4" fill="#2b2740"/>
+  </g>
+</svg>

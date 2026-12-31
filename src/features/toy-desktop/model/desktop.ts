@@ -26,7 +26,9 @@ import {
   goForward,
   navigateTo,
   openTab,
+  resetFeed,
   switchTab,
+  watchVideo,
   type BrowserAction,
 } from './apps/toyWeb.ts';
 import { emptyTune, isEmptyTune } from './apps/tune.ts';
@@ -1253,6 +1255,10 @@ function browserAction(state: DesktopState, window: WindowState, action: Browser
         return closeTab(app, action.tabId);
       case 'switch-tab':
         return switchTab(app, action.tabId);
+      case 'watch-video':
+        return watchVideo(app, action.videoId, action.topic);
+      case 'reset-feed':
+        return resetFeed(app);
       default:
         return action satisfies never;
     }
@@ -1266,6 +1272,12 @@ function browserAction(state: DesktopState, window: WindowState, action: Browser
   if (result.tabClosed !== undefined) events.push({ type: 'browser-tab-closed', windowId, tabId: result.tabClosed });
   if (result.tabSwitched !== undefined) {
     events.push({ type: 'browser-tab-switched', windowId, tabId: result.tabSwitched });
+  }
+  if (result.videoWatched !== undefined) {
+    events.push({ type: 'browser-video-watched', windowId, ...result.videoWatched });
+  }
+  if (result.feedReset) {
+    events.push({ type: 'browser-feed-reset', windowId });
   }
   return done(withApp(state, window, result.browser), ...events);
 }

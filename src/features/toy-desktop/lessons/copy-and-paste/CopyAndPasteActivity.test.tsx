@@ -122,7 +122,7 @@ describe('CopyAndPasteActivity clipboard and menu bar integration', () => {
     const { container } = render(
       <LessonDesktop
         level={{ desktop }}
-        band='band-6-8'
+        band={asLookBand('band-6-8')}
         kit={fake.kit}
         steps={[
           {

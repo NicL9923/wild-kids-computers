@@ -3,7 +3,7 @@ import { defineStrings } from '../../../../core/strings/defineStrings.ts';
 export const strings = defineStrings('secrets-stay-secret', {
   title: { text: 'Secrets stay secret' },
   goal: {
-    text: 'Keeps private things private: makes a long, mixed toy password, and sorts private facts from ones that are fine to share.',
+    text: 'Keeps private things private: makes a long toy password, and sorts private facts from ones that are fine to share.',
     silent: 'parent',
   },
   instruction: {
@@ -26,7 +26,7 @@ export const strings = defineStrings('secrets-stay-secret', {
   empty: { text: 'Nothing yet', silent: 'decorative' },
   weak: { text: 'Weak. Add more pieces.' },
   okay: { text: 'Okay. Longer is stronger.' },
-  strong: { text: 'Strong. Long and mixed.' },
+  strong: { text: 'Strong. Long is strong.' },
   keepPrivate: { text: 'Keep private' },
   fineToShare: { text: 'Fine to share' },
   cards: { text: 'Cards to sort' },

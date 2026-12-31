@@ -4,7 +4,7 @@ import { strings } from '../../features/toy-desktop/lessons/secrets-stay-secret/
 export const translations = defineTranslations('es', strings, {
   title: { text: 'Los secretos se guardan' },
   goal: {
-    text: 'Cuida lo privado: crea una contraseña de juego larga y mezclada, y separa datos privados de los que sí se pueden compartir.',
+    text: 'Cuida lo privado: crea una contraseña de juego larga, y separa datos privados de los que sí se pueden compartir.',
   },
   instruction: {
     text: 'Crea una contraseña de juego. Nunca escribas una contraseña real aquí. Haz clic en las piezas para hacerla larga y fuerte.',
@@ -26,7 +26,7 @@ export const translations = defineTranslations('es', strings, {
   empty: { text: 'Nada todavía' },
   weak: { text: 'Débil. Agrega más piezas.' },
   okay: { text: 'Bien. Más larga es más fuerte.' },
-  strong: { text: 'Fuerte. Larga y mezclada.' },
+  strong: { text: 'Fuerte. Larga es fuerte.' },
   keepPrivate: { text: 'Mantener privado' },
   fineToShare: { text: 'Se puede compartir' },
   cards: { text: 'Tarjetas para ordenar' },

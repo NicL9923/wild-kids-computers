@@ -36,8 +36,89 @@ export const START_PAGE_ID = 'start';
 const SEARCH_PREFIX = 'search:';
 export const NOT_FOUND_PREFIX = 'missing:';
 
+export const VIDEO_TOPICS = ['animals', 'space', 'crafts', 'music'] as const;
+export type VideoTopicId = (typeof VIDEO_TOPICS)[number];
+
+export interface ToyVideo {
+  readonly id: string;
+  readonly topic: VideoTopicId;
+  readonly emoji: EmojiId;
+}
+
+export const TOY_VIDEOS: readonly ToyVideo[] = [
+  { id: 'vid-otters', topic: 'animals', emoji: 'otter' },
+  { id: 'vid-owls', topic: 'animals', emoji: 'owl' },
+  { id: 'vid-frogs', topic: 'animals', emoji: 'frog' },
+  { id: 'vid-moon', topic: 'space', emoji: 'moon' },
+  { id: 'vid-planets', topic: 'space', emoji: 'planet' },
+  { id: 'vid-rocket', topic: 'space', emoji: 'rocket' },
+  { id: 'vid-origami', topic: 'crafts', emoji: 'kite' },
+  { id: 'vid-clay', topic: 'crafts', emoji: 'bowl' },
+  { id: 'vid-paint', topic: 'crafts', emoji: 'paint-palette' },
+  { id: 'vid-drums', topic: 'music', emoji: 'drum' },
+  { id: 'vid-guitar', topic: 'music', emoji: 'guitar' },
+  { id: 'vid-flute', topic: 'music', emoji: 'flute' },
+];
+
+export const MAX_VIDEO_HISTORY = 12;
+
+/**
+ * Computes the 4 "Up next" suggestions transparently from recent video taps.
+ * Two taps in a row on one topic narrow the shelf to 3 videos of that topic; tapping other topics
+ * or resetting widens it back to at least 3 different topics.
+ */
+export function recommendedVideos(history: readonly VideoTopicId[]): ToyVideo[] {
+  const byTopic = (topic: VideoTopicId) => TOY_VIDEOS.filter((v) => v.topic === topic);
+  const recent = history.slice(-4);
+  if (recent.length === 0) {
+    return VIDEO_TOPICS.map((topic) => byTopic(topic)[0]).filter((v): v is ToyVideo => v !== undefined);
+  }
+  const last = recent.at(-1);
+  const prev = recent.at(-2);
+  if (last !== undefined && prev === last) {
+    const otherTopic = VIDEO_TOPICS.find((t) => t !== last) ?? 'animals';
+    const other = byTopic(otherTopic)[0];
+    return [...byTopic(last), ...(other === undefined ? [] : [other])].slice(0, 4);
+  }
+  const lastTwo = recent.slice(-2);
+  if (lastTwo.length === 2 && lastTwo[0] !== lastTwo[1]) {
+    const orderedTopics = [...new Set([...lastTwo, ...VIDEO_TOPICS])];
+    return orderedTopics
+      .slice(0, 4)
+      .map((topic) => byTopic(topic)[0])
+      .filter((v): v is ToyVideo => v !== undefined);
+  }
+  // Single tap: 2 from that topic + 2 from other topics.
+  const chosen = last ?? 'animals';
+  const others = VIDEO_TOPICS.filter((t) => t !== chosen).slice(0, 2);
+  return [
+    ...byTopic(chosen).slice(0, 2),
+    ...others.map((topic) => byTopic(topic)[0]).filter((v): v is ToyVideo => v !== undefined),
+  ].slice(0, 4);
+}
+
+export function isFeedNarrowedTo(history: readonly VideoTopicId[], topic: VideoTopicId): boolean {
+  const suggested = recommendedVideos(history);
+  return suggested.filter((v) => v.topic === topic).length >= 3;
+}
+
+export function isFeedWidened(history: readonly VideoTopicId[]): boolean {
+  const suggested = recommendedVideos(history);
+  return new Set(suggested.map((v) => v.topic)).size >= 3;
+}
+
 /** Featured pages shown on the toy web start page. */
-export const START_LINKS = ['frogs', 'kites', 'owls', 'bees', 'penguins', 'whales', 'stars', 'volcanoes'] as const;
+export const START_LINKS = [
+  'frogs',
+  'kites',
+  'owls',
+  'bees',
+  'penguins',
+  'whales',
+  'stars',
+  'volcanoes',
+  'videos',
+] as const;
 
 export const TOY_WEB_PAGES = [
   { id: 'start', emoji: 'earth', links: START_LINKS },
@@ -172,6 +253,7 @@ export const TOY_WEB_PAGES = [
   { id: 'rocks', emoji: 'rock', links: ['volcanoes', 'islands'] },
   { id: 'islands', emoji: 'island', links: ['volcanoes', 'whales'] },
   { id: 'sand', emoji: 'beach', links: ['islands', 'rocks'] },
+  { id: 'videos', emoji: 'tv', links: ['start'] },
 ] as const satisfies readonly ToyWebPage[];
 
 export type ToyWebPageId = (typeof TOY_WEB_PAGES)[number]['id'];
@@ -289,6 +371,8 @@ const SPANISH_PAGE_ALIASES: Readonly<Record<string, ToyWebPageId>> = {
   islas: 'islands',
   isla: 'islands',
   arena: 'sand',
+  videos: 'videos',
+  video: 'videos',
 };
 
 export type ToyWebSearchTopicId = (typeof TOY_WEB_SEARCH_TOPICS)[number]['id'];
@@ -380,6 +464,7 @@ const SPANISH_PAGE_LABELS: Readonly<Record<ToyWebPageId, string>> = {
   rocks: 'rocas',
   islands: 'islas',
   sand: 'arena',
+  videos: 'videos',
 };
 
 const SPANISH_TOPIC_LABELS: Readonly<Record<ToyWebSearchTopicId, string>> = {

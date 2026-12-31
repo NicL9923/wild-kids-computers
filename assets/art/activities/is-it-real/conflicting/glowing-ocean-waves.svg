@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <!-- dark night ocean shore with waves glowing electric blue -->
+  <rect width="320" height="200" fill="#131c36"/>
+  <circle cx="52" cy="36" r="14" fill="#f5eab8"/>
+  <circle cx="118" cy="28" r="2.2" fill="#f5eab8"/>
+  <circle cx="184" cy="44" r="2" fill="#f5eab8"/>
+  <circle cx="246" cy="26" r="2.5" fill="#f5eab8"/>
+  <circle cx="288" cy="54" r="2" fill="#f5eab8"/>
+  <!-- deep sea -->
+  <rect y="94" width="320" height="106" fill="#1b3057"/>
+  <!-- glowing blue wave crests -->
+  <path d="M0 118c44-16 86 14 134 0 50-14 92 14 186-2v22H0z" fill="#204478"/>
+  <path d="M0 118c44-16 86 14 134 0 50-14 92 14 186-2" fill="none" stroke="#4fe3ff" stroke-width="6" stroke-linecap="round"/>
+  <path d="M0 148c54-14 106 16 164 2 48-12 96 10 156-6v24H0z" fill="#1b3863"/>
+  <path d="M0 148c54-14 106 16 164 2 48-12 96 10 156-6" fill="none" stroke="#7ef0ff" stroke-width="7" stroke-linecap="round"/>
+  <!-- shoreline -->
+  <path d="M0 172c96-10 202 8 320-6v34H0z" fill="#2a3047"/>
+  <path d="M0 172c96-10 202 8 320-6" fill="none" stroke="#a6f7ff" stroke-width="4" stroke-linecap="round"/>
+</svg>

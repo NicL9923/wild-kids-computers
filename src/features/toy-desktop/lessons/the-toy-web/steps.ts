@@ -1,7 +1,13 @@
 import type { SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import type { HighlightTarget } from '../../desktop/parts.ts';
 import { currentPageId } from '../../model/apps/toyWeb.ts';
-import { getSearchTopic, searchPageId } from '../../model/apps/toyWebPages.ts';
+import {
+  getSearchTopic,
+  isFeedNarrowedTo,
+  isFeedWidened,
+  searchPageId,
+  VIDEO_TOPICS,
+} from '../../model/apps/toyWebPages.ts';
 import { displayNodeLabel, getNode, HOME_ID, isTrashed } from '../../model/fileSystem.ts';
 import type { DesktopEvent } from '../../model/events.ts';
 import { hasEvent, windowsOf } from '../../model/goals.ts';
@@ -55,6 +61,18 @@ const DOWNLOAD_LINES: Readonly<Record<string, SpokenHandle>> = {
   penguins: strings.downloadPenguins,
   whales: strings.downloadWhales,
 };
+
+const FEED_NARROW_LINES: Readonly<Record<string, SpokenHandle>> = {
+  animals: strings.feedTapAnimals,
+  space: strings.feedTapSpace,
+  crafts: strings.feedTapCrafts,
+  music: strings.feedTapMusic,
+};
+
+function browserVideoHistory(state: DesktopState) {
+  const browser = windowsOf(state, 'browser').at(-1);
+  return browser?.app.kind === 'browser' ? (browser.app.videoHistory ?? []) : [];
+}
 
 function browserOnPage(state: DesktopState, pageId: string): boolean {
   return state.windows.some((window) => window.app.kind === 'browser' && currentPageId(window.app) === pageId);
@@ -302,6 +320,39 @@ export function toyWebSteps(level: ToyWebLevel, touch = false): LessonStep[] {
             if (folderId !== null) return { kind: 'key', key: `item:${folderId}` };
             return null;
           },
+        },
+      ];
+    }
+    case 'feed': {
+      const targetTopic = level.feedTopic ?? 'animals';
+      const otherTopic = VIDEO_TOPICS.find((topic) => topic !== targetTopic) ?? 'space';
+      return [
+        {
+          instruction: FEED_NARROW_LINES[targetTopic] ?? strings.feedTapAnimals,
+          done: (state) => browserOnPage(state, 'videos') && isFeedNarrowedTo(browserVideoHistory(state), targetTopic),
+          hint: (state) =>
+            inBrowser(state, level, (pageId) =>
+              pageId === 'videos'
+                ? { kind: 'key', key: `browser:video:${targetTopic}` }
+                : { kind: 'key', key: 'browser:address' },
+            ),
+        },
+        {
+          instruction: strings.feedWidenNow,
+          done: (state, events) => {
+            if (!browserOnPage(state, 'videos')) return false;
+            const history = browserVideoHistory(state);
+            const interacted =
+              hasEvent(events, 'browser-feed-reset') ||
+              hasEvent(events, 'browser-video-watched', (event) => event.topic !== targetTopic);
+            return interacted && isFeedWidened(history);
+          },
+          hint: (state) =>
+            inBrowser(state, level, (pageId) =>
+              pageId === 'videos'
+                ? { kind: 'key', key: `browser:browse:${otherTopic}` }
+                : { kind: 'key', key: 'browser:address' },
+            ),
         },
       ];
     }

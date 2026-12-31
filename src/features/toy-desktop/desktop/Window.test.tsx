@@ -169,8 +169,8 @@ describe('DesktopWindow shortcuts without clicking and Mac controls', () => {
       isElectron: false,
     });
     function Harness() {
-      const desktop = useDesktop(() => buildDesktop({ windows: [{ app: 'notepad' }] }), 'band-9-12');
-      return <ToyDesktop desktop={desktop} kit={createFakeKit().kit} band='band-9-12' />;
+      const desktop = useDesktop(() => buildDesktop({ windows: [{ app: 'notepad' }] }), asLookBand('band-9-12'));
+      return <ToyDesktop desktop={desktop} kit={createFakeKit().kit} band={asLookBand('band-9-12')} />;
     }
     try {
       const { container } = render(<Harness />);
