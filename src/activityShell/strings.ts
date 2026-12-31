@@ -4,6 +4,7 @@ import { defineStrings } from '../core/strings/defineStrings.ts';
 export const strings = defineStrings('activity-shell', {
   playAgain: { text: 'Play again' },
   goBack: { text: 'Go back to the games' },
+  tryWithGrownUp: { text: 'Try this with a grown-up.' },
   pickAGame: { text: 'Pick a game.' },
   pickAStep: { text: 'Pick one to play.' },
   // The oldest band's words for the same two choices.

@@ -7,6 +7,7 @@ import { Button } from '../../components/ui/Button.tsx';
 import { Dialog } from '../../components/ui/Dialog.tsx';
 import { PROFILE_COLOR_IDS } from '../../components/ui/profileColors.ts';
 import { ProfileColorMark } from '../../components/ui/ProfileColorMark.tsx';
+import { Switch } from '../../components/ui/Switch.tsx';
 import { TextField } from '../../components/ui/TextField.tsx';
 import { useReturnFocus } from '../../components/ui/useReturnFocus.ts';
 import { ensureVisibleForBand } from '../../core/activityKit/visibility.ts';
@@ -123,6 +124,7 @@ export function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: (
   const [pair, setPair] = useState<Pick<Profile, 'avatarId' | 'colorId'>>(() => original ?? suggestedPair(profiles));
   const { avatarId, colorId } = pair;
   const [band, setBand] = useState<Band | null>(() => original?.band ?? null);
+  const [showEverything, setShowEverything] = useState(false);
   const [missingBand, setMissingBand] = useState(false);
   const [name, setName] = useState(original?.name ?? '');
   const duplicate = profiles.some((p) => p.id !== original?.id && samePair(p, pair));
@@ -185,6 +187,9 @@ export function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: (
         setFailed(true);
         return;
       }
+      if (editing.kind === 'add' && profile.band === 'band-3-5' && !showEverything) {
+        store.updateSettingsFor(created.value.id, { firstShelf: true });
+      }
       onDone();
     } catch {
       setFailed(true);
@@ -241,6 +246,14 @@ export function ProfileEditor({ editing, onDone }: { editing: Editing; onDone: (
           }}
         />
         {restoredNote !== null && <output className='wk-parent-about'>{restoredNote}</output>}
+        {editing.kind === 'add' && band === 'band-3-5' && (
+          <Switch
+            label={t(strings.firstShelfShowEverything)}
+            description={t(strings.firstShelfShowEverythingAbout)}
+            checked={showEverything}
+            onCheckedChange={setShowEverything}
+          />
+        )}
         <ChoiceGroup
           legend={t(strings.avatarLabel)}
           layout='pictures'

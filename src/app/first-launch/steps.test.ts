@@ -5,7 +5,7 @@ const COMPLETE: ProfileDraft = { avatarId: 'owl', colorId: 'fern', name: '', ban
 
 describe('first launch steps', () => {
   it('asks for language first, and for a profile only when none exists yet', () => {
-    expect(firstLaunchSteps(false)).toEqual(['language', 'animal', 'color', 'band', 'sound', 'kiosk']);
+    expect(firstLaunchSteps(false)).toEqual(['language', 'animal', 'color', 'band', 'session', 'sound', 'kiosk']);
     expect(firstLaunchSteps(true)).toEqual(['language', 'sound', 'kiosk']);
   });
 
@@ -14,6 +14,7 @@ describe('first launch steps', () => {
     ['color', { ...COMPLETE, colorId: null }, 'color'],
     ['band', { ...COMPLETE, band: null }, 'band'],
     ['band', COMPLETE, null],
+    ['session', EMPTY_DRAFT, null],
     ['sound', EMPTY_DRAFT, null],
   ] as const)('the %s step with %o is missing %s', (step, draft, missing) => {
     expect(missingChoice(step, draft)).toBe(missing);

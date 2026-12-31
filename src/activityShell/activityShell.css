@@ -583,6 +583,20 @@
     text-align: start;
   }
 
+  /* Quiet grown-up note on the 3 to 5 finish screen, never competing with the exit or replay buttons. */
+  .wk-finish-together {
+    margin: 0;
+    max-width: min(100%, 48ch);
+    color: var(--wk-color-text-muted);
+    font-size: var(--wk-text-small);
+    line-height: var(--wk-line-height-tight);
+    text-align: center;
+  }
+
+  .wk-finish-together-lead {
+    font-weight: var(--wk-font-weight-bold);
+  }
+
   @media (max-height: 520px) {
     .wk-finish-start,
     .wk-finish-end {

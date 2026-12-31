@@ -126,10 +126,11 @@ export default defineConfig(({ mode }) => {
               {
                 name: 'activity-definitions',
                 includeDependenciesRecursively: false,
-                // The registry loads every definition with the first area screen. Without a group,
-                // each activity's level code, which its own component also imports, becomes one more
-                // startup request.
-                test: /src\/features\/[^/]+\/(?:(?:activities|lessons)\/[^/]+\/(?:activity|level)|town\/(?:cedarCreek|money)|shared\/distractors)\.ts$/,
+                // The registry loads every definition with the first area screen. Keeping the
+                // registry itself in the same chunk avoids a circular chunk between activities.ts
+                // and activity-definitions when Rolldown hoists shared activity data into the
+                // registry chunk.
+                test: /(?:src\/registry\/activities|src\/features\/[^/]+\/(?:(?:activities|lessons)\/[^/]+\/(?:activity|level)|town\/(?:cedarCreek|money)|shared\/distractors))\.ts$/,
               },
             ],
           },
