@@ -2,7 +2,7 @@
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template-columns: auto minmax(10.5rem, 0.7fr) minmax(0, 2fr);
+  grid-template-columns: auto minmax(13.5rem, 0.78fr) minmax(0, 2fr);
   grid-template-rows: minmax(0, 1fr) auto;
   grid-template-areas:
     'toolbox program stage'

@@ -184,3 +184,42 @@ test.describe('band-6-8', () => {
     await expect(page.locator('[data-choice="next"]')).toBeVisible();
   });
 });
+
+test.describe('scrambled and predict puzzles in tier 1', () => {
+  test('band-3-5 swaps scrambled arrows and solves a spot prediction puzzle', async () => {
+    const band = 'band-3-5';
+    const orderIndex = steps.findIndex((each) => each.id === 'orderTwoArrows');
+    const orderPuzzle = steps[orderIndex];
+    if (orderPuzzle === undefined) throw new Error('Missing orderTwoArrows');
+    launched = await openRobot({ activity: activity.id, band, step: orderIndex });
+    let { page } = launched;
+    await expect(screen(page)).toHaveAttribute('data-puzzle', orderPuzzle.id);
+    await expectInstructionSpoken(page, strings.doOrderPlan);
+    await saveBandScreenshot(page, band, activity.id, 'order');
+    await expectAccessible(page);
+
+    await page.locator('[data-order-slot="0"] .rp-plan-block').click();
+    await page.locator('[data-order-slot="1"]').click();
+    await page.locator('[data-control="go"]').click();
+    await playRun(page, orderPuzzle.solution, orderPuzzle.world, band);
+    await expect(page.locator('[data-choice="next"]')).toBeVisible();
+    await launched.close();
+    launched = undefined;
+
+    const predictIndex = steps.findIndex((each) => each.id === 'predictSpotTwo');
+    const predictPuzzle = steps[predictIndex];
+    if (predictPuzzle === undefined) throw new Error('Missing predictSpotTwo');
+    launched = await openRobot({ activity: activity.id, band, step: predictIndex });
+    page = launched.page;
+    await expect(screen(page)).toHaveAttribute('data-puzzle', predictPuzzle.id);
+    await expectInstructionSpoken(page, strings.doPredictSpot);
+    await saveBandScreenshot(page, band, activity.id, 'predict-spot');
+    await expectAccessible(page);
+
+    await page.locator('[data-predict-correct="true"]').click();
+    await page.locator('[data-control="go"]').click();
+    await playRun(page, predictPuzzle.solution, predictPuzzle.world, band);
+    await expect(page.locator('[data-choice="next"]')).toBeVisible();
+    await saveBandScreenshot(page, band, activity.id, 'predict-spot-solved');
+  });
+});
