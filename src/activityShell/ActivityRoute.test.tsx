@@ -73,14 +73,25 @@ describe('ActivityRoute, AreaScreen, and hidden place gates', () => {
     await waitFor(() => expect(areaShell.router.state.location.pathname).toBe(HOME_PATH));
   });
 
-  it('redirects a deep link to life-prep back to the home map when the area has no open games', async () => {
-    for (const band of ['band-9-12', 'band-13-17'] as const) {
-      cleanup();
-      const shell = await renderShell(AREA_PATH('life-prep'), {
-        documents: savedProfiles([{ ...CHILD, band }], CHILD.id),
-      });
-      await waitFor(() => expect(shell.router.state.location.pathname).toBe(HOME_PATH));
-    }
+  it('redirects a deep link to life-prep back to the home map for a younger child', async () => {
+    const shell = await renderShell(AREA_PATH('life-prep'), {
+      documents: savedProfiles([{ ...CHILD, band: 'band-9-12' }], CHILD.id),
+    });
+    await waitFor(() => expect(shell.router.state.location.pathname).toBe(HOME_PATH));
+  });
+
+  it('opens life-prep for a teen until a parent hides the place', async () => {
+    const teen = { ...CHILD, band: 'band-13-17' } as const;
+    const open = await renderShell(AREA_PATH('life-prep'), { documents: savedProfiles([teen], CHILD.id) });
+    await screen.findByRole('button', { name: /paycheck/i });
+    expect(open.router.state.location.pathname).toBe(AREA_PATH('life-prep'));
+
+    cleanup();
+    const hiddenModules = { places: ['life-prep'] satisfies 'life-prep'[], groups: [], topics: [] };
+    const hidden = await renderShell(AREA_PATH('life-prep'), {
+      documents: savedProfiles([teen], CHILD.id, { hiddenModules }),
+    });
+    await waitFor(() => expect(hidden.router.state.location.pathname).toBe(HOME_PATH));
   });
 
   it('keeps an age-restricted activity locked by direct address even when listed in shownActivities and foundActivities', async () => {
