@@ -84,6 +84,36 @@
   font-weight: var(--wk-font-weight-bold);
 }
 
+.ttw-stage[data-sentence='true'] .ttw-scene {
+  gap: var(--wk-space-item);
+}
+
+.ttw-stage[data-sentence='true'] .ttw-picture {
+  width: max(var(--wk-target-min), min(40cqh, 14cqw));
+}
+
+.ttw-stage[data-sentence='true'] .ttw-slots {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  max-width: 78cqw;
+}
+
+.ttw-stage[data-sentence='true'] .ttw-slot {
+  width: clamp(22px, 3.2cqw, 40px);
+  font-size: clamp(16px, 2.6cqw, 30px);
+}
+
+.ttw-slot[data-space='true'] {
+  border-color: transparent;
+  background: transparent;
+}
+
+.ttw-slot[data-space='true'][data-state='next'] {
+  border-color: var(--wk-color-primary);
+  background: var(--wk-color-selected);
+}
+
 .ttw-keyboard {
   /* At most about two fifths of the stage's height, so the picture and the word stay large. */
   width: min(100%, 140cqh);

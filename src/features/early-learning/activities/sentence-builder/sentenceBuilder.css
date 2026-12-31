@@ -48,3 +48,26 @@
   min-width: calc(var(--rd-size) * 1.05);
   min-height: var(--rd-size);
 }
+
+.sb-join-sentence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-item);
+  max-width: min(100%, 58rem);
+  padding: var(--wk-space-item) var(--wk-space-container);
+  border: var(--wk-border-width) solid var(--wk-color-divider);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface);
+  font-size: max(var(--wk-text-title), min(4vh, 2.8vw));
+  font-weight: var(--wk-font-weight-bold);
+  line-height: 1.3;
+  text-align: center;
+}
+
+.sb-join-slot {
+  min-width: 7.5rem;
+  min-height: var(--wk-target-min);
+  padding-inline: var(--wk-space-item);
+}

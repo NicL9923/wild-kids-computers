@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Band } from '../../../../core/bands.ts';
 import { generateLevel, MAX_DIFFICULTY, MAX_OLDER_DIFFICULTY, spareWords, type SentenceBuilderLevel } from './level.ts';
-import { isHomophone, OLDER_SENTENCES, SENTENCES, wordsOf } from './sentences.ts';
+import { isHomophone, JOIN_SENTENCES, OLDER_SENTENCES, SENTENCES, wordsOf } from './sentences.ts';
+import { joinerHandle, sentenceHandle } from './strings.ts';
 
 const SEEDS = Array.from({ length: 300 }, (_, index) => index * 1_301 + 43);
 
 /** What makes a younger round solvable and fair. */
 function problems(level: SentenceBuilderLevel): string[] {
+  if (level.mode !== 'order') return ['expected order mode'];
   const found: string[] = [];
   const sentence = SENTENCES.find((each) => each.id === level.sentence);
   if (sentence === undefined) return ['no such sentence'];
@@ -25,8 +27,9 @@ function problems(level: SentenceBuilderLevel): string[] {
   return found;
 }
 
-/** What makes an ages 9 to 12 round solvable and fair. */
-function olderProblems(level: SentenceBuilderLevel): string[] {
+/** What makes an ages 9 to 12 ordering round solvable and fair. */
+function olderOrderProblems(level: SentenceBuilderLevel): string[] {
+  if (level.mode !== 'order') return ['expected order mode'];
   const found: string[] = [];
   const sentence = OLDER_SENTENCES.find((each) => each.id === level.sentence);
   if (sentence === undefined) return ['no such older sentence'];
@@ -41,6 +44,18 @@ function olderProblems(level: SentenceBuilderLevel): string[] {
     if ((counts.get(word) ?? 0) < needed) found.push(`missing ${word} tile`);
   }
   if (new Set(level.tiles.map((tile) => tile.id)).size !== level.tiles.length) found.push('a tile id repeats');
+  return found;
+}
+
+function joinProblems(level: SentenceBuilderLevel): string[] {
+  if (level.mode !== 'join') return ['expected join mode'];
+  const found: string[] = [];
+  const item = JOIN_SENTENCES.find((each) => each.id === level.sentence);
+  if (item === undefined) return ['no such join sentence'];
+  if (`${level.first} ${level.joiner} ${level.second}` !== item.text) found.push('joined text does not match');
+  const values = level.tiles.map((tile) => tile.word);
+  if (values.filter((word) => word === level.joiner).length !== 1) found.push('joiner not offered once');
+  if (new Set(values).size !== values.length) found.push('duplicate joiner tile');
   return found;
 }
 
@@ -67,7 +82,7 @@ describe('generateLevel', () => {
     expect(Math.max(...lengths)).toBe(most);
   });
 
-  it('gives ages 9 to 12 their own bank of 30 eight-to-eleven word sentences with sound-alike spares', () => {
+  it('gives ages 9 to 12 homophone-spare sentences at levels 1-2 and because/but/so joining at levels 3-4', () => {
     expect(OLDER_SENTENCES).toHaveLength(30);
     for (const sentence of OLDER_SENTENCES) {
       const words = wordsOf(sentence);
@@ -80,23 +95,47 @@ describe('generateLevel', () => {
         expect(matchesSomeWord, `${sentence.id}: ${spare}`).toBe(true);
       }
     }
-    const used = new Set<string>();
-    for (let difficulty = 1; difficulty <= MAX_OLDER_DIFFICULTY; difficulty += 1) {
+    const usedOrder = new Set<string>();
+    for (const difficulty of [1, 2]) {
       for (const seed of SEEDS) {
         const level = generateLevel(seed, difficulty, 'band-9-12');
-        expect(olderProblems(level), `seed ${String(seed)} diff ${String(difficulty)}`).toEqual([]);
+        expect(olderOrderProblems(level), `seed ${String(seed)} diff ${String(difficulty)}`).toEqual([]);
         expect(level.tiles.length).toBeGreaterThan(level.words.length);
-        used.add(level.sentence);
+        usedOrder.add(level.sentence);
       }
     }
-    expect(used.size).toBe(OLDER_SENTENCES.length);
+    expect(usedOrder.size).toBe(OLDER_SENTENCES.length);
+
+    expect(JOIN_SENTENCES).toHaveLength(18);
+    for (const item of JOIN_SENTENCES) {
+      expect(sentenceHandle(item.id).text).toBe(item.text);
+      expect(joinerHandle(item.joiner).text).toBe(item.joiner);
+      expect(joinerHandle(item.extraDistractor).text).toBe(item.extraDistractor);
+    }
+    const seenJoin = new Set<string>();
+    const seenJoiners = new Set<string>();
+    for (const [difficulty, tileCount] of [
+      [3, 3],
+      [4, 4],
+    ] as const) {
+      for (const seed of SEEDS) {
+        const level = generateLevel(seed, difficulty, 'band-9-12');
+        expect(joinProblems(level), `seed ${String(seed)} diff ${String(difficulty)}`).toEqual([]);
+        expect(level.tiles).toHaveLength(tileCount);
+        seenJoin.add(level.sentence);
+        if (level.mode === 'join') seenJoiners.add(level.joiner);
+      }
+    }
+    expect(seenJoin.size).toBe(JOIN_SENTENCES.length);
+    expect([...seenJoiners].toSorted()).toEqual(['because', 'but', 'so']);
   });
 
   it.each<[Band, number, number]>([
     ['band-6-8', 1, 3],
     ['band-6-8', 6, 6],
-    ['band-9-12', 1, 10],
-    ['band-9-12', 4, 11],
+    ['band-9-12', 1, 11],
+    ['band-9-12', 3, 3],
+    ['band-9-12', 4, 4],
   ])('in %s at difficulty %i shows at most %i tiles', (band, difficulty, most) => {
     expect(Math.max(...SEEDS.map((seed) => generateLevel(seed, difficulty, band).tiles.length))).toBe(most);
   });

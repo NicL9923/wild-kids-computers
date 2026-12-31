@@ -34,6 +34,15 @@
   gap: var(--wk-space-item);
 }
 
+.wp-split-word {
+  cursor: pointer;
+  letter-spacing: 0.02em;
+}
+
+.wp-split-slots {
+  gap: var(--wk-space-item);
+}
+
 .wp-slot,
 .wp-base,
 .wp-tile {
