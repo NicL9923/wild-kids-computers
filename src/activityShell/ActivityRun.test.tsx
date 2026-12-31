@@ -23,8 +23,10 @@ import { asContentBand, asLookBand, type Band } from '../core/bands.ts';
 import { defineActivity, type ActivityDefinition } from '../core/activityKit/defineActivity.ts';
 import { nextDifficulty } from '../core/activityKit/difficulty.ts';
 import { roundSeed } from '../core/activityKit/random.ts';
+import type { MissedQuestion } from '../core/activityKit/review.ts';
 import { BridgeError } from '../core/platform/bridge.ts';
 import { documentNames } from '../core/platform/names.ts';
+import { localDateKey } from '../core/storage/progress.ts';
 import { appDocument, progressDocument, settingsDocument } from '../core/storage/schemas.ts';
 import { defineStrings } from '../core/strings/defineStrings.ts';
 import { ActivityRun } from './ActivityRun.tsx';
@@ -217,7 +219,21 @@ async function run(
   options: {
     furthestStep?: number;
     /** Questions saved as missed by an earlier visit. */
-    missed?: string[];
+    missed?: MissedQuestion[];
+    /** Initial progress for the activity under test. */
+    initialProgress?: {
+      difficulty?: number;
+      recentRounds?: {
+        mistakes: number;
+        hintsUsed: number;
+        at: number;
+        level?: number;
+        choices?: number;
+        lookBand?: Band;
+      }[];
+      daysPracticed?: string[];
+      grownFrom?: Band;
+    };
     sessionMinutes?: number;
     band?: Band;
     contentBand?: Band;
@@ -237,6 +253,14 @@ async function run(
   }
   if (options.missed !== undefined) {
     progress.activities[definition.id] = { recentRounds: [], daysPracticed: [], missed: options.missed };
+  }
+  if (options.initialProgress !== undefined) {
+    progress.activities[definition.id] = {
+      recentRounds: options.initialProgress.recentRounds ?? [],
+      daysPracticed: options.initialProgress.daysPracticed ?? [],
+      ...(options.initialProgress.difficulty === undefined ? {} : { difficulty: options.initialProgress.difficulty }),
+      ...(options.initialProgress.grownFrom === undefined ? {} : { grownFrom: options.initialProgress.grownFrom }),
+    };
   }
   const fake = createFakeBridge({
     documents: {
@@ -554,10 +578,11 @@ describe('the questions of a visit', () => {
 
   it('saves a missed question and brings it back three rounds later', async () => {
     const h = await run(reviewing);
+    const today = localDateKey(new Date(kitScheduler.now()));
     const missed = await asked();
     click('wrong');
     await finishRound();
-    expect(missedOf(h)).toEqual([missed]);
+    expect(missedOf(h)).toEqual([{ key: missed, missedOn: today, cleanDays: [] }]);
     const between: (string | null)[] = [];
     for (let round = 1; round < 3; round += 1) {
       between.push(await asked());
@@ -567,20 +592,38 @@ describe('the questions of a visit', () => {
     expect(await asked()).toBe(missed);
     await finishRound();
     // Right later in the same visit, so it still comes back next time.
-    expect(missedOf(h)).toEqual([missed]);
+    expect(missedOf(h)).toEqual([{ key: missed, missedOn: today, cleanDays: [] }]);
   });
 
-  it('brings a saved question back in the next visit, and forgets it once it is right', async () => {
-    const h = await run(reviewing, { missed: ['question 7'] });
+  it('brings a saved question back in the next visit, records the first clean day, and retires on a second day', async () => {
+    const twoDaysAgo = localDateKey(new Date(kitScheduler.now() - 2 * 86_400_000));
+    const yesterday = localDateKey(new Date(kitScheduler.now() - 86_400_000));
+    const today = localDateKey(new Date(kitScheduler.now()));
+    const h1 = await run(reviewing, {
+      missed: [{ key: 'question 7', missedOn: twoDaysAgo, cleanDays: [] }],
+    });
     await finishRound();
     expect(await asked()).toBe('question 7');
-    expect(missedOf(h)).toEqual(['question 7']);
     await finishRound();
-    expect(missedOf(h)).toEqual([]);
+    expect(missedOf(h1)).toEqual([{ key: 'question 7', missedOn: twoDaysAgo, cleanDays: [today] }]);
+
+    cleanup();
+    const h2 = await run(reviewing, {
+      missed: [{ key: 'question 7', missedOn: twoDaysAgo, cleanDays: [yesterday] }],
+    });
+    await finishRound();
+    expect(await asked()).toBe('question 7');
+    await finishRound();
+    expect(missedOf(h2)).toEqual([]);
   });
 
   it('brings a later saved question back when the one before it cannot be asked here', async () => {
-    await run(reviewing, { missed: ['a question from another level', 'question 7'] });
+    await run(reviewing, {
+      missed: [
+        { key: 'a question from another level', missedOn: '2026-01-01', cleanDays: [] },
+        { key: 'question 7', missedOn: '2026-01-01', cleanDays: [] },
+      ],
+    });
     for (let round = 0; round < 4; round += 1) await finishRound();
     expect(await asked()).toBe('question 7');
   });
@@ -1336,6 +1379,89 @@ describe('LookBand and ContentBand separation', () => {
     expect(seen.gen).toEqual(['band-9-12', 'band-6-8']);
     expect(seen.props).toEqual(['band-6-8', 'band-9-12']);
     expect(seen.kit).toEqual(['band-6-8', 'band-9-12']);
+    h.unmount();
+  });
+
+  it('grows past the band ceiling in place without restarting the visit, keeping lookBand fixed', async () => {
+    const seen: { round: number | undefined; difficulty: number; contentBand: string | undefined; lookBand: string }[] =
+      [];
+    const growing = defineActivity<{ difficulty: number }>({
+      id: 'run-growing',
+      area: 'early-learning',
+      group: 'numbers',
+      order: 1,
+      bands: ['band-3-5', 'band-6-8'],
+      goal: strings.goal,
+      title: strings.title,
+      icon: { emoji: 'flower' },
+      inputs: ['click'],
+      instruction: strings.say,
+      kind: 'rounds',
+      difficulty: { 'band-3-5': { min: 1, max: 4 }, 'band-6-8': { min: 3, max: 8 } },
+      roundsPerSession: 4,
+      generateLevel: (_seed, difficulty) => ({ difficulty }),
+      load: () =>
+        Promise.resolve({
+          default: ({ level: lv, band, contentBand, kit, round }: ActivityProps<{ difficulty: number }>) => {
+            seen.push({ round, difficulty: lv.difficulty, contentBand, lookBand: band });
+            return (
+              <div>
+                <p data-testid='level'>{`level ${String(lv.difficulty)} round ${String(round)}`}</p>
+                <button type='button' onClick={() => kit.roundComplete()}>
+                  done
+                </button>
+              </div>
+            );
+          },
+        }),
+    });
+
+    const yesterday = kitScheduler.now() - 86_400_000;
+    const fourYesterday = Array.from({ length: 4 }, (_, i) => ({
+      mistakes: 0,
+      hintsUsed: 0,
+      level: 4,
+      lookBand: 'band-3-5' as const,
+      at: yesterday + i * 60_000,
+    }));
+    const h = await run(growing, {
+      band: 'band-3-5',
+      omitTestDifficulty: true,
+      initialProgress: { difficulty: 4, recentRounds: fourYesterday, daysPracticed: ['2026-01-01'] },
+    });
+
+    expect((await level()).textContent).toBe('level 4 round 0');
+    expect(seen.at(-1)).toEqual({ round: 0, difficulty: 4, contentBand: 'band-3-5', lookBand: 'band-3-5' });
+
+    // Finishing round 0 cleanly makes 5 clean rounds at level 4 across 2 days -> grows in place to level 5 (round 1).
+    await finishRound();
+    expect((await level()).textContent).toBe('level 5 round 1');
+    expect(seen.at(-1)).toEqual({ round: 1, difficulty: 5, contentBand: 'band-6-8', lookBand: 'band-3-5' });
+    const saved = h.store.getSnapshot().progress.activities[growing.id];
+    expect(saved?.grownFrom).toBe('band-3-5');
+    expect(saved?.difficulty).toBe(5);
+    expect(saved?.recentRounds.at(-1)?.lookBand).toBe('band-3-5');
+    h.unmount();
+  });
+
+  it('records lastStepSolved only when the final step of a sequence is solved, not the second-to-last', async () => {
+    const h = await run(sequence, { band: 'band-3-5' });
+    // sequence has 3 steps (indices 0, 1, 2). Solve step 0 -> furthestStep 1, no lastStepSolved.
+    click('done');
+    await advance(BETWEEN_ROUNDS_MS);
+    expect(h.store.getSnapshot().progress.activities[sequence.id]?.furthestStep).toBe(1);
+    expect(h.store.getSnapshot().progress.activities[sequence.id]?.lastStepSolved).toBeUndefined();
+
+    // Solve step 1 (second-to-last) -> furthestStep becomes 2 (last index), still NO lastStepSolved!
+    click('done');
+    await advance(BETWEEN_ROUNDS_MS);
+    expect(h.store.getSnapshot().progress.activities[sequence.id]?.furthestStep).toBe(2);
+    expect(h.store.getSnapshot().progress.activities[sequence.id]?.lastStepSolved).toBeUndefined();
+
+    // Solve step 2 (the actual final step) -> lastStepSolved records band-3-5.
+    click('done');
+    await advance(BETWEEN_ROUNDS_MS);
+    expect(h.store.getSnapshot().progress.activities[sequence.id]?.lastStepSolved).toEqual(['band-3-5']);
     h.unmount();
   });
 });

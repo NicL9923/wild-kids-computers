@@ -14,7 +14,7 @@ import {
   type ComponentType,
   type ReactNode,
 } from 'react';
-import { usePictures, useProgress, useSessionLength, useTestInfo } from '../app/session/sessionHooks.ts';
+import { usePictures, useProgress, useSessionLength, useSettings, useTestInfo } from '../app/session/sessionHooks.ts';
 import { useReducedMotion } from '../app/theme/ThemeRoot.tsx';
 import { useAudio } from '../audio/AudioProvider.tsx';
 import type { ContentBand, LookBand } from '../core/bands.ts';
@@ -23,9 +23,11 @@ import { withDeadline } from '../core/activityKit/deadline.ts';
 import type { ActivityDefinition } from '../core/activityKit/defineActivity.ts';
 import { isExemptFromExtraClicks, supportsOneButtonPlay } from '../core/activityKit/inputAccess.ts';
 import { systemScheduler } from '../core/activityKit/scheduler.ts';
-import { clampDifficulty, difficultyFor, nextDifficulty, startingDifficulty } from '../core/activityKit/difficulty.ts';
+import { clampDifficulty, nextDifficulty } from '../core/activityKit/difficulty.ts';
+import { contentBandAt, hasGrownIn, levelWindow, subjectForActivity } from '../core/activityKit/reach.ts';
 import { roundSeed } from '../core/activityKit/random.ts';
 import type { Scope } from '../core/activityKit/scope.ts';
+import { localDateKey } from '../core/storage/progress.ts';
 import { t, type SpokenHandle, type StringHandle } from '../core/strings/defineStrings.ts';
 import { Screen } from '../components/ui/Screen.tsx';
 import { FeedbackLayer, defaultFeedbackText, type FeedbackMark } from './FeedbackLayer.tsx';
@@ -174,12 +176,18 @@ export function ActivityRun({
 }: {
   definition: ActivityDefinition;
   lookBand: LookBand;
-  contentBand: ContentBand;
+  contentBand?: ContentBand;
 }) {
+  const initialContentBand = contentBand ?? contentBandAt(definition, lookBand, 0);
   return (
     <WithActivityState definition={definition}>
       {(state) => (
-        <ActivityRunWithState definition={definition} lookBand={lookBand} contentBand={contentBand} state={state} />
+        <ActivityRunWithState
+          definition={definition}
+          lookBand={lookBand}
+          contentBand={initialContentBand}
+          state={state}
+        />
       )}
     </WithActivityState>
   );
@@ -354,7 +362,7 @@ function ActivityRunWithState({
 
   let runner: ReactNode;
   if (definition.kind === 'rounds') {
-    runner = <RoundsRun definition={definition} lookBand={lookBand} contentBand={contentBand} player={player} />;
+    runner = <RoundsRun definition={definition} lookBand={lookBand} player={player} />;
   } else if (definition.kind === 'sequence') {
     runner = <SequenceRun definition={definition} lookBand={lookBand} contentBand={contentBand} player={player} />;
   } else {
@@ -683,30 +691,35 @@ type RoundsPhase = RoundsAt &
 function RoundsRun({
   definition,
   lookBand,
-  contentBand,
   player,
 }: {
   definition: Extract<ActivityDefinition, { kind: 'rounds' }>;
   lookBand: LookBand;
-  contentBand: ContentBand;
   player: Player;
 }) {
   const testInfo = useTestInfo();
   const progress = useProgress();
+  const { settings } = useSettings();
   const continueOrClose = useLimitOrContinue();
-  const range = difficultyFor(definition.difficulty, contentBand);
-  if (range === undefined) throw new Error(`Activity ${definition.id} has no difficulty for ${contentBand}.`);
+  const reach = settings.reach[subjectForActivity(definition)];
   const [sessionSeed] = useState(() => sessionSeedFor(testInfo, definition.id));
-  const [phase, setPhase] = useState<RoundsPhase>(() => ({
-    kind: 'playing',
-    round: 0,
-    difficulty:
-      testInfo?.difficulty === undefined
-        ? startingDifficulty(progress.progressOf(definition.id), range, lookBand)
-        : clampDifficulty(testInfo.difficulty, range),
-    asked: [],
-    review: startReview(definition.review === true ? (progress.progressOf(definition.id)?.missed ?? []) : []),
-  }));
+  const [phase, setPhase] = useState<RoundsPhase>(() => {
+    const saved = progress.progressOf(definition.id);
+    const window = levelWindow(definition, lookBand, reach, saved);
+    const today = localDateKey(new Date(kitScheduler.now()));
+    return {
+      kind: 'playing',
+      round: 0,
+      difficulty:
+        testInfo?.difficulty === undefined
+          ? window.start
+          : clampDifficulty(testInfo.difficulty, { min: window.min, max: window.max }),
+      asked: [],
+      review: startReview(definition.review === true ? (saved?.missed ?? []) : [], today),
+    };
+  });
+
+  const contentBand = contentBandAt(definition, lookBand, phase.difficulty);
 
   const { level, key, unreached } = useMemo(
     () =>
@@ -744,11 +757,24 @@ function RoundsRun({
     if (phase.kind !== 'resting') return;
     const played = phase.difficulty;
     const saved = progress.progressOf(definition.id);
+    const nowMs = kitScheduler.now();
+    const today = localDateKey(new Date(nowMs));
     const history = saved?.recentRounds ?? [];
+    const updatedRounds = [...history, { ...outcome, level: played, lookBand, at: nowMs }];
+    const candidateProgress = {
+      ...(saved ?? { recentRounds: [], daysPracticed: [] }),
+      recentRounds: updatedRounds,
+    };
+    const grownFrom =
+      reach !== 'age' && hasGrownIn(definition, lookBand, candidateProgress) ? lookBand : saved?.grownFrom;
+    const nextWindow = levelWindow(definition, lookBand, reach, {
+      ...candidateProgress,
+      ...(grownFrom === undefined ? {} : { grownFrom }),
+    });
     const next = nextDifficulty(
       played,
-      [...history, { ...outcome, level: played }],
-      range,
+      updatedRounds,
+      { min: nextWindow.min, max: nextWindow.max },
       lookBand,
       saved?.hadCleanRound,
     );
@@ -760,9 +786,10 @@ function RoundsRun({
             clean: outcome.mistakes === 0 && outcome.hintsUsed === 0,
             difficulty: played,
             unreached,
+            today,
           })
         : null;
-    progress.recordRound(definition.id, { ...outcome, level: played }, next, reviewed?.missed);
+    progress.recordRound(definition.id, { ...outcome, level: played, lookBand }, next, reviewed?.missed, grownFrom);
     const roundsDone = phase.round + 1;
     const after = {
       round: roundsDone,
@@ -842,11 +869,13 @@ function SequenceRun({
     );
   }, []);
   // Solving opens the next step at once; the record never moves back, so solving an earlier step
-  // again changes nothing. Depends on the stable `recordStep` so recording progress never rebuilds
-  // the round's kit mid-step.
+  // again changes nothing. Only solving the final step marks `lastStepSolved` for this contentBand.
+  // Depends on the stable `recordStep` so recording progress never rebuilds the round's kit mid-step.
   const onStepSolved = useCallback(() => {
-    if (step !== null) recordStep(definition.id, Math.min(step + 1, lastStep));
-  }, [definition.id, lastStep, recordStep, step]);
+    if (step !== null) {
+      recordStep(definition.id, Math.min(step + 1, lastStep), step === lastStep ? contentBand : undefined);
+    }
+  }, [contentBand, definition.id, lastStep, recordStep, step]);
   const onRecordPractice = useCallback(() => {
     recordPracticeDay(definition.id);
   }, [definition.id, recordPracticeDay]);
@@ -854,7 +883,7 @@ function SequenceRun({
   const onStepRest = useEffectEvent(() => {
     if (phase.kind !== 'resting') return;
     const next = Math.min(phase.step + 1, lastStep);
-    recordStep(definition.id, next);
+    recordStep(definition.id, next, phase.step === lastStep ? contentBand : undefined);
     player.afterRest(() => {
       continueOrClose(() => {
         if (phase.step === lastStep) setPhase({ kind: 'picking' });

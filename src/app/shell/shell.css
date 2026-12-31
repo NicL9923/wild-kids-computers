@@ -485,6 +485,28 @@
     bottom: calc(var(--wk-space-screen-edge) + var(--wk-caption-space));
   }
 
+  .wk-home-empty {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: var(--wk-space-screen-edge);
+    pointer-events: none;
+  }
+
+  .wk-home-empty-text {
+    margin: 0;
+    padding: var(--wk-space-item) var(--wk-space-container);
+    border: calc(var(--wk-border-width) * 2) solid var(--wk-color-border);
+    border-radius: var(--wk-radius-card);
+    background: var(--wk-color-surface);
+    color: var(--wk-color-text);
+    font-size: var(--wk-text-title);
+    font-weight: var(--wk-font-weight-bold);
+    text-align: center;
+    box-shadow: var(--wk-shadow-raised);
+  }
+
   /* ---- Closing screen ---- */
 
   .wk-closing {

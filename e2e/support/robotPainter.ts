@@ -44,7 +44,7 @@ async function progressText(activity: string, furthestStep: number): Promise<str
     },
     documentNames.progress(FIXTURE_PROFILE.id),
     progressDocument,
-    { version: 2, activities: { [activity]: { recentRounds: [], daysPracticed: [], furthestStep } } },
+    { version: 3, activities: { [activity]: { recentRounds: [], daysPracticed: [], furthestStep } } },
   );
   return text;
 }

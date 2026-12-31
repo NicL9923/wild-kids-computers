@@ -1,5 +1,6 @@
 import { useState, type MouseEvent } from 'react';
 import type { ActivityKit } from '../../../activityShell/kit.ts';
+import { isBandAtLeast } from '../../../core/bands.ts';
 import type { SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { strings as feedback } from '../../../core/strings/shared/feedback.ts';
 import { missLine } from '../missLine.ts';
@@ -8,7 +9,10 @@ import { ANSWER_PAUSE_MS, triesBeforeHint } from './rules.ts';
 /** One step of an explanation: what to say while the stage points at one thing. */
 export type ExplainStep = readonly SpokenHandle[];
 
-type RoundKit = Pick<ActivityKit<unknown>, 'feedback' | 'hint' | 'speakSequence' | 'scope' | 'roundComplete'>;
+type RoundKit = Pick<
+  ActivityKit<unknown>,
+  'lookBand' | 'feedback' | 'hint' | 'speakSequence' | 'scope' | 'roundComplete'
+>;
 
 export interface ChoiceRoundOptions<K> {
   readonly answer: K;
@@ -18,6 +22,11 @@ export interface ChoiceRoundOptions<K> {
   readonly onRight: readonly SpokenHandle[];
   /** The name of a wrong pick, for a choice whose button does not give one or says something else. */
   readonly onWrong?: (choice: K) => readonly SpokenHandle[];
+  /**
+   * Optional spoken reason why a wrong pick does not fit, said on the first miss from age 6
+   * (`band-6-8` and older), before the tries run out. Ages 3 to 5 hear the usual miss line.
+   */
+  readonly whyOnWrong?: (choice: K) => SpokenHandle | readonly SpokenHandle[] | undefined;
   /**
    * Why the answer is the answer, said after "Here it is." once the tries run out, such as
    * counting the flowers one by one. The child may tap the answer at any point, which ends it.
@@ -48,16 +57,35 @@ export interface ChoiceRound<K> {
   readonly hinted: boolean;
   /** The index of the step being explained, or null when none is. */
   readonly explaining: number | null;
-  readonly choose: (choice: K, element: HTMLElement, name?: readonly SpokenHandle[]) => void;
-  /** `name` is what the button says when pointed at, said again after a wrong pick. */
-  readonly button: (choice: K, name?: readonly SpokenHandle[]) => ChoiceButtonProps;
+  readonly choose: (
+    choice: K,
+    element: HTMLElement,
+    name?: readonly SpokenHandle[],
+    why?: SpokenHandle | readonly SpokenHandle[],
+  ) => void;
+  /**
+   * `name` is what the button says when pointed at, said again after a wrong pick.
+   * `why` is an optional spoken reason why this choice is wrong, said on the first miss from age 6.
+   */
+  readonly button: (
+    choice: K,
+    name?: readonly SpokenHandle[],
+    why?: SpokenHandle | readonly SpokenHandle[],
+  ) => ChoiceButtonProps;
+}
+
+function asHandles(value: SpokenHandle | readonly SpokenHandle[] | undefined): readonly SpokenHandle[] {
+  if (value === undefined) return [];
+  return 'kind' in value ? [value] : value;
 }
 
 /**
  * One round of "pick the right one". The right answer gets the kit's check mark and ends the
  * round after a pause. A wrong pick is set aside with the kit's neutral nudge and the round goes
- * on. Once the tries run out, after TRIES_BEFORE_HINT wrong picks or when only the answer is
- * left, the answer stands out, the kit counts a hint, and the explanation is said.
+ * on. On the first miss from age 6 (`lookBand` at least `band-6-8`), if the choice carries a
+ * spoken `why`, it is spoken before asking to try another. Once the tries run out, after
+ * TRIES_BEFORE_HINT wrong picks or when only the answer is left, the answer stands out, the kit
+ * counts a hint, and the explanation is said.
  */
 export function useChoiceRound<K>(kit: RoundKit, options: ChoiceRoundOptions<K>): ChoiceRound<K> {
   const [tried, setTried] = useState<ReadonlySet<K>>(() => new Set());
@@ -67,7 +95,12 @@ export function useChoiceRound<K>(kit: RoundKit, options: ChoiceRoundOptions<K>)
   const tries = triesBeforeHint(choices);
   const hinted = !answered && tried.size >= tries;
 
-  function choose(choice: K, element: HTMLElement, name: readonly SpokenHandle[] = []): void {
+  function choose(
+    choice: K,
+    element: HTMLElement,
+    name: readonly SpokenHandle[] = [],
+    why?: SpokenHandle | readonly SpokenHandle[],
+  ): void {
     if (answered || tried.has(choice)) return;
     if (choice === answer) {
       setAnswered(true);
@@ -81,7 +114,16 @@ export function useChoiceRound<K>(kit: RoundKit, options: ChoiceRoundOptions<K>)
     setTried(next);
     kit.feedback.wrong({ at: element });
     if (next.size !== tries) {
-      void kit.speakSequence(missLine(options.onWrong?.(choice) ?? name, false));
+      const picked = options.onWrong?.(choice) ?? name;
+      const whyHandles =
+        next.size === 1 && isBandAtLeast(kit.lookBand, 'band-6-8')
+          ? asHandles(why ?? options.whyOnWrong?.(choice))
+          : [];
+      if (whyHandles.length > 0) {
+        void kit.speakSequence([...picked, ...whyHandles, feedback.tryAnother]);
+      } else {
+        void kit.speakSequence(missLine(picked, false));
+      }
       return;
     }
     // The last try goes straight to the answer and why, all in one line so nothing cuts it off.
@@ -93,7 +135,11 @@ export function useChoiceRound<K>(kit: RoundKit, options: ChoiceRoundOptions<K>)
     );
   }
 
-  function button(choice: K, name?: readonly SpokenHandle[]): ChoiceButtonProps {
+  function button(
+    choice: K,
+    name?: readonly SpokenHandle[],
+    why?: SpokenHandle | readonly SpokenHandle[],
+  ): ChoiceButtonProps {
     const isTried = tried.has(choice);
     const isAnswer = answered && choice === answer;
     return {
@@ -101,7 +147,7 @@ export function useChoiceRound<K>(kit: RoundKit, options: ChoiceRoundOptions<K>)
       'data-answer': isAnswer,
       'data-hint': hinted && choice === answer,
       disabled: isTried || (answered && !isAnswer),
-      onClick: (event) => choose(choice, event.currentTarget, name),
+      onClick: (event) => choose(choice, event.currentTarget, name, why),
     };
   }
 

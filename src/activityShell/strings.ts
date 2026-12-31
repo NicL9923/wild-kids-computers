@@ -12,6 +12,8 @@ export const strings = defineStrings('activity-shell', {
   nextPage: { text: 'Next page' },
   pageBefore: { text: 'Page before' },
   playedLately: { text: 'Played lately' },
+  somethingNewOffer: { text: 'Here is something new. You can go back any time.' },
+  seeAll: { text: 'See all' },
   nothingHereYet: { text: 'Nothing here yet. Go back to the meadow.' },
   loading: { text: 'Getting ready.', silent: 'decorative' },
   notOpened: { text: 'This game did not open. Try again, or go back.' },
