@@ -44,7 +44,7 @@ describe('groupActivities', () => {
     const expected = {
       'band-3-5': ['letters', 'numbers', 'shapes-and-body', 'puzzles'],
       'band-6-8': ['letters', 'numbers', 'shapes-and-body', 'puzzles', 'our-world'],
-      'band-9-12': ['numbers', 'puzzles'],
+      'band-9-12': ['numbers', 'puzzles', 'our-world'],
     } as const;
 
     for (const band of ['band-3-5', 'band-6-8', 'band-9-12'] as const) {
