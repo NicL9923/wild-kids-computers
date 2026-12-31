@@ -8,6 +8,7 @@ import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import '../../math/line.css';
 import { LineArt, percentAlong, spacingOf } from '../../math/LineArt.tsx';
 import '../../math/math.css';
+import { strings as math } from '../../math/strings.ts';
 import '../fractions/fractions.css';
 import { fractionName } from '../fractions/names.ts';
 import { strings as fractionStrings } from '../fractions/strings.ts';
@@ -35,7 +36,6 @@ function labelFraction(f: LineFraction): string {
   return speakFraction(f).map(t).join(' ');
 }
 
-/** Accessible position description without naming the fraction answer: equal parts and offset from nearest whole. */
 function describeMark(
   allMarks: readonly FractionMark[],
   mark: FractionMark,
@@ -77,27 +77,46 @@ function FractionText({ fraction }: { fraction: LineFraction }) {
 }
 
 /**
- * Fractions on the line: place a fraction on a number line from 0 to 1 or 0 to 2, name the
- * fraction at the arrow, or compare two fractions placed on two aligned lines.
+ * Fractions on the line: place a fraction, name the fraction at the arrow, compare two fractions
+ * on aligned lines, or join and separate fractions by moving along the line.
  */
 export default function FractionsOnTheLineActivity({ level, kit }: ActivityProps<FractionLineLevel>) {
-  const { mode, marks, target, answer, choices, second } = level;
+  const { mode, marks, target, answer, choices, second, jump } = level;
   const reading = mode === 'read';
   const comparing = mode === 'compare';
+  const jumping = mode === 'jump' && jump !== undefined;
   const walk = walkTo(level);
 
-  const answerKey = mode === 'place' ? target : lineFractionKey(answer);
+  const answerKey = mode === 'place' || mode === 'jump' ? target : lineFractionKey(answer);
   const round = useChoiceRound<string | number>(kit, {
-    choices: mode === 'place' ? marks.filter((m) => !m.labeled).length : choices.length,
+    choices: mode === 'place' || mode === 'jump' ? marks.filter((m) => !m.labeled).length : choices.length,
     answer: answerKey,
-    onRight: comparing ? [...speakFraction(answer), strings.isGreater] : [...speakFraction(answer), feedback.thatsIt],
+    onRight: comparing
+      ? [...speakFraction(answer), strings.isGreater]
+      : jumping
+        ? [
+            ...speakFraction(jump.start),
+            jump.operation === 'add' ? math.plus : math.minus,
+            ...speakFraction(jump.delta),
+            math.equals,
+            ...speakFraction(answer),
+          ]
+        : [...speakFraction(answer), feedback.thatsIt],
     onWrong: (picked) => {
-      if (mode === 'place') {
+      if (mode === 'place' || mode === 'jump') {
         const mark = marks.find((item) => item.index === picked);
         return mark === undefined ? [] : speakFraction(mark.value);
       }
       const match = choices.find((f) => lineFractionKey(f) === picked);
       return match === undefined ? [] : speakFraction(match);
+    },
+    whyOnWrong: (picked) => {
+      if (!jumping || typeof picked !== 'number') return undefined;
+      const movedRight = picked > jump.startIndex;
+      const shouldMoveRight = jump.operation === 'add';
+      if (picked !== jump.startIndex && movedRight !== shouldMoveRight) return strings.whyDirection;
+      if (jump.unlike) return strings.whySameParts;
+      return undefined;
     },
     explain: comparing
       ? [[...speakFraction(answer), strings.isGreater]]
@@ -105,10 +124,22 @@ export default function FractionsOnTheLineActivity({ level, kit }: ActivityProps
   });
 
   useEffect(() => {
-    if (comparing) kit.setInstruction(strings.whichGreater);
-    else if (reading) kit.setInstruction(strings.atArrow);
-    else kit.setInstruction([strings.findMark, ...speakFraction(answer)]);
-  }, [kit, comparing, reading, answer]);
+    if (comparing) {
+      kit.setInstruction(strings.whichGreater);
+    } else if (reading) {
+      kit.setInstruction(strings.atArrow);
+    } else if (jumping) {
+      kit.setInstruction([
+        strings.startAt,
+        ...speakFraction(jump.start),
+        jump.operation === 'add' ? strings.jumpAdd : strings.jumpSubtract,
+        ...speakFraction(jump.delta),
+        strings.whereLand,
+      ]);
+    } else {
+      kit.setInstruction([strings.findMark, ...speakFraction(answer)]);
+    }
+  }, [kit, comparing, reading, jumping, jump, answer]);
 
   const litIndex = round.explaining === null ? null : (walk[round.explaining]?.index ?? null);
 
@@ -191,8 +222,33 @@ export default function FractionsOnTheLineActivity({ level, kit }: ActivityProps
               <FractionText fraction={answer} />
             </button>
           )}
+          {jumping && (
+            <button
+              type='button'
+              className='fraction-card fol-jump-card'
+              onClick={() =>
+                void kit.speakSequence([
+                  ...speakFraction(jump.start),
+                  jump.operation === 'add' ? math.plus : math.minus,
+                  ...speakFraction(jump.delta),
+                ])
+              }
+            >
+              <FractionText fraction={jump.start} />
+              <span className='fol-jump-op'>{t(jump.operation === 'add' ? math.plus : math.minus)}</span>
+              <FractionText fraction={jump.delta} />
+            </button>
+          )}
           <div className='line-board'>
             <LineArt count={marks.length} litIndex={litIndex} arrowIndex={reading ? target : undefined} />
+            {jumping && (
+              <span
+                className='fol-start-pin'
+                style={{ left: percentAlong(jump.startIndex, marks.length) }}
+                data-start-mark={jump.startIndex}
+                aria-hidden='true'
+              />
+            )}
             {reading && marks[target] && (
               <span className='wk-visually-hidden'>
                 {describeMark(marks, marks[target], level.denominator, level.maxWhole)}

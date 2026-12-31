@@ -20,6 +20,31 @@
   place-items: center;
 }
 
+.fol-jump-card {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wk-space-item);
+  padding: var(--wk-space-item) var(--wk-space-container);
+}
+
+.fol-jump-op {
+  font-size: var(--wk-text-title);
+  font-weight: var(--wk-font-weight-bold);
+}
+
+.fol-start-pin {
+  position: absolute;
+  top: 25%;
+  width: 18px;
+  height: 18px;
+  translate: -50% -50%;
+  border-radius: var(--wk-radius-round);
+  background: var(--wk-color-primary);
+  border: 3px solid var(--wk-color-surface);
+  box-shadow: 0 0 0 2px var(--wk-color-primary);
+  pointer-events: none;
+}
+
 .fol-placed {
   font-size: max(1rem, calc(var(--line-text) * 0.65));
 }

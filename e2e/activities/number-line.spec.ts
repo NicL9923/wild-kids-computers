@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { roundSeed } from '../../src/core/activityKit/random.ts';
 import type { Band } from '../../src/core/bands.ts';
-import { feedback, numberHandle } from '../../src/core/strings/shared/index.ts';
+import { feedback } from '../../src/core/strings/shared/index.ts';
+import { formatInteger, sayInteger } from '../../src/features/early-learning/math/sayNumber.ts';
 import activity from '../../src/features/early-learning/activities/number-line/activity.ts';
 import { generateLevel } from '../../src/features/early-learning/activities/number-line/level.ts';
 import { strings } from '../../src/features/early-learning/activities/number-line/strings.ts';
@@ -32,7 +33,6 @@ const PLACE_AT: Readonly<Partial<Record<Band, number>>> = { 'band-6-8': 4, 'band
 forEachBand(activity.bands, (band: Band) => {
   test('fills the missing number on the line', async () => {
     const { min } = rangeOf(activity, band);
-    // band-9-12 starts with place rounds; its missing rounds are counting by twos and fives.
     const difficulty = band === 'band-6-8' ? min : 6;
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty });
     const { page } = launched;
@@ -66,8 +66,9 @@ forEachBand(activity.bands, (band: Band) => {
     expect(level.mode).toBe('place');
 
     await expectInstructionSpoken(page, strings.placeFor);
-    await expect.poll(() => spokenIds(page)).toContain(numberHandle(level.answer).id);
-    await expect(page.locator('.line-number')).toHaveText(String(level.answer));
+    const [firstClip] = sayInteger(level.answer);
+    if (firstClip !== undefined) await expect.poll(() => spokenIds(page)).toContain(firstClip.id);
+    await expect(page.locator('.line-number')).toHaveText(formatInteger(level.answer));
     await saveBandScreenshot(page, band, activity.id, 'place');
     await expectAccessible(page);
 

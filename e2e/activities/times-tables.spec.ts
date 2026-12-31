@@ -76,12 +76,16 @@ forEachBand(activity.bands, (band: Band) => {
     const level = generateLevel(roundSeed(SEED, 0), max, band);
     expect(level.show).toBe('fact');
 
-    await expect(page.locator('.math-sentence')).toContainText(`${String(level.rows)}×${String(level.columns)}`);
+    if (level.ask === 'product') {
+      await expect(page.locator('.math-sentence')).toContainText(`${String(level.rows)}×${String(level.columns)}`);
+    } else {
+      await expect(page.locator('.math-sentence')).toContainText(`=${String(level.product)}`);
+    }
     await expect(page.locator('.times-array')).toHaveCount(0);
     await saveBandScreenshot(page, band, activity.id, 'fact');
     const wrong = level.choices.filter((choice) => choice !== level.answer).slice(0, 2);
     for (const choice of wrong) await page.locator(`[data-choice="${String(choice)}"]`).click();
-    await expectPicturesShown(page, level.answer);
+    await expectPicturesShown(page, level.product);
     await expect(page.locator(`[data-choice="${String(level.answer)}"]`)).toHaveAttribute('data-hint', 'true');
     await saveBandScreenshot(page, band, activity.id, 'fact-help');
     await expectAccessible(page);

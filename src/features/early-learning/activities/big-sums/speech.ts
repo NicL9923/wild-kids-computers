@@ -32,22 +32,39 @@ export function sentence(level: SumLevel): SpokenHandle[] {
 
 export const COLUMN_NAMES = [strings.ones, strings.tens, strings.hundreds] as const;
 
+/** Spoken reason for a common first-miss slip in a column, or null when none applies. */
+export function whyColumnMiss(operation: Operation, place: number, column: Column, digit: number): SpokenHandle | null {
+  if (operation === 'add') {
+    if (column.incoming === 1 && digit === (column.top + column.bottom) % 10) return strings.rememberTradedIn;
+    return null;
+  }
+  if (column.incoming === 1 && digit === (column.top + 10 * column.outgoing - column.bottom) % 10) {
+    return strings.rememberTradedOut;
+  }
+  // Subtracted top from bottom upside down instead of trading.
+  if (column.outgoing === 1 && digit === column.bottom - (column.top - column.incoming)) {
+    return place === 1 ? strings.tradeHundred : strings.needTradeFirst;
+  }
+  return null;
+}
+
 /** Why a column's digit is what it is, a step at a time. */
 export function whyColumn(operation: Operation, place: number, column: Column): SpokenHandle[][] {
   const { top, bottom, incoming, outgoing, working, digit } = column;
   const name = COLUMN_NAMES[place] ?? strings.ones;
   if (operation === 'add') {
-    const carried = incoming === 1 ? [math.plus, numberHandle(1)] : [];
+    const tradedIn = incoming === 1 ? [math.plus, numberHandle(1)] : [];
+    const tradeOut = outgoing === 1 ? [place === 0 ? strings.andTradeTen : strings.andTradeHundred] : [];
     return [
       [name],
-      [numberHandle(top), math.plus, numberHandle(bottom), ...carried, math.equals, numberHandle(working)],
-      [strings.write, numberHandle(digit), ...(outgoing === 1 ? [strings.andCarry] : [])],
+      [numberHandle(top), math.plus, numberHandle(bottom), ...tradedIn, math.equals, numberHandle(working)],
+      [strings.write, numberHandle(digit), ...tradeOut],
     ];
   }
   return [
     [name],
-    ...(incoming === 1 ? [[strings.lentOne]] : []),
-    ...(outgoing === 1 ? [[place === 1 ? strings.borrowHundred : strings.borrow]] : []),
+    ...(incoming === 1 ? [[strings.tradedOneOut]] : []),
+    ...(outgoing === 1 ? [[place === 1 ? strings.tradeHundred : strings.tradeTen]] : []),
     [numberHandle(working), math.minus, numberHandle(bottom), math.equals, numberHandle(digit)],
   ];
 }

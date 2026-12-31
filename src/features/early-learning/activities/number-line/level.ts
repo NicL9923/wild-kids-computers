@@ -4,8 +4,8 @@ import { nearby, pickChoices } from '../../math/choices.ts';
 
 /**
  * Number line: marks at equal steps, and either one label missing, with numbers to choose from,
- * or a number to place by clicking its mark. Difficulty moves the line away from zero, then
- * labels fewer marks, then counts by twos, fives, and tens, up to 100.
+ * or a number to place by clicking its mark. Difficulty moves away from zero, hides labels, counts
+ * by 2, 5, 10, 50, and 100 up to 1,000, and crosses zero as a thermometer with negative numbers.
  */
 
 type Mode = 'missing' | 'place';
@@ -15,31 +15,55 @@ export type Labels = 'all' | 'ends-middle' | 'ends';
 interface Tier {
   readonly mode: Mode;
   readonly marks: 6 | 11;
-  readonly step: 1 | 2 | 5 | 10;
-  /** The largest first number; the first number is a multiple of the step from 0 to this. */
+  readonly step: 1 | 2 | 5 | 10 | 50 | 100;
+  /** The smallest and largest first number (multiples of `step`). Negative for thermometer lines. */
+  readonly startMin: number;
   readonly startMax: number;
   readonly labels: Labels;
   /** Numbers to choose from for `missing`; a `place` round has none. */
   readonly choices: 0 | 3 | 4;
+  /** True when the line crosses zero like a thermometer. */
+  readonly thermometer?: boolean;
 }
 
-/** One entry per difficulty, 1 first. Every line ends at 100 or below. */
+/** One entry per difficulty, 1 first. Every value stays between -25 and 1,000. */
 export const TIERS: readonly Tier[] = [
-  { mode: 'missing', marks: 6, step: 1, startMax: 0, labels: 'all', choices: 3 },
-  { mode: 'missing', marks: 11, step: 1, startMax: 0, labels: 'all', choices: 3 },
-  { mode: 'missing', marks: 11, step: 1, startMax: 10, labels: 'all', choices: 3 },
-  { mode: 'place', marks: 11, step: 1, startMax: 0, labels: 'ends-middle', choices: 0 },
-  { mode: 'place', marks: 11, step: 1, startMax: 20, labels: 'ends-middle', choices: 0 },
-  { mode: 'missing', marks: 11, step: 2, startMax: 20, labels: 'all', choices: 4 },
-  { mode: 'missing', marks: 11, step: 5, startMax: 25, labels: 'all', choices: 4 },
-  { mode: 'place', marks: 11, step: 10, startMax: 0, labels: 'ends', choices: 0 },
-  { mode: 'place', marks: 11, step: 5, startMax: 50, labels: 'ends', choices: 0 },
+  { mode: 'missing', marks: 6, step: 1, startMin: 0, startMax: 0, labels: 'all', choices: 3 },
+  { mode: 'missing', marks: 11, step: 1, startMin: 0, startMax: 0, labels: 'all', choices: 3 },
+  { mode: 'missing', marks: 11, step: 1, startMin: 0, startMax: 10, labels: 'all', choices: 3 },
+  { mode: 'place', marks: 11, step: 1, startMin: 10, startMax: 40, labels: 'ends-middle', choices: 0 },
+  { mode: 'missing', marks: 11, step: 2, startMin: 0, startMax: 20, labels: 'all', choices: 4 },
+  { mode: 'missing', marks: 11, step: 5, startMin: 0, startMax: 25, labels: 'all', choices: 4 },
+  { mode: 'place', marks: 11, step: 10, startMin: 0, startMax: 0, labels: 'ends', choices: 0 },
+  { mode: 'place', marks: 11, step: 50, startMin: 0, startMax: 500, labels: 'ends-middle', choices: 0 },
+  { mode: 'missing', marks: 11, step: 1, startMin: -5, startMax: -5, labels: 'all', choices: 4, thermometer: true },
+  { mode: 'place', marks: 11, step: 100, startMin: 0, startMax: 0, labels: 'ends', choices: 0 },
+  {
+    mode: 'place',
+    marks: 11,
+    step: 2,
+    startMin: -10,
+    startMax: -10,
+    labels: 'ends-middle',
+    choices: 0,
+    thermometer: true,
+  },
+  {
+    mode: 'place',
+    marks: 11,
+    step: 5,
+    startMin: -25,
+    startMax: -25,
+    labels: 'ends-middle',
+    choices: 0,
+    thermometer: true,
+  },
 ];
 
 export const MAX_LINE_DIFFICULTY = TIERS.length;
 
-/** The largest number with a clip. */
-const LARGEST = 100;
+const LARGEST = 1000;
+const SMALLEST = -25;
 
 export interface Mark {
   readonly index: number;
@@ -51,6 +75,7 @@ export interface Mark {
 export interface LineLevel {
   readonly mode: Mode;
   readonly step: number;
+  readonly thermometer: boolean;
   readonly marks: readonly Mark[];
   /** The index of the mark to find: the missing one, or the place for the number. */
   readonly target: number;
@@ -78,8 +103,12 @@ export function isLabeled(labels: Labels, index: number, count: number): boolean
 export function generateLevel(seed: number, difficulty: number, _band: Band): LineLevel {
   const tier = tierFor(difficulty);
   const random = createRandom(seed);
-  const start = random.int(0, tier.startMax / tier.step) * tier.step;
+  const startStepMin = Math.round(tier.startMin / tier.step);
+  const startStepMax = Math.round(tier.startMax / tier.step);
+  const start = random.int(startStepMin, startStepMax) * tier.step;
+  const thermometer = tier.thermometer === true;
   // The mark to find is never an end, and never a mark that already shows its number.
+  // On thermometer lines, prefer negative or near-zero marks so crossing zero is practiced.
   const open = Array.from({ length: tier.marks - 2 }, (_, index) => index + 1).filter(
     (index) => tier.mode === 'missing' || !isLabeled(tier.labels, index, tier.marks),
   );
@@ -90,6 +119,8 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Li
     labeled: index !== target && isLabeled(tier.labels, index, tier.marks),
   }));
   const answer = start + target * tier.step;
+  const lowBound = thermometer ? SMALLEST : 0;
+  const highBound = thermometer ? 25 : tier.step >= 50 ? LARGEST : 100;
   const choices =
     tier.choices === 0
       ? []
@@ -97,16 +128,20 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Li
           random,
           answer,
           tier.choices,
-          wrongAnswers(answer, tier.step).filter((value) => value >= 0 && value <= LARGEST),
-          nearby(answer, tier.choices - 1, 0, LARGEST),
+          wrongAnswers(answer, tier.step, thermometer).filter((value) => value >= lowBound && value <= highBound),
+          nearby(answer, Math.max(tier.choices, tier.step * 2), lowBound, highBound),
         );
-  return { mode: tier.mode, step: tier.step, marks, target, answer, choices };
+  return { mode: tier.mode, step: tier.step, thermometer, marks, target, answer, choices };
 }
 
 /**
- * The numbers a child mistakes for the missing one: a step or two away, and one away, which
- * matters when counting by more than one. pickChoices drops the repeats when the step is 1.
+ * Plausible wrong answers: a step or two away, one away for small steps, and the opposite sign
+ * when crossing zero on a thermometer.
  */
-function wrongAnswers(answer: number, step: number): number[] {
-  return [answer - 2 * step, answer - step, answer + step, answer + 2 * step, answer - 1, answer + 1];
+function wrongAnswers(answer: number, step: number, thermometer: boolean): number[] {
+  const base = [answer - 2 * step, answer - step, answer + step, answer + 2 * step];
+  if (step < 50) base.push(answer - 1, answer + 1);
+  if (step >= 50) base.push(answer - 50, answer + 50, answer - 10, answer + 10);
+  if (thermometer && answer !== 0) base.push(-answer);
+  return base;
 }

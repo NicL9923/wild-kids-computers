@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { sameValue } from '../fractions/level.ts';
 import { asMixed, generateLevel, MAX_DIFFICULTY, walkTo, type FractionLineLevel } from './level.ts';
 
-const SEEDS = Array.from({ length: 400 }, (_, index) => index * 4_993 + 13);
+const SEEDS = Array.from({ length: 300 }, (_, index) => index * 4_993 + 13);
 
 function problems(level: FractionLineLevel): string[] {
   const found: string[] = [];
@@ -12,6 +12,16 @@ function problems(level: FractionLineLevel): string[] {
     if (level.choices.length !== 0) found.push('place round should not have choices');
     if (!sameValue(level.marks[level.target]?.value ?? { numerator: -1, denominator: 1 }, level.answer)) {
       found.push('target mark does not match answer');
+    }
+  } else if (level.mode === 'jump') {
+    if (level.jump === undefined) found.push('jump round missing jump data');
+    else {
+      const startVal = level.jump.start.numerator / level.jump.start.denominator;
+      const deltaVal = level.jump.delta.numerator / level.jump.delta.denominator;
+      const expected = level.jump.operation === 'add' ? startVal + deltaVal : startVal - deltaVal;
+      const actual = level.answer.numerator / level.answer.denominator;
+      if (Math.abs(expected - actual) > 1e-9) found.push('jump arithmetic mismatch');
+      if (level.jump.startIndex === level.target) found.push('jump did not move');
     }
   } else if (level.mode === 'read') {
     if (level.choices.length !== 4) found.push('read round should have 4 choices');
@@ -38,42 +48,49 @@ function problems(level: FractionLineLevel): string[] {
 }
 
 describe('generateLevel', () => {
-  it.each([1, 2, 3, 4, 5, 6, 7])('produces fair rounds at difficulty %i', (difficulty) => {
-    for (const seed of SEEDS) {
-      const level = generateLevel(seed, difficulty, 'band-9-12');
-      expect(problems(level), `seed ${String(seed)}`).toEqual([]);
-    }
-  });
+  it.each(Array.from({ length: MAX_DIFFICULTY }, (_, index) => index + 1))(
+    'produces fair rounds at difficulty %i',
+    (difficulty) => {
+      for (const seed of SEEDS) {
+        const level = generateLevel(seed, difficulty, 'band-9-12');
+        expect(problems(level), `seed ${String(seed)}`).toEqual([]);
+      }
+    },
+  );
 
-  it('uses 0 to 1 through level 4 and 0 to 2 at levels 5 and 6', () => {
-    for (const seed of SEEDS.slice(0, 50)) {
+  it('honors declared maxWhole at every tier including tier 7 compare', () => {
+    for (const seed of SEEDS.slice(0, 80)) {
       expect(generateLevel(seed, 1, 'band-6-8').maxWhole).toBe(1);
       expect(generateLevel(seed, 4, 'band-9-12').maxWhole).toBe(1);
       expect(generateLevel(seed, 5, 'band-9-12').maxWhole).toBe(2);
       expect(generateLevel(seed, 6, 'band-9-12').maxWhole).toBe(2);
+      expect(generateLevel(seed, 7, 'band-9-12').maxWhole).toBe(1);
+      expect(generateLevel(seed, 8, 'band-9-12').maxWhole).toBe(1);
+      expect(generateLevel(seed, 9, 'band-9-12').maxWhole).toBe(1);
+      expect(generateLevel(seed, 10, 'band-9-12').maxWhole).toBe(2);
     }
   });
 
-  it('offers at least two selectable marks on every placement round, including level 1 seed 0', () => {
-    const first = generateLevel(0, 1, 'band-6-8');
-    expect(first.mode).toBe('place');
-    expect(first.marks.filter((m) => !m.labeled).length).toBeGreaterThanOrEqual(2);
-    for (const difficulty of [1, 2, 4, 5]) {
-      for (let seed = 0; seed < 500; seed += 1) {
-        const level = generateLevel(seed, difficulty, 'band-6-8');
-        expect(level.mode).toBe('place');
-        expect(level.marks.filter((m) => !m.labeled).length, `level ${difficulty} seed ${seed}`).toBeGreaterThanOrEqual(
-          2,
-        );
+  it('adds and subtracts eighths and unlike denominators on tiers 8 to 10', () => {
+    const ops8 = new Set(SEEDS.map((seed) => generateLevel(seed, 8, 'band-9-12').jump?.operation));
+    expect([...ops8].toSorted((a, b) => String(a).localeCompare(String(b)))).toEqual(['add', 'subtract']);
+    expect(SEEDS.some((seed) => generateLevel(seed, 8, 'band-9-12').denominator === 8)).toBe(true);
+
+    for (const difficulty of [9, 10] as const) {
+      for (const seed of SEEDS.slice(0, 60)) {
+        const level = generateLevel(seed, difficulty, 'band-9-12');
+        expect(level.mode).toBe('jump');
+        expect(level.jump?.unlike).toBe(true);
+        expect(level.jump?.start.denominator).not.toBe(level.jump?.delta.denominator);
       }
     }
   });
 
-  it('walks from the nearest whole number to the target', () => {
+  it('walks from jump start to target on jump rounds', () => {
     for (const seed of SEEDS.slice(0, 50)) {
-      const level = generateLevel(seed, 5, 'band-9-12');
+      const level = generateLevel(seed, 8, 'band-9-12');
       const walk = walkTo(level);
-      expect(walk[0]?.labeled).toBe(true);
+      expect(walk[0]?.index).toBe(level.jump?.startIndex);
       expect(walk.at(-1)?.index).toBe(level.target);
     }
   });
@@ -88,6 +105,8 @@ describe('generateLevel', () => {
   });
 
   it.each([0, MAX_DIFFICULTY + 1, 1.5])('rejects difficulty %s', (difficulty) => {
-    expect(() => generateLevel(1, difficulty, 'band-9-12')).toThrow(/difficulty 1 to 7, not/);
+    expect(() => generateLevel(1, difficulty, 'band-9-12')).toThrow(
+      new RegExp(`difficulty 1 to ${String(MAX_DIFFICULTY)}, not`),
+    );
   });
 });

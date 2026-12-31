@@ -14,11 +14,13 @@ export default defineActivity<DecimalLevel>({
   icon: { emoji: 'snail' },
   kind: 'rounds',
   inputs: ['click', 'keyboard'],
-  difficulty: { 'band-9-12': { min: 1, max: MAX_DECIMAL_DIFFICULTY } },
+  difficulty: { 'band-9-12': { min: 1, max: 6, past: MAX_DECIMAL_DIFFICULTY } },
   roundsPerSession: 4,
   generateLevel,
-  // The answer counts tenths or hundredths, so the places tell 0.1 from 0.01.
-  questionKey: ({ mode, places, answer }) => `${mode} ${String(places)} ${String(answer)}`,
+  questionKey: ({ mode, places, answer, compare }) =>
+    compare !== undefined
+      ? `compare ${compare.items.map((i) => `${String(i.hundredths)}:${String(i.places)}`).join(',')}`
+      : `${mode} ${String(places)} ${String(answer)}`,
   review: true,
   instruction: strings.atArrow,
   load: () => import('./DecimalsOnTheLineActivity.tsx'),

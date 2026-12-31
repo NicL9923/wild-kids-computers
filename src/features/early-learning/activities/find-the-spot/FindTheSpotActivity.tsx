@@ -18,6 +18,7 @@ const PAINT: Readonly<Record<SpotPaint, string>> = {
 };
 
 const PICTURE_NAMES: Readonly<Record<SpotPicture['name'], SpokenHandle>> = {
+  flag: strings.flag,
   heart: strings.heart,
   cup: strings.cup,
   crown: strings.crown,
@@ -165,6 +166,13 @@ function NameRound({ level, kit }: { level: FindTheSpotLevel; kit: ActivityProps
     onWrong: (picked) => {
       const spot = level.choices.find((s) => spotKey(s) === picked);
       return spot === undefined ? [] : speakSpot(spot);
+    },
+    whyOnWrong: (picked) => {
+      const spot = level.choices.find((s) => spotKey(s) === picked);
+      if (spot !== undefined && spot.across === level.targetSpot.up && spot.up === level.targetSpot.across) {
+        return strings.whySwapped;
+      }
+      return undefined;
     },
     explain: [speakSpot(level.targetSpot)],
   });

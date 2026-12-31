@@ -6,6 +6,7 @@ import activity from '../../src/features/early-learning/activities/shape-builder
 import {
   fitsPiece,
   generateLevel,
+  nextTurn,
   type ShapeBuilderLevel,
   type Tile,
 } from '../../src/features/early-learning/activities/shape-builder/level.ts';
@@ -111,7 +112,17 @@ forEachBand(activity.bands, (band) => {
     await expectRoundShows(page, level);
     const free = [...level.missing];
     for (const each of pieceTiles(level)) {
+      const targetPiece = level.picture.pieces[each.piece];
       await tabTo(page, tile(each.id));
+      if (level.canTurn && targetPiece !== undefined) {
+        const wantTurn = targetPiece.turn ?? 0;
+        let curTurn = each.turn ?? 0;
+        while (curTurn !== wantTurn) {
+          await page.locator('[data-action="turn"]').click();
+          curTurn = nextTurn(curTurn);
+        }
+        await tabTo(page, tile(each.id));
+      }
       // The arrow keys move over the outlines still empty, in the picture's order.
       await carryWithKeys(page, free.indexOf(each.piece));
       await expect(page.locator(outline(each.piece))).toHaveAttribute('data-filled', 'true');

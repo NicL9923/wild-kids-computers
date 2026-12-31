@@ -15,8 +15,8 @@ export default defineActivity<SumLevel>({
   kind: 'rounds',
   inputs: ['click', 'keyboard'],
   difficulty: {
-    'band-6-8': { min: 1, max: 3 },
-    'band-9-12': { min: 3, max: MAX_SUM_DIFFICULTY },
+    'band-6-8': { min: 1, max: 4 },
+    'band-9-12': { min: 3, max: 6, past: MAX_SUM_DIFFICULTY },
   },
   roundsPerSession: 4,
   generateLevel,
