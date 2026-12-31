@@ -137,13 +137,6 @@ interface Props {
   initialLessonId?: string | undefined;
   /** Optional preloaded catalog (for tests). */
   catalog?: readonly Topic[] | undefined;
-  /** Optional access overrides (for tests before F1 merges typed settings). */
-  accessOverride?:
-    | {
-        readonly hiddenModules?: readonly string[];
-        readonly openedRestricted?: readonly string[];
-      }
-    | undefined;
   /** Optional clock override (for warm-up and journal tests). */
   now?: (() => Date) | undefined;
 }
@@ -159,7 +152,6 @@ export function FieldGuide({
   initialTopicId,
   initialLessonId,
   catalog: providedCatalog,
-  accessOverride,
   now = defaultNow,
 }: Props) {
   const [loadedCatalog, setLoadedCatalog] = useState<readonly Topic[] | null>(
@@ -200,10 +192,7 @@ export function FieldGuide({
   const [fresh] = useState(freshSeed);
   const seed = test?.seed ?? fresh;
 
-  const access = useMemo(
-    () => lessonAccessFromSettings(band, settings, accessOverride),
-    [band, settings, accessOverride],
-  );
+  const access = useMemo(() => lessonAccessFromSettings(band, settings), [band, settings]);
   const allTopicsHidden = isFieldGuideHidden(access.hiddenModules);
 
   // Derive the opening view once catalog and journal are ready (direct address or one-per-visit warm-up).

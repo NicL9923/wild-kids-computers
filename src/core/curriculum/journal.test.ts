@@ -138,9 +138,12 @@ describe('the field guide journal', () => {
     });
 
     // Hiding anatomy excludes it from finishedLessons and filterJournalByAccess.
-    const filtered = filterJournalByAccess(journal, { band: 'band-6-8', hiddenModules: ['anatomy'] });
+    const filtered = filterJournalByAccess(journal, {
+      band: 'band-6-8',
+      hiddenModules: { places: [], topics: ['anatomy'] },
+    });
     expect(filtered.completed).toEqual(['beat-band-3-5', 'count-dollars-band-3-5']);
-    expect(finishedLessons(journal, { band: 'band-6-8', hiddenModules: ['anatomy'] })).toEqual([
+    expect(finishedLessons(journal, { band: 'band-6-8', hiddenModules: { places: [], topics: ['anatomy'] } })).toEqual([
       { topicTitle: 'Money', lessonTitle: 'Counting dollars', lastDay: '2026-11-30' },
       { topicTitle: 'Music', lessonTitle: 'Find the beat', lastDay: null },
     ]);

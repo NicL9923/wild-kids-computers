@@ -1,4 +1,6 @@
+import type { Reach } from '../activityKit/moduleIds.ts';
 import { BANDS, isBandAtLeast, servesBand, type Band } from '../bands.ts';
+import type { HiddenModules } from '../storage/schemas.ts';
 import { t } from '../strings/defineStrings.ts';
 import type { Lesson, Topic } from './catalog/buildTopic.ts';
 import { TOPIC_IDS, type TopicId } from './topicIds.ts';
@@ -20,17 +22,18 @@ export const GROWABLE_TOPICS: ReadonlySet<TopicId> = new Set<TopicId>([
   'time',
 ]);
 
+/** The part of a child's hidden modules that the Field Guide reads. */
+export type HiddenGuideModules = Readonly<Pick<HiddenModules, 'places' | 'topics'>>;
+
 /** Inputs for the single Field Guide access and restriction gate. */
 export interface GuideAccess {
   readonly band: Band;
-  /**
-   * Hidden module identifiers from settings. Recognizes `'field-guide'` (whole guide),
-   * bare topic IDs (`'anatomy'`), or prefixed topic IDs (`'field-guide:anatomy'`,
-   * `'topic:anatomy'`, `'field-guide/anatomy'`).
-   */
-  readonly hiddenModules?: readonly string[];
+  /** What a parent hid. Only the guide's own place and its topics matter here. */
+  readonly hiddenModules?: HiddenGuideModules;
   /** Lesson IDs a parent explicitly opened for this child. */
   readonly openedRestricted?: readonly string[];
+  /** How far lessons may go. `age` never offers the next band. The guide follows the Our world subject. */
+  readonly reach?: Reach;
 }
 
 /** One band up from `band`, or null at the oldest band. */
@@ -39,16 +42,10 @@ export function nextBand(band: Band): Band | null {
   return index >= 0 && index + 1 < BANDS.length ? (BANDS[index + 1] ?? null) : null;
 }
 
-/** True when a parent hid `topicId` (or the whole Field Guide) in `hiddenModules`. */
-export function isTopicHidden(topicId: TopicId, hiddenModules?: readonly string[]): boolean {
-  if (hiddenModules === undefined || hiddenModules.length === 0) return false;
-  return (
-    hiddenModules.includes('field-guide') ||
-    hiddenModules.includes(topicId) ||
-    hiddenModules.includes(`field-guide:${topicId}`) ||
-    hiddenModules.includes(`topic:${topicId}`) ||
-    hiddenModules.includes(`field-guide/${topicId}`)
-  );
+/** True when a parent hid `topicId` or the whole Field Guide. */
+export function isTopicHidden(topicId: TopicId, hiddenModules?: HiddenGuideModules): boolean {
+  if (hiddenModules === undefined) return false;
+  return hiddenModules.places.includes('field-guide') || hiddenModules.topics.includes(topicId);
 }
 
 /** True when `topicId` is open (not hidden). */
@@ -57,12 +54,10 @@ export function isTopicVisible(topicId: TopicId, access: Pick<GuideAccess, 'hidd
 }
 
 /**
- * True when the whole Field Guide counts as hidden: either `'field-guide'` itself is hidden,
- * or every topic in `TOPIC_IDS` is hidden. Imports only `TOPIC_IDS`, never the catalog.
+ * True when the whole Field Guide counts as hidden: either the place itself is hidden, or
+ * every topic is. Imports only `TOPIC_IDS`, never the catalog.
  */
-export function isFieldGuideHidden(hiddenModules?: readonly string[]): boolean {
-  if (hiddenModules === undefined || hiddenModules.length === 0) return false;
-  if (hiddenModules.includes('field-guide')) return true;
+export function isFieldGuideHidden(hiddenModules?: HiddenGuideModules): boolean {
   return TOPIC_IDS.every((topicId) => isTopicHidden(topicId, hiddenModules));
 }
 
@@ -129,7 +124,7 @@ export function visibleLessonsForTopic(
   if (own.length === 0) return [];
 
   const done = new Set(completed);
-  if (!own.every((lesson) => done.has(lesson.id)) || !GROWABLE_TOPICS.has(topic.id)) {
+  if (access.reach === 'age' || !GROWABLE_TOPICS.has(topic.id) || !own.every((lesson) => done.has(lesson.id))) {
     return own;
   }
 

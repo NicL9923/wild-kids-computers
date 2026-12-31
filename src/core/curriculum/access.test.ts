@@ -254,19 +254,18 @@ describe('Field Guide restriction gate and topic growth', () => {
   });
 
   it('hides individual topics and marks the whole Field Guide hidden when every topic is hidden', () => {
-    expect(isTopicHidden('anatomy', ['anatomy'])).toBe(true);
-    expect(isTopicHidden('anatomy', ['field-guide:anatomy'])).toBe(true);
-    expect(isTopicHidden('anatomy', ['topic:anatomy'])).toBe(true);
-    expect(isTopicHidden('anatomy', ['field-guide'])).toBe(true);
-    expect(isTopicHidden('space', ['anatomy'])).toBe(false);
+    expect(isTopicHidden('anatomy', { places: [], topics: ['anatomy'] })).toBe(true);
+    expect(isTopicHidden('anatomy', { places: ['field-guide'], topics: [] })).toBe(true);
+    expect(isTopicHidden('space', { places: [], topics: ['anatomy'] })).toBe(false);
 
-    expect(visibleTopics(modules, { hiddenModules: ['anatomy', 'space'] }).map((t) => t.id)).not.toContain('anatomy');
-    expect(resolveDirectTopic(modules, 'anatomy', { hiddenModules: ['anatomy'] })).toBeNull();
+    expect(
+      visibleTopics(modules, { hiddenModules: { places: [], topics: ['anatomy', 'space'] } }).map((t) => t.id),
+    ).not.toContain('anatomy');
+    expect(resolveDirectTopic(modules, 'anatomy', { hiddenModules: { places: [], topics: ['anatomy'] } })).toBeNull();
 
-    expect(isFieldGuideHidden(['anatomy'])).toBe(false);
-    expect(isFieldGuideHidden(['field-guide'])).toBe(true);
-    expect(isFieldGuideHidden([...TOPIC_IDS])).toBe(true);
-    expect(isFieldGuideHidden(TOPIC_IDS.map((id) => `field-guide:${id}`))).toBe(true);
+    expect(isFieldGuideHidden({ places: [], topics: ['anatomy'] })).toBe(false);
+    expect(isFieldGuideHidden({ places: ['field-guide'], topics: [] })).toBe(true);
+    expect(isFieldGuideHidden({ places: [], topics: [...TOPIC_IDS] })).toBe(true);
   });
 
   it('steps nextBand up one band at a time and stops at band-13-17', () => {

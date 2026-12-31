@@ -6,6 +6,7 @@ import { finishedLessons, journalDocument, type FinishedLesson } from '../../cor
 import { localDateKey } from '../../core/storage/progress.ts';
 import type { Profile } from '../../core/storage/schemas.ts';
 import { t } from '../../core/strings/defineStrings.ts';
+import { lessonAccessFromSettings } from '../../features/field-guide/lessonAccess.ts';
 import { PictureThumbnail } from '../../features/paint-studio/gallery/PictureThumbnail.tsx';
 import { WorkThumbnail } from '../../features/paint-studio/gallery/WorkThumbnail.tsx';
 import { activityById, allActivityModules } from '../../registry/activities.ts';
@@ -26,14 +27,14 @@ const LESSONS_SHOWN = 2;
 const ACTIVITY_IDS = allActivityModules.map((module) => module.definition.id);
 
 /** The child's Field guide lessons: undefined while they load, null when they cannot be read. */
-function useFinishedLessons(view: ChildInView): readonly FinishedLesson[] | null | undefined {
+function useFinishedLessons(profile: Profile, view: ChildInView): readonly FinishedLesson[] | null | undefined {
   const store = useSessionStore();
   // The page is remounted for each child, so this opens the journal of the child shown.
   useEffect(() => store.openViewedActivityState('field-guide', journalDocument), [store]);
   const entry = view.activityStates['field-guide'];
   if (entry === undefined || !isEntryOf(entry, journalDocument)) return undefined;
   if (entry.unreadable) return null;
-  return entry.loaded ? finishedLessons(entry.state) : undefined;
+  return entry.loaded ? finishedLessons(entry.state, lessonAccessFromSettings(profile.band, view.settings)) : undefined;
 }
 
 /**
@@ -45,7 +46,7 @@ export function Overview({ profile, view }: { profile: Profile; view: ChildInVie
   const works = useChildWorks(profile.id);
   const gallery = useListing(pictures, 'gallery');
   const savedWorks = useWorkListing(works, 'saved');
-  const lessons = useFinishedLessons(view);
+  const lessons = useFinishedLessons(profile, view);
   const [allLessons, setAllLessons] = useState(false);
 
   const games = playedLately(ACTIVITY_IDS, view.progress.activities, GAMES_SHOWN).flatMap((id) => {

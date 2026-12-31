@@ -62,7 +62,12 @@ describe('Field Guide warm-up', () => {
     expect(pickWarmup(modules, journal, { band: 'band-6-8' }, new Date(2026, 10, 20))).toBeNull();
     // 9-12 with hidden topic: blocked.
     expect(
-      pickWarmup(modules, journal, { band: 'band-9-12', hiddenModules: ['life-skills'] }, new Date(2026, 10, 20)),
+      pickWarmup(
+        modules,
+        journal,
+        { band: 'band-9-12', hiddenModules: { places: [], topics: ['life-skills'] } },
+        new Date(2026, 10, 20),
+      ),
     ).toBeNull();
     // 9-12 with topic open: allowed.
     expect(pickWarmup(modules, journal, { band: 'band-9-12' }, new Date(2026, 10, 20))?.lesson.id).toBe(

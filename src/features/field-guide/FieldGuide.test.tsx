@@ -26,7 +26,7 @@ import { journalDocument, type Journal } from '../../core/curriculum/journal.ts'
 import { defineStrings } from '../../core/strings/defineStrings.ts';
 import type { OpenProjectOptions } from './ProjectStep.tsx';
 import { choiceOrder } from '../../core/curriculum/checks.ts';
-import { appDocument, type Profile } from '../../core/storage/schemas.ts';
+import { appDocument, type Profile, type Settings } from '../../core/storage/schemas.ts';
 import { CatalogIcon } from './CatalogIcon.tsx';
 import { encodeColoring } from './coloringPicture.ts';
 import { FieldGuide } from './FieldGuide.tsx';
@@ -35,7 +35,7 @@ import type { KeepColoring } from './useColoringKeeper.ts';
 import { strings } from './strings.ts';
 import { strings as controls } from '../../core/strings/shared/controls.ts';
 import { strings as feedback } from '../../core/strings/shared/feedback.ts';
-import { activityById } from '../../registry/activities.ts';
+import { activityById, allActivityModules } from '../../registry/activities.ts';
 import { settingsDocument } from '../../core/storage/schemas.ts';
 import { documentNames } from '../../core/platform/names.ts';
 
@@ -64,7 +64,7 @@ async function openGuide(
     hiddenActivities?: string[];
     journal?: Partial<Journal>;
     catalog?: readonly Topic[];
-    accessOverride?: { readonly hiddenModules?: readonly string[]; readonly openedRestricted?: readonly string[] };
+    settings?: Partial<Settings>;
     now?: () => Date;
   } = {},
 ) {
@@ -76,17 +76,18 @@ async function openGuide(
     hiddenActivities,
     journal,
     catalog,
-    accessOverride,
+    settings,
     now,
   } = options;
   const documents: Record<string, string> = {
     app: JSON.stringify({ ...appDocument.defaults(), firstLaunchDone: true, lastActiveProfileId: profile.id }),
     profiles: JSON.stringify({ version: 1, profiles: [profile] }),
   };
-  if (hiddenActivities !== undefined) {
+  if (hiddenActivities !== undefined || settings !== undefined) {
     documents[documentNames.settings(profile.id)] = JSON.stringify({
       ...settingsDocument.defaults(),
-      hiddenActivities,
+      hiddenActivities: hiddenActivities ?? [],
+      ...settings,
     });
   }
   if (journal !== undefined) {
@@ -125,7 +126,6 @@ async function openGuide(
             {...(openActivity !== undefined ? { openActivity } : {})}
             {...(openProjectTool !== undefined ? { openProjectTool } : {})}
             {...(catalog !== undefined ? { catalog } : {})}
-            {...(accessOverride !== undefined ? { accessOverride } : {})}
             {...(now !== undefined ? { now } : {})}
             keepRef={keepRef}
             {...(closeIfLimitReached !== undefined ? { closeIfLimitReached } : {})}
@@ -461,19 +461,18 @@ describe('a Field Guide check', () => {
     await press(answer.label.text);
     expect(screen.queryByRole('button', { name: new RegExp(strings.tryInApp.text) })).toBeNull();
 
-    // When every robot-painter game is saved hidden, the reopened first game stays linked.
+    // Hidden wins even when every game in the area is hidden: nothing reopens one behind a parent's back.
     cleanup();
-    const reopenedOpen = vi.fn<(activityId: string) => void>();
-    await openGuide(PROFILE, {
-      openActivity: reopenedOpen,
-      hiddenActivities: ['robot-first-steps', 'robot-events', 'robot-new-pictures', 'robot-free-draw'],
-    });
+    const robotGames = allActivityModules
+      .map((module) => module.definition)
+      .filter((definition) => definition.area === 'robot-painter')
+      .map((definition) => definition.id);
+    await openGuide(PROFILE, { openActivity: hiddenOpen, hiddenActivities: robotGames });
     await press(topic.title.text);
     await press(lesson.title.text);
     await press(strings.check.text);
     await press(answer.label.text);
-    fireEvent.click(await screen.findByRole('button', { name: new RegExp(strings.tryInApp.text) }));
-    expect(reopenedOpen).toHaveBeenCalledWith('robot-first-steps');
+    expect(screen.queryByRole('button', { name: new RegExp(strings.tryInApp.text) })).toBeNull();
   });
 
   it('offers the new Thick and thin lines and Near and far drawing lessons with Paint it', async () => {

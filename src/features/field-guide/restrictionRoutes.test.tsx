@@ -29,10 +29,15 @@ import { journalDocument } from '../../core/curriculum/journal.ts';
 import { TOPIC_IDS } from '../../core/curriculum/topicIds.ts';
 import { pickWarmup } from '../../core/curriculum/warmup.ts';
 import { documentNames } from '../../core/platform/names.ts';
-import { appDocument, type Profile } from '../../core/storage/schemas.ts';
+import {
+  appDocument,
+  settingsDocument,
+  type HiddenModules,
+  type Profile,
+  type Settings,
+} from '../../core/storage/schemas.ts';
 import { defineStrings } from '../../core/strings/defineStrings.ts';
 import { FieldGuide } from './FieldGuide.tsx';
-import { buildLessonAccess } from './lessonAccess.ts';
 import { ParentNotes } from './ParentNotes.tsx';
 import { parseGuideSearch } from './guideSearch.ts';
 import { GUIDE_LESSON_PATH, GUIDE_PATH, GUIDE_TOPIC_PATH } from './paths.ts';
@@ -130,8 +135,7 @@ async function mountDirect(
   initialLessonId: string | undefined,
   options: {
     catalog?: ReturnType<typeof catalogWithParentOpenedLesson>;
-    hiddenModules?: readonly string[];
-    openedRestricted?: readonly string[];
+    settings?: Partial<Settings>;
     completed?: readonly string[];
   } = {},
 ) {
@@ -145,6 +149,7 @@ async function mountDirect(
     documents: {
       app: JSON.stringify({ ...appDocument.defaults(), firstLaunchDone: true, lastActiveProfileId: profile.id }),
       profiles: JSON.stringify({ version: 1, profiles: [profile] }),
+      [documentNames.settings(profile.id)]: JSON.stringify({ ...settingsDocument.defaults(), ...options.settings }),
       [documentNames.activity(profile.id, 'field-guide')]: JSON.stringify({ version: 2, state: journalState }),
     },
   });
@@ -174,10 +179,6 @@ async function mountDirect(
             initialTopicId={initialTopicId}
             initialLessonId={initialLessonId}
             catalog={options.catalog}
-            accessOverride={{
-              ...(options.hiddenModules !== undefined ? { hiddenModules: options.hiddenModules } : {}),
-              ...(options.openedRestricted !== undefined ? { openedRestricted: options.openedRestricted } : {}),
-            }}
             now={() => new Date(2026, 11, 1)}
           />
         </ParentGateProvider>
@@ -244,7 +245,7 @@ describe('Field Guide restriction gate across every route and reader', () => {
       // Direct address to the restricted lesson silently falls back to the topic screen, never mentioning it.
       const mounted = await mountDirect(band, 'anatomy', 'bodies-change-band-9-12', {
         catalog,
-        openedRestricted: [],
+        settings: { openedRestricted: [] },
       });
       await waitFor(() => expect(mounted.container.querySelector('[data-view="topic"]')).not.toBeNull());
       expect(mounted.container.textContent).not.toContain(SECRET_TITLE);
@@ -285,13 +286,14 @@ describe('Field Guide restriction gate across every route and reader', () => {
   );
 
   it('blocks direct address to a hidden topic and reports Field Guide hidden when every topic is hidden', async () => {
-    const hiddenAccess = buildLessonAccess({ band: 'band-6-8', hiddenModules: ['anatomy'] });
+    const hiddenModules: HiddenModules = { places: [], groups: [], topics: ['anatomy'] };
+    const hiddenAccess = { band: 'band-6-8', hiddenModules } as const;
     expect(resolveDirectTopic(modules, 'anatomy', hiddenAccess)).toBeNull();
     expect(visibleTopics(modules, hiddenAccess).map((t) => t.id)).not.toContain('anatomy');
-    expect(isFieldGuideHidden([...TOPIC_IDS])).toBe(true);
+    expect(isFieldGuideHidden({ places: [], topics: [...TOPIC_IDS] })).toBe(true);
 
     const mounted = await mountDirect('band-6-8', 'anatomy', 'skeleton-band-6-8', {
-      hiddenModules: ['anatomy'],
+      settings: { hiddenModules },
     });
     await waitFor(() => expect(mounted.container.querySelector('[data-view="shelf"]')).not.toBeNull());
     expect(mounted.container.querySelector('[data-key="anatomy"]')).toBeNull();

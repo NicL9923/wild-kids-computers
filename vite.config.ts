@@ -124,11 +124,12 @@ export default defineConfig(({ mode }) => {
                 test: /src\/(?:activityShell|features\/[^/]+\/(?:activities|lessons)\/[^/]+)\/strings\.ts$/,
               },
               {
-                name: 'life-prep-activities',
+                name: 'activity-definitions',
                 includeDependenciesRecursively: false,
-                // areaPresence.ts uses a non-eager glob over life-prep/**/activity.ts, which would
-                // otherwise split each definition and shared town helper into its own startup chunk.
-                test: /src\/features\/life-prep\/(?:activities\/[^/]+\/(?:activity|level)\.ts|town\/(?:cedarCreek|money)\.ts|shared\/distractors\.ts)$/,
+                // The registry loads every definition with the first area screen. Without a group,
+                // each activity's level code, which its own component also imports, becomes one more
+                // startup request.
+                test: /src\/features\/[^/]+\/(?:(?:activities|lessons)\/[^/]+\/(?:activity|level)|town\/(?:cedarCreek|money)|shared\/distractors)\.ts$/,
               },
             ],
           },
