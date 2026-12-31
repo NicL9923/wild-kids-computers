@@ -252,7 +252,7 @@ export function BrowserApp({ windowId, app }: { readonly windowId: string; reado
         )}
 
         {page !== undefined && (
-          <article className='td-browser-page'>
+          <article className='td-browser-page' data-page-kind={page.id}>
             <header className='td-browser-page-head'>
               <Emoji id={page.emoji} decorative className='td-browser-page-emoji' />
               <h2 className='td-browser-heading'>{t(pageString(page.id, 'title') ?? strings.missingTitle)}</h2>
@@ -298,8 +298,10 @@ export function BrowserApp({ windowId, app }: { readonly windowId: string; reado
                         onClick={() => send({ type: 'watch-video', videoId: video.id, topic: video.topic })}
                       >
                         <Emoji id={video.emoji} decorative className='td-tool-picture' />
-                        <span className='td-video-title'>{t(videoTitle(video.id))}</span>
-                        <span className='td-video-topic'>{t(VIDEO_TOPIC_LABELS[video.topic])}</span>
+                        <span className='td-video-meta'>
+                          <span className='td-video-title'>{t(videoTitle(video.id))}</span>
+                          <span className='td-video-topic'>{t(VIDEO_TOPIC_LABELS[video.topic])}</span>
+                        </span>
                       </button>
                     ))}
                   </div>
@@ -322,8 +324,10 @@ export function BrowserApp({ windowId, app }: { readonly windowId: string; reado
                           onClick={() => send({ type: 'watch-video', videoId: sample.id, topic: topicId })}
                         >
                           <Emoji id={sample.emoji} decorative className='td-tool-picture' />
-                          <span className='td-video-title'>{t(videoTitle(sample.id))}</span>
-                          <span className='td-video-topic'>{t(VIDEO_TOPIC_LABELS[topicId])}</span>
+                          <span className='td-video-meta'>
+                            <span className='td-video-title'>{t(videoTitle(sample.id))}</span>
+                            <span className='td-video-topic'>{t(VIDEO_TOPIC_LABELS[topicId])}</span>
+                          </span>
                         </button>
                       );
                     })}

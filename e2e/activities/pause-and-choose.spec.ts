@@ -25,6 +25,7 @@ forEachBand(activity.bands, (band) => {
     const level = generateLevel(roundSeed(SEED, 0), min, band);
 
     await expectInstructionSpoken(page, level.activePulls.length > 1 ? strings.instructionTwo : strings.instruction);
+    await expect(page.locator('.pac-window')).toBeInViewport({ ratio: 1 });
     await saveReviewScreenshot(page, band, activity.id);
     await expectAccessible(page);
 

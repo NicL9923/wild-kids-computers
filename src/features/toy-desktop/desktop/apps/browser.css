@@ -349,10 +349,32 @@
   }
 
   /* Toy Videos recommendation feed ("Why am I seeing this?"). */
+  .td-browser-page[data-page-kind='videos'] {
+    gap: var(--wk-space-unit);
+  }
+
+  .td-browser-page[data-page-kind='videos'] .td-browser-page-head {
+    gap: var(--wk-space-unit);
+  }
+
+  .td-browser-page[data-page-kind='videos'] .td-browser-page-emoji {
+    width: 28px;
+    height: 28px;
+  }
+
+  .td-browser-page[data-page-kind='videos'] .td-browser-heading {
+    font-size: var(--wk-text-body);
+  }
+
+  .td-browser-page[data-page-kind='videos'] .td-browser-text {
+    font-size: var(--wk-text-small);
+    line-height: 1.25;
+  }
+
   .td-browser-feed {
     display: flex;
     flex-direction: column;
-    gap: var(--wk-space-item);
+    gap: var(--wk-space-unit);
   }
 
   .td-feed-why {
@@ -367,6 +389,7 @@
   }
 
   .td-feed-why-title {
+    font-size: var(--wk-text-small);
     font-weight: 700;
     color: var(--wk-color-text);
   }
@@ -380,12 +403,12 @@
   .td-feed-section {
     display: flex;
     flex-direction: column;
-    gap: var(--wk-space-unit);
+    gap: 2px;
   }
 
   .td-feed-heading {
     margin: 0;
-    font-size: var(--wk-text-body);
+    font-size: var(--wk-text-small);
     font-weight: 700;
   }
 
@@ -397,11 +420,11 @@
 
   .td-video-card {
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
     min-height: var(--wk-target-min);
-    padding: var(--wk-space-unit);
+    padding: 4px 8px;
     border: var(--wk-border-width) solid var(--wk-color-border);
     border-radius: var(--wk-radius-control);
     background: var(--wk-color-surface-sunken);
@@ -409,6 +432,13 @@
     font: inherit;
     text-align: start;
     cursor: pointer;
+  }
+
+  .td-video-meta {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.2;
   }
 
   .td-video-card-browse {

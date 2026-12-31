@@ -24,6 +24,7 @@ forEachBand(activity.bands, (band) => {
     const openRoutes = level.routes.filter((r) => !r.blocked);
 
     await expectInstructionSpoken(page, strings.instruction);
+    await expect(page.locator('.hmt-window')).toBeInViewport({ ratio: 1 });
     await saveReviewScreenshot(page, band, activity.id);
     await expectAccessible(page);
 
