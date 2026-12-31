@@ -50,6 +50,7 @@ export const ITEMS = {
   pencil: { label: 'not-fruit', color: 'orange', features: { r: 0.94, g: 0.56, b: 0.3, shape: 0.1, size: 0.4 } },
   carrot: { label: 'not-fruit', color: 'orange', features: { r: 0.94, g: 0.52, b: 0.22, shape: 0.2, size: 0.5 } },
   balloon: { label: 'not-fruit', color: 'red', features: { r: 0.88, g: 0.22, b: 0.3, shape: 0.9, size: 0.7 } },
+  rose: { label: 'not-fruit', color: 'red', features: { r: 0.87, g: 0.21, b: 0.31, shape: 0.88, size: 0.68 } },
 } as const satisfies Partial<Record<EmojiId, Omit<SorterItem, 'id'>>>;
 
 export type SorterItemId = keyof typeof ITEMS;

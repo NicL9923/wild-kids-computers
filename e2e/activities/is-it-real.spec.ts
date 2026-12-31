@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { roundSeed } from '../../src/core/activityKit/random.ts';
 import { strings as feedback } from '../../src/core/strings/shared/feedback.ts';
 import activity from '../../src/features/toy-desktop/lessons/is-it-real/activity.ts';
-import { generateLevel, verdictOf } from '../../src/features/toy-desktop/lessons/is-it-real/level.ts';
+import { generateLevel, minCluesFor, verdictOf } from '../../src/features/toy-desktop/lessons/is-it-real/level.ts';
 import { strings } from '../../src/features/toy-desktop/lessons/is-it-real/strings.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import { expectInstructionSpoken, forEachBand, openActivity, REVIEW_SIZES, spokenIds } from '../support/activity.ts';
@@ -34,6 +34,10 @@ forEachBand(activity.bands, (band) => {
       await expect(page.locator(`[data-card="${card}"]`)).toBeVisible();
       await clickCenter(page, page.locator('[data-clue="sender"]'));
       await expect(page.locator('[data-clue-text="sender"]')).toBeVisible();
+      if (minCluesFor(card) > 1) {
+        await clickCenter(page, page.locator('[data-clue="elsewhere"]'));
+        await expect(page.locator('[data-clue-text="elsewhere"]')).toBeVisible();
+      }
       await page.locator(`[data-verdict="${verdictOf(card)}"]`).click();
     }
 

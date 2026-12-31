@@ -33,4 +33,27 @@ export const translations = defineTranslations('es', strings, {
   },
   tryAddingLead: { text: 'Adivinó con lo que le mostraste. Prueba agregar:' },
   needMoreExamples: { text: 'Adivinó con lo que le mostraste. Agrega otro ejemplo y prueba otra vez.' },
+
+  compareGuessInstruction: {
+    text: 'Mira los dos grupos de ejemplos. ¿Cuál clasificador crees que acertará más con las cuatro imágenes nuevas?',
+  },
+  compareMissingA: { text: 'Mira cómo lo hicieron los dos. ¿Qué faltó en el Clasificador A?' },
+  compareMissingB: { text: 'Mira cómo lo hicieron los dos. ¿Qué faltó en el Clasificador B?' },
+  sorterA: { text: 'Clasificador A' },
+  sorterB: { text: 'Clasificador B' },
+  testPicturesLabel: { text: 'Cuatro imágenes nuevas' },
+  guessLead: { text: 'Adivina primero:' },
+  compareTryAgain: {
+    text: 'Mira las imágenes en que no acertó un clasificador y busca qué faltó en sus ejemplos.',
+  },
+  compareExplained: { text: 'Sí. Dejar fuera esos ejemplos hizo que no acertara.' },
+  missingYellowFruits: { text: 'Frutas amarillas' },
+  missingGreenFruits: { text: 'Frutas verdes' },
+  missingOrangeFruits: { text: 'Frutas naranjas' },
+  missingRedFruits: { text: 'Frutas rojas' },
+  missingRedNonFruits: { text: 'Cosas rojas que no son fruta' },
+  missingGreenNonFruits: { text: 'Cosas verdes que no son fruta' },
+  missingOrangeNonFruits: { text: 'Cosas naranjas que no son fruta' },
+  missingBlueNonFruits: { text: 'Cosas azules que no son fruta' },
+  missingNonFruits: { text: 'Cosas que no son fruta' },
 });
