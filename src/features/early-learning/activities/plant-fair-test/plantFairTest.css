@@ -56,8 +56,25 @@
   display: block;
 }
 
-.pft-card-compact .pft-pot-svg {
-  width: clamp(82px, min(15vh, 14vw), 124px);
+.pft-card-compact .pft-pot-svg,
+.pft-results .pft-pot-svg {
+  width: clamp(76px, min(14vh, 13vw), 118px);
+}
+
+.pft-stage[data-phase='conclude'] {
+  gap: var(--wk-space-unit);
+}
+
+.pft-stage[data-phase='conclude'] .pft-question {
+  font-size: var(--wk-text-body);
+}
+
+.pft-results .pft-card {
+  padding: var(--wk-space-unit) var(--wk-space-item);
+}
+
+.pft-results .pft-measure {
+  font-size: var(--wk-text-body);
 }
 
 .pft-settings {

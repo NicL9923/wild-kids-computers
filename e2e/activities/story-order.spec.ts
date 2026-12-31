@@ -28,7 +28,7 @@ test.afterEach(async () => {
 
 async function expectRoundShows(page: Page, level: StoryOrderLevel): Promise<void> {
   await expect(page.locator('[data-beat]')).toHaveCount(level.tray.length);
-  await expect(page.locator('[data-slot]')).toHaveCount(level.beats.length);
+  await expect(page.locator('[data-story-slot]')).toHaveCount(level.beats.length);
 }
 
 forEachBand(activity.bands, (band) => {
@@ -46,8 +46,10 @@ forEachBand(activity.bands, (band) => {
     for (const beat of level.tray) {
       await page.locator(`[data-beat="${String(beat)}"]`).click();
       await expect(page.locator(`[data-beat="${String(beat)}"]`)).toHaveAttribute('data-carried', 'true');
-      await page.locator(`[data-slot="${String(beat)}"]`).click();
-      await expect(page.locator(`[data-slot="${String(beat)}"] [data-placed-beat="${String(beat)}"]`)).toBeVisible();
+      await page.locator(`[data-story-slot="${String(beat)}"]`).click();
+      await expect(
+        page.locator(`[data-story-slot="${String(beat)}"] [data-placed-beat="${String(beat)}"]`),
+      ).toBeVisible();
     }
 
     if (level.askWhy) {
@@ -73,7 +75,7 @@ forEachBand(activity.bands, (band) => {
         band,
         seed: SEED,
         difficulty: max,
-        targets: ['[data-beat]', '[data-slot]', '[data-action="hear-story"]'],
+        targets: ['[data-beat]', '[data-story-slot]', '[data-action="hear-story"]'],
         ready: (page) => expectRoundShows(page, level),
       },
       (opened) => {

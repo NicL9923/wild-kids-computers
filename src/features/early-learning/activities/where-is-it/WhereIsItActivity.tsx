@@ -172,27 +172,29 @@ export default function WhereIsItActivity({ level, kit }: ActivityProps<WhereIsI
             <PropArt place={level.place} open={level.spots.includes('in')} />
           </div>
 
-          {level.spots.map((position) => {
-            const id = spotId(position);
-            const filled = placedSpot === id;
-            return (
-              <div
-                key={id}
-                className='wi-spot'
-                data-position={position}
-                data-filled={filled}
-                data-hint={hint?.target === id}
-                aria-label={t(SPOT_LABELS[position])}
-                {...carry.target(id)}
-              >
-                {filled && (
-                  <span className='wi-placed' data-placed-at={position}>
-                    <Emoji id={level.critter} />
-                  </span>
-                )}
-              </div>
-            );
-          })}
+          <ul className='wi-spots' aria-label={t(strings.sceneLabel)}>
+            {level.spots.map((position) => {
+              const id = spotId(position);
+              const filled = placedSpot === id;
+              return (
+                <li
+                  key={id}
+                  className='wi-spot'
+                  data-position={position}
+                  data-filled={filled}
+                  data-hint={hint?.target === id}
+                  aria-label={t(SPOT_LABELS[position])}
+                  {...carry.target(id)}
+                >
+                  {filled && (
+                    <span className='wi-placed' data-placed-at={position}>
+                      <Emoji id={level.critter} />
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         </section>
       </div>
     </div>

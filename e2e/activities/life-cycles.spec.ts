@@ -29,7 +29,7 @@ test.afterEach(async () => {
 async function expectRoundShows(page: Page, level: LifeCyclesLevel): Promise<void> {
   if (level.mode === 'order') {
     await expect(page.locator('[data-stage]')).toHaveCount(level.tray.length);
-    await expect(page.locator('[data-slot]')).toHaveCount(level.stages.length);
+    await expect(page.locator('[data-cycle-slot]')).toHaveCount(level.stages.length);
   } else {
     await expect(page.locator('[data-choice]')).toHaveCount(level.choices.length);
   }
@@ -60,9 +60,9 @@ forEachBand(activity.bands, (band) => {
         const slotIndex = level.stages.findIndex((each) => each.id === stage.id);
         await page.locator(`[data-stage="${stage.id}"]`).click();
         await expect(page.locator(`[data-stage="${stage.id}"]`)).toHaveAttribute('data-carried', 'true');
-        await page.locator(`[data-slot="${String(slotIndex)}"]`).click();
+        await page.locator(`[data-cycle-slot="${String(slotIndex)}"]`).click();
         await expect(
-          page.locator(`[data-slot="${String(slotIndex)}"] [data-placed-stage="${stage.id}"]`),
+          page.locator(`[data-cycle-slot="${String(slotIndex)}"] [data-placed-stage="${stage.id}"]`),
         ).toBeVisible();
       }
       await expect.poll(() => spokenIds(page)).toContain(feedback.youDidIt.id);
@@ -83,7 +83,7 @@ forEachBand(activity.bands, (band) => {
         band,
         seed: SEED,
         difficulty: max,
-        targets: level.mode === 'order' ? ['[data-stage]', '[data-slot]'] : ['[data-choice]'],
+        targets: level.mode === 'order' ? ['[data-stage]', '[data-cycle-slot]'] : ['[data-choice]'],
         ready: (page) => expectRoundShows(page, level),
       },
       (opened) => {

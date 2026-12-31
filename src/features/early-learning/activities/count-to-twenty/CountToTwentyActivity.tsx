@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
+import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { feedback, numberHandle } from '../../../../core/strings/shared/index.ts';
 import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
@@ -46,7 +47,8 @@ export default function CountToTwentyActivity({ level, kit }: ActivityProps<Coun
     >
       <div className='ct-board'>
         <button type='button' className='ct-chant-btn' data-action='count-along' onClick={countAlong}>
-          {t(strings.countAlong)}
+          <Emoji id='speaker' className='ct-chant-icon' decorative />
+          <span>{t(strings.countAlong)}</span>
         </button>
 
         <ol className='ct-track' aria-label={t(strings.trackLabel)}>

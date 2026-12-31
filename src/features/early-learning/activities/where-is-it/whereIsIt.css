@@ -88,7 +88,17 @@
   height: 100%;
 }
 
+.wi-spots {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+
 .wi-spot {
+  pointer-events: auto;
   position: absolute;
   z-index: 4;
   width: max(var(--wk-target-min), 14%);
@@ -127,8 +137,8 @@
 }
 
 .wi-spot[data-position='behind'] {
-  left: 24%;
-  top: 34%;
+  left: 30%;
+  top: 36%;
 }
 
 .wi-spot[data-position='under'] {
@@ -137,13 +147,14 @@
 }
 
 .wi-spot[data-position='next-to'] {
-  left: 82%;
+  left: 80%;
   top: 66%;
 }
 
 .wi-spot[data-position='in-front-of'] {
-  left: 24%;
-  top: 78%;
+  left: 28%;
+  top: 80%;
+  z-index: 5;
 }
 
 .wi-placed {

@@ -144,13 +144,12 @@ function OrderView({ level, showLabels, kit }: { level: OrderLevel; showLabels: 
           const placedStage = anchored ? stage : openStages.find((candidate) => placed.get(candidate.id) === target);
           const label = SLOT_LABELS[index] ?? strings.slot1;
           return (
-            <li key={target} className='lc-slot-step'>
+            <li key={target} className='lc-slot-step' aria-label={t(label)}>
               <div
                 className='lc-slot'
-                data-slot={index}
+                data-cycle-slot={index}
                 data-filled={placedStage !== undefined}
                 data-hint={!anchored && hint?.target === target}
-                aria-label={t(label)}
                 onPointerEnter={() => void kit.speakLabel(label)}
                 {...(anchored ? {} : carry.target(target))}
               >

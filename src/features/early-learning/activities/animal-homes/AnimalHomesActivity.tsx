@@ -6,7 +6,7 @@ import { emojiNames, feedback } from '../../../../core/strings/shared/index.ts';
 import type { EmojiId } from '../../../../core/strings/shared/emoji.ts';
 import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
 import { useChoiceRound } from '../../choice/useChoiceRound.ts';
-import { useSortRound } from '../../sorting/useSortRound.ts';
+import { useStageSort } from './useStageSort.ts';
 import './animalHomes.css';
 import { HomeArt } from './HomeArt.tsx';
 import { HOME_NEEDS, type AnimalId, type Home } from './homes.ts';
@@ -109,12 +109,10 @@ function SortStep({
     if (animal === undefined) throw new Error(`Animal homes has no ${id}.`);
     return animal.home;
   };
-  const stepKit = onSorted === null ? kit : { ...kit, roundComplete: onSorted };
-  const { carry, placed, hint, attachTray } = useSortRound<EmojiId, HomeId>(stepKit, {
+  const { carry, placed, hint, attachTray } = useStageSort<EmojiId, HomeId>(kit, {
     required: level.animals.map((animal) => animal.id),
     targets: level.homes.map(homeId),
     fits: (animal, home) => home === homeId(homeOf(animal)),
-    holds: 'one',
     onPlaced: (animal) => [reasonFor(animal)],
     onDone: (animal) => [reasonFor(animal)],
     onMiss: (animal) => [emojiNames[animal]],
@@ -122,6 +120,7 @@ function SortStep({
       const home = level.homes.find((each) => homeId(each) === target);
       return home === undefined ? emojiNames.nest : HOME_NAMES[home];
     },
+    onFinished: onSorted,
   });
 
   return (

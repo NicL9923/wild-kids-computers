@@ -79,6 +79,7 @@
   font-weight: var(--wk-font-weight-bold);
   line-height: 1.15;
   text-align: center;
+  text-transform: capitalize;
 }
 
 .lc-slot-step {
@@ -220,6 +221,7 @@
   font-weight: var(--wk-font-weight-bold);
   line-height: 1.15;
   text-align: center;
+  text-transform: capitalize;
 }
 
 .lc-mini-arrow {

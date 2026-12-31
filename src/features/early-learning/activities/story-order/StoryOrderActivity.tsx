@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ActivityKit, ActivityProps } from '../../../../activityShell/kit.ts';
+import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
 import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
 import { useChoiceRound } from '../../choice/useChoiceRound.ts';
-import { useSortRound } from '../../sorting/useSortRound.ts';
+import { useStageSort } from '../animal-homes/useStageSort.ts';
 import type { StoryOrderLevel } from './level.ts';
 import { WHY_ANSWER, type BeatIndex, type StoryId, type WhyKey } from './stories.ts';
 import { StoryScene } from './StoryScene.tsx';
@@ -77,12 +78,10 @@ function OrderStep({
     [level.beats, level.firstFixed],
   );
 
-  const stepKit = onOrdered === null ? kit : { ...kit, roundComplete: onOrdered };
-  const { carry, placed, hint, attachTray } = useSortRound<BeatItemId, SlotTargetId>(stepKit, {
+  const { carry, placed, hint, attachTray } = useStageSort<BeatItemId, SlotTargetId>(kit, {
     required: openBeats.map(beatItemId),
     targets: openBeats.map(slotTargetId),
     fits: (item, target) => item.slice('beat-'.length) === target.slice('slot-'.length),
-    holds: 'one',
     onPlaced: (item) => [beatHandle(level.storyId, beatFromItem(item))],
     onDone: (item) => [beatHandle(level.storyId, beatFromItem(item)), feedback.youDidIt],
     onMiss: (item) => [beatHandle(level.storyId, beatFromItem(item))],
@@ -90,6 +89,7 @@ function OrderStep({
       const idx = Number(target.slice('slot-'.length));
       return SLOT_NAMES[idx] ?? strings.slot1;
     },
+    onFinished: onOrdered,
   });
 
   return (
@@ -101,7 +101,8 @@ function OrderStep({
           data-action='hear-story'
           onClick={() => void kit.speakSequence(storyLines)}
         >
-          {t(strings.hearStory)}
+          <Emoji id='speaker' className='so-hear-icon' decorative />
+          <span>{t(strings.hearStory)}</span>
         </button>
       </div>
 
@@ -142,7 +143,7 @@ function OrderStep({
             <li
               key={targetId}
               className='so-slot'
-              data-slot={beat}
+              data-story-slot={beat}
               data-filled={placedBeat !== undefined}
               data-hint={!fixed && hint?.target === targetId}
               aria-label={t(slotName)}

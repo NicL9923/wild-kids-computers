@@ -25,6 +25,9 @@
 }
 
 .so-hear-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wk-space-item);
   min-height: var(--wk-target-min);
   padding: 0 var(--wk-space-container);
   border: var(--wk-border-width) solid var(--wk-color-primary-base);
@@ -36,6 +39,11 @@
   font-size: var(--wk-text-body);
   font-weight: var(--wk-font-weight-bold);
   cursor: pointer;
+}
+
+.so-hear-icon {
+  width: calc(var(--wk-target-min) * 0.52);
+  height: calc(var(--wk-target-min) * 0.52);
 }
 
 .so-hear-btn:hover {

@@ -6,7 +6,7 @@ import { emojiNames, feedback } from '../../../../core/strings/shared/index.ts';
 import type { EmojiId } from '../../../../core/strings/shared/emoji.ts';
 import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
 import { useChoiceRound } from '../../choice/useChoiceRound.ts';
-import { useSortRound } from '../../sorting/useSortRound.ts';
+import { useStageSort } from '../animal-homes/useStageSort.ts';
 import { PREDICT_ANSWER, type ChainId, type PredictKey } from './chains.ts';
 import type { FoodChainLevel } from './level.ts';
 import './meadowFoodChain.css';
@@ -44,12 +44,10 @@ function BuildStep({ level, kit, onBuilt }: { level: FoodChainLevel; kit: Activi
   const openLinks = level.anchorFirst ? level.links.slice(1) : level.links;
   const slotFor = (link: EmojiId) => level.links.indexOf(link);
 
-  const stepKit = { ...kit, roundComplete: onBuilt };
-  const { carry, placed, hint, attachTray } = useSortRound<EmojiId, string>(stepKit, {
+  const { carry, placed, hint, attachTray } = useStageSort<EmojiId, string>(kit, {
     required: openLinks,
     targets: openLinks.map((link) => slotId(slotFor(link))),
     fits: (link, target) => target === slotId(slotFor(link)),
-    holds: 'one',
     onPlaced: (link) => [emojiNames[link]],
     onDone: (link) => [emojiNames[link], feedback.thatsIt],
     onMiss: (link) => [emojiNames[link]],
@@ -57,6 +55,7 @@ function BuildStep({ level, kit, onBuilt }: { level: FoodChainLevel; kit: Activi
       const idx = Number(target.slice('slot-'.length));
       return SLOT_LABELS[idx] ?? strings.slot1;
     },
+    onFinished: onBuilt,
   });
 
   return (
@@ -92,13 +91,12 @@ function BuildStep({ level, kit, onBuilt }: { level: FoodChainLevel; kit: Activi
           const placedLink = anchored ? link : openLinks.find((candidate) => placed.get(candidate) === target);
           const slotLabel = SLOT_LABELS[index] ?? strings.slot1;
           return (
-            <li key={target} className='fc-slot-step'>
+            <li key={target} className='fc-slot-step' aria-label={t(slotLabel)}>
               <div
                 className='fc-slot'
-                data-slot={index}
+                data-chain-slot={index}
                 data-filled={placedLink !== undefined}
                 data-hint={!anchored && hint?.target === target}
-                aria-label={t(slotLabel)}
                 onPointerEnter={() => void kit.speakLabel(slotLabel)}
                 {...(anchored ? {} : carry.target(target))}
               >

@@ -31,7 +31,7 @@ test.afterEach(async () => {
 
 async function expectRoundShows(page: Page, level: FoodChainLevel): Promise<void> {
   await expect(page.locator('[data-link]')).toHaveCount(level.tray.length);
-  await expect(page.locator('[data-slot]')).toHaveCount(level.links.length);
+  await expect(page.locator('[data-chain-slot]')).toHaveCount(level.links.length);
 }
 
 forEachBand(activity.bands, (band) => {
@@ -51,8 +51,8 @@ forEachBand(activity.bands, (band) => {
       const slotIndex = level.links.indexOf(link);
       await page.locator(`[data-link="${link}"]`).click();
       await expect(page.locator(`[data-link="${link}"]`)).toHaveAttribute('data-carried', 'true');
-      await page.locator(`[data-slot="${String(slotIndex)}"]`).click();
-      await expect(page.locator(`[data-slot="${String(slotIndex)}"] [data-placed-link="${link}"]`)).toBeVisible();
+      await page.locator(`[data-chain-slot="${String(slotIndex)}"]`).click();
+      await expect(page.locator(`[data-chain-slot="${String(slotIndex)}"] [data-placed-link="${link}"]`)).toBeVisible();
     }
 
     await expect(page.locator('[data-phase="predict"]')).toBeVisible();
@@ -75,7 +75,7 @@ forEachBand(activity.bands, (band) => {
         band,
         seed: SEED,
         difficulty: max,
-        targets: ['[data-link]', '[data-slot]'],
+        targets: ['[data-link]', '[data-chain-slot]'],
         ready: (page) => expectRoundShows(page, level),
       },
       (opened) => {
