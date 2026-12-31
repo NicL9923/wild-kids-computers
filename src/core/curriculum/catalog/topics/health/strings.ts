@@ -315,9 +315,9 @@ export const topic = topicSchema.parse({
             {
               id: 'hurry-up',
               icon: 'running',
-              label: 'You can speed up puberty',
+              label: 'Wishing makes it start sooner',
               group: 'myth',
-              whyWrong: 'Your body follows its own natural clock. Nobody can rush or pause it.',
+              whyWrong: 'Trying hard cannot start it sooner. A doctor can help if the timing worries you.',
             },
           ],
           because: 'Puberty unfolds over several years, and every healthy body follows its own schedule.',
