@@ -12,7 +12,7 @@ export default defineActivity<MessageTravelLevel>({
   title: strings.title,
   finishLine: strings.finishLine,
   togetherLine: strings.togetherLine,
-  icon: { emoji: 'plug' },
+  icon: { emoji: 'phone' },
   kind: 'rounds',
   inputs: ['click', 'drag', 'keyboard'],
   difficulty: {
