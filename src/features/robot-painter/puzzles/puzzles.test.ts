@@ -81,7 +81,7 @@ function callsRun(puzzle: Puzzle): number {
 
 describe('the puzzle files', () => {
   it('has the expected puzzles in each tier', () => {
-    expect(TIERS.map((tier) => puzzlesForTier(tier).length)).toEqual([12, 10, 18]);
+    expect(TIERS.map((tier) => puzzlesForTier(tier).length)).toEqual([16, 14, 22]);
   });
 
   it('names each file after its puzzle id, in the directory of its tier', () => {
@@ -113,7 +113,9 @@ describe.each(robotPuzzles.map((puzzle) => [`${puzzle.tier}/${puzzle.id}`, puzzl
 });
 
 const withStartingProgram = robotPuzzles.flatMap((puzzle) =>
-  puzzle.startingProgram === undefined ? [] : [[puzzle.id, puzzle, puzzle.startingProgram] as const],
+  puzzle.startingProgram === undefined || puzzle.kind === 'predict'
+    ? []
+    : [[puzzle.id, puzzle, puzzle.startingProgram] as const],
 );
 
 describe.each(withStartingProgram)('%s, from its starting program', (_, puzzle, starting) => {
@@ -121,6 +123,43 @@ describe.each(withStartingProgram)('%s, from its starting program', (_, puzzle, 
     expect(checkFit(starting, puzzle.toolbox, puzzle.blockLimit)).toEqual([]);
     expect(checkRun(puzzle, runPuzzle(puzzle, starting)).solved).toBe(false);
   });
+});
+
+const orderPuzzles = robotPuzzles.filter((puzzle) => puzzle.kind === 'order');
+const predictPuzzles = robotPuzzles.filter((puzzle) => puzzle.kind === 'predict');
+
+describe('scrambled (order) and predict puzzles across all tiers', () => {
+  it('includes order and predict puzzles in every tier', () => {
+    for (const tier of TIERS) {
+      expect(puzzlesForTier(tier).filter((p) => p.kind === 'order').length).toBeGreaterThanOrEqual(2);
+      expect(puzzlesForTier(tier).filter((p) => p.kind === 'predict').length).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it.each(orderPuzzles.map((puzzle) => [puzzle.id, puzzle] as const))(
+    '%s starts with the exact same top-level blocks as its solution in a different order',
+    (_id, puzzle) => {
+      if (puzzle.startingProgram === undefined) throw new Error('Order puzzle must have startingProgram');
+      const startList = toDraft(puzzle.startingProgram)
+        .blocks.map((b) => JSON.stringify(b))
+        .toSorted();
+      const solList = toDraft(puzzle.solution)
+        .blocks.map((b) => JSON.stringify(b))
+        .toSorted();
+      expect(startList).toEqual(solList);
+      expect(checkRun(puzzle, runPuzzle(puzzle, puzzle.startingProgram)).solved).toBe(false);
+      expect(checkRun(puzzle, runPuzzle(puzzle, puzzle.solution)).solved).toBe(true);
+    },
+  );
+
+  it.each(predictPuzzles.map((puzzle) => [puzzle.id, puzzle] as const))(
+    '%s has a valid prediction setup and its reference program runs cleanly',
+    (_id, puzzle) => {
+      expect(puzzle.predict).toBeDefined();
+      expect(puzzle.startingProgram).toBeDefined();
+      expect(checkRun(puzzle, runPuzzle(puzzle, puzzle.solution))).toEqual({ solved: true });
+    },
+  );
 });
 
 const fixes = withStartingProgram.filter(([, puzzle]) => puzzle.kind === 'fix');
