@@ -478,8 +478,9 @@ describe('field guide catalog', () => {
     const music = modules.find((topic) => topic.id === 'music');
     const beat = music?.lessons.find((lesson) => lesson.id === 'beat-band-3-5');
     if (!beat || beat.doIt !== undefined || beat.steps !== undefined) throw new Error('Missing beat-band-3-5');
-    expect(t(beat.question).toLowerCase()).toContain('drumsticks');
+    expect(t(beat.question).toLowerCase()).toContain('steady beat');
     expect(beat.choices[beat.answer]?.icon).toBe('drum');
+    expect(t(beat.choices[beat.answer]?.label ?? beat.title).toLowerCase()).toContain('tap');
 
     const capstoneTopic = modules.find((topic) => topic.id === 'capstones');
     const crayons = capstoneTopic?.lessons.find((lesson) => lesson.id === 'permanent-build-band-3-5');
@@ -488,6 +489,129 @@ describe('field guide catalog', () => {
     }
     expect(crayons.choices.map((choice) => choice.icon)).not.toContain('basket');
     expect(crayons.choices[crayons.answer]?.icon).toBe('box');
+  });
+
+  it('fixes fire safety, first aid, saving price, gravity task, and international wording', () => {
+    const byId = new Map(modules.flatMap((topic) => topic.lessons.map((lesson) => [lesson.id, lesson])));
+    const allTextOf = (id: string) => {
+      const lesson = byId.get(id);
+      if (!lesson) throw new Error(`Missing lesson ${id}`);
+      return lessonHandles(lesson)
+        .map((handle) => t(handle))
+        .join(' ')
+        .toLowerCase();
+    };
+
+    const fire68 = allTextOf('fire-safety-band-6-8');
+    expect(fire68).toContain('beep');
+    expect(fire68).toContain('crawl low');
+    expect(fire68).toContain('stay outside');
+    expect(fire68).toContain('shut the door');
+    expect(fire68).toContain('emergency number');
+
+    const call68 = allTextOf('emergency-call-band-6-8');
+    expect(call68).not.toContain('in america');
+    expect(call68).toContain('emergency number');
+
+    const emergency912 = allTextOf('emergency-numbers-band-9-12');
+    expect(emergency912).not.toContain('in america');
+    expect(emergency912).toContain('united states and canada');
+    expect(emergency912).toContain('trapped');
+
+    const firstAid = allTextOf('first-aid-band-9-12');
+    expect(firstAid).toContain('press');
+    expect(firstAid).toContain('bleeding');
+    expect(firstAid).toContain('rinse');
+    expect(firstAid).toContain('pat');
+    expect(firstAid).toContain('dry');
+    expect(firstAid).toContain('bandage');
+    expect(firstAid).toContain('grown-up');
+
+    const saving = byId.get('saving-band-6-8');
+    if (!saving || saving.doIt === undefined || saving.doIt.kind !== 'split') {
+      throw new Error('Expected saving-band-6-8 split lesson');
+    }
+    expect(t(saving.demo).toLowerCase()).toContain('six dollars');
+    expect(t(saving.demo).toLowerCase()).not.toContain('five dollars');
+    expect(saving.doIt.total).toBe(6);
+
+    const gravity = allTextOf('gravity-and-orbits-band-6-8');
+    expect(gravity).not.toContain('which lands first');
+    expect(gravity).toContain('orbit');
+
+    const continents = allTextOf('continents-and-oceans-band-6-8');
+    expect(continents).toContain('many maps show seven');
+
+    const equator = allTextOf('equator-and-climate-band-9-12');
+    expect(equator).toContain('most places');
+
+    const galaxies = allTextOf('stars-and-galaxies-band-9-12');
+    expect(galaxies).toContain('big galaxy');
+
+    const taste = byId.get('taste-journal-band-3-5');
+    if (!taste || taste.doIt !== undefined || taste.steps !== undefined) {
+      throw new Error('Expected taste-journal-band-3-5 choice lesson');
+    }
+    expect(taste.choices.map((c) => c.icon)).not.toContain('onion');
+  });
+
+  it('gates body changes lessons with restrictedTo and parentOpens, uses no anatomical icons, and keeps body safety ungated for every band', () => {
+    const health = modules.find((topic) => topic.id === 'health');
+    const bodyChanges = (health?.lessons ?? []).filter((lesson) => lesson.parentOpens === true);
+    expect(bodyChanges.length).toBeGreaterThanOrEqual(3);
+    expect(bodyChanges.length).toBeLessThanOrEqual(4);
+    const bannedBodyIcons = new Set([
+      'organ-brain',
+      'organ-lungs',
+      'organ-ribs',
+      'organ-skull',
+      'bone',
+      'ear',
+      'eye',
+      'nose',
+      'mouth',
+      'tongue',
+      'tooth',
+      'foot',
+      'leg',
+      'hand',
+      'arm',
+    ]);
+    const usedBanned: string[] = [];
+    for (const lesson of bodyChanges) {
+      expect(lesson.band).toBe('band-9-12');
+      expect(lesson.restrictedTo).toBe('band-9-12');
+      expect(lesson.parentOpens).toBe(true);
+      if (bannedBodyIcons.has(lesson.demoIcon)) usedBanned.push(`${lesson.id}: ${lesson.demoIcon}`);
+      for (const step of lesson.steps ?? []) {
+        for (const iconId of stepIcons(step)) {
+          if (bannedBodyIcons.has(iconId)) usedBanned.push(`${lesson.id}: ${iconId}`);
+        }
+      }
+    }
+    expect(usedBanned).toEqual([]);
+
+    const lifeSkills = modules.find((topic) => topic.id === 'life-skills');
+    const bodySafetyIds = ['body-safety-band-3-5', 'say-no-leave-tell-band-6-8', 'boundaries-and-help-band-9-12'];
+    for (const id of bodySafetyIds) {
+      const lesson = lifeSkills?.lessons.find((item) => item.id === id);
+      expect(lesson, id).toBeDefined();
+      expect(lesson?.restrictedTo).toBeUndefined();
+      expect(lesson?.parentOpens).toBeUndefined();
+    }
+  });
+
+  it('provides 2 to 4 teen (band-13-17) stepped lessons in money, careers, home-economics, practical-life, and health', () => {
+    const teenTopics = ['money', 'careers', 'home-economics', 'practical-life', 'health'] as const;
+    for (const topicId of teenTopics) {
+      const topic = modules.find((item) => item.id === topicId);
+      const teenLessons = (topic?.lessons ?? []).filter((lesson) => lesson.band === 'band-13-17');
+      expect(teenLessons.length, topicId).toBeGreaterThanOrEqual(2);
+      expect(teenLessons.length, topicId).toBeLessThanOrEqual(4);
+      for (const lesson of teenLessons) {
+        expect(lesson.steps, lesson.id).toBeDefined();
+      }
+    }
   });
 });
 
