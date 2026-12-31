@@ -181,5 +181,23 @@
     "source": "Original SVG drawn for this repository: meadow and pond backgrounds for sticker scenes",
     "author": "Wild Flowers Tech",
     "license": "MIT"
+  },
+  {
+    "files": [
+      "activities/life-cycles/butterfly-eggs.svg",
+      "activities/life-cycles/chrysalis.svg",
+      "activities/life-cycles/frog-eggs.svg",
+      "activities/life-cycles/froglet.svg",
+      "activities/life-cycles/ladybug-eggs.svg",
+      "activities/life-cycles/ladybug-larva.svg",
+      "activities/life-cycles/ladybug-pupa.svg",
+      "activities/life-cycles/leafy-stem.svg",
+      "activities/life-cycles/seed-pod.svg",
+      "activities/life-cycles/seeds.svg",
+      "activities/life-cycles/tadpole.svg"
+    ],
+    "source": "Original SVG drawn for this repository: life cycle stage pictures for Life cycles",
+    "author": "Wild Flowers Tech",
+    "license": "MIT"
   }
 ]

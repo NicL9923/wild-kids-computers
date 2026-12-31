@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- tall leafy plant stem growing from soil before flowering -->
+  <path d="M22 162c38-20 118-20 156 0v20H22z" fill="#8a5a2e" stroke="#4f331c" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M100 158V48" stroke="#3f8a3c" stroke-width="11" stroke-linecap="round"/>
+  <path d="M98 118C54 114 38 82 54 66c22 4 40 24 44 52z" fill="#63b353" stroke="#2f4a22" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M102 104c44-4 60-36 44-52-22 4-40 24-44 52z" fill="#63b353" stroke="#2f4a22" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M98 76C66 64 58 38 74 28c16 8 24 24 24 48z" fill="#7acc68" stroke="#2f4a22" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M102 72c32-12 40-38 24-48-16 8-24 24-24 48z" fill="#7acc68" stroke="#2f4a22" stroke-width="5" stroke-linejoin="round"/>
+</svg>

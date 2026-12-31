@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- young green froglet with four legs and a short shrinking tail -->
+  <rect x="14" y="14" width="172" height="172" rx="34" fill="#b4e0f5" stroke="#2f6e9c" stroke-width="6"/>
+  <ellipse cx="100" cy="148" rx="68" ry="22" fill="#4aa35a" stroke="#2f4a22" stroke-width="5"/>
+  <!-- shrinking tail -->
+  <path d="M126 112c18 4 30-4 42 4-10 14-26 18-44 10z" fill="#5fb85a" stroke="#244a2f" stroke-width="5" stroke-linejoin="round"/>
+  <!-- back and front legs -->
+  <path d="M108 118c12 10 16 20 8 28h16M70 118c-8 10-12 20-8 28h-12" fill="none" stroke="#244a2f" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M108 118c12 10 16 20 8 28h16M70 118c-8 10-12 20-8 28h-12" fill="none" stroke="#5fb85a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- body and head -->
+  <ellipse cx="92" cy="106" rx="36" ry="26" fill="#5fb85a" stroke="#244a2f" stroke-width="6"/>
+  <ellipse cx="86" cy="112" rx="20" ry="12" fill="#b9e6a1"/>
+  <circle cx="72" cy="80" r="11" fill="#5fb85a" stroke="#244a2f" stroke-width="5"/>
+  <circle cx="96" cy="80" r="11" fill="#5fb85a" stroke="#244a2f" stroke-width="5"/>
+  <circle cx="72" cy="80" r="6" fill="#ffffff"/>
+  <circle cx="96" cy="80" r="6" fill="#ffffff"/>
+  <circle cx="71" cy="80" r="3" fill="#2b2420"/>
+  <circle cx="95" cy="80" r="3" fill="#2b2420"/>
+</svg>

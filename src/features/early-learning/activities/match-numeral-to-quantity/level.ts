@@ -18,11 +18,11 @@ interface Tier {
   readonly gap: number;
 }
 
-/** One entry per difficulty, 1 first. */
+/** One entry per difficulty, 1 first. Levels 2 and 3 introduce zero alongside small amounts. */
 export const TIERS: readonly Tier[] = [
   { min: 1, max: 3, groups: 2, gap: 2 },
-  { min: 1, max: 4, groups: 2, gap: 1 },
-  { min: 1, max: 5, groups: 3, gap: 1 },
+  { min: 0, max: 4, groups: 2, gap: 1 },
+  { min: 0, max: 5, groups: 3, gap: 1 },
   { min: 2, max: 6, groups: 3, gap: 1 },
   { min: 3, max: 8, groups: 3, gap: 1 },
   { min: 4, max: 10, groups: 3, gap: 1 },
@@ -87,10 +87,11 @@ export function tierFor(difficulty: number): Tier {
   return tier;
 }
 
-/** Wrong counts from `gap` to SPREAD away from the target, at least 1, and at most two past the tier. */
+/** Wrong counts from `gap` to SPREAD away from the target, at least `min` (0 or 1), and at most two past the tier. */
 export function wrongCounts(target: number, tier: Tier): number[] {
+  const lowest = tier.min === 0 ? 0 : 1;
   const found: number[] = [];
-  for (let count = 1; count <= tier.max + 2; count += 1) {
+  for (let count = lowest; count <= tier.max + 2; count += 1) {
     const distance = Math.abs(count - target);
     if (distance >= tier.gap && distance <= SPREAD) found.push(count);
   }

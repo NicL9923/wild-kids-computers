@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- sunny yellow oval ladybug eggs standing upright on a green leaf -->
+  <path d="M20 144C40 76 100 38 180 54c-10 66-60 110-132 108-12 0-22-8-28-18z" fill="#63b353" stroke="#2f4a22" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M36 142C78 112 122 84 166 64" fill="none" stroke="#3d6e2d" stroke-width="5" stroke-linecap="round"/>
+  <g fill="#f5c542" stroke="#2b2420" stroke-width="4.5">
+    <ellipse cx="78" cy="100" rx="10" ry="17"/>
+    <ellipse cx="96" cy="92" rx="10" ry="17"/>
+    <ellipse cx="114" cy="98" rx="10" ry="17"/>
+    <ellipse cx="88" cy="118" rx="10" ry="17"/>
+    <ellipse cx="106" cy="116" rx="10" ry="17"/>
+  </g>
+  <g fill="#fff5cc">
+    <ellipse cx="75" cy="94" rx="3" ry="6"/>
+    <ellipse cx="93" cy="86" rx="3" ry="6"/>
+    <ellipse cx="111" cy="92" rx="3" ry="6"/>
+    <ellipse cx="85" cy="112" rx="3" ry="6"/>
+    <ellipse cx="103" cy="110" rx="3" ry="6"/>
+  </g>
+</svg>
