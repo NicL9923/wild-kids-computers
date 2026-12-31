@@ -15,6 +15,7 @@ import { usePlatform } from '../shell/shellPlatform.tsx';
 import { GamesVisibilitySection } from './GamesVisibilitySection.tsx';
 import { OneButtonSection } from './OneButtonSection.tsx';
 import { ProfileBadge } from './ProfilesSection.tsx';
+import { ReachSection } from './ReachSection.tsx';
 import { strings } from './strings.ts';
 
 const TEXT_SIZES = ['standard', 'large', 'larger'] as const satisfies readonly Settings['textSize'][];
@@ -202,6 +203,20 @@ export function ChildSettings({ profile, settings }: { profile: Profile; setting
           onCheckedChange={(outputNeedsParentGate) => updateSettings({ outputNeedsParentGate })}
         />
       </Group>
+
+      {profile.band === 'band-3-5' && (
+        <Group title={t(strings.firstShelf)}>
+          <p className='wk-parent-about'>{t(settings.firstShelf ? strings.firstShelfOn : strings.firstShelfOff)}</p>
+          <Switch
+            label={t(strings.firstShelfShowEverything)}
+            description={t(strings.firstShelfShowEverythingAbout)}
+            checked={!settings.firstShelf}
+            onCheckedChange={(showAll) => updateSettings({ firstShelf: !showAll })}
+          />
+        </Group>
+      )}
+
+      <ReachSection settings={settings} onChange={updateSettings} />
 
       <GamesVisibilitySection profile={profile} settings={settings} onChange={updateSettings} />
     </section>

@@ -217,12 +217,32 @@
     display: grid;
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     grid-template-areas:
+      'summary summary'
       'together together'
       'games pictures'
       'games lessons';
-    grid-template-rows: auto auto 1fr;
+    grid-template-rows: auto auto auto 1fr;
     align-items: start;
     gap: var(--wk-space-item);
+  }
+
+  .wk-overview-card[data-area='summary'] {
+    grid-area: summary;
+  }
+
+  .wk-overview-sentences {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--wk-space-unit) * 1.5);
+  }
+
+  .wk-overview-sentence {
+    margin: 0;
+    line-height: var(--wk-line-height-body);
+  }
+
+  .wk-overview-sentence-lead {
+    font-weight: var(--wk-font-weight-bold);
   }
 
   .wk-overview-card {
@@ -359,6 +379,7 @@
     .wk-overview {
       grid-template-columns: minmax(0, 1fr);
       grid-template-areas:
+        'summary'
         'together'
         'games'
         'pictures'
@@ -638,5 +659,155 @@
     padding-inline-start: var(--wk-space-container);
     color: var(--wk-color-text-muted);
     font-size: var(--wk-text-small);
+  }
+
+  /* ---- Reach (How far games go) ---- */
+
+  .wk-reach-guide {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--wk-space-unit) * 1.5);
+    margin: 0;
+    padding: var(--wk-space-item);
+    border: var(--wk-border-width) solid var(--wk-color-divider);
+    border-radius: var(--wk-radius-control);
+    background: var(--wk-color-page);
+  }
+
+  .wk-reach-guide-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wk-space-unit) var(--wk-space-item);
+  }
+
+  .wk-reach-guide-row dt {
+    font-weight: var(--wk-font-weight-bold);
+  }
+
+  .wk-reach-guide-row dd {
+    margin: 0;
+    color: var(--wk-color-text-muted);
+  }
+
+  .wk-reach-subjects {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wk-space-item);
+  }
+
+  /* ---- What this child sees (module and game visibility) ---- */
+
+  .wk-vis-search {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--wk-space-item);
+  }
+
+  .wk-vis-search .wk-field {
+    flex: 1 1 16rem;
+    min-width: 0;
+  }
+
+  .wk-vis-places {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wk-space-item);
+  }
+
+  .wk-vis-place {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wk-space-item);
+    padding: var(--wk-space-item);
+    border: var(--wk-border-width) solid var(--wk-color-divider);
+    border-radius: var(--wk-radius-control);
+    background: var(--wk-color-page);
+  }
+
+  .wk-vis-groups {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wk-space-item);
+    padding-top: var(--wk-space-unit);
+  }
+
+  .wk-vis-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wk-space-unit);
+    padding: var(--wk-space-item);
+    border: var(--wk-border-width) solid var(--wk-color-divider);
+    border-radius: var(--wk-radius-small);
+    background: var(--wk-color-surface);
+  }
+
+  .wk-vis-group-details {
+    padding-inline-start: var(--wk-space-item);
+  }
+
+  .wk-vis-prompt {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wk-space-item);
+    padding: var(--wk-space-item);
+    border: calc(var(--wk-border-width) * 2) solid var(--wk-color-danger);
+    border-radius: var(--wk-radius-small);
+    background: var(--wk-color-surface);
+  }
+
+  /* ---- Growing up lessons (restricted Field Guide preview and opt-in) ---- */
+
+  .wk-restricted-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wk-space-item);
+  }
+
+  .wk-restricted-item {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wk-space-item);
+    padding: var(--wk-space-item);
+    border: var(--wk-border-width) solid var(--wk-color-divider);
+    border-radius: var(--wk-radius-control);
+    background: var(--wk-color-page);
+  }
+
+  .wk-restricted-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--wk-space-item);
+  }
+
+  .wk-restricted-title {
+    margin: 0;
+    font-size: var(--wk-text-body);
+    font-weight: var(--wk-font-weight-bold);
+  }
+
+  .wk-restricted-state {
+    margin: 0;
+    color: var(--wk-color-text-muted);
+    font-size: var(--wk-text-small);
+  }
+
+  .wk-restricted-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wk-space-item);
+    max-height: 55dvh;
+    overflow: auto;
+    padding: var(--wk-space-item);
+    border: var(--wk-border-width) solid var(--wk-color-divider);
+    border-radius: var(--wk-radius-small);
+    background: var(--wk-color-page);
+  }
+
+  .wk-restricted-body p {
+    margin: 0;
+    line-height: var(--wk-line-height-body);
   }
 }

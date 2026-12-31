@@ -4,6 +4,7 @@ import { strings } from '../../activityShell/strings.ts';
 export const translations = defineTranslations('es', strings, {
   playAgain: { text: 'Jugar otra vez' },
   goBack: { text: 'Volver a los juegos' },
+  tryWithGrownUp: { text: 'Prueba esto con un adulto.' },
   pickAGame: { text: 'Elige un juego.' },
   pickAStep: { text: 'Elige uno para jugar.' },
   chooseActivity: { text: 'Elige una actividad.' },

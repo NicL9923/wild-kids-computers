@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useAudio } from '../../audio/AudioProvider.tsx';
 import { Button } from '../../components/ui/Button.tsx';
 import { InterfaceIcon } from '../../components/ui/InterfaceIcon.tsx';
+import { SegmentedChoice } from '../../components/ui/SegmentedChoice.tsx';
 import { Switch } from '../../components/ui/Switch.tsx';
 import { TextField } from '../../components/ui/TextField.tsx';
 import { MAX_PROFILE_NAME_LENGTH } from '../../core/storage/schemas.ts';
@@ -25,7 +26,7 @@ import {
   colorOptions,
 } from '../profiles/profileChoices.tsx';
 import { strings as platformStrings } from '../../platform/strings.ts';
-import { useAppDocument, useProfiles } from '../session/sessionHooks.ts';
+import { useAppDocument, useProfiles, useSessionStore } from '../session/sessionHooks.ts';
 import { ReplayButton, useSpeakOnShow } from '../shell/Instruction.tsx';
 import { usePlatform } from '../shell/shellPlatform.tsx';
 import {
@@ -40,11 +41,15 @@ import { strings } from './strings.ts';
 import '../shell/shell.css';
 import { ScreenHeading } from '../../components/ui/ScreenHeading.tsx';
 
+const SESSION_MINUTES = [15, 30, 45, 60, 90] as const;
+type SessionChoice = 'off' | `${(typeof SESSION_MINUTES)[number]}`;
+
 const INSTRUCTION: Record<FirstLaunchStep, readonly SpokenHandle[]> = {
   language: [],
   animal: [strings.animalHeading],
   color: [strings.colorHeading],
   band: [strings.bandHeading, strings.bandIntro],
+  session: [strings.sessionHeading, strings.sessionIntro],
   sound: [strings.soundHeading],
   kiosk: [strings.kioskHeading, strings.kioskAbout, strings.padlockAbout],
 };
@@ -82,11 +87,14 @@ export default function FirstLaunch() {
   const { locale, changeLanguage } = useLocale();
   const { profiles, createProfile, updateProfile, chooseProfile } = useProfiles();
   const { updateApp, setKioskLock } = useAppDocument();
+  const store = useSessionStore();
   // Decided once: a profile this flow saves must not turn the remaining steps into a resume.
   const [steps] = useState(() => firstLaunchSteps(profiles.length > 0));
   const [index, setIndex] = useState(0);
   const [draft, setDraft] = useState<ProfileDraft>(EMPTY_DRAFT);
   const [profileId, setProfileId] = useState<string | null>(null);
+  const [showEverything, setShowEverything] = useState(false);
+  const [sessionChoice, setSessionChoice] = useState<SessionChoice>('off');
   const [hearing, setHearing] = useState<Hearing>('not-tried');
   const [kiosk, setKiosk] = useState(false);
   const [status, setStatus] = useState<StepStatus>({ kind: 'idle' });
@@ -135,9 +143,11 @@ export default function FirstLaunch() {
   const saveProfile = async (): Promise<boolean> => {
     const profile = profileFromDraft(draft);
     if (profile === null) return false;
+    const firstShelf = profile.band === 'band-3-5' && !showEverything;
     if (profileId !== null) {
       // Back from a later step: change the saved profile instead of adding a second one.
       updateProfile(profileId, () => profile);
+      store.updateSettingsFor(profileId, { firstShelf });
       return true;
     }
     busyRef.current = true;
@@ -150,6 +160,7 @@ export default function FirstLaunch() {
       }
       setProfileId(created.value.id);
       chooseProfile(created.value.id);
+      store.updateSettingsFor(created.value.id, { firstShelf });
       setStatus({ kind: 'idle' });
       return true;
     } catch {
@@ -169,6 +180,11 @@ export default function FirstLaunch() {
       return;
     }
     if (step === 'band' && !(await saveProfile())) return;
+    if (step === 'session' && profileId !== null) {
+      store.updateSettingsFor(profileId, {
+        sessionLengthMinutes: sessionChoice === 'off' ? null : Number(sessionChoice),
+      });
+    }
     if (!isLast) {
       setStatus({ kind: 'idle' });
       setIndex((current) => current + 1);
@@ -276,6 +292,35 @@ export default function FirstLaunch() {
               value={draft.band}
               onValueChange={(band) => change({ band }, [bandName(band), bandAbout(band)])}
             />
+            {draft.band === 'band-3-5' && (
+              <div className='wk-setup-first-shelf'>
+                <Switch
+                  label={t(strings.firstShelfShowEverything)}
+                  description={t(strings.firstShelfAbout)}
+                  checked={showEverything}
+                  onCheckedChange={setShowEverything}
+                />
+              </div>
+            )}
+          </div>
+        )}
+
+        {step === 'session' && (
+          <div className='wk-setup-stack wk-setup-session'>
+            <p className='wk-setup-intro'>{t(strings.sessionIntro)}</p>
+            <SegmentedChoice<SessionChoice>
+              label={t(strings.sessionLabel)}
+              options={[
+                { value: 'off', label: t(strings['session-off']) },
+                ...SESSION_MINUTES.map((minutes) => ({
+                  value: `${minutes}` as const,
+                  label: t(strings[`session-${minutes}`]),
+                })),
+              ]}
+              value={sessionChoice}
+              onValueChange={setSessionChoice}
+            />
+            <p className='wk-setup-detail'>{t(strings.sessionNote)}</p>
           </div>
         )}
 

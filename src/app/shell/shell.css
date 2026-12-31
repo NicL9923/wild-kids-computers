@@ -248,6 +248,7 @@
   }
 
   .wk-setup-sound,
+  .wk-setup-session,
   .wk-setup-kiosk {
     align-items: center;
     justify-content: center;
@@ -256,12 +257,28 @@
     text-align: center;
   }
 
+  .wk-setup-first-shelf {
+    width: min(100%, 56rem);
+    margin-inline: auto;
+  }
+
+  .wk-setup-first-shelf .wk-switch-row,
   .wk-setup-kiosk .wk-switch-row {
     width: min(100%, 44rem);
+    margin-inline: auto;
     padding: var(--wk-space-container);
     border-radius: var(--wk-radius-card);
     background: var(--wk-color-surface);
     text-align: start;
+  }
+
+  .wk-setup-session .wk-field {
+    width: min(100%, 48rem);
+    align-items: center;
+  }
+
+  .wk-setup-session .wk-segments {
+    justify-content: center;
   }
 
   .wk-setup-question {

@@ -2,6 +2,8 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import { activityIconUrl } from '../../activityShell/activityIcon.ts';
 import { playedLately } from '../../activityShell/playedLately.ts';
 import { Button } from '../../components/ui/Button.tsx';
+import { hasGrownIn, subjectForActivity } from '../../core/activityKit/reach.ts';
+import { isAgeRestricted } from '../../core/activityKit/visibility.ts';
 import { finishedLessons, journalDocument, type FinishedLesson } from '../../core/curriculum/journal.ts';
 import { localDateKey } from '../../core/storage/progress.ts';
 import type { Profile } from '../../core/storage/schemas.ts';
@@ -13,7 +15,14 @@ import { strings as home } from '../home/strings.ts';
 import { useSessionStore } from '../session/sessionHooks.ts';
 import { isEntryOf, type ChildInView } from '../session/sessionStore.ts';
 import { formatDate, pictureName } from './dates.ts';
-import { howItGoes, suggestTogether, type HowItGoes, type Together } from './overview.ts';
+import {
+  formatTitleList,
+  howItGoes,
+  suggestTogether,
+  summarizeOverview,
+  type HowItGoes,
+  type Together,
+} from './overview.ts';
 import { strings } from './strings.ts';
 import { togetherLineFor } from './togetherLines.ts';
 import { useChildPictures, useChildWorks, useListing, useWorkListing } from './useChildPictures.ts';
@@ -48,13 +57,30 @@ export function Overview({ profile, view }: { profile: Profile; view: ChildInVie
   const lessons = useFinishedLessons(view);
   const [allLessons, setAllLessons] = useState(false);
 
-  const games = playedLately(ACTIVITY_IDS, view.progress.activities, GAMES_SHOWN).flatMap((id) => {
+  const practicedAll = playedLately(ACTIVITY_IDS, view.progress.activities, ACTIVITY_IDS.length).flatMap((id) => {
     const definition = activityById(id);
     const activity = view.progress.activities[id];
     const day = activity?.daysPracticed.at(-1);
     if (definition === undefined || activity === undefined || day === undefined) return [];
-    return [{ id, day, going: howItGoes(activity), definition }];
+    if (isAgeRestricted(definition, profile.band)) return [];
+    const subject = subjectForActivity(definition);
+    const grewPastBand =
+      definition.kind === 'rounds' &&
+      view.settings.reach[subject] !== 'age' &&
+      hasGrownIn(definition, profile.band, activity);
+    return [{ id, day, going: howItGoes(activity), grewPastBand, definition }];
   });
+  const games = practicedAll.slice(0, GAMES_SHOWN);
+  const summary = summarizeOverview(
+    practicedAll.map(({ id, day, going, grewPastBand, definition }) => ({
+      id,
+      title: t(definition.title),
+      day,
+      going,
+      grewPastBand,
+    })),
+    (lessons ?? []).map((done) => done.lessonTitle),
+  );
 
   const recentMedia = [
     ...(gallery.items ?? []).map((item) => ({ tag: 'picture' as const, updatedAt: item.updatedAt, item })),
@@ -78,6 +104,24 @@ export function Overview({ profile, view }: { profile: Profile; view: ChildInVie
 
   return (
     <div className='wk-overview'>
+      <Card title={t(strings.overviewSummary)} area='summary'>
+        {summary.workedOn.length === 0 ? (
+          <p className='wk-parent-empty'>{t(strings.overviewNothingYet)}</p>
+        ) : (
+          <div className='wk-overview-sentences'>
+            <SummarySentence lead={t(strings.overviewWorkedOn)} titles={summary.workedOn} />
+            {summary.cameEasily.length > 0 && (
+              <SummarySentence lead={t(strings.overviewCameEasily)} titles={summary.cameEasily} />
+            )}
+            {summary.grewPast.length > 0 && (
+              <SummarySentence lead={t(strings.overviewGrewPast)} titles={summary.grewPast} />
+            )}
+            {summary.stillHard.length > 0 && (
+              <SummarySentence lead={t(strings.overviewStillHard)} titles={summary.stillHard} />
+            )}
+          </div>
+        )}
+      </Card>
       <Card title={t(strings.tryTogether)} area='together'>
         {together !== null && <Suggestion together={together} />}
       </Card>
@@ -194,6 +238,17 @@ function Card({
       </div>
       {children}
     </section>
+  );
+}
+
+function SummarySentence({ lead, titles }: { lead: string; titles: readonly string[] }) {
+  const leadWithSpace = `${lead} `;
+  const tail = `${formatTitleList(titles)}.`;
+  return (
+    <p className='wk-overview-sentence'>
+      <span className='wk-overview-sentence-lead'>{leadWithSpace}</span>
+      {tail}
+    </p>
   );
 }
 
