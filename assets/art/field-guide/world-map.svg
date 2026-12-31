@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 64">
+  <!-- Ocean backdrop -->
+  <rect x="3" y="4" width="90" height="56" rx="10" fill="#8cc8ee" stroke="#2e4034" stroke-width="2.5" />
+  <!-- Subtle ocean wave lines -->
+  <path
+    d="M11 40 Q14 38 17 40 T23 40 M35 28 Q38 26 41 28 M68 45 Q71 43 74 45"
+    fill="none"
+    stroke="#c7e8fb"
+    stroke-width="1.6"
+    stroke-linecap="round"
+  />
+  <!-- Equator dashed guide -->
+  <line
+    x1="5"
+    y1="33"
+    x2="91"
+    y2="33"
+    stroke="#2e4034"
+    stroke-width="1.2"
+    stroke-dasharray="3 3"
+    opacity="0.45"
+  />
+  <!-- North America -->
+  <path
+    d="M12 13 C16 10 27 10 31 14 C33 17 29 22 26 25 C24 27 23 30 21 30 C18 29 14 24 12 20 Z"
+    fill="#79b968"
+    stroke="#2e4034"
+    stroke-width="1.8"
+    stroke-linejoin="round"
+  />
+  <!-- South America -->
+  <path
+    d="M23 33 C27 32 32 35 32 40 C32 45 28 51 25 53 C23 52 22 47 22 42 C21 38 21 35 23 33 Z"
+    fill="#79b968"
+    stroke="#2e4034"
+    stroke-width="1.8"
+    stroke-linejoin="round"
+  />
+  <!-- Europe -->
+  <path
+    d="M44 13 C48 11 55 11 57 15 C57 19 53 21 48 21 C45 21 43 18 44 13 Z"
+    fill="#79b968"
+    stroke="#2e4034"
+    stroke-width="1.8"
+    stroke-linejoin="round"
+  />
+  <!-- Africa -->
+  <path
+    d="M44 24 C49 23 56 25 58 31 C59 37 55 46 50 48 C47 48 45 42 44 36 C42 32 41 27 44 24 Z"
+    fill="#79b968"
+    stroke="#2e4034"
+    stroke-width="1.8"
+    stroke-linejoin="round"
+  />
+  <!-- Asia -->
+  <path
+    d="M57 13 C65 11 78 12 83 18 C85 23 81 30 74 32 C68 33 61 29 58 24 C56 20 55 16 57 13 Z"
+    fill="#79b968"
+    stroke="#2e4034"
+    stroke-width="1.8"
+    stroke-linejoin="round"
+  />
+  <!-- Australia -->
+  <path
+    d="M72 39 C77 38 83 40 84 44 C84 48 79 50 74 49 C71 48 70 42 72 39 Z"
+    fill="#79b968"
+    stroke="#2e4034"
+    stroke-width="1.8"
+    stroke-linejoin="round"
+  />
+  <!-- Antarctica -->
+  <path
+    d="M16 57 C28 54 68 54 80 57 L80 59 L16 59 Z"
+    fill="#f2f7fa"
+    stroke="#2e4034"
+    stroke-width="1.5"
+    stroke-linejoin="round"
+  />
+</svg>
