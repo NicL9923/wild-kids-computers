@@ -17,7 +17,7 @@ test.afterEach(async () => {
 });
 
 forEachBand(activity.bands, (band) => {
-  test('sums move-in cash and spots the risky lease clause', async () => {
+  test('sums move-in cash and marks the risky clause directly on the lease document', async () => {
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: 3 });
     const { page } = launched;
     const level = generateLevel(roundSeed(SEED, 0), 3, asContentBand(band), asLookBand(band));
@@ -32,9 +32,11 @@ forEachBand(activity.bands, (band) => {
     await expect(page.locator(`[data-choice="${costKey}"]`)).toHaveAttribute('data-answer', 'true');
     await page.locator('[data-action="next"]').click();
 
+    // Clauses sit directly on the lease document itself, not in a separate right-hand list.
     await saveBandScreenshot(page, band, activity.id, 'lease');
-    await page.locator(`[data-choice="${level.riskyClause}"]`).click();
-    await expect(page.locator(`[data-choice="${level.riskyClause}"]`)).toHaveAttribute('data-answer', 'true');
+    const leaseClause = page.locator(`.lp-doc [data-choice="${level.riskyClause}"]`);
+    await leaseClause.click();
+    await expect(leaseClause).toHaveAttribute('data-answer', 'true');
     await expect(page.locator('[data-official-source="true"]')).toBeVisible();
 
     await page.locator('[data-action="next"]').click();

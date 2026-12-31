@@ -17,17 +17,19 @@ test.afterEach(async () => {
 });
 
 forEachBand(activity.bands, (band) => {
-  test('balances needs, savings, and wants, then adjusts for a mid-month surprise bill', async () => {
+  test('balances four-week cash flow and timing, then adjusts for a surprise bill on the calendar', async () => {
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: 3 });
     const { page } = launched;
     const level = generateLevel(roundSeed(SEED, 0), 3, asContentBand(band), asLookBand(band));
 
     await expect(page.locator('.lp-stage')).toBeVisible();
+    await expect(page.locator('[data-week]')).toHaveCount(4);
     await expectInstructionSpoken(page, strings.instruction);
     await saveBandScreenshot(page, band, activity.id);
     await expectAccessible(page);
 
-    // Raise savings to meet goal and trim wants to fit within income.
+    // Move savings to Week 3 (after Day 15 payday), raise savings to goal, and trim wants.
+    await page.locator('[data-savings-week="3"]').click();
     const savingsSteps = Math.max(0, (level.savingsGoalCents - level.starting.savings) / level.stepCents);
     for (let i = 0; i < savingsSteps; i += 1) {
       await page.locator('[data-adjust="savings-up"]').click();
@@ -45,7 +47,7 @@ forEachBand(activity.bands, (band) => {
     await expect(page.locator('[data-action="next"]')).toBeVisible();
     await page.locator('[data-action="next"]').click();
 
-    // Phase 2: surprise bill appears.
+    // Phase 2: surprise bill lands on a week card.
     await expect(page.locator('[data-surprise-bill]')).toBeVisible();
     await saveBandScreenshot(page, band, activity.id, 'surprise');
     const gearSteps = level.starting.gear / level.stepCents;
