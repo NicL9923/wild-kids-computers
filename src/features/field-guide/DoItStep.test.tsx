@@ -35,15 +35,19 @@ function findDoIt(id: string): DoItLesson {
   return found;
 }
 
+const noop = () => undefined;
+
 function Harness({
   lesson,
   seed = 7,
+  misses = 0,
   onWrong,
   onComplete,
   play,
 }: {
   lesson: DoItLesson;
   seed?: number;
+  misses?: number;
   onWrong: () => void;
   onComplete: () => void;
   play: (name: SfxName) => void;
@@ -56,7 +60,7 @@ function Harness({
       lesson={lesson}
       band={lesson.band}
       seed={seed}
-      misses={0}
+      misses={misses}
       speak={speak}
       speakLabel={speakLabel}
       play={play}
@@ -191,5 +195,30 @@ describe('DoItStep', () => {
     expect(striped.getAttribute('aria-pressed')).toBe('true');
     fireEvent.keyDown(striped, { key: 'Escape' });
     expect(striped.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('lights up the next item and its right target after the second miss in place, order, and split steps', () => {
+    // Place: no hint at 1 miss, item + fitting target lit at 2 misses.
+    const placeLesson = findDoIt('laptop-care-band-3-5');
+    const place1 = render(<Harness lesson={placeLesson} misses={1} onWrong={noop} onComplete={noop} play={noop} />);
+    expect(place1.container.querySelectorAll('[data-hint="true"]')).toHaveLength(0);
+    cleanup();
+    const place2 = render(<Harness lesson={placeLesson} misses={2} onWrong={noop} onComplete={noop} play={noop} />);
+    expect(place2.container.querySelectorAll('.fg-doit-item[data-hint="true"]')).toHaveLength(1);
+    expect(place2.container.querySelectorAll('.fg-doit-target[data-hint="true"]')).toHaveLength(1);
+    cleanup();
+
+    // Order: first unsolved slot and its right item light up at 2 misses.
+    const orderLesson = findDoIt('emergency-call-band-6-8');
+    const order2 = render(<Harness lesson={orderLesson} misses={2} onWrong={noop} onComplete={noop} play={noop} />);
+    expect(order2.container.querySelector('[data-slot-index="0"]')?.getAttribute('data-hint')).toBe('true');
+    expect(order2.container.querySelector('[data-item-id="get-out"]')?.getAttribute('data-hint')).toBe('true');
+    cleanup();
+
+    // Split: an under-filled jar and a tray unit light up at 2 misses.
+    const splitLesson = findDoIt('allowance-budget-band-9-12');
+    const split2 = render(<Harness lesson={splitLesson} misses={2} onWrong={noop} onComplete={noop} play={noop} />);
+    expect(split2.container.querySelectorAll('.fg-doit-jar[data-hint="true"]')).toHaveLength(1);
+    expect(split2.container.querySelectorAll('.fg-doit-unit[data-hint="true"]')).toHaveLength(1);
   });
 });

@@ -11,6 +11,7 @@ import { documentNames } from '../../core/platform/names.ts';
 import { appDocument, profilesDocument, settingsDocument, type Profile } from '../../core/storage/schemas.ts';
 import { allActivityModules } from '../../registry/activities.ts';
 import { resolvedVisibilityFor } from '../../registry/activityVisibility.ts';
+import { journalDocument } from '../../core/curriculum/journal.ts';
 import { ParentNotes } from './ParentNotes.tsx';
 
 afterEach(cleanup);
@@ -30,7 +31,7 @@ async function mountNotes(documents: Record<string, string>) {
   await waitFor(() => expect(store.getSnapshot().activeProfile?.id).toBe(CHILD.id));
   render(
     <SessionProvider store={store}>
-      <ParentNotes journal={{ completed: [], confirmed: [], days: {}, pages: {} }} update={(j) => j} />
+      <ParentNotes journal={journalDocument.defaults().state} update={(j) => j} />
     </SessionProvider>,
   );
   return { fake, store };
