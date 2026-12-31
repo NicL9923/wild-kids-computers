@@ -22,6 +22,8 @@ export const translations = defineTranslations('es', strings, {
     text: '¿Por qué a veces cuesta parar en apps como esta? Elige la mejor respuesta.',
   },
   windowTitle: { text: 'Videos de juguete' },
+  upNextHeading: { text: 'A continuación' },
+  calmSideNote: { text: 'Sin siguiente video automático.' },
   settingsButton: { text: 'Ajustes' },
   settingsHeading: { text: 'Ajustes de Videos de juguete' },
   backToVideo: { text: 'Volver al video' },
