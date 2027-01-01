@@ -84,8 +84,9 @@ function makePitchRound(higher: boolean, band: Band): ContrastRound {
 }
 
 function makeVolumeRound(louder: boolean): ContrastRound {
-  const softGain = 0.045;
-  const loudGain = 0.24;
+  // 0.26 vs 0.04 gives a 6.5x amplitude ratio (+16.3 dB), clearly distinct while staying under MAX_PEAK (0.3).
+  const softGain = 0.04;
+  const loudGain = 0.26;
   return {
     id: louder ? 'volume-louder' : 'volume-softer',
     kind: 'volume',
@@ -107,7 +108,8 @@ function makeVolumeRound(louder: boolean): ContrastRound {
 }
 
 function makeTempoRound(faster: boolean): ContrastRound {
-  const slowMs = 520;
+  // 560 ms (~107 BPM) vs 210 ms (~286 BPM): 2.67x ratio so fast and slow are unmistakable.
+  const slowMs = 560;
   const fastMs = 210;
   return {
     id: faster ? 'tempo-faster' : 'tempo-slower',
@@ -213,39 +215,99 @@ export function buildContrastRounds(band: Band, seed: number): readonly Contrast
   return ordered;
 }
 
-/** Plays a contrast sound pair or instrument voice on Web Audio and returns its duration and stop handle. */
-export function playContrastSound(
+/** Plays one half of a two-part contrast (or the full instrument voice) so a child can press each sound card. */
+export function playContrastPart(
   context: AudioContext,
   sound: ContrastSound,
+  part: 'first' | 'second',
   volume: number,
 ): { readonly durationMs: number; readonly stop: () => void } {
   const output = context.createGain();
   output.gain.value = volume;
   output.connect(context.destination);
 
-  let durationMs = 1200;
+  let durationMs = 520;
   switch (sound.kind) {
     case 'pitch': {
-      tone(context, output, { from: sound.firstHz, peak: 0.14, duration: 0.42, delay: 0 });
-      tone(context, output, { from: sound.secondHz, peak: 0.14, duration: 0.48, delay: 0.62 });
-      durationMs = 1150;
+      const hz = part === 'first' ? sound.firstHz : sound.secondHz;
+      tone(context, output, { from: hz, peak: 0.15, duration: 0.48, delay: 0 });
+      durationMs = 520;
       break;
     }
     case 'volume': {
-      tone(context, output, { from: sound.hz, peak: sound.firstGain, duration: 0.42, delay: 0 });
-      tone(context, output, { from: sound.hz, peak: sound.secondGain, duration: 0.48, delay: 0.65 });
+      const gain = part === 'first' ? sound.firstGain : sound.secondGain;
+      tone(context, output, { from: sound.hz, peak: gain, duration: 0.48, delay: 0 });
+      durationMs = 520;
+      break;
+    }
+    case 'tempo': {
+      const stepMs = part === 'first' ? sound.firstMs : sound.secondMs;
+      let offset = 0;
+      for (let i = 0; i < sound.beats; i += 1) {
+        tone(context, output, { from: 185, to: 72, peak: 0.17, duration: 0.16, delay: offset });
+        offset += stepMs / 1000;
+      }
+      durationMs = Math.round((offset + 0.1) * 1000);
+      break;
+    }
+    case 'same-diff': {
+      const notes = part === 'first' ? sound.firstNotes : sound.secondNotes;
+      notes.forEach((hz, i) => {
+        tone(context, output, { from: hz, peak: 0.14, duration: 0.28, delay: i * 0.32 });
+      });
+      durationMs = Math.round((notes.length * 0.32 + 0.12) * 1000);
+      break;
+    }
+    case 'instrument': {
+      const full = playContrastSound(context, sound, volume);
+      output.disconnect();
+      return { durationMs: full.durationMs, stop: full.stop };
+    }
+  }
+
+  return {
+    durationMs,
+    stop: () => output.disconnect(),
+  };
+}
+
+/** Plays a contrast sound pair or instrument voice on Web Audio and returns its duration, split point, and stop handle. */
+export function playContrastSound(
+  context: AudioContext,
+  sound: ContrastSound,
+  volume: number,
+): { readonly durationMs: number; readonly secondStartMs: number | null; readonly stop: () => void } {
+  const output = context.createGain();
+  output.gain.value = volume;
+  output.connect(context.destination);
+
+  let durationMs = 1200;
+  let secondStartMs: number | null = null;
+  switch (sound.kind) {
+    case 'pitch': {
+      tone(context, output, { from: sound.firstHz, peak: 0.15, duration: 0.44, delay: 0 });
+      tone(context, output, { from: sound.secondHz, peak: 0.15, duration: 0.48, delay: 0.64 });
+      secondStartMs = 640;
       durationMs = 1180;
+      break;
+    }
+    case 'volume': {
+      tone(context, output, { from: sound.hz, peak: sound.firstGain, duration: 0.44, delay: 0 });
+      tone(context, output, { from: sound.hz, peak: sound.secondGain, duration: 0.48, delay: 0.66 });
+      secondStartMs = 660;
+      durationMs = 1200;
       break;
     }
     case 'tempo': {
       let offset = 0;
       for (let i = 0; i < sound.beats; i += 1) {
-        tone(context, output, { from: 185, to: 72, peak: 0.16, duration: 0.16, delay: offset });
+        tone(context, output, { from: 185, to: 72, peak: 0.17, duration: 0.16, delay: offset });
         offset += sound.firstMs / 1000;
       }
-      offset += 0.35;
+      offset += 0.36;
+      secondStartMs = Math.round(offset * 1000);
       for (let i = 0; i < sound.beats; i += 1) {
-        tone(context, output, { from: 185, to: 72, peak: 0.16, duration: 0.16, delay: offset });
+        tone(context, output, { from: 185, to: 72, peak: 0.17, duration: 0.16, delay: offset });
         offset += sound.secondMs / 1000;
       }
       durationMs = Math.round((offset + 0.15) * 1000);
@@ -253,11 +315,12 @@ export function playContrastSound(
     }
     case 'same-diff': {
       sound.firstNotes.forEach((hz, i) => {
-        tone(context, output, { from: hz, peak: 0.13, duration: 0.28, delay: i * 0.32 });
+        tone(context, output, { from: hz, peak: 0.14, duration: 0.28, delay: i * 0.32 });
       });
       const gap = sound.firstNotes.length * 0.32 + 0.38;
+      secondStartMs = Math.round(gap * 1000);
       sound.secondNotes.forEach((hz, i) => {
-        tone(context, output, { from: hz, peak: 0.13, duration: 0.28, delay: gap + i * 0.32 });
+        tone(context, output, { from: hz, peak: 0.14, duration: 0.28, delay: gap + i * 0.32 });
       });
       durationMs = Math.round((gap + sound.secondNotes.length * 0.32 + 0.12) * 1000);
       break;
@@ -265,31 +328,31 @@ export function playContrastSound(
     case 'instrument': {
       switch (sound.voice) {
         case 'drum':
-          tone(context, output, { from: 175, to: 58, peak: 0.2, duration: 0.24, delay: 0 });
-          tone(context, output, { from: 175, to: 58, peak: 0.2, duration: 0.24, delay: 0.34 });
-          tone(context, output, { from: 175, to: 58, peak: 0.2, duration: 0.28, delay: 0.68 });
+          tone(context, output, { from: 175, to: 58, peak: 0.22, duration: 0.24, delay: 0 });
+          tone(context, output, { from: 175, to: 58, peak: 0.22, duration: 0.24, delay: 0.34 });
+          tone(context, output, { from: 175, to: 58, peak: 0.22, duration: 0.28, delay: 0.68 });
           durationMs = 1020;
           break;
         case 'bell':
-          tone(context, output, { from: 880, type: 'sine', peak: 0.12, duration: 0.65, delay: 0 });
-          tone(context, output, { from: 2428, type: 'triangle', peak: 0.045, duration: 0.42, delay: 0 });
-          tone(context, output, { from: 1046.5, type: 'sine', peak: 0.11, duration: 0.65, delay: 0.46 });
-          tone(context, output, { from: 2888, type: 'triangle', peak: 0.04, duration: 0.42, delay: 0.46 });
-          durationMs = 1150;
+          tone(context, output, { from: 880, type: 'sine', peak: 0.13, duration: 0.72, delay: 0 });
+          tone(context, output, { from: 2428, type: 'triangle', peak: 0.05, duration: 0.48, delay: 0 });
+          tone(context, output, { from: 1046.5, type: 'sine', peak: 0.12, duration: 0.72, delay: 0.48 });
+          tone(context, output, { from: 2888, type: 'triangle', peak: 0.045, duration: 0.48, delay: 0.48 });
+          durationMs = 1220;
           break;
         case 'flute':
-          tone(context, output, { from: 784, type: 'sine', peak: 0.11, duration: 0.36, delay: 0 });
-          tone(context, output, { from: 880, type: 'sine', peak: 0.11, duration: 0.36, delay: 0.34 });
-          tone(context, output, { from: 1046.5, type: 'sine', peak: 0.12, duration: 0.46, delay: 0.68 });
-          durationMs = 1180;
+          tone(context, output, { from: 784, type: 'sine', peak: 0.12, attack: 0.06, duration: 0.38, delay: 0 });
+          tone(context, output, { from: 880, type: 'sine', peak: 0.12, attack: 0.06, duration: 0.38, delay: 0.35 });
+          tone(context, output, { from: 1046.5, type: 'sine', peak: 0.13, attack: 0.06, duration: 0.48, delay: 0.7 });
+          durationMs = 1200;
           break;
         case 'piano':
           for (const [index, hz] of [261.63, 329.63, 392, 523.25].entries()) {
             const delay = index * 0.22;
-            tone(context, output, { from: hz, type: 'triangle', peak: 0.13, duration: 0.48, delay });
-            tone(context, output, { from: hz * 2, type: 'sine', peak: 0.04, duration: 0.3, delay });
+            tone(context, output, { from: hz, type: 'triangle', peak: 0.14, attack: 0.004, duration: 0.5, delay });
+            tone(context, output, { from: hz * 2, type: 'sine', peak: 0.045, attack: 0.004, duration: 0.32, delay });
           }
-          durationMs = 1220;
+          durationMs = 1240;
           break;
       }
       break;
@@ -298,6 +361,7 @@ export function playContrastSound(
 
   return {
     durationMs,
+    secondStartMs,
     stop: () => output.disconnect(),
   };
 }

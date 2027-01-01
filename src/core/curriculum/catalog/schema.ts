@@ -351,10 +351,22 @@ const orderStepSchema = z
     }
   });
 
+const boardAreaSchema = z
+  .strictObject({
+    x: z.number().min(0).max(100),
+    y: z.number().min(0).max(100),
+    width: z.number().gt(0).max(100),
+    height: z.number().gt(0).max(100),
+  })
+  .refine((area) => area.x + area.width <= 100 && area.y + area.height <= 100, {
+    error: 'Target area must stay inside the board',
+  });
+
 const placeStepSchema = z
   .strictObject({
     kind: z.literal('place'),
     prompt: text,
+    board: icon.optional(),
     items: z
       .array(
         z.strictObject({
@@ -374,13 +386,37 @@ const placeStepSchema = z
           icon,
           label: text,
           capacity: z.int().min(1).max(6),
+          area: boardAreaSchema.optional(),
         }),
       )
       .min(2)
       .max(4),
     because: text,
   })
-  .superRefine((step, context) => validatePlaceStep(step.items, step.targets, context));
+  .superRefine((step, context) => {
+    validatePlaceStep(step.items, step.targets, context);
+    if (step.board !== undefined) {
+      step.targets.forEach((target, index) => {
+        if (target.area === undefined) {
+          context.addIssue({
+            code: 'custom',
+            path: ['targets', index, 'area'],
+            message: 'A place step with a board needs an area for every target',
+          });
+        }
+      });
+    } else {
+      step.targets.forEach((target, index) => {
+        if (target.area !== undefined) {
+          context.addIssue({
+            code: 'custom',
+            path: ['targets', index, 'area'],
+            message: 'Target areas require a board',
+          });
+        }
+      });
+    }
+  });
 
 const matchStepSchema = z
   .strictObject({

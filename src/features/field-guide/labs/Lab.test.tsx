@@ -655,19 +655,41 @@ describe('field guide labs', () => {
     }
   });
 
-  it('runs Listen and compare rounds with gentle second-miss hint and instrument naming for ages 6+', () => {
+  it('runs Listen and compare rounds with synced header prompt, stable pressed tabs, and playable sound cards', () => {
     const audio = new FakeAudioContext();
     vi.stubGlobal('AudioContext', function () {
       return audio.asAudioContext();
     });
-    const { speak } = open('music', 'band-6-8', undefined, 12);
+    const { speak, show } = open('music', 'band-6-8', undefined, 12);
+    expect(button(strings.freePlay).getAttribute('aria-pressed')).toBe('true');
+    expect(button(strings.copyTune).getAttribute('aria-pressed')).toBe('false');
+    expect(button(strings.listenCompare).getAttribute('aria-pressed')).toBe('false');
+
+    click(strings.copyTune);
+    expect(button(strings.copyTune).getAttribute('aria-pressed')).toBe('true');
+    expect(button(strings.freePlay).getAttribute('aria-pressed')).toBe('false');
+    expect(show).toHaveBeenLastCalledWith(strings.copyTunePrompt);
+
     click(strings.listenCompare);
+    expect(button(strings.listenCompare).getAttribute('aria-pressed')).toBe('true');
+    expect(button(strings.freePlay).getAttribute('aria-pressed')).toBe('false');
+    expect(button(strings.copyTune).getAttribute('aria-pressed')).toBe('false');
+
     const roundBox = document.querySelector('.wk-lab-contrast');
     expect(roundBox).not.toBeNull();
     expect(audio.oscillators.length).toBeGreaterThan(0);
 
     const firstRound = buildContrastRounds('band-6-8', 12)[0];
     if (!firstRound) throw new Error('Missing contrast round');
+    expect(show).toHaveBeenLastCalledWith(firstRound.prompt);
+
+    const soundCards = document.querySelectorAll('.wk-lab-sound-card');
+    expect(soundCards.length).toBe(firstRound.sound.kind === 'instrument' ? 1 : 2);
+    audio.oscillators.length = 0;
+    const firstCard = soundCards[0];
+    if (firstCard instanceof HTMLButtonElement) fireEvent.click(firstCard);
+    expect(audio.oscillators.length).toBeGreaterThan(0);
+
     const wrongOption = firstRound.options.find((opt) => opt.id !== firstRound.answer);
     const answerOption = firstRound.options.find((opt) => opt.id === firstRound.answer);
     if (!wrongOption || !answerOption) throw new Error('Missing options');
@@ -681,6 +703,7 @@ describe('field guide labs', () => {
     fireEvent.click(answerBtn);
     expect(screen.getByRole('button', { name: strings.nextSound.text })).toBeTruthy();
     expect(speak).toHaveBeenCalledWith(firstRound.because);
+    expect(show).toHaveBeenLastCalledWith(firstRound.because);
     click(strings.nextSound);
     expect(screen.queryByRole('button', { name: strings.nextSound.text })).toBeNull();
   });

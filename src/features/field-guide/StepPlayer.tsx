@@ -481,39 +481,92 @@ function PlaceStepView({
   const hideText = band === 'band-3-5';
 
   return (
-    <div className='fg-doit' data-doit-kind='place' data-step-kind='place'>
-      <div className='fg-doit-targets' data-count={step.targets.length}>
-        {step.targets.map((target) => {
-          const seated = itemsInTarget(target.id);
-          return (
-            <fieldset
-              key={target.id}
-              className='fg-doit-target'
-              data-target-id={target.id}
-              data-full={seated.length >= target.capacity}
-              data-hint={hintActive && target.id === hintTargetId}
-              {...carry.target(target.id)}
-              {...sayControl(target.label)}
-            >
-              <legend className='wk-visually-hidden'>{t(target.label)}</legend>
-              <span className='fg-doit-target-art' aria-hidden='true'>
-                <CatalogIcon id={target.icon} />
-              </span>
-              {!hideText && <span className='fg-doit-target-label'>{t(target.label)}</span>}
-              <div className='fg-doit-seated'>
-                {seated.map((item) => (
-                  <span key={item.id} className='fg-doit-placed-chip' data-placed-item={item.id}>
-                    <CatalogIcon id={item.icon} />
-                    <span className='fg-doit-check' aria-hidden='true'>
-                      <Check />
+    <div
+      className='fg-doit'
+      data-doit-kind='place'
+      data-step-kind='place'
+      data-has-board={step.board !== undefined ? 'true' : undefined}
+    >
+      {step.board !== undefined ? (
+        <div className='fg-doit-board-wrap'>
+          <div className='fg-doit-board' data-board-icon={step.board}>
+            <span className='fg-doit-board-art' aria-hidden='true'>
+              <CatalogIcon id={step.board} />
+            </span>
+            {step.targets.map((target) => {
+              const seated = itemsInTarget(target.id);
+              const area = target.area;
+              return (
+                <fieldset
+                  key={target.id}
+                  className='fg-doit-board-zone'
+                  data-target-id={target.id}
+                  data-full={seated.length >= target.capacity}
+                  data-hint={hintActive && target.id === hintTargetId}
+                  style={
+                    area !== undefined
+                      ? {
+                          left: `${String(area.x)}%`,
+                          top: `${String(area.y)}%`,
+                          width: `${String(area.width)}%`,
+                          height: `${String(area.height)}%`,
+                        }
+                      : undefined
+                  }
+                  {...carry.target(target.id)}
+                  {...sayControl(target.label)}
+                >
+                  <legend className='wk-visually-hidden'>{t(target.label)}</legend>
+                  {!hideText && <span className='fg-doit-board-label'>{t(target.label)}</span>}
+                  <div className='fg-doit-board-seated'>
+                    {seated.map((item) => (
+                      <span key={item.id} className='fg-doit-placed-chip' data-placed-item={item.id}>
+                        <CatalogIcon id={item.icon} />
+                        <span className='fg-doit-check' aria-hidden='true'>
+                          <Check />
+                        </span>
+                      </span>
+                    ))}
+                  </div>
+                </fieldset>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
+        <div className='fg-doit-targets' data-count={step.targets.length}>
+          {step.targets.map((target) => {
+            const seated = itemsInTarget(target.id);
+            return (
+              <fieldset
+                key={target.id}
+                className='fg-doit-target'
+                data-target-id={target.id}
+                data-full={seated.length >= target.capacity}
+                data-hint={hintActive && target.id === hintTargetId}
+                {...carry.target(target.id)}
+                {...sayControl(target.label)}
+              >
+                <legend className='wk-visually-hidden'>{t(target.label)}</legend>
+                <span className='fg-doit-target-art' aria-hidden='true'>
+                  <CatalogIcon id={target.icon} />
+                </span>
+                {!hideText && <span className='fg-doit-target-label'>{t(target.label)}</span>}
+                <div className='fg-doit-seated'>
+                  {seated.map((item) => (
+                    <span key={item.id} className='fg-doit-placed-chip' data-placed-item={item.id}>
+                      <CatalogIcon id={item.icon} />
+                      <span className='fg-doit-check' aria-hidden='true'>
+                        <Check />
+                      </span>
                     </span>
-                  </span>
-                ))}
-              </div>
-            </fieldset>
-          );
-        })}
-      </div>
+                  ))}
+                </div>
+              </fieldset>
+            );
+          })}
+        </div>
+      )}
 
       <div className='fg-doit-tray'>
         {trayItems.map((item) => {

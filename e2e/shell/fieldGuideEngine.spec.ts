@@ -145,7 +145,7 @@ test('growing stepped lessons complete cleanly at band-3-5, band-6-8, and band-9
     await snap(page, 'stepped-9-12-apply');
     await page.getByRole('button', { name: 'The courts', exact: true }).click();
 
-    // Step 4: try
+    // Step 4: try. This step's reason is the lesson's own, so it is said once, with the practice.
     await expect(page.getByText(/Draw three columns for lawmakers/i)).toBeVisible();
     await expectAccessible(page);
   } finally {

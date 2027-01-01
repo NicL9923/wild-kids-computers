@@ -13,11 +13,19 @@ interface DoItPlaceItem {
   readonly whyWrong?: SpokenHandle;
 }
 
+export interface BoardArea {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
 interface DoItPlaceTarget {
   readonly id: string;
   readonly icon: CatalogIconId;
   readonly label: SpokenHandle;
   readonly capacity: number;
+  readonly area?: BoardArea;
 }
 
 interface DoItOrderItem {
@@ -124,6 +132,7 @@ export type LessonStep =
   | {
       readonly kind: 'place';
       readonly prompt: SpokenHandle;
+      readonly board?: CatalogIconId;
       readonly items: readonly DoItPlaceItem[];
       readonly targets: readonly DoItPlaceTarget[];
       readonly because: SpokenHandle;
@@ -574,6 +583,7 @@ function buildStep(
       return {
         kind: 'place',
         prompt: spoken(`${prefix}_prompt`),
+        ...(step.board !== undefined ? { board: step.board } : {}),
         items: step.items.map((item) => ({
           id: item.id,
           icon: item.icon,
@@ -586,6 +596,7 @@ function buildStep(
           icon: target.icon,
           label: spoken(`${prefix}_target_${target.id}`),
           capacity: target.capacity,
+          ...(target.area !== undefined ? { area: target.area } : {}),
         })),
         because: spoken(`${prefix}_because`),
       };
