@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { runChoicePuzzle } from '../../engine/choices.ts';
+import { draft as d } from '../../engine/program.ts';
 import { checkFit } from '../../engine/toolbox.ts';
 import { buildProgram } from '../../engine/validate.ts';
 import { generateLevel, steps } from './level.ts';
@@ -25,5 +26,12 @@ describe('robot-first-if levels', () => {
   it('rejects out-of-range step indices', () => {
     expect(() => generateLevel(0, -1)).toThrow(RangeError);
     expect(() => generateLevel(0, steps.length)).toThrow(RangeError);
+  });
+
+  it('rejects the if-free bypass on repeatAroundRock', () => {
+    const puzzle = steps.find((step) => step.id === 'repeatAroundRock');
+    if (puzzle === undefined) throw new Error('Missing repeatAroundRock');
+    expect(runChoicePuzzle(puzzle, buildProgram([d.up(), d.repeat(3, [d.right()])])).solved).toBe(false);
+    expect(runChoicePuzzle(puzzle, buildProgram([d.up(), d.repeat(4, [d.right()])])).solved).toBe(false);
   });
 });

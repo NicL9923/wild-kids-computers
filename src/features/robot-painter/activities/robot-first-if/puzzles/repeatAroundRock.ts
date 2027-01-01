@@ -9,23 +9,26 @@ export default defineChoicePuzzle({
   order: 4,
   boards: [
     {
-      id: 'near',
+      id: 'clear',
       canvas: { width: 4, height: 3 },
       start: { x: 0, y: 2, heading: 90, penDown: true, color: 'blue' },
-      rocks: [{ x: 2, y: 2 }],
+      rocks: [],
       redTiles: [],
-      finish: { x: 3, y: 1 },
+      finish: { x: 4, y: 2 },
     },
     {
-      id: 'far',
+      id: 'rocks',
       canvas: { width: 4, height: 3 },
       start: { x: 0, y: 2, heading: 90, penDown: true, color: 'blue' },
-      rocks: [{ x: 3, y: 2 }],
+      rocks: [
+        { x: 2, y: 2 },
+        { x: 4, y: 1 },
+      ],
       redTiles: [],
-      finish: { x: 3, y: 1 },
+      finish: { x: 4, y: 0 },
     },
   ],
   toolbox: [...arrows('up', 'right'), { kind: 'repeat' }, { kind: 'if', condition: 'rock-ahead' }],
   blockLimit: 5,
-  solution: buildProgram([d.repeat(3, [d.ifBlock('rock-ahead', [d.up()]), d.right()])]),
+  solution: buildProgram([d.repeat(4, [d.ifBlock('rock-ahead', [d.up()]), d.right()])]),
 });
