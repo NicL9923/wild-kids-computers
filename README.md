@@ -25,7 +25,7 @@ Installers for Linux, macOS, and Windows are on the [releases page](https://gith
 
 Download the file for your system from the [releases page](https://github.com/NicL9923/wild-kids-computers/releases). The installers are not signed, so each system warns before it opens the app the first time; the steps below say what you will see. To check a download, put it beside the release's `SHA256SUMS` file and run `sha256sum --check --ignore-missing SHA256SUMS`.
 
-Replace `0.6.0` below with the version you downloaded..
+Replace `0.6.0` below with the version you downloaded.
 
 ### Omarchy and Arch Linux
 
@@ -101,7 +101,7 @@ Removing the app leaves each child's profiles, settings, and pictures. Delete th
 
 ### Access help
 
-Every drag also works as two clicks. Every instruction can be heard again. The words can show on screen. Text can be larger. Movement can be reduced. Child settings add one-button play, strong contrast, spacing, larger pointers, and extra-click filtering. Missing: screen-reader testing, slower voice, non-English languages.
+Every drag also works as two clicks. Every instruction can be heard again. The words can show on screen. Text can be larger. Movement can be reduced. Child settings add one-button play, strong contrast, spacing, larger pointers, and extra-click filtering. Missing: screen-reader testing, slower voice, languages beyond English and Spanish.
 
 ### The parent corner and gate
 
