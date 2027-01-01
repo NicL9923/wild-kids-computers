@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
-import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t, type SpokenHandle, type StringHandle } from '../../../../core/strings/defineStrings.ts';
-import { feedback, numberHandle } from '../../../../core/strings/shared/index.ts';
+import { feedback } from '../../../../core/strings/shared/index.ts';
 import '../../choice/choice.css';
 import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
 import { useChoiceRound } from '../../choice/useChoiceRound.ts';
@@ -11,6 +10,7 @@ import '../../math/math.css';
 import { formatInteger, integerItems, sayInteger } from '../../math/sayNumber.ts';
 import { strings as math } from '../../math/strings.ts';
 import type { StoryLevel, StorySetting } from './level.ts';
+import { StoryScene } from './StoryScene.tsx';
 import { strings } from './strings.ts';
 import './storyProblems.css';
 
@@ -221,208 +221,132 @@ function explainEquation(level: StoryLevel): SpokenHandle[] {
   }
 }
 
-/** Original quiet SVG setting banner so the picture matches each of the eight stories. */
-function SettingArt({ setting }: { setting: StorySetting }) {
-  switch (setting) {
-    case 'pond':
+/**
+ * Schematic part-part-whole bar, equation chain, or compare summary shown beneath the scene for
+ * ages 6 to 8 and 9 to 12. Never rendered for ages 3 to 5, who learn purely from the picture and
+ * the spoken story.
+ */
+function StoryDiagram({
+  level,
+  answered,
+  compareNames,
+}: {
+  readonly level: StoryLevel;
+  readonly answered: boolean;
+  readonly compareNames: readonly [StringHandle, StringHandle];
+}) {
+  const [nameA, nameB] = compareNames;
+
+  switch (level.mode) {
+    case 'separate':
+    case 'join-part':
       return (
-        <svg
-          viewBox='0 0 800 96'
-          preserveAspectRatio='xMidYMid slice'
-          className='stp-scene-art'
-          aria-hidden='true'
-          focusable='false'
-        >
-          <rect width='800' height='96' fill='#e6f4fb' />
-          <path d='M 0 58 Q 200 40 400 58 T 800 54 L 800 96 L 0 96 Z' fill='#b9e0f2' />
-          <ellipse cx='140' cy='76' rx='46' ry='10' fill='#74b86a' opacity='0.75' />
-          <ellipse cx='670' cy='74' rx='40' ry='9' fill='#74b86a' opacity='0.75' />
-          <path
-            d='M 54 96 Q 48 56 62 24 M 72 96 Q 76 58 68 30'
-            stroke='#5d9654'
-            strokeWidth='5'
-            fill='none'
-            strokeLinecap='round'
-          />
-          <path
-            d='M 738 96 Q 744 58 730 26 M 754 96 Q 750 60 760 32'
-            stroke='#5d9654'
-            strokeWidth='5'
-            fill='none'
-            strokeLinecap='round'
-          />
-        </svg>
+        <div className='stp-diagram stp-ppw' data-diagram='ppw'>
+          <div className='stp-bar stp-whole'>
+            <span className='stp-bar-label'>
+              {t(level.mode === 'separate' ? strings.startedWithLabel : strings.wholeLabel)}
+            </span>
+            <span className='stp-bar-num'>{formatInteger(level.first)}</span>
+          </div>
+          <div className='stp-parts'>
+            <div className='stp-bar stp-known'>
+              <span className='stp-bar-label'>
+                {t(level.mode === 'separate' ? strings.wentAwayLabel : strings.startedWithLabel)}
+              </span>
+              <span className='stp-bar-num'>{formatInteger(level.second)}</span>
+            </div>
+            <div className='stp-bar stp-missing'>
+              <span className='stp-bar-label'>
+                {t(level.mode === 'separate' ? strings.stillThereLabel : strings.cameLabel)}
+              </span>
+              <Blank value={level.answer} filled={answered} className='stp-blank' />
+            </div>
+          </div>
+        </div>
       );
-    case 'log':
+
+    case 'join-result':
       return (
-        <svg
-          viewBox='0 0 800 96'
-          preserveAspectRatio='xMidYMid slice'
-          className='stp-scene-art'
-          aria-hidden='true'
-          focusable='false'
-        >
-          <rect width='800' height='96' fill='#ebf5e4' />
-          <path d='M 0 64 Q 240 50 480 66 T 800 60 L 800 96 L 0 96 Z' fill='#c5e2b1' />
-          <rect x='110' y='44' width='580' height='36' rx='18' fill='#9b6d46' stroke='#664528' strokeWidth='3' />
-          <ellipse cx='126' cy='62' rx='10' ry='16' fill='#c69c72' stroke='#664528' strokeWidth='2.5' />
-          <path
-            d='M 220 46 Q 270 34 320 46 M 480 46 Q 530 34 570 46'
-            stroke='#68a857'
-            strokeWidth='8'
-            fill='none'
-            strokeLinecap='round'
-          />
-        </svg>
+        <div className='stp-diagram stp-chain' data-diagram='chain'>
+          <div className='stp-chain-box stp-known'>
+            <span className='stp-bar-label'>{t(strings.startedWithLabel)}</span>
+            <span className='stp-bar-num'>{formatInteger(level.first)}</span>
+          </div>
+          <span className='stp-chain-op' aria-hidden='true'>
+            {t(math.plus)}
+          </span>
+          <div className='stp-chain-box stp-known'>
+            <span className='stp-bar-label'>{t(strings.cameLabel)}</span>
+            <span className='stp-bar-num'>{formatInteger(level.second)}</span>
+          </div>
+          <span className='stp-chain-op' aria-hidden='true'>
+            {t(math.equals)}
+          </span>
+          <div className='stp-chain-box stp-missing'>
+            <span className='stp-bar-label'>{t(strings.nowLabel)}</span>
+            <Blank value={level.answer} filled={answered} className='stp-blank' />
+          </div>
+        </div>
       );
-    case 'orchard':
+
+    case 'compare':
       return (
-        <svg
-          viewBox='0 0 800 96'
-          preserveAspectRatio='xMidYMid slice'
-          className='stp-scene-art'
-          aria-hidden='true'
-          focusable='false'
-        >
-          <rect width='800' height='96' fill='#edf6e8' />
-          <circle cx='120' cy='22' r='64' fill='#9cd082' opacity='0.65' />
-          <circle cx='210' cy='16' r='54' fill='#87bf6d' opacity='0.55' />
-          <circle cx='660' cy='20' r='66' fill='#9cd082' opacity='0.65' />
-          <path d='M 0 70 Q 400 58 800 72 L 800 96 L 0 96 Z' fill='#c9e2b4' />
-        </svg>
+        <div className='stp-diagram stp-compare-bar' data-diagram='compare'>
+          <div className='stp-bar stp-known stp-compare-pill' data-row='top'>
+            <span className='stp-bar-label'>{t(nameA)}</span>
+            <span className='stp-bar-num'>{formatInteger(level.first)}</span>
+          </div>
+          <div className='stp-bar stp-known stp-compare-pill' data-row='bottom'>
+            <span className='stp-bar-label'>{t(nameB)}</span>
+            <span className='stp-bar-num'>{formatInteger(level.second)}</span>
+          </div>
+          <div className='stp-bar stp-missing stp-compare-pill'>
+            <span className='stp-bar-label'>{t(strings.moreLabel)}</span>
+            <Blank value={level.answer} filled={answered} className='stp-blank' />
+          </div>
+        </div>
       );
-    case 'kitchen':
+
+    case 'start-joined':
+    case 'start-left':
       return (
-        <svg
-          viewBox='0 0 800 96'
-          preserveAspectRatio='xMidYMid slice'
-          className='stp-scene-art'
-          aria-hidden='true'
-          focusable='false'
-        >
-          <rect width='800' height='96' fill='#fbf2e4' />
-          <rect x='0' y='66' width='800' height='30' fill='#e3c297' />
-          <rect x='140' y='52' width='520' height='22' rx='6' fill='#c4ced8' stroke='#6e7c8a' strokeWidth='2.5' />
-        </svg>
-      );
-    case 'garden':
-      return (
-        <svg
-          viewBox='0 0 800 96'
-          preserveAspectRatio='xMidYMid slice'
-          className='stp-scene-art'
-          aria-hidden='true'
-          focusable='false'
-        >
-          <rect width='800' height='96' fill='#eef6fd' />
-          <circle cx='712' cy='28' r='20' fill='#f6d465' opacity='0.85' />
-          {Array.from({ length: 16 }, (_, i) => (
-            <rect
-              key={i}
-              x={18 + i * 50}
-              y='26'
-              width='18'
-              height='48'
-              rx='4'
-              fill='#ffffff'
-              stroke='#ccd6c8'
-              strokeWidth='2'
-            />
-          ))}
-          <rect x='0' y='64' width='800' height='32' fill='#b6dca2' />
-        </svg>
-      );
-    case 'beach':
-      return (
-        <svg
-          viewBox='0 0 800 96'
-          preserveAspectRatio='xMidYMid slice'
-          className='stp-scene-art'
-          aria-hidden='true'
-          focusable='false'
-        >
-          <rect width='800' height='96' fill='#e6f5fb' />
-          <path d='M 0 38 Q 200 26 400 38 T 800 34 L 800 62 L 0 62 Z' fill='#9ed6ea' />
-          <path d='M 0 56 Q 220 46 440 58 T 800 54 L 800 96 L 0 96 Z' fill='#f4dfb0' />
-        </svg>
-      );
-    case 'picnic':
-      return (
-        <svg
-          viewBox='0 0 800 96'
-          preserveAspectRatio='xMidYMid slice'
-          className='stp-scene-art'
-          aria-hidden='true'
-          focusable='false'
-        >
-          <rect width='800' height='96' fill='#e5f3dc' />
-          <rect x='90' y='28' width='620' height='68' rx='12' fill='#fce8e8' stroke='#d98a8a' strokeWidth='2.5' />
-          {Array.from({ length: 9 }, (_, i) => (
-            <rect key={i} x={110 + i * 68} y='28' width='24' height='68' fill='#f3bebe' opacity='0.5' />
-          ))}
-        </svg>
-      );
-    case 'treehouse':
-      return (
-        <svg
-          viewBox='0 0 800 96'
-          preserveAspectRatio='xMidYMid slice'
-          className='stp-scene-art'
-          aria-hidden='true'
-          focusable='false'
-        >
-          <rect width='800' height='96' fill='#e9f4fc' />
-          <ellipse cx='160' cy='28' rx='54' ry='18' fill='#ffffff' opacity='0.9' />
-          <ellipse cx='620' cy='24' rx='62' ry='18' fill='#ffffff' opacity='0.9' />
-          <path
-            d='M 0 74 Q 260 44 540 62 T 800 56'
-            stroke='#8a5c34'
-            strokeWidth='14'
-            fill='none'
-            strokeLinecap='round'
-          />
-          <circle cx='120' cy='58' r='26' fill='#7fb86a' opacity='0.75' />
-          <circle cx='690' cy='54' r='28' fill='#7fb86a' opacity='0.75' />
-        </svg>
+        <div className='stp-diagram stp-chain' data-diagram='chain'>
+          <div className='stp-chain-box stp-missing'>
+            <span className='stp-bar-label'>{t(strings.startLabel)}</span>
+            <Blank value={level.answer} filled={answered} className='stp-blank' />
+          </div>
+          <span className='stp-chain-op' aria-hidden='true'>
+            {t(level.mode === 'start-joined' ? math.plus : math.minus)}
+          </span>
+          <div className='stp-chain-box stp-known'>
+            <span className='stp-bar-label'>
+              {t(level.mode === 'start-joined' ? strings.cameLabel : strings.wentAwayLabel)}
+            </span>
+            <span className='stp-bar-num'>{formatInteger(level.second)}</span>
+          </div>
+          <span className='stp-chain-op' aria-hidden='true'>
+            {t(math.equals)}
+          </span>
+          <div className='stp-chain-box stp-whole'>
+            <span className='stp-bar-label'>{t(strings.nowLabel)}</span>
+            <span className='stp-bar-num'>{formatInteger(level.first)}</span>
+          </div>
+        </div>
       );
   }
 }
 
-/** Compact cluster of emoji counters matching the story's object. */
-function CounterCluster({
-  count,
-  kind,
-  highlightFrom,
-  faded,
-}: {
-  count: number;
-  kind: StoryLevel['kind'];
-  highlightFrom?: number | undefined;
-  faded?: boolean | undefined;
-}) {
-  return (
-    <div className='stp-icons' data-count={count} data-faded={faded ? 'true' : undefined}>
-      {Array.from({ length: count }, (_, index) => (
-        <span
-          key={index}
-          className='stp-icon'
-          data-extra={highlightFrom !== undefined && index >= highlightFrom ? 'true' : undefined}
-        >
-          <Emoji id={kind} decorative className='stp-emoji' />
-        </span>
-      ))}
-    </div>
-  );
-}
-
 /**
- * Story problems: spoken stories with characters, settings, and events, paired with a matching
- * setting picture and diagram for each problem type. Ages 3 to 5 hear everything and read nothing.
+ * Story problems: spoken math stories where the illustrated setting fills the stage and every
+ * object stands right inside the picture. Ages 3 to 5 see only the scene and large number choices
+ * with no equation, operator signs, or words. Ages 6 to 8 and 9 to 12 also see a clear
+ * part-part-whole bar or chain directly below the scene.
  */
 export default function StoryProblemsActivity({ level, band, kit }: ActivityProps<StoryLevel>) {
-  const [placed, setPlaced] = useState(0);
+  const [motionRun, setMotionRun] = useState(0);
   const equation = explainEquation(level);
-  const showLabels = band !== 'band-3-5';
+  const showDiagram = band !== 'band-3-5';
+  const compareNames = COMPARE_NAMES[level.setting];
 
   const round = useChoiceRound<number>(kit, {
     choices: level.choices.length,
@@ -436,176 +360,31 @@ export default function StoryProblemsActivity({ level, band, kit }: ActivityProp
     kit.setInstruction(storySpeech(level));
   }, [kit, level]);
 
-  function addOne(): void {
-    if (round.answered || placed >= 20) return;
-    const next = placed + 1;
-    setPlaced(next);
-    kit.play('tap');
-    void kit.speak(numberHandle(next));
-  }
-
-  function clearCounters(): void {
-    if (round.answered || placed === 0) return;
-    setPlaced(0);
-    kit.play('tap');
-  }
-
-  const shownInBlank = round.answered ? level.answer : placed;
-  const [nameA, nameB] = COMPARE_NAMES[level.setting];
+  // Replay the short scene motion whenever the child activates the shell's Replay control.
+  useEffect(() => {
+    if (kit.reducedMotion) return;
+    return kit.scope.listen(document, 'click', (event: MouseEvent) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest('[data-control="replay"]') !== null) {
+        setMotionRun((run) => run + 1);
+      }
+    });
+  }, [kit]);
 
   return (
-    <div className='math-stage stp-stage' data-mode={level.mode} data-setting={level.setting}>
-      <div className='math-board stp-board'>
-        <div className='stp-scene-card'>
-          <SettingArt setting={level.setting} />
+    <div className='math-stage stp-stage' data-mode={level.mode} data-setting={level.setting} data-band-view={band}>
+      <div className='math-board stp-board' data-has-diagram={showDiagram ? 'true' : 'false'}>
+        <StoryScene
+          level={level}
+          showLabels={showDiagram}
+          compareNames={compareNames}
+          answered={round.answered}
+          hinted={round.hinted}
+          reducedMotion={kit.reducedMotion}
+          motionRun={motionRun}
+        />
 
-          <div className='stp-scene-body'>
-            {(level.mode === 'separate' || level.mode === 'join-part') && (
-              <div className='stp-ppw'>
-                <div className='stp-bar stp-whole'>
-                  {showLabels && (
-                    <span className='stp-bar-label'>
-                      {t(level.mode === 'separate' ? strings.startedWithLabel : strings.wholeLabel)}
-                    </span>
-                  )}
-                  <span className='stp-bar-num'>{formatInteger(level.first)}</span>
-                  {level.first <= 12 && <CounterCluster count={level.first} kind={level.kind} />}
-                </div>
-                <div className='stp-parts'>
-                  <div className='stp-bar stp-known'>
-                    {showLabels && (
-                      <span className='stp-bar-label'>
-                        {t(level.mode === 'separate' ? strings.wentAwayLabel : strings.startedWithLabel)}
-                      </span>
-                    )}
-                    <span className='stp-bar-num'>{formatInteger(level.second)}</span>
-                    <CounterCluster
-                      count={Math.min(level.second, 12)}
-                      kind={level.kind}
-                      faded={level.mode === 'separate'}
-                    />
-                  </div>
-                  <div className='stp-bar stp-missing'>
-                    {showLabels && (
-                      <span className='stp-bar-label'>
-                        {t(level.mode === 'separate' ? strings.stillThereLabel : strings.cameLabel)}
-                      </span>
-                    )}
-                    <div className='stp-missing-row'>
-                      <Blank value={level.answer} filled={round.answered} className='stp-blank' />
-                      {!round.answered && (
-                        <div className='stp-counter-controls'>
-                          <button
-                            type='button'
-                            className='stp-mini-btn'
-                            data-action='add-counter'
-                            aria-label={t(strings.addCounter)}
-                            onClick={addOne}
-                          >
-                            {t(math.plus)}
-                          </button>
-                          {placed > 0 && (
-                            <button
-                              type='button'
-                              className='stp-mini-btn stp-clear-btn'
-                              data-action='clear-counters'
-                              aria-label={t(strings.clearCounters)}
-                              onClick={clearCounters}
-                            >
-                              {formatInteger(placed)}
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                    {shownInBlank > 0 && <CounterCluster count={Math.min(shownInBlank, 10)} kind={level.kind} />}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {level.mode === 'join-result' && (
-              <div className='stp-chain'>
-                <div className='stp-chain-box stp-known'>
-                  {showLabels && <span className='stp-bar-label'>{t(strings.startedWithLabel)}</span>}
-                  <span className='stp-bar-num'>{formatInteger(level.first)}</span>
-                  {level.first <= 10 && <CounterCluster count={level.first} kind={level.kind} />}
-                </div>
-                <span className='stp-chain-op' aria-hidden='true'>
-                  {t(math.plus)}
-                </span>
-                <div className='stp-chain-box stp-known'>
-                  {showLabels && <span className='stp-bar-label'>{t(strings.cameLabel)}</span>}
-                  <span className='stp-bar-num'>{formatInteger(level.second)}</span>
-                  {level.second <= 10 && <CounterCluster count={level.second} kind={level.kind} />}
-                </div>
-                <span className='stp-chain-op' aria-hidden='true'>
-                  {t(math.equals)}
-                </span>
-                <div className='stp-chain-box stp-missing'>
-                  {showLabels && <span className='stp-bar-label'>{t(strings.nowLabel)}</span>}
-                  <Blank value={level.answer} filled={round.answered} className='stp-blank' />
-                </div>
-              </div>
-            )}
-
-            {level.mode === 'compare' && (
-              <div className='stp-compare'>
-                <div className='stp-compare-row' data-row='top'>
-                  <span className='stp-row-head'>
-                    {showLabels && <span className='stp-bar-label'>{t(nameA)}</span>}
-                    <span className='stp-bar-num'>{formatInteger(level.first)}</span>
-                  </span>
-                  <CounterCluster
-                    count={level.first}
-                    kind={level.kind}
-                    highlightFrom={round.hinted || round.answered ? level.second : undefined}
-                  />
-                </div>
-                <div className='stp-compare-row' data-row='bottom'>
-                  <span className='stp-row-head'>
-                    {showLabels && <span className='stp-bar-label'>{t(nameB)}</span>}
-                    <span className='stp-bar-num'>{formatInteger(level.second)}</span>
-                  </span>
-                  <CounterCluster count={level.second} kind={level.kind} />
-                </div>
-              </div>
-            )}
-
-            {(level.mode === 'start-joined' || level.mode === 'start-left') && (
-              <div className='stp-chain'>
-                <div className='stp-chain-box stp-missing'>
-                  {showLabels && <span className='stp-bar-label'>{t(strings.startLabel)}</span>}
-                  <Blank value={level.answer} filled={round.answered} className='stp-blank' />
-                </div>
-                <span className='stp-chain-op' aria-hidden='true'>
-                  {t(level.mode === 'start-joined' ? math.plus : math.minus)}
-                </span>
-                <div className='stp-chain-box stp-known'>
-                  {showLabels && (
-                    <span className='stp-bar-label'>
-                      {t(level.mode === 'start-joined' ? strings.cameLabel : strings.wentAwayLabel)}
-                    </span>
-                  )}
-                  <span className='stp-bar-num'>{formatInteger(level.second)}</span>
-                  <CounterCluster
-                    count={level.second <= 8 ? level.second : 1}
-                    kind={level.kind}
-                    faded={level.mode === 'start-left'}
-                  />
-                </div>
-                <span className='stp-chain-op' aria-hidden='true'>
-                  {t(math.equals)}
-                </span>
-                <div className='stp-chain-box stp-whole'>
-                  {showLabels && <span className='stp-bar-label'>{t(strings.nowLabel)}</span>}
-                  <span className='stp-bar-num'>{formatInteger(level.first)}</span>
-                  <CounterCluster count={level.first <= 8 ? level.first : 1} kind={level.kind} />
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
+        {showDiagram && <StoryDiagram level={level} answered={round.answered} compareNames={compareNames} />}
       </div>
 
       <ChoiceRow

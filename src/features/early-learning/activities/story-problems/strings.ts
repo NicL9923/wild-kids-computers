@@ -160,6 +160,6 @@ export const strings = defineStrings('story-problems', {
   avaName: { text: 'Ava', silent: 'decorative' },
   eliName: { text: 'Eli', silent: 'decorative' },
   zoeName: { text: 'Zoe', silent: 'decorative' },
-  addCounter: { text: 'Add one to test', silent: 'decorative' },
-  clearCounters: { text: 'Clear test counters', silent: 'decorative' },
+  moreLabel: { text: 'More', silent: 'decorative' },
+  sceneLabel: { text: 'Story picture', silent: 'decorative' },
 });

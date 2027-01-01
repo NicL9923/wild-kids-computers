@@ -1,61 +1,206 @@
 /*
- * Story problems: warm illustrated setting backdrop paired with generous, easy-to-read diagrams
- * for separate, join, compare, and start-unknown stories.
+ * Story problems: the illustrated setting fills the stage and story objects stand right inside
+ * the picture. Ages 3 to 5 see only the scene and large choices; ages 6 to 8 and 9 to 12 also
+ * see a clean part-part-whole bar or chain directly beneath the picture.
  */
 
-.stp-board {
+.stp-stage {
+  gap: clamp(var(--wk-space-item), 2vh, var(--wk-space-container));
   padding-inline: var(--wk-space-item);
 }
 
-.stp-scene-card {
+.stp-board {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  width: min(94cqw, 100cqh * 2.2);
-  max-height: 96cqh;
-  border: var(--wk-border-width) solid var(--wk-color-divider);
+  grid-template-rows: minmax(0, 1fr);
+  justify-items: center;
+  align-items: stretch;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  container-type: size;
+}
+
+.stp-board[data-has-diagram='true'] {
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: clamp(6px, 1.8cqh, 14px);
+}
+
+/* ---- full-stage illustrated scene ---- */
+
+.stp-picture {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(98cqw, calc(100cqh * 2.55));
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  border: var(--wk-border-width) solid var(--wk-color-border);
   border-radius: var(--wk-radius-card);
   background: var(--wk-color-surface);
   box-shadow: var(--wk-shadow-raised);
-  overflow: hidden;
+  container-type: size;
 }
 
-.stp-scene-art {
-  display: block;
+.stp-board[data-has-diagram='true'] .stp-picture {
+  width: min(98cqw, calc(100cqh * 2.8));
+}
+
+.stp-backdrop-svg {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  height: clamp(32px, 11cqh, 96px);
-  border-bottom: var(--wk-border-width) solid var(--wk-color-divider);
+  height: 100%;
+  display: block;
+  pointer-events: none;
 }
 
-.stp-scene-body {
+/* Locked to the 1000 x 420 scene coordinate system so nothing is ever cropped or misaligned. */
+.stp-scene-stage {
+  position: relative;
+  width: min(100cqw, calc(100cqh * 1000 / 420));
+  height: min(100cqh, calc(100cqw * 420 / 1000));
+  pointer-events: none;
+  container-type: size;
+}
+
+.stp-props-svg,
+.stp-overlay-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.stp-items-layer {
+  position: absolute;
+  inset: 0;
+}
+
+.stp-item {
+  position: absolute;
   display: grid;
   place-items: center;
-  padding: clamp(6px, 1.6cqh, 22px) clamp(10px, 2cqw, 28px);
-  min-height: 0;
+  translate: -50% -50%;
+}
+
+.stp-item-emoji {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 3px rgb(29 49 36 / 0.2));
+}
+
+.stp-item[data-role='departed'] {
+  opacity: 0.72;
+}
+
+.stp-item[data-extra='true'] {
+  border-radius: var(--wk-radius-control);
+  background: color-mix(in srgb, var(--wk-color-accent) 42%, transparent);
+  outline: 3px solid var(--wk-color-primary);
+  outline-offset: 2px;
+}
+
+.stp-ten-svg,
+.stp-ghost-svg,
+.stp-hide-svg,
+.stp-child-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Short one-shot arrival or departure motion. Multiplies by --wk-motion-scale so reduced motion lands immediately. */
+.stp-item-move {
+  animation: stp-enter calc(440ms * var(--wk-motion-scale)) var(--wk-ease-out) var(--stp-delay, 0ms) both;
+}
+
+@keyframes stp-enter {
+  from {
+    transform: translate(
+      calc(var(--stp-dx, 0%) * var(--wk-motion-scale)),
+      calc(var(--stp-dy, 0%) * var(--wk-motion-scale))
+    );
+  }
+
+  to {
+    transform: translate(0, 0);
+  }
+}
+
+.stp-hiding-prop {
+  position: absolute;
+  translate: -50% -50%;
+  filter: drop-shadow(0 4px 6px rgb(29 49 36 / 0.2));
+}
+
+/* ---- compare child avatars on left of scene ---- */
+
+.stp-compare-kids {
+  position: absolute;
+  inset: 0;
+}
+
+.stp-compare-kid {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 12.6%;
+  translate: -50% -50%;
+}
+
+.stp-compare-kid .stp-child-svg {
+  width: 72%;
+  aspect-ratio: 1;
+  height: auto;
+}
+
+.stp-kid-name {
+  padding: 1px 8px;
+  border: 2px solid var(--wk-color-border);
+  border-radius: var(--wk-radius-round);
+  background: var(--wk-color-surface);
+  color: var(--wk-color-text);
+  font-size: clamp(12px, min(1.85cqw, 4.4cqh), 22px);
+  font-weight: var(--wk-font-weight-bold);
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+/* ---- schematic diagram below the scene (ages 6 to 8 and 9 to 12 only) ---- */
+
+.stp-diagram {
+  width: min(98cqw, 1080px);
 }
 
 .stp-ppw {
   display: grid;
-  gap: clamp(4px, 1.4cqh, var(--wk-space-item));
-  width: 100%;
+  gap: clamp(4px, 1cqh, 8px);
 }
 
 .stp-parts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(6px, 1.6cqw, var(--wk-space-item));
+  gap: clamp(6px, 1.4cqw, 14px);
 }
 
 .stp-bar,
 .stp-chain-box {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: clamp(2px, 0.7cqh, 8px);
-  padding: clamp(4px, 1.2cqh, 16px) clamp(8px, 1.8cqw, 24px);
+  gap: clamp(8px, 1.4cqw, 18px);
+  padding: clamp(4px, 1cqh, 10px) clamp(10px, 1.8cqw, 22px);
   border: var(--wk-border-width) solid var(--wk-color-divider);
   border-radius: var(--wk-radius-control);
   background: var(--wk-color-surface);
+  box-shadow: var(--wk-shadow-raised);
 }
 
 .stp-whole {
@@ -70,14 +215,15 @@
 }
 
 .stp-bar-label {
-  font-size: clamp(var(--wk-text-small), min(2cqw, 3.8cqh), 26px);
+  font-size: clamp(14px, min(1.9cqw, 4.2cqh), var(--wk-text-body));
   font-weight: var(--wk-font-weight-bold);
   color: var(--wk-color-text-muted);
   line-height: 1.1;
+  white-space: nowrap;
 }
 
 .stp-bar-num {
-  font-size: clamp(var(--wk-text-title), min(3.8cqw, 7.2cqh), 52px);
+  font-size: clamp(var(--wk-text-body), min(3.4cqw, 6.8cqh), 42px);
   font-weight: var(--wk-font-weight-bold);
   color: var(--wk-color-text);
   font-variant-numeric: tabular-nums;
@@ -85,130 +231,58 @@
 }
 
 .stp-blank {
-  min-width: clamp(46px, 5cqw, 74px);
-  min-height: clamp(46px, 5cqw, 74px);
-  font-size: clamp(var(--wk-text-title), min(3.4cqw, 6.6cqh), 48px);
+  min-width: clamp(36px, min(4.2cqw, 8.2cqh), 58px);
+  min-height: clamp(34px, min(4cqw, 7.6cqh), 52px);
+  padding-inline: 6px;
+  font-size: clamp(var(--wk-text-body), min(3.2cqw, 6.2cqh), 38px);
   font-weight: var(--wk-font-weight-bold);
-}
-
-.stp-icons {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: clamp(3px, 0.5cqw, 8px);
-  max-width: 100%;
-}
-
-.stp-icons[data-faded='true'] {
-  opacity: 0.55;
-}
-
-.stp-missing-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--wk-space-item);
-}
-
-.stp-icon {
-  display: grid;
-  place-items: center;
-  width: clamp(30px, min(3.6cqw, 7.2cqh), 48px);
-  height: clamp(30px, min(3.6cqw, 7.2cqh), 48px);
-  border-radius: var(--wk-radius-small);
-}
-
-.stp-icon[data-extra='true'] {
-  background: color-mix(in srgb, var(--wk-color-accent) 48%, transparent);
-  outline: 2.5px solid var(--wk-color-primary);
-}
-
-.stp-emoji {
-  width: 92%;
-  height: 92%;
-}
-
-.stp-counter-controls {
-  display: flex;
-  gap: var(--wk-space-unit);
-}
-
-.stp-mini-btn {
-  min-width: var(--wk-target-min);
-  min-height: var(--wk-target-min);
-  padding: 0 var(--wk-space-item);
-  border: var(--wk-border-width) solid var(--wk-color-primary-base);
-  border-radius: var(--wk-radius-control);
-  background: var(--wk-color-surface);
-  color: var(--wk-color-text);
-  font: inherit;
-  font-size: var(--wk-text-body);
-  font-weight: var(--wk-font-weight-bold);
-  cursor: pointer;
-}
-
-.stp-mini-btn:hover {
-  background: var(--wk-color-selected);
-}
-
-.stp-compare {
-  display: grid;
-  gap: clamp(var(--wk-space-unit), 2cqh, var(--wk-space-item));
-  width: 100%;
-}
-
-.stp-compare-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: clamp(var(--wk-space-item), 2cqw, var(--wk-space-container));
-  padding: clamp(8px, 1.8cqh, 18px) clamp(12px, 2cqw, 24px);
-  border: var(--wk-border-width) solid var(--wk-color-divider);
-  border-radius: var(--wk-radius-control);
-  background: var(--wk-color-surface);
-}
-
-.stp-compare-row .stp-icons {
-  justify-content: flex-start;
-}
-
-.stp-row-head {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: clamp(74px, 10cqw, 120px);
 }
 
 .stp-chain {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: clamp(var(--wk-space-unit), 1.6cqw, var(--wk-space-item));
-  width: 100%;
+  gap: clamp(6px, 1.4cqw, 16px);
 }
 
 .stp-chain-box {
   flex: 1 1 0;
-  min-height: clamp(110px, 34cqh, 220px);
+  min-height: clamp(44px, 11cqh, 74px);
 }
 
 .stp-chain-op {
-  font-size: clamp(var(--wk-text-title), min(4.2cqw, 8cqh), 58px);
+  flex: none;
+  font-size: clamp(var(--wk-text-body), min(3.6cqw, 7cqh), 44px);
   font-weight: var(--wk-font-weight-bold);
   color: var(--wk-color-text);
+  line-height: 1;
 }
 
-[data-contrast='high'] .stp-scene-art {
-  opacity: 0.2;
+.stp-compare-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(6px, 1.4cqw, 14px);
 }
 
+.stp-compare-pill {
+  min-height: clamp(44px, 11cqh, 72px);
+}
+
+/* High contrast mode keeps the scene calm so story objects and labels stand out sharply. */
+[data-contrast='high'] .stp-backdrop-svg,
+[data-contrast='high'] .stp-props-svg {
+  opacity: 0.28;
+}
+
+[data-contrast='high'] .stp-picture {
+  background: var(--wk-color-surface);
+  border-color: var(--wk-color-border);
+}
+
+/* Compact heights such as phones with captions keep the diagram slim so the scene stays generous. */
 @container (max-height: 360px) {
-  .stp-scene-art {
-    height: 24px;
-  }
-
-  .stp-scene-body {
-    padding: 4px 10px;
+  .stp-board[data-has-diagram='true'] {
+    gap: 4px;
   }
 
   .stp-ppw {
@@ -217,17 +291,44 @@
 
   .stp-bar,
   .stp-chain-box {
-    padding: 4px 8px;
-    gap: 2px;
+    padding: 3px 10px;
+    gap: 8px;
+    min-height: 32px;
+  }
+
+  .stp-bar-label {
+    font-size: clamp(13px, 4.4cqh, 19px);
   }
 
   .stp-bar-num {
-    font-size: clamp(22px, 6cqh, 34px);
+    font-size: clamp(18px, 6.2cqh, 28px);
   }
 
   .stp-blank {
-    min-width: 40px;
-    min-height: 40px;
-    font-size: 24px;
+    min-width: 34px;
+    min-height: 28px;
+    font-size: clamp(18px, 6cqh, 26px);
+  }
+
+  .stp-chain-op {
+    font-size: clamp(20px, 6.5cqh, 30px);
+  }
+}
+
+/* Very short phone screens (captions + largest text): lay out the PPW bar on one row to preserve picture height. */
+@container (max-height: 285px) and (min-width: 680px) {
+  .stp-ppw {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: 6px;
+  }
+
+  .stp-parts {
+    gap: 6px;
+  }
+}
+
+@media (max-height: 640px) {
+  :root[data-captions] .stp-stage {
+    gap: 6px;
   }
 }
