@@ -1,12 +1,14 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Plugin } from 'vite';
+import { CLIP_PREFIX_LENGTH } from '../src/core/strings/clipUrls.ts';
 
 /**
  * Puts the voice clips into a build as plain files and tells the app their names.
  *
  * A clip's file name is already a hash, so a build needs no URL table: the app makes each URL from
- * the name. Listing 2,000 bundled URLs cost a quarter of a megabyte of the first script.
+ * the name. Listing 2,000 bundled URLs cost a quarter of a megabyte of the first script. The list
+ * holds only the start of each name, which is enough to tell which strings have a clip.
  *
  * English and Spanish use separate virtual modules so English startup never loads Spanish clip
  * names.
@@ -73,7 +75,7 @@ export function voiceClips(): Plugin {
       }
       return [
         `export const clipDirectory = ${JSON.stringify(`./${relativeDir}/`)};`,
-        `export const clipNames = ${JSON.stringify(names.join(''))};`,
+        `export const clipPrefixes = ${JSON.stringify(names.map((name) => name.slice(0, CLIP_PREFIX_LENGTH)).join(''))};`,
       ].join('\n');
     },
     configureServer(server) {
